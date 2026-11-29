@@ -109,7 +109,7 @@ export class StaffingMonthView extends LitElement {
         inset-block-start: 0;
         inset-inline: 0;
         block-size: var(--wt-space-1);
-        border-block-start: var(--wt-space-1) dashed ${unsafeCSS(SPECIAL_DAY_LINE)};
+        border-block-start: var(--wt-space-1) solid ${unsafeCSS(SPECIAL_DAY_LINE)};
         box-sizing: border-box;
         border-radius: var(--wt-radius-sm);
         pointer-events: none;

@@ -15,7 +15,7 @@ afterEach(() => {
 
 const states: Record<string, Partial<OpeningHoursMonthView>> = {
   "every department": {},
-  "one department and its zones": { departmentId: "rest" },
+  "one department": { departmentId: "rest" },
   "read-only": { readOnly: true },
   "read-only, one department": { readOnly: true, departmentId: "rest" },
 };
@@ -174,7 +174,8 @@ describe.each(["light", "dark"] as const)("Opening hours month accessibility (%s
     ])
       expect(root.querySelector(shown), shown).not.toBeNull();
     if (states[state]!.departmentId) {
-      expect(root.querySelector('[data-row="terrace"] .segment')).not.toBeNull();
+      expect(root.querySelector('[data-row="rest"] .segment')).not.toBeNull();
+      expect(root.querySelector('[data-row="terrace"]')).toBeNull();
       expect(root.querySelector('[data-test="gap"]')).toBeNull();
     }
     await expectNoA11yViolations(host);

@@ -24,7 +24,11 @@ function yearModel(overrides: Partial<OpeningHoursYear> = {}): OpeningHoursYear 
   const days: OpeningHoursYearDay[] = [];
   for (let date = "2027-01-01"; date <= "2027-12-31"; date = addDays(date, 1)) {
     const mmdd = date.slice(5);
-    const holiday = date === "2027-01-06" || date === "2027-12-08" || date === "2027-12-20";
+    const holiday =
+      date === "2027-01-06" ||
+      date === "2027-12-08" ||
+      date === "2027-12-20" ||
+      date === "2027-12-25";
     const special = date >= "2027-12-13" && date <= "2027-12-24";
     const closed = date === "2027-12-25" || date === "2027-12-26";
     days.push({

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { CALENDAR_COLOURS } from "../hours-types.js";
 import type { Season } from "../season-rules.js";
 import {
   addRow,
@@ -85,25 +84,15 @@ it("treats a name changed only by spaces around it as unchanged", () => {
 
 describe("addRow", () => {
   it("appends a blank new row in the first colour no row has", () => {
-    const draft = addRow(draftOf([{ ...spring, colour: "red" }]));
+    const draft = addRow(draftOf([{ ...spring, colour: "blue" }]));
     expect(draft.rows.at(-1)).toEqual({
       key: "new-1",
       name: "",
       day: "",
       month: "",
-      colour: "orange",
+      colour: "green",
     });
     expect(addRow(draft).rows.map((r) => r.key)).toEqual(["s1", "new-1", "new-2"]);
-  });
-
-  it("takes the first calendar colour when all are taken", () => {
-    const seasons = CALENDAR_COLOURS.map((colour, i) => ({
-      id: `c${i}`,
-      name: colour,
-      startsOn: `${String((i % 12) + 1).padStart(2, "0")}-${i < 12 ? "01" : "15"}`,
-      colour,
-    }));
-    expect(addRow(draftOf(seasons)).rows.at(-1)?.colour).toBe(CALENDAR_COLOURS[0]);
   });
 });
 

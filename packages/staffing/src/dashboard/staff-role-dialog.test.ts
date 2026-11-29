@@ -133,7 +133,7 @@ describe("staff-role dialog", () => {
       ["brown", "Brown"],
       ["grey", "Grey"],
     ]);
-    expect(colour.value).toBe("red");
+    expect(colour.value).toBe("blue");
     const people = field("wt-combobox", "people");
     expect(people.multiple).toBe(true);
     expect(people.label).toBe("People");
@@ -198,7 +198,7 @@ describe("staff-role dialog", () => {
     const close = closed();
     await press();
     await close;
-    expect(api.createStaffRole).toHaveBeenCalledWith({ name: "Runner", colour: "red" });
+    expect(api.createStaffRole).toHaveBeenCalledWith({ name: "Runner", colour: "blue" });
     expect(api.setHolders).toHaveBeenCalledWith("role-new", ["p-ana", "p-marc"]);
     expect(api.createStaffRole.mock.invocationCallOrder[0]!).toBeLessThan(
       api.setHolders.mock.invocationCallOrder[0]!,
@@ -479,7 +479,7 @@ describe("staff-role dialog", () => {
     expect(api.createStaffRole).toHaveBeenCalledTimes(1);
     expect(api.updateStaffRole).toHaveBeenCalledWith("role-runner", {
       name: "Cook",
-      colour: "red",
+      colour: "blue",
     });
   });
 
@@ -513,7 +513,7 @@ describe("staff-role dialog", () => {
       await close;
       if (expected === "createStaffRole") {
         expect(api.createStaffRole).toHaveBeenCalledTimes(2);
-        expect(api.createStaffRole).toHaveBeenLastCalledWith({ name: "Cook", colour: "red" });
+        expect(api.createStaffRole).toHaveBeenLastCalledWith({ name: "Cook", colour: "blue" });
         expect(api.updateStaffRole).not.toHaveBeenCalled();
       } else {
         expect(api.createStaffRole).toHaveBeenCalledTimes(1);
@@ -685,7 +685,7 @@ describe("staff-role dialog", () => {
 
   it("a new staff role starts on the first colour no other role uses, and names who uses each", async () => {
     await mountWith(roles);
-    expect(chooser().value).toBe("orange");
+    expect(chooser().value).toBe("green");
     expect(usedBy()).toEqual({
       red: ["Waiter"],
       orange: [],
@@ -706,36 +706,6 @@ describe("staff-role dialog", () => {
     });
   });
 
-  it("a new staff role starts on red when every colour is taken", async () => {
-    await mountWith(
-      (
-        [
-          "red",
-          "orange",
-          "amber",
-          "yellow",
-          "lime",
-          "green",
-          "teal",
-          "cyan",
-          "sky",
-          "blue",
-          "indigo",
-          "purple",
-          "magenta",
-          "pink",
-          "brown",
-          "grey",
-        ] as const
-      ).map((colour, index) => ({
-        id: `role-${index}`,
-        name: `Role ${index}`,
-        colour,
-      })),
-    );
-    expect(chooser().value).toBe("red");
-  });
-
   it("editing a staff role marks the colours the others use, never its own", async () => {
     await mountWith(roles, { ...waiter, id: "role-r", name: "Runner", colour: "blue" });
     expect(chooser().value).toBe("blue");
@@ -753,7 +723,7 @@ describe("staff-role dialog", () => {
       expect(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Edit staff role"),
     );
     el.staffRoles = [
-      { id: "role-new", name: "Runner", colour: "red" },
+      { id: "role-new", name: "Runner", colour: "blue" },
       { id: "role-1", name: "Waiter", colour: "blue" },
     ];
     await el.updateComplete;
@@ -775,16 +745,16 @@ describe("staff-role dialog", () => {
       brown: [],
       grey: [],
     });
-    expect(chooser().value).toBe("red");
+    expect(chooser().value).toBe("blue");
   });
 
   it("a new staff role keeps its starting colour when the roles arrive after it opened", async () => {
     await mountWith([]);
-    expect(chooser().value).toBe("red");
-    el.staffRoles = [{ id: "role-w", name: "Waiter", colour: "red" }];
+    expect(chooser().value).toBe("blue");
+    el.staffRoles = [{ id: "role-w", name: "Waiter", colour: "blue" }];
     await el.updateComplete;
-    expect(chooser().value).toBe("red");
-    expect(usedBy().red).toEqual(["Waiter"]);
+    expect(chooser().value).toBe("blue");
+    expect(usedBy().blue).toEqual(["Waiter"]);
     expect(save().disabled).toBe(true);
   });
 

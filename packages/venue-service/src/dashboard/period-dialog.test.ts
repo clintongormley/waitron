@@ -858,7 +858,7 @@ it("from the Periods page, Add asks for the department first, preselects a lone 
   expect(writes[0]!.departmentId).toBe("bar");
   expect(writes[0]!.input).toEqual({
     name: "Dinner",
-    colour: "orange",
+    colour: "blue",
     menuId: "lunch",
     staffMenuIds: [],
   });
@@ -871,15 +871,18 @@ it("from the Periods page, Add asks for the department first, preselects a lone 
 });
 
 it("with two departments, the preselected colour follows the department chosen until a colour is picked; after a pick, changing department keeps it", async () => {
-  const el = await mountAdd(departments);
+  const el = await mountAdd([
+    { ...departments[0]!, colourUsers: [{ name: "Lunch", colour: "blue" }] },
+    departments[1]!,
+  ]);
   expect(field(el, "departmentId").value).toBe("");
   await change(el, "departmentId", { value: "restaurant" });
-  expect(checkedColour(el)).toBe("amber");
+  expect(checkedColour(el)).toBe("green");
   await change(el, "departmentId", { value: "bar" });
-  expect(checkedColour(el)).toBe("orange");
-  await change(el, "colour", { value: "blue" });
-  await change(el, "departmentId", { value: "restaurant" });
   expect(checkedColour(el)).toBe("blue");
+  await change(el, "colour", { value: "purple" });
+  await change(el, "departmentId", { value: "restaurant" });
+  expect(checkedColour(el)).toBe("purple");
 });
 
 it("a missing department marks the field after Save and keeps Save disabled until chosen", async () => {
@@ -971,7 +974,7 @@ it("adding, the chooser names the periods that use each colour, and the new peri
     brown: [],
     grey: [],
   });
-  expect(checkedColour(el)).toBe("amber");
+  expect(checkedColour(el)).toBe("blue");
 });
 
 it("with two departments, no colour is marked until one is chosen, then the chosen department's periods are", async () => {

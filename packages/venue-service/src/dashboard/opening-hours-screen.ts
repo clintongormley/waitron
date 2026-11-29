@@ -1,4 +1,5 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { zoneDateFormatter } from "@waitron/shared";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -588,12 +589,27 @@ export class OpeningHoursScreen extends LitElement {
     this.watchHolidays();
     this.watchBoxMonth();
   }
+  private currentYear() {
+    const now = new Date();
+    if (this.model?.clockReadable) {
+      try {
+        const parts = zoneDateFormatter(this.model.businessDayClock.timeZone).formatToParts(now);
+        return Number(parts.find(({ type }) => type === "year")!.value);
+      } catch {
+        return now.getFullYear();
+      }
+    }
+    return now.getFullYear();
+  }
   private shownYear() {
     if (this.view !== "year" || !this.model) return 0;
-    return (
-      this.requestedYear ||
-      Number((businessDateToday(this.model) || String(new Date().getFullYear())).slice(0, 4))
-    );
+    return this.requestedYear || this.currentYear();
+  }
+  private jumpToToday(event: Event) {
+    event.stopPropagation();
+    const current = this.currentYear();
+    this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday();
+    if (this.shownYear() !== current) void this.openYear(String(current));
   }
   private watchYear() {
     const year = this.shownYear();
@@ -1626,6 +1642,7 @@ export class OpeningHoursScreen extends LitElement {
                   .year=${this.shownYear()}
                   .readFailed=${this.yearReadError !== ""}
                   .areaApi=${this.areaWrites}
+                  .scrollOnEntry=${!this.focusHandOff}
                   .readOnly=${this.readOnly}
                   @calendar-day-open=${this.openDayBox}
                   @calendar-days-open=${this.openDays}
@@ -1640,6 +1657,7 @@ export class OpeningHoursScreen extends LitElement {
                       }),
                     ).then(() => this.followUrl());
                   }}
+                  @year-today=${this.jumpToToday}
                   @year-month-open=${this.openMonthFromYear}
                 ></opening-hours-year>`
             : this.view === "week"

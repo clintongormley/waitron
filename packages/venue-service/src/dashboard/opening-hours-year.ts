@@ -4,13 +4,21 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import { holidayDateName, holidayDisplayName } from "../holiday-naming.js";
+import { compareHolidayFacts, holidayDateName, holidayDisplayName } from "../holiday-naming.js";
 import type { LocalDate } from "../hours-types.js";
+import { seasonOn } from "../season-rules.js";
 import { addDays } from "../hours-rules.js";
 import type { OpeningHoursYear, OpeningHoursYearDay } from "../opening-hours-calendar.js";
 import { MONTHS, monthGrid } from "./calendar-grid.js";
 import { areaAddress, nationalCoverage } from "./holiday-coverage-text.js";
-import { format, formatLongDate, formatMonthName, formatWeekday } from "./hours-view.js";
+import {
+  dateAroundDay,
+  format,
+  formatLongDate,
+  formatMonthName,
+  formatShortDate,
+  formatWeekday,
+} from "./hours-view.js";
 import "./season-chips.js";
 import { seasonTints, seasonTintStyles } from "./season-tint.js";
 import { DayPicker } from "./day-picking.js";
@@ -51,6 +59,17 @@ export class OpeningHoursYearView extends LitElement {
         gap: var(--wt-space-2);
         margin-block-end: var(--wt-space-2);
       }
+      .today-line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-1);
+        align-items: baseline;
+      }
+      .today-line span,
+      .key,
+      .mark-detail {
+        color: var(--wt-color-text-muted);
+      }
       .head h2 {
         margin: 0;
         font-size: var(--wt-font-size-lg);
@@ -76,15 +95,85 @@ export class OpeningHoursYearView extends LitElement {
         display: grid;
         grid-template-columns: repeat(
           auto-fill,
-          minmax(calc(var(--wt-modal-compact-width) / 2), 1fr)
+          minmax(min(100%, calc(var(--wt-modal-compact-width) / 2)), 1fr)
         );
         gap: var(--wt-space-3);
       }
       .month {
         min-width: 0;
-        border: 1px solid var(--wt-color-border);
+        border: var(--wt-field-line-width-active) solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
         padding: var(--wt-space-2);
+        background: var(--wt-color-surface);
+      }
+      .month[data-current-month] {
+        border-color: var(--wt-color-primary);
+      }
+      .month-heading {
+        min-block-size: calc(var(--wt-space-4) + var(--wt-space-2));
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+      .current-month {
+        padding: var(--wt-space-1) var(--wt-space-2);
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-day-standard);
+        color: var(--wt-color-primary-text);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .marks,
+      .key {
+        margin: 0;
+        list-style: none;
+        padding: 0;
+      }
+      .marks {
+        min-block-size: 4lh;
+        border-block-start: 1px solid var(--wt-color-border);
+        padding-block-start: var(--wt-space-2);
+        margin-block-start: var(--wt-space-2);
+        font-size: var(--wt-font-size-sm);
+      }
+      .key {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--wt-space-2) var(--wt-space-4);
+        margin-block: var(--wt-space-2);
+      }
+      .key li,
+      .marks li {
+        display: flex;
+        align-items: baseline;
+        gap: var(--wt-space-1);
+      }
+      .sample {
+        display: inline-block;
+        flex: none;
+        position: relative;
+        width: var(--wt-space-2);
+        height: var(--wt-space-2);
+        color: var(--wt-color-palette-red);
+      }
+      .sample.special {
+        border: var(--wt-field-line-width-active) solid var(--wt-color-palette-purple);
+        border-radius: var(--wt-radius-sm);
+      }
+      .key .sample {
+        width: calc(var(--wt-space-4) + var(--wt-field-line-width-active));
+        height: calc(var(--wt-space-4) + var(--wt-field-line-width-active));
+        align-self: center;
+      }
+      .sample.closed {
+        border-radius: var(--wt-radius-sm);
+        background: var(--wt-color-day-closed);
+      }
+      .sample.today {
+        border: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+        border-radius: var(--wt-radius-sm);
         background: var(--wt-color-surface);
       }
       .month-list {
@@ -128,6 +217,9 @@ export class OpeningHoursYearView extends LitElement {
         -webkit-touch-callout: none;
         touch-action: manipulation;
       }
+      tbody tr {
+        height: var(--wt-tap-min);
+      }
       th {
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-normal);
@@ -157,39 +249,65 @@ export class OpeningHoursYearView extends LitElement {
         background: var(--season-tint);
         color: var(--season-on-tint);
       }
-      td.mark-holiday .day {
-        border-color: var(--wt-color-palette-red);
-        font-weight: var(--wt-font-weight-bold);
-      }
       td.mark-special .day {
         border-color: var(--wt-color-palette-purple);
         font-weight: var(--wt-font-weight-bold);
-      }
-      td.mark-holiday.mark-special .day {
-        position: relative;
-      }
-      td.mark-holiday.mark-special .day::after {
-        content: "";
-        position: absolute;
-        inset-block-start: var(--wt-space-1);
-        inset-inline-end: var(--wt-space-1);
-        width: var(--wt-space-2);
-        height: var(--wt-space-2);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-palette-red);
       }
       td[data-closed] .day {
         background: var(--wt-color-day-closed);
         color: var(--wt-color-on-day-closed);
         font-weight: var(--wt-font-weight-bold);
       }
+      td.mark-holiday .day {
+        position: relative;
+        color: var(--wt-color-holiday-text);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      td.mark-holiday[data-closed] .day {
+        color: var(--wt-color-holiday-on-closed);
+      }
+      td[data-date] .day[aria-current="date"] {
+        box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
+        background: var(--wt-color-surface);
+        color: var(--wt-color-primary-text);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      td.mark-holiday .day[aria-current="date"] {
+        color: var(--wt-color-holiday-text);
+      }
       td[data-date] .day[aria-pressed="true"] {
         background: var(--wt-color-primary);
         color: var(--wt-color-on-primary);
       }
-      [aria-current="date"] {
-        text-decoration: underline;
-        text-decoration-thickness: var(--wt-field-line-width-active);
+      td.mark-holiday .day::after,
+      .sample.holiday::after {
+        content: "";
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+        width: 100%;
+        height: 100%;
+        background: currentColor;
+        clip-path: polygon(0 0, 100% 0, 100% 100%);
+      }
+      td.mark-holiday .day::after {
+        background: var(--wt-color-palette-red);
+        width: calc(var(--wt-space-3) + var(--wt-field-line-width-active));
+        height: calc(var(--wt-space-3) + var(--wt-field-line-width-active));
+        border-start-end-radius: var(--wt-radius-sm);
+      }
+      td.mark-holiday[data-closed] .day:not([aria-current="date"])::after {
+        background: var(--wt-color-holiday-on-closed);
+      }
+      @media (forced-colors: active) {
+        td[data-date] .day[aria-current="date"] {
+          border-color: Highlight;
+        }
+        td.mark-holiday .day::after,
+        .sample.holiday::after {
+          forced-color-adjust: none;
+          background: CanvasText;
+        }
       }
     `,
   ];
@@ -206,6 +324,30 @@ export class OpeningHoursYearView extends LitElement {
   @property({ type: Boolean }) readOnly = false;
   @state() private areaError = "";
   @state() private areaBusy = false;
+
+  @property({ type: Boolean }) scrollOnEntry = false;
+  #firstRead = true;
+  #scrollToday = false;
+
+  scrollToToday(): void {
+    this.#scrollToday = true;
+    this.requestUpdate();
+  }
+
+  protected override updated(): void {
+    if (!this.model || (this.year && this.year !== this.model.year)) return;
+    const shouldScroll = this.#scrollToday || (this.#firstRead && this.scrollOnEntry);
+    if (
+      this.#scrollToday &&
+      this.model.today &&
+      !this.model.today.startsWith(`${yearKey(this.model.year)}-`)
+    )
+      return;
+    this.#firstRead = false;
+    this.#scrollToday = false;
+    if (shouldScroll)
+      this.renderRoot.querySelector("[data-current-month]")?.scrollIntoView({ block: "nearest" });
+  }
 
   #connection = {};
   #dayPicker = new DayPicker(this, {
@@ -262,8 +404,12 @@ export class OpeningHoursYearView extends LitElement {
     const grid = monthGrid(key);
     const headingId = `month-${month}`;
     const handlers = this.#dayPicker.handlers;
-    return html`<section class="month" data-month=${key}>
-      ${this.#monthName(key, headingId)}
+    const current = key === model.today?.slice(0, 7);
+    return html`<section class="month" data-month=${key} ?data-current-month=${current}>
+      <div class="month-heading">
+        ${this.#monthName(key, headingId)}
+        ${current ? html`<span class="current-month" data-test="current-month">${t("year.this_month")}</span>` : nothing}
+      </div>
       <table
         aria-labelledby=${headingId}
         @pointerdown=${handlers.pointerdown}
@@ -276,11 +422,11 @@ export class OpeningHoursYearView extends LitElement {
           ${header}
         </thead>
         <tbody>
-          ${Array.from({ length: grid.length / 7 }, (_, row) => {
-            const week = grid.slice(row * 7, row * 7 + 7);
+          ${Array.from({ length: 6 }, (_, row) => {
             return html`<tr>
-              ${week.map((date) => {
-                if (!date.startsWith(key)) return html`<td></td>`;
+              ${Array.from({ length: 7 }, (_, col) => {
+                const date = grid[row * 7 + col];
+                if (!date?.startsWith(key)) return html`<td></td>`;
                 const day = days.get(date);
                 const holidayName = holidayDateName(
                   [...(day?.holidays ?? [])],
@@ -311,6 +457,7 @@ export class OpeningHoursYearView extends LitElement {
                       formatLongDate(date),
                       day?.specialDay?.name,
                       holidayName,
+                      date === model.today ? t("hours.today") : "",
                       day?.closed ? t("hours.closed") : "",
                     ]
                       .filter(Boolean)
@@ -326,7 +473,65 @@ export class OpeningHoursYearView extends LitElement {
           })}
         </tbody>
       </table>
+      ${this.#marks(
+        grid.filter((date) => date.startsWith(key)),
+        days,
+      )}
     </section>`;
+  }
+
+  #marks(dates: readonly LocalDate[], days: ReadonlyMap<LocalDate, OpeningHoursYearDay>) {
+    const line = (kind: "holiday" | "special", date: LocalDate, name: string, detail: string) =>
+      html`<li>
+        <span class="sample ${kind}" aria-hidden="true"></span
+        ><span>
+          <strong>${formatShortDate(date, false)}</strong> ${name}
+          ${detail ? html`<span class="mark-detail"> · ${detail}</span>` : nothing}
+        </span>
+      </li>`;
+    const rows = dates.flatMap((date) => {
+      const day = days.get(date);
+      if (!day) return [];
+      const holidays = new Set(
+        [...day.holidays]
+          .sort(compareHolidayFacts)
+          .map((fact) => holidayDisplayName(fact, currentLocale())),
+      );
+      const closed = day.closed ? t("hours.closed") : "";
+      const rows = [...holidays].map((name) => line("holiday", date, name, closed));
+      if (day.specialDay)
+        rows.push(
+          line(
+            "special",
+            date,
+            day.specialDay.name,
+            closed || this.#closing(day.specialDay.closing),
+          ),
+        );
+      return rows;
+    });
+    return html`<ul class="marks" data-test="month-marks" role="list">
+      ${rows.length ? rows : html`<li class="mark-detail">${t("year.no_marks")}</li>`}
+    </ul>`;
+  }
+
+  #closing(closing: NonNullable<OpeningHoursYearDay["specialDay"]>["closing"]): string {
+    if (!closing?.length) return "";
+    const label = (endsAt: string | null) =>
+      endsAt === null ? t("hours.closed") : format("year.closes", { time: endsAt });
+    if (closing.every(({ endsAt }) => endsAt === closing[0]!.endsAt))
+      return label(closing[0]!.endsAt);
+    return closing.map(({ department, endsAt }) => `${department} · ${label(endsAt)}`).join(", ");
+  }
+
+  #key() {
+    const item = (kind: string, label: Key) =>
+      html`<li><span class="sample ${kind}" aria-hidden="true"></span>${t(label)}</li>`;
+    return html`<ul class="key" role="list">
+      ${item("holiday", "year.public_holiday")} ${item("special", "calendar.special_day")}
+      ${item("closed", "year.closed_all_day")} ${item("today", "hours.today")}
+      <li>${t("year.day_colours")}</li>
+    </ul>`;
   }
 
   #area(model: OpeningHoursYear) {
@@ -428,6 +633,13 @@ export class OpeningHoursYearView extends LitElement {
       ${step(-1, "previous-year", "hours.calendar.previous_year", "‹")}
       <h2 data-test="year" aria-live="polite">${shown}</h2>
       ${step(1, "next-year", "hours.calendar.next_year", "›")}
+      <wt-button
+        variant="secondary"
+        data-test="year-today"
+        @click=${() => this.#emit("year-today", undefined)}
+        >${t("hours.today")}</wt-button
+      >
+      ${model?.today ? this.#todayLine(model) : nothing}
     </div>`;
     return html`${head}${
       model ? this.#body(model) : this.readFailed ? this.#monthList(shown) : nothing
@@ -471,6 +683,17 @@ export class OpeningHoursYearView extends LitElement {
     </ul>`;
   }
 
+  #todayLine(model: OpeningHoursYear) {
+    const today = model.today!;
+    const date = dateAroundDay(today, { weekday: "long", day: "numeric", month: "long" });
+    const season = seasonOn(model.seasons, today);
+    const label = `${date.before}${Number(today.slice(8))}${date.after}`.replace(",", "");
+    return html`<div class="today-line">
+      <strong>${format("year.today_is", { date: label })}</strong>
+      ${season ? html`<span>· ${season.name}</span>` : nothing}
+    </div>`;
+  }
+
   #body(model: OpeningHoursYear) {
     const days = new Map(model.days.map((day) => [day.date, day]));
     const tints = seasonTints(model.seasons);
@@ -487,7 +710,11 @@ export class OpeningHoursYearView extends LitElement {
       [this.#dayPicker.focusDate, model.today].find(
         (date): date is LocalDate => date != null && date.startsWith(prefix),
       ) ?? `${prefix}01-01`;
-    return html`<season-chips .seasons=${model.seasons} .readOnly=${this.readOnly}></season-chips>
+    return html`<season-chips
+        .seasons=${model.seasons}
+        .readOnly=${this.readOnly}
+        .currentSeason=${model.today ? (seasonOn(model.seasons, model.today)?.id ?? "") : ""}
+      ></season-chips>
       ${
         model.publicHolidaysAvailable
           ? nothing
@@ -495,7 +722,7 @@ export class OpeningHoursYearView extends LitElement {
               ${format("year.holidays_unavailable", { year: String(model.year) })}
             </p>`
       }
-      ${this.#area(model)} ${this.#notes(model)}
+      ${this.#area(model)} ${this.#notes(model)} ${this.#key()}
       <div class="months">
         ${MONTHS.map((month) => this.#month(model, month, days, tints, stop, header))}
       </div>`;

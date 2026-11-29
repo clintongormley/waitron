@@ -4,7 +4,9 @@
 
 Open **Calendar** under **Venue setup**.
 
-Open a date to see when each department and zone is open. The Month and the day pop-up combine periods that touch: **09:00–00:00** means continuous opening. Grey times follow the department's hours.
+Choose **Today** in Year to return to the current month. Look below each month's dates for its holidays and special days.
+
+Month shows each department's periods in their own colours. Open a date for the department and zone hours. Grey times follow the department's hours.
 
 For the period detail, choose **Open this week** in the pop-up. In Week, click a day's heading or any of its bars to open that day's hours. A gap in a zone's bars means it is closed then.
 

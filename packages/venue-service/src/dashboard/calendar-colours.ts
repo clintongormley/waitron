@@ -3,6 +3,8 @@ import type { ColourChoice } from "@waitron/ui";
 import { CALENDAR_COLOURS, type CalendarColour } from "../hours-types.js";
 import { PERIOD_COLOUR_TOKENS } from "./period-colour-styles.js";
 
+export { firstUnusedCalendarColour } from "@waitron/shared";
+
 export interface ColourUser {
   name: string;
   colour: string;
@@ -39,12 +41,4 @@ export function rememberedColourChoices(
       last = { users, locale, choices: calendarColourChoices(label, users, fill) };
     return last.choices;
   };
-}
-
-/** The first calendar colour no user has; the first colour when every one is taken. */
-export function firstUnusedCalendarColour(users: readonly { colour: string }[]): CalendarColour {
-  return (
-    CALENDAR_COLOURS.find((colour) => !users.some((user) => user.colour === colour)) ??
-    CALENDAR_COLOURS[0]
-  );
 }

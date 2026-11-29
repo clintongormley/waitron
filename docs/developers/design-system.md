@@ -342,11 +342,10 @@ a venue's custom theme writes the two primary ones but neither danger one.
 Opening hours → Year (`packages/venue-service/src/dashboard/opening-hours-year.ts`) fills a day
 with its season's stored colour, painted with that colour's station tint (`season-tint.ts`, below),
 `--wt-color-day-standard` where no season holds it, and `--wt-color-day-closed` when it is closed.
-A public holiday is outlined red (`--wt-color-palette-red`) and a special day purple; a special day
-on a public holiday keeps the purple outline and adds a red dot. A season's day is written in
-`--wt-color-text`; the other fills' text uses the matching `--wt-color-on-…` token. Each day's
-button names its special day, its holidays and Closed in its accessible name, so a screen reader
-never relies on colour.
+A public holiday has a red number and flag. The number uses `--wt-color-holiday-text` on the season
+tint. On a closed holiday, the number and flag use `--wt-color-holiday-on-closed`. A special day has
+a solid purple border, including when it is also a holiday. The date's accessible name gives its
+holiday, special day, Today and Closed where they apply.
 
 **2026-10-09, A366 slice 2:** the date colour picker and transitional stored `colour` are retired
 (venue-service's `schema/hours.ts`, deleted in A506-5, and migration `0038_clammy_klaw.sql`). The palette
@@ -399,7 +398,7 @@ season chips (the Periods page's through `::part(tint-<colour>)` rules over `SEA
 `periods-list.ts`), and the swatches of a viewer's Seasons page take the tint, and the Month's and the Staffing month's days
 take the line as their top border. The band along the top of both season painters' bars takes the
 line too (`band` on `painter-frame.ts`). A special day stores no colour: the band of both
-special-day painters and the runs both months draw over special dates use dashed
+special-day painters and the runs both months draw over special dates use solid
 `SPECIAL_DAY_LINE` (`season-tint.ts`), `--wt-color-palette-purple`. Season lines remain solid.
 Two seasons may share a colour. A new venue's four seasons are Spring green, Summer amber, Autumn
 orange and Winter blue (`DEFAULT_SEASONS`, `packages/venue-service/src/season-rules.ts`): the
@@ -411,8 +410,7 @@ The "season paints" cases in `season-tint.test.ts` hold, in both themes and for 
 colour, grey included, that the text is 4.5:1 or more on the tint and that the line is 3:1 or more
 from the tint, from `--wt-color-surface` and from `--wt-color-surface-raised` (a painter's
 background); and that `SPECIAL_DAY_LINE` is 3:1 or more from `--wt-color-surface`,
-`--wt-color-surface-raised` and `--wt-color-bg`. They do not compare a purple season's line with `SPECIAL_DAY_LINE`; dashed marks distinguish
-special days from solid season lines.
+`--wt-color-surface-raised` and `--wt-color-bg`. On Opening hours Month, the special day’s name also appears in purple.
 
 A prep station's colour (`STATION_COLOURS`, `packages/shared/src/station-colours.ts`) paints its
 Routes cells and its key swatch with `--wt-color-station-<colour>` and its period-line dots with
@@ -3388,7 +3386,7 @@ English/Spanish text and an Opening hours guide link. Fixed paint hints and the 
 paragraph are absent; the paint row's pencils keep a minimum `--wt-tap-min` width.
 
 The special-day painter (`special-day-painter.ts`) edits one special day in the same frame. A band
-in dashed special-day purple runs along the top of its bar from the moment it opens, a viewer's too.
+in solid special-day purple runs along the top of its bar from the moment it opens, a viewer's too.
 The bar holds ✕; the heading "<name>: special day, <dates>", or "<name>: special day" while the day
 has no dates, "Add special day" before a new day has a name and "Edit special day" for a stored day
 whose draft has no name, following the draft's name and dates as they are edited; the
@@ -3463,7 +3461,7 @@ The staffing painters (`staffing-season-painter.ts` and `staffing-special-day-pa
 station needs, in the same frame, on a staffing grid (`staffing-grid.ts`) built from the parts
 venue-service exports from `@waitron/venue-service/painter`. Each carries its Opening hours twin's
 band: the season painter's in its season's colour once its read names the season, the special-day
-painter's dashed in the special-day purple from the moment it opens. The season painter's bar holds ✕, the
+painter's solid in the special-day purple from the moment it opens. The season painter's bar holds ✕, the
 heading "<season>: standard week", ‹ the season chip ›, a department-or-prep-station picker, and
 Cancel and Save, with the line "Every week from <first day> to <last day> needs this staffing,
 except on special days." under it, over a column per weekday. The special-day painter's bar holds
@@ -5898,7 +5896,7 @@ covering a month; each day lists the areas with a bar whose width is the area's 
 month's largest number, and the number. ‹ › step months, its title keeps one width as the Month's
 does, its year is plain text, and a Show picker offers All areas or one area
 (kept in the address as `area`), and a day closed all day reads Closed. Each day's top border takes
-its season's line; on a special day's dates a dashed purple run (`SPECIAL_DAY_LINE`) covers it, bridging
+its season's line; on a special day's dates a solid purple run (`SPECIAL_DAY_LINE`) covers it, bridging
 the table's gap (`--staffing-month-gap`, halved below 560 px) to the next date of the same special
 day in the same week row, with rounded ends at the run's first and last date and at a week's end.
 Two special days on neighbouring dates are two runs. It has no row of season
@@ -6001,7 +5999,9 @@ Opening hours' Year.
 
 - **Year.** Clicking a date picks it and opens the day box (below); pointing at a special day or
   public holiday names it. Days are picked as Picking days (below) says, and a picked day is filled
-  with `--wt-color-primary`, its number in `--wt-color-on-primary`; today stays underlined.
+  with `--wt-color-primary`, its number in `--wt-color-on-primary`. Today has an inset teal outline,
+  and **Today** scrolls to the current month's card in the venue's civil year. Each card has six
+  week rows and a band listing its holidays and special days in date order.
   ‹ › step years, a month's name, drawn as a link ending in ›, opens that
   month (below), and when the year cannot be read the Year lists the twelve month names, each
   opening its month. "Seasons" after the season chips opens the Seasons page, where seasons are
@@ -6020,11 +6020,10 @@ Opening hours' Year.
   shows one name, the special day's where the date has one and otherwise the holiday's, whole,
   moving a word that does not fit onto the next line and breaking only a word wider than the box
   inside itself),
-  and a bar of hours per active department, or, with one department picked,
-  a bar for it and one per zone. Department and zone spans merge touching periods and use
-  `--wt-color-primary`, with time-only titles and spoken descriptions. A zone's bar shows its
-  department's hours less its closures (`zoneOwnHours`, `zone-own-hours.ts`); a closure leaves
-  the bare track visible. Station spans keep their period colours and labels. A row with no hours that day is an empty bar in `--wt-color-track`, as in the Week, the same height as a bar with
+  and a bar of hours per active department, or just the chosen department's bar. A bar shows
+  each period in its own colour with a time-only title. The accessible name joins touching
+  periods into one opening span. Closed stretches leave the bare track visible. Open the day
+  box or Week for zone hours. Station spans keep their period colours and labels. A row with no hours that day is an empty bar in `--wt-color-track`, as in the Week, the same height as a bar with
   hours, and, unless the whole date is closed, is read out as "<name> closed". A date closed all day adds
   Closed to its first name, or reads Closed with none, and draws its names in the closed date's
   colour. Above the dates, ‹, the month's name and year, › and the Show picker share one
@@ -6053,7 +6052,7 @@ Opening hours' Year.
   A failed station-list read leaves department choices available. The explanation remains beneath
   Show while stations are offered; both management pages remain available in the sidebar.
   Station dates open the day box but cannot select a run for an hours edit.
-  Special dates carry dashed purple runs in place of their season line, with opaque surface-colour
+  Special dates carry solid purple runs in place of their season line, with opaque surface-colour
   gaps, joining only adjacent dates of the same special-day id within one week.
 - **Week.** `/view/week[/department/<id>|/station/<id>][/week/<yyyy-mm-dd>]` (`opening-hours-week.ts`) draws,
   when the Week itself is 560 px wide or more, the Monday-to-Sunday week holding the `week` date,

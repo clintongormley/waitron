@@ -17,3 +17,28 @@ export const CALENDAR_COLOURS = [
   "grey",
 ] as const;
 export type CalendarColour = (typeof CALENDAR_COLOURS)[number];
+
+const AUTOMATIC_COLOUR_ORDER: readonly CalendarColour[] = [
+  "blue",
+  "green",
+  "purple",
+  "amber",
+  "teal",
+  "pink",
+  "sky",
+  "brown",
+  "indigo",
+  "lime",
+  "magenta",
+  "cyan",
+  "orange",
+  "yellow",
+  "red",
+  "grey",
+];
+
+export function firstUnusedCalendarColour(users: readonly { colour: string }[]): CalendarColour {
+  return (
+    AUTOMATIC_COLOUR_ORDER.find((colour) => !users.some((user) => user.colour === colour)) ?? "blue"
+  );
+}

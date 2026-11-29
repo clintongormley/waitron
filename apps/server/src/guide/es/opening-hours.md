@@ -4,7 +4,9 @@
 
 Abre **Calendario** en **Configuración del local**.
 
-Abre una fecha para ver cuándo abre cada departamento y zona. Mes y la ventana del día unen los periodos contiguos: **09:00–00:00** indica una apertura continua. Las horas en gris siguen el horario del departamento.
+Elige **Hoy** en Año para volver al mes actual. Consulta los festivos y los días especiales debajo de las fechas de cada mes.
+
+Mes muestra los periodos de cada departamento con su propio color. Abre una fecha para ver los horarios del departamento y sus zonas. Las horas en gris siguen el horario del departamento.
 
 Para consultar el detalle por periodo, elige **Abrir esta semana** en la ventana del día. En Semana, pulsa el encabezado de un día o cualquiera de sus barras para abrir su horario. Un hueco en las barras de una zona indica que está cerrada durante ese tramo.
 

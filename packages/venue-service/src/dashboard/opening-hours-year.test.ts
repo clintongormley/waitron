@@ -316,6 +316,45 @@ describe("Opening hours year", () => {
     );
   });
 
+  it("lines up six week rows and names each special day and holiday in date order", async () => {
+    const el = await mount();
+    el.style.width = "720px";
+    applyTokens(el);
+    const month = (key: string) => root(el).querySelector(`[data-month="2027-${key}"]`)!;
+    expect(
+      [...root(el).querySelectorAll(".month")].map(
+        (card) => card.querySelectorAll("tbody tr").length,
+      ),
+    ).toEqual(Array<number>(12).fill(6));
+    expect(text(month("12").querySelector("[data-test=month-marks]"))).toBe(
+      "8 Dec Immaculate Conception 8 Dec Christmas market",
+    );
+    expect(text(month("02").querySelector("[data-test=month-marks]"))).toBe(
+      "No holidays or special days",
+    );
+    const weekdayTop = (key: string) =>
+      month(key).querySelector("thead")!.getBoundingClientRect().top;
+    expect(weekdayTop("03")).toBe(weekdayTop("02"));
+    expect(text(month("03").querySelector("[data-test=current-month]"))).toBe("This month");
+    expect(dayButton(el, "2027-03-10").getAttribute("aria-label")).toContain("Today");
+  });
+
+  it("draws the holiday flag with the holiday number, and retains the solid special-day border", async () => {
+    const model = yearModel();
+    const el = await mount({
+      ...model,
+      days: model.days.map((day) => (day.date === "2027-12-08" ? { ...day, closed: true } : day)),
+    });
+    applyTokens(el);
+    const marked = dayButton(el, "2027-12-08");
+    const flag = getComputedStyle(marked, "::after");
+    expect(flag.width).toBe("14px");
+    expect(flag.backgroundColor).toBe(getComputedStyle(marked).color);
+    expect(flag.clipPath).toContain("polygon");
+    expect(getComputedStyle(marked).borderTopStyle).toBe("solid");
+    expect(getComputedStyle(marked).borderTopColor).not.toBe(getComputedStyle(marked).color);
+  });
+
   it("asks for the year either side", async () => {
     const el = await mount();
     const years: number[] = [];

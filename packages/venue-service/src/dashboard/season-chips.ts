@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import { format, formatMonthDay } from "./hours-view.js";
@@ -51,6 +51,10 @@ export class SeasonChips extends LitElement {
         outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
         outline-offset: var(--wt-focus-offset);
       }
+      .chip[aria-current="true"] {
+        outline: var(--wt-field-line-width-active) solid var(--season-tint-line);
+        outline-offset: var(--wt-field-line-width-active);
+      }
       .chip[data-tint] {
         background: var(--season-tint);
         color: var(--season-on-tint);
@@ -61,6 +65,7 @@ export class SeasonChips extends LitElement {
   /** Each season with its last day as the server reads it, so 29 February in a leap year. */
   @property({ attribute: false }) seasons: readonly SeasonChip[] = [];
   @property({ type: Boolean }) readOnly = false;
+  @property() currentSeason = "";
   /** Draws the chips as a key to the tints alone, with no week to ask for. */
   @property({ type: Boolean }) keyOnly = false;
 
@@ -99,7 +104,13 @@ export class SeasonChips extends LitElement {
         >
           ${label}
         </button>`;
-        return html`<span class="chip" data-season=${season.id} data-tint=${tint}>${week}</span>`;
+        return html`<span
+          class="chip"
+          data-season=${season.id}
+          data-tint=${tint}
+          aria-current=${season.id === this.currentSeason ? "true" : nothing}
+          >${week}</span
+        >`;
       })}
       <slot></slot>
     </div>`;

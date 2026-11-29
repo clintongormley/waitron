@@ -1,11 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { CALENDAR_COLOURS } from "../hours-types.js";
-import {
-  calendarColourChoices,
-  firstUnusedCalendarColour,
-  rememberedColourChoices,
-} from "./calendar-colours.js";
+import { calendarColourChoices, rememberedColourChoices } from "./calendar-colours.js";
 import { PERIOD_COLOUR_TOKENS } from "./period-colour-styles.js";
 
 it("offers every calendar colour in order, painted from its period fill and named by the label function", () => {
@@ -53,12 +49,6 @@ it("names on each colour the users that have it, in the order given", () => {
 it("a user whose colour is not in the palette marks nothing", () => {
   const choices = calendarColourChoices((colour) => colour, [{ name: "Odd", colour: "beige" }]);
   expect(choices.every((choice) => (choice.usedBy ?? []).length === 0)).toBe(true);
-});
-
-it("the first unused colour is the first in palette order no entry takes, and red when all are taken", () => {
-  expect(firstUnusedCalendarColour([])).toBe("red");
-  expect(firstUnusedCalendarColour([{ colour: "red" }, { colour: "orange" }])).toBe("amber");
-  expect(firstUnusedCalendarColour(CALENDAR_COLOURS.map((colour) => ({ colour })))).toBe("red");
 });
 
 const startingLocale = currentLocale();

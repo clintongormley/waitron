@@ -569,7 +569,7 @@ describe("service-period writers", () => {
         .select({ name: menuPeriods.name, colour: menuPeriods.colour, menuId: menuPeriods.menuId })
         .from(menuPeriods)
         .where(eq(menuPeriods.id, period.id)),
-    ).toEqual([{ name: "Lunch", colour: "red", menuId: v.menus["Deli takeaway"] }]);
+    ).toEqual([{ name: "Lunch", colour: "blue", menuId: v.menus["Deli takeaway"] }]);
     const staff = async () =>
       (
         await db
@@ -639,42 +639,20 @@ describe("service-period writers", () => {
     );
   });
 
-  it("chooses the first unused department colour, repeating red after all of them", async () => {
+  it("suggests the first unused colour in the period's own department", async () => {
     const v = await venue({ timetable: false });
-    const colours = [];
-    for (let index = 0; index < 17; index++) {
-      const { id } = await scoped((tx) =>
-        saveMenuPeriod(tx, v.restaurant, {
-          name: `Period ${index}`,
-          menuId: v.menus.Drinks,
-          staffMenuIds: [],
-        }),
-      );
-      const [row] = await db
-        .select({ colour: menuPeriods.colour })
-        .from(menuPeriods)
-        .where(eq(menuPeriods.id, id));
-      colours.push(row!.colour);
-    }
-    expect(colours).toEqual([
-      "red",
-      "orange",
-      "amber",
-      "yellow",
-      "lime",
-      "green",
-      "teal",
-      "cyan",
-      "sky",
-      "blue",
-      "indigo",
-      "purple",
-      "magenta",
-      "pink",
-      "brown",
-      "grey",
-      "red",
-    ]);
+    const input = { menuId: v.menus.Drinks, staffMenuIds: [] };
+    await scoped((tx) =>
+      saveMenuPeriod(tx, v.restaurant, { ...input, name: "Bar", colour: "blue" }),
+    );
+    const { id } = await scoped((tx) =>
+      saveMenuPeriod(tx, v.restaurant, { ...input, name: "Lunch" }),
+    );
+    const [row] = await db
+      .select({ colour: menuPeriods.colour })
+      .from(menuPeriods)
+      .where(eq(menuPeriods.id, id));
+    expect(row?.colour).toBe("green");
   });
 
   it.each(["customer", "staff"] as const)(
@@ -2013,7 +1991,7 @@ describe("the editor's model", () => {
           id: periods.brunch,
           name: "Festive brunch",
           menuId: menuRows["Christmas brunch"],
-          colour: "lime",
+          colour: "teal",
           staffMenuIds: [],
           floorPlanSetId: null,
         },
@@ -2021,7 +1999,7 @@ describe("the editor's model", () => {
           id: periods.lateNight,
           name: "Late night",
           menuId: menuRows.Nightcaps,
-          colour: "yellow",
+          colour: "amber",
           staffMenuIds: [],
           floorPlanSetId: null,
         },
@@ -2029,7 +2007,7 @@ describe("the editor's model", () => {
           id: periods.mornings,
           name: "Mornings",
           menuId: menuRows.Breakfast,
-          colour: "red",
+          colour: "blue",
           staffMenuIds: [],
           floorPlanSetId: null,
         },
@@ -2037,7 +2015,7 @@ describe("the editor's model", () => {
           id: periods.noon,
           name: "Noon",
           menuId: menuRows.Lunch,
-          colour: "orange",
+          colour: "green",
           staffMenuIds: [],
           floorPlanSetId: null,
         },
@@ -2045,7 +2023,7 @@ describe("the editor's model", () => {
           id: periods.supper,
           name: "Supper",
           menuId: menuRows.Dinner,
-          colour: "amber",
+          colour: "purple",
           staffMenuIds: [],
           floorPlanSetId: null,
         },
