@@ -6,7 +6,7 @@ import type { ExtraSelection, OptionSelection } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
-import { operatorCustomItemConfirmation } from "./custom-item.js";
+import { type CustomOrderLine, operatorCustomItemConfirmation } from "./custom-item.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
@@ -145,13 +145,16 @@ export function mountTillWorkingOrderRoutes(
       const id = requireUuidId(c.req.param("id"), "working_order.not_open");
       await gateZones(deps, session, [{ orderId: id }]);
       const body = await readJsonBody<{
-        lines: ({
-          menuItemId: string;
-          quantity: string;
-          extras?: ExtraSelection[];
-          options?: OptionSelection[];
-        } & LineExtras &
-          SetMenuWireFields)[];
+        lines: (
+          | ({
+              menuItemId: string;
+              quantity: string;
+              extras?: ExtraSelection[];
+              options?: OptionSelection[];
+            } & LineExtras &
+              SetMenuWireFields)
+          | CustomOrderLine
+        )[];
         label?: string;
         revision?: unknown;
         expectedEdit: BillEditExpected | null;

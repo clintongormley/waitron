@@ -23,7 +23,7 @@ import {
 } from "@waitron/shared";
 import { eq, inArray, or, sql, and } from "drizzle-orm";
 import { readBillExcess, assertLinesKeptExcess } from "./bill-payment-rows.js";
-import { recordCustomLinesAdded } from "./custom-item.js";
+import { isCustomLine, recordCustomLinesAdded } from "./custom-item.js";
 import { endRepricedDishDiscounts } from "./dish-discount-ending.js";
 import { copyAllergyWorkingTicks, refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
 import { initiatedAt, requestedItem } from "./kitchen-phase.js";
@@ -220,7 +220,7 @@ export async function applyLineEdits(
     routing,
     lateSend,
     zoneConfirmation,
-    plan.customItemConfirmation === undefined
+    plan.customItemConfirmation === undefined || !plan.fresh.some(isCustomLine)
       ? undefined
       : {
           // The order's own way, never its department's now (plan Decision 2).

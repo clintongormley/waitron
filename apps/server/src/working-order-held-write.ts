@@ -141,9 +141,9 @@ export async function saveHeldOrderIn(
   const swapped = new Set<string>();
   for (const line of req.lines) {
     if (isCustomLine(line)) {
-      // A new custom item is the Counter's alone (plan Decision 7), and this shape is always a new
-      // one: naming a stored line beside it would re-price that line from the request.
-      if (partyId !== null || Object.hasOwn(line, "workingOrderLineId")) throw invalid("lines");
+      // This shape is always a new line: naming a stored line beside it would re-price that line
+      // from the request.
+      if (Object.hasOwn(line, "workingOrderLineId")) throw invalid("lines");
       fresh.push(line);
       continue;
     }

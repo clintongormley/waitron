@@ -118,7 +118,7 @@ type CustomWire = {
 
 const custom = (overrides: Partial<CustomWire["custom"]> = {}, line: Partial<CustomWire> = {}) => ({
   custom: {
-    name: "Bottle of Albariño",
+    name: "Bottle of Albarino",
     unitPriceGross: "24.50",
     takeawayRateBp: null,
     ...overrides,
@@ -169,7 +169,7 @@ describe("a custom item parked on the Counter", () => {
     const v = await counterVenue();
     const { id, answer } = await park(v, [
       custom(
-        { name: "  Bottle   of  Albariño " },
+        { name: "  Bottle   of  Albarino " },
         { quantity: "2", makeAt: v.stationId, note: "Chill it" },
       ),
     ]);
@@ -179,8 +179,8 @@ describe("a custom item parked on the Counter", () => {
     const unchosen = await customProduct(v, "unchosen");
     expect(unchosen).toEqual(expect.any(String));
     expect(line).toMatchObject({
-      name: "Bottle of Albariño",
-      descriptions: { "es-ES": "Bottle of Albariño" },
+      name: "Bottle of Albarino",
+      descriptions: { "es-ES": "Bottle of Albarino" },
       unitPriceGross: 2450,
       lineTotal: 2450,
       quantity: 1000,
@@ -211,7 +211,7 @@ describe("a custom item parked on the Counter", () => {
       personId: v.venue.operatorId,
       data: { lineId: line!.id, unitPriceGross: "24.50", authorizedBy: null },
     });
-    expect(JSON.stringify(logged[0]!.data)).not.toContain("Albariño");
+    expect(JSON.stringify(logged[0]!.data)).not.toContain("Albarino");
 
     const before = new Set((await v.venue.db.select().from(printJobs)).map((job) => job.id));
     const paid = await cashPayment(v.venue, v.venue.cookie, id, "49.00");
@@ -231,8 +231,8 @@ describe("a custom item parked on the Counter", () => {
       .flatMap((job) => printedLines(job.payload));
     // A stored unit word prints on the ticket ("1 ud x …"); the receipt prints none whether or not
     // the line stores one, so only the ticket can show it is absent.
-    expect(ticket, ticket.join("\n")).toContain("2 x Bottle of Albariño");
-    expect(receipt, receipt.join("\n")).toContain("2  Bottle of Albariño                49,00");
+    expect(ticket, ticket.join("\n")).toContain("2 x Bottle of Albarino");
+    expect(receipt, receipt.join("\n")).toContain("2  Bottle of Albarino                49,00");
   });
 
   it("three of one custom item are three portions of one cohort", async () => {
@@ -300,7 +300,7 @@ describe("a custom item parked on the Counter", () => {
     });
     expect(own).toMatchObject({
       lineNo: 2,
-      name: "Bottle of Albariño",
+      name: "Bottle of Albarino",
       unitPriceGross: 500,
       menuItemId: null,
       menuId: null,
@@ -322,7 +322,7 @@ describe("a custom item parked on the Counter", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const rows = await linesOf(v, id);
     expect(rows.map((row) => [row.lineNo, row.name])).toEqual([
-      [1, "Bottle of Albariño"],
+      [1, "Bottle of Albarino"],
       [2, "Tarta"],
       [3, "Croquettes"],
       [4, "Second"],
@@ -347,7 +347,7 @@ describe("a custom item parked on the Counter", () => {
       ),
     );
     expect(priced.gross.lines.map((line) => [line.lineNo, line.name, line.parentLineNo])).toEqual([
-      [1, "Bottle of Albariño", null],
+      [1, "Bottle of Albarino", null],
       [2, "Tarta", null],
       [3, "Croquettes", 2],
       [4, "Second", null],
@@ -457,7 +457,7 @@ describe("a custom item parked on the Counter", () => {
   it("a table round refuses", async () => {
     const v = await counterVenue();
     const { id: tableId } = await inTx(v.venue, (tx) =>
-      createTable(tx, { label: `Mesa ${randomUUID().slice(0, 8)}`, zoneId: v.venue.zoneId }),
+      createTable(tx, { label: `Table ${randomUUID().slice(0, 8)}`, zoneId: v.venue.zoneId }),
     );
     const seated = await send(
       v.venue.app,
@@ -603,11 +603,13 @@ function filedLines(v: CounterVenue, workingOrderId: string) {
   );
 }
 
-function filedBands(v: CounterVenue, workingOrderId: string): string[] {
+function filedBands(v: CounterVenue, workingOrderId: string) {
   const [sale] = v.venue.db.all<{ vat_breakdown: string }>(
     sql`select vat_breakdown from sales where working_order_id = ${workingOrderId}`,
   );
-  return (JSON.parse(sale!.vat_breakdown) as { rate: string }[]).map((band) => band.rate).sort();
+  return (JSON.parse(sale!.vat_breakdown) as { rate: string; base: string; tax: string }[])
+    .map(({ rate, base, tax }) => ({ rate, base, tax }))
+    .sort((a, b) => a.rate.localeCompare(b.rate));
 }
 
 async function defaultStation(v: CounterVenue): Promise<string> {
@@ -667,6 +669,27 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
     });
   });
 
+  it("saving onto a parked takeaway order asks the custom line's rate", async () => {
+    const v = await counterVenue();
+    const { id, answer } = await park(v, [{ menuItemId: v.tarta, quantity: "1" }], "takeaway");
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [tarta] = await linesOf(v, id);
+    const keep = { workingOrderLineId: tarta!.id, menuItemId: v.tarta, quantity: "1" };
+
+    const unasked = await save(v, id, [keep, custom()], "takeaway");
+    expect(unasked.status, JSON.stringify(unasked.json)).toBe(400);
+    expect(unasked.json).toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "takeawayRateBp" },
+    });
+    expect(await linesOf(v, id)).toHaveLength(1);
+
+    const rated = await save(v, id, [keep, custom({ takeawayRateBp: 2100 })], "takeaway");
+    expect(rated.status, JSON.stringify(rated.json)).toBe(200);
+    const [, added] = await linesOf(v, id);
+    expect(added).toMatchObject({ name: bottle, productId: await customProduct(v, "2100") });
+  });
+
   it("saving one onto an order without the permission refuses", async () => {
     const v = await counterVenue("staff");
     const { id, answer } = await park(v, [{ menuItemId: v.tarta, quantity: "1" }]);
@@ -684,7 +707,7 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
     expect(await linesOf(v, id)).toHaveLength(1);
   });
 
-  it("saving one onto a party's bill refuses", async () => {
+  it("a custom line saved onto a table's bill is refused", async () => {
     const v = await counterVenue();
     const { id: tableId } = await inTx(v.venue, (tx) =>
       createTable(tx, { label: `Table ${randomUUID().slice(0, 8)}`, zoneId: v.venue.zoneId }),
@@ -719,16 +742,23 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
     });
 
     const eaten = randomUUID();
-    const here = await payWalkUp(v, eaten, [custom()], "eat_in", "24.50");
+    const here = await payWalkUp(
+      v,
+      eaten,
+      [custom(), { menuItemId: v.tarta, quantity: "1" }],
+      "eat_in",
+      "100.00",
+    );
     expect(here.status, JSON.stringify(here.json)).toBe(200);
-    expect(filedLines(v, eaten)).toEqual([
-      {
-        name: bottle,
-        line_gross: 2450,
-        product_id: await customProduct(v, "unchosen"),
-        vat_rate: 1000,
-      },
-    ]);
+    const [hereBottle, hereTarta] = filedLines(v, eaten);
+    expect(hereBottle).toEqual({
+      name: bottle,
+      line_gross: 2450,
+      product_id: await customProduct(v, "unchosen"),
+      vat_rate: 1000,
+    });
+    expect(hereTarta).toMatchObject({ name: "Tarta", line_gross: 1800, vat_rate: 1000 });
+    expect(filedBands(v, eaten)).toEqual([{ rate: "10.00", base: "38.63", tax: "3.87" }]);
     expect(await activities(v)).toHaveLength(1);
 
     const away = randomUUID();
@@ -747,8 +777,11 @@ describe("a custom item saved onto an order or rung up at the Counter's payment"
       product_id: await customProduct(v, "2100"),
       vat_rate: 2100,
     });
-    expect(filedTarta).toMatchObject({ name: "Tarta", vat_rate: 1000 });
-    expect(filedBands(v, away)).toEqual(["10.00", "21.00"]);
+    expect(filedTarta).toMatchObject({ name: "Tarta", line_gross: 1800, vat_rate: 1000 });
+    expect(filedBands(v, away)).toEqual([
+      { rate: "10.00", base: "16.36", tax: "1.64" },
+      { rate: "21.00", base: "20.25", tax: "4.25" },
+    ]);
   });
 
   it("the Counter's pay onto a parked order files one added there", async () => {

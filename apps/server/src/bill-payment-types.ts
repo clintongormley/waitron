@@ -7,6 +7,7 @@ import type { BillEditExpected } from "./order-drafts.js";
 import type { OutsideCardDetails } from "./outside-card.js";
 import type { TillSaleResult } from "./till-sale.js";
 import type { TillSaleDeps } from "./working-order-context.js";
+import type { CustomOrderLine } from "./custom-item.js";
 import type { HeldOrderMenuLine } from "./working-order-edit-state.js";
 
 export type BillPaymentDeps = TillSaleDeps & {
@@ -34,7 +35,7 @@ export interface BillPaymentAsk {
 }
 
 export interface CounterPaymentBasket {
-  lines: HeldOrderMenuLine[];
+  lines: (HeldOrderMenuLine | CustomOrderLine)[];
   revision?: number;
   label?: string;
   zoneId?: string;
