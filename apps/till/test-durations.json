@@ -415,6 +415,7 @@
   "src/widgets/guide-sheet.test.ts": 3.2,
   "src/widgets/held-orders.a11y.test.ts": 1.1,
   "src/widgets/held-orders.test.ts": 2,
+  "src/widgets/invoice-details-fields.test.ts": 0.8,
   "src/widgets/invoice-email-dialog.a11y.test.ts": 1,
   "src/widgets/invoice-email-dialog.test.ts": 0.9,
   "src/widgets/invoice-email-dialog.unsaved.test.ts": 1,

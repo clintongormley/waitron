@@ -1,116 +1,43 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { live } from "lit/directives/live.js";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  baseStyles,
-  focusFirstInvalid,
-  submitOnEnter,
-  draftScopeFor,
-  saveActionState,
-} from "@waitron/ui";
-import type {
-  AddressChosenDetail,
-  AddressLookupProvider,
-  WtAddressLookup,
-  WtDialog,
-  DraftScope,
-  LeaveCoordinator,
-  LeaveReason,
-} from "@waitron/ui";
-import type { AdministrativeArea } from "@waitron/country";
-import {
-  areaOfChosenAddress,
-  cloudAddressProvider,
-  countryNameFor,
-  documentCountryNameFor,
-  getCountryPack,
-  RECIPIENT_COUNTRY_CODES,
-  RECIPIENT_IDENTIFIER_POLICY,
-  recipientIdentifierResult,
-  recipientAddressErrors,
-  composeRecipientAddress,
-  recipientAddressFields,
-  type CloudAddressOperation,
-  type CloudAddressReply,
-  type RecipientAddressDraft,
-  type RecipientIdentifier,
-  type RecipientIdentifierType,
-} from "@waitron/country-packs";
-import { isValidEmail } from "@waitron/shared";
+import { baseStyles, saveActionState } from "@waitron/ui";
+import type { AddressLookupProvider, WtDialog } from "@waitron/ui";
+import type { CloudAddressOperation, CloudAddressReply } from "@waitron/country-packs";
 import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-address-lookup.js";
+import "./invoice-details-fields.js";
+import {
+  invoiceDetailsFieldsStyles,
+  refusesAField,
+  type InvoiceRecipient,
+  type InvoiceSend,
+  type RememberedAddress,
+  type TillInvoiceDetailsFields,
+} from "./invoice-details-fields.js";
 import { trackDialog } from "./track-dialog.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
+
+export type { RememberedAddress } from "./invoice-details-fields.js";
 
 export interface InvoiceRecipientDetail {
   invoiceType: "F1";
-  recipient: RecipientIdentifier & { legalName: string; address: string; countryCode: string };
+  recipient: InvoiceRecipient;
   /** Absent when there is neither a choice to offer nor a saved one to send back. */
   delivery?: InvoiceDeliveryChoice;
-}
-
-/** Address fields as typed, with the address line they sent. */
-export interface RememberedAddress {
-  address: string;
-  fields: Omit<RecipientAddressDraft, "countryCode">;
 }
 
 /** `saved` sends {@link TillInvoiceRecipientDialog.savedDelivery} back as it is. */
 type DeliveryMedium = "receipt" | "a4" | "email" | "saved";
 
-interface RecipientDraft {
-  countryCode: string;
-  identifierType: RecipientIdentifierType;
-  identifierCountryCode: string;
-  taxId: string;
-  legalName: string;
-  streetAddress: string;
-  postalCode: string;
-  locality: string;
-  province: string;
-  medium: DeliveryMedium;
-  email: string;
-}
-
-/** The fields a chosen address fills. */
-const SEARCH_FILLS: ReadonlySet<string> = new Set([
-  "streetAddress",
-  "postalCode",
-  "locality",
-  "province",
-]);
-
-/** The server splits a Spanish address on commas (`completeSpanishPostalAddress`), so a name such
- * as "Balears, Illes" is written by its first comma-free name. */
-function provinceName(area: AdministrativeArea): string {
-  return [area.name, ...(area.aliases ?? [])].find((name) => !name.includes(",")) ?? area.name;
-}
-
 @customElement("till-invoice-recipient-dialog")
 export class TillInvoiceRecipientDialog extends LitElement {
   static override styles = [
     baseStyles,
+    invoiceDetailsFieldsStyles,
     css`
       wt-dialog {
         --wt-field-max-width: var(--wt-form-max-width);
-      }
-
-      .fields {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-4);
-        width: var(--wt-form-max-width);
-        max-width: 100%;
-      }
-
-      .note {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
     `,
   ];
@@ -140,51 +67,18 @@ export class TillInvoiceRecipientDialog extends LitElement {
     operation: CloudAddressOperation,
     signal: AbortSignal,
   ) => Promise<CloudAddressReply>;
-  @state() private cloudProvider?: AddressLookupProvider;
-  @state() private addressAttribution?: { text: string };
-  #availabilityRequest?: AbortController;
-  #addressRequest?: AbortController;
   /** Offers a simplified invoice instead, for a bill already saved as a full one. */
   @property({ attribute: false }) offerSimplified = false;
-  @state() private attempted = false;
-  @state() private countryCode = "ES";
-  @state() private identifierType: RecipientIdentifierType = "tax-number";
-  @state() private identifierCountryCode = "";
-  @state() private taxId = "";
-  @state() private legalName = "";
-  @state() private streetAddress = "";
-  @state() private postalCode = "";
-  @state() private locality = "";
-  @state() private province = "";
-  @state() private medium: DeliveryMedium = "receipt";
-  @state() private email = "";
-  /** The chosen country a found address was not in, until another choice or country. */
-  @state() private foreignAddressCountry?: string;
-  #choiceShown = false;
-
   @state() private active = true;
-  #scope?: DraftScope<RecipientDraft>;
-  #leave?: LeaveCoordinator;
-  #baseline?: RecipientDraft;
-  #submitted?: RecipientDraft;
+  #choiceShown = false;
+  /** The fields have taken their opening choice; later ones are what a withdrawn choice falls to. */
+  #fieldsOpened = false;
+  #printers: { value: string; label: string }[] = [];
   #opening = {};
-  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
-    (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
+  readonly #saveButton = () => this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]");
 
-  #value(): RecipientDraft {
-    return {
-      countryCode: this.countryCode,
-      identifierType: this.identifierType,
-      identifierCountryCode: this.identifierCountryCode,
-      taxId: this.taxId,
-      legalName: this.legalName,
-      streetAddress: this.streetAddress,
-      postalCode: this.postalCode,
-      locality: this.locality,
-      province: this.province,
-      medium: this.medium,
-      email: this.email,
-    };
+  #fields(): TillInvoiceDetailsFields | null {
+    return this.renderRoot.querySelector("till-invoice-details-fields");
   }
 
   #printer() {
@@ -222,270 +116,107 @@ export class TillInvoiceRecipientDialog extends LitElement {
     return medium;
   }
 
-  #offered(): { value: DeliveryMedium; label: string }[] {
-    const printer = this.#printer();
-    const kept = this.#savedUnoffered();
+  #sendOffered(): boolean {
     const savedOther = this.savedDelivery !== undefined && this.savedDelivery.medium !== "receipt";
-    if (printer === null && !this.#emailAvailable() && !savedOther && !this.#choiceShown) return [];
-    const offered: { value: DeliveryMedium; label: string }[] = [
-      { value: "receipt", label: t("invoice.delivery_receipt") },
-    ];
-    if (printer !== null)
-      offered.push({
-        value: "a4",
-        label: t("invoice.delivery_a4_on").replace("{printer}", () => printer.name),
-      });
-    if (this.#emailAvailable())
-      offered.push({ value: "email", label: t("invoice.delivery_email") });
-    if (kept !== undefined)
-      offered.push({
-        value: "saved",
-        label: t(
-          kept.medium === "a4" ? "invoice.delivery_saved_a4" : "invoice.delivery_saved_email",
-        ),
-      });
-    return offered;
+    return this.#printer() !== null || this.#emailAvailable() || savedOther || this.#choiceShown;
   }
 
-  #delivery(): InvoiceDeliveryChoice | undefined {
+  #printerOptions(): { value: string; label: string }[] {
     const printer = this.#printer();
-    if (this.#offered().length === 0) return this.savedDelivery;
-    if (this.medium === "saved") return this.#savedUnoffered();
-    if (this.medium === "a4" && printer !== null)
-      return { medium: "a4", pagePrinterId: printer.id };
-    if (this.medium === "email") return { medium: "email", recipient: this.email };
-    return { medium: "receipt" };
+    const label =
+      printer === null
+        ? undefined
+        : t("invoice.delivery_a4_on").replace("{printer}", () => printer.name);
+    // A new list tells the fields the offer changed, so the same offer keeps its list.
+    if (label !== this.#printers[0]?.label)
+      this.#printers = label === undefined ? [] : [{ value: "a4", label }];
+    return this.#printers;
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.requestUpdate();
+  #unconfirmedLabel(): string {
+    const kept = this.#savedUnoffered();
+    if (kept === undefined) return "";
+    return t(kept.medium === "a4" ? "invoice.delivery_saved_a4" : "invoice.delivery_saved_email");
+  }
+
+  #send(medium: DeliveryMedium): InvoiceSend | undefined {
+    if (medium === "a4") return { by: "print", printer: "a4" };
+    if (medium === "email") return { by: "email", address: this.#savedEmail() };
+    if (medium === "saved") return { by: "saved" };
+    return undefined;
+  }
+
+  #savedEmail(): string {
+    return this.savedDelivery?.medium === "email" ? this.savedDelivery.recipient : "";
+  }
+
+  #openingSend(): InvoiceSend | undefined {
+    if (this.#fieldsOpened) return this.#send(this.#openingMedium());
+    return this.#send(
+      !this.staged && this.savedDelivery === undefined && this.#printer() !== null
+        ? "a4"
+        : this.#openingMedium(),
+    );
+  }
+
+  #delivery(send: InvoiceSend | undefined): InvoiceDeliveryChoice | undefined {
+    const printer = this.#printer();
+    if (!this.#sendOffered()) return this.savedDelivery;
+    if (send?.by === "saved") return this.#savedUnoffered();
+    if (send?.by === "print" && printer !== null)
+      return { medium: "a4", pagePrinterId: printer.id };
+    if (send?.by === "email") return { medium: "email", recipient: send.address };
+    return { medium: "receipt" };
   }
 
   writeCompletion(): () => boolean {
     const opening = this.#opening;
-    const submitted = this.#submitted;
-    const scope = this.#scope;
-    const addressAttribution = this.addressAttribution;
+    const fields = this.#fields();
+    const commit = fields?.commit();
     return () => {
       if (!this.isConnected || !this.active || this.#opening !== opening) return false;
-      if (this.addressAttribution === addressAttribution) this.addressAttribution = undefined;
-      if (submitted) {
-        this.#baseline = { ...submitted };
-        scope?.commit(submitted);
-        if (scope?.isDirty()) return false;
+      if (commit && !commit()) {
+        this.requestUpdate();
+        return false;
       }
       this.active = false;
-      this.#stopAddressLookup();
-      this.addressAttribution = undefined;
-      scope?.dispose();
-      this.#scope = undefined;
+      fields?.close();
       this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.closeAfter("saved");
       return true;
     };
   }
 
-  override willUpdate(changed: PropertyValues): void {
-    if (
-      changed.has("deliveryOptions") &&
-      this.#baseline !== undefined &&
-      !this.#offered().some((option) => option.value === this.medium)
-    ) {
-      this.medium = this.#openingMedium();
-      this.#scope?.changed();
-    }
-    if (!this.isConnected || !this.active) return;
-    if (this.#scope) {
-      if (
-        changed.has("countryCode") ||
-        changed.has("lookupAddress") ||
-        changed.has("addressProvider")
-      )
-        this.#readAddressProvider();
-      return;
-    }
-    if (this.#baseline === undefined) {
-      this.medium =
-        !this.staged && this.savedDelivery === undefined && this.#printer() !== null
-          ? "a4"
-          : this.#openingMedium();
-      if (this.savedDelivery?.medium === "email") this.email = this.savedDelivery.recipient;
-      const saved = this.savedRecipient;
-      if (saved) {
-        this.identifierType = saved.identifierType ?? "tax-number";
-        this.identifierCountryCode = saved.identifierCountryCode ?? "";
-        this.taxId = saved.taxId;
-        this.legalName = saved.legalName;
-        this.countryCode = saved.countryCode;
-        const remembered = this.rememberedAddress;
-        Object.assign(
-          this,
-          remembered?.address === saved.address
-            ? remembered.fields
-            : recipientAddressFields(saved.address, saved.countryCode),
-        );
-      }
-      this.#baseline = {
-        ...this.#value(),
-        medium: this.savedDelivery === undefined ? this.medium : this.#savedMedium(),
-      };
-    }
-    const { coordinator, scope } = draftScopeFor<RecipientDraft>(this, {
-      id: this,
-      current: () => this.#value(),
-      snapshot: (value) => ({ ...value }),
-      equal: (a, b) =>
-        Object.keys(a).every((key) => {
-          const field = key as keyof RecipientDraft;
-          if (field === "email" && a.medium !== "email" && b.medium !== "email") return true;
-          if (
-            field === "identifierCountryCode" &&
-            a.identifierType === "tax-number" &&
-            b.identifierType === "tax-number"
-          )
-            return true;
-          const canonical = (draft: RecipientDraft) => {
-            const value = draft[field];
-            if (field !== "taxId") return value.trim();
-            if (draft.identifierType !== "tax-number") return value;
-            const result = recipientIdentifierResult({ taxId: value });
-            return result.valid ? result.value.taxId : value.trim();
-          };
-          return canonical(a) === canonical(b);
-        }),
-      restore: (value) => {
-        this.#cancelAddressSearch();
-        this.addressAttribution = undefined;
-        Object.assign(this, value);
-      },
-    });
-    this.#leave = coordinator;
-    this.#scope = scope;
-    scope.commit(this.#baseline);
-    this.#readAddressProvider();
-  }
-
-  #readAddressProvider(): void {
-    this.#stopAddressLookup();
-    this.cloudProvider = undefined;
-    const lookup = this.lookupAddress;
-    if (this.countryCode !== "ES" || this.addressProvider || !lookup) return;
-
-    const availability = (this.#availabilityRequest = new AbortController());
-    void cloudAddressProvider(
-      (operation, signal) => {
-        if (operation.kind === "available") return lookup(operation, availability.signal);
-        this.#addressRequest?.abort();
-        const request = (this.#addressRequest = new AbortController());
-        return lookup(
-          operation,
-          signal ? AbortSignal.any([request.signal, signal]) : request.signal,
-        );
-      },
-      () => (currentLocale() === "es-ES" ? "es" : "en"),
-    )
-      .then((provider) => {
-        if (this.active && !availability.signal.aborted) this.cloudProvider = provider;
-      })
-      .catch(() => {});
+  protected override async getUpdateComplete(): Promise<boolean> {
+    const result = await super.getUpdateComplete();
+    await this.#fields()?.updateComplete;
+    return result;
   }
 
   override disconnectedCallback(): void {
     this.#opening = {};
-    this.#stopAddressLookup();
-    this.addressAttribution = undefined;
-    this.#scope?.dispose();
-    this.#scope = undefined;
-    this.#leave = undefined;
     super.disconnectedCallback();
   }
 
   override async firstUpdated(): Promise<void> {
     await this.renderRoot.querySelector<WtDialog>("wt-dialog")!.updateComplete;
+    await this.#fields()!.updateComplete;
     this.renderRoot.querySelector<HTMLElement>("wt-input[name=taxId]")!.focus();
   }
 
-  #identifierResult() {
-    return recipientIdentifierResult({
-      taxId: this.taxId,
-      ...(this.identifierType === "tax-number"
-        ? {}
-        : {
-            identifierType: this.identifierType,
-            identifierCountryCode: this.identifierCountryCode,
-          }),
-    });
-  }
-
-  #errors() {
-    const identity = this.#identifierResult();
-    const address = recipientAddressErrors(this.#value());
-    return {
-      taxId:
-        !identity.valid && identity.field === "taxId"
-          ? t(
-              this.taxId.trim() === ""
-                ? "invoice.identifier_required"
-                : this.identifierType === "tax-number"
-                  ? "invoice.tax_id_invalid"
-                  : "invoice.document_number_invalid",
-            )
-          : "",
-      identifierType:
-        !identity.valid && identity.field === "identifierType"
-          ? t("invoice.document_type_invalid")
-          : "",
-      identifierCountryCode:
-        !identity.valid && identity.field === "identifierCountryCode"
-          ? t("invoice.document_country_required")
-          : "",
-      countryCode: address.countryCode ? t("invoice.country_required") : "",
-      legalName: this.legalName.trim() === "" ? t("invoice.name_required") : "",
-      streetAddress: address.streetAddress ? t("invoice.street_address_required") : "",
-      postalCode: address.postalCode ? t("invoice.postal_code_invalid") : "",
-      locality:
-        address.locality === "invalid"
-          ? t("invoice.locality_comma")
-          : address.locality
-            ? t("invoice.locality_required")
-            : "",
-      province:
-        address.province === "invalid"
-          ? t("invoice.province_comma")
-          : address.province
-            ? t("invoice.province_required")
-            : "",
-      email: this.medium !== "email" || isValidEmail(this.email) ? "" : t("invoice.email_invalid"),
-    };
-  }
-
-  async #save(): Promise<void> {
+  #save(): void {
     if (!this.isConnected || !this.active) return;
-    if (saveActionState(this.#scope).unchanged) return;
-    this.attempted = true;
-    const errors = this.#errors();
-    if (Object.values(errors).some(Boolean)) {
-      await focusFirstInvalid(this.shadowRoot!);
-      return;
-    }
-    const taxId = this.#identifierResult();
-    if (!taxId.valid) return;
-    this.#submitted = this.#value();
-    this.#cancelAddressSearch();
-    const delivery = this.#delivery();
-    const address = composeRecipientAddress(this.#value());
-    const { streetAddress, postalCode, locality, province } = this;
-    this.confirmedAddress = { address, fields: { streetAddress, postalCode, locality, province } };
+    const fields = this.#fields()!;
+    if (!fields.changed) return;
+    const details = fields.check();
+    this.requestUpdate();
+    if (details === undefined) return;
+    const delivery = this.#delivery(details.send);
+    this.confirmedAddress = fields.typedAddress;
     this.dispatchEvent(
       new CustomEvent<InvoiceRecipientDetail>("invoice-recipient-confirm", {
         detail: {
           invoiceType: "F1",
-          recipient: {
-            ...taxId.value,
-            legalName: this.legalName.trim(),
-            address,
-            countryCode: this.countryCode,
-          },
+          recipient: details.recipient,
           ...(delivery === undefined ? {} : { delivery }),
         },
         bubbles: true,
@@ -498,8 +229,7 @@ export class TillInvoiceRecipientDialog extends LitElement {
     if (!this.isConnected || !this.active) return;
     // The fields an earlier Use full invoice sent would make writeCompletion keep the window open
     // after this save whenever the form differs from them; a simplified invoice keeps no fields.
-    this.#submitted = undefined;
-    this.#cancelAddressSearch();
+    this.#fields()?.forgetCheck();
     this.dispatchEvent(
       new CustomEvent("invoice-recipient-simplified", { bubbles: true, composed: true }),
     );
@@ -514,292 +244,67 @@ export class TillInvoiceRecipientDialog extends LitElement {
     event.stopPropagation();
     if (event.target !== event.currentTarget || !this.isConnected || !this.active) return;
     this.active = false;
-    this.#stopAddressLookup();
-    this.#scope?.dispose();
-    this.#scope = undefined;
+    this.#fields()?.close();
     this.dispatchEvent(
       new CustomEvent("invoice-recipient-cancel", { bubbles: true, composed: true }),
     );
   }
 
-  #change(
-    field: Exclude<keyof RecipientDraft, "medium">,
-    event: CustomEvent<{ value: string }>,
-  ): void {
+  #fieldsChanged(event: Event): void {
     event.stopPropagation();
-    if (!this.isConnected || !this.active) return;
-    if (field === "identifierType")
-      this.identifierType = event.detail.value as RecipientIdentifierType;
-    else this[field] = event.detail.value;
-    if (SEARCH_FILLS.has(field)) {
-      if (field !== "streetAddress") this.#cancelAddressSearch();
-      this.addressAttribution = undefined;
-    }
-    if (field === "countryCode") {
-      this.addressAttribution = undefined;
-      this.foreignAddressCountry = undefined;
-    }
-    this.#scope?.changed();
-    this.#edited(field === "streetAddress" ? "address" : field);
-    if (field === "identifierType" && this.identifierType === "tax-number")
-      this.#edited("identifierCountryCode");
+    this.#fieldsOpened = true;
+    this.requestUpdate();
   }
 
-  /** Free the box connection as well as invalidating the answer. */
-  #cancelAddressSearch(): void {
-    this.#addressRequest?.abort();
-    this.#addressRequest = undefined;
-    this.shadowRoot?.querySelector<WtAddressLookup>("wt-address-lookup")?.cancelSearch();
-  }
-
-  #stopAddressLookup(): void {
-    this.#availabilityRequest?.abort();
-    this.#availabilityRequest = undefined;
-    this.#cancelAddressSearch();
-  }
-
-  #onAddressChosen(event: CustomEvent<AddressChosenDetail>): void {
+  #edited(event: CustomEvent<{ field: string }>): void {
     event.stopPropagation();
-    if (!this.isConnected || !this.active) return;
-    const address = event.detail.address;
-    if (address.countryCode !== this.countryCode) {
-      this.foreignAddressCountry = this.countryCode;
-      return;
-    }
-    this.foreignAddressCountry = undefined;
-    this.addressAttribution = address.attribution ? { text: address.attribution } : undefined;
-    const pack = getCountryPack(this.countryCode);
-    const area = pack === undefined ? undefined : areaOfChosenAddress(pack, address);
-    this.streetAddress = address.lines.join(", ");
-    this.postalCode = address.postalCode;
-    this.locality = address.locality;
-    this.province = area === undefined ? "" : provinceName(area);
-    this.#scope?.changed();
-    this.#edited("address");
-  }
-
-  #chooseDelivery(event: CustomEvent<{ value: string }>): void {
-    event.stopPropagation();
-    if (!this.isConnected || !this.active) return;
-    this.medium = event.detail.value as DeliveryMedium;
-    this.#scope?.changed();
-  }
-
-  #renderEmailNote() {
-    return this.deliveryOptions?.emailNeedsReceiptContact === true
-      ? html`<p class="note" data-email-note>${t("invoice.email_needs_receipt_contact")}</p>`
-      : nothing;
-  }
-
-  #renderDelivery() {
-    const offered = this.#offered();
-    if (offered.length === 0) return nothing;
-    this.#choiceShown = true;
-    return html`<wt-combobox
-        name="delivery"
-        search="never"
-        .label=${t("invoice.delivery")}
-        .options=${offered}
-        .value=${this.medium}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#chooseDelivery(event)}
-      ></wt-combobox>
-      ${
-        this.medium === "email"
-          ? html`<wt-input
-              name="email"
-              type="email"
-              required
-              autocomplete="off"
-              .label=${t("invoice.email")}
-              .value=${live(this.email)}
-              .error=${this.#fieldError("email", this.#errors().email)}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("email", event)}
-              @keydown=${(event: KeyboardEvent) =>
-                submitOnEnter(
-                  event,
-                  this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]"),
-                )}
-            ></wt-input>`
-          : nothing
-      }`;
-  }
-
-  #edited(field: string): void {
-    if (field === this.refusalField) {
-      this.dispatchEvent(
-        new CustomEvent("invoice-recipient-edit", {
-          detail: { field },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-    }
-  }
-
-  #fieldError(field: string, localError: string): string {
-    return (this.attempted && localError) || (this.refusalField === field ? this.refusal : "");
+    this.dispatchEvent(
+      new CustomEvent("invoice-recipient-edit", {
+        detail: { field: event.detail.field },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   override render() {
-    const errors = this.#errors();
-    const invalid = Object.values(errors).some(Boolean);
-    const saveAction = saveActionState(this.#scope);
-    const fieldRefused =
-      this.refusal !== "" &&
-      [
-        "taxId",
-        "identifierType",
-        "identifierCountryCode",
-        "countryCode",
-        "legalName",
-        "address",
-        "email",
-      ].includes(this.refusalField);
+    const fields = this.#fields();
+    const sendOffered = this.#sendOffered();
+    this.#choiceShown ||= sendOffered;
+    const saveAction = saveActionState(
+      fields === null ? undefined : { isDirty: () => fields.changed },
+    );
+    const failed = fields?.failed === true;
+    const fieldRefused = refusesAField(this.refusal, this.refusalField);
     const bottomMessages: string[] = [];
-    if ((this.attempted && invalid) || fieldRefused) bottomMessages.push(t("form.fix_fields"));
+    if (failed || fieldRefused) bottomMessages.push(t("form.fix_fields"));
     if (this.refusal !== "" && !fieldRefused) bottomMessages.push(this.refusal);
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
-      .beforeClose=${this.#leave ? this.#beforeClose : undefined}
+      .beforeClose=${fields?.beforeLeave}
       .heading=${t("invoice.full")}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      <div class="fields">
-        <wt-combobox
-          name="identifierType"
-          search="never"
-          required
-          .label=${t("invoice.identifier_type")}
-          .value=${this.identifierType}
-          .options=${(["tax-number", "vat-number", "passport", "residence-country-id", "residence-certificate", "other-document"] as const).map((value) => ({ value, label: t(`invoice.identifier.${value}`) }))}
-          .error=${this.#fieldError("identifierType", errors.identifierType)}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("identifierType", event)}
-        ></wt-combobox>
-        ${
-          this.identifierType === "tax-number"
-            ? nothing
-            : html`<wt-combobox
-                name="identifierCountryCode"
-                required
-                .label=${t("invoice.identifier_country")}
-                .value=${this.identifierCountryCode}
-                .options=${RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({ value, label: documentCountryNameFor(value, currentLocale()) }))}
-                .error=${this.#fieldError("identifierCountryCode", errors.identifierCountryCode)}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("identifierCountryCode", event)}
-              ></wt-combobox>`
-        }
-        <wt-input
-          name="taxId"
-          autocapitalize="none"
-          autocorrect="off"
-          spellcheck="false"
-          required
-          autocomplete="off"
-          .label=${t(this.identifierType === "tax-number" ? "invoice.tax_id" : "invoice.document_number")}
-          .value=${live(this.taxId)}
-          .error=${this.#fieldError("taxId", errors.taxId)}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("taxId", event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(
-              event,
-              this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]"),
-            )}
-        ></wt-input>
-        <wt-input
-          name="legalName"
-          required
-          autocomplete="off"
-          .label=${t("invoice.legal_name")}
-          .value=${live(this.legalName)}
-          .error=${this.#fieldError("legalName", errors.legalName)}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("legalName", event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(
-              event,
-              this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]"),
-            )}
-        ></wt-input>
-        <wt-address-lookup
-          name="address"
-          .appliedAttribution=${this.addressAttribution?.text}
-          .provider=${this.countryCode === "" ? undefined : (this.addressProvider ?? this.cloudProvider)}
-          country-code=${this.countryCode}
-          .ignoredSearchWords=${getCountryPack(this.countryCode)?.addressSearchIgnoredWords}
-          unavailable-label=${t("invoice.address_lookup.unavailable")}
-          .message=${
-            this.foreignAddressCountry === undefined
-              ? ""
-              : t("invoice.address_lookup.other_country").replace("{country}", () =>
-                  countryNameFor(this.foreignAddressCountry!, currentLocale()),
-                )
-          }
-          @wt-address-chosen=${(event: CustomEvent<AddressChosenDetail>) => this.#onAddressChosen(event)}
-          required
-          autocomplete="off"
-          .label=${t("invoice.street_address")}
-          .value=${live(this.streetAddress)}
-          .error=${this.#fieldError("address", errors.streetAddress)}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("streetAddress", event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(
-              event,
-              this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]"),
-            )}
-        ></wt-address-lookup>
-        <wt-input
-          name="postalCode"
-          ?required=${this.countryCode === "ES"}
-          autocomplete="off"
-          .label=${t("invoice.postal_code")}
-          .value=${live(this.postalCode)}
-          .error=${this.attempted ? errors.postalCode : ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("postalCode", event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(
-              event,
-              this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]"),
-            )}
-        ></wt-input>
-        <wt-input
-          name="locality"
-          required
-          autocomplete="off"
-          .label=${t("invoice.locality")}
-          .value=${live(this.locality)}
-          .error=${this.attempted ? errors.locality : ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("locality", event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(
-              event,
-              this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]"),
-            )}
-        ></wt-input>
-        <wt-input
-          name="province"
-          ?required=${this.countryCode === "ES"}
-          autocomplete="off"
-          .label=${t("invoice.province")}
-          .value=${live(this.province)}
-          .error=${this.attempted ? errors.province : ""}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("province", event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(
-              event,
-              this.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]"),
-            )}
-        ></wt-input>
-        <wt-combobox
-          name="countryCode"
-          required
-          .label=${t("invoice.country")}
-          .value=${this.countryCode}
-          .options=${RECIPIENT_COUNTRY_CODES.map((value) => ({ value, label: countryNameFor(value, currentLocale()) }))}
-          .error=${this.#fieldError("countryCode", errors.countryCode)}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("countryCode", event)}
-        ></wt-combobox>
-        ${this.#renderDelivery()} ${this.#renderEmailNote()}
-      </div>
+      <till-invoice-details-fields
+        .refusal=${this.refusal}
+        .refusalField=${this.refusalField}
+        .printers=${this.#printerOptions()}
+        .emailOffered=${this.#emailAvailable()}
+        .emailNote=${this.deliveryOptions?.emailNeedsReceiptContact === true ? t("invoice.email_needs_receipt_contact") : ""}
+        .unconfirmedLabel=${this.#unconfirmedLabel()}
+        .offerSend=${sendOffered}
+        .send=${this.#openingSend()}
+        .emailAddress=${this.#savedEmail()}
+        .sendReplaced=${this.savedDelivery !== undefined && this.#savedMedium() === "saved" && this.#savedUnoffered() === undefined}
+        .recipient=${this.savedRecipient}
+        .rememberedAddress=${this.rememberedAddress}
+        .addressProvider=${this.addressProvider}
+        .lookupAddress=${this.lookupAddress}
+        .submitButton=${this.#saveButton}
+        @invoice-details-change=${(event: Event) => this.#fieldsChanged(event)}
+        @invoice-details-edit=${(event: CustomEvent<{ field: string }>) => this.#edited(event)}
+      ></till-invoice-details-fields>
       <wt-form-actions slot="footer" .error=${bottomMessages.join(" ")}>
         <wt-button slot="cancel" variant="secondary" @click=${() => this.#cancel()}
           >${t("action.cancel")}</wt-button
@@ -818,8 +323,8 @@ export class TillInvoiceRecipientDialog extends LitElement {
         <wt-button
           data-invoice-save
           variant=${saveAction.variant}
-          ?disabled=${saveAction.unchanged || (this.attempted && invalid)}
-          @click=${() => void this.#save()}
+          ?disabled=${saveAction.unchanged || failed}
+          @click=${() => this.#save()}
           >${t("invoice.save_choice")}</wt-button
         >
       </wt-form-actions>
