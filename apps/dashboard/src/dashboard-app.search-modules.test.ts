@@ -319,34 +319,6 @@ it("opens Rota from Team and restores it on Back from Calendar", async () => {
   expect(row("group-team").getAttribute("aria-expanded")).toBe("true");
 });
 
-it("moves a saved Calendar Rota address to Team, keeping its week and area", async () => {
-  const { el } = await mount({
-    path: "/opening-hours/view/rota/week/2026-11-30/area/station%3Akitchen",
-    waitForScreen: "[data-test=nav-group-team]",
-  });
-  await expect
-    .poll(() => location.pathname)
-    .toBe("/rota/view/week/week/2026-11-30/area/station%3Akitchen");
-  await vi.waitFor(() => expect(document.title).toBe("Rota · Waitron"));
-  const root = el.shadowRoot!;
-  expect(root.querySelector("[data-test=nav-group-team]")!.getAttribute("aria-expanded")).toBe(
-    "true",
-  );
-  expect(root.querySelector('.nav-item[aria-current="page"]')?.getAttribute("data-test")).toBe(
-    "nav-rota",
-  );
-});
-
-it("uses the normal page fallback for a staffing bookmark after the module is disabled", async () => {
-  const { el } = await mount({
-    path: "/opening-hours/view/staffing/month/2026-12",
-    waitForScreen: "[data-test=nav-opening-hours]",
-    modules: ["venue-service"],
-  });
-  await expect.poll(() => location.pathname).toBe("/overview");
-  expect(el.shadowRoot!.querySelector("dashboard-rota-screen")).toBeNull();
-});
-
 it("offers Team Rota to a schedule manager without Calendar access", async () => {
   const { el } = await mount({
     path: "/staff-roles",
@@ -434,32 +406,38 @@ it.each([
   },
 );
 
-it("closes the hours editor back to the Team week that opened Staffing needs", async () => {
-  const origin = "/rota/view/week/week/2026-11-30";
-  const { el } = await mount({ path: origin, waitForScreen: "dashboard-rota-screen" });
-  const rota = () => el.shadowRoot!.querySelector("dashboard-rota-screen")!;
-  const needs = () => rota().shadowRoot?.querySelector<HTMLElement>("[data-test=staffing-needs]");
-  await expect.poll(needs).toBeTruthy();
-  await userEvent.click(needs()!);
-  const switchBack = () =>
-    rota()
-      .shadowRoot?.querySelector("staffing-season-painter")
-      ?.shadowRoot?.querySelector("wt-segmented-control");
-  await expect.poll(switchBack).toBeTruthy();
-  await page.elementLocator(switchBack()!).getByRole("radio", { name: "Opening hours" }).click();
-  const dismiss = () =>
-    calendar(el)
-      ?.shadowRoot?.querySelector("season-painter")
-      ?.shadowRoot?.querySelector("painter-frame")
-      ?.shadowRoot?.querySelector<HTMLElement>("[data-test=dismiss]");
-  await expect.poll(dismiss).toBeTruthy();
-  await userEvent.click(dismiss()!);
-  await expect.poll(() => location.pathname + location.search).toBe(origin);
-});
+it.each(["staffing", "opening hours"] as const)(
+  "closes the %s editor back to the Team week that opened Staffing needs",
+  async (side) => {
+    const origin = "/rota/view/week/week/2026-11-30";
+    const { el } = await mount({ path: origin, waitForScreen: "dashboard-rota-screen" });
+    const rota = () => el.shadowRoot!.querySelector("dashboard-rota-screen")!;
+    const needs = () => rota().shadowRoot?.querySelector<HTMLElement>("[data-test=staffing-needs]");
+    await expect.poll(needs).toBeTruthy();
+    await userEvent.click(needs()!);
+    const staffing = () => rota().shadowRoot?.querySelector("staffing-season-painter");
+    if (side === "opening hours") {
+      const toggle = () => staffing()?.shadowRoot?.querySelector("wt-segmented-control");
+      await expect.poll(toggle).toBeTruthy();
+      await page.elementLocator(toggle()!).getByRole("radio", { name: "Opening hours" }).click();
+    }
+    const painter =
+      side === "staffing"
+        ? staffing
+        : () => calendar(el)?.shadowRoot?.querySelector("season-painter");
+    const dismiss = () =>
+      painter()
+        ?.shadowRoot?.querySelector("painter-frame")
+        ?.shadowRoot?.querySelector<HTMLElement>("[data-test=dismiss]");
+    await expect.poll(dismiss).toBeTruthy();
+    await userEvent.click(dismiss()!);
+    await expect.poll(() => location.pathname + location.search).toBe(origin);
+  },
+);
 
-it("closes a switched legacy staffing link to Team Month", async () => {
+it("closes a switched direct staffing link to Team Month", async () => {
   const { el } = await mount({
-    path: "/opening-hours/view/staffing/month/2026-12/painter/season/season/spring",
+    path: "/rota/view/month/month/2026-12/painter/season/season/spring",
     waitForScreen: "dashboard-rota-screen",
   });
   const toggle = () =>

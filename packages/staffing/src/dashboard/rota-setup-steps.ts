@@ -17,10 +17,11 @@ export const rotaSetupStyles = css`
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-lg);
     background: var(--wt-color-surface);
-    padding: var(--wt-space-4) var(--wt-space-5);
+    padding: calc((var(--wt-space-3) + var(--wt-space-5)) / 2)
+      calc(var(--wt-space-5) - var(--wt-space-1) / 2);
   }
   .setup h2 {
-    margin: 0 0 var(--wt-space-1);
+    margin: 0 0 var(--wt-space-2);
     font-size: var(--wt-font-size-lg);
   }
   .setup p {
@@ -126,7 +127,10 @@ export function rotaSetupSteps(
         return html`<li ?data-done=${step < next} aria-current=${step === next ? "step" : nothing}>
           <span class="step-marker" aria-hidden="true">${step < next ? "✓" : step}</span>
           <div>
-            <h3>${title}</h3>
+            <h3>
+              ${step < next ? html`<span class="visually-hidden">${t("staffing.setup.done")}. </span>` : nothing}
+              ${title}
+            </h3>
             <p>${detail}</p>
           </div>
           ${action ? html`<wt-button variant=${step === next ? "primary" : "secondary"} @click=${action}>${label}</wt-button>` : nothing}

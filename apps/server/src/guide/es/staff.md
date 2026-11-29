@@ -239,7 +239,7 @@ Si estás preparando los turnos por primera vez, sigue los pasos de **Semana**.
 
 - Añade los roles que necesitas en **Roles de personal**.
 - Abre cada persona en **Usuarios** y elige sus roles de personal.
-- Elige **Personal necesario** para pintar la semana estándar de la temporada actual. Indica cuántas personas necesitas para cada rol, área y hora, y guarda los cambios. Usa las flechas del editor para elegir otra temporada.
+- Elige **Personal necesario** para pintar la semana estándar de la temporada actual. Indica cuántas personas necesitas para cada rol, área y hora, y guarda los cambios. Usa las flechas del editor para elegir otra temporada. Los pasos de **Semana** abren el editor correspondiente a la semana que estás preparando.
 - Abre **Semana**, asigna las personas y publica los turnos.
 
 Para un día especial, elige su fecha en **Mes** y abre el editor de personal. Puedes alternar entre **Horario de apertura** y **Personal** en los dos editores. Al cerrar el editor vuelves a la semana, al mes o a la vista de Calendario desde la que lo abriste.

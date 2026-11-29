@@ -5941,8 +5941,7 @@ returns to the Week, Month or Calendar address that originally opened it.
 
 The Rota view (`packages/staffing/src/dashboard/rota-view.ts`) opens for `schedule.manage` at
 `/rota/view/week/week/<monday>[/area/<area>|/area/everyone]`. Week opens on the day picked in Month,
-or the venue's current week on a fresh visit. Old Calendar Staffing and Rota addresses go to these
-Team views, with their selections. An address with a valid Monday opens that
+or the venue's current week on a fresh visit. An address with a valid Monday opens that
 week. A month-only address or an invalid week opens the first week of the addressed or default
 month. Its bar holds ‹, the week's title, ›, Today and a Show menu (All staff, then every area),
 then at the end the week's state

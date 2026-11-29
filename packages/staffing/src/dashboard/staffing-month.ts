@@ -12,13 +12,13 @@ import {
   seasonTints,
   seasonTintStyles,
 } from "@waitron/venue-service/dashboard/season-tint";
-import { fixedTitle, fixedTitleStyles } from "@waitron/venue-service/dashboard/fixed-title";
+import { rotaDateTitle, rotaDateTitleStyles, staffingMonthTitle } from "./rota-date-title.js";
 import "@waitron/venue-service/dashboard/calendar-day-box";
 import { areaKey } from "../slots.js";
 import type { StaffingArea, StaffingMonth } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
-import { formatStaffingBlock, mondayFirst, utc } from "./format.js";
-import { STAFFING_STRINGS, t, tf } from "./strings.js";
+import { formatStaffingBlock, mondayFirst } from "./format.js";
+import { t, tf } from "./strings.js";
 
 type Day = StaffingMonth["days"][number];
 
@@ -36,7 +36,7 @@ export class StaffingMonthView extends LitElement {
   static override styles = [
     baseStyles,
     seasonTintStyles,
-    fixedTitleStyles,
+    rotaDateTitleStyles,
     css`
       :host {
         display: block;
@@ -50,6 +50,15 @@ export class StaffingMonthView extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
         margin-block-end: var(--wt-space-2);
+      }
+      @container staffing-month (max-width: 560px) {
+        .fixed-title {
+          flex: 1 1 0;
+          min-width: 0;
+        }
+        .head wt-combobox {
+          flex-basis: 100%;
+        }
       }
       .alert {
         margin: 0 0 var(--wt-space-2);
@@ -388,18 +397,9 @@ export class StaffingMonthView extends LitElement {
         >${glyph}</wt-button
       >`;
     };
-    const year = Number(current.slice(0, 4));
-    const title = (month: string, language?: string) =>
-      `${dateFormat({ month: "long" }, language).format(utc(`${current.slice(0, 4)}-${month}-01`))} ${year}`;
-    const titles = Object.keys(STAFFING_STRINGS).flatMap((language) =>
-      Array.from({ length: 12 }, (_, index) => title(String(index + 1).padStart(2, "0"), language)),
-    );
     return html`<div class="head">
         ${step(-1, "previous-month", "staffing.month.previous", "‹")}
-        ${fixedTitle(
-          html`<h2 data-test="month" aria-live="polite">${title(current.slice(5, 7))}</h2>`,
-          titles,
-        )}
+        ${rotaDateTitle(html`<h2 data-test="month" aria-live="polite">${staffingMonthTitle(current)}</h2>`)}
         ${step(1, "next-month", "staffing.month.next", "›")}
         ${this.today ? html`<wt-button variant="secondary" data-test="today" @click=${() => this.#go({ ...this.params, month: this.today.slice(0, 7) })}>${t("staffing.rota.today")}</wt-button>` : nothing}
         ${this.read ? this.#picker(this.read.areas) : nothing}

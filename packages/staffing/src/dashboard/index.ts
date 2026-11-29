@@ -2,7 +2,7 @@ import { html } from "lit";
 import type { DashboardContribution, DashboardFurtherScreen } from "@waitron/dashboard-kit";
 import { OpeningHoursApi } from "@waitron/venue-service/dashboard/opening-hours-client";
 import { StaffingApi } from "./client.js";
-import { rewriteCalendarRotaPath, rotaPath } from "./rota-path.js";
+import { rotaPath } from "./rota-path.js";
 import { STAFFING_STRINGS } from "./strings.js";
 import "./staff-roles-screen.js";
 import "./rota-screen.js";
@@ -18,7 +18,6 @@ export const STAFFING_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
     readPermission: "venue.view",
   },
   strings: STAFFING_STRINGS,
-  rewritePath: rewriteCalendarRotaPath,
   calendarPainter: {
     labelKey: "staffing.view.tab",
     readPermission: "venue.view",

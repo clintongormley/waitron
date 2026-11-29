@@ -192,6 +192,9 @@ days in the frames are made up; the built screen reads the real ones. `q1-holida
 
 ### 4.7 Team › Rota, and Staffing needs (`s2` S2b)
 
+**29 November 2026, 21:03, watcher ruling.** Use the new Team › Rota address. The old Calendar
+addresses described below expire with this move, under the before-go-live compatibility rule.
+
 - **Rota lives only under Team** (its sidebar entry stays where it is); it is no longer a Calendar
   view. The highlight stays on Team › Rota. Its old Calendar addresses
   (`/opening-hours/view/rota…`) go to it, keeping week and area.
@@ -380,8 +383,7 @@ checked against the code that does what it describes before it ships (CLAUDE.md 
 - Colours: the automatic order for a period (dashboard and server), a season and a staff role;
   existing rows unchanged.
 - Month bars split by period; no teal.
-- Switch keeps the date in every direction; editors close back to their origin; old tab addresses
-  redirect (Staffing → Team › Rota Month, Rota → Team › Rota).
+- Switch keeps the date in every direction and editors close back to their origin.
 - Now line: mid-period, between periods, closed, past midnight, per "Show" choice; the time mark.
 - Pop-up: only differing zones, the matching line, stations grouped, the Periods link.
 - Keyboard painting: Tab, Enter, Add past midnight, arrows, Shift+arrows, Delete.

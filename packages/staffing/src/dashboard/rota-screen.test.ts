@@ -62,6 +62,29 @@ async function choose(screen: RotaScreen, view: "Week" | "Month") {
   await page.elementLocator(control(screen)).getByRole("radio", { name: view }).click();
 }
 
+it("retains the week grid and venue-date read across equal permission snapshots", async () => {
+  const { screen, request } = await mount("/rota");
+  await expect.poll(() => week(screen)).toBeTruthy();
+  const grid = week(screen);
+  const reads = () => request.mock.calls.filter(([url]) => url.endsWith("/opening-hours")).length;
+  expect(reads()).toBe(1);
+  screen.permissions = [...managers];
+  await screen.updateComplete;
+  expect(week(screen)).toBe(grid);
+  expect(reads()).toBe(1);
+});
+
+it("keeps the forward arrow in place when switching from Week to Month", async () => {
+  const { screen } = await mount("/rota/view/week/week/2026-11-23");
+  const nextWeek = () => week(screen)?.renderRoot.querySelector("[data-test=next-week]");
+  await expect.poll(nextWeek).toBeTruthy();
+  const left = nextWeek()!.getBoundingClientRect().left;
+  await choose(screen, "Month");
+  const nextMonth = () => month(screen)?.renderRoot.querySelector("[data-test=next-month]");
+  await expect.poll(nextMonth).toBeTruthy();
+  expect(nextMonth()!.getBoundingClientRect().left).toBeCloseTo(left, 0);
+});
+
 it("switches views with the chosen date and area and can return to the venue's Today", async () => {
   const { screen } = await mount("/rota/view/week/week/2026-11-30/area/station%3Akitchen");
   await choose(screen, "Month");
@@ -188,6 +211,8 @@ it.each(["roles", "holders", "paint"] as const)(
     host.style.width = "390px";
     const card = () => week(screen)?.renderRoot.querySelector("[data-test=rota-setup-steps]");
     await expect.poll(card).not.toBeFalsy();
+    if (step !== "roles")
+      expect(card()!.querySelector("[data-done] h3")?.textContent).toContain("Done");
     const current = card()!.querySelector('[aria-current="step"]')!;
     expect(current.querySelector("h3")?.textContent?.trim()).toBe(
       {

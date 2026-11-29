@@ -39,12 +39,21 @@ export class RotaScreen extends LitElement {
       h1 {
         margin: 0;
       }
+      wt-segmented-control::part(button) {
+        font-size: var(--wt-font-size-md);
+      }
     `,
   ];
 
   @property({ attribute: false }) api!: StaffingApi;
   @property({ attribute: false }) hours!: OpeningHoursApi;
-  @property({ attribute: false }) permissions: readonly string[] = [];
+  @property({
+    attribute: false,
+    hasChanged: (next: readonly string[], previous?: readonly string[]) =>
+      next.length !== previous?.length ||
+      next.some((permission, index) => permission !== previous[index]),
+  })
+  permissions: readonly string[] = [];
   @state() private today?: string;
   @state() private currentSeason?: string;
   private stopHours?: () => void;

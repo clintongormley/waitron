@@ -221,7 +221,7 @@ If you are setting up staffing, follow the steps in **Week**.
 
 - Add the roles you need under **Staff roles**.
 - Open each person in **Users** and choose their staff roles.
-- Choose **Staffing needs** to paint the current season's standard week. Set how many people you need for each role, area and time, and save it. Use the arrows in the editor to set another season.
+- Choose **Staffing needs** to paint the current season's standard week. Set how many people you need for each role, area and time, and save it. Use the arrows in the editor to set another season. The setup card in **Week** opens the editor for the week you are planning.
 - Open **Week**, put people into the slots and publish the rota.
 
 For a special day, choose its date in **Month** and open its staffing editor. You can switch between **Opening hours** and **Staffing** in either editor. Close the editor to return to the week, month or Calendar view you opened it from.

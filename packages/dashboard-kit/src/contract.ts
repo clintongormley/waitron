@@ -195,8 +195,6 @@ interface DashboardContributionBase {
     create(ctx: DashboardModuleContext, canEdit: boolean): MenuPeriodUsageProvider;
   };
   searchDestinations?: readonly (DashboardSearchDestination | DashboardSettingSearchDestination)[];
-  /** Move a saved address before the app resolves which screen the person may open. */
-  rewritePath?(pathname: string): string | undefined;
   publicPages?: readonly {
     path: string;
     create(ctx: { request: DashboardRequest; locale: "en" | "es" }): DashboardScreenHandle;

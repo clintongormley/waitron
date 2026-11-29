@@ -8,7 +8,6 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import { dashboardPath, translationsNav } from "./navigation.js";
-import { calendarPainterFor, rewriteModulePath } from "./module-addresses.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -2039,7 +2038,9 @@ export class DashboardApp extends LitElement {
     this.#calendarNav.clear();
     this.#activePanels = [];
     const calendarViews = this.#calendarViews(enabled);
-    const calendarPainter = calendarPainterFor(enabled, this.#sessionPermissions);
+    const calendarPainter = DASHBOARD_MODULES.filter((module) => enabled.includes(module.module))
+      .map((module) => module.calendarPainter)
+      .find((painter) => painter && this.#sessionPermissions.includes(painter.readPermission));
     this.#coreSearchContext = {
       request: this.request,
       liveData: this.api.liveData,
@@ -3065,7 +3066,6 @@ export class DashboardApp extends LitElement {
       );
       requested = destination;
     }
-    requested = rewriteModulePath() ?? requested;
     this.profileOpen = requested === "profile";
     if (this.profileOpen && this.screen !== "login") return;
     this.screen = this.#permittedScreen(this.profileOpen ? null : requested);

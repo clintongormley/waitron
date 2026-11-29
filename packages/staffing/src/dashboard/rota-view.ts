@@ -4,12 +4,12 @@ import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
 import "./publish-dialog.js";
 import "./shift-edit-dialog.js";
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import { businessDayAt } from "@waitron/shared";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
-import { fixedTitle, fixedTitleStyles } from "@waitron/venue-service/dashboard/fixed-title";
+import { rotaDateTitle, rotaDateTitleStyles } from "./rota-date-title.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
@@ -25,7 +25,7 @@ import {
   type Target,
 } from "./rota-model.js";
 import { rotaSetupStep, rotaSetupSteps, rotaSetupStyles } from "./rota-setup-steps.js";
-import { STAFFING_STRINGS, countWords, t, tf } from "./strings.js";
+import { countWords, t, tf } from "./strings.js";
 import "./rota-by-area.js";
 import "./rota-by-person.js";
 import "./rota-day.js";
@@ -61,23 +61,11 @@ function businessDayNow(read: RotaWeek): string {
   );
 }
 
-let widthCandidates: TemplateResult[] | undefined;
-/** The titles of every week whose Monday falls in 2026, in each interface language, its month
- *  names styled as the visible title. */
-function titleCandidates(): TemplateResult[] {
-  if (!widthCandidates) {
-    widthCandidates = [];
-    for (const language of Object.keys(STAFFING_STRINGS))
-      for (let monday = "2026-01-05"; monday < "2027-01-01"; monday = step(monday, 7))
-        widthCandidates.push(html`${weekTitleParts(monday, language).map(({ text }) => text)}`);
-  }
-  return widthCandidates;
-}
 @customElement("staffing-rota")
 export class RotaView extends LitElement {
   static override styles = [
     baseStyles,
-    fixedTitleStyles,
+    rotaDateTitleStyles,
     rotaSetupStyles,
     css`
       :host {
@@ -866,7 +854,7 @@ export class RotaView extends LitElement {
           @click=${() => this.#stepWeek(-7)}
           >‹</wt-button
         >
-        ${fixedTitle(html`<h2 data-test="week">${this.week ? weekTitleParts(this.week).map(({ text }) => text) : nothing}</h2>`, titleCandidates())}
+        ${rotaDateTitle(html`<h2 data-test="week">${this.week ? weekTitleParts(this.week).map(({ text }) => text) : nothing}</h2>`)}
         <wt-button
           variant="secondary"
           data-test="next-week"

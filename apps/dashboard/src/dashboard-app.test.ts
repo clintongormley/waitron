@@ -3717,8 +3717,8 @@ describe("dashboard-app", () => {
     );
 
     it.each([
-      "/opening-hours/view/capacity/area/station%3Aa/week/2026-11-30",
-      "/opening-hours/view/capacity/painter/season/season/s1",
+      "/opening-hours/view/staffing/area/station%3Aa/week/2026-11-30",
+      "/opening-hours/view/staffing/painter/season/season/s1",
     ])(
       "keeps a Calendar view's own address words through the shell's rewrite: %s",
       async (path) => {
@@ -3727,7 +3727,7 @@ describe("dashboard-app", () => {
           ...hostModule([]),
           screen: { ...hostModule([]).screen, id: "opening-hours" },
         };
-        const el = await mountWith([calendar, viewModule([view("capacity", 1)])], ["x"]);
+        const el = await mountWith([calendar, viewModule([view("staffing", 1)])], ["x"]);
         window.dispatchEvent(new PopStateEvent("popstate"));
         await flush(el);
         expect(location.pathname).toBe(path);
