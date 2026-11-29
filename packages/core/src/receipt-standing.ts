@@ -41,7 +41,8 @@ export interface ReceiptStanding {
   operationDay: string;
   /** What `standsAs` and every corrective of it (`correctivesOf`) total. */
   total: Decimal;
-  /** At each rate, what the same sales' stored splits sum to; a rate netting to nothing drops. */
+  /** At each rate, what the same sales' stored splits sum to; a rate netting to nothing drops
+   * unless a line still stands at it. */
   vatBreakdown: VatBreakdownLine[];
   /** The lines with what is left of each, at their own line numbers; on a receipt that takes no
    * advance off, they sum to `vatBreakdown` at each rate. A line refunds took to nothing drops; a line filed at 0.00 stays, unless it is a
@@ -54,8 +55,7 @@ export interface ReceiptStanding {
  * invoice issued in its place repeats, and its credit negates. For a receipt already reissued,
  * `correctionTargetFor` answers its full invoice, so a caller refuses that receipt first. Refused
  * as `readCorrectionAmountHistory` refuses its history, and with `sale.correction_history_unusable`
- * when a stored split carries a surcharge, a line's base left cannot lie within what is left of it,
- * or a divided set menu's part would be left above nothing.
+ * when a stored split carries a surcharge or a divided set menu's part would be left above nothing.
  */
 export async function readReceiptStanding(
   tx: Transaction,
@@ -160,8 +160,14 @@ export async function readReceiptStanding(
     issuedOffsetMinutes: sale!.issuedOffsetMinutes,
     operationDay: sale!.operationDay,
     total: centsToDecimal(figures.reduce((sum, entry) => sum + entry.total, 0)),
-    vatBreakdown: [...split.values()]
-      .filter((group) => group.base !== 0 || group.tax !== 0)
+    vatBreakdown: [...split.entries()]
+      .filter(
+        ([rate, group]) =>
+          group.base !== 0 ||
+          group.tax !== 0 ||
+          lines.some((line) => decimalToBasisPoints(decimal(line.vatRate)) === rate),
+      )
+      .map(([, group]) => group)
       .map((group) => ({
         rate: decimal(group.rate),
         base: centsToDecimal(group.base),
@@ -190,12 +196,12 @@ function basesLeft(
       continue;
     }
     const left = subtractDecimal(group.base, sumDecimals(taken.map((piece) => piece.base)));
-    const weights = lines.map((line) => line.gross);
-    // Within 0..the gross left at the rate, every share lies within 0..its own line's gross.
-    if (compareDecimal(left, ZERO) < 0 || compareDecimal(left, sumDecimals(weights)) > 0) {
-      unusable();
-    }
-    const shares = shareByWeight(left, weights);
+    // `left` lies within 0..the gross left at the rate, or `remainingLines` would have refused, so
+    // every share lies within 0..its own line's gross.
+    const shares = shareByWeight(
+      left,
+      lines.map((line) => line.gross),
+    );
     for (const [index, line] of lines.entries()) bases.set(line.id, shares[index]!);
   }
   return bases;

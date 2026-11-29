@@ -408,7 +408,9 @@ async function sellAndGiveBackWhole(found: Awaited<ReturnType<typeof standing>>)
   const { saleId } = await sell(found.lines, found.total, { vatBreakdown: found.vatBreakdown });
   const preview = await giveBack(saleId, found.total);
   expect(preview.gross).toBe(found.total);
-  expect((await standing(saleId)).lines).toEqual([]);
+  const after = await standing(saleId);
+  expect(after.total).toBe("0.00");
+  expect(after.lines.every((line) => line.lineGross === "0.00")).toBe(true);
 }
 
 it("reads an untouched divided set menu as the receipt's own lines, its 0.00 row kept", async () => {
@@ -476,6 +478,24 @@ it("sums exactly after a partial refund of a divided set menu, its parts still n
     negateDecimal(sumDecimals(dishes.map((dish) => decimal(dish.setMenuPart!)))),
   );
   expect(menu!.setMenuPart).toBe("-7.00");
+  await sellAndGiveBackWhole(found);
+});
+
+it("keeps a 0.00 rate in the split while the set menu's row still stands at it", async () => {
+  const { saleId, ids } = await sell(dividedSetMenu(), "14.00", dividedSetMenuSplit);
+  await giveBack(saleId, "10.42", [ids[2]!]);
+
+  const found = await standing(saleId);
+
+  expect(found.lines.map((line) => [line.lineNo, line.vatRate, line.setMenuPart])).toEqual([
+    [1, "21.00", "-3.58"],
+    [2, "10.00", "3.58"],
+  ]);
+  expect(found.vatBreakdown).toEqual([
+    { rate: "10.00", base: "3.25", tax: "0.33" },
+    { rate: "21.00", base: "0.00", tax: "0.00" },
+  ]);
+  expectLinesMatchBreakdown(found.lines, found.vatBreakdown);
   await sellAndGiveBackWhole(found);
 });
 
@@ -568,6 +588,37 @@ it("keeps a line filed at 0.00 that nothing was given back from", async () => {
     [2, "6.00", "6.00"],
     [3, "0.00", "1.00"],
   ]);
+});
+
+it("keeps an untouched receipt's 0.00 rate, held only by a free line, as it was stored", async () => {
+  const beer: RecordSaleLine = {
+    ...beerAndChips()[0]!,
+    vatRate: "21.00",
+    unitPrice: "2.48",
+    lineTotal: "2.48",
+  };
+  const bread: RecordSaleLine = {
+    lineNo: 2,
+    name: "Bread",
+    descriptions: { "es-ES": "Bread" },
+    quantity: "1",
+    unitPrice: "0.00",
+    vatRate: "10.00",
+    lineTotal: "0.00",
+    lineGross: "0.00",
+  };
+  const { saleId } = await sell([beer, bread], "3.00");
+  const [stored] = await suite.db
+    .select({ vatBreakdown: sales.vatBreakdown })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+
+  const found = await standing(saleId);
+
+  expect(found.lines.map((line) => line.lineNo)).toEqual([1, 2]);
+  expect(found.vatBreakdown).toEqual(stored!.vatBreakdown);
+  expect(found.vatBreakdown).toContainEqual({ rate: "10.00", base: "0.00", tax: "0.00" });
+  await sellAndGiveBackWhole(found);
 });
 
 // Shares of the rate's base by gross each round on their own, so after one line is given back
