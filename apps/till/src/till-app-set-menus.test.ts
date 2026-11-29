@@ -231,7 +231,9 @@ it.each(["fresh", "parked"])(
   },
 );
 
-it("renders a reopened set-menu dish from the recorded offer and saved price", async () => {
+/** The counter with a reopened takeaway holding one Sirloin from the daily set menu, its lines
+ * adding up to 19.00; `total` is the box's figure for the order, when it sends one. */
+async function reopenedSetMenu(total?: string) {
   resetBillPayDrafts();
   const offer = daily.offers.find(({ id }) => id === "sirloin")!;
   const source = setMenuProduct({ offer, setMenuId: daily.menuId, versionId: "v1" });
@@ -239,6 +241,7 @@ it("renders a reopened set-menu dish from the recorded offer and saved price", a
   const api = counterApi({
     getTabLines: vi.fn(async () => ({ lines: [], revision: 6 })),
     retrieveWorkingOrder: vi.fn(async () => ({
+      ...(total === undefined ? {} : { total }),
       id,
       orderNumber: 10,
       revision: 6,
@@ -281,9 +284,21 @@ it("renders a reopened set-menu dish from the recorded offer and saved price", a
   await expect
     .element(page.elementLocator(counter).getByText("Sirloin", { exact: true }))
     .toBeVisible();
+  return counter;
+}
+
+it("renders a reopened set-menu dish from the recorded offer and saved price", async () => {
+  const counter = await reopenedSetMenu();
   expect(counter.shadowRoot!.querySelector("till-total")!.shadowRoot!.textContent).toContain(
     "€19.00",
   );
+});
+
+it("shows the box's total for a reopened set-menu order, not its lines added up", async () => {
+  const counter = await reopenedSetMenu("17.10");
+  const shown = counter.shadowRoot!.querySelector("till-total")!.shadowRoot!.textContent;
+  expect(shown).toContain("€17.10");
+  expect(shown).not.toContain("€19.00");
 });
 
 async function takeawaySetMenuOnCounter(

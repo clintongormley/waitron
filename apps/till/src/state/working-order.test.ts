@@ -543,6 +543,38 @@ describe("WorkingOrderStore", () => {
     expect(n).toBe(1);
   });
 
+  it("charges the box's total for a saved order until a line changes", () => {
+    const s = new WorkingOrderStore();
+    s.loadFrom("held-1", [{ product: coffee, quantity: "2" }], undefined, 4);
+    s.holdBoxTotal("2.70");
+    expect(s.total).toBe("2.70");
+    s.setLineQuantity(0, "3");
+    expect(s.total).toBe("4.50"); // 1.50 × 3
+  });
+
+  it("charges the lines' sum once a save moves the revision past the box's read", () => {
+    const s = new WorkingOrderStore();
+    s.loadFrom("held-1", [{ product: coffee, quantity: "2" }], undefined, 4);
+    s.holdBoxTotal("2.70");
+    s.markSaved(5);
+    expect(s.total).toBe("3.00");
+  });
+
+  it("forgets the box's total when another copy is loaded or the basket is cleared", () => {
+    const s = new WorkingOrderStore();
+    s.loadFrom("held-1", [{ product: coffee, quantity: "2" }], undefined, 4);
+    s.holdBoxTotal("2.70");
+    s.loadFrom("held-1", [{ product: coffee, quantity: "2" }], undefined, 4);
+    expect(s.total).toBe("3.00");
+    s.holdBoxTotal("2.70");
+    s.adoptSaved([{ product: coffee, quantity: "2" }], 4);
+    expect(s.total).toBe("3.00");
+    s.holdBoxTotal("2.70");
+    s.clear();
+    s.addProduct(coffee, "2");
+    expect(s.total).toBe("3.00");
+  });
+
   it("setLineQuantity is a true no-op for an out-of-range index — no mutation, no notification", () => {
     const s = new WorkingOrderStore();
     s.loadFrom("held-1", [{ product: coffee, quantity: "1" }]); // clean baseline

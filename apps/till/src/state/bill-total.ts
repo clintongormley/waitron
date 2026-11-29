@@ -15,3 +15,18 @@ export function openBillTotal(
     ? decimal(shown.total)
     : linesSum;
 }
+
+/**
+ * What a saved counter order's guest owes: the box's `total`, which takes the order's held
+ * discounts off, while the basket still holds the order exactly as the box answered it (saved,
+ * unedited, at the revision that answer was read at); otherwise the lines' own sum.
+ */
+export function savedOrderTotal(
+  linesSum: Decimal,
+  box: { total: string; revision: number } | undefined,
+  basket: { persisted: boolean; dirty: boolean; revision: number },
+): Decimal {
+  return box !== undefined && basket.persisted && !basket.dirty && box.revision === basket.revision
+    ? decimal(box.total)
+    : linesSum;
+}

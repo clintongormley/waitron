@@ -8266,6 +8266,7 @@ export class TillApp extends LitElement {
       foldRetrievedPortions(lines, listed, this.#holdsMoney(id)),
       order.revision,
     );
+    this.#store.holdBoxTotal(order.total);
     this.#counterSetMenuBill =
       order.setMenus === undefined
         ? undefined
@@ -9618,6 +9619,7 @@ export class TillApp extends LitElement {
       },
       order.dining,
     );
+    this.#store.holdBoxTotal(order.total);
     this.#counterBillEdit = {
       id: order.id,
       visit: this.#store.loadGeneration,

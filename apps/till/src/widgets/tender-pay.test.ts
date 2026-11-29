@@ -946,6 +946,20 @@ describe("till-tender-pay", () => {
     expect(query(el, ".ref-input")).not.toBeNull(); // the optional operation-number field
   });
 
+  it("charges a saved order the box's total, not its lines added up", async () => {
+    const store = new WorkingOrderStore();
+    store.loadFrom("held-1", [{ product: coffee, quantity: "2" }], undefined, 3); // lines 3.00
+    store.holdBoxTotal("2.70");
+    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
+    const spy = vi.fn();
+    el.addEventListener("confirm-payment", (e) => spy((e as CustomEvent).detail));
+    click(el, ".pay-card");
+    await el.updateComplete;
+    expect(el.shadowRoot!.textContent).toContain(formatMoney("2.70", currentLocale()));
+    click(el, ".confirm");
+    expect(spy).toHaveBeenCalledWith({ method: "card", amount: "2.70", externalProvider: "other" });
+  });
+
   it("emits confirm-payment method:card with amount == total, no change entry", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "1"); // total 1.50

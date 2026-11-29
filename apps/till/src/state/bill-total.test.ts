@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
-import { openBillTotal } from "./bill-total.js";
+import { openBillTotal, savedOrderTotal } from "./bill-total.js";
 
 const linesSum = decimal("20.00");
 
@@ -22,5 +22,27 @@ describe("openBillTotal", () => {
   it("keeps the lines' sum for a bill that is no longer open", () => {
     for (const status of ["placed", "settled", "abandoned"] as const)
       expect(openBillTotal(linesSum, { status, total: "18.00", revision: 7 }, 7)).toBe("20.00");
+  });
+});
+
+describe("savedOrderTotal", () => {
+  const box = { total: "18.00", revision: 7 };
+  const held = { persisted: true, dirty: false, revision: 7 };
+
+  it("takes the box's total while the basket holds the saved order as the box answered it", () => {
+    expect(savedOrderTotal(linesSum, box, held)).toBe("18.00");
+  });
+
+  it("keeps the lines' sum once the basket is edited", () => {
+    expect(savedOrderTotal(linesSum, box, { ...held, dirty: true })).toBe("20.00");
+  });
+
+  it("keeps the lines' sum once the basket's revision has moved past the box's read", () => {
+    expect(savedOrderTotal(linesSum, box, { ...held, revision: 8 })).toBe("20.00");
+  });
+
+  it("keeps the lines' sum for an unsaved basket, or one the box gave no figure for", () => {
+    expect(savedOrderTotal(linesSum, box, { ...held, persisted: false })).toBe("20.00");
+    expect(savedOrderTotal(linesSum, undefined, held)).toBe("20.00");
   });
 });

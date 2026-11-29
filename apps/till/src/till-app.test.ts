@@ -470,6 +470,7 @@ function counterOrderAfterCard(id: string): HeldOrder {
     orderNumber: 5,
     label: null,
     revision: 0,
+    total: "3.00",
     invoiceType: "F2",
     dining: "eat_in",
     diningChoice: "none",
@@ -7974,6 +7975,51 @@ describe("till-app", () => {
     expect(basketText(el)).toContain("Leche extra ×2");
     expect(basketText(el)).toContain(t("basket.not_offered"));
     // Two cafés at 1.50, and two milks per café at 0.75.
+    expect(totalText(el)).toContain(formatMoney("6.00", currentLocale()));
+  });
+
+  it("shows and charges the box's total for a retrieved order, not its lines added up", async () => {
+    const { el } = await mountApp({
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...milkOrder(), total: "5.40" }),
+    });
+    const counter = await toCounter(el);
+    emit(counter, "retrieve-order", { id: "wo-customised" });
+    await flush(el);
+
+    // The lines add up to 6.00; the box's figure is 5.40.
+    expect(totalText(el)).toContain(formatMoney("5.40", currentLocale()));
+    expect(totalText(el)).not.toContain(formatMoney("6.00", currentLocale()));
+    // The tender charges its store's total (pinned in tender-pay.test.ts).
+    expect(tenderPay(el).store.total).toBe("5.40");
+  });
+
+  it("shows the lines' sum once a retrieved order is edited on the till", async () => {
+    const { el } = await mountApp({
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...milkOrder(), total: "5.40" }),
+    });
+    const counter = await toCounter(el);
+    emit(counter, "retrieve-order", { id: "wo-customised" });
+    await flush(el);
+
+    counter.store.setLineQuantity(0, "1");
+    await flush(el);
+
+    // One café at 1.50, with two milks at 0.75.
+    expect(totalText(el)).toContain(formatMoney("3.00", currentLocale()));
+  });
+
+  it("shows the lines' sum for a new basket after a retrieved one", async () => {
+    const { el } = await mountApp({
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...milkOrder(), total: "5.40" }),
+    });
+    const counter = await toCounter(el);
+    emit(counter, "retrieve-order", { id: "wo-customised" });
+    await flush(el);
+
+    counter.store.clear();
+    counter.store.addProduct(coffee, "4");
+    await flush(el);
+
     expect(totalText(el)).toContain(formatMoney("6.00", currentLocale()));
   });
 
@@ -26585,6 +26631,7 @@ describe("A737 Find a bill page", () => {
       label: "Held",
       invoiceType: "F2",
       revision: 3,
+      total: "4.50",
       lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "3.000" }],
     });
     await flush(el);

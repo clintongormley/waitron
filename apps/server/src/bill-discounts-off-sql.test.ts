@@ -13,7 +13,7 @@ import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { listOrders } from "./orders-list.js";
 import { readBillsOfParties } from "./parties.js";
 import { listCounterWaiting } from "./working-order-counter.js";
-import { listHeldOrders } from "./working-order-held-read.js";
+import { getHeldOrder, getPlacedCounterOrder, listHeldOrders } from "./working-order-held-read.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import "./errors.js";
 
@@ -96,6 +96,24 @@ describe("an open bill's SQL totals take off its pending discounts", () => {
     const held = await listHeldOrders({ db: t.venue.db });
 
     expect(held.find((order) => order.id === party.tabId)).toMatchObject({ total: "10.80" });
+  });
+
+  it("the held order read back, a placed Counter order included", async () => {
+    const party = await seatedWith(t.venue, "House salad");
+    await holdTenPercent(t.venue, complaint, party.tabId);
+    const placed = await t.counterOrder("placed");
+    await holdTenPercent(t.venue, complaint, placed);
+
+    expect(await getHeldOrder({ db: t.venue.db }, party.tabId)).toMatchObject({ total: "10.80" });
+    expect(await getPlacedCounterOrder({ db: t.venue.db }, placed)).toMatchObject({
+      total: "16.20",
+    });
+  });
+
+  it("the held order read back holding no pending discount keeps its lines' total", async () => {
+    const plain = await seatedWith(t.venue, "House salad");
+
+    expect(await getHeldOrder({ db: t.venue.db }, plain.tabId)).toMatchObject({ total: "12.00" });
   });
 
   it("the floor's tab total", async () => {
