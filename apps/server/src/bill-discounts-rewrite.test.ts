@@ -421,6 +421,44 @@ it("refuses an edit raising a changed Burger's 2.00 off to 2.01 as more than the
   expect(await heldOn(billId)).toEqual(heldBefore);
 });
 
+it("asks about every unanswered 2.00 off before refusing another's edit to 2.01 as more than the discount, changing nothing", async () => {
+  const { billId } = await billWith(
+    { ...venue, item: (name) => (name === "Burger" ? burger.offer : venue.item(name)) },
+    [{ name: "Burger", variantId: burger.whole, quantity: "2" }],
+    { release: "hold" },
+  );
+  const [first, second] = (await rowsOf(venue, billId)).filter(
+    ({ parentLineId }) => parentLineId === null,
+  );
+  const twoOffOn = (lineId: string) =>
+    inTx(venue, (tx) =>
+      holdDiscount(tx, giver, { lineId, action: "discount_amount", percentBp: null, amount: 200 }),
+    );
+  const onFirst = await twoOffOn(first!.id);
+  const onSecond = await twoOffOn(second!.id);
+  const rowsBefore = await rowsOf(venue, billId);
+  const heldBefore = await heldOn(billId);
+  const revisionBefore = await inTx(venue, (tx) => readOrderRevision(tx, billId));
+
+  await expect(
+    saveBasket(
+      billId,
+      [
+        { workingOrderLineId: first!.id, variantId: burger.half },
+        { workingOrderLineId: second!.id, variantId: burger.half },
+      ],
+      { changedDishDiscounts: [{ discountId: onFirst, choice: "edit", cents: 201 }] },
+    ),
+  ).rejects.toMatchObject({
+    code: "adjustment.amount_on_changed_dish",
+    params: { workingOrderId: billId, discounts: [{ discountId: onSecond, amount: "2.00" }] },
+  });
+
+  expect(await rowsOf(venue, billId)).toEqual(rowsBefore);
+  expect(await heldOn(billId)).toEqual(heldBefore);
+  expect(await inTx(venue, (tx) => readOrderRevision(tx, billId))).toBe(revisionBefore);
+});
+
 it("moves a Burger's 2.00 off to the Wide burger at the same price it is changed to, asking nothing", async () => {
   const { billId, dishId, twoOff } = await twoOffBurger();
 
@@ -1414,6 +1452,25 @@ it("refuses a save's Remove or Edit of a changed Burger's 2.00 off from someone 
       changedDishDiscounts: [{ discountId: twoOff, choice: "keep" }],
     });
     expect(await heldOn(billId)).toMatchObject([{ id: twoOff, amount: 200, on: "Half burger" }]);
+  });
+});
+
+it("refuses a save's Edit raising a changed Burger's 2.00 off to 2.01 from someone who may not give discounts as not permitted, not as too much, changing nothing", async () => {
+  await withoutApply(async () => {
+    const { billId, dishId, twoOff } = await twoOffBurger();
+    const rowsBefore = await rowsOf(venue, billId);
+    const heldBefore = await heldOn(billId);
+    const revisionBefore = await inTx(venue, (tx) => readOrderRevision(tx, billId));
+
+    await expect(
+      saveAs(billId, dishId, burger.half, {
+        changedDishDiscounts: [{ discountId: twoOff, choice: "edit", cents: 201 }],
+      }),
+    ).rejects.toMatchObject(notPermitted);
+
+    expect(await rowsOf(venue, billId)).toEqual(rowsBefore);
+    expect(await heldOn(billId)).toEqual(heldBefore);
+    expect(await inTx(venue, (tx) => readOrderRevision(tx, billId))).toBe(revisionBefore);
   });
 });
 

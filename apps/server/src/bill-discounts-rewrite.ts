@@ -172,9 +172,10 @@ function extrasByKey(rows: readonly ExtraRow[], dishOf: (extra: ExtraRow) => str
  * discount given with it (its rows sharing `given_together`, but for those on lines the save
  * deletes, which go with them), under the id of its first row: keep leaves it as it was, remove
  * deletes every row of it, and edit shares a new total, no more than it was, over its rows by what
- * each held; with no answer the save is refused `adjustment.amount_on_changed_dish`, an edit above
- * that total `adjustment.exceeds_amount`, and a remove or an edit by someone who may not give
- * discounts `authorization.not_permitted`. An extra's
+ * each held. A save is refused, checked in this order and before anything is written,
+ * `adjustment.amount_on_changed_dish` naming every discount it leaves unanswered, then
+ * `authorization.not_permitted` for a remove or an edit by someone who may not give discounts,
+ * then `adjustment.exceeds_amount` for an edit above that total. An extra's
  * discount follows to the fresh line's extra of the same list and product, or goes with the old
  * extra. An answer naming any other discount is ignored.
  */
@@ -282,6 +283,7 @@ export async function carryChangedDishDiscounts(
     let lowers = false;
     const removed: string[] = [];
     const edits: { rows: { id: string; amount: number }[]; cents: number }[] = [];
+    let tooMuch: AppError | undefined;
     for (const [givenTogether, { from, to, moves: groupMoves }] of asked) {
       const rows = rowsOf.get(givenTogether)!;
       const total = rows.reduce((sum, { amount }) => sum + amount, 0);
@@ -296,7 +298,7 @@ export async function carryChangedDishDiscounts(
         if (answer.choice === "keep") continue;
         lowers = true;
         if (answer.cents > total) {
-          throw new AppError("adjustment.exceeds_amount", {
+          tooMuch ??= new AppError("adjustment.exceeds_amount", {
             requested: centsToDecimal(answer.cents),
             available: centsToDecimal(total),
           });
@@ -316,6 +318,7 @@ export async function carryChangedDishDiscounts(
         !holds(await readPersonAuthority(tx, operatorId), "adjustment.apply"))
     )
       throw new AppError("authorization.not_permitted", { permission: "adjustment.apply" });
+    if (tooMuch !== undefined) throw tooMuch;
     for (const { rows, cents } of edits) await setDiscountTotal(tx, rows, cents);
     await deletePendingDiscounts(tx, removed);
   }
