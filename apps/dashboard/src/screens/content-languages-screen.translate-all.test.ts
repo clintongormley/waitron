@@ -5,10 +5,10 @@ import type { ContentSuggestionRead, DashboardApi, SuggestionRunView } from "../
 import type { TranslationItemPage } from "@waitron/menu/src/content-translation-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import "./content-translations-dialog.js";
-import type { ContentTranslationsDialog } from "./content-translations-dialog.js";
-import type { ContentSuggestionsBar } from "./content-suggestions-bar.js";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import "./content-languages-screen.js";
+import type { ContentLanguagesScreen } from "./content-languages-screen.js";
+import type { ContentSuggestionsBar } from "../widgets/content-suggestions-bar.js";
 
 afterEach(() => {
   cleanupWidgets();
@@ -89,6 +89,13 @@ function deferred<T>() {
 
 async function mount(overrides: Record<string, unknown> = {}, liveData?: LiveData) {
   const api = {
+    getContentLanguages: vi.fn(async () => config),
+    getContentLanguageRules: vi.fn(async () => ({
+      required: [],
+      official: [],
+      requiredNote: null,
+    })),
+    getContentTranslationGaps: vi.fn(async () => [{ language: "es", count: 1 }]),
     getContentTranslationTargets: vi.fn(async () => translations()),
     saveContentTranslations: vi.fn(),
     getContentSuggestions: vi.fn(async () => read()),
@@ -96,20 +103,19 @@ async function mount(overrides: Record<string, unknown> = {}, liveData?: LiveDat
     ...(liveData ? { liveData } : {}),
     ...overrides,
   } as unknown as DashboardApi;
-  const { el } = await mountWidget<ContentTranslationsDialog>(
-    "dashboard-content-translations-dialog",
-    { open: true, language: "es", config, api },
-  );
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=loading]")).toBeNull());
+  const { el } = await mountWidget<ContentLanguagesScreen>("dashboard-content-languages-screen", {
+    api,
+  });
+  await vi.waitFor(() => expect(bar(el)).not.toBeNull());
   return { el, api };
 }
-const bar = (el: ContentTranslationsDialog) =>
+const bar = (el: ContentLanguagesScreen) =>
   el.shadowRoot!.querySelector<ContentSuggestionsBar>("dashboard-content-suggestions-bar")!;
-const button = (el: ContentTranslationsDialog) =>
+const button = (el: ContentLanguagesScreen) =>
   bar(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
     "[data-test=translate-all]",
   )!;
-async function drawn(el: ContentTranslationsDialog): Promise<void> {
+async function drawn(el: ContentLanguagesScreen): Promise<void> {
   await el.updateComplete;
   await bar(el).updateComplete;
   await button(el).updateComplete;
@@ -117,7 +123,7 @@ async function drawn(el: ContentTranslationsDialog): Promise<void> {
 /** One task later: every microtask a read or a LiveData schedule queued has run. */
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-describe("Translate all in the translations dialog", () => {
+describe("Translate all on the Translations page", () => {
   it.each([
     ["en-GB", "This box is not connected to Waitron Cloud"],
     ["es-ES", "Este servidor no está conectado a Waitron Cloud"],
@@ -150,9 +156,10 @@ describe("Translate all in the translations dialog", () => {
     const liveData = new LiveData();
     let current = read({ run: run() });
     const getContentSuggestions = vi.fn(async () => current);
-    const { el, api } = await mount({ getContentSuggestions }, liveData);
+    const { el, api } = await mount({ background: { getContentSuggestions } }, liveData);
     await vi.waitFor(() => expect(bar(el).run?.state).toBe("running"));
-    expect(getContentSuggestions).toHaveBeenCalledWith({});
+    expect(api.getContentSuggestions).not.toHaveBeenCalled();
+    expect(getContentSuggestions).toHaveBeenCalledWith({}, true);
     expect(bar(el).service).toBe("on");
     expect(bar(el).cloudOrigin).toBe("https://cloud.example.test");
     const translationReads = vi.mocked(api.getContentTranslationTargets).mock.calls.length;
@@ -176,7 +183,7 @@ describe("Translate all in the translations dialog", () => {
     expect(startContentSuggestions).toHaveBeenCalledWith();
     expect(bar(el).busy).toBe(true);
     expect(button(el).loading).toBe(true);
-    expect(button(el).getAttribute("variant")).toBe("primary");
+    expect(button(el).getAttribute("variant")).toBe("secondary");
     bar(el).dispatchEvent(new CustomEvent("translate-all", { bubbles: true, composed: true }));
     expect(startContentSuggestions).toHaveBeenCalledOnce();
     sent.resolve({ run: SENDING });
@@ -187,7 +194,7 @@ describe("Translate all in the translations dialog", () => {
     expect(button(el).getAttribute("variant")).toBe("secondary");
   });
 
-  it("tells a refusal in the bar and leaves the button and the dialog's own message alone", async () => {
+  it("tells a refusal in the bar and leaves the button and the page's own message alone", async () => {
     const startContentSuggestions = vi
       .fn()
       .mockRejectedValue({ code: "content.suggestion_job_running" });
@@ -200,10 +207,7 @@ describe("Translate all in the translations dialog", () => {
     );
     await drawn(el);
     expect(button(el).disabled).toBe(false);
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
-        .error,
-    ).toBe("");
+    expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
   });
 
   it("says nothing was missing, and the next press clears it", async () => {
@@ -337,7 +341,7 @@ describe("Translate all in the translations dialog", () => {
     expect(bar(el).service).toBeNull();
     expect(button(el).disabled).toBe(true);
     expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("dashboard-content-translation-window")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
     liveData.invalidate([{ type: "content_suggestions" }]);
     await vi.waitFor(() => expect(bar(el).service).toBe("on"));
     expect(bar(el).error).toBe("");
@@ -387,14 +391,14 @@ describe("Translate all in the translations dialog", () => {
       (sent: ReturnType<typeof deferred<{ run: SuggestionRunView | null }>>) =>
         sent.reject({ code: "content.suggestion_job_running" }),
     ],
-  ] as const)("keeps a press %s after the dialog closed out of the bar", async (_name, answer) => {
+  ] as const)("keeps a press %s after leaving the page out of the bar", async (_name, answer) => {
     const sent = deferred<{ run: SuggestionRunView | null }>();
     const { el } = await mount({ startContentSuggestions: vi.fn(() => sent.promise) });
     await vi.waitFor(() => expect(bar(el).service).toBe("on"));
     await drawn(el);
     await userEvent.click(button(el));
     await vi.waitFor(() => expect(bar(el).busy).toBe(true));
-    el.open = false;
+    el.remove();
     await el.updateComplete;
     answer(sent);
     await sent.promise.catch(() => undefined);
@@ -405,19 +409,73 @@ describe("Translate all in the translations dialog", () => {
     expect(bar(el).busy).toBe(false);
   });
 
-  it("reads the new language when the dialog switches, and stops reading once it closes", async () => {
+  it("stops reading the preview once the page is left", async () => {
     const liveData = new LiveData();
     const { el, api } = await mount({}, liveData);
     await vi.waitFor(() => expect(bar(el).service).toBe("on"));
-    el.language = "en";
-    await vi.waitFor(() => expect(api.getContentSuggestions).toHaveBeenCalledWith({}));
-    await vi.waitFor(() => expect(bar(el).service).toBe("on"));
+    expect(api.getContentSuggestions).toHaveBeenCalledWith({}, true);
     const reads = vi.mocked(api.getContentSuggestions).mock.calls.length;
-    el.open = false;
-    await el.updateComplete;
-    // Were the read still watched, this would read the suggestions once more.
+    el.remove();
     liveData.invalidate([{ type: "content_suggestion_jobs" }]);
     await nextTask();
     expect(api.getContentSuggestions).toHaveBeenCalledTimes(reads);
+  });
+
+  it.each([
+    ["suggestions", 0],
+    ["fixes", 2],
+  ] as const)(
+    "reviews waiting %s across the languages without another Translate all button",
+    async (mode, waitingFixes) => {
+      const { el, api } = await mount({
+        getContentSuggestions: vi.fn(async () =>
+          read({
+            waitingFixes,
+            run: run({ state: "done", waiting: 3, opened: false }),
+          }),
+        ),
+      });
+      const review = () =>
+        bar(el).shadowRoot!.querySelector<HTMLElement>(`[data-test=review-${mode}]`);
+      await vi.waitFor(() => expect(review()).not.toBeNull());
+      await userEvent.click(review()!);
+      const dialog = el.shadowRoot!.querySelector("dashboard-content-translations-dialog")!;
+      await vi.waitFor(() =>
+        expect(dialog.shadowRoot!.querySelector("[name=jump]")).not.toBeNull(),
+      );
+      const fixes = mode === "fixes";
+      expect(api.getContentTranslationTargets).toHaveBeenCalledWith({
+        languages: ["en", "es"],
+        missing: { mode: "all" },
+        ...(fixes ? { waitingFixes: true } : {}),
+      });
+      expect(api.getContentSuggestions).toHaveBeenCalledWith(fixes ? { fixesOnly: true } : {});
+      expect(
+        dialog
+          .shadowRoot!.querySelector("dashboard-content-suggestions-bar")
+          ?.shadowRoot!.querySelector("[data-test=translate-all]"),
+      ).toBeNull();
+    },
+  );
+
+  it("keeps review disabled until the language settings can open the editor", async () => {
+    const { el } = await mount({
+      getContentLanguages: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValue(config),
+      getContentSuggestions: vi.fn(async () => read({ run: run({ state: "done", waiting: 3 }) })),
+    });
+    const review = () =>
+      bar(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=review-suggestions]",
+      );
+    await vi.waitFor(() => expect(review()).not.toBeNull());
+    expect(review()!.disabled).toBe(true);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry]")!.click();
+    const dialog = () => el.shadowRoot!.querySelector("dashboard-content-translations-dialog");
+    await vi.waitFor(() => expect(dialog()).not.toBeNull());
+    expect(dialog()!.open).toBe(false);
+    await vi.waitFor(() => expect(review()!.disabled).toBe(false));
   });
 });

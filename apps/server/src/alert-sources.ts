@@ -1030,7 +1030,7 @@ export function contentSuggestionsAlertSource(context: TranslationContext): Aler
         params,
         severity: "notice",
         since: run.finishedAt,
-        screen: "content-languages",
+        screen: "translations",
       } as const;
       return [
         run.failed === 0

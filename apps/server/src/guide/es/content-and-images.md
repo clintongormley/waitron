@@ -31,7 +31,7 @@ El español se mantiene activado en toda España. La región puede añadir otros
 establecer uno de ellos como predeterminado. Por ejemplo, un local nuevo en la Comunidad Valenciana
 empieza con el valenciano como predeterminado, además del español y del inglés.
 
-Abre **Datos del local → Idiomas** y elige **Editar**. Elige el **Idioma principal** y usa
+Abre **Ajustes del local → Idiomas** y elige **Editar**. Elige el **Idioma principal** y usa
 **Añadir idioma** para los idiomas que también podrán elegir tus clientes. Revisa **Al guardar**
 para ver los efectos en los tiques de cocina, los recibos nuevos y los nombres sin traducir.
 Después, elige **Guardar**.
@@ -42,14 +42,15 @@ Por ejemplo, conserva **Inglés** para tu carta de Londres y añade **Inglés (E
 Escribe **chips** en inglés y **fries** en el campo estadounidense de un plato. Deja los demás campos
 estadounidenses vacíos para que usen sus nombres en inglés. Edita estos nombres en los editores
 de productos y cartas. En la pestaña **Vista previa** de la carta, selecciona el idioma regional
-para revisar el texto. **Editar traducciones** y **Traducir todo** incluyen los idiomas principales.
+para revisar el texto. **Traducciones** y **Traducir todo** incluyen los idiomas principales.
 
 La etiqueta **Obligatorio en** indica la zona que mantiene activado un idioma. Activa la ayuda y
 abre el signo ? junto a la etiqueta para saber por qué. Si tu zona pide más idiomas extranjeros,
 la tarjeta muestra un aviso.
 
-Elige **Traducciones** en la tarjeta de idiomas para ver qué nombres faltan en **Idiomas del
-contenido**. Usa **Editar traducciones** junto al idioma en el que quieras trabajar.
+Abre **Traducciones** en **Productos y cartas** o sigue el enlace de la tarjeta de idiomas.
+Pulsa el número de nombres pendientes para traducirlos. Elige **Editar todo** para incluir los
+nombres que ya tienen texto.
 
 Por ejemplo, con el español como predeterminado y el inglés al lado, puedes guardar **Pan de verano**
 en español y dejar el inglés vacío. Si seleccionas inglés en **Vista previa**, verás **Pan de verano**
@@ -65,18 +66,13 @@ Da a cada unidad un nombre del personal y una abreviatura, como **Kilogramo** y 
 Sus nombres y abreviaturas traducidos son opcionales e independientes. Una unidad cuenta como
 pendiente en un idioma cuando falta cualquiera de los dos campos, y cuenta una sola vez si faltan ambos.
 
-**Editar traducciones** abre el mismo editor desde cualquier fila de idioma principal. **Falta en** empieza
-con el idioma que elegiste. Selecciona **Todos los nombres** para incluir los que ya tienen texto.
-Usa **Tipo** y la búsqueda para reducir las filas. El informe incluye nombres que faltan en el
-idioma predeterminado y nombres sin ninguna traducción. Los productos eliminados y las listas
-desactivadas quedan fuera. El nombre propio de una lista de extras aparece aunque no se imprima en
-un ticket; un elemento de esa lista toma el nombre de su producto.
+Usa **Mostrar**, **Tipo** y **Buscar nombres** para encontrar los nombres que quieres editar.
+El editor muestra los nombres del idioma principal junto a los del idioma que elegiste. Activa
+**Mostrar todos los idiomas** si quieres trabajar en varios a la vez. Usa **Ir al idioma** para
+traer otro idioma a la vista.
 
-Edita los idiomas junto a cada elemento. **Ir al idioma** trae un idioma a la vista en una pantalla
-pequeña. Cada campo es independiente: rellenar el español no requiere un nombre inglés que lo
-acompañe, y el nombre alternativo mostrado como pista no se guarda como traducción. Vaciar un campo
-elimina esa traducción. **Siguiente** y **Anterior** cambian de página conservando tus cambios.
-**Ver editados** muestra los elementos editados que ocultan tus filtros.
+Vacía un campo para eliminar su traducción guardada. **Siguiente** y **Anterior** cambian de
+página conservando tus cambios. **Ver solo los editados** los reúne para que puedas revisarlos.
 
 Las traducciones guardadas actualizan las cartas de trabajo que usan esas definiciones. Revisa la
 vista previa y publica por separado para llevar el texto nuevo a la caja. Guardar traducciones
@@ -84,7 +80,7 @@ conserva la publicación anterior y los nombres registrados con los pedidos.
 
 **Guardar cambios** guarda juntos los campos pendientes, incluidos los de otras páginas, hasta 100
 campos por lote. El nombre y la abreviatura de una unidad son campos separados. Si superas el límite,
-usa **Retirar campo del lote** antes de guardar. Cerrar una ventana con cambios propios sin guardar
+pulsa **Deshacer** junto a un campo editado antes de guardar. Cerrar una ventana con cambios propios sin guardar
 te pregunta qué hacer con ellos.
 
 Si un nombre guardado cambia mientras trabajas, compara **Al abrir**, **Actual** y **Tu borrador**.
@@ -92,8 +88,8 @@ Elige **Conservar borrador**, **Usar nombre actual** o **Descartar cambio** para
 confirma un guardado, **Reintentar estos cambios** envía el mismo lote. **Revisar última versión**
 te permite leer los nombres actuales y decidir cada campo enviado antes de preparar otro lote.
 
-Si tu local está conectado a Waitron Cloud y tiene activado Traducir todo allí, **Traducir todo**
-pide sugerencias para los nombres que faltan. Aparecen como borradores **Sugerido**, dentro del
+Si tu local tiene Traducir todo activado en Waitron Cloud, pulsa **Traducir todo** en la página
+**Traducciones**. Elige **Revisar sugerencias** para abrirlas en el editor. Aparecen como borradores **Sugerido**, dentro del
 mismo límite de 100 campos, sin sustituir el texto que escribiste. Para las unidades se sugieren
 nombres; las abreviaturas las introduces tú. Nada se guarda hasta elegir **Guardar cambios**.
 **Descartar sugerencia** elimina una que no quieras. Cerrar la ventana deja las sugerencias sin

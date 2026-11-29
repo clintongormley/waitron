@@ -1820,7 +1820,7 @@ describe("contentSuggestionsAlertSource", () => {
         params: { count: 2, failed: 0 },
         severity: "notice",
         since: FINISHED,
-        screen: "content-languages",
+        screen: "translations",
       },
     ]);
   });
@@ -1840,7 +1840,7 @@ describe("contentSuggestionsAlertSource", () => {
         params: { count: 2, failed: 88 },
         severity: "notice",
         since: FINISHED,
-        screen: "content-languages",
+        screen: "translations",
       },
     ]);
   });
@@ -1890,7 +1890,7 @@ describe("contentSuggestionsAlertSource", () => {
           params: { count: 1, failed: 0 },
           severity: "notice",
           since: FINISHED,
-          screen: "content-languages",
+          screen: "translations",
         },
       ]);
     },
@@ -1943,7 +1943,7 @@ describe("contentSuggestionsAlertSource", () => {
         params: { count: 3, failed: 3 },
         severity: "notice",
         since: "2026-09-15T11:40:00.000Z",
-        screen: "content-languages",
+        screen: "translations",
       },
     ]);
   });
@@ -1975,7 +1975,7 @@ describe("contentSuggestionsAlertSource", () => {
         params: { count: 2, failed: 5 },
         severity: "notice",
         since: "2026-09-15T11:40:00.000Z",
-        screen: "content-languages",
+        screen: "translations",
       },
     ]);
   });
@@ -2014,7 +2014,7 @@ describe("contentSuggestionsAlertSource", () => {
         params: { count: 1, failed: 0 },
         severity: "notice",
         since: FINISHED,
-        screen: "content-languages",
+        screen: "translations",
       },
     ]);
     await withTransaction(suite.db, (tx) => markSuggestionRunOpened(tx));
@@ -2036,7 +2036,7 @@ it("counts the offered name in a mixed notice and drops it when none remain", as
       params: { count: 1, failed: 0 },
       severity: "notice",
       since: FINISHED,
-      screen: "content-languages",
+      screen: "translations",
     },
   ]);
   expect(

@@ -1043,7 +1043,13 @@ export class VenueDetailsPanel extends LitElement {
                       },
                     ]),
             })}
-            <slot name="languages"></slot>
+            <slot
+              name="languages"
+              @slotchange=${() =>
+                this.dispatchEvent(
+                  new Event("venue-languages-ready", { bubbles: true, composed: true }),
+                )}
+            ></slot>
             <dashboard-business-day-start-editor
               .api=${this.api}
               .model=${model.businessDayClock}

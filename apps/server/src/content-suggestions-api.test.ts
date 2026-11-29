@@ -171,6 +171,7 @@ it("refuses a start from another origin with authorization.not_permitted", async
 it.each([
   ["POST", JOBS, "{}"],
   ["GET", LIST, undefined],
+  ["GET", `${LIST}?preview=1`, undefined],
   ["DELETE", `${LIST}/00000000-0000-4000-8000-000000000000`, undefined],
 ] as const)(
   "%s %s refuses no session with 401 and a person without menu.manage with 403",
@@ -260,6 +261,13 @@ it("lists all suggestions with the run, the service and Cloud's origin, and mark
         isPrimary: () => true,
       }),
     );
+    const preview = await send(http, "GET", `${LIST}?preview=1`);
+    expect(preview.status).toBe(200);
+    expect(await preview.json()).toMatchObject({
+      service: "on",
+      run: { state: "done", waiting: 1, opened: false },
+    });
+    expect((await jobRows())[0]!.openedAt).toBeNull();
     expect(await read(http)).toEqual({
       config: { defaultLanguage: "es", languages: ["es", "en"] },
       required: [],

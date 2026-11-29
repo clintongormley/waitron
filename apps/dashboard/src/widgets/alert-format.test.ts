@@ -129,14 +129,14 @@ it("names the destination screen by its navigation label", () => {
 
 it("names a destination whose screen name is hyphenated by its navigation label", () => {
   setLocale("en-GB");
-  expect(goToLabel("content-languages")).toBe("Go to Content languages");
+  expect(goToLabel("translations")).toBe("Go to Translations");
   expect(goToLabel("device-profiles")).toBe("Go to Device profiles");
   expect(goToLabel("box-status")).toBe("Go to Box status");
   setLocale("es-ES");
   expect(goToLabel("box-status")).toBe(
     es["alerts.go_to"].replace("{screen}", es["nav.box_status"]),
   );
-  expect(goToLabel("content-languages")).toBe("Ir a Idiomas del contenido");
+  expect(goToLabel("translations")).toBe("Ir a Traducciones");
 });
 
 it("labels the translations area in both languages", () => {

@@ -462,7 +462,7 @@ when those sections appear, then decide whether to delete the station.
 
 To change the headings on station tickets and collection-number slips, open **Venue settings →
 Languages** and choose **Edit**. Change the **Main language** and read **When you save** to see
-the language the tickets will use before you save. Spanish prints Spanish headings. Other languages use English
+the language the tickets will use before you save. Use **Products and menus → Translations** to edit dish names. Spanish prints Spanish headings. Other languages use English
 until their station wording is available.
 
 The next new ticket, correction or station reprint uses the saved default immediately. Changing

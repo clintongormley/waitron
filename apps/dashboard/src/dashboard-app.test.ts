@@ -1158,7 +1158,7 @@ describe("dashboard-app", () => {
     [
       "menu.manage",
       ["menu.manage"],
-      ["menus", "set-menus", "extras", "options", "content-languages", "orders"],
+      ["menus", "set-menus", "extras", "options", "translations", "orders"],
     ],
   ])(
     "a person holding only %s signs in and sees permitted pages",
@@ -3808,7 +3808,7 @@ describe("dashboard-app", () => {
       "nav-set-menus",
       "nav-extras",
       "nav-options",
-      "nav-content-languages",
+      "nav-translations",
       "nav-courses",
       "nav-units",
     ]);
@@ -4075,15 +4075,15 @@ describe("dashboard-app", () => {
     },
   );
 
-  it("offers Content languages under Products and menus to a session holding menu.manage and not venue.view, and opens its page", async () => {
+  it("offers Translations under Products and menus to a session holding menu.manage and not venue.view, and opens its page", async () => {
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({ ...meResponse, permissions: ["menu.manage"] }),
       listStaff: vi.fn().mockResolvedValue([]),
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await flush(el);
-    const item = navItem(el, "content-languages");
-    expect(item!.textContent!.trim()).toBe(t("nav.content_languages"));
+    const item = navItem(el, "translations");
+    expect(item!.textContent!.trim()).toBe(t("nav.translations"));
     const panel = el.shadowRoot!.querySelector("#nav-group-panel-menu")!;
     const order = [...panel.querySelectorAll<HTMLElement>(".nav-item")].map((b) => b.dataset.test);
     expect(order).toEqual([
@@ -4091,7 +4091,7 @@ describe("dashboard-app", () => {
       "nav-set-menus",
       "nav-extras",
       "nav-options",
-      "nav-content-languages",
+      "nav-translations",
     ]);
 
     item!.click();
@@ -4100,7 +4100,37 @@ describe("dashboard-app", () => {
       "dashboard-content-languages-screen",
     );
     expect(face!.api).toBe(api);
-    expect(location.pathname).toBe("/content-languages");
+    expect(location.pathname).toBe("/translations");
+  });
+
+  it("scrolls to the Languages card after venue details arrive", async () => {
+    history.replaceState(null, "", "/translations");
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({
+        getContentLanguageRules: vi
+          .fn()
+          .mockResolvedValue({ required: [], official: [], requiredNote: null }),
+        getContentTranslationGaps: vi.fn().mockResolvedValue([]),
+        getVenueDetails: vi.fn().mockResolvedValue(venueDetailsFixture()),
+        getMe: vi.fn().mockResolvedValue(venueViewer(["menu.manage", "venue.view"], "manager")),
+      }),
+    });
+    await flush(el);
+    const face = el.shadowRoot!.querySelector("dashboard-content-languages-screen")!;
+    const link = () =>
+      face.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=venue-languages-link]");
+    await vi.waitFor(() => expect(link()).not.toBeNull());
+    link()!.click();
+    await vi.waitFor(() =>
+      expect(location.pathname).toBe("/venue-settings/view/venue-details/card/languages"),
+    );
+    await vi.waitFor(() => {
+      const card = venueSettings(el)?.shadowRoot!.querySelector("dashboard-venue-languages-panel");
+      const box = card!.getBoundingClientRect();
+      expect(box.height).toBeGreaterThan(0);
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.top).toBeLessThan(window.innerHeight * 0.75);
+    });
   });
 
   it.each([
@@ -4108,7 +4138,7 @@ describe("dashboard-app", () => {
     ["manager", ["booking.manage"]],
     ["manager", ["person.manage"]],
   ])(
-    "does not offer Content languages to a %s session without menu.manage",
+    "does not offer Translations to a %s session without menu.manage",
     async (role, permissions) => {
       const { el } = await mountWidget<DashboardApp>("dashboard-app", {
         api: stubApi({
@@ -4118,18 +4148,18 @@ describe("dashboard-app", () => {
       });
       await flush(el);
       expect(navItem(el, "overview")).toBeTruthy();
-      expect(navItem(el, "content-languages")).toBeNull();
+      expect(navItem(el, "translations")).toBeNull();
     },
   );
 
   it.each([
-    ["manager", ["menu.manage"], "dashboard-content-languages-screen", "/content-languages"],
+    ["manager", ["menu.manage"], "dashboard-content-languages-screen", "/translations"],
     ["manager", ["person.manage"], "dashboard-overview-screen", "/overview"],
     ["supervisor", [], "dashboard-overview-screen", "/overview"],
   ])(
-    "opens /content-languages for a %s session only when it holds menu.manage",
+    "opens /translations for a %s session only when it holds menu.manage",
     async (role, permissions, tag, path) => {
-      history.replaceState(null, "", "/content-languages");
+      history.replaceState(null, "", "/translations");
       const { el } = await mountWidget<DashboardApp>("dashboard-app", {
         api: stubApi({
           getMe: vi.fn().mockResolvedValue(venueViewer(permissions, role)),
@@ -9048,7 +9078,7 @@ describe("the nav search", () => {
       "nav-products",
       "nav-extras",
       "nav-options",
-      "nav-content-languages",
+      "nav-translations",
       "nav-courses",
       "nav-units",
     ]);
@@ -9945,7 +9975,7 @@ describe("inline translation application leave paths", () => {
       });
       const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
       await flush(el);
-      navItem(el, "content-languages")!.click();
+      navItem(el, "translations")!.click();
       await flush(el);
       const screen = el.shadowRoot!.querySelector("dashboard-content-languages-screen")!;
       await vi.waitFor(() =>
@@ -9953,7 +9983,7 @@ describe("inline translation application leave paths", () => {
       );
       const table = screen.shadowRoot!.querySelector("wt-data-table")!;
       await table.updateComplete;
-      table.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-translations-es]")!.click();
+      table.shadowRoot!.querySelector<HTMLElement>("[data-test=missing-translations-es]")!.click();
       await screen.updateComplete;
       const form = screen.shadowRoot!.querySelector("dashboard-content-translations-dialog")!;
       await vi.waitFor(() =>
@@ -9990,7 +10020,7 @@ describe("inline translation application leave paths", () => {
       await vi.waitFor(() => expect(warning.open).toBe(false));
       expect(form.open).toBe(true);
       expect(field.value).toBe("New customer soup");
-      expect(location.pathname).toBe("/content-languages");
+      expect(location.pathname).toBe("/translations");
       expect(api.logout).not.toHaveBeenCalled();
       expect(api.putLocale).not.toHaveBeenCalled();
       await new Promise((resolve) => requestAnimationFrame(resolve));

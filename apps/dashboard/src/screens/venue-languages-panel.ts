@@ -888,11 +888,11 @@ export class VenueLanguagesPanel extends LitElement {
                 ? html`<a
                     data-test="translations"
                     class="translations"
-                    href="/content-languages"
+                    href="/translations"
                     @click=${(event: MouseEvent) => {
                       if (leftToBrowser(event)) return;
                       event.preventDefault();
-                      void this.#url.write({ dashboard: "content-languages" });
+                      void this.#url.write({ dashboard: "translations" });
                     }}
                   >
                     <span class="translations-label">

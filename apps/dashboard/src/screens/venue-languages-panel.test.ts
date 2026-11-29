@@ -298,6 +298,7 @@ it.each(["light", "dark"] as const)(
   async (theme) => {
     const { el, host } = await mount(false, true, theme);
     expect(find(el, "[data-test=translations]").textContent).toContain("Translations: 3 missing");
+    expect(find(el, "[data-test=translations]").getAttribute("href")).toBe("/translations");
     await expectNoA11yViolations(host);
     find(el, "[data-test=edit]").click();
     await el.updateComplete;

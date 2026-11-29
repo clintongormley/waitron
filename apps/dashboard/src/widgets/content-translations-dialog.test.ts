@@ -323,14 +323,7 @@ describe("staged translation dialog", () => {
         const kind = t("content_gaps.kind_product");
         await settled(el);
         const bar = el.shadowRoot!.querySelector("dashboard-content-suggestions-bar")!;
-        expect(bar.shadowRoot!.textContent).toContain(t("suggestions.about"));
-        expect(
-          bar
-            .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-              "[data-test=translate-all]",
-            )!
-            .textContent!.trim(),
-        ).toBe(t("suggestions.translate_all"));
+        expect(bar.shadowRoot!.querySelector("[data-test=translate-all]")).toBeNull();
         expect(window.innerWidth).toBe(width);
         expect(field(el, "one")).toBe(held);
         expect(held.shadowRoot!.querySelector("input")).toBe(native);

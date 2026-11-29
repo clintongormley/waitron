@@ -141,40 +141,26 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
         "wt-data-table[data-test=languages]",
       )!;
       await table.updateComplete;
-      const menu = table.shadowRoot!.querySelectorAll("wt-row-actions")[1]!;
-      const trigger = menu.shadowRoot!.querySelector("button")!;
-      expect(trigger.querySelector("wt-icon")!.shadowRoot!.querySelector("svg")).not.toBeNull();
+      const action = table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=missing-translations-ca]",
+      )!;
+      await action.updateComplete;
+      const trigger = action.shadowRoot!.querySelector("button")!;
+      const icon = action.querySelector("wt-icon")!;
+      await icon.updateComplete;
+      expect(icon.shadowRoot!.querySelector("svg")).not.toBeNull();
       const edge = document.documentElement.clientWidth;
       const box = trigger.getBoundingClientRect();
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(edge);
+      await userEvent.hover(trigger);
+      expect(trigger.matches(":hover")).toBe(true);
+      await expectNoA11yViolations(host);
       await page.screenshot({
         element: host,
-        path: `__screenshots__/look/a420-table-${locale}-${theme}-${width}.png`,
+        path: `__screenshots__/look/a1654-page-${locale}-${theme}-${width}.png`,
       });
       await userEvent.click(trigger);
-      await vi.waitFor(() =>
-        expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
-      );
-      const popup = menu.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
-      expect(popup.left).toBeGreaterThanOrEqual(0);
-      expect(popup.right).toBeLessThanOrEqual(edge);
-      const actions = menu.querySelectorAll("wt-button");
-      expect(actions.length).toBeGreaterThan(0);
-      for (const action of actions) {
-        const inner = action.shadowRoot!.querySelector("button")!;
-        await userEvent.hover(inner);
-        expect(inner.matches(":hover")).toBe(true);
-        await expectNoA11yViolations(host);
-      }
-      await page.screenshot({
-        path: `__screenshots__/look/a420-menu-${locale}-${theme}-${width}.png`,
-      });
-      await userEvent.click(
-        menu
-          .querySelector("wt-button[data-test^=edit-translations]")!
-          .shadowRoot!.querySelector("button")!,
-      );
       await flush(el);
       expect(
         el
@@ -191,7 +177,8 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
       });
       await expectNoA11yViolations(host);
       await page.screenshot({
-        path: `__screenshots__/look/a420-report-${locale}-${theme}-${width}.png`,
+        element: dialog.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("dialog")!,
+        path: `__screenshots__/look/a1654-editor-${locale}-${theme}-${width}.png`,
       });
     } finally {
       setLocale(previous);
@@ -276,7 +263,11 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
       "wt-data-table[data-test=languages]",
     )!
-      .shadowRoot!.querySelector<HTMLElement>("[data-test=edit-translations-ca]")!
+      .shadowRoot!.querySelector<HTMLElement>(
+        gaps.find(({ language }) => language === "ca")!.gaps.length
+          ? "[data-test=missing-translations-ca]"
+          : "[data-test=edit-translations-ca]",
+      )!
       .click();
     await flush(el);
     await expectNoA11yViolations(host);

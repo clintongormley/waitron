@@ -33,6 +33,18 @@ export function languageWindow(
   return languages.filter((language) => selected.has(language));
 }
 
+export function translationColumns(
+  languages: readonly string[],
+  anchor: string,
+  width: "phone" | "desktop",
+  focused: string | null,
+  main: string | undefined,
+): string[] {
+  return main && languages.includes(anchor)
+    ? [...new Set([main, anchor])]
+    : languageWindow(languages, anchor, width, focused);
+}
+
 const rowKey = (row: Pick<TranslationItem, "kind" | "id">) => JSON.stringify([row.kind, row.id]);
 
 export function translationEditorHref(
@@ -84,6 +96,37 @@ export class ContentTranslationWindow extends LitElement {
         padding-block: var(--wt-space-3);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
+      :host([main]:not([main=""])) {
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+      }
+      :host([main]:not([main=""])) .row:last-child {
+        border-block-end: 0;
+      }
+      :host([main]:not([main=""])) .row,
+      .head {
+        display: grid;
+        grid-template-columns: minmax(8ch, 1fr) minmax(0, 7fr);
+        gap: var(--wt-space-3);
+        align-items: center;
+        padding: var(--wt-space-2) var(--wt-space-3);
+      }
+      .head {
+        background: var(--wt-color-field-fill);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+        border-start-start-radius: var(--wt-radius-md);
+        border-start-end-radius: var(--wt-radius-md);
+      }
+      :host([main]:not([main=""])) .name,
+      :host([width="phone"]) .head,
+      :host([width="desktop"]) .main-label {
+        display: none;
+      }
+      :host([width="phone"][main]:not([main=""])) .row {
+        display: block;
+      }
       .name {
         overflow-wrap: anywhere;
         margin-block: 0 var(--wt-space-3);
@@ -97,10 +140,20 @@ export class ContentTranslationWindow extends LitElement {
       .fields {
         display: grid;
         grid-template-columns: repeat(var(--translation-columns), minmax(0, 1fr));
+        align-items: center;
         gap: var(--wt-space-3);
       }
       :host([width="phone"]) .fields {
         grid-template-columns: minmax(0, 1fr);
+      }
+      .translation-field {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+      .translation-field wt-input {
+        flex: 1;
+        min-inline-size: 0;
       }
       .language {
         display: grid;
@@ -112,6 +165,7 @@ export class ContentTranslationWindow extends LitElement {
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
   @property({ attribute: false }) languages: readonly string[] = [];
   @property() anchor = "";
+  @property({ reflect: true }) main = "";
   @property({ reflect: true }) width: "phone" | "desktop" = "desktop";
   @property({ attribute: false }) drafts!: TranslationDrafts;
   @property({ type: Boolean }) disabled = false;
@@ -221,19 +275,46 @@ export class ContentTranslationWindow extends LitElement {
   }
   override render() {
     if (!this.drafts) return nothing;
-    const languages = languageWindow(
+    const languages = translationColumns(
       this.languages,
       this.anchor,
       this.width,
       this.focused?.language ?? null,
+      this.main || undefined,
     );
     let rows = this.rows.slice(0, 50);
     const held = this.#focusedRow;
     if (this.focused && held && !rows.some((row) => rowKey(row) === rowKey(held)))
       rows = [held, ...rows.slice(0, 49)];
+    const columnName = (language: string, standalone = true) =>
+      languageDisplayName(
+        language,
+        currentLocale(),
+        standalone,
+        installedContentLanguagePresentation(),
+      );
+    const mainName = columnName(this.main, false);
     const overflow = this.drafts.staged().length > 100;
     const staged = new Set(this.drafts.staged().map(translationCellKey));
-    return html`${repeat(
+    return html`${
+      this.main && rows.length
+        ? html`<div class="head" aria-hidden="true">
+            <span>${t("content_gaps.kind")}</span>
+            <div class="fields" style=${`--translation-columns: ${languages.length}`}>
+              ${languages.map(
+                (language) =>
+                  html`<span
+                    >${
+                      language === this.main && this.anchor !== this.main
+                        ? fill("translations.main_heading", { language: columnName(language) })
+                        : columnName(language)
+                    }</span
+                  >`,
+              )}
+            </div>
+          </div>`
+        : nothing
+    }${repeat(
       rows,
       rowKey,
       (row) =>
@@ -246,7 +327,7 @@ export class ContentTranslationWindow extends LitElement {
           <p class="name">${row.parent ? `${row.parent.name} › ${row.name}` : row.name}</p>
           <a
             href=${translationEditorHref(row)}
-            aria-label=${fill("content_gaps.open_named", { name: row.parent && row.parent.name !== row.name ? `${row.parent.name} › ${row.name}` : row.name })}
+            aria-label=${`${this.main ? `${t(`content_gaps.kind_${row.kind}`)} · ` : ""}${fill("content_gaps.open_named", { name: row.parent && row.parent.name !== row.name ? `${row.parent.name} › ${row.name}` : row.name })}`}
             @click=${(event: MouseEvent) => {
               if ((row.kind !== "product" && row.kind !== "variant") || leftToBrowser(event))
                 return;
@@ -259,7 +340,7 @@ export class ContentTranslationWindow extends LitElement {
                 }),
               );
             }}
-            >${t("content_gaps.open")}</a
+            >${this.main ? t(`content_gaps.kind_${row.kind}`) : t("content_gaps.open")}</a
           >
           <div class="fields" style=${`--translation-columns: ${languages.length}`}>
             ${repeat(
@@ -267,59 +348,89 @@ export class ContentTranslationWindow extends LitElement {
               (language) => language,
               (language) =>
                 html`<div class="language" lang=${language}>
-                  ${repeat(
-                    row.cells.filter((cell) => cell.language === language),
-                    translationCellKey,
-                    (cell) => {
-                      const key = translationCellKey(cell);
-                      const fault = this.errors.find(
-                        (error) => translationCellKey(error.cell) === key,
-                      )?.message;
-                      const active = this.drafts.origin(cell) !== null;
-                      return html`<wt-input
-                          name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
-                          lang=${language}
-                          label=${`${languageDisplayName(language, currentLocale(), true, installedContentLanguagePresentation())}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
-                          placeholder=${cell.effectiveText?.trim() || cell.effectiveDefaultText?.trim() || cell.staffText || ""}
-                          .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
-                          .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
-                          ?disabled=${this.disabled || !cell.eligible || (overflow && !active)}
-                          @focusin=${() => this.#focus(row, cell)}
-                          @focusout=${() => this.#blur()}
-                          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
-                        ></wt-input>
-                        ${!cell.eligible ? html`<p data-unavailable=${key}>${t("translations.unavailable")}</p>` : nothing}
-                        ${
-                          staged.has(key)
-                            ? html`<wt-button
-                                data-unstage=${key}
-                                variant="secondary"
-                                ?disabled=${this.disabled}
-                                aria-label=${fill("translations.unstage_named", { name: row.name, language: languageDisplayName(language, currentLocale(), true, installedContentLanguagePresentation()), field: t(cell.field === "name" ? "units.name" : "units.abbreviation") })}
-                                @click=${() => {
-                                  this.drafts.unstage(cell);
-                                  const rejected = new Map(this.rejected);
-                                  rejected.delete(key);
-                                  this.rejected = rejected;
-                                  this.dispatchEvent(
-                                    new CustomEvent<TranslationWindowChange>("translation-change", {
-                                      detail: {
-                                        cell,
-                                        value: this.drafts.value(cell),
-                                        accepted: true,
-                                      },
-                                      bubbles: true,
-                                      composed: true,
-                                    }),
-                                  );
-                                  this.requestUpdate();
-                                }}
-                                >${t("translations.unstage")}</wt-button
-                              >`
-                            : nothing
-                        }`;
-                    },
-                  )}
+                  ${
+                    language === this.main && this.anchor !== this.main
+                      ? html`<div>
+                          <strong class="main-label"
+                            >${fill("translations.main_heading", { language: mainName })}</strong
+                          >
+                          ${row.cells
+                            .filter((cell) => cell.language === language)
+                            .map(
+                              (cell) =>
+                                html`<div>
+                                  ${cell.effectiveText ?? cell.effectiveDefaultText ?? cell.staffText}
+                                </div>`,
+                            )}
+                        </div>`
+                      : repeat(
+                          row.cells.filter((cell) => cell.language === language),
+                          translationCellKey,
+                          (cell) => {
+                            const key = translationCellKey(cell);
+                            const fault = this.errors.find(
+                              (error) => translationCellKey(error.cell) === key,
+                            )?.message;
+                            const active = this.drafts.origin(cell) !== null;
+                            return html`<div class="translation-field">
+                                <wt-input
+                                  name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
+                                  lang=${language}
+                                  ?hide-label=${Boolean(this.main) && this.width === "desktop" && row.kind !== "unit"}
+                                  label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
+                                  placeholder=${
+                                    this.main && language !== this.main
+                                      ? fill("translations.blank", { language: mainName })
+                                      : cell.effectiveText?.trim() ||
+                                        cell.effectiveDefaultText?.trim() ||
+                                        cell.staffText ||
+                                        ""
+                                  }
+                                  .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
+                                  .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
+                                  ?disabled=${this.disabled || !cell.eligible || (overflow && !active)}
+                                  @focusin=${() => this.#focus(row, cell)}
+                                  @focusout=${() => this.#blur()}
+                                  @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
+                                ></wt-input>
+                                ${
+                                  staged.has(key)
+                                    ? html`<wt-button
+                                        data-unstage=${key}
+                                        variant="link"
+                                        size=${this.width === "phone" ? "md" : "sm"}
+                                        ?disabled=${this.disabled}
+                                        aria-label=${fill("translations.unstage_named", { name: row.name, language: columnName(language), field: t(cell.field === "name" ? "units.name" : "units.abbreviation") })}
+                                        @click=${() => {
+                                          this.drafts.unstage(cell);
+                                          const rejected = new Map(this.rejected);
+                                          rejected.delete(key);
+                                          this.rejected = rejected;
+                                          this.dispatchEvent(
+                                            new CustomEvent<TranslationWindowChange>(
+                                              "translation-change",
+                                              {
+                                                detail: {
+                                                  cell,
+                                                  value: this.drafts.value(cell),
+                                                  accepted: true,
+                                                },
+                                                bubbles: true,
+                                                composed: true,
+                                              },
+                                            ),
+                                          );
+                                          this.requestUpdate();
+                                        }}
+                                        >${t("translations.unstage")}</wt-button
+                                      >`
+                                    : nothing
+                                }
+                              </div>
+                              ${!cell.eligible ? html`<p data-unavailable=${key}>${t("translations.unavailable")}</p>` : nothing}`;
+                          },
+                        )
+                  }
                 </div>`,
             )}
           </div>

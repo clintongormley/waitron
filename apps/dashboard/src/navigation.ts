@@ -1,3 +1,4 @@
+import type { StringKey } from "./i18n/strings.js";
 import { encodePathSegment, type UrlPathConfig } from "@waitron/ui";
 
 export { leftToBrowser } from "@waitron/ui";
@@ -9,6 +10,19 @@ export function menuClashesAddress(menuId: string): string {
 export function setMenuAddress(id: string): string {
   return `/set-menus/menu/${encodePathSegment(id)}`;
 }
+
+export const translationsNav = {
+  screen: "translations",
+  labelKey: "nav.translations" satisfies StringKey,
+  order: 60,
+  requiresPermission: "menu.manage",
+} as const;
+
+export const venueLanguagesAddress = {
+  dashboard: "venue-settings",
+  view: "venue-details",
+  card: "languages",
+} as const;
 
 export const dashboardPath: UrlPathConfig = {
   basePath: "",
@@ -26,6 +40,7 @@ export const dashboardPath: UrlPathConfig = {
       year: "year",
       month: "month",
     },
+    "venue-settings": { view: "view", card: "card" },
     "venue-operations": { department: "department", view: "view", zone: "zone" },
     menus: { menu: "menu", view: "view", section: "section", "price-filter": "filter" },
     "set-menus": { setMenu: "menu" },

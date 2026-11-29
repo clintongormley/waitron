@@ -51,6 +51,7 @@ export class VenueSettingsScreen extends LitElement {
   /** Already filtered to this session and ordered within each tab. */
   @property({ attribute: false }) panels: readonly VenueSettingsPanel[] = [];
   @state() private tab?: VenueSettingsTab;
+  @state() private card: string | null = null;
 
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
 
@@ -65,6 +66,7 @@ export class VenueSettingsScreen extends LitElement {
     const tab = tabs.find((each) => each === requested) ?? tabs[0];
     const left = this.tab;
     this.tab = tab;
+    this.card = this.#url.read("card");
     if (left !== undefined && left !== tab) this.#hidden(left);
     if (tab !== undefined && tab !== requested)
       this.#url.write({ dashboard: "venue-settings", view: tab }, true);
@@ -82,12 +84,22 @@ export class VenueSettingsScreen extends LitElement {
       this.#restore();
   }
 
+  protected override updated(changed: PropertyValues): void {
+    if (changed.has("card") || changed.has("tab")) this.#scrollToLanguages();
+  }
+
+  #scrollToLanguages(): void {
+    if (this.card !== "languages" || this.tab !== "venue-details") return;
+    const panel = this.renderRoot.querySelector("dashboard-venue-languages-panel");
+    if (panel?.getClientRects().length) panel.scrollIntoView({ block: "start" });
+  }
+
   #select(event: CustomEvent<{ value: string }>): void {
     // A strip inside a panel sends the same composed event.
     if (event.target !== event.currentTarget) return;
     if (!isVenueSettingsTab(event.detail.value)) return;
     (event.currentTarget as HTMLElementTagNameMap["wt-tabs"]).value = this.tab ?? this.#tabs()[0]!;
-    void this.#url.write({ dashboard: "venue-settings", view: event.detail.value });
+    void this.#url.write({ dashboard: "venue-settings", view: event.detail.value, card: null });
     this.#restore();
   }
 
@@ -101,6 +113,7 @@ export class VenueSettingsScreen extends LitElement {
               label=${t("venue_settings.title")}
               .value=${this.tab ?? tabs[0]!}
               .items=${tabs.map((tab) => ({ key: tab, label: t(TAB_LABELS[tab]) }))}
+              @venue-languages-ready=${this.#scrollToLanguages}
               @wt-tab-change=${(event: CustomEvent<{ value: string }>) => this.#select(event)}
             >
               ${repeat(

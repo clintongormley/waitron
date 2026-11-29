@@ -506,12 +506,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1654. Languages and Translations (owner, 28 November 2026).** The Languages card in Venue settings
-  saves the main, offered and default receipt languages together (slices 1a and 1b).
-  Rename Content languages to Translations and open the editor from each missing count.
-  Then cover image names, courses, set-menu wording and Voids and comps reasons through the
-  modules' `contentTranslations` seat and Cloud's Translate all.
-  [Design](superpowers/specs/2026-11-28-languages-and-translations-design.md)
+- **A1654. Wider translation coverage (owner, 28 November 2026).** Add image names, courses,
+  set-menu wording and Voids and comps reasons to counts, editing and Translate all. Use the
+  modules' `contentTranslations` seat and the kinds Cloud already accepts.
+  [Design](superpowers/specs/2026-11-28-languages-and-translations-design.md#47-every-name-customers-see-decision-6)
 
 - **A1666. Venue settings in three tabs (owner, 29 November 2026).** Split the page into
   Business, Venue and Languages tabs, Business first, and retire the empty Kitchen tab. Put each

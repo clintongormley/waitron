@@ -505,8 +505,8 @@ elimina** cuando aparezcan esas secciones, y decide si quieres eliminar la estac
 ## Elige el idioma del papel de estación {#paper-language}
 
 Para cambiar los encabezados de las comandas de estación y los comprobantes del número de
-recogida, abre **Datos del local → Idiomas** y elige **Editar**. Cambia el **Idioma principal**
-y revisa **Al guardar** para ver qué idioma usarán las comandas antes de guardar. El español imprime encabezados
+recogida, abre **Ajustes del local → Idiomas** y elige **Editar**. Cambia el **Idioma principal**
+y revisa **Al guardar** para ver qué idioma usarán las comandas antes de guardar. Para editar los nombres de los platos, abre **Productos y cartas → Traducciones**. El español imprime encabezados
 en español. Los demás idiomas usan el inglés hasta que haya textos de cocina en esos idiomas.
 
 El siguiente ticket, corrección o reimpresión de estación usa el predeterminado guardado al momento.

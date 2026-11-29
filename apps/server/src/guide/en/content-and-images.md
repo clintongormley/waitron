@@ -36,15 +36,15 @@ To offer local wording, use **Add language**, choose its language and pick a **R
 For example, keep **English** for your London menu, add **English (United States)**, and write
 **chips** in English and **fries** in the US field for one dish. Leave its other US fields blank:
 they use their English names. Edit regional names in the product and menu editors. In the menu’s
-**Preview** tab, select the regional language to check its wording. **Edit translations** and
-**Translate all** cover the main languages.
+**Preview** tab, select the regional language to check its wording. **Translations** and **Translate all** cover the main languages.
 
 A **Required in** label names the area that keeps a language enabled. Turn on help and open the
 ? beside the label to see why. If your area asks for more foreign languages, the card shows a
 notice.
 
-Choose **Translations** on the Languages card to see the missing names in **Content languages**.
-Use **Edit translations** beside the language you want to work on.
+Open **Translations** under **Products and menus**, or follow the link on the Languages card.
+Choose a missing count to work on names that need a translation. Choose **Edit all** to include
+names that already have text.
 
 For example, with Spanish as the default and English alongside, a product whose customer-facing name
 reads **Pan de verano** in Spanish can leave its English one empty while you prepare the translation.
@@ -61,18 +61,12 @@ Give each unit a staff name and abbreviation, such as **Kilogram** and **kg**. I
 names and abbreviations are optional and independent. The missing-name count includes a unit
 when either field is blank in that language, counting it once when both are blank.
 
-**Edit translations** opens the same editor from every main-language row. **Missing in** starts with
-the language you chose; select **All names** to include items that already have text. Use **Kind**
-and search to narrow the rows. The report includes missing default-language names and names
-with no translations at all. Deleted products and disabled lists are excluded. An extras
-list's own name is included even though it does not print on a receipt; an entry on that list
-takes its product's name.
+Use **Show**, **Kind** and **Search names** to find the names you want. The editor shows your
+main-language names beside the language you chose. Turn on **Show every language** to work on
+several languages together, and use **Jump to language** to bring another one into view.
 
-Edit the languages you need beside each item. **Jump to language** brings a language into view
-on a small screen. Each field is independent: entering Spanish does not require an English
-companion, and a fallback shown as a hint does not become saved text. Clearing a saved field
-removes that translation. **Next** and **Previous** change pages while retaining your edits;
-**Show edited** reveals edited items hidden by your current filters.
+Clear a field to remove its saved translation. **Next** and **Previous** change pages while
+retaining your edits. **Show only edited** brings them together when you need to check them.
 
 Saved translations update the working menus that use those definitions. Check the menu preview
 and publish separately when you want its new text on the till. Saving translations keeps the
@@ -80,7 +74,7 @@ existing publication and recorded order names unchanged.
 
 **Save changes** saves your staged fields together, including edits on other pages, up to 100
 fields per batch. A unit's name and abbreviation are separate fields. If you exceed the limit,
-use **Unstage field** to remove an edit from this batch before saving. Closing a dialog with
+use **Undo** beside an edited field to take it out of the batch. Closing a dialog with
 your own unsaved edits asks what to do with them.
 
 If a saved name changes while you work, compare **When opened**, **Current** and **Your draft**.
@@ -89,8 +83,8 @@ confirmed answer, **Retry these changes** sends the same batch again. **Review l
 you read the current names and decide each submitted field before preparing a different batch.
 
 If your venue is connected to Waitron Cloud and Translate all is switched on for it there,
-**Translate all** at the top of the dialog requests suggestions for missing customer-facing
-names. Suggestions fill empty fields as drafts marked **Suggested**, within the same 100-field
+**Translate all** at the top of the Translations page requests suggestions for missing names.
+Choose **Review suggestions** to open them in the editor. Suggestions fill empty fields as drafts marked **Suggested**, within the same 100-field
 batch limit, and do not replace text you typed. Units receive name suggestions; you enter their
 abbreviations yourself. Nothing is saved until you choose **Save changes**. **Discard suggestion**
 removes one you do not want; closing the dialog leaves unaccepted suggestions available for later.
