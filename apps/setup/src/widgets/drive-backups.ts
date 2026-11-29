@@ -67,9 +67,8 @@ function rowsOf(files: readonly DriveBackupFile[]): Row[] {
 
 /**
  * The backup files on the USB drives the box reads, newest first as the box sends them, to choose
- * one from. Reads `list()` once when it first draws and again on Look again; says each choice in a
- * `drive-file-change`, including none when a read no longer finds the chosen file. The page owns
- * the choice: it sets `file` from the event.
+ * one from. Says each choice in a `drive-file-change`, including none when a read no longer finds
+ * the chosen file. The page owns the choice: it sets `file` from the event.
  */
 @customElement("setup-drive-backups")
 export class SetupDriveBackups extends LitElement {

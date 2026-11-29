@@ -328,6 +328,25 @@ describe("setup-drive-backups", () => {
     ]);
   });
 
+  it("a list first drawn locked reads only once unlocked, and says nothing was found only after reading", async () => {
+    const list = vi.fn(async () => driveListAnswer([NEWEST, OLDER]));
+    const { el, changes } = await mount({ list, disabled: true });
+    await new Promise((resolve) => setTimeout(resolve));
+    await el.updateComplete;
+    expect(list).not.toHaveBeenCalled();
+    expect(changes).toEqual([]);
+    expect(text(el, "looking")).toBeUndefined();
+    expect(text(el, "none-found")).toBeUndefined();
+
+    el.disabled = false;
+    await settle(el);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(rows(el)).toHaveLength(2);
+    expect(changes).toEqual([
+      { file: { drive: NEWEST.drive, path: NEWEST.path }, automatic: true },
+    ]);
+  });
+
   it("tells only its own listeners of a choice: the event does not bubble", async () => {
     const { el, changes } = await mount({ list: lists([NEWEST, OLDER]) });
     const above = vi.fn();
@@ -361,12 +380,17 @@ describe("setup-drive-backups", () => {
   it("a refusal that arrives after the list leaves the page says nothing", async () => {
     let refuse!: (error: unknown) => void;
     const list = vi.fn(() => new Promise<DriveBackupList>((_, reject) => (refuse = reject)));
+    const changes: DriveFileChange[] = [];
     const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", { list });
+    el.addEventListener("drive-file-change", (event) =>
+      changes.push((event as CustomEvent<DriveFileChange>).detail),
+    );
     el.remove();
     refuse({ code: "box_host.busy" });
     await new Promise((resolve) => setTimeout(resolve));
     await el.updateComplete;
     expect(text(el, "refusal")).toBeUndefined();
+    expect(changes).toEqual([]);
   });
 
   it("rows whose names match show where each file is, and say it", async () => {
