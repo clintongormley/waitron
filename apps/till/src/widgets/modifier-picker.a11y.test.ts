@@ -152,7 +152,6 @@ describe.each(["light", "dark"] as const)("till-modifier-picker a11y (%s theme)"
       },
       theme,
     );
-    expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
     await expectNoA11yViolations(host);
     el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "0" } }),

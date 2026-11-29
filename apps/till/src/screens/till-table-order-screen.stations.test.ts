@@ -17,7 +17,7 @@ import { current, row } from "./till-table-order-screen.current-orders.test-help
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
-it("A738 omits the obsolete draft station selector from the line window", async () => {
+it("A738 omits the obsolete draft station selector from the row's panel", async () => {
   const el = await draft([bar, kitchen], "bar");
   expect(el.shadowRoot!.querySelector("[data-make-at]")).toBeNull();
   expect(store(el).lines[0]!.makeAt).toBe("bar");

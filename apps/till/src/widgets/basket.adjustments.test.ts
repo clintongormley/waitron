@@ -124,7 +124,7 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 it.each(["info", "hold", "double click"])(
-  "A738 sent unpaid line window offers Move to station for exactly its movable dish via %s",
+  "A738 a sent unpaid row's panel offers Move to station for exactly its movable dish via %s",
   async (entry) => {
     const store = new WorkingOrderStore();
     store.loadFrom(
@@ -186,7 +186,7 @@ it.each(["info", "hold", "double click"])(
     expect(picker.shadowRoot!.querySelector(".confirm")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-bill-discount]")).toBeNull();
     const action = picker.querySelector<HTMLElement>("[data-move-station]");
-    expect(action, "the line window must offer its own dish's station action").not.toBeNull();
+    expect(action, "the row's panel must offer its own dish's station action").not.toBeNull();
     expect(action!.textContent).toContain(t("table.move_station"));
     await userEvent.click(action!);
     expect(heard).toEqual([
@@ -846,7 +846,7 @@ describe("A1208 a retrieved row of identical portions", () => {
     expect(picker.querySelector("[data-move-station]")).toBeNull();
   });
 
-  it("moves the row from its line window as every dish in it", async () => {
+  it("moves the row from its panel as every dish in it", async () => {
     const store = rowOfThree();
     const { el } = await mountWidget<TillBasket>("till-basket", {
       store,

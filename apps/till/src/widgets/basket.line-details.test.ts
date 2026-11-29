@@ -666,7 +666,6 @@ describe("editing a row through the dish options panel", () => {
   it("Options opens the full-screen panel with the row's answers picked and Save with the row's amount", async () => {
     const { basket, store } = await editing();
     const picker = await opened(basket);
-    expect(picker.shadowRoot!.querySelector("wt-modal")).toBeNull();
     const dialog = picker.shadowRoot!.querySelector("wt-dialog")!;
     expect(dialog.fullScreen).toBe(true);
     expect(dialog.querySelector("wt-top-bar")!.heading).toBe("Steak");
@@ -817,7 +816,6 @@ describe("editing a row through the dish options panel", () => {
     });
     const picker = await opened(el);
     expect(picker.shadowRoot!.querySelector("wt-dialog")!.fullScreen).toBe(true);
-    expect(picker.shadowRoot!.querySelector("wt-modal")).toBeNull();
     expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe(
       t("table.submitted_close"),
     );

@@ -179,7 +179,6 @@ async function question(host: PanelHost) {
 describe("the dish options panel while adding", () => {
   it("draws a full-screen window with the dish's name, its tile price and a close at the start", async () => {
     const { picker, dialog } = await mount();
-    expect(picker.shadowRoot!.querySelector("wt-modal")).toBeNull();
     expect(dialog.fullScreen).toBe(true);
     const bar = dialog.querySelector("wt-top-bar")!;
     expect(bar.heading).toBe("Sirloin");

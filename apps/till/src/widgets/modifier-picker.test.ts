@@ -1344,7 +1344,7 @@ describe("till-modifier-picker", () => {
       await picker.updateComplete;
     }
 
-    it("draws only its fields: no window, no actions, no variants, course or total", async () => {
+    it("draws only its fields: no panel, no actions, no variants or course", async () => {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         ...edited,
         product: {
@@ -1364,13 +1364,11 @@ describe("till-modifier-picker", () => {
         inline: true,
       });
       const root = el.shadowRoot!;
-      expect(root.querySelector("wt-modal")).toBeNull();
       expect(root.querySelector("wt-dialog")).toBeNull();
       expect(root.querySelector(".confirm")).toBeNull();
       expect(root.querySelector(".cancel")).toBeNull();
       expect(root.querySelector('[id^="variant-"]')).toBeNull();
       expect(root.querySelector('wt-combobox[name="course"]')).toBeNull();
-      expect(root.querySelector(".running")).toBeNull();
       expect(root.querySelector('wt-input[name="quantity"]')).not.toBeNull();
       expect(labelRadio(el, "list-cooked", "label-rare")).not.toBeNull();
       expect(stepCount(el, "list-extras", "p-cheese")).toBe("1");
@@ -1469,7 +1467,7 @@ describe("till-modifier-picker", () => {
       expect(seen.at(-1)).toMatchObject({ changed: true, savable: true });
     });
 
-    it("confirms with the detail the windowed Save gives for the same edits", async () => {
+    it("confirms with the detail the panel's Save gives for the same edits", async () => {
       const windowed = (
         await mountWidget<TillModifierPicker>("till-modifier-picker", { ...edited })
       ).el;

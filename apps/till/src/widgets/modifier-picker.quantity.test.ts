@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtInput, WtButton, WtStepper } from "@waitron/ui";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { TillModifierPicker, ModifierConfirmDetail } from "./modifier-picker.js";
 import { cleanupWidgets, mountWidget, quantityButton, stepPortionsTo } from "./test-helpers.js";
@@ -38,10 +38,10 @@ it("A738 a retained Save cannot confirm after the picker becomes read-only", asy
 });
 
 it.each([
-  ["en-GB", "each", "2", "Quantity: 2"],
-  ["es-ES", "each", "2", "Cantidad: 2"],
-  ["en-GB", "weight", "0.350", "Quantity: 0.350 kg"],
-  ["es-ES", "weight", "0.350", "Cantidad: 0,350 kg"],
+  ["en-GB", "each", "2", "2"],
+  ["es-ES", "each", "2", "2"],
+  ["en-GB", "weight", "0.350", "0.350 kg"],
+  ["es-ES", "weight", "0.350", "0,350 kg"],
 ] as const)(
   "names a sent row's quantity in %s, sold by %s, with a weighed amount's unit",
   async (locale, pricingUnit, quantity, shown) => {
@@ -58,7 +58,7 @@ it.each([
       const paragraphs = [...el.shadowRoot!.querySelectorAll(".dish-options-details p")].map((p) =>
         p.textContent!.replace(/\s+/g, " ").trim(),
       );
-      expect(paragraphs).toContain(shown);
+      expect(paragraphs).toContain(`${t("table.split_quantity")}: ${shown}`);
     } finally {
       setLocale(prior);
     }

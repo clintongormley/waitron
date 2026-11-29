@@ -66,7 +66,7 @@ async function checked() {
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
-it("shows a saved dish's routing refusal with a symbol, reason and replacement stations before Send, with choices in its line window", async () => {
+it("shows a saved dish's routing refusal with a symbol, reason and replacement stations before Send, with choices in its row's panel", async () => {
   const { el, draft } = await checked();
   expect(warning(el)).not.toBeNull();
   expect(warning(el)!.getAttribute("slot")).toBe("after-0");

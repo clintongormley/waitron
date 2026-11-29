@@ -4871,7 +4871,7 @@ export class TillTableOrderScreen extends LitElement {
     this.renderRoot.querySelector<HTMLElement>("#draft-title")?.focus();
   }
 
-  /** The replaced choice keeps focus inside the line window. */
+  /** The replaced choice keeps focus inside the row's panel. */
   async #keepFlagged(store: WorkingOrderStore, line: OrderLine): Promise<void> {
     if (!this.#canEditDraftLine(store, line)) return;
     this.#kept.set(line.draftLineId ?? line, this.#flagKey(line));

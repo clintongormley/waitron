@@ -231,7 +231,7 @@ export async function openDraftLine(
   await userEvent.click(controls.querySelector<HTMLElement>("[data-draft-open-options]")!);
   await basket.updateComplete;
   const picker = basket.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker");
-  if (picker === null) throw new Error(`No line window for ${index}`);
+  if (picker === null) throw new Error(`No row panel for ${index}`);
   await picker.updateComplete;
   return picker;
 }

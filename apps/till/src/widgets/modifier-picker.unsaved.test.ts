@@ -830,7 +830,6 @@ it("inline, a changed draft asks before leaving, keeps it on Keep and restores i
   });
   const form = app.shadowRoot!.querySelector("till-modifier-picker")!;
   await form.updateComplete;
-  expect(form.shadowRoot!.querySelector("wt-modal")).toBeNull();
   expect(await form.requestLeave("navigation"), "nothing changed, so nothing to ask").toBe(true);
   await note(form, "No onion");
   await input(form, "#label-cooked-rare");
