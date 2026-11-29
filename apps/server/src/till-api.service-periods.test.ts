@@ -47,6 +47,7 @@ import {
   departments,
   menuPeriods,
   replaceMenuWeek,
+  replaceZoneClosedWeek,
   routingCellPeriods,
   routingCells,
   saveMenuPeriod,
@@ -812,8 +813,9 @@ describe("service periods gate only added dishes and added stored quantities", (
       at(mondayAt(time));
       const state = await sendAsTill(v, "GET", `/api/menu-state?zoneId=${v.barZone}`);
       expect(state.status).toBe(200);
+      const nextPeriod = { name: "Dinner", startsAt: "19:00", endsAt: "23:00" };
       expect(state.body).toMatchObject({
-        service: { open, periodName: open ? "Lunch" : null },
+        service: { open, periodName: open ? "Lunch" : null, nextPeriod },
         menus: expect.arrayContaining([
           expect.objectContaining({
             menuId: v.menus["Midday menu"],
@@ -826,12 +828,46 @@ describe("service periods gate only added dishes and added stored quantities", (
       const offers = await sendAsTill(v, "GET", `/api/service-zones/${v.barZone}/offers`);
       expect(offers.status).toBe(200);
       expect(offers.body).toMatchObject({
+        service: { nextPeriod },
         menus: expect.arrayContaining([
           expect.objectContaining({ id: v.menus["Midday menu"], orderable, endedPeriodName }),
         ]),
       });
     },
   );
+
+  it("reports the department's current and next periods while the zone is closed", async () => {
+    at(MONDAY_13_00);
+    const v = await mealVenue();
+    await withTransaction(suite.db, (tx) =>
+      replaceZoneClosedWeek(
+        tx,
+        v.barZone,
+        Array.from({ length: 7 }, (_, weekday) => ({
+          weekday,
+          ranges: weekday === 1 ? [{ startsAt: "12:00", endsAt: "23:00" }] : [],
+        })),
+        1,
+        MONDAY_13_00,
+      ),
+    );
+    for (const url of [
+      `/api/menu-state?zoneId=${v.barZone}`,
+      `/api/service-zones/${v.barZone}/offers`,
+    ]) {
+      const answer = await sendAsTill(v, "GET", url);
+      expect(answer.status).toBe(200);
+      expect(answer.body).toMatchObject({
+        service: {
+          open: true,
+          zoneOpen: false,
+          periodName: "Lunch",
+          keepOpen: { running: true, endsAt: "14:00" },
+          nextPeriod: { name: "Dinner", startsAt: "19:00", endsAt: "23:00" },
+        },
+      });
+    }
+  });
 
   it.each(["13:50", "17:00"])(
     "accepts Lunch only during its period at %s, preserving its published price",

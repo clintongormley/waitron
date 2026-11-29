@@ -1,4 +1,5 @@
 import type { LastOrderService } from "@waitron/module";
+import type { NextServicePeriod } from "@waitron/shared";
 import type { BusinessDayScheduleStatus } from "./service-day-context.js";
 // Browser-safe: types only, no database or server imports.
 import type { ClosedRange, ServiceRange } from "./service-day.js";
@@ -46,6 +47,7 @@ export interface DepartmentService {
   open: boolean;
   periodId: string | null;
   periodOccurrenceKey: string | null;
+  nextPeriod: NextServicePeriod | null;
   periodName: string | null;
   customerMenuId: string | null;
   orderableMenuIds: readonly string[];

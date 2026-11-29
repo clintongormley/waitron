@@ -458,6 +458,12 @@ export interface ServedMenu {
   home: DeviceHome;
 }
 
+export interface NextServicePeriod {
+  name: string;
+  startsAt: string;
+  endsAt: string;
+}
+
 /** `GET /api/menu-state?zoneId=` — each live menu's published version, and what cannot be sold
  * now. */
 export interface MenuState {
@@ -466,6 +472,7 @@ export interface MenuState {
     zoneOpen: boolean;
     periodName: string | null;
     periodOccurrenceKey: string | null;
+    nextPeriod?: NextServicePeriod | null;
     closedZoneName: string | null;
     keepOpen: {
       periodId: string;

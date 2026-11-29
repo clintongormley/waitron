@@ -20,6 +20,7 @@ import type {
   DiningStart,
   ServedSetMenu,
   HomeOrder,
+  NextServicePeriod,
 } from "@waitron/shared";
 import type { PartyAllergySnapshot, TicketAllergyCopy } from "./party-allergy.js";
 import type { BillIdentity } from "./bill-identity.js";
@@ -416,6 +417,7 @@ export interface ZoneMenuState {
     readonly zoneOpen: boolean;
     readonly periodName: string | null;
     readonly periodOccurrenceKey: string | null;
+    readonly nextPeriod: NextServicePeriod | null;
     readonly closedZoneName: string | null;
     readonly keepOpen: {
       readonly periodId: string;

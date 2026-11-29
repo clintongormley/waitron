@@ -653,7 +653,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   of the till's menu, the menu's name is always a dropdown, even with one menu. It drops down to show
   Now and Next (the period on, when it ends, and the period after it) above the menus on now. It
   brings back the menu picker the redesign had left out. Built on the redesign's menu (frame `d`).
-  Needs the next period from the server. Not started.
+  The server supplies the next period in menu-state and zone offers. The till dropdown remains open.
   [Design](superpowers/specs/2026-11-27-till-menu-period-dropdown-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane L; design approved by the owner, 24 November 2026).** A

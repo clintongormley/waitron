@@ -181,6 +181,7 @@ describe("offerProducts", () => {
         zoneOpen: true,
         periodName: "Always",
         periodOccurrenceKey: expect.any(String),
+        nextPeriod: null,
         closedZoneName: null,
         keepOpen: {
           periodId: savedPeriod!.id,
