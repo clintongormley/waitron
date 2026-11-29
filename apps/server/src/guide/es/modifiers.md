@@ -132,17 +132,27 @@ declaraciones.
 
 ## Qué hace la caja con una lista {#till}
 
-Al tocar un plato que lleva una lista se abre una sola ventana que pregunta todas sus listas, en el
-orden en que las colocaste. Si vendes el plato por peso o en una unidad que admite decimales
-o tiene **Mide una cantidad (ml, g…) — sin extras** activado, la caja pregunta primero la cantidad.
-Después muestra solo las listas de opciones. Una lista de extras muestra el precio por porción
-de cada elemento, con una casilla para cada
-uno, o un selector de cantidad donde permitiste más de uno. Bajo el nombre de cada elemento
-aparecen sus propios alérgenos. Una lista que hiciste obligatoria mantiene
-**Añadir** desactivado hasta que se elige algo. Una lista de opciones muestra sus opciones disponibles
-como botones de opción, para elegir exactamente una, con tu opción predeterminada ya elegida. Mientras la
-opción predeterminada está desactivada, se elige en su lugar la primera opción disponible. Si no hay
-ninguna opción disponible, la ventana dice que no se puede añadir el plato.
+Al tocar un plato que lleva una lista mientras lo añades, se abre una pantalla propia con el nombre
+del plato y su precio en la carta arriba. Sus listas siguen una debajo de otra, en el orden en que
+las colocaste. Si vendes el plato por peso o en una unidad que admite decimales o tiene **Mide una
+cantidad (ml, g…) — sin extras** activado, la caja pregunta primero la cantidad. Después muestra
+solo las listas de opciones.
+
+Cada opción es un botón grande. Junto al nombre de cada lista, la caja dice lo que pide la lista,
+según el mínimo y el máximo que fijaste: **Elige uno**, **Opcional**, **Elige hasta 2**,
+**Elige 2**, **Elige al menos 2** o **Elige de 1 a 3**. Un extra de pago muestra su precio por
+porción, como **+1,50 €**, y uno gratuito no muestra precio; un tamaño muestra su precio completo.
+Bajo el nombre de cada extra aparecen sus propios alérgenos. Un extra que permitiste más de una vez
+es una fila con − y + en lugar de un botón. Una lista de opciones empieza con tu opción
+predeterminada ya elegida. Mientras la opción predeterminada está desactivada, se elige en su lugar
+la primera opción disponible. Si no hay ninguna opción disponible, la pantalla dice que no se puede
+añadir el plato.
+
+Bajo las listas hay un campo discontinuo, **Nota para la cocina**. Al pie, **Añadir** muestra lo que
+cuesta el plato con lo elegido, como **Añadir · 23,50 €**, y sigue en gris hasta que se cumple la
+regla de cada lista. Antes, − y + fijan cuántos platos añadir a la vez, y el importe de **Añadir**
+lo sigue; un plato pesado y un plato de un menú no tienen cantidad. La × de arriba pregunta antes de
+descartar lo que elegiste.
 
 El operador lee siempre el nombre del personal. La caja es una pantalla para el personal: el texto del
 comensal es lo que imprime el ticket, y el de la estación es lo que imprime la comanda de estación.

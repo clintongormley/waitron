@@ -786,7 +786,8 @@ counter; at a table, open the line's row and choose **Options**.
 variants were sent in). The first available one is chosen to start with, except on a reopened line
 not yet stored on an order, which starts on its own variant even when that is no longer available and
 saves only once an available one is chosen; an unavailable one stays listed, drawn disabled; each
-shows its name and full price only (`till-modifier-picker`, `apps/till/src/widgets/modifier-picker.ts`). A line of a held order, read back from the server, carries no list of
+shows its name and full price only (`till-modifier-picker`, `apps/till/src/widgets/modifier-picker.ts`), on a tile
+while the dish is being added (`renderVariantChoices`, `apps/till/src/widgets/dish-choice-groups.ts`). A line of a held order, read back from the server, carries no list of
 variants, so its window offers no variant choice and saves a note or answer change on its own
 variant, even one sold out since ("reopens with no variant choice and saves a changed note, keeping
 the variant" in `apps/till/src/till-app.test.ts`). A product none of whose variants is
