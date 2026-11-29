@@ -1357,13 +1357,14 @@ it("defers a newly due banner until the pressed row is released", async () => {
   expect(root(el).querySelector("[data-reminder-fire]")).toBeTruthy();
 });
 
-it("names the due group's courses and its due clock time in the reminder", async () => {
+it("shows the due course once and counts from its due time", async () => {
   const data = current([], [group("g", [row("held", { released: false, courseId: "main" })])]);
   data.retainedCourses = [{ id: "main", name: "Mains", displayOrder: 1, fireNowZoneIds: [] }];
-  data.reminder = { groupId: "g", dueAt: "2026-10-18T12:00:00" };
+  data.reminder = { groupId: "g", dueAt: "2026-10-18T12:00:00", courseName: "Mains" };
   const el = await mount(data, { now: Date.parse("2026-10-18T12:00:00") });
-  expect(find(el, "[data-group-reminder=due]").textContent).toContain("Group 7 · Mains");
-  expect(find(el, "[data-group-reminder=due]").textContent).toContain("12:00");
+  expect(find(el, "[data-group-reminder=due] span").textContent).toBe(
+    "Group 7 · Fire the mains · 0 min",
+  );
 });
 
 it("marks a reminder due at its own deadline without waiting for another server read or age tick", async () => {

@@ -1,5 +1,5 @@
 import type { ReleaseReminder } from "../api/kitchen-api.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 
 export function fireWarningWords(
@@ -9,7 +9,18 @@ export function fireWarningWords(
   const course = reminder?.courseName;
   return course === undefined
     ? t(fallback)
-    : t("floor.fire_named").replace("{course}", () => course);
+    : t("floor.fire_named").replace(
+        "{course}",
+        () => course.charAt(0).toLocaleLowerCase(currentLocale()) + course.slice(1),
+      );
+}
+
+export function fireWarningAge(dueAt: number, now: number): string {
+  return t("floor.job_minutes").replace("{m}", String(Math.floor((now - dueAt) / 60_000)));
+}
+
+export function nextFireWarningChange(dueAt: number, now: number): number {
+  return dueAt > now ? dueAt : now + 60_000 - ((now - dueAt) % 60_000);
 }
 
 /** The longest delay `setTimeout` holds: 2^31 − 1 ms, about 24.8 days. */

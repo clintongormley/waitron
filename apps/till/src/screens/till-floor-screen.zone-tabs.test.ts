@@ -279,7 +279,7 @@ describe("till-floor-screen: zone tabs", () => {
         }),
       }),
     ]);
-    expect(buttonOf(el, "z2").getAttribute("aria-label")).toBe("Terrace, Fire the Mains");
+    expect(buttonOf(el, "z2").getAttribute("aria-label")).toBe("Terrace, Fire the mains");
   });
 
   it("keeps the tint and bar while the tab is hovered", async () => {

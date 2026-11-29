@@ -362,6 +362,10 @@ export class TillFloorScreen extends LitElement {
         margin-inline-start: auto;
       }
 
+      [data-floor-map]::part(job) {
+        padding-inline: var(--wt-space-1);
+      }
+
       .zone-toolbar {
         display: flex;
         min-width: 0;

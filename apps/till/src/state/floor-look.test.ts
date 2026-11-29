@@ -209,7 +209,7 @@ describe("mapLook", () => {
       party: party({ reminder: { groupId: "g2", dueAt, courseName: "Mains" } }),
     });
     expect(mapLook([row], now).job?.time).toBe("2 min");
-    expect(fireBadgeWords(row, now)).toBe("Fire the Mains · 2 min");
+    expect(fireBadgeWords(row, now)).toBe("Fire the mains · 2 min");
     expect(nextMapJobMinute(row, now)).toBe(now + 1);
     expect(reminderClock([row], now)).not.toBe(reminderClock([row], now + 1));
   });
@@ -218,8 +218,8 @@ describe("mapLook", () => {
     const row = (id: string, courseName: string, dueAt: string) =>
       table({ id, party: party({ id, reminder: { groupId: id, courseName, dueAt } }) });
     const linked = [row("a", "Desserts", inMinutes(-1)), row("b", "Mains", inMinutes(-4))];
-    expect(mapLook(linked, now).job).toMatchObject({ text: "Fire the Mains", time: "4 min" });
-    expect(pinLook(linked, now).text).toBe("Fire the Mains");
+    expect(mapLook(linked, now).job).toMatchObject({ text: "Fire the mains", time: "4 min" });
+    expect(pinLook(linked, now).text).toBe("Fire the mains");
   });
 
   it("changes the map cache key at the displayed minute boundary", () => {

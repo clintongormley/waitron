@@ -10,8 +10,8 @@ import { currentLocale, setLocale } from "../i18n/t.js";
 
 describe("fireWarningWords", () => {
   it.each([
-    ["en", "Mains", "Fire the Mains"],
-    ["es", "Platos principales", es["floor.fire_named"].replace("{course}", "Platos principales")],
+    ["en", "Mains", "Fire the mains"],
+    ["es", "Platos principales", es["floor.fire_named"].replace("{course}", "platos principales")],
     ["en", undefined, "Time to fire"],
     ["es", undefined, es["floor.fire_due"]],
   ])("uses the configured course and the words for %s", (locale, courseName, expected) => {

@@ -12,7 +12,12 @@ import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { heldChip } from "../widgets/signal-chips.js";
 import { needsMovingToday } from "./floor-today.js";
-import { fireWarningWords, minutesToFire, reminderDueAt } from "./release-reminder.js";
+import {
+  fireWarningAge,
+  fireWarningWords,
+  minutesToFire,
+  reminderDueAt,
+} from "./release-reminder.js";
 import { currentStep, stepWaitMinutes } from "./service-steps.js";
 import { signalOf } from "./table-signals.js";
 import { PRECEDENCE, tableStates, type TableStateKind } from "./table-precedence.js";
@@ -266,11 +271,14 @@ function oldestDueReminder(members: readonly TableState[], now: number) {
 }
 
 export function fireBadgeWords(table: TableState, now: number): string {
-  const reminder = oldestDueReminder([table], now);
+  return fireWordsWithAge(oldestDueReminder([table], now), now);
+}
+
+function fireWordsWithAge(reminder: ReturnType<typeof oldestDueReminder>, now: number): string {
   const words = fireWarningWords(reminder);
   return reminder?.courseName === undefined
     ? words
-    : `${words} · ${minuteWords(elapsedMinutes(reminderDueAt(reminder), now))}`;
+    : `${words} · ${fireWarningAge(reminderDueAt(reminder), now)}`;
 }
 
 function oldestSignal(members: readonly TableState[], kind: "bill_requested" | "needs_clearing") {
@@ -461,7 +469,11 @@ function outlineOf(
 /** "Seated" when a member has a party, then every kind's words; Free's only when it is alone. */
 function describe(kinds: readonly MapKind[], members: readonly TableState[], now: number): string {
   const said = kinds.length === 1 ? kinds : kinds.filter((kind) => kind !== "free");
-  const words = said.map((kind) => kindWords(kind, members, now));
+  const words = said.map((kind) =>
+    kind === "fire"
+      ? fireWordsWithAge(oldestDueReminder(members, now), now)
+      : kindWords(kind, members, now),
+  );
   if (members.some((member) => member.party !== null)) words.unshift(t("floor.status_seated"));
   return words.join(", ");
 }
@@ -526,7 +538,9 @@ export function reminderClock(tables: readonly TableState[], now: number): strin
       const parts: string[] = [];
       const dueAt = reminderDueAt(table.party?.reminder);
       if (dueAt !== Number.POSITIVE_INFINITY)
-        parts.push(`${table.id}:${dueAt <= now ? "due" : minutesToFire(dueAt, now)}`);
+        parts.push(
+          `${table.id}:${dueAt <= now ? fireWarningAge(dueAt, now) : minutesToFire(dueAt, now)}`,
+        );
       const step = currentStep(table.signals, now);
       if (step !== null)
         parts.push(`${table.id}:step:${step.stepId}:${stepWaitMinutes(step, now) ?? ""}`);

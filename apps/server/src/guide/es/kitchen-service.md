@@ -450,7 +450,7 @@ preparación. En una estación o en el pase, lee la copia que acompaña a cada p
 no abren el editor de alergias de la mesa. En la estación, confirma las correcciones.
 
 Cuando toca marchar los platos de un grupo en espera, en Sala ves el nombre del orden de platos,
-por ejemplo **Marchar Platos principales**. Abre el pedido de la mesa y toca **Marchar** para enviar
+por ejemplo **Marchar platos principales**. Abre el pedido de la mesa y toca **Marchar** para enviar
 el grupo a cocina o **Posponer 5 min** para volver más tarde. Fija el tiempo del aviso en **Orden
 de platos**, en el panel. Elige **Dejar · avisar en cuanto se sirva lo anterior** para recibir el
 aviso enseguida o **Dejar · sin aviso** para desactivarlo.

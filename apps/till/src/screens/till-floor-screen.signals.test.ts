@@ -131,8 +131,8 @@ describe("till-floor-screen: the signals at a table", () => {
     const el = await mountFloor([table2]);
     const badges = card(el, "t2").querySelector(".badges")!;
     expect(chips(badges)).toEqual(["Bar: 3 ready", "Bill requested"]);
-    expect(badges.querySelector("[data-fire-due]")!.textContent!.trim()).toContain(
-      "Fire the Mains",
+    expect(badges.querySelector("[data-fire-due]")!.textContent!.trim()).toBe(
+      "Fire the mains · 1 min",
     );
   });
 

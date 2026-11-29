@@ -412,7 +412,7 @@ Confirm allergy instructions in the table's allergy window before requesting coo
 station or the pass, read the copy already attached to each dish. The station screens do not open
 the table's allergy editor. At the station, acknowledge any corrections.
 
-When a held course is due, the floor shows its name, for example **Fire the Mains**. Open the
+When a held course is due, the floor shows its name, for example **Fire the mains**. Open the
 table's order and tap **Fire** to send the group to the kitchen or **Snooze 5 min** to come back
 to it. Set the warning delay in **Courses** on the dashboard. Choose **Hold · warn as soon as
 earlier courses are served** for an immediate reminder, or **Hold · no warning** to turn it off.

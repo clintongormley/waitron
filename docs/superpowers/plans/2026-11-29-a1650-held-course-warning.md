@@ -21,10 +21,10 @@ Service steps and their editor go in slice 3. Reuse the course settings and `ord
 - [ ] In the till, carry `courseName` through `api/kitchen-api.ts`. Format the named cue in
   `state/release-reminder.ts` from the existing reminder, with the generic cue when there is no
   named course. Use it in `state/floor-look.ts`, `screens/till-floor-screen.ts`,
-  `widgets/table-details-sheet.ts` and `widgets/sent-orders.ts`. Use the configured course spelling
+  `widgets/table-details-sheet.ts` and `widgets/sent-orders.ts`. Lowercase the first letter of the configured course name inside the phrase
   in **Fire the {course}** and **Marchar {course}**. Keep the amber icon, Fire rank and buttons.
   When a linked tile has several due reminders, use the earliest due one for both name and age.
-  Use `jobMinuteStart` for elapsed floor minutes, the existing clock time in Current orders and
+  Use `jobMinuteStart` for elapsed floor minutes, the same elapsed minute in Current orders and
   the name alone in the order status pin. Keep naming and minutes in `release-reminder.ts` and
   `floor-look.ts`. Change only a few lines in `till-floor-screen.ts` within its 3,250-line cap.
   `release-reminder.test.ts` checks configured names in both languages and the unnamed fallback.
