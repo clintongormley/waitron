@@ -214,13 +214,10 @@ it("adds trimmed available options from Enter and Add and keeps focus in New opt
   await input.fill(" Rare ");
   expect(saveOf(el).disabled).toBe(true);
   expect(input.element().getAttribute("aria-invalid")).toBe("false");
-  const guidance = "Add the new option or clear its name before saving.";
-  await expect.element(input).toHaveAccessibleDescription(guidance);
-  const visibleGuidance = page.elementLocator(
-    el.shadowRoot!.querySelector('[data-test="new-option-guidance"]')!,
-  );
-  await expect.element(visibleGuidance).toBeVisible();
-  await expect.element(visibleGuidance).toHaveTextContent(guidance);
+  await expect.element(input).toHaveAccessibleDescription("Type a name and press Enter");
+  await expect
+    .element(page.getByText("Add the new option or clear its name before saving.", { exact: true }))
+    .not.toBeInTheDocument();
   input.element().dispatchEvent(
     new KeyboardEvent("keydown", {
       key: "Enter",

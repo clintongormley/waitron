@@ -163,13 +163,7 @@ export class OptionListForm extends LitElement {
         max-inline-size: var(--wt-field-max-width);
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
-        gap: var(--wt-space-1) var(--wt-space-2);
-      }
-      .new-option-guidance {
-        grid-column: 1 / -1;
-        margin: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
+        gap: var(--wt-space-2);
       }
     `,
   ];
@@ -715,7 +709,6 @@ export class OptionListForm extends LitElement {
 
   #labelsSection(errors: Record<string, string>, byLabel: Map<string, Record<string, string>>) {
     const pendingName = this.#pendingOptionName;
-    const guidance = pendingName !== "" ? t("options.new_option_pending") : "";
     return html`${this.#reorder.liveRegion()}
       <div class="table-wrap" tabindex="0" role="region" aria-label=${t("options.list_options")}>
         <table>
@@ -747,8 +740,7 @@ export class OptionListForm extends LitElement {
         <wt-input
           name="new-option"
           label=${t("options.new_option")}
-          placeholder=${t("options.new_option_hint")}
-          .hint=${guidance || t("options.new_option_hint")}
+          hint=${t("options.new_option_hint")}
           .value=${this.newOption}
           .disabled=${this.busy}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -774,17 +766,6 @@ export class OptionListForm extends LitElement {
           }}
           >${t("action.add")}</wt-button
         >
-        ${
-          guidance
-            ? html`<p
-                class="new-option-guidance"
-                aria-hidden="true"
-                data-test="new-option-guidance"
-              >
-                ${guidance}
-              </p>`
-            : nothing
-        }
       </div>`;
   }
 
