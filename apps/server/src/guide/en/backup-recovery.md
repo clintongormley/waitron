@@ -106,7 +106,8 @@ Once it has joined, it can take over: see [Hand over to a spare box](servers.md#
 [Start here when the main box has failed](servers.md#emergency). A new box cannot join a primary
 that is already gone: to recover then, choose a restore option.
 
-For a backup file, choose it in **Backup file**, type its master key in **Master key** or choose the
+For a backup file, plug the USB stick or drive that holds it into the box, then choose it in
+**Backup file**, type its master key in **Master key** or choose the
 recovery pack that holds it, and choose its **Backup environment**.
 
 For your bucket, enter the bucket name, region, folder and both access keys from your storage
@@ -126,9 +127,9 @@ choose **Check approval** again when a checked copy is available.
 Choose a box with enough free disk space for the recovered database and the temporary copies
 needed to open the backup.
 
-For a large backup, connect your device by cable or to the venue's network before uploading.
-Choose a file no larger than 4 GiB. A slow upload can take up to 12 hours.
-If the upload does not finish, keep your selected file, improve the connection and try again.
+When you restore a backup file, keep this page open while the box copies it from the stick. If
+the page closes before the copy finishes, the box stops copying and restores nothing: open the
+page and restore again.
 
 Then choose **Review backup**. The page shows the selected backup: its source, business, venue,
 date, node and master key. Check those details before continuing. Keep production and

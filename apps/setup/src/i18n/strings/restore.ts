@@ -41,7 +41,8 @@ export const restoreEn = {
     "Use cold recovery only when no other box is still running with newer restaurant data.",
   "restore.backup_file": "Backup file",
   "restore.backup_file_help_label": "Help with backup file",
-  "restore.backup_file_help": "Choose the encrypted backup from the box you are recovering.",
+  "restore.backup_file_help":
+    "The list shows the backup files on USB sticks or drives plugged into this box. Choose the backup from the box you are recovering.",
   "restore.backup_file_missing": "Choose a backup file.",
   "restore.drive.look_again": "Look again",
   "restore.drive.looking": "Looking for backup files…",
@@ -249,7 +250,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file": "Archivo de copia de seguridad",
   "restore.backup_file_help_label": "Ayuda sobre el archivo de copia de seguridad",
   "restore.backup_file_help":
-    "Elige la copia de seguridad cifrada del servidor que estás recuperando.",
+    "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor. Elige la copia del servidor que estás recuperando.",
   "restore.backup_file_missing": "Elige un archivo de copia de seguridad.",
   "restore.drive.look_again": "Buscar de nuevo",
   "restore.drive.looking": "Buscando archivos de copia…",

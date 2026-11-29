@@ -123,7 +123,8 @@ from when it joined, with nothing newer. When the copy is checked, read **Latest
 this copy** in the venue’s time zone. Anything newer may be missing. Then choose **Proceed**.
 
 If automatic preparation fails, you can use an encrypted backup. On **Preparing the venue**,
-choose **Upload a backup file instead**, choose the file and select **Use this backup**. If the
+choose **Use a backup file instead**. Plug the USB stick or drive with the backup into the spare,
+choose the file in **Backup file** and select **Use this backup**. If the
 spare's own key does not open it, the page says "This backup needs the master key dated …": type
 that master key or choose its recovery pack, then select **Use this backup** again, or choose
 **Choose another file**. Keep this page open while the spare restarts, then
@@ -147,7 +148,7 @@ stay in place.
 If the copy changes before you switch, the page goes back to **Preparing the venue**: check its
 latest sale or order, choose **Proceed** and tick the three statements again. If the copy fails its
 check when you choose **Switch to this box**, the page goes back there too: choose **Try again** or
-**Upload a backup file instead**.
+**Use a backup file instead**.
 
 Once you have chosen **Switch to this box**, reloading or
 opening the address on another device finds the switch; sign in and choose **Try again**. An unfinished controlled handover offers its own progress page. If the copy cannot be verified
