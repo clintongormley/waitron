@@ -2798,14 +2798,16 @@ export class TillApp extends LitElement {
   });
   readonly #equipmentPoll = new EquipmentPoll({
     live: () => this.#live,
-    // The count is taken before the read is sent, so an answer a change overtook is set aside.
+    // The counts are taken before the read is sent, so an answer a change or a later read
+    // overtook is set aside.
     read: async (signal) => ({
       changed: this.#equipmentChanged,
+      sent: ++this.#equipmentReadsSent,
       equipment: await this.#readDeviceEquipment(signal),
     }),
-    onEquipment: ({ changed, equipment }) => {
+    onEquipment: ({ changed, sent, equipment }) => {
       if (changed === this.#equipmentChanged && this.#equipmentWaiting === 0)
-        this.#holdEquipment(equipment);
+        this.#holdIfLatest(sent, equipment);
     },
   });
   /** The PIN screen's reads, so the server hears this device's clock with nobody signed in. */
@@ -3453,6 +3455,8 @@ export class TillApp extends LitElement {
    * choice's answer or the next opening reads again. */
   #equipmentReads = 0;
   #equipmentChanged = 0;
+  #equipmentReadsSent = 0;
+  #equipmentReadHeld = 0;
   #equipmentStale = false;
   @state() private adjusting: Adjusting | null = null;
   @state() private cancellingItem: CancellingItem | null = null;
@@ -10595,11 +10599,12 @@ export class TillApp extends LitElement {
   /** Whether the device answered; either way the equipment held is shown. */
   async #readEquipment(signal?: AbortSignal): Promise<boolean> {
     const changed = this.#equipmentChanged;
+    const sent = ++this.#equipmentReadsSent;
     let answered = true;
     try {
       const read = await this.#readDeviceEquipment(signal);
       if (changed === this.#equipmentChanged) {
-        this.#holdEquipment(read);
+        this.#holdIfLatest(sent, read);
       } else {
         this.#equipmentReads++;
         this.#equipmentStale = true;
@@ -10649,6 +10654,13 @@ export class TillApp extends LitElement {
   #endSavingIfSettled(): void {
     if (this.#equipmentWaiting === 0 && this.#equipmentRereads === 0)
       this.payEquipmentSaving = null;
+  }
+
+  /** Holds read number `sent` unless a read sent after it has been held already. */
+  #holdIfLatest(sent: number, equipment: DeviceEquipment): void {
+    if (sent < this.#equipmentReadHeld) return;
+    this.#equipmentReadHeld = sent;
+    this.#holdEquipment(equipment);
   }
 
   #holdEquipment(equipment: DeviceEquipment): void {

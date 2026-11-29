@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatEquipmentCode } from "@waitron/shared";
 import type { WtCombobox } from "@waitron/ui";
@@ -15,6 +15,7 @@ import type { TillApi } from "./api/client.js";
 import type { AllocationPreview, BillPaymentRequest } from "./api/payments-api.js";
 import type { DeviceEquipment, EquipmentItem } from "./api/device-session-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import { payReaderOf } from "./state/pay-equipment.js";
 import {
   BAR_PRINTER,
   balanceOf,
@@ -507,6 +508,64 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     expect(sent().map((request) => request.method)).toEqual(["cash"]);
     await vi.waitFor(() => expect(deviceSheetOpen(el)).toBe(true));
     expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_held"));
+  });
+
+  it("an earlier Pay's equipment answer, arriving after a newer Pay's, leaves the newer reader shown", async () => {
+    const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(SECOND_READER));
+    const { el } = await mountTill(onTill({ getDeviceEquipment }));
+    const order = await openTable(el);
+    const openPay = () => order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    let answerFirst!: (equipment: DeviceEquipment) => void;
+    getDeviceEquipment
+      .mockImplementationOnce(
+        () => new Promise<DeviceEquipment>((resolve) => (answerFirst = resolve)),
+      )
+      .mockResolvedValueOnce(equipmentOf(THIRD_READER));
+    openPay();
+    await flush(el);
+    await vi.waitFor(() => expect(typeof answerFirst).toBe("function"));
+    emit(dialog(el)!, "bill-pay-close");
+    await flush(el);
+    expect(dialog(el)).toBeNull();
+
+    openPay();
+    await flush(el);
+    await vi.waitFor(() =>
+      expect(payReaderOf(dialog(el)?.equipment ?? null)).toMatchObject({ id: THIRD_READER.id }),
+    );
+    answerFirst(equipmentOf(SECOND_READER));
+    await flush(el);
+
+    expect(payReaderOf(dialog(el)!.equipment)).toMatchObject({ id: THIRD_READER.id });
+  });
+
+  it("a poll answer sent before Pay's opening read, arriving after it, leaves the opening read's reader shown", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(SECOND_READER));
+    const { el } = await mountTill(onTill({ getDeviceEquipment }));
+    const order = await openTable(el);
+    let answerPoll!: (equipment: DeviceEquipment) => void;
+    getDeviceEquipment
+      .mockImplementationOnce(
+        () => new Promise<DeviceEquipment>((resolve) => (answerPoll = resolve)),
+      )
+      .mockResolvedValueOnce(equipmentOf(THIRD_READER));
+    vi.advanceTimersByTime(15_000);
+    await flush(el);
+    await vi.waitFor(() => expect(typeof answerPoll).toBe("function"));
+
+    order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await vi.waitFor(() =>
+      expect(payReaderOf(dialog(el)?.equipment ?? null)).toMatchObject({ id: THIRD_READER.id }),
+    );
+    answerPoll(equipmentOf(SECOND_READER));
+    await flush(el);
+
+    expect(payReaderOf(dialog(el)!.equipment)).toMatchObject({ id: THIRD_READER.id });
   });
 
   it("an opening read answering while a cash payment is out picks up no reader", async () => {
