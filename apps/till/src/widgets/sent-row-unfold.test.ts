@@ -1096,7 +1096,7 @@ function expectStateRowTaps(el: Panel, line: string) {
     left,
     right,
     top: edge.top,
-    bottom: box.bottom - STATE_MORE_TAP,
+    bottom: Math.floor(box.bottom - STATE_MORE_TAP),
   });
   expect(above.filter((hit) => hit.closest("[data-sent-more]")).length).toBe(0);
   const arrowAbove = hitsIn(el, { ...mark.toJSON(), bottom: Math.min(mark.bottom, rows[0]!) });
