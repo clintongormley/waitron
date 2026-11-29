@@ -996,7 +996,7 @@ describe("till-table-order-screen: the weighing keypad's focus rings in the shee
   }
 
   it.each([844, 667])(
-    "at 390 × %i, the keypad cuts no side of a keyboard focus ring: keys, Add, Cancel, and the amount field with an error",
+    "at 390 × %i, the keypad cuts neither the left nor the right of a keyboard focus ring: keys, Add, Cancel, and the amount field with an error",
     async (height) => {
       await page.viewport(390, height);
       const tapas = Array.from({ length: 14 }, (_, n) => dish(`tapa-${n}`, `Tapa ${n}`));
@@ -1005,6 +1005,24 @@ describe("till-table-order-screen: the weighing keypad's focus rings in the shee
       for (let frame = 0; frame < 4; frame++) await resized(el);
       const keypad = browser(el).shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
       const amount = keypad.shadowRoot!.querySelector<HTMLElement>("wt-price-input")!;
+
+      // The side keys line up with the tile columns above, so the ring's room moves no key.
+      const pad = [
+        ...keypad
+          .shadowRoot!.querySelector("till-numeric-pad")!
+          .shadowRoot!.querySelectorAll("wt-button"),
+      ];
+      const key = (label: string) =>
+        pad.find((found) => found.textContent!.trim() === label)!.getBoundingClientRect();
+      const tiles = [
+        ...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile"),
+      ].map((tile) => tile.getBoundingClientRect());
+      expect(
+        Math.abs(key("7").left - Math.min(...tiles.map((tile) => tile.left))),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(key("9").right - Math.max(...tiles.map((tile) => tile.right))),
+      ).toBeLessThanOrEqual(1);
 
       amount.focus();
       await userEvent.keyboard("0.0001");

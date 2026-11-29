@@ -65,9 +65,8 @@ export const tableMenuSheetStyles = css`
   /* In the narrow menu sheet, room above the keypad for one tile row and the gap above it: the row
      height menu-tile-styles.ts gives --menu-tile-height below 720 px, repeated here because the
      keypad is outside .grid. On a sheet too short for both, the keypad scrolls within itself.
-     Scrolling clips at the padding edge, so the side padding is a focus ring's reach (2px plus
-     --wt-focus-offset) around an edge key, unpainted, and the equal negative margin leaves the
-     keys in place. */
+     Scrolling clips at the padding edge, so the side padding gives an edge key's focus ring room,
+     unpainted, and the equal negative margin leaves the keys in place. */
   .menu-sheet till-menu-browser::part(weigh) {
     max-block-size: max(
       var(--wt-tap-min),
