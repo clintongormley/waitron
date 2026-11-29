@@ -769,6 +769,16 @@ describe("WorkingOrderStore", () => {
       expect(s.lines[0]).toEqual({ product: small, quantity: "1", note: "Hot" });
       expect(refusals).toEqual([]);
     });
+
+    it("keeps taking answers on a line whose menu cannot be ordered from, its variant unchanged", () => {
+      const { s, refusals } = watched("1");
+      s.canSelectProduct = () => false;
+      const options = [{ listId: "l", labelId: "x" }];
+      expect(s.setLineDetails(0, { quantity: "1", note: "", selection: { options } })).toBe(true);
+      expect(s.lines[0]!.product).toEqual(small);
+      expect(s.lines[0]!.options).toEqual(options);
+      expect(refusals).toEqual([]);
+    });
   });
 
   it("stops notifying once the subscription is disposed", () => {
