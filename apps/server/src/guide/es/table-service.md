@@ -705,6 +705,9 @@ mesas del local no pueden compartir un nombre corto, aunque cambien las mayúscu
 «Terraza 1 ya usa T1», escribe otro, como «Tb1». **Añadir mesas** muestra los nombres cortos que
 dará, y deja escribirlos cuando eliges nombres personalizados; **Añadir mesa unida** pide uno.
 
+Si **Guardar** avisa de una reserva, consulta la mesa asignada en **Reservas**. Si la reserva es
+para una de las mesas de una mesa unida, separa las mesas antes de que empiece.
+
 ## Cambiar de cuenta {#bill-switcher}
 
 Es habitual que los clientes paguen por separado: dos parejas en una misma mesa, o alguien que paga

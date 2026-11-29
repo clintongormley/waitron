@@ -1226,6 +1226,9 @@ The build applies the same rule to every other error.
     bookings from the time that change takes effect move to the joined group automatically, and the
     save says so ("Garcia's booking at 21:00 moves to 4 + 5"); earlier bookings stay. Owner's
     question that led here: "if the booking is at 9pm and it is currently 6pm?"
+    _2026-11-29:_ The owner's [replacement decision](../plans/2026-11-29-till-floor-5h-booking-warnings.md) keeps the
+    original booking assignment, warns on layout changes and seating, and resets the live floor at
+    the next service period.
   - **A857**: the booking screen refuses a table that the layout due at the booking's time puts
     away, naming the layout ("Not in the Dinner layout").
   - **A1101**: short names (§9.2).
@@ -1309,7 +1312,7 @@ counter order delivered to a table; dropped for now, §9.8).
   zone (§9.8); the map and kitchen tickets use the short names tables already have (§9.2); and the
   floor-plan editor's save moves later
   bookings to a joined group (§9.12, A550), and the booking screen refuses a table the layout due at
-  that time puts away (A857).
+  that time puts away (A857). _2026-11-29:_ See the [replacement for the A550 move](../plans/2026-11-29-till-floor-5h-booking-warnings.md).
 - (pass 2) **A zone setting** "paid before it is sent" for table zones (§9.8), with the order screen's
   Pay and send.
 - (pass 3) **Split equally is kept by the screen** from guest to guest on the till as on the phone

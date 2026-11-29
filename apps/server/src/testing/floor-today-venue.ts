@@ -12,6 +12,7 @@ import {
   tableMerges,
   floorZones,
   todayColumns,
+  withTransaction,
 } from "@waitron/db";
 import { createMenu } from "@waitron/menu";
 import {
@@ -143,7 +144,7 @@ export async function giveKeptSize(
  * day from `paintedAt`, and sets Standard (its default) and Dinner, which Dinner's period picks.
  */
 export async function setsDepartment(
-  v: PartyVenue,
+  v: Pick<PartyVenue, "db">,
   paintedAt: Date,
 ): Promise<{
   departmentId: string;
@@ -154,7 +155,7 @@ export async function setsDepartment(
   dinnerPeriod: string;
 }> {
   const name = (base: string) => `${base} ${randomUUID().slice(0, 8)}`;
-  return inTx(v, async (tx) => {
+  return withTransaction(v.db, async (tx) => {
     const department = await createDepartment(tx, {
       name: name("Dept"),
       orderStart: "table",

@@ -252,6 +252,17 @@ export interface FloorPlan {
 function layoutPath(setId: string, zoneId: string): string {
   return `/management-api/floor-plan-sets/${encodeURIComponent(setId)}/zones/${encodeURIComponent(zoneId)}/floor-plan`;
 }
+export interface FloorPlanSaved {
+  revision: number;
+  ids: Record<string, string>;
+  bookingWarnings?: readonly {
+    guestName: string;
+    tableLabel: string;
+    time: string;
+    joined: boolean;
+  }[];
+}
+
 /** A master-plan save (`ZonePlanSave`); `key` names a table within the save. */
 export interface FloorPlanSave {
   revision: number;
@@ -414,16 +425,8 @@ export class VenueApi extends PaymentsApi {
     return this.#request<FloorPlan>(layoutPath(setId, zoneId), "GET");
   }
   /** `ids` maps each saved table's `key` to its master table's id. */
-  saveFloorPlan(
-    setId: string,
-    zoneId: string,
-    body: FloorPlanSave,
-  ): Promise<{ revision: number; ids: Record<string, string> }> {
-    return this.#request<{ revision: number; ids: Record<string, string> }>(
-      layoutPath(setId, zoneId),
-      "PUT",
-      body,
-    );
+  saveFloorPlan(setId: string, zoneId: string, body: FloorPlanSave): Promise<FloorPlanSaved> {
+    return this.#request<FloorPlanSaved>(layoutPath(setId, zoneId), "PUT", body);
   }
   listTables(options: { includeDisabled?: true } = {}): Promise<DashboardTable[]> {
     return this.#request<DashboardTable[]>(

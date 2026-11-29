@@ -12,6 +12,8 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FloorPlanSetSummary, TableRemoval } from "@waitron/module";
+import { floorBookingWindows, type FloorBookingWindow } from "@waitron/venue-service";
+import { floorBookingWarnings, type FloorBookingWarning } from "./floor-booking-warnings.js";
 import { AppError, shortNameKey } from "@waitron/shared";
 import type { Placement } from "./floor-reset-plan.js";
 import { placedIdsAsRead } from "./floor-plan-sets.js";
@@ -328,6 +330,7 @@ interface CheckedZonePlanSave {
   plan: Awaited<ReturnType<typeof planOf>>;
   /** The plan's tables, by label. */
   masters: LayoutTable[];
+  followers: ReadonlyMap<string, string>;
   /** The save's tables, each with its resolved short name. */
   tables: CheckedTable[];
   /** The saved set's department. */
@@ -417,6 +420,7 @@ async function checkSave(
   return {
     plan,
     masters,
+    followers,
     tables: tables.map((table, index) => ({ ...table, shortName: shortNames[index]! })),
     departmentId,
   };
@@ -440,6 +444,12 @@ async function firstSaveReset(
   if (today?.businessDay == null) await resetZone(tx, removals, zoneId, now, "due");
 }
 
+export interface SavedLayout {
+  revision: number;
+  ids: Record<string, string>;
+  bookingWarnings?: FloorBookingWarning[];
+}
+
 /**
  * Writes a checked save to a set's layout. A save that changes the zone's shared tables moves
  * the revision of every layout of the zone in the set's department, writing the missing ones,
@@ -452,10 +462,28 @@ export async function saveLayout(
   at: LayoutRef,
   input: ZonePlanSave,
   now: Date = new Date(),
-): Promise<{ revision: number; ids: Record<string, string> }> {
+): Promise<SavedLayout> {
   const checked = await checkSave(tx, removals, at, input, now);
+  const shared = changedShared(checked.masters, checked.tables);
+  const warningLayouts: { ref: LayoutRef; window: FloorBookingWindow; before: LayoutTable[] }[] =
+    [];
+  if (
+    checked.followers.size > 0 &&
+    removals.some((removal) => removal.bookingsOnTables !== undefined)
+  ) {
+    const windows = await floorBookingWindows(tx, checked.departmentId, now);
+    for (const [setId, window] of windows) {
+      if (setId !== at.setId && !shared) continue;
+      const ref = { ...at, setId };
+      const before =
+        setId === at.setId
+          ? checked.masters
+          : await layoutTables(tx, at.zoneId, (await planOf(tx, ref))?.id ?? null);
+      warningLayouts.push({ ref, window, before });
+    }
+  }
   const saved = await writeSave(tx, at, checked, now);
-  if (saved.shared) {
+  if (shared) {
     const sets = await VENUE_SERVICE.readFloorPlanSets(tx, {
       departmentId: checked.departmentId,
     });
@@ -484,7 +512,15 @@ export async function saveLayout(
     }
   }
   await firstSaveReset(tx, removals, at.zoneId, now);
-  return { revision: saved.revision, ids: saved.ids };
+  const answer: SavedLayout = { revision: saved.revision, ids: saved.ids };
+  const layouts = [];
+  for (const { ref, before, window } of warningLayouts) {
+    const after = await layoutTables(tx, at.zoneId, (await planOf(tx, ref))?.id ?? null);
+    layouts.push({ window, before, after });
+  }
+  const bookingWarnings = await floorBookingWarnings(tx, removals, checked.followers, layouts);
+  if (bookingWarnings.length > 0) answer.bookingWarnings = bookingWarnings;
+  return answer;
 }
 
 async function writeSave(
@@ -492,7 +528,7 @@ async function writeSave(
   at: LayoutRef,
   checked: CheckedZonePlanSave,
   now: Date,
-): Promise<{ revision: number; ids: Record<string, string>; shared: boolean }> {
+): Promise<{ revision: number; ids: Record<string, string> }> {
   const { zoneId, setId } = at;
   const { masters, tables } = checked;
   const savedAt = now.toISOString();
@@ -604,18 +640,14 @@ async function writeSave(
   const revision = plan!.revision + 1;
   await tx.update(floorPlans).set({ revision, savedAt }).where(eq(floorPlans.id, planId));
 
-  return { revision, ids: Object.fromEntries(ids), shared: changedShared(masters, tables, ids) };
+  return { revision, ids: Object.fromEntries(ids) };
 }
 
 /**
  * Whether the save added, deleted or renamed a table, or changed its short name, seats,
  * "Moveable" or parts.
  */
-function changedShared(
-  masters: LayoutTable[],
-  tables: CheckedTable[],
-  ids: Map<string, string>,
-): boolean {
+function changedShared(masters: LayoutTable[], tables: CheckedTable[]): boolean {
   if (tables.length !== masters.length || tables.some((t) => t.id === undefined)) return true;
   const masterOf = new Map(masters.map((m) => [m.id, m]));
   for (const table of tables) {
@@ -629,11 +661,10 @@ function changedShared(
       return true;
     }
   }
-  const before = new Set(
-    masters.flatMap((m) => (m.partOf === null ? [] : [`${m.id}>${m.partOf}`])),
+  const parentOf = new Map(
+    tables.flatMap((table) => table.partKeys.map((key) => [key, table.id!] as const)),
   );
-  const after = tables.flatMap((t) =>
-    t.partKeys.map((key) => `${ids.get(key)!}>${ids.get(t.key)!}`),
+  return tables.some(
+    (table) => masterOf.get(table.id!)!.partOf !== (parentOf.get(table.key) ?? null),
   );
-  return after.length !== before.size || after.some((link) => !before.has(link));
 }

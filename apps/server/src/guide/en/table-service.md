@@ -666,6 +666,9 @@ Save says "Terrace 1 already uses T1", type another, such as "Tb1". **Add tables
 names it will give, and lets you type them when you choose custom names; **Add joined table** asks
 for one.
 
+If **Save** warns about a booking, find its assigned table in **Bookings**. For a booking on one
+table of a joined table, separate the tables before the booking starts.
+
 ## Switch bills {#bill-switcher}
 
 Guests often pay separately: two couples at one table, or one guest who pays for their own drinks.

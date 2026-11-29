@@ -1,9 +1,12 @@
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
+import { asc, inArray } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it } from "vitest";
-import { withTransaction } from "@waitron/db";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { bookings } from "@waitron/bookings";
+import { diningTables, withTransaction } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
@@ -11,17 +14,19 @@ import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/te
 import { planVenue } from "@waitron/provisioning";
 import { nodeId } from "@waitron/shared";
 import { createDepartment, createServiceZone, addFloorPlanSet } from "@waitron/venue-service";
+import type { SavedLayout, ZonePlanSave } from "./floor-plan.js";
 import type { Logger } from "./logger.js";
 import { mountManagementApi } from "./management-api.js";
-import { ALL_MODULES } from "./modules.js";
+import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
+import { setsDepartment } from "./testing/floor-today-venue.js";
 
 import type { TradingContext } from "./trading-context.js";
 
 const PASSWORD = "correct horse";
 const MANAGER_EMAIL = "manager@x.com";
 const STAFF_EMAIL = "clerk@x.com";
-const PLACE = { x: 0, y: 0, width: 8, height: 8, shape: "rect", rotation: 0 };
+const PLACE = { x: 0, y: 0, width: 8, height: 8, shape: "rect" as const, rotation: 0 };
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -128,6 +133,7 @@ beforeAll(async () => {
       rpId: "localhost",
       origin: "http://localhost",
       credentialKeyRing: TOTP_KEY_RING,
+      tableRemovals: enabledTableRemovals(ALL_MODULES),
     },
     noopLog,
   );
@@ -168,6 +174,115 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       revision: 1,
       tables: [{ id: ids.a, label, placement: PLACE }],
     });
+  });
+
+  it("warns for the services changed by a save and keeps every booking assignment", async () => {
+    vi.setSystemTime(new Date("2026-08-21T11:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const cookie = await login(MANAGER_EMAIL);
+    const { standard, dinner, zoneId } = await setsDepartment(
+      { db: suite.db },
+      new Date("2026-08-20T10:00:00Z"),
+    );
+    const save = async (setId: string, tables: ZonePlanSave["tables"]) => {
+      const at = { setId, zoneId };
+      const { revision } = (await (await layout(at, { method: "GET" }, cookie)).json()) as {
+        revision: number;
+      };
+      const request = { method: "PUT", body: JSON.stringify({ revision, tables }) };
+      const response = await layout(at, request, cookie);
+      const result = (await response.json()) as SavedLayout;
+      expect(response.status, JSON.stringify(result)).toBe(200);
+      return result;
+    };
+    const tables = ["4", "6", "8", "Group"].map((key, index) => ({
+      key,
+      label: key,
+      shortName: key,
+      seats: 4,
+      fixed: false,
+      partKeys: [],
+      placement: { ...PLACE, x: index * 12 },
+    }));
+    const { ids } = await save(standard, tables);
+    const saved = tables.map((table) => ({ ...table, id: ids[table.key] }));
+    const evening = saved.map((table) =>
+      table.key === "Group" ? { ...table, placement: null } : table,
+    );
+    await save(dinner, evening);
+
+    const before = await withTransaction(suite.db, async (tx) => {
+      const live = await tx
+        .select()
+        .from(diningTables)
+        .where(inArray(diningTables.planTableId, Object.values(ids)));
+      const createdBy = await seedPerson(tx, { displayName: "Booking clerk" });
+      return tx
+        .insert(bookings)
+        .values(
+          (
+            [
+              ["4", "Already seated", "12:50", "seated"],
+              ["4", "Garcia", "13:30", "booked"],
+              ["6", "Lee", "13:45", "booked"],
+              ["Group", "Sanchez", "14:00", "booked"],
+              ["6", "Cancelled", "14:15", "cancelled"],
+              ["8", "Unaffected table", "14:30", "booked"],
+              ["4", "Between services", "17:30", "booked"],
+              ["4", "Dinner guest", "21:30", "booked"],
+            ] as const
+          ).map(([key, contactName, time, status]) => ({
+            createdBy,
+            contactName,
+            status,
+            partySize: 4,
+            bookingDate: "2026-08-21",
+            bookingTime: `${time}:00`,
+            tableId: live.find((table) => table.planTableId === ids[key])!.id,
+          })),
+        )
+        .returning();
+    });
+
+    const moved = evening.map((table) =>
+      table.key === "4" ? { ...table, placement: { ...PLACE, y: 12 } } : table,
+    );
+    expect((await save(dinner, moved)).bookingWarnings).toEqual([
+      { guestName: "Dinner guest", tableLabel: "4", time: "21:30", joined: false },
+    ]);
+
+    const joined = saved.map((table) => ({
+      ...table,
+      ...(table.key === "Group"
+        ? { label: "4+6", seats: 8, placement: PLACE, partKeys: ["4", "6"] }
+        : { placement: table.key === "8" ? table.placement : null }),
+    }));
+    expect((await save(standard, joined)).bookingWarnings).toEqual([
+      { guestName: "Garcia", tableLabel: "4", time: "13:30", joined: false },
+      { guestName: "Lee", tableLabel: "6", time: "13:45", joined: false },
+      { guestName: "Sanchez", tableLabel: "4+6", time: "14:00", joined: true },
+    ]);
+
+    const renamed = joined.map((table) =>
+      table.key === "4" ? { ...table, label: "Window table" } : table,
+    );
+    expect((await save(standard, renamed)).bookingWarnings).toEqual([
+      { guestName: "Garcia", tableLabel: "Window table", time: "13:30", joined: false },
+      { guestName: "Dinner guest", tableLabel: "Window table", time: "21:30", joined: false },
+    ]);
+    const after = await suite.db
+      .select()
+      .from(bookings)
+      .where(
+        inArray(
+          bookings.id,
+          before.map(({ id }) => id),
+        ),
+      )
+      .orderBy(asc(bookings.bookingTime));
+    expect(after).toEqual(before);
   });
 
   it("refuses to read or save a counter zone's layout", async () => {

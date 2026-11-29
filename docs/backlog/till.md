@@ -719,8 +719,8 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   [Detail](till.md#a1101-use-short-table-names-on-printed-kitchen-tickets)
 - **On a 390 px phone the floor map cuts table names short at every text size.**
   [Detail](till.md#on-a-390-px-phone-the-floor-map-cuts-table-names-short-at-every-text-size)
-- **A550. Making a booked table part of a joined table is not refused.**
-  [Detail](till.md#a550-making-a-booked-table-part-of-a-joined-table-is-not-refused)
+- **A550. Live floor booking warnings and period reset.**
+  [Plan](../superpowers/plans/2026-11-29-till-floor-5h-booking-warnings.md)
 - **A857. A booking can take a table the evening's layout puts away.**
   [Detail](till.md#a857-a-booking-can-take-a-table-the-evenings-layout-puts-away-2026-10-18)
 - **A672. A turned floor plan table narrower than its unturned box stops short of the plan's left or
@@ -2120,14 +2120,6 @@ about 1228 px; the default layout keeps held cards inside Waiting, so a 1024 px 
 columns. The kitchen's tabs keep
 the layout's order and hidden columns but not collapse, which the pass's narrow list keeps (slice 9c D9).
 
-
-## A550. Making a booked table part of a joined table is not refused
-
-The floor
-plan editor's save refuses deleting a booked table (`table.booked`) but not making one a part; the
-booking stays, and seating it is refused `table.in_joined_table` once the reset applies, so staff
-must move it by hand. Left open by A503 part 2 (#1601, design gap 2). Part of the owner's
-redesign of the table screens: whether the save refuses it, as a delete is refused, or only warns.
 
 ## A803. Bills and tables: one portion per order line, one bill switcher, one picker
 

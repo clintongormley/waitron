@@ -1,0 +1,28 @@
+import type { Transaction } from "@waitron/db";
+import type { AppError, DeleteImpactRefusal } from "@waitron/shared";
+
+/** A module's part in warning about or removing tables. */
+export interface TableRemoval {
+  bookingsOnTables?(
+    tx: Transaction,
+    tableIds: readonly string[],
+    fromDate: string,
+    throughDate: string,
+  ): Promise<readonly { tableId: string; guestName: string; date: string; time: string }[]>;
+  deleteRefusals?(
+    tx: Transaction,
+    tableIds: readonly string[],
+    now: Date,
+  ): Promise<readonly DeleteImpactRefusal[]>;
+  /**
+   * The refusal for each of `tableIds` this module still needs; a table it lets go of has no entry.
+   * A throw is not a refusal: it fails the caller, the till's floor read included.
+   */
+  refuse(
+    tx: Transaction,
+    tableIds: readonly string[],
+    now: Date,
+  ): Promise<ReadonlyMap<string, AppError>>;
+  /** Lets go of every row naming the table, keeping `label` as text where history needs it. */
+  release(tx: Transaction, tableId: string, label: string): Promise<void>;
+}
