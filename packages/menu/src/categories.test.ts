@@ -53,7 +53,7 @@ describe("category authoring", () => {
     });
     // Moving it is a plain replacement: nothing is kept in the category it left.
     await app((tx) => setMainReportingCategory(tx, product.id, drinks.id));
-    const [listed] = await app((tx) => listProducts(tx));
+    const [listed] = await app((tx) => listProducts(tx, new Date()));
     expect(listed).toMatchObject({
       id: product.id,
       categoryId: drinks.id,
@@ -63,11 +63,13 @@ describe("category authoring", () => {
     expect(listed).not.toHaveProperty("labelIds");
     expect(
       await app((tx) =>
-        listProducts(tx).then((rows) => rows.filter((p) => p.primaryCategoryId === food.id)),
+        listProducts(tx, new Date()).then((rows) =>
+          rows.filter((p) => p.primaryCategoryId === food.id),
+        ),
       ),
     ).toEqual([]);
     expect(
-      (await app((tx) => listProducts(tx)))
+      (await app((tx) => listProducts(tx, new Date())))
         .filter((p) => p.primaryCategoryId === drinks.id)
         .map(({ id, name, active, primaryCategoryId }) => ({
           id,
@@ -86,7 +88,7 @@ describe("category authoring", () => {
     expect(await app((tx) => setMainReportingCategory(tx, product.id, null))).toEqual({
       primaryCategoryId: null,
     });
-    expect((await app((tx) => listProducts(tx)))[0]!.categoryId).toBeNull();
+    expect((await app((tx) => listProducts(tx, new Date())))[0]!.categoryId).toBeNull();
     // Sorted by id: two rows written in one millisecond tie on `created_at`, and the ID then
     // decides their order (operations.test.ts, "settles a created_at tie").
     expect(byId(await app((tx) => listCategories(tx)))).toEqual(byId([food, drinks]));
@@ -103,7 +105,9 @@ describe("category authoring", () => {
     );
     expect(
       await app((tx) =>
-        listProducts(tx).then((rows) => rows.filter((p) => p.primaryCategoryId === food.id)),
+        listProducts(tx, new Date()).then((rows) =>
+          rows.filter((p) => p.primaryCategoryId === food.id),
+        ),
       ),
     ).toMatchObject([{ id: product.id, primaryCategoryId: food.id }]);
   });
@@ -122,7 +126,9 @@ describe("category authoring", () => {
     expect((await app((tx) => readCategory(tx, leaf.id))).parentId).toBe(food.id);
     expect(
       await app((tx) =>
-        listProducts(tx).then((rows) => rows.filter((p) => p.primaryCategoryId === food.id)),
+        listProducts(tx, new Date()).then((rows) =>
+          rows.filter((p) => p.primaryCategoryId === food.id),
+        ),
       ),
     ).toMatchObject([{ id: product.id, primaryCategoryId: food.id }]);
     // A top-level category's products become Uncategorised and its children top-level.
@@ -231,11 +237,13 @@ it("updateProduct's categoryId sets the main category, with no membership coupli
   await app((tx) => updateProduct(tx, product.id, { categoryId: drinks.id }));
   expect(
     byId(
-      (await app((tx) => listProducts(tx))).map(({ id, categoryId, primaryCategoryId }) => ({
-        id,
-        categoryId,
-        primaryCategoryId,
-      })),
+      (await app((tx) => listProducts(tx, new Date()))).map(
+        ({ id, categoryId, primaryCategoryId }) => ({
+          id,
+          categoryId,
+          primaryCategoryId,
+        }),
+      ),
     ),
   ).toEqual(
     byId([
@@ -246,7 +254,9 @@ it("updateProduct's categoryId sets the main category, with no membership coupli
   await app((tx) => updateProduct(tx, product.id, { categoryId: null }));
   expect(
     await app((tx) =>
-      listProducts(tx).then((rows) => rows.filter((p) => p.primaryCategoryId === drinks.id)),
+      listProducts(tx, new Date()).then((rows) =>
+        rows.filter((p) => p.primaryCategoryId === drinks.id),
+      ),
     ),
   ).toMatchObject([{ id: second.id }]);
   await expect(

@@ -78,11 +78,16 @@ function screenCustomerName(value: unknown): Record<string, string> | null {
   return Object.keys(names).length === 0 ? null : names;
 }
 
-export function mountMenuProductAvailabilityRoutes(app: Hono, gated: GatedWork, log: Logger): void {
+export function mountMenuProductAvailabilityRoutes(
+  app: Hono,
+  deps: Pick<MenuApiDeps, "clock">,
+  gated: GatedWork,
+  log: Logger,
+): void {
   app.get("/management-api/products", (c) =>
     run(c, log, async () => {
       const session = requireManagementSession(c);
-      return c.json(await gated(c, session, (tx) => listProducts(tx)));
+      return c.json(await gated(c, session, (tx) => listProducts(tx, deps.clock.now().instant)));
     }),
   );
   app.put("/management-api/products/availability", (c) =>

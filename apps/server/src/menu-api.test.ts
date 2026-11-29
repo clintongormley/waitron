@@ -7400,6 +7400,21 @@ describe("the product editor's save of a takeaway rate", () => {
     ]);
   });
 
+  it("lists the rate in force on the menu API's day, the rate the editor opens with", async () => {
+    const product = await createProduct();
+    const id = product.id as string;
+    // In force on the clock's day, 17 March, but not on the process's date, which is later.
+    await suite.db.insert(productTakeawayVatRates).values([
+      { productId: id, startsOn: day, rate: 1000 },
+      { productId: id, startsOn: "2026-03-18", rate: 400 },
+    ]);
+    const listed = (await (await send(onDay, "GET", "/management-api/products")).json()) as {
+      id: string;
+      takeawayVatRate: string;
+    }[];
+    expect(listed.find((row) => row.id === id)?.takeawayVatRate).toBe("10.00");
+  });
+
   it("answers 404 product.not_found to the editor read and the extra-usage read of a hidden custom-item product", async () => {
     const hidden = await withTransaction(suite.db, async (tx) => [
       await customItemProduct(tx, 1000),

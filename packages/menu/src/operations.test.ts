@@ -107,7 +107,7 @@ describe("menu operations", () => {
         unitId: null,
         unitPrice: "2.00",
       });
-      expect(await listProducts(tx)).toEqual([product]);
+      expect(await listProducts(tx, new Date())).toEqual([product]);
       expect(product).toMatchObject({ name: "Tea", unitPrice: "2.00" });
     });
   });
@@ -128,9 +128,9 @@ describe("menu operations", () => {
         description: { en: "Freshly roasted beans", es: "Granos recién tostados" },
         kitchenName: "BAR COFFEE",
       });
-      expect((await listProducts(tx))[0]).toEqual(product);
+      expect((await listProducts(tx, new Date()))[0]).toEqual(product);
       await updateProduct(tx, product.id, { description: null, kitchenName: null });
-      expect((await listProducts(tx))[0]).toMatchObject({
+      expect((await listProducts(tx, new Date()))[0]).toMatchObject({
         name: "Coffee",
         customerName: { en: "Coffee", es: "Café" },
         description: null,
@@ -302,7 +302,7 @@ describe("menu operations", () => {
         unitId: eachUnitId,
         unitPrice: "3.00",
       });
-      const products = await listProducts(tx);
+      const products = await listProducts(tx, new Date());
       expect(products.map((p) => p.id).sort()).toEqual([ham.id, water.id, olives.id].sort());
       const seenHam = products.find((p) => p.id === ham.id)!;
       expect(seenHam.unit).toEqual({
@@ -349,7 +349,7 @@ describe("menu operations", () => {
         "ffffffff-0000-4000-8000-000000000001",
         "00000000-0000-4000-8000-000000000002",
       ]);
-      expect((await listProducts(tx)).map((p) => p.name)).toEqual([
+      expect((await listProducts(tx, new Date())).map((p) => p.name)).toEqual([
         "written second",
         "written first",
       ]);
@@ -367,7 +367,7 @@ describe("menu operations", () => {
         unitPrice: "0.00",
       });
       await tx.execute(sql`update products set unit_id = null where id = ${product.id}`);
-      const [seen] = await listProducts(tx);
+      const [seen] = await listProducts(tx, new Date());
       // toEqual(EACH_UNIT) asserts the whole synthetic unit, hardwareUnit: null included.
       expect(seen!.unit).toEqual(EACH_UNIT);
       expect(seen!.unit.id).toBe("00000000-0000-0000-0000-000000000001");
@@ -444,7 +444,7 @@ describe("menu operations", () => {
           unitPrice: "1.00",
         }),
       ).rejects.toMatchObject({ code: "unit.not_found", params: { unitId: "" } });
-      expect(await listProducts(tx)).toEqual([]);
+      expect(await listProducts(tx, new Date())).toEqual([]);
 
       const created = await createProduct(tx, {
         categoryId: null,
@@ -472,7 +472,7 @@ describe("menu operations", () => {
         }),
       ).rejects.toMatchObject({ code: "category.not_found", params: { categoryId: missing } });
       // Read inside the same transaction, which a refused create leaves open for the caller.
-      expect(await listProducts(tx)).toEqual([]);
+      expect(await listProducts(tx, new Date())).toEqual([]);
     });
   });
 
@@ -611,7 +611,7 @@ describe("menu operations", () => {
         select unit_id from products
         where id = ${ham.id}`);
       expect(stored.rows).toEqual([{ unit_id: eachUnitId }]);
-      const [updated] = await listProducts(tx);
+      const [updated] = await listProducts(tx, new Date());
       expect(updated).toMatchObject({
         unitId: eachUnitId,
         pricingUnit: "each",
@@ -633,7 +633,7 @@ describe("menu operations", () => {
         select unit_id from products
         where id = ${product.id}`);
       expect(assignments.rows).toEqual([{ unit_id: kgUnitId }]);
-      const [updated] = await listProducts(tx);
+      const [updated] = await listProducts(tx, new Date());
       expect(updated).toMatchObject({
         unitId: kgUnitId,
         pricingUnit: "weight",
@@ -654,7 +654,7 @@ describe("menu operations", () => {
         unitPrice: "1.80",
         name: "sparkling water",
       });
-      const [seen] = await listProducts(tx);
+      const [seen] = await listProducts(tx, new Date());
       expect(seen!.unitPrice).toBe("1.80");
       expect(seen!.name).toBe("sparkling water");
     });
@@ -679,16 +679,16 @@ describe("menu operations", () => {
         unitPrice: "1.50",
       });
       expect(noImage.image).toBeNull();
-      const listed = await listProducts(tx);
+      const listed = await listProducts(tx, new Date());
       expect(listed.find((p) => p.id === withImage.id)!.image).toBe(libraryImageName("x.webp"));
       expect(listed.find((p) => p.id === noImage.id)!.image).toBeNull();
       // updateProduct sets a new image reference…
       await updateProduct(tx, noImage.id, { image: libraryImageName("y.png") });
-      const afterSet = (await listProducts(tx)).find((p) => p.id === noImage.id)!;
+      const afterSet = (await listProducts(tx, new Date())).find((p) => p.id === noImage.id)!;
       expect(afterSet.image).toBe(libraryImageName("y.png"));
       // …and `null` clears it back to no-picture.
       await updateProduct(tx, noImage.id, { image: null });
-      const afterClear = (await listProducts(tx)).find((p) => p.id === noImage.id)!;
+      const afterClear = (await listProducts(tx, new Date())).find((p) => p.id === noImage.id)!;
       expect(afterClear.image).toBeNull();
     });
   });
@@ -704,14 +704,16 @@ describe("menu operations", () => {
       });
       expect(p.active).toBe(true);
       await updateProduct(tx, p.id, { active: false });
-      expect((await listProducts(tx)).find((x) => x.id === p.id)).toBeUndefined();
+      expect((await listProducts(tx, new Date())).find((x) => x.id === p.id)).toBeUndefined();
       return { cat, p };
     });
     await expect(asVenue((tx) => updateProduct(tx, p.id, { active: true }))).rejects.toMatchObject({
       code: "product.deleted",
       params: { productId: p.id },
     });
-    expect((await asVenue((tx) => listProducts(tx))).find((x) => x.id === p.id)).toBeUndefined();
+    expect(
+      (await asVenue((tx) => listProducts(tx, new Date()))).find((x) => x.id === p.id),
+    ).toBeUndefined();
     expect((await fx.db.select().from(products).where(eq(products.id, p.id)))[0]!.active).toBe(
       false,
     );
@@ -736,7 +738,7 @@ describe("menu operations", () => {
         unitPrice: "1.50",
       });
       expect(shown.active).toBe(true);
-      const listed = await listProducts(tx);
+      const listed = await listProducts(tx, new Date());
       expect(listed.find((p) => p.id === hidden.id)).toBeUndefined();
       expect(listed.find((p) => p.id === shown.id)!.active).toBe(true);
     });
@@ -767,7 +769,7 @@ describe("menu operations", () => {
         "staff_only",
         "public",
       ]);
-      const listed = await listProducts(tx);
+      const listed = await listProducts(tx, new Date());
       expect(listed.find((p) => p.id === bacon.id)!.ordering).toBe("not_sold_separately");
       expect(listed.find((p) => p.id === water.id)!.ordering).toBe("public");
     });
@@ -783,7 +785,7 @@ describe("menu operations", () => {
       });
       await updateProduct(tx, p.id, { ordering: "not_sold_separately" });
       await updateProduct(tx, p.id, { name: "streaky bacon" });
-      const listed = (await listProducts(tx)).find((x) => x.id === p.id)!;
+      const listed = (await listProducts(tx, new Date())).find((x) => x.id === p.id)!;
       expect(listed.ordering).toBe("not_sold_separately");
     });
   });
@@ -818,7 +820,7 @@ describe("menu operations", () => {
         allergens: { gluten: { kinds: ["wheat" as const] } },
       });
       expect(p.allergens).toEqual({ gluten: { kinds: ["wheat" as const] } });
-      const [listed] = await listProducts(tx);
+      const [listed] = await listProducts(tx, new Date());
       expect(listed!.allergens).toEqual({ gluten: { kinds: ["wheat" as const] } });
     });
   });
@@ -852,9 +854,9 @@ describe("menu operations", () => {
         .from(products)
         .where(eq(products.id, product.id));
       expect(stored!.allergens).toEqual(allergens);
-      expect((await listProducts(tx)).find((row) => row.id === product.id)!.allergens).toEqual(
-        allergens,
-      );
+      expect(
+        (await listProducts(tx, new Date())).find((row) => row.id === product.id)!.allergens,
+      ).toEqual(allergens);
     });
   });
 
@@ -889,11 +891,11 @@ describe("menu operations", () => {
       ).rejects.toMatchObject({ code: "allergen.invalid_code" });
       // A valid update is written back.
       await updateProduct(tx, p.id, { allergens: { milk: {} } });
-      const [afterSet] = await listProducts(tx);
+      const [afterSet] = await listProducts(tx, new Date());
       expect(afterSet!.allergens).toEqual({ milk: {} });
       // `null` clears the declaration back to unreviewed.
       await updateProduct(tx, p.id, { allergens: null });
-      const [afterClear] = await listProducts(tx);
+      const [afterClear] = await listProducts(tx, new Date());
       expect(afterClear!.allergens).toBeNull();
     });
   });
@@ -998,7 +1000,7 @@ describe("menu operations", () => {
         unitId: eachUnitId,
         unitPrice: "1.00",
       });
-      const rows = await listProducts(tx);
+      const rows = await listProducts(tx, new Date());
       return [rows.find((p) => p.id === forced.id)!, rows.find((p) => p.id === plain.id)!];
     });
     expect(withOverride.dietOverride).toEqual({ vegan: "no", halal: "yes", addContains: ["meat"] });
@@ -1013,12 +1015,12 @@ describe("menu operations", () => {
         updateProduct(tx, missing, { allergens: { eggs: {} } }),
       ).resolves.toBeUndefined();
       // No row was created or altered: the menu stays empty.
-      expect(await listProducts(tx)).toEqual([]);
+      expect(await listProducts(tx, new Date())).toEqual([]);
     });
   });
 
   const readDiet = async (tx: Transaction, id: string) =>
-    (await listProducts(tx))
+    (await listProducts(tx, new Date()))
       .filter((row) => row.id === id)
       .map((row) => ({ diet: row.diet, override: row.dietOverride }));
 
@@ -1375,13 +1377,13 @@ describe("menu operations", () => {
         unitPrice: "2.00",
       });
       await reassignProductsToUnit(tx, eachUnitId, [product.id], kgUnitId);
-      expect((await listProducts(tx))[0]!.pricingUnit).toBe("weight");
+      expect((await listProducts(tx, new Date()))[0]!.pricingUnit).toBe("weight");
       expect(
         (await listAvailableProducts(tx)).products.find((row) => row.id === product.id)!
           .pricingUnit,
       ).toBe("weight");
       await reassignProductsToUnit(tx, kgUnitId, [product.id], null);
-      expect((await listProducts(tx))[0]!.pricingUnit).toBe("each");
+      expect((await listProducts(tx, new Date()))[0]!.pricingUnit).toBe("each");
     });
   });
 });
@@ -1614,7 +1616,7 @@ describe("menu offers nest a product's variants", () => {
       ),
     );
     await run((tx) => setProductVariants(tx, f.parentId, [w175!, w125!], "en"));
-    const listed = await run((tx) => listProducts(tx));
+    const listed = await run((tx) => listProducts(tx, new Date()));
     expect(listed.map((product) => product.id)).toEqual([f.parentId]);
     expect(
       listed[0]!.variants.map(({ name, unitPrice, active }) => ({ name, unitPrice, active })),
@@ -1858,7 +1860,7 @@ describe("a product's own colour", () => {
   it("stores a product's own colour, lists it, and clears it", async () => {
     await app((tx) => updateProduct(tx, productId, { color: "#256bb1" }));
     expect(await storedColor(productId)).toBe("#256bb1");
-    const listed = await app((tx) => listProducts(tx));
+    const listed = await app((tx) => listProducts(tx, new Date()));
     expect(listed.find((product) => product.id === productId)).toMatchObject({ color: "#256bb1" });
     await app((tx) => updateProduct(tx, productId, { color: null }));
     expect(await storedColor(productId)).toBeNull();
@@ -2065,7 +2067,7 @@ it("records menu deletion once with the name and the given person", async () => 
 
 describe("the hidden products behind a custom item", () => {
   it.each([
-    ["listProducts", listProducts],
+    ["listProducts", (tx: Transaction) => listProducts(tx, new Date())],
     [
       "listAvailableProducts",
       async (tx: Transaction) => (await listAvailableProducts(tx)).products,

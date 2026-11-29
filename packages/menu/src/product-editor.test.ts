@@ -241,7 +241,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       ),
     );
   const listedVariant = async (parentId: string, variantId: string) =>
-    (await withTransaction(fx.db, (tx) => listProducts(tx)))
+    (await withTransaction(fx.db, (tx) => listProducts(tx, new Date())))
       .find((product) => product.id === parentId)!
       .variants.find((variant) => variant.id === variantId)!;
 
@@ -278,7 +278,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       inherited: { takeawayVatRate: "4.00" },
     });
     expect((await listedVariant(saved.id, variantId)).effective.takeawayVatRate).toBe("21.00");
-    const listedParent = (await withTransaction(fx.db, (tx) => listProducts(tx))).find(
+    const listedParent = (await withTransaction(fx.db, (tx) => listProducts(tx, new Date()))).find(
       (product) => product.id === saved.id,
     )!;
     expect(listedParent.takeawayVatRate).toBe("4.00");
@@ -293,7 +293,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       { productId: saved.id, startsOn: "2000-01-01", rate: 400 },
       { productId: saved.id, startsOn: "2999-01-01", rate: 2100 },
     ]);
-    const listed = (await withTransaction(fx.db, (tx) => listProducts(tx))).find(
+    const listed = (await withTransaction(fx.db, (tx) => listProducts(tx, new Date()))).find(
       (product) => product.id === saved.id,
     )!;
     expect(listed.takeawayVatRate).toBe("4.00");
@@ -713,7 +713,7 @@ it("saves a product's own colour, lists it, and clears it", async () => {
   expect(await withTransaction(fx.db, (tx) => readProductEditor(tx, saved.id))).toMatchObject({
     color: "#256bb1",
   });
-  const [listed] = await withTransaction(fx.db, (tx) => listProducts(tx));
+  const [listed] = await withTransaction(fx.db, (tx) => listProducts(tx, new Date()));
   expect(listed).toMatchObject({ id: saved.id, color: "#256bb1" });
   const cleared = await withTransaction(fx.db, (tx) =>
     saveProductEditor(tx, saved.id, { ...saved, color: null }, "en"),
@@ -750,9 +750,9 @@ it("saves a product with exactly one variant, or none", async () => {
     saveProductEditor(tx, null, { ...input, variants: [input.variants[0]!] }, "en"),
   );
   expect(one.variants).toEqual([{ ...input.variants[0]!, id: expect.any(String), active: true }]);
-  expect((await withTransaction(fx.db, (tx) => listProducts(tx))).map((p) => p.id)).toEqual([
-    one.id,
-  ]);
+  expect(
+    (await withTransaction(fx.db, (tx) => listProducts(tx, new Date()))).map((p) => p.id),
+  ).toEqual([one.id]);
   const none = await withTransaction(fx.db, (tx) =>
     saveProductEditor(tx, null, { ...input, name: "Tea", variants: [] }, "en"),
   );
@@ -902,7 +902,7 @@ it("rolls back product and variants when a supporting association fails", async 
       ),
     ),
   ).rejects.toMatchObject({ code: "product.invalid", params: { field: "modifiers.0.id" } });
-  expect(await withTransaction(fx.db, (tx) => listProducts(tx))).toEqual([]);
+  expect(await withTransaction(fx.db, (tx) => listProducts(tx, new Date()))).toEqual([]);
 });
 
 it("round-trips real category, extras and options associations in the order they were sent", async () => {
@@ -968,7 +968,7 @@ it("refuses a primaryCategoryId naming nothing, and rolls the whole product back
   await expect(
     withTransaction(fx.db, (tx) => saveProductEditor(tx, null, body, "en")),
   ).rejects.toMatchObject({ code: "category.not_found", params: { categoryId: missing } });
-  expect(await withTransaction(fx.db, (tx) => listProducts(tx))).toEqual([]);
+  expect(await withTransaction(fx.db, (tx) => listProducts(tx, new Date()))).toEqual([]);
 });
 
 it.each([
@@ -985,7 +985,7 @@ it.each([
       saveProductEditor(tx, null, { ...input, [field]: value } as ProductEditorInput, "en"),
     ),
   ).rejects.toMatchObject({ code: "product.invalid", params: { field } });
-  expect(await withTransaction(fx.db, (tx) => listProducts(tx))).toEqual([]);
+  expect(await withTransaction(fx.db, (tx) => listProducts(tx, new Date()))).toEqual([]);
 });
 
 /**

@@ -15,32 +15,26 @@ const suite = useVenueDb({
 
 describe("takeawayVatDay", () => {
   it("is the venue's calendar day: a Madrid venue at 23:30 UTC on the 31st is on the 1st", async () => {
+    const clock = clockAtIso("2026-12-31T23:30:00.000Z");
     const day = await withTransaction(suite.db, (tx) =>
-      takeawayVatDay(tx, {
-        clock: clockAtIso("2026-12-31T23:30:00.000Z"),
-        clockUnconfirmed: () => false,
-      }),
+      takeawayVatDay(tx, { clock, clockUnconfirmed: () => false }, clock.now().instant),
     );
     expect(day).toBe("2027-01-01");
   });
 
   it("reads the clock it is given, whatever Date says", async () => {
+    const clock = clockAtIso("2031-06-15T10:00:00.000Z");
     const day = await withTransaction(suite.db, (tx) =>
-      takeawayVatDay(tx, {
-        clock: clockAtIso("2031-06-15T10:00:00.000Z"),
-        clockUnconfirmed: () => false,
-      }),
+      takeawayVatDay(tx, { clock, clockUnconfirmed: () => false }, clock.now().instant),
     );
     expect(day).toBe("2031-06-15");
   });
 
   it("refuses clock.unconfirmed while the start waits for its time", async () => {
+    const clock = clockAtIso("2031-06-15T10:00:00.000Z");
     await expect(
       withTransaction(suite.db, (tx) =>
-        takeawayVatDay(tx, {
-          clock: clockAtIso("2031-06-15T10:00:00.000Z"),
-          clockUnconfirmed: () => true,
-        }),
+        takeawayVatDay(tx, { clock, clockUnconfirmed: () => true }, clock.now().instant),
       ),
     ).rejects.toMatchObject({ code: "clock.unconfirmed" });
   });

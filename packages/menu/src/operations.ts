@@ -1017,7 +1017,7 @@ async function insertProduct(
   return toProduct(created!, takeawayVatRate);
 }
 
-export async function listProducts(tx: Transaction): Promise<Product[]> {
+export async function listProducts(tx: Transaction, at: Date): Promise<Product[]> {
   const rows = await tx
     .select(PRODUCT_COLUMNS)
     .from(products)
@@ -1038,8 +1038,7 @@ export async function listProducts(tx: Transaction): Promise<Product[]> {
   const schedules = await readTakeawayVatSchedules(tx, ids);
   // An empty list makes `takeawayVatRatesToday` refuse a product with no rows (plan D3).
   for (const id of ids) if (!schedules.has(id)) schedules.set(id, []);
-  // The product list is display only, so the process's clock dates it.
-  const rates = await takeawayVatRatesToday(schedules, () => venueDateAt(tx, new Date()));
+  const rates = await takeawayVatRatesToday(schedules, () => venueDateAt(tx, at));
   const variantsByProduct = groupListedVariants(variantRows, rates);
   return rows.map((row) => ({
     ...toProduct(row, rates.get(row.id)!, variantsByProduct.get(row.id) ?? []),

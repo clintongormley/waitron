@@ -11,7 +11,7 @@ import "./errors.js";
 export async function takeawayVatDay(
   tx: Transaction,
   deps: Pick<MenuApiDeps, "clock" | "clockUnconfirmed">,
-  at: Date = deps.clock.now().instant,
+  at: Date,
 ): Promise<string> {
   if (deps.clockUnconfirmed()) throw new AppError("clock.unconfirmed", {});
   return venueDateAt(tx, at);

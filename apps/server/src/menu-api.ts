@@ -254,7 +254,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   );
 
   mountMenuCategoryRoutes(app, gated, log);
-  mountMenuProductAvailabilityRoutes(app, gated, log);
+  mountMenuProductAvailabilityRoutes(app, deps, gated, log);
   app.post("/management-api/products/menus", (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
