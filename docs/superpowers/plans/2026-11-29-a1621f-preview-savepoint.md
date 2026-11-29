@@ -126,7 +126,7 @@ timing, and the adjustment preview's own working-out (`totalAfterAdjusting`).
 
 1. **The move names each discount's source row**, beside `movedFrom`/`heldAs` until Task 4; tested in
    `pay-for-items.move.test.ts` on a split part, a re-homed share and a copied percentage.
-2. **Pull out the shared checks**, no change in behaviour; checked by the payment suites only
+2. **Pull out the shared checks**, no change in behaviour (as built: three functions, `checkTradingFor`, `checkBillPayable` and `checkCoveringPayment`, because the payment's own steps sit between them; `assertRecordableAt` stays a separate call between the second and third); checked by the payment suites only
    (`bill-payments*.test.ts`, `pay-for-items*.test.ts`), unedited.
 3. **Rewrite the preview** as above; `priceItemPicks` stays until Task 4. Failing tests first: nothing
    left behind (cash, reader, printed); the refusal names the source's rows; refused while trading
