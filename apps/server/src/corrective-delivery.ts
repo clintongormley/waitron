@@ -162,8 +162,9 @@ export type CorrectiveDelivery =
   | { medium: "email"; recipient: string; byDefault?: true };
 
 /** `delivery` as the correction of `originalSaleId` opened by a press on `cfg`'s device stores it:
- * a kept printer that is that device's own receipt printer now is marked so, and also marked when
- * the previous way the give-back form's default came from ({@link readWayOf}) went on A4. */
+ * a kept printer that is that device's own receipt printer now is marked so (`ownReceiptPrinter`),
+ * and also `previousWayA4` when the previous way the give-back form's default came from
+ * ({@link readWayOf}) went on A4. */
 export async function storedCorrectiveDelivery(
   tx: Transaction,
   cfg: DeviceRequestConfig,
@@ -610,13 +611,13 @@ export interface SentCorrective {
   printedOnReceiptNotA4: boolean;
 }
 
-/** The corrective `correctiveSaleId` that correction `correctionId` filed, when it is a full
+/** The corrective `correctiveSaleId` that `correction` filed, when it is a full
  * invoice's, else null. The recipient's email is shown only to a device that may print receipts,
  * as the till's delivery read does. */
 export async function readSentCorrective(
   tx: Transaction,
   cfg: DeviceRequestConfig,
-  correctionId: string,
+  correction: { id: string; delivery: InvoiceCorrectionDelivery | null },
   correctiveSaleId: string,
 ): Promise<SentCorrective | null> {
   const [sale] = await tx
@@ -636,10 +637,6 @@ export async function readSentCorrective(
     includeInvoiceRecipientEmail: await deviceMayPrintReceipts(tx, cfg.origin.deviceId),
   });
   const delivery = status?.current ?? null;
-  const [correction] = await tx
-    .select({ stored: invoiceCorrections.delivery })
-    .from(invoiceCorrections)
-    .where(eq(invoiceCorrections.id, correctionId));
   const [sentWhenFiled] = await tx
     .select({
       medium: invoiceDeliveries.medium,
@@ -650,9 +647,10 @@ export async function readSentCorrective(
     .where(
       and(
         eq(invoiceDeliveries.saleId, correctiveSaleId),
-        eq(invoiceDeliveries.requestKey, correctiveRequestKey(correctionId)),
+        eq(invoiceDeliveries.requestKey, correctiveRequestKey(correction.id)),
       ),
     );
+  const stored = correction.delivery;
   return {
     saleId: correctiveSaleId,
     invoiceNumber: formatInvoiceNumber(sale.code, sale.number),
@@ -660,8 +658,8 @@ export async function readSentCorrective(
     amount: centsToDecimal(-sale.total),
     delivery,
     printedOnReceiptNotA4:
-      correction?.stored?.medium === "print" &&
-      correction.stored.previousWayA4 === true &&
+      stored?.medium === "print" &&
+      stored.previousWayA4 === true &&
       sentWhenFiled?.medium === "receipt" &&
       // A receipt attempt recorded as sending nothing has no job.
       sentWhenFiled.printJobId !== null &&
