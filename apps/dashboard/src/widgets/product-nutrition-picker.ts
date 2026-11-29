@@ -89,7 +89,6 @@ export class ProductNutritionPicker extends LitElement {
         gap: var(--wt-space-2);
         margin-inline-start: var(--wt-space-3);
         padding-inline-start: var(--wt-space-3);
-        border-inline-start: 1px solid var(--wt-color-primary);
       }
       .error {
         color: var(--wt-color-danger);
