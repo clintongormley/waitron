@@ -1373,8 +1373,7 @@ sum (`panelTotal` over the New order, a set-menu dish at its placed price). The 
 Order; nothing is sent from the sheet, so Send all is the draft bar's alone. While the weighing
 keypad is up, the sheet hides its foot. A table opens
 on Order when the bill on screen has sent lines and on Menu otherwise; a bill switch shows Menu;
-narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Showing Order, by the sheet's Order foot, shows its
-top with the switch in view: the basket scrolls to a dish only when it is added while Order shows
+narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Beyond that scroll, the basket scrolls to a dish only when it is added while Order shows
 (`revealAdded`), and one added on Menu counts as seen. When showing Order hides the control that
 showed it, such as the sheet's Order foot, focus moves to the switch's Order button; showing Menu
 focuses the sheet. The menu's tiles take `inOrder`, a map
@@ -7381,7 +7380,7 @@ and the side-by-side table screen, and in the foot of the rising menu (`[data-me
 screen. It must leave the final product row uncovered. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
 quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
-the line. Its name opens the matching line window, and a
+the line. Its label and name open the matching line window, and a
 held press does the same. On a narrow table screen, opening it shows Order.
 
 An unsent Counter row shows the name and nutrition marks, quantity steps, amount, information and
@@ -7394,8 +7393,9 @@ window using its separately checked movement facts. Table draft, group, course a
 keep their own placement and permissions. A sent dish leaves its bill through Cancel item;
 Change dish changes its details or increases its count.
 
-The status row above the menu or selected list shows the service, zone and receipt-equipment
-availability. Unknown, unconfigured,
+On the Counter and the side-by-side table screen, the status row above the menu or selected list
+shows the service, zone and receipt-equipment availability; the narrow table screen's rising menu
+shows only a closed zone or department. Unknown, unconfigured,
 unavailable and available receipt equipment are separate states; availability does not claim that
 a physical printer is online or healthy. The existing equipment poll supplies changes.
 

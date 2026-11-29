@@ -4,6 +4,11 @@
 (PRs 10–12 moved from lane N, watcher 2026-11-27 11:38 and 11:41). PR 10 of the
 [split](2026-11-26-till-handheld-redesign-pass-1.md): “Browse or search three-column tiles from the
 slide-up menu, with Home, section path, counts and Last added. Keep the sold-out action reachable.”
+
+**2026-11-29 03:15, watcher (lane C `questions.md`):** after lane P's read, the narrow sheet's
+header drops the period, zone and receipt printer lines (side by side keeps them); search is on the
+surface and the strip above the sheet dims the order. The build keeps one muted line for a closed
+zone or department, which goes to the owner with the pictures.
 Design: [§5](../specs/2026-11-26-till-handheld-redesign-design.md#5-the-menu-and-dish-options), §8,
 §14.1, §14.2, §14.4 “The menu”. Too big for one three-hour slice, it lands as **10-0**, **10a**,
 **10b**, in order, each alone. Lines are main at `490f233084` unless a PR is named.
