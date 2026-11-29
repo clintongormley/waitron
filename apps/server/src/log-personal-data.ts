@@ -46,6 +46,7 @@ const PERSONAL_LOG_RULES: ReadonlyMap<string, (value: string) => string> = new M
   ["merchantName", maskName],
   ["closedZoneName", maskName],
   ["closedMenuPeriodName", maskName],
+  ["layoutName", maskName],
 ]);
 
 export const PERSONAL_LOG_KEYS: ReadonlySet<string> = new Set(PERSONAL_LOG_RULES.keys());
