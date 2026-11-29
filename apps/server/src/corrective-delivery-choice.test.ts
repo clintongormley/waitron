@@ -317,6 +317,17 @@ describe("the give-back preview shows where the corrective full invoice will go"
     });
   });
 
+  it("shows the A4 printer the original went on when this till is offered it but has no A4 printer of its own", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    const shown = await preview(saleId, ask("goodwill", "10.00"), venue.app);
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "a4",
+      printerId: officeId,
+      printerName: "Office",
+    });
+  });
+
   it("shows this till's receipt printer when nothing of the original was sent", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const shown = await preview(saleId, ask("goodwill", "10.00"));
@@ -415,13 +426,21 @@ describe("a second give-back on the same invoice shows the way the previous corr
 
   it.each([
     {
-      till: "this till's A4 printer when it has one",
+      till: "that A4 printer when it is this till's own",
       ownA4: true,
+      offered: true,
       shown: () => ({ medium: "a4", printerId: officeId, printerName: "Office" }),
     },
     {
-      till: "this till's receipt printer when it has no A4 printer",
+      till: "that A4 printer when this till is offered it but has no A4 printer of its own",
       ownA4: false,
+      offered: true,
+      shown: () => ({ medium: "a4", printerId: officeId, printerName: "Office" }),
+    },
+    {
+      till: "this till's receipt printer when it is no longer offered that A4 printer and has none of its own",
+      ownA4: false,
+      offered: false,
       shown: () => ({
         medium: "receipt",
         printerId: receiptPrinterId(),
@@ -430,10 +449,11 @@ describe("a second give-back on the same invoice shows the way the previous corr
     },
   ])(
     "shows $till when the first corrective went on A4 and the original was emailed",
-    async ({ ownA4, shown }) => {
+    async ({ ownA4, offered, shown }) => {
       if (ownA4) await useOwnA4();
       const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
       await firstCorrective(saleId, { medium: "print", printerId: officeId });
+      if (!offered) await officeOffTheList();
       const previewed = await preview(saleId, ask("goodwill", "10.00"));
       expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
       expect((previewed.json.corrective as { default: unknown }).default).toEqual(shown());
@@ -630,6 +650,7 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
   it("refuses the same press sent again naming the receipt printer, and still says it fell back from A4 when it is sent again as it was", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await officeOffTheList();
     const body = await pressBody(saleId);
     const answer = await give(saleId, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -967,6 +988,7 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
   it("still says it printed on the receipt printer, not A4, when nobody chose, the original went on A4 and the till has no A4", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
     await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await officeOffTheList();
     const resend = await give(saleId, await leftOpen(saleId, null));
     expect(resend.status, JSON.stringify(resend.json)).toBe(200);
     expect(await storedChoiceOf(saleId)).toEqual([

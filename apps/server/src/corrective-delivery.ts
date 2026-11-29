@@ -2,6 +2,7 @@ import "./errors.js";
 import { and, desc, eq, or } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
+  devices,
   invoiceCorrections,
   invoiceDeliveries,
   invoiceSeries,
@@ -151,11 +152,27 @@ type DefaultWay =
  * way the form showed when they kept it (`byDefault`). */
 export type CorrectiveDelivery = InvoiceCorrectionDelivery;
 
+/** The printer `printerId` as `cfg`'s device is offered it for full invoices now, if it is. */
+async function offeredInvoicePrinter(tx: Transaction, cfg: DeviceRequestConfig, printerId: string) {
+  const [device] = await tx
+    .select({ profileId: devices.deviceProfileId })
+    .from(devices)
+    .where(eq(devices.id, cfg.origin.deviceId));
+  if (device === undefined) return undefined;
+  const offered = await readOfferedPrinters(
+    tx,
+    { deviceId: cfg.origin.deviceId, profileId: device.profileId },
+    "invoice",
+  );
+  return offered.printers.find((printer) => printer.id === printerId);
+}
+
 /**
  * The way a corrective full invoice goes when nobody chooses, given the previous `way` (the newest
  * earlier corrective's of the same invoice, else that invoice's own, {@link readWayOf}): by email
  * to that address when this box can email the
- * corrective now (`emailable`, asked only then); on `cfg`'s device's own A4 printer when that way
+ * corrective now (`emailable`, asked only then); on that way's printer when `cfg`'s device may
+ * print receipts and is offered it now; on the device's own A4 printer when that way
  * was A4 and the device has one; otherwise on the device's receipt printer when its profile may
  * print receipts. Null when none of these is there.
  */
@@ -167,12 +184,20 @@ async function defaultCorrectiveWay(
 ): Promise<DefaultWay | null> {
   if (way?.medium === "email" && way.recipient !== null && (await emailable()))
     return { medium: "email", recipient: way.recipient };
+  let mayPrint: Promise<boolean> | undefined;
+  const mayPrintNow = () => (mayPrint ??= deviceMayPrintReceipts(tx, cfg.origin.deviceId));
+  if (way?.printerId != null && (await mayPrintNow())) {
+    const offered = await offeredInvoicePrinter(tx, cfg, way.printerId);
+    if (offered?.kind === "a4")
+      return { medium: "a4", printerId: offered.id, printerName: offered.name };
+    if (offered?.kind === "receipt") return { medium: "receipt", printerId: offered.id };
+  }
   if (way?.medium === "a4") {
     const printer = await resolveInvoicePrinter(tx, cfg.origin);
     if (printer?.kind === "a4")
       return { medium: "a4", printerId: printer.id, printerName: printer.name };
   }
-  if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return null;
+  if (!(await mayPrintNow())) return null;
   const receipt = await resolveReceiptPrinter(tx, cfg.origin);
   if (receipt === undefined) return null;
   return { medium: "receipt", printerId: receipt.id };
