@@ -535,7 +535,7 @@ it("explains each refusal a cancel, comp or discount can give, in both languages
   expect(codeMessage("adjustment.over_limit", "en")).toBe(codeMessage("server.internal", "en"));
   expect
     .soft(codeMessage("adjustment.exceeds_amount", "en"))
-    .toBe("That is more than can come off. Enter a smaller amount");
+    .toBe("That comp is more than the amount it applies to. Enter a smaller amount");
   expect(codeMessage("adjustment.no_reduction", "en")).toBe(
     "That takes nothing off. Check whether it is already free, or enter a larger comp",
   );
