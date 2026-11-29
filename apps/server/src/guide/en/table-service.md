@@ -813,8 +813,9 @@ on its own, so another bill's guests can carry on eating.
 Choose **Full invoice** before printing: once the bill is printed, its invoice type cannot change.
 
 Send or take off any dishes not yet sent first. If dishes on the bill are not marked served,
-nothing prints yet: the till lists them under **Not served yet:**. If the guests have had them,
-choose **Mark served** where it shows, then **Print the bill** again. Otherwise choose **Print
+the till opens a panel listing them under **Not served yet:**. Choose **Back** to return to the bill
+without printing. If the guests have had the dishes, choose **Mark served** where it shows, then
+**Print the bill** again. Otherwise choose **Print
 anyway**: a dish that then never comes is refunded after payment with
 [Refund from a receipt](table-service.md#give-money-back). On a full invoice naming a customer,
 that refund issues a corrective invoice, so on one of those take off any dish that may not come
