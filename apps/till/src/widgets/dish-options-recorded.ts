@@ -105,7 +105,8 @@ export function renderRecordedGroups(
             (candidate) =>
               candidate.id === answers.find((answer) => answer.listId === list.id)?.labelId,
           )?.name;
-    return label === undefined ? [] : [group(list.name, [label])];
+    const heading = snapshot === undefined ? "" : staffName(snapshot.listName);
+    return label === undefined ? [] : [group(heading || list.name, [label])];
   });
   const known = new Set(offered.map((list) => list.id));
   const unlisted = (snapshots ?? [])

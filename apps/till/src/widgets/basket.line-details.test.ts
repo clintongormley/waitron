@@ -300,6 +300,63 @@ it("A738 sent inspection keeps frozen answers after the offered list disappears"
   expect(picker.shadowRoot!.textContent).not.toContain("Customer rare");
 });
 
+it("heads a sent answer with its recorded list name after the live list is renamed, in the menu's order", async () => {
+  const list = (id: string, name: string, label: string) => ({
+    kind: "options" as const,
+    id,
+    name,
+    customerName: null,
+    kitchenName: null,
+    defaultLabelId: null,
+    labels: [
+      { id: label, name: `${label} live`, customerName: null, kitchenName: null, available: true },
+    ],
+  });
+  const snapshot = (listId: string, listName: string, labelName: string) => ({
+    listId,
+    listName: { en: listName },
+    labelName: { en: labelName },
+    listCustomerName: null,
+    labelCustomerName: null,
+    listKitchenName: null,
+    labelKitchenName: null,
+  });
+  const store = new WorkingOrderStore();
+  store.loadFrom("placed", [
+    {
+      product: {
+        ...dish,
+        offeredModifiers: [
+          list("size", "Portion renamed", "small"),
+          list("prep", "Preparation renamed", "rare"),
+        ],
+      },
+      quantity: "2",
+      options: [
+        { listId: "prep", labelId: "rare" },
+        { listId: "size", labelId: "small" },
+      ],
+      optionSnapshots: [
+        snapshot("prep", "Preparation staff", "Rare staff"),
+        snapshot("size", "Portion staff", "Small staff"),
+      ],
+    },
+  ]);
+  const { el } = await mountWidget<TillBasket>("till-basket", {
+    store,
+    lineDetails: true,
+    readOnly: true,
+  });
+  el.openLineDetails(store.lines[0]!);
+  await el.updateComplete;
+  const picker = pickerOf(el)!;
+  await picker.updateComplete;
+  expect(recordedGroups(picker).slice(1)).toEqual([
+    ["Portion staff", "Small staff"],
+    ["Preparation staff", "Rare staff"],
+  ]);
+});
+
 it("A738 applies quantity and note together to the same unsent line", async () => {
   const { el, store, line } = await opening();
   el.openLineDetails(line);
