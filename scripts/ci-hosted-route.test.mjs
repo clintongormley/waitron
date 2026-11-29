@@ -925,7 +925,7 @@ describe("queue-pressure routing", () => {
         !running ? [] : queued ? [1, 2, 1, 2] : persists ? [1, 2, 1, 2, 1, 2] : [1, 2, 1, 2, 1],
       );
       expect(pages.jobs).toEqual(jobDrift || shortJobs ? [1, 2, 1, 2] : []);
-      expect(reports.join("\n")).toContain(
+      expect(shortJobs ? reports.join("\n") : reports[0]).toContain(
         shortJobs
           ? "empty page after 30 of 32 entries"
           : agreeing

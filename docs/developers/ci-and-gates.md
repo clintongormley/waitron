@@ -348,7 +348,7 @@ Outside the discovery exceptions below, other lists discard earlier rows and req
 count. For a first-attempt batch, if the immediate reread of either CI workflow list still changes
 count or ends short, the planner logs the discrepancy, waits 10 seconds and reads that list again
 from page 1. If the queued list ends on an empty page twice with agreeing rows and a stable
-count within the second read, the planner uses those rows before waiting. A job list whose
+count within the second read, the planner uses those rows without waiting. A job list whose
 count changes on the reread can use the same wait. The planner waits at most once per routing
 decision and requires a complete, consistent result on the third read. Unresolved reads use GitHub.
 Duplicate or excess rows take precedence even when totals change. Malformed replies also refuse
