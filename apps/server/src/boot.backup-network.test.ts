@@ -617,7 +617,7 @@ describe("stream encryption checks at the real trading boot", () => {
     );
   }, 120000);
 
-  it("tells the owner to change an unnumbered key that the start could not seal the row to", async () => {
+  it("tells the owner to change an unnumbered key before copying to the bucket", async () => {
     const litestream = new FakeLitestream();
     let cookie = "";
     await bootAndTrade(

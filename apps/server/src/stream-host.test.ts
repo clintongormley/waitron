@@ -14,6 +14,7 @@ import {
   type KeyRing,
 } from "@waitron/credentials";
 import { NODE_MIGRATIONS } from "@waitron/node-db";
+import { AppError } from "@waitron/shared";
 import {
   CORE_MIGRATIONS,
   createVenueSettings,
@@ -870,6 +871,51 @@ describe("the live copy's wiring", () => {
         try {
           await rt.start();
           expect(rt.status()).toMatchObject({ state: "off", reason: "reseal_required" });
+          expect(litestream.children).toHaveLength(0);
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      it("still reseals, and asks for a reseal, when the backup key cannot be read", async () => {
+        const litestream = new FakeLitestream();
+        const store = new SwitchableStore(() => AT);
+        let resealed = false;
+        const rt = runtime({
+          spawn: litestream.spawn,
+          store,
+          readRecoveryKey: async () => {
+            throw new AppError("backup.recovery_key_too_short", { min: 12 });
+          },
+          refreshSealedState: async () => {
+            resealed = true;
+            return "failed";
+          },
+        });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ state: "off", reason: "reseal_required" });
+          expect(resealed).toBe(true);
+          expect(litestream.children).toHaveLength(0);
+          expect(store.events).toEqual([]);
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      it("does not start a copy whose backup key cannot be read after a reseal that sealed", async () => {
+        const litestream = new FakeLitestream();
+        const rt = runtime({
+          spawn: litestream.spawn,
+          store: new SwitchableStore(() => AT),
+          readRecoveryKey: async () => {
+            throw new AppError("backup.recovery_key_too_short", { min: 12 });
+          },
+          refreshSealedState: async () => "sealed",
+        });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ state: "off", reason: "start_failed" });
           expect(litestream.children).toHaveLength(0);
         } finally {
           await rt.stop();

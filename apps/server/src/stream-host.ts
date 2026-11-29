@@ -466,7 +466,12 @@ export class StreamHost {
       }
       const superseded = () =>
         this.#stopped || this.#supervisor !== undefined || this.#reloadCount !== reloadCount;
-      const recoveryKey = await this.#deps.readRecoveryKey();
+      // The reseal reads the same file and answers for a key that cannot be read, so it runs first.
+      const keyRead = await this.#deps.readRecoveryKey().then(
+        (key) => ({ key }),
+        (error: unknown) => ({ key: undefined, error }),
+      );
+      const recoveryKey = keyRead.key;
       if (superseded()) return;
       const numbered = recoveryKey?.numbered;
       if (recoveryKey !== undefined && "bucket" in target && numbered === undefined) {
@@ -475,6 +480,7 @@ export class StreamHost {
       }
       const sealed = await this.#deps.refreshSealedState();
       if (superseded()) return;
+      if (sealed === "sealed" && "error" in keyRead) throw keyRead.error;
       if (sealed !== "sealed" || recoveryKey === undefined) {
         this.#notStartedFor("reseal_required");
         return;
