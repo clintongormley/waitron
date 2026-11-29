@@ -180,8 +180,8 @@ export function payRowWantsOpen(
   return rowStartsOpen(payReaderOf(equipment), printer);
 }
 
-/** The reader a phone's first payment picks up by itself (design default 18): the one reader its
- * equipment offers, free, to a phone that has had no reader in this page and has none now; else
+/** The reader a device's first payment picks up by itself (design default 18): the one reader its
+ * equipment offers, free, to a device that has had no reader in this page and has none now; else
  * null. */
 export function autoPickReader(
   equipment: DeviceEquipment | null,

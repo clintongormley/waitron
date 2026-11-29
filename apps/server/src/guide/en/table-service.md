@@ -1159,11 +1159,11 @@ shows how much pays off the bill and the **Change to give**. If the venue takes 
 whether to return all the change, leave all of it as a tip, or leave an amount. Check the change
 again after choosing a tip, then press **Take payment** and give that change to the guest.
 
-**Card and reader.** On a handheld, the contactless icon at the top of Pay opens the camera. Scan
-the Waitron labels of the reader and printers in your hand, one after another, or choose them from
-the lists, then press **Done**. On a bill already presented, or on the confirmation, open
-**Reader and printer** and use **Change** or **QR**. If the contactless icon on a till opens a list of readers, choose
-the one you need. Check the amount on **Charge** before pressing it.
+**Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
+labels of the reader and printers you are using with the camera, one after another, or choose them
+from the lists, then press **Done**. On a handheld, on a bill already presented or on the
+confirmation, open **Reader and printer** and use **Change** or **QR**. Check the amount on
+**Charge** before pressing it.
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).
 
 If the venue takes tips and Waitron drives the reader, use **Enter tip** on the Pay screen.

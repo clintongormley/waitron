@@ -2348,14 +2348,15 @@ both languages other than that one. It is weaker than its name:
 - It asks `staffNoticeText` with one set of params (a count of 2, none held, a printer named
   "Kitchen" and a time), so a branch that words some params as unknown is checked only for those.
 
-**The handheld's pay sheet.** Opening the sheet on a handheld reads the phone's equipment again,
-for an open bill and for a presented one; while the sheet shows a card payment of its own that the
-reader has not answered, it reads the bill again every 5 seconds (`PENDING_REREAD_MS`,
+**Pay's equipment reads.** Opening Pay for an open bill reads the device's equipment again, on
+a phone or a till; opening a presented bill's sheet does so on a handheld only. While a
+handheld's sheet shows a card payment of its own that the reader has not answered, it reads the bill again every 5 seconds (`PENDING_REREAD_MS`,
 `apps/till/src/till-app.ts`), never with a read still out, and stops once every card it watches has had its outcome shown, or
 the sheet closes; a read unanswered at the request limit is dropped and the next tick reads again.
 Pinned by `apps/till/src/till-app-handheld-pay.test.ts`: the
 open-time read under "till-app: paying a table from a handheld" and "a presented bill on a
-handheld", the 5-second read under "till-app: a card the reader has not answered, on a handheld".
+handheld" (a till's in `apps/till/src/till-app-till-device-sheet.test.ts`), the 5-second read
+under "till-app: a card the reader has not answered, on a handheld".
 Neither read counts as activity for the idle logout: the till notes activity only from a
 `pointerdown` on the app or a `keydown` that reaches the document (one a component stops does
 not count) (`#onInteraction`,

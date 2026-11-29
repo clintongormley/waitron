@@ -10,7 +10,6 @@ import {
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import {
-  quietEquipmentButton,
   quietPay,
   quietPayStyles,
   quietTenderActions,
@@ -76,11 +75,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
-import type {
-  DeviceEquipment,
-  EquipmentRole,
-  TillActiveReader,
-} from "../api/device-session-api.js";
+import type { DeviceEquipment, EquipmentRole } from "../api/device-session-api.js";
 import { BILL_PAY_WAYS, moneyPlus, typedAmount, typedMoney } from "../state/bill-payment.js";
 import type { CardEntry, PayChoice, PayMethod } from "../state/bill-payment.js";
 import type { DeferredOffer } from "../state/deferred-close.js";
@@ -178,7 +173,6 @@ interface PaymentDraft {
   cardTip: string;
   externalRef: string;
   outside: OutsideCardDetails;
-  readerId: string | undefined;
   simulationOutcome: "captured" | "declined" | "attempting";
 }
 interface TipDraft {
@@ -298,16 +292,12 @@ export class TillBillPayDialog extends LitElement {
   /** False on a device whose profile does not take cash: card is the only method, with a line
    * saying where to take cash. */
   @property({ type: Boolean }) takesCash = true;
-  /** The venue's readers a card can be sent to; offered only when there is more than one. */
-  @property({ attribute: false }) readers: TillActiveReader[] = [];
-  /** The device's own reader, shown chosen until another is picked; it is never sent. */
-  @property() defaultReaderId?: string;
   @property({ type: Boolean }) asksGuests = false;
   /** The count the guests field starts on; null starts it empty. */
   @property({ attribute: false }) receiptGuests: number | null = null;
   /** A handheld offers Whole bill, and a card on a separate terminal as a method of its own. */
   @property({ type: Boolean }) handheld = false;
-  /** On a handheld, what a sticker's tap or scan did while the sheet is open. */
+  /** What a sticker's tap or scan did, shown in Pay or its device sheet. */
   @property({ attribute: false }) notice: PayNotice | null = null;
   /** On a handheld, whether the profile takes a card on a reader, whether or not one is held. */
   @property({ type: Boolean }) takesReaderCard = false;
@@ -318,7 +308,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) openingBack = "";
   @property({ type: Boolean }) quiet = false;
   @property() billName = "";
-  /** On a handheld, the inputs of the device sheet or the reader and printer row. */
+  /** The inputs of the device sheet, or of a handheld's reader and printer row. */
   @property({ attribute: false }) equipment: DeviceEquipment | null = null;
   @property({ attribute: false }) equipmentSaving: { role: EquipmentRole; id: string } | null =
     null;
@@ -350,8 +340,6 @@ export class TillBillPayDialog extends LitElement {
   @state() private tipAmount = "";
   readonly #feedback = new FormFeedback(this);
   @state() private tipAttempted = false;
-  /** Unset, the server uses the device's own reader. */
-  @state() private chosenReaderId?: string;
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
   get #shownRefusal(): PayRefusal | null {
     return this.#feedback.shows("refusal")
@@ -429,7 +417,6 @@ export class TillBillPayDialog extends LitElement {
       cardTip: this.cardTip,
       externalRef: this.externalRef,
       outside: this.outside,
-      readerId: this.chosenReaderId,
       simulationOutcome: this.simulationOutcome,
     };
   }
@@ -455,13 +442,7 @@ export class TillBillPayDialog extends LitElement {
                   reference: value.externalRef.trim(),
                   ...outsideCardValues(value.outside, this.sumUpConnected),
                 }
-              : {
-                  readerId: value.readerId,
-                  simulation:
-                    this.cardReader === "simulator" && value.readerId === undefined
-                      ? value.simulationOutcome
-                      : null,
-                },
+              : { simulation: this.cardReader === "simulator" ? value.simulationOutcome : null },
           };
     return JSON.stringify({ way: value.way, choice, method: value.method, pay });
   }
@@ -476,7 +457,6 @@ export class TillBillPayDialog extends LitElement {
     this.cardTip = value.cardTip;
     this.externalRef = value.externalRef;
     this.outside = value.outside;
-    this.chosenReaderId = value.readerId;
     this.simulationOutcome = value.simulationOutcome;
     this.#feedback.attempted = false;
   }
@@ -637,11 +617,11 @@ export class TillBillPayDialog extends LitElement {
     this.#syncDrafts();
   }
 
-  /** The app has put a refusal under one of the row's fields: the row, or on a phone's Pay the
-   * device sheet, opens so it shows. */
+  /** The app has put a refusal under one of the row's fields: the row, or on Pay the device
+   * sheet, opens so it shows. */
   openEquipmentRow(): void {
     this.rowOpen = true;
-    if (this.handheld) void this.updateComplete.then(() => showPayDeviceSheet(this.renderRoot));
+    void this.updateComplete.then(() => showPayDeviceSheet(this.renderRoot));
   }
 
   paymentAccepted(): void {
@@ -834,6 +814,12 @@ export class TillBillPayDialog extends LitElement {
     return !this.handheld || this.#methods().length > 0;
   }
 
+  /** Pay with the device sheet names, when the payment is taken, the reader the sheet shows; a
+   * till's other Pay names no reader, so the box charges the reader the till holds. */
+  get #namesShownReader(): boolean {
+    return this.handheld || this.quiet;
+  }
+
   #readyReader(): FixedReader | null {
     return readyPayReader(this.equipment, this.fixedReader);
   }
@@ -841,7 +827,9 @@ export class TillBillPayDialog extends LitElement {
   /** A locked confirmation resends the original request, its reader included, so no equipment
    * holds it. */
   #heldForEquipment(method: Method): boolean {
-    return this.handheld && !this.confirmationLocked && heldForEquipment(method === "card", this);
+    if (this.confirmationLocked) return false;
+    // A till's card does not wait for a reader: without one it is keyed on a separate terminal.
+    return this.handheld ? heldForEquipment(method === "card", this) : this.equipmentBusy;
   }
 
   /** Pay's device sheet opens by itself only while Charge waits for a reader; a printer problem
@@ -856,11 +844,8 @@ export class TillBillPayDialog extends LitElement {
   #readerEntry(): CardEntry {
     if (this.cardReader === "simulator")
       return { entry: "reader", simulationOutcome: this.simulationOutcome };
-    // A handheld names its reader when the payment is taken (`bill-pay-confirm`), not here.
-    if (this.handheld) return { entry: "reader" };
-    return this.chosenReaderId === undefined
-      ? { entry: "reader" }
-      : { entry: "reader", readerId: this.chosenReaderId };
+    // Pay with the device sheet names its reader when the payment is taken (`bill-pay-confirm`).
+    return { entry: "reader" };
   }
 
   #ownErrors(method = this.method): Map<Field, string> {
@@ -1175,11 +1160,9 @@ export class TillBillPayDialog extends LitElement {
         : this.openingBack || this.tableName || t("action.back"),
       wrapBack: sharePay || this.openingBack !== "",
       close: () => (sharePay ? this.#openSplit() : this.#requestClose()),
-      equipment: this.handheld
-        ? payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
-            this.rowOpen = open;
-          })
-        : quietEquipmentButton(this.rowOpen, this.busy, () => (this.rowOpen = !this.rowOpen)),
+      equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
+        this.rowOpen = open;
+      }),
       amount,
       breakdown:
         this.quietEntry || !this.tipsEnabled || !card || base === null
@@ -1206,15 +1189,8 @@ export class TillBillPayDialog extends LitElement {
               ${t("bill_pay.reserved")} · ${this.#money(reserved)}
             </p>`
       }
-      ${
-        !this.handheld && this.cardReader === "simulator"
-          ? this.#simulationFields()
-          : this.rowOpen
-            ? this.handheld
-              ? nothing
-              : this.#readerFields()
-            : this.#notice()
-      }
+      ${!this.handheld && this.cardReader === "simulator" ? this.#simulationFields() : nothing}
+      ${this.rowOpen ? nothing : this.#notice()}
       ${
         this.quietEntry
           ? html`${this.#wayFields(errors)} ${this.#entryFields(errors)}`
@@ -1260,7 +1236,13 @@ export class TillBillPayDialog extends LitElement {
               variant="primary"
               data-pay-continue
               .loading=${this.busy}
-              .disabled=${this.busy || own.size > 0 || !this.#canAsk() || this.invoiceReread !== null}
+              .disabled=${
+                this.busy ||
+                own.size > 0 ||
+                !this.#canAsk() ||
+                this.invoiceReread !== null ||
+                this.#heldForEquipment(this.method)
+              }
               @click=${() => void this.#continue()}
               >${t("bill_pay.continue")}</wt-button
             >
@@ -2028,7 +2010,13 @@ export class TillBillPayDialog extends LitElement {
           },
         )
       : html`${this.tipsEnabled ? this.#cardTipField(errors) : nothing}
-        ${this.#keyed(this.method) ? this.#manualCardFields() : this.#readerFields()}`;
+        ${
+          this.#keyed(this.method)
+            ? this.#manualCardFields()
+            : this.cardReader === "simulator"
+              ? this.#simulationFields()
+              : nothing
+        }`;
   }
 
   #quietTipEditor(errors: ReadonlyMap<Field, string>): TemplateResult {
@@ -2061,9 +2049,10 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  /** A handheld's reader and printer row; its events bubble out to the app unchanged. */
+  /** A handheld's reader and printer row; its events bubble out to the app unchanged. A till
+   * shows only a sticker's notice there. */
   #equipmentRow(cardRequired: boolean): TemplateResult | typeof nothing {
-    if (!this.handheld) return nothing;
+    if (!this.handheld) return this.#notice();
     return html`${this.#notice()}<till-pay-equipment
         .equipment=${this.equipment}
         .cardRequired=${cardRequired}
@@ -2083,7 +2072,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #notice(): TemplateResult | typeof nothing {
-    return this.handheld ? payNotice(this.notice) : nothing;
+    return payNotice(this.notice);
   }
 
   #manualCardFields(): TemplateResult {
@@ -2102,28 +2091,6 @@ export class TillBillPayDialog extends LitElement {
       this.sumUpConnected,
       this.busy || this.confirmationLocked,
     )}`;
-  }
-
-  /** The practice simulator's result, or the reader when the venue has more than one. */
-  #readerFields(): TemplateResult | typeof nothing {
-    if (this.cardReader === "simulator") return this.#simulationFields();
-    if (this.handheld) return nothing;
-    if (this.readers.length < 2) return nothing;
-    const shown = this.chosenReaderId ?? this.defaultReaderId;
-    return html`<fieldset class="choice" data-pay-reader ?disabled=${this.busy}>
-      <legend>${t("bill_pay.reader")}</legend>
-      <div class="options">
-        ${this.readers.map((reader) =>
-          this.#radio(
-            "reader",
-            reader.id,
-            reader.name,
-            shown === reader.id,
-            () => (this.chosenReaderId = reader.id),
-          ),
-        )}
-      </div>
-    </fieldset>`;
   }
 
   #simulationFields(): TemplateResult {
@@ -2212,7 +2179,7 @@ export class TillBillPayDialog extends LitElement {
     }
     this.#feedback.dismiss("refusal");
     const reader =
-      this.handheld && onReader && !this.confirmationLocked ? this.#readyReader() : null;
+      this.#namesShownReader && onReader && !this.confirmationLocked ? this.#readyReader() : null;
     this.#sent = reader === null ? null : sentCard(reader, preview.charged!);
     this.#run.sending(
       asked.choice.kind === "share" ? asked.choice.shareOf : null,

@@ -27,7 +27,7 @@ function emit<T>(host: HTMLElement, type: string, detail: T): void {
 }
 
 /**
- * A phone's device button on Pay. Its picks leave `host` as the folded row's events, so the app
+ * Pay's device button, on a phone or a till. Its picks leave `host` as the folded row's events, so the app
  * sends them the same way: a list pick as `pay-equipment-pick`, a sticker as `pay-equipment-sticker`.
  */
 export function payDeviceSheet(

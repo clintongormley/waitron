@@ -1,0 +1,583 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { formatEquipmentCode } from "@waitron/shared";
+import type { WtCombobox } from "@waitron/ui";
+import { cameraFilming } from "@waitron/ui/test/qr-camera.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { READER_ID } from "../test/equipment-nfc.js";
+import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
+import type { TillApp } from "./till-app.js";
+import "./till-app.js";
+import { setLocale, t } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
+import type { CapabilityFlag } from "./layout.js";
+import type { TillApi } from "./api/client.js";
+import type { AllocationPreview, BillPaymentRequest } from "./api/payments-api.js";
+import type { DeviceEquipment, EquipmentItem } from "./api/device-session-api.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import {
+  BAR_PRINTER,
+  balanceOf,
+  cash,
+  choosePayMethod,
+  choosePayWay,
+  deviceSheet,
+  deviceSheetOpen,
+  dialog,
+  emit,
+  equipmentItem,
+  flush,
+  heldTable,
+  inDialog,
+  line,
+  lock,
+  openDeviceSheet,
+  openTable,
+  press,
+  readyBillCharge,
+  resetBillPayDrafts,
+  roleOf,
+  SECOND_READER,
+  stubApi,
+  takenOf,
+  text,
+  till,
+  type,
+} from "../test/bill-pay-app.js";
+
+const THIRD_READER = equipmentItem(READER_ID, "Lector 3", { portable: true, provider: "sumup" });
+const tillCapabilities = [
+  "print-receipt",
+  "integrated-card-payment",
+  "take-cash",
+] as CapabilityFlag[];
+const wholeCard: AllocationPreview = {
+  kind: "allocated",
+  applied: "120.00",
+  tip: "0.00",
+  change: null,
+  charged: "120.00",
+};
+
+function equipmentOf(reader: EquipmentItem | null): DeviceEquipment {
+  return {
+    roles: [
+      roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+      roleOf("card_terminal", reader, [SECOND_READER, THIRD_READER]),
+    ],
+  };
+}
+
+let api: TillApi;
+
+function onTill(overrides: Record<string, unknown> = {}, tillOver: Record<string, unknown> = {}) {
+  return {
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      capabilities: tillCapabilities,
+      cardProvider: "sumup",
+      ...tillOver,
+    }),
+    getDeviceEquipment: vi.fn().mockResolvedValue(equipmentOf(SECOND_READER)),
+    previewBillPayment: vi.fn().mockResolvedValue(wholeCard),
+    ...overrides,
+  };
+}
+
+async function mountTill(overrides: Record<string, unknown> = {}) {
+  api = stubApi(overrides);
+  return mountWidget<TillApp>("till-app", { api });
+}
+
+const sent = (): BillPaymentRequest[] =>
+  vi.mocked(api.takeBillPayment).mock.calls.map(([, request]) => request);
+
+async function openTablePay(el: TillApp): Promise<void> {
+  const order = await openTable(el);
+  order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+  await flush(el);
+  await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+  await flush(el);
+}
+
+const field = (el: TillApp, name: string) =>
+  deviceSheet(el)!.shadowRoot!.querySelector<WtCombobox>(`wt-combobox[name="${name}"]`);
+
+async function pickReader(el: TillApp, label: string): Promise<void> {
+  await openDeviceSheet(el);
+  const combobox = field(el, "cardReaderId")!;
+  await userEvent.click(combobox.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
+  await combobox.updateComplete;
+  const option = [...combobox.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")].find(
+    (each) => each.textContent!.trim().startsWith(label),
+  );
+  if (!option) throw new Error(`no option ${label}`);
+  await userEvent.click(option);
+  await flush(el);
+}
+
+beforeEach(async () => {
+  setLocale("en");
+  resetBillPayDrafts();
+  await page.viewport(1280, 800);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  cleanupWidgets();
+});
+
+describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
+  it("Pay's Equipment button opens the device sheet, and Pay reads the equipment again", async () => {
+    const overrides = onTill();
+    const { el } = await mountTill(overrides);
+    const order = await openTable(el);
+    const readsBefore = overrides.getDeviceEquipment.mock.calls.length;
+    order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await flush(el);
+
+    expect(dialog(el)!.handheld).toBe(false);
+    expect(overrides.getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
+    expect(deviceSheetOpen(el)).toBe(false);
+    await openDeviceSheet(el);
+    expect(deviceSheetOpen(el)).toBe(true);
+    expect(text(field(el, "cardReaderId")!.shadowRoot!.querySelector(".trigger"))).toContain(
+      "Lector 2",
+    );
+    expect(field(el, "receiptPrinterId")).not.toBeNull();
+  });
+
+  it("shows the reader dropdown with no ready reader when the profile takes cards on a reader", async () => {
+    const { el } = await mountTill(
+      onTill({ getDeviceEquipment: vi.fn().mockResolvedValue(equipmentOf(null)) }),
+    );
+    await openTablePay(el);
+    await openDeviceSheet(el);
+
+    const reader = field(el, "cardReaderId");
+    expect(reader).not.toBeNull();
+    expect(reader!.value).toBe("");
+  });
+
+  it("shows no reader dropdown when the profile does not take cards on a reader", async () => {
+    const { el } = await mountTill(
+      onTill(
+        { getDeviceEquipment: vi.fn().mockResolvedValue(equipmentOf(null)) },
+        { capabilities: ["print-receipt", "take-cash"] },
+      ),
+    );
+    await openTablePay(el);
+    await openDeviceSheet(el);
+
+    expect(field(el, "cardReaderId")).toBeNull();
+    expect(field(el, "receiptPrinterId")).not.toBeNull();
+  });
+
+  it("picks up the one free reader by itself when the till has none", async () => {
+    const onlyReader: DeviceEquipment = {
+      roles: [
+        roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+        roleOf("card_terminal", null, [SECOND_READER]),
+      ],
+    };
+    const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(SECOND_READER));
+    const { el } = await mountTill(
+      onTill({
+        getDeviceEquipment: vi.fn().mockResolvedValue(onlyReader),
+        setDeviceEquipment,
+      }),
+    );
+    await openTablePay(el);
+
+    await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce());
+    expect(setDeviceEquipment.mock.calls[0]![0]).toEqual({
+      role: "card_terminal",
+      selection: { id: SECOND_READER.id },
+      via: "list",
+      takeOver: false,
+    });
+  });
+
+  it("holds Charge while an equipment change is out, and enables it after", async () => {
+    let answer!: () => void;
+    const setDeviceEquipment = vi.fn(
+      () =>
+        new Promise<DeviceEquipment>((resolve) => {
+          answer = () => resolve(equipmentOf(THIRD_READER));
+        }),
+    );
+    const { el } = await mountTill(onTill({ setDeviceEquipment }));
+    await openTablePay(el);
+    const charge = await readyBillCharge(el);
+    expect(charge.disabled).toBe(false);
+
+    await pickReader(el, "Lector 3");
+    await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(inDialog(el, "[data-quiet-pay-card]")!.disabled).toBe(true);
+
+    answer();
+    await flush(el);
+    expect(inDialog(el, "[data-quiet-pay-card]")!.disabled).toBe(false);
+    expect(sent()).toEqual([]);
+  });
+
+  describe("a sticker scanned from the sheet", () => {
+    let filming: { stop: () => void } | undefined;
+    afterEach(() => {
+      filming?.stop();
+      filming = undefined;
+    });
+
+    it("says Picked up inside the sheet, not in the toast beneath it", async () => {
+      const camera = cameraFilming(formatEquipmentCode("reader", THIRD_READER.id));
+      filming = camera;
+      vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(camera.stream);
+      const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(THIRD_READER));
+      const { el } = await mountTill(onTill({ setDeviceEquipment }));
+      await openTablePay(el);
+      await openDeviceSheet(el);
+
+      await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce(), {
+        timeout: 10_000,
+      });
+      await flush(el);
+      expect(text(deviceSheet(el)!.shadowRoot!.querySelector("[data-pay-notice]"))).toBe(
+        t("equipment.picked_up").replace("{item}", "Lector 3"),
+      );
+      expect(
+        el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>("[data-nfc-notice]")!.open,
+      ).toBe(false);
+    });
+  });
+
+  it("a card refused reader.not_held opens the sheet with the error under Card reader", async () => {
+    const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(SECOND_READER));
+    const { el } = await mountTill(
+      onTill({
+        getDeviceEquipment,
+        takeBillPayment: vi.fn().mockRejectedValue({ code: "reader.not_held", status: 409 }),
+      }),
+    );
+    await openTablePay(el);
+    const charge = await readyBillCharge(el);
+    getDeviceEquipment.mockResolvedValue(equipmentOf(null));
+    const readsBefore = getDeviceEquipment.mock.calls.length;
+
+    await userEvent.click(charge);
+    await flush(el);
+    await vi.waitFor(() => expect(deviceSheetOpen(el)).toBe(true));
+    await flush(el);
+
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ entry: "reader", readerId: SECOND_READER.id });
+    expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
+    expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_held"));
+    expect(
+      dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
+        .error,
+    ).toBe("");
+    expect(dialog(el)!.shadowRoot!.textContent).not.toContain(codeMessage("reader.not_held"));
+  });
+
+  it("a card refused reader.not_held from Pay's form, after a cash part, shows the error under Card reader", async () => {
+    const previewBillPayment = vi.fn(async (_id: string, request: { method: string }) =>
+      request.method === "cash"
+        ? cash("40.00", "0.00")
+        : { ...wholeCard, applied: "80.00", charged: "80.00" },
+    );
+    const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
+    const takeBillPayment = vi.fn(async (_id: string, request: BillPaymentRequest) => {
+      if (request.method === "card") throw { code: "reader.not_held", status: 409 };
+      const paid = { received: "40.00", outstanding: "80.00" };
+      getBillBalance.mockResolvedValue(balanceOf(paid));
+      return takenOf({ applied: "40.00", tendered: "40.00", change: "0.00" }, paid);
+    });
+    const { el } = await mountTill(onTill({ previewBillPayment, takeBillPayment, getBillBalance }));
+    await openTablePay(el);
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "40");
+    await type(el, "tendered", "40");
+    await press(el, "[data-pay-continue]");
+    await press(el, "[data-pay-confirm]");
+    expect(inDialog(el, "[data-quiet-pay]")).toBeNull();
+    expect(deviceSheet(el)).toBeNull();
+
+    await choosePayMethod(el, "card");
+    await type(el, "amount", "80");
+    await press(el, "[data-pay-continue]");
+    await press(el, "[data-pay-confirm]");
+    await flush(el);
+
+    expect(sent().map((request) => request.method)).toEqual(["cash", "card"]);
+    // The send cleared the cash part's result and the refusal the confirmation, so Pay is back on
+    // the view that draws the sheet.
+    expect(inDialog(el, "[data-quiet-pay]")).not.toBeNull();
+    await vi.waitFor(() => expect(deviceSheetOpen(el)).toBe(true));
+    expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_held"));
+    expect(
+      dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
+        .error,
+    ).toBe("");
+  });
+
+  it("a Counter Pay that is not the Pay panel keeps reader.not_held's general message above the action", async () => {
+    const found = {
+      ...billRow({
+        workingOrderId: "wo-4",
+        partyId: "v-departed",
+        total: "30.00",
+        paid: "5.00",
+        stillOwed: "25.00",
+        state: "part-paid",
+        orderStatus: "placed",
+        collectionStatus: null,
+        invoiceNumber: "A/7",
+      }),
+      edit: {
+        billId: "wo-4",
+        editorVersion: 9,
+        editorId: null,
+        editorName: null,
+        draftId: null,
+        draftRevision: null,
+      },
+    };
+    const { el } = await mountTill(
+      onTill({
+        getTablesState: vi.fn().mockResolvedValue([{ ...heldTable(), zonePolicy: {} }]),
+        findBillOptions: vi.fn().mockResolvedValue(billOptions),
+        listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+        listBills: vi.fn().mockResolvedValue(listPage([found])),
+        getFindBill: vi.fn().mockResolvedValue(found),
+        getBillBalance: vi
+          .fn()
+          .mockResolvedValue(
+            balanceOf({ status: "placed", total: "30.00", received: "5.00", outstanding: "25.00" }),
+          ),
+        previewBillPayment: vi
+          .fn()
+          .mockResolvedValue({ ...wholeCard, applied: "25.00", charged: "25.00" }),
+        takeBillPayment: vi.fn().mockRejectedValue({ code: "reader.not_held", status: 409 }),
+      }),
+    );
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-shell")!, "find-bill");
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row: found });
+    await flush(el);
+    expect(dialog(el)!.quiet).toBe(false);
+
+    await choosePayMethod(el, "card");
+    await press(el, "[data-pay-continue]");
+    await press(el, "[data-pay-confirm]");
+    await flush(el);
+
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ method: "card", entry: "reader" });
+    expect(sent()[0]).not.toHaveProperty("readerId");
+    expect(deviceSheet(el)).toBeNull();
+    expect(
+      dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
+        .error,
+    ).toBe(codeMessage("reader.not_held"));
+  });
+
+  it("Charge names the reader the sheet shows, so a reader changed since is refused rather than charged", async () => {
+    const takeBillPayment = vi
+      .fn()
+      .mockResolvedValue(
+        takenOf(
+          { method: "card", entry: "reader", applied: "120.00", tendered: null, change: null },
+          { received: "120.00", outstanding: "0.00" },
+        ),
+      );
+    const { el } = await mountTill(onTill({ takeBillPayment }));
+    await openTablePay(el);
+    await deviceSheet(el)!.updateComplete;
+    expect(field(el, "cardReaderId")!.value).toBe(SECOND_READER.id);
+
+    await userEvent.click(await readyBillCharge(el));
+    await flush(el);
+
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({
+      method: "card",
+      entry: "reader",
+      readerId: SECOND_READER.id,
+    });
+  });
+
+  it("draws the device sheet on Pay when the till's equipment could not be read, and Pay reads it again", async () => {
+    const getDeviceEquipment = vi.fn().mockRejectedValue({ code: "server.internal", status: 500 });
+    const { el } = await mountTill(onTill({ getDeviceEquipment }));
+    const order = await openTable(el);
+    const readsBefore = getDeviceEquipment.mock.calls.length;
+    order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await flush(el);
+
+    expect(dialog(el)!.equipment).toBeNull();
+    expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
+    await openDeviceSheet(el);
+    expect(deviceSheetOpen(el)).toBe(true);
+  });
+
+  it("a till whose equipment could not be read shows reader.not_held under Card reader in the sheet", async () => {
+    const getDeviceEquipment = vi.fn().mockRejectedValue({ code: "server.internal", status: 500 });
+    const { el } = await mountTill(
+      onTill({
+        getDeviceEquipment,
+        takeBillPayment: vi.fn().mockRejectedValue({ code: "reader.not_held", status: 409 }),
+      }),
+    );
+    await openTablePay(el);
+
+    await userEvent.click(await readyBillCharge(el));
+    await flush(el);
+    await vi.waitFor(() => expect(deviceSheetOpen(el)).toBe(true));
+    await flush(el);
+
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).not.toHaveProperty("readerId");
+    expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_held"));
+    expect(
+      dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
+        .error,
+    ).toBe("");
+  });
+
+  it("an opening read answering while a cash payment is out picks up no reader", async () => {
+    const onlyReader: DeviceEquipment = {
+      roles: [
+        roleOf("receipt", BAR_PRINTER, [BAR_PRINTER]),
+        roleOf("card_terminal", null, [SECOND_READER]),
+      ],
+    };
+    const getDeviceEquipment = vi.fn().mockResolvedValue(onlyReader);
+    const setDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(SECOND_READER));
+    const takeBillPayment = vi.fn(() => new Promise<never>(() => {}));
+    const previewBillPayment = vi.fn(async (_id: string, request: { method: string }) =>
+      request.method === "cash" ? cash("120.00", "0.00") : wholeCard,
+    );
+    const { el } = await mountTill(
+      onTill({ getDeviceEquipment, setDeviceEquipment, takeBillPayment, previewBillPayment }),
+    );
+    const order = await openTable(el);
+    const opening: Array<(equipment: DeviceEquipment) => void> = [];
+    getDeviceEquipment.mockImplementation(
+      () => new Promise<DeviceEquipment>((resolve) => opening.push(resolve)),
+    );
+    order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    expect(opening).toHaveLength(1);
+
+    await type(el, "tendered", "120");
+    await press(el, "[data-pay-continue]");
+    await press(el, "[data-pay-confirm]");
+    expect(takeBillPayment).toHaveBeenCalledOnce();
+    expect(dialog(el)!.busy).toBe(true);
+
+    opening[0]!(onlyReader);
+    await flush(el);
+
+    expect(setDeviceEquipment).not.toHaveBeenCalled();
+  });
+
+  it("holds the cash Continue while an equipment change is out, and enables it after", async () => {
+    let answer!: () => void;
+    const setDeviceEquipment = vi.fn(
+      () =>
+        new Promise<DeviceEquipment>((resolve) => {
+          answer = () => resolve(equipmentOf(THIRD_READER));
+        }),
+    );
+    const { el } = await mountTill(onTill({ setDeviceEquipment }));
+    await openTablePay(el);
+    await type(el, "tendered", "120");
+    const proceed = () =>
+      inDialog(el, "[data-pay-continue]") as HTMLElement & { disabled: boolean };
+    expect(proceed().disabled).toBe(false);
+
+    await pickReader(el, "Lector 3");
+    await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(proceed().disabled).toBe(true);
+
+    answer();
+    await flush(el);
+    expect(proceed().disabled).toBe(false);
+  });
+
+  it("Pay on the Counter draws the device sheet and reads the equipment again", async () => {
+    const product = {
+      id: "meal",
+      menuItemId: "offer-meal",
+      menuId: "cat-default",
+      name: "Lunch",
+      pricingUnit: "each" as const,
+      unitPrice: "30.00",
+      category: null,
+      allergens: null,
+    };
+    let id = "";
+    const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(SECOND_READER));
+    const { el } = await mountTill(
+      onTill({
+        getDeviceEquipment,
+        parkOrder: vi.fn(async (request: { id: string }) => {
+          id = request.id;
+          return { id, orderNumber: 7 };
+        }),
+        retrieveWorkingOrder: vi.fn(async () => ({
+          zoneId: null,
+          id,
+          orderNumber: 7,
+          revision: 0,
+          label: null,
+          expectedEdit: null,
+          kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+          lines: [
+            { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
+          ],
+        })),
+        getTabLines: vi.fn().mockResolvedValue({
+          revision: 0,
+          lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" })],
+        }),
+        getBillBalance: vi.fn(async () =>
+          balanceOf({ workingOrderId: id, total: "30.00", outstanding: "30.00" }),
+        ),
+        takeBillPayment: vi.fn(async () =>
+          takenOf(
+            { applied: "30.00", tendered: "30.00", change: "0.00" },
+            { workingOrderId: id, total: "30.00", received: "30.00", outstanding: "0.00" },
+          ),
+        ),
+      }),
+    );
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+    await flush(el);
+    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+    counter.store.addProduct(product, "1");
+    await flush(el);
+    const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+    await tender.updateComplete;
+    const readsBefore = getDeviceEquipment.mock.calls.length;
+    tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    await flush(el);
+
+    expect(inDialog(el, "wt-full-screen-panel[data-quiet-pay]")).not.toBeNull();
+    expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
+    await openDeviceSheet(el);
+    expect(deviceSheetOpen(el)).toBe(true);
+    expect(field(el, "cardReaderId")).not.toBeNull();
+  });
+});

@@ -58,6 +58,7 @@ import {
   readyBillCharge,
   answerOwnReceipt,
   resetBillPayDrafts,
+  deviceSheet,
   equipmentItem,
   equipmentWith,
   diskFullNotice,
@@ -6141,6 +6142,12 @@ describe("till-app: a bill payment on the card reader", () => {
       activeReaders: readers,
       defaultReaderId: readers[0]!.id,
     }),
+    // Pay's device sheet shows the till holding Terraza, and Charge names it.
+    getDeviceEquipment: vi
+      .fn()
+      .mockResolvedValue(
+        equipmentWith(equipmentItem(readers[1]!.id, readers[1]!.name, { provider: "stripe" })),
+      ),
   };
   const cardPreview: AllocationPreview = {
     kind: "allocated",
@@ -6198,10 +6205,7 @@ describe("till-app: a bill payment on the card reader", () => {
       await openDialog(el, "contribution");
       await type(el, "amount", "40");
       if (method === "cash") await type(el, "tendered", "50");
-      else {
-        await choosePayMethod(el, "card");
-        await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
-      }
+      else await choosePayMethod(el, "card");
       if (method === "cash") await press(el, "[data-pay-continue]");
       else await readyBillCharge(el);
       if (!earlierUnanswered) {
@@ -6254,11 +6258,7 @@ describe("till-app: a bill payment on the card reader", () => {
     );
   });
 
-  async function takeOnReader(
-    takeBillPayment: unknown,
-    overrides: Record<string, unknown> = {},
-    chooseReader = true,
-  ) {
+  async function takeOnReader(takeBillPayment: unknown, overrides: Record<string, unknown> = {}) {
     const { el } = await mountApp({
       ...withReader,
       previewBillPayment: vi.fn().mockResolvedValue(cardPreview),
@@ -6269,7 +6269,6 @@ describe("till-app: a bill payment on the card reader", () => {
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
     await choosePayMethod(el, "card");
-    if (chooseReader) await press(el, `input[name="reader"][value="${readers[1]!.id}"]`);
     await takeBillPaymentFromDialog(el);
     return el;
   }
@@ -6350,21 +6349,17 @@ describe("till-app: a bill payment on the card reader", () => {
     const getDeviceEquipment = vi.fn().mockResolvedValue(equipment);
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     onTestFinished(() => void vi.useRealTimers());
-    const el = await takeOnReader(
-      takeBillPayment,
-      {
-        getDeviceEquipment,
-        cancelBillReaderPayment,
-        getTill: vi.fn().mockResolvedValue({
-          ...till,
-          cardProvider: "sumup_cloud",
-          capabilities: ["print-receipt", "integrated-card-payment"],
-          activeReaders: readers.map((reader) => ({ ...reader, provider: "sumup_cloud" })),
-          defaultReaderId: readers[0]!.id,
-        }),
-      },
-      false,
-    );
+    const el = await takeOnReader(takeBillPayment, {
+      getDeviceEquipment,
+      cancelBillReaderPayment,
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        cardProvider: "sumup_cloud",
+        capabilities: ["print-receipt", "integrated-card-payment"],
+        activeReaders: readers.map((reader) => ({ ...reader, provider: "sumup_cloud" })),
+        defaultReaderId: readers[0]!.id,
+      }),
+    });
     const diskWindow = () => el.shadowRoot!.querySelector("wt-stop-screen");
     getDeviceEquipment.mockResolvedValue({
       ...equipment,
@@ -6920,7 +6915,7 @@ describe("till-app: a bill payment on the card reader", () => {
     },
   );
 
-  it("charges the card on the reader picked, and shows the bill's new balance", async () => {
+  it("charges the card on the reader the till holds, and shows the bill's new balance", async () => {
     const takeBillPayment = vi
       .fn()
       .mockResolvedValue(
@@ -6974,6 +6969,11 @@ describe("till-app: a bill payment on the card reader", () => {
       if (stopError !== undefined) cancelBillReaderPayment.mockRejectedValueOnce(stopError);
       const el = await takeOnReader(takeBillPayment, {
         cancelBillReaderPayment,
+        getDeviceEquipment: vi
+          .fn()
+          .mockResolvedValue(
+            equipmentWith(equipmentItem(readers[1]!.id, readers[1]!.name, { provider: "sumup" })),
+          ),
         getTill: vi.fn().mockResolvedValue({
           ...till,
           cardProvider: "sumup_cloud",
@@ -7124,7 +7124,13 @@ describe("till-app: a bill payment on the card reader", () => {
           onReader("received", "received", { received: "40.00", outstanding: "80.00" }),
         );
       const el = await takeOnReader(takeBillPayment);
-      expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage(code));
+      if (code === "reader.not_held") {
+        // Shown under Card reader in the device sheet, which opens; Charge is behind it.
+        expect(dialog(el)!.equipmentErrors.card_terminal).toBe(t("bill_pay.reader_not_held"));
+        expect(inDialog(el, "wt-form-actions")!.error).toBe("");
+        deviceSheet(el)!.hide();
+        await flush(el);
+      } else expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage(code));
 
       await takeBillPaymentFromDialog(el);
 
@@ -7152,19 +7158,15 @@ describe("till-app: a bill payment on the card reader", () => {
     const terminal = equipmentItem(readers[1]!.id, readers[1]!.name, {
       provider: "stripe",
     });
-    const el = await takeOnReader(
-      takeBillPayment,
-      {
-        getTabLines,
-        getDeviceEquipment: vi.fn().mockResolvedValue({
-          roles: [
-            roleOf("card_terminal", terminal, [terminal]),
-            roleOf("payment_slip", printer, [printer]),
-          ],
-        }),
-      },
-      false,
-    );
+    const el = await takeOnReader(takeBillPayment, {
+      getTabLines,
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [
+          roleOf("card_terminal", terminal, [terminal]),
+          roleOf("payment_slip", printer, [printer]),
+        ],
+      }),
+    });
 
     expect(takeBillPayment.mock.calls).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ method: "card", entry: "reader" });
@@ -7215,7 +7217,6 @@ describe("till-app: a bill payment on the card reader", () => {
     await type(el, "amount", "40");
     await choosePayMethod(el, "manual");
 
-    expect(inDialog(el, 'input[name="reader"]')).toBeNull();
     expect(inDialog(el, 'wt-input[name="externalRef"]')).not.toBeNull();
     await takeBillPaymentFromDialog(el);
     expect(sent()[0]!.entry).toBe("manual");
@@ -7242,7 +7243,6 @@ describe("till-app: a bill payment on the card reader", () => {
     await type(el, "amount", "40");
     await choosePayMethod(el, "manual");
 
-    expect(inDialog(el, 'input[name="reader"]')).toBeNull();
     expect(inDialog(el, 'wt-input[name="externalRef"]')).not.toBeNull();
     await takeBillPaymentFromDialog(el);
     expect(sent()[0]!.entry).toBe("manual");

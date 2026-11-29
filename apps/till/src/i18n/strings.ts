@@ -2404,9 +2404,9 @@ export const en = {
   "bill_pay.sending":
     "A payment on this bill is still waiting for the box. Wait for its answer before taking anything else on this bill.",
   "bill_pay.reader_not_held":
-    "This phone no longer has that card reader. Choose the reader in your hand. No card was charged.",
+    "This device no longer has that card reader. Choose the reader you are using. No card was charged.",
   "bill_pay.reader_not_held_unknown":
-    "This phone no longer has that card reader. Choose the reader in your hand. The first payment may have gone through: look at the bill’s payments before taking it again.",
+    "This device no longer has that card reader. Choose the reader you are using. The first payment may have gone through: look at the bill’s payments before taking it again.",
   "bill_pay.not_checked":
     "The box could not check this payment. The first payment may have gone through: look at the bill's payments before taking it again.",
   "bill_pay.ticket_unread":
@@ -2428,7 +2428,6 @@ export const en = {
   "bill_pay.items_set_menu_adjusted":
     "Because of a comp or discount, {dishNames} can only be paid for with the set menu. Choose the set menu too, or leave {dishNames} on this bill.",
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
-  "bill_pay.reader": "Card reader",
   "bill_pay.card_declined": "The card was declined.",
   "bill_pay.card_unreachable":
     "The card reader could not reach the card network, so nothing was taken. Try again, or go back and take cash.",
@@ -5148,9 +5147,9 @@ export const es: Record<StringKey, string> = {
   "bill_pay.sending":
     "Un cobro de esta cuenta sigue esperando al servidor. Espera su respuesta antes de cobrar nada más en esta cuenta.",
   "bill_pay.reader_not_held":
-    "Este teléfono ya no tiene ese lector de tarjetas. Elige el lector que tienes en la mano. No se ha cobrado ninguna tarjeta.",
+    "Este dispositivo ya no tiene ese lector de tarjetas. Elige el lector que vas a usar. No se ha cobrado ninguna tarjeta.",
   "bill_pay.reader_not_held_unknown":
-    "Este teléfono ya no tiene ese lector de tarjetas. Elige el lector que tienes en la mano. El primer cobro puede haberse realizado: mira los pagos de la cuenta antes de volver a cobrarlo.",
+    "Este dispositivo ya no tiene ese lector de tarjetas. Elige el lector que vas a usar. El primer cobro puede haberse realizado: mira los pagos de la cuenta antes de volver a cobrarlo.",
   "bill_pay.not_checked":
     "El servidor no ha podido comprobar este cobro. El primer cobro puede haberse realizado: mira los pagos de la cuenta antes de volver a cobrarlo.",
   "bill_pay.ticket_unread":
@@ -5174,7 +5173,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_set_menu_adjusted":
     "Por un descuento, hay que pagar {dishNames} junto con el menú. Elige también el menú o deja {dishNames} en esta cuenta.",
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
-  "bill_pay.reader": "Lector de tarjetas",
   "bill_pay.card_declined": "La tarjeta se ha rechazado.",
   "bill_pay.card_unreachable":
     "El lector no ha podido conectar con la red de pagos, así que no se ha cobrado nada. Vuelve a intentarlo, o vuelve atrás y cobra en efectivo.",

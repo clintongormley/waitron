@@ -988,7 +988,8 @@ for `choose-invoice` and `receipt-instead` act on the Counter screen and an issu
 element is hidden, not removed, while Pay is busy, while it reads the choice again after an
 invoice change, and after that read fails, so focus can come back to it.
 
-On a phone's Pay, put `till-device-sheet` (`apps/till/src/widgets/device-sheet.ts`) in the top
+On Pay's full-screen view (a table's, or the Counter's Pay panel), on a phone or a till, put
+`till-device-sheet` (`apps/till/src/widgets/device-sheet.ts`) in the top
 bar's `action` slot to choose the reader and printers. Its button opens a bottom sheet with the
 camera on, which keeps scanning device stickers, and one boxed dropdown per device the payment uses:
 the card reader only with `integrated-card-payment`, the drawer only with `open-cash-drawer`, the

@@ -697,6 +697,11 @@ interface ReleasedBill {
   savedBefore?: number;
 }
 
+/** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
+function quietPayOf(open: BillPaying): boolean {
+  return open.surface === "table" || open.counterPayPanel === true;
+}
+
 /** A bill this device holds or released, for the bar (D4, D10): its store's lines, and whether
  * someone else now edits it. A failed save reloads the store from the box and keeps this device's
  * lines as the candidate. */
@@ -3539,6 +3544,14 @@ export class TillApp extends LitElement {
     if (held === null) return false;
     this.#showPresentedRefusal(open.id, { code: held, text: t(held) });
     return true;
+  }
+
+  /** A Pay locked on a send that got no answer, or on one out from another dialog. */
+  #billPayLocked(open: BillPaying): boolean {
+    return (
+      this.#unansweredPayments.get(open.billId)?.unconfirmed === true ||
+      this.#paymentOutElsewhere(open.billId, open.id)
+    );
   }
 
   /** Out on the bill from a dialog other than `dialogId`. */
@@ -10658,9 +10671,10 @@ export class TillApp extends LitElement {
     return readerReasonOf(payReaderOf(this.deviceEquipment), this.#readerLoss);
   }
 
-  /** The sheet's opening read; once it answers, a phone that has had no reader picks up the one
-   * free reader it is offered, through the same request as a list pick (design default 18). */
-  async #readForSheet(): Promise<void> {
+  /** The sheet's opening read; once it answers, a device that has had no reader picks up the one
+   * free reader it is offered, through the same request as a list pick (design default 18), while
+   * `idle` says the Pay that opened is still open with nothing being sent or locked. */
+  async #readForSheet(idle: () => boolean): Promise<void> {
     const opening = ++this.#paySheetOpenings;
     const picks = this.#payEquipmentPicks.card_terminal;
     this.payAutoPicking = this.#autoPickCandidate() !== null;
@@ -10668,7 +10682,10 @@ export class TillApp extends LitElement {
     if (opening !== this.#paySheetOpenings) return;
     // A change out or a pick of the reader made since the opening has the waiter's say instead.
     const id =
-      answered && this.#equipmentWaiting === 0 && picks === this.#payEquipmentPicks.card_terminal
+      answered &&
+      idle() &&
+      this.#equipmentWaiting === 0 &&
+      picks === this.#payEquipmentPicks.card_terminal
         ? this.#autoPickCandidate()
         : null;
     if (id === null) {
@@ -11259,7 +11276,7 @@ export class TillApp extends LitElement {
   #renderBillPaying(): TemplateResult | typeof nothing {
     const open = this.billPaying;
     if (open === null) return nothing;
-    const quiet = open.surface === "table" || open.counterPayPanel === true;
+    const quiet = quietPayOf(open);
     const bill =
       open.surface === "table"
         ? this.partyBills.find((row) => row.workingOrderId === open.billId)
@@ -11295,7 +11312,7 @@ export class TillApp extends LitElement {
         .busy=${hold.busy}
         .invoiceReread=${hold.reread}
         @bill-pay-invoice-reread=${() => void this.#payHold.reread(open.billId)}
-        .confirmationLocked=${pending?.unconfirmed === true || this.#paymentOutElsewhere(open.billId, open.id)}
+        .confirmationLocked=${this.#billPayLocked(open)}
         .tipsEnabled=${this.tipsEnabled}
         .deferredOffered=${this.#deferredOfferFor(open)}
         .ownReceiptOffered=${this.#ownReceiptOffered(open)}
@@ -11309,8 +11326,6 @@ export class TillApp extends LitElement {
         .credited=${billNoticeText(open.credited)}
         .cardReader=${this.#cardReader()}
         .takesCash=${this.#takesCash()}
-        .readers=${this.#payReaders()}
-        .defaultReaderId=${this.#payDefaultReaderId()}
         .asksGuests=${this.#billPayingAsksGuests(open)}
         .receiptGuests=${pending?.unconfirmed === true ? (pending.request.guestCount ?? null) : open.surface === "table" ? defaultReceiptGuestCount(this.orderParty) : null}
         .handheld=${this.handheldMode}
@@ -12107,7 +12122,7 @@ export class TillApp extends LitElement {
 
   /** A pay sheet that draws a sticker's notice itself, so the toast beneath it stays closed. */
   #paySheetOpen(): boolean {
-    return this.billPaying !== null ? this.handheldMode : this.#presentedNow() !== null;
+    return this.billPaying !== null || this.#presentedNow() !== null;
   }
 
   /** The pay sheet open now: the bill payment dialog, else the presented bill's sheet. */
@@ -21352,7 +21367,12 @@ export class TillApp extends LitElement {
       session: this.#operatorSession,
       refusal: null,
     };
-    if (this.handheldMode) void this.#readForSheet();
+    const id = this.presentedPaying.id;
+    if (this.handheldMode)
+      void this.#readForSheet(() => {
+        const now = this.#presentedNow(id);
+        return now !== null && !this.submitting && !this.#unansweredWholePayments.has(now.billId);
+      });
   }
 
   #closePresented(id?: number): void {
@@ -21909,7 +21929,10 @@ export class TillApp extends LitElement {
     if (open.invoiceHold === "failed") void this.#payHold.reread(billId);
     if (open.surface === "table" && this.#draftSync === undefined && this.#splitPanel === undefined)
       this.#scheduleBillDraftRefresh();
-    if (this.handheldMode) void this.#readForSheet();
+    void this.#readForSheet(() => {
+      const now = this.#billPayingNow(open.id);
+      return now !== null && !now.busy && !this.#billPayLocked(now);
+    });
     await this.#rereadBillPaying(open.id, billId, order);
     return open;
   }
@@ -22745,7 +22768,11 @@ export class TillApp extends LitElement {
       refusal.billLabel = this.#paymentBillLabel(refusal.unsent.billId);
     const { preview } = error as { preview?: unknown };
     // A send that may have been recorded arrives here as `not_checked`, so this is a first send.
-    const readerLost = stage === "take" && this.handheldMode && refusal.code === "reader.not_held";
+    // The refusal shows in the device sheet, which a till's Pay draws only on its quiet view.
+    const readerLost =
+      stage === "take" &&
+      (this.handheldMode || quietPayOf(now)) &&
+      refusal.code === "reader.not_held";
     if (unconfirmed || refusal.code === "network") {
       this.billPaying = { ...now, refusal, busy: false };
     } else if (refusal.code === "bill.allocation_changed" && preview !== undefined) {
@@ -22792,10 +22819,10 @@ export class TillApp extends LitElement {
     await equipmentRead;
   }
 
-  /** A handheld's first send of a card refused `reader.not_held`: the server refuses that before it
-   * records anything, so the reader field can say no card was charged, unless an earlier card on
-   * the bill has an unknown outcome. The row opens at once, and the equipment is read again, bounded,
-   * for the reader the phone now has (design default 19). */
+  /** A first send of a card refused `reader.not_held`: that attempt charged no card, so the reader
+   * field can say so, unless an earlier card on the bill has an unknown outcome. The row opens at
+   * once, and the equipment is read again, bounded, for the reader the device now has (design
+   * default 19). */
   async #onReaderNotHeld(
     sheet: "till-bill-pay-dialog" | "till-presented-pay-dialog",
     billId: string,

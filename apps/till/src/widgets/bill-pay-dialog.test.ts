@@ -1373,21 +1373,6 @@ describe("till-bill-pay-dialog: a venue that takes no tips", () => {
 });
 
 describe("till-bill-pay-dialog: a card on the reader", () => {
-  const readers = [
-    {
-      printsOwnSlipAutomatically: false,
-      id: "r-1",
-      name: "Bar reader",
-      provider: "stripe_terminal" as const,
-    },
-    {
-      printsOwnSlipAutomatically: false,
-      id: "r-2",
-      name: "Terrace reader",
-      provider: "stripe_terminal" as const,
-    },
-  ];
-
   async function card(over: Partial<TillBillPayDialog>) {
     const el = await mount({ way: "contribution", ...over });
     await type(el, "amount", "40");
@@ -1396,12 +1381,11 @@ describe("till-bill-pay-dialog: a card on the reader", () => {
   }
 
   it("sends a card to the device's own reader, with its tip and no operation number", async () => {
-    const el = await card({ cardReader: "stripe_terminal", readers: [readers[0]!] });
+    const el = await card({ cardReader: "stripe_terminal" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");
     await type(el, "cardTip", "4");
 
     expect(field(el, "externalRef")).toBeNull();
-    expect(root(el).querySelector('input[name="reader"]')).toBeNull();
     await click(el, "[data-pay-continue]");
     expect(asked).toEqual([
       {
@@ -1412,25 +1396,10 @@ describe("till-bill-pay-dialog: a card on the reader", () => {
     ]);
   });
 
-  it("offers the venue's readers, showing the device's own, and sends the one picked", async () => {
-    const el = await card({ cardReader: "stripe_terminal", readers, defaultReaderId: "r-1" });
-    const asked = capture<PayRequest>(el, "bill-pay-preview");
-    const reader = (id: string) =>
-      root(el).querySelector<HTMLInputElement>(`input[name="reader"][value="${id}"]`)!;
-
-    expect(reader("r-1").checked).toBe(true);
-    expect(text(reader("r-2").closest("label"))).toBe("Terrace reader");
-    await pick(el, "reader", "r-2");
-    await click(el, "[data-pay-continue]");
-
-    expect(asked[0]!.card).toEqual({ entry: "reader", readerId: "r-2" });
-  });
-
   it("asks the practice simulator for the result chosen", async () => {
-    const el = await card({ cardReader: "simulator", readers });
+    const el = await card({ cardReader: "simulator" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");
 
-    expect(root(el).querySelector('input[name="reader"]')).toBeNull();
     await pick(el, "simulation", "declined");
     await click(el, "[data-pay-continue]");
 
@@ -1438,7 +1407,7 @@ describe("till-bill-pay-dialog: a card on the reader", () => {
   });
 
   it("sends No answer from the practice bill dialog to the payment preview", async () => {
-    const el = await card({ cardReader: "simulator", readers });
+    const el = await card({ cardReader: "simulator" });
     const asked = capture<PayRequest>(el, "bill-pay-preview");
     expect(root(el).querySelector('input[name="simulation"][value="attempting"]')).not.toBeNull();
     await pick(el, "simulation", "attempting");
@@ -2552,7 +2521,6 @@ describe("till-bill-pay-dialog: the reader and printer on a handheld", () => {
     });
     const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
     expect(button(el, "[data-pay-continue]").disabled).toBe(false);
-    expect(root(el).querySelector("[data-pay-reader]")).toBeNull();
     expect(root(el).querySelector("[data-pay-simulation]")).not.toBeNull();
 
     await pick(el, "simulation", "declined");
