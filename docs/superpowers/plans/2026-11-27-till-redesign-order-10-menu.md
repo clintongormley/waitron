@@ -94,8 +94,7 @@ choices. Lane C builds it (question 4).
    rows' own sum, set-menu prices included. A tap runs `#showOrder` (`:4335`). It replaces
    `#newOrderBar` (`:4222–4257`) and its styles (`:1234–1272`). The bar's **Send all** goes (`d` 2
    draws none); the draft bar's stays (`:4947`). Side by side draws no Last added and no bar
-   under browsing (owner, 2026-11-29); Counter keeps its Last added. The screen ends no longer than it
-   started (7,445 of 7,500; #4535's head is 7,450).
+   under browsing (owner, 2026-11-29); Counter keeps its Last added.
 7. **Scroll and focus.** `#showOrder` and `#showMenu` (`:4387`) save and restore the panel body's
    scroll, not the drill's. Menu focuses the sheet's region, not Search, so no keyboard rises; Order
    returns focus to the switch's Order button (`:4345–4349`).
