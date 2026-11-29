@@ -247,7 +247,7 @@ export class TillPayEquipment extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ attribute: false }) saving: { role: EquipmentRole; id: string } | null = null;
   @property({ attribute: false }) fieldErrors: Partial<Record<EquipmentRole, string>> = {};
-  /** Why the phone no longer has the reader it had, shown above the row. */
+  /** Why this device no longer has the reader it had, shown above the row. */
   @property({ attribute: false }) readerReason: string | null = null;
   /** What to do about it, under the reason, inside its box. */
   @property({ attribute: false }) readerHint: string | null = null;

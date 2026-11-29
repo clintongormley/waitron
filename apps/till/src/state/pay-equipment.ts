@@ -155,8 +155,8 @@ export function readyPayReader(
   return reader.kind === "ready" ? reader : null;
 }
 
-/** Whether a handheld holds a payment for its equipment: a change is out, or a card on the reader
- * has no ready reader. */
+/** Whether a payment waits for its equipment: a change is out, or a card on the reader has no ready
+ * reader. */
 export function heldForEquipment(
   card: boolean,
   state: {

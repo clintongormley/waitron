@@ -997,9 +997,8 @@ receipt and slip printers only with `print-receipt`. A row with nothing listed s
 holds a refusal, and the card reader's while a practice payment fixes it.
 From 800 px wide the sheet keeps a dialog's width (`--wt-dialog-max-width`), centred.
 It only shows and asks; the app sends every pick. Set `disabled` while money is moving, which also
-closes an open sheet, and `badge` when the receipt cannot print now. On a phone, other screens that
-choose a device still use the folded row, `till-pay-equipment`. A till's other Pay offers no device
-choice.
+closes an open sheet, and `badge` when the receipt cannot print now. Other Pay views that choose a
+device still use the folded row, `till-pay-equipment`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default. Use `layout="row"`
 for the order buttons. A ghost button in the `link` slot goes below the main actions. Set
