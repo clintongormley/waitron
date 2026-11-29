@@ -101,7 +101,7 @@ describe.each(["light", "dark"] as const)("option list form (%s)", (theme) => {
       await input.updateComplete;
       await userEvent.fill(page.elementLocator(input.shadowRoot!.querySelector("input")!), "Blue");
       await el.updateComplete;
-      expect(input.error).not.toBe("");
+      expect(input.hint).toBe("Add the new option or clear its name before saving.");
     }
     if (state === "option-editor") {
       el.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-label-3"]')!.click();

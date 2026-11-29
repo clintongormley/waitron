@@ -178,6 +178,26 @@ function record(host: HTMLElement) {
   return seen;
 }
 
+it.each([1440, 390])(
+  "places Add beside New option within the Name field at %ipx",
+  async (frame) => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(frame, 844);
+    try {
+      const { el } = await mount();
+      const add = el.shadowRoot!.querySelector('[data-test="add-option"]')!;
+      const nameBox = field(el, "name").getBoundingClientRect();
+      const entryBox = field(el, "new-option").getBoundingClientRect();
+      const addBox = add.getBoundingClientRect();
+      expect(entryBox.left).toBeCloseTo(nameBox.left);
+      expect(addBox.left).toBeGreaterThan(entryBox.right);
+      expect(addBox.right).toBeCloseTo(nameBox.right);
+    } finally {
+      await page.viewport(innerWidth, innerHeight);
+    }
+  },
+);
+
 it("adds trimmed available options from Enter and Add and keeps focus in New option", async () => {
   const { el, host } = await mount();
   const submitted = record(host);
@@ -190,7 +210,14 @@ it("adds trimmed available options from Enter and Add and keeps focus in New opt
   expect(add.disabled).toBe(true);
   await input.fill(" Rare ");
   expect(saveOf(el).disabled).toBe(true);
-  expect(field(el, "new-option").error).toBe("Add the new option or clear its name before saving.");
+  expect(input.element().getAttribute("aria-invalid")).toBe("false");
+  const guidance = "Add the new option or clear its name before saving.";
+  await expect.element(input).toHaveAccessibleDescription(guidance);
+  const visibleGuidance = page.elementLocator(
+    el.shadowRoot!.querySelector('[data-test="new-option-guidance"]')!,
+  );
+  await expect.element(visibleGuidance).toBeVisible();
+  await expect.element(visibleGuidance).toHaveTextContent(guidance);
   input.element().dispatchEvent(
     new KeyboardEvent("keydown", {
       key: "Enter",

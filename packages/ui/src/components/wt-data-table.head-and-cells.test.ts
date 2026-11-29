@@ -236,7 +236,7 @@ test.each(["tree", "pinned"] as const)("sorts from blank %s heading space once",
 });
 
 test.each([false, true])(
-  "sort buttons reach the tap height (hidden label %s)",
+  "sort buttons fit the tap target in a compact heading (hidden label %s)",
   async (hideHeadingLabel) => {
     const el = await table({
       columns: [{ ...nameColumn, hideHeadingLabel, sortValue: (row) => row.name }],
@@ -245,6 +245,8 @@ test.each([false, true])(
     const tapHeight = parseFloat(getComputedStyle(button).getPropertyValue("--wt-tap-min"));
     expect(tapHeight).toBeGreaterThan(0);
     expect(box(button).height).toBeGreaterThanOrEqual(tapHeight);
+    if (hideHeadingLabel) expect(box(button).width).toBeGreaterThanOrEqual(tapHeight);
+    expect(box(button.closest("th")!).height).toBeLessThanOrEqual(tapHeight + 1);
   },
 );
 
@@ -290,8 +292,8 @@ test.each(["sort", "checkbox"] as const)(
     const cell = control.closest("th, td")!;
     const from = box(control);
     const to = box(cell);
-    const x = from.left + from.width / 2;
-    const y = from.top - 2;
+    const x = kind === "sort" ? from.left - 2 : from.left + from.width / 2;
+    const y = kind === "sort" ? from.top + from.height / 2 : from.top - 2;
     const hit = root.elementFromPoint(x, y);
     expect(cell.contains(hit)).toBe(true);
     expect(control.contains(hit)).toBe(false);

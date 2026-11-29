@@ -14,6 +14,11 @@ export const tableHeadingStyles = css`
     background: var(--wt-color-surface);
   }
 
+  thead th:has(.sort) {
+    padding-block: 0;
+    vertical-align: middle;
+  }
+
   thead th::after {
     content: "";
     position: absolute;
@@ -36,12 +41,12 @@ export const tableHeadingStyles = css`
   }
 
   .sort:has(.visually-hidden) {
-    min-inline-size: var(--wt-space-5);
+    min-inline-size: var(--wt-tap-min);
   }
 
   .sort:focus-visible {
     outline: var(--wt-focus-ring);
-    outline-offset: var(--wt-focus-offset);
+    outline-offset: calc(-1 * var(--wt-focus-offset));
   }
 
   .head-label {

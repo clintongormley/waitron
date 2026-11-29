@@ -158,8 +158,18 @@ export class OptionListForm extends LitElement {
       .open-label:hover:not(:disabled) {
         opacity: var(--wt-opacity-hover);
       }
-      wt-input[name="new-option"] wt-button {
-        --wt-button-padding-inline: calc(var(--wt-space-1) / 2);
+      .new-option-row {
+        display: grid;
+        max-inline-size: var(--wt-field-max-width);
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--wt-space-1) var(--wt-space-2);
+      }
+      .new-option-guidance {
+        grid-column: 1 / -1;
+        margin: 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
       }
     `,
   ];
@@ -700,6 +710,7 @@ export class OptionListForm extends LitElement {
   }
 
   #labelsSection(errors: Record<string, string>, byLabel: Map<string, Record<string, string>>) {
+    const guidance = this.newOption !== "" ? t("options.new_option_pending") : "";
     return html`${this.#reorder.liveRegion()}
       <div class="table-wrap" tabindex="0" role="region" aria-label=${t("options.list_options")}>
         <table>
@@ -727,28 +738,28 @@ export class OptionListForm extends LitElement {
           ? html`<p class="error" data-test="labels-error">${errors.labels}</p>`
           : nothing
       }
-      <wt-input
-        name="new-option"
-        label=${t("options.new_option")}
-        hint=${t("options.new_option_hint")}
-        .value=${this.newOption}
-        .disabled=${this.busy}
-        .error=${this.newOption !== "" ? t("options.new_option_pending") : ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          this.#edit(() => (this.newOption = event.detail.value));
-        }}
-        @keydown=${(event: KeyboardEvent) => {
-          if (event.key !== "Enter" || !(event.composedPath()[0] instanceof HTMLInputElement))
-            return;
-          event.stopPropagation();
-          if (belongsToComposition(event)) return;
-          submitOnEnter(event, this.shadowRoot!.querySelector('[data-test="add-option"]'));
-          event.preventDefault();
-        }}
-      >
+      <div class="new-option-row">
+        <wt-input
+          name="new-option"
+          label=${t("options.new_option")}
+          placeholder=${t("options.new_option_hint")}
+          .hint=${guidance || t("options.new_option_hint")}
+          .value=${this.newOption}
+          .disabled=${this.busy}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            this.#edit(() => (this.newOption = event.detail.value));
+          }}
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key !== "Enter" || !(event.composedPath()[0] instanceof HTMLInputElement))
+              return;
+            event.stopPropagation();
+            if (belongsToComposition(event)) return;
+            submitOnEnter(event, this.shadowRoot!.querySelector('[data-test="add-option"]'));
+            event.preventDefault();
+          }}
+        ></wt-input>
         <wt-button
-          slot="end"
           variant="secondary"
           data-test="add-option"
           .disabled=${this.busy || this.newOption.trim() === ""}
@@ -758,7 +769,18 @@ export class OptionListForm extends LitElement {
           }}
           >${t("action.add")}</wt-button
         >
-      </wt-input>`;
+        ${
+          guidance
+            ? html`<p
+                class="new-option-guidance"
+                aria-hidden="true"
+                data-test="new-option-guidance"
+              >
+                ${guidance}
+              </p>`
+            : nothing
+        }
+      </div>`;
   }
 
   #labelEditor(byLabel: Map<string, Record<string, string>>) {
