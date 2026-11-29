@@ -406,6 +406,10 @@ together rise by 6.00 because the Daily broke up, as they would without a discou
 goes when the Chips are removed. Changed to the half burger at 8.00: 10% follows (0.80); the
 2.00 off asks keep or remove.
 
+_2026-11-27 (watcher, 13:33): the half-burger figure above contradicts 6.2, under which a dish's
+discount covers its extras. The watcher chose 6.2: with the Chips still on, 10% follows as 1.00
+(8.00 + 2.00). The 0.80 holds only for a half burger without the Chips._
+
 ## 8. Reopen to split and other paths after the invoice
 
 Reopen to split credits the printed ticket and copies its dishes to a new open bill
