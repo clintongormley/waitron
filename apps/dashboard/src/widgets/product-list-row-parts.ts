@@ -122,6 +122,9 @@ export const productRowStyles = css`
     column-gap: var(--wt-space-1);
     inline-size: 100%;
   }
+  wt-data-table:not([narrow])::part(column-sort-price) {
+    box-sizing: content-box;
+  }
   wt-data-table:not([narrow])::part(price-layout) {
     align-items: baseline;
   }

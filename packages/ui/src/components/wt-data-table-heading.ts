@@ -32,7 +32,8 @@ export const tableHeadingStyles = css`
     align-items: center;
     gap: var(--wt-space-1);
     min-block-size: var(--wt-tap-min);
-    padding: 0;
+    padding: 0 var(--wt-space-1);
+    margin-inline: calc(-1 * var(--wt-space-1));
     border: 0;
     color: inherit;
     background: transparent;
@@ -45,6 +46,9 @@ export const tableHeadingStyles = css`
   }
 
   .sort:focus-visible {
+    /* An adjacent heading can cover the ring where the buttons meet. */
+    position: relative;
+    z-index: 1;
     outline: var(--wt-focus-ring);
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }

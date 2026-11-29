@@ -250,6 +250,30 @@ test.each([false, true])(
   },
 );
 
+test("the keyboard focus ring clears the sort label and arrow", async () => {
+  const el = await table({
+    columns: [
+      { ...nameColumn, sortValue: (row) => row.name },
+      { ...statusColumn, filter: undefined, sortValue: (row) => row.status },
+    ],
+    sortKey: "status",
+  });
+  const root = el.shadowRoot!;
+  root.querySelector<HTMLButtonElement>('[data-sort="name"]')!.focus();
+  await userEvent.tab();
+
+  const button = root.querySelector<HTMLButtonElement>('[data-sort="status"]')!;
+  expect(button.matches(":focus-visible")).toBe(true);
+  const { outlineStyle, outlineOffset } = getComputedStyle(button);
+  expect(outlineStyle).toBe("solid");
+  const bounds = box(button);
+  const label = box(button.querySelector('[part="column-heading-status"]')!);
+  const arrow = box(button.querySelector(".indicator")!);
+  const inset = -parseFloat(outlineOffset);
+  expect(label.left).toBeGreaterThan(bounds.left + inset);
+  expect(arrow.right).toBeLessThan(bounds.right - inset);
+});
+
 test("sorts from a visible heading without scrolling to its hidden button", async () => {
   const el = await table({
     columns: [
