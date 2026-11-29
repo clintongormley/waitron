@@ -184,10 +184,12 @@ en espera. Antes de enviar un plato, puedes cambiar su orden de plato. Usa los g
 qué platos marchas juntos sin tratar cada orden de plato como una sección fija para toda la mesa.
 
 En **Orden de platos**, usa **Al pedirlo en mesa** para elegir cuándo se marcha ese orden de plato
-en todo el local. Elige **Marchar ya** para colocar los platos nuevos directamente en ese grupo,
-o una opción de **Dejar** para agrupar el primer pedido por orden de plato. En pedidos posteriores,
-comprueba el grupo propuesto antes de enviar. Puedes mover los platos entre grupos. Pulsa **Añadir
-orden de plato**, escribe el nombre y elige cuándo se marcha. Pulsa Intro en el nombre o sal de la
+en todo el local. Elige **Marchar ya** para enviar ese orden de plato directamente a su estación.
+Elige una opción de **Dejar** para que espere si hay un orden de plato anterior en el primer pedido.
+Por ejemplo, los Platos principales solos se marchan enseguida. Si pides también Bebidas, los
+principales quedan en espera mientras las bebidas van a la barra. Puedes mover los principales
+a **Marchar ya** antes de enviar. En pedidos posteriores, comprueba el grupo propuesto antes de
+enviar. Pulsa **Añadir orden de plato**, escribe el nombre y elige cuándo se marcha. Pulsa Intro en el nombre o sal de la
 fila para guardar. Abre el menú ⋮ de la fila para cambiar el nombre o eliminar ese orden de plato.
 Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma.
 Para publicar cambios en esos nombres, revisa y publica la carta que ofrece el menú.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WorkingOrderStore } from "./working-order.js";
+import { DraftStore } from "./draft-sync.js";
 import { lineGross, productAsVariant, toWireProductIdentity } from "./order-line.js";
 import { toDraftLineInput } from "./draft-lines.js";
 import { optionSnapshotOf } from "./held-options.js";
@@ -31,6 +32,43 @@ const ham: TillProduct = {
 };
 
 describe("WorkingOrderStore", () => {
+  it.each<[(store: DraftStore) => void, string[]]>([
+    [(store) => store.addMerging(coffee, "1"), ["mains", ""]],
+    [
+      (store) =>
+        store.setLineDetails(0, {
+          quantity: "1",
+          note: "",
+          selection: {},
+          course: { id: "desserts", value: undefined },
+        }),
+      ["desserts"],
+    ],
+    [(store) => store.setLineCourse(0, "drinks"), ["drinks"]],
+    [(store) => store.removeLine(0), []],
+    [(store) => store.appendLines([{ product: coffee, quantity: "1" }]), ["mains", ""]],
+  ])("rechecks placement once after edit %# and before showing it", (edit, courses) => {
+    const store = new DraftStore();
+    store.loadFrom("draft", [{ product: coffee, quantity: "1", courseId: "mains" }]);
+    const calls: [string[], string[]][] = [];
+    store.firstOrderPlacement = () => (before, after) => {
+      calls.push([
+        [...before.values()].map((id) => id ?? ""),
+        after.map((line) => line.courseId ?? ""),
+      ]);
+      for (const line of after) line.place = { kind: "fire" };
+    };
+    const shown: OrderLine["place"][][] = [];
+    store.subscribe(() => shown.push(store.lines.map((line) => line.place)));
+    edit(store);
+    expect(calls).toEqual([[["mains"], courses]]);
+    expect(shown).toEqual([courses.map(() => ({ kind: "fire" }))]);
+    store.removeLines([...store.lines]);
+    store.loadFrom("draft", [{ product: coffee, quantity: "1", place: { kind: "new", slot: 5 } }]);
+    expect(calls).toHaveLength(1);
+    expect(store.lines[0]!.place).toEqual({ kind: "new", slot: 5 });
+  });
+
   it.each(["sending", "locked"] as const)(
     "does not fold a split family while %s holds the saved outbox",
     (gate) => {

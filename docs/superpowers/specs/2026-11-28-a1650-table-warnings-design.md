@@ -227,15 +227,11 @@ Merged parties count over the whole family, as the kitchen signals already do
 (`table-signals.ts:1-6`). A party moved to a table in another department takes that department's
 minutes from the move.
 
-**When a held course waits (decision 15).** Today the till holds a course whenever it is not set to
-fire now on a table's first order, even with nothing before it: the till's test "starts a held
-Mains group" (`apps/till/src/state/draft-place.test.ts:111`). On later orders it holds one only
-behind a group still held, otherwise it fires (`draft-place.ts:64-76`). The change is to the first
-order only: a course set to Hold goes into a held group only when the same order holds a dish of an
-earlier course, by course order, that is not sent at once. Otherwise it is sent with the
-fire-now dishes. A first order of only Mains goes straight to the kitchen; Starters and Mains
-together still hold the Mains. The later-order rule is unchanged. This rule was read in the code
-and its tests, not run on a till.
+**When a held course waits (decision 15).** On the first order, a course set to Hold waits only
+when the same order includes a dish from an earlier course. Drinks counts even when it fires
+straight away (owner, 28 November, 22:03, relayed by the watcher). Mains on its own goes straight
+to the kitchen. With Drinks or Starters, you can move Mains to **Fire now** if you want it prepared
+with them. The later-order rule is unchanged.
 
 ## 7. Data
 

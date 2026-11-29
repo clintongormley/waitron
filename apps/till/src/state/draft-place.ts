@@ -1,5 +1,6 @@
 import type { CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
+import type { OrderLine } from "./working-order.js";
 
 export type Place =
   | { kind: "fire" }
@@ -13,6 +14,11 @@ export interface HeldGroupView {
   position: number;
   courseIds: ReadonlySet<string>;
 }
+
+export type DraftPlacement = (
+  before: ReadonlyMap<OrderLine, string | null>,
+  after: readonly OrderLine[],
+) => void;
 
 export interface PlaceContext {
   courses: readonly TillCourse[];
@@ -28,6 +34,16 @@ export function placeFor(
 ): { place: Place; shift?: { from: number } } {
   const course = ctx.courses.find((candidate) => candidate.id === courseId);
   if (courseId === null || course === undefined || course.fireNowZoneIds.includes(ctx.zoneId ?? ""))
+    return { place: { kind: "fire" } };
+
+  if (
+    ctx.firstOrder &&
+    course.displayOrder <=
+      earliestRank(
+        ctx.courses,
+        ctx.placed.map((row) => row.courseId),
+      )
+  )
     return { place: { kind: "fire" } };
 
   const slots = new Map<number, Extract<Place, { kind: "new" }>>();
@@ -87,6 +103,63 @@ export function placeFor(
   return before === undefined
     ? { place: { kind: "new", slot: (newPlaces.at(-1)?.slot ?? 0) + 1 } }
     : { place: { kind: "new", slot: before.slot }, shift: { from: before.slot } };
+}
+
+export function lineCourseId(line: OrderLine): string | null {
+  return line.courseId ?? line.product.courseId ?? null;
+}
+
+function earliestRank(courses: readonly TillCourse[], ids: Iterable<string | null>): number {
+  let earliest = Infinity;
+  for (const id of ids)
+    earliest = Math.min(
+      earliest,
+      courses.find((course) => course.id === id)?.displayOrder ?? Infinity,
+    );
+  return earliest;
+}
+
+export function placeFirstOrder(
+  ctx: Omit<PlaceContext, "firstOrder" | "placed">,
+  before: ReadonlyMap<OrderLine, string | null>,
+  lines: readonly OrderLine[],
+  carried: readonly OrderLine[] = [],
+): void {
+  const oldRank = earliestRank(ctx.courses, before.values());
+  const newRank = earliestRank(ctx.courses, lines.map(lineCourseId));
+  const carriedRank = earliestRank(ctx.courses, carried.map(lineCourseId));
+  const carriedLines = new Set(carried);
+  const fires = (id: string | null, earliest: number) => {
+    const course = ctx.courses.find((candidate) => candidate.id === id);
+    return (
+      course === undefined ||
+      course.fireNowZoneIds.includes(ctx.zoneId ?? "") ||
+      course.displayOrder <= earliest
+    );
+  };
+  const placed = lines.map((line) => {
+    const courseId = lineCourseId(line);
+    const place = line.place ?? { kind: "fire" as const };
+    const oldId = before.get(line);
+    const oldFire = fires(oldId ?? null, oldRank);
+    // A saved group that differs from the old default records a manual choice.
+    const recheck = carriedLines.has(line)
+      ? place.kind !== "fire" || fires(courseId, carriedRank)
+      : oldId === undefined ||
+        (place.kind === (oldFire ? "fire" : "new") &&
+          (oldFire !== fires(courseId, newRank) || oldId !== courseId));
+    return { line, courseId, place: recheck ? { kind: "fire" as const } : place, recheck };
+  });
+  for (const row of placed) {
+    if (!row.recheck) continue;
+    const { place, shift } = placeFor(row.courseId, { ...ctx, firstOrder: true, placed });
+    if (shift !== undefined) {
+      for (const other of placed)
+        if (other.place.kind === "new" && other.place.slot >= shift.from)
+          other.line.place = other.place = { ...other.place, slot: other.place.slot + 1 };
+    }
+    row.line.place = row.place = place;
+  }
 }
 
 export function heldViews(

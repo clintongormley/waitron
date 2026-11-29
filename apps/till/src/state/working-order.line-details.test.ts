@@ -88,6 +88,7 @@ const starter: TillCourse = {
   displayOrder: 0,
   fireNowZoneIds: [],
 };
+const drinks: TillCourse = { id: "drinks", name: "Drinks", displayOrder: -1, fireNowZoneIds: [] };
 const mains: TillCourse = { id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: [] };
 function courseDraft() {
   const store = new DraftStore();
@@ -110,12 +111,15 @@ function courseDraft() {
   ]);
   store.placer = (courseId, exceptIndex) =>
     placeFor(courseId, {
-      courses: [starter, mains],
+      courses: [drinks, starter, mains],
       held: [],
       firstOrder: true,
-      placed: store.lines.flatMap((line, index) =>
-        index === exceptIndex ? [] : [{ courseId: line.courseId ?? null, place: line.place! }],
-      ),
+      placed: [
+        { courseId: drinks.id, place: { kind: "fire" } },
+        ...store.lines.flatMap((line, index) =>
+          index === exceptIndex ? [] : [{ courseId: line.courseId ?? null, place: line.place! }],
+        ),
+      ],
     });
   return store;
 }

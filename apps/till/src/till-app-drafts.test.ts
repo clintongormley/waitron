@@ -529,17 +529,15 @@ describe("W69 unassigned table draft", () => {
     });
     await tap(el, "Flan");
     await tap(el, "Steak");
-    await tap(el, "Beer");
-    expect(draft(el).lines.map((line) => line.place)).toEqual([undefined, undefined, undefined]);
+    expect(draft(el).lines.map((line) => line.place)).toEqual([undefined, undefined]);
     await back(el);
     emit(floor(el)!, "open-table", { tableId: "t9", seated: false, guestCount: 2 });
     await flush(el, 6);
 
     expect(draft(el).lines.map((line) => ({ name: line.product.name, place: line.place }))).toEqual(
       [
-        { name: "Flan", place: { kind: "new", slot: 2 } },
-        { name: "Steak", place: { kind: "new", slot: 1 } },
-        { name: "Beer", place: { kind: "fire" } },
+        { name: "Flan", place: { kind: "new", slot: 1 } },
+        { name: "Steak", place: { kind: "fire" } },
       ],
     );
     await back(el);
@@ -552,9 +550,8 @@ describe("W69 unassigned table draft", () => {
         afterGroupId,
       })),
     ).toEqual([
-      { menuItemId: "offer-flan", slot: 2, joinGroupId: null, afterGroupId: null },
-      { menuItemId: "offer-steak", slot: 1, joinGroupId: null, afterGroupId: null },
-      { menuItemId: "offer-beer", slot: 0, joinGroupId: null, afterGroupId: null },
+      { menuItemId: "offer-flan", slot: 1, joinGroupId: null, afterGroupId: null },
+      { menuItemId: "offer-steak", slot: 0, joinGroupId: null, afterGroupId: null },
     ]);
   });
 
@@ -2792,7 +2789,7 @@ describe("till-app: sending the draft", () => {
     });
   });
 
-  it("sends Send all as one held group per course, under the ids the save answered", async () => {
+  it("sends Drinks and holds Mains under the ids the save answered", async () => {
     const { el } = await mountApp({
       readCurrentOrders: vi.fn().mockResolvedValue({
         revision: 3,
@@ -2820,7 +2817,7 @@ describe("till-app: sending the draft", () => {
       draftRevision: 1,
       expectedEdit: { billId: "wo-4", editorVersion: 1, draftId: "draft-1", draftRevision: 1 },
       groups: [
-        { release: "hold", lineIds: ["line-2"] },
+        { release: "fire", lineIds: ["line-2"] },
         { release: "hold", lineIds: ["line-3"] },
       ],
     });
@@ -2835,7 +2832,7 @@ describe("till-app: sending the draft", () => {
       el.shadowRoot!.querySelector<HTMLElement & { message: string }>(
         "wt-toast[data-submitted-toast]",
       )!.message,
-    ).toBe("Held: 2 groups.");
+    ).toBe("Fired: 1 group. Held: 1 group.");
   });
 
   it("keeps the unsent lines in the draft, on the server too, after Fire selected now", async () => {
@@ -4043,7 +4040,7 @@ describe("till-app: a later addition is decided from the table's own groups", ()
       hasGroups: false,
       groups: [],
       dish: "Steak",
-      place: { kind: "new", slot: 1 },
+      place: { kind: "fire" },
     },
     {
       story: "removed groups",
@@ -4146,19 +4143,57 @@ describe("till-app: a later addition is decided from the table's own groups", ()
     expect(server.drafts).toEqual([]);
   });
 
-  it("sorts first-order courses even when dessert is tapped before a main, and emits one change per tap", async () => {
+  it("sends only Desserts on hold when tapped before Mains", async () => {
     const { el } = await placementApp(false);
-    const changed = vi.fn();
-    draft(el).subscribe(changed);
     await tap(el, "Flan");
     await tap(el, "Steak");
-    expect(draft(el).lines.map((line) => ({ name: line.product.name, place: line.place }))).toEqual(
-      [
-        { name: "Flan", place: { kind: "new", slot: 2 } },
-        { name: "Steak", place: { kind: "new", slot: 1 } },
-      ],
-    );
-    expect(changed).toHaveBeenCalledTimes(2);
+    await act(el, "send-all");
+    expect(api.submitDraft.mock.calls[0]![2].groups).toEqual([
+      { release: "fire", lineIds: ["line-3"] },
+      { release: "hold", lineIds: ["line-2"] },
+    ]);
+  });
+
+  it("sends Mains now after removing the only earlier dish", async () => {
+    const { el } = await placementApp(false);
+    await tap(el, "Steak");
+    await tap(el, "Beer");
+    expect(draft(el).lines[0]!.place).toEqual({ kind: "new", slot: 1 });
+    draft(el).removeLine(1);
+    await flush(el);
+    await act(el, "send-all");
+    expect(api.submitDraft.mock.calls[0]![2].groups).toEqual([
+      { release: "fire", lineIds: ["line-2"] },
+    ]);
+  });
+
+  it("keeps a manual Fire now after saving, reopening and adding another dish", async () => {
+    const { el } = await placementApp(false);
+    await tap(el, "Steak");
+    await tap(el, "Beer");
+    draft(el).setLinePlaces([0], { kind: "fire" });
+    await back(el);
+    emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
+    await flush(el, 6);
+    await tap(el, "Flan");
+    await act(el, "send-all");
+    expect(api.submitDraft.mock.calls[0]![2].groups).toEqual([
+      { release: "fire", lineIds: ["line-3", "line-2"] },
+      { release: "hold", lineIds: ["line-4"] },
+    ]);
+  });
+
+  it("sends everything at once if reading the table's current orders fails", async () => {
+    const { el } = await mountApp({
+      readCurrentOrders: vi.fn().mockRejectedValue(new TypeError("offline")),
+    });
+    await openTable(el);
+    await tap(el, "Beer");
+    await tap(el, "Steak");
+    await act(el, "send-all");
+    expect(api.submitDraft.mock.calls[0]![2].groups).toEqual([
+      { release: "fire", lineIds: ["line-2", "line-3"] },
+    ]);
   });
 
   it("uses retained course ordering when a held course is absent from the active course list", async () => {
@@ -7991,6 +8026,38 @@ describe("A773 retained bill candidates in the app", () => {
     } finally {
       answer();
     }
+  });
+
+  it("holds a carried Mains that joins another bill's first order with Drinks", async () => {
+    const destination = partyBillOf("v1", "wo-4", 1);
+    const source = partyBillOf("v1", "wo-check", 2);
+    const getPartyBills = vi.fn().mockResolvedValue([destination, source]);
+    const { el } = await mountApp({ getPartyBills });
+    await openTable(el);
+    await loseSave(el);
+    expect(retainedCandidate(el)?.billId).toBe("wo-4");
+
+    emit(tableOrder(el)!, "logout");
+    await flush(el, 6);
+    api.getTablesState.mockResolvedValue([
+      table("t4", "4", party({ openingBillId: "wo-check", billCount: 2 })),
+      table7,
+    ]);
+    await reopen(el, "p1", "Ana");
+    expect(tableOrder(el)!.orderId).toBe("wo-check");
+    await tap(el, "Steak");
+    api.saveDraft.mockRejectedValueOnce(new TypeError("lost save reply"));
+    emit(tableOrder(el)!, "take-payment", { workingOrderId: "wo-4" });
+    await flush(el, 6);
+    expect(retainedCandidate(el)?.lines.map((line) => line.place)).toEqual([{ kind: "fire" }]);
+
+    getPartyBills.mockResolvedValue([destination]);
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(tableOrder(el)!.orderId).toBe("wo-4"));
+    expect(retainedCandidate(el)?.lines.map((line) => [line.product.name, line.place])).toEqual([
+      ["Beer", { kind: "fire" }],
+      ["Steak", { kind: "new", slot: 1 }],
+    ]);
   });
 
   it("finds the bill's candidate after relocation without applying its old party or expectation", async () => {

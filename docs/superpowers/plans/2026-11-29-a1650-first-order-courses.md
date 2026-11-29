@@ -11,22 +11,21 @@ At 22:03 the watcher relayed the owner's decision to count Drinks and let the wa
 The later-order rules and explicit send actions carry on as before. Warnings and service steps have
 separate slices. Reuse the saved group slots and the existing Send action, with the current API and schema.
 
-- [ ] Write and run the failing tests first. `apps/till/src/state/draft-place.test.ts` owns the
-  first-order rule: Mains alone fires, Drinks and Mains hold Mains in either tap order, Mains and
-  Desserts hold only Desserts, and an unknown course or equal rank creates no wait. Keep the tests
-  for ranked slots and later orders. In `till-app-drafts.test.ts`, assert the actual Send groups,
-  remove the only earlier dish, and reopen a draft where Mains was manually moved to Fire now
-  while an earlier course is still present. Keep the existing manual and later-order checks.
-- [ ] In `apps/till/src/state/draft-place.ts`, compare the rank rule across the whole draft before
-  and after each edit. Reuse `placeFor` and its ranked slots. Move an existing line only when its
-  default timing changes and its old group still matches the old default. Keep visible manual
-  departures from that default. A manual choice that later matches the default becomes eligible
-  for automatic placement again because the saved slot then describes either choice.
-- [ ] In `working-order.ts` apply the rule in `addMerging`, `setLineDetails`, `setLineCourse`,
-  `removeLine` and `appendLines`, once per edit. Leave submission cleanup and server reloads out.
-  In `apps/till/src/till-app.ts`, use the same rule in the draft placer and both carry paths
-  (`#placeFirstOrder`, `#carryCandidate`), counting lines already in the destination. Check the
-  current-order read gate on the normal table-open path. Use its existing readiness checks.
+- [ ] Run failing tests first. \`draft-place.test.ts\` owns the rank and placement rule, including
+  Mains alone, Drinks and Mains in either order, Mains and Desserts, unknown and equal ranks. Keep
+  ranked-slot and later-order checks. \`working-order.test.ts\` uses a fake placer to check that each
+  named edit rechecks once and cleanup and reload never recheck. \`till-app-drafts.test.ts\` owns
+  actual Send groups, reopening a manually placed draft, the failed read and the carry paths.
+- [ ] In \`draft-place.ts\`, compare the rank rule across the whole draft before and after each edit.
+  Reuse \`placeFor\` and its ranked slots. Move an existing line only when its default timing
+  changes and its old group still matches the old default. When a manual choice comes to match
+  the default, the saved slot can describe either choice and automatic placement can apply again.
+- [ ] In \`working-order.ts\` recheck once on first-order edits through \`addMerging\`, \`setLineDetails\`,
+  \`setLineCourse\`, \`removeLine\` and \`appendLines\`. Later orders keep the one-line placer. The till
+  withholds the draft until the groups have been read, and a failed current-orders read keeps
+  later-order placement. Use the shared helper from \`#placeFirstOrder\` and \`#carryCandidate\`,
+  counting the destination's lines. Judge the carried lines against their source draft's default:
+  Mains alone there becomes held when it joins a draft with Starters. Keep the existing file cap.
 - [ ] Correct §6 and update `docs/backlog.md`. Update Products and Table service in English and
   Spanish to explain the Drinks example and the Fire now choice. Run all changed test files,
   the existing `working-order.line-details.test.ts` and `draft-sync.test.ts` placement checks,

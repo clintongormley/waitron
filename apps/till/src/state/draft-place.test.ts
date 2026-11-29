@@ -22,19 +22,22 @@ const context = (changes: Partial<PlaceContext> = {}): PlaceContext => ({
 });
 
 describe("placeFor: the first order", () => {
+  const starters = { courseId: "starters", place: { kind: "fire" } } as const;
+
   it("uses the current table's department choices only for a new placement", () => {
-    const courses = [{ id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: ["deli"] }];
-    expect(placeFor("mains", context({ courses, zoneId: "deli" }))).toEqual({
+    const choices = [courses[0]!, { ...courses[1]!, fireNowZoneIds: ["deli"] }];
+    const placed = [starters];
+    expect(placeFor("mains", context({ courses: choices, placed, zoneId: "deli" }))).toEqual({
       place: { kind: "fire" },
     });
-    expect(placeFor("mains", context({ courses, zoneId: "restaurant" }))).toEqual({
+    expect(placeFor("mains", context({ courses: choices, placed, zoneId: "restaurant" }))).toEqual({
       place: { kind: "new", slot: 1 },
     });
   });
 
   it("sends a switched-off product course first as Fire now, ahead of live held Mains", () => {
     const store = new DraftStore();
-    store.placer = (courseId) => placeFor(courseId, context());
+    store.placer = (courseId) => placeFor(courseId, context({ placed: [starters] }));
     const product: TillProduct = {
       id: "live",
       name: "Main",
@@ -108,8 +111,36 @@ describe("placeFor: the first order", () => {
     });
   });
 
-  it("starts a held Mains group", () => {
-    expect(placeFor("mains", context())).toEqual({ place: { kind: "new", slot: 1 } });
+  it("fires Mains alone", () => {
+    expect(placeFor("mains", context())).toEqual({ place: { kind: "fire" } });
+  });
+
+  it("holds Mains behind Drinks even when Drinks fires", () => {
+    const drinks = { id: "drinks", name: "Drinks", displayOrder: 0, fireNowZoneIds: ["dining"] };
+    expect(
+      placeFor(
+        "mains",
+        context({
+          courses: [drinks, ...courses],
+          placed: [{ courseId: "drinks", place: { kind: "fire" } }],
+        }),
+      ),
+    ).toEqual({ place: { kind: "new", slot: 1 } });
+  });
+
+  it("fires Mains beside an unknown course and a course of equal rank", () => {
+    expect(
+      placeFor(
+        "mains",
+        context({
+          courses: [...courses, { ...courses[1]!, id: "main-special" }],
+          placed: [
+            { courseId: "retired", place: { kind: "fire" } },
+            { courseId: "main-special", place: { kind: "fire" } },
+          ],
+        }),
+      ),
+    ).toEqual({ place: { kind: "fire" } });
   });
 
   it("puts Desserts after draft Mains", () => {
@@ -128,7 +159,7 @@ describe("placeFor: the first order", () => {
       placeFor(
         "mains",
         context({
-          placed: [{ courseId: "mains", place: { kind: "new", slot: 2 } }],
+          placed: [starters, { courseId: "mains", place: { kind: "new", slot: 2 } }],
         }),
       ),
     ).toEqual({ place: { kind: "new", slot: 2 } });
@@ -139,7 +170,7 @@ describe("placeFor: the first order", () => {
       placeFor(
         "mains",
         context({
-          placed: [{ courseId: "desserts", place: { kind: "new", slot: 1 } }],
+          placed: [starters, { courseId: "desserts", place: { kind: "new", slot: 1 } }],
         }),
       ),
     ).toEqual({ place: { kind: "new", slot: 1 }, shift: { from: 1 } });
@@ -150,7 +181,7 @@ describe("placeFor: the first order", () => {
       placeFor(
         "mains",
         context({
-          placed: [{ courseId: null, place: { kind: "new", slot: 1 } }],
+          placed: [starters, { courseId: null, place: { kind: "new", slot: 1 } }],
         }),
       ),
     ).toEqual({ place: { kind: "new", slot: 1 }, shift: { from: 1 } });
@@ -173,7 +204,7 @@ describe("placeFor: the first order", () => {
         "mains",
         context({
           courses: [...courses].reverse(),
-          placed: [{ courseId: "desserts", place: { kind: "new", slot: 4 } }],
+          placed: [starters, { courseId: "desserts", place: { kind: "new", slot: 4 } }],
         }),
       ),
     ).toEqual({ place: { kind: "new", slot: 4 }, shift: { from: 4 } });
