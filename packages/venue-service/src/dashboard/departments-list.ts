@@ -98,7 +98,7 @@ export class DepartmentsList extends LitElement {
         border-radius: var(--wt-radius-md);
       }
       wt-data-table::part(department-cell) {
-        background: var(--wt-color-bg);
+        --row-resting-background: var(--wt-color-bg);
       }
       wt-data-table::part(department-name) {
         font-weight: var(--wt-font-weight-bold);

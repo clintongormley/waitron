@@ -276,12 +276,12 @@ it("has no Also edit column in Spanish either", async () => {
   const { table } = await setup();
   expect(table.columns.map(({ label }) => label)).toEqual([
     VENUE_SERVICE_STRINGS.es["venue.list_name"],
-    "Servicio",
-    "Pago en mostrador",
+    VENUE_SERVICE_STRINGS.es["venue.list_service"],
+    VENUE_SERVICE_STRINGS.es["venue.list_counter_payment"],
     VENUE_SERVICE_STRINGS.es["venue.actions"],
   ]);
   expect(table.columns.find(({ key }) => key === "paidWhen")?.help?.text).toBe(
-    "Un guion indica que la zona usa el ajuste de su departamento.",
+    VENUE_SERVICE_STRINGS.es["venue.list_counter_payment_help"],
   );
-  expect(table.shadowRoot!.textContent).not.toContain("Editar también");
+  expect(table.shadowRoot!.querySelector('thead th[part="column-also"]')).toBeNull();
 });

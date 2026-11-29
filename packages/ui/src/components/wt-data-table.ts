@@ -253,6 +253,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
         vertical-align: baseline;
       }
 
+      td {
+        background-color: var(--row-resting-background);
+      }
+
       :host([top-aligned]) td {
         vertical-align: top;
       }
@@ -294,7 +298,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
         position: sticky;
         inset-inline-end: 0;
         z-index: 2;
-        background: var(--wt-color-surface);
+        background: var(--row-resting-background, var(--wt-color-surface));
       }
 
       [data-actions][data-pinned="end"],

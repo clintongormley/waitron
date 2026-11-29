@@ -2063,6 +2063,8 @@ its width changes, the table sets `narrow` at 440 px or less and removes it abov
 A screen may style its cells on
 `wt-data-table[narrow]`, as the Products tree does for its category name box. An always-open
 tree can set `hide-tree-spacer` to omit the arrow gap while keeping the nesting indent.
+To shade a clickable row at rest, set `--row-resting-background` on its cell parts. The table
+still paints the hover and keyboard focus background across all cells, including pinned ones.
 
 A tree using `flatTreeSearch` can set `filterCandidates(rows, hasFilters)` to narrow the rows offered to
 search and to expanded results. When a column filter is active, its cells receive
@@ -7617,10 +7619,11 @@ separate `service-delete-dialog` and `service-delete-editors` suites.
 The Floor plans page (`floor-plans-screen.ts`, under `packages/venue-service/src/dashboard/`, at
 `/floor-plans`) has an `h1` "Floor plans" with "+ Add set" beside it. Below, a `wrapToFit`
 `wt-data-table` lists each department, its sets under it and, under each set, the department's
-zones, as an always-open tree whose indent and arrows are taken out, so department and set rows sit
-flush left. A department row is bold on the `--wt-color-bg` band, and one with no sets says "No
-sets yet". A set row shows its name in bold, with a "Default" badge (`--wt-color-on-primary` on
-`--wt-color-primary`) on the department's default set; its Used by cell holds a chip, with the
+zones, as an always-open tree without arrow gaps. Sets indent one step under their department,
+and zones indent another step under their set. A department row is bold on the `--wt-color-bg` band,
+and one with no sets says "No sets yet". A set row shows its name in bold, with a "Default" badge
+(`--wt-color-on-primary` on `--wt-color-primary`) on the department's default set; its Used by cell
+holds a chip, with the
 period's colour swatch, for each period that names the set, or says "Not used" (a long period name
 wraps inside its chip rather than widening the column); its row menu, in
 the pinned `actions` column, holds Rename…, Copy… and, on a set that is not the default, Make
