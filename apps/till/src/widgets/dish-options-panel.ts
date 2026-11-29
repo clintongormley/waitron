@@ -42,6 +42,7 @@ export interface DishOptionsPanelProps {
   /** No Add or Save when absent: the foot is left out and only × leaves. */
   addLabel?: string;
   addDisabled: boolean;
+  addVariant: "primary" | "secondary";
   onAdd: (event: Event) => void;
   /** The form's one message about a failed Save, on its own line above the foot's buttons. */
   footError?: string;
@@ -163,7 +164,7 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
                 ${props.beforeAdd ?? nothing}
                 <wt-button
                   class="confirm"
-                  variant=${props.addDisabled ? "secondary" : "primary"}
+                  variant=${props.addVariant}
                   ?disabled=${props.addDisabled}
                   @click=${props.onAdd}
                   >${props.addLabel}</wt-button

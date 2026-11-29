@@ -121,6 +121,7 @@ async function saveState(el: TillModifierPicker) {
 }
 const quiet = { variant: "secondary", disabled: true, innerDisabled: true };
 const ready = { variant: "primary", disabled: false, innerDisabled: false };
+const blocked = { variant: "primary", disabled: true, innerDisabled: true };
 async function pick(el: TillModifierPicker, id: string) {
   el.shadowRoot!.querySelector<HTMLElement>(`#${id}`)!.click();
   await el.updateComplete;
@@ -156,10 +157,45 @@ it("a press that reaches Save's handler on untouched choices sends nothing", asy
   expect(sent).toEqual([]);
 });
 
-it("a change that leaves a required list short greys Save", async () => {
+it("a change that leaves a required list short keeps Save primary but disabled", async () => {
   const el = await mount({ initialSelections: stored });
   await pick(el, "pick-list-sides-p-chips");
-  expect(await saveState(el)).toEqual(quiet);
+  expect(await saveState(el)).toEqual(blocked);
+});
+
+it("a change made before the picker turns busy keeps Save primary but disabled", async () => {
+  const el = await mount({ initialSelections: stored });
+  await pick(el, "label-list-cooked-label-rare");
+  el.disabled = true;
+  expect(await saveState(el)).toEqual(blocked);
+});
+
+it("on a weighed row, pressing Save on an unreadable amount keeps Save primary but disabled", async () => {
+  const el = await mount({
+    product: {
+      ...burger,
+      unit: {
+        id: "kg",
+        staffName: "Staff unit",
+        staffAbbreviation: "su",
+        name: { en: "Kilograms" },
+        abbreviation: { en: "kg" },
+        precision: 3,
+        hardwareUnit: null,
+      },
+    },
+    quantity: "1.250",
+    lineDetails: true,
+    initialSelections: stored,
+  });
+  const sent = confirmations(el);
+  el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "abc" } }),
+  );
+  await el.updateComplete;
+  confirmButton(el).click();
+  expect(sent).toEqual([]);
+  expect(await saveState(el)).toEqual(blocked);
 });
 
 it("after a save that leaves the picker open, Save is quiet again", async () => {

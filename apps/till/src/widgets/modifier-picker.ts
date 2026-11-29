@@ -825,6 +825,8 @@ export class TillModifierPicker extends LitElement {
     const adding = this.#adding;
     const amount = !adding && this.#quantityInvalid() ? null : lineGross(this.#previewLine());
     const quantityRefused = this.feedback.attempted && !adding && this.#quantityInvalid();
+    const addDisabled =
+      this.disabled || !satisfied || (!adding && (saveAction.unchanged || quantityRefused));
     const [plain, withAmount] = adding
       ? (["action.add", "modifier.add_amount"] as const)
       : (["modifier.save", "modifier.save_amount"] as const);
@@ -893,8 +895,8 @@ export class TillModifierPicker extends LitElement {
         : amount === null || compareDecimal(amount, decimal("0")) === 0
           ? t(plain)
           : fill(t(withAmount), { amount: formatMoney(amount, currentLocale()) }),
-      addDisabled:
-        this.disabled || !satisfied || (!adding && (saveAction.unchanged || quantityRefused)),
+      addDisabled,
+      addVariant: !adding ? saveAction.variant : addDisabled ? "secondary" : "primary",
       footError: quantityRefused ? t("form.fix_fields") : "",
       onAdd: (event) => this.#confirm(event),
     });
