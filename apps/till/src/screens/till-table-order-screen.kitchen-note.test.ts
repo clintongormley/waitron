@@ -4,16 +4,17 @@ import { page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import type { TableParty } from "../api/floor-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { mount, showView } from "./till-table-order-screen.test-helpers.js";
+import { mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "./till-table-order-screen.js";
 
 const previousLocale = currentLocale();
 beforeEach(() => setLocale("en"));
-afterEach(() => {
+afterEach(async () => {
   cleanupWidgets();
   setLocale(previousLocale);
+  await page.viewport(414, 896);
 });
 
 const party: TableParty = {
@@ -67,6 +68,31 @@ it("opens the table-wide note from its menu under Allergies", async () => {
   await vi.waitFor(() => expect(widget(el).shadowRoot!.querySelector("wt-dialog")).toBeNull());
   const menu = el.shadowRoot!.querySelector("[data-party-menu]")!;
   expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+});
+
+it("keeps the editor visible and preserves its draft when the till narrows", async () => {
+  await page.viewport(1024, 768);
+  const { el, host } = await mount({ party, kitchenNote: "Together" });
+  host.style.width = "1024px";
+  await resized(el);
+  expect(el.orderPaneInset).toBeGreaterThan(0);
+  await openMenu(el);
+  const choice = page.elementLocator(menuNote(el)!);
+  await expect.element(choice).toBeVisible();
+  await userEvent.click(choice);
+  await vi.waitFor(() => expect(widget(el).shadowRoot!.querySelector("wt-dialog")).not.toBeNull());
+  const dialog = widget(el).shadowRoot!.querySelector("wt-dialog")!;
+  const field = dialog.querySelector("wt-textarea")!;
+  await field.updateComplete;
+  const control = field.shadowRoot!.querySelector("textarea")!;
+  await userEvent.fill(control, "Together at 14:30");
+
+  host.style.width = "390px";
+  await page.viewport(390, 844);
+  await resized(el);
+  expect(el.orderPaneInset).toBe(0);
+  expect(control.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(control.value).toBe("Together at 14:30");
 });
 
 it("offers an unseated draft a note through its menu, then draws and clears the saved row", async () => {

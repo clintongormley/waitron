@@ -2061,7 +2061,9 @@ export class TillTableOrderScreen extends LitElement {
     const carried =
       crossed && this.view === "menu" ? { above, from: scrollAreaOf(this) } : undefined;
     this.wide = wide;
-    const reopen = !this.wide && this.#orderBeforeWide;
+    const noteOpen =
+      crossed && this.renderRoot.querySelector("till-order-kitchen-note")?.editorOpen === true;
+    const reopen = !this.wide && (this.#orderBeforeWide || noteOpen);
     this.#orderBeforeWide = this.wide && (this.#orderBeforeWide || this.view === "order");
     void (this.wide ? this.#showMenu() : reopen && this.#showOrder(above));
     void this.updateComplete.then(() => {

@@ -722,9 +722,9 @@ return to the same bill. Use **Back** at the top of **Move to another table**, *
 changes.
 
 To give the kitchen one instruction for the table, tap the table name and choose
-**Note for the kitchen**. Write the note and tap **Save**. It applies to every bill at the table
-and appears on station tickets and kitchen screens. Tap the saved note above the dishes to edit
-it. To remove it, tap **Clear**, then **Save**. Record allergies under **Allergies**.
+**Note for the kitchen**. Write the note and tap **Save**. It appears on station tickets and kitchen
+screens and applies to every bill once you seat the table. Tap the saved note above the dishes
+to edit it. To remove it, tap **Clear**, then **Save**. Record allergies under **Allergies**.
 
 Tap **⋮** beside the bill switcher to open the action sheet for the bill you are viewing. Check
 the bill name and balance at the top. Choose **Full invoice** before **Print the bill** if you need

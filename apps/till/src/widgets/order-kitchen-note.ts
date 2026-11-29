@@ -54,8 +54,8 @@ export class TillOrderKitchenNote extends LitElement {
         text-align: start;
         overflow-wrap: anywhere;
       }
-      :host([data-order-panel]:not(:has([data-edit], wt-dialog))) {
-        display: none;
+      :host([data-order-panel]) {
+        display: contents;
       }
       .table-note {
         display: grid;
@@ -214,6 +214,10 @@ export class TillOrderKitchenNote extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     super.disconnectedCallback();
+  }
+
+  get editorOpen(): boolean {
+    return this.editing;
   }
 
   closeEditor(): void {

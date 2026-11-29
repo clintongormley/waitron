@@ -765,10 +765,10 @@ de **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para volver al pa
 cambiaste algún campo, puedes seguir editando o descartar los cambios.
 
 Para dar a la cocina una indicación para toda la mesa, toca el nombre de la mesa y elige
-**Nota para la cocina**. Escribe la nota y pulsa **Guardar**. Se aplica a todas las cuentas de
-la mesa y aparece en las comandas y en las pantallas de cocina. Toca la nota guardada encima de
-los platos para editarla. Para quitarla, pulsa **Borrar** y después **Guardar**. Registra las
-alergias en **Alergias**.
+**Nota para la cocina**. Escribe la nota y pulsa **Guardar**. Aparece en las comandas y en las
+pantallas de cocina. Cuando sientas al grupo, la nota se aplica a todas las cuentas de la mesa.
+Toca la nota guardada encima de los platos para editarla. Para quitarla, pulsa **Borrar** y después
+**Guardar**. Registra las alergias en **Alergias**.
 
 Pulsa **⋮** junto al selector para abrir el panel de acciones de la cuenta que tienes en pantalla.
 Comprueba el nombre y el saldo de la cuenta en la parte superior. Si necesitas introducir los datos
