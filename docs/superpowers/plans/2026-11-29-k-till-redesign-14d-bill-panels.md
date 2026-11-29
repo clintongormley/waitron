@@ -38,24 +38,24 @@ in `apps/till/src/widgets/`.
    `till-app-bill-payments.test.ts` checks both invoice entries, bounds and saved choice.
    `till-app-adjustments.test.ts` checks the whole-bill panel and the row target. Run both widget
    unsaved suites. Keep preview, approval, focus and issuance.
-3. **Print** (~115 code / 120 test lines). The watcher decided on 29 November at 01:44
-   that Print stays one tap and only the unserved-dishes choice opens with Back, which does
-   what Cancel does today. Claude’s Print plan read recommends using that one panel for
-   both Print entries, from ⋮ and from Finish table’s unpaid notice. That notice itself
-   stays inline. Follow i 3 for the menu and h 3 for the panel.
-   Replace the inline unserved list and its scroll-to in `screens/till-table-order-screen.ts`.
-   Draw one panel in `screens/table-bill-print-panel.ts` with the shared dialog, top bar,
-   scrolling body, foot bar and live order inset. The existing `MealEndShown` supplies the
-   list and closes the panel when it expires, all dishes are marked served, or a reply
-   replaces it with an issued notice or an error. A Mark served refusal that leaves the
-   list open is visible in the panel, using the app’s existing message. Back requests
-   close, declines only the presented bill’s live choice and returns focus to ⋮ or the
-   still-visible Finish table Print button. An unresolved send still restores the inline
-   uncertainty warning. Keep the warned revision, request, replay and issuing sequence.
-   `till-app-meal-end.test.ts` checks one-tap success, both entries, Back, uncertainty and
-   answers arriving after a table reopen. Keep the dish and action assertions in
-   `screens/till-table-order-screen.parties.test.ts`; check phone fill and wide inset
-   and run `screens/till-table-order-screen.table-menu.test.ts` for the direct row.
+3. **Print** (~130 code / 140 test lines). The watcher decided on 29 November at 01:44
+   that Print stays one tap and only the unserved-dishes choice opens with Back. Claude
+   recommends one panel after either Print button. That awaits the watcher’s clearance.
+   Finish table's unpaid notice stays inline. Follow i 3 for the menu and h 3 for the panel.
+   In `screens/till-table-order-screen.ts`, replace the inline unserved list and its scroll-to
+   with `screens/table-bill-print-panel.ts`, using the shared dialog, top bar, scrolling body,
+   foot bar and live order inset. The existing Print answer owns the panel. Back and Escape
+   run the same close handler. In `till-app.ts`, decline only if the bill and press in the close
+   event still match the answer on screen. Keep any unresolved-print warning inline.
+   The panel goes when the answer expires, its last dish is served, or a reply replaces it.
+   Return focus to the opener that still exists, or ⋮. Pass an existing Mark served refusal
+   into the open panel in both app layouts, as the payment dialog shows an app refusal.
+   Keep the warned revision, request, replay and issuing sequence.
+   `till-app-meal-end.test.ts` checks one-tap success, both entries, Back and Escape,
+   uncertainty, a Mark served refusal, and a reply arriving after a table reopen.
+   Keep the dish and action assertions in `screens/till-table-order-screen.parties.test.ts`.
+   Check phone fill and wide inset. Run `screens/till-table-order-screen.table-menu.test.ts`
+   for the direct row.
 
 **Scope and release.** Keep routes, filing, reprints, counter invoice and Pay layout.
 Update the EN/ES table-service guides and run `guide-content` and `guide-links`. Narrow A1290
