@@ -361,7 +361,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
       .orderBy(workingOrderLines.lineNo);
     const declarations = await readPublishedDeclarations(
       tx,
-      storedLines.filter((line) => line.sentAt === null),
+      storedLines.filter((line) => line.sentAt === null && line.customItemKey === null),
     );
     const captured = await VENUE_SERVICE.readSentLineNutrition(
       tx,
@@ -379,10 +379,15 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
       };
     });
 
-    const unsentDishes = lineRows.flatMap(({ productId, parentLineId, setMenuId, sentAt }) =>
-      productId !== null && parentLineId === null && setMenuId === null && sentAt === null
-        ? [{ productId, menuItemId: null }]
-        : [],
+    const unsentDishes = lineRows.flatMap(
+      ({ productId, parentLineId, setMenuId, sentAt, customItemKey }) =>
+        productId !== null &&
+        parentLineId === null &&
+        setMenuId === null &&
+        sentAt === null &&
+        customItemKey === null
+          ? [{ productId, menuItemId: null }]
+          : [],
     );
     const ownModifiers = unsentDishes.length
       ? await readOfferedModifiers(tx, unsentDishes)

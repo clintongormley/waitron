@@ -324,6 +324,61 @@ describe("a supervisor's PIN for a custom item", () => {
     ]);
   });
 
+  it("a reopened custom line sent again without its id is new, and takes a supervisor's PIN", async () => {
+    const v = await staffCounter();
+    const { id, answer } = await park(v, [{ menuItemId: v.tarta, quantity: "1" }, custom()], {
+      customItemApproval: approval(v.supervisor),
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const stored = await v.venue.db
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, id));
+    const tarta = stored.find((line) => line.name === "Tarta")!;
+    const kept = { workingOrderLineId: tarta.id, menuItemId: v.tarta, quantity: "1" };
+
+    const refused = await save(v, id, [kept, custom()]);
+    expect([refused.status, refused.json]).toEqual([403, notPermitted]);
+    const approved = await save(v, id, [kept, custom()], {
+      customItemApproval: approval(v.supervisor),
+    });
+    expect(approved.status, JSON.stringify(approved.json)).toBe(200);
+    const after = await v.venue.db
+      .select({ id: workingOrderLines.id })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, id));
+    expect(after.map((line) => line.id)).not.toContain(
+      stored.find((line) => line.name !== "Tarta")!.id,
+    );
+    expect(after).toHaveLength(2);
+    expect((await activities(v)).map((row) => row.data)).toEqual([
+      expect.objectContaining({ authorizedBy: v.supervisor }),
+      expect.objectContaining({ authorizedBy: v.supervisor }),
+    ]);
+  });
+
+  it("a card reader payment takes the approval inside its basket", async () => {
+    const v = await staffCounter();
+    const payByReader = (basket: Record<string, unknown>) =>
+      send(v.venue.app, v.venue.cookie, "POST", `/api/working-orders/${randomUUID()}/payments`, {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        method: "card",
+        entry: "reader",
+        dining: "eat_in" satisfies Dining,
+        basket: { zoneId: v.counter.zoneId, lines: [custom()], ...basket },
+      });
+    const refused = await payByReader({});
+    expect([refused.status, refused.json]).toEqual([403, notPermitted]);
+    const paid = await payByReader({ customItemApproval: approval(v.supervisor) });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(paid.json.outcome).toBe("received");
+    expect((await activities(v)).map((row) => row.data)).toEqual([
+      expect.objectContaining({ authorizedBy: v.supervisor }),
+    ]);
+  });
+
   it("the approval route", async () => {
     holdThrottleClock();
     const v = await staffCounter();

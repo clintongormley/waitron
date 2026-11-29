@@ -831,11 +831,13 @@ export async function heldNoRouteLines(
       ...lastOrderLineColumns,
       latePeriodId: workingOrderLines.latePeriodId,
       makeAtStationId: workingOrderLines.makeAtStationId,
+      stationActive: kitchenStations.active,
       customItemKey: products.customItemKey,
     })
     .from(workingOrderLines)
     .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
     .leftJoin(products, eq(products.id, workingOrderLines.productId))
+    .leftJoin(kitchenStations, eq(kitchenStations.id, workingOrderLines.makeAtStationId))
     .where(
       and(
         eq(workingOrderLines.workingOrderId, orderId),
@@ -852,10 +854,12 @@ export async function heldNoRouteLines(
     tx,
     candidates.map((line) => line.id),
   );
-  const routes = await makersByLine(await routing(), zoneId, candidates);
+  // As in `fireLines`, an active chosen station makes the line, whatever its route says.
+  const unchosen = candidates.filter((line) => line.stationActive !== true);
+  const routes = await makersByLine(await routing(), zoneId, unchosen);
   return {
     zoneId,
-    lines: candidates
+    lines: unchosen
       .filter((line) => {
         if (line.quantity <= (cancellations.get(line.id) ?? 0)) return false;
         const outcome = routes.get(line.id);

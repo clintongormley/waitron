@@ -1818,8 +1818,9 @@ the button **Choices** followed by the dish name (`apps/till/src/widgets/basket.
 
 ### Custom item on the Counter (A738 residual)
 
-A1564. Decided by the owner on 2026-11-21; two of four pull requests, the data and the reports, and a
-moved bill keeping its way, are built (what that leaves is in the index entry):
+A1564. Decided by the owner on 2026-11-21; three of four pull requests, the data and the reports, a
+moved bill keeping its way, and the server's custom lines, are built (what that leaves is in the
+index entry):
 [design](../superpowers/specs/2026-11-21-counter-custom-item-design.md) and
 [plan](../superpowers/plans/2026-11-21-counter-custom-item.md). A hidden product per takeaway VAT
 rate, or one whose rate nobody chose, sits behind each line; the permission `order.custom_item` can be given to anyone, and

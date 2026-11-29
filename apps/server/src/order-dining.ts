@@ -9,7 +9,12 @@ import { AppError, DININGS, type Dining } from "@waitron/shared";
 import { requireOrderBillEditor, type OrderEditAuthority } from "./bill-editing.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { captureOrderEdit, type OrderAttendance } from "./working-order-context.js";
-import { chooseCustomItemRates, unchosenCustomLines, type CustomItemRate } from "./custom-item.js";
+import {
+  checkCustomItemRates,
+  chooseCustomItemRates,
+  unchosenCustomLines,
+  type CustomItemRate,
+} from "./custom-item.js";
 import { hasBillSetMenuLines, isSetMenuBillRow } from "./set-menu-bill.js";
 import { linkSetMenusForHeldDishes } from "./set-menu-links.js";
 import { regroupBills } from "./set-menu-regroup.js";
@@ -96,9 +101,10 @@ export async function storedOrderDining(tx: Transaction, workingOrderId: string)
  * Taken away, an order that could not hold set menus before (eaten here at
  * the counter) records the set menus on sale that list its dishes and is grouped into the cheapest
  * set menus the search finds; eaten here at the counter, it may hold none. A request for the way the
- * order already has changes nothing, not even the revision. Taken away, every custom line whose
- * takeaway rate nobody chose needs one in `customItemRates`, or the switch is refused
- * `order.custom_item_rate_required` naming them; rates sent with a switch to eaten here are refused.
+ * order already has changes nothing, not even the revision, though rates sent with it are checked.
+ * Taken away, every custom line whose takeaway rate nobody chose needs one in `customItemRates`, or
+ * the switch is refused `order.custom_item_rate_required` naming them; rates sent with a switch to
+ * eaten here are refused.
  * Answers the order's revision after.
  */
 export async function switchOrderDining(
@@ -127,7 +133,10 @@ export async function switchOrderDining(
   await requireOrderBillEditor(tx, workingOrderId, authority);
   if (customItemRates.length > 0 && dining !== "takeaway")
     throw new AppError("management.request_invalid", { field: "customItemRates" });
-  if (dining === order.dining) return revision;
+  if (dining === order.dining) {
+    if (dining === "takeaway") await checkCustomItemRates(tx, workingOrderId, customItemRates);
+    return revision;
+  }
   const switchable = await VENUE_SERVICE.findOrdersWithDiningChoice(tx, [workingOrderId]);
   if (!switchable.has(workingOrderId)) {
     throw new AppError("order.dining_fixed", { dining: order.dining });

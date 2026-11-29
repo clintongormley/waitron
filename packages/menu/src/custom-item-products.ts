@@ -5,7 +5,8 @@ import { createProductSkippingNameCheck } from "./operations.js";
 import { clearTakeawayVatRates, readVenueVatRates } from "./takeaway-vat-rates.js";
 import "./errors.js";
 
-const UNCHOSEN_KEY = "unchosen";
+/** The hidden product key of a custom item whose takeaway rate nobody chose. */
+export const UNCHOSEN_KEY = "unchosen";
 
 /**
  * The id of the hidden product behind a custom item taken away at `takeawayRateBp`, or, for null,

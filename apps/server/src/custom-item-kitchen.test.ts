@@ -6,7 +6,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
-import { departments, setDepartmentSalePolicyField } from "@waitron/venue-service";
+import { departments, setDepartmentSalePolicyField, setRoutingCell } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { createStation } from "./kitchen.js";
 import { deleteStation } from "./station-delete.js";
@@ -203,12 +203,41 @@ describe("a custom item in the kitchen", () => {
     await pay(v, billId);
   });
 
-  it("a bill whose only line is a Nowhere one can be paid", async () => {
+  it("the Counter's payment of a basket whose only line is Nowhere files it, with no default station", async () => {
     const v = await counterVenue();
-    const id = await park(v, [custom()]);
-    await pay(v, id);
+    await inTx(v.venue, (tx) => tx.update(kitchenStations).set({ isDefault: false }));
+    const id = randomUUID();
+    const paid = await send(
+      v.venue.app,
+      v.venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "50.00",
+        dining: "eat_in",
+        basket: { zoneId: v.zoneId, lines: [custom()] },
+      },
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const [line] = await linesOf(v, id);
     expect(line!.sentAt).not.toBeNull();
+    expect(kitchenOf(v, id)).toEqual({ items: [], jobs: [] });
+    expect(
+      v.venue.db.all<{ name: string; line_gross: number }>(
+        sql`select sl.name, sl.line_gross from sale_lines sl
+            join sales s on s.id = sl.sale_id where s.working_order_id = ${id}`,
+      ),
+    ).toEqual([{ name: "Bottle of Albarino", line_gross: 2450 }]);
+    expect(
+      v.venue.db.all<{ n: number }>(
+        sql`select count(*) as n from verifactu_records r
+            join sales s on s.id = r.sale_id where s.working_order_id = ${id}`,
+      ),
+    ).toEqual([{ n: 1 }]);
   });
 
   it("an unsent Nowhere line is a no-preparation line a send releases", async () => {
@@ -219,5 +248,17 @@ describe("a custom item in the kitchen", () => {
       heldNoRouteLines(tx, id, "all", routingOnce(tx, new Date())),
     );
     expect(held.lines).toEqual([{ id: nowhere!.id, courseId: null }]);
+  });
+
+  it("a custom line held at an active station is not released when its product's route makes nothing", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom(v.barId, "Cava")]);
+    await inTx(v.venue, (tx) =>
+      setRoutingCell(tx, { row: { kind: "all" }, zoneId: v.zoneId }, { kind: "no_preparation" }),
+    );
+    const held = await inTx(v.venue, (tx) =>
+      heldNoRouteLines(tx, id, "all", routingOnce(tx, new Date())),
+    );
+    expect(held.lines).toEqual([]);
   });
 });

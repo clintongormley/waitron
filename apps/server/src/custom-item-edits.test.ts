@@ -532,6 +532,36 @@ describe("the kitchen checks and a custom line", () => {
     expect(hiddenProducts()).toEqual(before);
   });
 
+  it("ask about a stored custom line only when the order's move to another zone would send it", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom("Stored at Pastry", "5.00", { makeAt: v.stationId })]);
+    const [stored] = await linesOf(v, id);
+    await deactivatePastry(v);
+    const station = await defaultStation(v);
+    await inTx(v.venue, (tx) =>
+      setRoutingCell(
+        tx,
+        { row: { kind: "all" }, zoneId: v.venue.zoneId },
+        { kind: "station", stationId: station },
+      ),
+    );
+    const fallback = await switchOffDefault(v);
+    const toZone = (toZoneId: string) =>
+      send(v.venue.app, v.venue.cookie, "POST", "/api/dead-ends/order", {
+        workingOrderId: id,
+        toZoneId,
+      });
+
+    const toTables = await toZone(v.venue.zoneId);
+    expect(toTables.status, JSON.stringify(toTables.json)).toBe(200);
+    expect(toTables.json.deadEnds).toEqual([
+      expect.objectContaining({ key: stored!.id, name: "Stored at Pastry", stationId: fallback }),
+    ]);
+    const toCounter = await toZone(v.zoneId);
+    expect(toCounter.status, JSON.stringify(toCounter.json)).toBe(200);
+    expect(toCounter.json.deadEnds).toEqual([]);
+  });
+
   it("skip Nowhere and active-station custom lines", async () => {
     const v = await counterVenue();
     const id = await park(v, [

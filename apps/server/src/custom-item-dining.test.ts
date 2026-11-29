@@ -264,6 +264,79 @@ describe("switching an order with custom items to takeaway", () => {
     expect(await stored(v, id)).toEqual(before);
   });
 
+  it("an order already taken away refuses rates it would not take, and changes nothing", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom()]);
+    const [line] = await linesOf(v, id);
+    expect(
+      (await switchTo(v, id, "takeaway", [{ lineId: line!.id, takeawayRateBp: 2100 }])).status,
+    ).toBe(200);
+    const before = await stored(v, id);
+    for (const wrong of [
+      [{ lineId: randomUUID(), takeawayRateBp: 777 }],
+      [{ lineId: line!.id, takeawayRateBp: 1000 }],
+    ]) {
+      const refused = await switchTo(v, id, "takeaway", wrong);
+      expect(refused.status, JSON.stringify(wrong)).toBe(400);
+      expect(refused.json).toEqual(refusedField);
+      expect(await stored(v, id)).toEqual(before);
+    }
+    const same = await switchTo(v, id, "takeaway", [{ lineId: line!.id, takeawayRateBp: 2100 }]);
+    expect([same.status, same.json]).toEqual([200, { revision: before.order.revision }]);
+    expect(await stored(v, id)).toEqual(before);
+  });
+
+  it("the portions of one custom item take one rate", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [{ ...custom(), quantity: "2" }]);
+    const [first, second] = await linesOf(v, id);
+    const before = await stored(v, id);
+    const split = await switchTo(v, id, "takeaway", [
+      { lineId: first!.id, takeawayRateBp: 2100 },
+      { lineId: second!.id, takeawayRateBp: 1000 },
+    ]);
+    expect(split.status, JSON.stringify(split.json)).toBe(400);
+    expect(split.json).toEqual(refusedField);
+    expect(await stored(v, id)).toEqual(before);
+
+    const one = await switchTo(v, id, "takeaway", [
+      { lineId: first!.id, takeawayRateBp: 2100 },
+      { lineId: second!.id, takeawayRateBp: 2100 },
+    ]);
+    expect(one.status, JSON.stringify(one.json)).toBe(200);
+    const rated = await customProduct(v, "2100");
+    expect((await linesOf(v, id)).map((row) => row.productId)).toEqual([rated, rated]);
+  });
+
+  it.each([
+    ["not a list", { lineId: "x" }],
+    ["a null entry", [null]],
+    ["an entry with an extra key", [{ lineId: "LINE", takeawayRateBp: 2100, note: "x" }]],
+    ["a line id that is not a uuid", [{ lineId: "line-1", takeawayRateBp: 2100 }]],
+    ["a rate that is not a whole number", [{ lineId: "LINE", takeawayRateBp: 21.5 }]],
+  ])("rates as %s are refused", async (_, sent) => {
+    const v = await counterVenue();
+    const id = await park(v, [custom()]);
+    const [line] = await linesOf(v, id);
+    const before = await stored(v, id);
+    const body = JSON.parse(JSON.stringify(sent).replaceAll('"LINE"', JSON.stringify(line!.id)));
+    const refused = await send(
+      v.venue.app,
+      v.venue.cookie,
+      "PUT",
+      `/api/working-orders/${id}/dining`,
+      {
+        dining: "takeaway",
+        revision: before.order.revision,
+        expectedEdit: await inTx(v.venue, (tx) => readBillEditState(tx, id)),
+        customItemRates: body,
+      },
+    );
+    expect(refused.status, JSON.stringify(refused.json)).toBe(400);
+    expect(refused.json).toEqual(refusedField);
+    expect(await stored(v, id)).toEqual(before);
+  });
+
   it("a chosen rate on an order still eaten in files the dine-in rate", async () => {
     const v = await counterVenue();
     const id = await park(v, [custom()]);
