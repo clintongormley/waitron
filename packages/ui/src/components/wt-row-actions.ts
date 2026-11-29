@@ -406,7 +406,8 @@ export class WtRowActions extends LitElement {
     if (this.fitTrigger) this.popup.style.width = `${trigger.width}px`;
     else this.popup.style.removeProperty("width");
     // The gap between trigger and popup, as a pixel length; the placement treats it as part of the trigger.
-    const offset = parseFloat(getComputedStyle(this).getPropertyValue("--wt-row-actions-offset")) || 0;
+    const offset =
+      parseFloat(getComputedStyle(this).getPropertyValue("--wt-row-actions-offset")) || 0;
     const anchor = { top: trigger.top - offset, bottom: trigger.bottom + offset };
     const style = getComputedStyle(this.popup);
     const border = this.popup.offsetHeight - this.popup.clientHeight;
