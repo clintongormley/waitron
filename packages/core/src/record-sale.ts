@@ -28,6 +28,7 @@ import type {
   Counterparty,
   FiscalBackend,
   FiscalRecordRef,
+  SaleForFiscalRecord,
   TrustedClock,
   VatBreakdownLine,
 } from "@waitron/fiscal";
@@ -171,6 +172,25 @@ export async function recordSale(
   backend: FiscalBackend,
   input: RecordSaleInput,
 ): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
+  return writeSale(tx, backend, input, (fileTx, sale, ...filing) =>
+    backend.recordSale(fileTx, sale, ...filing),
+  );
+}
+
+/** Files the sale `writeSale` wrote; handed `filing` only when the sale carries a supply day. */
+export type FileSale = (
+  tx: Transaction,
+  sale: SaleForFiscalRecord,
+  ...filing: [] | [{ operationDate: string }]
+) => Promise<FiscalRecordRef>;
+
+/** `recordSale`'s write, filed through `file`; `creditsSaleId` is written to the row. */
+export async function writeSale(
+  tx: Transaction,
+  backend: FiscalBackend,
+  input: RecordSaleInput & { creditsSaleId?: SaleId },
+  file: FileSale,
+): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
   // Stored and filed at the cent, so the row and the fiscal record cannot hold different amounts.
   const totalCents = stringToCents(input.total);
   const total = centsToDecimal(totalCents);
@@ -285,7 +305,7 @@ export async function recordSale(
     pending.push({ error: now.warning, severity: "warning" });
   }
 
-  // `vat_breakdown` stores the same breakdown handed to `backend.recordSale` below, as decimal
+  // `vat_breakdown` stores the same breakdown filed below, as decimal
   // strings, not cent counts.
   const saleId = await insertSale(tx, {
     source: input.origin.source,
@@ -315,6 +335,7 @@ export async function recordSale(
     receiptTradingName: input.receipt?.tradingName,
     receiptPrintsTradingName: input.receipt?.printsTradingName,
     supplyDay,
+    ...(input.creditsSaleId === undefined ? {} : { creditsSaleId: input.creditsSaleId }),
   });
 
   // On this same transaction, so an incident never commits for a sale that rolls back.
@@ -330,7 +351,7 @@ export async function recordSale(
   await insertInChunks(tx, saleLines, saleLineRows(saleId, input.lines));
 
   if (input.settlement.kind === "immediate") {
-    // Before `backend.recordSale`: a shortfall or an unsettled tender throws here and the whole
+    // Before filing: a shortfall or an unsettled tender throws here and the whole
     // transaction, the allocated number included, rolls back with nothing chained.
     await settleSale(tx, { saleId, tenders: input.settlement.tenders });
   }
@@ -339,7 +360,7 @@ export async function recordSale(
 
   // The module builds the fiscal record behind this one call; this package never touches a
   // module's tables.
-  const fiscal = await backend.recordSale(
+  const fiscal = await file(
     tx,
     {
       origin: input.origin,

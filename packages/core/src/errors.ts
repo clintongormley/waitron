@@ -2,6 +2,7 @@
 // a new ambient module of that name.
 import "@waitron/shared";
 import type { CorrectionAdmission } from "@waitron/fiscal";
+import type { ReissueRefusal } from "./record-reissue.js";
 
 /**
  * packages/core's error codes, added to the shared registry by declaration merging (see the note
@@ -35,6 +36,8 @@ declare module "@waitron/shared" {
         | "credit"
         | "reissued";
     };
+    /** A receipt `recordReissue` will not make a full invoice, refused before a number is taken. */
+    "sale.reissue_not_admitted": { saleId: string; reason: ReissueRefusal };
     /** A tender still has `settledAt: null`, so `settleSale` settles nothing and the sale stays
      * retryable. `recordSale`'s immediate settlement runs the same `settleSale`. */
     "sale.tender_unsettled": { deviceId: string | null; saleId: string; unsettledCount: number };

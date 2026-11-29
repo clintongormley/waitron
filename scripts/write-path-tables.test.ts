@@ -208,6 +208,7 @@ describe("no source writes a listed table outside the files the JSON names", () 
       "person_roles",
       "product_takeaway_vat_rates",
       "roles",
+      "sale_reissues",
       "settings",
       "taxpayer",
     ]);

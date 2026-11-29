@@ -1,0 +1,297 @@
+// Side-effect only: registers this package's error codes (./errors.ts).
+import "./errors.js";
+import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import {
+  UNIQUE_VIOLATION,
+  invoiceCorrections,
+  invoiceSeries,
+  refunds,
+  refusalOn,
+  saleLines,
+  saleReissues,
+  saleSettlements,
+  saleVoids,
+  sales,
+  tenders,
+} from "@waitron/db";
+import type { Transaction } from "@waitron/db";
+import {
+  AppError,
+  compareDecimal,
+  decimal,
+  negateDecimal,
+  saleId as brandSaleId,
+} from "@waitron/shared";
+import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
+import type { Counterparty, CreditAdmission, FiscalBackend, TrustedClock } from "@waitron/fiscal";
+import { readReceiptStanding, type ReceiptStanding } from "./receipt-standing.js";
+import { recordSale, writeSale } from "./record-sale.js";
+import type { RecordSaleInput, RecordSaleLine, SaleReceiptFacts } from "./record-sale.js";
+
+export type ReissueRefusal =
+  | Extract<CreditAdmission, { eligible: false }>["reason"]
+  | "already_reissued"
+  | "is_credit"
+  | "nothing_left"
+  | "correction_open"
+  | "refund_pending"
+  | "advance"
+  | "takes_off_advance"
+  | "unpaid";
+
+export interface RecordReissueInput {
+  origin: SaleOrigin;
+  nodeId: NodeId;
+  receiptSaleId: SaleId;
+  /** The node's live `standard` series, which numbers the credit. */
+  receiptSeriesId: SeriesId;
+  /** The node's live `full` series, which numbers the full invoice. */
+  fullSeriesId: SeriesId;
+  counterparty: Counterparty;
+  recipientAddress: string;
+  operatorId: string;
+  /** One clock for both documents, so they carry one instant. */
+  clock: TrustedClock;
+  locale: string;
+  invoiceLocales: string[];
+  operationDescription: string;
+}
+
+interface AdmittedReceipt {
+  receiptId: SaleId;
+  facts: SaleReceiptFacts | undefined;
+  standing: ReceiptStanding;
+}
+
+/**
+ * What a full invoice made from `receiptSaleId` would repeat, or the refusal `recordReissue`
+ * would give, with nothing written. A replacement is read as the receipt it replaces.
+ */
+export async function previewReissue(
+  tx: Transaction,
+  backend: FiscalBackend,
+  receiptSaleId: SaleId,
+  issuingNodeId: NodeId,
+): Promise<{ standing: ReceiptStanding }> {
+  const { standing } = await admitReissue(tx, backend, receiptSaleId, issuingNodeId);
+  return { standing };
+}
+
+/**
+ * Makes a receipt a full invoice: a credit on the receipt series cancelling what the receipt
+ * stands at, a full invoice naming the customer for the same lines, and the `sale_reissues` row
+ * linking them to the receipt. Neither document moves money: the receipt keeps its payments.
+ * Every refusal comes before a number is taken.
+ */
+export async function recordReissue(
+  tx: Transaction,
+  backend: FiscalBackend,
+  input: RecordReissueInput,
+): Promise<{ creditSaleId: SaleId; invoiceSaleId: SaleId }> {
+  const { receiptId, facts, standing } = await admitReissue(
+    tx,
+    backend,
+    input.receiptSaleId,
+    input.nodeId,
+  );
+  const common = {
+    origin: input.origin,
+    operationDescription: input.operationDescription,
+    nodeId: input.nodeId,
+    locale: input.locale,
+    invoiceLocales: input.invoiceLocales,
+    clock: input.clock,
+    operatorId: input.operatorId,
+    settlement: { kind: "deferred" },
+    operationDate: standing.operationDay,
+    ...(facts === undefined ? {} : { receipt: facts }),
+  } satisfies Partial<RecordSaleInput>;
+
+  const credit = await writeSale(
+    tx,
+    backend,
+    {
+      ...common,
+      seriesId: input.receiptSeriesId,
+      creditsSaleId: receiptId,
+      total: negateDecimal(standing.total),
+      vatBreakdown: standing.vatBreakdown.map((group) => ({
+        rate: group.rate,
+        base: negateDecimal(group.base),
+        tax: negateDecimal(group.tax),
+      })),
+      lines: standing.lines.map(negatedLine),
+    },
+    (fileTx, sale, ...filing) =>
+      backend.recordCredit!(fileTx, sale, { creditedSaleId: standing.standsAs, ...filing[0] }),
+  );
+
+  const invoice = await recordSale(tx, backend, {
+    ...common,
+    seriesId: input.fullSeriesId,
+    counterparty: input.counterparty,
+    recipientAddress: input.recipientAddress,
+    total: standing.total,
+    vatBreakdown: standing.vatBreakdown,
+    lines: standing.lines,
+  });
+
+  try {
+    await tx.insert(saleReissues).values({
+      originalSaleId: receiptId,
+      creditSaleId: credit.saleId,
+      invoiceSaleId: invoice.saleId,
+    });
+  } catch (error) {
+    // A second link for this receipt collides on its credit too, since one credit credits one
+    // receipt (`sales_one_credit_uq`), and SQLite names only one of the keys.
+    const linked = ["original_sale_id", "credit_sale_id"].some((column) =>
+      refusalOn(error, UNIQUE_VIOLATION, { table: "sale_reissues", columns: [column] }),
+    );
+    if (linked) throw refusal(input.receiptSaleId, "already_reissued");
+    throw error;
+  }
+
+  return { creditSaleId: credit.saleId, invoiceSaleId: invoice.saleId };
+}
+
+function refusal(saleId: SaleId, reason: ReissueRefusal): AppError {
+  return new AppError("sale.reissue_not_admitted", { saleId, reason });
+}
+
+/** A standing line as the credit files it; `readReceiptStanding` sets every line's gross and
+ * list gross. */
+function negatedLine(line: RecordSaleLine): RecordSaleLine {
+  return {
+    ...line,
+    quantity: negateDecimal(decimal(line.quantity)),
+    lineTotal: negateDecimal(decimal(line.lineTotal)),
+    lineGross: negateDecimal(decimal(line.lineGross!)),
+    listGross: negateDecimal(decimal(line.listGross!)),
+    setMenuPart: line.setMenuPart == null ? null : negateDecimal(line.setMenuPart),
+    correctsLineId: null,
+  };
+}
+
+async function readSale(tx: Transaction, saleId: SaleId) {
+  const [row] = await tx
+    .select({
+      id: sales.id,
+      correctsSaleId: sales.correctsSaleId,
+      replacesOriginal: sales.replacesOriginal,
+      creditsSaleId: sales.creditsSaleId,
+      counterpartyTaxId: sales.counterpartyTaxId,
+      purpose: invoiceSeries.purpose,
+      guestCount: sales.receiptGuestCount,
+      departmentId: sales.receiptDepartmentId,
+      tradingName: sales.receiptTradingName,
+      printsTradingName: sales.receiptPrintsTradingName,
+    })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(eq(sales.id, saleId));
+  return row;
+}
+
+async function admitReissue(
+  tx: Transaction,
+  backend: FiscalBackend,
+  receiptSaleId: SaleId,
+  issuingNodeId: NodeId,
+): Promise<AdmittedReceipt> {
+  const refuse = (reason: ReissueRefusal) => refusal(receiptSaleId, reason);
+  const asked = await readSale(tx, receiptSaleId);
+  if (asked === undefined) throw new AppError("sale.not_found", { saleId: receiptSaleId });
+  if (asked.creditsSaleId !== null) throw refuse("is_credit");
+  const receipt =
+    asked.replacesOriginal && asked.correctsSaleId !== null
+      ? (await readSale(tx, brandSaleId(asked.correctsSaleId)))!
+      : asked;
+  if (
+    receipt.counterpartyTaxId !== null ||
+    receipt.correctsSaleId !== null ||
+    receipt.purpose !== "standard"
+  ) {
+    throw refuse("not_simplified");
+  }
+  const receiptId = brandSaleId(receipt.id);
+  const [replacement] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(and(eq(sales.correctsSaleId, receiptId), eq(sales.replacesOriginal, true)));
+  const standsAs = replacement === undefined ? receiptId : brandSaleId(replacement.id);
+  const either = [receiptId, standsAs];
+
+  const [voided] = await tx
+    .select({ id: saleVoids.id })
+    .from(saleVoids)
+    .where(inArray(saleVoids.saleId, either));
+  if (voided !== undefined) throw refuse("voided");
+
+  const [reissued] = await tx
+    .select({ id: saleReissues.id })
+    .from(saleReissues)
+    .where(eq(saleReissues.originalSaleId, receiptId));
+  if (reissued !== undefined) throw refuse("already_reissued");
+
+  const [open] = await tx
+    .select({ id: invoiceCorrections.id })
+    .from(invoiceCorrections)
+    .where(
+      and(inArray(invoiceCorrections.originalSaleId, either), eq(invoiceCorrections.state, "open")),
+    );
+  if (open !== undefined) throw refuse("correction_open");
+
+  // A refund is of a tender of the sale, or of the bill payment a tender was made from.
+  const paidFrom = tx
+    .select({ id: tenders.billPaymentId })
+    .from(tenders)
+    .where(and(eq(tenders.saleId, receiptId), isNotNull(tenders.billPaymentId)));
+  const [pending] = await tx
+    .select({ id: refunds.id })
+    .from(refunds)
+    .where(
+      and(
+        eq(refunds.state, "pending"),
+        or(eq(refunds.saleId, receiptId), inArray(refunds.billPaymentId, paidFrom)),
+      ),
+    );
+  if (pending !== undefined) throw refuse("refund_pending");
+
+  const roles = await tx
+    .selectDistinct({ role: saleLines.advanceRole })
+    .from(saleLines)
+    .where(and(eq(saleLines.saleId, receiptId), isNotNull(saleLines.advanceRole)));
+  if (roles.some((row) => row.role === "payment_on_account")) throw refuse("advance");
+  if (roles.length > 0) throw refuse("takes_off_advance");
+
+  const [settled] = await tx
+    .select({ id: saleSettlements.id })
+    .from(saleSettlements)
+    .where(eq(saleSettlements.saleId, receiptId));
+  const [deferred] = await tx
+    .select({ id: tenders.id })
+    .from(tenders)
+    .where(and(eq(tenders.saleId, receiptId), eq(tenders.method, "deferred")));
+  if (settled === undefined || deferred !== undefined) throw refuse("unpaid");
+
+  if (backend.creditAdmissionFor === undefined || backend.recordCredit === undefined) {
+    throw refuse("unsupported");
+  }
+  const admission = await backend.creditAdmissionFor(tx, standsAs, issuingNodeId);
+  if (!admission.eligible) throw refuse(admission.reason);
+
+  const standing = await readReceiptStanding(tx, receiptId);
+  if (compareDecimal(standing.total, decimal("0.00")) <= 0) throw refuse("nothing_left");
+
+  const facts =
+    receipt.tradingName === null
+      ? undefined
+      : {
+          guestCount: receipt.guestCount,
+          departmentId: receipt.departmentId,
+          tradingName: receipt.tradingName,
+          printsTradingName: receipt.printsTradingName!,
+        };
+  return { receiptId, facts, standing };
+}
