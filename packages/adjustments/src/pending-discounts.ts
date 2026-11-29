@@ -3,6 +3,7 @@ import { unionAll } from "drizzle-orm/sqlite-core";
 import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
 import {
   asLineDiscount,
+  byQuantity,
   sharesOverParts,
   type BillDiscountLine,
   type PendingBillDiscount,
@@ -120,20 +121,42 @@ export async function moveShare(
 }
 
 /** Sets amount row `id` to `cents`, more than nothing (an amount row holds more, by its CHECK). */
-export async function setPendingDiscountAmount(
-  tx: Transaction,
-  id: string,
-  cents: number,
-): Promise<void> {
-  if (!Number.isSafeInteger(cents) || cents <= 0) {
-    throw new RangeError(`discount ${id} cannot hold ${cents}`);
-  }
+async function setPendingDiscountAmount(tx: Transaction, id: string, cents: number): Promise<void> {
   const set = await tx
     .update(billDiscounts)
     .set({ amount: cents })
     .where(and(eq(billDiscounts.id, id), eq(billDiscounts.action, "discount_amount")))
     .returning({ id: billDiscounts.id });
   if (set.length === 0) throw new RangeError(`discount ${id} is not an amount`);
+}
+
+/**
+ * Gives the amount rows `rows` of one discount, each with what it holds now, a new total of
+ * `cents`, more than nothing and no more than they hold together, shared by what each holds, the
+ * cents left over one each from the first ({@link byQuantity}); a row whose share is nothing is
+ * deleted.
+ */
+export async function setDiscountTotal(
+  tx: Transaction,
+  rows: readonly { id: string; amount: number }[],
+  cents: number,
+): Promise<void> {
+  const total = rows.reduce((sum, { amount }) => sum + amount, 0);
+  if (!Number.isSafeInteger(cents) || cents <= 0 || cents > total) {
+    throw new RangeError(`discount rows holding ${total} cannot hold ${cents}`);
+  }
+  const shares = byQuantity(
+    cents,
+    rows.map(({ amount }) => amount),
+  );
+  for (const [at, { id, amount }] of rows.entries()) {
+    const share = shares[at]!;
+    if (share !== 0 && share !== amount) await setPendingDiscountAmount(tx, id, share);
+  }
+  await deletePendingDiscounts(
+    tx,
+    rows.flatMap(({ id }, at) => (shares[at] === 0 ? [id] : [])),
+  );
 }
 
 /** Puts set-menu discount `id` on `billId`, on its row `setMenuLineId`, or on no row. */

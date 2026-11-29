@@ -23,7 +23,7 @@ import {
   placeLineDiscount,
   placeSetMenuDiscount,
   readPendingDiscounts,
-  setPendingDiscountAmount,
+  setDiscountTotal,
   type NewPendingDiscount,
 } from "./pending-discounts.js";
 import { seedReason, seedWorkingOrder } from "../test/seed.js";
@@ -332,19 +332,20 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     ]);
   });
 
-  it("sets an amount row to a new amount, refusing a row that is not an amount and an amount of nothing", async () => {
+  it("sets an amount row to a new total, refusing a row that is not an amount and a total of nothing or of more than it holds", async () => {
     const order = await bill();
     const percent = await give({ workingOrderId: order });
     const amount = await give({ workingOrderId: order, ...amountOff(500), position: 2 });
-    await inTx((tx) => setPendingDiscountAmount(tx, amount, 350));
+    await inTx((tx) => setDiscountTotal(tx, [{ id: amount, amount: 500 }], 350));
     for (const [id, cents] of [
       [percent, 100],
       [amount, 0],
       [amount, -1],
       [amount, 1.5],
+      [amount, 351],
       [randomUUID(), 100],
     ] as const) {
-      const error = await inTx((tx) => setPendingDiscountAmount(tx, id, cents)).catch(
+      const error = await inTx((tx) => setDiscountTotal(tx, [{ id, amount: 350 }], cents)).catch(
         (e: unknown) => e,
       );
       expect(error, `${id} ${cents}`).toBeInstanceOf(RangeError);
@@ -352,6 +353,23 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     expect(await held([order])).toEqual([
       { id: percent, billId: order, amount: null, sharedFrom: null },
       { id: amount, billId: order, amount: 350, sharedFrom: null },
+    ]);
+  });
+
+  it("shares a new total over a discount's rows by what each holds, the cents left over from the first, deleting a row whose share is nothing", async () => {
+    const order = await bill();
+    const first = await give({ workingOrderId: order, ...amountOff(300) });
+    const second = await give({ workingOrderId: order, ...amountOff(100), position: 2 });
+    const third = await give({ workingOrderId: order, ...amountOff(1), position: 3 });
+    const rows = [
+      { id: first, amount: 300 },
+      { id: second, amount: 100 },
+      { id: third, amount: 1 },
+    ];
+    await inTx((tx) => setDiscountTotal(tx, rows, 201));
+    expect(await held([order])).toEqual([
+      { id: first, billId: order, amount: 151, sharedFrom: null },
+      { id: second, billId: order, amount: 50, sharedFrom: null },
     ]);
   });
 

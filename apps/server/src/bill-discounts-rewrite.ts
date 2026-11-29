@@ -1,9 +1,8 @@
 import {
-  byQuantity,
   deletePendingDiscounts,
   placeLineDiscount,
   readPendingDiscounts,
-  setPendingDiscountAmount,
+  setDiscountTotal,
 } from "@waitron/adjustments";
 import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
@@ -291,7 +290,7 @@ export async function carryChangedDishDiscounts(
     const unanswered = [];
     let lowers = false;
     const removed: string[] = [];
-    const amountsSet: { id: string; amount: number }[] = [];
+    const edits: { rows: { id: string; amount: number }[]; cents: number }[] = [];
     for (const [givenTogether, { from, to, moves: groupMoves }] of asked) {
       const rows = rowsOf.get(givenTogether)!;
       const total = rows.reduce((sum, { amount }) => sum + amount, 0);
@@ -305,22 +304,13 @@ export async function carryChangedDishDiscounts(
         moves.push(...groupMoves);
         if (answer.choice === "keep") continue;
         lowers = true;
-        const { cents } = answer;
-        if (cents > total) {
+        if (answer.cents > total) {
           throw new AppError("adjustment.exceeds_amount", {
-            requested: centsToDecimal(cents),
+            requested: centsToDecimal(answer.cents),
             available: centsToDecimal(total),
           });
         }
-        const shares = byQuantity(
-          cents,
-          rows.map(({ amount }) => amount),
-        );
-        rows.forEach(({ id, amount }, at) => {
-          const share = shares[at]!;
-          if (share === 0) removed.push(id);
-          else if (share !== amount) amountsSet.push({ id, amount: share });
-        });
+        edits.push({ rows, cents: answer.cents });
       }
     }
     if (unanswered.length > 0) {
@@ -335,7 +325,7 @@ export async function carryChangedDishDiscounts(
         !holds(await readPersonAuthority(tx, operatorId), "adjustment.apply"))
     )
       throw new AppError("authorization.not_permitted", { permission: "adjustment.apply" });
-    for (const { id, amount } of amountsSet) await setPendingDiscountAmount(tx, id, amount);
+    for (const { rows, cents } of edits) await setDiscountTotal(tx, rows, cents);
     await deletePendingDiscounts(tx, removed);
   }
   await moveHeldDiscounts(tx, moves);
