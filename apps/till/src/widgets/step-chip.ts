@@ -1,39 +1,54 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, type TemplateResult } from "lit";
 import "@waitron/ui";
-import type { ServiceStepDue } from "@waitron/shared";
-import { stepWaitMinutes } from "../state/service-steps.js";
+import type { TableState } from "../api/floor-api.js";
+import { warningElapsed, type TableWarning } from "../state/table-signals.js";
 import { t } from "../i18n/t.js";
 
-/** Done's label names the step, so two Done buttons on one screen are told apart. */
-export function stepChip(
-  step: ServiceStepDue,
-  options: { onDone: () => void; now?: number },
+export interface TableWarningSnooze {
+  tableId: string;
+  partyId: string;
+  kind: TableWarning["kind"];
+  dueAt: string;
+}
+
+export function snoozeWarningDetail(table: TableState, warning: TableWarning): TableWarningSnooze {
+  return { tableId: table.id, partyId: table.party!.id, ...warning };
+}
+
+export function warningChip(
+  warning: TableWarning,
+  now: number,
+  onSnooze: () => void,
 ): TemplateResult {
-  const waiting = options.now === undefined ? null : stepWaitMinutes(step, options.now);
-  return html`<span class="step-chip" data-chip="service-step" data-step=${step.stepId}
-    ><span class="step-name"
-      ><wt-icon name="floor-step" size="sm"></wt-icon
-      >${step.name}${waiting === null ? nothing : html`<span class="step-wait">${t("floor.step_wait").replace("{m}", String(waiting))}</span>`}</span
-    ><button
+  return html`<span class="step-chip" data-chip="table-warning">
+    <span class="step-name"
+      ><span class="step-title"
+        ><wt-icon name="floor-timer" size="sm"></wt-icon>${t("floor.take_order")}</span
+      ><span class="step-time"
+        ><span class="step-separator" aria-hidden="true"> · </span
+        >${warningElapsed(Date.parse(warning.dueAt), now)}</span
+      ></span
+    >
+    <button
       type="button"
       class="step-done"
-      data-step-done=${step.stepId}
-      aria-label=${t("floor.step_done_label").replace("{step}", () => step.name)}
+      data-warning-snooze
+      aria-label=${`${t("floor.snooze_warning")} · ${t("floor.take_order")}`}
       @click=${(event: Event) => {
         event.stopPropagation();
-        options.onDone();
+        onSnooze();
       }}
     >
-      ${t("floor.step_done")}
-    </button></span
-  >`;
+      ${t("floor.snooze_warning")}
+    </button>
+  </span>`;
 }
 
 export const stepChipStyles = css`
   .step-chip {
     display: inline-flex;
     align-items: stretch;
-    border: 1px solid var(--wt-color-primary);
+    border: 1px solid var(--wt-color-warning);
     border-radius: var(--wt-radius-sm);
   }
 
@@ -52,19 +67,24 @@ export const stepChipStyles = css`
     border-radius: inherit;
     border-top-right-radius: 0;
     border-bottom-right-radius: 0;
-    background: var(--wt-color-primary);
-    color: var(--wt-color-on-primary);
-    overflow-wrap: anywhere;
+    background: var(--wt-color-tab-warning-tint);
+    color: var(--wt-color-text);
   }
 
-  .step-name wt-icon {
+  .step-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wt-space-1);
+  }
+
+  .step-time,
+  .step-done {
+    white-space: nowrap;
+  }
+
+  .step-title wt-icon {
     flex: none;
     color: inherit;
-  }
-
-  .step-wait {
-    flex-basis: 100%;
-    font-weight: var(--wt-font-weight-normal);
   }
 
   .step-done {
@@ -74,7 +94,7 @@ export const stepChipStyles = css`
     margin: 0;
     padding: 0 var(--wt-space-3);
     border: none;
-    border-left: 1px solid var(--wt-color-primary);
+    border-left: 1px solid var(--wt-color-warning);
     border-radius: inherit;
     border-top-left-radius: 0;
     border-bottom-left-radius: 0;
@@ -87,5 +107,77 @@ export const stepChipStyles = css`
   .step-done:focus-visible {
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
+  }
+`;
+
+export const warningCardStyles = css`
+  .card-open {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .card-open:focus-visible {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
+
+  /* Above the cover, so Snooze takes its own clicks. */
+  .step-card .step-done {
+    position: relative;
+    z-index: 1;
+  }
+
+  .step-card {
+    container: step-card / inline-size;
+  }
+
+  /* Narrow cards stack the warning and its action. */
+  @container step-card (width < 180px) {
+    .step-card .badges {
+      align-self: stretch;
+    }
+
+    .step-card .step-chip {
+      flex-direction: column;
+      width: 100%;
+    }
+
+    .step-card .step-name {
+      font-weight: var(--wt-font-weight-medium);
+      padding-inline: var(--wt-space-1);
+      border-radius: inherit;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    .step-card .step-done {
+      padding-inline: var(--wt-space-2);
+      border-left: none;
+      border-top: 1px solid var(--wt-color-warning);
+      border-radius: inherit;
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+    }
+  }
+
+  @container step-card (width < 145px) {
+    .step-card .step-name {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .step-card .step-separator {
+      display: none;
+    }
+
+    .step-card .step-time {
+      margin-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-1));
+    }
   }
 `;

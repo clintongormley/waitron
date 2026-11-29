@@ -34,6 +34,8 @@ const EXPECTED: Record<
     table: departments,
     foreignKeys: ["departments_transfer_desk_profile_fk", "departments_receipt_logo_fk"],
     checks: [
+      "departments_no_order_warn_minutes_ck",
+      "departments_quiet_warn_minutes_ck",
       "departments_order_start_ck",
       "departments_paid_when_ck",
       "departments_collection_number_ck",

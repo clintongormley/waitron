@@ -824,10 +824,9 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/till.md#the-tills-home-page-task-9-729)
 
 - **A1650. Tables warn when nothing happens; each course says once whether it waits (owner, 28
-  November 2026).** Service steps, their Done taps and the department meal timeline go. The till
-  still needs warnings for no order N minutes after seating and a quiet table (stops once paid).
-  Both can be snoozed. The Tables tab keeps two warning timings and Needs clearing. Changes
-  TILL-REDESIGN-1's job table (§9.2).
+  November 2026).** Add the quiet-table warning and its timing on Tables. Give staff a five-minute
+  snooze and stop the warning once the party has paid. Remove the retired service-step data and Done route, and hide the Tables tab in
+  departments without table zones. Changes TILL-REDESIGN-1's job table (§9.2).
   [Design](superpowers/specs/2026-11-28-a1650-table-warnings-design.md)
 
 ### Printers, the print agent and receipts

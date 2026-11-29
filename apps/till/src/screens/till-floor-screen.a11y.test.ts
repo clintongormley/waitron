@@ -12,7 +12,7 @@ import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { WtFloorMap } from "@waitron/ui";
-import { dueStepSignal } from "../../test/service-steps.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 
 const zones: FloorZone[] = [
   {
@@ -509,7 +509,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
             ...table,
             readyToServe: 1,
             signals: [
-              dueStepSignal("Take order"),
+              noOrderWarning(),
               {
                 kind: "ready",
                 byStation: [
@@ -538,12 +538,12 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
     );
     const list = await mountWidget<TillFloorScreen>(
       "till-floor-screen",
-      { zones, tables: signalled, canOpenStation: true, canMarkSteps: true },
+      { zones, tables: signalled, canOpenStation: true, canSnoozeWarnings: true },
       theme,
     );
     expect(list.el.shadowRoot!.querySelectorAll("[data-chip]").length).toBeGreaterThan(5);
     expect(list.el.shadowRoot!.querySelector("[data-open-station]")).not.toBeNull();
-    expect(list.el.shadowRoot!.querySelector(".step-card [data-step-done]")).not.toBeNull();
+    expect(list.el.shadowRoot!.querySelector(".step-card [data-warning-snooze]")).not.toBeNull();
     await expectNoA11yViolations(list.host);
   });
 
@@ -756,7 +756,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
           { signals: [{ kind: "bill_requested", requestedAt: "2026-09-29T19:55:00.000Z" }] },
         ],
         ["Ready", { readyToServe: 2 }],
-        ["Step", { readyToServe: 0, signals: [dueStepSignal("Take order")] }],
+        ["Step", { readyToServe: 0, signals: [noOrderWarning()] }],
       ];
       const familyZones: FloorZone[] = [
         zones[0]!,
@@ -793,7 +793,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
         [...el.shadowRoot!.querySelectorAll(".zone-tab[data-zone-state]")].map((tab) =>
           tab.getAttribute("data-zone-state"),
         ),
-      ).toEqual(["forgotten", "fire", "bill", "ready", "step"]);
+      ).toEqual(["forgotten", "fire", "bill", "ready", "table-warning"]);
       expect(
         [...el.shadowRoot!.querySelectorAll(".zone-tab .pulse")].map((pulse) =>
           pulse.getAttribute("data-pulse"),

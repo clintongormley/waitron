@@ -153,11 +153,11 @@ describe("till-floor-screen: the signals at a table", () => {
     expect(chips(card(el, "t2"))).toEqual(["Bar: 1 ready", "Kitchen: 2 ready"]);
   });
 
-  it("draws a due Take order step as a chip with its stored name", async () => {
+  it("ignores a legacy service step still on the read", async () => {
     const el = await mountFloor([
       table({ signals: [dueStepSignal("Take order", new Date(now).toISOString())] }),
     ]);
-    expect(chips(card(el, "t2"))).toEqual(["Take order"]);
+    expect(chips(card(el, "t2"))).toEqual([]);
   });
 
   it("names the dishes of a held group that can no longer be sold, one chip per group", async () => {
@@ -211,7 +211,7 @@ describe("till-floor-screen: the signals at a table", () => {
     const el = await mountFloor([
       table({
         signals: [
-          dueStepSignal("Take order", new Date(now).toISOString()),
+          { kind: "no_order_yet", dueAt: new Date(now).toISOString() },
           ready(["bar", "Bar", 3], ["kitchen", "Kitchen", 1]),
           { kind: "long_wait", band: "overdue" },
           { kind: "held_unavailable", groupId: "g2", lineNames: ["Steak"] },
@@ -233,7 +233,7 @@ describe("till-floor-screen: the signals at a table", () => {
       es["signal.wait_overdue"],
       es["signal.unavailable"].replace("{items}", "Steak"),
       es["signal.bill_requested"],
-      "Take order",
+      `${es["floor.take_order"]} · 0 min`,
     ]);
   });
 });

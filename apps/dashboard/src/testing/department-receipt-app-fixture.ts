@@ -54,6 +54,7 @@ export function venueServiceModel(
     },
     needsClearingDepartmentIds: [],
     lateSendManagerDepartmentIds: [],
+    warningMinutesByDepartment: {},
     estimatedMarginByDepartment: {},
     serviceSteps: [],
     courses: [],

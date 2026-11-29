@@ -160,6 +160,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/tables/state, /api/zones                      | list, by table or zone | "lists only the profile's zones, tables and orders"  |
  * | POST /api/tables/:id/seat                               | table                  | refuses POST /api/tables/:id/seat                    |
  * | POST /api/tables/:id/seat (withTableIds)                | body tables            | refuses POST /api/tables/:id/seat (other tables)     |
+ * | POST /api/tables/:id/warnings/:kind/snooze | table | refuses POST /api/tables/:id/warnings/:kind/snooze |
  * | POST /api/tables/:id/cleared                            | table                  | refuses POST /api/tables/:id/cleared                 |
  * | POST /api/tables/:id/today/move                         | table                  | refuses POST /api/tables/:id/today/move              |
  * | POST /api/tables/:id/today/rotate                       | table                  | refuses POST /api/tables/:id/today/rotate            |
@@ -778,6 +779,13 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/tables/${x.restFreeTable}/seat`,
     (x) => ({ withTableIds: [x.deliTable] }),
+    deliTableZone,
+  ],
+  [
+    "POST /api/tables/:id/warnings/:kind/snooze",
+    "POST",
+    (x) => `/api/tables/${x.deliTable}/warnings/no_order_yet/snooze`,
+    (x) => ({ partyId: x.deliParty, dueAt: new Date().toISOString() }),
     deliTableZone,
   ],
   [

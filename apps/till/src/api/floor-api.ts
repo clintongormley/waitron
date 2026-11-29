@@ -451,6 +451,19 @@ export class FloorApi extends InvoiceDeliveryApi {
   async markTableCleared(tableId: string): Promise<void> {
     await this.#request<void>(`/api/tables/${tableId}/cleared`, "POST");
   }
+  snoozeTableWarning(
+    tableId: string,
+    kind: "no_order_yet",
+    partyId: string,
+    dueAt: string,
+  ): Promise<void> {
+    return this.#request<void>(
+      `/api/tables/${encodeURIComponent(tableId)}/warnings/${kind}/snooze`,
+      "POST",
+      { partyId, dueAt },
+    );
+  }
+
   /** Mark a party's service step done → `POST /api/parties/:partyId/service-steps/:stepId/done`,
    * for the showing of it due at `dueAt`, as the floor read sent it. Answers the steps it cleared,
    * none when that showing was already cleared; rejects `service_step.not_found`. */

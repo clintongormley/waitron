@@ -4,7 +4,7 @@ import type { TableSignal } from "@waitron/shared";
 import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { minutesToFire } from "../state/release-reminder.js";
-import { currentStep, stepWaitMinutes } from "../state/service-steps.js";
+import { warningWords } from "../state/table-signals.js";
 import type { TableStateKind } from "../state/table-precedence.js";
 
 type WaitBand = Extract<TableSignal, { kind: "long_wait" }>["band"];
@@ -19,8 +19,7 @@ const WAIT_WORDS: Record<WaitBand, { words: StringKey; tone: FloorChipTone }> = 
  * The chips for the signals no other mark already shows. An unsent draft, a group due to fire and a
  * table needing clearing each have a mark of their own on the floor, and the list card and the
  * unplaced token draw held dishes with `heldChip`, so none of them gives a chip here; nor does a
- * forgotten wait where `forgottenShown` says the caller shows its own Forgotten badge. A service
- * step's chip needs `now`, to know which step is due; without it there is none.
+ * forgotten wait where `forgottenShown` says the caller shows its own Forgotten badge.
  */
 export function signalChips(
   signals: readonly TableSignal[],
@@ -28,17 +27,20 @@ export function signalChips(
 ): FloorChip[] {
   return signals.flatMap((signal): FloorChip[] => {
     switch (signal.kind) {
-      case "service_step": {
-        if (now === undefined) return [];
-        const step = currentStep([signal], now);
-        if (step === null) return [];
-        const waiting = stepWaitMinutes(step, now);
-        const text =
-          waiting === null
-            ? step.name
-            : `${step.name} · ${t("floor.step_wait").replace("{m}", String(waiting))}`;
-        return [{ key: "service-step", text, tone: "primary-filled", icon: "floor-step" }];
-      }
+      case "no_order_yet":
+        return [
+          {
+            key: "table-warning",
+            text:
+              now === undefined
+                ? t("floor.take_order")
+                : warningWords(Date.parse(signal.dueAt), now),
+            tone: "warning",
+            icon: "floor-timer",
+          },
+        ];
+      case "service_step":
+        return [];
       case "ready":
         return signal.byStation.map(({ stationName, count }) => ({
           key: "ready",
@@ -118,8 +120,8 @@ export function chipState(
       return "bill";
     case "ready":
       return "ready";
-    case "service-step":
-      return "step";
+    case "table-warning":
+      return "table-warning";
     case "held":
       return "held";
     default:

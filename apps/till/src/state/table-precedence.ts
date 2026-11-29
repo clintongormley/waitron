@@ -1,7 +1,6 @@
 import { worstBand, type TimingBand } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { reminderDueAt } from "./release-reminder.js";
-import { currentStep } from "./service-steps.js";
 
 /**
  * Food waiting to be delivered comes first. The rest follow A757's order.
@@ -13,7 +12,7 @@ export const PRECEDENCE = [
   "unavailable",
   "fire",
   "bill",
-  "step",
+  "table-warning",
   "not-sent",
   "waiting",
   "clearing",
@@ -44,7 +43,7 @@ export function tableStates(table: TableState, now: number): TableStateKind[] {
   if (fire) active.add("fire");
   if (has("bill_requested")) active.add("bill");
   if (has("ready") || table.readyToServe > 0) active.add("ready");
-  if (currentStep(table.signals, now) !== null) active.add("step");
+  if (has("no_order_yet")) active.add("table-warning");
   if ((table.party?.unsentDrafts.length ?? 0) > 0) active.add("not-sent");
   if (band === "warm") active.add("waiting");
   if (table.condition === "needs_clearing") active.add("clearing");

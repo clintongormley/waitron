@@ -50,6 +50,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       readiness: [],
       needsClearingDepartmentIds: [],
       lateSendManagerDepartmentIds: [],
+      warningMinutesByDepartment: {},
       estimatedMarginByDepartment: {},
       serviceSteps: [],
       courses: [],
@@ -101,6 +102,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
 
       needsClearingDepartmentIds: [],
       lateSendManagerDepartmentIds: [],
+      warningMinutesByDepartment: {},
       estimatedMarginByDepartment: {},
       serviceSteps: [],
       courses: [],

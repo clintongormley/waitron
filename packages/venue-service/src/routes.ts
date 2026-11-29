@@ -9,6 +9,8 @@ import {
   DINING_POLICIES,
   DININGS,
   int4InRange,
+  NO_ORDER_WARN_MINUTES,
+  QUIET_WARN_MINUTES,
   type Dining,
   type DiningPolicy,
 } from "@waitron/shared";
@@ -519,6 +521,18 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
       });
 
     const readModel = async (tx: Transaction) => ({
+      warningMinutesByDepartment: Object.fromEntries(
+        (
+          await tx
+            .select({
+              id: departments.id,
+              noOrderWarnMinutes: departments.noOrderWarnMinutes,
+              quietWarnMinutes: departments.quietWarnMinutes,
+            })
+            .from(departments)
+            .where(eq(departments.active, true))
+        ).map(({ id, ...minutes }) => [id, minutes]),
+      ),
       departments: (await listDepartments(tx)).filter((department) => department.active),
       zones: await listServiceZones(tx, { withActiveFlag: true }),
       salePolicies: await listSalePolicies(tx),
@@ -792,6 +806,8 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           "needsClearing",
           "lateSendNeedsManager",
           "estimatedMargin",
+          "noOrderWarnMinutes",
+          "quietWarnMinutes",
           "serviceSteps",
         ]);
         if (body.needsClearing !== undefined && typeof body.needsClearing !== "boolean")
@@ -845,6 +861,19 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
             ? {}
             : { serviceSteps: requireServiceSteps(body.serviceSteps) }),
         };
+        for (const [field, allowed] of [
+          ["noOrderWarnMinutes", NO_ORDER_WARN_MINUTES],
+          ["quietWarnMinutes", QUIET_WARN_MINUTES],
+        ] as const) {
+          const value = body[field];
+          if (value === undefined) continue;
+          if (
+            value !== null &&
+            (typeof value !== "number" || !(allowed as readonly number[]).includes(value))
+          )
+            throw new AppError("management.request_invalid", { field });
+          input[field] = value;
+        }
         const result = await gated(sessionId, async (tx) => {
           await saveDepartmentEditSettings(tx, departmentId, input);
           return readModel(tx);

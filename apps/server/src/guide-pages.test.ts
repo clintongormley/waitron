@@ -112,7 +112,7 @@ describe("guide pages", () => {
     expect(html).toContain(`<h1>${TABLE_SERVICE_GUIDE_TITLE[lang]}</h1>`);
   });
 
-  it.each(["en", "es"] as const)("serves the service steps section in %s", async (lang) => {
+  it.each(["en", "es"] as const)("serves the order warning section in %s", async (lang) => {
     const app = new Hono();
     mountGuidePages(app, {}, vi.fn());
     const response = await app.request(`/help/${lang}/table-service`);

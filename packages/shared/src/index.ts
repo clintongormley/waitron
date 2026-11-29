@@ -179,6 +179,11 @@ export type {
   ServiceStepDue,
   TableSignal,
 } from "./table-signals.js";
+export {
+  NO_ORDER_WARN_MINUTES,
+  QUIET_WARN_MINUTES,
+  type TableWarningMinutes,
+} from "./table-signals.js";
 export { perDishOptionQuantity, PORTIONS_AT_ONCE } from "./quantity.js";
 export { draftLineMergeKey, normaliseDraftLines } from "./draft-merge.js";
 export type { MergeableDraftLine } from "./draft-merge.js";

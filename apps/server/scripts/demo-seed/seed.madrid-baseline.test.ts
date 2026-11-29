@@ -3053,6 +3053,25 @@ for (const locale of ["en", "es"] as const) {
       delete phases[phase]!.device_card_readers;
       delete phases[phase]!.device_profile_card_readers;
 
+      const warningDepartments = expected[phase].tables.departments!;
+      warningDepartments.columns.splice(
+        warningDepartments.columns.findIndex((column) => column.name === "needs_clearing"),
+        0,
+        { name: "no_order_warn_minutes", type: "INTEGER", notnull: 0, dflt_value: "5", pk: 0 },
+        { name: "quiet_warn_minutes", type: "INTEGER", notnull: 0, dflt_value: "20", pk: 0 },
+      );
+      for (const department of Object.values(warningDepartments.rows)) {
+        department.no_order_warn_minutes = 5;
+        department.quiet_warn_minutes = 20;
+      }
+      const warningParties = expected[phase].tables.parties!;
+      warningParties.columns.splice(
+        warningParties.columns.findIndex((column) => column.name === "bill_requested_at") + 1,
+        0,
+        { name: "no_order_snoozed_until", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const party of Object.values(warningParties.rows)) party.no_order_snoozed_until = null;
+
       const staffMenuFold = {
         from: "menu_period_staff_menus",
         into: "menu_periods",

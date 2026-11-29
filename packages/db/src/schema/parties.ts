@@ -36,6 +36,7 @@ export const parties = table(
     closedBy: id("closed_by"),
     mergedIntoPartyId: id("merged_into_party_id"),
     billRequestedAt: tsString("bill_requested_at"),
+    noOrderSnoozedUntil: tsString("no_order_snoozed_until"),
     name: label("name"),
     revision: count("revision").notNull().default(0),
     lastBillNumber: count("last_bill_number").notNull().default(0),

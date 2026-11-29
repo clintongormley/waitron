@@ -70,6 +70,7 @@ import {
 import { run, runBodyLines } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession, assertStillSignedIn, assertRequestDevice } from "./till-session.js";
+import { snoozeNoOrderWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -341,6 +342,23 @@ export function mountTillTableRoutes(
         }),
       );
       return c.json(result);
+    }),
+  );
+
+  app.post("/api/tables/:id/warnings/:kind/snooze", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const tableId = requireTargetTable(c.req.param("id"), "tableId");
+      if (c.req.param("kind") !== "no_order_yet") throw invalid("kind");
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      if (typeof body.partyId !== "string" || !isUuid(body.partyId)) throw invalid("partyId");
+      const partyId = body.partyId.toLowerCase();
+      const dueAt = new Date(requireShownDueAt(body.dueAt)).toISOString();
+      await withTransaction(deps.db, async (tx) => {
+        await checkZones(tx, session, [{ tableId }]);
+        await snoozeNoOrderWarning(tx, tableId, partyId, dueAt, Date.now());
+      });
+      return c.body(null, 204);
     }),
   );
 

@@ -1,3 +1,4 @@
+import { NO_ORDER_WARN_MINUTES } from "@waitron/shared";
 import type { DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
@@ -25,9 +26,6 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "./service-settings-fields.js";
-import "./department-service-steps.js";
-import type { ServiceStepErrors, ServiceStepField } from "./department-service-steps.js";
-import { MAX_SERVICE_STEP_MINUTES } from "../service-step-limits.js";
 import type { ServiceSettingsValue } from "./service-settings-fields.js";
 import type {
   DepartmentSettingsInput,
@@ -38,14 +36,6 @@ import type {
 } from "./client.js";
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
-import {
-  stepsEqual,
-  toStepDrafts,
-  toStepInputs,
-  withSavedIds,
-  type ServiceStepDraft,
-} from "./service-step-draft.js";
-
 export type DepartmentTab = "details" | "service" | "tables" | "receipt" | "transfers";
 export function offeredDepartmentTabs(model?: VenueServiceView, receipts = false): DepartmentTab[] {
   const transfers = (model?.departments.filter((d) => d.active).length ?? 0) >= 2;
@@ -73,9 +63,13 @@ interface ReceiptEditor {
 }
 /** `operationDescription` is the receipt record's, present while the receipt editor offers it; it
  * is saved through that editor, never with the department's settings. */
-type DepartmentDraft = Omit<DepartmentSettingsInput, "serviceSteps" | "estimatedMargin"> &
-  Required<Pick<DepartmentSettingsInput, "needsClearing" | "lateSendNeedsManager">> & {
-    serviceSteps: ServiceStepDraft[];
+type DepartmentDraft = Omit<
+  DepartmentSettingsInput,
+  "serviceSteps" | "estimatedMargin" | "quietWarnMinutes"
+> &
+  Required<
+    Pick<DepartmentSettingsInput, "needsClearing" | "lateSendNeedsManager" | "noOrderWarnMinutes">
+  > & {
     operationDescription?: string;
     /** The field's text; `""` is none. */
     estimatedMargin: string;
@@ -112,9 +106,9 @@ const fieldTab: Record<Field, DepartmentTab> = {
   collectionNumber: "service",
   dining: "service",
   diningStartsAs: "service",
+  noOrderWarnMinutes: "tables",
   needsClearing: "tables",
   lateSendNeedsManager: "service",
-  serviceSteps: "tables",
   transfers: "transfers",
   receivingProfileId: "transfers",
   destinationDepartmentIds: "transfers",
@@ -131,8 +125,8 @@ export const departmentSettingFields = (
     ["dining", "venue.dining"],
     ["diningStartsAs", "venue.dining_starts_as"],
     ["lateSendNeedsManager", "venue.late_send_needs_manager"],
+    ["noOrderWarnMinutes", "venue.no_order_warn"],
     ["needsClearing", "venue.needs_clearing"],
-    ["serviceSteps", "venue.service_steps"],
     ["destinationDepartmentIds", "venue.transfer_destinations"],
     ["receivingProfileId", "venue.receiving_profile"],
   ] as const satisfies readonly (readonly [Field, Parameters<typeof t>[0]])[]
@@ -145,7 +139,6 @@ export const departmentSettingFields = (
 }));
 const copy = (value: DepartmentDraft): DepartmentDraft => ({
   ...value,
-  serviceSteps: value.serviceSteps.map((step) => ({ ...step })),
   ...(value.transfers
     ? {
         transfers: {
@@ -166,9 +159,9 @@ const settingsEqual = (a: DepartmentDraft, b: DepartmentDraft) =>
   a.collectionNumber === b.collectionNumber &&
   a.dining === b.dining &&
   (a.dining !== "till_choice" || a.diningStartsAs === b.diningStartsAs) &&
+  a.noOrderWarnMinutes === b.noOrderWarnMinutes &&
   a.needsClearing === b.needsClearing &&
   a.lateSendNeedsManager === b.lateSendNeedsManager &&
-  stepsEqual(a.serviceSteps, b.serviceSteps) &&
   a.transfers?.receivingProfileId === b.transfers?.receivingProfileId &&
   (a.transfers?.destinationDepartmentIds.length ?? 0) ===
     (b.transfers?.destinationDepartmentIds.length ?? 0) &&
@@ -219,17 +212,16 @@ export class DepartmentSettings extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      .meal-fixed {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-3);
-        border-inline-start: var(--wt-space-1) solid var(--wt-color-text-muted);
-        background: var(--wt-color-surface-sunken);
-      }
-      .meal-fixed wt-icon {
+      [slot="tables"] h3 {
         color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        text-transform: uppercase;
+      }
+      .warning-setting {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) max(128px, 29%);
+        align-items: center;
+        gap: var(--wt-space-4);
       }
       fieldset {
         margin: 0;
@@ -280,7 +272,6 @@ export class DepartmentSettings extends LitElement {
   @state() private busy = false;
   private readonly feedback = new FormFeedback(this);
   @state() private refused: Partial<Record<Field, string>> = {};
-  @state() private refusedSteps: ServiceStepErrors = {};
   @state() private failure = "";
   @state() private transferFailure = "";
   @state() private profiles: DepartmentTransfersView["profiles"] = [];
@@ -290,7 +281,6 @@ export class DepartmentSettings extends LitElement {
   private leave?: LeaveCoordinator;
   private generation = {};
   private transferGeneration = {};
-  private source?: DepartmentDraft;
   private transferLoading = false;
   private transfersLoaded = false;
   private transfersShown = false;
@@ -428,6 +418,7 @@ export class DepartmentSettings extends LitElement {
       return;
     }
     const policy = this.model!.salePolicies.departments.find((p) => p.departmentId === row.id);
+    const timings = this.model!.warningMinutesByDepartment[row.id];
     const source: DepartmentDraft = {
       name: row.name,
       tradingName: row.tradingName,
@@ -437,9 +428,9 @@ export class DepartmentSettings extends LitElement {
       collectionNumber: policy?.collectionNumber ?? "none",
       dining: policy?.dining ?? "eat_in",
       diningStartsAs: policy?.diningStartsAs ?? "eat_in",
+      noOrderWarnMinutes: timings === undefined ? 5 : timings.noOrderWarnMinutes,
       needsClearing: this.model!.needsClearingDepartmentIds.includes(row.id),
       lateSendNeedsManager: this.model!.lateSendManagerDepartmentIds.includes(row.id),
-      serviceSteps: this.modelSteps(row.id),
     };
     if (this.opened !== row.id) {
       this.descriptionFocusDue = false;
@@ -452,7 +443,6 @@ export class DepartmentSettings extends LitElement {
       this.busy = false;
       this.feedback.reset();
       this.refused = {};
-      this.refusedSteps = {};
       this.failure = "";
       this.transferFailure = "";
       this.profiles = [];
@@ -460,7 +450,6 @@ export class DepartmentSettings extends LitElement {
       this.transfersLoaded = false;
       this.transfersShown = false;
       this.draft = copy(source);
-      this.source = copy(source);
       this.baseline = copy(this.draft);
     }
     if (this.transfersShown !== this.showsTransfers) {
@@ -504,7 +493,6 @@ export class DepartmentSettings extends LitElement {
           this.draft = copy(value);
           this.feedback.reset();
           this.refused = {};
-          this.refusedSteps = {};
           this.failure = "";
         },
       });
@@ -513,7 +501,6 @@ export class DepartmentSettings extends LitElement {
       scope.commit(this.baseline!);
     }
     if (this.scope && !this.busy) {
-      this.followSteps(source.serviceSteps);
       const draft = copy(this.draft!),
         baseline = copy(this.baseline!);
       for (const field of [
@@ -525,6 +512,7 @@ export class DepartmentSettings extends LitElement {
         "collectionNumber",
         "dining",
         "diningStartsAs",
+        "noOrderWarnMinutes",
         "needsClearing",
         "lateSendNeedsManager",
       ] as const) {
@@ -554,37 +542,6 @@ export class DepartmentSettings extends LitElement {
       this.api
     )
       void this.loadTransfers(row.id, this.transferGeneration);
-  }
-  private modelSteps(id: string) {
-    return toStepDrafts(this.model!.serviceSteps.filter((step) => step.departmentId === id));
-  }
-  /** A dirty draft follows a model whose steps differ from the last steps the form recorded as
-   * seen, where no edit of the user's is at stake: an unchanged list takes the model's, and rows a
-   * save added take the ids the model gave them. */
-  private followSteps(steps: ServiceStepDraft[]) {
-    const draft = this.draft!,
-      baseline = this.baseline!;
-    if (stepsEqual(steps, this.source!.serviceSteps)) return;
-    if (!stepsEqual(steps, baseline.serviceSteps)) {
-      if (stepsEqual(draft.serviceSteps, baseline.serviceSteps)) {
-        this.draft = { ...draft, serviceSteps: steps.map((step) => ({ ...step })) };
-        this.baseline = { ...baseline, serviceSteps: steps.map((step) => ({ ...step })) };
-      } else {
-        const saved = withSavedIds(baseline.serviceSteps, steps);
-        if (!saved) return;
-        const ids = new Map(saved.map((step) => [step.key, step.id]));
-        this.draft = {
-          ...draft,
-          serviceSteps: draft.serviceSteps.map((step) => ({
-            ...step,
-            id: ids.get(step.key) ?? step.id,
-          })),
-        };
-        this.baseline = { ...baseline, serviceSteps: saved };
-      }
-      this.scope!.commit(this.baseline);
-    }
-    this.source = { ...this.source!, serviceSteps: steps.map((step) => ({ ...step })) };
   }
   private current(id: string, generation: object) {
     return (
@@ -663,59 +620,6 @@ export class DepartmentSettings extends LitElement {
     this.scope?.changed();
     if (saveActionState(this.scope).unchanged) this.failure = "";
   }
-  private stepsChanged(steps: ServiceStepDraft[]) {
-    const before = new Map(this.draft!.serviceSteps.map((step) => [step.key, step]));
-    const kept: ServiceStepErrors = {};
-    for (const step of steps) {
-      const was = before.get(step.key),
-        row = { ...this.refusedSteps[step.key] };
-      if (!was) continue;
-      if (was.name !== step.name) delete row.name;
-      if (
-        was.start !== step.start ||
-        was.courseId !== step.courseId ||
-        was.afterStepKey !== step.afterStepKey
-      )
-        delete row.start;
-      if (was.minutes !== step.minutes) delete row.minutes;
-      if (Object.keys(row).length) kept[step.key] = row;
-    }
-    this.refusedSteps = kept;
-    this.changed("serviceSteps", steps);
-    if (Object.keys(kept).length) this.refused = { ...this.refused, serviceSteps: "" };
-  }
-  /** A list equal to the baseline is not sent, so it is not judged: it may be a copy the form could
-   * not follow, such as one a save left that another manager has since changed back. */
-  private get stepErrors(): ServiceStepErrors {
-    const found: ServiceStepErrors = {};
-    if (!this.draft || stepsEqual(this.draft.serviceSteps, this.baseline!.serviceSteps))
-      return found;
-    const courses = new Set(this.model?.courses.map((course) => course.id));
-    this.draft.serviceSteps.forEach((step) => {
-      const row: Partial<Record<ServiceStepField, string>> = {};
-      if (!step.name.trim()) row.name = t("venue.field_required");
-      if (
-        step.start === "after_step" &&
-        !this.draft!.serviceSteps.some((parent) => parent.key === step.afterStepKey)
-      )
-        row.start = t("venue.service_step_start_invalid");
-      else if (step.start === "course_served" && !courses.has(step.courseId!))
-        row.start = t("venue.service_step_course_gone");
-      const minutes = step.minutes.trim();
-      if (!/^\d+$/.test(minutes) || Number(minutes) > MAX_SERVICE_STEP_MINUTES)
-        row.minutes = t("venue.service_step_minutes_invalid");
-      else if (step.start === "since_last_order" && Number(minutes) === 0)
-        row.minutes = t("venue.service_step_minutes_repeat");
-      if (Object.keys(row).length) found[step.key] = row;
-    });
-    return found;
-  }
-  private get shownStepErrors(): ServiceStepErrors {
-    const shown: ServiceStepErrors = this.feedback.attempted ? { ...this.stepErrors } : {};
-    for (const [key, row] of Object.entries(this.refusedSteps))
-      shown[key] = { ...shown[key], ...row };
-    return shown;
-  }
   private fieldErrors(receipt: ReceiptEditor | undefined): Partial<Record<Field, string>> {
     const value = this.draft?.operationDescription;
     // A description equal to the saved one is not sent, so it is not judged.
@@ -730,41 +634,9 @@ export class DepartmentSettings extends LitElement {
       ...(this.draft && marginInput(this.draft.estimatedMargin) === undefined
         ? { estimatedMargin: t("venue.estimated_margin_invalid") }
         : {}),
-      ...(Object.keys(this.stepErrors).length ? { serviceSteps: "" } : {}),
     };
   }
-  /** Marks the steps a refusal names: a field by the draft key of the submitted row it points at,
-   * a deleted course on each row that still starts from it now the answer has come. */
-  private stepRefusal(error: unknown, steps: ServiceStepDraft[]) {
-    const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
-    const named = typeof params?.field === "string" ? params.field : "";
-    const rows: ServiceStepErrors = {};
-    let list = "";
-    if (code === "management.request_invalid") {
-      const match = /^serviceSteps\.(\d+)\.(name|start|courseId|minutes)$/.exec(named);
-      const key = match ? steps[Number(match[1])]?.key : undefined;
-      if (key) {
-        const field = match![2] === "courseId" ? "start" : (match![2] as ServiceStepField);
-        rows[key] = { [field]: t("venue.field_refused") };
-      } else if (named === "serviceSteps" || named.startsWith("serviceSteps."))
-        list = t("venue.service_steps_refused");
-    } else if (code === "service_step.not_found") list = t("venue.service_step_changed_elsewhere");
-    else if (code === "course.not_found")
-      for (const step of this.draft!.serviceSteps)
-        if (step.start === "course_served" && step.courseId === params?.courseId)
-          rows[step.key] = { start: t("venue.service_step_course_gone") };
-    if (!list && !Object.keys(rows).length) return false;
-    this.refused = { serviceSteps: list };
-    this.refusedSteps = rows;
-    this.showFirstInvalid();
-    return true;
-  }
-  private fieldRefusal(
-    error: unknown,
-    submitted: DepartmentSettingsInput,
-    steps: ServiceStepDraft[],
-  ) {
-    if (submitted.serviceSteps && this.stepRefusal(error, steps)) return;
+  private fieldRefusal(error: unknown, submitted: DepartmentSettingsInput) {
     const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
     let field: Field | undefined;
     let message = t("venue.field_refused");
@@ -776,6 +648,7 @@ export class DepartmentSettings extends LitElement {
       "paidWhen",
       "collectionNumber",
       ...(this.model?.takeawayVat ? DINING_FIELDS : []),
+      "noOrderWarnMinutes",
       "needsClearing",
       "lateSendNeedsManager",
       ...(this.draft?.transfers
@@ -825,7 +698,6 @@ export class DepartmentSettings extends LitElement {
       return;
     this.feedback.press();
     this.refused = {};
-    this.refusedSteps = {};
     this.failure = "";
     if (Object.keys(this.fieldErrors(this.receipt)).length) {
       this.showFirstInvalid();
@@ -836,25 +708,22 @@ export class DepartmentSettings extends LitElement {
     kept.name = kept.name.trim();
     kept.tradingName = kept.tradingName.trim();
     if (!this.showsTransfers) delete kept.transfers;
-    const { serviceSteps, operationDescription, estimatedMargin, ...rest } = kept;
-    const unchanged: DepartmentSettingsInput = sameMargin(
+    const { operationDescription, estimatedMargin, ...rest } = kept;
+    const submitted: DepartmentSettingsInput = sameMargin(
       estimatedMargin,
       this.baseline!.estimatedMargin,
     )
       ? rest
       : { ...rest, estimatedMargin: marginInput(estimatedMargin)! };
-    if (!this.model?.takeawayVat) delete unchanged.dining;
-    if (!this.model?.takeawayVat || unchanged.dining !== "till_choice")
-      delete unchanged.diningStartsAs;
+    if (!this.model?.takeawayVat) delete submitted.dining;
+    if (!this.model?.takeawayVat || submitted.dining !== "till_choice")
+      delete submitted.diningStartsAs;
     const description =
       operationDescription !== undefined &&
       operationDescription !== this.baseline!.operationDescription
         ? operationDescription
         : undefined;
-    const submitted: DepartmentSettingsInput = stepsEqual(serviceSteps, this.baseline!.serviceSteps)
-      ? unchanged
-      : { ...unchanged, serviceSteps: toStepInputs(serviceSteps) };
-    for (const field of ["needsClearing", "lateSendNeedsManager"] as const)
+    for (const field of ["noOrderWarnMinutes", "needsClearing", "lateSendNeedsManager"] as const)
       if (kept[field] === this.baseline![field]) delete submitted[field];
     if (settingsEqual({ ...kept, transfers: this.baseline!.transfers }, kept))
       delete submitted.transfers;
@@ -879,7 +748,7 @@ export class DepartmentSettings extends LitElement {
           this.scope?.commit(committed);
           written = true;
         } catch (error) {
-          if (this.current(id, generation)) this.fieldRefusal(error, submitted, serviceSteps);
+          if (this.current(id, generation)) this.fieldRefusal(error, submitted);
           return;
         }
       }
@@ -910,7 +779,6 @@ export class DepartmentSettings extends LitElement {
         this.draft = copy(this.baseline!);
         this.feedback.reset();
         this.refused = {};
-        this.refusedSteps = {};
         this.failure = "";
         this.emit("cancelled", { departmentId: id });
       }
@@ -969,17 +837,11 @@ export class DepartmentSettings extends LitElement {
     if (!this.department?.active || !this.draft) return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
-    const highlighted =
-      Object.keys(this.shownErrors).some((field) => field !== "serviceSteps") ||
-      Object.keys(this.shownStepErrors).length > 0;
+    const highlighted = Object.keys(this.shownErrors).length > 0;
     return html`<wt-form-actions
       slot=${slot ?? nothing}
       .showError=${slot !== "footer"}
-      .error=${bottomMessage(
-        this.failure,
-        this.refused.serviceSteps ?? "",
-        highlighted ? t("venue.fix_fields") : "",
-      )}
+      .error=${bottomMessage(this.failure, highlighted ? t("venue.fix_fields") : "")}
       ><wt-button
         slot="cancel"
         variant="secondary"
@@ -997,6 +859,41 @@ export class DepartmentSettings extends LitElement {
       ></wt-form-actions
     >`;
   }
+  private noOrderWarningTiming(disabled: boolean) {
+    const field = "noOrderWarnMinutes";
+    const name = t("venue.no_order_warn");
+    const hint = t("venue.no_order_warn_hint");
+    const after = t("venue.warning_after");
+    return html`<div class="warning-setting">
+      <div>
+        <strong>${name}</strong>
+        <p class="hint" aria-hidden="true">${hint}</p>
+      </div>
+      <div aria-label=${name} role="group">
+        <wt-combobox
+          name=${field}
+          label=${after}
+          hint=${hint}
+          search="never"
+          .value=${String(this.draft![field] ?? "off")}
+          .options=${[
+            { value: "off", label: t("venue.warning_off") },
+            ...NO_ORDER_WARN_MINUTES.map((minutes) => ({
+              value: String(minutes),
+              label: t("venue.warning_minutes").replace("{n}", String(minutes)),
+            })),
+          ]}
+          .error=${this.shownErrors[field] ?? ""}
+          ?disabled=${disabled}
+          @wt-change=${(e: CustomEvent<{ value: string }>) => {
+            e.stopPropagation();
+            this.changed(field, e.detail.value === "off" ? null : Number(e.detail.value));
+          }}
+        ></wt-combobox>
+      </div>
+    </div>`;
+  }
+
   override render() {
     const row = this.department,
       draft = this.draft;
@@ -1150,27 +1047,15 @@ export class DepartmentSettings extends LitElement {
           </section>
         </div>
         <div class="panel" slot="tables" @keydown=${this.submitOnEnter}>
-          <section aria-label=${t("venue.table_states")}>
-            <h3>${t("venue.table_states")}</h3>
-            <p class="meal-fixed" data-moment="seated">
-              <wt-icon name="table-rect"></wt-icon>${t("venue.meal_seated")}
+          <section aria-label=${t("venue.floor_warnings")}>
+            <h3>${t("venue.floor_warnings")}</h3>
+            <p class="hint">
+              ${t("venue.floor_warnings_hint")} <a href="/courses">${t("venue.courses_link")}</a>.
             </p>
-            <department-service-steps
-              .steps=${draft.serviceSteps}
-              .courses=${this.model!.courses}
-              .errors=${this.shownStepErrors}
-              ?disabled=${disabled}
-              @steps-change=${(e: CustomEvent<{ steps: ServiceStepDraft[] }>) => {
-                e.stopPropagation();
-                this.stepsChanged(e.detail.steps);
-              }}
-            ></department-service-steps>
-            <p class="meal-fixed" data-moment="bill">
-              <wt-icon name="floor-bill"></wt-icon>${t("venue.meal_bill")}
-            </p>
-            <p class="meal-fixed" data-moment="leaves">
-              <wt-icon name="person"></wt-icon>${t("venue.meal_leaves")}
-            </p>
+            ${this.noOrderWarningTiming(disabled)}
+          </section>
+          <section aria-label=${t("venue.after_party_leaves")}>
+            <h3>${t("venue.after_party_leaves")}</h3>
             <div>
               <wt-switch
                 name="needsClearing"

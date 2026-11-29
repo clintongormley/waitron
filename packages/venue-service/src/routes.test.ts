@@ -692,6 +692,43 @@ describe("whole service settings saves", () => {
     expect(await settingsSnapshot(fx)).toEqual(before);
   });
 
+  it("saves the department warning timings independently and keeps Off on a later edit", async () => {
+    const fx = await settingsFixture();
+    const timings = async (patch: Record<string, unknown>) => {
+      const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
+        ...departmentSettings,
+        ...patch,
+      });
+      expect(response.status).toBe(200);
+      const model = await response.json();
+      return model.warningMinutesByDepartment?.[fx.departmentId];
+    };
+    expect(await timings({})).toEqual({ noOrderWarnMinutes: 5, quietWarnMinutes: 20 });
+    expect(await timings({ noOrderWarnMinutes: null, quietWarnMinutes: 30 })).toEqual({
+      noOrderWarnMinutes: null,
+      quietWarnMinutes: 30,
+    });
+    expect(await timings({ quietWarnMinutes: 45 })).toEqual({
+      noOrderWarnMinutes: null,
+      quietWarnMinutes: 45,
+    });
+  });
+
+  it.each([{ noOrderWarnMinutes: 20 }, { quietWarnMinutes: "20" }])(
+    "refuses a timing outside its choices (%j)",
+    async (patch) => {
+      const fx = await settingsFixture();
+      const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
+        ...departmentSettings,
+        ...patch,
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: Object.keys(patch)[0] } },
+      });
+    },
+  );
+
   async function needsClearingIds(fx: Awaited<ReturnType<typeof settingsFixture>>) {
     const model = await send(fx.app, "GET", "/management-api/venue-service", fx.managerCookie);
     expect(model.status).toBe(200);

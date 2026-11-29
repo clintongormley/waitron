@@ -21,7 +21,6 @@ it.each(["en", "es"] as const)(
     const { el, form } = await mountDepartmentEditor();
     el.model = structuredClone(el.model);
     el.model.departments[2]!.active = true;
-    el.model.courses = [{ id: "mains", name: "Mains" }];
     el.model.takeawayVat = true;
     Object.assign(
       el.model.salePolicies.departments.find((row) => row.departmentId === "d1")!,
@@ -30,26 +29,6 @@ it.each(["en", "es"] as const)(
         diningStartsAs: "eat_in",
       },
     );
-    el.model.serviceSteps = [
-      {
-        afterStepId: null,
-        id: "s1",
-        departmentId: "d1",
-        name: "Start",
-        start: "seated",
-        courseId: null,
-        minutes: 0,
-      },
-      {
-        afterStepId: null,
-        id: "s2",
-        departmentId: "d1",
-        name: "Later",
-        start: "seated",
-        courseId: null,
-        minutes: 5,
-      },
-    ];
     await el.updateComplete;
     await form.updateComplete;
     await supplyReceiptEditor(el, form, "Dining service");
@@ -69,15 +48,11 @@ it.each(["en", "es"] as const)(
           element.localName.startsWith("wt-") &&
           ("value" in element || "checked" in element)
         ) {
-          if (["serviceStepName", "serviceStepStart", "serviceStepMinutes"].includes(name)) {
-            const steps = element.getRootNode() as ShadowRoot;
-            const label = steps
-              .querySelector("[data-test=service-steps-heading]")!
-              .textContent!.trim();
-            actual.add(JSON.stringify(["serviceSteps", label, tab]));
-          } else {
-            actual.add(JSON.stringify([name, "label" in element ? element.label : null, tab]));
-          }
+          const groupLabel = element
+            .closest('[role="group"][aria-label]')
+            ?.getAttribute("aria-label");
+          const label = groupLabel ?? ("label" in element ? element.label : null);
+          actual.add(JSON.stringify([name, label, tab]));
           continue;
         } else if (name && element.matches("input, select, textarea")) {
           actual.add(JSON.stringify([name, element.textContent!.trim(), tab]));

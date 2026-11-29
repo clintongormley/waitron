@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1027d8c8-77d0-4808-92a5-0285c8c9dac4",
+  "id": "dd1d26af-0e4f-45f5-8ff2-7776b4f21e4d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -3403,6 +3403,13 @@
         },
         "bill_requested_at": {
           "name": "bill_requested_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "no_order_snoozed_until": {
+          "name": "no_order_snoozed_until",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -16831,6 +16838,22 @@
           "autoincrement": false,
           "default": true
         },
+        "no_order_warn_minutes": {
+          "name": "no_order_warn_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": 5
+        },
+        "quiet_warn_minutes": {
+          "name": "quiet_warn_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "default": 20
+        },
         "needs_clearing": {
           "name": "needs_clearing",
           "type": "integer",
@@ -17001,6 +17024,14 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "departments_no_order_warn_minutes_ck": {
+          "name": "departments_no_order_warn_minutes_ck",
+          "value": "\"departments\".\"no_order_warn_minutes\" in (2, 5, 10, 15)"
+        },
+        "departments_quiet_warn_minutes_ck": {
+          "name": "departments_quiet_warn_minutes_ck",
+          "value": "\"departments\".\"quiet_warn_minutes\" in (10, 15, 20, 30, 45, 60)"
+        },
         "departments_order_start_ck": {
           "name": "departments_order_start_ck",
           "value": "\"departments\".\"order_start\" in ('table', 'counter')"

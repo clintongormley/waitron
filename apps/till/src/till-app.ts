@@ -1,3 +1,4 @@
+import type { TableWarningSnooze } from "./widgets/step-chip.js";
 import type { PaymentSlipAction } from "./widgets/pay-equipment.js";
 import { outsideCardValues } from "./widgets/outside-card.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
@@ -1042,15 +1043,11 @@ function withDishes(
     : { code };
 }
 
-const STEP_DONE_REFUSALS = new Set([
-  "service_step.not_found",
-  "service_zone.not_allowed",
-  "device.forbidden_action",
-]);
+const TABLE_WARNING_REFUSALS = new Set(["service_zone.not_allowed", "device.forbidden_action"]);
 
-function stepDoneError(error: unknown): CounterError {
+function tableWarningError(error: unknown): CounterError {
   const code = (error as { code?: unknown } | undefined)?.code;
-  return typeof code === "string" && STEP_DONE_REFUSALS.has(code)
+  return typeof code === "string" && TABLE_WARNING_REFUSALS.has(code)
     ? { code }
     : tableWriteError(error);
 }
@@ -21035,15 +21032,13 @@ export class TillApp extends LitElement {
     await this.#refreshFloor();
   }
 
-  async #onServiceStepDone(event: Event): Promise<void> {
-    const { partyId, stepId, dueAt } = (
-      event as CustomEvent<{ partyId: string; stepId: string; dueAt: string }>
-    ).detail;
+  async #onTableWarningSnooze(event: Event): Promise<void> {
+    const { tableId, partyId, dueAt, kind } = (event as CustomEvent<TableWarningSnooze>).detail;
     this.errorKey = undefined;
     try {
-      await this.api.markServiceStepDone(partyId, stepId, dueAt);
+      await this.api.snoozeTableWarning(tableId, kind, partyId, dueAt);
     } catch (error) {
-      this.errorKey = stepDoneError(error);
+      this.errorKey = tableWarningError(error);
     }
     await this.#refreshFloor();
   }
@@ -23631,7 +23626,7 @@ export class TillApp extends LitElement {
         .operatorSession=${this.#operatorSession}
         .canOpenStation=${!signingIn && this.#allowsDestination("station")}
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
-        .canMarkSteps=${!signingIn && this.capabilities.includes("take-orders")}
+        .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .floorServeSettled=${this.#floorServeSettled}
         .handheld=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
@@ -24476,7 +24471,7 @@ export class TillApp extends LitElement {
         @reprint-bill=${(event: Event) => void this.#onReprintBill(event)}
         @reprint-kitchen-tickets=${(event: Event) => void this.#onReprintKitchenTickets(event)}
         @mark-cleared=${(event: Event) => void this.#onMarkCleared(event)}
-        @service-step-done=${(event: Event) => void this.#onServiceStepDone(event)}
+        @table-warning-snooze=${(event: Event) => void this.#onTableWarningSnooze(event)}
         @pay-tab=${(event: Event) => void this.#onPayTab(event)}
         @pay-presented=${(event: Event) => this.#onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}

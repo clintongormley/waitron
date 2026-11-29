@@ -43,11 +43,11 @@ it("puts the selected tab's sole action row in the modal footer", async () => {
   }
 });
 it.each([
-  ["light", "en", "The service steps were not accepted. Change them and save again."],
-  ["dark", "es", VENUE_SERVICE_STRINGS.es["venue.service_steps_refused"]],
+  ["light", "en"],
+  ["dark", "es"],
 ] as const)(
-  "shows a list refusal only above Save in the modal footer (%s, %s)",
-  async (theme, locale, refusal) => {
+  "shows a timing refusal at its field and correction above Save (%s, %s)",
+  async (theme, locale) => {
     setLocale(locale);
     const { app, form, modal } = await mount(
       (async (path, method) => {
@@ -55,34 +55,25 @@ it.each([
           return path.endsWith("/profiles")
             ? []
             : { receivingProfileId: null, destinationDepartmentIds: [], profiles: [] };
-        throw { code: "management.request_invalid", params: { field: "serviceSteps" } };
+        throw { code: "management.request_invalid", params: { field: "noOrderWarnMinutes" } };
       }) as DashboardRequest,
       theme,
     );
     await selectDepartmentTab(form, "tables");
-    const steps = form.shadowRoot!.querySelector("department-service-steps")!;
-    await steps.updateComplete;
-    steps.shadowRoot!.querySelector<HTMLElement>("[data-test=add-service-step]")!.click();
-    await steps.updateComplete;
-    const name = steps.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-      "tbody tr:last-child [name=serviceStepName]",
+    const timing = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "[name=noOrderWarnMinutes]",
     )!;
-    await name.updateComplete;
-    await userEvent.fill(
-      page.elementLocator(name.shadowRoot!.querySelector("input")!),
-      "Check table",
+    timing.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "off" }, bubbles: true, composed: true }),
     );
     await form.updateComplete;
     departmentSave(form).click();
-    await expect
-      .poll(async () => (await formMessageOf(departmentActions(form)))?.textContent?.trim())
-      .toBe(refusal);
-    await steps.updateComplete;
-    expect(steps.shadowRoot!.textContent).not.toContain(refusal);
-    expect(form.shadowRoot!.textContent).not.toContain(refusal);
-    const message = (await formMessageOf(departmentActions(form)))!;
-    expect(message.checkVisibility()).toBe(true);
-    expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    const words = VENUE_SERVICE_STRINGS[locale];
+    await expect.poll(() => timing.error).toBe(words["venue.field_refused"]);
+    const message = await formMessageOf(departmentActions(form));
+    expect(message?.textContent?.trim()).toBe(words["venue.fix_fields"]);
+    expect(message!.checkVisibility()).toBe(true);
+    expect(message!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       departmentSave(form).getBoundingClientRect().top,
     );
     expect(modal.open).toBe(true);

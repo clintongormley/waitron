@@ -1,4 +1,3 @@
-import type { ServiceStepDue } from "@waitron/shared";
 import type {
   FloorCueIcon,
   FloorMapCue,
@@ -18,15 +17,14 @@ import {
   minutesToFire,
   reminderDueAt,
 } from "./release-reminder.js";
-import { currentStep, stepWaitMinutes } from "./service-steps.js";
-import { signalOf } from "./table-signals.js";
+import { signalOf, tableWarning, warningWords } from "./table-signals.js";
 import { PRECEDENCE, tableStates, type TableStateKind } from "./table-precedence.js";
 
 /** `delivery` and `moving` are drawn on the map only; the list card does not rank them. */
 export type MapKind = TableStateKind | "delivery" | "moving";
 
 export const MAP_PRECEDENCE: readonly MapKind[] = PRECEDENCE.flatMap((kind): MapKind[] => {
-  if (kind === "step") return [kind, "delivery"];
+  if (kind === "table-warning") return [kind, "delivery"];
   if (kind === "clearing") return [kind, "moving"];
   return [kind];
 });
@@ -71,7 +69,7 @@ const FILL_OF: Partial<Record<MapKind, FloorMapFill>> = {
   fire: "warning",
   bill: "bill",
   ready: "ready",
-  step: "seated",
+  "table-warning": "warning",
   delivery: "seated",
   "not-sent": "seated",
   held: "calm",
@@ -136,19 +134,8 @@ function soonestHeld(members: readonly TableState[], now: number) {
   return soonest!;
 }
 
-function latestStep(members: readonly TableState[], now: number): ServiceStepDue {
-  const steps = members.flatMap((member) => currentStep(member.signals, now) ?? []);
-  return steps.reduce((latest, step) =>
-    Date.parse(step.dueAt) > Date.parse(latest.dueAt) ? step : latest,
-  );
-}
-
-function stepWords(members: readonly TableState[], now: number): string {
-  const step = latestStep(members, now);
-  const waiting = stepWaitMinutes(step, now);
-  return waiting === null
-    ? step.name
-    : `${step.name} · ${t("floor.step_wait").replace("{m}", String(waiting))}`;
+function warningStart(members: readonly TableState[]): number {
+  return Math.min(...members.map((member) => stamp(tableWarning(member.signals)?.dueAt)));
 }
 
 function soonestBooking(members: readonly TableState[]): string {
@@ -182,8 +169,8 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
       return fireWarningWords(oldestDueReminder(members, now));
     case "ready":
       return readyText(largestReady(members));
-    case "step":
-      return stepWords(members, now);
+    case "table-warning":
+      return warningWords(warningStart(members), now);
     case "delivery":
       return `${totalDeliveries(members)} ${t("floor.pending_delivery")}`;
     case "held": {
@@ -206,14 +193,11 @@ export function kindCue(
   switch (kind) {
     case "ready":
       return { icon: "floor-ready", text: String(largestReady(members)) };
-    case "step": {
-      const step = latestStep(members, now);
-      const waiting = stepWaitMinutes(step, now);
+    case "table-warning":
       return {
-        icon: "floor-step",
-        text: waiting === null ? step.name : t("floor.cue_minutes").replace("{m}", String(waiting)),
+        icon: "floor-timer",
+        text: compactMinutes(elapsedMinutes(warningStart(members), now)),
       };
-    }
     case "delivery": {
       const count = String(totalDeliveries(members));
       return {
@@ -354,16 +338,8 @@ export function floorJob(
         oldestSignal(members, "needs_clearing"),
         now,
       );
-    case "step": {
-      const step = latestStep(members, now);
-      const minutes = elapsedMinutes(stamp(step.dueAt), now);
-      return {
-        text: step.name,
-        time: minuteWords(minutes),
-        compact: t("floor.job_step_short"),
-        compactTime: compactMinutes(minutes),
-      };
-    }
+    case "table-warning":
+      return timedJob(t("floor.take_order"), t("floor.take_order"), warningStart(members), now);
     case "fire": {
       const reminder = oldestDueReminder(members, now);
       const text = fireWarningWords(reminder, "floor.job_fire");
@@ -413,8 +389,8 @@ function jobMinuteStart(table: TableState, now: number, kind = mapKinds(table, n
       return oldestSignal([table], "bill_requested");
     case "clearing":
       return oldestSignal([table], "needs_clearing");
-    case "step":
-      return stamp(currentStep(table.signals, now)?.dueAt);
+    case "table-warning":
+      return warningStart([table]);
     case "fire":
       return reminderDueAt(oldestDueReminder([table], now));
     default:
@@ -446,22 +422,10 @@ function fillOf(kinds: readonly MapKind[], members: readonly TableState[]): Floo
   return "plain";
 }
 
-function outlineOf(
-  kinds: readonly MapKind[],
-  members: readonly TableState[],
-  now: number,
-): FloorMapOutline | null {
+function outlineOf(kinds: readonly MapKind[]): FloorMapOutline | null {
   const has = (kind: MapKind) => kinds.includes(kind);
   if (has("overdue")) return "overdue";
   if (has("waiting") && !has("forgotten") && !has("fire")) return "waiting";
-  if (
-    has("step") &&
-    !has("forgotten") &&
-    !has("unavailable") &&
-    !has("fire") &&
-    stepWaitMinutes(latestStep(members, now), now) !== null
-  )
-    return "waiting";
   if (has("clearing") || has("moving")) return "clearing";
   return null;
 }
@@ -484,7 +448,7 @@ export function mapLook(members: readonly TableState[], now: number): MapLook {
   const top = kinds[0];
   return {
     fill: fillOf(kinds, members),
-    outline: outlineOf(kinds, members, now),
+    outline: outlineOf(kinds),
     pulse: PULSES.find((pulse) => kinds.includes(pulse)) ?? null,
     cue: top === undefined ? null : kindCue(top, members, now),
     job: floorJob(top, members, now),
@@ -510,8 +474,8 @@ export function pinLook(rows: readonly TableState[], now: number): PinLook {
   const text =
     top === "held"
       ? heldChip(soonestHeld(rows, now).member.signals, Number.POSITIVE_INFINITY, now)!.text
-      : top === "step"
-        ? latestStep(rows, now).name
+      : top === "table-warning"
+        ? t("floor.take_order")
         : top === "ready" && oldestStation(rows) !== undefined
           ? job!.text
           : kindWords(top, rows, now);
@@ -529,7 +493,7 @@ export function topTabKind(kinds: ReadonlySet<MapKind>): MapKind | null {
 }
 
 /**
- * Each table's minutes to fire, or "due", and its current step: it changes whenever a look can
+ * Each table's minutes to fire or its warning age, so a look can
  * change with time.
  */
 export function reminderClock(tables: readonly TableState[], now: number): string {
@@ -541,9 +505,9 @@ export function reminderClock(tables: readonly TableState[], now: number): strin
         parts.push(
           `${table.id}:${dueAt <= now ? fireWarningAge(dueAt, now) : minutesToFire(dueAt, now)}`,
         );
-      const step = currentStep(table.signals, now);
-      if (step !== null)
-        parts.push(`${table.id}:step:${step.stepId}:${stepWaitMinutes(step, now) ?? ""}`);
+      const warning = warningStart([table]);
+      if (Number.isFinite(warning))
+        parts.push(`${table.id}:warning:${elapsedMinutes(warning, now)}`);
       const start = jobMinuteStart(table, now);
       if (Number.isFinite(start)) parts.push(`${table.id}:${elapsedMinutes(start, now)}`);
       return parts;

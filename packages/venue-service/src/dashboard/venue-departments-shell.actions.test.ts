@@ -38,6 +38,7 @@ function view(): VenueServiceView {
 
     needsClearingDepartmentIds: [],
     lateSendManagerDepartmentIds: [],
+    warningMinutesByDepartment: {},
     estimatedMarginByDepartment: {},
     serviceSteps: [],
     courses: [],

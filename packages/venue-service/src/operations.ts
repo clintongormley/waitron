@@ -669,6 +669,8 @@ export interface DepartmentEditInput
   needsClearing?: boolean;
   lateSendNeedsManager?: boolean;
   estimatedMarginBp?: number | null;
+  noOrderWarnMinutes?: number | null;
+  quietWarnMinutes?: number | null;
   serviceSteps?: readonly ServiceStepInput[];
 }
 
@@ -690,6 +692,8 @@ export async function saveDepartmentEditSettings(
       : { estimatedMarginBp: input.estimatedMarginBp }),
   });
   const settings = {
+    noOrderWarnMinutes: input.noOrderWarnMinutes,
+    quietWarnMinutes: input.quietWarnMinutes,
     paidWhen: input.paidWhen,
     collectionNumber: input.collectionNumber,
     ...(input.dining === undefined ? {} : { dining: input.dining }),

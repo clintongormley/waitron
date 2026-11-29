@@ -2,7 +2,13 @@ import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
 import { sql } from "drizzle-orm";
 import { serviceStepOrder } from "./service-steps.js";
 import { getCountryPack } from "@waitron/country-packs";
-import { AppError, DINING_POLICIES, DININGS } from "@waitron/shared";
+import {
+  AppError,
+  DINING_POLICIES,
+  DININGS,
+  NO_ORDER_WARN_MINUTES,
+  QUIET_WARN_MINUTES,
+} from "@waitron/shared";
 import type { PackLookup } from "./holidays.js";
 import { isLocalDate } from "./hours-rules.js";
 import { CALENDAR_COLOURS, type CalendarColour, type LocalDate } from "./hours-types.js";
@@ -605,10 +611,12 @@ function validateCounterTables(tables: Tables): void {
     refuse("floor_plan_tables.counter_zone");
 }
 
-function validateDepartmentDining(tables: Tables): void {
+function validateDepartmentSettings(tables: Tables): void {
   const choices = [
     ["dining", DINING_POLICIES],
     ["dining_starts_as", DININGS],
+    ["no_order_warn_minutes", [null, ...NO_ORDER_WARN_MINUTES]],
+    ["quiet_warn_minutes", [null, ...QUIET_WARN_MINUTES]],
   ] as const;
   for (const row of tables.departments ?? []) {
     for (const [column, allowed] of choices) {
@@ -679,7 +687,7 @@ function validateVenueServiceConfiguration(
   },
 ): void {
   validateOrderStarts(tables);
-  validateDepartmentDining(tables);
+  validateDepartmentSettings(tables);
   validateServiceHierarchy(tables);
   validateCounterTables(tables);
   validateServiceSteps(tables);

@@ -500,6 +500,17 @@ const en = {
   "venue.orders_and_payment": "Orders and payment",
   "venue.courses_and_kitchen": "Courses and stations",
   "venue.table_states": "Table states",
+  "venue.floor_warnings": "Warnings on the floor plan",
+  "venue.floor_warnings_hint":
+    "A table is flagged only when nothing has happened. Courses held for later warn on their own; set that in",
+  "venue.courses_link": "Courses",
+  "venue.no_order_warn": "No order yet",
+  "venue.no_order_warn_hint":
+    "Flag a table when nothing has been sent this long after the party sits down.",
+  "venue.after_party_leaves": "After the party leaves",
+  "venue.warning_after": "After",
+  "venue.warning_off": "Off",
+  "venue.warning_minutes": "{n} minutes",
   "venue.needs_clearing": "Needs clearing",
   "venue.needs_clearing_hint":
     "A table stays “Needs clearing” after the party leaves, until marked cleared.",
@@ -1449,6 +1460,17 @@ const es: Record<keyof typeof en, string> = {
   "venue.orders_and_payment": "Pedidos y cobro",
   "venue.courses_and_kitchen": "Orden de platos y estaciones",
   "venue.table_states": "Estados de la mesa",
+  "venue.floor_warnings": "Avisos en el plano de sala",
+  "venue.floor_warnings_hint":
+    "Solo se avisa cuando no pasa nada en la mesa. Los platos retenidos tienen su propio aviso; configúralo en",
+  "venue.courses_link": "Orden de platos",
+  "venue.no_order_warn": "Sin pedido",
+  "venue.no_order_warn_hint":
+    "Avisa si no se ha enviado ningún pedido en este tiempo desde que se sentó el grupo.",
+  "venue.after_party_leaves": "Cuando el grupo se va",
+  "venue.warning_after": "Después de",
+  "venue.warning_off": "Desactivado",
+  "venue.warning_minutes": "{n} minutos",
   "venue.needs_clearing": "Por recoger",
   "venue.needs_clearing_hint":
     "Una mesa queda «Por recoger» cuando el grupo se va, hasta que se marca como recogida.",
