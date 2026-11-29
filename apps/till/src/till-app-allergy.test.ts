@@ -7,6 +7,7 @@ import type { PrintProblem } from "./api/kitchen-api.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
+import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
 import {
   server,
   api,
@@ -1060,6 +1061,7 @@ describe("A669 live table editor", () => {
   it("returns focus to the table name when its allergy editor closes", async () => {
     const { el } = await mountApp();
     const screen = await openTable(el);
+    await leaveMenuSheet(screen);
     const menu = screen.shadowRoot!.querySelector("[data-party-menu]")!;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     await userEvent.click(menu.querySelector<HTMLElement>('[data-action="allergy"]')!);
@@ -1071,7 +1073,7 @@ describe("A669 live table editor", () => {
   });
 
   it.each(["till", "tablet-landscape"] as const)(
-    "keeps the allergy summary editor over the order and returns focus to Change on a %s",
+    "keeps the allergy summary editor over the order and, closed at phone width, hands focus to the menu sheet over Change on a %s",
     async (formFactor) => {
       await page.viewport(1280, 900);
       try {
@@ -1112,7 +1114,7 @@ describe("A669 live table editor", () => {
         await closed;
         await el.updateComplete;
         expect(dialog(el)).toBeNull();
-        expect(root.activeElement).toBe(change);
+        expect(root.activeElement).toBe(root.querySelector("[data-menu-sheet]"));
       } finally {
         await page.viewport(1280, 900);
       }

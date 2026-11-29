@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TillProduct } from "../api/menu-api.js";
-import {
-  memoNewOrderByProduct,
-  newOrderByProduct,
-  newOrderDishes,
-  newOrderItems,
-} from "./new-order-count.js";
+import { memoNewOrderByProduct, newOrderByProduct, newOrderItems } from "./new-order-count.js";
 import type { OrderLine } from "./working-order.js";
 
 const dish = (id: string, name: string, extra: Partial<TillProduct> = {}): TillProduct => ({
@@ -20,19 +15,14 @@ const dish = (id: string, name: string, extra: Partial<TillProduct> = {}): TillP
 
 const croquettes = dish("croquettes", "Croquettes");
 const pork = dish("pork", "Pork shoulder");
-const name = (line: OrderLine): string => line.product.name;
 
 describe("counting the New order", () => {
-  it("dishes by name, summed, first appearance first", () => {
+  it("items across every line, whatever the variant", () => {
     const lines: OrderLine[] = [
       { product: { ...croquettes, variantId: "aioli", variantName: "aioli" }, quantity: "1" },
       { product: pork, quantity: "1" },
       { product: { ...croquettes, variantId: "plain", variantName: "no sauce" }, quantity: "1" },
     ];
-    expect(newOrderDishes(lines, name)).toEqual([
-      { name: "Croquettes", items: 2 },
-      { name: "Pork shoulder", items: 1 },
-    ]);
     expect(newOrderItems(lines)).toBe(3);
   });
 
@@ -47,7 +37,6 @@ describe("counting the New order", () => {
 
   it("an empty New order", () => {
     expect(newOrderItems([])).toBe(0);
-    expect(newOrderDishes([], name)).toEqual([]);
     expect(newOrderByProduct([])).toEqual(new Map());
   });
 

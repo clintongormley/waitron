@@ -25,7 +25,11 @@ import { ServerRouter } from "./api/server-router.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { setLocale, t } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
-import { resized, shownView } from "./screens/till-table-order-screen.test-helpers.js";
+import {
+  leaveMenuSheet,
+  resized,
+  shownView,
+} from "./screens/till-table-order-screen.test-helpers.js";
 
 const unit = {
   id: "unit-each",
@@ -2187,6 +2191,7 @@ describe("A768 the order screen shows at once", () => {
     });
     await openTable(el, "t9");
     await tap(el, "Beer");
+    await leaveMenuSheet(tableOrder(el)!);
     const control = tableOrder(el)!.shadowRoot!.querySelector<
       HTMLElementTagNameMap["wt-segmented-control"]
     >("wt-segmented-control[name='dining']")!;

@@ -3,12 +3,14 @@ import { page, userEvent } from "vitest/browser";
 import type { WtDialog } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { showView, shownView } from "./till-table-order-screen.test-helpers.js";
 import {
   allergyView,
   dialog,
   mountApp,
   openTable,
   resetAllergyFixture,
+  tableOrder,
   till,
 } from "../../test/allergy-app-fixture.js";
 
@@ -82,6 +84,10 @@ for (const width of [390, 1280])
         screen.requestUpdate();
         await screen.updateComplete;
         await vi.waitFor(() => expect(screen.allergyView).toEqual(view));
+        if (width === 390) {
+          await expect.poll(() => shownView(tableOrder(el)!)).toBe("menu");
+          await showView(tableOrder(el)!, "order");
+        }
         await userEvent.click(page.getByRole("button", { name: t("allergy.change"), exact: true }));
         await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
         const form = dialog(el)!;

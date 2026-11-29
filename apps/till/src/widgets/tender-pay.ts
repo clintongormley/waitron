@@ -400,6 +400,18 @@ export class TillTenderPay extends LitElement {
     this.requestUpdate();
   }
 
+  /** The table's menu sheet gives its footer's room to the weighing keypad while it is up. */
+  override updated(changed: PropertyValues<this>): void {
+    if ((changed as PropertyValues).has("view"))
+      this.dispatchEvent(
+        new CustomEvent("weighing-change", {
+          detail: { weighing: this.view === "weighing" },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+  }
+
   override disconnectedCallback(): void {
     this.#entryScope?.dispose();
     this.#extrasScope?.dispose();

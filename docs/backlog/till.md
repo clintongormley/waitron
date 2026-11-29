@@ -1897,11 +1897,6 @@ Board 1 is the target; board 2 the windows.
   rules send it" dropdown on each line. **2026-10-24, A789 slice 2:** the period's "Keep open" is
   gone; the zone's "Keep {zone} open later" stays on its own button. **2026-11-28, A1626 PR 2:**
   Calendar is where you change hours for the day.
-- **The "last added" bar on the counter too.** The table-order screen shows the line the last tap
-  added or grew, with −1 and +1 (`#lastAdded`, `till-table-order-screen.ts`); the counter shares
-  the store (`WorkingOrderStore.lastAdded`) but draws no bar. On both: the bar takes its own space
-  rather than sticking over the last row of product buttons, and a long press on it opens the line
-  window.
 - **Held and Waiting: tapping an order shows its items** (name, quantity, extras, note), and
   tapping again closes it, so staff can check it before Retrieve. Its buttons act at once and do
   not open the row.

@@ -17,6 +17,7 @@ import { setLocale } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
+import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import type { TillShell } from "./widgets/till-shell.js";
@@ -423,6 +424,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await tap(el, "Beer");
     await waitForSave();
     beforeSend();
+    await showView(tableOrder(el)!, "order", { ifShown: true, scripted: true });
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>(sendAll)!.click();
     const toast = () =>
       el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
@@ -435,9 +437,9 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
   const activeScreen = (el: TillApp) =>
     (shell(el) as HTMLElement & { activeScreen?: string }).activeScreen;
 
-  it("stays on T9 after sending everything from the Menu bar, on Order, its button highlighted without ✎", async () => {
+  it("stays on T9 after sending everything from Order, its button highlighted without ✎", async () => {
     try {
-      const el = await sendAllFromT9(phone, 390, 844, "[data-menu-send-all]");
+      const el = await sendAllFromT9(phone, 390, 844, '[data-draft-action="send-all"]');
       expect(api.submitDraft).toHaveBeenCalledTimes(1);
       expect(activeScreen(el)).toBe("order");
       expect(tableOrder(el)?.checkVisibility()).toBe(true);
@@ -455,7 +457,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
 
   it("after sending everything, a phone's Still to pay at this table shows the floor's new figure", async () => {
     try {
-      const el = await sendAllFromT9(phone, 390, 844, "[data-menu-send-all]", () => {
+      const el = await sendAllFromT9(phone, 390, 844, '[data-draft-action="send-all"]', () => {
         const sent = { ...table9.party!, revision: 12, outstanding: "84.20" };
         api.getTablesState!.mockResolvedValue([table4, table("t9", "T9", sent)]);
       });
@@ -469,7 +471,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
 
   it("after sending everything, a phone whose floor read then fails stays on Order and says the amounts could not be read", async () => {
     try {
-      const el = await sendAllFromT9(phone, 390, 844, "[data-menu-send-all]", () => {
+      const el = await sendAllFromT9(phone, 390, 844, '[data-draft-action="send-all"]', () => {
         api.getTablesState!.mockRejectedValue(new Error("offline after send"));
       });
       await flush(el, 10);
@@ -489,7 +491,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
       const held = new Promise<TableState[]>((_resolve, reject) => {
         failRead = reject;
       });
-      const el = await sendAllFromT9(phone, 390, 844, "[data-menu-send-all]", () => {
+      const el = await sendAllFromT9(phone, 390, 844, '[data-draft-action="send-all"]', () => {
         api.getTablesState!.mockReturnValue(held);
       });
       await toFloor(el);

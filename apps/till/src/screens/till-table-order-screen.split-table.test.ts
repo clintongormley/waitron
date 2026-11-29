@@ -19,6 +19,7 @@ import type { BillBalance, BillRefundView } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { billLabel } from "../state/bill-state.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
 
 function dish(id: string, lineNo: number, price: string, over: Partial<TabLine> = {}): TabLine {
   return {
@@ -149,6 +150,7 @@ async function mountScreen(over: Partial<TillTableOrderScreen> = {}) {
     ...board08,
     ...over,
   });
+  await leaveMenuSheet(el);
   return el;
 }
 
@@ -265,7 +267,7 @@ describe("Split a table's panel at phone width", () => {
     const keeps = q(el, "[data-split-keeps]")!;
     const note = q(el, "[data-split-new-bill-note]")!;
     const guests = q(el, ".split-counts")!;
-    const row = q(el, "wt-foot-button-bar")!;
+    const row = q(el, "[data-split-pick] wt-foot-button-bar")!;
     const stepButton = (step: string) =>
       stepper(el, "leaving").shadowRoot!.querySelector(`[data-step="${step}"]`)!;
 
@@ -1094,6 +1096,7 @@ describe("Split a table's panel", () => {
       const plain = await mountScreen({ bills, splitRead });
       await toPanel(plain);
       expect(rowCount(plain)).toBe(1);
+      plain.remove();
 
       const allergyView: PartyAllergyRead = {
         partyId: garcia.id,

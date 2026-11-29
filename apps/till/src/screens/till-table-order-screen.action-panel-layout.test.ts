@@ -87,7 +87,7 @@ async function openAction(action: string) {
   await userEvent.click(trigger);
   await userEvent.click(root.querySelector(`[data-table-menu] [data-action="${action}"]`)!);
   await resized(el);
-  return { root, trigger };
+  return { root };
 }
 
 it("at 1024 px Move dishes covers the order without squeezing the menu", async () => {
@@ -120,7 +120,7 @@ it.each(["merge", "move-bill"])(
   "%s keeps Back above a scrollable list and fits the order at both widths",
   async (action) => {
     await pageAt(1024, 600);
-    const { root, trigger } = await openAction(action);
+    const { root } = await openAction(action);
 
     const panel = root.querySelector<HTMLElement>("[data-action-panel]")!;
     const bounds = () => {
@@ -150,6 +150,6 @@ it.each(["merge", "move-bill"])(
     await expect.poll(bounds).toEqual([0, 0, 390, 844]);
     await userEvent.click(back);
     await expect.poll(() => root.querySelector("[data-action-panel]")).toBeNull();
-    expect(trigger.getRootNode()).toHaveProperty("activeElement", trigger);
+    expect(root.activeElement).toBe(root.querySelector("[data-menu-sheet]"));
   },
 );

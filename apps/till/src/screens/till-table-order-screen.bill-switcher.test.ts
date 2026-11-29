@@ -11,6 +11,7 @@ import {
   partyBill,
   switcherParty,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
 
 const one = [partyBill("wo-1", 1, "38.50")];
 const three = [
@@ -31,6 +32,7 @@ async function mountScreen(
     party,
     bills,
   });
+  await leaveMenuSheet(el);
   return el;
 }
 
@@ -458,6 +460,7 @@ describe.each(["light", "dark"] as const)(
         { products: [], lines: [], orderId: "wo-2", party: switcherParty, bills: three },
         theme,
       );
+      await leaveMenuSheet(el);
       const host = switcher(el) as HTMLElement & { show(): void; updateComplete: Promise<boolean> };
       host.show();
       await host.updateComplete;
@@ -478,7 +481,7 @@ describe.each(["light", "dark"] as const)(
   },
 );
 
-it("switches the mounted bill by keyboard, updates its label and returns focus to the trigger", async () => {
+it("switches the mounted bill by keyboard, updates its label and moves focus to the menu sheet that covers the trigger", async () => {
   const el = await mountScreen(three, "wo-1");
   const host = switcher(el)!;
   const trigger = host.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
@@ -498,7 +501,9 @@ it("switches the mounted bill by keyboard, updates its label and returns focus t
     "true",
   );
   expect(popup.matches(":popover-open")).toBe(false);
-  expect(host.shadowRoot!.activeElement).toBe(trigger);
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("[data-menu-sheet]"));
+  await leaveMenuSheet(el);
+  trigger.focus();
   await userEvent.keyboard("{Enter}{End}{ArrowDown}");
   expect(el.shadowRoot!.activeElement).toBe(host.querySelector('[data-switch-bill="wo-1"]'));
   await userEvent.keyboard("{Escape}");

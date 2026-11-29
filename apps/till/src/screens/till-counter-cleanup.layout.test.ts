@@ -216,6 +216,7 @@ it.each([390, 1280])(
       store: draftOf,
       beer,
       browser,
+      menuSheetBody,
     } = await import("./till-table-order-screen.test-helpers.js");
     const products = Array.from({ length: 50 }, (_, n) => ({
       ...beer,
@@ -233,6 +234,14 @@ it.each([390, 1280])(
     await strip.updateComplete;
     const tiles = [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")];
     expect(tiles).toHaveLength(50);
+    const body = menuSheetBody(el);
+    expect(body === null).toBe(width !== 390);
+    if (body !== null) {
+      expect(body.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        strip.getBoundingClientRect().top,
+      );
+      body.scrollTop = body.scrollHeight;
+    }
     const finalRow = tiles.at(-1)!.getBoundingClientRect();
     expect(
       finalRow.bottom,

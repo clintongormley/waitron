@@ -5,6 +5,9 @@ import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
   beer,
   browser,
+  lastAddedCount,
+  lastAddedStep,
+  lastAddedStepper,
   mount,
   resized,
   store,
@@ -67,7 +70,7 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
         expect(bar(el)?.checkVisibility()).toBe(true);
         expect(bar(el)?.textContent).toContain(locale === "es" ? "0,375 kg" : "0.375 kg");
         expect(bar(el)?.textContent).toContain("Jamón 1.5, 2 small");
-        expect(bar(el)?.querySelector("[data-last-added-step]")).toBeNull();
+        expect(lastAddedStepper(bar(el)!)).toBeNull();
         expect(draft.lines[0]!.quantity).toBe("0.375");
         expect(draft.lines).toEqual([replacement]);
         expect(draft.dirty).toBe(false);
@@ -87,15 +90,18 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
     draft.loadFrom(draft.id, replacement);
     await el.updateComplete;
 
-    expect(bar(el)?.textContent).toContain("Beer ×3");
+    expect(bar(el)?.textContent).toContain("Beer");
+
+    expect(await lastAddedCount(bar(el)!)).toBe("3");
     expect(draft.lastAdded).toBe(replacement[1]);
-    await userEvent.click(bar(el)!.querySelector<HTMLElement>('[data-last-added-step="1"]')!);
+    await userEvent.click(await lastAddedStep(bar(el)!, 1));
     await el.updateComplete;
     expect(draft.lines.map((line) => [line.draftLineId, line.quantity])).toEqual([
       ["earlier-beer", "1"],
       ["latest-beer", "4"],
     ]);
-    expect(bar(el)?.textContent).toContain("Beer ×4");
+    expect(bar(el)?.textContent).toContain("Beer");
+    expect(await lastAddedCount(bar(el)!)).toBe("4");
   });
 
   it("does not substitute a similar dish when the saved last-added line disappears", async () => {
@@ -124,7 +130,8 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
     await el.updateComplete;
 
     expect(draft.lastAdded).toBe(replacement);
-    expect(bar(el)?.textContent).toContain("Beer ×3");
+    expect(bar(el)?.textContent).toContain("Beer");
+    expect(await lastAddedCount(bar(el)!)).toBe("3");
     expect(draft.lines[0]!.noMerge).toBe(true);
   });
 
@@ -156,7 +163,10 @@ describe("till-table-order-screen: the bottom bar's width", () => {
     it(`the last-added line reaches the bottom bar's end at ${width}px`, async () => {
       const { el } = await mounted(width);
       await tap(el, beer.name);
-      const strip = el.shadowRoot!.querySelector<HTMLElement>(".bottom-bar")!;
+      // Below 720 px Last added sits in the menu sheet's footer; side by side, in the bottom bar.
+      const strip = el.shadowRoot!.querySelector<HTMLElement>(
+        width < 720 ? ".menu-sheet-footer" : ".bottom-bar",
+      )!;
       const line = strip.querySelector<HTMLElement>("till-last-added")!;
       expect(bar(el)?.checkVisibility()).toBe(true);
       expect(line.getBoundingClientRect().right).toBe(strip.getBoundingClientRect().right);

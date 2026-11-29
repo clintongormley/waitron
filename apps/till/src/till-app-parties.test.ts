@@ -1,7 +1,11 @@
 import { openOrderAddress } from "../test/order-address.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
-import { openDraftLine, showView } from "./screens/till-table-order-screen.test-helpers.js";
+import {
+  openDraftLine,
+  showView,
+  shownView,
+} from "./screens/till-table-order-screen.test-helpers.js";
 import {
   billChoiceText,
   openPartyMenu,
@@ -2631,11 +2635,7 @@ describe("A803 name bill", () => {
       emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
       await flush(el, 6);
 
-      expect(
-        tableOrder(el)!
-          .shadowRoot!.querySelector("[data-view=order]")!
-          .getAttribute("aria-pressed"),
-      ).toBe("false");
+      expect(shownView(tableOrder(el)!)).toBe("menu");
     } finally {
       await page.viewport(oldWidth, oldHeight);
     }

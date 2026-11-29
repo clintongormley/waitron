@@ -1,0 +1,175 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import { countText, t } from "../i18n/t.js";
+
+registerIcons(DROPDOWN_ICONS);
+
+/** Placed against the nearest positioned box above the screen: the shell's drill box, or its
+ * region when the screen is embedded. Nothing between the screen and that box may be positioned. */
+export const tableMenuSheetStyles = css`
+  .menu-sheet {
+    position: absolute;
+    inset: var(--wt-space-3) 0 var(--wt-keyboard-inset) 0;
+    block-size: auto;
+    z-index: 2;
+  }
+
+  .menu-sheet[hidden] {
+    display: none;
+  }
+
+  .browsing:not(.menu-sheet) {
+    block-size: auto;
+    background: none;
+  }
+
+  .browsing:not(.menu-sheet)::part(body) {
+    overflow: visible;
+  }
+
+  .bottom-bar[hidden] {
+    display: none;
+  }
+
+  .menu-sheet-header {
+    padding-inline: var(--wt-space-3);
+  }
+
+  .menu-sheet-notices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-2);
+    margin-block-end: var(--wt-space-2);
+  }
+
+  .menu-foot {
+    display: block;
+  }
+
+  .menu-foot-new {
+    margin-inline-start: auto;
+    color: var(--wt-color-text-muted);
+    font-weight: var(--wt-font-weight-normal);
+    white-space: nowrap;
+  }
+`;
+
+export function menuSheetNotices(notices: unknown): TemplateResult | typeof nothing {
+  return notices === nothing ? nothing : html`<div class="menu-sheet-notices">${notices}</div>`;
+}
+
+/** The sheet's way back to Order: "Order", then how many new dishes and what they come to. */
+export function menuSheetFoot(items: number, amount: string, open: () => void): TemplateResult {
+  const fresh =
+    items === 0
+      ? nothing
+      : html`<span class="menu-foot-new" data-menu-foot-new
+          >${countText(items, "table.menu_foot_new", "table.menu_foot_new_one").replace(
+            "{amount}",
+            () => amount,
+          )}</span
+        >`;
+  return html`<wt-foot-button-bar>
+    <wt-button class="menu-foot" data-menu-foot icon="chevron-down" align="start" @click=${open}
+      >${t("table.view_order")} ${fresh}</wt-button
+    >
+  </wt-foot-button-bar>`;
+}
+
+/** The narrow screen's menu, risen over the order; side by side, the same element laid out as a
+ * plain column, so the browser inside keeps its state when the width crosses. The browser stays a
+ * child of the screen's shadow root so the screen's queries and styles reach it. */
+export function tableMenuSheet(parts: {
+  wide: boolean;
+  hidden: boolean;
+  header: unknown;
+  body: unknown;
+  footer: unknown;
+  /** Narrow, the weighing keypad takes the footer's place as an on-screen keyboard would; side by
+   * side, no Last added means no bar. */
+  footerHidden: boolean;
+}): TemplateResult {
+  const { wide } = parts;
+  return html`<wt-full-screen-panel
+    ?rising=${!wide}
+    class=${wide ? "browsing" : "menu-sheet browsing"}
+    ?data-menu-sheet=${!wide}
+    data-browsing
+    role=${wide ? nothing : "region"}
+    aria-label=${wide ? nothing : t("table.view_menu")}
+    body-label=${t("table.view_menu")}
+    tabindex=${wide ? nothing : "-1"}
+    ?hidden=${parts.hidden}
+  >
+    <div slot=${wide ? nothing : "header"} class=${wide ? "" : "menu-sheet-header"}>
+      ${parts.header}
+    </div>
+    ${parts.body}
+    <div
+      slot="footer"
+      class=${wide ? "bottom-bar" : "menu-sheet-footer"}
+      ?hidden=${parts.footerHidden}
+    >
+      ${parts.footer}
+    </div>
+  </wt-full-screen-panel>`;
+}
+
+/** While the sheet covers the screen, focus goes to the sheet, as Menu sends it there, rather than
+ * to nothing or to what the sheet covers (made inert, or hidden with Order): when `meant` is
+ * covered, or, given no `meant`, when nothing on the page has focus or what has it is covered. */
+export function focusSheetOverCovered(root: ShadowRoot, meant?: Element | null): void {
+  const sheet = root.querySelector<HTMLElement>("[data-menu-sheet]:not([hidden])");
+  if (sheet === null) return;
+  const covered = (element: Element) =>
+    !sheet.contains(element) && (element.closest("[inert]") !== null || !element.checkVisibility());
+  const active = root.activeElement;
+  const takes = meant
+    ? covered(meant)
+    : active === null
+      ? document.activeElement === document.body
+      : covered(active);
+  if (takes) sheet.focus({ preventScroll: true });
+}
+
+/** A closing window hands focus back to the control it was opened from, or, when the sheet now
+ * covers that control, to the nearest tab stop, which is Search. This sends it to the sheet
+ * instead: as soon as it comes back from a closed window, which a wt-dialog does before its
+ * wt-close, and again at wt-close. Returns the stop. */
+export function returnCoveredFocusToSheet(root: ShadowRoot): () => void {
+  let from: Element | null = null;
+  let into: Element | null = null;
+  const left = (event: Event) => {
+    const { target, relatedTarget } = event as FocusEvent;
+    if (!(target instanceof Element) || !(relatedTarget instanceof Element)) return;
+    if (target.closest(WINDOWS) !== null) return;
+    const opened = root.contains(relatedTarget) ? relatedTarget.closest(WINDOWS) : relatedTarget;
+    if (opened === null) return;
+    from = target;
+    into = opened;
+  };
+  const handedBack = (event: Event) => {
+    const opened = into;
+    if (opened === null || !opened.matches(WINDOWS) || opened.hasAttribute("open")) return;
+    if (!event.composedPath().includes(opened)) focusSheetOverCovered(root, from);
+  };
+  const closed = (event: Event) => {
+    const path = event.composedPath();
+    if (into === null || !(path[0] as Element).matches(WINDOWS) || !path.includes(into)) return;
+    if (root.activeElement !== null || document.activeElement === document.body)
+      focusSheetOverCovered(root, from);
+    from = into = null;
+  };
+  root.addEventListener("focusout", left);
+  root.addEventListener("focusin", handedBack);
+  window.addEventListener("wt-close", closed, true);
+  return () => {
+    root.removeEventListener("focusout", left);
+    root.removeEventListener("focusin", handedBack);
+    window.removeEventListener("wt-close", closed, true);
+  };
+}
+
+const WINDOWS = "wt-dialog, wt-modal";

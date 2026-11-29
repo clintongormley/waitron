@@ -1340,22 +1340,28 @@ the flow. Guards: the "fixed foot on a handheld" cases in
 stand-in for the shell's scroll area, not the real `till-shell`, and none checks the action panel's
 margin.
 
-**Table screen below the width: Menu / Order, the Menu bar and tile numbers (A797 slice 10).**
-Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen shows a
-Menu / Order switch (`[data-view-switch]`, a group named "Menu or order" of two `aria-pressed`
-buttons) in place of side by side,
-and its `view` state says which is shown; browsing is hidden, never removed, on Order. Order's
-button carries the New order's item count after a " · " hidden from screen readers. A table opens
+**Table screen below the width: the menu sheet, its Order foot and tile numbers (A797 slice 10).**
+Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
+side by side, and its `view` state says whether Menu or Order is shown. On Menu, browsing rises as a
+sheet over the order (`[data-menu-sheet]`, a rising `wt-full-screen-panel` from
+`apps/till/src/screens/table-menu-sheet.ts`), below the till's top bar; on Order the sheet is
+hidden, never removed. Side by side the same element is laid out as a plain column, so the menu
+inside keeps its state when the width crosses. While the sheet is up it draws the printing problem
+and the bill notice (`[data-print-problem]`, `[data-bill-gone]`) in its header, above the
+service-period line, in place of the covered screen head. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
+named "Menu or order" of two `aria-pressed` buttons); Order's button carries the New order's item
+count after a " · " hidden from screen readers. The sheet's foot holds Last added above an Order
+button (`[data-menu-foot]`) that reads "Order" alone while the New order is empty and otherwise adds
+`table.menu_foot_new`, such as **Order 5 new · €36.50**: the item count, and the draft rows' own
+sum (`panelTotal` over the New order, a set-menu dish at its placed price). The foot only shows
+Order; nothing is sent from the sheet, so Send all is the draft bar's alone. While the weighing
+keypad is up, the sheet hides its foot. A table opens
 on Order when the bill on screen has sent lines and on Menu otherwise; a bill switch shows Menu;
-narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Showing Order, by the switch or by the Menu bar's words or Send all, shows its
+narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Showing Order, by the sheet's Order foot, shows its
 top with the switch in view: the basket scrolls to a dish only when it is added while Order shows
 (`revealAdded`), and one added on Menu counts as seen. When showing Order hides the control that
-showed it, such as the Menu bar's words, focus moves to the switch's Order button. While the New order has a line, Menu ends in a bar (`[data-new-order-bar]`,
-sticky at the window's foot). Its words show Order. A single measured line shows the dish and amount,
-such as **Orange juice 250 ml**. The other summaries start with the New order item count, then list
-counted dishes as **2 × Croquettes** and measured lines as their dish and amount. Send all sends what
-the draft bar's Send all sends and shows Order as the send starts. Both Send all buttons are quiet
-and disabled together. The Menu button keeps its width, so the words beside it are cut first. The menu's tiles take `inOrder`, a map
+showed it, such as the sheet's Order foot, focus moves to the switch's Order button; showing Menu
+focuses the sheet. The menu's tiles take `inOrder`, a map
 from product id to items, every variant and choice of a product counted together, and draw the
 number with the words for screen readers. The screen passes the map at every width, side by side
 too, and the Counter screen passes its basket's counts the same way; there the words say items,
@@ -1371,10 +1377,9 @@ text keeps more room. Where that leaves the first line empty or puts a line unde
 wrap differently once the first one is added, and the tile keeps its height: 76 px below a 720 px
 viewport and 84 px from it, at the default text size.
 Every count comes from `apps/till/src/state/new-order-count.ts`: `newOrderItems` (the switch and
-the bar), `newOrderDishes` (the bar's list, grouped by name for counted dishes, with one entry per
-measured line, in first-appearance order) and `newOrderByProduct` (the tiles). A counted line
+the sheet's Order foot) and `newOrderByProduct` (the tiles). A counted line
 contributes its quantity, and a measured line contributes one item. Guards: `till-table-order-screen.view-switch.test.ts`,
-`till-table-order-screen.new-order-bar.test.ts`, the "a tile's number in the New order" cases in
+`till-table-order-screen.menu-sheet.test.ts`, the "a tile's number in the New order" cases in
 `widgets/menu-browser.test.ts`, `apps/till/src/widgets/menu-tiles.test.ts` and
 `state/new-order-count.test.ts`; weaker than the paragraph:
 the screen cases mount the screen without `till-app`; `till-app-open-table.test.ts`'s handheld
@@ -7354,10 +7359,12 @@ retrieves the order on one tap and has a separate actions menu. Sent orders expa
 dishes and actions. Staff choose another counter to see its orders, and open seated bills on Floor.
 Back to Counter returns from the basket to the chosen counter through the draft prompt when needed.
 
-Counter and table Order share a last-added strip in the layout flow after the menu. It must leave
-the final product row uncovered. Adding a dish while the order is in view, including merging into an
+Counter and table Order share a last-added strip after the menu: in the layout flow on the Counter
+and the side-by-side table screen, and in the menu sheet's foot, above Order, on the narrow table
+screen. It must leave the final product row uncovered. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
-quantity steps apply only to whole-unit dishes. Its name opens the matching line window, and a
+quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
+the line. Its name opens the matching line window, and a
 held press does the same. On a narrow table screen, opening it shows Order.
 
 An unsent Counter row shows the name and nutrition marks, quantity steps, amount, information and

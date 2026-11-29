@@ -7,6 +7,11 @@ import { TillLastAdded } from "./last-added.js";
 import { allergenLabel } from "../i18n/allergen-names.js";
 import { currentLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, touchContextMenu } from "./test-helpers.js";
+import {
+  lastAddedCount,
+  lastAddedStep,
+  lastAddedStepper,
+} from "../screens/till-table-order-screen.test-helpers.js";
 
 const dish: TillProduct = {
   id: "soup",
@@ -29,8 +34,10 @@ async function mount(quantity = "2", product = dish) {
   const { el } = await mountWidget<TillLastAdded>("till-last-added", { store });
   return { el, store };
 }
-const step = (el: TillLastAdded, by: number) =>
-  el.shadowRoot!.querySelector<HTMLElement>(`[data-last-added-step="${by}"]`)!;
+const step = async (el: TillLastAdded, by: -1 | 1) => {
+  await el.updateComplete;
+  return lastAddedStep(el.shadowRoot!, by);
+};
 const detail = (el: TillLastAdded) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-last-added-detail]")!;
 
@@ -45,14 +52,15 @@ it("A738 last-added steps exactly its saved line and removes it at one", async (
   store.addProduct(dish, "1");
   const latest = store.lines[1]!;
   await el.updateComplete;
-  await userEvent.click(step(el, 1));
+  await userEvent.click(await step(el, 1));
   await el.updateComplete;
   expect(first.quantity).toBe("2");
   expect(latest.quantity).toBe("2");
-  await userEvent.click(step(el, -1));
+  await userEvent.click(await step(el, -1));
   await el.updateComplete;
   expect(latest.quantity).toBe("1");
-  await userEvent.click(step(el, -1));
+  expect((await step(el, -1)).getAttribute("aria-label")).toBe("Remove Staff soup");
+  await userEvent.click(await step(el, -1));
   await el.updateComplete;
   expect(store.lines).toEqual([first]);
   expect(el.shadowRoot!.querySelector("[data-last-added]")).toBeNull();
@@ -77,7 +85,7 @@ it.each(["weight", "fractional"])(
           };
     const { el, store } = await mount("0.375", product);
     expect(el.shadowRoot!.textContent).toContain(kind === "weight" ? "0.375 kg" : "0.375 ml");
-    expect(el.shadowRoot!.querySelector("[data-last-added-step]")).toBeNull();
+    expect(lastAddedStepper(el.shadowRoot!)).toBeNull();
     expect(store.lines[0]!.quantity).toBe("0.375");
   },
 );
@@ -104,13 +112,13 @@ it("A738 holding a step changes once without opening details", async () => {
   const { el, store } = await mount();
   const seen: unknown[] = [];
   el.addEventListener("open-line-details", (e) => seen.push(e));
-  await userEvent.click(step(el, 1), { delay: 650 });
+  await userEvent.click(await step(el, 1), { delay: 650 });
   expect(store.lines[0]!.quantity).toBe("3");
   expect(seen).toEqual([]);
 });
 it("A738 retained controls cannot step or inspect a replacement line", async () => {
   const { el, store } = await mount();
-  const priorStep = step(el, 1),
+  const priorStep = await step(el, 1),
     priorDetail = detail(el);
   const seen: unknown[] = [];
   el.addEventListener("open-line-details", (e) => seen.push(e));
@@ -124,7 +132,7 @@ it.each(["disabled", "sending", "locked", "readOnly"])(
   "A738 %s refuses quantity changes",
   async (mode) => {
     const { el, store } = await mount();
-    const prior = step(el, 1);
+    const prior = await step(el, 1);
     if (mode === "disabled") el.disabled = true;
     else if (mode === "sending") store.sending = true;
     else if (mode === "locked") store.lockEdits();
@@ -132,7 +140,7 @@ it.each(["disabled", "sending", "locked", "readOnly"])(
     prior.click();
     await el.updateComplete;
     expect(store.lines[0]!.quantity).toBe("2");
-    expect((step(el, 1) as HTMLElement & { disabled: boolean }).disabled).toBe(true);
+    expect((await step(el, 1)).disabled).toBe(true);
   },
 );
 it("A738 last-added follows a new store and ignores later old-store changes", async () => {
@@ -144,11 +152,10 @@ it("A738 last-added follows a new store and ignores later old-store changes", as
   replacement.addMerging({ ...dish, name: "New staff dish" }, "2");
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).toContain("New staff dish");
-  expect(el.shadowRoot!.textContent).toContain("×5");
+  expect(await lastAddedCount(el.shadowRoot!)).toBe("5");
   store.addProduct(dish, "9");
   await el.updateComplete;
-  expect(el.shadowRoot!.textContent).toContain("×5");
-  expect(el.shadowRoot!.textContent).not.toContain("×9");
+  expect(await lastAddedCount(el.shadowRoot!)).toBe("5");
 });
 
 it("names the last-added dish's allergens in its detail button's accessible name", async () => {
@@ -156,7 +163,8 @@ it("names the last-added dish's allergens in its detail button's accessible name
   const { el } = await mount("1", { ...dish, allergens: { gluten: { kinds: ["wheat"] } } });
   await expect
     .element(page.elementLocator(detail(el)))
-    .toHaveAccessibleName(new RegExp(`Staff soup\\s*${gluten.replace(/[()]/g, "\\$&")}\\s*×1`));
+    .toHaveAccessibleName(new RegExp(`^Staff soup\\s*${gluten.replace(/[()]/g, "\\$&")}$`));
+  expect(await lastAddedCount(el.shadowRoot!)).toBe("1");
 });
 
 it("keeps a set-menu dish at a single quantity in Last added", async () => {
@@ -166,5 +174,33 @@ it("keeps a set-menu dish at a single quantity in Last added", async () => {
   expect(el.shadowRoot!.querySelector("[data-last-added-detail]")?.textContent).toContain(
     "Set-menu soup",
   );
-  expect(el.shadowRoot!.querySelector("[data-last-added-step]")).toBeNull();
+  expect(lastAddedStepper(el.shadowRoot!)).toBeNull();
+});
+
+it("disables + where the menu refuses another of the dish, leaving − and the bin", async () => {
+  const { el, store } = await mount();
+  store.canSelectProduct = () => false;
+  el.requestUpdate();
+  expect((await step(el, 1)).disabled).toBe(true);
+  await userEvent.click(await step(el, -1));
+  expect(store.lines.map((line) => line.quantity)).toEqual(["1"]);
+});
+
+it("draws d 2's strip: a lifted surface, Last added in small capitals over the dish", async () => {
+  const { el } = await mount();
+  const strip = el.shadowRoot!.querySelector<HTMLElement>("[data-last-added]")!;
+  const probe = document.createElement("div");
+  probe.style.background = "var(--wt-color-surface-lifted)";
+  el.after(probe);
+  expect(getComputedStyle(strip).backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
+  probe.remove();
+  const kicker = el.shadowRoot!.querySelector<HTMLElement>("[data-last-added-kicker]")!;
+  expect(kicker.textContent!.trim()).toBe("Last added");
+  expect(getComputedStyle(kicker).textTransform).toBe("uppercase");
+  expect(kicker.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    detail(el).getBoundingClientRect().top + 1,
+  );
+  const stepper = lastAddedStepper(el.shadowRoot!)!.getBoundingClientRect();
+  expect(stepper.left).toBeGreaterThan(detail(el).getBoundingClientRect().right - 1);
+  await expect.element(page.elementLocator(strip)).toHaveAccessibleName("Last added");
 });

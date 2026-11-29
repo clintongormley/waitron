@@ -1,5 +1,5 @@
 import { itemCount } from "./draft-groups.js";
-import { quantityLabel, takesExtras } from "./order-line.js";
+import { takesExtras } from "./order-line.js";
 import type { OrderLine } from "./working-order.js";
 
 /** Whole units count by quantity; anything weighed or fractional counts as one (D4). A dish no
@@ -14,23 +14,6 @@ export function lineItems(line: OrderLine): number {
 
 export function newOrderItems(lines: readonly OrderLine[]): number {
   return lines.reduce((sum, line) => sum + lineItems(line), 0);
-}
-
-/** Sum counted dishes by name in first-appearance order. Each measured line keeps its amount. */
-export function newOrderDishes(
-  lines: readonly OrderLine[],
-  name: (line: OrderLine) => string,
-): Array<{ name: string; items: number; amount?: string }> {
-  const byDish = new Map<string | OrderLine, number>();
-  for (const line of lines) {
-    const key = countsWholeUnits(line) ? name(line) : line;
-    byDish.set(key, (byDish.get(key) ?? 0) + lineItems(line));
-  }
-  return [...byDish].map(([dish, items]) =>
-    typeof dish === "string"
-      ? { name: dish, items }
-      : { name: name(dish), items, amount: quantityLabel(dish) },
-  );
 }
 
 /** Product id → items, every line of the product whatever its variant or choices (D7). */
