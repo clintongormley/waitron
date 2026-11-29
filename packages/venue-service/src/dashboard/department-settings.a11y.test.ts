@@ -344,7 +344,9 @@ describe.each(["light", "dark"] as const)("department-settings tabs (%s)", (them
     expect(el.tab).toBe(tab);
     if (tab === "tables") {
       const panel = el.shadowRoot!.querySelector("[slot=tables]")!;
-      expect(panel.querySelectorAll("wt-combobox")).toHaveLength(2);
+      expect([...panel.querySelectorAll("wt-combobox")].map((field) => field.name)).toEqual([
+        "noOrderWarnMinutes",
+      ]);
       expect(panel.querySelector("wt-switch[name=needsClearing]")).not.toBeNull();
     }
     await expectNoA11yViolations(host);

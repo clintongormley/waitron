@@ -220,7 +220,7 @@ it("saves only the changed warning timing and reads Off back on Tables", async (
   expect(shownPanel(el).querySelector('a[href="/courses"]')?.textContent?.trim()).toBe("Courses");
   const noOrder = field(el, "noOrderWarnMinutes");
   expect(noOrder.value).toBe("5");
-  expect(field(el, "quietWarnMinutes").value).toBe("30");
+  expect(shownPanel(el).querySelector("[name=quietWarnMinutes]")).toBeNull();
   await chooseOption(noOrder, "off");
   await el.updateComplete;
   expect(save(el).disabled).toBe(false);
@@ -232,7 +232,7 @@ it("saves only the changed warning timing and reads Off back on Tables", async (
   const reopened = await mount(el.model!);
   await selectDepartmentTab(reopened.el, "tables");
   expect(field(reopened.el, "noOrderWarnMinutes").value).toBe("off");
-  expect(field(reopened.el, "quietWarnMinutes").value).toBe("30");
+  expect(reopened.el.model!.warningMinutesByDepartment.d1!.quietWarnMinutes).toBe(30);
 });
 
 it("replaces the timeline with warnings above Needs clearing", async () => {
@@ -240,6 +240,14 @@ it("replaces the timeline with warnings above Needs clearing", async () => {
   await selectDepartmentTab(el, "tables");
   const panel = shownPanel(el);
   expect(panel.querySelector("[data-moment], department-service-steps")).toBeNull();
+  expect(
+    panel
+      .querySelector('a[href="/courses"]')
+      ?.parentElement?.textContent?.replace(/\s+/g, " ")
+      .trim(),
+  ).toBe(
+    "A table is flagged only when nothing has happened. Courses held for later warn on their own; set that in Courses.",
+  );
   expect([...panel.querySelectorAll("section h3")].map((heading) => heading.textContent)).toEqual([
     "Warnings on the floor plan",
     "After the party leaves",

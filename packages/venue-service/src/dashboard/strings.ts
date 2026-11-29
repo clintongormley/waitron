@@ -502,14 +502,11 @@ const en = {
   "venue.table_states": "Table states",
   "venue.floor_warnings": "Warnings on the floor plan",
   "venue.floor_warnings_hint":
-    "A table is flagged only when nothing has happened. Courses held for later warn on their own. Set that in",
+    "A table is flagged only when nothing has happened. Courses held for later warn on their own; set that in",
   "venue.courses_link": "Courses",
   "venue.no_order_warn": "No order yet",
   "venue.no_order_warn_hint":
     "Flag a table when nothing has been sent this long after the party sits down.",
-  "venue.quiet_warn": "Quiet table",
-  "venue.quiet_warn_hint":
-    "Flag a table when nothing has been sent, served, asked for or paid this long. Stops once the bill is paid.",
   "venue.after_party_leaves": "After the party leaves",
   "venue.warning_after": "After",
   "venue.warning_off": "Off",
@@ -1465,14 +1462,11 @@ const es: Record<keyof typeof en, string> = {
   "venue.table_states": "Estados de la mesa",
   "venue.floor_warnings": "Avisos en el plano de sala",
   "venue.floor_warnings_hint":
-    "Solo se avisa cuando no pasa nada en la mesa. Los platos retenidos tienen su propio aviso. Configúralo en",
+    "Solo se avisa cuando no pasa nada en la mesa. Los platos retenidos tienen su propio aviso; configúralo en",
   "venue.courses_link": "Orden de platos",
   "venue.no_order_warn": "Sin pedido",
   "venue.no_order_warn_hint":
     "Avisa si no se ha enviado ningún pedido en este tiempo desde que se sentó el grupo.",
-  "venue.quiet_warn": "Mesa sin actividad",
-  "venue.quiet_warn_hint":
-    "Avisa si en este tiempo no se ha enviado ni servido nada, ni se ha pedido o pagado la cuenta. Deja de avisar cuando se paga la cuenta.",
   "venue.after_party_leaves": "Cuando el grupo se va",
   "venue.warning_after": "Después de",
   "venue.warning_off": "Desactivado",

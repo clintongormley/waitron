@@ -18,10 +18,13 @@ export function tableWarning(signals: readonly TableSignal[]): TableWarning | un
   return signalOf(signals, "no_order_yet");
 }
 
-export function warningWords(dueAt: number, now: number): string {
+export function warningElapsed(dueAt: number, now: number): string {
   const minutes = Math.max(0, Math.floor((now - dueAt) / 60_000));
-  const waited = t("floor.job_minutes").replace("{m}", String(minutes));
-  return `${t("floor.take_order")} · ${waited}`;
+  return t("floor.job_minutes").replace("{m}", String(minutes));
+}
+
+export function warningWords(dueAt: number, now: number): string {
+  return `${t("floor.take_order")} · ${warningElapsed(dueAt, now)}`;
 }
 
 /** The party's bill request as the floor last read it. */

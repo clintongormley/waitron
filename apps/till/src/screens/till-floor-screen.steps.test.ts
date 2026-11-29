@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import type { WtFloorMap } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { es } from "../i18n/strings.js";
+import { en, es } from "../i18n/strings.js";
 import { mapLook } from "../state/floor-look.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import "./till-floor-screen.js";
@@ -103,30 +103,18 @@ const stepChipOf = (el: TillFloorScreen, id = "t9") =>
 const doneOf = (el: TillFloorScreen, id = "t9") =>
   cardOf(el, id).querySelector<HTMLButtonElement>("[data-warning-snooze]");
 
-/** How many lines a step's name takes: the text alone, since the bell sits on its own baseline. */
-function lineTops(name: HTMLElement): number {
-  const text = [...name.childNodes].find(
-    (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
-  )!;
-  const range = document.createRange();
-  range.selectNodeContents(text);
-  return new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;
-}
-
-/** The words of a step's name that are split across two lines. */
-function brokenWords(name: HTMLElement): string[] {
-  const text = [...name.childNodes].find(
-    (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "",
-  )!;
-  const broken: string[] = [];
-  for (const word of text.textContent!.matchAll(/\S+/g)) {
+function textRects(element: HTMLElement, words: string): DOMRect[] {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const start = node.textContent!.indexOf(words);
+    if (start < 0) continue;
     const range = document.createRange();
-    range.setStart(text, word.index);
-    range.setEnd(text, word.index + word[0].length);
-    const tops = new Set([...range.getClientRects()].map((line) => Math.round(line.top)));
-    if (tops.size > 1) broken.push(word[0]);
+    range.setStart(node, start);
+    range.setEnd(node, start + words.length);
+    return [...range.getClientRects()];
   }
-  return broken;
+  return [];
 }
 
 function record(el: TillFloorScreen, type: string): unknown[] {
@@ -243,7 +231,6 @@ describe("till-floor-screen: a table's order warning", () => {
     const name = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
     expect(card.width).toBeLessThan(160);
     expect(name.getBoundingClientRect().right).toBeLessThanOrEqual(card.right);
-    expect(lineTops(name)).toBeGreaterThanOrEqual(1);
   });
 
   describe("at a till's width", () => {
@@ -264,7 +251,6 @@ describe("till-floor-screen: a table's order warning", () => {
         const card = cardOf(el, id).getBoundingClientRect();
         expect(card.width).toBeLessThan(150);
         const name = stepChipOf(el, id)!.querySelector<HTMLElement>(".step-name")!;
-        expect(lineTops(name)).toBeGreaterThanOrEqual(1);
         const done = doneOf(el, id)!.getBoundingClientRect();
         const tap = parseFloat(getComputedStyle(doneOf(el, id)!).minHeight);
         expect(tap).toBeGreaterThanOrEqual(44);
@@ -289,6 +275,33 @@ describe("till-floor-screen: a table's order warning", () => {
       }
     });
 
+    it.each([
+      ["en", en],
+      ["es", es],
+    ] as const)(
+      "keeps the %s timer icon, elapsed minutes and snooze label together on desktop cards",
+      async (locale, words) => {
+        setLocale(locale);
+        await page.viewport(1280, 720);
+        const el = await mount([seated({ signals: [noOrderWarning(inMinutes(-4))] })]);
+        const label = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
+        const icon = label.querySelector("wt-icon")!.getBoundingClientRect();
+        const title = textRects(label, words["floor.take_order"]);
+        const elapsed = textRects(label, "4 min");
+        const snooze = doneOf(el)!;
+        expect(title).toHaveLength(1);
+        expect(elapsed).toHaveLength(1);
+        expect(textRects(label, "·")).toHaveLength(0);
+        expect(textRects(snooze, "5 min")).toHaveLength(1);
+        expect(icon.bottom).toBeGreaterThan(title[0]!.top);
+        expect(icon.top).toBeLessThan(title[0]!.bottom);
+        expect(icon.right).toBeLessThanOrEqual(title[0]!.left);
+        expect(snooze.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          label.getBoundingClientRect().bottom - 1,
+        );
+      },
+    );
+
     it("fits the Spanish warning and Snooze on a 390 px phone", async () => {
       setLocale("es");
       await page.viewport(390, 720);
@@ -297,7 +310,7 @@ describe("till-floor-screen: a table's order warning", () => {
       const label = stepChipOf(el, "t1")!.querySelector<HTMLElement>(".step-name")!;
       const snooze = doneOf(el, "t1")!;
       expect(label.textContent).toContain(es["floor.take_order"]);
-      expect(brokenWords(label)).toEqual([]);
+      expect(textRects(label, es["floor.take_order"])).toHaveLength(1);
       expect(snooze.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         label.getBoundingClientRect().bottom - 1,
       );

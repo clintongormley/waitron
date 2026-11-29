@@ -1,7 +1,7 @@
 import { css, html, type TemplateResult } from "lit";
 import "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
-import { warningWords, type TableWarning } from "../state/table-signals.js";
+import { warningElapsed, type TableWarning } from "../state/table-signals.js";
 import { t } from "../i18n/t.js";
 
 export interface TableWarningSnooze {
@@ -22,8 +22,12 @@ export function warningChip(
 ): TemplateResult {
   return html`<span class="step-chip" data-chip="table-warning">
     <span class="step-name"
-      ><wt-icon name="floor-timer" size="sm"></wt-icon
-      >${warningWords(Date.parse(warning.dueAt), now)}</span
+      ><span class="step-title"
+        ><wt-icon name="floor-timer" size="sm"></wt-icon>${t("floor.take_order")}</span
+      ><span class="step-time"
+        ><span class="step-separator" aria-hidden="true"> · </span
+        >${warningElapsed(Date.parse(warning.dueAt), now)}</span
+      ></span
     >
     <button
       type="button"
@@ -65,10 +69,20 @@ export const stepChipStyles = css`
     border-bottom-right-radius: 0;
     background: var(--wt-color-tab-warning-tint);
     color: var(--wt-color-text);
-    overflow-wrap: anywhere;
   }
 
-  .step-name wt-icon {
+  .step-title {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wt-space-1);
+  }
+
+  .step-time,
+  .step-done {
+    white-space: nowrap;
+  }
+
+  .step-title wt-icon {
     flex: none;
     color: inherit;
   }
@@ -135,17 +149,34 @@ export const warningCardStyles = css`
     }
 
     .step-card .step-name {
+      padding-inline: var(--wt-space-1);
       border-radius: inherit;
       border-bottom-left-radius: 0;
       border-bottom-right-radius: 0;
     }
 
     .step-card .step-done {
+      padding-inline: var(--wt-space-2);
       border-left: none;
       border-top: 1px solid var(--wt-color-warning);
       border-radius: inherit;
       border-top-left-radius: 0;
       border-top-right-radius: 0;
+    }
+  }
+
+  @container step-card (width < 145px) {
+    .step-card .step-name {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .step-card .step-separator {
+      display: none;
+    }
+
+    .step-card .step-time {
+      margin-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-1));
     }
   }
 `;

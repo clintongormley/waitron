@@ -1,7 +1,8 @@
 # Warn when a table needs attention (A1650 2b)
 
 Staff see **Take the order**, then **Check the table** in the next slice, on the floor and in table
-details, with elapsed minutes and **Snooze 5 min**. Each department sets its timings on **Tables**.
+details, with elapsed minutes and **Snooze 5 min**. Each department sets the warning timings on
+**Tables** as the warnings become available.
 [A1650 design §§5.2–5.3 and §6](../specs/2026-11-28-a1650-table-warnings-design.md)
 
 The watcher cleared this split on 29 November at 05:33 CET within the owner's design approval
@@ -12,10 +13,10 @@ The watcher cleared this split on 29 November at 05:33 CET within the owner's de
 - **Timings and Tables.** Add nullable `noOrderWarnMinutes` (2, 5, 10, 15, default 5) and
   `quietWarnMinutes` (10, 15, 20, 30, 45, 60, default 20) to `packages/db/src/schema/venue-service/service.ts`.
   Null means Off. Use venue-service's operations, routes, configuration transfer and dashboard draft
-  and Save. Omitted fields keep their values. Show the warning group with a Courses link and then
-  Needs clearing. Remove the timeline and its dashboard draft wiring (watcher, 05:40 CET). Keep the
-  standalone editor, server settings and data for slice 3. Test separate saves, Off, invalid inputs,
-  configuration transfer and dashboard edit/reload.
+  and Save for No order yet. Omitted fields keep their values. Show the warning group with a Courses
+  link and then Needs clearing. Remove the timeline and its dashboard draft wiring (watcher, 05:40
+  CET). Keep the standalone editor, server settings and data for slice 3. Test separate saves, Off,
+  invalid inputs, configuration transfer and dashboard edit/reload.
 - **Signal.** Add shared `no_order_yet` with ISO `dueAt`. Use seating, the current department and
   placed orders across the family, including held orders and the existing bill-arrival rule. A draft
   leaves the clock alone. Batch facts once for `working-order-table-state.ts` and Snooze through
@@ -34,6 +35,7 @@ The watcher cleared this split on 29 November at 05:33 CET within the owner's de
 
 ## 2b-2 — Check the table
 
+- Add the Quiet table timing to Tables alongside the active warning (watcher, 06:18 CET).
 - Add `quietActivityAt`, `quietSettledAt` and `quietSnoozedUntil` to parties. Use the latest seating,
   placement, serving increase, first bill request or received payment, including advances. Stamp
   serving and bill requests in `working-order-serving.ts` and `bill-request.ts`. The two settlement
