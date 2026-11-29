@@ -339,6 +339,20 @@ describe("Opening hours year", () => {
     expect(dayButton(el, "2027-03-10").getAttribute("aria-label")).toContain("Today");
   });
 
+  it("names the department when a special day closes only that department", async () => {
+    const model = yearModel();
+    const fair = model.days.find(({ date }) => date === "2027-05-12")!;
+    fair.specialDay = {
+      id: "fair",
+      name: "Town fair",
+      closing: [{ department: "Dining", endsAt: null }],
+    };
+    const el = await mount(model);
+    const marks = root(el).querySelector('[data-month="2027-05"] [data-test="month-marks"]');
+    expect(text(marks)).toBe("12 May Town fair · Dining · Closed");
+    expect(cell(el, fair.date).hasAttribute("data-closed")).toBe(false);
+  });
+
   it("draws the holiday flag with the holiday number, and retains the solid special-day border", async () => {
     const model = yearModel();
     const el = await mount({

@@ -522,8 +522,8 @@ export class OpeningHoursYearView extends LitElement {
     if (!closing?.length) return "";
     const label = (endsAt: string | null) =>
       endsAt === null ? t("hours.closed") : format("year.closes", { time: endsAt });
-    if (closing.every(({ endsAt }) => endsAt === closing[0]!.endsAt))
-      return label(closing[0]!.endsAt);
+    const first = closing[0]!.endsAt;
+    if (first !== null && closing.every(({ endsAt }) => endsAt === first)) return label(first);
     return closing.map(({ department, endsAt }) => `${department} · ${label(endsAt)}`).join(", ");
   }
 

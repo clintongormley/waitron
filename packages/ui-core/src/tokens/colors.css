@@ -225,7 +225,7 @@
     --wt-color-day-standard: #183626;
     --wt-color-on-day-standard: #eceef2;
     --wt-color-day-closed: #d5d7de;
-    --wt-color-holiday-text: var(--wt-color-palette-red);
+    --wt-color-holiday-text: #ff847a;
     --wt-color-holiday-on-closed: #921d1d;
     --wt-color-on-day-closed: #101216;
     --wt-color-station-red: #592222;
@@ -506,7 +506,7 @@
   --wt-color-day-standard: #183626;
   --wt-color-on-day-standard: #eceef2;
   --wt-color-day-closed: #d5d7de;
-  --wt-color-holiday-text: var(--wt-color-palette-red);
+  --wt-color-holiday-text: #ff847a;
   --wt-color-holiday-on-closed: #921d1d;
   --wt-color-on-day-closed: #101216;
   --wt-color-station-red: #592222;
