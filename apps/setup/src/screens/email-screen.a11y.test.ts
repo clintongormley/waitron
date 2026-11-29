@@ -29,6 +29,8 @@ describe.each(["light", "dark"] as const)("Email step in %s", (theme) => {
     "encryption",
     "login",
     "busy",
+    "cloud-failed",
+    "cloud-expired",
   ] as const)("has accessible %s state in both languages and sizes", async (state) => {
     const runEmailTest =
       state === "busy"
@@ -57,14 +59,15 @@ describe.each(["light", "dark"] as const)("Email step in %s", (theme) => {
       {
         email: state === "invalid" ? undefined : email,
         mode: "prepare",
-        cloudStaffEmailAvailable: true,
+        cloudStaffEmailCheck:
+          state === "cloud-failed" ? "failed" : state === "cloud-expired" ? "expired" : "available",
         cloudStaffEmail: state === "accepted",
         adminEmail: "admin@example.com",
         api: { runEmailTest },
       },
       theme,
     );
-    if (state !== "initial") {
+    if (state !== "initial" && !state.startsWith("cloud-")) {
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=test]")!.click();
       await el.updateComplete;
       if (state !== "busy" && state !== "invalid")

@@ -633,12 +633,7 @@ export class SetupDoneScreen extends LitElement {
         this.cloudStaffEmailUnavailable
           ? html`<p class="status" data-test="cloud-staff-email-unavailable" role="status">
               ${t("done.cloud_staff_email_unavailable")}
-              <a
-                href=${`/help/${currentLocale().startsWith("es") ? "es" : "en"}/email#cloud-staff-email`}
-                target="_blank"
-                rel="noopener"
-                >${t("done.cloud_staff_email_help")}</a
-              >
+              <a href="/email">${t("done.cloud_staff_email_link")}</a>
             </p>`
           : nothing
       }

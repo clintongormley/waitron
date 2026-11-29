@@ -32,6 +32,7 @@ import "./screens/cloud-sign-in-screen.js";
 import { SetupLiveSourceScreen } from "./screens/live-source-screen.js";
 import "./screens/configuration-preview-screen.js";
 import "./screens/fiscal-test-screen.js";
+import type { CloudStaffEmailCheck } from "./screens/email-screen.js";
 import "./screens/email-screen.js";
 import "./screens/mode-screen.js";
 import "./screens/admin-screen.js";
@@ -851,28 +852,46 @@ export class SetupApp extends LitElement {
   #cloudSignInAvailable = false;
   @state() private cloudAddressProvider?: AddressLookupProvider;
   #addressLoad?: Promise<AddressLookupProvider | undefined>;
-  @state() private cloudStaffEmailAvailable?: boolean;
-  #staffEmailLoad?: Promise<boolean | undefined>;
+  @state() private cloudStaffEmailCheck?: CloudStaffEmailCheck;
+  #staffEmailLoad?: Promise<CloudStaffEmailCheck>;
 
   #loadCloudStaffEmail(): void {
-    const tab =
-      this.screen === "email" &&
-      this.draft.mode === "prepare" &&
-      !this.developmentMode &&
-      !this.draft.configurationImport
-        ? this.#cloudSignInTab
-        : undefined;
-    this.cloudStaffEmailAvailable = tab ? undefined : false;
-    const pending = tab
-      ? this.api
-          .cloudAddressLookup(tab, { kind: "available" })
-          .then(({ available }) => available)
-          .catch(() => false)
-      : undefined;
+    this.#staffEmailLoad = undefined;
+    if (this.screen !== "email") return;
+    if (this.draft.mode !== "prepare" || this.developmentMode) {
+      this.cloudStaffEmailCheck = undefined;
+      return;
+    }
+    if (this.draft.configurationImport) {
+      this.cloudStaffEmailCheck = "imported";
+      return;
+    }
+    if (!this.#cloudSignInAvailable) {
+      this.cloudStaffEmailCheck = "not-configured";
+      return;
+    }
+    const tab = this.#cloudSignInTab;
+    if (!tab) {
+      this.cloudStaffEmailCheck = "signed-out";
+      return;
+    }
+    this.cloudStaffEmailCheck = "checking";
+    const pending = this.api
+      .cloudStaffEmailStatus(tab)
+      .then<CloudStaffEmailCheck>(({ status }) =>
+        status === "available" || status === "unavailable" || status === "expired"
+          ? status
+          : "failed",
+      )
+      .catch((error: ApiError | undefined): CloudStaffEmailCheck =>
+        error?.code === "setup.owner_required" || error?.code === "cloud.binding_conflict"
+          ? "expired"
+          : "failed",
+      );
     this.#staffEmailLoad = pending;
-    void pending?.then((available) => {
-      if (this.isConnected && this.#staffEmailLoad === pending)
-        this.cloudStaffEmailAvailable = available === true;
+    void pending.then((status) => {
+      if (this.isConnected && this.screen === "email" && this.#staffEmailLoad === pending)
+        this.cloudStaffEmailCheck = status;
     });
   }
 
@@ -972,6 +991,7 @@ export class SetupApp extends LitElement {
         refusal?.code === "setup.request_invalid" &&
         (refusal.params?.field === "admin.password" || refusal.params?.field === "admin.pin")
       ) {
+        this.#cloudOfferedAfterAdmin = false;
         this.#reenterCloudAdmin();
         return;
       }
@@ -2140,6 +2160,7 @@ export class SetupApp extends LitElement {
     this.screen = "provisioning";
     try {
       const request = assembleBody(submitted);
+      if (this.cloudStaffEmailCheck !== "available") delete request.cloudStaffEmail;
       const locale = currentLocale();
       const cloudSignInTab =
         request.mode === "prepare"
@@ -3291,7 +3312,8 @@ export class SetupApp extends LitElement {
         return html`<setup-email-screen
           data-test="screen-email"
           .email=${this.draft.email}
-          .cloudStaffEmailAvailable=${this.cloudStaffEmailAvailable}
+          .cloudStaffEmailCheck=${this.cloudStaffEmailCheck}
+          .retryCloudStaffEmail=${() => this.#loadCloudStaffEmail()}
           .cloudStaffEmail=${this.draft.cloudStaffEmail === true}
           .mode=${this.draft.mode === "prepare" ? "prepare" : "live"}
           .adminEmail=${this.draft.venue?.admin?.email ?? ""}

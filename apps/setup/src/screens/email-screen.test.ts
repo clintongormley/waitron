@@ -64,7 +64,7 @@ describe("wizard Email step", () => {
   });
   it("offers an unchecked Cloud choice and saves it only with the tested mail server", async () => {
     const { el, host, runEmailTest } = await mount();
-    Object.assign(el, { mode: "prepare", cloudStaffEmailAvailable: true });
+    Object.assign(el, { mode: "prepare", cloudStaffEmailCheck: "available" });
     await el.updateComplete;
     const checkbox = el.shadowRoot!.querySelector<HTMLInputElement>(
       'input[name="cloud-staff-email"]',
@@ -91,7 +91,7 @@ describe("wizard Email step", () => {
     const { el, host } = await mountWidget<SetupEmailScreen>("setup-email-screen", {
       adminEmail: "admin@example.com",
       mode: "prepare",
-      cloudStaffEmailAvailable: true,
+      cloudStaffEmailCheck: "available",
       api: { runEmailTest },
     });
     const patch = vi.fn();
@@ -132,7 +132,7 @@ describe("wizard Email step", () => {
     await test(el);
     button(el, "next").click();
     expect(patch.mock.calls[0]![0].detail.patch).toEqual({ email, cloudStaffEmail: true });
-    el.cloudStaffEmailAvailable = false;
+    el.cloudStaffEmailCheck = "unavailable";
     await el.updateComplete;
     button(el, "next").click();
     expect(patch.mock.calls[1]![0].detail.patch).toEqual({ email, cloudStaffEmail: false });

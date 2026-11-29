@@ -201,9 +201,14 @@ async function addressFixture() {
     },
     publish: (nodeId: string, staffEmail?: true) =>
       connection.publishSetupSignIn({ kind: "setup", tab, session }, nodeId, staffEmail),
-    post: (operation: object, headers: Record<string, string> = {}, signal?: AbortSignal) =>
+    post: (
+      operation: object,
+      headers: Record<string, string> = {},
+      signal?: AbortSignal,
+      endpoint = route,
+    ) =>
       app.request(
-        route,
+        endpoint,
         {
           method: "POST",
           signal,
@@ -223,6 +228,42 @@ async function addressFixture() {
     },
   };
 }
+
+it("reports the saved Cloud email status without asking Cloud or changing the attempt", async () => {
+  const f = await addressFixture();
+  const post = (body = {}, headers = {}) =>
+    f.post(body, headers, undefined, origin + "/setup-api/cloud/sign-in/staff-email");
+  try {
+    const before = await readFile(f.file, "utf8");
+    const eligible = await post();
+    expect(eligible.status).toBe(200);
+    expect(await eligible.json()).toEqual({ status: "available" });
+
+    const wrongTab = await post({ tab: randomUUID() });
+    expect(wrongTab.status).toBe(409);
+    expect(await wrongTab.json()).toMatchObject({ error: { code: "cloud.binding_conflict" } });
+
+    const unexpectedField = await post({ available: true });
+    expect(unexpectedField.status).toBe(400);
+    expect(await unexpectedField.json()).toMatchObject({
+      error: { code: "cloud.request_invalid" },
+    });
+
+    const missingCookie = await post({}, { cookie: "" });
+    expect(missingCookie.status).toBe(403);
+    expect(await missingCookie.json()).toMatchObject({ error: { code: "setup.owner_required" } });
+    expect(await readFile(f.file, "utf8")).toBe(before);
+
+    await f.save({ provisionalRegistration: undefined });
+    expect(await (await post()).json()).toEqual({ status: "unavailable" });
+
+    await f.save({ expiresAt: new Date(Date.now() - 1000).toISOString() });
+    expect(await (await post()).json()).toEqual({ status: "expired" });
+    expect(f.calls).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
 
 it("uses one provisional lease for suggestions and validation without writing a venue or address", async () => {
   const f = await addressFixture();

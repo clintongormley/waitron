@@ -29,6 +29,7 @@ export interface SetupCloudSignIn {
     | "clearSetupAdmin"
     | "publishSetupSignIn"
     | "setupAddressLookup"
+    | "setupStaffEmailStatus"
   >;
 }
 
@@ -84,7 +85,7 @@ export function mountSetupCloudSignIn(
     }),
   );
   mountCloudSignInCallback(app, (c) => onSetupOrigin(c, deps), true);
-  for (const action of ["start", "return", "address-lookup"] as const) {
+  for (const action of ["start", "return", "address-lookup", "staff-email"] as const) {
     app.post(`${ROOT}/${action}`, (c) =>
       run(c, log, async () => {
         c.header("Cache-Control", "no-store");
@@ -108,6 +109,14 @@ export function mountSetupCloudSignIn(
         )
           throw new AppError("cloud.request_invalid", {});
         const session = sessionFrom(c);
+        if (action === "staff-email") {
+          if (!session) throw new AppError("setup.owner_required", {});
+          if (Object.keys(input).some((key) => key !== "tab"))
+            throw new AppError("cloud.request_invalid", {});
+          return c.json(
+            await deps.connection.setupStaffEmailStatus({ kind: "setup", tab: input.tab, session }),
+          );
+        }
         if (action === "address-lookup") {
           if (!session) throw new AppError("setup.owner_required", {});
           return c.json(
