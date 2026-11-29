@@ -7,13 +7,6 @@ export const imageLibraryStyles = css`
     min-height: 100%;
     container-type: inline-size;
   }
-  .empty-library {
-    margin-block: var(--wt-space-4);
-    padding: var(--wt-space-6);
-    border: 1px dashed var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    text-align: center;
-  }
   .library-subtitle,
   .header-actions p {
     margin: 0;
@@ -87,6 +80,31 @@ export const imageLibraryStyles = css`
     flex-direction: column;
     font-size: var(--wt-font-size-sm);
   }
+  .header-actions.empty-library {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: calc(var(--wt-tap-min) * 10);
+    padding: var(--wt-space-6);
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed var(--wt-color-border);
+    border-radius: var(--wt-radius-lg);
+    background: var(--wt-color-surface);
+    text-align: center;
+  }
+  .empty-library wt-icon {
+    width: calc(var(--wt-space-6) + var(--wt-space-5));
+    height: calc(var(--wt-space-6) + var(--wt-space-5));
+    --wt-action-native-icon-color: var(--wt-color-text-muted);
+  }
+  .empty-library h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-lg);
+  }
+  .empty-library-help {
+    max-inline-size: 52ch;
+    font-size: var(--wt-font-size-md);
+  }
   .picker-header {
     justify-content: end;
   }
@@ -140,6 +158,13 @@ export const imageLibraryStyles = css`
     }
   }
   @media (max-width: 48rem) {
+    .library-header {
+      align-items: stretch;
+      flex-direction: column;
+    }
+    .library-header .header-actions:not(.empty-library) {
+      align-items: start;
+    }
     .library-subtitle,
     .library-drop-hint {
       display: none;
@@ -341,9 +366,16 @@ export const imageLibraryStyles = css`
   .error {
     color: var(--wt-color-danger);
   }
+  .photo-editor[size="compact"] {
+    --wt-modal-compact-width: 760px;
+  }
+  .photo-editor[full-screen]::part(body) {
+    padding: var(--wt-space-5);
+    overflow: auto;
+  }
   .edit-photo {
     display: grid;
-    grid-template-columns: minmax(0, calc(var(--wt-tap-min) * 7)) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
     gap: var(--wt-space-6);
     align-items: start;
   }

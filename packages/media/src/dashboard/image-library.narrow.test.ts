@@ -24,18 +24,51 @@ function measured(element: Element): DOMRect {
   return box;
 }
 
+async function openEditor(library: HTMLElementTagNameMap["dashboard-image-library"]) {
+  library.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-image-1]")!.click();
+  await library.updateComplete;
+  const modal = library.shadowRoot!.querySelector("wt-modal")!;
+  await modal.updateComplete;
+  const dialog = modal.shadowRoot!.querySelector<HTMLDialogElement>("dialog")!;
+  await vi.waitFor(() => expect(dialog.open).toBe(true));
+  return { modal, dialog };
+}
+
+it("places the phone's Upload photos button below the Image library heading", async () => {
+  await page.viewport(390, 844);
+  const library = await mountLibrary(false, "light");
+  const title = measured(library.shadowRoot!.querySelector("h1")!);
+  const upload = measured(library.shadowRoot!.querySelector("[data-test=upload]")!);
+  expect(upload.top).toBeGreaterThanOrEqual(title.bottom);
+  expect(upload.left).toBeCloseTo(title.left, 0);
+});
+
+it("fits the desktop photo editor to its contents with the photo and fields side by side", async () => {
+  await page.viewport(1440, 900);
+  const library = await mountLibrary(false, "light");
+  const { dialog } = await openEditor(library);
+  const box = measured(dialog);
+  const photo = measured(library.shadowRoot!.querySelector("[data-test=preview]")!);
+  const names = measured(library.shadowRoot!.querySelector("fieldset")!);
+  expect(box.width).toBeCloseTo(760, 0);
+  expect(box.height).toBeLessThan(650);
+  expect(photo.right).toBeLessThan(names.left);
+});
+
 for (const theme of ["light", "dark"] as const) {
   it(`fits the photo editor's fields inside it on a 320px-wide phone, with nothing to scroll sideways (${theme})`, async () => {
     await page.viewport(320, 700);
     expect(window.innerWidth).toBe(320);
     const library = await mountLibrary(false, theme);
-    library.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-image-1]")!.click();
-    await vi.waitFor(() => expect(library.shadowRoot!.querySelector("wt-modal")).not.toBeNull());
-    const modal = library.shadowRoot!.querySelector("wt-modal")!;
-    await modal.updateComplete;
-    const dialogElement = modal.shadowRoot!.querySelector<HTMLDialogElement>("dialog")!;
-    await vi.waitFor(() => expect(dialogElement.open).toBe(true));
+    const { modal, dialog: dialogElement } = await openEditor(library);
     const dialog = measured(dialogElement);
+    expect(dialog.left).toBe(0);
+    expect(dialog.top).toBe(0);
+    expect(dialog.right).toBe(320);
+    expect(dialog.bottom).toBe(700);
+    const photo = measured(library.shadowRoot!.querySelector("[data-test=preview]")!);
+    expect(photo.left).toBeGreaterThanOrEqual(dialog.left + token(library, "--wt-space-4"));
+    expect(photo.right).toBeLessThanOrEqual(dialog.right - token(library, "--wt-space-4"));
 
     const file = library.shadowRoot!.querySelector("wt-file-input[name=image-file]")!;
     const fileBox = measured(file);
@@ -56,6 +89,11 @@ for (const theme of ["light", "dark"] as const) {
     const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
     expect(body.clientWidth).toBeGreaterThan(0);
     expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
+    body.scrollTop = body.scrollHeight;
+    expect(body.scrollTop).toBeGreaterThan(0);
+    const save = measured(modal.querySelector("[data-test=save]")!);
+    expect(save.top).toBeGreaterThanOrEqual(measured(body).bottom);
+    expect(save.bottom).toBeLessThanOrEqual(dialog.bottom);
   });
 }
 

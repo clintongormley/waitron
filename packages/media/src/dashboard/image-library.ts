@@ -354,6 +354,8 @@ export class ImageLibrary extends LitElement {
   #viewGeneration = 0;
   #searchTimer?: ReturnType<typeof setTimeout>;
   #unsubscribeLocale?: () => void;
+  readonly #phone = matchMedia("(max-width: 48rem)");
+  readonly #resizeEditor = () => this.requestUpdate();
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
@@ -370,6 +372,7 @@ export class ImageLibrary extends LitElement {
   }
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#phone.addEventListener("change", this.#resizeEditor);
     if (this.editor) {
       this.#syncReplacement();
       this.#registerScope();
@@ -387,6 +390,7 @@ export class ImageLibrary extends LitElement {
     void this.#load();
   }
   override disconnectedCallback(): void {
+    this.#phone.removeEventListener("change", this.#resizeEditor);
     window.removeEventListener("dragenter", this.#pageEnter);
     window.removeEventListener("dragleave", this.#pageLeave);
     window.removeEventListener("dragover", this.#pageOver);
@@ -982,7 +986,10 @@ export class ImageLibrary extends LitElement {
       dateStyle: "short",
     });
     return html`<wt-modal
-      size="wide"
+      class="photo-editor"
+      size=${this.#phone.matches ? nothing : "compact"}
+      ?full-screen=${this.#phone.matches}
+      fixed-heading
       open
       heading=${t("image.edit")}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
@@ -1233,7 +1240,7 @@ export class ImageLibrary extends LitElement {
       this.show === "all" &&
       this.total === 0 &&
       images.length === 0;
-    return html`<header class=${this.picker ? "picker-header" : nothing}>
+    return html`<header class=${this.picker ? "picker-header" : "library-header"}>
         ${
           this.picker
             ? nothing
@@ -1242,7 +1249,17 @@ export class ImageLibrary extends LitElement {
                 <p class="library-subtitle">${t("image.library_subtitle")}</p>
               </div>`
         }
-        <div class="header-actions">
+        <div
+          class=${empty ? "header-actions empty-library" : "header-actions"}
+          data-test=${empty ? "empty-library" : nothing}
+        >
+          ${
+            empty
+              ? html`<wt-icon name="image" aria-hidden="true"></wt-icon>
+                  <h2>${t("image.empty_library")}</h2>
+                  <p class="empty-library-help">${t("image.empty_library_help")}</p>`
+              : nothing
+          }
           <div>
             ${this.#batchChooser()}
             <wt-help-tooltip
@@ -1252,7 +1269,7 @@ export class ImageLibrary extends LitElement {
               >${t("image.upload_help")}</wt-help-tooltip
             >
           </div>
-          ${this.picker ? nothing : html`<p>${t("image.formats")}<span class="library-drop-hint"> ${t("image.upload_drop_hint")}</span></p>`}
+          ${this.picker ? nothing : html`<p>${t("image.formats")}<span class="library-drop-hint"> ${t(empty ? "image.empty_drop_hint" : "image.upload_drop_hint")}</span></p>`}
         </div>
       </header>
       ${
@@ -1400,17 +1417,8 @@ export class ImageLibrary extends LitElement {
           </article>`;
         })}
       </div>
-      ${
-        empty
-          ? html`<div class="empty-library" data-test="empty-library">
-              <h2>${t("image.empty_library")}</h2>
-              <p>${t("image.empty_library_help")}</p>
-            </div>`
-          : images.length === 0
-            ? this.#withoutMatches()
-            : nothing
-      }
-      ${this.#pager()} ${this.#renderEditor()} ${this.#renderViewer()} ${this.#renderDelete()}`;
+      ${!empty && images.length === 0 ? this.#withoutMatches() : nothing} ${this.#pager()}
+      ${this.#renderEditor()} ${this.#renderViewer()} ${this.#renderDelete()}`;
   }
 }
 

@@ -407,13 +407,13 @@ it.each([
   );
 });
 
-it("offers one Upload photos button backed by a hidden chooser, even in an empty library", async () => {
+it("offers one Upload photos button in the empty drop area and in the header once photos exist", async () => {
   const api = await mount();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector('[data-test="empty-library"]')).not.toBeNull(),
   );
   const chooser = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
-    "header wt-file-input[multiple]",
+    '[data-test="empty-library"] wt-file-input[multiple]',
   );
   expect(chooser).not.toBeNull();
   await chooser!.updateComplete;
@@ -426,6 +426,7 @@ it("offers one Upload photos button backed by a hidden chooser, even in an empty
   api.liveData.invalidate([{ type: "media_images" }]);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[data-image="one"]')).not.toBeNull());
   expect(el.shadowRoot!.querySelector('[data-test="empty-library"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector("header wt-file-input[multiple]")).not.toBeNull();
   expect(el.shadowRoot!.querySelectorAll("wt-file-input[multiple]")).toHaveLength(1);
 });
 it("keeps the filters for a searched and filtered miss, and clears both together", async () => {

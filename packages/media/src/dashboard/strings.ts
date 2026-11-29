@@ -20,6 +20,7 @@ const en = {
   "image.upload_many": "Upload photos",
   "image.library_subtitle": "Photos for your products, menus and receipts.",
   "image.upload_drop_hint": "Or drop photos anywhere here.",
+  "image.empty_drop_hint": "Or drop photos here.",
   "image.upload_help":
     "Choose one or more photos. You can check the results and edit a photo after uploading it.",
   "image.empty_library": "No photos yet",
@@ -148,6 +149,7 @@ const es: Record<keyof typeof en, string> = {
   "image.upload_many": "Subir fotos",
   "image.library_subtitle": "Fotos para tus productos, cartas y tickets.",
   "image.upload_drop_hint": "O suelta las fotos en cualquier parte.",
+  "image.empty_drop_hint": "O suelta las fotos aquí.",
   "image.upload_help":
     "Elige una o varias fotos. Después de subirlas, puedes consultar el resultado y editar cada foto.",
   "image.empty_library": "Aún no hay fotos",
