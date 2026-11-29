@@ -635,7 +635,9 @@ describe("the box pages' form style", () => {
   });
 
   it("keeps the form's typed text and width fixed with a larger browser default", async () => {
-    const browser = await chromium.launch({ args: ["--blink-settings=defaultFontSize=32"] });
+    // Keep Playwright's fine pointer when overriding Blink's default font size.
+    const blinkSettings = "defaultFontSize=32,primaryPointerType=4,availablePointerTypes=4";
+    const browser = await chromium.launch({ args: [`--blink-settings=${blinkSettings}`] });
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       const form = `<form class="box-form"><p><input type="email" id="f-email" name="email"></p></form>`;
