@@ -21,6 +21,7 @@ import {
   showView,
   shownView,
   tap,
+  viewToggles,
 } from "./till-table-order-screen.test-helpers.js";
 import {
   footerBill,
@@ -286,14 +287,14 @@ describe("the order foot's Pay", () => {
 describe("the order foot's Menu", () => {
   it("opens the menu on a narrow screen, where no Menu/Order switch is drawn and the menu's own foot goes back to Order", async () => {
     const { el } = await inWindow(390, 844, [{ product: beer, quantity: "1" }]);
-    expect(el.shadowRoot!.querySelector("[data-view-switch]")).toBeNull();
+    expect(viewToggles()).toEqual([]);
     expect(words(foot(el, "menu")!)).toBe(t("table.view_menu"));
     await userEvent.click(foot(el, "menu")!);
     await el.updateComplete;
     expect(shownView(el)).toBe("menu");
     expect(el.shadowRoot!.querySelector("[data-browsing]")!.checkVisibility()).toBe(true);
     expect(dockOf(el).checkVisibility()).toBe(false);
-    expect(el.shadowRoot!.querySelector("[data-view-switch]")).toBeNull();
+    expect(viewToggles()).toEqual([]);
     expect(el.shadowRoot!.querySelector("[data-menu-foot]")!.checkVisibility()).toBe(true);
   });
 

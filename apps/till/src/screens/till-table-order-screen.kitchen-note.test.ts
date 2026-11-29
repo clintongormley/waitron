@@ -162,7 +162,7 @@ it("scrolls Order past an empty note when the first dish would be under the dock
   scroller.style.cssText = "height: 150px; overflow: auto";
   scroller.innerHTML = `
     <div style="height: 80px"></div>
-    <section><div data-view-switch>Order</div>
+    <section>
       <div data-draft-pane><div style="height: 100px">First dish</div></div>
     </section>
     <div data-order-dock style="position: sticky; bottom: 0; height: 40px">Dock</div>
