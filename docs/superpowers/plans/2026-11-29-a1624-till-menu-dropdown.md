@@ -1,6 +1,10 @@
 # A1624: the till's menu names itself and says which period is on
 
-**Status: written 2026-11-29 for the watcher's approval; revised the same day after a fresh read.**
+**Status: written 2026-11-29; revised after a fresh read
+([report](2026-11-29-a1624-till-menu-dropdown-fresh-read.md)); cleared by the watcher on 2026-11-29
+10:17 with four changes, all made here: three pull requests, a narrower till-width browser test, the
+frame pictures to compare against, and the fresh read saved beside this plan. The four defaults under
+_Questions_ stand.**
 Lane C. Design:
 [the menu-and-period spec](../specs/2026-11-27-till-menu-period-dropdown-design.md) §2–§5 (owner,
 2026-11-27), inside the
@@ -41,6 +45,11 @@ till holds `service: null`.
 | `open`, no `periodName` (unreadable clock)      | menu's name | **Open** (question 2)   | none                       |
 
 ## Frames (`~/waitron-campaign-shared/mockups/2026-11-27-period-line/period-line-light.html`, `-dark.html`)
+
+**Pictures to compare against** (lane P's read and the owner's side-by-side):
+`~/waitron-campaign-shared/mockups/2026-11-27-period-line/shots-light/1400x1300-full.png` and
+`shots-dark/1400x1300-full.png`. `period-line-light.png` and `period-line-dark.png` show the
+turned-down first version and are not compared against.
 
 Built from phones 1, 2 and 3 only, never from `build-v1.sh`. These figures were measured in headless
 Chromium from the HTML (`getBoundingClientRect`, 2026-11-29), not from the PNGs. The fresh read got
@@ -120,7 +129,9 @@ the same figures: box 207.4–251.4, panel top 259.4, cover top 257.4, search 26
    variable at both call sites. If only a later period's hours change, the offers are read again,
    and the panel's Next follows.
 
-**A1624-1, the box, its panel and its cover**
+**A1624-1, the box and its panel everywhere, and the phone's cover (steps 3–6, 7 for the phone
+sheet only, 8, 9). A1624-2 adds step 7 on the till's menu column and on Counter, and question 4's
+clear layer.**
 
 3. **`till-menu-switcher` is rewritten in place** (`widgets/menu-switcher.ts`). The name stays, so
    the screens' queries still find it. It takes `menus`, `selectedId` and a new `service`. The
@@ -247,10 +258,13 @@ the same figures: box 207.4–251.4, panel top 259.4, cover top 257.4, search 26
   - A notice added while the panel is open moves the cover and the panel down by its height.
   - Scrolling the body closes the panel and removes the cover.
   - Opening the bill dropdown draws no menu cover.
-- **Real browser, till width** (`till-table-order-screen.action-panel-layout.test.ts`): the same
-  placement checks, with the panel and cover inside the menu column. Its existing box-above-search
-  checks at `:101` and `:134` stay true with the 10 gap, so they are run, not rewritten. Counter's
-  cover inside `.menu-column` is covered in `till-counter-screen.test.ts`.
+- **Real browser, till width** (`till-table-order-screen.action-panel-layout.test.ts`, A1624-2):
+  the cover's top is the box's bottom plus 6 and its sides and foot are the menu column's; a tap on
+  Pay while the panel is open only closes the panel and Pay's screen does not open (question 4's
+  clear layer). It does not check where the panel sits or how wide it is: the shared dropdown's own
+  tests in A1624-0 cover that. Its existing box-above-search checks at `:101` and `:134` stay true
+  with the 10 gap, so they are run, not rewritten. Counter's cover inside `.menu-column` is covered
+  in `till-counter-screen.test.ts` (A1624-2).
 - **Tests whose expectation the owner's decision reverses.** One menu now draws the box:
   `till-counter-screen.test.ts:204` and `:236`, `till-table-order-screen.test.ts:5834` and
   `service-periods.a11y.test.ts:142` change from "absent" to "present, named".
@@ -265,10 +279,12 @@ the same figures: box 207.4–251.4, panel top 259.4, cover top 257.4, search 26
   `screens/till-counter-cleanup.layout.test.ts:215` stay as they are, because Counter keeps its line
   (question 1). If the watcher answers question 1 the other way, they move too.
 
-**Pictures**, beside frames 1–3 for lane P's review and then the owner's OK before landing: 64 in
-all. Four sizes: a 390-wide phone upright and on its side, and a till at 1280 by 800 and upright at
-800 by 1280. Four states: closed, open with one menu, open with two, and no menu on. Each in light
-and dark, English and Spanish. They stay in the lane folder and are never committed.
+**Pictures**, beside the frame pictures named under _Frames_, for lane P's review and then the
+owner's OK before landing; 32 for each screen pull request. Four states: closed, open with one menu,
+open with two, and no menu on, each in light and dark, English and Spanish. **A1624-1:** a 390-wide
+phone upright and on its side, plus the till at 1280 by 800 closed and open (light, English), so the
+owner sees the box the till shows until A1624-2 gives it its cover. **A1624-2:** a till at 1280 by
+800 and upright at 800 by 1280. They stay in the lane folder and are never committed.
 
 ## Questions for the watcher (my default in brackets)
 
@@ -298,8 +314,17 @@ About 400 production lines and 800 test lines in all:
 - the words in both languages
 
 That is four to six hours: four placements, the cover, about twelve tests reworked, two browser
-layout tests, both guides, the design-system notes and 64 pictures. It is above the three-hour
-target, so it lands as two pull requests, each on its own. **A1624-0** (steps 1–2, about 1.5
-hours) changes nothing on screen. **A1624-1** (steps 3–9, about 3.5 to 4.5 hours) needs A1624-0. If
-A1624-1 still runs over, the till width and Counter placements, with their browser test, split off
-as A1624-2. The phone sheet ships first, because frames 1–3 are drawn for it.
+layout tests, both guides, the design-system notes and 64 pictures. It lands as three pull
+requests (the watcher, 2026-11-29 10:17), each working on its own:
+
+- **A1624-0** (steps 1–2, about 1.5 hours) changes nothing on screen.
+- **A1624-1** (about 2.5 hours, needs A1624-0): the switcher and its Now and Next (steps 3–6, 8),
+  the phone sheet's cover (step 7 on the phone), the wording, both guides, the phone-width browser
+  test and the phone's pictures. The till and Counter show the new box and panel from here, without
+  a cover, and a tap outside the open panel there closes it and reaches what it lands on, as the
+  picker does today.
+- **A1624-2** (about 1.5 hours, needs A1624-1): the cover on the till's menu column and on
+  Counter, question 4's clear layer, the till-width browser test, Counter's cover test and the
+  till's pictures.
+
+The phone sheet ships first, because frames 1–3 are drawn for it.
