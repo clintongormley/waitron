@@ -22840,10 +22840,10 @@ export class TillApp extends LitElement {
     await equipmentRead;
   }
 
-  /** A first send of a card refused `reader.not_held`: that attempt charged no card, so the reader
-   * field can say so, unless an earlier card on the bill has an unknown outcome. The row opens at
-   * once, and the equipment is read again, bounded, for the reader the device now has (design
-   * default 19). */
+  /** A card refused `reader.not_held` on its first send, or not sent for want of a ready reader:
+   * that attempt charged no card, so the reader field can say so, unless an earlier card on the
+   * bill has an unknown outcome. The row opens at once, and the equipment is read again, bounded,
+   * for the reader the device now has (design default 19). */
   async #onReaderNotHeld(
     sheet: "till-bill-pay-dialog" | "till-presented-pay-dialog",
     billId: string,
