@@ -1,6 +1,6 @@
 # Till redesign, order screen PR 11: a dish's options on a full screen
 
-**Status: plan for approval.** Lane C, item TILL-REDESIGN-ORDER-MENU. PR 11 of the
+**Status: cleared by the watcher on 2026-11-29 (03:27) as cut, with the defaults for all eight questions below.** Lane C, item TILL-REDESIGN-ORDER-MENU. PR 11 of the
 [split](2026-11-26-till-handheld-redesign-pass-1.md): “Pick options in a full-screen panel with
 defaults, priced extras, note, quantity and Add.” Design:
 [§5 “Dish options”](../specs/2026-11-26-till-handheld-redesign-design.md#5-the-menu-and-dish-options),
