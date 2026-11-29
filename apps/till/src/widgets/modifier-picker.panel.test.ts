@@ -355,9 +355,6 @@ describe("the dish options panel while adding", () => {
     const group = picker.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
     const before = group.textContent!.replace(/\s+/g, " ").trim();
     expect(picker.shadowRoot!.querySelector(".minimum-picks")).toBeNull();
-    expect(picker.shadowRoot!.textContent).not.toContain(
-      t("modifier.minimum_picks").replace("{count}", "1"),
-    );
     await tap(picker, "pick-bread-rye");
     expect(add(picker).disabled).toBe(false);
     expect(group.textContent!.replace(/\s+/g, " ").trim()).toBe(before);

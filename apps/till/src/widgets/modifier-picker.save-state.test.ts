@@ -121,9 +121,8 @@ async function saveState(el: TillModifierPicker) {
 }
 const quiet = { variant: "secondary", disabled: true, innerDisabled: true };
 const ready = { variant: "primary", disabled: false, innerDisabled: false };
-const blocked = { variant: "primary", disabled: true, innerDisabled: true };
 async function pick(el: TillModifierPicker, id: string) {
-  el.shadowRoot!.querySelector<HTMLInputElement>(`#${id}`)!.click();
+  el.shadowRoot!.querySelector<HTMLElement>(`#${id}`)!.click();
   await el.updateComplete;
 }
 function confirmations(el: TillModifierPicker) {
@@ -157,10 +156,10 @@ it("a press that reaches Save's handler on untouched choices sends nothing", asy
   expect(sent).toEqual([]);
 });
 
-it("a change that leaves a required list short keeps Save primary but disabled", async () => {
+it("a change that leaves a required list short greys Save", async () => {
   const el = await mount({ initialSelections: stored });
   await pick(el, "pick-list-sides-p-chips");
-  expect(await saveState(el)).toEqual(blocked);
+  expect(await saveState(el)).toEqual(quiet);
 });
 
 it("after a save that leaves the picker open, Save is quiet again", async () => {

@@ -1097,7 +1097,6 @@ export class TillBasket extends LitElement {
               .courseChoices=${this.courses.map((course) => ({ value: course.id, label: course.name }))}
               .disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
               .quantity=${this.modifierLine.quantity}
-              .showTotal=${true}
               .retainedExtras=${extrasKeptForWithdrawnChoice(this.modifierLine)}
               .initialSelections=${this.#modifierSelection}
               .stagedRemoval=${this.#modifierRemoval}

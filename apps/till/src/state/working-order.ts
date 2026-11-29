@@ -615,31 +615,6 @@ export class WorkingOrderStore {
     this.emit("changed");
   }
 
-  /** Replaces the line's answers, and its variant when `product` names another, but not its note,
-   * which {@link setLineExtras} owns. */
-  setLineModifiers(
-    index: number,
-    update: { selection: LineSelection; product?: TillProduct },
-  ): boolean {
-    if (this.#refusesEdits) return false;
-    const line = this.#lines[index];
-    if (!line) return false;
-    const product = withVariantOf(line, update.product);
-    if (product !== line.product && this.#refusesSelection(product, line.setMenuId)) return false;
-    const candidate: OrderLine = { ...line, product };
-    replaceLineSelection(candidate, update.selection);
-    if (this.#passesLimit(lineGross(line), lineGross(candidate))) return false;
-    delete line.extras;
-    delete line.notOfferedExtras;
-    delete line.options;
-    delete line.optionSnapshots;
-    Object.assign(line, candidate);
-    this.#invalidatePricing();
-    this.#markDirty();
-    this.emit("changed");
-    return true;
-  }
-
   /** Validate the whole line before changing it, so a refused total cannot save only its note. */
   setLineDetails(
     index: number,

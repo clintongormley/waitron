@@ -8760,7 +8760,10 @@ describe("till-app", () => {
       await flush(el);
       const kept = offered!.length > 1 ? [frozenMilk] : [];
       const picked = offered!.length > 1 ? [{ listId: "list-leche", labelId: "label-avena" }] : [];
-      counter.store.setLineModifiers(0, {
+      const [answered] = counter.store.lines;
+      counter.store.setLineDetails(0, {
+        quantity: answered!.quantity,
+        note: answered!.note ?? "",
         selection: {
           options: [{ listId: "list-punto", labelId: "label-rare" }, ...picked],
           optionSnapshots: [frozenRare, ...kept],
@@ -25945,15 +25948,19 @@ describe("basket protection lifetimes", () => {
       2,
     );
     expect(unloadCancelled()).toBe(false);
-    c.store.setLineModifiers(0, {
+    c.store.setLineDetails(0, {
+      quantity: "2.000",
+      note: "",
       selection: { extras: [...extras].reverse(), options: [...options].reverse() },
     });
     expect(unloadCancelled()).toBe(false);
-    c.store.setLineModifiers(0, {
+    c.store.setLineDetails(0, {
+      quantity: "2.000",
+      note: "",
       selection: { extras: [{ ...extras[0]!, listId: "another-list" }, extras[1]!], options },
     });
     expect(unloadCancelled()).toBe(true);
-    c.store.setLineModifiers(0, { selection: { extras, options } });
+    c.store.setLineDetails(0, { quantity: "2.000", note: "", selection: { extras, options } });
     expect(unloadCancelled()).toBe(false);
     c.store.setLineExtras(0, { note: "No sugar" });
     expect(unloadCancelled()).toBe(true);

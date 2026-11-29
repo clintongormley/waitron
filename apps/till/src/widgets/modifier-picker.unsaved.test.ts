@@ -191,7 +191,7 @@ async function mount(props: Partial<ModifierLeaveApp> = {}) {
 const portions = (form: TillModifierPicker) =>
   form.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper")!;
 function modal(form: TillModifierPicker) {
-  return form.shadowRoot!.querySelector<WtDialog>("wt-modal, wt-dialog")!;
+  return form.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
 }
 function cancel(form: TillModifierPicker) {
   pickerCancel(form).click();
@@ -599,11 +599,11 @@ it("a reopened selection compares counts by list identity and ignores insertion 
   });
   expect(unload()).toBe(false);
   await step(form, "dec");
-  form.shadowRoot!.querySelector<HTMLElement>('[data-test="pick-other-cheese-inc"]')!.click();
+  extraStepButton(form, "pick-other-cheese").click();
   await form.updateComplete;
   expect(unload()).toBe(true);
   await step(form, "inc");
-  form.shadowRoot!.querySelector<HTMLElement>('[data-test="pick-other-cheese-dec"]')!.click();
+  extraStepButton(form, "pick-other-cheese", -1).click();
   await form.updateComplete;
   expect(unload()).toBe(false);
   cancel(form);

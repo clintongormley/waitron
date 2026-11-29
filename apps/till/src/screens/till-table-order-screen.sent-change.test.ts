@@ -9,10 +9,17 @@ import { DraftStore } from "../state/draft-sync.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  choiceSelected,
+  cleanupWidgets,
+  extraCount,
+  extraStepButton,
+  mountWidget,
+} from "../widgets/test-helpers.js";
 import {
   burger,
   flan,
+  ham,
   menuOf,
   mount,
   products,
@@ -586,7 +593,7 @@ it("sends a changed answer, and leaves the answers out when only the note change
   const seen = changes(el);
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
   await picker.updateComplete;
-  picker.shadowRoot!.querySelector<HTMLInputElement>("#label-list-cooked-label-medium")!.click();
+  picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cooked-label-medium")!.click();
   await picker.updateComplete;
   await el.updateComplete;
   await pressChange(el);
@@ -774,9 +781,7 @@ it("sends a dish's extras when they change, and its whole set with any other cha
   const seen = changes(el);
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
   await picker.updateComplete;
-  picker
-    .shadowRoot!.querySelector<HTMLElement>('[data-test="pick-list-extras-p-bacon-inc"]')!
-    .click();
+  extraStepButton(picker, "pick-list-extras-p-bacon").click();
   await picker.updateComplete;
   await el.updateComplete;
   await pressChange(el);
@@ -789,6 +794,103 @@ it("sends a dish's extras when they change, and its whole set with any other cha
   await editNote(noteOnly, "warm, no salt");
   await pressChange(noteOnly);
   expect(sent[0]!.patch).toEqual({ note: "warm, no salt", portionLineNos: [], extras: [] });
+});
+
+/** The fields' tile, or counted row, of the given id. */
+function tile(el: TillTableOrderScreen, id: string): HTMLElement {
+  return q<TillModifierPicker>(el, "till-modifier-picker")!.shadowRoot!.querySelector<HTMLElement>(
+    `#${id}`,
+  )!;
+}
+
+it("shows the dish's choices as tiles, chosen as the sent dish holds them", async () => {
+  const withExtras = { ...burger, offeredModifiers: [doneness, extrasList] };
+  const el = await openRow({
+    lines: [burgerLine({ optionSnapshots: [rare] }), bacon],
+    products: [flan, withExtras],
+  });
+  const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+  await picker.updateComplete;
+  const root = picker.shadowRoot!;
+  expect(root.querySelector("input")).toBeNull();
+  expect(
+    [...root.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label")),
+  ).toEqual([`Doneness, ${t("modifier.rule_one")}`, `Extras, ${t("modifier.rule_optional")}`]);
+  const [rareTile, mediumTile] = [
+    tile(el, "label-list-cooked-label-rare"),
+    tile(el, "label-list-cooked-label-medium"),
+  ];
+  expect([rareTile.localName, mediumTile.localName]).toEqual(["wt-choice-tile", "wt-choice-tile"]);
+  expect([choiceSelected(rareTile), choiceSelected(mediumTile)]).toEqual([true, false]);
+  expect(tile(el, "pick-list-extras-p-bacon").querySelector("wt-stepper")).not.toBeNull();
+  expect(extraCount(picker, "pick-list-extras-p-bacon")).toBe(1);
+});
+
+it("sends a tile's change as the old fields did, and keeps the minimum and Void below the count", async () => {
+  const withExtras = { ...burger, offeredModifiers: [doneness, extrasList] };
+  const lines = [burgerLine({ optionSnapshots: [rare] })];
+  const el = await openRow({ lines, products: [flan, withExtras], revision: 9, billEdit });
+  const seen = changes(el);
+  const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+  await picker.updateComplete;
+  await userEvent.click(tile(el, "label-list-cooked-label-medium"));
+  await userEvent.click(extraStepButton(picker, "pick-list-extras-p-bacon"));
+  await picker.updateComplete;
+  await el.updateComplete;
+  expect(choiceSelected(tile(el, "label-list-cooked-label-medium"))).toBe(true);
+  await setQuantity(el, "1");
+  await pressChange(el);
+  expect(seen).toEqual([]);
+  expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
+  await setQuantity(el, "2");
+  await pressChange(el);
+  const baconPick = [{ listId: "list-extras", picks: [{ productId: "p-bacon", quantity: 1 }] }];
+  expect(seen.map((change) => change.patch)).toEqual([
+    {
+      note: "warm",
+      portionLineNos: [],
+      options: [{ listId: "list-cooked", labelId: "label-medium" }],
+      extras: baconPick,
+    },
+  ]);
+});
+
+it("keeps a weighed dish's amount read-only beside its tiles, with no minimum", async () => {
+  const orders: CurrentOrders = structuredClone(current());
+  Object.assign(orders.groups[2]!.rows[0]!, { quantity: "0.350", unitPrecision: 3, extras: [] });
+  const el = await openRow({
+    currentOrders: orders,
+    lines: [
+      line({
+        productId: "jamon",
+        menuItemId: "offer-jamon",
+        quantity: "0.350",
+        unitPrecision: 3,
+        optionSnapshots: [rare],
+      }),
+    ],
+    products: [flan, { ...ham, offeredModifiers: [doneness] }],
+    revision: 9,
+    billEdit,
+  });
+  const seen = changes(el);
+  const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+  await picker.updateComplete;
+  expect(picker.quantityReadOnly).toBe(true);
+  expect(picker.minQuantity).toBeUndefined();
+  expect(picker.shadowRoot!.querySelector('[name="quantity"]')).toBeNull();
+  expect(tile(el, "label-list-cooked-label-medium").localName).toBe("wt-choice-tile");
+  await userEvent.click(tile(el, "label-list-cooked-label-medium"));
+  await picker.updateComplete;
+  await el.updateComplete;
+  await pressChange(el);
+  expect(seen.map((change) => change.patch)).toEqual([
+    {
+      note: "warm",
+      portionLineNos: [],
+      options: [{ listId: "list-cooked", labelId: "label-medium" }],
+    },
+  ]);
 });
 
 /** The open window's title count ("×2"), or null when it shows none. */
@@ -829,14 +931,12 @@ it("keeps the count and Total while only the note or an answer changes, and hide
   expect(shown[1]).not.toBeNull();
   await editNote(el, "warm, no salt");
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
-  picker.shadowRoot!.querySelector<HTMLInputElement>("#label-list-cooked-label-medium")!.click();
+  picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cooked-label-medium")!.click();
   await picker.updateComplete;
   await el.updateComplete;
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(false);
   expect([titleCount(el), windowTotal(el)]).toEqual(shown);
-  picker
-    .shadowRoot!.querySelector<HTMLElement>('[data-test="pick-list-extras-p-bacon-inc"]')!
-    .click();
+  extraStepButton(picker, "pick-list-extras-p-bacon").click();
   await picker.updateComplete;
   await el.updateComplete;
   expect([titleCount(el), windowTotal(el)]).toEqual([null, null]);

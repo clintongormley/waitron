@@ -858,8 +858,6 @@ export const en = {
   "basket.decrease": "Decrease",
   "basket.not_offered": "Not offered now",
   // The modifier picker's per-option −/+ stepper, combined with the option name at render.
-  "modifier.increase": "Increase",
-  "modifier.decrease": "Decrease",
   "modifier.edit": "Choices",
   "modifier.save": "Save",
   "modifier.variant": "Variant",
@@ -870,8 +868,6 @@ export const en = {
   "modifier.remove_extras_dont_add": "Don't add {dish}",
   "modifier.selection_changed":
     "A selected extra is no longer available. Cancel and reopen the product to choose again.",
-  "modifier.selected_total": "Selected",
-  "modifier.minimum_picks": "Choose at least {count}.",
   "modifier.unavailable_choices": "No available choices. This product cannot be added.",
   // A group's rule, at the end of its heading on the dish options screen.
   "modifier.rule_one": "Choose one",
@@ -3689,8 +3685,6 @@ export const es: Record<StringKey, string> = {
   "basket.increase": "Aumentar",
   "basket.decrease": "Disminuir",
   "basket.not_offered": "No se ofrece ahora",
-  "modifier.increase": "Aumentar",
-  "modifier.decrease": "Disminuir",
   "modifier.edit": "Personalizar",
   "modifier.save": "Guardar",
   "modifier.variant": "Variante",
@@ -3702,8 +3696,6 @@ export const es: Record<StringKey, string> = {
   "modifier.remove_extras_dont_add": "No añadir {dish}",
   "modifier.selection_changed":
     "Un extra seleccionado ya no está disponible. Cancela y vuelve a abrir el producto para elegir de nuevo.",
-  "modifier.selected_total": "Seleccionados",
-  "modifier.minimum_picks": "Elige al menos {count}.",
   "modifier.unavailable_choices": "No hay opciones disponibles. No se puede añadir este producto.",
   "modifier.rule_one": "Elige uno",
   "modifier.rule_optional": "Opcional",

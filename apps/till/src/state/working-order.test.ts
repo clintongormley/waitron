@@ -663,55 +663,14 @@ describe("WorkingOrderStore", () => {
     expect(s.lines[0]).toEqual({ product: coffee, quantity: "1" });
   });
 
-  it("setLineModifiers replaces the line's whole answer set, marks dirty and notifies", () => {
-    const s = new WorkingOrderStore();
-    const pick: SelectedExtra = {
-      listId: "list-milk",
-      productId: "p-oat",
-      name: "Leche de avena",
-      price: "0.50",
-      quantity: 1,
-    };
-    s.loadFrom("held-1", [{ product: coffee, quantity: "2", extras: [pick], note: "hot" }]);
-    let n = 0;
-    s.subscribe(() => n++);
-    const frozen = {
-      listName: { es: "Tamaño" },
-      listCustomerName: { es: "Tamaño para el cliente" },
-      listKitchenName: "Tamaño cocina",
-      labelName: { es: "Grande" },
-      labelCustomerName: { es: "Grande para el cliente" },
-      labelKitchenName: "Grande cocina",
-    };
-    expect(
-      s.setLineModifiers(0, {
-        selection: {
-          options: [{ listId: "list-size", labelId: "label-large" }],
-          optionSnapshots: [frozen],
-        },
-      }),
-    ).toBe(true);
-    // The picks the new selection does not name are gone; the note is not an answer, so it stays.
-    expect(s.lines[0]).toEqual({
-      product: coffee,
-      quantity: "2",
-      note: "hot",
-      options: [{ listId: "list-size", labelId: "label-large" }],
-      optionSnapshots: [frozen],
-    });
-    expect(s.total).toBe("3.00");
-    expect(s.dirty).toBe(true);
-    expect(n).toBe(1);
-  });
-
-  it("setLineModifiers is a true no-op for an out-of-range index — no mutation, no notification", () => {
+  it("setLineDetails is a true no-op for an out-of-range index — no mutation, no notification", () => {
     const s = new WorkingOrderStore();
     s.loadFrom("held-1", [{ product: coffee, quantity: "1" }]);
     let n = 0;
     s.subscribe(() => n++);
     const selection = { options: [{ listId: "l", labelId: "x" }] };
-    expect(s.setLineModifiers(-1, { selection })).toBe(false);
-    expect(s.setLineModifiers(3, { selection })).toBe(false);
+    expect(s.setLineDetails(-1, { quantity: "1", note: "", selection })).toBe(false);
+    expect(s.setLineDetails(3, { quantity: "1", note: "", selection })).toBe(false);
     expect(s.lines[0]).toEqual({ product: coffee, quantity: "1" });
     expect(s.dirty).toBe(false);
     expect(n).toBe(0);
@@ -743,10 +702,6 @@ describe("WorkingOrderStore", () => {
 
     const swaps = (quantity: string) =>
       [
-        [
-          "setLineModifiers",
-          (s: WorkingOrderStore) => s.setLineModifiers(0, { selection: {}, product: large }),
-        ],
         [
           "setLineDetails",
           (s: WorkingOrderStore) =>
@@ -812,14 +767,6 @@ describe("WorkingOrderStore", () => {
         s.setLineDetails(0, { quantity: "1", note: "Hot", selection: {}, product: small }),
       ).toBe(true);
       expect(s.lines[0]).toEqual({ product: small, quantity: "1", note: "Hot" });
-      expect(refusals).toEqual([]);
-    });
-
-    it("keeps taking answers on a line whose menu cannot be ordered from, its variant unchanged", () => {
-      const { s, refusals } = watched("1");
-      s.canSelectProduct = () => false;
-      expect(s.setLineModifiers(0, { selection: {}, product: small })).toBe(true);
-      expect(s.lines[0]!.product).toEqual(small);
       expect(refusals).toEqual([]);
     });
   });
@@ -1055,7 +1002,11 @@ describe("WorkingOrderStore", () => {
       s.setLineQuantity(0, "2");
       s.setLineExtras(0, { note: "con hielo" });
       expect(
-        s.setLineModifiers(0, { selection: { options: [{ listId: "l", labelId: "x" }] } }),
+        s.setLineDetails(0, {
+          quantity: "1",
+          note: "sin azúcar",
+          selection: { options: [{ listId: "l", labelId: "x" }] },
+        }),
       ).toBe(false);
       s.removeLine(0);
       expect(s.lines).toEqual([{ product: coffee, quantity: "1", note: "sin azúcar" }]);
@@ -1170,7 +1121,10 @@ describe("WorkingOrderStore", () => {
     it.each([
       ["addProduct", (s: WorkingOrderStore) => s.addProduct(coffee, "1")],
       ["setLineQuantity", (s: WorkingOrderStore) => s.setLineQuantity(1, "2")],
-      ["setLineModifiers", (s: WorkingOrderStore) => s.setLineModifiers(1, { selection: {} })],
+      [
+        "setLineDetails",
+        (s: WorkingOrderStore) => s.setLineDetails(1, { quantity: "1", note: "", selection: {} }),
+      ],
       ["setLineExtras", (s: WorkingOrderStore) => s.setLineExtras(1, { note: "sin azúcar" })],
       ["removeLine", (s: WorkingOrderStore) => s.removeLine(1)],
     ])("%s on another line keeps them, and the total with them", (_, edit) => {
@@ -1182,10 +1136,6 @@ describe("WorkingOrderStore", () => {
     });
 
     it.each([
-      [
-        "setLineModifiers",
-        (s: WorkingOrderStore, selection: LineSelection) => s.setLineModifiers(0, { selection }),
-      ],
       [
         "setLineDetails",
         (s: WorkingOrderStore, selection: LineSelection) =>
@@ -1942,7 +1892,9 @@ describe("WorkingOrderStore — the simplified-invoice limit", () => {
     const { store, refusals } = limited();
     store.addProduct(banquet, "3");
     // Two picks of 5.01 on each of three dishes: 30.06 more.
-    expect(store.setLineModifiers(0, { selection: { extras: [extra] } })).toBe(false);
+    expect(
+      store.setLineDetails(0, { quantity: "3", note: "", selection: { extras: [extra] } }),
+    ).toBe(false);
     expect(store.lines[0]!.extras).toBeUndefined();
     expect(refusals).toEqual([refusal]);
   });
