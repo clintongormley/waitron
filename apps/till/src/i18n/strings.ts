@@ -2639,7 +2639,7 @@ export const en = {
   "sale.unconfirmed":
     "The box did not answer. Check whether the sale went through before trying again.",
   "sale.invoice_unread":
-    "The order's invoice choice is still being saved or read again, so no payment started. Try again in a moment.",
+    "The bill's invoice choice is still being saved or read again, so nothing was taken or issued. Try again in a moment.",
   "disk_stop.heading": "Disk full",
   "disk_stop.description": "Waitron cannot operate.",
   "staff_notice.storage.disk_full": "Nothing can be saved: the box is out of space",
@@ -5354,7 +5354,7 @@ export const es: Record<StringKey, string> = {
   "sale.unconfirmed":
     "El servidor no respondió. Comprueba si la venta se registró antes de reintentar.",
   "sale.invoice_unread":
-    "La elección de factura del pedido aún se está guardando o volviendo a cargar, así que no se ha iniciado ningún cobro. Vuelve a intentarlo en un momento.",
+    "La elección de factura de la cuenta aún se está guardando o volviendo a cargar, así que no se ha cobrado ni emitido nada. Vuelve a intentarlo en un momento.",
   "disk_stop.heading": "Disco lleno",
   "disk_stop.description": "Waitron no puede funcionar.",
   "staff_notice.storage.disk_full": "No se puede guardar nada: el servidor no tiene espacio",

@@ -3502,10 +3502,15 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** What a new payment on `billId` is refused with while a bill payment holds it: the button
-   * named to reopen that payment is the one this device draws on the bill. */
+  /** What a new payment, or a document issued, on `billId` outside Pay is refused with while a
+   * bill payment holds it (the button named to reopen that payment is the one this device draws on
+   * the bill) or while Pay holds its invoice choice, which a failed read then reads again. */
   #holdRefusal(billId: string): StringKey | null {
-    if (!this.#billPaymentHeld(billId)) return null;
+    if (!this.#billPaymentHeld(billId)) {
+      const invoice = this.#payHold.held(billId);
+      if (invoice === "failed") void this.#payHold.reread(billId);
+      return invoice === undefined ? null : "sale.invoice_unread";
+    }
     if (this.#paymentsOut.has(billId)) return "bill_pay.sending";
     return this.handheldMode
       ? "bill_pay.unconfirmed_elsewhere_handheld"
@@ -7241,11 +7246,8 @@ export class TillApp extends LitElement {
 
   /** The Counter's own payment buttons skip Pay, so they keep to its hold on the order. */
   #refuseHeldInvoice(): boolean {
-    const id = this.#store.id;
-    const hold = this.#payHold.held(id);
-    if (hold === undefined) return false;
-    this.errorKey = "sale.invoice_unread";
-    if (hold === "failed") void this.#payHold.reread(id);
+    if (this.#payHold.held(this.#store.id) === undefined) return false;
+    this.errorKey = this.#holdRefusal(this.#store.id)!;
     return true;
   }
 
@@ -11429,16 +11431,19 @@ export class TillApp extends LitElement {
     else if (bill !== undefined) this.#chooseBillInvoice(bill.workingOrderId, bill.revision);
   }
 
-  /** Through the Pay window open on the bill, or the Counter's order with none. */
+  /** Through the Pay window open on the bill or, with none, the table or Counter showing it. */
   async #readPayInvoiceOrder(billId: string): Promise<boolean> {
-    const open = this.billPaying;
-    if (open?.billId !== billId)
+    const open = this.billPaying?.billId === billId ? this.billPaying : null;
+    const table =
+      open === null
+        ? billId === this.activeTabId ||
+          this.partyBills.some((row) => row.workingOrderId === billId)
+        : undefined;
+    if (open?.surface === "counter" || (table === false && billId === this.#store.id))
       return (
-        billId === this.#store.id &&
-        (await this.#reloadCounterOrder(billId, this.#operatorSession)) === "read"
+        (await this.#reloadCounterOrder(billId, open?.visit ?? this.#operatorSession)) === "read"
       );
-    if (open.surface === "counter")
-      return (await this.#reloadCounterOrder(open.billId, open.visit)) === "read";
+    if (table === false) return false;
     for (let tries = 0; tries < 2; tries++) {
       const answer = await payHold.withinLimit(this.#loadPartyBills(), TABLE_REQUEST_LIMIT_MS);
       if (answer?.bills == null) return false;
@@ -11653,7 +11658,12 @@ export class TillApp extends LitElement {
   #onPresentedPayDeferred(): void {
     const open = this.#presentedNow();
     const bill = this.partyBills.find((row) => row.workingOrderId === open?.billId);
-    if (open === null || bill === undefined || this.#deferredOfferOn(bill).state !== "offered")
+    if (
+      open === null ||
+      bill === undefined ||
+      this.#deferredOfferOn(bill).state !== "offered" ||
+      this.#presentedHeld(open)
+    )
       return;
     this.#closePresented(open.id);
     this.#openDeferred("presented", bill, open.visit, this.#deferredLabel(bill));
@@ -19738,6 +19748,11 @@ export class TillApp extends LitElement {
       this.activeTabId !== workingOrderId
     )
       return;
+    const held = this.#holdRefusal(workingOrderId);
+    if (held !== null) {
+      this.errorKey = held;
+      return;
+    }
     const composition = this.#billComposition(this.partyBills.map((row) => row.workingOrderId));
     if (composition === null || !this.#billCompositionUnchanged(composition)) return;
     this.departing = {
