@@ -110,8 +110,8 @@ another main language first. Review the changes and save them together.
 During setup, the receipt-language choices and review use the wizard's screen language for their
 names. Changing the wizard's screen language keeps your selected receipt language.
 
-In **Venue settings**, open **Languages** and choose **Edit** to set the default under
-**Receipts print in**. You can review and save that choice with your other language changes.
+In **Venue settings**, open **Languages** and choose **Edit** to set the **Receipt language**.
+You can review and save that choice with your other language changes.
 The card lists the languages staff can choose at the till for a sale or a copy.
 
 The receipt's language chooses its headings. Dish names, units and option answers come from the

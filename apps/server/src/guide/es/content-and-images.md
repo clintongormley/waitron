@@ -114,10 +114,9 @@ principal, elige otro primero. Revisa los cambios y guárdalos juntos.
 Durante la configuración, las opciones del idioma del ticket y el resumen muestran sus nombres
 en el idioma de la pantalla. Cambiar el idioma de la pantalla conserva el idioma del ticket elegido.
 
-En **Ajustes del local**, abre **Idiomas** y pulsa **Editar**. Elige el idioma
-predeterminado en **Los recibos se imprimen en**. Puedes revisar y guardar esa elección junto
-con los demás cambios de idioma. La tarjeta muestra los idiomas que el personal puede elegir en
-el TPV para una venta o una copia.
+En **Ajustes del local**, abre **Idiomas** y pulsa **Editar** para elegir el **Idioma del tique**.
+Puedes revisar y guardar esa elección junto con los demás cambios de idioma. La tarjeta muestra
+los idiomas que el personal puede elegir en la caja para una venta o una copia.
 
 El idioma del ticket elige sus encabezados. Los nombres de los platos, las unidades y las respuestas
 proceden del pedido guardado. Editar traducciones o cambiar el predeterminado no cambia los nombres

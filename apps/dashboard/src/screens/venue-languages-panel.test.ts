@@ -421,21 +421,40 @@ it("lets a manager undo a blocked fixed-language correction and save content alo
   find(el, "[data-test=edit]").click();
   await el.updateComplete;
   const save = find<WtButton>(el, "[data-test=save]");
-  const correction = () => find(el, "[data-test=receipt-correction]");
+  const modal = find(el, "wt-modal");
+  const correction = () => find<WtButton>(el, "[data-test=receipt-correction]");
+  const storedNote = "By default, receipts print in Spanish until you switch to Catalan.";
+  expect
+    .soft(modal.querySelector("[data-test=stored-differs]")?.textContent?.trim())
+    .toBe(storedNote);
+  expect
+    .soft(modal.querySelector(".receipt-section-label")?.textContent?.trim())
+    .toBe("Receipts print in");
+  expect
+    .soft(correction().closest(".fixed-receipt")?.textContent ?? "")
+    .toContain("Receipt language");
   expect(save.disabled).toBe(false);
   expect(correction().textContent).toContain("Undo");
   save.click();
   await expect
     .poll(() => el.shadowRoot!.querySelector("[data-test=receipt-error]")?.textContent)
     .toContain("1 order at this venue is still in progress");
-  await expect
-    .poll(() => el.shadowRoot!.activeElement?.matches("[data-test=receipt-error]"))
-    .toBe(true);
+  await correction().updateComplete;
+  expect.soft(el.shadowRoot!.activeElement).toBe(correction());
+  const error = find(el, "[data-test=receipt-error]").textContent!.trim();
+  expect.soft(error).toContain("Undo the receipt language change to save your other changes now.");
+  expect
+    .soft(correction().shadowRoot?.querySelector("button")?.getAttribute("aria-description"))
+    .toBe(error);
   expect(save.disabled).toBe(false);
   correction().click();
   await el.updateComplete;
   expect(save.disabled).toBe(true);
   expect(correction().textContent).toContain("Use Catalan");
+  expect.soft(correction().icon).toBe("redo");
+  expect
+    .soft(modal.querySelector("[data-test=stored-differs]")?.textContent?.trim())
+    .toBe(storedNote);
   await change(el, "defaultLanguage", "ca");
   save.click();
   await expect
@@ -448,8 +467,11 @@ it("lets a manager undo a blocked fixed-language correction and save content alo
 });
 
 it.each([
-  ["receipt.language_orders_open", "2 orders at this venue are still in progress"],
-  ["management.request_invalid", "Choose one of the languages offered."],
+  [
+    "receipt.language_orders_open",
+    /2 orders at this venue are still in progress.*Close the open orders before changing the receipt language\./,
+  ],
+  ["management.request_invalid", /Choose one of the languages offered\./],
 ])("explains %s beside the receipt picker and focuses it", async (code, message) => {
   const { el, api } = await mount();
   api.putVenueLanguages.mockRejectedValueOnce({
@@ -461,7 +483,7 @@ it.each([
   await change(el, "receiptLanguage", "ca-ES");
   find(el, "[data-test=save]").click();
   const chooser = find<WtCombobox>(el, "[name=receiptLanguage]");
-  await expect.poll(() => chooser.error).toContain(message);
+  await expect.poll(() => chooser.error).toMatch(message);
   await chooser.updateComplete;
   const trigger = chooser.shadowRoot!.querySelector(".trigger")!;
   expect(trigger.getAttribute("aria-invalid")).toBe("true");

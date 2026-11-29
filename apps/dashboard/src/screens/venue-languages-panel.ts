@@ -21,13 +21,14 @@ import {
 import {
   baseStyles,
   draftScopeFor,
-  focusFirstInvalid,
+  FormFeedback,
   saveActionState,
   submitOnEnter,
   UrlStateController,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
+  type WtButton,
   type WtModal,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -229,8 +230,16 @@ export class VenueLanguagesPanel extends LitElement {
       .editor {
         --wt-modal-medium-height: fit-content;
       }
+      .receipt-section-label {
+        display: block;
+        margin-block-end: var(--wt-space-2);
+      }
       .fixed-receipt {
-        border: 1px dashed var(--wt-color-border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
+        border: 1px dashed var(--wt-color-field-line);
         border-radius: var(--wt-radius-sm);
         padding: var(--wt-space-2) var(--wt-space-3);
       }
@@ -298,6 +307,7 @@ export class VenueLanguagesPanel extends LitElement {
   #leave?: LeaveCoordinator;
   #place = 0;
   #shownPlace = 0;
+  readonly #feedback = new FormFeedback(this);
   readonly #url = new UrlStateController(this, () => {}, dashboardPath);
   readonly #queries = new DashboardQueries(
     this,
@@ -620,10 +630,22 @@ export class VenueLanguagesPanel extends LitElement {
       if (params?.field === "receiptLanguage") {
         this.receiptError =
           code === "management.request_invalid" ? t("receipts.language_invalid") : message;
-        await this.updateComplete;
-        const fixedError = this.renderRoot.querySelector<HTMLElement>("[data-test=receipt-error]");
-        if (fixedError) fixedError.focus();
-        else await focusFirstInvalid(this.renderRoot.querySelector("form")!);
+        if (code === "receipt.language_orders_open") {
+          const nextStep = opening.receiptLanguage.fixed
+            ? "venue_languages.fixed_orders_open_next"
+            : "venue_languages.orders_open_next";
+          this.receiptError = `${message} ${t(nextStep)}`;
+        }
+        if (opening.receiptLanguage.fixed) {
+          await this.updateComplete;
+          const correction = this.renderRoot.querySelector<WtButton>(
+            "[data-test=receipt-correction]",
+          );
+          await correction?.updateComplete;
+          if (opening === this.#opening) correction?.focus();
+        } else {
+          await this.#feedback.focus(this.renderRoot.querySelector("form")!);
+        }
       } else this.saveError = message;
       if (code === "venue.detail_changed")
         this.api.liveData?.invalidate([{ type: "settings.venue" }]);
@@ -709,33 +731,38 @@ export class VenueLanguagesPanel extends LitElement {
       opening.contentSaved || !sameContentLanguages(opening.content, draft) ? draft.languages : [],
     ).slice(1);
     return html`<div class="main-choice">
+      <strong class="receipt-section-label">${t("venue_languages.receipt")}</strong>
       ${
         fixed
           ? html`
               <div class="fixed-receipt">
-                <p class="hint">${t("venue_languages.receipt")}</p>
-                <p>
-                  ${receiptLanguageName(selected)}
-                  ${selected === fixed.locale ? fixedReceiptNote(opening) : nothing}
-                </p>
+                <div>
+                  <p class="hint">${t("venue_languages.receipt_label")}</p>
+                  <p>
+                    ${receiptLanguageName(selected)}
+                    ${selected === fixed.locale ? fixedReceiptNote(opening) : nothing}
+                  </p>
+                </div>
+                ${
+                  language !== fixed.locale
+                    ? html`<wt-button
+                        variant="ghost"
+                        data-test="receipt-correction"
+                        icon=${staged ? "undo" : "redo"}
+                        .ariaDescription=${this.receiptError || null}
+                        ?disabled=${this.busy}
+                        @click=${() => this.#replace({ ...draft, receiptLanguage: staged ? language : fixed.locale })}
+                        >${staged ? t("venue_languages.undo") : fill("venue_languages.use_receipt_language", { language: receiptLanguageName(fixed.locale, false) })}</wt-button
+                      >`
+                    : nothing
+                }
               </div>
-              ${
-                language !== fixed.locale
-                  ? html`<wt-button
-                      variant="ghost"
-                      data-test="receipt-correction"
-                      icon=${staged ? "undo" : nothing}
-                      ?disabled=${this.busy}
-                      @click=${() => this.#replace({ ...draft, receiptLanguage: staged ? language : fixed.locale })}
-                      >${staged ? t("venue_languages.undo") : fill("venue_languages.use_receipt_language", { language: receiptLanguageName(fixed.locale, false) })}</wt-button
-                    >`
-                  : nothing
-              }
-              ${this.receiptError ? html`<p class="receipt-error" data-test="receipt-error" role="alert" tabindex="-1">${this.receiptError}</p>` : nothing}
+              ${this.receiptError ? html`<p class="receipt-error" data-test="receipt-error">${this.receiptError}</p>` : nothing}
+              ${storedReceiptNote(opening.receiptLanguage)}
             `
           : html`<wt-combobox
               name="receiptLanguage"
-              label=${t("venue_languages.receipt")}
+              label=${t("venue_languages.receipt_label")}
               required
               search="never"
               .options=${[...new Set([...choices, language])].map((value) => ({ value, label: receiptLanguageName(value) }))}
