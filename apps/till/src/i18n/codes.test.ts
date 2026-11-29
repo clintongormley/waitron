@@ -1632,10 +1632,10 @@ it("words set_menu.move_adjusted with every dish named, in English and Spanish",
 
 it("words Print the bill's not-served refusal as a choice for the whole list, in both languages", () => {
   expect(codeMessage("meal_end.unserved_dishes", "en")).toBe(
-    "Some dishes on this bill are not marked served. If the guests have had them, mark them served; otherwise print anyway. A dish that never comes is refunded after payment from the receipt.",
+    "Mark dishes the guests have had as served. If a dish never arrives, refund its price from the receipt after payment.",
   );
   expect(codeMessage("meal_end.unserved_dishes", "es")).toBe(
-    "Algunos platos de esta cuenta no están marcados como servidos. Si los clientes ya los han tomado, márcalos como servidos; si no, imprime igualmente. Un plato que no llegue se devuelve después del cobro con Devolución.",
+    "Marca como servidos los platos que los clientes ya hayan tomado. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
   );
 });
 

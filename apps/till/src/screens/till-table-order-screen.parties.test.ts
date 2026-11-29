@@ -2,9 +2,9 @@ import {
   billChoiceText,
   openPartyMenu,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { decimal, formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, panelBackButton } from "../widgets/test-helpers.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./till-table-order-screen.js";
@@ -647,6 +647,7 @@ describe("till-table-order-screen: Print the bill beside Finish table's refusal"
       billPrintPending: true,
       mealEnd: {
         workingOrderId: "wo-tab",
+        pressNumber: 1,
         unserved: [{ lineId: "l1", dishName: "Paella", quantity: "1.000", released: false }],
       },
     });
@@ -743,6 +744,7 @@ describe("till-table-order-screen: Print the bill beside Finish table's refusal"
 describe("till-table-order-screen: Print the bill's outcome", () => {
   const unserved = {
     workingOrderId: "wo-check",
+    pressNumber: 1,
     unserved: [
       { lineId: "line-1", dishName: "Paella", quantity: "2.000", released: true },
       { lineId: "line-2", dishName: "Flan", quantity: "1.000", released: false },
@@ -751,21 +753,14 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
   const warning = (el: TillTableOrderScreen) =>
     shadow(el).querySelector<HTMLElement>("[data-meal-end-unserved]");
 
-  it("brings the warning into view when it appears, as it is drawn below Finish table's refusal", async () => {
-    const el = await mountScreen({ finishRefused: true });
-    const scrolled: Element[] = [];
-    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      scrolled.push(this);
-    });
-    try {
-      el.mealEnd = unserved;
-      await el.updateComplete;
-      await vi.waitFor(() => expect(scrolled).toContain(warning(el)));
-    } finally {
-      scroll.mockRestore();
-    }
+  it("opens the dish choice over Finish table's unpaid notice", async () => {
+    const el = await mountScreen({ finishRefused: true, mealEnd: unserved });
+    const panel = shadow(el).querySelector("[data-bill-print-panel]")!;
+    await expect
+      .poll(() => panel.shadowRoot?.querySelector("dialog")?.matches(":modal"))
+      .toBe(true);
+    expect(panel.contains(warning(el))).toBe(true);
+    expect(shadow(el).querySelector("[data-finish-refusal]")).not.toBeNull();
   });
 
   it("says the bill was printed", async () => {
@@ -776,38 +771,44 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
     expect(said.textContent!.trim()).toBe(t("bill.issued"));
   });
 
-  it("lists the dishes not served by name, says what each choice does, and offers Mark served, Cancel and Print anyway", async () => {
+  it("lists the dishes not served by name, says what each choice does, and offers Mark served, Back and Print anyway", async () => {
     const el = await mountScreen({ mealEnd: unserved, canMarkServed: true });
 
     const block = warning(el)!;
-    expect(block.getAttribute("role")).toBe("alert");
-    expect(block.textContent).toContain(codeMessage("meal_end.unserved_dishes"));
+    const alert = block.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain(codeMessage("meal_end.unserved_dishes"));
     expect(block.textContent).not.toContain(t("meal_end.unserved_no_mark"));
     expect(block.textContent).toContain(t("meal_end.unserved_heading"));
+    const dishes = [...alert.querySelectorAll<HTMLElement>("[data-unserved-dish]")];
     expect(
-      [...block.querySelectorAll<HTMLElement>("[data-unserved-dish]")].map((dish) =>
-        dish.textContent!.replace(/\s+/g, " ").trim(),
-      ),
-    ).toEqual(["2 × Paella", "Flan"]);
+      dishes.map((dish) => [...dish.children].map((part) => part.textContent?.trim())),
+    ).toEqual([
+      ["2 × Paella", "Sent to the kitchen"],
+      ["Flan", "Still on hold"],
+    ]);
+    expect(dishes[0]!.getBoundingClientRect().width).toBe(block.getBoundingClientRect().width);
     expect(
       [...block.querySelectorAll<HTMLElement>("wt-button")].map((button) =>
         button.textContent!.trim(),
       ),
-    ).toEqual([t("meal_end.mark_served"), t("action.cancel"), t("meal_end.print_anyway")]);
+    ).toEqual([t("meal_end.mark_served"), t("meal_end.print_anyway")]);
+    const back = panelBackButton(block.querySelector("wt-top-bar")!);
+    await expect.element(back).toHaveAccessibleName(t("action.back"));
   });
 
-  it("Cancel is quiet, stays usable while a print is out, and asks the till to drop the list", async () => {
+  it("Back stays usable while a print is out and declines that bill's choice", async () => {
     const el = await mountScreen({ mealEnd: unserved, billPrintPending: true, busy: true });
     const declined = capture(el, "meal-end-declined");
-    const cancel = warning(el)!.querySelector<HTMLElement & { disabled: boolean }>(
-      "[data-meal-end-cancel]",
-    )!;
+    const panel = shadow(el).querySelector("[data-bill-print-panel]")!;
+    const back = panelBackButton(warning(el)!.querySelector("wt-top-bar")!);
+    expect(back).toBeEnabled();
+    const closed = new Promise<void>((resolve) =>
+      panel.addEventListener("wt-close", () => resolve(), { once: true }),
+    );
+    back.click();
+    await closed;
 
-    expect(cancel.getAttribute("variant")).toBe("secondary");
-    expect(cancel.disabled).toBe(false);
-    cancel.click();
-
-    expect(declined).toHaveLength(1);
+    expect(declined).toEqual([{ workingOrderId: "wo-check", pressNumber: 1 }]);
   });
 
   it("Mark served serves only the dishes the kitchen has", async () => {
@@ -865,12 +866,12 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
     setLocale("es");
     const el = await mountScreen({ mealEnd: unserved, canMarkServed: true });
 
-    expect(warning(el)!.textContent).toContain("Aún sin servir:");
+    expect(warning(el)!.textContent).toContain("Aún sin servir");
     expect(warning(el)!.querySelector("[data-mark-served]")!.textContent!.trim()).toBe(
-      "Marcar como servidos",
+      "Marcar enviados como servidos",
     );
     expect(warning(el)!.querySelector("[data-print-anyway]")!.textContent!.trim()).toBe(
-      "Imprimir igualmente",
+      "Imprimir de todos modos",
     );
   });
 });

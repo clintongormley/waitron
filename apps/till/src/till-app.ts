@@ -444,6 +444,7 @@ import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
 import type {
   BillPayDetail,
+  MealEndDeclinedDetail,
   MealEndShown,
   MoveBillDetail,
   MoveDishesDetail,
@@ -15183,6 +15184,49 @@ export class TillApp extends LitElement {
       : null;
   }
 
+  #renderServedToast(served: ServedCommand | null, inPrintChoice = false): TemplateResult {
+    const undo =
+      served === null
+        ? nothing
+        : keyed(
+            served,
+            html`<wt-button
+              slot=${inPrintChoice ? nothing : "action"}
+              variant=${inPrintChoice ? "ghost" : "secondary"}
+              data-undo-served
+              ?disabled=${this.groupCommandBusy}
+              @click=${() => void this.#undoServed(served)}
+              >${t("expo.undo")}</wt-button
+            >`,
+          );
+    if (inPrintChoice) {
+      const dish = served?.items.length === 1 ? served.names[0] : undefined;
+      const message =
+        served === null
+          ? ""
+          : dish === undefined
+            ? t("table.row_served")
+            : fill(t("meal_end.served_named"), { dish });
+      return html`<div class=${served === null ? "" : "print-served"} data-print-served>
+        <span role="status">${message}</span>${undo}
+      </div>`;
+    }
+    return html`<wt-toast
+      class="submitted-toast"
+      data-served-toast
+      .duration=${0}
+      .open=${served !== null}
+      .message=${served === null ? "" : [...served.names, t("table.row_served")].join(" · ")}
+      close-label=${t("table.submitted_close")}
+      @wt-close=${() => {
+        this.servedCommand = null;
+        clearTimeout(this.#servedTimer);
+      }}
+    >
+      ${undo}
+    </wt-toast>`;
+  }
+
   async #undoServed(served: ServedCommand): Promise<void> {
     if (this.groupCommandBusy || this.#currentServedCommand() !== served) return;
     await this.#onServiceRequest(async (party, command) => {
@@ -20212,13 +20256,18 @@ export class TillApp extends LitElement {
 
   /** The not-served list took the place of any warning, so cancelling it brings the warning back
    * while the bill is uncertain. */
-  #onMealEndDeclined(): void {
-    const billId = this.activeTabId;
-    if (billId === undefined) return;
-    const answer = this.mealEndAnswers.get(billId);
+  #onMealEndDeclined({ workingOrderId: billId, pressNumber }: MealEndDeclinedDetail): void {
+    const answer = this.#mealEndOnScreen();
+    if (
+      answer?.press.billId !== billId ||
+      answer.press.number !== pressNumber ||
+      !("shown" in answer.said) ||
+      !("unserved" in answer.said.shown)
+    )
+      return;
     this.#setMealEndAnswer(
       billId,
-      answer !== undefined && this.#mealEndUnanswered.has(billId)
+      this.#mealEndUnanswered.has(billId)
         ? { ...answer, said: { error: "meal_end.unconfirmed" } }
         : undefined,
     );
@@ -20302,6 +20351,7 @@ export class TillApp extends LitElement {
         shown: {
           workingOrderId: request.billId,
           unserved: refusal.dishes as MealEndUnservedDish[],
+          pressNumber: asked.number,
         },
         revision: request.expectedPartyRevision,
       });
@@ -23706,6 +23756,8 @@ export class TillApp extends LitElement {
       .billPaymentHeld=${this.activeTabId !== undefined && this.#billPaymentHeld(this.activeTabId)}
       .finishRefused=${this.finishRefused}
       .mealEnd=${this.#mealEndShown()}
+      .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
+      .mealEndServedToast=${this.#renderServedToast(this.#currentServedCommand(), true)}
       .canMarkServed=${this.capabilities.includes("hand-over-orders")}
       .canPrintReceipt=${this.#mayPrintReceipt}
       .takesPayment=${this.permissions.includes("payment.take")}
@@ -23940,6 +23992,8 @@ export class TillApp extends LitElement {
           .billPaymentHeld=${this.activeTabId !== undefined && this.#billPaymentHeld(this.activeTabId)}
           .finishRefused=${this.finishRefused}
           .mealEnd=${this.#mealEndShown()}
+          .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
+          .mealEndServedToast=${this.#renderServedToast(this.#currentServedCommand(), true)}
           .canMarkServed=${this.capabilities.includes("hand-over-orders")}
           .canPrintReceipt=${this.#mayPrintReceipt}
           .takesPayment=${this.permissions.includes("payment.take")}
@@ -24461,7 +24515,7 @@ export class TillApp extends LitElement {
         @finish-table=${() => void this.#onFinishTable()}
         @record-unpaid-departure=${(event: Event) => this.#onRecordUnpaidDeparture(event)}
         @end-meal=${(event: Event) => void this.#onEndMeal(event)}
-        @meal-end-declined=${() => this.#onMealEndDeclined()}
+        @meal-end-declined=${(event: CustomEvent<MealEndDeclinedDetail>) => this.#onMealEndDeclined(event.detail)}
         @cancel-credit-bill=${(event: Event) => this.#onCancelCreditBill(event, "cancel")}
         @split-after-print-bill=${(event: Event) => this.#onCancelCreditBill(event, "split")}
         @request-bill=${(event: Event) => void this.#onRequestBill(event)}
@@ -24612,34 +24666,7 @@ export class TillApp extends LitElement {
           close-label=${t("table.submitted_close")}
           @wt-close=${() => (this.submittedNotice = null)}
         ></wt-toast>
-        <wt-toast
-          class="submitted-toast"
-          data-served-toast
-          .duration=${0}
-          .open=${served !== null}
-          .message=${served === null ? "" : [...served.names, t("table.row_served")].join(" · ")}
-          close-label=${t("table.submitted_close")}
-          @wt-close=${() => {
-            this.servedCommand = null;
-            clearTimeout(this.#servedTimer);
-          }}
-        >
-          ${
-            served === null
-              ? nothing
-              : keyed(
-                  served,
-                  html`<wt-button
-                    slot="action"
-                    variant="secondary"
-                    data-undo-served
-                    ?disabled=${this.groupCommandBusy}
-                    @click=${() => void this.#undoServed(served)}
-                    >${t("expo.undo")}</wt-button
-                  >`,
-                )
-          }
-        </wt-toast>
+        ${this.#renderServedToast(served)}
         <till-make-now
           .items=${this.#makeNow.items}
           @dismiss=${this.#makeNow.dismiss}

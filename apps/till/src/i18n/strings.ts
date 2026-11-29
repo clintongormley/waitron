@@ -2209,13 +2209,16 @@ export const en = {
   "bill.take_rest": "Take the rest",
   "bill.print": "Print the bill",
   "bill.issued": "Bill issued",
-  "meal_end.unserved_heading": "Not served yet:",
-  "meal_end.mark_served": "Mark served",
+  "meal_end.unserved_heading": "Not served yet",
+  "meal_end.sent_to_kitchen": "Sent to the kitchen",
+  "meal_end.still_held": "Still on hold",
+  "meal_end.served_named": "{dish} served",
+  "meal_end.mark_served": "Mark sent dishes served",
   "meal_end.print_anyway": "Print anyway",
   "meal_end.not_admitted":
     "This device's profile no longer lets you work on it, so it cannot print the bill for you. Log in on a device whose profile allows it.",
   "meal_end.unserved_no_mark":
-    "Some dishes on this bill are not marked served. Print anyway, or take off any the guests will not have. A dish that never comes is refunded after payment from the receipt.",
+    "Choose Back to take off dishes the guests will not have. If a dish never arrives, refund its price from the receipt after payment.",
   "meal_end.unconfirmed":
     "Print the bill got no answer, so the bill may have been printed. Check this bill before trying again.",
   "meal_end.refused":
@@ -2226,7 +2229,7 @@ export const en = {
   "meal_end.cannot_file":
     "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. Trying again will not help. If this bill has a full invoice, check its customer's details.",
   "meal_end.unserved_full_invoice":
-    "Some dishes on this bill are not marked served. On a full invoice naming a customer, refunding a dish that never comes issues a corrective invoice, so take off any dish that may not come before you print.",
+    "Refunding a dish on a full invoice that names the customer issues a corrective invoice. Choose Back to take off any dish that may not arrive before you print.",
   // The confirmation before closing a whole bill as a deferred payment.
   "deferred_close.title": "Close as deferred payment",
   "deferred_close.bill": "Bill",
@@ -4909,13 +4912,16 @@ export const es: Record<StringKey, string> = {
   "bill.take_rest": "Cobrar el resto",
   "bill.print": "Imprimir la cuenta",
   "bill.issued": "Cuenta emitida",
-  "meal_end.unserved_heading": "Aún sin servir:",
-  "meal_end.mark_served": "Marcar como servidos",
-  "meal_end.print_anyway": "Imprimir igualmente",
+  "meal_end.unserved_heading": "Aún sin servir",
+  "meal_end.sent_to_kitchen": "Enviado a cocina",
+  "meal_end.still_held": "Aún en espera",
+  "meal_end.served_named": "Se ha servido {dish}",
+  "meal_end.mark_served": "Marcar enviados como servidos",
+  "meal_end.print_anyway": "Imprimir de todos modos",
   "meal_end.not_admitted":
     "El perfil de este dispositivo ya no te deja trabajar en él, así que no puede imprimir la cuenta por ti. Inicia sesión en un dispositivo cuyo perfil te admita.",
   "meal_end.unserved_no_mark":
-    "Algunos platos de esta cuenta no están marcados como servidos. Imprime igualmente o quita los que los clientes no vayan a tomar. Un plato que no llegue se devuelve después del cobro con Devolución.",
+    "Elige Atrás para quitar los platos que los clientes no vayan a tomar. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
   "meal_end.unconfirmed":
     "Imprimir la cuenta no obtuvo respuesta, así que puede que se haya impreso. Revisa esta cuenta antes de volver a intentarlo.",
   "meal_end.refused":
@@ -4926,7 +4932,7 @@ export const es: Record<StringKey, string> = {
   "meal_end.cannot_file":
     "El ticket de esta cuenta no se puede registrar en Hacienda tal como está, así que no se ha emitido ningún ticket y no se ha impreso nada. Reintentar no servirá de nada. Si esta cuenta lleva factura completa, revisa los datos del cliente.",
   "meal_end.unserved_full_invoice":
-    "Algunos platos de esta cuenta no están marcados como servidos. En una factura completa a nombre de un cliente, devolver un plato que no llegue emite una factura rectificativa, así que quita antes de imprimir los platos que puedan no llegar.",
+    "Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa. Elige Atrás para quitar los platos que puedan no llegar antes de imprimir.",
   "deferred_close.title": "Cerrar como pago aplazado",
   "deferred_close.bill": "Cuenta",
   "deferred_close.invoice": "Factura",

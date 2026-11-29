@@ -493,11 +493,11 @@ describe("Print the bill's own sentences", () => {
   it.each([
     [
       "en-GB",
-      "Some dishes on this bill are not marked served. Print anyway, or take off any the guests will not have. A dish that never comes is refunded after payment from the receipt.",
+      "Choose Back to take off dishes the guests will not have. If a dish never arrives, refund its price from the receipt after payment.",
     ],
     [
       "es-ES",
-      "Algunos platos de esta cuenta no están marcados como servidos. Imprime igualmente o quita los que los clientes no vayan a tomar. Un plato que no llegue se devuelve después del cobro con Devolución.",
+      "Elige Atrás para quitar los platos que los clientes no vayan a tomar. Si un plato no llega, devuelve su importe desde el ticket después del cobro.",
     ],
   ])("offers no Mark served where none is drawn, in %s", (locale, message) => {
     expect(catalogues[locale]?.["meal_end.unserved_no_mark"]).toBe(message);
@@ -547,11 +547,11 @@ describe("Print the bill's refused wording", () => {
   it.each([
     [
       "en-GB",
-      "Some dishes on this bill are not marked served. On a full invoice naming a customer, refunding a dish that never comes issues a corrective invoice, so take off any dish that may not come before you print.",
+      "Refunding a dish on a full invoice that names the customer issues a corrective invoice. Choose Back to take off any dish that may not arrive before you print.",
     ],
     [
       "es-ES",
-      "Algunos platos de esta cuenta no están marcados como servidos. En una factura completa a nombre de un cliente, devolver un plato que no llegue emite una factura rectificativa, así que quita antes de imprimir los platos que puedan no llegar.",
+      "Devolver el importe de un plato en una factura completa a nombre de un cliente emite una factura rectificativa. Elige Atrás para quitar los platos que puedan no llegar antes de imprimir.",
     ],
   ])(
     "says in %s that refunding a dish on a full invoice naming a customer issues a corrective invoice",

@@ -831,10 +831,10 @@ Elige **Factura completa** antes de imprimir: una vez impresa la cuenta, su tipo
 cambiar.
 
 Primero envía o quita los platos que aún no se han enviado. Si hay platos de la cuenta sin marcar
-como servidos, todavía no se imprime nada: la caja los muestra bajo **Aún sin servir:**. Si los
-clientes ya los han tomado, elige **Marcar como servidos** donde aparezca y vuelve a elegir
-**Imprimir la cuenta**. Si no, elige **Imprimir igualmente**: un plato que al final no llegue se devuelve después
-del cobro con [Devolución desde un ticket](table-service.md#give-money-back). En una factura completa a nombre
+como servidos, la caja abre un panel con la lista **Aún sin servir**. Elige **Atrás** para volver a
+la cuenta sin imprimir. Si los clientes ya han tomado esos platos, elige **Marcar enviados como
+servidos** si aparece y vuelve a elegir **Imprimir la cuenta**. Si no, elige **Imprimir de todos
+modos**: un plato que al final no llegue se devuelve después del cobro con [Devolución desde un ticket](table-service.md#give-money-back). En una factura completa a nombre
 de un cliente, esa devolución emite una factura rectificativa, así que en esas cuentas quita antes de
 imprimir los platos que puedan no llegar.
 

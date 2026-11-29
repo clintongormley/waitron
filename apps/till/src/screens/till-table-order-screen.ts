@@ -64,6 +64,7 @@ import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { tableActionPanel, tableActionPanelStyles, tableActionStep } from "./table-action-panel.js";
+import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
@@ -100,13 +101,7 @@ import {
   shownMenu,
 } from "../menu-filter.js";
 import { lineProductName, productName } from "../widgets/product-name.js";
-import {
-  quantityText,
-  servableDishes,
-  serveListed,
-  trimQuantity,
-  unservedDishText,
-} from "../widgets/dish-format.js";
+import { quantityText, servableDishes, serveListed, trimQuantity } from "../widgets/dish-format.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { lineNutrition } from "../widgets/line-nutrition.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
@@ -531,7 +526,12 @@ function namesCustomer(bill: PartyBill): boolean {
 /** Print the bill's answer for one bill: printed, or refused for the dishes not yet served. */
 export type MealEndShown =
   | { workingOrderId: string; printed: true }
-  | { workingOrderId: string; unserved: MealEndUnservedDish[] };
+  | { workingOrderId: string; pressNumber: number; unserved: MealEndUnservedDish[] };
+
+export interface MealEndDeclinedDetail {
+  workingOrderId: string;
+  pressNumber: number;
+}
 
 /** `serve-group`: every row of a fired group, marked served. */
 export interface ServeGroupDetail {
@@ -972,11 +972,6 @@ export class TillTableOrderScreen extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3);
         border: 1px solid var(--wt-color-danger);
         border-radius: var(--wt-radius-md);
-      }
-
-      .meal-end-unserved ul {
-        margin: 0;
-        padding-inline-start: var(--wt-space-4);
       }
 
       .bill-printed {
@@ -1450,6 +1445,8 @@ export class TillTableOrderScreen extends LitElement {
   /** Finish table was refused because a bill is unpaid. */
   @property({ type: Boolean }) finishRefused = false;
   @property({ attribute: false }) mealEnd: MealEndShown | null = null;
+  @property({ attribute: false }) mealEndRefusal: string | null = null;
+  @property({ attribute: false }) mealEndServedToast: TemplateResult | typeof nothing = nothing;
   /** This sign-in's Print the bill request has no answer yet, for any bill: it sends one at a time. */
   @property({ type: Boolean }) billPrintPending = false;
   /** This device's profile hands over orders, which marking a dish served needs. */
@@ -2573,8 +2570,6 @@ export class TillTableOrderScreen extends LitElement {
       void this.#revealTakeOver();
     if (changed.has("finishRefused") && this.finishRefused)
       void this.#revealFootNotice("[data-finish-refusal]");
-    if (changed.has("mealEnd") && this.mealEnd !== null && "unserved" in this.mealEnd)
-      void this.#revealFootNotice("[data-meal-end-unserved]");
     if (changed.has("nameRefusal") && this.nameRefusal !== null) {
       this.naming = { value: this.nameRefusal.name, refusal: this.nameRefusal.message };
     }
@@ -2622,6 +2617,7 @@ export class TillTableOrderScreen extends LitElement {
   override updated(): void {
     this.#placeOrderPanels();
     this.#refocusMenu();
+    this.#refocusAfterPrintChoice();
     this.#placeStepFocus();
     this.#watchAutomaticRouting();
     this.#sizeDraftBar();
@@ -2642,6 +2638,23 @@ export class TillTableOrderScreen extends LitElement {
       ) !== null;
     if (this.#menuWindowOpen && !open) this.#focusMenuOpener();
     this.#menuWindowOpen = open;
+  }
+
+  #printChoiceOpener?: HTMLElement | null;
+
+  #refocusAfterPrintChoice(): void {
+    const root = this.renderRoot as ShadowRoot;
+    if (root.querySelector("[data-bill-print-panel]")) {
+      if (this.#printChoiceOpener === undefined)
+        this.#printChoiceOpener =
+          root.activeElement?.closest<HTMLElement>("[data-finish-refusal] [data-print-bill]") ??
+          null;
+      return;
+    }
+    if (this.#printChoiceOpener === undefined) return;
+    this.#printChoiceOpener?.focus();
+    this.#printChoiceOpener = undefined;
+    if (root.activeElement === null) root.querySelector<HTMLElement>("[data-table-menu]")?.focus();
   }
 
   #menuWindowOpen = false;
@@ -3171,7 +3184,7 @@ export class TillTableOrderScreen extends LitElement {
         </div>
         ${this.#orderDock(draft)} ${this.#sentLineDialog()} ${this.#fireGroupDialog()}
         ${this.#serveDialog()} ${this.#takeOverDialog()} ${this.#nameDialog()}
-        ${this.#billNameDialog()} ${this.#guestsDialog()}
+        ${this.#billNameDialog()} ${this.#guestsDialog()} ${this.#billPrintChoice()}
       </section>
     `;
   }
@@ -5480,13 +5493,17 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
-  /** Print the bill's answer: printed, or the dishes not yet served, with Mark served for those
-   * the kitchen has, Cancel, which issues nothing, and Print anyway. */
   #mealEndOutcome(): TemplateResult | typeof nothing {
     const shown = this.mealEnd;
     if (shown === null) return nothing;
     if ("printed" in shown)
       return html`<p class="bill-printed" role="status" data-bill-printed>${t("bill.issued")}</p>`;
+    return nothing;
+  }
+
+  #billPrintChoice() {
+    const shown = this.mealEnd;
+    if (shown === null || "printed" in shown) return nothing;
     const servable = servableDishes(shown.unserved, this.canMarkServed);
     const bill = this.bills.find((row) => row.workingOrderId === shown.workingOrderId);
     const notice =
@@ -5495,45 +5512,34 @@ export class TillTableOrderScreen extends LitElement {
         : servable.length === 0
           ? t("meal_end.unserved_no_mark")
           : codeMessage("meal_end.unserved_dishes");
-    return html`<div class="finish-refusal meal-end-unserved" role="alert" data-meal-end-unserved>
-      <span>${notice}</span>
-      <span>${t("meal_end.unserved_heading")}</span>
-      <ul>
-        ${shown.unserved.map((dish) => html`<li data-unserved-dish>${unservedDishText(dish)}</li>`)}
-      </ul>
-      <div class="finish-refusal-actions">
-        ${
+    return keyed(
+      shown.pressNumber,
+      tableBillPrintPanel({
+        subtitle:
+          bill === undefined ? this.tableHeading : `${this.tableHeading} · ${billLabel(bill)}`,
+        notice,
+        dishes: shown.unserved,
+        refusal: this.mealEndRefusal,
+        servedToast: this.mealEndServedToast,
+        markServed:
           servable.length === 0
-            ? nothing
-            : html`<wt-button
-                size="sm"
-                data-mark-served
-                .disabled=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
-                @click=${() => this.#markListedServed(servable)}
-              >
-                ${t("meal_end.mark_served")}
-              </wt-button>`
-        }
-        <wt-button
-          size="sm"
-          variant="secondary"
-          data-meal-end-cancel
-          @click=${() => this.#dispatch("meal-end-declined", {})}
-        >
-          ${t("action.cancel")}
-        </wt-button>
-        <wt-button
-          size="sm"
-          variant="primary"
-          data-print-anyway
-          .disabled=${this.busy || this.billPrintPending}
-          @click=${() =>
-            this.#dispatch("end-meal", { workingOrderId: shown.workingOrderId, printAnyway: true })}
-        >
-          ${t("meal_end.print_anyway")}
-        </wt-button>
-      </div>
-    </div>`;
+            ? undefined
+            : {
+                disabled: this.busy || this.groupCommandBusy || this.currentOrdersUnread,
+                send: () => this.#markListedServed(servable),
+              },
+        printAnyway: {
+          disabled: this.busy || this.billPrintPending,
+          send: () =>
+            this.#dispatch("end-meal", { workingOrderId: shown.workingOrderId, printAnyway: true }),
+        },
+        decline: () =>
+          this.#dispatch("meal-end-declined", {
+            workingOrderId: shown.workingOrderId,
+            pressNumber: shown.pressNumber,
+          } satisfies MealEndDeclinedDetail),
+      }),
+    );
   }
 
   #lineNote(line: TabLine): TemplateResult | typeof nothing {
@@ -7000,10 +7006,13 @@ export class TillTableOrderScreen extends LitElement {
     const panels = this.renderRoot.querySelectorAll<HTMLElement & { panelInset: number }>(
       "[data-order-panel]",
     );
-    const actions = this.renderRoot.querySelector<WtDialog>("[data-table-action-dialog]");
-    if (sheet === null && panels.length === 0 && actions === null) return;
+    const actions = this.renderRoot.querySelectorAll<WtDialog>(
+      "[data-table-action-dialog], [data-bill-print-panel]",
+    );
+    if (sheet === null && panels.length === 0 && actions.length === 0) return;
     const inset = this.orderPaneInset;
-    actions?.style.setProperty("--wt-dialog-inset-inline-start", `${inset}px`);
+    for (const action of actions)
+      action.style.setProperty("--wt-dialog-inset-inline-start", `${inset}px`);
     sheet?.style.setProperty("--wt-table-action-sheet-left", `${inset}px`);
     for (const panel of panels) panel.panelInset = inset;
   }
