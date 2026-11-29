@@ -49,7 +49,6 @@ import {
   dishOptionsPanelStyles,
   renderDishOptionsPanel,
   renderPortionStepper,
-  renderRecordedLine,
   setMenuDishSubtitle,
 } from "./dish-options-panel.js";
 import type { LineSelection, OrderLine, SelectedExtra } from "../state/working-order.js";
@@ -1034,35 +1033,29 @@ export class TillModifierPicker extends LitElement {
     if (!this.inline) return this.#renderPanel();
     const { stale, totals } = this.#checks;
     return html`<div class="inline-fields" ?inert=${this.disabled}>
+      ${this.#editsQuantity ? this.#renderQuantityField() : nothing} ${this.#renderGroups(totals)}
+      ${this.#renderStale(stale)}
       ${
-        this.readOnly
-          ? renderRecordedLine(this.product, this.quantity, this.initialSelections)
-          : html`
-              ${this.#editsQuantity ? this.#renderQuantityField() : nothing}
-              ${this.#renderGroups(totals)} ${this.#renderStale(stale)}
-              ${
-                this.initialSelections !== undefined && !this.withNote
-                  ? nothing
-                  : this.lineDetails && this.note === "" && !this.noteExpanded
-                    ? html`<wt-button
-                        class="add-note"
-                        variant="secondary"
-                        @click=${(event: Event) => {
-                          event.stopPropagation();
-                          void this.#openNote();
-                        }}
-                        >${t("line.note.add")}</wt-button
-                      >`
-                    : renderLineExtrasEditor({
-                        note: this.note,
-                        onNoteChange: (note) => {
-                          if (!this.isConnected || !this.active) return;
-                          this.note = note;
-                          this.#scope?.changed();
-                        },
-                      })
-              }
-            `
+        this.initialSelections !== undefined && !this.withNote
+          ? nothing
+          : this.lineDetails && this.note === "" && !this.noteExpanded
+            ? html`<wt-button
+                class="add-note"
+                variant="secondary"
+                @click=${(event: Event) => {
+                  event.stopPropagation();
+                  void this.#openNote();
+                }}
+                >${t("line.note.add")}</wt-button
+              >`
+            : renderLineExtrasEditor({
+                note: this.note,
+                onNoteChange: (note) => {
+                  if (!this.isConnected || !this.active) return;
+                  this.note = note;
+                  this.#scope?.changed();
+                },
+              })
       }
     </div>`;
   }

@@ -7,14 +7,10 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { PORTIONS_AT_ONCE } from "@waitron/shared";
-import { formatDecimalInput, formMessage, formMessageStyles, type LeaveReason } from "@waitron/ui";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { formMessage, formMessageStyles, type LeaveReason } from "@waitron/ui";
+import { fill, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
-import type { LineSelection } from "../state/working-order.js";
-import { optionAnswers } from "./option-snapshot.js";
 import { setMenuPrice } from "./set-menu-presentation.js";
-import { quantityLabel } from "../state/order-line.js";
-import { soldByTheUnit } from "./product-name.js";
 import { dishChoiceGroupStyles } from "./dish-choice-groups.js";
 import { dishOptionsRecordedStyles } from "./dish-options-recorded.js";
 import { trackDialog } from "./track-dialog.js";
@@ -251,36 +247,4 @@ export function setMenuDishSubtitle(product: TillProduct): string {
     ? product.variants.map((variant) => variant.unitPrice)
     : [product.unitPrice];
   return [...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ");
-}
-
-/** What a row that can no longer change shows of itself: its count, picks, answers and note. */
-export function renderRecordedLine(
-  product: TillProduct,
-  quantity: string,
-  selection: LineSelection | undefined,
-) {
-  const amount = soldByTheUnit(product)
-    ? formatDecimalInput(quantity, currentLocale())
-    : quantityLabel({ product, quantity });
-  return html`<p>${t("table.split_quantity")}: ${amount}</p>
-    ${(selection?.extras ?? []).map((extra) => html`<p>${extra.name} ×${extra.quantity}</p>`)}
-    ${
-      selection?.optionSnapshots !== undefined
-        ? optionAnswers(selection.optionSnapshots, { reads: "staff" }).map(
-            (answer) => html`<p>${answer}</p>`,
-          )
-        : (selection?.options ?? []).map(
-            (answer) =>
-              html`<p>
-                ${product.offeredModifiers?.flatMap((list) =>
-                  list.kind === "options" && list.id === answer.listId
-                    ? list.labels
-                        .filter((label) => label.id === answer.labelId)
-                        .map((label) => label.name)
-                    : [],
-                )}
-              </p>`,
-          )
-    }
-    ${selection?.note ? html`<p>${t("line.note.label")}: ${selection.note}</p>` : nothing}`;
 }
