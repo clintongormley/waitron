@@ -23,6 +23,7 @@ import {
   readVenueVatRates,
   setTakeawayVatRateFrom,
   takeawayVatRatesToday,
+  venueDateAt,
 } from "./takeaway-vat-rates.js";
 export { parseProductEditorInput, type ProductEditorInput } from "./product-editor-input.js";
 import type { InheritedValues, ProductEditorValue } from "@waitron/shared";
@@ -98,22 +99,30 @@ async function takeawayRatesOf(
   tx: Transaction,
   productId: string,
   parentId: string | null,
+  at: Date | undefined,
 ): Promise<Map<string, string>> {
   const topLevel = parentId ?? productId;
   const own = await readOwnTakeawayVatSchedules(tx, [...new Set([productId, topLevel])]);
   // An empty list makes `takeawayVatRatesToday` refuse a product with no parent and no rows.
   if (!own.has(topLevel)) own.set(topLevel, []);
-  return takeawayVatRatesToday(tx, own);
+  return takeawayVatRatesToday(own, () => (at === undefined ? noInstant() : venueDateAt(tx, at)));
+}
+
+function noInstant(): Promise<string> {
+  throw new Error("readProductEditor was given no instant, and this product has a dated rate");
 }
 
 /** A product's editor value, or a variant's: its own stored values, and its parent's beside them.
- * A variant has no category, unit or colour of its own, so one it still stores is never read back. */
+ * A variant has no category, unit or colour of its own, so one it still stores is never read back.
+ * `at` is the instant whose venue day gives today's takeaway rate: the same clock a save compares
+ * against, so a draft built from this read is judged on the day it was read. */
 export async function readProductEditor(
   tx: Transaction,
   productId: string,
+  at?: Date,
 ): Promise<ProductEditorValue> {
   const { stored: row } = await readStored(tx, productId);
-  const rates = await takeawayRatesOf(tx, row.id, row.parentId);
+  const rates = await takeawayRatesOf(tx, row.id, row.parentId, at);
   if (row.parentId !== null) {
     const takeawayVatRate = rates.get(row.id) ?? null;
     return {
@@ -146,7 +155,7 @@ function undated(): Promise<string> {
 
 /** No section commits independently: a rejected association rolls back the complete product.
  * `rateDay` gives the day a changed takeaway rate starts from, and is called only when one will be
- * written. */
+ * written; `at` is the instant of the read answered after the save ({@link readProductEditor}). */
 export async function saveProductEditor(
   tx: Transaction,
   productId: string | null,
@@ -154,6 +163,7 @@ export async function saveProductEditor(
   fallbackLanguage: string,
   personId: string | null = null,
   rateDay: () => Promise<string> = undated,
+  at?: Date,
 ): Promise<ProductEditorValue> {
   // An update reads the stored row first, because whether the body may leave inherited fields
   // blank depends on it; a create has no stored row and parses first.
@@ -175,7 +185,7 @@ export async function saveProductEditor(
   // Deleting saves nothing else from the editor draft.
   if (productId !== null && !value.active) {
     await deleteProducts(tx, [productId], personId);
-    return readProductEditor(tx, productId);
+    return readProductEditor(tx, productId, at);
   }
   const venue = await readSettings(tx, VENUE_SETTINGS);
   const config = contentLanguagesOr(savedContentLanguagesIn(venue.doc), fallbackLanguage);
@@ -272,7 +282,7 @@ export async function saveProductEditor(
     await writeProductVariantsSkippingNameCheck(tx, productId, variantInputs, config);
     await writeProductModifiers(tx, productId, value.modifiers);
   }
-  return readProductEditor(tx, productId);
+  return readProductEditor(tx, productId, at);
 }
 
 /**

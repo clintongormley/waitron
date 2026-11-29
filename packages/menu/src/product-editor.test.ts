@@ -224,7 +224,8 @@ it("saves and reads the canonical editor shape with independent content and vari
 describe("a product's and a variant's takeaway VAT rate", () => {
   const saveNew = (body: unknown) =>
     withTransaction(fx.db, (tx) => saveProductEditor(tx, null, body, "en"));
-  const read = (id: string) => withTransaction(fx.db, (tx) => readProductEditor(tx, id));
+  const read = (id: string) =>
+    withTransaction(fx.db, (tx) => readProductEditor(tx, id, new Date()));
   const day = "2026-03-17";
   const save = (id: string, body: object, rateDay?: string) =>
     withTransaction(fx.db, (tx) =>
@@ -235,6 +236,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
         "en",
         null,
         rateDay === undefined ? undefined : () => Promise.resolve(rateDay),
+        new Date(),
       ),
     );
   const listedVariant = async (parentId: string, variantId: string) =>
@@ -402,6 +404,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
           "en",
           null,
           neverDated,
+          new Date(),
         ),
       );
       expect(await ownRows(saved.id)).toEqual([
@@ -473,13 +476,14 @@ describe("a product's and a variant's takeaway VAT rate", () => {
             tx,
             saved.id,
             {
-              ...(await readProductEditor(tx, saved.id)),
+              ...(await readProductEditor(tx, saved.id, new Date())),
               name: "Coffee renamed",
               takeawayVatRate: "4.00",
             },
             "en",
             null,
             () => Promise.reject(refused),
+            new Date(),
           ),
         ),
       ).rejects.toBe(refused);
@@ -495,7 +499,15 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       const refused = new Error("clock.unconfirmed");
       await expect(
         withTransaction(fx.db, (tx) =>
-          saveProductEditor(tx, saved.id, stale, "en", null, () => Promise.reject(refused)),
+          saveProductEditor(
+            tx,
+            saved.id,
+            stale,
+            "en",
+            null,
+            () => Promise.reject(refused),
+            new Date(),
+          ),
         ),
       ).rejects.toBe(refused);
       expect(await storedName(saved.id)).toBe("Coffee");
@@ -1067,11 +1079,12 @@ describe("a variant's own page", () => {
     kgUnitId = setup.kg;
   });
 
-  const read = (id: string) => withTransaction(fx.db, (tx) => readProductEditor(tx, id));
+  const read = (id: string) =>
+    withTransaction(fx.db, (tx) => readProductEditor(tx, id, new Date()));
   const day = "2026-03-17";
   const save = (id: string, body: object) =>
     withTransaction(fx.db, (tx) =>
-      saveProductEditor(tx, id, body, "en", null, () => Promise.resolve(day)),
+      saveProductEditor(tx, id, body, "en", null, () => Promise.resolve(day), new Date()),
     );
   const storedRow = async (id: string) =>
     (

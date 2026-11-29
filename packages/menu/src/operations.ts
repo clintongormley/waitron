@@ -41,6 +41,7 @@ import {
   readTakeawayVatSchedules,
   readVenueVatRates,
   takeawayVatRatesToday,
+  venueDateAt,
 } from "./takeaway-vat-rates.js";
 export { createCategory, listCategories, updateCategory } from "./categories.js";
 export type { Category } from "./categories.js";
@@ -1037,7 +1038,8 @@ export async function listProducts(tx: Transaction): Promise<Product[]> {
   const schedules = await readTakeawayVatSchedules(tx, ids);
   // An empty list makes `takeawayVatRatesToday` refuse a product with no rows (plan D3).
   for (const id of ids) if (!schedules.has(id)) schedules.set(id, []);
-  const rates = await takeawayVatRatesToday(tx, schedules);
+  // The product list is display only, so the process's clock dates it.
+  const rates = await takeawayVatRatesToday(schedules, () => venueDateAt(tx, new Date()));
   const variantsByProduct = groupListedVariants(variantRows, rates);
   return rows.map((row) => ({
     ...toProduct(row, rates.get(row.id)!, variantsByProduct.get(row.id) ?? []),

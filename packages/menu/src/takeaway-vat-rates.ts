@@ -293,18 +293,18 @@ export async function readOwnTakeawayVatSchedules(
 }
 
 /**
- * The rate each schedule holds on the venue's local date today, from its saved time zone
- * (`venueDateAt`), keyed as given. The venue's date is read only when some schedule has a dated row:
- * without one, each schedule is its one row from the beginning of time.
+ * The rate each schedule holds on `today`, the venue's local date, keyed as given. `today` is called
+ * only when some schedule has a dated row: without one, each schedule is its one row from the
+ * beginning of time.
  */
 export async function takeawayVatRatesToday(
-  tx: Transaction,
   schedules: ReadonlyMap<string, readonly DatedRate[]>,
+  today: () => Promise<string>,
 ): Promise<Map<string, string>> {
   const dated = [...schedules.values()].some((schedule) =>
     schedule.some((entry) => entry.from !== null),
   );
-  const today = dated ? await venueDateAt(tx, new Date()) : null;
+  const day = dated ? await today() : null;
   const rates = new Map<string, string>();
   for (const [productId, schedule] of schedules) {
     // A product with no rows at all is refused as `rateOn` refuses an empty list.
@@ -313,7 +313,7 @@ export async function takeawayVatRatesToday(
         caller: "rateOn",
         reason: "first_entry_missing_or_dated",
       });
-    rates.set(productId, today === null ? schedule[0]!.rate : rateOn(schedule, today));
+    rates.set(productId, day === null ? schedule[0]!.rate : rateOn(schedule, day));
   }
   return rates;
 }

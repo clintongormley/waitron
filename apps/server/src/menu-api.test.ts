@@ -7370,6 +7370,36 @@ describe("the product editor's save of a takeaway rate", () => {
     });
   });
 
+  it("reads the rate in force on the menu API's day, so a save from that read is judged against the same day", async () => {
+    const product = await createProduct();
+    const id = product.id as string;
+    // In force on the clock's day, 17 March, but not on the process's date, which is later.
+    await suite.db.insert(productTakeawayVatRates).values([
+      { productId: id, startsOn: day, rate: 1000 },
+      { productId: id, startsOn: "2026-03-18", rate: 400 },
+    ]);
+    const opened = await readEditor(id);
+    expect(opened).toMatchObject({ takeawayVatRate: "10.00", takeawayVatRateWas: "10.00" });
+    const untouched = await send(onDay, "PUT", editorPath(id), {
+      body: { ...opened, name: `Renamed ${crypto.randomUUID()}` },
+    });
+    expect(untouched.status).toBe(200);
+    expect(await untouched.json()).toMatchObject({ takeawayVatRateWas: "10.00" });
+    expect(await rowsOf(id)).toEqual([
+      [null, 2100],
+      [day, 1000],
+      ["2026-03-18", 400],
+    ]);
+    const changed = await send(onDay, "PUT", editorPath(id), {
+      body: { ...opened, takeawayVatRate: "21.00" },
+    });
+    expect(changed.status).toBe(200);
+    expect(await rowsOf(id)).toEqual([
+      [null, 2100],
+      ["2026-03-18", 400],
+    ]);
+  });
+
   it("answers 404 product.not_found to the editor read and the extra-usage read of a hidden custom-item product", async () => {
     const hidden = await withTransaction(suite.db, async (tx) => [
       await customItemProduct(tx, 1000),

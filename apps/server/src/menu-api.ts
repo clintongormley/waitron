@@ -155,10 +155,11 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
     tx: Transaction,
     saved: ProductEditorValue,
     routing: ProductRouting,
+    at: Date,
   ): Promise<ProductEditorValue> => {
     if (routing.courseId === undefined) return saved;
     await setProductCourse(tx, saved.id, routing.courseId, "any");
-    return readProductEditor(tx, saved.id);
+    return readProductEditor(tx, saved.id, at);
   };
 
   mountListSurface(app, gated, log, {
