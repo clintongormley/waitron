@@ -29,6 +29,7 @@ import {
   createServiceZone,
   addFloorPlanSet,
   menuPeriods,
+  replaceMenuWeek,
 } from "@waitron/venue-service";
 import { readLayout, saveLayout } from "./floor-plan.js";
 import { floorDeletionFor } from "./floor-delete.js";
@@ -1400,11 +1401,11 @@ describe("Reset to … plan", () => {
     });
   });
 
-  it("never brings another set: Dinner due, Standard recorded, resets onto Standard", async () => {
+  it("resets onto Standard while Dinner is offered early", async () => {
     const { d, live } = await twoSets(LUNCH);
     const recorded = await recordOf(d.zoneId);
     await expectRevision(v, today(live("a"), "move", { x: 90, y: 0 }), d.zoneId);
-    fixedAt = DINNER;
+    fixedAt = new Date("2026-10-12T16:20:00+02:00");
 
     await expectRevision(v, resetZoneToday(d.zoneId), d.zoneId);
 
@@ -1586,6 +1587,129 @@ describe("Update layout", () => {
   const layoutChanged = (zoneId: string) => ({
     status: 409,
     body: { error: { code: "floor_today.layout_changed", params: { zoneId } } },
+  });
+
+  it("resets a free table when the next period starts on the same set", async () => {
+    const { d, live } = await ownersExample();
+    await inTx(v, (tx) =>
+      tx
+        .update(menuPeriods)
+        .set({ floorPlanSetId: d.standard })
+        .where(eq(menuPeriods.id, d.dinnerPeriod)),
+    );
+    await expectRevision(v, today(live("one"), "move", { x: 45, y: 12 }), d.zoneId);
+    const partyId = await seatAt(live("three"));
+    await expectRevision(v, today(live("three"), "move", { x: 55, y: 12 }), d.zoneId);
+
+    fixedAt = AFTER_LUNCH;
+    expect((await floorToday(live("one")))?.placement).toMatchObject({ x: 45, y: 12 });
+
+    fixedAt = new Date("2026-10-12T20:00:00+02:00");
+    expect((await floorToday(live("one")))?.placement).toMatchObject({ x: 0, y: 0 });
+    expect((await floorToday(live("three")))?.placement).toMatchObject({ x: 55, y: 12 });
+    expect(await recordOf(d.zoneId)).toMatchObject({
+      setId: d.standard,
+      occurrence: JSON.stringify([d.departmentId, "2026-10-12", d.dinnerPeriod, "20:00"]),
+    });
+    await finish(partyId);
+  });
+
+  it("splits a free Lunch join at Dinner while keeping the occupied join", async () => {
+    const { d, live } = await ownersExample();
+    for (const [source, target] of [
+      ["one", "three"],
+      ["four", "nine"],
+    ] as const) {
+      await expectRevision(
+        v,
+        today(live(source), "merge", { targetId: live(target), side: "right", seats: 8 }),
+        d.zoneId,
+      );
+    }
+    const partyId = await seatAt(live("four"));
+    const occupied = await mergeOf(v, live("four"));
+    expect(occupied).not.toBeNull();
+
+    fixedAt = new Date("2026-10-12T19:55:00+02:00");
+    await floorToday(live("one"));
+    expect(await mergeOf(v, live("one"))).not.toBeNull();
+    expect(await offered(d.zoneId)).toMatchObject({ setId: d.dinner });
+
+    fixedAt = new Date("2026-10-12T20:00:00+02:00");
+    expect((await floorToday(live("one")))?.placement).toMatchObject({ x: 100 });
+    expect((await floorToday(live("three")))?.placement).toMatchObject({ x: 120 });
+    expect(await mergeOf(v, live("one"))).toBeNull();
+    expect(await mergeOf(v, live("four"))).toEqual(occupied);
+    expect(await mergeOf(v, live("nine"))).toEqual(occupied);
+    expect(await offered(d.zoneId)).toBeNull();
+    await finish(partyId);
+  });
+
+  it("keeps a table taken off through Dinner and brings it back on the next business day", async () => {
+    const { d, live } = await ownersExample();
+    await expectRevision(v, today(live("nine"), "take-off"), d.zoneId);
+
+    fixedAt = new Date("2026-10-12T20:00:00+02:00");
+    expect(await floorToday(live("nine"))).toMatchObject({ takenOff: true });
+    expect(await recordOf(d.zoneId)).toMatchObject({ setId: d.dinner });
+
+    fixedAt = new Date("2026-10-13T13:00:00+02:00");
+    expect(await floorToday(live("nine"))).toMatchObject({ takenOff: false, placement: { x: 80 } });
+    expect(await recordOf(d.zoneId)).toMatchObject({
+      businessDay: "2026-10-13",
+      setId: d.standard,
+    });
+  });
+
+  it("keeps a live join made after applying Dinner early when Dinner starts", async () => {
+    const { d, live } = await ownersExample();
+    fixedAt = AFTER_LUNCH;
+    const offer = (await offered(d.zoneId))!;
+    await expectRevision(
+      v,
+      updateLayout(d.zoneId, { setId: offer.setId, layoutRevision: offer.revision }),
+      d.zoneId,
+    );
+    await expectRevision(
+      v,
+      today(live("one"), "merge", { targetId: live("three"), side: "right", seats: 8 }),
+      d.zoneId,
+    );
+    const joined = await mergeOf(v, live("one"));
+    expect(joined).not.toBeNull();
+
+    fixedAt = new Date("2026-10-12T20:00:00+02:00");
+    await floorToday(live("one"));
+    expect(await mergeOf(v, live("one"))).toEqual(joined);
+    expect(await mergeOf(v, live("three"))).toEqual(joined);
+  });
+
+  it("keeps a live change when the running period's start is edited", async () => {
+    const { d, live } = await ownersExample();
+    await expectRevision(v, today(live("one"), "move", { x: 45, y: 12 }), d.zoneId);
+    const recorded = await recordOf(d.zoneId);
+
+    await inTx(v, (tx) =>
+      replaceMenuWeek(
+        tx,
+        d.departmentId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          slots: [
+            { periodId: d.lunchPeriod, startsAt: "12:30", endsAt: "15:00" },
+            { periodId: d.lunchPeriod, startsAt: "20:00", endsAt: "23:00" },
+          ],
+        })),
+        fixedAt,
+        1,
+      ),
+    );
+
+    expect((await floorToday(live("one")))?.placement).toMatchObject({ x: 45, y: 12 });
+    expect(await recordOf(d.zoneId)).toEqual(recorded);
+
+    fixedAt = new Date("2026-10-12T20:00:00+02:00");
+    expect((await floorToday(live("one")))?.placement).toMatchObject({ x: 0, y: 0 });
   });
 
   it("applies the offered layout and records it", async () => {

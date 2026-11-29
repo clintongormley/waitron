@@ -57,6 +57,7 @@ export async function zoneLayoutsOn(
   now: Date,
   day: string | null,
   prepared?: PreparedServiceDay,
+  forReconciliation = false,
 ): Promise<{ states: Map<string, ZoneLayoutState>; rows: Map<string, LayoutRow> }> {
   const states = new Map<string, ZoneLayoutState>();
   const rows = new Map<string, LayoutRow>();
@@ -86,6 +87,7 @@ export async function zoneLayoutsOn(
       zoneId,
       recordedOccurrence: recordOf.get(zoneId)?.occurrence ?? null,
       recordedSetId: recordOf.get(zoneId)?.setId ?? null,
+      resetForStartedPeriod: forReconciliation && recordOf.has(zoneId),
     })),
     now,
     prepared,

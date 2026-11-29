@@ -40,7 +40,7 @@ async function newSet(tx: Transaction, departmentId: string, name: string) {
   return row!.id;
 }
 
-async function fixture(dinnerEnd = "23:00") {
+async function fixture(dinnerEnd = "23:00", repeatLunch = false) {
   return run(async (tx) => {
     await seedVenue(tx, {
       name: "Venue",
@@ -76,7 +76,7 @@ async function fixture(dinnerEnd = "23:00") {
             ? []
             : [
                 { periodId: lunch, startsAt: "12:00", endsAt: "15:00" },
-                { periodId: dinner, startsAt: "20:00", endsAt: dinnerEnd },
+                { periodId: repeatLunch ? lunch : dinner, startsAt: "20:00", endsAt: dinnerEnd },
               ],
       })),
       at("10:00"),
@@ -181,6 +181,63 @@ describe("booking warning window", () => {
 });
 
 describe("which floor layout is due", () => {
+  it("skips layout reads until a later service is running", async () => {
+    const f = await fixture();
+    const zones = [
+      {
+        zoneId: f.zones.dining,
+        recordedOccurrence: key(f.restaurant, FRIDAY, f.lunch, "12:00"),
+        recordedSetId: f.standard,
+        resetForStartedPeriod: true,
+      },
+    ];
+    await run(async (tx) => {
+      const session = (
+        tx as unknown as { session: { prepareQuery: (...args: never[]) => unknown } }
+      ).session;
+      const spy = vi.spyOn(session, "prepareQuery");
+      try {
+        for (const time of ["14:00", "16:00"]) {
+          const current = await VENUE_SERVICE.dueFloorLayouts(tx, zones, at(time));
+          expect(current.get(f.zones.dining)?.due.setId ?? null).toBeNull();
+        }
+        const queriedSets = () =>
+          spy.mock.calls.some(([q]) =>
+            (q as unknown as { sql: string }).sql.includes('from "floor_plan_sets"'),
+          );
+        expect(queriedSets()).toBe(false);
+        const dinner = await VENUE_SERVICE.dueFloorLayouts(tx, zones, at("20:00"));
+        expect(dinner.get(f.zones.dining)?.due).toMatchObject({
+          setId: f.dinnerSet,
+          occurrence: key(f.restaurant, FRIDAY, f.dinner, "20:00"),
+        });
+        expect(queriedSets()).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
+  it("keeps the edited service's layout until it runs again after a gap", async () => {
+    const f = await fixture("23:00", true);
+    const zones = [
+      {
+        zoneId: f.zones.dining,
+        recordedOccurrence: key(f.restaurant, FRIDAY, f.lunch, "11:30"),
+        resetForStartedPeriod: true,
+      },
+    ];
+    const read = (time: string) =>
+      run(async (tx) =>
+        (await VENUE_SERVICE.dueFloorLayouts(tx, zones, at(time))).get(f.zones.dining),
+      );
+    expect((await read("14:00"))?.due.setId ?? null).toBeNull();
+    expect((await read("20:00"))?.due).toMatchObject({
+      setId: f.standard,
+      occurrence: key(f.restaurant, FRIDAY, f.lunch, "20:00"),
+    });
+  });
+
   it("is the default set while Lunch runs", async () => {
     const f = await fixture();
     const layouts = await due([f.zones.dining], at("14:00"));

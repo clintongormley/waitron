@@ -1497,7 +1497,9 @@ token.
 When the zones read offers another layout (`layoutDue`), a device that can change today shows a
 `role="status"` line above the map or the list, "{period} layout is ready." or, with no new period
 to name, "A newer layout is ready.", beside an Update layout button (`#layoutBanner`,
-`apps/till/src/screens/till-floor-screen.ts`). A table that needs moving is drawn on the map with
+`apps/till/src/screens/till-floor-screen.ts`). The first floor refresh after a later service starts
+uses its saved layout, even when it uses the same set. If staff already applied that service with
+Update layout, their live setup carries into the service. A table that needs moving is drawn on the map with
 Needs clearing's dashed amber outline over the fill it would otherwise have, unless it draws
 Overdue's or Waiting's outline, which outrank the dashes, and with the cue “Move” when that is its
 most urgent state (`apps/till/src/state/floor-look.ts`); its list card says "Needs moving" and carries

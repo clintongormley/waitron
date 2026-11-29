@@ -719,8 +719,8 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   [Detail](till.md#a1101-use-short-table-names-on-printed-kitchen-tickets)
 - **On a 390 px phone the floor map cuts table names short at every text size.**
   [Detail](till.md#on-a-390-px-phone-the-floor-map-cuts-table-names-short-at-every-text-size)
-- **A550. Live floor booking warnings and period reset.**
-  [Plan](../superpowers/plans/2026-11-29-till-floor-5h-booking-warnings.md)
+- **A550. Till booking warnings when changing the layout or seating guests.**
+  [Detail](till.md#a550-till-booking-warnings-when-changing-the-layout-or-seating-guests)
 - **A857. A booking can take a table the evening's layout puts away.**
   [Detail](till.md#a857-a-booking-can-take-a-table-the-evenings-layout-puts-away-2026-10-18)
 - **A672. A turned floor plan table narrower than its unturned box stops short of the plan's left or
@@ -2120,6 +2120,12 @@ about 1228 px; the default layout keeps held cards inside Waiting, so a 1024 px 
 columns. The kitchen's tabs keep
 the layout's order and hidden columns but not collapse, which the pass's narrow list keeps (slice 9c D9).
 
+
+## A550. Till booking warnings when changing the layout or seating guests
+
+Warn on the till before applying a layout or seating guests. Name the booking's assigned table and
+start time so staff can separate a live join in time. The assigned tables stay in Bookings (owner,
+29 November 2026). [Plan](../superpowers/plans/2026-11-29-till-floor-5h-booking-warnings.md).
 
 ## A803. Bills and tables: one portion per order line, one bill switcher, one picker
 

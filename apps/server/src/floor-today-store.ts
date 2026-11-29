@@ -4,10 +4,9 @@ import {
   eq,
   exists,
   getTableColumns,
+  getTableName,
   inArray,
   isNotNull,
-  isNull,
-  lt,
   or,
   sql,
 } from "drizzle-orm";
@@ -863,8 +862,15 @@ async function setNames(
 async function todayWork(tx: Transaction, now: Date) {
   const day = await todayBusinessDay(tx, now);
   if (day === null) return null;
+  // The correlated subquery must resolve the id of the outer room.
+  const roomId = sql`${sql.identifier(getTableName(floorZones))}.${sql.identifier(floorZones.id.name)}`;
   const zones = await tx
-    .select({ zoneId: floorZones.id, businessDay: floorZones.todayBusinessDay })
+    .select({
+      zoneId: floorZones.id,
+      businessDay: floorZones.todayBusinessDay,
+      occurrence: floorZones.todayOccurrence,
+      needsCatchUp: catchUpDue(roomId).mapWith(Boolean),
+    })
     .from(floorZones)
     .where(
       and(
@@ -883,31 +889,28 @@ async function todayWork(tx: Transaction, now: Date) {
               .where(eq(floorPlans.zoneId, floorZones.id)),
           ),
         ),
-        or(
-          isNull(floorZones.todayBusinessDay),
-          lt(floorZones.todayBusinessDay, day),
-          catchUpDue(floorZones.id),
-        ),
       ),
     );
-  const resets = (businessDay: string | null) => businessDay === null || businessDay < day;
-  const resetting = zones.flatMap((z) => (resets(z.businessDay) ? [z.zoneId] : []));
-  const catchingUp = zones.flatMap((z) => (resets(z.businessDay) ? [] : [z.zoneId]));
-  const layouts = await zoneLayoutsOn(tx, resetting, now, day);
-  return { day, zones, resets, catchingUp, layouts };
+  const candidates = zones.flatMap(({ zoneId, businessDay, occurrence }) =>
+    businessDay === null || businessDay < day || (businessDay === day && occurrence !== null)
+      ? [zoneId]
+      : [],
+  );
+  const layouts = await zoneLayoutsOn(tx, candidates, now, day, undefined, true);
+  const catchingUp = new Set(
+    zones.flatMap(({ zoneId, businessDay, needsCatchUp }) =>
+      needsCatchUp && businessDay !== null && businessDay >= day && !layouts.rows.has(zoneId)
+        ? [zoneId]
+        : [],
+    ),
+  );
+  return { day, zones, catchingUp, layouts };
 }
 
 /** Conservative for catch-up: a candidate can still wait for guests or its name. */
 export async function todayReconciliationDue(tx: Transaction, now: Date): Promise<boolean> {
   const work = await todayWork(tx, now);
-  return (
-    work !== null &&
-    work.zones.some(
-      ({ zoneId, businessDay }) =>
-        !work.resets(businessDay) ||
-        (work.layouts.rows.has(zoneId) && dueOnto(work.layouts.states.get(zoneId)!) !== null),
-    )
-  );
+  return work !== null && (work.catchingUp.size > 0 || work.layouts.rows.size > 0);
 }
 
 export async function ensureToday(
@@ -917,22 +920,22 @@ export async function ensureToday(
 ): Promise<string | null> {
   const work = await todayWork(tx, now);
   if (work === null) return null;
-  const { day, zones, resets, catchingUp, layouts } = work;
-  const before = catchingUp.length === 0 ? null : await roomPrints(tx, catchingUp);
+  const { day, zones, catchingUp, layouts } = work;
+  const toCatchUp = [...catchingUp];
+  const before = toCatchUp.length === 0 ? null : await roomPrints(tx, toCatchUp);
   for (const { zoneId, businessDay } of zones) {
-    if (resets(businessDay)) {
-      const layout = layouts.rows.get(zoneId);
+    const layout = layouts.rows.get(zoneId);
+    if (layout !== undefined) {
       const onto = dueOnto(layouts.states.get(zoneId)!);
-      if (layout !== undefined && onto !== null) {
+      if (onto !== null)
         await resetZoneFor(tx, removals, zoneId, day, now, onto, layout, {
-          keepTakenOff: false,
+          keepTakenOff: businessDay === day,
         });
-      }
-    } else await catchUpZone(tx, removals, zoneId, now);
+    } else if (catchingUp.has(zoneId)) await catchUpZone(tx, removals, zoneId, now);
   }
   if (before === null) return day;
-  const after = await roomPrints(tx, catchingUp);
-  const changed = catchingUp.filter((zoneId) => after.get(zoneId) !== before.get(zoneId));
+  const after = await roomPrints(tx, toCatchUp);
+  const changed = toCatchUp.filter((zoneId) => after.get(zoneId) !== before.get(zoneId));
   if (changed.length > 0) {
     await moveChangedRooms(tx, await roomRevisions(tx, changed), before, after);
   }
