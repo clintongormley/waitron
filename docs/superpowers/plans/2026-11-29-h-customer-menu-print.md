@@ -1,6 +1,6 @@
 # Customer menu Print, Delivery 5
 
-A manager prints a published menu from its Customer menu tab. Each slice ships a working print flow. Per the spec’s Status line, the owner approved it in conversation on 24 November. The owner’s words are not separately recorded. [Design, sections 1, 4 and 5](../specs/2026-11-24-customer-menu-design.md#5-print).
+A manager prints a published menu from its Customer menu tab. Each slice ships a working print flow. Claude reviewed the plan, and the watcher cleared it on 29 November 2026. [Design, sections 1, 4 and 5](../specs/2026-11-24-customer-menu-design.md#5-print).
 
 **Trial.** Chrome 159, Firefox 160 and the macOS WebKit print harness matched all five layouts on A4 portrait, A5 landscape and A3 landscape, using 42 Casa Delgado and deli dishes or 47 with the set lunch. The first WebKit run had alternating blank pages at 2 mm of vertical room. At 15 mm, all 45 comparisons passed. The watcher’s 02:22 instruction clears the Safari trial as a build prerequisite. Before landing, check Safari’s own print window from an embedded frame and bring any difference to the watcher. Receipts and trial pages are under `receipts/customer-menu-print/trial/` in Lane H.
 
@@ -14,7 +14,7 @@ A manager prints a published menu from its Customer menu tab. Each slice ships a
 
 ## 5A2. Choose what goes on the pages
 
-Add section rows with a drag handle, include tick and New page. Store published top-level section and include ids with each row. An included menu stays in a single row and prints under that row's name, including a direct include. Give loose dishes and set menus one row, first until moved. Test section reconciliation and copy remapping once in `packages/menu`, import validation and remapping in configuration transfer, and Save preserving a reordered list in the dashboard. Extend print coverage for New page. This slice uses the field shipped in 5A1. Estimate 180–250 product and 90–120 test lines.
+Add section rows with a drag handle, include tick and New page. Store published top-level section and include ids with each row. An included menu stays in a single row and prints under that row's name, including a direct include. Give loose dishes and set menus one row, first until moved. Append a newly published section after the saved order. Test section reconciliation and copy remapping once in `packages/menu`, import validation and remapping in configuration transfer, and Save preserving a reordered list in the dashboard. Extend print coverage for New page. This slice uses the field shipped in 5A1. Estimate 180–250 product and 90–120 test lines.
 
 ## 5B. Finish the layout choices
 

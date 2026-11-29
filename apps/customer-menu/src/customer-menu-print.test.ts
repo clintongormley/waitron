@@ -68,6 +68,7 @@ it("places every dish and its price on the same printed sheet, with the heading 
   };
   const doc = printDocument();
   const count = await renderPrintMenu(doc, {
+    menuId: "lunch",
     menu,
     defaults: WAITRON_DEFAULTS,
     preferences: {
@@ -121,6 +122,7 @@ it("places every dish and its price on the same printed sheet, with the heading 
 it("keeps a set menu printable when its choices span several sheets", async () => {
   const doc = printDocument();
   const count = await renderPrintMenu(doc, {
+    menuId: "lunch",
     menu: {
       name: "Lunch menus",
       language: "en",
@@ -191,6 +193,7 @@ it("starts a set menu on a fresh sheet when the whole menu fits there", async ()
     description: "Roasted pepper with breadcrumbs and fresh herbs.",
   }));
   const count = await renderPrintMenu(doc, {
+    menuId: "lunch",
     menu: {
       name: "Lunch",
       language: "en",
@@ -262,6 +265,7 @@ it.each([false, true])(
     };
     expect(
       await renderPrintMenu(doc, {
+        menuId: "lunch",
         menu: { name: "Menu", language: "en", languages: ["en"], members: [section] },
         defaults: WAITRON_DEFAULTS,
         appearance: { dishLines },
@@ -309,6 +313,7 @@ it("waits for real pictures and prints an allergen key on white paper", async ()
   for (const photos of ["small", "large"] as const) {
     expect(
       await renderPrintMenu(doc, {
+        menuId: "lunch",
         menu,
         defaults: WAITRON_DEFAULTS,
         defaultLanguage: "en",
@@ -361,6 +366,7 @@ it("prints the allergen symbols at least 3 mm tall in the dishes and key", async
   const allergens = Object.fromEntries(ALLERGEN_CODES.map((code) => [code, {}]));
   expect(
     await renderPrintMenu(doc, {
+      menuId: "lunch",
       menu: {
         name: "Lunch",
         language: "en",
@@ -386,6 +392,7 @@ it("prints the allergen symbols at least 3 mm tall in the dishes and key", async
 it("shows distinct declarations and omits a price range when individual prices appear", async () => {
   const doc = printDocument();
   await renderPrintMenu(doc, {
+    menuId: "lunch",
     menu: {
       name: "Lunch",
       language: "en",
@@ -429,6 +436,7 @@ it.each([false, true])(
     const oversize = { ...pepper, description: "Roasted pepper. ".repeat(1000) };
     expect(
       await renderPrintMenu(printDocument(), {
+        menuId: "lunch",
         menu: {
           name: "Lunch",
           language: "en",

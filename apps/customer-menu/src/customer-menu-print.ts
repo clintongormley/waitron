@@ -92,7 +92,7 @@ type Dish = Exclude<GuestMember, { kind: "section" }>;
 type Words = ReturnType<typeof guestMenuWords>;
 export interface PrintMenuOptions {
   menu: PublicGuestMenu;
-  menuId?: string;
+  menuId: string;
   defaults: WaitronDefaults;
   preferences: CustomerMenuPrintPreferences;
   appearance?: CustomerMenuStyleAppearance;

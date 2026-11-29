@@ -188,11 +188,14 @@ it.each([false, true])("puts loose dishes in a print row (%s)", (included) => {
   expect(print.members.find(({ name }) => name === "Starters")).toMatchObject({
     printSectionId: "first",
   });
-  if (included)
-    expect(print.members.at(-1)).toMatchObject({
+  if (included) {
+    const include = print.members.at(-1);
+    expect(include).toMatchObject({
       printSectionId: "include",
       members: [{ name: "Soup" }],
     });
+    expect(include).not.toHaveProperty("direct");
+  }
 });
 
 it("projects set-menu choices from their published courses, supplements and declarations", () => {
