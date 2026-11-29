@@ -230,6 +230,19 @@ export class DepartmentSettings extends LitElement {
         font-size: var(--wt-font-size-sm);
         text-transform: uppercase;
       }
+      [slot="tables"] h3 + .hint {
+        margin-block-start: calc(-1 * var(--wt-space-2));
+      }
+      .clearing-section {
+        row-gap: 0;
+      }
+      .clearing-setting > wt-switch::part(label) {
+        margin-inline-start: calc(-1 * var(--wt-space-2));
+      }
+      .clearing-setting > .hint {
+        margin-block-start: calc(-1 * var(--wt-space-3));
+        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-1));
+      }
       .warning-setting {
         display: grid;
         grid-template-columns: minmax(0, 1fr) max(128px, 29%);
@@ -1081,9 +1094,9 @@ export class DepartmentSettings extends LitElement {
             ${this.warningTiming("noOrderWarnMinutes", disabled)}
             ${this.warningTiming("quietWarnMinutes", disabled)}
           </section>
-          <section aria-label=${t("venue.after_party_leaves")}>
+          <section class="clearing-section" aria-label=${t("venue.after_party_leaves")}>
             <h3>${t("venue.after_party_leaves")}</h3>
-            <div>
+            <div class="clearing-setting">
               <wt-switch
                 name="needsClearing"
                 label=${t("venue.needs_clearing")}
