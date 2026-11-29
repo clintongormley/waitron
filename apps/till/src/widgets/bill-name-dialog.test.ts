@@ -51,12 +51,16 @@ describe("A803 bill name draft", () => {
     "gives the name field room at $width px in $locale, $theme, without scrolling sideways",
     async ({ width, locale, theme }) => {
       const previousLocale = currentLocale();
-      await page.viewport(width, 900);
+      const longBill = width === 390 && locale === "es";
+      const bill = longBill
+        ? `${"M".repeat(40)} · Cuenta 2 · ${"W".repeat(40)}`
+        : "Ana · Bill 2 · Desserts";
+      await page.viewport(width, longBill ? 844 : 900);
       try {
         setLocale(locale);
         const { el } = await mountWidget<TillBillNameDialog>(
           "till-bill-name-dialog",
-          { bill: "Ana · Bill 2 · Desserts" },
+          { bill },
           theme,
         );
         const dialog = el
@@ -81,9 +85,22 @@ describe("A803 bill name draft", () => {
         expect(
           titleText.getBoundingClientRect().left - backLabel.getBoundingClientRect().right,
         ).toBeGreaterThanOrEqual(12);
-        const bill = top.shadowRoot!.querySelector<HTMLElement>(".subtitle");
-        expect(bill?.textContent).toBe("Ana · Bill 2 · Desserts");
-        expect(bill!.scrollWidth).toBeLessThanOrEqual(bill!.clientWidth);
+        const subtitle = top.shadowRoot!.querySelector<HTMLElement>(".subtitle")!;
+        expect(subtitle.textContent).toBe(bill);
+        expect(subtitle.scrollWidth).toBeLessThanOrEqual(subtitle.clientWidth);
+        if (longBill) {
+          const titleBounds = titleText.getBoundingClientRect();
+          expect(
+            Math.abs((titleBounds.left + titleBounds.right) / 2 - width / 2),
+          ).toBeLessThanOrEqual(2);
+          expect(backLabel.scrollWidth).toBeLessThanOrEqual(backLabel.clientWidth);
+          const label = document.createRange();
+          label.selectNodeContents(subtitle);
+          expect(label.getClientRects().length).toBeGreaterThan(1);
+          expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+            subtitle.getBoundingClientRect().bottom,
+          );
+        }
         expect(dialog.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
         expect(dialog.getBoundingClientRect().right).toBeLessThanOrEqual(width);
       } finally {
@@ -92,38 +109,6 @@ describe("A803 bill name draft", () => {
       }
     },
   );
-
-  it("keeps the full bill label visible when the party and bill names are long", async () => {
-    const previousLocale = currentLocale();
-    const oldWidth = innerWidth;
-    const oldHeight = innerHeight;
-    await page.viewport(390, 844);
-    try {
-      setLocale("es");
-      const bill = `${"M".repeat(40)} · Cuenta 2 · ${"W".repeat(40)}`;
-      const el = await mountDialog({ bill });
-      const top = el.shadowRoot!.querySelector("wt-top-bar")!;
-      await top.updateComplete;
-      const subtitle = top.shadowRoot!.querySelector<HTMLElement>(".subtitle")!;
-      const title = document.createRange();
-      title.selectNodeContents(top.shadowRoot!.querySelector(".title")!);
-      const titleBounds = title.getBoundingClientRect();
-      expect(Math.abs((titleBounds.left + titleBounds.right) / 2 - 195)).toBeLessThanOrEqual(2);
-      const backLabel = top.shadowRoot!.querySelector('[part="back-label"]')!;
-      expect(backLabel.scrollWidth).toBeLessThanOrEqual(backLabel.clientWidth);
-      expect(subtitle.textContent).toBe(bill);
-      expect(subtitle.scrollWidth).toBeLessThanOrEqual(subtitle.clientWidth);
-      const label = document.createRange();
-      label.selectNodeContents(subtitle);
-      expect(label.getClientRects().length).toBeGreaterThan(1);
-      expect(label.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        subtitle.getBoundingClientRect().bottom,
-      );
-    } finally {
-      setLocale(previousLocale);
-      await page.viewport(oldWidth, oldHeight);
-    }
-  });
 
   it("names the bill in the panel, and its one optional field billName, capped at 40, with no placeholder", async () => {
     const el = await mountDialog();
