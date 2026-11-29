@@ -178,6 +178,7 @@ export async function saveHeldOrderIn(
       fresh,
       // A stored line another basket line then claimed is not removed, so not swapped.
       swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
+      changedDishDiscounts: req.changedDishDiscounts,
       refuseSentDrop: true,
       keepRecordedAnswers: true,
     },

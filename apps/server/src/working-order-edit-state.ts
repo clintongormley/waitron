@@ -35,6 +35,7 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { LineExtras, priceOrderLines } from "./working-order-pricing.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
+import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
 
 /**
  * The complete edited basket and an optional label. A line naming a stored line by
@@ -61,6 +62,8 @@ export interface UpdateHeldOrderRequest {
    */
   lateSend?: LateSendConfirmation;
   zoneConfirmation?: ClosedZoneConfirmation;
+  /** Whether to keep each held amount off a dish the save changes to another variant. */
+  changedDishDiscounts?: readonly ChangedDishDiscountAnswer[];
   /** The way the till showed; refused `working_order.out_of_date` when the order has the other. */
   dining?: Dining;
 }

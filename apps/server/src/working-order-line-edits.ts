@@ -1,4 +1,5 @@
 import "./errors.js";
+import { carrySwappedDishDiscounts } from "./bill-discounts-rewrite.js";
 import {
   type Transaction,
   newId,
@@ -705,6 +706,10 @@ export async function applyLineEdits(
       .filter((change) => change.addedAt !== null || change.removedChildren.length > 0)
       .map((change) => change.parent.id),
   );
+  const swaps = (plan.swaps ?? []).map(({ fromId, freshIndex }) => ({
+    fromId,
+    toId: groups[freshIndex]!.rows[0]!.id!,
+  }));
   await endRepricedDishDiscounts(
     tx,
     orderId,
@@ -715,11 +720,9 @@ export async function applyLineEdits(
         removedChildren.map(({ id }) => id),
       ]),
     ),
-    (plan.swaps ?? []).map(({ fromId, freshIndex }) => ({
-      fromId,
-      toId: groups[freshIndex]!.rows[0]!.id!,
-    })),
+    swaps,
   );
+  await carrySwappedDishDiscounts(tx, orderId, swaps, plan.changedDishDiscounts);
   if (plan.removed.length > 0) {
     const removedIds = plan.removed.map((parent) => parent.id);
     await endDiscountsCancelledWith(tx, orderId, removedIds);

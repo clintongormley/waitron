@@ -51,6 +51,17 @@ declare module "@waitron/shared" {
         amount: string | null;
       }[];
     };
+    /** Held amounts off dishes a save changes to another variant, which the save must say to keep
+     * or remove; the names are each dish's before and after. Amounts are decimal strings. */
+    "adjustment.amount_on_changed_dish": {
+      workingOrderId: string;
+      discounts: {
+        discountId: string;
+        amount: string;
+        from: { name: string; variantName: string | null };
+        to: { name: string; variantName: string | null };
+      }[];
+    };
     /** A configuration bundle row the venue could not hold; `field` is `table.column`, or the
      * table alone when no row keeps a Void reason asking for a note. */
     "setup.request_invalid": { field: string };

@@ -5,6 +5,7 @@ import { readJsonBody, requireUuidParam, requireString } from "@waitron/server-k
 import type { ExtraSelection, OptionSelection } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
+import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
@@ -154,11 +155,13 @@ export function mountTillWorkingOrderRoutes(
         expectedEdit: BillEditExpected | null;
         closedZoneId?: unknown;
         lateSend?: unknown;
+        changedDishDiscounts?: unknown;
         dining?: unknown;
       }>(c);
       const expected = requireRevision(body.revision);
       const lines = parseSetMenuWireLines(body.lines);
       const lateSend = parseLateSend(body.lateSend);
+      const changedDishDiscounts = parseChangedDishDiscounts(body.changedDishDiscounts);
       const dining = requireDining(body.dining);
       const sendCfg = sendingCfg(cfg, c, session.device);
       const saved = await withLateSendCheck(deps.db, session, pinThrottle, lateSend, (late) =>
@@ -174,6 +177,7 @@ export function mountTillWorkingOrderRoutes(
             expectedEdit: body.expectedEdit,
             zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
             lateSend: late,
+            changedDishDiscounts,
             dining,
           },
           { fiscal, saleCfg: sendCfg },
