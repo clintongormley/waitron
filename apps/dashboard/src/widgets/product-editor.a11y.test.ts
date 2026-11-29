@@ -32,7 +32,7 @@ const coffee: ProductEditorDraft = {
   modifiers: [],
   courseId: null,
 };
-// One list of each kind attached, so the scan covers the Modifiers table's attached rows.
+// One list of each kind attached, so the scan covers the Extras and options group's rows.
 const withModifiers: ProductEditorDraft = {
   ...coffee,
   modifiers: [
@@ -352,7 +352,7 @@ describe.each(["light", "dark"] as const)("product editor accessibility (%s)", (
       expect(el.shadowRoot!.querySelector("[data-test=inactive-notice]")).toBeNull();
     }
     if (state === "modifiers") {
-      // Without this the scan could pass on an editor whose Modifiers table never rendered a row.
+      // Without this the scan could pass on an editor that never rendered an attached list.
       expect(el.shadowRoot!.querySelectorAll("[data-test=attached-modifier]")).toHaveLength(2);
     }
     if (state === "variant-window") {

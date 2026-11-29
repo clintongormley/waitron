@@ -2097,7 +2097,7 @@ describe("menu-screen", () => {
   });
 
   // Both nested forms show a refused save themselves, keyed by the field path the server named —
-  // the same wiring the Modifiers screen gives them. Without it the form stays open saying nothing.
+  // the same wiring the Extras and Options pages give them. Without it the form stays open saying nothing.
   it("gives a refused nested list write back to the form that sent it", async () => {
     const refusal = {
       code: "extras.translation_required",

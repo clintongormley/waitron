@@ -535,11 +535,11 @@ Create reusable lists on the **Extras** and **Options** pages, then attach them 
 [Reuse choices across your products](modifiers.md) for what each kind holds, its defaults and
 limits, and extra prices.
 
-When you park or complete an order, Waitron saves the chosen product and variant names, prep station name,
-prices and modifier answers. Later menu edits apply to new selections. The parked order,
-station ticket, receipt and reprint continue to show the facts saved with that order. A line not yet
-sent takes the new customer-facing or prep station name of an options list or option at the next
-change to the order.
+When you park or complete an order, Waitron saves the chosen product and variant names, prep
+station name, prices, and the chosen extras and options. Later menu edits apply to new selections.
+The parked order, station ticket, receipt and reprint continue to show the facts saved with that
+order. A line not yet sent takes the new customer-facing or prep station name of an options list
+or option at the next change to the order.
 
 When you set up a Madrid demo in English, its staff and prep station names are in English.
 At a table at lunch, open **Lunch menus** for the **Menu of the day** (€14) or the **Special

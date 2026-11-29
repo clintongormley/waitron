@@ -274,6 +274,7 @@ it("reads Options and content languages without loading Extras or products", asy
 });
 
 it("keeps the Spanish Options heading and Add button visible at 310 px", async () => {
+  setLocale("es-ES");
   const viewport: [number, number] = [window.innerWidth, window.innerHeight];
   onTestFinished(() => page.viewport(...viewport));
   await page.viewport(310, 800);
@@ -2013,6 +2014,8 @@ it.each([
 ] as const)(
   "returns focus to the %s page's Add button after the first list is made from the empty table",
   async (tab, tableId, addButton, formOf, list, made) => {
+    setHelpMode(true);
+    onTestFinished(() => setHelpMode(false));
     const client = api({ [list]: vi.fn().mockResolvedValueOnce([]).mockResolvedValue([made]) });
     const el = await mount(client, tab);
     const button = el
