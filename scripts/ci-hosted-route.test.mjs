@@ -856,6 +856,84 @@ describe("queue-pressure routing", () => {
   );
 
   it.each([
+    ["queued count changes", true, false, false, true],
+    ["running list ends short", false, true, false, true],
+    ["running list stays short", false, true, true, false],
+    ["queued and running lists compete", true, true, false, false],
+    ["queued list and job list compete", true, false, false, false],
+    ["queued short lists agree", true, false, false, true],
+  ])(
+    "shares one delayed inventory read when the %s",
+    async (scenario, queued, running, persists, routes) => {
+      const { options, run, jobs } = fixture(0, 32);
+      const read = options.request;
+      const jobDrift = scenario === "queued list and job list compete";
+      const agreeing = scenario === "queued short lists agree";
+      options.families = [{ id: "test-server", count: 4, enabled: true }];
+      options.capacity = { observedAt: 1, slots: 6, serverRunning: 0, serverWaiting: 0 };
+      run.head_repository.id = options.repositoryId;
+      const queuedRuns = Array.from({ length: 6 }, (_, i) => ({
+        ...run,
+        id: 100 + i,
+        head_repository: { id: 99 },
+      }));
+      const pages = { queued: [], in_progress: [], jobs: [] };
+      const waits = [],
+        reports = [],
+        outputs = [];
+      options.wait = async (ms) => {
+        waits.push(ms);
+      };
+      options.request = async (path, requestOptions) => {
+        const params = new URL("https://fixture.test" + path).searchParams;
+        const page = Number(params.get("page"));
+        const status = params.get("status");
+        if (path.includes("/workflows/ci.yml/runs?") && status === "queued" && queued) {
+          pages.queued.push(page);
+          const complete = pages.queued.length === 5;
+          return {
+            total_count: (!agreeing && page === 2) || complete ? 6 : 7,
+            workflow_runs: page === 1 ? queuedRuns : [],
+          };
+        }
+        if (path.includes("/workflows/ci.yml/runs?") && status === "in_progress" && running) {
+          pages.in_progress.push(page);
+          const complete = !queued && !persists && pages.in_progress.length === 5;
+          return { total_count: complete ? 1 : 2, workflow_runs: page === 1 ? [run] : [] };
+        }
+        if (jobDrift && status === "in_progress") return { total_count: 1, workflow_runs: [run] };
+        if (jobDrift && path.includes("/runs/50/attempts/2/jobs?")) {
+          pages.jobs.push(page);
+          return {
+            total_count: page === 1 ? 31 : 32,
+            jobs: jobs.slice((page - 1) * 30, page * 30),
+          };
+        }
+        return read(path, requestOptions);
+      };
+      await healthCommand("route", options, {
+        output: (line) => outputs.push(line),
+        report: (line) => reports.push(line),
+      });
+      expect(outputs).toContain(routes ? 'server_jobs={"test-server":4}' : "server_jobs={}");
+      expect(waits).toEqual(agreeing ? [] : [10_000]);
+      expect(pages.queued).toEqual(queued ? (agreeing ? [1, 2, 1, 2] : [1, 2, 1, 2, 1]) : []);
+      expect(pages.in_progress).toEqual(
+        !running ? [] : queued ? [1, 2, 1, 2] : persists ? [1, 2, 1, 2, 1, 2] : [1, 2, 1, 2, 1],
+      );
+      expect(pages.jobs).toEqual(jobDrift ? [1, 2, 1, 2] : []);
+      expect(reports[0]).toContain(
+        agreeing
+          ? "Stale queued CI inventory count"
+          : queued
+            ? "CI workflow count changed on reread"
+            : "CI workflow list ended short on reread",
+      );
+      expect(reports.some((line) => line.includes("CI_ROUTE_BLIND"))).toBe(!routes);
+    },
+  );
+
+  it.each([
     "same",
     "reordered",
     "first count drift",

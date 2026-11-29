@@ -341,14 +341,16 @@ The query omits old records without enumerating or logging their individual ids.
 Each strict list read restarts once from page 1 after an empty page before completion or a
 changed valid total. During routing, its queued CI-workflow list is accepted when both reads
 end on empty pages with identical row values, ignoring row order. The first read's empty
-page may change its count; a changing count within the second read still refuses. It uses the second read and logs
+page may change its count. It uses the second read and logs
 `Stale queued CI inventory count` with run IDs, row count, both starting counts and the date cutoff
 (watcher, 2026-11-15 15:10). The run records below include natural acceptance of this queued-list exception.
-Different short rows still select hosted. Outside the discovery exceptions below, other
-lists discard earlier rows and retain strict count completeness. In first-attempt batch routing,
-if a job list still changes its count during the reread, the planner logs both counts, waits 10 seconds and reads
-that list again from page 1. It uses that extra read once per route decision and requires a complete, consistent
-result. Duplicate/excess rows
+Outside the discovery exceptions below, other lists discard earlier rows and require a complete
+count. For a first-attempt batch, if the immediate reread of either CI workflow list still changes
+count or ends short, the planner logs the discrepancy, waits 10 seconds and reads that list again
+from page 1. Agreeing short queued rows are accepted before using the wait. A job list whose
+count changes on the reread can use the same wait. The planner waits at most once per routing
+decision and requires a complete, consistent result on the third read. Unresolved reads use GitHub.
+Duplicate/excess rows
 take precedence even when totals change; malformed replies also refuse the read.
 Separate lists can each restart, increasing API reads within the existing two-minute
 route-step limit; recovery still requires complete evidence before cancellation.
