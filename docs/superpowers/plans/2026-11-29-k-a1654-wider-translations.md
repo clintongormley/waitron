@@ -1,51 +1,47 @@
-# A1654 slice 3 — Wider translation coverage
+# A1654 slice 3 · Wider translation coverage
 
-A manager can count missing image names, courses, set-menu wording and Voids and comps reasons,
-edit them alongside other names, and review Translate all suggestions before saving. Follow the
-[design](../specs/2026-11-28-languages-and-translations-design.md#47-every-name-customers-see-decision-6)
-and frames 6, 7 and 9. A1678 owns regional editing and C125 owns new kitchen wording.
+Follow [design §4.7](../specs/2026-11-28-languages-and-translations-design.md#47-every-name-customers-see-decision-6)
+and frames 6, 7 and 9. The watcher cleared two PRs on 29 November at 23:54 after Claude's review.
+A1678 owns regional editing and C125 owns new kitchen wording.
 
-1. **Use the current translation query and batch.** In `content-translation-candidates.ts` add active
-   `kitchen_courses` and give the existing set-menu root row the `set_menu` kind. Its root ID and
-   section family stay paired. Keep the internal menu gap helper's `menu_section` response. Widen
-   `WaitronModule.contentTranslations` in `module.ts` for Media and Adjustments. Each contributes
-   its kind, bound SQL for id, display name, names and activity, its write permission, a name-map
-   writer and a link to its owning screen. Pass optional requested ids to the contributing query
-   and have the menu query fill its own bookkeeping columns. Wire the two through `modules.ts` in
-   composition and keep the existing bounded count and paging queries. In `content-translation-cells.ts`,
-   `content-translation-targets.ts`, `content-translation-baseline.ts` and `content-translation-writes.ts`,
-   use the existing field, batch and stale checks. Write the name maps through their owners, keeping
-   the image validator and revision bump and preserving other fields. Use an image's filename to
-   identify an unnamed row in the editor. It counts once in each enabled base language with no name.
-   Menu and route tests check one set-menu root, all four kinds in one batch, a course disabled after
-   reading, and a stale image name backing out the entire batch. Media tests check that a translation
-   save invalidates an earlier image edit's revision.
-2. **Keep the existing writing permissions.** In `menu-api-deps.ts`, `menu-languages-routes.ts`,
-   `content-translations-api.ts` and `content-suggestions-api.ts`, derive the available kinds from
-   the session's existing authority. `menu.manage` opens Translations and covers Image and Set menu.
-   Courses use `venue.configure` and Reasons use their module's permission. Apply the same kind
-   check to the count, editor, by-id reads and suggestion discard, and authorize the whole batch
-   inside its transaction. Proposed for watcher clearance: Translate all stays one venue-wide run
-   under the existing start permission and Cloud consent. Each editor sees and saves suggestions
-   for the kinds it can edit. The job rows and continuation keep their current shape. Route tests
-   distinguish a full manager from a menu-only role, including a forged direct ref and mixed batch.
-3. **Carry those kinds through Cloud v1.** In `content-suggestion-collect.ts` and
-   `content-suggestion-store.ts` reuse the existing fields, job limits, house style and review.
-   Cloud [#1488](https://github.com/waitron-io/waitron-cloud/pull/1488) accepts `image`, `course`,
-   `set_menu` and `adjustment_reason`. Use a saved enabled name as the source for an image, main
-   first. Leave unnamed images for manual entry. Send the set-menu root once and link its sections
-   to that ref. Standalone items use their own ref as family. Send `category: null` for the new
-   kinds. Use the active contributions for runtime kinds and editor order. Keep the closed kind
-   check at the existing database boundary in `packages/db/src/schema/menu/suggestions.ts` and
-   rebuild core's starting migration. Name the reset in the PR and run the migration and module
-   guards. The job and store tests check the exact request fields and saving a reviewed reply.
-4. **Finish the editor.** Use the returned kinds in `content-translations-dialog.ts` and the row
-   links in `content-translations-window.ts`. Add English and Spanish labels and add the owning
-   change sources to `live-queries.ts`. Browser cases check a new Kind, its screen link and a save
-   refreshing the missing count. Update both `content-and-images.md` guides, `products.md`,
-   `design-system.md` and the backlog. Compare the page and editor with frames 6, 7 and 9 in light
-   and dark, including 390 px, for Lane P and the owner's built-screen decision.
+## 3a · Courses and Set menu
 
-Start each behaviour with a failing focused test. Estimate 450–650 added product lines and
-200–300 test lines, plus the generated migration and guide. Allow three working hours to open
-one PR. Use two run-it reviews for the package contract, permissions and migration.
+A manager can see missing course names, filter the editor by Course or Set menu, open the owning
+screen, and save names together. Use the existing menu queries and batch. In
+`content-translation-candidates.ts` add active courses and give each set menu's existing root row
+the `set_menu` kind. Keep the older menu gap helper's `menu_section` shape. Use the existing
+batch name merge in `content-translation-writes.ts` for course names, with the live-course check
+from `updateCourse` in `apps/server/src/kitchen.ts` and no writes to other course fields.
+
+Keep `menu.manage` on Translations and require `venue.configure` for Courses. The menu and
+translation routes use the same allowed kinds for counts, pages, direct reads and suggestions.
+Check every edit before the batch writes. Keep Translate all venue-wide under its existing
+permission and consent. Pair a set-menu root and its sections in `content-suggestion-collect.ts`,
+reuse the v1 request, and keep the closed kind check in `packages/db/src/schema/menu/suggestions.ts`.
+Confirm the Cloud release that boxes use includes #1488 before sending its new kind. Verify that
+Cloud refusing a kind leaves the rest of the run usable. Rebuild core's baseline, name the venue
+reset in the PR, and run the migration guards.
+
+Menu cases check count and paging, one set-menu root, a course disabled after read, and the job
+body and reply. Server cases check role-specific reads and batch permission. Add the labels and
+owning links in the existing editor and check them in Chromium. Update both guides, the design
+system, products notes and backlog. Estimate 300–400 added product and 180–250 test lines plus
+the generated migration. Use two run-it reviews for permissions, the migration and the Cloud
+contract. Compare light and dark at 390 and 1440 px for Lane P and the owner's built-screen decision.
+
+## 3b · Images and reasons
+
+A manager can count and edit Image library names and Voids and comps reasons in the same editor.
+Widen `WaitronModule.contentTranslations` in `module.ts` so Media and Adjustments supply their
+kind, bounded name query, writer, permission and link through composition. Keep query bookkeeping
+in Menu and take available kinds from active contributions. Retire `gaps()`,
+`listImageTranslationGaps` and the old gap note in `docs/backlog/menu.md` in this PR. Use the
+file name to identify an unnamed image, and count it as missing once in each base language.
+Preserve existing validation and revision changes. Translate all uses the v1 kinds accepted by
+the Cloud release boxes use. An image with no saved source name stays for manual entry.
+
+Menu tests cover module rows and a stale name refusing a mixed batch. Media tests cover the
+image revision after a translation save. Route and browser tests cover the owning permission
+and new kinds, links and counts. Update both guides and the backlog. Estimate 350–500 added
+product and 180–250 test lines plus the generated migration. Use two run-it reviews and the
+same built-screen checks.
