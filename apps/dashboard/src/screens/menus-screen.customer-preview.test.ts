@@ -640,30 +640,40 @@ describe("the customer menu Online preview", () => {
     await expect.element(page.getByRole("heading", { name: "Late lunch" })).not.toBeInTheDocument();
   });
 
-  it("shows the current crop and replacement behind a published photo reference", async () => {
-    const cropped = "/media/current-crop.webp";
-    const network = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+  it("uses the current square, detail and logo recipes behind a published photo reference", async () => {
+    const square = "/media/replacement-square.webp";
+    const detail = "/media/replacement-detail.webp";
+    const logo = "/media/replacement-logo.webp";
+    const network = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
       Response.json({
         images: {
           [photoReference]: {
             id: "photo",
             revision: 2,
             source: "/media/replacement.webp",
-            square: "/media/square-crop.webp",
-            till: "/media/till-crop.webp",
-            display: cropped,
+            square,
+            till: detail,
+            display: logo,
           },
         },
       }),
     );
     try {
-      const { el } = await open(() => Response.json(published()));
-      await expect.element(page.getByRole("heading", { name: "Lunch for guests" })).toBeVisible();
-      await vi.waitFor(() =>
-        expect(customerPage(el)?.shadowRoot?.querySelector("img")?.getAttribute("src")).toBe(
-          cropped,
-        ),
+      const { el } = await open(() =>
+        Response.json({ ...published(), appearance: { logoImage: photoReference } }),
       );
+      const image = (selector: string) =>
+        customerPage(el)?.shadowRoot?.querySelector(selector)?.getAttribute("src");
+      for (const size of ["Large", "Small"]) {
+        await page.getByRole("radio", { name: size, exact: true }).click();
+        await vi.waitFor(() => {
+          expect(image("header img")).toBe(logo);
+          expect(image(".dish img")).toBe(square);
+        });
+        await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+        await vi.waitFor(() => expect(image(".detail img")).toBe(detail));
+        await page.getByRole("button", { name: "Back to menu" }).click();
+      }
     } finally {
       network.mockRestore();
     }

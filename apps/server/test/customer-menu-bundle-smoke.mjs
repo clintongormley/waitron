@@ -17,7 +17,7 @@ const path = "/lunch/en";
 const icons = ["favicon.ico", "favicon.svg", "apple-touch-icon.png"].map(
   (name) => `/_customer-menu/${name}`,
 );
-const photoUrl = `/_customer-menu/photos/v1/${photoReference}/display/5000-5000-100.webp`;
+const photoUrl = `/_customer-menu/photos/v1/${photoReference}/square/5000-5000-100.webp`;
 const snapshot = {
   address: "lunch",
   defaultLanguage: "en",
@@ -27,7 +27,12 @@ const snapshot = {
     headingFont: "noto-sans",
   }),
   menu: published().menu,
-  photoUrls: { [photoReference]: photoUrl },
+  photoUrls: {
+    [photoReference]: {
+      list: photoUrl,
+      detail: `/_customer-menu/photos/v2/${photoReference}/till/5000-5000-100.webp`,
+    },
+  },
 };
 const releasePhoto = Promise.withResolvers();
 const photoBytes = (await samplePreparedImage({ width: 24 })).bytes;

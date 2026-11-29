@@ -529,7 +529,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   framing previews the menu list and dish page, which the customer menu then follows in both photo
   sizes. The API supplies the Show filters, the unused count and the original photo sizes. The shared
   delete dialog can show a thumbnail and usage detail, or a Close button with links to the photo's
-  uses. The dashboard controls and customer-menu framing remain open.
+  uses. The customer menu and its dashboard preview use the saved square and 4:3 crops. The
+  Image library controls and the two live previews in Adjust framing remain open.
   [Design](superpowers/specs/2026-11-28-image-library-design.md)
 
 - **A1654. Languages move to Venue settings; the menu page becomes Translations (owner, 28 November

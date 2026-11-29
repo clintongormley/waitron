@@ -234,17 +234,20 @@ export const customerMenuPageStyles = [
     }
     :is(.dish, .detail-lead) img {
       display: block;
-      inline-size: min(84px, 24cqi);
-      aspect-ratio: 1;
-      object-fit: cover;
+      block-size: auto;
+      object-fit: contain;
       border-radius: var(--wt-radius-md);
       background: var(--wt-color-field-fill);
     }
-    :host([photos="small"]) .dish img {
-      inline-size: min(60px, 18cqi);
+    .dish img {
+      inline-size: min(84px, 24cqi);
       aspect-ratio: 1;
     }
+    :host([photos="small"]) .dish img {
+      inline-size: min(60px, 18cqi);
+    }
     .detail-lead:has(img) {
+      --detail-photo-height: 320px;
       position: relative;
       margin-block-start: calc(-1 * var(--menu-padding));
       margin-inline: calc(-1 * var(--menu-padding));
@@ -257,15 +260,20 @@ export const customerMenuPageStyles = [
     }
     .detail-lead img {
       inline-size: 100%;
-      max-block-size: 320px;
+      max-inline-size: min(100%, calc(var(--detail-photo-height) * 4 / 3));
       aspect-ratio: 4 / 3;
       border-radius: calc(var(--wt-radius-lg) - 1px) calc(var(--wt-radius-lg) - 1px) 0 0;
     }
     :host([standalone]) .detail-lead img {
       border-radius: 0;
     }
+    :host([photos="small"]) .detail-lead:has(img) {
+      --detail-photo-height: 160px;
+      margin-block-start: 0;
+      margin-inline: 0;
+    }
     :host([photos="small"]) .detail-lead img {
-      max-block-size: 160px;
+      border-radius: var(--wt-radius-md);
     }
     .detail .menu-title {
       font-size: calc(1.4 * var(--wt-font-size-xl));
@@ -350,14 +358,14 @@ export const customerMenuPageStyles = [
       article {
         --menu-padding: var(--wt-space-6);
       }
-      :host([standalone]) .detail-lead:has(img) {
+      .detail-lead:has(img) {
         margin-block-start: 0;
         margin-inline: 0;
       }
-      :host([standalone]) .detail-lead img {
+      .detail-lead img {
         inline-size: auto;
-        max-inline-size: 100%;
-        aspect-ratio: auto;
+      }
+      :host([standalone]) .detail-lead img {
         border-radius: var(--wt-radius-md);
       }
       header {
@@ -389,10 +397,14 @@ export const customerMenuPageStyles = [
         flex-basis: 100%;
         order: 1;
       }
-      :is(.dish, .detail-lead) img {
+      .dish img {
         grid-row: 1;
+      }
+      :host([photos="large"]) .dish:has(> img) {
+        grid-template-columns: minmax(0, 240px);
+      }
+      :host([photos="large"]) .dish img {
         inline-size: 100%;
-        aspect-ratio: 4 / 3;
       }
     }
   `,

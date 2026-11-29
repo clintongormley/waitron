@@ -287,11 +287,52 @@ describe("Customer menu page", () => {
     expect.soft(getComputedStyle(image).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   });
 
+  it.each([
+    { width: 390, size: "small", listWidth: 60, detailWidth: (160 * 4) / 3 },
+    { width: 390, size: "large", listWidth: 84, detailWidth: 390 },
+    { width: 1440, size: "small", listWidth: 60, detailWidth: (160 * 4) / 3 },
+    { width: 1440, size: "large", listWidth: 240, detailWidth: (320 * 4) / 3 },
+  ] as const)(
+    "shows a square list photo and the whole $size dish photo at $width px",
+    async ({ width, size, listWidth, detailWidth }) => {
+      await page.viewport(width, 900);
+      const { customer } = await openMenu(published().menu, "light", true);
+      customer.photos = size;
+      customer.photoSource = (_, use) =>
+        use === "detail"
+          ? "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='1200'%20height='900'/%3E"
+          : "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='480'%20height='480'/%3E";
+      await customer.updateComplete;
+      const list = customer.shadowRoot!.querySelector(".dish img")!.getBoundingClientRect();
+      expect.soft(list.width).toBeCloseTo(listWidth, 0);
+      expect.soft(list.height).toBeCloseTo(list.width, 0);
+      await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
+      const photo = customer.shadowRoot!.querySelector<HTMLImageElement>(".detail-lead img")!;
+      await photo.decode();
+      const detail = photo.getBoundingClientRect();
+      const back = page.getByRole("button", { name: "Back to menu" });
+      const pill = back.element().getBoundingClientRect();
+      expect.soft(detail.width).toBeCloseTo(detailWidth, 0);
+      expect.soft(detail.height).toBeCloseTo((detail.width * 3) / 4, 0);
+      expect.soft(pill.left).toBeGreaterThanOrEqual(detail.left);
+      expect.soft(pill.right).toBeLessThanOrEqual(detail.right);
+      if (size === "small" && width === 390) {
+        const title = page.getByRole("heading", { name: "Roast pepper" }).element();
+        expect.soft(detail.left).toBeCloseTo(title.getBoundingClientRect().left, 0);
+        expect.soft(parseFloat(getComputedStyle(photo).borderTopLeftRadius)).toBeGreaterThan(0);
+      }
+      await back.click();
+      await expect
+        .element(page.getByRole("button", { name: "Roast pepper", exact: true }))
+        .toBeVisible();
+    },
+  );
+
   it("keeps the wide standalone dish photo at its original size inside the menu column", async () => {
     await page.viewport(1440, 900);
     const { customer } = await openMenu(published().menu, "light", true);
     customer.photoSource = () =>
-      "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='240'%20height='120'/%3E";
+      "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='240'%20height='180'/%3E";
     await page.getByRole("button", { name: "Roast pepper", exact: true }).click();
     const heading = page.getByRole("heading", { level: 1, name: "Roast pepper", exact: true });
     await expect.element(heading).toBeVisible();

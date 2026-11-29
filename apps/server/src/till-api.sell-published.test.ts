@@ -426,7 +426,7 @@ it("files a till sale and serves its photo while public photo requests wait for 
         throw new Error("Public photos finished before the worker was held");
       }),
     ]);
-    const tillRead = v.app.request(`/media/renditions/v1/${source}/till/5000-5000-100.webp`);
+    const tillRead = v.app.request(`/media/renditions/v2/${source}/till/5000-5000-100.webp`);
     const staff = Promise.all([pay(v, [lemonadeLine(v, version)]), tillRead]);
     const [sale, photo] = await Promise.race([
       staff,

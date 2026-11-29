@@ -72,19 +72,19 @@ async function buildView(db: Database, venueLocale: string) {
     const localized = languages.languages.map((language) =>
       publicGuestMenu(edition.document, languages, language, EACH_UNIT_ID),
     );
-    const photoUrls: Record<string, string> = {};
+    const photoUrls: CustomerMenuSnapshot["photoUrls"] = {};
     const dishes = new Set<string>();
     if (size !== "none") for (const menu of localized) collectPhotoReferences(menu.members, dishes);
     const references = new Set(dishes);
     if (appearance?.logoImage) references.add(appearance.logoImage);
-    const shape = size === "small" ? "square" : "display";
     let logoUrl: string | undefined;
     for (const chunk of statementChunks(mediaImages, [...references])) {
       for (const [ref, presentation] of Object.entries(await readPresentations(db, chunk))) {
         if (ref === appearance?.logoImage) logoUrl = admitPhoto(presentation.display, photos);
         if (dishes.has(ref)) {
-          const path = admitPhoto(presentation[shape], photos);
-          if (path) photoUrls[ref] = path;
+          const list = admitPhoto(presentation.square, photos);
+          const detail = admitPhoto(presentation.till, photos);
+          if (list && detail) photoUrls[ref] = { list, detail };
         }
       }
     }

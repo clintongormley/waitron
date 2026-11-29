@@ -7,20 +7,25 @@ import { validateFraming, type ImageFraming } from "./framing.js";
 import type { RenditionShape } from "./renditions.js";
 import "./errors.js";
 
+function renditionVersion(shape: RenditionShape): "v1" | "v2" {
+  return shape === "till" ? "v2" : "v1";
+}
+
 export function renditionUrl(
   sourceFilename: string,
   shape: RenditionShape,
   framing: ImageFraming,
 ): string {
-  return `/media/renditions/v1/${sourceFilename}/${shape}/${framing.x}-${framing.y}-${framing.zoom}.webp`;
+  return `/media/renditions/${renditionVersion(shape)}/${sourceFilename}/${shape}/${framing.x}-${framing.y}-${framing.zoom}.webp`;
 }
-export function parseRendition(version: string, source: string, shape: string, frame: string) {
-  if (
-    version !== "v1" ||
-    !MEDIA_FILENAME.test(source) ||
-    !["square", "till", "display"].includes(shape)
-  )
-    return null;
+export function parseRendition(
+  version: string,
+  source: string,
+  shape: string,
+  frame: string,
+): { source: string; shape: RenditionShape; framing: ImageFraming } | null {
+  if (shape !== "square" && shape !== "till" && shape !== "display") return null;
+  if (version !== renditionVersion(shape) || !MEDIA_FILENAME.test(source)) return null;
   const match = /^(0|[1-9]\d*)-(0|[1-9]\d*)-(0|[1-9]\d*)\.webp$/.exec(frame);
   if (!match) return null;
   try {
@@ -29,7 +34,7 @@ export function parseRendition(version: string, source: string, shape: string, f
       y: Number(match[2]),
       zoom: Number(match[3]),
     });
-    return { source, shape: shape as RenditionShape, framing };
+    return { source, shape, framing };
   } catch {
     return null;
   }

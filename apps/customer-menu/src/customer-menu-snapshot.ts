@@ -13,7 +13,7 @@ export interface CustomerMenuSnapshot {
   defaultLanguage: string;
   photos: CustomerMenuPhotoSize;
   menu: PublicGuestMenu;
-  photoUrls: Record<string, string>;
+  photoUrls: Record<string, { list: string; detail: string }>;
   logoUrl?: string;
   appearance?: PreparedMenuAppearance;
 }

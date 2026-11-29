@@ -80,7 +80,7 @@ it("resolves current pictures without changing original bytes or earlier renditi
     revision: 1,
     source: `/media/${first.filename}`,
     square: `${base}/square/5000-5000-100.webp`,
-    till: `${base}/till/5000-5000-100.webp`,
+    till: `/media/renditions/v2/${first.filename}/till/5000-5000-100.webp`,
     display: `${base}/display/5000-5000-100.webp`,
   });
   const earlier = new Uint8Array(await (await app.request(initial.square)).arrayBuffer());
@@ -101,7 +101,7 @@ it("resolves current pictures without changing original bytes or earlier renditi
     revision: 2,
     source: `/media/${second.filename}`,
     square: `/media/renditions/v1/${second.filename}/square/0-10000-200.webp`,
-    till: `/media/renditions/v1/${second.filename}/till/0-10000-200.webp`,
+    till: `/media/renditions/v2/${second.filename}/till/0-10000-200.webp`,
     display: `/media/renditions/v1/${second.filename}/display/0-10000-200.webp`,
   });
   expect(new Uint8Array(await (await app.request(initial.square)).arrayBuffer())).toEqual(earlier);
@@ -170,6 +170,7 @@ it("refuses unknown versions, noncanonical recipe arguments and absent immutable
   for (const recipe of [
     `v0/${first.filename}/square/5000-5000-100.webp`,
     `v2/${first.filename}/square/5000-5000-100.webp`,
+    `v1/${first.filename}/till/5000-5000-100.webp`,
     `v1/${first.filename}/circle/5000-5000-100.webp`,
     `v1/${first.filename}/square/05000-5000-100.webp`,
     `v1/${first.filename}/square/10001-0-100.webp`,

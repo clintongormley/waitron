@@ -21,7 +21,7 @@ export function mountCustomerMenu(doc: Document): void {
   page.defaultLanguage = defaultLanguage;
   page.photos = photos;
   page.appearance = prepared;
-  page.photoSource = (reference, use) => (use === "logo" ? logoUrl : photoUrls[reference]);
+  page.photoSource = (reference, use) => (use === "logo" ? logoUrl : photoUrls[reference]?.[use]);
 
   if (menu.languages.length > 1) {
     const words = guestMenuWords(menu.language, defaultLanguage);

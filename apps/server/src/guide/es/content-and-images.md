@@ -208,7 +208,9 @@ muestra el recorte cuadrado. El visor de foto completa muestra la imagen actual 
 **Restablecer** vuelve al centro con un zoom del 100%. **Listo** lleva tu encuadre de vuelta a Editar
 foto; todavía no ha guardado nada. Escape o un clic fuera de Ajustar encuadre descartan solo los
 cambios que no has aceptado con Listo. Elige **Guardar** en Editar foto para conservar a la vez los
-nombres y el encuadre, o Cancelar para descartar el borrador de la ventana.
+nombres y el encuadre, o Cancelar para descartar el borrador de la ventana. Con **Pequeñas** o
+**Grandes** seleccionadas, abre la vista previa de la carta para comprobar la foto cuadrada en la
+lista y la foto en formato 4:3 en la página del plato.
 
 Elige **Reemplazar foto** para seleccionar otro archivo JPEG, PNG o WebP. Su nombre de archivo
 aparece en la ventana, y todos los nombres traducidos se quedan como los dejaste. Al reemplazarla se

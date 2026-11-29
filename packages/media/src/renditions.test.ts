@@ -41,7 +41,7 @@ async function centrePixel(bytes: Uint8Array): Promise<number[]> {
 describe("framed image renditions", () => {
   it.each([
     { shape: "square", want: [480, 480] },
-    { shape: "till", want: [480, 360] },
+    { shape: "till", want: [1200, 900] },
     { shape: "display", want: [1600, 1000] },
   ] as const)(
     "bounds the $shape response and retains the central dish",

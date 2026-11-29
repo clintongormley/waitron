@@ -303,7 +303,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ type: Boolean, reflect: true }) standalone = false;
   @property({ attribute: false }) photoSource?: (
     image: string,
-    use: "dish" | "logo",
+    use: "list" | "detail" | "logo",
   ) => string | DirectiveResult | undefined;
   @property({ reflect: true }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) defaultLanguage = "en";
@@ -521,9 +521,9 @@ export class CustomerMenuPage extends LitElement {
     </wt-dialog>`;
   }
 
-  #photo(reference: string | null) {
+  #photo(reference: string | null, use: "list" | "detail") {
     if (this.photos !== "none" && reference && MEDIA_FILENAME.test(reference))
-      return this.photoSource?.(reference, "dish");
+      return this.photoSource?.(reference, use);
     return undefined;
   }
 
@@ -591,7 +591,7 @@ export class CustomerMenuPage extends LitElement {
                 <strong class="set-price">${money(member.price)}</strong>
               </div>`;
             case "product": {
-              const image = this.#photo(member.image);
+              const image = this.#photo(member.image, "list");
               const eager = firstPhoto && image !== undefined;
               if (image !== undefined) firstPhoto = false;
               return html`<div class="dish">
@@ -621,7 +621,7 @@ export class CustomerMenuPage extends LitElement {
         })}
       </div>`;
     const photo = detail?.member.kind === "product" ? detail.member.image : null;
-    const detailImage = this.#photo(photo);
+    const detailImage = this.#photo(photo, "detail");
     const logoImage = this.appearance?.logoImage;
     const logo =
       logoImage && MEDIA_FILENAME.test(logoImage)

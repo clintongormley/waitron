@@ -19,7 +19,8 @@ import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 
-const previewPhoto = (image: string) => liveMediaImage(image, "display");
+const previewPhoto = (image: string, use: "list" | "detail" | "logo") =>
+  liveMediaImage(image, use === "list" ? "square" : use === "detail" ? "till" : "display");
 
 function editionOf(status: MenuStatus): number | null {
   return status.state === "unpublished" ? null : status.version;
