@@ -3,7 +3,6 @@ import {
   carrySwappedDishDiscounts,
   moveHeldDiscounts,
   parkRewrittenExtraDiscounts,
-  type HeldDiscountMove,
 } from "./bill-discounts-rewrite.js";
 import {
   type Transaction,
@@ -308,8 +307,16 @@ export async function applyLineEdits(
       return copy === undefined ? [] : [[line.id, copy]];
     }),
   );
-  const rewrittenExtras: HeldDiscountMove[] = [];
-  for (const change of changes.filter(({ action }) => action === "free" || action === "change")) {
+  const editedDishes = changes.filter(({ action }) => action === "free" || action === "change");
+  const rewrittenExtras = await parkRewrittenExtraDiscounts(
+    tx,
+    editedDishes.map((change) => ({
+      dishId: change.parent.id,
+      removed: change.removedChildren,
+      added: change.addedAt === null ? [] : groups[change.addedAt]!.rows,
+    })),
+  );
+  for (const change of editedDishes) {
     const { parent, quantity, note, optionSnapshots, kept } = change;
     await tx
       .update(workingOrderLines)
@@ -322,14 +329,6 @@ export async function applyLineEdits(
       })
       .where(eq(workingOrderLines.id, parent.id));
     if (change.removedChildren.length > 0) {
-      rewrittenExtras.push(
-        ...(await parkRewrittenExtraDiscounts(
-          tx,
-          parent.id,
-          change.removedChildren,
-          change.addedAt === null ? [] : groups[change.addedAt]!.rows,
-        )),
-      );
       await tx.delete(workingOrderLines).where(
         inArray(
           workingOrderLines.id,
