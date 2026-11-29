@@ -463,7 +463,7 @@ describe("what the API client sends", () => {
         address: "1 Main Street, 28013 Madrid, Madrid",
         countryCode: "ES",
       },
-      delivery: { medium: "email", recipient: "guest@example.com" },
+      delivery: { medium: "email" as const, recipient: "guest@example.com" },
     };
     await new TillApi("", fetchStub).recordSale(
       [{ makeAt: null, menuItemId: "offer-meal", quantity: "1" }],

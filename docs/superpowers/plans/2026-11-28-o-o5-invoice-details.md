@@ -18,6 +18,8 @@ the pass-1 split (`2026-11-26-till-handheld-redesign-pass-1.md:58,61,66`); the w
 28 November, 03:01 (lane A uses O5's fields without O5's save) and 03:48 (`r` 3 to O5), in lane O's
 `questions.md`; lane A's F3 plan (`~/waitron-campaign/till-fiscal-f3-plan.md:118-123,150-154`).
 Lines are `main` at `e2eac48b7a`, read, not run, unless a run is named.
+(2026-11-29: O5a-0 moved the window's fields to `widgets/invoice-details-fields.ts` and renamed
+`look="dark"` to `variant="dark"`; pointers into `invoice-recipient-dialog.ts` below are still `e2eac48b7a`'s.)
 
 ## Should this exist?
 
@@ -78,7 +80,7 @@ yet cleared.
   `--wt-color-text-muted`, `--wt-letter-spacing-caps`), 16 px above (`--wt-space-4`), 8 px under,
   16 px in. **Not drawn at all when the device has no A4 invoice printer and Email is not offered**,
   and then no delivery is sent, as today (`invoice-recipient-dialog.test.ts:386`).
-- **Switch**: `wt-segmented-control equal-width hide-label look="dark"`, named `delivery`: 44 px
+- **Switch**: `wt-segmented-control equal-width hide-label variant="dark"`, named `delivery`: 44 px
   (`--wt-tap-min`), 1 px `--wt-color-border`, `--wt-radius-md`, words `--wt-font-size-md` bold; the
   chosen half `--wt-color-text` with `--wt-color-surface` words (§14's "dark"; today the control
   fills it with the primary colour, `wt-segmented-control.ts:95-98`). Shown only when Email is
