@@ -48,6 +48,7 @@ import "@waitron/ui/src/components/wt-notice.js";
 import type { ImageApi, ImageMetadata, ImageQuery, ImageUsage, LibraryImage } from "./client.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { t } from "./strings.js";
+import { renderUploadResults, type BatchPhoto } from "./image-upload-results.js";
 import { imageLibraryStyles } from "./image-library-styles.js";
 import { sameFraming } from "./photo-framing-dialog.js";
 import { DEFAULT_FRAMING, type ImageFraming } from "../framing.js";
@@ -114,13 +115,7 @@ interface ImageDraft {
   framing: ImageFraming;
 }
 
-interface BatchPhoto {
-  file: File;
-  status: "queued" | "uploading" | "uploaded" | "reused" | "failed";
-  image?: LibraryImage;
-  error?: string;
-}
-
+const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
 const PAGE_SIZE = 24;
 const SHOW_OPTIONS = ["all", "unused", "low_resolution"] as const;
 type ImageShow = (typeof SHOW_OPTIONS)[number];
@@ -150,19 +145,13 @@ export class ImageLibrary extends LitElement {
   @property({ attribute: false }) draftParent?: object;
   @state() private batch: BatchPhoto[] = [];
   @state() private batchRunning = false;
+  @state() private batchDismissed = false;
   @state() private dragCount: number | null = null;
   #dragDepth = 0;
   #batchGeneration = 0;
   #createdIds = new Set<string>();
   #canBatch(): boolean {
-    return (
-      this.isConnected &&
-      !this.batchRunning &&
-      !this.busy &&
-      !this.editor &&
-      !this.viewing &&
-      !this.deletion
-    );
+    return this.isConnected && !this.busy && !this.editor && !this.viewing && !this.deletion;
   }
   #isFileDrag(event: DragEvent): boolean {
     return event.dataTransfer?.types.includes("Files") ?? false;
@@ -194,41 +183,53 @@ export class ImageLibrary extends LitElement {
     event.stopPropagation();
     if (!this.picker) void this.#uploadBatch([...(event.dataTransfer?.files ?? [])]);
   };
-  async #uploadBatch(files: File[]): Promise<void> {
+  #uploadBatch(files: File[], camera = false): void {
     if (!files.length || !this.#canBatch()) return;
     this.#dragDepth = 0;
     this.dragCount = null;
-    const generation = ++this.#batchGeneration;
     const language = currentContentLanguages().defaultLanguage;
-    const pending = files.map((file) => ({ file, status: "queued" as const }));
-    this.batch = pending;
+    const now = new Date();
+    const takenAt = camera
+      ? `${now.toLocaleDateString(language === "en" ? "en-GB" : language, { day: "2-digit", month: "2-digit", year: "numeric" })} ${now.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`
+      : "";
+    const pending = files.map((file): BatchPhoto => ({
+      file,
+      names: {
+        [language]: camera
+          ? t("image.camera_name", language).replace("{time}", takenAt)
+          : imageNameFromFilename(file.name, language, t("image.file")),
+      },
+      status: "queued",
+    }));
+    this.batch = this.batchRunning ? [...this.batch, ...pending] : pending;
+    this.batchDismissed = false;
+    if (!this.batchRunning) void this.#runBatch();
+  }
+  async #runBatch(): Promise<void> {
+    const generation = ++this.#batchGeneration;
     this.batchRunning = true;
     this.#reportWriteState();
     try {
-      for (let index = 0; index < pending.length; index++) {
-        if (!this.isConnected || generation !== this.#batchGeneration) return;
-        const file = pending[index]!.file;
-        this.batch = this.batch.map((item, at) =>
-          at === index ? { ...item, status: "uploading" } : item,
-        );
+      while (this.isConnected && generation === this.#batchGeneration) {
+        const index = this.batch.findIndex((item) => item.status === "queued");
+        if (index === -1) break;
+        const item = this.batch[index]!;
+        this.#setBatchPhoto(index, { ...item, status: "uploading" });
         try {
-          const result = await this.api.uploadImage(file, {
-            names: { [language]: imageNameFromFilename(file.name, language, t("image.file")) },
-          });
+          const result = await this.api.uploadImage(item.file, { names: item.names });
           if (!this.isConnected || generation !== this.#batchGeneration) return;
           if (result.created) this.#createdIds.add(result.image.id);
-          this.batch = this.batch.map((item, at) =>
-            at === index
-              ? { ...item, image: result.image, status: result.created ? "uploaded" : "reused" }
-              : item,
-          );
-          await this.#load(true);
+          this.#setBatchPhoto(index, {
+            ...item,
+            image: result.image,
+            status: result.created ? "uploaded" : "reused",
+          });
         } catch (error) {
           if (!this.isConnected || generation !== this.#batchGeneration) return;
-          this.batch = this.batch.map((item, at) =>
-            at === index ? { ...item, status: "failed", error: codeOf(error) } : item,
-          );
+          this.#setBatchPhoto(index, { ...item, status: "failed", error: codeOf(error) });
+          continue;
         }
+        await this.#load(true);
       }
     } finally {
       if (generation === this.#batchGeneration) {
@@ -236,6 +237,23 @@ export class ImageLibrary extends LitElement {
         this.#reportWriteState();
       }
     }
+  }
+  #setBatchPhoto(index: number, item: BatchPhoto): void {
+    const next = [...this.batch];
+    next[index] = item;
+    this.batch = next;
+  }
+  #retryUpload(item: BatchPhoto): void {
+    if (!this.#canBatch()) return;
+    this.batch = this.batch.map((row) =>
+      row === item ? { file: row.file, names: row.names, status: "queued" } : row,
+    );
+    if (!this.batchRunning) void this.#runBatch();
+  }
+  #stopUpload(): void {
+    this.batch = this.batch.map((item) =>
+      item.status === "queued" ? { ...item, status: "not-sent" } : item,
+    );
   }
   #batchImages(): LibraryImage[] {
     if (this.show !== "all" || this.search.trim() || this.offset > 0) return this.images;
@@ -259,51 +277,46 @@ export class ImageLibrary extends LitElement {
       return next;
     });
   }
-  #batchChooser() {
+  #batchChooser(camera = false) {
     const disabled = !this.#canBatch();
     return html`<wt-file-input
-      name="image-files"
+      name=${camera ? "camera-photo" : "image-files"}
       trigger
-      multiple
-      accept="image/jpeg,image/png,image/webp"
+      ?multiple=${!camera}
+      capture=${camera ? "environment" : nothing}
+      accept=${PHOTO_TYPES}
       ?disabled=${disabled}
       @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
         event.stopPropagation();
-        void this.#uploadBatch(event.detail.files);
+        this.#uploadBatch(event.detail.files, camera);
       }}
       ><wt-button
         slot="trigger"
-        data-test="upload"
-        variant=${this.picker ? "secondary" : "primary"}
-        icon="upload"
+        data-test=${camera ? "take-photo" : "upload"}
+        variant=${camera || this.picker ? "secondary" : "primary"}
+        icon=${camera ? "photo-camera" : "upload"}
         ?disabled=${disabled}
-        >${t("image.upload_many")}</wt-button
+        >${t(camera ? "image.take_photo" : "image.upload_many")}</wt-button
       ></wt-file-input
     >`;
   }
   #renderBatch() {
-    const uploaded = this.batch.filter(
-      (item) => item.status === "uploaded" || item.status === "reused",
-    ).length;
-    return html` ${
-      this.batch.length
-        ? html`<div class="batch-progress" role="status">
-              ${t(this.batch.length === 1 ? "image.batch_progress_one" : "image.batch_progress")
-                .replace("{done}", String(uploaded))
-                .replace("{total}", String(this.batch.length))}
-            </div>
-            <ul class="batch-list">
-              ${this.batch.map(
-                (item) =>
-                  html`<li>
-                    <strong>${item.file.name}</strong>
-                    ${item.status === "failed" ? html`<span class="error" data-upload-error role="alert">${codeMessage(item.error!)}</span>` : item.status === "reused" ? html`<span>${t("image.duplicate_reused")} ${this.#text(item.image!.names)}. ${t("image.duplicate_metadata_kept")}</span>` : item.status === "queued" || item.status === "uploading" ? html`<span>${t(item.status === "queued" ? "image.queued" : "image.uploading")}</span>` : nothing}
-                  </li>`,
-              )}
-            </ul>`
-        : nothing
-    }
-    ${this.dragCount !== null ? html`<div class="drop-overlay" data-test="drop-overlay" role="status"><span>${this.dragCount ? t(this.dragCount === 1 ? "image.drop_count_one" : "image.drop_count").replace("{count}", String(this.dragCount)) : t("image.drop_unknown")}</span></div>` : nothing}`;
+    return renderUploadResults(this.batchDismissed ? [] : this.batch, this.batchRunning, {
+      name: (image) => this.#text(image.names),
+      stop: () => this.#stopUpload(),
+      dismiss: () => {
+        this.batchDismissed = true;
+      },
+      retry: (item) => this.#retryUpload(item),
+      edit: (image) => this.#edit(image),
+      frame: (image) => this.#frameImage(image),
+      editDisabled: this.picker && this.batchRunning,
+      canFrame: !this.picker,
+    });
+  }
+  #frameImage(image: LibraryImage): void {
+    this.#edit(image);
+    if (this.editor?.image.id === image.id) this.framingOpen = true;
   }
   @state() private images: LibraryImage[] = [];
   @state() private total = 0;
@@ -362,6 +375,7 @@ export class ImageLibrary extends LitElement {
   #searchTimer?: ReturnType<typeof setTimeout>;
   #unsubscribeLocale?: () => void;
   readonly #phone = matchMedia("(max-width: 48rem)");
+  readonly #coarsePointer = matchMedia("(pointer: coarse)");
   readonly #resizeEditor = () => this.requestUpdate();
   readonly #queries = new QueryController(
     this,
@@ -380,6 +394,7 @@ export class ImageLibrary extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.#phone.addEventListener("change", this.#resizeEditor);
+    this.#coarsePointer.addEventListener("change", this.#resizeEditor);
     if (this.editor) {
       this.#syncReplacement();
       this.#registerScope();
@@ -398,6 +413,7 @@ export class ImageLibrary extends LitElement {
   }
   override disconnectedCallback(): void {
     this.#phone.removeEventListener("change", this.#resizeEditor);
+    this.#coarsePointer.removeEventListener("change", this.#resizeEditor);
     window.removeEventListener("dragenter", this.#pageEnter);
     window.removeEventListener("dragleave", this.#pageLeave);
     window.removeEventListener("dragover", this.#pageOver);
@@ -405,6 +421,7 @@ export class ImageLibrary extends LitElement {
     this.#batchGeneration++;
     this.batchRunning = false;
     this.batch = [];
+    this.batchDismissed = false;
     this.dragCount = null;
     this.#dragDepth = 0;
     this.#createdIds.clear();
@@ -558,7 +575,7 @@ export class ImageLibrary extends LitElement {
     };
   }
   #edit(image: LibraryImage, uses: ImageUsage[] | null = null): void {
-    if (this.batchRunning) return;
+    if (this.picker && this.batchRunning) return;
     this.#editorGeneration++;
     this.#scope?.dispose();
     this.framingOpen = false;
@@ -763,7 +780,7 @@ export class ImageLibrary extends LitElement {
     else await this.#load();
   }
   async #inspectDeletion(image: LibraryImage): Promise<void> {
-    if (this.busy || this.batchRunning) return;
+    if (this.busy || (this.picker && this.batchRunning)) return;
     const generation = ++this.#deleteGeneration;
     this.deleteError = false;
     this.photoDeleted = false;
@@ -884,7 +901,6 @@ export class ImageLibrary extends LitElement {
             : html`<wt-button
                 data-test="edit-preview"
                 variant="secondary"
-                ?disabled=${this.batchRunning}
                 @click=${() => {
                   this.#viewGeneration++;
                   this.viewing = null;
@@ -1273,7 +1289,8 @@ export class ImageLibrary extends LitElement {
                   <p class="empty-library-help">${t("image.empty_library_help")}</p>`
               : nothing
           }
-          <div>
+          <div class="upload-actions">
+            ${!this.picker && (this.#phone.matches || this.#coarsePointer.matches) ? this.#batchChooser(true) : nothing}
             ${this.#batchChooser()}
             <wt-help-tooltip
               mode="help-mode"
@@ -1285,6 +1302,7 @@ export class ImageLibrary extends LitElement {
           ${this.picker ? nothing : html`<p>${t("image.formats")}<span class="library-drop-hint"> ${t(empty ? "image.empty_drop_hint" : "image.upload_drop_hint")}</span></p>`}
         </div>
       </header>
+      ${this.#renderBatch()}
       ${
         empty
           ? nothing
@@ -1348,7 +1366,7 @@ export class ImageLibrary extends LitElement {
               ></wt-combobox>
             </div>`
       }
-      ${this.#renderBatch()}
+      ${this.dragCount !== null ? html`<div class="drop-overlay" data-test="drop-overlay" role="status"><span>${this.dragCount ? t(this.dragCount === 1 ? "image.drop_count_one" : "image.drop_count").replace("{count}", String(this.dragCount)) : t("image.drop_unknown")}</span></div>` : nothing}
       ${this.loadError ? html`<p role="alert" class="error">${t("image.load_error")} <wt-button variant="secondary" @click=${() => void this.#load()}>${t("image.retry")}</wt-button></p>` : nothing}
       ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
       <div class="photo-status" role="status" data-test="photo-status">
@@ -1396,7 +1414,7 @@ export class ImageLibrary extends LitElement {
                 <wt-button
                   icon="menu-edit"
                   data-test=${`edit-${image.id}`}
-                  ?disabled=${this.batchRunning}
+                  ?disabled=${this.picker && this.batchRunning}
                   aria-label=${`${t("action.edit")}: ${name}`}
                   @click=${() => this.#edit(image)}
                   >${t("action.edit")}</wt-button
@@ -1407,11 +1425,7 @@ export class ImageLibrary extends LitElement {
                     : html`<wt-button
                         icon="image"
                         data-test=${`frame-${image.id}`}
-                        ?disabled=${this.batchRunning}
-                        @click=${() => {
-                          this.#edit(image);
-                          if (this.editor) this.framingOpen = true;
-                        }}
+                        @click=${() => this.#frameImage(image)}
                         >${t("image.adjust_framing")}</wt-button
                       >`
                 }
@@ -1420,7 +1434,7 @@ export class ImageLibrary extends LitElement {
                     icon="menu-delete"
                     variant="danger"
                     data-test=${`delete-${image.id}`}
-                    ?disabled=${this.batchRunning}
+                    ?disabled=${this.picker && this.batchRunning}
                     aria-label=${`${t("image.delete_dialog")}: ${name}`}
                     @click=${() => void this.#inspectDeletion(image)}
                     >${t("image.delete_dialog")}</wt-button

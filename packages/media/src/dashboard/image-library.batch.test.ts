@@ -90,10 +90,8 @@ it("uploads a mixed batch sequentially, preserves default-language names and kee
   expect(drag("drop", files).defaultPrevented).toBe(true);
   await vi.waitFor(() => expect(api.uploadImage).toHaveBeenCalledTimes(1));
   expect(api.uploadImage).toHaveBeenLastCalledWith(files[0], { names: { es: "Spicy potatoes" } });
-  drag("drop", [file("intruder.png")]);
-  expect(api.uploadImage).toHaveBeenCalledTimes(1);
   expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
-  expect(text()).toContain("0 of 3 photos uploaded.");
+  expect(text()).toContain("0 of 3 photos uploaded…");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=upload]")!.click();
   expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
   one.resolve({ image: image("new", "Spicy potatoes"), created: true });
@@ -105,10 +103,16 @@ it("uploads a mixed batch sequentially, preserves default-language names and kee
   three.resolve({ image: image("old", "Original name"), created: false });
   await vi.waitFor(() => expect(text()).toContain("2 of 3 photos uploaded."));
   expect(text()).toContain("damaged.png");
-  expect(text()).toContain("The photo could not be read");
+  expect(text()).toContain("This file couldn't be read as a photo.");
   expect(text()).toContain("Original name");
   expect(text()).not.toContain("No images found.");
-  expect(text()).toContain("Its name is unchanged.");
+  expect(text()).toContain("Already in the library, so the existing photo was used.");
+  const results = el.shadowRoot!.querySelector("[data-test=upload-results]")!;
+  expect(results.querySelectorAll("li")).toHaveLength(2);
+  expect(results.querySelector("[role=alert]")).toBeNull();
+  const announcement = el.shadowRoot!.querySelector("[data-test=upload-status]")!.textContent;
+  expect(announcement).toContain("1 not uploaded");
+  expect(announcement).toContain("damaged.png. This file couldn't be read as a photo.");
   expect(api.updateImage).not.toHaveBeenCalled();
   expect(el.shadowRoot!.querySelectorAll("[data-new]")).toHaveLength(1);
   expect(el.shadowRoot!.querySelector("[data-image=new] [data-new]")).not.toBeNull();
@@ -232,7 +236,7 @@ it("continues all failed uploads and keeps their filenames and errors when a liv
     expect(el.shadowRoot!.querySelectorAll("[data-upload-error]")).toHaveLength(2),
   );
   expect(text()).toContain("0 of 2 photos uploaded.");
-  expect(text()).toContain("The photo file is too large");
+  expect(text()).toContain("Export a smaller copy, up to 20 MB.");
   api.liveData.invalidate([{ type: "media_images" }]);
   await vi.waitFor(() => expect(api.listImages).toHaveBeenCalledTimes(2));
   expect(el.shadowRoot!.querySelectorAll("[data-upload-error]")).toHaveLength(2);
@@ -290,13 +294,11 @@ it("an old batch response cannot overwrite a newly mounted batch", async () => {
   await old.promise;
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-image=stale]")).toBeNull();
-  expect(text()).toContain("0 of 1 photo uploaded.");
+  expect(text()).toContain("0 of 1 photo uploaded…");
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=upload]")!
       .disabled,
-  ).toBe(true);
-  drag("drop", [file("intruder.png")]);
-  expect(api.uploadImage).toHaveBeenCalledTimes(2);
+  ).toBe(false);
   current.resolve({ image: image("current", "Current batch"), created: true });
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-image=current]")).not.toBeNull(),
@@ -365,34 +367,44 @@ it("renaming a batch photo outside the query displays the saved name without los
   expect(el.shadowRoot!.querySelector("[data-image=outside] h2")!.textContent).toBe("Saved name");
   expect(el.shadowRoot!.querySelector("[data-image=outside] [data-new]")).not.toBeNull();
 });
-it("Edit and Delete are natively disabled while another photo uploads", async () => {
-  const api = await mount();
-  const existing = image("existing", "Existing");
-  api.listImages.mockResolvedValue({ images: [existing], total: 1 });
-  api.liveData.invalidate([{ type: "media_images" }]);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-image=existing]")).not.toBeNull(),
-  );
-  const pending = deferred<{ image: LibraryImage; created: boolean }>();
-  api.uploadImage.mockReturnValueOnce(pending.promise);
-  drag("drop", [file("new.png")]);
-  await el.updateComplete;
-  for (const action of ["edit", "delete"]) {
-    const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-      `[data-test=${action}-existing]`,
-    )!;
-    await button.updateComplete;
-    expect(button.disabled).toBe(true);
-    expect(button.shadowRoot!.querySelector("button")!.disabled).toBe(true);
-  }
-  pending.resolve({ image: image("new", "New"), created: true });
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=edit-existing]")!
-        .disabled,
-    ).toBe(false),
-  );
-});
+it.each([false, true])(
+  "holds photo actions during an upload only in the picker (%s)",
+  async (picker) => {
+    const api = await mount(picker);
+    const existing = image("existing", "Existing");
+    api.listImages.mockResolvedValue({ images: [existing], total: 1 });
+    api.liveData.invalidate([{ type: "media_images" }]);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-image=existing]")).not.toBeNull(),
+    );
+    const pending = deferred<{ image: LibraryImage; created: boolean }>();
+    api.uploadImage.mockReturnValueOnce(pending.promise);
+    const chooser = el.shadowRoot!.querySelector("wt-file-input[multiple]")!;
+    const input = chooser.shadowRoot!.querySelector("input")!;
+    const transfer = new DataTransfer();
+    transfer.items.add(file("new.png"));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    expect(api.uploadImage).toHaveBeenCalledOnce();
+    await el.updateComplete;
+    for (const action of ["edit", "delete"]) {
+      const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        `[data-test=${action}-existing]`,
+      )!;
+      await button.updateComplete;
+      expect(button.disabled).toBe(picker);
+      expect(button.shadowRoot!.querySelector("button")!.disabled).toBe(picker);
+    }
+    pending.resolve({ image: image("new", "New"), created: true });
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+          "[data-test=edit-existing]",
+        )!.disabled,
+      ).toBe(false),
+    );
+  },
+);
 it.each([
   ["en", "1 of 1 photo uploaded."],
   ["es", "1 de 1 foto subida."],
@@ -486,4 +498,56 @@ it("keeps the empty library layout while reloading in a new language", async () 
   request.resolve({ images: [image("bread", "Pan")], total: 1, unusedTotal: 1 });
   await expect.poll(() => el.shadowRoot!.querySelector('[data-image="bread"]')).not.toBeNull();
   expect(empty()).toBeNull();
+});
+
+it("appends files to the running batch and Stop lets only the current upload finish", async () => {
+  const api = await mount();
+  const first = deferred<{ image: LibraryImage; created: boolean }>();
+  const second = deferred<{ image: LibraryImage; created: boolean }>();
+  api.uploadImage.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  const files = [file("first.png"), file("second.png"), file("third.png")];
+  drag("drop", [files[0]!]);
+  drag("drop", files.slice(1));
+  expect(api.uploadImage).toHaveBeenCalledTimes(1);
+  first.resolve({ image: image("first", "First"), created: true });
+  await vi.waitFor(() => expect(api.uploadImage).toHaveBeenCalledTimes(2));
+  expect(api.uploadImage).toHaveBeenLastCalledWith(files[1], { names: { es: "Second" } });
+  expect(el.shadowRoot!.querySelector("[data-test=upload-status]")!.textContent?.trim()).toBe("");
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=stop-upload]")!.click();
+  second.resolve({ image: image("second", "Second"), created: true });
+  await vi.waitFor(() => expect(text()).toContain("1 not sent"));
+  expect(api.uploadImage).toHaveBeenCalledTimes(2);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=dismiss-upload]")!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-test=upload-results]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-image=second] [data-new]")).not.toBeNull();
+});
+
+it("retries the same file after a connection failure and clears the row after success", async () => {
+  const api = await mount();
+  api.uploadImage.mockRejectedValueOnce({ code: "connection.failed" });
+  api.uploadImage.mockResolvedValueOnce({ image: image("saved", "Bread"), created: true });
+  const bread = file("bread.png");
+  drag("drop", [bread]);
+  await vi.waitFor(() => expect(text()).toContain("the connection dropped"));
+  const results = el.shadowRoot!.querySelector("[data-test=upload-results]")!;
+  results.querySelector<HTMLElement>("li wt-button")!.click();
+  await vi.waitFor(() => expect(text()).toContain("1 of 1 photo uploaded."));
+  expect(api.uploadImage).toHaveBeenLastCalledWith(bread, { names: { es: "Bread" } });
+  expect(results.querySelector("li")).toBeNull();
+});
+
+it("offers the matching actions for two uploaded photos that need checking", async () => {
+  const api = await mount();
+  const small = { ...image("small", "Small"), width: 120, height: 90 };
+  const wide = { ...image("wide", "Wide"), width: 2000, height: 900 };
+  api.uploadImage.mockResolvedValueOnce({ image: small, created: true });
+  api.uploadImage.mockResolvedValueOnce({ image: wide, created: true });
+  drag("drop", [file("small.png"), file("wide.png")]);
+  await vi.waitFor(() => expect(text()).toContain("2 to check"));
+  const rows = el.shadowRoot!.querySelectorAll("[data-test=upload-results] li");
+  expect(rows[0]!.textContent).toContain("Low resolution (120 × 90 px)");
+  expect(rows[0]!.querySelector("wt-button")!.textContent).toContain("Replace photo");
+  expect(rows[1]!.textContent).toContain("Very wide photo.");
+  expect(rows[1]!.querySelector("wt-button")!.textContent).toContain("Adjust framing");
 });

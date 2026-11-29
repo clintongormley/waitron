@@ -45,13 +45,18 @@ async function mount(framing = { x: 5000, y: 5000, zoom: 100 }) {
 function pixel(c: HTMLCanvasElement, x: number) {
   return [...c.getContext("2d")!.getImageData(x, Math.floor(c.height / 2), 1, 1).data];
 }
-it("shows only the square Lists crop and accepts changes without mutating its input", async () => {
+it("shows both guest crops and accepts changes without mutating its input", async () => {
   const initial = { x: 2500, y: 5000, zoom: 100 };
   const root = await mount(initial);
   const lists = root.querySelector("[data-test=lists]")!.shadowRoot!.querySelector("canvas")!;
   expect([...root.querySelectorAll("figcaption")].map((caption) => caption.textContent)).toEqual([
-    "Lists",
+    "In the menu list",
+    "On the dish's page",
   ]);
+  const dish = root.querySelector("[data-test=dish]")!.shadowRoot!.querySelector("canvas")!;
+  await vi.waitFor(() => expect(dish.dataset.loaded).toBe("true"));
+  expect(dish.width / dish.height).toBeCloseTo(4 / 3, 2);
+  expect(pixel(dish, dish.width - 2)).toEqual([0, 0, 255, 255]);
   expect(pixel(lists, lists.width - 2)).toEqual([255, 0, 0, 255]);
   expect(lists.getBoundingClientRect().width / lists.getBoundingClientRect().height).toBeCloseTo(
     1,
@@ -303,4 +308,25 @@ it("backdrop dismisses without accepting a private change", async () => {
   await close;
   expect(done).not.toHaveBeenCalled();
   expect(el.framing).toEqual({ x: 2500, y: 7500, zoom: 200 });
+});
+
+it("keeps both previews reachable on a short phone", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  await page.viewport(390, 580);
+  try {
+    const root = await mount();
+    const modal = root.querySelector("wt-modal")!;
+    const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const caption = root.querySelector("[data-test=dish] + figcaption")!;
+    expect(caption.getBoundingClientRect().bottom).toBeGreaterThan(
+      body.getBoundingClientRect().bottom,
+    );
+    expect(getComputedStyle(body).overflowY).toBe("auto");
+    body.scrollTop = body.scrollHeight;
+    expect(caption.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      body.getBoundingClientRect().bottom,
+    );
+  } finally {
+    await page.viewport(viewport.width, viewport.height);
+  }
 });

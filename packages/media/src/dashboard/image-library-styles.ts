@@ -17,14 +17,61 @@ export const imageLibraryStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
   }
-  .batch-progress {
+  .upload-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .upload-results {
+    margin-block-start: var(--wt-space-4);
     padding: var(--wt-space-3);
     border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
+    border-radius: var(--wt-radius-lg);
+    background: var(--wt-color-surface);
   }
-  .batch-list {
-    padding-inline-start: var(--wt-space-5);
+  .upload-results-heading,
+  .upload-result-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
     overflow-wrap: anywhere;
+  }
+  .upload-result-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .upload-result-row {
+    border-block-start: 1px solid var(--wt-color-border);
+    padding-block: var(--wt-space-2);
+  }
+  .upload-result-row > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .upload-result-thumb {
+    width: var(--wt-tap-min);
+    height: var(--wt-tap-min);
+    border-radius: var(--wt-radius-sm);
+    background: var(--wt-color-field-fill);
+    object-fit: cover;
+  }
+  .upload-result-note {
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+  .upload-result-note[data-kind="warning"] {
+    color: var(--wt-color-warning);
+  }
+  .upload-result-note[data-kind="error"] {
+    color: var(--wt-color-danger);
+  }
+  .upload-result-note wt-icon {
+    vertical-align: middle;
   }
   .drop-overlay {
     position: absolute;
@@ -167,6 +214,28 @@ export const imageLibraryStyles = css`
     }
     .library-header .header-actions:not(.empty-library) {
       align-items: start;
+    }
+    .library-header .upload-actions:has([data-test="take-photo"]) {
+      display: grid;
+      width: 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .library-header .upload-actions:has([data-test="take-photo"]) wt-button[slot="trigger"] {
+      width: 100%;
+    }
+    .library-header .upload-actions:has([data-test="take-photo"]) wt-help-tooltip {
+      grid-column: 2;
+      justify-self: end;
+    }
+    .upload-result-row {
+      display: grid;
+      grid-template-columns: var(--wt-tap-min) minmax(0, 1fr);
+      align-items: start;
+      row-gap: var(--wt-space-1);
+    }
+    .upload-result-row > wt-button {
+      grid-column: 2;
+      justify-self: start;
     }
     .library-subtitle,
     .library-drop-hint {

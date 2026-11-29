@@ -507,11 +507,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1655. Finish camera upload, batch results and framing previews in the Image library.**
-  Add Take photo on phones and show only the upload results that need action, with Replace,
-  Adjust framing or Try again. Show both live crops in Adjust framing.
-  [Design](superpowers/specs/2026-11-28-image-library-design.md)
-
 - **A1654. Languages and Translations (owner, 28 November 2026).** The Languages card and
   staged main and offered languages are in Venue settings. Move the receipt language there
   from Defaults and save it in the same request as any other language changes (slice 1b).

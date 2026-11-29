@@ -113,14 +113,24 @@ export class PhotoFramingDialog extends LitElement {
       :host {
         display: block;
       }
-      .content {
+      wt-modal {
+        --wt-modal-compact-width: calc(var(--wt-tap-min) * 18 + var(--wt-space-6));
+      }
+      .content,
+      .controls {
         display: grid;
+        align-content: start;
         gap: var(--wt-space-4);
-        max-width: var(--wt-form-max-width);
-        margin-inline: auto;
+      }
+      .content {
+        grid-template-columns: minmax(0, 1fr) minmax(
+            0,
+            calc(var(--wt-tap-min) * 7 + var(--wt-space-4))
+          );
+        align-items: start;
       }
       .frame {
-        width: min(100%, 45dvh);
+        width: min(100%, calc(var(--wt-tap-min) * 9.5));
         justify-self: center;
         touch-action: none;
         cursor: grab;
@@ -135,10 +145,38 @@ export class PhotoFramingDialog extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
+      .previews {
+        display: grid;
+        grid-template-columns: minmax(0, calc(var(--wt-tap-min) * 2)) minmax(
+            0,
+            calc(var(--wt-tap-min) * 5)
+          );
+        align-items: end;
+        gap: var(--wt-space-3);
+      }
+      .previews-heading {
+        margin: 0 0 var(--wt-space-2);
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
+        text-transform: uppercase;
+      }
       figure {
         margin: 0;
-        width: calc(var(--wt-tap-min) * 3);
-        max-width: 40%;
+      }
+      @media (max-width: 48rem) {
+        wt-modal[full-screen]::part(body) {
+          overflow: auto;
+        }
+        .controls {
+          padding: 0 var(--wt-space-4) var(--wt-space-4);
+        }
+        .content {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .frame {
+          box-sizing: border-box;
+          width: 100%;
+        }
       }
       figcaption,
       .instruction {
@@ -164,8 +202,11 @@ export class PhotoFramingDialog extends LitElement {
   @state() private dragging = false;
   #scope?: DraftScope<ImageFraming>;
   #baseline: ImageFraming = { ...DEFAULT_FRAMING };
+  readonly #phone = matchMedia("(max-width: 48rem)");
+  readonly #resize = () => this.requestUpdate();
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#phone.addEventListener("change", this.#resize);
     const { scope } = draftScopeFor(this, {
       id: this,
       parent: this.draftParent,
@@ -180,6 +221,7 @@ export class PhotoFramingDialog extends LitElement {
     this.#scope.commit(this.#baseline);
   }
   override disconnectedCallback(): void {
+    this.#phone.removeEventListener("change", this.#resize);
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#pointer = undefined;
@@ -288,7 +330,8 @@ export class PhotoFramingDialog extends LitElement {
   }
   override render() {
     return html`<wt-modal
-      size="standard"
+      size=${this.#phone.matches ? "full" : "compact"}
+      ?full-screen=${this.#phone.matches}
       open
       heading=${t("image.adjust_framing")}
       .opener=${this.opener}
@@ -338,55 +381,77 @@ export class PhotoFramingDialog extends LitElement {
             }}
           ></media-photo-preview>
         </div>
-        <p class="instruction" id="framing-instruction">${t("image.framing_instruction")}</p>
-        ${
-          this.failed
-            ? html`<p class="error" role="alert">
-                ${t("image.photo_load_error")}
-                <wt-button
-                  variant="secondary"
-                  @click=${() => {
-                    this.failed = false;
-                    this.shadowRoot!.querySelector<PhotoPreview>(
-                      "[data-test=frame-image]",
-                    )!.requestUpdate("source");
-                  }}
-                  >${t("image.retry")}</wt-button
-                >
-              </p>`
-            : !this.dimensions
-              ? html`<p role="status">${t("image.photo_loading")}</p>`
-              : nothing
-        }
-        <wt-slider
-          name="photo-zoom"
-          label=${t("image.zoom")}
-          .min=${100}
-          .max=${400}
-          .step=${1}
-          .value=${this.draft.zoom}
-          .continuous=${true}
-          ?disabled=${!this.dimensions}
-          @wt-change=${(event: CustomEvent<{ value: number }>) => {
-            event.stopPropagation();
-            this.#change({ ...this.draft, zoom: event.detail.value });
-          }}
-        ></wt-slider>
-        <figure>
-          <media-photo-preview
-            data-test="lists"
-            .source=${this.source}
-            .framing=${this.draft}
-            .label=${t("image.lists")}
-          ></media-photo-preview>
-          <figcaption>${t("image.lists")}</figcaption>
-        </figure>
+        <div class="controls">
+          <p class="instruction" id="framing-instruction">${t("image.framing_instruction")}</p>
+          ${
+            this.failed
+              ? html`<p class="error" role="alert">
+                  ${t("image.photo_load_error")}
+                  <wt-button
+                    variant="secondary"
+                    @click=${() => {
+                      this.failed = false;
+                      this.shadowRoot!.querySelector<PhotoPreview>(
+                        "[data-test=frame-image]",
+                      )!.requestUpdate("source");
+                    }}
+                    >${t("image.retry")}</wt-button
+                  >
+                </p>`
+              : !this.dimensions
+                ? html`<p role="status">${t("image.photo_loading")}</p>`
+                : nothing
+          }
+          <wt-slider
+            name="photo-zoom"
+            label=${t("image.zoom")}
+            .min=${100}
+            .max=${400}
+            .step=${1}
+            .value=${this.draft.zoom}
+            .continuous=${true}
+            ?disabled=${!this.dimensions}
+            @wt-change=${(event: CustomEvent<{ value: number }>) => {
+              event.stopPropagation();
+              this.#change({ ...this.draft, zoom: event.detail.value });
+            }}
+          ></wt-slider>
+          <div>
+            <h3 class="previews-heading">${t("image.customer_previews")}</h3>
+            <div class="previews">
+              <figure>
+                <media-photo-preview
+                  data-test="lists"
+                  .source=${this.source}
+                  .framing=${this.draft}
+                  .label=${t("image.menu_list")}
+                ></media-photo-preview>
+                <figcaption>${t("image.menu_list")}</figcaption>
+              </figure>
+              <figure>
+                <media-photo-preview
+                  data-test="dish"
+                  .source=${this.source}
+                  .framing=${this.draft}
+                  .ratio=${4 / 3}
+                  .label=${t("image.dish_page")}
+                ></media-photo-preview>
+                <figcaption>${t("image.dish_page")}</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
       </div>
-      <wt-form-actions slot="footer"
-        ><wt-button
+      <wt-form-actions slot="footer">
+        <wt-button
           slot="cancel"
-          data-test="reset"
           variant="secondary"
+          @click=${() => void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
+          >${t("image.framing_cancel")}</wt-button
+        >
+        <wt-button
+          data-test="reset"
+          variant="ghost"
           ?disabled=${sameFraming(this.draft, DEFAULT_FRAMING)}
           @click=${() => this.#change({ ...DEFAULT_FRAMING })}
           >${t("image.reset")}</wt-button

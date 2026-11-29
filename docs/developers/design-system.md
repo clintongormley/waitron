@@ -5062,6 +5062,11 @@ the thumbnail, use count and links to any blocking uses. In the image picker,
 Use image fills the tile's width and uses the secondary style; the full-size photo's Use image uses
 the primary style (owner, 2026-10-14, A651).
 
+On phones, **Take photo** sits beside **Upload photos**. Upload results appear between the
+header and filters, listing photos that need attention. Stop leaves the current upload to finish.
+Dismiss clears the results card. Adjust framing shows the square menu list crop and the 4:3
+dish page crop together, with Cancel on the left and Reset and Done on the right.
+
 ### Spacing rhythm
 
 At the dashboard’s drawer breakpoint (`48rem` and below), remove the outer page frame and use
