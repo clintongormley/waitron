@@ -329,6 +329,33 @@ describe("till-floor-screen: a table's order warning", () => {
     });
   });
 
+  it.each([
+    ["en", en],
+    ["es", es],
+  ] as const)(
+    "wraps the %s quiet warning above its minutes on a 390 px phone",
+    async (locale, words) => {
+      setLocale(locale);
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      try {
+        await page.viewport(390, 900);
+        const el = await mount([
+          seated({ signals: [{ kind: "quiet_table", dueAt: inMinutes(-4) }] }),
+        ]);
+        const label = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
+        const title = textRects(label, words["floor.check_table"]);
+        const elapsed = textRects(label, "4 min");
+        expect(textRects(label, "·")).toHaveLength(0);
+        expect(title).toHaveLength(1);
+        expect(elapsed).toHaveLength(1);
+        expect(elapsed[0]!.top).toBeGreaterThanOrEqual(title[0]!.bottom - 1);
+        expect(elapsed[0]!.left).toBeCloseTo(title[0]!.left, 0);
+      } finally {
+        await page.viewport(viewport.width, viewport.height);
+      }
+    },
+  );
+
   it("keeps the plain chip on a button card when the device cannot take orders", async () => {
     const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })], {
       canSnoozeWarnings: false,

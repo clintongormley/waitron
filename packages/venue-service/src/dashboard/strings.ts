@@ -1472,7 +1472,7 @@ const es: Record<keyof typeof en, string> = {
     "Avisa si no se ha enviado ningún pedido en este tiempo desde que se sentó el grupo.",
   "venue.quiet_warn": "Mesa sin actividad",
   "venue.quiet_warn_hint":
-    "Avisa cuando pasa este tiempo sin enviar ni servir nada, pedir la cuenta ni pagar. Deja de avisar cuando se paga la cuenta.",
+    "Avisa cuando pasa este tiempo sin que se envíe ni se sirva nada, ni se pida la cuenta ni se pague. Deja de avisar cuando se paga la cuenta.",
   "venue.after_party_leaves": "Cuando el grupo se va",
   "venue.warning_after": "Después de",
   "venue.warning_off": "Desactivado",

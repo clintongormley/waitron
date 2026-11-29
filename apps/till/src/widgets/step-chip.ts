@@ -21,7 +21,7 @@ export function warningChip(
   onSnooze: () => void,
 ): TemplateResult {
   const label = warningLabel(warning);
-  return html`<span class="step-chip" data-chip="table-warning">
+  return html`<span class="step-chip" data-chip="table-warning" data-warning-kind=${warning.kind}>
     <span class="step-name"
       ><span class="step-title"><wt-icon name="floor-timer" size="sm"></wt-icon>${label}</span
       ><span class="step-time"
@@ -163,6 +163,19 @@ export const warningCardStyles = css`
       border-radius: inherit;
       border-top-left-radius: 0;
       border-top-right-radius: 0;
+    }
+
+    .step-card [data-warning-kind="quiet_table"] .step-name {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .step-card [data-warning-kind="quiet_table"] .step-separator {
+      display: none;
+    }
+
+    .step-card [data-warning-kind="quiet_table"] .step-time {
+      margin-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-1));
     }
   }
 
