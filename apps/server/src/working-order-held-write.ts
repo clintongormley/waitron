@@ -31,6 +31,7 @@ import {
   type OrderLinePatch,
   refusePaymentInFlight,
 } from "./working-order-edit-state.js";
+import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
 import type { VariantSwap } from "./dish-discount-ending.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { screenNote } from "./working-order-pricing.js";
@@ -226,6 +227,7 @@ export async function updateOrderLine(
   /** The request's confirmation of extras it adds to a dish whose period ended earlier today. */
   lateSend?: LateSendConfirmation,
   zoneConfirmation?: ClosedZoneConfirmation,
+  changedDishDiscounts?: readonly ChangedDishDiscountAnswer[],
 ): Promise<number> {
   // Admission follows the writing node.
   await requireEconomicWrite(tx, { nodeId: cfg.nodeId }, authority.admission);
@@ -262,6 +264,7 @@ export async function updateOrderLine(
       })),
       removed: [],
       fresh: [],
+      changedDishDiscounts,
     },
     operatorId,
     attendance,

@@ -1050,3 +1050,57 @@ it("pays a counter basket changing a Burger with 2.00 off to a Half burger when 
     ),
   ).toEqual([{ total: 650 }]);
 });
+
+/** PUTs Olives onto `billId`'s one dish through the till's single-dish edit route. */
+async function putOlivesOnLine(billId: string, more: Record<string, unknown> = {}) {
+  const line = await dishLineOf(billId);
+  return send(
+    venue.app,
+    venue.cookie.staff,
+    "PUT",
+    `/api/working-orders/${billId}/lines/${line.lineNo}`,
+    {
+      ...(await inTx(venue, async (tx) => ({
+        expectedEdit: await readBillEditState(tx, billId),
+        revision: await readOrderRevision(tx, billId),
+      }))),
+      extras: olives(),
+      portionLineNos: [],
+      ...more,
+    },
+  );
+}
+
+it("asks through the single-dish edit route about a Burger's 2.00 off when it gains Olives, and takes keep, edit or remove as the answer", async () => {
+  for (const [answer, held] of [
+    [{ choice: "keep" }, [{ amount: 200 }]],
+    [{ choice: "edit", amount: "1.50" }, [{ amount: 150 }]],
+    [{ choice: "remove" }, []],
+  ] as const) {
+    const { billId, dishId, twoOff } = await twoOffBurger();
+    const heldBefore = await heldOn(billId);
+
+    expect(await putOlivesOnLine(billId)).toMatchObject({
+      status: 409,
+      json: {
+        code: "adjustment.amount_on_changed_dish",
+        params: { discounts: [{ discountId: twoOff, amount: "2.00" }] },
+      },
+    });
+    expect(await heldOn(billId)).toEqual(heldBefore);
+    expect((await rowsOf(venue, billId)).map(({ name }) => name)).toEqual(["Smash burger"]);
+
+    const answered = await putOlivesOnLine(billId, {
+      changedDishDiscounts: [{ discountId: twoOff, ...answer }],
+    });
+
+    expect(answered, JSON.stringify(answered.json)).toMatchObject({ status: 200 });
+    expect((await rowsOf(venue, billId)).map(({ name }) => name)).toEqual([
+      "Smash burger",
+      "Olives",
+    ]);
+    expect(await heldOn(billId)).toMatchObject(
+      held.map((row) => ({ id: twoOff, lineId: dishId, ...row })),
+    );
+  }
+});
