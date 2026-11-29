@@ -181,6 +181,7 @@ export function mountTillWorkingOrderRoutes(
             lateSend: late,
             changedDishDiscounts,
             dining,
+            customItemConfirmation: operatorCustomItemConfirmation(personId),
           },
           { fiscal, saleCfg: sendCfg },
           deps.attendance === undefined

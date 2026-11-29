@@ -23,6 +23,7 @@ import {
 } from "@waitron/shared";
 import { eq, inArray, or, sql, and } from "drizzle-orm";
 import { readBillExcess, assertLinesKeptExcess } from "./bill-payment-rows.js";
+import { recordCustomLinesAdded } from "./custom-item.js";
 import { endRepricedDishDiscounts } from "./dish-discount-ending.js";
 import { copyAllergyWorkingTicks, refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
 import { initiatedAt, requestedItem } from "./kitchen-phase.js";
@@ -33,6 +34,7 @@ import { enqueueKitchenTickets } from "./kitchen-ticket-enqueue.js";
 import { inIds } from "./in-ids.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import { VENUE_SERVICE } from "./modules.js";
+import { storedOrderDining } from "./order-dining.js";
 import { recordOrderedPeriods } from "./ordered-periods.js";
 import {
   correctHoldTickets,
@@ -218,6 +220,13 @@ export async function applyLineEdits(
     routing,
     lateSend,
     zoneConfirmation,
+    plan.customItemConfirmation === undefined
+      ? undefined
+      : {
+          // The order's own way, never its department's now (plan Decision 2).
+          dining: await storedOrderDining(tx, orderId),
+          confirmation: plan.customItemConfirmation,
+        },
   );
   let chargesUnchanged = preparedChargesUnchanged;
   // `readEditableOrder` read these in this transaction; a dish that holds no discount and whose
@@ -592,6 +601,7 @@ export async function applyLineEdits(
     await copyAllergyWorkingTicks(tx, copiedDishes);
   }
   await moveHeldDiscounts(tx, rewrittenExtras);
+  await recordCustomLinesAdded(tx, orderId, operatorId ?? null, priced.custom);
   const ordersDishes =
     plan.fresh.length > 0 ||
     plan.edits.some(

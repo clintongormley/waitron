@@ -80,7 +80,7 @@ export function operatorCustomItemConfirmation(personId: string): CustomItemConf
   };
 }
 
-function isCustomLine(line: object): boolean {
+export function isCustomLine<L extends object>(line: L | CustomOrderLine): line is CustomOrderLine {
   return Object.hasOwn(line, "custom");
 }
 

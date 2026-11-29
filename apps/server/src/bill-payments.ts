@@ -30,6 +30,7 @@ import { refuseOtherDining } from "./order-dining.js";
 import { readPaymentsSettings, recordManualCardPayment } from "@waitron/payments";
 import { confirmAllocation, invalid, previewAllocation, ZERO } from "./bill-allocation.js";
 import type { AllocationPreview, AllocationRequest } from "./bill-allocation.js";
+import { operatorCustomItemConfirmation } from "./custom-item.js";
 import { pinnedAt } from "./issue-moment.js";
 import {
   enqueueBillCardSlipDrawer,
@@ -376,6 +377,7 @@ async function saveCounterBasket(
   refuseUnavailableInvoiceRequest(basket.invoiceType, basket.recipient);
   const lines = parseSetMenuWireLines(basket.lines);
   const zoneConfirmation = { zoneId: basket.closedZoneId, personId: operatorId };
+  const customItemConfirmation = operatorCustomItemConfirmation(operatorId);
   if (status !== undefined) {
     if (status !== "open") throw new AppError("working_order.not_open", { workingOrderId });
     await refusePaymentInFlight(tx, [workingOrderId]);
@@ -397,6 +399,7 @@ async function saveCounterBasket(
           expectedEdit: req.expectedEdit,
           dining: req.dining,
           operatorId,
+          customItemConfirmation,
         },
         attendance,
       );
@@ -424,6 +427,7 @@ async function saveCounterBasket(
     lateSend: basket.lateSend,
     zoneConfirmation,
     dining: req.dining,
+    customItemConfirmation,
   });
 }
 

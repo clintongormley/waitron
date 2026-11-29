@@ -25,7 +25,7 @@ import {
 } from "@waitron/shared";
 import { eq, and, inArray, sql } from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
-import type { CustomOrderLine } from "./custom-item.js";
+import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
 import { initiatedAt } from "./kitchen-phase.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import type { LateSendConfirmation } from "./late-send.js";
@@ -39,6 +39,15 @@ import type { LineExtras, priceOrderLines } from "./working-order-pricing.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
 import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
 
+/** A menu line of a saved basket; `workingOrderLineId` names the stored line it edits. */
+export type HeldOrderMenuLine = {
+  workingOrderLineId?: string;
+  menuItemId: string;
+  quantity: string;
+  extras?: ExtraSelection[];
+  options?: OptionSelection[];
+  [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
+} & LineExtras;
 /**
  * The complete edited basket and an optional label. A line naming a stored line by
  * `workingOrderLineId`, with the same offer and variant, is an edit of it; any other line is new. A
@@ -46,14 +55,7 @@ import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
  */
 export interface UpdateHeldOrderRequest {
   expectedEdit: OrderEditAuthority["expectedEdit"];
-  lines: ({
-    workingOrderLineId?: string;
-    menuItemId: string;
-    quantity: string;
-    extras?: ExtraSelection[];
-    options?: OptionSelection[];
-    [SET_MENU_DRAFT_LINE]?: SetMenuDraftLine;
-  } & LineExtras)[];
+  lines: (HeldOrderMenuLine | CustomOrderLine)[];
   label?: string;
   revision: number;
   /** Who saves: credited with the lines the save adds, and named by a group it starts or removes. */
@@ -68,6 +70,8 @@ export interface UpdateHeldOrderRequest {
   changedDishDiscounts?: readonly ChangedDishDiscountAnswer[];
   /** The way the till showed; refused `working_order.out_of_date` when the order has the other. */
   dining?: Dining;
+  /** Lets the save add a new custom line; without it one is refused. */
+  customItemConfirmation?: CustomItemConfirmation;
 }
 /** What {@link updateHeldOrder} needs to issue the bill's invoice when the save leaves it fully paid. */
 export interface IssueOnSave {

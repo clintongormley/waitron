@@ -14,7 +14,9 @@ import { eq } from "drizzle-orm";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { invalid } from "./bill-allocation.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { type CustomOrderLine, isCustomLine } from "./custom-item.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { requireOrderDining } from "./order-dining.js";
@@ -134,10 +136,17 @@ export async function saveHeldOrderIn(
   const byId = new Map(order.parents.map((parent) => [parent.id, parent]));
   const claimed = new Set<string>();
   const edits: { parent: EditableParent; intent: LineIntent }[] = [];
-  const fresh: RequestedLine[] = [];
+  const fresh: (RequestedLine | CustomOrderLine)[] = [];
   const swaps: VariantSwap[] = [];
   const swapped = new Set<string>();
   for (const line of req.lines) {
+    if (isCustomLine(line)) {
+      // A new custom item is the Counter's alone (plan Decision 7), and this shape is always a new
+      // one: naming a stored line beside it would re-price that line from the request.
+      if (partyId !== null || Object.hasOwn(line, "workingOrderLineId")) throw invalid("lines");
+      fresh.push(line);
+      continue;
+    }
     const parent =
       line.workingOrderLineId === undefined ? undefined : byId.get(line.workingOrderLineId);
     if (parent === undefined || claimed.has(parent.id) || parent.productId === null) {
@@ -199,6 +208,7 @@ export async function saveHeldOrderIn(
       changedDishDiscounts: req.changedDishDiscounts,
       refuseSentDrop: true,
       keepRecordedAnswers: true,
+      customItemConfirmation: req.customItemConfirmation,
     },
     req.operatorId,
     attendance,

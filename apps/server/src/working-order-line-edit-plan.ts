@@ -13,6 +13,12 @@ import {
   subtractDecimal,
 } from "@waitron/shared";
 import { readStationChanges, refuseChangesAfterSending } from "./changes-after-sending.js";
+import {
+  type CustomItemConfirmation,
+  type CustomItems,
+  type CustomOrderLine,
+  isCustomLine,
+} from "./custom-item.js";
 import { requireMakeAtStation } from "./dead-ends.js";
 import type { VariantSwap } from "./dish-discount-ending.js";
 import { isStarted } from "./kitchen-ticket-state.js";
@@ -60,7 +66,9 @@ import { addedPortions } from "./working-order-removal.js";
 export interface LineEditPlan {
   edits: { parent: EditableParent; intent: LineIntent }[];
   removed: EditableParent[];
-  fresh: RequestedLine[];
+  fresh: (RequestedLine | CustomOrderLine)[];
+  /** Lets `fresh` hold a new custom line; without it one is refused. */
+  customItemConfirmation?: CustomItemConfirmation;
   /** Removed lines each replaced by a fresh line of the same menu item at another variant. */
   swaps?: VariantSwap[];
   /** How to settle each held amount off a dish whose price the save changes. */
@@ -103,6 +111,7 @@ export async function prepareLineEdits(
   routing: RoutingOnce,
   lateSend?: LateSendConfirmation,
   zoneConfirmation?: ClosedZoneConfirmation,
+  customItems?: CustomItems,
 ) {
   const stationChanges = await readStationChanges(
     tx,
@@ -209,7 +218,10 @@ export async function prepareLineEdits(
   const contentConfig = needsModifiers ? await readContentLanguages(tx, cfg.locale) : undefined;
   const defaultLanguage = contentConfig?.defaultLanguage ?? "";
   // With a refusal held, only edits to existing lines can change the answer.
-  const freshForSnapshot = firedRefusal === undefined ? plan.fresh : [];
+  const freshForSnapshot =
+    firedRefusal === undefined
+      ? plan.fresh.filter((line): line is RequestedLine => !isCustomLine(line))
+      : [];
   const snapshot = needsModifiers
     ? await readBasketOffers(tx, orderId, zoneId, freshForSnapshot, [
         ...freshForSnapshot.map((line) => line.menuItemId),
@@ -274,7 +286,7 @@ export async function prepareLineEdits(
   // Every line priced now, in one offer read: a new dish line, which the kitchen gets as `kitchen`
   // says, the carrier of extras added to a stored line, whose dish row is not kept, or a raised
   // line's check, whose rows are discarded.
-  const pricing: RequestedLine[] = [...plan.fresh];
+  const pricing: (RequestedLine | CustomOrderLine)[] = [...plan.fresh];
   const pricedAs: (
     | {
         kind: "line";
@@ -512,8 +524,9 @@ export async function prepareLineEdits(
   }
 
   // Priced before anything is written, so a refused line leaves the order as it was.
+  // A custom line keeps any station that exists, active or not (plan Decision 9); pricing checks it.
   for (const line of plan.fresh)
-    if (line.makeAt != null) await requireMakeAtStation(tx, line.makeAt);
+    if (!isCustomLine(line) && line.makeAt != null) await requireMakeAtStation(tx, line.makeAt);
   const priced = await priceOrderLines(
     tx,
     cfg,
@@ -527,6 +540,7 @@ export async function prepareLineEdits(
     undefined,
     routing,
     zoneConfirmation,
+    customItems,
   );
   return { changes, priced, pricedAs, extrasChangedIds, chargesUnchanged };
 }
