@@ -723,6 +723,32 @@ describe("staged translation dialog", () => {
       ],
     });
   });
+  it("keeps Kind choices unavailable while the first page is pending", async () => {
+    const response = Promise.withResolvers<TranslationItemPage>();
+    const api = {
+      getContentSuggestions: vi.fn(async () => suggestions()),
+      getContentTranslationTargets: vi.fn(() => response.promise),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<ContentTranslationsDialog>(
+      "dashboard-content-translations-dialog",
+      { api, open: true, language: "es", config },
+    );
+    try {
+      await vi.waitFor(() => expect(q(el, "[data-test=loading]")).not.toBeNull());
+      const filter = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!;
+      expect(filter.options.map(({ value }) => value)).toEqual([""]);
+    } finally {
+      response.resolve({ ...result([target()]), kinds: ["product"] });
+    }
+    await vi.waitFor(() =>
+      expect(
+        q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")?.options.map(
+          ({ value }) => value,
+        ),
+      ).toEqual(["", "product"]),
+    );
+  });
+
   it("shows the kinds offered by the server and links course and set-menu rows to their screens", async () => {
     setLocale("en-GB");
     const course = target("first", { kind: "course", name: "First course" });

@@ -78,8 +78,6 @@ const KINDS = new Set([
   "unit",
   "course",
   "set_menu",
-  "image",
-  "adjustment_reason",
 ]);
 const kind = (v: unknown) => typeof v === "string" && KINDS.has(v);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

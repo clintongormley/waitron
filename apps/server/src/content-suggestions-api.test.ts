@@ -162,6 +162,45 @@ it("only shows and discards suggestions for kinds the editor can change", async 
   ]);
 });
 
+it("shows only reviewable suggestions in the waiting count while a later run is sending", async () => {
+  const f = await connected();
+  try {
+    await bread();
+    await suite.db.insert(kitchenCourses).values({
+      id: "first",
+      name: "STAFF First course",
+      customerNames: { es: "First course in Spanish" },
+    });
+    const http = mount();
+    expect(await send(http, "POST", JOBS, { body: "{}" })).toHaveProperty("status", 200);
+    await runToIdle(
+      createContentSuggestionRunner({
+        db: suite.db,
+        connection: f.client,
+        context,
+        isPrimary: () => true,
+      }),
+    );
+    expect((await read(http)).run).toMatchObject({ state: "done", waiting: 2 });
+    await inTx((tx) => removeBuiltInPermissionForTest(tx, "manager", "venue.configure"));
+    expect((await read(http)).run).toMatchObject({ state: "done", waiting: 1 });
+
+    await inTx((tx) =>
+      createProduct(tx, {
+        categoryId: null,
+        unitId: null,
+        name: "STAFF Wine",
+        customerName: { es: "Wine in Spanish" },
+        unitPrice: "3.00",
+      }),
+    );
+    expect(await send(http, "POST", JOBS, { body: "{}" })).toHaveProperty("status", 200);
+    expect((await read(http)).run).toMatchObject({ state: "sending", waiting: 1 });
+  } finally {
+    await f.close();
+  }
+});
+
 it("starts a run for a manager and wakes the runner", async () => {
   await bread();
   const response = await send(mount(), "POST", JOBS, { body: "{}" });

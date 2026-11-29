@@ -465,7 +465,7 @@ export async function listContentSuggestions(
   const suggestions = projected
     .filter(({ view }) => !query.fixesOnly || view.fix !== null || view.placeholder)
     .map(({ view }) => view);
-  const run = query.after === undefined ? await readSuggestionRun(tx) : undefined;
+  const run = query.after === undefined ? await readSuggestionRun(tx, kinds) : undefined;
   if (run && run.state !== "sending" && run.state !== "running" && run.waiting > 0)
     run.waiting = await countOfferedSuggestions(tx, settings, kinds);
   return {
