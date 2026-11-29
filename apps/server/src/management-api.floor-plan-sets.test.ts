@@ -26,7 +26,7 @@ import type { TradingContext } from "./trading-context.js";
 const PASSWORD = "correct horse";
 const MANAGER_EMAIL = "manager@x.com";
 const STAFF_EMAIL = "clerk@x.com";
-const PLACE = { x: 0, y: 0, width: 8, height: 8, shape: "rect", rotation: 0 };
+const PLACE = { x: 0, y: 0, width: 8, height: 8, shape: "rect" as const, rotation: 0 };
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
