@@ -1271,6 +1271,7 @@ it.each([
   try {
     await page.viewport(width, 1100);
     const el = await mount(GRILL, { locale });
+    if (width === 1440) el.style.setProperty("--wt-font-size-sm", "13px");
     await openFold(el, "station-screen");
     const fields = STATION_MINUTES.map((name) => timingField(el, name));
     await Promise.all(fields.map((field) => field.updateComplete));

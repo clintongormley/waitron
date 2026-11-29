@@ -90,7 +90,7 @@ export const stationTimingStyles = css`
     gap: var(--wt-space-2);
   }
   .timing-row {
-    grid-template-columns: min(48%, 200px) minmax(0, 1fr);
+    grid-template-columns: 224px minmax(0, 1fr);
     align-items: start;
     column-gap: var(--wt-space-3);
   }
