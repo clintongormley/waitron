@@ -146,10 +146,10 @@ station sets whether its station screen moves preparation on one item at a time 
 ticket at once, under **Done on the screen** when you edit it in **Prep stations**. On the station
 screen, a card from a whole-ticket station shows **Whole ticket** while a tap can still move it
 on, and a tap on one of its dishes moves the card's dishes at the same stage.
-Each prep station sets
-its own late flags, and a **Ready warning** time of 3 minutes unless you change it, when you add it
-with **Add a station**, and under **Late flags (minutes)** when you edit it in **Prep stations**. On a
-wide handheld floor, the Ready bar turns amber once a ready dish has waited that long. See
+To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
+**Prep stations** and open **Station screen**. Set each time higher than the one before it.
+**Ready warning** counts from when a dish is ready. On a wide handheld floor, the Ready bar turns
+amber once a ready dish has waited that long. See
 [See which tables have food ready](table-service.md#ready-bar). Each
 prep station also sets how identical dishes print on its tickets,
 whether it prints held groups in advance, and whether a dish already sent to it can be

@@ -155,8 +155,8 @@ cuenta.
 Un pedido de mostrador sigue visible después del cobro hasta que lo entregues o cierres. Cuando
 una mesa pagada se cierra con **Lo recogerán en el mostrador**, sus platos por llegar pasan a ser
 un pedido así: cada estación con un plato por llegar en él recibe el aviso de que el pedido pasó al
-mostrador, e imprime un ticket **MOVIDO** si su ajuste **Imprimir un aviso al cambiar de mesa los
-platos enviados** es **Imprimir**; los platos siguen en el pase hasta que se entrega el pedido. Cada pase atiende solo las
+mostrador, e imprime un ticket **MOVIDO** si su ajuste **Aviso al cambiar platos enviados de mesa**
+es **Imprimir**; los platos siguen en el pase hasta que se entrega el pedido. Cada pase atiende solo las
 estaciones y zonas de servicio que tiene asignadas; un plato de otra estación en una de sus tarjetas
 se muestra atenuado, salvo si el pase oculta los platos de otras estaciones (consulta
 [Trabaja en el pase](kitchen-service.md#pass-screen)).
@@ -167,11 +167,11 @@ o toda la comanda a la vez, en **Marcado en la pantalla** al editarla en **Estac
 pantalla de estación, una tarjeta de una estación que avanza toda la comanda muestra **Toda la
 comanda** mientras un toque aún pueda avanzarla, y un toque en uno de sus platos avanza los platos de
 la tarjeta que están en la misma fase.
-Cada
-estación de preparación fija sus propios avisos de demora, y un tiempo de **Listo sin recoger** de 3
-minutos si no lo cambias, al crearla con **Añadir una estación**, y en **Avisos de demora (minutos)** al
-editarla en **Estaciones de preparación**. En una tableta o un móvil con la sala en pantalla ancha, la barra Listo se vuelve
-ámbar cuando un plato listo ha esperado ese tiempo. Consulta
+Para fijar cuándo la estación marca un plato con **Demora**, **Con retraso** u **Olvidado**, edita la
+estación en **Estaciones de preparación** y abre **Pantalla de la estación**. Pon cada tiempo por
+encima del anterior. **Listo sin recoger** cuenta desde que el plato está listo. En una tableta o un
+móvil con la sala en pantalla ancha, la barra Listo se vuelve ámbar cuando un plato listo ha
+esperado ese tiempo. Consulta
 [Ver qué mesas tienen comida lista](table-service.md#ready-bar). Cada estación de
 preparación fija también cómo se imprimen los platos iguales en sus comandas, si imprime por
 adelantado los grupos en espera y si un plato ya enviado a ella se puede cambiar, en

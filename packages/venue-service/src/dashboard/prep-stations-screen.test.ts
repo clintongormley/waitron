@@ -655,7 +655,7 @@ it.each([
   [
     "en",
     [
-      "Waiting after (min)",
+      "Late after (min)",
       "Overdue after (min)",
       "Forgotten after (min)",
       "Ready warning after (min)",
@@ -671,7 +671,7 @@ it.each([
     ],
   ],
 ] as const)(
-  "Add station reads Waiting after, Overdue after, Forgotten after and Ready warning after, in %s",
+  "Add station reads Late after, Overdue after, Forgotten after and Ready warning after, in %s",
   async (locale, labels) => {
     setLocale(locale);
     const el = await mount(api());
@@ -1204,7 +1204,7 @@ it("puts a timing refusal from the editor's save under the field it names and ke
   expect(a.updateStation).toHaveBeenCalledExactlyOnceWith("bar", { overdueAfterMinutes: 12 });
   await vi.waitFor(() =>
     expect(timingField(el, "overdueAfterMinutes").error).toBe(
-      "Use whole minutes with waiting < overdue < forgotten.",
+      "Use whole minutes with Late < Overdue < Forgotten.",
     ),
   );
   expect(timingField(el, "warmAfterMinutes").error).toBe("");

@@ -14,6 +14,7 @@ afterEach(() => {
 describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
   test.each([
     "editable",
+    "sections open",
     "read-out",
     "refusals",
     "timing refused",
@@ -62,6 +63,14 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
     el.canManagePrinters = state !== "read-out";
     el.open = true;
     await el.updateComplete;
+    if (state === "sections open") {
+      const sections = [...el.shadowRoot!.querySelectorAll("wt-disclosure")];
+      expect(sections).toHaveLength(3);
+      for (const section of sections) {
+        section.open = true;
+        await section.whenSettled();
+      }
+    }
     if (state === "refusals") {
       el.shadowRoot!.querySelector("wt-input[name=stationName]")!.dispatchEvent(
         new CustomEvent("wt-change", { detail: { value: "" } }),
@@ -91,7 +100,7 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
       };
       await el.updateComplete;
       expect(timing("overdueAfterMinutes").error).toBe(
-        "Use whole minutes with waiting < overdue < forgotten.",
+        "Use whole minutes with Late < Overdue < Forgotten.",
       );
     }
     if (state === "timing invalid") {
@@ -102,7 +111,7 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-station-edit]")!.click();
       await el.updateComplete;
       expect(timing("warmAfterMinutes").error).toBe(
-        "Use whole minutes with waiting < overdue < forgotten.",
+        "Use whole minutes with Late < Overdue < Forgotten.",
       );
     }
     if (state === "colour refused") {
@@ -167,12 +176,18 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
       expect(description.filter((text) => text !== "")).toEqual(
         timing(name).error ? [timing(name).error] : [],
       );
-      const group = page.getByRole("group", { name: "Late flags" }).element();
-      expect(group.contains(timing(name))).toBe(true);
+      const group = timing(name).closest("fieldset")!;
       expect(group.hasAttribute("aria-describedby")).toBe(false);
       expect(el.shadowRoot!.getElementById("timing-inheritance")).toBeNull();
       expect(timing(name).required).toBe(true);
     }
+    const section = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+      '[data-test="station-screen"]',
+    )!;
+    if (section.open)
+      expect(page.getByRole("group", { name: "Late flags" }).element()).toBe(
+        timing("warmAfterMinutes").closest("fieldset"),
+      );
     await expectNoA11yViolations(host);
   });
 });
