@@ -50,6 +50,8 @@ import { requestCfg } from "./request-config.js";
 import { assertRequestDevice, isUuid, requireSession } from "./till-session.js";
 import "./errors.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
+import { checkCustomItemApproval, parseCustomItemApproval } from "./custom-item-approval.js";
+import type { CustomItemConfirmation } from "./custom-item.js";
 import { gateZones } from "./zone-access.js";
 import { fullDiskShaped } from "./boot-failure.js";
 import { diskFullRefusal } from "./disk-full-state.js";
@@ -417,6 +419,7 @@ export function mountBillPaymentsApi(
       const operator = { personId, sessionId };
       let basket: CounterPaymentBasket | undefined;
       let lateSend: ReturnType<typeof parseLateSend>;
+      let approval: ReturnType<typeof parseCustomItemApproval>;
       if (body.basket !== undefined) {
         assertProfileAction(device, "take-orders");
         const draft = asObject(body.basket);
@@ -436,6 +439,7 @@ export function mountBillPaymentsApi(
         if (draft.label !== undefined && typeof draft.label !== "string") throw invalid("label");
         request.dining = requireDining(body.dining);
         lateSend = parseLateSend(draft.lateSend);
+        approval = parseCustomItemApproval(draft.customItemApproval);
         basket = {
           lines: draft.lines,
           revision,
@@ -456,6 +460,14 @@ export function mountBillPaymentsApi(
           }),
         );
       }
+      let customItemConfirmation: CustomItemConfirmation | undefined;
+      if (basket !== undefined)
+        customItemConfirmation = await checkCustomItemApproval(
+          deps.db,
+          session,
+          pinThrottle,
+          approval,
+        );
       if (request.entry !== "reader") {
         return c.json(
           await withLateSendCheck(deps.db, session, pinThrottle, lateSend, (late) =>
@@ -465,7 +477,9 @@ export function mountBillPaymentsApi(
               id,
               request,
               operator,
-              basket === undefined ? undefined : { ...basket, lateSend: late },
+              basket === undefined
+                ? undefined
+                : { ...basket, lateSend: late, customItemConfirmation },
             ),
           ),
         );
@@ -478,7 +492,7 @@ export function mountBillPaymentsApi(
           id,
           request,
           operator,
-          basket === undefined ? undefined : { ...basket, lateSend: late },
+          basket === undefined ? undefined : { ...basket, lateSend: late, customItemConfirmation },
         ),
       ).finally(reading.done);
       logCollectionFailed(c.get("requestId"), id, outcome.outcome);

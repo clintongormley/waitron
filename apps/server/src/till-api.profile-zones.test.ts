@@ -108,6 +108,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET /api/clock/state | none: own attendance | till-clock-api.test.ts "rejects a profile without clock-in on state" |
  * | POST /api/clock/in | none: own attendance | till-clock-api.test.ts "rejects a profile without clock-in on in" |
  * | POST /api/clock/out | none: own attendance | till-clock-api.test.ts "rejects a profile without clock-in on out" |
+ * | POST /api/custom-item-approval | none: it names no order | custom-item-approval.test.ts: "the approval route" |
  * | POST /api/clock/break-start | none: own attendance | till-clock-api.test.ts "rejects a profile without clock-in on break-start" |
  * | POST /api/clock/break-end | none: own attendance | till-clock-api.test.ts "rejects a profile without clock-in on break-end" |
  * Clock-route allowed control: till-clock-api.test.ts "allows admitted staff with only clock-in and no service-zone access".

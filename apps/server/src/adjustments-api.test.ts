@@ -1391,6 +1391,19 @@ describe("what the till reads", () => {
     expect(ids).toContain(venue.managerId);
     expect(ids).not.toContain(venue.staffId);
   });
+  it("lists who may approve a custom item: supervisors and managers", async () => {
+    const answer = await send(
+      venue.app,
+      venue.cookie.staff,
+      "GET",
+      "/api/adjustment-approvers?permission=order.custom_item",
+    );
+    expect(answer.status).toBe(200);
+    const ids = (answer.json as unknown as { personId: string }[]).map((person) => person.personId);
+    expect(ids).toContain(venue.supervisorId);
+    expect(ids).toContain(venue.managerId);
+    expect(ids).not.toContain(venue.staffId);
+  });
   it("lists the reasons in the operator's language", async () => {
     const answer = await send(venue.app, venue.cookie.staff, "GET", "/api/adjustment-reasons");
     expect(answer.status).toBe(200);

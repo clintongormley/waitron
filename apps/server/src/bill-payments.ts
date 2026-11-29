@@ -377,7 +377,8 @@ async function saveCounterBasket(
   refuseUnavailableInvoiceRequest(basket.invoiceType, basket.recipient);
   const lines = parseSetMenuWireLines(basket.lines);
   const zoneConfirmation = { zoneId: basket.closedZoneId, personId: operatorId };
-  const customItemConfirmation = operatorCustomItemConfirmation(operatorId);
+  const customItemConfirmation =
+    basket.customItemConfirmation ?? operatorCustomItemConfirmation(operatorId);
   if (status !== undefined) {
     if (status !== "open") throw new AppError("working_order.not_open", { workingOrderId });
     await refusePaymentInFlight(tx, [workingOrderId]);

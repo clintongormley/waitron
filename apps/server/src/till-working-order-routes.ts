@@ -1,12 +1,22 @@
 import type { RecipientIdentifierType } from "@waitron/country-packs";
 import { type Transaction, withTransaction, workingOrders } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
-import { readJsonBody, requireUuidParam, requireString } from "@waitron/server-kit";
+import {
+  readJsonBody,
+  readRawJsonBody,
+  requireUuidParam,
+  requireString,
+} from "@waitron/server-kit";
 import type { ExtraSelection, OptionSelection } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
-import { type CustomOrderLine, operatorCustomItemConfirmation } from "./custom-item.js";
+import { type CustomOrderLine } from "./custom-item.js";
+import {
+  checkCustomItemApproval,
+  checkCustomItemPin,
+  parseCustomItemApproval,
+} from "./custom-item-approval.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
@@ -18,6 +28,7 @@ import { parseSetMenuWireLines, type SetMenuWireFields } from "./set-menu-wire-l
 import { resolveHttpOrderZone, named } from "./till-order-zones.js";
 import {
   parseClosedZoneConfirmation,
+  parseOverrideField,
   requireUuidId,
   requireRevision,
 } from "./till-request-fields.js";
@@ -68,6 +79,7 @@ export function mountTillWorkingOrderRoutes(
         kitchenNote?: string | null;
         closedZoneId?: unknown;
         lateSend?: unknown;
+        customItemApproval?: unknown;
         dining?: unknown;
       }>(c);
       // The client mints `body.id`, which becomes the stored primary key; this screen is the only
@@ -77,6 +89,7 @@ export function mountTillWorkingOrderRoutes(
         requireUuidParam(body.zoneId, "ServiceZoneId");
       }
       const lateSend = parseLateSend(body.lateSend);
+      const approval = parseCustomItemApproval(body.customItemApproval);
       const dining = requireDining(body.dining);
       const lines = parseSetMenuWireLines(body.lines);
       const zoneId = await resolveHttpOrderZone(deps, session, body.lines.length, body.zoneId);
@@ -84,6 +97,12 @@ export function mountTillWorkingOrderRoutes(
         deps,
         session,
         named(zoneId !== undefined && { zoneId }, { orderId: body.id }),
+      );
+      const customItemConfirmation = await checkCustomItemApproval(
+        deps.db,
+        session,
+        pinThrottle,
+        approval,
       );
       const result = await withLateSendCheck(deps.db, session, pinThrottle, lateSend, (late) =>
         parkOrder(
@@ -99,7 +118,7 @@ export function mountTillWorkingOrderRoutes(
             zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
             lateSend: late,
             dining,
-            customItemConfirmation: operatorCustomItemConfirmation(personId),
+            customItemConfirmation,
           },
           deps.attendance === undefined
             ? undefined
@@ -107,6 +126,18 @@ export function mountTillWorkingOrderRoutes(
         ),
       );
       return c.json(result);
+    }),
+  );
+
+  // The till asks an approver's PIN here before the custom item reaches a send, which answers
+  // a wrong or throttled one only as not permitted.
+  app.post("/api/custom-item-approval", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const body = await readRawJsonBody<unknown>(c);
+      const override = parseOverrideField(body ?? {});
+      await checkCustomItemPin(deps.db, session.deviceId, pinThrottle, override!);
+      return c.body(null, 204);
     }),
   );
 
@@ -161,14 +192,22 @@ export function mountTillWorkingOrderRoutes(
         closedZoneId?: unknown;
         lateSend?: unknown;
         changedDishDiscounts?: unknown;
+        customItemApproval?: unknown;
         dining?: unknown;
       }>(c);
       const expected = requireRevision(body.revision);
       const lines = parseSetMenuWireLines(body.lines);
       const lateSend = parseLateSend(body.lateSend);
       const changedDishDiscounts = parseChangedDishDiscounts(body.changedDishDiscounts);
+      const approval = parseCustomItemApproval(body.customItemApproval);
       const dining = requireDining(body.dining);
       const sendCfg = sendingCfg(cfg, c, session.device);
+      const customItemConfirmation = await checkCustomItemApproval(
+        deps.db,
+        session,
+        pinThrottle,
+        approval,
+      );
       const saved = await withLateSendCheck(deps.db, session, pinThrottle, lateSend, (late) =>
         updateHeldOrder(
           { db: deps.db, admission: deps.admission },
@@ -184,7 +223,7 @@ export function mountTillWorkingOrderRoutes(
             lateSend: late,
             changedDishDiscounts,
             dining,
-            customItemConfirmation: operatorCustomItemConfirmation(personId),
+            customItemConfirmation,
           },
           { fiscal, saleCfg: sendCfg },
           deps.attendance === undefined
