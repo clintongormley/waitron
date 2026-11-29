@@ -1071,8 +1071,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
 /** A code's words when only the card reader's payment is refused and Cash takes the same payment. */
 const CASH_TAKES: Record<string, { en: string; es: string }> = {
   "advance.correction_open": {
-    en: "Charge is not available while a refund on the payment on account{invoiceNumber} is under way. Take Cash, or finish, stop or cancel the refund in Refund on that ticket and try again.",
-    es: "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}. Cobra en efectivo, o termina, para o anula la devolución en Devolución de ese ticket y vuelve a intentarlo.",
+    en: "Charge is not available while a refund on the payment on account{invoiceNumber} is under way. Take cash, or in Refund on that ticket finish, stop or cancel the refund; if it offers none of these, follow what it says. Then try again.",
+    es: "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}. Cobra en efectivo, o en Devolución de ese ticket termina, para o anula la devolución; si no ofrece nada de esto, sigue lo que indica. Después vuelve a intentarlo.",
   },
 };
 
@@ -1547,6 +1547,7 @@ export function giveBackFilingMessage(
 /** Every table in this file, for guards that read the till's wording. */
 export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   CODE_MESSAGES,
+  CASH_TAKES,
   DEFERRED_INELIGIBLE,
   CORRECTION_NOT_ADMITTED,
   FREE_ITEM_WITH_DISH,

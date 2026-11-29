@@ -1489,10 +1489,10 @@ it("tells staff the receipt waits for the advance's open money back, naming the 
 it("tells staff only Charge waits for the advance's open money back when Cash takes the payment", () => {
   const advance = { invoiceNumber: "A/12", cashTakes: true };
   expect(codeMessage("advance.correction_open", "en", advance)).toBe(
-    "Charge is not available while a refund on the payment on account A/12 is under way. Take Cash, or finish, stop or cancel the refund in Refund on that ticket and try again.",
+    "Charge is not available while a refund on the payment on account A/12 is under way. Take cash, or in Refund on that ticket finish, stop or cancel the refund; if it offers none of these, follow what it says. Then try again.",
   );
   expect(codeMessage("advance.correction_open", "es", advance)).toBe(
-    "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta A/12. Cobra en efectivo, o termina, para o anula la devolución en Devolución de ese ticket y vuelve a intentarlo.",
+    "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta A/12. Cobra en efectivo, o en Devolución de ese ticket termina, para o anula la devolución; si no ofrece nada de esto, sigue lo que indica. Después vuelve a intentarlo.",
   );
   expect(codeMessage("advance.correction_open", "en", { cashTakes: true })).toMatch(
     /while a refund on the payment on account is under way\. /,

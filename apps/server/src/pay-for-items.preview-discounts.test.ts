@@ -504,6 +504,9 @@ describe("Pay for items' preview leaves each held discount where the move leaves
           params: { workingOrderId: bill.tabId, discounts: [{ why: "cut_down" }] },
         };
         expect(await refusalOf(preview(bill, picks))).toMatchObject(refused);
+        expect(
+          await refusalOf(preview(bill, picks, { method: "card", entry: "reader" })),
+        ).toMatchObject(refused);
         expect(await refusalOf(pay(bill, picks, "5.00"))).toMatchObject(refused);
       }
     },

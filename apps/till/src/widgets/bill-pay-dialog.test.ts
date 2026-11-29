@@ -395,11 +395,11 @@ it("keeps Cash for the chosen items when only the card reader's payment is refus
 it.each([
   [
     "en",
-    "Charge is not available while a refund on the payment on account A/12 is under way. Take Cash, or finish, stop or cancel the refund in Refund on that ticket and try again.",
+    "Charge is not available while a refund on the payment on account A/12 is under way. Take cash, or in Refund on that ticket finish, stop or cancel the refund; if it offers none of these, follow what it says. Then try again.",
   ],
   [
     "es",
-    "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta A/12. Cobra en efectivo, o termina, para o anula la devolución en Devolución de ese ticket y vuelve a intentarlo.",
+    "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta A/12. Cobra en efectivo, o en Devolución de ese ticket termina, para o anula la devolución; si no ofrece nada de esto, sigue lo que indica. Después vuelve a intentarlo.",
   ],
 ] as const)(
   "says in %s that only Charge waits for the advance's refund when Cash takes the chosen items",
