@@ -8,7 +8,8 @@ The watcher confirmed at 22:41 on 28 November that the owner's “go” in waitr
 queued design. [Spec §3.5](../specs/2026-11-28-extras-and-options-pages.md) describes this slice.
 The watcher cleared the original plan in #4649 at 22:43, including the narrow Disable write.
 The [pages plan](2026-11-29-a1649-extras-and-options-pages-slice-2.md) left this work for the final
-slice. Build on the separate pages. Reuse the existing permission, dependants read, cascade,
+slice. The watcher cleared this plan to build on the pages branch at 06:38 on 29 November in
+Lane D's questions file. Reuse the existing permission, dependants read, cascade,
 editor and publication behavior.
 
 1. **Disable on the existing PATCH.** In `apps/server/src/menu-list-routes.ts`, dispatch exactly

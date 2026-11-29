@@ -20,12 +20,14 @@ import {
   getOptionList,
   createOptionList,
   updateOptionList,
+  disableOptionList,
   deleteOptionList,
   optionListDependants,
   listExtraLists,
   getExtraList,
   createExtraList,
   updateExtraList,
+  disableExtraList,
   deleteExtraList,
   extraListDependants,
   setVenueDefaultMenu,
@@ -171,6 +173,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
     read: getOptionList,
     create: (tx, body) => createOptionList(tx, body, deps.venueLocale ?? FALLBACK_LOCALE),
     update: (tx, id, body) => updateOptionList(tx, id, body, deps.venueLocale ?? FALLBACK_LOCALE),
+    disable: disableOptionList,
     remove: deleteOptionList,
     dependants: optionListDependants,
   });
@@ -184,6 +187,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
     read: getExtraList,
     create: (tx, body) => createExtraList(tx, body, deps.venueLocale ?? FALLBACK_LOCALE),
     update: (tx, id, body) => updateExtraList(tx, id, body, deps.venueLocale ?? FALLBACK_LOCALE),
+    disable: disableExtraList,
     remove: deleteExtraList,
     // The products carrying the list and the menu offers publishing it. Both are detached by the
     // delete rather than blocking it, so this is information, never a refusal.

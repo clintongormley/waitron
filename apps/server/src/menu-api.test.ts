@@ -3990,6 +3990,31 @@ describe("mountMenuApi — option lists", () => {
     ]);
   });
 
+  it("disables an options list without changing its labels or product links", async () => {
+    const app = mountApp();
+    const list = await createListVia(app, doneness());
+    const productId = await createNamedProductVia(app, "Steak with doneness options");
+    expect(
+      (await saveEditorFixture(app, productId, { modifiers: [{ kind: "options", id: list.id }] }))
+        .status,
+    ).toBe(200);
+    const path = `/management-api/modifiers/options/${list.id}`;
+    for (const body of [{ active: true }, { active: false, name: "Incomplete edit" }]) {
+      const refused = await send(app, "PATCH", path, { body });
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ error: { code: "options.invalid" } });
+    }
+    const disabled = await send(app, "PATCH", path, { body: { active: false } });
+    expect(disabled.status).toBe(200);
+    expect(await disabled.json()).toEqual({ optionList: { ...list, active: false } });
+    const saved = await send(app, "GET", path);
+    expect(await saved.json()).toEqual({ optionList: { ...list, active: false } });
+    const dependants = await send(app, "GET", `${path}/dependants`);
+    expect(await dependants.json()).toEqual({
+      dependants: { products: [{ id: productId, name: "Steak with doneness options" }] },
+    });
+  });
+
   it("DELETE answers { ok: true } and the list is then gone", async () => {
     const app = mountApp();
     const list = await createListVia(app, { ...doneness(), name: "Deleted list" });
@@ -4029,6 +4054,7 @@ describe("mountMenuApi — option lists", () => {
       ["POST", collection, doneness()],
       ["GET", path],
       ["PATCH", path, doneness()],
+      ["PATCH", path, { active: false }],
       ["DELETE", path],
       ["GET", `${path}/dependants`],
     ];
@@ -4051,11 +4077,16 @@ describe("mountMenuApi — option lists", () => {
       expect(await res.json()).toMatchObject({ error: { code: "shared.invalid_id" } });
     }
     const absentId = "22222222-2222-4222-8222-222222222222";
-    const absent = await send(app, "GET", `${collection}/${absentId}`);
-    expect(absent.status).toBe(404);
-    expect(await absent.json()).toMatchObject({
-      error: { code: "options.not_found", params: { optionListId: absentId } },
-    });
+    const absentPath = `${collection}/${absentId}`;
+    for (const absent of [
+      await send(app, "GET", absentPath),
+      await send(app, "PATCH", absentPath, { body: { active: false } }),
+    ]) {
+      expect(absent.status).toBe(404);
+      expect(await absent.json()).toMatchObject({
+        error: { code: "options.not_found", params: { optionListId: absentId } },
+      });
+    }
   });
 
   it("previews what deleting a list would touch", async () => {
@@ -4227,6 +4258,38 @@ describe("mountMenuApi — extras lists", () => {
     ]);
   });
 
+  it("disables an extras list and preserves a held portion after the product becomes Each", async () => {
+    const app = mountApp();
+    const weighed = await send(app, "POST", "/management-api/products", {
+      body: { categoryId: null, name: "Weighed extra", pricingUnit: "weight", unitPrice: "8.00" },
+    });
+    expect(weighed.status).toBe(201);
+    const { id } = (await weighed.json()) as { id: string };
+    const list = await createListVia(app, {
+      ...sauces([]),
+      items: [{ productId: id, portion: "0.125" }],
+    });
+    expect(list.items[0]?.portion).toBe("0.125");
+    const productId = await createProductVia(app);
+    expect(
+      (await saveEditorFixture(app, productId, { modifiers: [{ kind: "extras", id: list.id }] }))
+        .status,
+    ).toBe(200);
+    const each = await saveEditorFixture(app, id, { unitId: null });
+    expect(each.status).toBe(200);
+    expect(await each.json()).toMatchObject({ unitId: null });
+    const path = `/management-api/modifiers/extras/${list.id}`;
+    const disabled = await send(app, "PATCH", path, { body: { active: false } });
+    expect(disabled.status).toBe(200);
+    expect(await disabled.json()).toEqual({ extraList: { ...list, active: false } });
+    const saved = await send(app, "GET", path);
+    expect(await saved.json()).toEqual({ extraList: { ...list, active: false } });
+    const dependants = await send(app, "GET", `${path}/dependants`);
+    expect(await dependants.json()).toEqual({
+      dependants: { products: [{ id: productId, name: "Dish with lists" }] },
+    });
+  });
+
   it("DELETE answers { ok: true } and the list is then gone", async () => {
     const app = mountApp();
     const [aioli] = await twoProducts(app);
@@ -4304,6 +4367,7 @@ describe("mountMenuApi — extras lists", () => {
       ["POST", collection, sauces([aioli])],
       ["GET", path],
       ["PATCH", path, sauces([aioli])],
+      ["PATCH", path, { active: false }],
       ["DELETE", path],
       ["GET", `${path}/dependants`],
     ];
@@ -4342,6 +4406,7 @@ describe("mountMenuApi — extras lists", () => {
     for (const [method, routePath, body] of [
       ["GET", absentPath],
       ["PATCH", absentPath, sauces([aioli])],
+      ["PATCH", absentPath, { active: false }],
       ["DELETE", absentPath],
       ["GET", `${absentPath}/dependants`],
     ] as ["GET" | "PATCH" | "DELETE", string, unknown?][]) {

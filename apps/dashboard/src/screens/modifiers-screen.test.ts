@@ -164,6 +164,7 @@ function api(overrides: Partial<DashboardApi> = {}) {
     getOptionListDependants: vi.fn().mockResolvedValue(noOptionDependants),
     createExtraList: vi.fn().mockResolvedValue(extraList),
     updateExtraList: vi.fn().mockResolvedValue(extraList),
+    disableModifierList: vi.fn().mockResolvedValue(undefined),
     deleteExtraList: vi.fn().mockResolvedValue(undefined),
     getExtraListDependants: vi.fn().mockResolvedValue(noExtraDependants),
     ...overrides,
@@ -224,9 +225,12 @@ function extraForm(el: ModifiersScreen): ExtraListForm {
 }
 
 function deleteDialog(el: ModifiersScreen) {
-  return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
-    'wt-modal[data-test="delete-dialog"]',
-  )!;
+  return el.shadowRoot!.querySelector("wt-delete-dialog")!;
+}
+function deleteButton(el: ModifiersScreen, name: "confirm" | "cancel" | "retry" | "secondary") {
+  return deleteDialog(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    `[data-test="delete-${name}"]`,
+  );
 }
 function detailModal(el: ModifiersScreen) {
   return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
@@ -234,9 +238,7 @@ function detailModal(el: ModifiersScreen) {
   )!;
 }
 function confirmDelete(el: ModifiersScreen) {
-  return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    '[data-test="confirm-delete"]',
-  )!;
+  return deleteButton(el, "confirm")!;
 }
 
 /** The message a list form shows about a failed Save. */
@@ -1427,7 +1429,8 @@ it("refreshes with the passive client without replacing an open draft", async ()
 // ---------------------------------------------------------------------------
 // The detail modal
 
-it("opens a Used by modal listing the products that carry the list, with Edit and Close", async () => {
+it("opens a compact Used by window with searchable products and Edit list", async () => {
+  setLocale("en-GB");
   const client = api({
     getExtraListDependants: vi.fn().mockResolvedValue({
       products: [{ id: "p1", name: "Burger" }],
@@ -1437,6 +1440,7 @@ it("opens a Used by modal listing the products that carry the list, with Edit an
   await clickInTable(el, "extra-lists", "used-by-extra-e1");
   const modal = detailModal(el);
   expect(modal.open).toBe(true);
+  expect(modal.size).toBe("compact");
   expect(modal.heading).toBe(t("modifiers.used_by_named").replace("{name}", "Breads"));
   expect(client.getExtraListDependants).toHaveBeenCalledWith("e1");
   const usage = table(el, "list-usage");
@@ -1444,7 +1448,9 @@ it("opens a Used by modal listing the products that carry the list, with Edit an
   expect(usage.rows).toEqual([{ id: "p1", name: "Burger", type: "product" }]);
   expect(usage.searchable).toBe(true);
   expect(usage.columns.map((column) => column.key)).toEqual(["name"]);
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="detail-edit"]')!.click();
+  const edit = el.shadowRoot!.querySelector<HTMLElement>('[data-test="detail-edit"]')!;
+  expect(edit.textContent?.trim()).toBe("Edit list");
+  edit.click();
   await el.updateComplete;
   expect(modal.open).toBe(false);
   expect(extraForm(el).open).toBe(true);
@@ -1523,7 +1529,7 @@ it("dismisses the detail modal when it closes itself", async () => {
 // ---------------------------------------------------------------------------
 // Deleting
 
-it("heads the Used by and Delete windows with a list name holding a replacement pattern as written", async () => {
+it("keeps a list name holding a replacement pattern as written in both windows", async () => {
   setLocale("en");
   const el = await mount(
     api({ listExtraLists: vi.fn().mockResolvedValue([{ ...extraList, name: "Breads $&" }]) }),
@@ -1531,79 +1537,65 @@ it("heads the Used by and Delete windows with a list name holding a replacement 
   await clickInTable(el, "extra-lists", "used-by-extra-e1");
   expect(detailModal(el).heading).toBe("Used by Breads $&");
   await clickInTable(el, "extra-lists", "delete-extra-e1");
-  expect(deleteDialog(el).heading).toBe("Delete Breads $&");
-});
-
-it("previews the products a deleted extras list would touch, and NO order count", async () => {
-  const client = api({
-    getExtraListDependants: vi.fn().mockResolvedValue({
-      products: [{ id: "p1", name: "Coffee" }],
-    }),
-  });
-  const el = await mount(client);
-  await clickInTable(el, "extra-lists", "delete-extra-e1");
-  const dialog = deleteDialog(el);
   await vi.waitFor(() =>
-    expect(dialog.querySelector('[data-test="delete-warning"]')).not.toBeNull(),
+    expect(deleteDialog(el).shadowRoot!.querySelector("[data-target]")?.textContent).toBe(
+      "Breads $&",
+    ),
   );
-  const warning = dialog.querySelector('[data-test="delete-warning"]')!;
-  expect(warning.getAttribute("role")).toBe("alert");
-  expect(warning.textContent).toContain(t("modifiers.delete_warning_intro"));
-  expect(warning.textContent).toContain(t("modifiers.delete_warning_products_one"));
-  const deleteProducts = table(el, "list-delete-products");
-  await vi.waitFor(() => expect(deleteProducts.shadowRoot.textContent).toContain("Coffee"));
-  expect(deleteProducts.searchLabel).toBe(t("modifiers.search_products"));
-  expect(deleteProducts.noMatchesMessage).toBe(tableNoMatches());
-  expect(dialog.querySelector('[data-test="orders-block"]')).toBeNull();
-  expect(confirmDelete(el).disabled).toBe(false);
 });
 
 it.each([
-  ["en-GB", 3, "3 products lose this list."],
-  ["en-GB", 1, "1 product loses this list."],
-  ["es-ES", 3, "3 productos pierden esta lista."],
-  ["es-ES", 1, "1 producto pierde esta lista."],
+  [
+    "en-GB",
+    "extras",
+    "extra-lists",
+    "delete-extra-e1",
+    "Breads",
+    "Delete list",
+    "Disable",
+    "Products that lose this list",
+    "This cannot be undone.",
+  ],
+  [
+    "es-ES",
+    "options",
+    "option-lists",
+    "delete-option-o1",
+    "Doneness",
+    "Eliminar lista",
+    "Deshabilitar",
+    "Productos que pierden esta lista",
+    "Esta acción no se puede deshacer.",
+  ],
 ] as const)(
-  "says in the present tense what deleting a list does (%s, count %i)",
-  async (locale, count, sentence) => {
+  "lists all products the %s %s deletion affects, with localized actions",
+  async (locale, kind, tableId, control, name, heading, disable, affected, irreversible) => {
     setLocale(locale);
-    const products = ["Coffee", "Toast", "Zesty juice"]
-      .slice(0, count)
-      .map((name, index) => ({ id: `p${index + 1}`, name }));
+    const read = vi.fn().mockResolvedValue({
+      products: [
+        { id: "p1", name: "Coffee" },
+        { id: "p2", name: "Toast" },
+      ],
+    });
     const el = await mount(
-      api({ getExtraListDependants: vi.fn().mockResolvedValue({ products }) }),
+      api(kind === "extras" ? { getExtraListDependants: read } : { getOptionListDependants: read }),
+      kind,
     );
-    await clickInTable(el, "extra-lists", "delete-extra-e1");
+    await clickInTable(el, tableId, control);
     const dialog = deleteDialog(el);
-    await vi.waitFor(() =>
-      expect(dialog.querySelector('[data-test="delete-warning"]')).not.toBeNull(),
-    );
-    expect(dialog.querySelector('[data-test="delete-warning"]')!.textContent!.trim()).toBe(
-      [t("modifiers.delete_warning_intro"), sentence].join(" "),
-    );
+    const root = dialog.shadowRoot!;
+    await vi.waitFor(() => expect(confirmDelete(el).disabled).toBe(false));
+    expect(root.querySelector("wt-modal")?.heading).toBe(heading);
+    expect(root.querySelector("[data-target]")?.textContent).toBe(name);
+    expect(root.querySelector("[data-group=removes] h3")?.textContent).toBe(affected);
+    expect([...root.querySelectorAll("li")].map((item) => item.textContent)).toEqual([
+      "Coffee",
+      "Toast",
+    ]);
+    expect(root.querySelector("[data-irreversible]")?.textContent).toBe(irreversible);
+    expect(deleteButton(el, "secondary")?.textContent?.trim()).toBe(disable);
   },
 );
-
-it("previews only the products a deleted options list would touch, and NO order count", async () => {
-  const client = api({
-    getOptionListDependants: vi.fn().mockResolvedValue({
-      products: [{ id: "p1", name: "Tenderloin" }],
-    }),
-  });
-  const el = await mount(client, "options");
-  await clickInTable(el, "option-lists", "delete-option-o1");
-  const dialog = deleteDialog(el);
-  await vi.waitFor(() =>
-    expect(dialog.querySelector('[data-test="delete-warning"]')).not.toBeNull(),
-  );
-  expect(dialog.querySelector('[data-test="delete-warning"]')!.textContent!.trim()).toBe(
-    [t("modifiers.delete_warning_intro"), t("modifiers.delete_warning_products_one")].join(" "),
-  );
-  expect(table(el, "list-delete-products").rows).toEqual([{ id: "p1", name: "Tenderloin" }]);
-  expect(dialog.querySelector('[data-test="list-delete-menus"]')).toBeNull();
-  expect(dialog.querySelector('[data-test="orders-block"]')).toBeNull();
-  expect(confirmDelete(el).disabled).toBe(false);
-});
 
 it("keeps Delete disabled behind a spinner until the preview resolves", async () => {
   let resolve!: (value: OptionListDependants) => void;
@@ -1615,40 +1607,87 @@ it("keeps Delete disabled behind a spinner until the preview resolves", async ()
   const el = await mount(client, "options");
   await clickInTable(el, "option-lists", "delete-option-o1");
   const dialog = deleteDialog(el);
-  expect(dialog.querySelector("wt-spinner")).not.toBeNull();
+  expect(dialog.shadowRoot!.querySelector("wt-spinner")).not.toBeNull();
   expect(confirmDelete(el).disabled).toBe(true);
+  expect(deleteButton(el, "cancel")?.disabled).toBe(false);
+  expect(deleteButton(el, "secondary")).toBeNull();
   resolve({ products: [] });
   await vi.waitFor(() => expect(confirmDelete(el).disabled).toBe(false));
-  expect(dialog.querySelector("wt-spinner")).toBeNull();
+  expect(dialog.shadowRoot!.querySelector("wt-spinner")).toBeNull();
 });
 
-it("shows no warning and enables Delete when nothing depends on the list", async () => {
-  const el = await mount();
+it("can still delete an unused, already-disabled list after the warning", async () => {
+  setLocale("en-GB");
+  const el = await mount(
+    api({ listExtraLists: vi.fn().mockResolvedValue([{ ...extraList, active: false }]) }),
+  );
   await clickInTable(el, "extra-lists", "delete-extra-e1");
-  const dialog = deleteDialog(el);
+  const { shadowRoot } = deleteDialog(el);
   await vi.waitFor(() => expect(confirmDelete(el).disabled).toBe(false));
-  expect(dialog.querySelector('[data-test="delete-warning"]')).toBeNull();
-  expect(dialog.querySelector('[data-test="list-delete-products"]')).toBeNull();
-  expect(dialog.querySelector('[data-test="list-delete-menus"]')).toBeNull();
-  expect(dialog.querySelector("wt-spinner")).toBeNull();
+  expect(shadowRoot!.querySelector("[data-irreversible]")?.textContent).toBe(
+    "This cannot be undone.",
+  );
+  expect(shadowRoot!.querySelector("[data-group]")).toBeNull();
+  expect(shadowRoot!.querySelector("wt-spinner")).toBeNull();
+  expect(deleteButton(el, "secondary")).toBeNull();
 });
 
-it("says the delete preview failed and keeps Delete disabled", async () => {
+it("offers Retry after a failed list preview and offers Disable only once the read succeeds", async () => {
+  setLocale("en-GB");
   const client = api({
-    getExtraListDependants: vi.fn().mockRejectedValue(new Error("offline")),
+    getExtraListDependants: vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValue({ products: [{ id: "p1", name: "Coffee" }] }),
   });
   const el = await mount(client);
   await clickInTable(el, "extra-lists", "delete-extra-e1");
+  await vi.waitFor(() => expect(deleteButton(el, "retry")).not.toBeNull());
   const dialog = deleteDialog(el);
-  await vi.waitFor(() =>
-    expect(dialog.querySelector('[data-test="dependants-error"]')).not.toBeNull(),
-  );
-  const error = dialog.querySelector('[data-test="dependants-error"]')!;
-  expect(error.textContent).toContain(t("modifiers.delete_preview_error"));
-  expect(error.getAttribute("role")).toBe("alert");
-  expect(dialog.querySelector("wt-spinner")).toBeNull();
+  expect(dialog.readError).toBe("The delete preview could not be loaded.");
+  expect(dialog.shadowRoot!.querySelector("wt-spinner")).toBeNull();
   expect(confirmDelete(el).disabled).toBe(true);
+  expect(deleteButton(el, "secondary")).toBeNull();
+  deleteButton(el, "retry")!.click();
+  await vi.waitFor(() =>
+    expect(deleteButton(el, "secondary")?.textContent?.trim()).toBe("Disable"),
+  );
+  expect(dialog.shadowRoot!.querySelector("[data-group=removes] li")?.textContent).toBe("Coffee");
+  expect(client.getExtraListDependants).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  ["extras", "extra-lists", "delete-extra-e1", "e1"],
+  ["options", "option-lists", "delete-option-o1", "o1"],
+] as const)(
+  "keeps a refused %s Disable open, then closes and refreshes when it succeeds",
+  async (kind, tableId, control, id) => {
+    const disable = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(undefined);
+    const client = api({ disableModifierList: disable });
+    const el = await mount(client, kind);
+    await clickInTable(el, tableId, control);
+    const dialog = deleteDialog(el);
+    const button = () => deleteButton(el, "secondary");
+    await vi.waitFor(() => expect(button()).not.toBeNull());
+    button()!.click();
+    await vi.waitFor(() => expect(dialog.actionError).toBe(codeMessage("server.internal")));
+    expect(dialog.open).toBe(true);
+    button()!.click();
+    await vi.waitFor(() => expect(dialog.open).toBe(false));
+    expect(disable.mock.calls).toEqual([
+      [kind, id],
+      [kind, id],
+    ]);
+    await vi.waitFor(() =>
+      expect(
+        kind === "extras" ? client.listExtraLists : client.listOptionLists,
+      ).toHaveBeenCalledTimes(2),
+    );
+  },
+);
 
 it("keeps a refused delete in the dialog with its reason, then closes and reloads on success", async () => {
   const client = api({
@@ -1663,14 +1702,15 @@ it("keeps a refused delete in the dialog with its reason, then closes and reload
   await vi.waitFor(() => expect(confirmDelete(el).disabled).toBe(false));
   expect(client.deleteExtraList).not.toHaveBeenCalled();
   confirmDelete(el).click();
-  const actions = dialog.querySelector("wt-form-actions")!;
+  const modal = dialog.shadowRoot!.querySelector("wt-modal")!;
+  const actions = dialog.shadowRoot!.querySelector("wt-form-actions")!;
   await vi.waitFor(async () =>
     expect((await formMessageOf(actions))?.textContent).toBe(codeMessage("extras.not_found")),
   );
-  const message = await formMessageOf(actions);
-  expect(dialog.shadowRoot!.querySelector(".footer")!.contains(message)).toBe(true);
+  expect(modal.shadowRoot!.querySelector(".footer")!.contains(await formMessageOf(actions))).toBe(
+    true,
+  );
   expect(actions.shadowRoot!.querySelector("[data-error]")).toBeNull();
-  expect(dialog.textContent).not.toContain(codeMessage("extras.not_found"));
   expect(dialog.open).toBe(true);
   confirmDelete(el).click();
   await vi.waitFor(() => expect(dialog.open).toBe(false));
@@ -1698,17 +1738,15 @@ it("clears a failed delete preview when the dialog is reopened", async () => {
   const el = await mount(client);
   await clickInTable(el, "extra-lists", "delete-extra-e1");
   const dialog = deleteDialog(el);
-  await vi.waitFor(() =>
-    expect(dialog.querySelector('[data-test="dependants-error"]')).not.toBeNull(),
-  );
-  dialog.querySelector<HTMLElement>('wt-button[slot="cancel"]')!.click();
+  await vi.waitFor(() => expect(dialog.readError).not.toBe(""));
+  deleteButton(el, "cancel")!.click();
   await el.updateComplete;
   await clickInTable(el, "extra-lists", "delete-extra-e1");
   await vi.waitFor(async () => {
     await el.updateComplete;
     expect(confirmDelete(el).disabled).toBe(false);
   });
-  expect(dialog.querySelector('[data-test="dependants-error"]')).toBeNull();
+  expect(dialog.readError).toBe("");
 });
 
 // Two fetches for the same list in flight at once, the older settling late: the race the
@@ -1731,13 +1769,11 @@ it("ignores a stale preview success from an earlier open of the same list", asyn
   await clickInTable(el, "extra-lists", "delete-extra-e1");
   const dialog = deleteDialog(el);
   rejectSecond(new Error("offline"));
-  await vi.waitFor(() =>
-    expect(dialog.querySelector('[data-test="dependants-error"]')).not.toBeNull(),
-  );
+  await vi.waitFor(() => expect(dialog.readError).not.toBe(""));
   resolveFirst({ products: [] });
   await el.updateComplete;
   await el.updateComplete;
-  expect(dialog.querySelector('[data-test="dependants-error"]')).not.toBeNull();
+  expect(dialog.readError).not.toBe("");
   expect(confirmDelete(el).disabled).toBe(true);
 });
 
@@ -1763,7 +1799,7 @@ it("ignores a stale preview failure from an earlier open of the same list", asyn
   rejectFirst(new Error("offline"));
   await el.updateComplete;
   await el.updateComplete;
-  expect(dialog.querySelector('[data-test="dependants-error"]')).toBeNull();
+  expect(dialog.readError).toBe("");
   expect(confirmDelete(el).disabled).toBe(false);
 });
 
@@ -1811,10 +1847,9 @@ it.each(["light", "dark"])(
     el.parentElement!.style.background = "var(--wt-color-bg)";
     el.parentElement!.style.color = "var(--wt-color-text)";
     await clickInTable(el, "extra-lists", "delete-extra-e1");
-    const dialog = deleteDialog(el);
     const confirm = confirmDelete(el);
     await confirm.updateComplete;
-    const cancelFill = buttonFill(dialog.querySelector('wt-button[slot="cancel"]')!);
+    const cancelFill = buttonFill(deleteButton(el, "cancel")!);
     expect(confirm.disabled).toBe(true);
     expect(confirm.variant).toBe("secondary");
     expect(buttonFill(confirm)).toBe(cancelFill);
@@ -2079,68 +2114,6 @@ it.each([
     await vi.waitFor(() => expect(form.open).toBe(false));
   },
 );
-
-it("names only the products in the delete warning when no menu carries the list", async () => {
-  const client = api({
-    getExtraListDependants: vi.fn().mockResolvedValue({
-      products: [
-        { id: "p1", name: "Coffee" },
-        { id: "p2", name: "Toast" },
-      ],
-    }),
-  });
-  const el = await mount(client);
-  await clickInTable(el, "extra-lists", "delete-extra-e1");
-  const dialog = deleteDialog(el);
-  await vi.waitFor(() =>
-    expect(dialog.querySelector('[data-test="delete-warning"]')).not.toBeNull(),
-  );
-  expect(dialog.querySelector('[data-test="delete-warning"]')!.textContent!.trim()).toBe(
-    [
-      t("modifiers.delete_warning_intro"),
-      t("modifiers.delete_warning_products").replace("{count}", "2"),
-    ].join(" "),
-  );
-});
-
-function escape(target: HTMLElement, key = "Escape"): boolean {
-  const event = new KeyboardEvent("keydown", {
-    key,
-    bubbles: true,
-    composed: true,
-    cancelable: true,
-  });
-  target.dispatchEvent(event);
-  return event.defaultPrevented;
-}
-
-it("holds the delete dialog open while its delete is in flight, then closes it", async () => {
-  let resolve!: () => void;
-  const client = api({
-    deleteExtraList: vi
-      .fn()
-      .mockImplementation(() => new Promise<void>((done) => (resolve = done))),
-  });
-  const el = await mount(client);
-  await clickInTable(el, "extra-lists", "delete-extra-e1");
-  const dialog = deleteDialog(el);
-  await vi.waitFor(() => expect(confirmDelete(el).disabled).toBe(false));
-  expect(escape(dialog)).toBe(false);
-
-  confirmDelete(el).click();
-  confirmDelete(el).click();
-  await el.updateComplete;
-  expect(client.deleteExtraList).toHaveBeenCalledTimes(1);
-  expect(escape(dialog)).toBe(true);
-  expect(escape(dialog, "Enter")).toBe(false);
-  dialog.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
-  await el.updateComplete;
-  expect(dialog.open).toBe(true);
-
-  resolve();
-  await vi.waitFor(() => expect(dialog.open).toBe(false));
-  expect(client.deleteExtraList).toHaveBeenCalledTimes(1);
-});
 
 // ---------------------------------------------------------------------------
 // The detail modal's Edit
@@ -2409,10 +2382,11 @@ it.each([
       kind === "extras" ? "extra-lists" : "option-lists",
       kind === "extras" ? "delete-extra-e1" : "delete-option-o1",
     );
-    const modal = deleteDialog(el);
+    const dialog = deleteDialog(el);
+    const modal = dialog.shadowRoot!.querySelector("wt-modal")!;
     await vi.waitFor(() => expect(confirmDelete(el).disabled).toBe(false));
     const closed = vi.fn();
-    modal.addEventListener("wt-close", closed);
+    dialog.addEventListener("wt-close", closed);
     await userEvent.click(confirmDelete(el));
     await el.updateComplete;
     expect(write).toHaveBeenCalledExactlyOnceWith(kind === "extras" ? "e1" : "o1");
@@ -2422,7 +2396,7 @@ it.each([
       await userEvent.keyboard("{Escape}");
       await closeReportsDelivered();
       expect(native.open).toBe(true);
-      expect(modal.heading).toContain(kind === "extras" ? extraList.name : optionList.name);
+      expect(dialog.impact?.target.name).toBe(kind === "extras" ? extraList.name : optionList.name);
       expect(closed).not.toHaveBeenCalled();
     }
     if (outcome === "saved") {
@@ -2439,12 +2413,12 @@ it.each([
       reject({ code: "server.internal" });
       await vi.waitFor(async () =>
         expect(
-          (await formMessageOf(modal.querySelector("wt-form-actions")!))?.textContent,
+          (await formMessageOf(dialog.shadowRoot!.querySelector("wt-form-actions")!))?.textContent,
         ).toContain(codeMessage("server.internal")),
       );
       expect(native.open).toBe(true);
       expect(confirmDelete(el).disabled).toBe(false);
-      const delivered = dialogClosed(modal);
+      const delivered = dialogClosed(dialog);
       await userEvent.keyboard("{Escape}");
       await delivered;
       expect(modal.open).toBe(false);

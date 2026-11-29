@@ -9,11 +9,13 @@ import {
   pageTitleStyles,
   setContentLanguages,
   type DataTableColumn,
+  type DeleteDialogCopy,
 } from "@waitron/ui";
-import type { ContentLanguages } from "@waitron/shared";
+import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-spinner.js";
@@ -38,7 +40,6 @@ import { guideHref } from "../help-guide.js";
 import { dashboardPath } from "../navigation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { countOf } from "../widgets/count-text.js";
 import { extraProductChoices, type ExtraProductChoice } from "../widgets/extra-product-choices.js";
 
 type Kind = "extras" | "options";
@@ -58,7 +59,7 @@ type ListDependants = { products: Dependant[] };
 
 /** The list a modal is open on. The name is COPIED at open, so the heading does not depend on the
  * row still being in the list a later refresh loads. */
-type Target = { kind: Kind; id: string; name: string };
+type Target = { kind: Kind; id: string; name: string; active: boolean };
 
 /** The extras form picks its rows from products but never loads them: this screen reads them and
  * hands them over. */
@@ -144,6 +145,7 @@ export class ModifiersScreen extends LitElement {
   @state() private busy = false;
   @state() private fieldErrors: Record<string, string> = {};
   @state() private deleting: Target | null = null;
+  @state() private deleteAction: "delete" | "disable" | null = null;
   @state() private dependants: ListDependants | null = null;
   /** The preview fetch failed. Distinct from `dependants === null` (still loading) and from a
    * loaded object whose lists are both empty (genuinely nothing depends on this). */
@@ -256,7 +258,7 @@ export class ModifiersScreen extends LitElement {
   #openModal(modal: Modal, kind: Kind, list: ModifierList): void {
     if (modal === "delete") this.error = null;
     this.#setDependants(modal, null, false);
-    this.#setTarget(modal, { kind, id: list.id, name: list.name });
+    this.#setTarget(modal, { kind, id: list.id, name: list.name, active: list.active });
     void this.#loadDependants(modal, kind, list.id, ++this.#generation[modal]);
   }
   #closeModal(modal: Modal): void {
@@ -338,21 +340,26 @@ export class ModifiersScreen extends LitElement {
         )
         ?.focus();
   }
-  async #delete(): Promise<void> {
+  async #actOnList(action: "delete" | "disable"): Promise<void> {
     const target = this.deleting;
-    if (this.busy || !target) return;
+    if (this.busy || !target || !this.dependants || (action === "disable" && !target.active))
+      return;
     this.busy = true;
+    this.deleteAction = action;
     this.error = null;
     try {
-      if (target.kind === "extras") await this.api.deleteExtraList(target.id);
+      if (action === "disable") await this.api.disableModifierList(target.kind, target.id);
+      else if (target.kind === "extras") await this.api.deleteExtraList(target.id);
       else await this.api.deleteOptionList(target.id);
     } catch (error) {
       this.error = codeMessage(codeOf(error));
       this.busy = false;
+      this.deleteAction = null;
       return;
     }
     this.#closeModal("delete");
     this.busy = false;
+    this.deleteAction = null;
     await this.#load();
   }
   /** Built in `willUpdate`, not per read: the joined names feed the items column's cell, search and
@@ -511,26 +518,6 @@ export class ModifiersScreen extends LitElement {
       sortValue: (entry) => entry.name,
     };
   }
-  /** No `emptyMessage`: both call sites render this only when there are rows. */
-  #dependantsTable(options: {
-    testId: string;
-    label: string;
-    viewKey: string;
-    searchLabel: string;
-    rows: Dependant[];
-  }) {
-    return html`<wt-data-table
-      noMatchesMessage=${tableNoMatches()}
-      data-test=${options.testId}
-      aria-label=${options.label}
-      searchable
-      searchLabel=${options.searchLabel}
-      viewKey=${options.viewKey}
-      .rows=${options.rows}
-      .columns=${[this.#nameColumn<Dependant>()]}
-      .rowKey=${(entry: Dependant) => entry.id}
-    ></wt-data-table>`;
-  }
   /** An options list is carried by products alone, so its table has no Type column. */
   #renderUsage(viewing: Target) {
     if (this.usageError)
@@ -560,37 +547,56 @@ export class ModifiersScreen extends LitElement {
   #usedByHeading(list: { name: string }): string {
     return fill("modifiers.used_by_named", { name: list.name });
   }
-  #deleteWarning(dependants: ListDependants): string {
-    const parts = [t("modifiers.delete_warning_intro")];
-    if (dependants.products.length > 0)
-      parts.push(countOf("modifiers.delete_warning_products", dependants.products.length));
-    return parts.join(" ");
-  }
-  #renderDependants() {
-    if (this.dependantsError)
-      return html`<p class="error" data-test="dependants-error" role="alert">
-        ${t("modifiers.delete_preview_error")}
-      </p>`;
-    const dependants = this.dependants;
-    if (!dependants) return html`<wt-spinner></wt-spinner>`;
-    const hasCascade = dependants.products.length > 0;
-    return html`${
-      hasCascade
-        ? html`<p class="error" data-test="delete-warning" role="alert">
-            ${this.#deleteWarning(dependants)}
-          </p>`
-        : nothing
-    }${
-      dependants.products.length > 0
-        ? this.#dependantsTable({
-            testId: "list-delete-products",
-            label: t("modifiers.affected_products"),
-            viewKey: "waitron.modifiers.delete.products.table",
-            searchLabel: t("modifiers.search_products"),
-            rows: dependants.products,
-          })
-        : nothing
-    }`;
+  #renderDeleteDialog() {
+    const target = this.deleting;
+    const impact: DeleteImpact | null =
+      target && this.dependants
+        ? {
+            target: { id: target.id, name: target.name },
+            refusals: [],
+            ends: [],
+            removes: this.dependants.products.map((product) => ({
+              key: product.id,
+              count: 1,
+              targets: [product],
+            })),
+          }
+        : null;
+    const copy: DeleteDialogCopy = {
+      heading: t("modifiers.delete_list"),
+      refusals: "",
+      ends: "",
+      removes: t("modifiers.affected_products"),
+      cancel: t("action.cancel"),
+      confirm: t("action.delete"),
+      retry: t("modifiers.delete_retry"),
+      loading: t("modifiers.delete_loading"),
+      irreversible: t("modifiers.delete_warning_intro"),
+      secondary: impact && target?.active ? t("modifiers.disable") : undefined,
+      refusal: ({ code }) => codeMessage(code),
+      item: ({ targets }) => targets[0]!.name,
+    };
+    return html`<wt-delete-dialog
+      .open=${target !== null}
+      .impact=${impact}
+      .loading=${target !== null && impact === null && !this.dependantsError}
+      .submitting=${this.deleteAction === "delete"}
+      .submittingSecondary=${this.deleteAction === "disable"}
+      .readError=${this.dependantsError ? t("modifiers.delete_preview_error") : ""}
+      .actionError=${this.error ?? ""}
+      .copy=${copy}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#closeModal("delete");
+      }}
+      @wt-delete-confirm=${() => void this.#actOnList("delete")}
+      @wt-delete-secondary=${() => void this.#actOnList("disable")}
+      @wt-delete-retry=${() => {
+        if (!target) return;
+        this.dependantsError = false;
+        void this.#loadDependants("delete", target.kind, target.id, ++this.#generation.delete);
+      }}
+    ></wt-delete-dialog>`;
   }
   #renderAdd(kind: Kind, slot?: "empty-action") {
     const row = kind === "extras" ? "extra" : "option";
@@ -700,39 +706,9 @@ export class ModifiersScreen extends LitElement {
           if (!this.busy) this.#closeEditor();
         }}
       ></dashboard-option-list-form>
+      ${this.#renderDeleteDialog()}
       <wt-modal
-        size="standard"
-        data-test="delete-dialog"
-        .open=${this.deleting !== null}
-        .dismissible=${!this.busy}
-        heading=${fill("modifiers.delete_named", { name: this.deleting?.name ?? "" })}
-        @keydown=${(event: KeyboardEvent) => {
-          if (this.busy && event.key === "Escape") event.preventDefault();
-        }}
-        @wt-close=${(event: Event) => {
-          event.stopPropagation();
-          if (!this.busy) this.#closeModal("delete");
-        }}
-      >
-        ${this.deleting ? this.#renderDependants() : nothing}
-        <wt-form-actions slot="footer" .error=${this.error ?? ""}
-          ><wt-button
-            slot="cancel"
-            variant="secondary"
-            .disabled=${this.busy}
-            @click=${() => this.#closeModal("delete")}
-            >${t("action.cancel")}</wt-button
-          ><wt-button
-            data-test="confirm-delete"
-            variant=${this.dependants ? "danger" : "secondary"}
-            .disabled=${this.busy || !this.dependants}
-            @click=${() => void this.#delete()}
-            >${t("action.delete")}</wt-button
-          ></wt-form-actions
-        ></wt-modal
-      >
-      <wt-modal
-        size="standard"
+        size="compact"
         data-test="detail-modal"
         .open=${this.viewing !== null}
         heading=${this.viewing ? this.#usedByHeading(this.viewing) : ""}
@@ -752,7 +728,7 @@ export class ModifiersScreen extends LitElement {
             variant=${this.locales ? "primary" : "secondary"}
             .disabled=${!this.locales}
             @click=${() => this.#editViewed()}
-            >${t("action.edit")}</wt-button
+            >${t("modifiers.edit_list")}</wt-button
           ></wt-form-actions
         ></wt-modal
       >`;

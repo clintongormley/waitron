@@ -130,9 +130,9 @@ describe.each(["light", "dark"] as const)("Extras and Options pages (%s)", (them
       );
       await settle(el);
       await clickInTable(el, testId, control);
-      const dialog = el.shadowRoot!.querySelector('wt-modal[data-test="delete-dialog"]')!;
+      const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
       await vi.waitFor(() =>
-        expect(dialog.querySelector('[data-test="delete-warning"]')).not.toBeNull(),
+        expect(dialog.shadowRoot!.querySelector("[data-irreversible]")).not.toBeNull(),
       );
       await expectNoA11yViolations(host);
     },
