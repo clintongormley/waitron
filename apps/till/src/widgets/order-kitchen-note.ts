@@ -54,7 +54,7 @@ export class TillOrderKitchenNote extends LitElement {
         text-align: start;
         overflow-wrap: anywhere;
       }
-      :host([data-order-panel]) {
+      :host([data-empty-table-note]) {
         display: contents;
       }
       .table-note {
@@ -200,6 +200,7 @@ export class TillOrderKitchenNote extends LitElement {
   }
 
   override updated(): void {
+    this.toggleAttribute("data-empty-table-note", this.tableLabel !== "" && this.note === null);
     if (this.#focusHeading) {
       this.#focusHeading = false;
       const heading = this.renderRoot.querySelector<HTMLElement>("[data-edit]");

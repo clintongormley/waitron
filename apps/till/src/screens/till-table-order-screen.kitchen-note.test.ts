@@ -4,10 +4,16 @@ import { page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import type { TableParty } from "../api/floor-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  leaveMenuSheet,
+  mount,
+  resized,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "./till-table-order-screen.js";
+import { clearOrderTopOfDock } from "./table-view-scroll.js";
 
 const previousLocale = currentLocale();
 beforeEach(() => setLocale("en"));
@@ -148,4 +154,44 @@ it("shows one note for the table rather than one per draft basket", async () => 
     await basket.updateComplete;
     expect(basket.shadowRoot!.querySelector("till-order-kitchen-note")).toBeNull();
   }
+});
+
+it("scrolls Order past an empty note when the first dish would be under the dock", async () => {
+  const { el } = await mount();
+  const scroller = document.createElement("div");
+  scroller.style.cssText = "height: 150px; overflow: auto";
+  scroller.innerHTML = `
+    <div style="height: 80px"></div>
+    <section><div data-view-switch>Order</div>
+      <div data-draft-pane><div style="height: 100px">First dish</div></div>
+    </section>
+    <div data-order-dock style="position: sticky; bottom: 0; height: 40px">Dock</div>
+    <div style="height: 100px"></div>`;
+  const screen = scroller.querySelector("section")!;
+  screen.querySelector("[data-draft-pane]")!.prepend(widget(el));
+  document.body.append(scroller);
+  try {
+    clearOrderTopOfDock(screen, scroller);
+    expect(scroller.scrollTop).toBe(80);
+  } finally {
+    scroller.remove();
+  }
+});
+
+it("keeps focus on a saved note as the till narrows back to Order", async () => {
+  await page.viewport(390, 844);
+  const { el, host } = await mount();
+  el.draftStore!.kitchenNote = "Together";
+  await el.updateComplete;
+  await leaveMenuSheet(el);
+  await page.viewport(1024, 768);
+  host.style.width = "1024px";
+  await resized(el);
+  const note = orderNote(el)!;
+  note.focus();
+  expect(widget(el).shadowRoot!.activeElement).toBe(note);
+  await page.viewport(390, 844);
+  host.style.width = "390px";
+  await resized(el);
+  expect(widget(el).shadowRoot!.activeElement).toBe(note);
 });
