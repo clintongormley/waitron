@@ -38,7 +38,7 @@ import {
   type RestoreOperationRunner,
   type ValidatedArtifact,
 } from "./restore.js";
-import { readSealedStateRow, unsealNodeStateAsync } from "./sealed-state.js";
+import { readSealedStateRow, unsealNodeState } from "./sealed-state.js";
 import { STREAM_RESTORE_PREFIX } from "./restore-staging-dirs.js";
 import { readStreamSettings } from "./stream-host.js";
 import { deriveStreamKey } from "./stream-key.js";
@@ -396,6 +396,7 @@ async function openBucketCopy(
     bucket: selected.bucket,
     store: selected.store,
     body: pointer.body,
+    masterKey,
     recoveryKey: backupKey(masterKey, recovery.keyNumber).toString("base64url"),
     sourceId: `stream:${source}`,
   };
@@ -406,7 +407,7 @@ async function openBucketCopy(
  * folder so a failed preparation can discard it.
  */
 export async function prepareStreamRestore(deps: PrepareStreamDeps): Promise<PreparedStream> {
-  const { bucket, store, body, recoveryKey, sourceId } = await openBucketCopy(
+  const { bucket, store, body, masterKey, recoveryKey, sourceId } = await openBucketCopy(
     deps,
     deps.openStore ?? createS3FolderStore,
     deps.signal,
@@ -460,7 +461,7 @@ export async function prepareStreamRestore(deps: PrepareStreamDeps): Promise<Pre
       checkIntegrity: deps.checkIntegrity ?? checkIntegrity,
       log: deps.log,
     });
-    const entries = await unsealNodeStateAsync(sealed, recoveryKey);
+    const entries = unsealNodeState(sealed, masterKey);
     // A sealed state with no node copy is refused when its entries are validated.
     await writeStagedNodeCopy(
       databasePath,

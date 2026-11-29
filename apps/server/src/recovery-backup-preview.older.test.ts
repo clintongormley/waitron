@@ -1,6 +1,6 @@
 import {
   TEST_BUCKET,
-  TEST_BUCKET_KEY,
+  TEST_SEALING_KEY,
   TEST_MASTER_KEY,
   bucketRecovery,
 } from "../test/bucket-restore-command.js";
@@ -174,7 +174,7 @@ it("binds a bucket copy with an older venue schema before private preview migrat
     await writeSealedStateRow(
       suite.db,
       nodeId,
-      await sealNodeState(entries, TEST_BUCKET_KEY),
+      sealNodeState(entries, TEST_SEALING_KEY),
       new Date("2026-10-01T08:00:00Z"),
     );
     const source = join(scratch, "venue.db");

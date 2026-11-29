@@ -11,8 +11,8 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { AppError, encodeMasterKeyCode } from "@waitron/shared";
-import { loadKeyRing } from "@waitron/credentials";
+import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
+import { loadKeyRing, sealingPublicKey } from "@waitron/credentials";
 import { invoiceSeries, nodes, openVenueDatabase, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { generateNodeKeyPair } from "@waitron/membership";
@@ -84,7 +84,7 @@ const T = {
   nodeId: "c0000000-0000-4000-8000-000000000008",
 };
 const MASTER_KEY = encodeMasterKeyCode(Buffer.alloc(16, 17));
-const RECOVERY_KEY = "WlbX9O6pDWuyQ3Utr-71V-HHMNIAb0_ALFmJkV4mIbo";
+const SEALING_KEY = sealingPublicKey(decodeMasterKeyCode(MASTER_KEY));
 const STREAM_KEY = "oLD+J0A1pG1VISJFPr0oTGmkSaUDLrDYs9uC5PMs0kk=";
 const GENERATION = `gen-0-${T.nodeId}-20260923T090000Z`;
 const NOW = new Date("2026-09-23T12:00:00Z");
@@ -149,7 +149,7 @@ beforeAll(async () => {
   const nodeCopy = join(await fresh("waitron-stream-node-"), "node.db");
   await suite.node.archiveTo(nodeCopy);
   ENTRIES.splice(1, 0, { name: "node.dump", bytes: await readFile(nodeCopy) });
-  await writeSealedStateRow(db, T.nodeId, await sealNodeState(ENTRIES, RECOVERY_KEY), NOW);
+  await writeSealedStateRow(db, T.nodeId, sealNodeState(ENTRIES, SEALING_KEY), NOW);
   fixtureDb = join(await mkdtemp(join(tmpdir(), "waitron-stream-fixture-")), "venue.db");
   await db.archiveTo(fixtureDb);
   // A copy restored from the bucket carries Litestream's own two tables,
@@ -1391,9 +1391,9 @@ describe("restoreFromStream (the command line's whole path)", () => {
     const venueDir = await fresh("waitron-stream-venue-");
     await writeFile(join(venueDir, "venue.db"), "the box's own database");
     await writeFile(join(venueDir, "node.db"), "the box's own node file");
-    const withoutNode = await sealNodeState(
+    const withoutNode = sealNodeState(
       ENTRIES.filter((entry) => entry.name !== "node.dump"),
-      RECOVERY_KEY,
+      SEALING_KEY,
     );
     const deps = await prepareDeps(await bucket(), {
       restoreGeneration: async (args) => {
@@ -1421,6 +1421,46 @@ describe("restoreFromStream (the command line's whole path)", () => {
     ).rejects.toMatchObject({
       code: "restore.archive_incomplete",
       params: { missing: "node.dump" },
+    });
+    expect(await readFile(join(venueDir, "venue.db"), "utf8")).toBe("the box's own database");
+    expect(await readFile(join(venueDir, "node.db"), "utf8")).toBe("the box's own node file");
+    expect(await readFile(join(deps.stateDir, "trading.env"), "utf8")).toBe(
+      "WAITRON_NODE_ID=someone-else\n",
+    );
+  });
+
+  it("a bucket rebuild whose sealed row was altered refuses as an unopenable copy, replacing nothing", async () => {
+    const venueDir = await fresh("waitron-stream-venue-");
+    await writeFile(join(venueDir, "venue.db"), "the box's own database");
+    await writeFile(join(venueDir, "node.db"), "the box's own node file");
+    const altered = Buffer.from(sealNodeState(ENTRIES, SEALING_KEY));
+    altered[altered.length - 1] ^= 0x01;
+    const deps = await prepareDeps(await bucket(), {
+      restoreGeneration: async (args) => {
+        await copyFixture(args);
+        const copy = new DatabaseSync(args.outPath);
+        try {
+          copy
+            .prepare("update node_sealed_state set sealed = ? where node_id = ?")
+            .run(altered, T.nodeId);
+        } finally {
+          copy.close();
+        }
+      },
+    });
+    await writeFile(join(deps.stateDir, "trading.env"), "WAITRON_NODE_ID=someone-else\n");
+    await expect(
+      restoreFromStream({
+        ...deps,
+        venueDir,
+        stagingDir: join(deps.stateDir, "scratch/restore"),
+        environment: "preproduction",
+        modules: [],
+        confirmVenue: () => true,
+      }),
+    ).rejects.toMatchObject({
+      code: "backup.artifact_invalid",
+      params: { reason: "sealed_packet.unopenable" },
     });
     expect(await readFile(join(venueDir, "venue.db"), "utf8")).toBe("the box's own database");
     expect(await readFile(join(venueDir, "node.db"), "utf8")).toBe("the box's own node file");

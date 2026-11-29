@@ -11,10 +11,11 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promi
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { Hono } from "hono";
+import { decodeMasterKeyCode } from "@waitron/shared";
 import { hashPassword, hashPin, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loadKeyRing, deleteCredential } from "@waitron/credentials";
+import { loadKeyRing, deleteCredential, sealingPublicKey } from "@waitron/credentials";
 import { invoiceSeries, nodes, openVenueDatabase, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -108,7 +109,7 @@ beforeAll(async () => {
         modules: ALL_MODULES,
         resolvers: {},
         environment: "production",
-        readRecoveryKey: async () => RECOVERY_KEY,
+        readSealingKey: async () => sealingPublicKey(decodeMasterKeyCode(HELD_MASTER_KEY_TEXT)),
         now: () => NOW,
         log: () => {},
         status,

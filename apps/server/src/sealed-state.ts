@@ -3,6 +3,14 @@ import { join } from "node:path";
 import { SCRATCH_DIR } from "@waitron/store";
 import { eq } from "drizzle-orm";
 import {
+  masterKeyId,
+  openPacket,
+  sealingPublicKeyFrom,
+  sealPacket,
+  type SealingPublicKey,
+} from "@waitron/credentials";
+import {
+  masterKeys,
   nodeSealedState,
   withTransaction,
   type Database,
@@ -11,13 +19,14 @@ import {
 } from "@waitron/db";
 import type { WaitronModule } from "@waitron/module";
 import { codeOf } from "@waitron/server-kit";
+import { AppError, isAppError } from "@waitron/shared";
 import {
   assembleArchiveEntries,
   collectStateParts,
   snapshotNodeDatabase,
 } from "./archive-entries.js";
-import { decryptArtifact, decryptArtifactAsync, encryptArtifactAsync } from "./artifact-cipher.js";
 import { packArchive, unpackArchive, type ArchiveEntry } from "./backup-archive.js";
+import { loadNumberedBackupKey } from "./backup-config.js";
 import { buildManifest, type BackupManifest } from "./backup-manifest.js";
 import { startFailureCode } from "./boot-failure.js";
 import type { DeploymentEnvironment } from "./config.js";
@@ -36,25 +45,36 @@ export async function collectSealedEntries(deps: {
   return assembleArchiveEntries(deps.manifest, null, await collectStateParts(deps));
 }
 
-/** Packed and locked exactly as an archive is, so one key and one reader open both. */
-export async function sealNodeState(
-  entries: ArchiveEntry[],
-  recoveryKey: string,
-): Promise<Uint8Array> {
-  return encryptArtifactAsync(packArchive(entries), recoveryKey);
+export function sealNodeState(entries: ArchiveEntry[], publicKey: SealingPublicKey): Uint8Array {
+  return sealPacket(publicKey, packArchive(entries));
 }
 
-/** Throws `recovery.passphrase_invalid` for a wrong key or altered bytes, and
- * `backup.artifact_invalid` for bytes that are not a sealed frame. */
-export function unsealNodeState(sealed: Uint8Array, recoveryKey: string): ArchiveEntry[] {
-  return unpackArchive(decryptArtifact(sealed, recoveryKey));
+/** Throws `backup.artifact_invalid`, its `reason` the `sealed_packet.*` code, for another master
+ * key, altered bytes or bytes that are not a sealed packet. */
+export function unsealNodeState(sealed: Uint8Array, masterKey: Uint8Array): ArchiveEntry[] {
+  let packed: Buffer;
+  try {
+    packed = openPacket(masterKey, sealed);
+  } catch (error) {
+    if (isAppError(error) && error.code.startsWith("sealed_packet.")) {
+      throw new AppError("backup.artifact_invalid", { reason: error.code });
+    }
+    throw error;
+  }
+  return unpackArchive(packed);
 }
 
-export async function unsealNodeStateAsync(
-  sealed: Uint8Array,
-  recoveryKey: string,
-): Promise<ArchiveEntry[]> {
-  return unpackArchive(await decryptArtifactAsync(sealed, recoveryKey));
+/** The `master_keys` row's key that `backup.env` names, the one the bucket copy's marker names;
+ * null when the file names none or no row has that id. */
+export async function sealingKeyNamedBy(
+  db: Database,
+  env: Record<string, string | undefined>,
+): Promise<SealingPublicKey | null> {
+  const named = loadNumberedBackupKey(env)?.masterKeyId;
+  if (named === undefined) return null;
+  const rows = await db.select({ publicKey: masterKeys.publicKey }).from(masterKeys);
+  const row = rows.find((r) => masterKeyId(r.publicKey).toString("hex") === named);
+  return row === undefined ? null : sealingPublicKeyFrom(row.publicKey);
 }
 
 export async function writeSealedStateRow(
@@ -90,7 +110,7 @@ export type SealedStateOutcome = "sealed" | "no_key" | "failed";
 /**
  * Since when this node's refreshes have failed, read by `sealedStateAlertSource`: the first
  * failure's time, kept across repeats; null again after a refresh that seals, or that finds no
- * recovery key, when no row is expected at all. `errorCode` is the latest failure's cause as
+ * master key to seal to, when no row is expected at all. `errorCode` is the latest failure's cause as
  * `startFailureCode` names it, null whenever `failedSince` is.
  */
 export interface SealedStateStatus {
@@ -107,8 +127,8 @@ export interface SealedStateDeps {
   readonly modules: readonly WaitronModule[];
   readonly resolvers: Record<string, string>;
   readonly environment: DeploymentEnvironment;
-  /** Read afresh on every refresh, so a rotated key locks the next row. */
-  readonly readRecoveryKey: () => Promise<string | undefined>;
+  /** Read afresh on every refresh, so a new master key seals the next row. */
+  readonly readSealingKey: () => Promise<SealingPublicKey | null>;
   readonly now: () => Date;
   readonly log: Logger;
   readonly status: SealedStateStatus;
@@ -144,11 +164,11 @@ export function createSealedStateRefresher(deps: SealedStateDeps): SealedStateRe
   };
   const attempt = async (): Promise<Attempt> => {
     try {
-      const recoveryKey = await deps.readRecoveryKey();
-      if (recoveryKey === undefined) {
+      const sealingKey = await deps.readSealingKey();
+      if (sealingKey === null) {
         return [
           "no_key",
-          ["info", "backup.sealed_state_skipped", { reason: "no_recovery_key" }],
+          ["info", "backup.sealed_state_skipped", { reason: "no_master_key" }],
           null,
         ];
       }
@@ -168,8 +188,7 @@ export function createSealedStateRefresher(deps: SealedStateDeps): SealedStateRe
         snapshotNode: snapshotNodeDatabase(deps.node, join(deps.stateDir, SCRATCH_DIR)),
         manifest,
       });
-      // Sealed before the transaction opens, so the write lock is not held across the derivation.
-      const sealed = await sealNodeState(entries, recoveryKey);
+      const sealed = sealNodeState(entries, sealingKey);
       await withTransaction(deps.db, (tx) => writeSealedStateRow(tx, deps.nodeId, sealed, now));
       return [
         "sealed",

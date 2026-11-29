@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sealingPublicKey } from "@waitron/credentials";
 import { CORE_MIGRATIONS, withTransaction, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openBackupQuery } from "@waitron/store";
@@ -31,8 +32,10 @@ import { RECOVERY_FILES } from "./state-secrets.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
-const KEY = "recovery-key-one-strong";
-const OTHER_KEY = "recovery-key-two-different";
+const KEY = Buffer.from("000102030405060708090a0b0c0d0e0f", "hex");
+const OTHER_KEY = Buffer.from("101112131415161718191a1b1c1d1e1f", "hex");
+const PUBLIC_KEY = sealingPublicKey(KEY);
+const OTHER_PUBLIC_KEY = sealingPublicKey(OTHER_KEY);
 const NODE_ID = "33333333-3333-4333-8333-333333333333";
 const MANIFEST: BackupManifest = {
   manifestVersion: 1,
@@ -58,6 +61,17 @@ const names = (entries: ArchiveEntry[]) => entries.map((e) => e.name);
 const text = (entries: ArchiveEntry[], name: string) =>
   Buffer.from(entries.find((e) => e.name === name)!.bytes).toString("utf8");
 
+/** The code and params an AppError carries, or the thrown value itself when nothing was a code. */
+function paramsThrownBy(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (error) {
+    const { code, params } = error as { code?: unknown; params?: unknown };
+    return code === undefined ? error : { code, params };
+  }
+  return "nothing thrown";
+}
+
 /** The code an AppError carries, or the thrown value itself when nothing was a code. */
 function codeThrownBy(fn: () => unknown): unknown {
   try {
@@ -76,7 +90,7 @@ const deps = (over: Partial<SealedStateDeps> = {}): SealedStateDeps => ({
   modules: ALL_MODULES,
   resolvers: {},
   environment: "preproduction",
-  readRecoveryKey: async () => KEY,
+  readSealingKey: async () => PUBLIC_KEY,
   now: () => new Date("2026-09-23T10:00:00.000Z"),
   log: vi.fn(),
   status: { failedSince: null, errorCode: null },
@@ -132,47 +146,38 @@ describe("sealNodeState / unsealNodeState", () => {
     { name: "secrets/secrets.env", bytes: Buffer.from("WAITRON_CREDENTIALS_KEY=abc\n") },
   ];
 
-  it("gives back the same entries under the key it was sealed with", async () => {
-    const opened = unsealNodeState(await sealNodeState(entries, KEY), KEY);
+  it("gives back the same entries under the master key it was sealed to", () => {
+    const opened = unsealNodeState(sealNodeState(entries, PUBLIC_KEY), KEY);
     expect(names(opened)).toEqual(names(entries));
     expect(text(opened, "secrets/secrets.env")).toBe("WAITRON_CREDENTIALS_KEY=abc\n");
   });
 
-  it("opens nothing under a different recovery key", async () => {
-    const sealed = await sealNodeState(entries, KEY);
-    expect(codeThrownBy(() => unsealNodeState(sealed, OTHER_KEY))).toBe(
-      "recovery.passphrase_invalid",
-    );
+  it("opens nothing under a different master key", () => {
+    const sealed = sealNodeState(entries, PUBLIC_KEY);
+    expect(paramsThrownBy(() => unsealNodeState(sealed, OTHER_KEY))).toEqual({
+      code: "backup.artifact_invalid",
+      params: { reason: "sealed_packet.other_master_key" },
+    });
   });
 
-  it("opens nothing once a byte of the sealed row has changed", async () => {
-    const sealed = Buffer.from(await sealNodeState(entries, KEY));
+  it("opens nothing once a byte of the sealed row has changed", () => {
+    const sealed = Buffer.from(sealNodeState(entries, PUBLIC_KEY));
     sealed[sealed.length - 1] ^= 0xff;
-    expect(codeThrownBy(() => unsealNodeState(sealed, KEY))).toBe("recovery.passphrase_invalid");
+    expect(paramsThrownBy(() => unsealNodeState(sealed, KEY))).toEqual({
+      code: "backup.artifact_invalid",
+      params: { reason: "sealed_packet.unopenable" },
+    });
   });
 
-  it("refuses bytes that are not a sealed row at all by the frame's own code", () => {
-    expect(codeThrownBy(() => unsealNodeState(Buffer.from("not sealed"), KEY))).toBe(
-      "backup.artifact_invalid",
-    );
+  it("refuses bytes that are not a sealed row at all by the packet's own reason", () => {
+    expect(paramsThrownBy(() => unsealNodeState(Buffer.from("not sealed"), KEY))).toEqual({
+      code: "backup.artifact_invalid",
+      params: { reason: "sealed_packet.malformed" },
+    });
   });
 
-  it("lets other work run while it derives the key", async () => {
-    const order: string[] = [];
-    const timer = new Promise<void>((resolve) =>
-      setTimeout(() => {
-        order.push("timer");
-        resolve();
-      }, 0),
-    );
-    // Promise.resolve so a synchronous seal, which returns only after the derivation, is ordered too.
-    const sealing = Promise.resolve(sealNodeState(entries, KEY)).then(() => order.push("sealed"));
-    await Promise.all([timer, sealing]);
-    expect(order).toEqual(["timer", "sealed"]);
-  });
-
-  it("does not carry the plaintext in the sealed bytes", async () => {
-    const sealed = Buffer.from(await sealNodeState(entries, KEY));
+  it("does not carry the plaintext in the sealed bytes", () => {
+    const sealed = Buffer.from(sealNodeState(entries, PUBLIC_KEY));
     expect(sealed.includes(Buffer.from("WAITRON_CREDENTIALS_KEY"))).toBe(false);
   });
 });
@@ -245,15 +250,15 @@ describe("createSealedStateRefresher", () => {
     );
   });
 
-  it("writes nothing when the box has no recovery key", async () => {
+  it("writes nothing when the box has no master key to seal to", async () => {
     const log = vi.fn();
     const outcome = await createSealedStateRefresher(
-      deps({ readRecoveryKey: async () => undefined, log }),
+      deps({ readSealingKey: async () => null, log }),
     ).refresh();
     expect(outcome).toBe("no_key");
     expect(await row()).toBeNull();
     expect(log).toHaveBeenCalledWith("info", "backup.sealed_state_skipped", {
-      reason: "no_recovery_key",
+      reason: "no_master_key",
     });
   });
 
@@ -299,23 +304,21 @@ describe("createSealedStateRefresher", () => {
     const status: SealedStateStatus = { failedSince: null, errorCode: null };
     const full = Object.assign(new Error("database or disk is full"), { errcode: 13 });
     const refresher = createSealedStateRefresher(
-      deps({ status, readRecoveryKey: () => Promise.reject(full) }),
+      deps({ status, readSealingKey: () => Promise.reject(full) }),
     );
     expect(await refresher.refresh()).toBe("failed");
     expect(status.errorCode).toBe("storage.disk_full");
   });
 
   // Without a key no row is expected, so there is nothing out of date to warn about.
-  it("forgets a failure once the box has no recovery key", async () => {
-    let key: string | undefined = KEY;
+  it("forgets a failure once the box has no master key to seal to", async () => {
+    let key: typeof PUBLIC_KEY | null = PUBLIC_KEY;
     const status: SealedStateStatus = { failedSince: null, errorCode: null };
-    const refresher = createSealedStateRefresher(
-      deps({ status, readRecoveryKey: async () => key }),
-    );
+    const refresher = createSealedStateRefresher(deps({ status, readSealingKey: async () => key }));
     await rm(join(stateDir, "secrets.env"));
     expect(await refresher.refresh()).toBe("failed");
     expect(status.failedSince).not.toBeNull();
-    key = undefined;
+    key = null;
     expect(await refresher.refresh()).toBe("no_key");
     expect(status.failedSince).toBeNull();
     expect(status.errorCode).toBeNull();
@@ -369,7 +372,7 @@ describe("createSealedStateRefresher", () => {
     const refresher = createSealedStateRefresher(
       deps({
         log,
-        readRecoveryKey: () => Promise.reject(leak),
+        readSealingKey: () => Promise.reject(leak),
       }),
     );
     expect(await refresher.refresh()).toBe("failed");
@@ -386,9 +389,9 @@ describe("createSealedStateRefresher", () => {
     const refresher = createSealedStateRefresher(
       deps({
         log,
-        readRecoveryKey: async () => {
+        readSealingKey: async () => {
           reads += 1;
-          return reads === 1 ? KEY : OTHER_KEY;
+          return reads === 1 ? PUBLIC_KEY : OTHER_PUBLIC_KEY;
         },
       }),
     );
@@ -397,9 +400,7 @@ describe("createSealedStateRefresher", () => {
     // The second refresh committed its row under the second key, which replaced the first key's.
     const sealedNow = await row();
     expect(codeThrownBy(() => unsealNodeState(sealedNow!, OTHER_KEY))).toBe("nothing thrown");
-    expect(codeThrownBy(() => unsealNodeState(sealedNow!, KEY))).toBe(
-      "recovery.passphrase_invalid",
-    );
+    expect(codeThrownBy(() => unsealNodeState(sealedNow!, KEY))).toBe("backup.artifact_invalid");
     await rm(join(stateDir, "secrets.env"));
     expect(await refresher.refresh()).toBe("failed");
     expect(log).toHaveBeenCalledTimes(3);
@@ -415,10 +416,10 @@ describe("createSealedStateRefresher", () => {
     let reads = 0;
     const refresher = createSealedStateRefresher(
       deps({
-        readRecoveryKey: async () => {
+        readSealingKey: async () => {
           reads += 1;
           if (reads === 1) throw unreadable;
-          return KEY;
+          return PUBLIC_KEY;
         },
         status,
       }),
@@ -438,13 +439,13 @@ describe("createSealedStateRefresher", () => {
     let reads = 0;
     const refresher = createSealedStateRefresher(
       deps({
-        readRecoveryKey: async () => {
+        readSealingKey: async () => {
           reads += 1;
           if (reads === 1) {
             await firstHeld;
-            return KEY;
+            return PUBLIC_KEY;
           }
-          return OTHER_KEY;
+          return OTHER_PUBLIC_KEY;
         },
       }),
     );
@@ -464,10 +465,10 @@ describe("createSealedStateRefresher", () => {
     let reads = 0;
     const refresher = createSealedStateRefresher(
       deps({
-        readRecoveryKey: async () => {
+        readSealingKey: async () => {
           reads += 1;
           if (reads === 1) await firstHeld;
-          return KEY;
+          return PUBLIC_KEY;
         },
       }),
     );
@@ -538,10 +539,10 @@ describe("createSealedStateRefresher", () => {
     let finished = 0;
     const refresher = createSealedStateRefresher(
       deps({
-        readRecoveryKey: async () => {
+        readSealingKey: async () => {
           reads += 1;
           if (reads === 1) await firstHeld;
-          return KEY;
+          return PUBLIC_KEY;
         },
         log: () => {
           finished += 1;

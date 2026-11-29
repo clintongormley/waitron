@@ -10,7 +10,9 @@ import { recordTakeFailureTx } from "@waitron/node-db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { writeBackupKey } from "./backup-env-writer.js";
-import { HELD_BACKUP_KEY } from "./testing/recovery-key.js";
+import { makeMasterKey } from "@waitron/credentials";
+import { heldBackupKey } from "./testing/backup-key.js";
+import { mintMasterKey } from "./testing/master-key.js";
 import type { StartedServer } from "./boot.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { readSealedStateRow, unsealNodeState, type SealedStateDeps } from "./sealed-state.js";
@@ -66,12 +68,12 @@ const { beforeServerStarts, startServer } = ephemeralServerFixture();
 
 const migrations = migrationOptionsFor(manifestSets(), null);
 const suite = useVenueDb({ migrations });
-const KEY = "recovery-key-sealed-after-node-commits";
+const MASTER_KEY = makeMasterKey();
 
 async function failuresInSealedRow(nodeId: string, scratch: string): Promise<number | null> {
   const sealed = await withTransaction(suite.db, (tx) => readSealedStateRow(tx, nodeId));
   if (sealed === null) return null;
-  const entry = unsealNodeState(sealed, KEY).find((e) => e.name === "node.dump");
+  const entry = unsealNodeState(sealed, MASTER_KEY).find((e) => e.name === "node.dump");
   if (entry === undefined) return null;
   const file = join(scratch, `node-dump-${Date.now()}-${Math.random()}.db`);
   await writeFile(file, entry.bytes);
@@ -93,6 +95,7 @@ async function addFailure(node: NodeDatabase, nodeId: string): Promise<void> {
 /** Starts a set-up box on the suite's venue, its node holding one failed take, with state in `scratch`. */
 async function startBox(scratch: string) {
   const venue = await setupVenue(suite.db);
+  await mintMasterKey(suite.db, { bytes: MASTER_KEY });
   const nodeId = venue.cfg.nodeId;
   await addFailure(suite.node, nodeId);
   const migrationsRoot = join(scratch, "migrations");
@@ -103,8 +106,7 @@ async function startBox(scratch: string) {
   }
   await seedModuleSettings(suite.db, { "fiscal-none": false });
   await writeBackupKey(scratch, {
-    ...HELD_BACKUP_KEY,
-    key: KEY,
+    ...heldBackupKey(MASTER_KEY),
     rotatedAt: "2026-10-31T08:00:00.000Z",
   });
   // The sealed row needs every recovery file, which a set-up box holds.

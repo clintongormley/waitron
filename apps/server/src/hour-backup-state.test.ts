@@ -1,3 +1,4 @@
+import { makeMasterKey, sealingPublicKey } from "@waitron/credentials";
 import { seedModuleRecord } from "../test/module-records.js";
 import { ARCHIVE_MAX_METADATA_BYTES } from "./backup-archive-file.js";
 import { collectModuleNonDbState, readModuleRecoveryEvidence } from "./backup-sources.js";
@@ -105,12 +106,10 @@ it("captures abandoned module preparation in encrypted archives and bucket-seale
       "separate-backup-password",
     ),
   );
+  const masterKey = makeMasterKey();
   const sealed = unsealNodeState(
-    await sealNodeState(
-      await collectSealedEntries({ ...deps(), manifest }),
-      "separate-backup-password",
-    ),
-    "separate-backup-password",
+    sealNodeState(await collectSealedEntries({ ...deps(), manifest }), sealingPublicKey(masterKey)),
+    masterKey,
   );
   for (const entries of [archive, sealed]) {
     expect(evidence(entries)).toEqual(expected);

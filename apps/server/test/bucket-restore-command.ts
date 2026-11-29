@@ -1,3 +1,4 @@
+import { sealingPublicKey } from "@waitron/credentials";
 import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import type { BucketConfig, StreamPointer } from "@waitron/stream";
 
@@ -44,3 +45,6 @@ export function bucketRecovery(
 }
 
 export const TEST_BUCKET_KEY = heldBackupKey(decodeMasterKeyCode(TEST_MASTER_KEY), 2).key;
+
+/** The key a bucket copy's sealed row is sealed to, for a marker naming {@link TEST_MASTER_KEY}. */
+export const TEST_SEALING_KEY = sealingPublicKey(decodeMasterKeyCode(TEST_MASTER_KEY));

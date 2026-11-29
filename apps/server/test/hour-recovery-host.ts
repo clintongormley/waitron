@@ -4,7 +4,7 @@ import { seedModuleSettings } from "./module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { hashPassword } from "@waitron/identity";
 import "undici";
-import "@waitron/credentials";
+import { sealingPublicKey } from "@waitron/credentials";
 import "../src/node-identity.js";
 import "../src/box-secrets.js";
 import "../src/rebuild-first-start.js";
@@ -447,7 +447,7 @@ export async function bucketCommand(given?: Awaited<ReturnType<typeof archiveHos
   await writeSealedStateRow(
     suite.db,
     node.nodeId,
-    await sealNodeState(f.entries, recoveryKey),
+    sealNodeState(f.entries, sealingPublicKey(decodeMasterKeyCode(key.secret))),
     new Date(),
   );
   await suite.db.archiveTo(f.database);

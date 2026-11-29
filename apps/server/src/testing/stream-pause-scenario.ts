@@ -1,5 +1,7 @@
 import { seedModuleSettings } from "../../test/module-settings.js";
-import { holdRecoveryKey, USABLE_RECOVERY_KEY } from "./recovery-key.js";
+import { decodeMasterKeyCode } from "@waitron/shared";
+import { HELD_MASTER_KEY_TEXT, holdRecoveryKey, USABLE_RECOVERY_KEY } from "./recovery-key.js";
+import { mintMasterKey } from "./master-key.js";
 // The stream's pause at the side-file limit, end to end, with the real pinned Litestream, the bucket
 // its fixture names and sales posted to the running server's own sale route:
 //   - the bucket is frozen, so every call to it goes unanswered;
@@ -378,6 +380,9 @@ export async function runStreamPauseScenario(fixture: StreamPauseFixture): Promi
         offer,
       };
       await seedModuleSettings(seeding.venue, { "fiscal-none": false });
+      // The master key `holdRecoveryKey`'s backup.env names: the stream starts only once the row is
+      // sealed to it.
+      await mintMasterKey(seeding.venue, { bytes: decodeMasterKeyCode(HELD_MASTER_KEY_TEXT) });
     } finally {
       await seeding.close();
     }
