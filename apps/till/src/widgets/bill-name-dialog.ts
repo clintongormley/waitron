@@ -10,7 +10,10 @@ import {
   saveActionState,
 } from "@waitron/ui";
 import type { WtDialog, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-form-actions.js";
+import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
 import { t } from "../i18n/t.js";
@@ -26,13 +29,23 @@ const sameName = (a: string, b: string): boolean => a.trim() === b.trim();
 export class TillBillNameDialog extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       .fields {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
+        margin: var(--wt-space-3);
         width: var(--wt-form-max-width);
-        max-width: 100%;
+        max-width: calc(100% - 2 * var(--wt-space-3));
+      }
+
+      wt-foot-button-bar {
+        --wt-foot-padding-inline: var(--wt-space-3);
+      }
+
+      .form-message {
+        padding-inline: var(--wt-space-3);
       }
     `,
   ];
@@ -42,6 +55,7 @@ export class TillBillNameDialog extends LitElement {
   @property() value = "";
   @property({ attribute: false }) savedValue: string | undefined;
   @property() refusal = "";
+  @property({ attribute: false }) panelInset = 0;
 
   @state() private attempted = false;
 
@@ -140,15 +154,6 @@ export class TillBillNameDialog extends LitElement {
     );
   }
 
-  #cancel(): void {
-    if (!this.isConnected || !this.active) return;
-    if (this.#leave) {
-      void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("cancel");
-      return;
-    }
-    this.#reportClose();
-  }
-
   #closed(event: Event): void {
     event.stopPropagation();
     if (event.target !== event.currentTarget || !this.isConnected || !this.active) return;
@@ -165,44 +170,52 @@ export class TillBillNameDialog extends LitElement {
   override render() {
     const error = this.#fieldError();
     const saveAction = saveActionState(this.#scope);
+    const title = t("table.bill_name_title").replace("{bill}", () => this.bill);
     return html`<wt-dialog
       ${trackDialog()}
+      full-screen
+      .panelInset=${this.panelInset}
       .open=${this.active}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
-      .heading=${t("table.bill_name_title").replace("{bill}", () => this.bill)}
+      .ariaLabel=${title}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      <div class="fields">
-        <wt-input
-          name="billName"
-          autocomplete="off"
-          .maxlength=${PARTY_NAME_MAX}
-          .label=${t("table.name_label")}
-          .value=${live(this.value)}
-          .error=${error}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onInput(event)}
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-name-save]"))}
-        ></wt-input>
-        <wt-form-actions .error=${error === "" ? "" : t("form.fix_fields")}>
-          <wt-button
-            slot="cancel"
-            data-name-cancel
-            variant="secondary"
-            @click=${() => this.#cancel()}
-          >
-            ${t("action.cancel")}
-          </wt-button>
-          <wt-button
-            data-name-save
-            variant=${saveAction.variant}
-            ?disabled=${saveAction.unchanged || (this.attempted && this.#tooLong())}
-            @click=${() => void this.#save()}
-          >
-            ${t("table.name_save")}
-          </wt-button>
-        </wt-form-actions>
-      </div>
+      <wt-full-screen-panel .bodyLabel=${title}>
+        <wt-top-bar
+          wrap-heading
+          slot="header"
+          .heading=${t("table.action_name_bill")}
+          .subtitle=${this.bill}
+          .backLabel=${t("action.back")}
+          @wt-back=${() => void this.renderRoot.querySelector("wt-dialog")!.requestClose("navigation")}
+        ></wt-top-bar>
+        <div class="fields">
+          <wt-input
+            name="billName"
+            autocomplete="off"
+            .maxlength=${PARTY_NAME_MAX}
+            .label=${t("table.name_label")}
+            .value=${live(this.value)}
+            .error=${error}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onInput(event)}
+            @keydown=${(event: KeyboardEvent) =>
+              submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-name-save]"))}
+          ></wt-input>
+        </div>
+        <div slot="footer">
+          ${formMessage(error === "" ? "" : t("form.fix_fields"))}
+          <wt-foot-button-bar>
+            <wt-button
+              data-name-save
+              variant=${saveAction.variant}
+              ?disabled=${saveAction.unchanged || (this.attempted && this.#tooLong())}
+              @click=${() => void this.#save()}
+            >
+              ${t("table.name_save")}
+            </wt-button>
+          </wt-foot-button-bar>
+        </div>
+      </wt-full-screen-panel>
     </wt-dialog>`;
   }
 }

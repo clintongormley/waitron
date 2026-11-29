@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { baseStyles } from "../base-styles.js";
 import { uniqueId } from "../interactive.js";
 import { modalClosed, modalOpened, openSurfaces } from "../modal-layer.js";
@@ -355,6 +356,8 @@ export class WtDialog extends LitElement {
   @property({ attribute: "aria-label" }) override ariaLabel: string | null = null;
 
   @property({ type: Boolean, reflect: true, attribute: "full-screen" }) fullScreen = false;
+
+  @property({ attribute: false }) panelInset?: number;
 
   private readonly headingId = uniqueId("wt-dialog-heading");
   private readonly descriptionId = uniqueId("wt-dialog-description");
@@ -740,6 +743,10 @@ export class WtDialog extends LitElement {
   override render() {
     return html`
       <dialog
+        style=${styleMap({
+          "--wt-dialog-inset-inline-start":
+            this.panelInset === undefined ? undefined : `${this.panelInset}px`,
+        })}
         @close=${this.onClose}
         @cancel=${this.onCancel}
         @keydown=${this.onKeydown}

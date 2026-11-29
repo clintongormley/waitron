@@ -730,7 +730,7 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   [Detail](till.md#a1333-a-table-with-no-dishes-left-can-still-show-another-order-left-open-by-a803-slice-4b)
 - **A470. Check screen-reader activation on the floor.**
   [Detail](till.md#a470--the-tills-floor-map-follow-ups)
-- **A1290. Bill actions that open low.** Name, unpaid departure, Full invoice and whole-bill Comp still need the panel layout.
+- **A1290. Bill actions that open low.** Full invoice still needs its entry in the bill menu, and whole-bill Comp needs the panel layout.
   [Detail](#a1290-the-table-screens-action-panel-can-put-back-and-its-action-half-below-the-window-and--new-bill-touches-back).
 
 ## Bundle: Table screen panels that do not fit
@@ -2156,7 +2156,7 @@ quiet and explain on tap", that needs a new sentence in English and Spanish firs
 
 ## A1290. The table screen's action panel can put Back and its action half below the window, and "+ New bill" touches Back
 
-The 14c Move dishes panel resolves the observations below. Name, unpaid departure, Full invoice and whole-bill Comp remain open.
+The 14c Move dishes panel resolves the observations below. Full invoice from the bill menu and the whole-bill Comp panel remain open.
 
 **A1290. The table screen's action panel can put Back and its action half below the window, and
 "+ New bill" touches Back (seen in A803 slice 4a's LOOK).** At 1280×900 Move dishes… opens at the

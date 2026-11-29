@@ -951,8 +951,9 @@ becomes a keyboard tab stop. For a modal, put the panel inside `wt-dialog full-s
 dialog's outer body clips its content, so the panel supplies the scrolling. Set the dialog's
 `aria-label` and put any heading or description in the panel itself. Send Back through
 `requestClose` to keep the dialog's leave check. Keep validation messages and recovery links
-immediately above your foot actions. In a wide till order, set `--wt-dialog-inset-inline-start`
-on the full-screen dialog to the measured edge of the order column. The dialog covers the order
+immediately above your foot actions. In a wide till order, set `panelInset` on the full-screen dialog to the measured edge of the
+order column, in pixels. When `panelInset` is unset, the dialog uses
+`--wt-dialog-inset-inline-start`. The dialog covers the order
 and its backdrop dims the display. Leave the inset at zero on a narrow screen.
 
 The till's full invoice is such a panel (`till-invoice-details-screen`,

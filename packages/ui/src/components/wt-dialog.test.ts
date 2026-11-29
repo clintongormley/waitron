@@ -113,6 +113,16 @@ test("a full-screen dialog can start at the order edge while the backdrop still 
 
   el.style.setProperty("--wt-dialog-inset-inline-start", "160px");
   expect(dialog.getBoundingClientRect().left).toBe(160);
+
+  el.panelInset = 240;
+  await el.updateComplete;
+  expect(dialog.getBoundingClientRect().left).toBe(240);
+  el.panelInset = 0;
+  await el.updateComplete;
+  expect(dialog.getBoundingClientRect().left).toBe(0);
+  el.panelInset = undefined;
+  await el.updateComplete;
+  expect(dialog.getBoundingClientRect().left).toBe(160);
   expect(dialog.getBoundingClientRect().right).toBe(innerWidth);
   const scrim = getComputedStyle(dialog, "::backdrop");
   expect(scrim.position).toBe("fixed");

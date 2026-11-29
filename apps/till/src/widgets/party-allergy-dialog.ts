@@ -1,7 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { styleMap } from "lit/directives/style-map.js";
 import {
   baseStyles,
   draftScopeFor,
@@ -847,7 +846,7 @@ export class TillPartyAllergyDialog extends LitElement {
         ${trackDialog()}
         .open=${this.active}
         ?full-screen=${editing}
-        style=${styleMap({ "--wt-dialog-inset-inline-start": `${this.panelInset}px` })}
+        .panelInset=${this.panelInset}
         .ariaLabel=${editing ? title : null}
         .heading=${editing ? "" : title}
         .beforeClose=${this.#beforeClose}

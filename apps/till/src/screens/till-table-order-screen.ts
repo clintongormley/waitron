@@ -80,6 +80,7 @@ import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { tableActionPanel, tableActionPanelStyles, tableActionStep } from "./table-action-panel.js";
+import { placeOrderPanels } from "./table-action-panel-placement.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -6123,7 +6124,8 @@ export class TillTableOrderScreen extends LitElement {
         : this.#shownBills().find((each) => each.workingOrderId === naming.billId);
     if (naming === null || bill === undefined) return nothing;
     return html`<till-bill-name-dialog
-      .bill=${this.#billName(bill)}
+      data-order-panel
+      .bill=${billName(this.billPanelPartyName, bill)}
       .value=${naming.value}
       .savedValue=${bill.billName ?? ""}
       .refusal=${naming.refusal}
@@ -6981,19 +6983,11 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #placeOrderPanels(): void {
-    const sheet = this.renderRoot.querySelector<HTMLElement>(".table-action-sheet[data-open]");
-    const panels = this.renderRoot.querySelectorAll<HTMLElement & { panelInset: number }>(
-      "[data-order-panel]",
-    );
-    const actions = this.renderRoot.querySelectorAll<WtDialog>(
-      "[data-table-action-dialog], [data-bill-print-panel]",
-    );
-    if (sheet === null && panels.length === 0 && actions.length === 0) return;
-    const inset = this.orderPaneInset;
-    for (const action of actions)
-      action.style.setProperty("--wt-dialog-inset-inline-start", `${inset}px`);
-    sheet?.style.setProperty("--wt-table-action-sheet-left", `${inset}px`);
-    for (const panel of panels) panel.panelInset = inset;
+    placeOrderPanels(this.renderRoot, () => this.orderPaneInset);
+  }
+
+  get billPanelPartyName(): string {
+    return this.party?.name ?? this.tableHeading;
   }
 
   get tableHeading(): string {

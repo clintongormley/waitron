@@ -801,8 +801,9 @@ suma también impide **Cerrar mesa**: la caja indica qué cuenta es y cuánto so
 cuenta la pone en pantalla para devolver lo que sobra o dejarlo de propina.
 
 Si un cliente se va sin pagar, selecciona su cuenta, abre **⋮** y elige **Registrar salida sin
-pagar** bajo esa cuenta. Comprueba el importe e indica el motivo. Si hace falta autorización,
-elige un responsable o encargado y pídele que introduzca su PIN.
+pagar** bajo esa cuenta. Comprueba el importe e indica el motivo. Toca **Atrás** para volver a la
+cuenta antes de registrar la salida. Si hace falta autorización, elige un responsable o encargado
+y pídele que introduzca su PIN.
 
 Solo se detiene la comida pendiente de servir de esa cuenta, con tickets de cancelación para la
 estación. Las demás cuentas conservan su comida, así que puedes servir el postre de quien ya ha
@@ -975,7 +976,8 @@ Las cuentas de unos clientes van numeradas, y la caja muestra cada una con su n�
 le pongas, como **Cuenta 2 · Clint**, y en algunos sitios con el nombre de los clientes delante,
 como **4 · Cuenta 2 · Clint**. Para poner nombre a la cuenta en pantalla, por ejemplo el del cliente
 que la paga, abre el menú **⋮**, elige **Poner nombre a esta cuenta**, escribe hasta 40 caracteres y
-elige **Guardar**. Vacía el campo para quitar el nombre. Para poner nombre a todo el grupo, toca
+elige **Guardar**. Vacía el campo para quitar el nombre. Toca **Atrás** para volver a la cuenta.
+Para poner nombre a todo el grupo, toca
 el nombre de la mesa y elige **Poner nombre a los clientes**. Si otra persona tiene platos sin enviar en
 esa cuenta, elige **Tomar el pedido** antes de ponerle nombre.
 

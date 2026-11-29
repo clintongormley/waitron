@@ -756,8 +756,9 @@ screen and prints it, or lists dishes not yet served. A bill paid more than it c
 it on screen to refund the extra or keep it as a tip.
 
 If a guest leaves without paying, select their bill, open **⋮**, then choose **Record unpaid
-departure** under that bill. Check its amount and give a reason. If approval is needed, choose a
-supervisor or manager and ask them to enter their PIN.
+departure** under that bill. Check its amount and give a reason. Tap **Back** to return to the bill
+before recording it. If approval is needed, choose a supervisor or manager and ask them to enter
+their PIN.
 
 Only that bill’s unserved food is stopped, with cancellation slips for the station. The other bills
 keep their food, so you can still serve a paid guest’s dessert. What is still owed on the bill is
@@ -919,7 +920,7 @@ A party's bills are numbered, and the till shows each one with its number and an
 such as **Bill 2 · Clint**, in some places with the party's name in front, such as **4 · Bill 2 ·
 Clint**. To name the bill on screen, for example after the guest paying it, open the **⋮** menu,
 choose **Name this bill**, type up to 40 characters and choose **Save**. Empty the field to remove
-the name. To name everyone at the table, tap the table name and choose **Name the party**.
+the name. Tap **Back** to return to the bill. To name everyone at the table, tap the table name and choose **Name the party**.
 If someone else has unsent dishes on that bill, choose **Take over draft** before you name it.
 
 To change the name the station sees, use **Name the party**. If station work is still outstanding,

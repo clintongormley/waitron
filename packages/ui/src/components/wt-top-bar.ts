@@ -69,6 +69,22 @@ export class WtTopBar extends LitElement {
         display: block;
       }
 
+      :host([wrap-heading]) header {
+        grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr);
+        column-gap: var(--wt-space-3);
+      }
+
+      :host([wrap-heading]) h2 {
+        max-inline-size: calc(
+          100cqi - 2 * (var(--wt-tap-min) + var(--wt-space-6) + var(--wt-space-3))
+        );
+      }
+
+      :host([wrap-heading]) :is(.title, .subtitle) {
+        overflow-wrap: anywhere;
+        text-wrap: wrap;
+      }
+
       wt-icon {
         color: var(--wt-color-primary-text);
         inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
@@ -94,6 +110,7 @@ export class WtTopBar extends LitElement {
   /** Draws an icon-only close in place of Back, named by this label; it sends the same `wt-back`. */
   @property({ attribute: "close-label" }) closeLabel: string | null = "";
   @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
+  @property({ type: Boolean, attribute: "wrap-heading", reflect: true }) wrapHeading = false;
 
   private back(event: Event): void {
     event.stopPropagation();
@@ -126,7 +143,7 @@ export class WtTopBar extends LitElement {
       </div>
       <h2>
         <span class="title"><slot name="title">${this.heading}</slot></span>
-        ${subtitle === "" ? nothing : html`<span class="subtitle">${subtitle}</span>`}
+        ${subtitle === "" ? nothing : html`<span class="subtitle" part="subtitle">${subtitle}</span>`}
       </h2>
       <div class="action"><slot name="action"></slot></div>
     </header>`;

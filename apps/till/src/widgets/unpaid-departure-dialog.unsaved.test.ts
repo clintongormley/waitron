@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./unpaid-departure-dialog.js";
 import type { TillUnpaidDepartureDialog } from "./unpaid-departure-dialog.js";
@@ -40,7 +40,7 @@ async function fill(form: TillUnpaidDepartureDialog, value: string) {
   return input;
 }
 function cancel(form: TillUnpaidDepartureDialog) {
-  form.shadowRoot!.querySelector<HTMLElement>("[data-departure-close]")!.click();
+  panelBackButton(form.shadowRoot!.querySelector("wt-top-bar")!).click();
 }
 function submit(form: TillUnpaidDepartureDialog) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-departure-confirm]")!.click();

@@ -19819,7 +19819,11 @@ export class TillApp extends LitElement {
       composition,
       bill: {
         workingOrderId,
-        name: billName(party.displayName, bill),
+        name: billName(
+          this.renderRoot.querySelector("till-table-order-screen")?.billPanelPartyName ??
+            party.displayName,
+          bill,
+        ),
         outstanding: stillOwed(bill),
       },
       id: ++this.#departings,
@@ -20646,6 +20650,7 @@ export class TillApp extends LitElement {
     const open = this.departing;
     if (open === null) return nothing;
     return html`<till-unpaid-departure-dialog
+        .panelInset=${this.renderRoot.querySelector("till-table-order-screen")?.orderPaneInset ?? 0}
         .bill=${open.bill}
         .refusal=${open.refusal}
         .busy=${open.busy}
@@ -24440,7 +24445,8 @@ export class TillApp extends LitElement {
         @open-table=${(event: Event) => void this.#onOpenTable(event)}
         @submit-draft=${(event: Event) => void this.#onSubmitDraft(event)}
         @order-pane-resized=${() => {
-          if (this.finishingTable || this.allergyDialog?.mode === "edit") this.requestUpdate();
+          if (this.finishingTable || this.departing || this.allergyDialog?.mode === "edit")
+            this.requestUpdate();
         }}
         @edit-party-allergy=${(event: Event) => {
           event.stopPropagation();

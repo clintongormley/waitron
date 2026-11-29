@@ -23,6 +23,7 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
+  panelBackButton,
   type DraftServer,
 } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
@@ -2478,14 +2479,14 @@ describe("A803 name bill", () => {
     screen.querySelector<HTMLElement>('[data-action="name-bill"]')!.click();
     await flush(el);
     const opened = billWindow(el)!;
-    expect(opened.bill).toBe("4 · Bill 2");
+    expect(opened.bill).toBe("Table 4 · Bill 2");
 
     refuse({ code: "management.request_invalid", field: "name" });
     await flush(el);
 
     expect(billWindow(el)).toBe(opened);
     expect(opened.value).toBe("");
-    expect(opened.bill).toBe("4 · Bill 2");
+    expect(opened.bill).toBe("Table 4 · Bill 2");
   });
 
   it.each([
@@ -10519,11 +10520,8 @@ describe("till-app: recording an unpaid departure", () => {
       "till-supervisor-override-dialog[data-departure-approval]",
     );
 
-  async function openDeparture(
-    overrides: Record<string, unknown> = {},
-    props: Partial<TillApp> = {},
-  ) {
-    const mounted = await mountApp(
+  function mountDeparture(overrides: Record<string, unknown> = {}, props: Partial<TillApp> = {}) {
+    return mountApp(
       {
         finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
         recordUnpaidDeparture: vi.fn().mockResolvedValue(recorded),
@@ -10534,6 +10532,13 @@ describe("till-app: recording an unpaid departure", () => {
       },
       props,
     );
+  }
+
+  async function openDeparture(
+    overrides: Record<string, unknown> = {},
+    props: Partial<TillApp> = {},
+  ) {
+    const mounted = await mountDeparture(overrides, props);
     const order = await openPartyTable(mounted.el);
     emit(order, "finish-table", {});
     await flush(mounted.el);
@@ -10594,12 +10599,59 @@ describe("till-app: recording an unpaid departure", () => {
     expect(tableOrder(el)).not.toBeNull();
   });
 
+  it("keeps unpaid departure in the order column with Back and fills a phone after resizing", async () => {
+    const oldWidth = innerWidth;
+    const oldHeight = innerHeight;
+    await page.viewport(1180, 820);
+    try {
+      const { el } = await mountDeparture();
+      const order = await openPartyTable(el);
+      const menu = order.shadowRoot!.querySelector("[data-table-menu]")!;
+      const opener = menu.shadowRoot!.querySelector("button")!;
+      await userEvent.click(opener);
+      await userEvent.click(menu.querySelector('[data-action="left-unpaid"]')!);
+      await flush(el);
+      const editor = dialog(el)!;
+      const panel = editor.shadowRoot!.querySelector("wt-dialog")!;
+      await panel.updateComplete;
+      const native = panel.shadowRoot!.querySelector("dialog")!;
+      const bounds = () => {
+        const { left, top, right, bottom } = native.getBoundingClientRect();
+        return [left, top, right, bottom].map(Math.round);
+      };
+      const orderLeft = Math.round(
+        order.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left,
+      );
+      expect(orderLeft).toBeGreaterThan(0);
+      await expect.poll(bounds).toEqual([orderLeft, 0, 1180, 820]);
+
+      await page.viewport(390, 844);
+      await expect.poll(bounds).toEqual([0, 0, 390, 844]);
+      const amounts = editor.shadowRoot!.querySelector("[data-departure-bill]")!.closest("dl")!;
+      const { left, right } = amounts.getBoundingClientRect();
+      expect([left, right].map(Math.round)).toEqual([0, 390]);
+      const back = panelBackButton(editor.shadowRoot!.querySelector("wt-top-bar")!);
+      await expect.element(back).toHaveAccessibleName("Back");
+      const closed = new Promise<void>((resolve) =>
+        editor.addEventListener("unpaid-departure-close", () => resolve(), { once: true }),
+      );
+      await userEvent.click(back);
+      await closed;
+      await el.updateComplete;
+      expect(dialog(el)).toBeNull();
+      expect(menu.shadowRoot!.activeElement).toBe(opener);
+      expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
+    } finally {
+      await page.viewport(oldWidth, oldHeight);
+    }
+  });
+
   it("opens over the table and shows each bill left unpaid, named as the table screen names it", async () => {
     const { el } = await openDeparture();
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "14.00",
     });
     expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
@@ -10644,7 +10696,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "14.00",
     });
     expect(confirmText(el)).toBe(
@@ -10662,7 +10714,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "15.58",
     });
     expect(confirmText(el)).toBe(
@@ -10686,7 +10738,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "13.00",
     });
     expect(confirmText(el)).toBe(
@@ -10783,10 +10835,8 @@ describe("till-app: recording an unpaid departure", () => {
       await confirmDeparture(el);
 
       expect(dialog(el)!.refusal).toEqual({ code });
-      const bottom = dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-        "wt-form-actions",
-      )!;
-      expect(bottom.error).toBe(codeMessage(code));
+      const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
+      expect(bottom?.textContent).toBe(codeMessage(code));
       expect(api.getPartyBills).toHaveBeenCalledTimes(billReads + 1);
       expect(tableOrder(el)).not.toBeNull();
     },
@@ -10803,11 +10853,9 @@ describe("till-app: recording an unpaid departure", () => {
     await typeReason(el, "Ran off");
     await confirmDeparture(el);
 
-    const bottom = dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-      "wt-form-actions",
-    )!;
-    expect(bottom.error).toBe(t("table.finish_bill_holds_money"));
-    expect(bottom.error).not.toContain("merged");
+    const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
+    expect(bottom?.textContent).toBe(t("table.finish_bill_holds_money"));
+    expect(bottom?.textContent).not.toContain("merged");
     expect(tableOrder(el)).not.toBeNull();
   });
 
@@ -10822,11 +10870,9 @@ describe("till-app: recording an unpaid departure", () => {
     await typeReason(el, "Ran off");
     await confirmDeparture(el);
 
-    const bottom = dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-      "wt-form-actions",
-    )!;
-    expect(bottom.error).toBe(t("sale.payment_in_flight"));
-    expect(bottom.error).not.toBe(codeMessage("order.payment_in_flight"));
+    const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
+    expect(bottom?.textContent).toBe(t("sale.payment_in_flight"));
+    expect(bottom?.textContent).not.toBe(codeMessage("order.payment_in_flight"));
     expect(tableOrder(el)).not.toBeNull();
   });
 
@@ -10840,10 +10886,8 @@ describe("till-app: recording an unpaid departure", () => {
     await typeReason(el, "Ran off");
     await confirmDeparture(el);
 
-    const bottom = dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-      "wt-form-actions",
-    )!;
-    expect(bottom.error).toBe(codeMessage("storage.disk_full"));
+    const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
+    expect(bottom?.textContent).toBe(codeMessage("storage.disk_full"));
     expect(tableOrder(el)).not.toBeNull();
   });
 
@@ -10860,11 +10904,9 @@ describe("till-app: recording an unpaid departure", () => {
       await typeReason(el, "Ran off");
       await confirmDeparture(el);
 
-      const bottom = dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-        "wt-form-actions",
-      )!;
-      expect(bottom.error).toBe(codeMessage(code, locale));
-      expect(bottom.error).not.toBe(codeMessage("server.internal", locale));
+      const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
+      expect(bottom?.textContent).toBe(codeMessage(code, locale));
+      expect(bottom?.textContent).not.toBe(codeMessage("server.internal", locale));
       expect(tableOrder(el)).not.toBeNull();
     },
   );
@@ -11023,10 +11065,8 @@ describe("till-app: recording an unpaid departure", () => {
     await confirmDeparture(el);
 
     expect(approval(el)).toBeNull();
-    const bottom = dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-      "wt-form-actions",
-    )!;
-    expect(bottom.error).toBe(t("departure.approvers_failed"));
+    const bottom = dialog(el)!.shadowRoot!.querySelector("[data-error]");
+    expect(bottom?.textContent).toBe(t("departure.approvers_failed"));
   });
 
   it("gives up reading who can approve it at the time limit, and says it could not be read", async () => {
@@ -11056,10 +11096,9 @@ describe("till-app: recording an unpaid departure", () => {
 
       expect(dialog(el)!.busy).toBe(false);
       expect(approval(el)).toBeNull();
-      expect(
-        dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
-          .error,
-      ).toBe(t("departure.approvers_failed"));
+      expect(dialog(el)!.shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
+        t("departure.approvers_failed"),
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -11071,9 +11110,7 @@ describe("till-app: recording an unpaid departure", () => {
     await typeReason(el, "Ran off");
 
     await confirmDeparture(el);
-    const bottom = () =>
-      dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
-        .error;
+    const bottom = () => dialog(el)!.shadowRoot!.querySelector("[data-error]")?.textContent;
     await expect.poll(bottom, { timeout: GIVE_UP_MS }).toBe(t("departure.unconfirmed"));
 
     expect(recordUnpaidDeparture).toHaveBeenCalledTimes(3);
@@ -11087,7 +11124,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1 · Clint",
+      name: "Table 4 · Bill 1 · Clint",
       outstanding: "14.00",
     });
   });
@@ -11117,7 +11154,7 @@ describe("till-app: recording an unpaid departure", () => {
 
     expect(dialog(el)!.bill).toEqual({
       workingOrderId: "wo-4",
-      name: "4 · Bill 1",
+      name: "Table 4 · Bill 1",
       outstanding: "14.00",
     });
   });
@@ -11193,7 +11230,7 @@ describe("till-app: recording an unpaid departure", () => {
   it("Cancel closes the dialog and sends nothing", async () => {
     const { el } = await openDeparture();
 
-    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-departure-close]")!.click();
+    await userEvent.click(panelBackButton(dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!));
     await expect.poll(() => dialog(el)).toBeNull();
     expect(api.recordUnpaidDeparture).not.toHaveBeenCalled();
     expect(tableOrder(el)!.finishRefused).toBe(true);
@@ -12426,10 +12463,9 @@ describe("till-app: closing editing observations", () => {
             "till-unpaid-departure-dialog",
           )!;
           expect(dialog.refusal?.code).toBe(code);
-          expect(
-            dialog.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
-              .error,
-          ).toBe(codeMessage(code));
+          expect(dialog.shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
+            codeMessage(code),
+          );
         }
         expect(drafts.saveDraft).not.toHaveBeenCalled();
         expect(drafts.takeOverDraft).not.toHaveBeenCalled();

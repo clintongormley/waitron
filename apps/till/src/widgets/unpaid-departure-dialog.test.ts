@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./unpaid-departure-dialog.js";
@@ -30,8 +30,9 @@ const reason = (el: TillUnpaidDepartureDialog) =>
   root(el).querySelector<HTMLElement & { error: string; required: boolean }>(
     'wt-input[name="reason"]',
   )!;
-const actions = (el: TillUnpaidDepartureDialog) =>
-  root(el).querySelector<HTMLElement & { error: string }>("wt-form-actions")!;
+const message = (el: TillUnpaidDepartureDialog) => text(root(el).querySelector("[data-error]"));
+const back = (el: TillUnpaidDepartureDialog) =>
+  panelBackButton(root(el).querySelector("wt-top-bar")!) as HTMLButtonElement;
 const confirm = (el: TillUnpaidDepartureDialog) =>
   root(el).querySelector<HTMLElement & { disabled: boolean; loading: boolean }>(
     "[data-departure-confirm]",
@@ -108,13 +109,13 @@ describe("till-unpaid-departure-dialog: the reason", () => {
 
     expect(asked).toEqual([]);
     expect(reason(el).error).toBe(t("departure.reason_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(message(el)).toBe(t("form.fix_fields"));
     expect(confirm(el).disabled).toBe(true);
     await type(el, "x".repeat(501));
     expect(reason(el).error).toBe(t("departure.reason_long"));
     await type(el, "Ran off");
     expect(reason(el).error).toBe("");
-    expect(actions(el).error).toBe("");
+    expect(message(el)).toBe("");
     expect(confirm(el).disabled).toBe(false);
   });
 
@@ -138,7 +139,7 @@ describe("till-unpaid-departure-dialog: refusals", () => {
     async (code) => {
       const el = await mount({ refusal: { code } });
 
-      expect(actions(el).error).toBe(codeMessage(code));
+      expect(message(el)).toBe(codeMessage(code));
       expect(reason(el).error).toBe("");
     },
   );
@@ -147,29 +148,29 @@ describe("till-unpaid-departure-dialog: refusals", () => {
     const el = await mount({ refusal: { code: "management.request_invalid", field: "reason" } });
 
     expect(reason(el).error).toBe(codeMessage("management.request_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
+    expect(message(el)).toBe(t("form.fix_fields"));
     await type(el, "Ran off");
     expect(reason(el).error).toBe("");
-    expect(actions(el).error).toBe("");
+    expect(message(el)).toBe("");
   });
 
   it("says a card payment is in progress for order.payment_in_flight, beside no field", async () => {
     const el = await mount({ refusal: { code: "order.payment_in_flight" } });
 
-    expect(actions(el).error).toBe(t("sale.payment_in_flight"));
+    expect(message(el)).toBe(t("sale.payment_in_flight"));
     expect(reason(el).error).toBe("");
   });
 
   it("says a departure that got no answer may have been recorded", async () => {
     const el = await mount({ refusal: { code: "network" } });
 
-    expect(actions(el).error).toBe(t("departure.unconfirmed"));
+    expect(message(el)).toBe(t("departure.unconfirmed"));
   });
 
   it("says who can approve it could not be read", async () => {
     const el = await mount({ refusal: { code: "approvers" } });
 
-    expect(actions(el).error).toBe(t("departure.approvers_failed"));
+    expect(message(el)).toBe(t("departure.approvers_failed"));
   });
 
   it("while a request is out, holds the action and cannot be dismissed", async () => {
@@ -180,17 +181,18 @@ describe("till-unpaid-departure-dialog: refusals", () => {
     expect(
       root(el).querySelector<HTMLElement & { dismissible: boolean }>("wt-dialog")!.dismissible,
     ).toBe(false);
-    expect(
-      root(el).querySelector<HTMLElement & { disabled: boolean }>("[data-departure-close]")!
-        .disabled,
-    ).toBe(true);
+    expect(back(el).disabled).toBe(true);
   });
 
-  it("Cancel asks to close", async () => {
+  it("Back asks to close", async () => {
     const el = await mount();
     const closed = capture(el, "unpaid-departure-close");
 
-    root(el).querySelector<HTMLElement>("[data-departure-close]")!.click();
+    const didClose = new Promise<void>((resolve) =>
+      el.addEventListener("unpaid-departure-close", () => resolve(), { once: true }),
+    );
+    back(el).click();
+    await didClose;
 
     expect(closed).toHaveLength(1);
   });
