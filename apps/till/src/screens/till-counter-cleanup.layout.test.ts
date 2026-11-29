@@ -50,7 +50,25 @@ it("A738 Counter last-added opens the same line without changing its quantity", 
   expect(store.lines[0]!.quantity).toBe("2");
 });
 
-it.each([390, 1280])(
+it("A738 table has no last-added beside the menu at 1280", async () => {
+  await page.viewport(1280, 800);
+  const {
+    mount,
+    resized,
+    store: draftOf,
+    beer,
+  } = await import("./till-table-order-screen.test-helpers.js");
+  const { el, host } = await mount();
+  host.style.width = "100%";
+  await resized(el);
+  draftOf(el).addProduct(beer, "2");
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-draft-pane]")?.checkVisibility()).toBe(true);
+  expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
+});
+
+it.each([390])(
   "A738 table last-added opens its matching line from browsing at %s",
   async (width) => {
     await page.viewport(width, 844);
@@ -218,7 +236,7 @@ for (const kind of ["counter", "table"] as const) {
   });
 }
 
-it.each([390, 1280])(
+it.each([390])(
   "A738 table last-added occupies flow space after the final product row at %s",
   async (width) => {
     await page.viewport(width, width === 390 ? 844 : 800);

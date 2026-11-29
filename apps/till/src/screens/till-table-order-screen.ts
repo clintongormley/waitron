@@ -845,21 +845,26 @@ export class TillTableOrderScreen extends LitElement {
         margin: 0;
         padding: var(--wt-space-2) var(--wt-space-3);
       }
+      /* One row, Reprint at its end: the words wrap within their own column. */
       .print-problem {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-3);
+        gap: var(--wt-space-3);
         padding: var(--wt-space-2) var(--wt-space-3);
         border-radius: var(--wt-radius-md);
-        background: var(--wt-color-warning);
-        color: var(--wt-color-on-warning);
+        background: var(--wt-color-tab-warning-tint);
+        color: var(--wt-color-text);
       }
 
       .print-problem-text {
-        flex: 1 1 auto;
+        flex: 1 1 0;
+        min-inline-size: 0;
         margin: 0;
         overflow-wrap: anywhere;
+      }
+
+      .print-problem wt-button {
+        flex: none;
       }
 
       .print-problem-title,
@@ -1191,14 +1196,6 @@ export class TillTableOrderScreen extends LitElement {
         margin: 0;
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
-      }
-
-      .bottom-bar {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-        padding-block: var(--wt-space-2);
-        background: var(--wt-color-bg);
       }
 
       .other-draft {
@@ -3199,7 +3196,6 @@ export class TillTableOrderScreen extends LitElement {
   #ordering(draft: WorkingOrderStore): TemplateResult {
     const separate = !this.wide;
     const onOrder = separate && this.view === "order";
-    const lastAdded = this.#lastAdded(draft);
     return html`<div class=${separate ? "ordering" : "ordering side-by-side"}>
       ${
         onOrder
@@ -3222,8 +3218,8 @@ export class TillTableOrderScreen extends LitElement {
               </div>`
           : this.#servicePeriod(),
         body: this.#gridBody(draft),
-        footer: html`${lastAdded} ${separate ? this.#menuFoot(draft) : nothing}`,
-        footerHidden: separate ? this.sheetWeighing : lastAdded === nothing,
+        footer: separate ? html`${this.#lastAdded(draft)} ${this.#menuFoot(draft)}` : nothing,
+        footerHidden: separate ? this.sheetWeighing : true,
       })}
       <section
         class="draft-pane"

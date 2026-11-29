@@ -59,7 +59,9 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
         const original = draft.lines[0]!;
         original.draftLineId = "weighed-line";
         original.product = { ...original.product, name: "Jamón 1.5, 2 small" };
-        expect(bar(el)?.checkVisibility()).toBe(true);
+        // Side by side the table draws no Last added; the store still follows the saved line.
+        const drawn = width < 720;
+        expect(bar(el)?.checkVisibility() ?? false).toBe(drawn);
         const replacement = structuredClone(original);
 
         draft.loadFrom(draft.id, [replacement], undefined, 2);
@@ -67,10 +69,12 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
 
         expect(draft.lines[0]).not.toBe(original);
         expect(draft.lastAdded).toBe(replacement);
-        expect(bar(el)?.checkVisibility()).toBe(true);
-        expect(bar(el)?.textContent).toContain(locale === "es" ? "0,375 kg" : "0.375 kg");
-        expect(bar(el)?.textContent).toContain("Jamón 1.5, 2 small");
-        expect(lastAddedStepper(bar(el)!)).toBeNull();
+        expect(bar(el)?.checkVisibility() ?? false).toBe(drawn);
+        if (drawn) {
+          expect(bar(el)?.textContent).toContain(locale === "es" ? "0,375 kg" : "0.375 kg");
+          expect(bar(el)?.textContent).toContain("Jamón 1.5, 2 small");
+          expect(lastAddedStepper(bar(el)!)).toBeNull();
+        } else expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
         expect(draft.lines[0]!.quantity).toBe("0.375");
         expect(draft.lines).toEqual([replacement]);
         expect(draft.dirty).toBe(false);
@@ -159,17 +163,20 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
 });
 
 describe("till-table-order-screen: the bottom bar's width", () => {
-  for (const width of [390, 1280])
-    it(`the last-added line reaches the bottom bar's end at ${width}px`, async () => {
-      const { el } = await mounted(width);
-      await tap(el, beer.name);
-      // Below 720 px Last added sits in the menu sheet's footer; side by side, in the bottom bar.
-      const strip = el.shadowRoot!.querySelector<HTMLElement>(
-        width < 720 ? ".menu-sheet-footer" : ".bottom-bar",
-      )!;
-      const line = strip.querySelector<HTMLElement>("till-last-added")!;
-      expect(bar(el)?.checkVisibility()).toBe(true);
-      expect(line.getBoundingClientRect().right).toBe(strip.getBoundingClientRect().right);
-      expect(getComputedStyle(strip).paddingInlineEnd).toBe("0px");
-    });
+  it("the last-added line reaches the menu sheet footer's end at 390px", async () => {
+    const { el } = await mounted(390);
+    await tap(el, beer.name);
+    const strip = el.shadowRoot!.querySelector<HTMLElement>(".menu-sheet-footer")!;
+    const line = strip.querySelector<HTMLElement>("till-last-added")!;
+    expect(bar(el)?.checkVisibility()).toBe(true);
+    expect(line.getBoundingClientRect().right).toBe(strip.getBoundingClientRect().right);
+    expect(getComputedStyle(strip).paddingInlineEnd).toBe("0px");
+  });
+
+  it("side by side at 1280px there is no last-added line and no bottom bar", async () => {
+    const { el } = await mounted(1280);
+    await tap(el, beer.name);
+    expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
+    expect(el.shadowRoot!.querySelector<HTMLElement>(".bottom-bar")!.checkVisibility()).toBe(false);
+  });
 });

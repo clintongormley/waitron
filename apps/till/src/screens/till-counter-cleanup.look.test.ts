@@ -236,27 +236,31 @@ for (const kind of ["counter", "table"] as const)
               ],
             });
           await screen.updateComplete;
-          const strip = screen.shadowRoot!.querySelector<LitElement>("till-last-added")!;
-          await strip.updateComplete;
-          const bounds = strip.getBoundingClientRect();
-          expect(bounds.width).toBeGreaterThan(0);
-          expect(bounds.left).toBeGreaterThanOrEqual(0);
-          expect(bounds.right).toBeLessThanOrEqual(width);
-          for (const button of strip.shadowRoot!.querySelectorAll<HTMLElement>(
-            "button, wt-button",
-          )) {
-            if (button.tagName === "WT-BUTTON") await (button as LitElement).updateComplete;
-            const rect = button.getBoundingClientRect();
-            expect(rect.width).toBeGreaterThanOrEqual(44);
-            expect(rect.height).toBeGreaterThanOrEqual(44);
+          const strip = screen.shadowRoot!.querySelector<LitElement>("till-last-added");
+          // A table side by side has no Last added: the order beside the menu shows the new line.
+          if (kind === "table" && width === 1280) expect(strip).toBeNull();
+          else {
+            await strip!.updateComplete;
+            const bounds = strip!.getBoundingClientRect();
+            expect(bounds.width).toBeGreaterThan(0);
+            expect(bounds.left).toBeGreaterThanOrEqual(0);
+            expect(bounds.right).toBeLessThanOrEqual(width);
+            for (const button of strip!.shadowRoot!.querySelectorAll<HTMLElement>(
+              "button, wt-button",
+            )) {
+              if (button.tagName === "WT-BUTTON") await (button as LitElement).updateComplete;
+              const rect = button.getBoundingClientRect();
+              expect(rect.width).toBeGreaterThanOrEqual(44);
+              expect(rect.height).toBeGreaterThanOrEqual(44);
+            }
+            const menu = screen.shadowRoot!.querySelector<LitElement>("till-menu-browser")!;
+            await menu.updateComplete;
+            const tile = [...menu.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].at(
+              -1,
+            )!;
+            tile.scrollIntoView({ block: "nearest" });
+            expect(tile.getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.top);
           }
-          const menu = screen.shadowRoot!.querySelector<LitElement>("till-menu-browser")!;
-          await menu.updateComplete;
-          const tile = [...menu.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].at(
-            -1,
-          )!;
-          tile.scrollIntoView({ block: "nearest" });
-          expect(tile.getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.top);
           await expectNoA11yViolations(host);
           for (const basket of screen.shadowRoot!.querySelectorAll<LitElement>("till-basket"))
             await basket.updateComplete;
@@ -338,10 +342,16 @@ for (const kind of ["counter", "table"] as const)
           await userEvent.keyboard("{Escape}");
           await filterClosed;
 
-          await userEvent.click(
-            strip.shadowRoot!.querySelector<HTMLElement>("[data-last-added-detail]")!,
-            { delay: 650 },
-          );
+          // Without Last added, the last-added line opens from its row in the order beside the menu.
+          const lineDetail =
+            strip === null
+              ? [
+                  ...screen
+                    .shadowRoot!.querySelector("till-basket")!
+                    .shadowRoot!.querySelectorAll<HTMLElement>("[data-line-detail]"),
+                ].at(-1)!
+              : strip.shadowRoot!.querySelector<HTMLElement>("[data-last-added-detail]")!;
+          await userEvent.click(lineDetail, { delay: 650 });
           await expect.poll(() => within(screen, "till-modifier-picker")).not.toBeNull();
           const picker = within(
             screen,

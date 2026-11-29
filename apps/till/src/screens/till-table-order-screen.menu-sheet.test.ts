@@ -750,7 +750,7 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     return { el, pad, footer };
   }
 
-  it("side by side draws no bar under the menu until a dish is added", async () => {
+  it("side by side draws no Last added and no bar under the menu, even once a dish is added", async () => {
     const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
     host.style.width = "1280px";
     await resized(el);
@@ -758,8 +758,15 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     expect(shown(bar())).toBe(false);
 
     await tap(el, "Croquettes");
-    expect(shown(bar())).toBe(true);
-    expect(shown(bar()!.querySelector("till-last-added"))).toBe(true);
+    expect(rows(el)).toEqual(["Croquettes ×1"]);
+    expect(shown(bar())).toBe(false);
+    expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
+
+    host.style.width = "390px";
+    await resized(el);
+    await resized(el);
+    await showView(el, "menu", { ifShown: true });
+    expect(shown(sheet(el)!.querySelector("till-last-added"))).toBe(true);
   });
 
   it("keeps the same browser and a weighed dish's entry, which Add then adds", async () => {
@@ -910,6 +917,42 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     expect(sheet(el)!.contains(back[0]!)).toBe(false);
     expect(shown(back[0]!)).toBe(true);
   });
+
+  for (const [locale, stations] of [
+    ["en", "Cocina"],
+    ["es", "Cocina, Barra de bebidas"],
+  ] as const) {
+    it(`a kitchen printing problem is one ${locale} row at 390 px: words, then Reprint at the end`, async () => {
+      setLocale(locale);
+      const { el } = await inShell();
+      el.printProblems = stations.split(", ").map((stationName, index) => ({
+        ...problems[0]!,
+        stationId: `st-${index}`,
+        stationName,
+      }));
+      await el.updateComplete;
+
+      const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-print-problem]")!;
+      const words = notice.querySelector(".print-problem-text")!.getBoundingClientRect();
+      const reprint = notice.querySelector("[data-print-problem-reprint]")!.getBoundingClientRect();
+      const box = notice.getBoundingClientRect();
+      expect(reprint.left).toBeGreaterThanOrEqual(words.right);
+      expect(reprint.top).toBeLessThan(words.bottom);
+      expect(reprint.bottom).toBeGreaterThan(words.top);
+      expect(reprint.right).toBeLessThanOrEqual(box.right);
+      expect(box.right - box.left).toBeLessThanOrEqual(390);
+
+      const look = getComputedStyle(notice);
+      const probe = document.createElement("span");
+      el.shadowRoot!.append(probe);
+      probe.style.color = "var(--wt-color-tab-warning-tint)";
+      const tint = getComputedStyle(probe).color;
+      probe.style.color = "var(--wt-color-text)";
+      const text = getComputedStyle(probe).color;
+      probe.remove();
+      expect([look.backgroundColor, look.color]).toEqual([tint, text]);
+    });
+  }
 
   it("a bill gone notice shows once, in the sheet's header", async () => {
     const { el } = await inShell();

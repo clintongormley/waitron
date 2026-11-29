@@ -651,8 +651,9 @@ to the start of the menu, or a section's name to go back to that section.
 A number on a dish's corner says how many of it are in your **New order** at a table, or in the
 basket at the **Counter**.
 
-**Last added**, at the bottom, shows the dish you added last. For most dishes you can change the
-number there, or remove it; tap its name to change its details.
+**Last added**, at the bottom, shows the dish you added last: at the **Counter**, and at a table
+on a screen narrower than 720 px. For most dishes you can change the number there, or remove it; tap
+its name to change its details. On a wider table screen the order beside the menu shows it instead.
 
 ## Set menus {#set-menus}
 

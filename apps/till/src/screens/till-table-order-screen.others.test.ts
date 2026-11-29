@@ -349,7 +349,7 @@ describe("till-table-order-screen: Take over draft", () => {
   });
 
   it("names the last-added bar's steps for a dish no longer offered", async () => {
-    const { el } = await wide();
+    const { el } = await mount();
     el.draftStore!.addProduct({ ...beer, id: "gone", menuItemId: "offer-gone", name: "" }, "2");
     await el.updateComplete;
 

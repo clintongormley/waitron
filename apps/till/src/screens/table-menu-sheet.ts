@@ -144,8 +144,7 @@ export function tableMenuSheet(parts: {
   header: unknown;
   body: unknown;
   footer: unknown;
-  /** Narrow, the weighing keypad takes the footer's place as an on-screen keyboard would; side by
-   * side, no Last added means no bar. */
+  /** Narrow, the weighing keypad takes the footer's place as an on-screen keyboard would. */
   footerHidden: boolean;
 }): TemplateResult {
   const { wide } = parts;
