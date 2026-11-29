@@ -1918,6 +1918,8 @@ with no new prerequisite for A840/A842/A848. The following records the decisions
 the [current payment-flow plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-10-a739-current-payment-flow.md)
 remains a historical implementation reference.
 
+_2026-11-29: A556 is deleted and Waitron issues no F3; a full invoice for a past receipt is [its plan](../superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md)._
+
 **2026-10-27 approved update (owner, about 02:01/02:05/02:12 CET).**
 Read the [authoritative addendum](../superpowers/specs/2026-10-22-a739-owner-payment-and-receipt-flow.md).
 Plan and build are approved; the driver executes inline after E/A948 #2122 lands, preserving F1

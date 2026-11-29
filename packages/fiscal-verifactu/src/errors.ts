@@ -326,13 +326,6 @@ declare module "@waitron/shared" {
      */
     "fiscal.correction_unsupported": { saleId: string; tipoFactura: string; replaces?: true };
 
-    /**
-     * Thrown by `VerifactuBackend.recordSubstitution` (./backend.ts) when a substituted sale is not
-     * an `F2`: a factura de canje (`F3`) substitutes simplified tickets only. The direct sibling of
-     * `fiscal.correction_unsupported` above. `tipoFactura` is the original's type.
-     */
-    "fiscal.substitution_unsupported": { saleId: string; tipoFactura: string };
-
     /** Invalid identity with a non-ES postal country and neither document field supplied. */
     "fiscal.foreign_recipient_unsupported": { countryCode: string };
 

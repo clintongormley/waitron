@@ -4,13 +4,12 @@ import type { StartClockState } from "./start-clock-check.js";
 import "./errors.js";
 
 /** The route check, so a route refuses before any card reader, refund send or drawer job, and the
- * four writers, so no path through the seat writes a record past it (plan R6). */
+ * three writers, so no path through the seat writes a record past it (plan R6). */
 const GATED = new Set<keyof FiscalBackend>([
   "refuseUntilRecordable",
   "recordSale",
   "recordVoid",
   "recordCorrection",
-  "recordSubstitution",
 ]);
 
 /** Whether the gate holds now: on a box that files records, while the start waits or a clock set
@@ -24,7 +23,7 @@ export function startClockGateHolds(
   return () => filesRecords() && (state.unconfirmed() || setting());
 }
 
-/** The seat, refusing `clock.unconfirmed` from its route check and its four writers while `holds`
+/** The seat, refusing `clock.unconfirmed` from its route check and its three writers while `holds`
  * answers true; every other member is the seat's own. */
 export function gateSeatOnStartClock(backend: FiscalBackend, holds: () => boolean): FiscalBackend {
   return new Proxy(backend, {

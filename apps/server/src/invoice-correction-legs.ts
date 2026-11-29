@@ -27,7 +27,6 @@ export const AS_ADMITTED = { fullInvoice: "as_admitted" } as const;
 
 /** The refusals of a filing that no later attempt on this box can get past. */
 const NEVER_FILEABLE = new Set<ErrorParams["sale.correction_not_admitted"]["reason"]>([
-  "replaced",
   "voided",
   "not_simplified",
 ]);

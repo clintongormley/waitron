@@ -1121,10 +1121,6 @@ const FIGURES_UNCHECKED = {
 
 /** Why `sale.correction_not_admitted` refused, by its `reason`. */
 const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
-  replaced: {
-    en: "This receipt was replaced by a full invoice, so it cannot be corrected.",
-    es: "Este ticket se sustituyó por una factura completa, así que no se puede rectificar.",
-  },
   unsupported: {
     en: "Invoices cannot be corrected at this venue.",
     es: "En este local no se pueden rectificar facturas.",
@@ -1494,10 +1490,6 @@ export function giveBackReasonMessage(
 /** Why Money back under way cannot record the money given back, by the refusal's reason; each lets
  * Finish end it unrecorded. */
 const GIVE_BACK_NEVER_RECORDED: Record<string, { en: string; es: string }> = {
-  replaced: {
-    en: "This receipt was replaced by a full invoice, so the refund cannot be recorded on it.",
-    es: "Este ticket se sustituyó por una factura completa, así que el dinero devuelto no se puede registrar en él.",
-  },
   voided: {
     en: "This receipt was cancelled, so the refund cannot be recorded on it.",
     es: "Este ticket se anuló, así que el dinero devuelto no se puede registrar en él.",

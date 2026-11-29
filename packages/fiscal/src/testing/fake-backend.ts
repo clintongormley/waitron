@@ -24,7 +24,7 @@ export type FakeFiscalRecord = {
   nodeId: string;
   saleId: string;
   sequence: number;
-  kind: "sale" | "void" | "correction" | "substitution";
+  kind: "sale" | "void" | "correction";
   invoiceNumber: number;
   total: string;
   state: string;
@@ -103,20 +103,20 @@ export class FakeFiscalBackend implements FiscalBackend {
         -- Text, because this table stores the decimal STRING the backend interface handed it and
         -- recordsFor hands it back digit for digit. Not a money column: money counts whole cents
         -- at the row, and what arrives here is already a decimal amount (total: Decimal,
-        -- packages/fiscal/src/backend.ts:72), above that boundary rather than under it.
+        -- packages/fiscal/src/backend.ts), above that boundary rather than under it.
         --
         -- numeric(12, 2) is the trap this replaced, and it is a trap because the engine ACCEPTS
         -- the type name: it gives the column numeric affinity, so the stored '12.10' comes back as
         -- the number 12.1 (measured on node:sqlite, Node v26.7.0, against a text column as the
         -- control, which returns '12.10'). Neither type rejects 'abc' (measured 2026-10-02 the
         -- same way: both store the text 'abc'), so recordSale's own DECIMAL_PATTERN is the whole
-        -- check, and recordCorrection/recordSubstitution -- which do not run it -- store whatever
-        -- string they are handed.
+        -- check, and recordCorrection -- which does not run it -- stores whatever
+        -- string it is handed.
         total text not null,
         state text not null,
         -- The filed VAT breakdown, stored so filedReceiptFor and filedFiguresFor hand back the
         -- EXACT figures filed. Set for a sale and a correction, the kinds they read; NULL for a
-        -- void or a substitution. JSON in a text column: the engine has no jsonb.
+        -- void. JSON in a text column: the engine has no jsonb.
         vat_breakdown text,
         replaces integer not null default 0,
         unique (node_id, sequence)
@@ -240,37 +240,6 @@ export class FakeFiscalBackend implements FiscalBackend {
     });
   }
 
-  async recordSubstitution(
-    tx: Transaction,
-    sale: SaleForFiscalRecord,
-    substitution: { substitutedSaleIds: SaleId[] },
-  ): Promise<FiscalRecordRef> {
-    // Unlike the real backend, this does not check that each replaced sale is a simplified
-    // invoice: the fake stores no invoice type.
-    if (substitution.substitutedSaleIds.length === 0) {
-      throw new Error("FakeFiscalBackend.recordSubstitution: substitutedSaleIds must not be empty");
-    }
-    for (const substitutedSaleId of substitution.substitutedSaleIds) {
-      const rows = await tx.execute<{ record_id: string }>(sql`
-        select record_id from fake_fiscal_records
-        where sale_id = ${substitutedSaleId} and kind = 'sale'
-        limit 1
-      `);
-      if (rows.rows[0] === undefined) {
-        throw new AppError("fiscal.sale_not_recorded", { saleId: substitutedSaleId });
-      }
-    }
-    return this.append(tx, {
-      nodeId: sale.nodeId,
-      saleId: sale.saleId,
-      kind: "substitution",
-      invoiceNumber: sale.invoiceNumber,
-      total: sale.total,
-      issuedAt: sale.issuedAt,
-      offsetMinutes: sale.offsetMinutes,
-    });
-  }
-
   async checkIntegrity(tx: Transaction, nodeId: NodeId): Promise<IntegrityReport> {
     const rows = await tx.execute<{ count: string }>(sql`
       select cast(count(*) as text) as count from fake_fiscal_records
@@ -286,8 +255,7 @@ export class FakeFiscalBackend implements FiscalBackend {
   }
 
   /**
-   * Each filed sale's or correction's total and split, as both versions, unless a test set it; a
-   * substitution, whose split the fake does not store, is absent.
+   * Each filed sale's or correction's total and split, as both versions, unless a test set it.
    */
   async filedFiguresFor(
     tx: Transaction,
@@ -393,7 +361,7 @@ export class FakeFiscalBackend implements FiscalBackend {
     entry: {
       nodeId: string;
       saleId: string;
-      kind: "sale" | "void" | "correction" | "substitution";
+      kind: "sale" | "void" | "correction";
       invoiceNumber: number;
       total: string;
       issuedAt: Date;

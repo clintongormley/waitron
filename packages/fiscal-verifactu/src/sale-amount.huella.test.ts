@@ -1,12 +1,12 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { recordSale, recordSubstitution } from "@waitron/core";
+import { recordSale } from "@waitron/core";
 import type { RecordSaleLine } from "@waitron/core";
 import type { VatBreakdownLine } from "@waitron/fiscal";
 import { computeHuella } from "@waitron/verifactu";
-import { invoiceSeries, saleLines, sales, withTransaction } from "@waitron/db";
+import { saleLines, sales, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { centsToDecimal, decimal, deviceOrigin, seriesId as brandSeriesId } from "@waitron/shared";
+import { centsToDecimal, decimal, deviceOrigin } from "@waitron/shared";
 import type { NodeId, SaleId, SeriesId, DeviceId } from "@waitron/shared";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
@@ -16,7 +16,7 @@ import { decodeRegistroRow, fromRegistroRow } from "./registro-row.js";
 import type { RegistroRow } from "./registro-row.js";
 
 /**
- * An ordinary sale and a substitution are filed at the cent amounts their `sales` and `sale_lines`
+ * An ordinary sale is filed at the cent amounts its `sales` and `sale_lines`
  * rows store, as a correction is (`correction-amount.huella.test.ts`). `@waitron/verifactu` formats
  * every filed amount to two places itself, so the cases that change a filed amount are those derived
  * from the lines: a tax computed from a sub-cent base, and a base summed from sub-cent lines.
@@ -27,18 +27,12 @@ let backend: VerifactuBackend;
 let deviceId: DeviceId;
 let nodeId: NodeId;
 let seriesId: SeriesId;
-let fullSeriesId: SeriesId;
 
 beforeEach(async () => {
   // A pinned NIF: it is a huella input, and the controls below pin huella literals.
   ({ deviceId, nodeId, seriesId } = await seedTaxpayerWithSif(suite.db, {
     nif: "20009999E",
   }));
-  const [fullSeries] = await suite.db
-    .insert(invoiceSeries)
-    .values({ nodeId, code: "FF", purpose: "full" })
-    .returning({ id: invoiceSeries.id });
-  fullSeriesId = brandSeriesId(fullSeries!.id);
   backend = new VerifactuBackend({
     deploymentEnvironment: "production",
     clock: steadyClock,
@@ -80,29 +74,6 @@ async function sell(
         settlement: { kind: "deferred" },
       }),
     ),
-  );
-  return saleId;
-}
-
-/** A full invoice replacing one €14.41 simplified ticket. */
-async function substitute(total: string, lineTotals: string[], vatRate = "21.00") {
-  const { saleId: ticket } = await withTransaction(suite.db, (tx) =>
-    recordSale(tx, backend, saleInput({ nodeId, seriesId })),
-  );
-  const { saleId } = await withTransaction(suite.db, (tx) =>
-    recordSubstitution(tx, backend, {
-      operationDescription: "Venta en establecimiento",
-      origin: deviceOrigin(deviceId),
-      nodeId,
-      seriesId: fullSeriesId,
-      substitutedSaleIds: [ticket],
-      counterparty: { taxId: "B12345674", legalName: "Acme Corp SL", countryCode: "ES" },
-      total,
-      lines: lines(lineTotals, vatRate),
-      locale: "es-ES",
-      invoiceLocales: ["es-ES"],
-      clock: steadyClock,
-    }),
   );
   return saleId;
 }
@@ -201,34 +172,6 @@ describe("an ordinary sale is filed at the cent amounts its rows store", () => {
     // `expectFiledAsStored` checks the huella only against the record's own fields; only a pinned
     // literal catches a two-decimal sale filing different amounts.
     expect(s.huella).toBe("01FA0378A1F5C69449F98990DDA088954D38B699D46CB7CAB31D1F344374D9F5");
-    expectFiledAsStored(s);
-  });
-});
-
-describe("a substitution is filed at the cent amounts its rows store", () => {
-  it("derives the filed tax from the cent base the line row stores", async () => {
-    // As for a sale: 0.045 is stored as 0.05, whose 10% is 0.005, which rounds to 0.01.
-    const s = await observe(await substitute("0.06", ["0.045"], "10.00"));
-
-    expect(s.storedLineTotalCents).toEqual([5]);
-    expect(s.cuotaTotal).toBe("0.01");
-    expectFiledAsStored(s);
-  });
-
-  it("files a total typed with a third decimal place as the cent total the sale row stores", async () => {
-    const s = await observe(await substitute("1.005", ["0.83"]));
-
-    expect(s.storedTotalCents).toBe(101);
-    expect(s.importeTotal).toBe("1.01");
-    expectFiledAsStored(s);
-  });
-
-  it("files a two-decimal substitution with its pinned amounts and huella", async () => {
-    const s = await observe(await substitute("1.21", ["1.00"]));
-
-    expect(s.importeTotal).toBe("1.21");
-    expect(s.cuotaTotal).toBe("0.21");
-    expect(s.huella).toBe("4F065229C17F6D48B0AD111CD69E688F98C0C22E338582812CF48E83316F80A0");
     expectFiledAsStored(s);
   });
 });

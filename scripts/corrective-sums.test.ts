@@ -106,12 +106,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
       "looks up a replaced sale's supply day to list the sale under that day; it totals nothing a sale owes",
   },
   {
-    file: "packages/core/src/record-substitution.ts",
-    fragment: "inArray(sales.correctsSaleId, input.substitutedSaleIds)",
-    lines: 1,
-    reason: "finds a replacement of a ticket (with replacesOriginal), which refuses its exchange",
-  },
-  {
     file: "packages/core/src/correction-target.ts",
     fragment: "eq(sales.correctsSaleId, saleId), eq(sales.replacesOriginal, true)",
     lines: 1,

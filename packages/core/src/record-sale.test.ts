@@ -187,7 +187,6 @@ function wrapBackend(fake: FakeFiscalBackend, overrides: Partial<FiscalBackend>)
     recordVoid: (tx, saleId, reason, issuingNodeId) =>
       fake.recordVoid(tx, saleId, reason, issuingNodeId),
     recordCorrection: (tx, sale, correction) => fake.recordCorrection(tx, sale, correction),
-    recordSubstitution: (tx, sale, substitution) => fake.recordSubstitution(tx, sale, substitution),
     checkIntegrity: (tx, node) => fake.checkIntegrity(tx, node),
     pendingCount: (node) => fake.pendingCount(node),
     ...overrides,

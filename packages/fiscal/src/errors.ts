@@ -12,7 +12,7 @@ declare module "@waitron/shared" {
     "clock.jump_detected": { wallClockDeltaSeconds: number; monotonicElapsedSeconds: number };
     /** Thrown by `FakeFiscalBackend.recordSale` for a node with no `registerNode` on record. */
     "fiscal.node_not_registered": { nodeId: string };
-    /** A void, correction or substitution named a sale with no prior `recordSale`. */
+    /** A void or correction named a sale with no prior `recordSale`. */
     "fiscal.sale_not_recorded": { saleId: string };
     /** No fiscal module set is implemented for this territory; thrown by `resolveFiscalModules`
      * (`@waitron/provisioning`). `territory` is the operator-supplied `fiscal_territory`, echoed

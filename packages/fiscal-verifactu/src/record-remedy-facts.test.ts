@@ -269,7 +269,7 @@ it.each([
 });
 
 /** Points `send` at a refused record of its own type: a corrective (R5, as `recordCorrection`
- * writes it) or an exchange invoice (F3, as `recordSubstitution` writes it). */
+ * writes it) or an exchange invoice (F3, in AEAT's record shape). */
 async function targetRefusedOfType(invoiceType: "R5" | "F3") {
   const saleId = await seedSale(suite.db, node, 2);
   const own = {

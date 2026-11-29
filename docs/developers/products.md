@@ -296,8 +296,8 @@ that string from the department's `operation_description` column through
 description, the installed fiscal module's default (`venueFields.defaults.operationDescription`,
 Veri\*Factu's “Venta en establecimiento”); with neither, the sale is refused with
 `department.operation_description_required`. Core passes a supplied
-`operationDescription` to the fiscal backend as `descriptionOfOperation`. Sales, corrections,
-substitutions and replacements require that input; an explicit empty string stays empty. The
+`operationDescription` to the fiscal backend as `descriptionOfOperation`. Sales, corrections
+and replacements require that input; an explicit empty string stays empty. The
 supplied cases are exercised by the core record suites;
 `packages/fiscal-verifactu/src/backend.ts` files the selected string. These columns are
 presentation columns, like `unit_name`.

@@ -4,13 +4,7 @@ import { invoiceSeries, sales, taxpayer, withTransaction, type Transaction } fro
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import {
-  recordSale,
-  recordCorrection,
-  recordSubstitution,
-  recordVoid,
-  type RecordSaleInput,
-} from "@waitron/core";
+import { recordSale, recordCorrection, recordVoid, type RecordSaleInput } from "@waitron/core";
 import { prepareIssueClock, type TrustedClock } from "@waitron/fiscal";
 import * as regime from "@waitron/fiscal-verifactu";
 import { decodeRegistroRow } from "@waitron/fiscal-verifactu/src/registro-row.js";
@@ -211,36 +205,6 @@ describe("core-only callers write in the saved zone", () => {
     });
     expect(records(old.saleId)).toEqual(before);
   });
-  it("an F3 retains two original days and the actual predecessor hash", async () => {
-    const first = await original("2026-10-13T23:30:00.000Z");
-    const second = await original();
-    const originals = [records(first.saleId)[0]!, records(second.saleId)[0]!];
-    expect(originals.map((r) => r.IDFactura)).toMatchObject([
-      { FechaExpedicionFactura: "13-10-2026" },
-      { FechaExpedicionFactura: "14-10-2026" },
-    ]);
-    const full = await addSeries("full");
-    const issued = await withTransaction(v.db, async (tx) =>
-      recordSubstitution(tx, v.backend, {
-        ...input(await issuingClock(tx)),
-        seriesId: full,
-        counterparty: recipient,
-        substitutedSaleIds: [first.saleId, second.saleId],
-        total: "24.20",
-        lines: [{ ...input(source()).lines[0]!, quantity: "2", lineTotal: "20.00" }],
-      }),
-    );
-    expect(records(issued.saleId)[0]).toMatchObject({
-      TipoFactura: "F3",
-      IDFactura: { FechaExpedicionFactura: "15-10-2026" },
-      FacturasSustituidas: { IDFacturaSustituida: originals.map((r) => r.IDFactura) },
-      FechaHoraHusoGenRegistro: "2026-10-15T01:30:00+02:00",
-      Encadenamiento: {
-        RegistroAnterior: { Huella: originals[1]!.Huella, FechaExpedicionFactura: "14-10-2026" },
-      },
-    });
-    expect([records(first.saleId)[0], records(second.saleId)[0]]).toEqual(originals);
-  });
   it("voids once with the original identity day and zero allocated numbers", async () => {
     const old = await original();
     const before = records(old.saleId)[0];
@@ -282,16 +246,11 @@ describe("core-only callers write in the saved zone", () => {
       expect(snapshot()).toEqual(before);
     },
   );
-  it.each(["R5", "F3", "void"])(
+  it.each(["R5", "void"])(
     "a direct %s caller refuses a broken zone before any write",
     async (capability) => {
       const old = await original();
-      const selected =
-        capability === "R5"
-          ? await addSeries("corrective")
-          : capability === "F3"
-            ? await addSeries("full")
-            : v.seriesId;
+      const selected = capability === "R5" ? await addSeries("corrective") : v.seriesId;
       await v.db.run(
         sql`update settings set doc = json_set(doc, '$.timeZone', ${"Invalid/Zone"}) where module = 'business_day'`,
       );
@@ -309,23 +268,16 @@ describe("core-only callers write in the saved zone", () => {
             );
           }
           const clock = await issuingClock(tx);
-          if (capability === "R5")
-            return recordCorrection(tx, v.backend, {
-              operationDescription: "Restaurante",
-              origin: v.cfg.origin,
-              nodeId: v.cfg.nodeId,
-              seriesId: selected,
-              correctsSaleId: old.saleId,
-              total: "-12.10",
-              lines: [{ ...input(source()).lines[0]!, quantity: "-1", lineTotal: "-10.00" }],
-              clock,
-              authz: { sessionId },
-            });
-          return recordSubstitution(tx, v.backend, {
-            ...input(clock),
+          return recordCorrection(tx, v.backend, {
+            operationDescription: "Restaurante",
+            origin: v.cfg.origin,
+            nodeId: v.cfg.nodeId,
             seriesId: selected,
-            counterparty: recipient,
-            substitutedSaleIds: [old.saleId],
+            correctsSaleId: old.saleId,
+            total: "-12.10",
+            lines: [{ ...input(source()).lines[0]!, quantity: "-1", lineTotal: "-10.00" }],
+            clock,
+            authz: { sessionId },
           });
         }),
       ).rejects.toMatchObject({ code: "venue.time_zone_invalid", params: { reason: "invalid" } });

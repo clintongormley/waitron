@@ -706,7 +706,7 @@ describe("the till's Spanish uses one word per thing (design §7.18)", () => {
     expect(keys).toContain("help:help.kitchen.card");
     expect(keys).toContain("codes.CODE_MESSAGES.server.internal");
     expect(keys).toContain("codes.DEFERRED_INELIGIBLE.prior_payment");
-    expect(keys).toContain("codes.GIVE_BACK_NEVER_RECORDED.replaced");
+    expect(keys).toContain("codes.GIVE_BACK_NEVER_RECORDED.voided");
     expect(keys).toContain("codes.GIVE_BACK_RECORDS_NEED_CHECKING.receipt");
   });
 

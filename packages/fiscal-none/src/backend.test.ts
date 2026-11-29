@@ -119,21 +119,6 @@ describe("NoneBackend records nothing", () => {
     });
   });
 
-  it("recordSubstitution returns a recorded ref carrying the substituting sale's instants", async () => {
-    const sale = sampleSale();
-    const ref = await make().recordSubstitution(tx, sale, {
-      substitutedSaleIds: [EARLIER_SALE],
-    });
-    expect(ref).toEqual({
-      backend: "none",
-      recordId: sale.saleId,
-      state: "recorded",
-      issuedAt: sale.issuedAt,
-      offsetMinutes: sale.offsetMinutes,
-      verificationUrl: undefined,
-    });
-  });
-
   it("registerNode returns an empty registration for the node, stamped now", async () => {
     const before = Date.now();
     const reg = await make().registerNode(tx, NODE);

@@ -507,20 +507,6 @@ export interface FiscalBackend {
   ): Promise<FiscalRecordRef>;
 
   /**
-   * Records a full invoice issued in place of one or more prior simplified sales. `sale` is the
-   * full invoice's OWN data, with a positive total and a non-null `counterparty`, while
-   * `substitution.substitutedSaleIds` names the sales it replaces. It is not a correction: the
-   * replaced sales are neither edited nor annulled, and the record avoids double-counting by
-   * naming what it replaces. A backend that cannot issue a full substitution for one of the
-   * replaced sales refuses rather than mis-filing an unrepairable record.
-   */
-  recordSubstitution(
-    tx: Transaction,
-    sale: SaleForFiscalRecord,
-    substitution: { substitutedSaleIds: SaleId[] },
-  ): Promise<FiscalRecordRef>;
-
-  /**
    * Whatever this backend must check about what it has already recorded, before recording
    * anything more. The caller records the report and surfaces it to staff; it must NEVER branch on
    * `ok` to abandon the sale.

@@ -14,13 +14,12 @@ import {
   sales,
   taxpayer,
 } from "@waitron/db";
-import { recordSale, recordSubstitution } from "@waitron/core";
+import { recordSale } from "@waitron/core";
 import { hashPin, persons, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { Hono } from "hono";
 import {
   jobOrigin,
-  saleId as brandSaleId,
   seriesId as brandSeriesId,
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
@@ -353,40 +352,6 @@ async function saleDownload(cookie: string, saleId: string) {
 const kinds = {
   F2: async () => saleOfBill(await placedIssuedBill(venue, "Small beer")),
   F1: async () => (await fullInvoice()).saleId,
-  F3: async () => {
-    const ticket = await saleOfBill(await placedIssuedBill(venue, "Small beer"));
-    const { saleId } = await inTx(venue, (tx) =>
-      recordSubstitution(tx, venue.backend, {
-        operationDescription: "Restaurante",
-        origin: venue.cfg.origin,
-        nodeId: venue.cfg.nodeId,
-        seriesId: brandSeriesId(fullSeriesId),
-        substitutedSaleIds: [brandSaleId(ticket)],
-        counterparty: {
-          taxId: "12345678Z",
-          legalName: "Cliente Mayorista SL",
-          countryCode: "ES",
-        },
-        recipientAddress: "Calle Cliente 9, Madrid",
-        total: "3.00",
-        lines: [
-          {
-            lineNo: 1,
-            name: "Small beer",
-            descriptions: { [venue.cfg.locale]: "Glass of lager" },
-            quantity: "1",
-            unitPrice: "3.00",
-            vatRate: "10",
-            lineTotal: "3.00",
-          },
-        ],
-        locale: venue.cfg.locale,
-        invoiceLocales: [venue.cfg.locale],
-        clock: venue.clock,
-      }),
-    );
-    return saleId;
-  },
   R5: async () => {
     const billId = await placedIssuedBill(venue, "Small beer");
     const ticket = await saleOfBill(billId);
@@ -525,7 +490,6 @@ describe("tax office copy: a ticket at ticket width, a full invoice on A4", () =
 
   const invoices: Record<string, () => Promise<string>> = {
     F1: kinds.F1,
-    F3: kinds.F3,
     R4: async () => {
       const { saleId } = await fullInvoice();
       return inTx(venue, (tx) => insertCorrective(tx, saleId, { replaces: true }));

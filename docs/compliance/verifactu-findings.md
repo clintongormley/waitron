@@ -717,6 +717,8 @@ Two consequences:
 > "A ticket credited with a negative F2 is replaced by an F1, not an F3"), and the F3 code is to be
 > removed from `main` ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D6 and D9). The AEAT rules below still describe an F3
 > correctly; they no longer describe what Waitron will do.
+>
+> _2026-11-29: removed from `main`; kept on branch `archive/f3-canje`._
 
 A customer who received a simplified invoice and then asks for a full one with their tax details
 does **not** trigger a rectificativa. The correct document is a **factura de canje, `TipoFactura`

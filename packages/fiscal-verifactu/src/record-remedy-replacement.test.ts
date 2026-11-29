@@ -11,7 +11,6 @@ import type { ModuleRouteContext } from "@waitron/module";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   AppError,
-  decimal,
   deviceOrigin,
   jobOrigin,
   saleId as brandSaleId,
@@ -21,14 +20,14 @@ import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
-import { readChainHead } from "./chain.js";
+import { appendToChain, readChainHead } from "./chain.js";
 import { openFilingCase, listFilingCases } from "./filing-cases.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { FULL_INVOICE_REPLACEMENT, type RemedyPolicy } from "./record-remedy.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
-import { seedNode, type SeededNode } from "./testing/seed.js";
+import { altaFor, seedNode, seedSale, type SeededNode } from "./testing/seed.js";
 import { verifyChain } from "./verify.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -472,46 +471,34 @@ it("refuses a full invoice when the business has no registered address, using no
 it("refuses an exchanged ticket (F3) with full-invoice replacement switched on", async () => {
   enabledRemedies = FULL_INVOICES_ON;
   const ticket = await refusedOriginal(undefined, { codigo: "1100" });
-  const id = brandSaleId(crypto.randomUUID());
+  const id = await seedSale(suite.db, node, 501);
   const exchanged = await withTransaction(suite.db, async (tx) => {
-    await tx.insert(sales).values({
-      id,
-      source: "device",
-      deviceId: node.deviceId,
-      nodeId: node.nodeId,
-      seriesId: node.seriesId,
-      invoiceNumber: 501,
-      issuedAt: "2026-03-01T12:06:00.000Z",
-      issuedOffsetMinutes: 60,
-      total: 1210,
-      vatBreakdown: [],
-      locale: "en",
-      invoiceLocales: ["en"],
-      fiscalBackend: "verifactu",
-      fiscalState: "recorded",
-    });
-    const recorded = await backend().recordSubstitution(
-      tx,
-      {
-        origin: deviceOrigin(node.deviceId),
-        nodeId: node.nodeId,
-        saleId: id,
-        seriesId: seriesId(node.seriesId),
-        seriesCode: "GA",
-        invoiceNumber: 501,
-        issuedAt: new Date("2026-03-01T12:06:00.000Z"),
-        offsetMinutes: 60,
-        descriptionOfOperation: "Food and drink",
-        total: decimal("12.10"),
-        vatBreakdown: [{ rate: decimal("21.00"), base: decimal("10.00"), tax: decimal("2.10") }],
-        counterparty: CUSTOMER,
+    const [substituted] = await tx
+      .select()
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.id, ticket.registroId));
+    const pending = altaFor(node, id, 501, 6, "preproduction");
+    const appended = await appendToChain(tx, node.nodeId, {
+      ...pending,
+      input: {
+        ...pending.input,
+        TipoFactura: "F3",
+        FacturasSustituidas: [
+          {
+            IDEmisorFactura: substituted!.idEmisorFactura,
+            NumSerieFactura: substituted!.numSerieFactura,
+            FechaExpedicionFactura: new Date("2026-03-01T00:00:00+01:00"),
+          },
+        ],
+        Destinatarios: {
+          IDDestinatario: [{ NombreRazon: CUSTOMER.legalName, NIF: CUSTOMER.taxId }],
+        },
       },
-      { substitutedSaleIds: [ticket.saleId] },
-    );
+    });
+    const recorded = { recordId: appended.id };
     await tx
-      .update(verifactuSubmissions)
-      .set({ estado: "rechazado", codigoError: "1112" })
-      .where(eq(verifactuSubmissions.registroId, recorded.recordId));
+      .insert(verifactuSubmissions)
+      .values({ registroId: recorded.recordId, estado: "rechazado", codigoError: "1112" });
     const filingCase = await openFilingCase(tx, {
       registroId: recorded.recordId,
       cause: "fiscal.registro_rechazado",
