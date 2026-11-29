@@ -181,7 +181,8 @@ siendo factura completa.
 En el mostrador, elige **Factura completa** antes de **Cobrar**. Al cobrar todo el pedido se
 emite la factura. Tramitar un pedido de mostrador por sí solo no emite una factura.
 
-En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**. Para una factura completa
+En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el
+correo, solo aparece **Impresora**. Para una factura completa
 nueva, **Impresora** empieza en tu impresora de facturas A4 si tu caja tiene una; elige
 **Impresora de tickets** si necesitas la factura en papel de tickets. **Enviarla por correo** pide
 el correo electrónico del cliente.

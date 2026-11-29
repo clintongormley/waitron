@@ -73,8 +73,8 @@ export async function openBillInvoice(overrides: Record<string, unknown> = {}): 
 
 const COMBOBOXES = new Set(["identifierType", "identifierCountryCode", "countryCode"]);
 
-/** Types each field, or chooses it for a dropdown, in the order given; `delivery` names what the
- * window's one Delivery dropdown offered. */
+/** Types each field, or chooses it for a dropdown, in the order given; `delivery` takes the
+ * delivery value the requests file names and chooses it through the screen's switch and Printer. */
 export async function fill(target: Form, fields: Record<string, string>): Promise<void> {
   for (const [name, value] of Object.entries(fields)) {
     if (name === "delivery") {

@@ -11,7 +11,7 @@ beforeEach(() => setLocale("en"));
 async function mount(props: Partial<TillInvoiceDetailsFields> = {}) {
   return (
     await mountWidget<TillInvoiceDetailsFields>("till-invoice-details-fields", {
-      printers: [{ value: "office", label: "A4 on Office HP" }],
+      printers: [{ value: "office", label: "Office HP (A4)" }],
       emailOffered: true,
       offerSend: true,
       ...props,
@@ -121,7 +121,7 @@ it("keeps the chosen send when given an equal but new printer list", async () =>
   await edit(el, "email", "ana@example.com");
   const changes = vi.fn();
   el.addEventListener("invoice-details-change", changes);
-  el.printers = [{ value: "office", label: "A4 on Office HP" }];
+  el.printers = [{ value: "office", label: "Office HP (A4)" }];
   await el.updateComplete;
   expect(changes).not.toHaveBeenCalled();
   await fill(el);

@@ -227,7 +227,7 @@ async function offeringSimplified() {
 function chooseSimplified(form: TillInvoiceDetailsScreen) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]")!.click();
 }
-it("an accepted Simplified invoice instead closes without asking, even after an earlier full-invoice save and newer edits", async () => {
+it("an accepted Receipt instead closes without asking, even after an earlier full-invoice save and newer edits", async () => {
   const { app, form } = await offeringSimplified();
   await valid(form);
   submit(form);
@@ -242,7 +242,7 @@ it("an accepted Simplified invoice instead closes without asking, even after an 
   expect((await question(app)).open).toBe(false);
   expect(unload()).toBe(false);
 });
-it("a departed form's Simplified invoice instead sends nothing", async () => {
+it("a departed form's Receipt instead sends nothing", async () => {
   const { form } = await offeringSimplified();
   let sent = 0;
   form.addEventListener("invoice-recipient-simplified", () => sent++);

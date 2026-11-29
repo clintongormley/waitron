@@ -52,7 +52,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
     `,
   ];
 
-  /** The screen Back returns to: "Pay", the table's name or "Counter". */
+  /** The screen Back returns to: the table's name or "Counter". */
   @property({ attribute: false }) backLabel = "";
   /** Shown under the heading. */
   @property({ attribute: false }) billName = "";

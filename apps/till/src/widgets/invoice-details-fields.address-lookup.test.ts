@@ -490,7 +490,7 @@ describe("the full invoice's address search", () => {
     expect(value(el, "address")).toBe("Calle Mía 5");
   });
 
-  it("drops an address still on its way once Simplified invoice instead is pressed", async () => {
+  it("drops an address still on its way once Receipt instead is pressed", async () => {
     const { resolving, answers } = deferredProvider();
     const el = await mountDialog({ addressProvider: resolving, offerSimplified: true });
     let sent = 0;

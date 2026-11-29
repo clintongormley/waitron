@@ -226,7 +226,7 @@ describe("till-invoice-details-screen delivery choice", () => {
     expect(save.disabled).toBe(true);
   });
 
-  it("opens a saved A4 for another printer on the current invoice printer, with Save active", async () => {
+  it("opens a saved A4 for another printer on the current invoice printer, with Use full invoice active", async () => {
     const el = await mountWithPrinter({
       savedDelivery: { medium: "a4", pagePrinterId: "pp-retired" },
     });
@@ -242,7 +242,7 @@ describe("till-invoice-details-screen delivery choice", () => {
     expect(sent[0]!.delivery).toEqual({ medium: "a4", pagePrinterId: "pp-office" });
   });
 
-  it("opens a saved A4 on the receipt printer when the read found no invoice printer, with Save active", async () => {
+  it("opens a saved A4 on the receipt printer when the read found no invoice printer, with Use full invoice active", async () => {
     const { el } = await mountWidget<TillInvoiceDetailsScreen>("till-invoice-details-screen", {
       deliveryOptions: {
         invoicePrinter: null,

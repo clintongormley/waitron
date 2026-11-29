@@ -41,8 +41,8 @@ describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)",
     const { el, host } = await mountWidget<TillInvoiceDetailsScreen>(
       "till-invoice-details-screen",
       {
-        backLabel: "Mesa 4",
-        billName: "Cuenta 1",
+        backLabel: "Table 4",
+        billName: "Bill 1",
         ...(withPrinter
           ? {
               deliveryOptions: {

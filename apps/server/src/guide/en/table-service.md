@@ -185,7 +185,8 @@ you choose to Google Maps.
 At the counter, choose **Full invoice** before **Pay**. Paying the order in full issues the
 invoice. Placing a counter order alone does not issue an invoice.
 
-Under **Send the invoice**, choose **Print it** or **Email it**. For a new full invoice,
+Under **Send the invoice**, choose **Print it** or **Email it**; when email isn't offered, only
+**Printer** shows. For a new full invoice,
 **Printer** starts on your A4 invoice printer if your till has one; choose **Receipt printer** if
 you need the invoice on receipt paper. **Email it** asks for the customer's email.
 

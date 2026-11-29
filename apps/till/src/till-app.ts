@@ -727,7 +727,7 @@ const SPLIT_REFUSAL_READ_LIMIT_MS = FLOOR_POLL_LIMIT_MS;
 /** Why a refused press's reads ended when the till left the page: they run again once it is back. */
 const SPLIT_READS_OFF_PAGE = "off the page";
 const PENDING_REREAD_MS = 5_000;
-/** How long the full-invoice dialog waits for the delivery options before opening without them. */
+/** How long the full-invoice screen waits for the delivery options before opening without them. */
 const INVOICE_OPTIONS_LIMIT_MS = 5_000;
 /** How long a sign-out waits for the request for the owed receipt before ending the server session,
  * which would refuse the request if it arrived first. */
@@ -1230,8 +1230,8 @@ function counterError(error: unknown, fallback: StringKey): CounterError {
   const overLimit = overLimitOf(error);
   if (overLimit !== undefined) return overLimit;
   const code = (error as { code?: string } | undefined)?.code;
-  // The code's own words also serve the ticket view's email form, used after the sale, where Full
-  // invoice's Delivery no longer applies.
+  // The code's own words also serve the ticket view's email form, used after the sale, where the
+  // full invoice's send choice no longer applies.
   if (code === "invoice_delivery.email_unavailable") return { code, printedInstead: true };
   return code !== undefined && ACTIONABLE_REFUSALS.has(code) ? withDishes(code, error) : fallback;
 }
@@ -3893,7 +3893,7 @@ export class TillApp extends LitElement {
     revision: number;
     partyId: string;
     session: number;
-    /** The bill's choice, as this window read it on opening or last saved it, is a full invoice. */
+    /** The bill's choice, as this screen read it on opening or last saved it, is a full invoice. */
     full: boolean;
     name: string;
     /** What opened the screen: the ⋮, or the pay area's Full invoice. */
@@ -6969,8 +6969,8 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** A failed or timed-out read reaches the dialog as null options, and the dialog then keeps
-   * `saved.delivery` unless the person changes Delivery. */
+  /** A failed or timed-out read reaches the screen as null options, and the screen then keeps
+   * `saved.delivery` unless the person changes how the invoice is sent. */
   async #openInvoiceRecipient(
     orderId: string,
     stillAsked: () => boolean,
@@ -20984,7 +20984,7 @@ export class TillApp extends LitElement {
     });
   }
 
-  /** The control that opened the window is disabled while its delivery read runs, so the browser
+  /** The control that opened the screen is disabled while its delivery read runs, so the browser
    * has nothing to hand focus back to; it goes to that control, else to the ⋮. */
   #returnInvoiceFocus(bill: NonNullable<TillApp["invoiceRecipientBill"]>): void {
     const { opener, screen, session } = bill;
