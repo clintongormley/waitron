@@ -225,7 +225,8 @@ whichever reads better.
 sans-serif), unless a venue's Appearance picks serif (`ui-serif`, then Georgia, Times New Roman)
 **Mono Font:** `ui-monospace`, then SF Mono, Menlo, Consolas
 
-Customer menu styles offer Noto Sans (`Waitron Menu Noto Sans`) for headings and body text independently.
+Customer menu styles offer Noto Sans (`Waitron Menu Noto Sans`) for headings and body text
+independently.
 
 **Character:** One familiar typeface, by default the one the device already uses, so screens feel
 native and read at once. Hierarchy comes from four sizes and three weights.
