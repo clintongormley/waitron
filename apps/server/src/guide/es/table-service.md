@@ -638,8 +638,8 @@ en **Pedido**, para abrir la carta sobre el pedido. Una mesa se abre en **Carta*
 enviado algo de la cuenta en pantalla, y desde entonces en **Pedido**.
 
 En **Carta**, un número sobre un plato indica cuántos hay de él en tu **Nuevo pedido**. El botón
-**Pedido**, abajo, indica cuántos platos nuevos tienes y cuánto suman, como **Pedido 5 nuevos ·
-36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
+**Pedido**, abajo, indica cuántos platos nuevos tienes y cuánto suben la cuenta, como **Pedido 5
+nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
 En un terminal de camarero, **Pedido** mantiene abajo el **Total**, **Pendiente de pago en la
 mesa** y **Cobrar**, con **Enviar todo** encima mientras tengas platos por enviar. En el primer pedido,

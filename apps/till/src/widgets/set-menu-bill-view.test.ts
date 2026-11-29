@@ -36,6 +36,7 @@ function display(count: number): TableSetMenuBill {
     menus,
     other: [],
     total: (24 + (count - 1) * 14).toFixed(2),
+    savedTotal: (24 + (count - 1) * 14).toFixed(2),
     exact: false,
     sent: new Map(),
     draft: new Map(),

@@ -724,7 +724,62 @@ it("shows the box's price for an unsent set menu in Courses, Bill, the order tot
 
   await showView(screen, "menu", { scripted: true });
   const foot = screen.shadowRoot!.querySelector("[data-menu-foot]")!;
-  expect(foot.textContent!.replace(/\s+/g, " ").trim()).toBe("Order 2 new · €21.00");
+  expect(foot.textContent!.replace(/\s+/g, " ").trim()).toBe("Order 2 new · +€21.00");
+});
+
+it("shows on the menu's Order button what a new set menu taking in a sent dish adds to the total", async () => {
+  const getDraftPreview = vi.fn(async () => {
+    const [main] = screen.draftStore!.lines;
+    return {
+      billId: "wo-4",
+      billRevision: 1,
+      draftId: screen.billEdit!.draftId,
+      draftRevision: screen.routingRevision,
+      exact: true,
+      total: "14.00",
+      discounts: [],
+      copies: [
+        { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
+      ],
+      menus: [
+        { key: "projected-menu", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" },
+      ],
+      lines: [
+        {
+          lineId: "bravas",
+          quantity: "1.000",
+          charge: "0.00",
+          setMenu: { key: "projected-menu", place: 0 },
+          extras: [],
+        },
+        {
+          draftLineId: main!.draftLineId,
+          portion: 0,
+          quantity: "1.000",
+          charge: "0.00",
+          setMenu: { key: "projected-menu", place: 1 },
+          extras: [],
+        },
+      ],
+    };
+  });
+  const { screen } = await tableWithSetMenus({
+    getDraftPreview,
+    getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4", 1, { outstanding: "8.00" })]),
+    getTabLines: vi.fn().mockResolvedValue({
+      lines: [tabRow({ id: "bravas", lineNo: 1, name: "Bravas", unitPriceGross: "8.00" })],
+      revision: 1,
+    }),
+  });
+  await vi.waitFor(() => expect(screen.lines).toHaveLength(1));
+  const main = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
+  screen.draftStore!.addProduct({ ...main, unitPrice: "12.00" }, "1");
+  const total = () => screen.shadowRoot!.querySelector("[data-order-total]")?.textContent?.trim();
+  await vi.waitFor(() => expect(total()).toBe("€14.00"), { timeout: 2000 });
+
+  await showView(screen, "menu", { scripted: true });
+  const foot = screen.shadowRoot!.querySelector("[data-menu-foot]")!;
+  expect(foot.textContent!.replace(/\s+/g, " ").trim()).toBe("Order 1 new · +€6.00");
 });
 
 it("keeps the local total when a quote for the previous saved draft finishes and the new quote is refused", async () => {

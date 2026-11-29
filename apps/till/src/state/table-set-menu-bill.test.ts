@@ -3,7 +3,7 @@ import { setMenuCopyOf, sumDecimals } from "@waitron/shared";
 import { daily, seaBass } from "../../test/set-menu-widgets.js";
 import type { DraftPreview, DraftPreviewLine } from "../api/drafts-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { newOrderAmount, tableSetMenuBill } from "./table-set-menu-bill.js";
+import { newOrderRise, tableSetMenuBill } from "./table-set-menu-bill.js";
 import type { OrderLine } from "./working-order.js";
 
 it("joins the box's portions to their own draft lines and counts each charged extra once", () => {
@@ -121,7 +121,7 @@ it("assigns the charged cancellation to its own portions and share of the Bill t
   ]);
 });
 
-it("sums a New order as its rows show it, plus each new set menu whose dishes are all its own", () => {
+it("rises by the total with the New order less the saved total, or by the New order's own prices without a set-menu display", () => {
   const soup = { ...seaBass, draftLineId: "soup", product: { ...seaBass.product, name: "Soup" } };
   const quote: DraftPreview = {
     billId: "bill",
@@ -145,9 +145,9 @@ it("sums a New order as its rows show it, plus each new set menu whose dishes ar
   };
   const display = tableSetMenuBill({ total: "0.00" }, [], [seaBass], quote, [], () => "");
   const bread = { ...soup, setMenuId: undefined, product: { ...soup.product, unitPrice: "2.50" } };
-  expect(Number(newOrderAmount([seaBass, bread], display))).toBe(19.5);
-  expect(Number(newOrderAmount([bread], display))).toBe(2.5);
-  expect(Number(newOrderAmount([seaBass, bread], undefined))).toBe(2.5);
+  expect(Number(newOrderRise([seaBass, bread], display))).toBe(17);
+  expect(Number(newOrderRise([bread], display))).toBe(17);
+  expect(Number(newOrderRise([seaBass, bread], undefined))).toBe(2.5);
 });
 
 const sentDish = (id: string, lineNo: number, unitPriceGross: string): TabLine => ({
@@ -198,7 +198,7 @@ const inMenu = (place: number) => ({
   extras: [],
 });
 
-it("leaves out the charge of a new set menu that takes in a sent dish", () => {
+it("rises by what a new set menu that takes in a sent dish adds to the total", () => {
   const main = newDish("main", "12.00");
   const quote = newMenuQuote("14.00", [
     { lineId: "bravas", ...inMenu(0) },
@@ -208,10 +208,22 @@ it("leaves out the charge of a new set menu that takes in a sent dish", () => {
   const display = tableSetMenuBill({ total: "8.00" }, [bravas], [main], quote, [], () => "");
   expect(display.draft.get(main)).toMatchObject({ covered: true });
   expect(Number(display.draft.get(main)!.amount)).toBe(0);
-  expect(Number(newOrderAmount([main], display))).toBe(0);
+  expect(Number(newOrderRise([main], display))).toBe(6);
 });
 
-it("leaves out the charge of a new set menu that replaces a saved one and holds its sent dishes", () => {
+it("falls when a new dish completes a set menu cheaper than the sent dishes' own prices", () => {
+  const dessert = newDish("dessert", "3.00");
+  const quote = newMenuQuote("14.00", [
+    { lineId: "starter", ...inMenu(0) },
+    { lineId: "main", ...inMenu(1) },
+    { draftLineId: "dessert", portion: 0, ...inMenu(2) },
+  ]);
+  const lines = [sentDish("starter", 1, "8.00"), sentDish("main", 2, "9.00")];
+  const display = tableSetMenuBill({ total: "17.00" }, lines, [dessert], quote, [], () => "");
+  expect(Number(newOrderRise([dessert], display))).toBe(-3);
+});
+
+it("rises by what a new set menu that replaces a saved one and holds its sent dishes adds", () => {
   const soup = newDish("soup", "6.00");
   const quote = newMenuQuote("16.00", [
     { lineId: "bravas", ...inMenu(0) },
@@ -235,10 +247,10 @@ it("leaves out the charge of a new set menu that replaces a saved one and holds 
   ];
   const display = tableSetMenuBill(bill, lines, [soup], quote, [], () => "");
   expect(display.menus.map(({ key, saved }) => [key, saved])).toEqual([["menu-new", false]]);
-  expect(Number(newOrderAmount([soup], display))).toBe(0);
+  expect(Number(newOrderRise([soup], display))).toBe(2);
 });
 
-it("leaves out the charge of a new set menu tied to a sent dish it gives no place, or to none of the order", () => {
+it("rises by what a new set menu tied to a sent dish it gives no place, or to none of the order, adds", () => {
   const main = newDish("main", "12.00");
   const unplacedBravas = {
     lineId: "bravas",
@@ -254,7 +266,7 @@ it("leaves out the charge of a new set menu tied to a sent dish it gives no plac
   expect(display.other.map(({ unsent, place }) => [unsent, place])).toEqual([
     [false, { key: "menu-new", place: null }],
   ]);
-  expect(Number(newOrderAmount([main], display))).toBe(0);
+  expect(Number(newOrderRise([main], display))).toBe(6);
 
   const bread = newDish("bread", "2.50");
   const breadQuote = newMenuQuote("16.50", [
@@ -268,5 +280,5 @@ it("leaves out the charge of a new set menu tied to a sent dish it gives no plac
     },
   ]);
   const shown = tableSetMenuBill({ total: "0.00" }, [], [bread], breadQuote, [], () => "");
-  expect(Number(newOrderAmount([bread], shown))).toBe(2.5);
+  expect(Number(newOrderRise([bread], shown))).toBe(16.5);
 });

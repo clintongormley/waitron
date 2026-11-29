@@ -557,14 +557,24 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
       draftStore: draft,
       setMenuCopies: [{ copy: daily, versionId: "lunch" }],
     });
-    await vi.waitFor(() => expect(footText(el)).toBe("Order 5 new · €36.50"));
+    await vi.waitFor(() => expect(footText(el)).toBe("Order 5 new · +€36.50"));
   });
 
   it("says 1 new for one dish", async () => {
     const { el } = await phone();
     store(el).addProduct({ ...pork, pricingUnit: "weight" }, "0.25");
     await el.updateComplete;
-    expect(footText(el)).toBe("Order 1 new · €0.75");
+    expect(footText(el)).toBe("Order 1 new · +€0.75");
+  });
+
+  it("shows only the count when the New order does not raise the total", async () => {
+    const { el } = await phone();
+    store(el).addProduct({ ...pork, unitPrice: "0.00" }, "1");
+    await el.updateComplete;
+    expect(footText(el)).toBe("Order 1 new");
+    store(el).addProduct({ ...croquettes, unitPrice: "0.00" }, "1");
+    await el.updateComplete;
+    expect(footText(el)).toBe("Order 2 new");
   });
 
   const ends: [string, Partial<TillTableOrderScreen>, (el: TillTableOrderScreen) => void][] = [
@@ -731,7 +741,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     expect(t("table.view_order")).toBe(es["table.view_order"]);
     expect(footText(el)).toMatch(
       new RegExp(
-        `^${t("table.view_order")} ${t("table.menu_foot_new").replace("{n}", "3").replace("{amount}", "9,00\\s€")}$`,
+        `^${t("table.view_order")} ${t("table.menu_foot_new").replace("{n}", "3").replace("+", "\\+").replace("{amount}", "9,00\\s€")}$`,
       ),
     );
     await tap(el, "Croquettes");
@@ -739,9 +749,12 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     store(el).removeLine(0);
     await el.updateComplete;
     expect(footText(el)).toBe(`${t("table.view_order")}`);
-    expect(es["table.menu_foot_new"]).toBe("{n} nuevos · {amount}");
-    expect(es["table.menu_foot_new_one"]).toBe("1 nuevo · {amount}");
-    expect(en["table.menu_foot_new_one"]).toBe("1 new · {amount}");
+    expect(es["table.menu_foot_new"]).toBe("{n} nuevos · +{amount}");
+    expect(es["table.menu_foot_new_one"]).toBe("1 nuevo · +{amount}");
+    expect(en["table.menu_foot_new_one"]).toBe("1 new · +{amount}");
+    expect(es["table.menu_foot_count"]).toBe("{n} nuevos");
+    expect(es["table.menu_foot_count_one"]).toBe("1 nuevo");
+    expect(en["table.menu_foot_count_one"]).toBe("1 new");
   });
 });
 

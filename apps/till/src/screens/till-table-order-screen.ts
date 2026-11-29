@@ -3,7 +3,7 @@ import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { tableOrderLoading, tableOrderLoadingStyles } from "./table-order-loading.js";
 import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
 import {
-  newOrderAmount,
+  newOrderRise,
   setMenuOrder,
   tableSetMenuBill,
   type TableSetMenuBill,
@@ -4304,7 +4304,8 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #menuFoot(store: WorkingOrderStore): TemplateResult {
-    const amount = this.#money(newOrderAmount(store.lines, this.#setMenuDisplay));
+    const rise = newOrderRise(store.lines, this.#setMenuDisplay);
+    const amount = compareDecimal(rise, decimal("0")) > 0 ? this.#money(rise) : null;
     return menuSheetFoot(newOrderItems(store.lines), amount, () => void this.#showOrder());
   }
 
