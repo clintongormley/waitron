@@ -230,23 +230,27 @@ it("as a key only, draws each chip's name and dates with no button to press", as
   expect(asked).toEqual([]);
 });
 
-it("slotted content follows the last chip", async () => {
+it("lays out Add season and the slotted control after the chips when there is room", async () => {
   el = document.createElement("season-chips");
   el.seasons = [spring, winter];
   const extra = document.createElement("button");
   extra.textContent = "Periods…";
+  el.style.inlineSize = "680px";
   el.append(extra);
   applyTokens(el);
   document.body.append(el);
   await el.updateComplete;
+  for (const chip of chips()) await chip.querySelector("wt-row-actions")!.updateComplete;
   const add = el.shadowRoot!.querySelector("[data-test=add-season]")!;
   expect(add.textContent!.trim()).toBe("+ Add season");
   el.style.setProperty("--wt-color-field-line", "rgb(90, 100, 110)");
   expect(getComputedStyle(add).borderTopColor).toBe("rgb(90, 100, 110)");
   const last = chips()[1]!.getBoundingClientRect();
+  const addBox = add.getBoundingClientRect();
+  expect(addBox.left).toBeGreaterThanOrEqual(last.right);
   const box = extra.getBoundingClientRect();
   expect(box.width).toBeGreaterThan(0);
-  expect(box.left).toBeGreaterThanOrEqual(last.right);
+  expect(box.left).toBeGreaterThanOrEqual(addBox.right);
   expect(box.top).toBeLessThan(last.bottom);
   expect(box.bottom).toBeGreaterThan(last.top);
 });
