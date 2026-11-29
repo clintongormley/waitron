@@ -9515,7 +9515,34 @@ it("an unsent dish's save refused for a bill other than the one shown says the c
   expect(checkSheet(el)).toBeNull();
 });
 
-it("Discard refused at its save because a discount on the bill no longer applies asks Check the discount alone", async () => {
+it("Discard pressed before the automatic save, refused at its save because a discount on the bill no longer applies, asks Check the discount alone", async () => {
+  const saveDraft = vi.fn(async () => {
+    throw setLunchGone("wo-4");
+  });
+  const discardDraft = vi.fn();
+  const { el } = await mountApp({ saveDraft, discardDraft });
+  const order = await openTable(el);
+
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    await tap(el, "Beer");
+    await showView(order, "order", { ifShown: true, scripted: true });
+    expect(saveDraft, "the automatic save has not fired").not.toHaveBeenCalled();
+    order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!.click();
+    await flush(el);
+  } finally {
+    vi.useRealTimers();
+  }
+
+  await vi.waitFor(() => expect(checkSheet(el)).not.toBeNull());
+  await vi.waitFor(() => expect(tableOrder(el)!.groupCommandBusy).toBe(false));
+  expect(saveDraft).toHaveBeenCalledOnce();
+  expect(discardDraft).not.toHaveBeenCalled();
+  await flush(el, 6);
+  expect(banner(el), "the sheet alone says what went wrong").toBeNull();
+});
+
+it("Discard refused at its save while Check the discount, opened by the automatic save's refusal, shows keeps the red line empty", async () => {
   let answer!: () => void;
   const answered = new Promise<void>((resolve) => (answer = resolve));
   const saveDraft = vi.fn(async () => {
