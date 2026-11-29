@@ -107,7 +107,6 @@ export function payInvoiceChoice(
   return { offered, invoice: payInvoiceOf(saved, facts.equipment, open.balance, facts.limit) };
 }
 
-/** Receipt instead from Pay: today's request, which clears the customer. */
 export function saveReceiptInstead(
   api: TillApi,
   orderId: string,

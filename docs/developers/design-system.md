@@ -964,20 +964,6 @@ margins, as the party name panel's fields are. Its fields come from the block `t
 fields and hands them to the screen, which sends them on. It is a block of its own so another screen can reuse it. Under Send the invoice, Print it and
 Email it are a `wt-segmented-control` with `variant="dark"`, shown only when email is offered.
 
-Pay's invoice choice is `till-pay-invoice-line` (`apps/till/src/widgets/pay-invoice-line.ts`),
-placed under Pay's ways to pay. With no full invoice saved it is one centred ghost `wt-button`,
-"Full invoice instead", in `--wt-color-primary-text`, bold, at `--wt-font-size-md`. Once one is
-saved it is a box with a 1 px `--wt-color-border` edge, `--wt-radius-md` corners and the
-`--wt-color-surface` fill. It reads "Full invoice · {name}", with Full invoice bold in
-`--wt-color-text` and the rest in `--wt-color-text-muted`, the delivery ("Printed on {printer}",
-"Printed on A4" or "Emailed to {address}") on the line under it, and a ghost Change at its end
-with a 44 px tap area. A ghost "Receipt instead" sits centred under the box while the bill can
-still become a receipt: at or under the simplified-invoice limit, and before any payment other
-than an advance. The link and Change raise `choose-invoice`, and the till opens the full invoice
-screen with Back reading Pay; Receipt instead raises `receipt-instead`, and the till saves the
-receipt choice without leaving Pay. The element is hidden, not removed, while Pay is busy, so
-focus can come back to it.
-
 Set `rising` to make the panel a sheet risen from the bottom of the screen: rounded top corners
 edged with a border-coloured line, a border-coloured handle above the header, so both show in
 either theme, and an upward shadow. It slides up into place each time it appears,
@@ -991,6 +977,20 @@ rather than goes back: the Back area then draws a 44 px icon-only ghost button w
 icon in the text colour, named by the label, and it sends the same `wt-back`. Set `back-disabled` while the editor is saving. The `action`
 slot holds a named icon button. Put the formatted amount in the default slot of `wt-amount-block`.
 Give it a `label` and, when needed, a `breakdown` with the amount and any tip or adjustment.
+
+Pay's invoice choice is `till-pay-invoice-line` (`apps/till/src/widgets/pay-invoice-line.ts`),
+placed under Pay's ways to pay. With no full invoice saved it is one centred ghost `wt-button`,
+"Full invoice instead", in `--wt-color-primary-text`, bold, at `--wt-font-size-md`. Once one is
+saved it is a box with a 1 px `--wt-color-border` edge, `--wt-radius-md` corners and the
+`--wt-color-surface` fill. It reads "Full invoice · {name}", with Full invoice bold in
+`--wt-color-text` and the rest in `--wt-color-text-muted`, the delivery ("Printed on {printer}",
+"Printed on A4" or "Emailed to {address}") on the line under it, and a ghost Change at its end
+with a 44 px tap area. A ghost "Receipt instead" sits centred under the box while the bill can
+still become a receipt: at or under the simplified-invoice limit, and before any payment other
+than an advance. The link and Change raise `choose-invoice`, and the till opens the full invoice
+screen with Back reading Pay; Receipt instead raises `receipt-instead`, and the till saves the
+receipt choice without leaving Pay. The element is hidden, not removed, while Pay is busy, so
+focus can come back to it.
 
 On a phone's Pay, put `till-device-sheet` (`apps/till/src/widgets/device-sheet.ts`) in the top
 bar's `action` slot to choose the reader and printers. Its button opens a bottom sheet with the

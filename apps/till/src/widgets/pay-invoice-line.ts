@@ -11,7 +11,8 @@ export type PayInvoiceDelivery =
 export interface PayInvoice {
   name: string;
   delivery: PayInvoiceDelivery;
-  /** False over the simplified-invoice limit, or once the bill holds a payment. */
+  /** False over the simplified-invoice limit, once the bill holds a payment other than an advance,
+   * or before its balance is read. */
   receiptAllowed: boolean;
 }
 
