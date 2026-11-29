@@ -1436,8 +1436,9 @@ case opens a real table.
 panel drawn by `renderDishOptionsPanel` (`apps/till/src/widgets/dish-options-panel.ts`), its groups
 by `apps/till/src/widgets/dish-choice-groups.ts`. Opening a row from the basket (Options, Note,
 holding it, Last added) draws the same panel with the row's answers picked: the note field is always
-shown, and under it the row's amount field (for a weighed dish labelled “Amount”, its unit inside
-the field; for a count that is not whole, “Quantity”), course (labelled “Course”), and flag, routing and station
+shown, and under it the row's amount field (for a dish not sold in whole units, by weight, by
+measure or in a unit counted in fractions, labelled “Amount”, its unit inside the field; for a dish
+sold in whole units whose row count is not whole, “Quantity”), course (labelled “Course”), and flag, routing and station
 tools, one `--wt-space-3` gap apart; boxed fields and buttons line up with the note, 12 px in, and a
 line of text there starts 16 px in, where the headings' text does. Last come the dish's declarations
 (`widgets/dish-options-recorded.ts`): “Contains” as a group heading over one line of the tiles'
