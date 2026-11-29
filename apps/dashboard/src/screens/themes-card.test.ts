@@ -198,11 +198,14 @@ describe("dashboard-themes-card", () => {
   });
 
   it("an editor gets Add theme and an actions column pinned to the end", async () => {
+    await page.viewport(1280, 800);
     const el = await mount(four);
     const button = el.shadowRoot!.querySelector("[data-test=new-theme]")!;
     expect(text(button)).toBe("Add theme");
     expect(button.getAttribute("variant")).toBe("secondary");
-    const toolbar = inTable(el, ".columns-trigger")!.closest(".table-toolbar")!;
+    const chooser = () => inTable(el, ".columns-trigger");
+    await expect.poll(chooser).not.toBeNull();
+    const toolbar = chooser()!.closest(".table-toolbar")!;
     const tools = toolbar.querySelector<HTMLSlotElement>('slot[name="toolbar-end"]');
     expect(tools?.assignedElements() ?? []).toContain(button);
     const columns = table(el).columns;
