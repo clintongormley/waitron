@@ -16,7 +16,6 @@ export function countOf(
     | "product.marked_unavailable"
     | "product.unavailable_count"
     | "kitchen.delete_course_products"
-    | "kitchen.delete_course_service_steps"
     | "kitchen.delete_course_set_menu_lines"
     | "appearance.hard_to_read_count"
     | "appearance.colour_count"

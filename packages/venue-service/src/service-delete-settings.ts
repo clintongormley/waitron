@@ -1,9 +1,7 @@
-import { deleteServiceSteps } from "./service-steps.js";
 import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import {
   floorPlanSets,
   departments,
-  departmentCourses,
   departmentTransferDestinations,
   deviceApprovedProfiles,
   deviceProfiles,
@@ -13,7 +11,6 @@ import {
   routingCellPeriods,
   routingCells,
   removeIdsFromJson,
-  serviceSteps,
   openingHours,
   type Transaction,
 } from "@waitron/db";
@@ -322,17 +319,6 @@ export async function clearServiceDeleteSettings(
   if (selected.departmentId !== null) {
     await tx.delete(openingHours).where(eq(openingHours.departmentId, selected.departmentId));
     await tx.delete(menuPeriods).where(eq(menuPeriods.departmentId, selected.departmentId));
-    await tx
-      .delete(departmentCourses)
-      .where(eq(departmentCourses.departmentId, selected.departmentId));
-    const steps = await tx
-      .select({ id: serviceSteps.id })
-      .from(serviceSteps)
-      .where(eq(serviceSteps.departmentId, selected.departmentId));
-    await deleteServiceSteps(
-      tx,
-      steps.map((row) => row.id),
-    );
     await tx
       .update(departments)
       .set({ transferDeskProfileId: null })

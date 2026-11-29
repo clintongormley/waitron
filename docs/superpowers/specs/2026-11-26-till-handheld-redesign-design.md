@@ -1222,6 +1222,7 @@ The build applies the same rule to every other error.
 - **Decided:**
   - **A1333**: a table's service step ("Another order?", "Coffee?") ends when the table's last bill
     leaves it, so an empty table never shows one.
+    _2026-11-29: [A1650](2026-11-28-a1650-table-warnings-design.md) retires service steps._
   - **A550**: when a booked table becomes part of a joined table in the dashboard's floor plan,
     bookings from the time that change takes effect move to the joined group automatically, and the
     save says so ("Garcia's booking at 21:00 moves to 4 + 5"); earlier bookings stay. Owner's

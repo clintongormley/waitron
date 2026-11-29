@@ -17,7 +17,7 @@ const HIERARCHY_DELETE_READS = [
   "devices",
   "routing_cells",
   "routing_cell_periods",
-  "service_steps",
+
   "menu_periods",
   "opening_hours",
   "department_transfer_destinations",
@@ -189,7 +189,7 @@ export const QUERY_DEPENDENCIES = {
     "opening_hours",
     "special_days",
     "special_day_dates",
-    "service_steps",
+
     "kitchen_courses",
   ],
 } as const;

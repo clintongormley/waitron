@@ -52,8 +52,6 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       lateSendManagerDepartmentIds: [],
       warningMinutesByDepartment: {},
       estimatedMarginByDepartment: {},
-      serviceSteps: [],
-      courses: [],
     };
     const fetchImpl = vi.fn((path: string) =>
       Promise.resolve({
@@ -104,8 +102,6 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       lateSendManagerDepartmentIds: [],
       warningMinutesByDepartment: {},
       estimatedMarginByDepartment: {},
-      serviceSteps: [],
-      courses: [],
     };
     const fetchImpl = vi.fn((path: string) =>
       Promise.resolve({

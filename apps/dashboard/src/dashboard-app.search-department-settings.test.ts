@@ -5,7 +5,6 @@ import { leaveCoordinatorFor, navigationGuardFor, type WtInput } from "@waitron/
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import {
   mountReceiptApp,
-  venueServiceModel,
   departmentForm,
   departmentDialog,
 } from "./testing/department-receipt-app-fixture.js";
@@ -30,19 +29,7 @@ const clearing = "venue-service:department:needsClearing";
 it.each(["en-GB", "es-ES"])(
   "finds Needs clearing in %s and opens Tables; Back restores the page",
   async (locale) => {
-    const { app } = await mountReceiptApp({
-      locale,
-      path: "/venue-operations",
-      respond: (path) =>
-        path === "/management-api/venue-service"
-          ? Promise.resolve(
-              Response.json({
-                ...venueServiceModel(),
-                courses: [{ id: "mains", name: "Mains" }],
-              }),
-            )
-          : undefined,
-    });
+    const { app } = await mountReceiptApp({ locale, path: "/venue-operations" });
     await searchSettings(app, locale === "es-ES" ? "recoger" : "clearing");
     const pushed = vi.spyOn(history, "pushState");
     await userEvent.click(searchResult(app, clearing)!);

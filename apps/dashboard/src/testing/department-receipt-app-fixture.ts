@@ -56,8 +56,6 @@ export function venueServiceModel(
     lateSendManagerDepartmentIds: [],
     warningMinutesByDepartment: {},
     estimatedMarginByDepartment: {},
-    serviceSteps: [],
-    courses: [],
   };
 }
 export async function mountReceiptApp(

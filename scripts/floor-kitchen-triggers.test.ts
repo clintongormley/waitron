@@ -37,8 +37,6 @@ it("keeps only the named party and allergy guards on the floor and kitchen table
     "allergy_line_ticks",
     "bookings",
     "order_kitchen_notes",
-    "service_steps",
-    "service_step_completions",
     "kitchen_stations",
     "kitchen_courses",
     "ticket_items",

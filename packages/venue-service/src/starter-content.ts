@@ -7,14 +7,6 @@ import type {
 /** A one-name row holds the staff language only, so these carry each staff language but English. */
 type StaffNames = StarterTranslations<Exclude<StarterStaffLanguage, "en">>;
 
-/** The starter service steps' names, keyed by their English names in `service-steps.ts`. */
-export const STARTER_STEP_NAMES = {
-  "Set up": { es: "Montar mesa" },
-  "Take order": { es: "Tomar nota" },
-  "Dessert?": { es: "¿Postre?" },
-  "Coffee or bill?": { es: "¿Café o la cuenta?" },
-} as const satisfies StaffNames;
-
 /** The default seasons' names, keyed by their English names in `season-rules.ts`. */
 export const STARTER_SEASON_NAMES = {
   Spring: { es: "Primavera" },

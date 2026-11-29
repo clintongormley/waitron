@@ -29,7 +29,6 @@ import { ensureFixtureJobRole } from "@waitron/db/testing/seed.js";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { planVenue } from "@waitron/provisioning";
-import { serviceSteps, saveServiceSteps } from "@waitron/venue-service";
 import { offerMenuThroughZone } from "@waitron/venue-service/testing/zone-menus.js";
 import type { VenueResult } from "@waitron/provisioning";
 import { nodeId as brandNodeId } from "@waitron/shared";
@@ -173,12 +172,6 @@ export async function setupPartyVenue(db: Database): Promise<PartyVenue> {
       counter: await offerProducts(tx, { zone: "counter" }),
       productIds: new Map(available.map((p) => [p.name, p.id])),
     };
-    const stepDepartments = new Set(
-      (await tx.select({ departmentId: serviceSteps.departmentId }).from(serviceSteps)).map(
-        (row) => row.departmentId,
-      ),
-    );
-    for (const departmentId of stepDepartments) await saveServiceSteps(tx, departmentId, []);
     return offers;
   });
   return {

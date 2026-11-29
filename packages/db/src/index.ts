@@ -457,8 +457,6 @@ export {
   routingCellPeriods,
   routingCells,
   seasons,
-  serviceStepCompletions,
-  serviceSteps,
   specialDayDates,
   specialDays,
 } from "./schema/index.js";
@@ -470,8 +468,6 @@ export {
   type StoredKitchenViews,
 } from "./schema/venue-service/kitchen-screens.js";
 export { ZONE_PAINT_KINDS } from "./schema/venue-service/seasons.js";
-export { SERVICE_STEP_STARTS } from "./schema/venue-service/service-steps.js";
-export type { ServiceStepStart } from "./schema/venue-service/service-steps.js";
 
 export * from "./schema/document-delivery-requests.js";
 
@@ -544,8 +540,6 @@ export {
   readStationPrinterPairs,
   withPrinter,
 } from "./station-printer-list.js";
-
-export { departmentCourses } from "./schema/venue-service/department-courses.js";
 
 export {
   foldForUniqueness,

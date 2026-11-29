@@ -230,37 +230,6 @@ describe("seedFloor", () => {
     );
   });
 
-  it("each demo department starts with the four linked meal visits", async () => {
-    await provisionVenue();
-
-    const steps = await withTransaction(suite.db, async (tx) => {
-      await seedFloor(tx, {
-        locale: LOCALE,
-        departmentTradingNames: TRADING_NAMES,
-        dataSet: CASA_DELGADO_ES,
-      });
-      const { rows } = await tx.execute<{
-        department: string;
-        name: string;
-        start: string;
-        minutes: number;
-      }>(sql`
-        select d.trading_name as department, s.name, s.start, s.minutes
-        from service_steps s join departments d on d.id = s.department_id
-         order by d.trading_name, s.position`);
-      return rows;
-    });
-
-    expect(steps).toEqual(
-      [TRADING_NAMES.deli, TRADING_NAMES.restaurant].flatMap((department) => [
-        { department, name: "Set up", start: "seated", minutes: 0 },
-        { department, name: "Take order", start: "after_step", minutes: 2 },
-        { department, name: "Dessert?", start: "course_served", minutes: 5 },
-        { department, name: "Coffee or bill?", start: "course_served", minutes: 5 },
-      ]),
-    );
-  });
-
   it("creates restaurant and deli service zones and the placed restaurant floor", async () => {
     await provisionVenue();
 

@@ -49,7 +49,7 @@ const HIERARCHY_DELETE_READS = [
   "devices",
   "routing_cells",
   "routing_cell_periods",
-  "service_steps",
+
   "menu_periods",
   "opening_hours",
   "department_transfer_destinations",
@@ -387,7 +387,7 @@ export const QUERY_DEPENDENCIES = {
     "floor_zones",
     "table_merges",
   ],
-  getCourseDeleteImpact: ["kitchen_courses", "products", "service_steps"],
+  getCourseDeleteImpact: ["kitchen_courses", "products"],
   listStations: ["kitchen_stations"],
   listCourses: ["kitchen_courses", "products"],
   listZones: ["floor_zones"],

@@ -63,7 +63,7 @@ interface ReceiptEditor {
 }
 /** `operationDescription` is the receipt record's, present while the receipt editor offers it; it
  * is saved through that editor, never with the department's settings. */
-type DepartmentDraft = Omit<DepartmentSettingsInput, "serviceSteps" | "estimatedMargin"> &
+type DepartmentDraft = Omit<DepartmentSettingsInput, "estimatedMargin"> &
   Required<
     Pick<
       DepartmentSettingsInput,

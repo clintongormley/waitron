@@ -37,8 +37,6 @@ export const view: VenueServiceView = {
   lateSendManagerDepartmentIds: [],
   warningMinutesByDepartment: {},
   estimatedMarginByDepartment: {},
-  serviceSteps: [],
-  courses: [],
 };
 
 const hosts: HTMLElement[] = [];

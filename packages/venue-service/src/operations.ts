@@ -6,11 +6,6 @@ import { specialDayReadiness } from "./special-days.js";
 import type { LocalDate } from "./hours-types.js";
 import { closedZoneIdsIn, zoneClosureDays } from "./zone-closed-times.js";
 import { setDepartmentTransferSettings } from "./department-transfers.js";
-import {
-  addStarterServiceSteps,
-  saveServiceSteps,
-  type ServiceStepInput,
-} from "./service-steps.js";
 import { withdrawPendingDepartmentTransfers } from "./department-transfer-lifecycle.js";
 import { and, asc, desc, eq, inArray, isNotNull, ne, sql, type SQL } from "drizzle-orm";
 import {
@@ -188,7 +183,6 @@ export async function createDepartment(
       active: departments.active,
     });
   const staffLanguage = await readStarterStaffLanguage(tx);
-  await addStarterServiceSteps(tx, row!.id, staffLanguage);
   const menuId = await readDefaultMenuId(tx);
   if (menuId !== null) await placeOpenPeriod(tx, row!.id, menuId, staffLanguage);
   return row!;
@@ -656,7 +650,6 @@ export interface DepartmentEditInput
   estimatedMarginBp?: number | null;
   noOrderWarnMinutes?: number | null;
   quietWarnMinutes?: number | null;
-  serviceSteps?: readonly ServiceStepInput[];
 }
 
 export async function saveDepartmentEditSettings(
@@ -687,8 +680,6 @@ export async function saveDepartmentEditSettings(
   await tx.update(departments).set(settings).where(eq(departments.id, departmentId));
   if (input.transfers !== undefined)
     await setDepartmentTransferSettings(tx, departmentId, input.transfers);
-  if (input.serviceSteps !== undefined)
-    await saveServiceSteps(tx, departmentId, input.serviceSteps);
 }
 
 export type ZoneServiceSettingsInput = ZonePolicyField;

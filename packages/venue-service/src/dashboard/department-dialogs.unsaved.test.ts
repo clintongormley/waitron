@@ -30,8 +30,6 @@ const model: VenueServiceView = {
   lateSendManagerDepartmentIds: [],
   warningMinutesByDepartment: {},
   estimatedMarginByDepartment: {},
-  serviceSteps: [],
-  courses: [],
 };
 class DialogLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);

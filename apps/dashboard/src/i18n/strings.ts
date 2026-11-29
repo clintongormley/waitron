@@ -2150,9 +2150,6 @@ export const en = {
   "kitchen.delete_course_products_one": "1 product will go to the kitchen as soon as it's ordered.",
   "kitchen.delete_course_set_menu_lines": "{count} set-menu lines lose this course.",
   "kitchen.delete_course_set_menu_lines_one": "1 set-menu line loses this course.",
-  "kitchen.delete_course_service_steps":
-    "{count} service steps that start when it is served or follow those steps.",
-  "kitchen.delete_course_service_steps_one": "1 service step that starts when it is served.",
   "kitchen.reorder_course": "Drag to reorder",
   "devices.title": "Devices",
   "devices.no_devices": "No devices yet.",
@@ -7254,9 +7251,6 @@ export const es: Record<StringKey, string> = {
   "kitchen.delete_course_products_one": "1 producto irá a cocina en cuanto se pida.",
   "kitchen.delete_course_set_menu_lines": "{count} líneas de menús pierden este orden de plato.",
   "kitchen.delete_course_set_menu_lines_one": "1 línea de un menú pierde este orden de plato.",
-  "kitchen.delete_course_service_steps":
-    "{count} pasos de servicio que empiezan al servirlo o tras esos pasos.",
-  "kitchen.delete_course_service_steps_one": "1 paso de servicio que empieza al servirlo.",
   "kitchen.reorder_course": "Arrastrar para reordenar",
   "devices.title": "Dispositivos",
   "devices.no_devices": "Todavía no hay dispositivos.",

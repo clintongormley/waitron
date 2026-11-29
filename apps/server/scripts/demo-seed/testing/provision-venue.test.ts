@@ -16,8 +16,8 @@ describe("the demo scripts' test venue", () => {
       invoiceLocale: "es-ES",
       staffLanguage: "en",
     })();
-    expect(suite.db.all(sql`select name from service_steps order by position`)).toEqual(
-      ["Set up", "Take order", "Dessert?", "Coffee or bill?"].map((name) => ({ name })),
+    expect(suite.db.all(sql`select name from kitchen_courses where starter_key = 'mains'`)).toEqual(
+      [{ name: "Mains" }],
     );
     expect(
       suite.db.all(

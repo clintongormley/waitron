@@ -3,19 +3,13 @@ import { starterName } from "@waitron/country-packs";
 import { OPEN_PERIOD_NAME, STARTER_OPEN_PERIOD_NAMES } from "./menu-timetable.js";
 import { COUNTER_ZONE_NAME } from "./provisioning.js";
 import { DEFAULT_SEASONS } from "./season-rules.js";
-import { STARTER_STEPS } from "./service-steps.js";
 import {
   STARTER_PERIOD_NAMES,
   STARTER_SEASON_NAMES,
-  STARTER_STEP_NAMES,
   STARTER_ZONE_NAMES,
 } from "./starter-content.js";
 
 describe("starter-content", () => {
-  it("has an entry for every starter service step, and none for anything else", () => {
-    expect(Object.keys(STARTER_STEP_NAMES)).toEqual(STARTER_STEPS.map((step) => step.name));
-  });
-
   it("has an entry for every default season, and none for anything else", () => {
     expect(Object.keys(STARTER_SEASON_NAMES)).toEqual(DEFAULT_SEASONS.map((season) => season.name));
   });

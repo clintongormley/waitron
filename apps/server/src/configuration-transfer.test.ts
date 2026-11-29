@@ -7,7 +7,6 @@ import {
   seedTakeawayVatRate,
 } from "@waitron/db/testing/seed.js";
 import { columnsFromOverrides, overridesFromRow } from "@waitron/menu";
-import { STARTER_STEP_NAMES } from "@waitron/venue-service";
 import { withFoldedPersonChanges } from "@waitron/db";
 import type { TradingContext } from "./trading-context.js";
 import { dirname, join } from "node:path";
@@ -152,8 +151,6 @@ import { payments } from "@waitron/payments";
 import {
   configureZone,
   createDepartment,
-  saveServiceSteps,
-  listServiceSteps,
   deleteDepartment,
   deleteZone,
   setDepartmentSalePolicyField,
@@ -483,7 +480,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 67,
+  version: 68,
   contentLanguages: null,
   holidayArea: null,
   settings: {},
@@ -6478,7 +6475,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(67);
+  expect(exported.version).toBe(68);
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
   expect(exported.tables.kitchen_stations!.length).toBeGreaterThan(0);
   for (const station of exported.tables.kitchen_stations!)
@@ -9338,71 +9335,3 @@ it.each([false, true])(
     }
   },
 );
-
-it("imports named starts under new ids and replaces existing dependent steps", async () => {
-  const source = await applyVenue(planVenue(venue("B12348765"), ALL_MODULES), {
-    db: suite.db,
-    modules: ALL_MODULES,
-  });
-  const original = await withTransaction(suite.db, async (tx) => {
-    const department = await createDepartment(tx, { name: "Named meal", orderStart: "table" });
-    await saveServiceSteps(tx, department.id, [
-      {
-        key: "child",
-        name: "Order",
-        start: "after_step",
-        afterStepKey: "parent",
-        courseId: null,
-        minutes: 2,
-      },
-      { key: "parent", name: "Set up", start: "seated", courseId: null, minutes: 0 },
-    ]);
-    return (await listServiceSteps(tx)).filter((row) => row.departmentId === department.id);
-  });
-  const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);
-  const bundle = await buildConfigurationBundle(
-    suite.db,
-    source,
-    ALL_MODULES,
-    new Date("2026-10-10T12:00:00Z"),
-    versions,
-  );
-  await applyVenue(planVenue(venue("B98765431"), ALL_MODULES), {
-    db: targetSuite.db,
-    modules: ALL_MODULES,
-    beforeCommit: async (tx) => {
-      await createDepartment(tx, { name: "Old dependent meal", orderStart: "table" });
-      await importConfigurationTables(tx, bundle, ALL_MODULES, versions);
-    },
-  });
-  const imported = await withTransaction(targetSuite.db, (tx) => listServiceSteps(tx));
-  const child = imported.find((row) => row.name === "Order")!;
-  const parent = imported.find((row) => row.id === child.afterStepId)!;
-  expect(child.id).not.toBe(original[0]!.id);
-  expect(parent.id).not.toBe(original[1]!.id);
-  expect(parent.name).toBe("Set up");
-  expect(parent.departmentId).toBe(child.departmentId);
-  expect(imported.some((row) => original.some((old) => old.id === row.id))).toBe(false);
-  expect(imported.filter((row) => row.departmentId === child.departmentId)).toHaveLength(2);
-  const courses = await targetSuite.db.select().from(kitchenCourses);
-  const importedVisits = imported.filter((row) => row.start === "course_served");
-  expect(importedVisits.map(({ name, courseId }) => ({ name, courseId }))).toEqual([
-    {
-      name: STARTER_STEP_NAMES["Dessert?"].es,
-      courseId: courses.find((row) => row.starterKey === "mains")!.id,
-    },
-    {
-      name: STARTER_STEP_NAMES["Coffee or bill?"].es,
-      courseId: courses.find((row) => row.starterKey === "desserts")!.id,
-    },
-  ]);
-  const later = await withTransaction(targetSuite.db, async (tx) => {
-    const department = await createDepartment(tx, { name: "Later dining" });
-    return (await listServiceSteps(tx)).filter(
-      (row) => row.departmentId === department.id && row.start === "course_served",
-    );
-  });
-  expect(later.map(({ name, courseId }) => ({ name, courseId }))).toEqual(
-    importedVisits.map(({ name, courseId }) => ({ name, courseId })),
-  );
-});

@@ -17,7 +17,6 @@ import type { ModuleProvisioning } from "@waitron/module";
 import { setProfileServiceScope } from "./profile-access.js";
 import { placeOpenPeriod } from "./menu-timetable.js";
 import { ensureDefaultSeasons } from "./seasons.js";
-import { addStarterServiceSteps } from "./service-steps.js";
 import { STARTER_COURSE_NAMES, STARTER_ZONE_NAMES } from "./starter-content.js";
 import { readStarterStaffLanguage } from "./starter-language.js";
 import { readDefaultMenuId } from "@waitron/menu";
@@ -27,7 +26,7 @@ export const COUNTER_ZONE_NAME = "Counter";
 export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
   seed: {
     summary:
-      "Create the default department with its starter service steps, country courses, counter zone and four seasons, and give each profile that takes orders that department",
+      "Create the default department with its country courses, counter zone and four seasons, and give each profile that takes orders that department",
     async run(tx, _node, _operation, options) {
       const staffLanguage = options?.staffLanguage ?? (await readStarterStaffLanguage(tx));
       const venue = await readVenue(tx);
@@ -80,7 +79,6 @@ export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
               })),
             );
           }
-          await addStarterServiceSteps(tx, departmentId, staffLanguage);
         }
         await tx
           .update(departments)

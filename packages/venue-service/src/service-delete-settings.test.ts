@@ -3,8 +3,6 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
-  departmentCourses,
-  kitchenCourses,
   menus,
   departments,
   departmentTransferDestinations,
@@ -17,7 +15,6 @@ import {
   routingCellPeriods,
   routingCells,
   seasons,
-  serviceSteps,
   withTransaction,
   type Transaction,
   openingHours,
@@ -506,44 +503,6 @@ async function paintSeasons(tx: Transaction) {
     );
   return { f, season: (name: string) => seasonsByName.get(name)!, week, closure };
 }
-
-it("deletes a deleted department's service steps without listing them", async () => {
-  await run(async (tx) => {
-    const f = await fixture(tx);
-    const step = (departmentId: string, position: number) => ({
-      departmentId,
-      position,
-      name: `Step ${position}`,
-      start: "seated" as const,
-      minutes: 0,
-    });
-    await tx
-      .insert(serviceSteps)
-      .values([
-        step(f.department, 0),
-        step(f.department, 1),
-        step(f.department, 2),
-        step(f.alpha, 0),
-      ]);
-    const [course] = await tx.insert(kitchenCourses).values({ name: "Mains" }).returning();
-    await tx.insert(departmentCourses).values([
-      { departmentId: f.department, courseId: course!.id, reminderMinutes: null },
-      { departmentId: f.alpha, courseId: course!.id, reminderMinutes: 25 },
-    ]);
-    const keptCourses = await tx
-      .select()
-      .from(departmentCourses)
-      .where(eq(departmentCourses.departmentId, f.alpha));
-    const kept = await tx.select().from(serviceSteps).where(eq(serviceSteps.departmentId, f.alpha));
-    expect(await readServiceDeleteSettings(tx, [], f.department)).toEqual([
-      { key: "profile_zones", count: 2, targets: [] },
-      { key: "default_department", count: 1, targets: [{ id: f.alpha, name: "Alpha" }] },
-    ]);
-    await clearServiceDeleteSettings(tx, [], f.department);
-    expect(await tx.select().from(serviceSteps)).toEqual(kept);
-    expect(await tx.select().from(departmentCourses)).toEqual(keptCourses);
-  });
-});
 
 it("a department delete clears a week painted in Winter only and a Winter closure in its zone", async () => {
   await run(async (tx) => {
