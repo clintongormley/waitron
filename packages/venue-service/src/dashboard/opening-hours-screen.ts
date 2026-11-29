@@ -23,9 +23,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "./season-painter.js";
 import type { PainterNavigation } from "./season-painter.js";
 import "./opening-hours-year.js";
-import "./seasons-window.js";
-import "./season-delete-dialog.js";
-import type { SeasonChip } from "./season-chips.js";
+import { seasonDialogTemplate, type SeasonDialog } from "./season-dialog-template.js";
 import "./opening-hours-month.js";
 import type { CalendarDayOpen, CalendarDaysOpen } from "./opening-hours-month.js";
 import "./opening-hours-week.js";
@@ -209,7 +207,7 @@ export class OpeningHoursScreen extends LitElement {
   /** What a box button does once the box has closed. */
   private afterDayBox?: () => unknown;
   @state() private readError = "";
-  @state() private seasonDialog?: { edit: string } | { delete: SeasonChip };
+  @state() private seasonDialog?: SeasonDialog;
   @state() private seasonActionError = "";
   @state() private specialReadError = "";
   private detach?: () => void;
@@ -1235,29 +1233,6 @@ export class OpeningHoursScreen extends LitElement {
       "edit" in dialog ? dialog.edit : deleted ? "" : dialog.delete.id,
     );
   }
-  private renderSeasonDialog() {
-    const dialog = this.seasonDialog;
-    const model = this.model;
-    if (!dialog || !model) return nothing;
-    return "edit" in dialog
-      ? html`<seasons-window
-          .seasons=${model.seasons}
-          .clockRevision=${model.clockRevision}
-          .seasonId=${dialog.edit}
-          .api=${this.api}
-          @season-cancel=${this.closeSeasonDialog}
-          @seasons-saved=${this.closeSeasonDialog}
-        ></seasons-window>`
-      : html`<season-delete-dialog
-          .season=${dialog.delete}
-          .seasons=${model.seasons}
-          .clockRevision=${model.clockRevision}
-          .api=${this.api}
-          @season-cancel=${this.closeSeasonDialog}
-          @season-deleted=${this.closeSeasonDialog}
-          @season-delete-missing=${this.closeSeasonDialog}
-        ></season-delete-dialog>`;
-  }
   private openDays(event: CustomEvent<CalendarDaysOpen>) {
     event.stopPropagation();
     const { date, dates } = event.detail;
@@ -1753,7 +1728,8 @@ export class OpeningHoursScreen extends LitElement {
     ${this.dayBoxTemplate()}
     ${this.specialReadError ? html`<p role="alert" data-test="special-read-error">${this.specialReadError}</p>` : nothing}
     ${this.seasonActionError ? html`<p role="alert">${this.seasonActionError}</p>` : nothing}
-    ${this.seasonPainter()} ${this.specialPainter()} ${this.renderSeasonDialog()}`;
+    ${this.seasonPainter()} ${this.specialPainter()}
+    ${seasonDialogTemplate(this.seasonDialog, this.model, this.api, this.closeSeasonDialog)}`;
   }
 }
 declare global {
