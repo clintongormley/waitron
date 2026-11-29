@@ -1229,8 +1229,7 @@ export class TillBillPayDialog extends LitElement {
                     },
                   )
             }
-            ${sharePay ? nothing : this.#invoiceLine()}
-            ${this.#wayFields(errors)}
+            ${sharePay ? nothing : this.#invoiceLine()} ${this.#wayFields(errors)}
             ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
             ${ownReceipt ? this.#ownReceiptChoice() : nothing}
             ${guests ? this.#guests(errors.get("guests")) : nothing} ${this.#deferred()}

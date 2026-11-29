@@ -268,7 +268,9 @@ describe("Pay's Full invoice instead at a table", () => {
       previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
       getPartyBills: vi
         .fn()
-        .mockResolvedValue([fullBill({ status: "placed", invoiceNumber: "F-7", receiptAvailable: true })]),
+        .mockResolvedValue([
+          fullBill({ status: "placed", invoiceNumber: "F-7", receiptAvailable: true }),
+        ]),
       takeBillPayment,
     });
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
@@ -1406,20 +1408,14 @@ describe("The table screen's own payments on a bill whose invoice choice could n
 });
 
 const CHANGED = { code: "invoice.choice_changed", status: 409, workingOrderId: "wo-4" };
-const CHANGED_WORDS = {
-  en: "This bill's invoice type has changed, so nothing was taken or printed. Check its invoice type and try again.",
-  es: "El tipo de factura de esta cuenta ha cambiado, así que no se ha cobrado ni impreso nada. Revisa su tipo de factura y vuelve a intentarlo.",
-} as const;
 
 /** Table 4's bill reads as a full invoice until `refuse` is sent, which another till's Receipt
  * instead has beaten: the box refuses it, and the bill reads as a receipt from then on. */
 function turnedIntoReceipt(over: Partial<PartyBill> = {}) {
   let changed = false;
   return {
-    getPartyBills: vi.fn(async () => [
-      changed ? billOf({ revision: 9, ...over }) : fullBill(over),
-    ]),
-    refuse: vi.fn(async (..._sent: unknown[]): Promise<unknown> => {
+    getPartyBills: vi.fn(async () => [changed ? billOf({ revision: 9, ...over }) : fullBill(over)]),
+    refuse: vi.fn<(...sent: unknown[]) => Promise<unknown>>(async () => {
       changed = true;
       throw CHANGED;
     }),
@@ -1433,7 +1429,7 @@ describe.each(["en", "es"] as const)(
   (locale) => {
     beforeEach(() => setLocale(locale));
     afterEach(() => setLocale("en"));
-    const words = CHANGED_WORDS[locale];
+    const words = codeMessage("invoice.choice_changed", locale);
     const tillIn = (over: Record<string, unknown> = {}) => ({
       getTill: vi.fn().mockResolvedValue({
         ...till,
@@ -1517,7 +1513,7 @@ describe.each(["en", "es"] as const)(
         edit: null,
       });
       const getFindBill = vi.fn(async () => found(changed ? "F2" : "F1"));
-      const collectOrder = vi.fn(async (..._sent: unknown[]): Promise<unknown> => {
+      const collectOrder = vi.fn<(...sent: unknown[]) => Promise<unknown>>(async () => {
         changed = true;
         throw { ...CHANGED, workingOrderId: "wo-1" };
       });

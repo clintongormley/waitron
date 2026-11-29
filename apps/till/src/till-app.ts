@@ -6723,8 +6723,7 @@ export class TillApp extends LitElement {
       else if (this.#dropChangedChoice(id, error)) {
         this.errorKey = { code: "invoice.choice_changed" };
         await this.#reloadCounterOrder(id, session);
-      }
-      else
+      } else
         this.errorKey =
           saleRefusalOf(error, { manualCard: tender.method === "card" }) ??
           (isPermanentSaleRefusal(error)
@@ -6988,8 +6987,7 @@ export class TillApp extends LitElement {
       else if (this.#dropChangedChoice(id, error)) {
         this.errorKey = { code: "invoice.choice_changed" };
         await this.#reloadCounterOrder(id, session);
-      }
-      else
+      } else
         this.errorKey =
           saleRefusalOf(error, { manualCard: false }) ??
           (isPermanentSaleRefusal(error)
@@ -11323,7 +11321,11 @@ export class TillApp extends LitElement {
   }
 
   #payInvoiceFacts() {
-    return { bills: this.partyBills, chosen: this.invoiceChoice, stored: this.#counterStoredInvoice };
+    return {
+      bills: this.partyBills,
+      chosen: this.invoiceChoice,
+      stored: this.#counterStoredInvoice,
+    };
   }
 
   /** What a payment or print of bill `billId` names as the invoice this till holds for it. */
