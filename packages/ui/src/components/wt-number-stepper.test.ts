@@ -847,7 +847,7 @@ test("a three-digit number fits between the buttons at double browser text size"
       '<wt-number-stepper label="Quantity" hide-label value="999"></wt-number-stepper>',
     );
     const input = parts(el).input;
-    expect(getComputedStyle(input).fontSize).toBe("32px");
+    expect(getComputedStyle(input).fontSize).toBe("28px");
     expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
   } finally {
     if (rootStyle === null) document.documentElement.removeAttribute("style");

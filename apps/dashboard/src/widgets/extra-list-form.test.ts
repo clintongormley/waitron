@@ -2070,7 +2070,7 @@ async function phoneOverflow(unit: Product["unit"]) {
     },
     products: products.map((each) => ({ ...each, unitId: unit!.id, unit })),
   });
-  el.style.setProperty("--wt-text-control-font-size", "18px");
+  el.style.setProperty("--wt-font-size-md", "18px");
   const wrap = el.shadowRoot!.querySelector<HTMLElement>(".table-wrap")!;
   const clipped = ["item-0-price", "item-1-price"].some((name) => {
     const input = field(el, name).shadowRoot!.querySelector("input")!;

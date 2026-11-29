@@ -48,6 +48,11 @@ export function fieldLabel(forId: string, label: string, required: boolean): Tem
  * `.field-label` and a `.field-control`, the `.row` that sets it beside a `help` slot, and the
  * `.error` and visually hidden `.hint` paragraphs under it. See design-system.md → Forms. */
 export const fieldStyles = css`
+  @media (pointer: fine) {
+    :host {
+      --wt-text-control-font-size: var(--wt-field-text-font-size-fine);
+    }
+  }
   .field {
     position: relative;
     display: flex;

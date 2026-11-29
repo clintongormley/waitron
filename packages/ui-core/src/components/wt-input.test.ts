@@ -168,9 +168,9 @@ test("renders its label", async () => {
   expect(el.shadowRoot!.querySelector("label")?.textContent?.trim()).toBe("Weight");
 });
 
-test("its value has a 16px minimum and its floated label stays small", async () => {
+test("its value uses the body size and its floated label stays small", async () => {
   const el = await mount('<wt-input label="Weight" value="1.25"></wt-input>');
-  expect(getComputedStyle(el.shadowRoot!.querySelector("input")!).fontSize).toBe("16px");
+  expect(getComputedStyle(el.shadowRoot!.querySelector("input")!).fontSize).toBe("14px");
   expect(getComputedStyle(el.shadowRoot!.querySelector("label")!).fontSize).toBe("12px");
 });
 
@@ -747,13 +747,13 @@ test("the placeholder paints from the muted-text token", async () => {
 });
 
 for (const type of ["text", "password"]) {
-  test(`an empty ${type} field's resting label keeps the body size while typed text has a minimum`, async () => {
+  test(`an empty ${type} field's resting label and typed text follow the body size`, async () => {
     const el = await mount(`<wt-input label="Name" type="${type}"></wt-input>`);
     const { field, label, input } = parts(el);
     expect(field.getAttribute("data-label")).toBe("rest");
     expect(getComputedStyle(label).fontSize).toBe("14px");
     host.style.setProperty("--wt-font-size-md", "15px");
-    expect(getComputedStyle(input).fontSize).toBe("16px");
+    expect(getComputedStyle(input).fontSize).toBe("15px");
     expect(getComputedStyle(label).fontSize).toBe("15px");
   });
 }
@@ -1148,14 +1148,14 @@ test("a time input applies quarter-hour steps to the native control and clears t
   expect(input.validity.stepMismatch).toBe(false);
 });
 
-test("typed text has a scalable minimum and respects larger inherited text", async () => {
+test("typed text scales with the body and respects larger inherited text", async () => {
   const rootStyle = document.documentElement.getAttribute("style");
   try {
     const el = await mount('<wt-input label="Value"></wt-input>');
     const control = el.shadowRoot!.querySelector("input")!;
-    expect(getComputedStyle(control).fontSize).toBe("16px");
+    expect(getComputedStyle(control).fontSize).toBe("14px");
     document.documentElement.style.fontSize = "32px";
-    expect(getComputedStyle(control).fontSize).toBe("32px");
+    expect(getComputedStyle(control).fontSize).toBe("28px");
     host.style.setProperty("--wt-font-size-md", "2rem");
     expect(getComputedStyle(control).fontSize).toBe("64px");
     el.style.fontSize = "72px";
