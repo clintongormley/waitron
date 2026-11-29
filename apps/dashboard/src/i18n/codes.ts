@@ -7,6 +7,7 @@ import { formatBytes } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
+import { vatRateNumber } from "./domain.js";
 
 // Add new codes with BOTH columns.
 export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>> = {
@@ -1231,6 +1232,16 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     en: "This variant can no longer be used here. Refresh the page and try again.",
     es: "Esta variante ya no se puede usar aquí. Actualiza la página y vuelve a intentarlo.",
   },
+  // `codeMessage` names the rate when the refusal carries one.
+  "product.takeaway_vat_changed": {
+    en: "Its takeaway VAT changed while you were editing. Save again to use your choice from today.",
+    es: "Su IVA para llevar cambió mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
+  },
+  // `codeMessage` words each reason the refusal carries.
+  "product.takeaway_vat_history": {
+    en: "This variant keeps a takeaway VAT rate of its own.",
+    es: "Esta variante conserva un IVA para llevar propio.",
+  },
   // The screen shows the names of the lists after this sentence.
   "product.offered_as_extra": {
     en: "A product offered as an extra can't have active variants. First remove it from these extras lists:",
@@ -2125,6 +2136,35 @@ export const SET_MENU_FIELDS: Record<string, { en: string; es: string }> = {
 
 registerCodeMessages(CODE_MESSAGES);
 
+const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string }>> = {
+  changed_to: {
+    en: "Its takeaway VAT changed to {rate} while you were editing. Save again to use your choice from today.",
+    es: "Su IVA para llevar cambió a {rate} mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
+  },
+  changed_to_product: {
+    en: "Its takeaway VAT changed to its product's rate while you were editing. Save again to use your choice from today.",
+    es: "Su IVA para llevar pasó a ser el de su producto mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
+  },
+  sold_at_own_rate: {
+    en: "This variant has sold at its own rate before today, so it keeps a rate of its own. Choose {rate} to match its product from today.",
+    es: "Esta variante se ha vendido antes de hoy con su propio IVA, así que conserva un IVA propio. Elige {rate} para igualarlo al de su producto desde hoy.",
+  },
+  scheduled_changes: {
+    en: "This variant has scheduled VAT changes. Remove them first, then choose its product's rate.",
+    es: "Esta variante tiene cambios de IVA programados. Quítalos primero y después elige el IVA de su producto.",
+  },
+};
+
+function takeawayVatWords(key: string, locale: string, rate = ""): string {
+  const percent = rate
+    ? pickLocale({ en: en["editor.rate_percent"], es: es["editor.rate_percent"] }, locale).replace(
+        "{rate}",
+        vatRateNumber(rate, locale),
+      )
+    : "";
+  return pickLocale(TAKEAWAY_VAT_WORDS[key]!, locale).replace("{rate}", () => percent);
+}
+
 export { codeOf };
 
 /** The field a refusal belongs beside, by what the error carries (packages/menu/src/errors.ts):
@@ -2157,8 +2197,20 @@ export function codeMessage(
     standbyAt?: unknown;
     limit?: unknown;
     address?: unknown;
+    rate?: unknown;
+    productRate?: unknown;
   },
 ): string {
+  if (code === "product.takeaway_vat_changed" && params && "rate" in params) {
+    if (typeof params.rate === "string") return takeawayVatWords("changed_to", locale, params.rate);
+    if (params.rate === null) return takeawayVatWords("changed_to_product", locale);
+  }
+  if (code === "product.takeaway_vat_history") {
+    if (params?.reason === "sold_at_own_rate" && typeof params.productRate === "string")
+      return takeawayVatWords("sold_at_own_rate", locale, params.productRate);
+    if (params?.reason === "scheduled_changes")
+      return takeawayVatWords("scheduled_changes", locale);
+  }
   if (
     code === "mirror.clocks_apart" &&
     typeof params?.primaryAt === "string" &&

@@ -18,11 +18,14 @@ export type EditorVariant = ProductVariantInput;
 /** Complete editor values, plus an optional `id` for an existing product. `courseId` is re-required here even though the wire body's
  * `ProductRouting` allows omission — it travels in the product's own save, and the form always carries
  * an explicit value, so an absent key and a cleared one must not collapse to the same submitted body.
- * `inherited` is what the editor READ carries for a variant and is never sent back. */
+ * `inherited` is what the editor READ carries for a variant and is never sent back.
+ * `takeawayVatRateWas` is the takeaway rate the server last said is in force, sent back so it can
+ * refuse a change made over a rate that moved meanwhile; nobody edits it. */
 export type ProductEditorDraft = ProductEditorBody & {
   id?: string;
   courseId: string | null;
   inherited?: InheritedValues | null;
+  takeawayVatRateWas?: string | null;
 };
 export function productEditorSaveBody(
   value: ProductEditorDraft,

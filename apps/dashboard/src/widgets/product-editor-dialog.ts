@@ -303,11 +303,11 @@ export class ProductEditorDialog implements ReactiveController {
       );
       if (name === null) return {};
       const code = codeOf(error);
+      const rate = (params as { rate?: unknown }).rate;
+      if (code === "product.takeaway_vat_changed" && (typeof rate === "string" || rate === null))
+        this.#editor()?.takeRateInForce(rate);
       return {
-        [name]:
-          code === "product.offered_as_extra" || code === "product.name_taken"
-            ? refusalText(code, params)
-            : t("editor.field_rejected"),
+        [name]: OWN_WORDS.has(code) ? refusalText(code, params) : t("editor.field_rejected"),
       };
     }
     const code = codeOf(error);
@@ -593,6 +593,14 @@ export class ProductEditorDialog implements ReactiveController {
     `;
   }
 }
+
+/** Field refusals worded by their code rather than as a rejected value. */
+const OWN_WORDS = new Set([
+  "product.offered_as_extra",
+  "product.name_taken",
+  "product.takeaway_vat_changed",
+  "product.takeaway_vat_history",
+]);
 
 export function knowsEditorProduct(products: Product[], productId: string): boolean {
   return products.some(

@@ -915,6 +915,7 @@ export class ProductEditor extends LitElement {
 
   private comparisonValue(draft: ProductEditorDraft): ProductEditorDraft {
     const value = this.submissionValue(draft);
+    delete value.takeawayVatRateWas;
     value.allergens = nutritionAllergensForComparison(value.allergens);
     value.unitPrice = comparablePrice(value.unitPrice);
     value.variants = value.variants.map((variant) => ({
@@ -926,9 +927,23 @@ export class ProductEditor extends LitElement {
     return value;
   }
 
+  /** A saved update's rate is the one in force from then on. */
   commitSaved(submitted: ProductEditorDraft): void {
-    this.#baseline = structuredClone(submitted);
-    this.#draftScope?.commit(submitted);
+    const saved =
+      submitted.id === undefined
+        ? submitted
+        : { ...submitted, takeawayVatRateWas: submitted.takeawayVatRate };
+    if (submitted.id !== undefined)
+      this.draft = { ...this.draft, takeawayVatRateWas: submitted.takeawayVatRate };
+    this.#baseline = structuredClone(saved);
+    this.#draftScope?.commit(saved);
+  }
+
+  /** A refusal's `rate` (`product.takeaway_vat_changed`) becomes the rate this draft was made over,
+   * so Save again applies the person's choice to it. */
+  takeRateInForce(rate: string | null): void {
+    this.draft = { ...this.draft, takeawayVatRateWas: rate };
+    if (this.#baseline) this.#baseline.takeawayVatRateWas = rate;
   }
 
   closeSaved(submitted: ProductEditorDraft): void {

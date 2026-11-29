@@ -1504,3 +1504,14 @@ it("words an Add as spare sent before the new box chose Join as a next step", ()
     "El servidor nuevo aún no ha elegido Unirse. Elige Unirse en el servidor nuevo y después Añadir como reserva aquí.",
   );
 });
+
+it("words the takeaway VAT refusals without a rate or reason in both languages", () => {
+  for (const locale of ["en", "es"] as const) {
+    for (const code of ["product.takeaway_vat_changed", "product.takeaway_vat_history"]) {
+      const message = codeMessage(code, locale);
+      expect(message).not.toBe(codeMessage("unknown.code", locale));
+      expect(message).not.toContain("{");
+      expect(codeMessage(code, locale, { reason: "other", rate: 7 })).toBe(message);
+    }
+  }
+});
