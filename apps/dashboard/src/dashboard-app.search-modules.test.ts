@@ -695,13 +695,13 @@ describe("inline period editing inside the real shell", () => {
     expect(leaveCoordinatorFor(el)!.isDirty()).toBe(true);
   });
 });
-it("the Voids and comps page follows its permission rather than every enabled module", async () => {
+it("search finds Cancellations and discounts only with its permission", async () => {
   const { el, session } = await mount({
     modules: ["venue-service", "adjustments"],
     permissions: ["venue.view"],
   });
   const page = () => el.shadowRoot!.querySelector('[data-test="nav-adjustment-reasons"]');
-  await search(el, "voids");
+  await search(el, "cancellations");
   expect(page()).toBeNull();
   session.permissions = ["venue.view", "adjustment.manage"];
   document.dispatchEvent(new Event("visibilitychange"));
