@@ -41,3 +41,17 @@ entry. The owner's note names the demo box. Its setup mode is unverified.
    selected place and return its structured Spanish address. If the business is absent, first
    determine what kept it out of the predictions. Settle any new provider charge and cap with the
    watcher before planning a Cloud change. The current two-service budget stays in force.
+
+### D663 handoff, 30 November 2026
+
+The first trial found omitted street numbers and postcodes and business names copied into the
+street. After [Cloud #1511](https://github.com/waitron-io/waitron-cloud/pull/1511) merged, the
+watcher cleared the box contract at 00:37. In `apps/server/src/cloud-address-lookup.ts`, preserve
+usable candidate `placeId` values and sign a version 1 validation with `selectedPlaceId` or
+`selectedText`. In `packages/country-packs/src/cloud-address-provider.ts`, associate the ID with
+its search. `apps/setup/src/api/cloud-address-provider.ts` lets a partial draft reach the venue
+form. The server test checks the signed request. The country-packs and setup app tests check the
+chosen place, text fallback and editable draft. The watcher cleared up to 15 repeat searches at
+00:52 after Lane J opens the private Test Cloud window. Compare the street line, street number
+and postcode against the first trial before landing. The shared lookup scope and size go back to
+the watcher before the pull request.
