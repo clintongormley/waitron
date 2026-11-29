@@ -3170,7 +3170,7 @@ export class TillTableOrderScreen extends LitElement {
     const docked = draft !== null || this.#footPays();
     return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${this.#billMoneyNotices()}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
-      ${this.#stillToPay(draft)}
+      ${this.#billAmount(draft)} ${this.#stillToPay(draft)}
       <div data-bill-actions>${this.#payOffered() ? this.#paySection(docked) : nothing}</div>`;
   }
 
@@ -3241,6 +3241,16 @@ export class TillTableOrderScreen extends LitElement {
       this.#billDraftLines(draft),
       this.#setMenuDisplay?.total,
     );
+  }
+
+  /** A device that cannot take payment shows, without Pay, the amount Pay would show. */
+  #billAmount(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
+    if (this.canSettle || !this.#chargeable() || overpaidOf(this.#balanceShown()) !== null)
+      return nothing;
+    return html`<div class="total-row" data-order-summary>
+      <span class="label">${t("label.total")}</span>
+      <span class="amount" data-order-amount>${this.#money(this.#payAmount(draft))}</span>
+    </div>`;
   }
 
   #stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
@@ -4803,7 +4813,7 @@ export class TillTableOrderScreen extends LitElement {
       <div class="draft-edits">
         ${this.#draftMoveButton(store)}${this.#draftRemoveButton(store)}
       </div>
-      <div class="draft-actions help-anchor" role="group" aria-label=${t("table.draft_actions")}>
+      <div class="draft-actions help-anchor">
         <wt-button
           class="draft-action"
           data-draft-action="fire-selected"

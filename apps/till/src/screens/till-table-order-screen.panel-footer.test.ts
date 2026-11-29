@@ -114,6 +114,7 @@ describe("the bill actions below Sent and New order", () => {
       expect(discount).not.toBeNull();
       expect(discount.checkVisibility()).toBe(true);
       expect(el.shadowRoot!.querySelectorAll("[data-pay-sheet]")).toHaveLength(1);
+      expect(q(el, "[data-order-amount]")).toBeNull();
     },
   );
 
@@ -142,7 +143,7 @@ describe("the bill actions below Sent and New order", () => {
     expect(events[0]!.bubbles && events[0]!.composed).toBe(true);
   });
 
-  it("offers no payment when this device cannot settle, while retaining Discount", async () => {
+  it("offers no payment when this device cannot settle, while retaining Discount and the total", async () => {
     const { el } = await mountFooter({ canSettle: false });
     await resized(el);
     expect(q(el, "[data-bill-actions]")).not.toBeNull();
@@ -150,6 +151,10 @@ describe("the bill actions below Sent and New order", () => {
     await openTableMenu(el);
     expect(q(el, "[data-table-menu] [data-discount-bill]")!.checkVisibility()).toBe(true);
     expect(q(el, "[data-pay-sheet]")).toBeNull();
+    const amount = q(el, "[data-order-amount]")!;
+    expect(amount.textContent!.trim()).toBe("€10.00");
+    expect(amount.checkVisibility()).toBe(true);
+    expect(amount.closest(".total-row")!.textContent).toContain(t("label.total"));
   });
 
   it.each(["settled", "abandoned"] as const)(

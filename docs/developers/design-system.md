@@ -1362,7 +1362,8 @@ and reading "Send" with nothing to send. The box is `position: sticky` with `bot
 order pane, since a sticky box cannot rise above its parent's top, and it is hidden on Menu. Side by
 side (`.beside`), it sits under the order column. The rest of the pay section (bill choices, the
 part-payment amounts, Still to pay at this table while a second bill owes) stays in the flow above
-it. The screen measures the box into `--order-dock-size`, which the basket's lines and the action
+it. A device that cannot take payment draws no Pay and shows the bill's amount, the figure Pay would
+show, read-only as a "Total" row (`[data-order-amount]`) in that section. The screen measures the box into `--order-dock-size`, which the basket's lines and the action
 panel keep clear (`scroll-margin-block-end`), and also reports it to the app as
 `order-dock-resized` (0 when the box goes or the screen leaves). The app writes that into its own
 `--wt-order-dock-height`, kept apart from the floor's `--wt-floor-controls-height`, and the bottom

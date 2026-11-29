@@ -189,6 +189,32 @@ describe("Still to pay at this table", () => {
     expect(stillToPayShows([first, over], "wo-1", "10.00")).toBe(false);
   });
 
+  it("counts the shown bill corrected below what it received as owing nothing", () => {
+    const over = bill({
+      workingOrderId: "wo-3",
+      billNumber: 3,
+      status: "placed",
+      total: "20.00",
+      outstanding: "5.00",
+      amountDue: "10.00",
+      hasPayments: true,
+    });
+    const pay = footPayAmount(over, decimal("20.00"), []);
+    expect(pay).toBe("-5.00");
+    expect(tableStillToPay([first, second, over], "wo-3", pay)).toBe("15.00");
+    expect(stillToPayShows([first, second, over], "wo-3", pay)).toBe(true);
+    expect(stillToPayShows([first, over], "wo-3", pay)).toBe(false);
+  });
+
+  it("leaves out the shown bill when the floor's figure leaves it out", () => {
+    const left = bill({ ...first, leftUnpaid: true });
+    const settled = bill({ ...first, status: "settled", outstanding: "0.00" });
+    for (const shown of [left, settled]) {
+      expect(tableStillToPay([shown, second], "wo-1", "10.00")).toBe("5.00");
+      expect(stillToPayShows([shown, second], "wo-1", "10.00")).toBe(false);
+    }
+  });
+
   it("shows while two of the table's bills still owe money", () => {
     expect(stillToPayShows([first, second], "wo-1", "10.00")).toBe(true);
   });
