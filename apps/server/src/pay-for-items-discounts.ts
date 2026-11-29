@@ -57,8 +57,7 @@ function holding(
     },
     held: new Map(rows.map((row) => [row.id, row])),
     names: new Map([...stored.names, ...moved.added]),
-    heldAs,
-    stored,
+    movedFrom: { stored, heldAs },
   };
   const worked = workOutHeldBill(bill);
   return { cents: charges(moved.lines) - worked.takes, discounts: { bill, worked } };
@@ -120,7 +119,7 @@ function partShares(
 
 /** `rows` once the grouping of `moved` had moved each share of a bill on a line it deletes or puts
  * in a set menu ({@link homesOfShares}): the home taking most keeps the share, each other home a
- * share of its own, which `heldAs` records as standing for the share. */
+ * share of its own; `heldAs` records each part as standing for the share as stored. */
 function rehomed(
   rows: readonly PendingDiscount[],
   moved: MovedBill,
@@ -134,6 +133,7 @@ function rehomed(
     const placed = homes.get(row.id);
     if (placed === undefined) return [row];
     const [[keeper, cents], ...rest] = placed;
+    heldAs.set(row.id, row.id);
     return [
       { ...row, lineId: keeper!, amount: cents! },
       ...rest.map(([lineId, amount]) => {

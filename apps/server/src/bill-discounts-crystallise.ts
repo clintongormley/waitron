@@ -91,11 +91,12 @@ function notHolding(bill: HeldBill, worked: readonly WorkedBillDiscount[]): Stan
       .find((holds): holds is NotHolding["why"] => holds !== "yes");
     if (why === undefined) return [];
     const rows = group.map(({ id }) => bill.held.get(id)!);
-    const storedId = bill.heldAs?.get(rows[0]!.id);
+    const moved = bill.movedFrom;
+    const storedId = moved?.heldAs.get(rows[0]!.id);
     const entry =
-      storedId === undefined
+      moved === undefined || storedId === undefined
         ? named(bill, rows)
-        : named(bill.stored!, givenWith(bill.stored!, storedId));
+        : named(moved.stored, givenWith(moved.stored, storedId));
     return [
       {
         entry: { ...entry, why },

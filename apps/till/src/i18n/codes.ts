@@ -1068,6 +1068,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
 };
 
+/** A code's words when only the card reader's payment is refused and Cash takes the same payment. */
+const CASH_TAKES: Record<string, { en: string; es: string }> = {
+  "advance.correction_open": {
+    en: "Charge is not available while a refund on the payment on account{invoiceNumber} is under way. Take Cash, or finish, stop or cancel the refund in Refund on that ticket and try again.",
+    es: "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}. Cobra en efectivo, o termina, para o anula la devolución en Devolución de ese ticket y vuelve a intentarlo.",
+  },
+};
+
 // Deliberately the SAME entry as `server.internal`: to the operator, an unmapped code and an internal
 // error both mean something failed, retry.
 const GENERIC = CODE_MESSAGES["server.internal"]!;
@@ -1270,6 +1278,7 @@ export function codeMessage(
     advanceInvoiceNumbers?: unknown;
     advances?: unknown;
     excess?: unknown;
+    cashTakes?: unknown;
   },
 ): string {
   if (code === "venue.time_zone_not_ready") return zoneAdmissionMessage(params?.reason, locale);
@@ -1301,7 +1310,12 @@ export function codeMessage(
     return pickLocale(FREE_ITEM_WITH_DISH[params.reason]!, locale);
   // Own-key check, not `?? GENERIC`: a code such as `constructor` would resolve an inherited
   // Object.prototype member under a bare lookup.
-  const entry = Object.hasOwn(CODE_MESSAGES, code) ? CODE_MESSAGES[code]! : GENERIC;
+  const entry =
+    params?.cashTakes === true && Object.hasOwn(CASH_TAKES, code)
+      ? CASH_TAKES[code]!
+      : Object.hasOwn(CODE_MESSAGES, code)
+        ? CODE_MESSAGES[code]!
+        : GENERIC;
   const message = pickLocale(entry, locale);
   if (code === "waiter_float.settle_at_original_drawer")
     return message.replace("{printer}", () =>

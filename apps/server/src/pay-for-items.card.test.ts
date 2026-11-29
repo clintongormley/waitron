@@ -717,6 +717,54 @@ describe("A1515 pay for items on the card reader", () => {
     expect((await balance(sourceId)).json).toMatchObject({ overpaid: "5.00" });
   });
 
+  it("while a reader payment on the source is at the reader, the preview refuses as the payment does", async () => {
+    const sourceId = await coffeeAndTarta();
+    const path = `/api/working-orders/${sourceId}/payments`;
+    const contribution = await observedPaymentBody(venue.db, path, {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "10.00",
+      method: "card",
+      entry: "reader",
+      applied: "10.00",
+      tip: "0.00",
+    });
+    const release = venue.card.holdNextCollect();
+    const calls = venue.card.collectCalls.length;
+    const answer = send(venue.app, venue.cookie, "POST", path, contribution);
+    await vi.waitFor(() => expect(venue.card.collectCalls.length).toBe(calls + 1));
+    try {
+      const picks = [{ lineId: await lineIdOf(venue, sourceId, 1) }];
+      const cash = { method: "cash", tendered: "3.00" };
+      const previewed = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${sourceId}/item-payments/preview`,
+        { picks, ...cash },
+      );
+      const paid = await sendItemsPayment(sourceId, {
+        submissionId: randomUUID(),
+        picks,
+        ...cash,
+        applied: "3.00",
+        tip: "0.00",
+        partyId: await partyOf(sourceId),
+        expectedPartyRevision: await partyRevisionOf(venue, sourceId),
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, sourceId))],
+      });
+
+      expect(paid).toMatchObject({
+        status: 409,
+        json: { code: "order.payment_in_flight", params: { workingOrderId: sourceId } },
+      });
+      expect(previewed).toEqual(paid);
+    } finally {
+      release();
+      await answer;
+    }
+  });
+
   it("an open correction on an advance of a source the move leaves owing does not stop the card", async () => {
     const sourceId = await coffeeAndTarta();
     await openCorrectionOf(await advanceOn(sourceId));

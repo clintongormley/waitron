@@ -44,6 +44,8 @@ export interface PayRefusal {
   dishNames?: string[];
   /** The payment refused was a card already charged on a terminal the box does not talk to. */
   manualCard?: true;
+  /** Only the card reader's payment was refused: Cash takes the same payment. */
+  cashTakes?: true;
 }
 
 function chargeableText(amount: string): string {

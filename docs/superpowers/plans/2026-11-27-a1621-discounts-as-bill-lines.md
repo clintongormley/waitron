@@ -1028,6 +1028,11 @@ bill (`into_new`), and the declined card's put-back passes `undo`; 4a's
 `pay-for-items.card-discounts.test.ts` covers the declined reader card and the source invoiced
 while the card was in the reader. 4b is the preview (4b.2)._
 
+_2026-11-29: 4b shows without a held discount: Pay for items says so before anything is charged
+while a refund of money paid ahead is under way and the money already paid covers what would stay
+on the bill, and while a card payment or a card refund on the bill is still in progress; when only
+the card reader's payment would be refused, Charge is greyed out and Cash stays available._
+
 ---
 
 ## PR 5 — A changed dish keeps its discount (`feat/a1621-5-changed-dish`)

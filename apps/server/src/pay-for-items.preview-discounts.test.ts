@@ -647,4 +647,34 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
       params: { workingOrderId: bill.tabId, discounts: [notHolding] },
     });
   });
+
+  it("names the share it re-homes by the row held, where the home keeping the share cannot take its part", async () => {
+    const { bill, soup, hake } = await lunchMovedOnto(6000);
+    const [share] = await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.tabId]));
+    // The Soup keeps 4.90 of the 8.40 share, more than its own 3.00 off leaves of its 6.00.
+    await hold({ lineId: soup, action: "discount_amount", percentBp: null, amount: 300 });
+    await advance(bill, "2.00");
+    const picks = [{ lineId: hake }];
+
+    const shown = await refusalOf(preview(bill, picks, { method: "card", entry: "reader" }));
+
+    const menu = await specLineId(spec, bill.tabId, "Lunch menu");
+    expect(share).toMatchObject({ lineId: menu, action: "discount_amount", amount: 840 });
+    expect(shown).toEqual({
+      code: "adjustment.no_longer_applies",
+      params: {
+        workingOrderId: bill.tabId,
+        discounts: [
+          {
+            discountId: share!.id,
+            why: "cut_down",
+            on: { kind: "dish", targetName: "Lunch menu" },
+            action: "discount_amount",
+            percentBp: null,
+            amount: "8.40",
+          },
+        ],
+      },
+    });
+  });
 });

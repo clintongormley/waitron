@@ -351,7 +351,9 @@ it("checks the amount again after Remove tip before starting Charge", async () =
   expect(payments).toEqual([{ quote: untippedQuote }]);
 });
 
-it("keeps Cash for the chosen items when only the card reader's payment is refused", async () => {
+/** The quiet Pay window choosing one line, quoted by a server whose reader preview refuses with
+ * `refused` and whose other preview takes the line for 8.00. */
+async function quotedWithReaderRefused(refused: { code: string; invoiceNumber?: string }) {
   const el = await mount({
     quiet: true,
     way: "items",
@@ -367,7 +369,7 @@ it("keeps Cash for the chosen items when only the card reader's payment is refus
   const api = new TillApi();
   vi.spyOn(api, "previewItemPayment").mockImplementation(async (_, ask) =>
     ask.entry === "reader"
-      ? Promise.reject({ code: "adjustment.no_longer_applies" })
+      ? Promise.reject(refused)
       : { total: "8.00", applied: "8.00", tip: "0.00", change: null },
   );
   const edit = {
@@ -380,10 +382,43 @@ it("keeps Cash for the chosen items when only the card reader's payment is refus
   };
   el.checkedQuote = await readTablePayQuote(api, "wo-4", request, edit, {}, "table");
   await el.updateComplete;
+  return el;
+}
+
+it("keeps Cash for the chosen items when only the card reader's payment is refused", async () => {
+  const el = await quotedWithReaderRefused({ code: "adjustment.no_longer_applies" });
 
   expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
   expect(button(el, "[data-quiet-pay-cash]").disabled).toBe(false);
 });
+
+it.each([
+  [
+    "en",
+    "Charge is not available while a refund on the payment on account A/12 is under way. Take Cash, or finish, stop or cancel the refund in Refund on that ticket and try again.",
+  ],
+  [
+    "es",
+    "No se puede usar Cobrar mientras siga en curso una devolución del pago a cuenta A/12. Cobra en efectivo, o termina, para o anula la devolución en Devolución de ese ticket y vuelve a intentarlo.",
+  ],
+] as const)(
+  "says in %s that only Charge waits for the advance's refund when Cash takes the chosen items",
+  async (locale, message) => {
+    setLocale(locale);
+    try {
+      const el = await quotedWithReaderRefused({
+        code: "advance.correction_open",
+        invoiceNumber: "A/12",
+      });
+
+      expect(button(el, "[data-quiet-pay-card]").disabled).toBe(true);
+      expect(button(el, "[data-quiet-pay-cash]").disabled).toBe(false);
+      expect(actions(el).error).toBe(message);
+    } finally {
+      setLocale("en");
+    }
+  },
+);
 
 it.each(["en", "es"] as const)("temporary balance explanation in %s", async (locale) => {
   setLocale(locale);

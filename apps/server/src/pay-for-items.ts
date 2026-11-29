@@ -74,6 +74,7 @@ import {
 } from "./working-order-transfer.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { type TillSaleDeps } from "./working-order-context.js";
+import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
 import "./errors.js";
 
 /** A dish chosen to pay for: the whole line, or `quantity` of it. */
@@ -219,8 +220,10 @@ function pickedThousandths(quantity: string): number | null {
 
 /**
  * What the chosen items come to on a bill of their own, its set menus worked out, after the
- * discounts the move would leave on it ({@link owedAfterPayingFor}). Refused as the payment would
- * refuse it, before a hand-keyed card is charged on its own machine or a reader is asked:
+ * discounts the move would leave on it ({@link owedAfterPayingFor}). Before a hand-keyed card is
+ * charged on its own machine or a reader is asked, it makes these of the payment's checks, each
+ * refusing with the payment's code: the chosen items ({@link readPicks}); a card refund or card
+ * payment still pending on the bill, as the move's revision count refuses them;
  * `bill.below_advances` when what the bill would keep, after its own discounts, is below what it
  * has taken; when the bill's money would pay off what it keeps, as issuing it refuses
  * ({@link refuseIssuingAsIf}), or, paid by a card `reader`, whose payment holds the bill's
@@ -235,6 +238,9 @@ export async function priceItemPicks(
   reader = false,
 ): Promise<Decimal> {
   const { taken, ending } = await readPicks(tx, fromBillId, picks);
+  await refuseRefundInProgress(tx, [fromBillId]);
+  // "any": a sent Counter order is placed here, and open by the time the payment checks.
+  await refusePendingPartPayment(tx, [fromBillId], "any");
   const { own, left } = await owedAfterPayingFor(tx, fromBillId, taken, ending);
   await refuseBelowAdvances(tx, fromBillId, async () => centsToDecimal(left().cents));
   // A printed bill is paid as the bill reopened from it, with no invoice.

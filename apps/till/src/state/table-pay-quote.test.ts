@@ -124,6 +124,25 @@ it("keeps Cash quoted for Items when only the card reader's payment is refused",
   });
 });
 
+it("asks once for a reader's Counter Items quote it accepts, Cash taking the reader's figure", async () => {
+  const api = new TillApi();
+  const lookup = vi
+    .spyOn(api, "getFindBill")
+    .mockResolvedValue({ ...billRow({ workingOrderId: billId }), edit });
+  const read = vi.spyOn(api, "previewItemPayment").mockResolvedValue(priced);
+  const quote = await readTablePayQuote(api, billId, readerItems, null, {}, "counter");
+
+  expect(lookup).toHaveBeenCalledOnce();
+  expect(read.mock.calls.map(([, ask]) => ask)).toEqual([
+    { method: "card", picks: [{ lineId: "dish" }], addedTip: "2.00", entry: "reader" },
+  ]);
+  expect(quote).toMatchObject({
+    preview: { applied: "8.00" },
+    cash: { applied: "8.00" },
+    refusal: null,
+  });
+});
+
 it("asks once for a reader's Items quote on a till that takes no cash", async () => {
   const api = new TillApi();
   const read = vi.spyOn(api, "previewItemPayment").mockResolvedValue(priced);
@@ -162,7 +181,7 @@ it("asks only Cash's Items quote on a till whose card is keyed on its own machin
   const quote = await readTablePayQuote(
     api,
     billId,
-    { ...readerItems, card: false },
+    { ...readerItems, card: false, asked: { ...items.asked, card: { entry: "manual" } } },
     edit,
     {},
     "table",
