@@ -62,20 +62,14 @@ export type CorrectionAdmission =
 
 /**
  * Whether a regime's filing of a receipt allows a credit of it, a negative receipt cancelling it
- * that cites no invoice; read-only.
+ * that cites no invoice; read-only. The tax authority's answer to the receipt never refuses one
+ * (owner, 2026-11-29).
  */
 export type CreditAdmission =
   | { eligible: true; original: { number: string; issuedAt: string } }
   | {
       eligible: false;
-      reason:
-        | "unsupported"
-        | "missing"
-        | "voided"
-        | "not_simplified"
-        | "filing_versions_unusable"
-        | "original_refused"
-        | "original_unanswered";
+      reason: "unsupported" | "missing" | "voided" | "not_simplified" | "filing_versions_unusable";
     };
 
 /** The total and VAT split of one filed version of an invoice. */
@@ -493,14 +487,10 @@ export interface FiscalBackend {
   ): Promise<CorrectionAdmission>;
 
   /**
-   * Whether `issuingNodeId`, the box that would file the credit, may credit `saleId`. The caller
-   * passes the sale the authority holds in the receipt's place: its replacement when it has one.
+   * Whether `saleId` may be credited. The caller passes the sale the authority holds in the
+   * receipt's place: its replacement when it has one.
    */
-  creditAdmissionFor?(
-    tx: Transaction,
-    saleId: SaleId,
-    issuingNodeId: NodeId,
-  ): Promise<CreditAdmission>;
+  creditAdmissionFor?(tx: Transaction, saleId: SaleId): Promise<CreditAdmission>;
 
   /**
    * Records a credit: `sale` is the credit's own negative receipt, naming no customer, and

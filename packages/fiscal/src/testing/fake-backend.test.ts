@@ -368,13 +368,13 @@ describe("creditAdmissionFor", () => {
   it("admits by default, and answers what the test sets", async () => {
     const sale = saleOn(NODE_A, 1).saleId;
     const contract: FiscalBackend = backend;
-    const ask = () => suite.db.transaction((tx) => contract.creditAdmissionFor?.(tx, sale, NODE_A));
+    const ask = () => suite.db.transaction((tx) => contract.creditAdmissionFor?.(tx, sale));
     expect(await ask()).toStrictEqual({
       eligible: true,
       original: { number: "T1-1", issuedAt: "2027-03-14" },
     });
-    backend.setCreditAdmission({ eligible: false, reason: "original_unanswered" });
-    expect(await ask()).toStrictEqual({ eligible: false, reason: "original_unanswered" });
+    backend.setCreditAdmission({ eligible: false, reason: "voided" });
+    expect(await ask()).toStrictEqual({ eligible: false, reason: "voided" });
   });
 });
 

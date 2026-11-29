@@ -151,7 +151,7 @@ describe("NoneBackend records nothing", () => {
   });
 
   it("admits no credit: with no regime there is no filing to credit", async () => {
-    expect(await make().creditAdmissionFor?.(tx, SALE, NODE)).toEqual({
+    expect(await make().creditAdmissionFor?.(tx, SALE)).toEqual({
       eligible: false,
       reason: "unsupported",
     });

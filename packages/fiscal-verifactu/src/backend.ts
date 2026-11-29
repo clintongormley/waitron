@@ -1,6 +1,5 @@
 import { correctionAdmissionFor } from "./correction-admission.js";
 import { creditAdmissionFor, recordCredit } from "./credit-record.js";
-import { unansweredElsewhere } from "./unanswered-elsewhere.js";
 import { refuseMalformedOperationDate } from "./operation-date.js";
 import { correctionRecordType } from "./correction-record-type.js";
 import { hasReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
@@ -160,14 +159,25 @@ export function toDetalleDesglose(line: VatBreakdownLine): DetalleDesgloseInput 
   };
 }
 
+/**
+ * Throws `fiscal.original_unanswered` while a version of the sale's receipt on a chain other than
+ * `sifId` has no final answer from AEAT: queued, sending, stopped or held, or with no submission at
+ * all (which no writer leaves). "Another chain" is another installation, as the drain's `originalSettled`
+ * reads it: an earlier installation on this same box is another chain too.
+ */
 async function refuseUnansweredElsewhere(
   tx: Transaction,
   saleId: SaleId,
   sifId: string,
 ): Promise<void> {
-  if (await unansweredElsewhere(tx, saleId, sifId)) {
-    throw new AppError("fiscal.original_unanswered", { saleId });
-  }
+  const { rows } = await tx.execute(sql`
+    select 1 from verifactu_records r indexed by verifactu_records_sale_idx
+    left join verifactu_submissions s on s.registro_id = r.id
+    where r.sale_id = ${saleId} and r.tipo_registro = 'alta' and r.sif_id <> ${sifId}
+      and coalesce(s.estado, '') not in ('aceptado', 'aceptado_con_errores', 'rechazado')
+    limit 1
+  `);
+  if (rows.length > 0) throw new AppError("fiscal.original_unanswered", { saleId });
 }
 
 /**
@@ -456,12 +466,8 @@ export class VerifactuBackend implements FiscalBackend {
     return correctionAdmissionFor(tx, saleId);
   }
 
-  creditAdmissionFor(
-    tx: Transaction,
-    saleId: SaleId,
-    issuingNodeId: NodeId,
-  ): Promise<CreditAdmission> {
-    return creditAdmissionFor(tx, saleId, issuingNodeId);
+  creditAdmissionFor(tx: Transaction, saleId: SaleId): Promise<CreditAdmission> {
+    return creditAdmissionFor(tx, saleId);
   }
 
   recordCredit(

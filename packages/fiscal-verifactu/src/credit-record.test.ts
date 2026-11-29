@@ -151,12 +151,12 @@ function creditOf(credited: SaleId, issuedAt: Date): Promise<SaleForFiscalRecord
 const LATER_DAY = new Date("2026-07-22T08:00:00Z");
 const SAME_DAY = new Date("2026-07-20T20:00:00Z");
 
-/** Asks through the shared contract, which names the issuing box. */
+/** Asks through the shared contract. */
 function admission(saleId: SaleId): Promise<CreditAdmission> {
   const contract: FiscalBackend = backend;
   return withTransaction(
     suite.db,
-    async (tx) => (await contract.creditAdmissionFor?.(tx, saleId, node.nodeId))!,
+    async (tx) => (await contract.creditAdmissionFor?.(tx, saleId))!,
   );
 }
 
@@ -225,6 +225,23 @@ const eligible = (number: number) => ({
   eligible: true,
   original: { number: `A/${number}`, issuedAt: "2026-07-20" },
 });
+
+/** Checks the receipt is admitted, then that its credit writes one F2 alta, queued to send. */
+async function expectCredited(saleId: SaleId, number: number): Promise<void> {
+  expect(await admission(saleId)).toStrictEqual(eligible(number));
+
+  const credit = await creditOf(saleId, LATER_DAY);
+  const ref = await recordCredit(credit, saleId);
+
+  const rows = await storedRecords(credit.saleId);
+  expect(rows.map((row) => [row.tipo_registro, row.tipo_factura, row.importe_total])).toEqual([
+    ["alta", "F2", "-9.00"],
+  ]);
+  expect(ref).toMatchObject({ backend: "verifactu", recordId: rows[0]!.id, state: "pending" });
+  expect(
+    suite.db.all(sql`select estado from verifactu_submissions where registro_id = ${rows[0]!.id}`),
+  ).toEqual([{ estado: "pendiente" }]);
+}
 
 describe("a credit of a receipt", () => {
   it("queues one F2 alta at the negative figures, citing no invoice, filed on the handed earlier day", async () => {
@@ -319,11 +336,19 @@ describe("a credit of a receipt", () => {
     expect(await admission(original.saleId)).toStrictEqual(eligible(original.number));
   });
 
-  it("admits an earlier installation's receipt once AEAT has answered it", async () => {
-    const { saleId, number } = await file({ estado: "aceptado" });
-    await openNewInstallation();
-    expect(await admission(saleId)).toStrictEqual(eligible(number));
+  it("credits a receipt AEAT refused that no fix replaced", async () => {
+    const { saleId, number } = await file({ estado: "rechazado" });
+    await expectCredited(saleId, number);
   });
+
+  it.each(["pendiente", "enviando", "retenido", "detenido", "aceptado"] as const)(
+    "credits an earlier installation's receipt whatever AEAT has answered (%s)",
+    async (estado) => {
+      const { saleId, number } = await file({ estado });
+      await openNewInstallation();
+      await expectCredited(saleId, number);
+    },
+  );
 });
 
 describe("refusals write no record and use no invoice number", () => {
@@ -359,19 +384,6 @@ describe("refusals write no record and use no invoice number", () => {
     await file({ sale: saleId });
     await expectRefused(saleId, "filing_versions_unusable");
   });
-
-  it("a receipt AEAT refused that no fix replaced", async () => {
-    await expectRefused((await file({ estado: "rechazado" })).saleId, "original_refused");
-  });
-
-  it.each(["pendiente", "enviando", "retenido", "detenido"] as const)(
-    "an earlier installation's receipt AEAT has not answered (%s)",
-    async (estado) => {
-      const { saleId } = await file({ estado });
-      await openNewInstallation();
-      await expectRefused(saleId, "original_unanswered");
-    },
-  );
 });
 
 describe("recordCredit's own preconditions", () => {
