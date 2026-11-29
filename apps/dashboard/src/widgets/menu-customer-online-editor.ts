@@ -1,5 +1,5 @@
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
-import type { CustomerMenuStyleAppearance, MenuStatus } from "@waitron/shared";
+import type { CustomerMenuStyleAppearance, MenuStatus, PrintSection } from "@waitron/shared";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
@@ -79,8 +79,11 @@ export function renderCustomerOnlineEditor({
     <div class="online-workspace" data-view=${online.view} ?data-print=${print !== undefined}>
       ${
         print
-          ? renderMenuPrintEditor(print, online.pendingWrite !== undefined, (change) =>
-              online.editPrint(change),
+          ? renderMenuPrintEditor(
+              print,
+              online.printSections,
+              online.pendingWrite !== undefined,
+              (change) => online.editPrint(change),
             )
           : online.settings(
               menuName,
@@ -100,6 +103,7 @@ export function renderCustomerOnlineEditor({
         .previewHref=${previewHref}
         .openPreview=${openPreview}
         .photos=${photos}
+        @customer-print-sections=${(event: CustomEvent<PrintSection[]>) => online.showPrintSections(event.detail)}
         .print=${print}
         .printAppearance=${online.draftAppearance}
         .waitingForSettings=${online.loading}

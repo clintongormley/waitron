@@ -7,6 +7,7 @@ import {
   type CustomerMenuStyle,
   type CustomerMenuPhotoSize,
   type MenuStatus,
+  type PrintSection,
 } from "@waitron/shared";
 import {
   cardFrameStyles,
@@ -333,6 +334,20 @@ export interface CustomerStyleChange {
   style: CustomerMenuStyle;
 }
 
+function printSectionChoicesChanged(
+  a: CustomerMenuPrintPreferences,
+  b: CustomerMenuPrintPreferences,
+) {
+  const differentFlags = (left: string[] = [], right: string[] = []) =>
+    left.length !== right.length || left.some((id) => !right.includes(id));
+  return (
+    a.sections.length !== b.sections.length ||
+    a.sections.some((id, index) => id !== b.sections[index]) ||
+    differentFlags(a.excludedSections, b.excludedSections) ||
+    differentFlags(a.pageBreakSections, b.pageBreakSections)
+  );
+}
+
 type CustomerMenuDraft = CustomerMenuOnlineSettings & { print: CustomerMenuPrintPreferences };
 
 type OnlineView = "settings" | "preview";
@@ -356,6 +371,12 @@ export class MenuOnlineSave implements ReactiveController {
   draft: CustomerMenuDraft | null = null;
   view: OnlineView = "preview";
   mode: "online" | "print" = "online";
+  printSections: PrintSection[] = [];
+
+  showPrintSections(sections: PrintSection[]): void {
+    this.printSections = sections;
+    this.host.requestUpdate();
+  }
 
   constructor(
     private readonly host: LitElement,
@@ -397,7 +418,8 @@ export class MenuOnlineSave implements ReactiveController {
         draft.print.orientation !== saved.print.orientation ||
         draft.print.photos !== saved.print.photos ||
         draft.print.allergens !== saved.print.allergens ||
-        draft.print.pageColor !== saved.print.pageColor)
+        draft.print.pageColor !== saved.print.pageColor ||
+        printSectionChoicesChanged(draft.print, saved.print))
     );
   }
 
@@ -437,6 +459,7 @@ export class MenuOnlineSave implements ReactiveController {
     this.#loadFailed = false;
     this.view = "preview";
     this.mode = "online";
+    this.printSections = [];
     this.#restore();
     if (menuId !== null) void this.#load(menuId);
   }

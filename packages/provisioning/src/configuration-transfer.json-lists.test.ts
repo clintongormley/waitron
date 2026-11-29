@@ -1,16 +1,22 @@
 import { expect, it } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
-import { withTransaction, type Transaction } from "@waitron/db";
+import { eq, sql } from "drizzle-orm";
+import { menus, persons, sections, withTransaction, type Transaction } from "@waitron/db";
+import { createMenu, createSectionIn, requireMenuRoot } from "@waitron/menu";
+import { DEFAULT_CUSTOMER_MENU_PRINT } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { enabledModules, type WaitronModule } from "@waitron/module";
-import { sql } from "drizzle-orm";
+import { enabledModules, modulesWithSets, type WaitronModule } from "@waitron/module";
 import { configurationBundle } from "../test/configuration-bundle.js";
 import { request } from "../test/first-setup-request.js";
 import { applyVenue } from "./venue-apply.js";
 import { planVenue } from "./venue-plan.js";
 import { venueFiscalSelection } from "./venue-fiscal.js";
-import { exportConfigurationTables, importConfigurationTables } from "./configuration-transfer.js";
+import {
+  buildConfigurationBundle,
+  exportConfigurationTables,
+  importConfigurationTables,
+} from "./configuration-transfer.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const destination = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -99,7 +105,7 @@ it.each(["nope", "[3]", '[{"x":1}]'])("export refuses invalid id data %s", async
 
 async function prepareVenue(db = suite.db) {
   const modules = enabledModules(ALL_MODULES, venueFiscalSelection(ALL_MODULES, "GB-vat").config);
-  await applyVenue(
+  return applyVenue(
     planVenue(
       {
         ...request,
@@ -283,5 +289,62 @@ it("keeps unrelated scalar values selected by a wildcard", async () => {
     const row = exported.tables.zz_owners![0]!;
     const target = exported.tables.zz_targets![0]!;
     expect(JSON.parse(row.doc as string)).toEqual({ note: "old-A", r: { ids: [target.id] } });
+  });
+});
+
+it("moves print section order and flags to the new venue and drops a removed section", async () => {
+  const source = await prepareVenue();
+  await prepareVenue(destination.db);
+  const modules = enabledModules(ALL_MODULES, venueFiscalSelection(ALL_MODULES, "GB-vat").config);
+  const first = await withTransaction(suite.db, async (tx) => {
+    const { id } = await createMenu(tx, { name: "Lunch with print choices" });
+    const root = await requireMenuRoot(tx, id);
+    const { id: first } = await createSectionIn(tx, root, { internalName: "Starters" });
+    const { id: second } = await createSectionIn(tx, root, { internalName: "Drinks" });
+    const removed = "00000000-0000-4000-8000-000000000099";
+    await tx
+      .update(menus)
+      .set({
+        customerPrintPreferences: {
+          ...DEFAULT_CUSTOMER_MENU_PRINT,
+          sections: [second, removed, first],
+          excludedSections: [removed, first],
+          pageBreakSections: [second],
+        },
+      })
+      .where(eq(menus.id, id));
+    return first;
+  });
+  const versions = Object.fromEntries(modulesWithSets(modules).map(({ name }) => [name, 1]));
+  const [owner] = await suite.db
+    .select({ id: persons.id })
+    .from(persons)
+    .where(eq(persons.email, "owner@example.test"));
+  const bundle = await buildConfigurationBundle(
+    suite.db,
+    { ...source, sourceOperatorId: owner!.id },
+    modules,
+    new Date(),
+    versions,
+  );
+  await withTransaction(destination.db, (tx) =>
+    importConfigurationTables(tx, bundle, modules, versions),
+  );
+  const [menu] = await destination.db
+    .select()
+    .from(menus)
+    .where(eq(menus.name, "Lunch with print choices"));
+  const named = await destination.db
+    .select()
+    .from(sections)
+    .where(eq(sections.ownerMenuId, menu!.id));
+  const starters = named.find(({ internalName }) => internalName === "Starters")!.id;
+  const drinks = named.find(({ internalName }) => internalName === "Drinks")!.id;
+  expect(starters).not.toBe(first);
+  expect(menu!.customerPrintPreferences).toEqual({
+    ...DEFAULT_CUSTOMER_MENU_PRINT,
+    sections: [drinks, starters],
+    excludedSections: [starters],
+    pageBreakSections: [drinks],
   });
 });

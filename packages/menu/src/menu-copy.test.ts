@@ -24,7 +24,7 @@ import { menuStatus, previewMenu, publishMenu } from "./menu-publication.js";
 import { setIncludeFolder } from "./include-folder.js";
 import { addMember, createSectionIn, deleteSection, removeMember } from "./sections.js";
 import { membersOf } from "./section-members.js";
-import type { MemberRef, TileRef } from "@waitron/shared";
+import { DEFAULT_CUSTOMER_MENU_PRINT, type MemberRef, type TileRef } from "@waitron/shared";
 import { setMenuVariants, setProductVariants } from "./variants.js";
 
 const fx = useMenuDb();
@@ -221,6 +221,39 @@ function relabelled(value: unknown, labels: ReadonlyMap<string, string>): unknow
 }
 
 describe("duplicateMenu", () => {
+  it("remaps the copied section's print choices and retains the included menu's", async () => {
+    const f = await fixture();
+    await app(async (tx) => {
+      const root = await requireMenuRoot(tx, f.lunch);
+      const starters = (await createSectionIn(tx, root, { internalName: "Starters" })).id;
+      await tx
+        .update(menus)
+        .set({
+          customerPrintPreferences: {
+            ...DEFAULT_CUSTOMER_MENU_PRINT,
+            sections: [f.dessertsRoot, starters],
+            excludedSections: [starters],
+            pageBreakSections: [f.dessertsRoot],
+          },
+        })
+        .where(eq(menus.id, f.lunch));
+
+      const copy = await duplicateMenu(tx, f.lunch, "Print copy");
+      const [copied] = await tx
+        .select()
+        .from(sections)
+        .where(and(eq(sections.ownerMenuId, copy.id), eq(sections.internalName, "Starters")));
+      const [saved] = await tx.select().from(menus).where(eq(menus.id, copy.id));
+      expect(copied!.id).not.toBe(starters);
+      expect(saved!.customerPrintPreferences).toEqual({
+        ...DEFAULT_CUSTOMER_MENU_PRINT,
+        sections: [f.dessertsRoot, copied!.id],
+        excludedSections: [copied!.id],
+        pageBreakSections: [f.dessertsRoot],
+      });
+    });
+  });
+
   it("copies the menu's working copy into a new unpublished menu and leaves the source as it was", async () => {
     const f = await fixture();
     const before = await rowsOf(f.lunch);

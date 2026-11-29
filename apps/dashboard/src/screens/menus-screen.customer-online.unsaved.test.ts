@@ -11,6 +11,7 @@ import {
   type CustomerMenuOnlineSettings,
   type CustomerMenuSettings,
   type CustomerMenuStyle,
+  type GuestMember,
 } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type { MenuReadPart } from "../api/menu-api.js";
@@ -70,6 +71,7 @@ async function open(
   liveData?: LiveData,
   canOpenCloudServices = true,
   tag = "online-settings-leave-app",
+  printMembers?: GuestMember[],
 ) {
   let stored = typeof saved === "function" ? initial : saved;
   const styles: CustomerMenuStyle[] = [
@@ -163,7 +165,8 @@ async function open(
         languages: ["en"],
         members:
           mode === "print"
-            ? Array.from({ length: 40 }, (_, index) => ({
+            ? (printMembers ??
+              Array.from({ length: 40 }, (_, index) => ({
                 kind: "product" as const,
                 name: `Dish ${index + 1}`,
                 description: "",
@@ -174,7 +177,7 @@ async function open(
                 modifiers: [],
                 allergens: null,
                 dietary: [],
-              }))
+              })))
             : [],
       },
     }),
@@ -208,6 +211,44 @@ function canvasColor(root: ShadowRoot) {
     ?.shadowRoot?.querySelector("article");
   return canvas && getComputedStyle(canvas).backgroundColor;
 }
+
+it("saves the new print order and keeps the unticked section and its page break after reopening", async () => {
+  const starters = "00000000-0000-4000-8000-000000000001";
+  const drinks = "00000000-0000-4000-8000-000000000002";
+  const { saveCombined } = await open(undefined, undefined, undefined, undefined, true, undefined, [
+    { kind: "section", printSectionId: starters, name: "Starters", members: [] },
+    { kind: "section", printSectionId: drinks, name: "Drinks", members: [] },
+  ]);
+  await page.getByRole("radio", { name: "Print", exact: true }).click();
+  const handle = page.getByRole("button", { name: "Reorder: Starters" });
+  await expect.element(handle, { timeout: 2000 }).toBeVisible();
+  const grip = handle.element() as HTMLButtonElement;
+  grip.focus();
+  await userEvent.keyboard("{ArrowDown}");
+  await vi.waitFor(() => expect((grip.getRootNode() as ShadowRoot).activeElement).toBe(grip));
+  await page.getByRole("checkbox", { name: "Drinks", exact: true }).click();
+  await page.getByRole("checkbox", { name: "New page: Drinks" }).click();
+  await saveButton().click();
+  await vi.waitFor(() =>
+    expect(saveCombined).toHaveBeenCalledExactlyOnceWith("menu", {
+      styleId: null,
+      online: { enabled: false, address: "lunch", photos: "large" },
+      print: {
+        ...DEFAULT_CUSTOMER_MENU_PRINT,
+        sections: [drinks, starters],
+        excludedSections: [drinks],
+        pageBreakSections: [drinks],
+      },
+    }),
+  );
+  await expect.element(saveButton()).toBeDisabled();
+  await page.getByRole("radio", { name: "Online", exact: true }).click();
+  await page.getByRole("radio", { name: "Print", exact: true }).click();
+  await expect
+    .element(page.getByRole("checkbox", { name: "Drinks", exact: true }))
+    .not.toBeChecked();
+  await expect.element(page.getByRole("checkbox", { name: "New page: Drinks" })).toBeChecked();
+});
 
 it("keeps the Print and Online drafts through a switch and saves them together", async () => {
   const { app, saveCombined } = await open();

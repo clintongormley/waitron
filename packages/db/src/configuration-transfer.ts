@@ -220,6 +220,16 @@ export const CORE_CONFIGURATION_TRANSFER = {
       name: "menus",
       leaveBehindWhenFalse: "active",
       omit: ["online_enabled", "online_address"],
+      jsonReferences: [
+        {
+          column: "customer_print_preferences",
+          paths: [
+            ["sections", "*"],
+            ["excludedSections", "*"],
+            ["pageBreakSections", "*"],
+          ],
+        },
+      ],
     },
     {
       name: "kitchen_stations",

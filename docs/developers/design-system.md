@@ -6472,8 +6472,9 @@ with the buttons in the toolbar or the arrow keys while the desk has focus. On a
 **Settings** or **Preview**. The Preview view shows the sheets in a stack, and both views keep the
 save bar in reach. Language, page position and **Print or save as PDF** sit above the sheets.
 The preview frame prints its own pages with explicit breaks. Use the tab’s single Save for Online, Print and the
-selected style. The first Print layout shows one column in published menu order, after loose
-items.
+selected style. In **Sections**, the reorder handle changes print order, the first tick controls
+which sections print, and **New page** starts a fresh sheet. An included menu occupies one row.
+Loose dishes and set menus print before the selected sections.
 
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links

@@ -442,3 +442,45 @@ it.each([false, true])(
     ).toBeNull();
   },
 );
+
+it("prints loose dishes first, groups a direct include, and breaks before a selected section", async () => {
+  const dish = (name: string) => ({ ...pepper, name });
+  const doc = printDocument();
+  const count = await renderPrintMenu(doc, {
+    menu: {
+      name: "Lunch",
+      language: "en",
+      languages: ["en"],
+      members: [
+        { kind: "section", printSectionId: "first", name: "Starters", members: [dish("Soup")] },
+        dish("Nuts"),
+        {
+          kind: "section",
+          printSectionId: "second",
+          name: "Shared menu",
+          direct: true,
+          members: [dish("Ice cream"), dish("Cake")],
+        },
+        { kind: "section", printSectionId: "third", name: "Drinks", members: [dish("Coffee")] },
+      ],
+    },
+    defaults: WAITRON_DEFAULTS,
+    defaultLanguage: "en",
+    preferences: {
+      ...DEFAULT_CUSTOMER_MENU_PRINT,
+      sections: ["second", "first", "third"],
+      excludedSections: ["third"],
+      pageBreakSections: ["first"],
+    },
+  });
+
+  expect(count).toBe(2);
+  expect(
+    [...doc.querySelectorAll(".sheet")].map((sheet) =>
+      [...sheet.querySelectorAll(".dish strong")].map((dish) => dish.textContent),
+    ),
+  ).toEqual([["Nuts", "Ice cream", "Cake"], ["Soup"]]);
+  expect(
+    [...doc.querySelectorAll(".sheet h2")].map((heading) => heading.textContent),
+  ).not.toContain("Shared menu");
+});
