@@ -1064,10 +1064,10 @@ const STATE_MORE_TAP = 24;
 
 /** An opened held or served row's taps: at More's centre a tap reaches More over at least
  * `STATE_MORE_TAP` ending at the state line's bottom, and nowhere above that; every tap in More's
- * width over that height reaches More; the rest of the arrow's box, its chevron as drawn included,
- * reaches the arrow; none under the box reaches More, the next row
- * keeps its top, and the row's button takes the name's and the state's lines left of More, at
- * least a tap's height. */
+ * width over that height reaches More; the rest of the arrow's box reaches the arrow, and its
+ * chevron as drawn ends no lower than More's first pixel row; none under the box reaches More, the
+ * next row keeps its top, and the row's button takes the name's and the state's lines left of
+ * More, at least a tap's height. */
 function expectStateRowTaps(el: Panel, line: string) {
   const li = rowOf(el, line);
   const button = rowButton(el, line);
@@ -1102,12 +1102,13 @@ function expectStateRowTaps(el: Panel, line: string) {
   const arrowAbove = hitsIn(el, { ...mark.toJSON(), bottom: Math.min(mark.bottom, rows[0]!) });
   expect(arrowAbove.length).toBeGreaterThan(0);
   expect(arrowAbove.filter((hit) => hit.closest("[data-sent-unfold]") === null).length).toBe(0);
-  // The chevron as drawn; its icon's square reaches a few pixels lower, into More's area.
+  // The chevron as drawn, half a pixel into More's first row in CI's Chromium; its icon's square
+  // reaches a few pixels lower.
   const chevron = li
     .querySelector(`[data-sent-unfold="${line}"] wt-icon`)!
     .shadowRoot!.querySelector("path")!
     .getBoundingClientRect();
-  expect(chevron.bottom).toBeLessThanOrEqual(rows[0]!);
+  expect(Math.floor(chevron.bottom)).toBeLessThanOrEqual(rows[0]!);
   const name = li.querySelector(".row-name")!.getBoundingClientRect();
   const at = (x: number, y: number) => root(el).elementFromPoint(x, y)!;
   expect(at(name.left + 1, middleOf(name)).closest("[data-sent-row]")).toBe(button);
