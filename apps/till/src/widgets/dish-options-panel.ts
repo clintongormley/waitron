@@ -109,6 +109,12 @@ export const dishOptionsPanelStyles = [
       padding: 0 var(--wt-space-3) var(--wt-space-4);
     }
 
+    /* With no note above them, the sections keep the gap the note's margin gives them. */
+    .dish-options-details:first-child,
+    :not(.dish-options-note) + .dish-options-details {
+      padding-block-start: var(--wt-space-3);
+    }
+
     .dish-options-body > .dish-options-details > *,
     .dish-options-details > [data-line-nutrition] > :first-child {
       margin-block-start: 0;

@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtInput, WtButton, WtStepper } from "@waitron/ui";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -146,5 +146,34 @@ it("A738 a decimal quantity changes Save and running price without rounding", as
     expect(el.shadowRoot!.querySelector(".confirm")!.textContent).toContain("11,88");
   } finally {
     setLocale(prior);
+  }
+});
+
+it("starts a read-only row's first section one --wt-space-3 below the top bar, as the note does", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 844);
+  try {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product,
+      quantity: "1",
+      lineDetails: true,
+      readOnly: true,
+      initialSelections: {},
+      nutrition: { allergens: { milk: {} }, dietaryDeclarations: [] },
+    });
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const bar = root.querySelector("wt-top-bar")!.getBoundingClientRect();
+    const first = root.querySelector("[data-line-nutrition] h3")!.getBoundingClientRect();
+    const probe = document.createElement("div");
+    probe.style.blockSize = "var(--wt-space-3)";
+    root.append(probe);
+    const gap = probe.getBoundingClientRect().height;
+    probe.remove();
+    expect(gap).toBeGreaterThan(0);
+    expect(root.querySelector('[data-test="line-note"]')).toBeNull();
+    expect(first.top - bar.bottom).toBeCloseTo(gap, 0);
+  } finally {
+    await page.viewport(size.width, size.height);
   }
 });
