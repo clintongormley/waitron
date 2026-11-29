@@ -8,6 +8,7 @@ import {
   resetPage,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
+import { sentDish } from "../test/sent-row-fixtures.js";
 import { clockUnusableText, overLimitText, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi } from "./api/client.js";
@@ -71,6 +72,7 @@ async function openBill(
   capabilities: CapabilityFlag[] = ["print-receipt", "take-cash", "hand-over-orders"],
   permissions: string[] = ["payment.take"],
 ) {
+  const { ungrouped = [], ...apiOverrides } = overrides;
   let printed = false;
   const endMeal = vi.fn(
     (overrides.endMeal as ((...args: unknown[]) => Promise<unknown>) | undefined) ??
@@ -86,10 +88,10 @@ async function openBill(
       nextDisplayNumber: 1,
       retainedCourses: [],
       groups: [],
-      ungrouped: [],
+      ungrouped,
       reminder: null,
     }),
-    ...overrides,
+    ...apiOverrides,
     endMeal: vi.fn(async (...args: unknown[]) => {
       const answer = (await endMeal(...args)) as EndedMeal;
       printed = true;
@@ -2313,7 +2315,6 @@ describe("till-app: Print the bill with dishes not served", () => {
     emit(tableOrder(el), "meal-end-declined", first);
     await flush(el, 6);
 
-    expect(warning(el)).not.toBeNull();
     expect(text(warning(el))).toContain("Paella");
   });
 
@@ -2327,6 +2328,7 @@ describe("till-app: Print the bill with dishes not served", () => {
         .fn()
         .mockRejectedValueOnce({ code: "group.not_found" })
         .mockResolvedValue({ revision: 4 }),
+      ungrouped: [sentDish("line-1", { workingOrderId: "wo-4", name: "Paella" })],
       unmarkServed,
     });
     await printBill(el);
@@ -2340,12 +2342,11 @@ describe("till-app: Print the bill with dishes not served", () => {
     const announcement = warning(el)!.querySelector('[data-print-served] [role="status"]');
     expect(announcement?.textContent?.trim()).toBe("");
     mark.click();
-    await expect.poll(() => text(warning(el))).not.toContain("Paella");
+    await expect.poll(() => text(warning(el)?.querySelector("ul"))).not.toContain("Paella");
     expect(text(warning(el))).toContain("Ribeye");
-    expect(announcement!.textContent?.trim()).toBe(t("table.row_served"));
+    expect(announcement!.textContent?.trim()).toBe("Paella served");
 
     const undo = warning(el)!.querySelector<HTMLElement>("[data-print-served] [data-undo-served]");
-    expect(undo).not.toBeNull();
     await userEvent.click(undo!);
     await expect
       .poll(() => unmarkServed.mock.calls.map((call) => call.slice(0, 2)))

@@ -775,12 +775,11 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
     const el = await mountScreen({ mealEnd: unserved, canMarkServed: true });
 
     const block = warning(el)!;
-    expect(block.querySelector('[role="alert"]')?.textContent).toContain(
-      codeMessage("meal_end.unserved_dishes"),
-    );
+    const alert = block.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain(codeMessage("meal_end.unserved_dishes"));
     expect(block.textContent).not.toContain(t("meal_end.unserved_no_mark"));
     expect(block.textContent).toContain(t("meal_end.unserved_heading"));
-    const dishes = [...block.querySelectorAll<HTMLElement>("[data-unserved-dish]")];
+    const dishes = [...alert.querySelectorAll<HTMLElement>("[data-unserved-dish]")];
     expect(
       dishes.map((dish) => [...dish.children].map((part) => part.textContent?.trim())),
     ).toEqual([

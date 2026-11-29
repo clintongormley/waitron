@@ -2212,7 +2212,6 @@ export const en = {
   "meal_end.sent_to_kitchen": "Sent to the kitchen",
   "meal_end.still_held": "Still on hold",
   "meal_end.served_named": "{dish} served",
-  "meal_end.served_count": "{count} dishes served",
   "meal_end.mark_served": "Mark sent dishes served",
   "meal_end.print_anyway": "Print anyway",
   "meal_end.not_admitted":
@@ -4915,7 +4914,6 @@ export const es: Record<StringKey, string> = {
   "meal_end.sent_to_kitchen": "Enviado a cocina",
   "meal_end.still_held": "Aún en espera",
   "meal_end.served_named": "Se ha servido {dish}",
-  "meal_end.served_count": "Se han servido {count} platos",
   "meal_end.mark_served": "Marcar enviados como servidos",
   "meal_end.print_anyway": "Imprimir de todos modos",
   "meal_end.not_admitted":

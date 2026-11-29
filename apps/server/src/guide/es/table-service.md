@@ -865,8 +865,9 @@ cambiar.
 
 Primero envía o quita los platos que aún no se han enviado. Si hay platos de la cuenta sin marcar
 como servidos, la caja abre un panel con la lista **Aún sin servir**. Elige **Atrás** para volver a
-la cuenta sin imprimir. Si los clientes ya han tomado esos platos, elige **Marcar enviados como servidos** y vuelve a elegir **Imprimir la cuenta**. Si no, elige **Imprimir de todos modos**: un plato que al final no llegue se devuelve después
-del cobro con [Devolución desde un ticket](table-service.md#give-money-back). En una factura completa a nombre
+la cuenta sin imprimir. Si los clientes ya han tomado esos platos, elige **Marcar enviados como
+servidos** si aparece y vuelve a elegir **Imprimir la cuenta**. Si no, elige **Imprimir de todos
+modos**: un plato que al final no llegue se devuelve después del cobro con [Devolución desde un ticket](table-service.md#give-money-back). En una factura completa a nombre
 de un cliente, esa devolución emite una factura rectificativa, así que en esas cuentas quita antes de
 imprimir los platos que puedan no llegar.
 

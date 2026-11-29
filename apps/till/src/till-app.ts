@@ -15203,14 +15203,13 @@ export class TillApp extends LitElement {
             >`,
           );
     if (inPrintChoice) {
+      const dish = served?.items.length === 1 ? served.names[0] : undefined;
       const message =
         served === null
           ? ""
-          : served.items.length > 1
-            ? fill(t("meal_end.served_count"), { count: String(served.items.length) })
-            : served.names[0] === undefined
-              ? t("table.row_served")
-              : fill(t("meal_end.served_named"), { dish: served.names[0] });
+          : dish === undefined
+            ? t("table.row_served")
+            : fill(t("meal_end.served_named"), { dish });
       return html`<div class=${served === null ? "" : "print-served"} data-print-served>
         <span role="status">${message}</span>${undo}
       </div>`;
