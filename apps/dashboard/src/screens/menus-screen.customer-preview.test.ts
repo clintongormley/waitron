@@ -576,6 +576,7 @@ describe("the customer menu Online preview", () => {
       dish.name = "Wood-roasted peppers with confit garlic";
       dish.price = { min: "1234.50", max: "2345.00" };
       dish.unit = "kg";
+      dish.allergens = {};
       await open(() => Response.json(preview));
       await page.getByRole("radio", { name: "Computer" }).click();
       const name = page.getByText(dish.name, { exact: true }).element();
