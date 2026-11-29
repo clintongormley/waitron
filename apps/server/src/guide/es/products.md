@@ -12,7 +12,7 @@ volver a la lista. Si has hecho cambios, elige **Seguir editando** o **Descartar
 abras una variante desde su producto, **Atrás** te devuelve a ese producto.
 
 El editor tiene tres tarjetas. La primera reúne el nombre con su foto, **Categoría** y **Disponible**.
-La tercera reúne el precio, las variantes y los modificadores. Entre las dos, **Detalles** reúne el
+La tercera reúne el precio, **Variantes** y **Extras y opciones**. Entre las dos, **Detalles** reúne el
 resto: la estación de preparación, cómo aparece el producto en la carta, los alérgenos y la dieta, el
 IVA y los pedidos. Detalles está abierta cuando añades un producto y cerrada cuando editas uno. Mientras está cerrada, muestra una línea por
 cada uno de sus grupos que tiene algo configurado, así ves lo que está configurado sin abrirla. Haz clic en su
@@ -247,7 +247,7 @@ revisado, y la variante usa el valor del producto. La descripción funciona como
 todos los idiomas: para usar la descripción del producto, deja en blanco todos los idiomas de la
 descripción. En cuanto escribes la descripción en un idioma, la variante usa solo su propia
 descripción, y los idiomas que dejaste en blanco siguen en blanco. La página no tiene
-Variantes ni Modificadores, porque una variante siempre usa las listas de extras y de opciones de su
+los grupos **Variantes** ni **Extras y opciones**, porque una variante siempre usa las listas de extras y de opciones de su
 producto. **Abrir** aparece cuando la variante se ha guardado, y espera mientras el producto tiene
 cambios sin guardar, porque salir del producto los perdería: guarda primero el producto.
 
@@ -577,13 +577,13 @@ sin ninguna de las dos cosas, la ventana pasa sola a la versión nueva.
 
 ## Reutiliza las elecciones {#reusable-choices}
 
-Crea listas de extras y listas de opciones reutilizables en las dos pestañas de **Modificadores**, y
-después asígnalas en el propio grupo **Modificadores** del producto, en el orden que quieras.
+Crea listas reutilizables en las páginas **Extras** y **Opciones**. Después asígnalas en el grupo
+**Extras y opciones** del producto, en el orden que quieras.
 Consulta [Reutiliza las mismas elecciones en todos tus productos](modifiers.md) para saber qué
 contiene cada tipo, sus valores predeterminados y límites, y los precios de los extras.
 
 Cuando aparcas o completas un pedido, Waitron guarda los nombres del producto y la variante elegidos,
-el nombre de estación de preparación, los precios y las respuestas de los modificadores. Los cambios posteriores en la
+el nombre de estación de preparación, los precios y las respuestas a las opciones y los extras elegidos. Los cambios posteriores en la
 carta se aplican a las selecciones nuevas. El pedido aparcado, la comanda de estación, el ticket y la
 reimpresión siguen mostrando los datos guardados con ese pedido. Una línea aún no enviada toma el
 nombre nuevo para el cliente o de estación de una lista de opciones o de una opción con el siguiente

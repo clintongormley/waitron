@@ -799,9 +799,9 @@ it("rechecks the displayed suggestion page without returning to the first page",
 it.each([
   ["product", "/products/product/off-page"],
   ["variant", "/products/product/off-page"],
-  ["option_list", "/modifiers/view/options/list/off-page"],
-  ["option_label", "/modifiers/view/options/list/owner%20id"],
-  ["extra_list", "/modifiers/view/extras/list/off-page"],
+  ["option_list", "/options/list/off-page"],
+  ["option_label", "/options/list/owner%20id"],
+  ["extra_list", "/extras/list/off-page"],
   ["menu", "/menus/menu/owner%20id/view/structure"],
   ["menu", "/set-menus/menu/owner%20id", "set_menu"],
   ["section", "/menus/menu/owner%20id/view/structure"],
@@ -883,7 +883,5 @@ it("uses the suggestion page's current parent editor instead of an older project
     },
   );
   expect(panel(el)!.getAttribute("aria-label")).toBe("STAFF renamed");
-  expect(panel(el)!.querySelector("a")!.getAttribute("href")).toBe(
-    "/modifiers/view/options/list/current-list",
-  );
+  expect(panel(el)!.querySelector("a")!.getAttribute("href")).toBe("/options/list/current-list");
 });

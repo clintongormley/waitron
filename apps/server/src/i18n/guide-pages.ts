@@ -27,7 +27,7 @@ export const GUIDE_FRAME_WORDS: { en: GuideWords; es: GuideWords & { missingTwin
     names: {
       products: "Products",
       modules: "Modules",
-      modifiers: "Modifiers",
+      modifiers: "Extras and options",
       "content-and-images": "Languages and photos",
       "kitchen-service": "Station service",
       appearance: "Appearance",
@@ -60,7 +60,7 @@ export const GUIDE_FRAME_WORDS: { en: GuideWords; es: GuideWords & { missingTwin
     names: {
       products: "Productos",
       modules: "Módulos",
-      modifiers: "Modificadores",
+      modifiers: "Extras y opciones",
       "content-and-images": "Idiomas y fotos",
       "kitchen-service": "Servicio de estaciones",
       appearance: "Apariencia",

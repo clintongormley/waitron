@@ -3,7 +3,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, encodePathSegment } from "@waitron/ui";
 import { languageDisplayName } from "@waitron/shared";
 import {
   translationCellKey,
@@ -45,11 +45,11 @@ export function translationEditorHref(
     case "variant":
       return `/products/product/${id}`;
     case "option_list":
-      return `/modifiers/view/options/list/${id}`;
+      return `/options/list/${encodePathSegment(row.id)}`;
     case "option_label":
-      return `/modifiers/view/options/list/${parent}`;
+      return `/options/list/${encodePathSegment(row.parent?.id ?? "")}`;
     case "extra_list":
-      return `/modifiers/view/extras/list/${id}`;
+      return `/extras/list/${encodePathSegment(row.id)}`;
     case "menu":
       if (row.parent?.kind === "set_menu") return setMenuAddress(row.parent.id);
       return `/menus/menu/${parent}/view/structure`;

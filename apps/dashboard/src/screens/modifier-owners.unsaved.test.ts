@@ -19,11 +19,15 @@ class ModifierOwnersApp extends LitElement {
   readonly leave = new LeaveController(this);
   api!: DashboardApi;
   menu = false;
+  kind: "extras" | "options" = "extras";
   override render() {
     return html`${
       this.menu
         ? html`<dashboard-products-screen .api=${this.api}></dashboard-products-screen>`
-        : html`<dashboard-modifiers-screen .api=${this.api}></dashboard-modifiers-screen>`
+        : html`<dashboard-modifiers-screen
+            .api=${this.api}
+            .kind=${this.kind}
+          ></dashboard-modifiers-screen>`
     }${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
   }
 }
@@ -107,7 +111,7 @@ async function question(app: ModifierOwnersApp) {
 
 for (const kind of ["extras", "options"] as const) {
   for (const related of [false, true]) {
-    it(`${related ? "Related" : "Modifiers"} ${kind} commits its write before refresh refusal`, async () => {
+    it(`${related ? "Related" : "Library"} ${kind} commits its write before refresh refusal`, async () => {
       let written = false;
       let dirtyAtRefresh: boolean | undefined;
       let writtenInput: ExtraListInput | OptionListInput | undefined;
@@ -147,6 +151,7 @@ for (const kind of ["extras", "options"] as const) {
       const { el: app } = await mountWidget<ModifierOwnersApp>("modifier-owners-leave-test-app", {
         api: client,
         menu: related,
+        kind,
       });
       let product: ProductEditor | undefined;
       const screen = app.shadowRoot!.querySelector(
@@ -171,20 +176,12 @@ for (const kind of ["extras", "options"] as const) {
           new CustomEvent("wt-create-related", { detail: { kind }, bubbles: true, composed: true }),
         );
       } else {
-        await vi.waitFor(() => expect(screen.shadowRoot!.querySelector("wt-tabs")).not.toBeNull());
-        if (kind === "options") {
-          screen.shadowRoot!.querySelector("wt-tabs")!.dispatchEvent(
-            new CustomEvent("wt-tab-change", {
-              detail: { value: "options" },
-              bubbles: true,
-              composed: true,
-            }),
+        const findTable = () =>
+          screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
+            `wt-data-table[data-test="${kind === "extras" ? "extra" : "option"}-lists"]`,
           );
-          await screen.updateComplete;
-        }
-        const table = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
-          `[data-test="${kind === "extras" ? "extra" : "option"}-lists"]`,
-        )!;
+        await vi.waitFor(() => expect(findTable()).not.toBeNull());
+        const table = findTable()!;
         await table.updateComplete;
         table
           .shadowRoot!.querySelector<HTMLElement>(

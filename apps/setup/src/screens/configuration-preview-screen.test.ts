@@ -27,7 +27,7 @@ const preview: ConfigurationPreview = {
     correctiveSeriesCode: "R",
     fullCorrectiveSeriesCode: "FR",
   },
-  modules: ["core", "identity"],
+  modules: ["core", "identity", "menu"],
   reconnectModules: ["core"],
 };
 const terms = (el: SetupConfigurationPreviewScreen, selector: string) =>
@@ -45,6 +45,7 @@ describe("SetupConfigurationPreviewScreen", () => {
     expect(terms(el, "li")).toEqual([
       "Menus, products, courses, prep stations, floor plans, printers, device profiles and appearance",
       "Users, access roles and staff roles",
+      "Sections, extras, options and units",
     ]);
     expect(reconnectLine(el)).toBe("Printers");
     expect(el.shadowRoot!.textContent).not.toMatch(/\bcore\b|identity|persons|print_agents/);
@@ -192,6 +193,7 @@ describe("SetupConfigurationPreviewScreen in Spanish", () => {
     expect(terms(el, "li")).toEqual([
       "Cartas, productos, orden de platos, estaciones de preparación, planos de sala, impresoras, perfiles de dispositivo y apariencia",
       "Usuarios, roles de acceso y roles de personal",
+      "Secciones, extras, opciones y unidades",
     ]);
   });
 

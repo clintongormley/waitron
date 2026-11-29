@@ -1165,7 +1165,7 @@ describe("dashboard-app", () => {
     [
       "menu.manage",
       ["menu.manage"],
-      ["menus", "set-menus", "modifiers", "content-languages", "orders"],
+      ["menus", "set-menus", "extras", "options", "content-languages", "orders"],
     ],
   ])(
     "a person holding only %s signs in and sees permitted pages",
@@ -3797,7 +3797,7 @@ describe("dashboard-app", () => {
     expect(page.shadowRoot!.querySelector("h1")).not.toBeNull();
   });
 
-  it("Products and menus lists Courses after Modifiers to someone with venue.view", async () => {
+  it("Products and menus lists Courses after Options to someone with venue.view", async () => {
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
         getMe: vi
@@ -3814,7 +3814,8 @@ describe("dashboard-app", () => {
       "nav-products",
       "nav-menus",
       "nav-set-menus",
-      "nav-modifiers",
+      "nav-extras",
+      "nav-options",
       "nav-content-languages",
       "nav-courses",
       "nav-units",
@@ -3866,7 +3867,8 @@ describe("dashboard-app", () => {
       }),
     });
     await flush(el);
-    expect(navItem(el, "modifiers")).toBeTruthy();
+    expect(navItem(el, "extras")).toBeTruthy();
+    expect(navItem(el, "options")).toBeTruthy();
     expect(navItem(el, "courses")).toBeNull();
   });
 
@@ -4092,7 +4094,13 @@ describe("dashboard-app", () => {
     expect(item!.textContent!.trim()).toBe(t("nav.content_languages"));
     const panel = el.shadowRoot!.querySelector("#nav-group-panel-menu")!;
     const order = [...panel.querySelectorAll<HTMLElement>(".nav-item")].map((b) => b.dataset.test);
-    expect(order).toEqual(["nav-menus", "nav-set-menus", "nav-modifiers", "nav-content-languages"]);
+    expect(order).toEqual([
+      "nav-menus",
+      "nav-set-menus",
+      "nav-extras",
+      "nav-options",
+      "nav-content-languages",
+    ]);
 
     item!.click();
     await flush(el);
@@ -6936,21 +6944,58 @@ describe("the first live stream", () => {
   });
 });
 
-it("opens the reusable modifiers library from its own management destination", async () => {
+it("opens independent Extras and Options pages through the sidebar and page links", async () => {
   const { el } = await mountWidget<DashboardApp>("dashboard-app", {
     api: stubApi({
+      getMe: vi.fn().mockResolvedValue({ ...meResponse, locale: "en-GB" }),
       listExtraLists: vi.fn().mockResolvedValue([]),
       listOptionLists: vi.fn().mockResolvedValue([]),
     }),
   });
   await flush(el);
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="nav-modifiers"]')!.click();
+  const extras = navItem(el, "extras");
+  expect(extras).not.toBeNull();
+  expect(navItem(el, "options")).not.toBeNull();
+  expect(navItem(el, "modifiers")).toBeNull();
+
+  extras!.click();
   await flush(el);
-  // The bare destination normalises to the default tab, which is what every other tabbed screen
-  // does: alerts-screen.test.ts:60 opens `/alerts` and :75 expects `/alerts/view/open`.
-  expect(location.pathname).toBe("/modifiers/view/extras");
-  expect(el.shadowRoot!.querySelector("dashboard-modifiers-screen")).not.toBeNull();
+  const screen = () => el.shadowRoot!.querySelector("dashboard-modifiers-screen");
+  const first = screen()!;
+  expect(location.pathname).toBe("/extras");
+  expect(first.shadowRoot!.querySelector("h1")!.textContent).toBe("Extras");
+
+  const options = first.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/options"]')!;
+  expect(options.textContent?.trim()).toBe("Options");
+  options.click();
+  await flush(el);
+  expect(location.pathname).toBe("/options");
+  expect(screen()).not.toBe(first);
+  expect(screen()!.shadowRoot!.querySelector("h1")!.textContent).toBe("Options");
+  expect(screen()!.shadowRoot!.querySelector('a[href="/extras"]')?.textContent?.trim()).toBe(
+    "Extras",
+  );
+
+  history.back();
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  await vi.waitFor(() =>
+    expect(screen()?.shadowRoot?.querySelector("h1")?.textContent).toBe("Extras"),
+  );
 });
+it.each(["/extras/list/e1", "/options/list/o1"])(
+  "requires menu.manage to open %s directly",
+  async (address) => {
+    history.replaceState(null, "", address);
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({ getMe: vi.fn().mockResolvedValue(venueViewer([])) }),
+    });
+    await flush(el);
+    expect(location.pathname).toBe("/overview");
+    expect(navItem(el, "extras")).toBeNull();
+    expect(navItem(el, "options")).toBeNull();
+    expect(el.shadowRoot!.querySelector("dashboard-modifiers-screen")).toBeNull();
+  },
+);
 
 describe("alerts in the shell", () => {
   const alert = (id: string, severity: AlertView["severity"] = "warning"): AlertView => ({
@@ -8754,6 +8799,14 @@ describe("the nav search", () => {
     expect(layout(el).classList.contains("drawer-open")).toBe(true);
   }
 
+  it.each(["Extras", "Options"])("opens %s from search as a page", async (label) => {
+    const el = await mountSession(sessionIn("en-GB"));
+    await search(el, label);
+    expect(shownItems(el)).toEqual([`nav-${label.toLowerCase()}`]);
+    await press(el, "Enter");
+    expect(location.pathname).toBe(`/${label.toLowerCase()}`);
+  });
+
   it("has no Categories screen", async () => {
     const el = await mountSession(sessionIn("en-GB"));
     await search(el, "Categories");
@@ -8862,7 +8915,8 @@ describe("the nav search", () => {
       "nav-menus",
       "nav-set-menus",
       "nav-products",
-      "nav-modifiers",
+      "nav-extras",
+      "nav-options",
       "nav-content-languages",
       "nav-courses",
       "nav-units",

@@ -1,14 +1,12 @@
 # Reuse choices across your products
 
 When several dishes offer the same additions, or the same preparation choice, build the list once in
-**Modifiers** and attach it to each product. You edit its names, entries and limits in one place;
-each order keeps its own answers.
+**Extras** or **Options** under **Products and menus** and attach it to each product.
 
-## Two kinds of list, one per tab {#kinds}
+## Choose between extras and options {#kinds}
 
-**Modifiers** has two tabs, **Extras** and **Options**, each with its own table and its own button
-for adding a list. There is no third kind and nothing to choose between: which tab you are on is
-what decides the kind.
+Open **Extras** and choose **Add extras list** for products you want to charge for separately.
+Open **Options** and choose **Add options list** for choices the kitchen needs to see.
 
 Use **Extras** for things a diner adds to a dish. Each entry on an extras list names a product you
 have already created, and takes that product's names, tax treatment, allergens, dietary labels and
@@ -69,7 +67,7 @@ Finally, mark the old preference sold out again and save.
 
 ## Attach a list to a product {#attach}
 
-Open the product in **Products** and use its **Modifiers** group, below the variants. One control
+Open the product in **Products** and use its **Extras and options** group, below the variants. One control
 adds either kind, and the group holds both kinds in a single ordered list; each row shows the list's staff name and which kind it is. Drag a row by the handle at its start to move it,
 or focus the handle and use the up and down arrow keys. That same control lists extras lists under
 an **Extras** heading and options lists under **Options**, and each group starts with its own choice
@@ -109,7 +107,7 @@ changes together. To take one or more sent dishes off the bill, use **Void…**,
 The dish keeps the price it was sold at.
 
 To stop a list being asked without deleting it, turn its **Active** switch off, or remove it from
-that one product's Modifiers group.
+that one product's **Extras and options** group.
 
 ## Allergens and dietary information {#allergens}
 

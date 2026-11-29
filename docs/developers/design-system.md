@@ -1653,7 +1653,7 @@ column that allows row activation. Without `activatesRow: false`, a control in a
 a click on it reaches that control and not the row: the Menus list's name button opens its menu once,
 by its own click (the "opens its menu once" cases in `apps/dashboard/src/screens/menus-screen.test.ts`).
 
-The product editor's Modifiers table is a plain table, not a `wt-data-table`, and its rows open
+The product editor's **Extras and options** table is a plain table, not a `wt-data-table`, and its rows open
 too: a transparent `.row-activate` button lies over each attached list's row, so a click on the
 name or on blank space, or Enter or Space on that button, sends the same `wt-edit-related` as the
 row menu's Edit. The drag handle and the row menu are lifted above it and keep their own actions,
@@ -1798,11 +1798,11 @@ contents. Give the row a control with a `--wt-tap-min` target where you need a 4
 A reorderable table (`ReorderController.tableStyles`, `packages/ui/src/reorder-table.ts`) lines its
 body cells up by the baseline (`vertical-align: baseline`), so on a tall row the drag handle sits on
 the first line of the plain text beside it, not in the row's middle (W75b, owner 2026-10-04). The
-Courses list, the Product editor's Modifiers table, the variant table and the option list form start
+Courses list, the Product editor's **Extras and options** table, the variant table and the option list form start
 their cells at the top instead and push the text's first line down by half of `--wt-tap-min` less
 one line, as the Menus list does. Under the baseline rule, the Courses list's name button lined the
 grip up with the button's last line (`course-list.ts`). Under the baseline rule, a one-line row's
-text and controls sat up to 1.5 px apart in the Product editor's Modifiers table (measured in
+text and controls sat up to 1.5 px apart in the Product editor's **Extras and options** table (measured in
 Chromium); the Product editor already had a one-line test that allows only half a pixel, so it
 moved to the top. The option list form moved for the same kind of reason: on CI's Linux Chromium its
 existing one-line test measured the radio 1.5 px from the name under the baseline rule, and that
@@ -2121,7 +2121,7 @@ product’s key. Sections show counts, products and variants show Unavailable wh
 menus show their own price as text. Pictures stay visible at phone width.
 
 Search matches staff names, including variants, in a flat view with paths. Filters cover availability,
-price, main category, modifiers and variants. Owned members have drag handles. Select keeps the drag
+price, main category, extras and options, and variants. Owned members have drag handles. Select keeps the drag
 handle and checkbox together on desktop and replaces the handle with the checkbox on a phone. Move,
 Remove and Done sit together. Removing a section with contents asks before staging the removal.
 
@@ -3491,7 +3491,7 @@ and the staffing grid's block editor in the A761 entry):
   save is drawn `secondary` while it waits for a choice, a selection or a load, and its own variant
   once it can act, keeping its own variant while its own action is being sent. A416 brought these
   under it: the Products browser's toolbar Delete; on the
-  Modifiers screen, the Delete confirmation, Add extras list, Add options list and the Used by
+  **Extras** and **Options** pages, the Delete confirmation, Add extras list, Add options list and the Used by
   window's Edit; Print on a QR label; Print a copy on Reprint the receipt; the profile
   window's Edit; and Change the backup key in the backup key dialog. The owner extended it (2026-10-08, A427) to a
   button disabled because its row's own state rules the action out: it is drawn `secondary` while
@@ -4290,7 +4290,7 @@ long form in a dialog as cards" below):
    VAT when taken away; absent when the venue has neither) and Ordering (Standalone ordering by;
    absent on a variant's page). The groups are `--wt-space-6` plus `--wt-space-2` apart.
 3. The price, with no group label above it because the field names itself, then Variants and
-   Modifiers, each under a `.group-label`, all always open. A variant's page holds only the price
+   **Extras and options**, each under a `.group-label`, all always open. A variant's page holds only the price
    here.
 
 Three rules make the fold safe rather than merely tidy.
@@ -6372,7 +6372,7 @@ Available and row actions. On desktop, the Price heading aligns with the amounts
 beside each amount for its unit. The List Category column uses a small colour marker.
 On a phone, List and Tree share a full-width switch above Filters, Select, Search and Customise.
 Category starts in Filters and you can show its column in Customise. Open Customise for Course,
-Modifiers, Standalone, Allergens and Dietary info. Off products and variants show **Unavailable**,
+Extras and options, Standalone, Allergens and Dietary info. Off products and variants show **Unavailable**,
 outlined beside their names on desktop and in plain red under their names on a phone.
 A closed category counts each of its direct products once when that product or one of its active
 variants is unavailable. Within a count, only the unavailable part is red.
@@ -6453,11 +6453,9 @@ multiple-choice allergen field and a single-choice diet field. **Close** returns
 trigger. When filters leave no matching dishes, the menu announces that result. Choices that declare
 a selected allergen or still need review carry a mark.
 
-The Modifiers screen's `/modifiers/view/<extras|options>/list/<id>` opens that list's editor
-once the screen has loaded its lists (`dashboardPath`, `apps/dashboard/src/navigation.ts`). An id
-the selected tab's lists do not hold opens nothing and is dropped from the address without adding a
-Back stop; closing the editor, with Cancel or a save, drops it the same way. Changing tab drops it
-too and, like any tab change, adds a Back stop.
+An address such as `/extras/list/<id>` or `/options/list/<id>` opens that list's editor after the
+page loads. Cancel, a successful save or an absent list returns to the page's base address in the
+same history entry. A link between pages adds a history entry.
 
 Use `/<section>` for dashboard destinations and `/till/tabs/<key>` for the till's fixed primary
 screens. Nested views and zones extend those paths, such as `/floor-plan/set/<set>/zone/<zone>`.

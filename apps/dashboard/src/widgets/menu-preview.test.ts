@@ -527,14 +527,14 @@ it("names an extra's list and old and new portions with their units in both lang
     ]),
   });
   expect(items(el, "changes")).toEqual(
-    ["Extras: Ham portion changed from 0.050 kg to 0.100 kg changed in Modifiers"].sort(),
+    ["Extras: Ham portion changed from 0.050 kg to 0.100 kg changed in Extras"].sort(),
   );
 
   setLocale("es-ES");
   el.requestUpdate();
   await el.updateComplete;
   expect(items(el, "changes")).toEqual(
-    ["Extras: la porción de Ham ha cambiado de 0.050 kg a 0.100 kg cambio en Modificadores"].sort(),
+    ["Extras: la porción de Ham ha cambiado de 0.050 kg a 0.100 kg cambio en Extras"].sort(),
   );
 });
 
@@ -556,15 +556,13 @@ it("names an extra's change to no quantity limit in both languages", async () =>
     ]),
   });
   expect(items(el, "changes")).toEqual(
-    ["Extras: Ham maximum quantity changed from 2 to no limit changed in Modifiers"].sort(),
+    ["Extras: Ham maximum quantity changed from 2 to no limit changed in Extras"].sort(),
   );
   setLocale("es-ES");
   el.requestUpdate();
   await el.updateComplete;
   expect(items(el, "changes")).toEqual(
-    [
-      "Extras: la cantidad máxima de Ham ha cambiado de 2 a sin límite cambio en Modificadores",
-    ].sort(),
+    ["Extras: la cantidad máxima de Ham ha cambiado de 2 a sin límite cambio en Extras"].sort(),
   );
 });
 

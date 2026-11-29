@@ -874,7 +874,7 @@ The editor allows any number of variants, one included (`apps/dashboard/src/widg
   variant (`editor.add_variant_to`, `editor.edit_variant_of`). While that name is blank it reads
   plain "Add variant" or "Edit variant". A variant's own page reads the parent's saved staff name
   in its editor response and heads "Edit variant of: Coffee"; reloading reads that name again.
-- The price card holds the price field, then Variants and Modifiers, all always open; the one
+- The price card holds the price field, then **Variants** and **Extras and options**, all always open; the one
   eat-in rate (`editor.dine_in_vat`) and, where the venue charges takeaway VAT, the takeaway VAT
   field are in Details' VAT group. While at least one variant is Active the price's label reads
   "Base price per" and the unit (`editor.base_price_unit`), or "Base price" alone
@@ -952,7 +952,7 @@ Top to bottom:
    and Course), On the menu (customer-facing names and descriptions), Allergens and diet, VAT
    (absent when the venue has neither the eat-in line nor takeaway VAT) and Ordering (absent on a
    variant's page).
-3. A `wt-card raised`: the price, with no group label above it, then Variants and Modifiers, always
+3. A `wt-card raised`: the price, with no group label above it, then **Variants** and **Extras and options**, always
    open. A variant's page holds only the price here.
 
 Cancel and Save follow.
@@ -973,7 +973,7 @@ your saved declarations. A label already stored explicitly stays there when you 
 implying label.
 Changing a diet label preserves the allergen review state, and changing allergens preserves the diet.
 
-The form's Modifiers group is one ordered list mixing extras lists and options lists, reordered by
+The form's **Extras and options** group is one ordered list mixing extras lists and options lists, reordered by
 each row's handle — a pointer drag or the arrow keys (`reorder-table.ts`'s `handle`) — with each row
 naming the list's plain STAFF name and which kind it is.
 

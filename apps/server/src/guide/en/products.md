@@ -12,7 +12,7 @@ the list. If you’ve made changes, choose **Keep editing** or **Discard changes
 variant from its product, **Back** returns to the product.
 
 The editor holds three cards. The first holds Name with its photo, **Category**, and **Available**.
-The third holds the price, the variants and the modifiers. Between them, **Details** holds the rest:
+The third holds the price, **Variants** and **Extras and options**. Between them, **Details** holds the rest:
 the prep station, how the product appears on the menu, allergens and diet, VAT, and ordering.
 Details is open when you add a product and closed when you edit one. While it is closed, it shows a line for each of its groups that has
 something set, so you can see what is set without opening it. Click its heading to open or close it. If
@@ -229,7 +229,7 @@ be used, such as "Not yet reviewed" for allergens nobody has reviewed, and the v
 product's value. The description works as one value across all languages: to use the product's
 description, leave every language of the description blank. Once you write the description in one
 language, the variant uses only its own description, and the languages you left blank stay blank.
-The page has no Variants or Modifiers, because a variant always uses its product's extras
+The page has no **Variants** or **Extras and options** group, because a variant always uses its product's extras
 and options lists. **Open** appears once the variant has been saved, and it waits while the product
 has unsaved changes, because leaving the product would lose them: save the product first.
 
@@ -530,16 +530,16 @@ moves to it by itself.
 
 ## Keep choices reusable {#reusable-choices}
 
-Create reusable extras lists and options lists on the two tabs of **Modifiers**, then attach them in
-the product's own **Modifiers** group, in the order you want. See
+Create reusable lists on the **Extras** and **Options** pages, then attach them in the product's
+**Extras and options** group in the order you want. See
 [Reuse choices across your products](modifiers.md) for what each kind holds, its defaults and
 limits, and extra prices.
 
-When you park or complete an order, Waitron saves the chosen product and variant names, prep station name,
-prices and modifier answers. Later menu edits apply to new selections. The parked order,
-station ticket, receipt and reprint continue to show the facts saved with that order. A line not yet
-sent takes the new customer-facing or prep station name of an options list or option at the next
-change to the order.
+When you park or complete an order, Waitron saves the chosen product and variant names, prep
+station name, prices, and the chosen extras and options. Later menu edits apply to new selections.
+The parked order, station ticket, receipt and reprint continue to show the facts saved with that
+order. A line not yet sent takes the new customer-facing or prep station name of an options list
+or option at the next change to the order.
 
 When you set up a Madrid demo in English, its staff and prep station names are in English.
 At a table at lunch, open **Lunch menus** for the **Menu of the day** (€14) or the **Special

@@ -29,7 +29,8 @@ export const dashboardPath: UrlPathConfig = {
     "venue-operations": { department: "department", view: "view", zone: "zone" },
     menus: { menu: "menu", view: "view", section: "section", "price-filter": "filter" },
     "set-menus": { setMenu: "menu" },
-    modifiers: { view: "view", list: "list" },
+    extras: { list: "list" },
+    options: { list: "list" },
     orders: {
       order: "order",
       status: "status",

@@ -8,15 +8,6 @@ import type { NavSearchDestination } from "./nav-search.js";
 
 const coreDestinations: readonly DashboardSearchDestination[] = [
   ...[
-    ["extras", "extras.title"],
-    ["options", "options.title"],
-  ].map(([view, labelKey]) => ({
-    id: `modifiers:${view}`,
-    screen: "modifiers",
-    labelKey: labelKey!,
-    path: `/modifiers/view/${view}`,
-  })),
-  ...[
     ["queue", "printers.jobs_title"],
     ["printers", "printers.list_title"],
     ["agents", "printers.agents_tab"],

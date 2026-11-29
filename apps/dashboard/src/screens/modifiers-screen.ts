@@ -17,7 +17,7 @@ import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-spinner.js";
-import "@waitron/ui/src/components/wt-tabs.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "../widgets/option-list-form.js";
 import "../widgets/extra-list-form.js";
 import type {
@@ -34,6 +34,7 @@ import type {
   Product,
 } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
+import { guideHref } from "../help-guide.js";
 import { dashboardPath } from "../navigation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -71,8 +72,27 @@ export class ModifiersScreen extends LitElement {
         display: block;
         container-type: inline-size;
       }
+      .heading {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--wt-space-3);
+      }
       h1 {
+        margin: var(--wt-space-4) 0 var(--wt-space-2);
+      }
+      .title {
+        position: relative;
+      }
+      .description {
         margin: 0 0 var(--wt-space-4);
+        max-inline-size: var(--wt-form-max-width);
+        color: var(--wt-color-text-muted);
+      }
+      .description a {
+        color: var(--wt-color-primary-text);
+        text-decoration: underline;
       }
       .error {
         color: var(--wt-color-danger);
@@ -99,18 +119,13 @@ export class ModifiersScreen extends LitElement {
     `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
-  @state() private tab: Kind = "extras";
-  /** An unknown tab falls back to Extras and replaces rather than pushes, so Back still leaves the
-   * screen. A `list` in the path opens that list's editor once the lists have loaded. */
+  @property() kind: Kind = "extras";
   readonly #url = new UrlStateController(
     this,
     () => {
-      if (this.#url.read("dashboard") !== "modifiers") return;
-      const view = this.#url.read("view");
-      this.tab = view === "options" ? "options" : "extras";
-      if (view !== this.tab) this.#url.write({ view: this.tab }, true);
+      if (this.#url.read("dashboard") !== this.kind) return;
       this.#linkedList = this.#url.read("list");
-      if (!this.loading) this.#openLinkedList();
+      if (!this.loading && !this.loadError) this.#openLinkedList();
     },
     dashboardPath,
   );
@@ -166,17 +181,22 @@ export class ModifiersScreen extends LitElement {
     this.#loadFailed = false;
     try {
       await Promise.all([
-        this.#queries.watch("listExtraLists", [], (value) => {
-          this.extraLists = value;
-        }),
-        this.#queries.watch("listOptionLists", [], (value) => {
-          this.optionLists = value;
-        }),
+        this.kind === "extras"
+          ? Promise.all([
+              this.#queries.watch("listExtraLists", [], (value) => {
+                this.extraLists = value;
+              }),
+              this.#queries.watch("listProducts", [], (products) => {
+                this.products = products;
+              }),
+            ])
+          : this.#queries.watch("listOptionLists", [], (value) => {
+              this.optionLists = value;
+            }),
         this.#queries.watch("getContentLanguages", [], (value) => {
           this.locales = value;
           setContentLanguages(value);
         }),
-        this.#loadProducts(),
       ]);
       this.#openLinkedList();
     } catch {
@@ -186,19 +206,14 @@ export class ModifiersScreen extends LitElement {
       this.loading = false;
     }
   }
-  async #loadProducts(): Promise<void> {
-    await this.#queries.watch("listProducts", [], (products) => {
-      this.products = products;
-    });
-  }
-  /** An id the tab does not hold opens nothing, and leaves the path rather than sitting in it. */
+  /** A link to a list absent from this page returns to the page's base address. */
   #openLinkedList(): void {
     const id = this.#linkedList;
     if (id === null) return;
     this.#linkedList = null;
-    if (this.editing?.kind === this.tab && this.editing.value?.id === id) return;
-    const list = this.#lists(this.tab).find((each) => each.id === id);
-    if (list) this.#edit(this.tab, list);
+    if (this.editing?.kind === this.kind && this.editing.value?.id === id) return;
+    const list = this.#lists(this.kind).find((each) => each.id === id);
+    if (list) this.#edit(this.kind, list);
     else this.#url.write({ list: null }, true);
   }
   /** Replaces, so closing an editor a link opened adds no stop to Back. */
@@ -319,7 +334,7 @@ export class ModifiersScreen extends LitElement {
     if (opener?.isConnected === false)
       this.renderRoot
         .querySelector<HTMLElement>(
-          `[slot="actions"] [data-test="add-${kind === "extras" ? "extra" : "option"}-list"]`,
+          `.heading [data-test="add-${kind === "extras" ? "extra" : "option"}-list"]`,
         )
         ?.focus();
   }
@@ -591,8 +606,7 @@ export class ModifiersScreen extends LitElement {
       >${t(`${kind}.add`)}</wt-button
     >`;
   }
-  /** Each kind's table has its own `viewKey`, so a sort chosen on one tab is not restored on the other. */
-  #renderTab(kind: Kind) {
+  #renderTable(kind: Kind) {
     const row = kind === "extras" ? "extra" : "option";
     return html`<wt-data-table
       noMatchesMessage=${tableNoMatches()}
@@ -630,38 +644,35 @@ export class ModifiersScreen extends LitElement {
   }
   override render() {
     const editing = this.editing;
-    return html`<h1>${t("modifiers.title")}</h1>
-      ${this.loading ? html`<p role="status">${t("modifiers.loading")}</p>` : nothing}
+    const kind = this.kind;
+    const other = kind === "extras" ? "options" : "extras";
+    const loaded = !this.loading && !this.loadError;
+    return html`<div class="heading">
+        <div class="title">
+          <h1>${t(`${kind}.title`)}</h1>
+          <wt-help-tooltip
+            mode="help-mode"
+            aria-label=${t(`${kind}.help_label`)}
+            guide-href=${guideHref("modifiers.kinds")}
+            guide-label=${t("help.guide_link")}
+            >${t(`${kind}.help`)}</wt-help-tooltip
+          >
+        </div>
+        ${loaded ? this.#renderAdd(kind) : nothing}
+      </div>
+      <p class="description">
+        ${t(`${kind}.description`)} <a href=${`/${other}`}>${t(`${other}.title`)}</a>.
+      </p>
+      ${this.loading ? html`<p role="status">${t(`${kind}.loading`)}</p>` : nothing}
       ${
         this.loadError
-          ? html`<p class="error" role="alert" data-test="load-error">
-                ${t("modifiers.load_error")}
-              </p>
+          ? html`<p class="error" role="alert" data-test="load-error">${t(`${kind}.load_error`)}</p>
               <wt-button data-test="retry" variant="secondary" @click=${() => void this.#load()}
                 >${t("content_languages.retry")}</wt-button
               >`
           : nothing
       }
-      ${
-        !this.loading && !this.loadError
-          ? html`<wt-tabs
-              label=${t("modifiers.title")}
-              .value=${this.tab}
-              .items=${[
-                { key: "extras", label: t("extras.title") },
-                { key: "options", label: t("options.title") },
-              ]}
-              @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
-                this.tab = event.detail.value === "options" ? "options" : "extras";
-                this.#url.write({ dashboard: "modifiers", view: this.tab, list: null });
-              }}
-            >
-              <div slot="actions">${this.#renderAdd(this.tab)}</div>
-              <div slot="extras">${this.#renderTab("extras")}</div>
-              <div slot="options">${this.#renderTab("options")}</div>
-            </wt-tabs>`
-          : nothing
-      }
+      ${loaded ? this.#renderTable(kind) : nothing}
       <dashboard-extra-list-form
         .open=${editing?.kind === "extras"}
         .value=${editing?.kind === "extras" ? (editing.value as ExtraList | null) : null}

@@ -3,7 +3,7 @@
 You can add French text to a Spanish menu without changing the language of the dashboard
 or your receipts. Start by choosing the languages your content supports, then add translations as
 you need them. Customer-facing translations are optional, including in your default language.
-Your products, sections, [modifiers](modifiers.md) and units share these language choices.
+Your products, sections, [extras and options](modifiers.md) and units share these language choices.
 The image library uses the main languages, but a photo still needs a name in your default language when
 you upload or edit it.
 
