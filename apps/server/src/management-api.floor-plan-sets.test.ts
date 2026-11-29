@@ -238,18 +238,14 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
         )
         .returning();
     });
-    const response = await put({
-      revision: 1,
-      tables: [
-        ...tables.map((table) => ({
-          ...table,
-          id: ids[table.key],
-          ...(table.key === "group"
-            ? { label: `4+6-${suffix}`, seats: 8, placement: PLACE, partKeys: ["four", "six"] }
-            : { placement: table.key === "eight" ? table.placement : null }),
-        })),
-      ],
-    });
+    const joined = tables.map((table) => ({
+      ...table,
+      id: ids[table.key],
+      ...(table.key === "group"
+        ? { label: `4+6-${suffix}`, seats: 8, placement: PLACE, partKeys: ["four", "six"] }
+        : { placement: table.key === "eight" ? table.placement : null }),
+    }));
+    const response = await put({ revision: 1, tables: joined });
     expect(response.status).toBe(200);
     expect((await response.json()).bookingWarnings).toEqual([
       { guestName: "Garcia", tableLabel: `four-${suffix}`, time: "15:30", joined: false },
@@ -267,6 +263,17 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       )
       .orderBy(asc(bookings.bookingTime));
     expect(after).toEqual(before);
+
+    const renamed = await put({
+      revision: 2,
+      tables: joined.map((table) =>
+        table.key === "four" ? { ...table, label: "Window table" } : table,
+      ),
+    });
+    expect(renamed.status).toBe(200);
+    expect((await renamed.json()).bookingWarnings).toEqual([
+      { guestName: "Garcia", tableLabel: "Window table", time: "15:30", joined: false },
+    ]);
   });
 
   it("warns about Dinner when its layout changes during Lunch", async () => {
@@ -328,11 +335,24 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
 
     const answer = await put(dinner, {
       revision: 2,
-      tables: [{ ...table, id: ids.a, placement: null }],
+      tables: [{ ...table, id: ids.a, placement: { ...PLACE, x: 12 } }],
     });
     expect(answer.status).toBe(200);
     expect((await answer.json()).bookingWarnings).toEqual([
       { guestName: "Dinner guest", tableLabel: "Late seating", time: "21:30", joined: false },
+    ]);
+
+    const lunchLayout = await layout(lunch, { method: "GET" }, cookie);
+    expect(lunchLayout.status).toBe(200);
+    const { revision } = (await lunchLayout.json()) as { revision: number };
+    const renamed = await put(lunch, {
+      revision,
+      tables: [{ ...table, id: ids.a, label: "Window seat" }],
+    });
+    expect(renamed.status).toBe(200);
+    expect((await renamed.json()).bookingWarnings).toEqual([
+      { guestName: "Lunch guest", tableLabel: "Window seat", time: "13:30", joined: false },
+      { guestName: "Dinner guest", tableLabel: "Window seat", time: "21:30", joined: false },
     ]);
   });
 

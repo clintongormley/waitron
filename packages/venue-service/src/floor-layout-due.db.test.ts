@@ -143,6 +143,22 @@ describe("booking warning window", () => {
     expect(window!.includes("2026-10-10", "02:00")).toBe(false);
   });
 
+  it("includes both services when they use the same saved layout", async () => {
+    const f = await fixture();
+    await run(async (tx) => {
+      await tx
+        .update(menuPeriods)
+        .set({ floorPlanSetId: f.standard })
+        .where(eq(menuPeriods.id, f.dinner));
+    });
+    const windows = await run((tx) => floorBookingWindows(tx, f.restaurant, at("14:00")));
+    const window = windows.get(f.standard);
+    expect(["14:40", "16:00", "21:30"].filter((time) => window!.includes(FRIDAY, time))).toEqual([
+      "14:40",
+      "21:30",
+    ]);
+  });
+
   it("ends at the business-day boundary when there is no service", async () => {
     const f = await fixture();
     const windows = await run((tx) => floorBookingWindows(tx, f.restaurant, at("14:00", SUNDAY)));

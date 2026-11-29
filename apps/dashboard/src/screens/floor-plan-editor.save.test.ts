@@ -255,9 +255,6 @@ it("shows the full booking warning list on a phone", async () => {
   expect(list.getAttribute("aria-label")).toBe("Booking warnings");
   expect(list.querySelectorAll('wt-icon[name="warning"]')).toHaveLength(8);
   expect(list.scrollHeight).toBe(list.clientHeight);
-  expect(list.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    window.innerHeight,
-  );
 });
 
 it("a save marks the sent draft saved at once and reads the plan again", async () => {

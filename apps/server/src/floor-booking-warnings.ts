@@ -74,6 +74,7 @@ export async function floorBookingWarnings(
 
   const warnings: FloorBookingWarning[] = [];
   const ids = [...new Set(changes.flatMap(({ affected }) => [...affected.keys()]))];
+  // All windows cover the same business day, which can span two booking dates.
   for (const removal of removals) {
     const bookings = await removal.bookingsOnTables?.(
       tx,
