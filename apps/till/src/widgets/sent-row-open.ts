@@ -135,12 +135,16 @@ export class OpenSentRow {
     this.#open = this.is(opening, row.id) ? undefined : opened(opening, row, unfolded);
   }
 
+  close(): void {
+    this.#open = undefined;
+  }
+
   /** Remembers `row`'s portions as they stand when a serve is sent from it, and for an unfolded
-   * portion the portion `lands` that the serve marks served. */
-  serving(opening: string, row: SentRow, lands?: string): void {
+   * portion the portion `lands` names, which the serve marks served. */
+  serving(opening: string, row: SentRow, lands: () => string | undefined): void {
     if (this.is(opening, row.id)) {
       const { unfolded } = this.#open!;
-      this.#open = opened(opening, row, unfolded, unfolded ? lands : undefined);
+      this.#open = opened(opening, row, unfolded, unfolded ? lands() : undefined);
     }
   }
 

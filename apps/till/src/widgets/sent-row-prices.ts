@@ -1,8 +1,8 @@
 import { decimal, shareByWeight, subtractDecimal, sumDecimals } from "@waitron/shared";
-import type { SentRow } from "../state/sent-sections.js";
+import { shareAmong } from "../state/sent-portions.js";
+import { type SentRow, push } from "../state/sent-sections.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { coursePriceText } from "./set-menu-presentation.js";
-import { shareAmong } from "./sent-row-unfold.js";
 
 type CoursePrices = ReadonlyMap<string, CoursePrice> | undefined;
 
@@ -44,23 +44,26 @@ export function sentRowPrice(
     : coursePriceView(course);
 }
 
-/** Each unfolded dish's Courses price, its line's shared between the line's dishes as
- * `sentPortions` shares the bill's; none when the line has no Courses price. */
+/** Each unfolded dish's price: where its row has a Courses price, its line's shared between the
+ * line's dishes as `sentPortions` shares the bill's; otherwise the bill's share `sentPortions`
+ * gave it, as the row shows the bill's. */
 export function sentPortionPrices(
   row: SentRow,
   portions: readonly SentRow[],
   coursePrices: CoursePrices,
+  money: (value: string) => string,
 ): Map<string, { price: string; inMenu: boolean }> {
   const prices = new Map<string, { price: string; inMenu: boolean }>();
-  const byLine = new Map<string, SentRow[]>();
-  for (const portion of portions) {
-    const lineId = portion.lead.row.lineId;
-    byLine.set(lineId, [...(byLine.get(lineId) ?? []), portion]);
+  if (coursePrice(row, coursePrices) === undefined) {
+    for (const portion of portions)
+      prices.set(portion.id, { price: money(portion.amount), inMenu: false });
+    return prices;
   }
+  const byLine = new Map<string, SentRow[]>();
+  for (const portion of portions) push(byLine, portion.lead.row.lineId, portion);
   for (const [lineId, shown] of byLine) {
     const slices = row.slices.filter((slice) => slice.row.lineId === lineId);
-    const course = coursePrice({ slices, state: row.state }, coursePrices);
-    if (course === undefined) continue;
+    const course = coursePrice({ slices, state: row.state }, coursePrices)!;
     shareAmong(course.amount, shown.length).forEach((amount, index) =>
       prices.set(shown[index]!.id, coursePriceView({ amount, covered: course.covered })),
     );

@@ -4,7 +4,6 @@ import type { LitElement } from "lit";
 import { decimal } from "@waitron/shared";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
-import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import {
@@ -17,7 +16,7 @@ import {
   sentGroup,
 } from "../../test/sent-row-fixtures.js";
 import { toRow } from "../state/sent-sections.js";
-import { sentPortions } from "./sent-row-unfold.js";
+import { sentPortions } from "../state/sent-portions.js";
 import "./sent-orders.js";
 
 type Panel = LitElement & {
@@ -63,7 +62,7 @@ const iconMiddle = (el: Panel, line: string) =>
 const priceMiddle = (el: Panel, line: string) =>
   middleOf(rowOf(el, line).querySelector(".row-price")!.getBoundingClientRect());
 // The icon and the price centre on lines of different sizes: 1 px apart on a Mac, 1.5 px on CI's
-// Linux fonts (run 46224991397). Unaligned, the arrow sat 5.5 to 9.5 px off.
+// Linux fonts (run 46224991397).
 const expectLevel = (el: Panel, line: string) =>
   expect(Math.abs(iconMiddle(el, line) - priceMiddle(el, line))).toBeLessThanOrEqual(2);
 const portions = (el: Panel) => [
@@ -184,6 +183,49 @@ it("shares a dish's Courses price between its unfolded dishes, as the row's own 
   el.coursePrices = new Map([["bravas", { amount: decimal("0.00"), covered: true }]]);
   await el.updateComplete;
   expect(portionTexts(el).map(([, , price]) => price)).toEqual(["in menu", "in menu", "in menu"]);
+});
+
+it("gives the dishes of a row whose lines do not all have a Courses price the bill's price, as the row has", async () => {
+  const el = await mount(sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2)]), {
+    lines: burgers.slice(0, 2),
+    coursePrices: new Map([["burger-1", { amount: decimal("0.00"), covered: true }]]),
+  });
+  await tap(el, arrow("burger-1"));
+  expect(text(find(el, "li:not([data-sent-portion]) .row-price")!)).toBe("€19.00");
+  expect(portionTexts(el).map(([, , price]) => price)).toEqual(["€9.50", "€9.50"]);
+});
+
+/** Holds `node` with the primary button past the long-press time, then lets go. */
+async function longPress(el: Panel, node: HTMLElement) {
+  const point = { pointerId: 1, pointerType: "mouse", clientX: 10, clientY: 10 };
+  node.dispatchEvent(
+    new PointerEvent("pointerdown", { ...point, bubbles: true, composed: true, button: 0 }),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 750));
+  window.dispatchEvent(new PointerEvent("pointerup", point));
+  node.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+  await el.updateComplete;
+}
+
+it("takes a tap on the arrow after a long press on the row as the row's tap", async () => {
+  const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
+  const details = collect(el, "sent-line-info");
+  await longPress(el, rowButton(el, "bravas"));
+  expect(details).toHaveLength(1);
+  expect(portions(el)).toEqual([]);
+  await tap(el, arrow("bravas"));
+  expect(expanded(el, "bravas")).toBe("true");
+  expect(portions(el)).toHaveLength(2);
+});
+
+it("takes a long press on the arrow as the row's long press", async () => {
+  const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
+  const details = collect(el, "sent-line-info");
+  await longPress(el, find(el, `${arrow("bravas")} wt-icon`)!);
+  expect(details).toEqual([{ lineId: "bravas", workingOrderId: "b1", kind: "fired" }]);
+  expect(portions(el)).toEqual([]);
+  await tap(el, arrow("bravas"));
+  expect(portions(el)).toHaveLength(2);
 });
 
 it("opens each unfolded portion on its own, and Serve 1 sends that portion only", async () => {
@@ -801,7 +843,8 @@ it("forgets unfolded rows when the bill changes", async () => {
 it("names no arrow in Spanish, the row's button saying whether it is expanded", async () => {
   setLocale("es");
   const el = await mount(sentCurrent([sentDish("bravas", { quantity: "2.000" })]));
-  expect(root(el).querySelector(`[aria-label^="${es["table.row_unfold"]}"]`)).toBeNull();
+  expect(find(el, arrow("bravas"))!.querySelector("[aria-label]")).toBeNull();
+  expect(find(el, arrow("bravas"))!.hasAttribute("aria-label")).toBe(false);
   expect(find(el, arrow("bravas"))!.getAttribute("aria-hidden")).toBe("true");
   expect(expanded(el, "bravas")).toBe("false");
   await tap(el, arrow("bravas"));

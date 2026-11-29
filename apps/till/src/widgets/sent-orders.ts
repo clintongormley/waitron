@@ -47,7 +47,8 @@ import {
   sentOpenControls,
   sentRowDrawn,
 } from "./sent-row-open.js";
-import { boxState, portionsBelow, sentPortions, unfoldArrow, unfolds } from "./sent-row-unfold.js";
+import { sentPortions, unfolds } from "../state/sent-portions.js";
+import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
 import { revealOpenBox, scrollAreaOf } from "./row-text.js";
 import { sentOrdersStyles } from "./sent-orders-styles.js";
 import { sentPortionPrices, sentRowPrice } from "./sent-row-prices.js";
@@ -119,9 +120,11 @@ export class TillSentOrders extends LitElement {
   @property({ attribute: false }) now?: number;
   #opening = "";
   readonly #open = new OpenSentRow();
-  /** The unfolded rows, each by its portions as it stood when unfolded, for the bill and party
-   * shown: a serve can move a row's first portion to another row. */
-  #unfolded: RowPortions[] = [];
+  /** The unfolded row, by its portions as it stood when unfolded, for the bill and party shown: a
+   * serve can move a row's first portion to another row. */
+  #unfolded?: RowPortions;
+  #unfoldedFor?: { model: SentModel | null; stood?: RowPortions; row?: SentRow };
+  readonly #portionsByRow = new WeakMap<SentRow, SentRow[]>();
   #pressedModel: SentModel | null = null;
   #pressedNow?: number;
   #gestures?: Gestures;
@@ -259,16 +262,16 @@ export class TillSentOrders extends LitElement {
       this.#pressedModel = null;
       this.#pressedNow = undefined;
       this.#pressed = undefined;
-      this.#unfolded = [];
+      this.#unfolded = undefined;
       this.#releaseHeading();
     }
     const rows = this.#rowsOfModel();
-    this.#open.keep(opening, rows, this.#portionsOf(rows));
+    const unfolded = this.#unfoldedRow();
+    this.#open.keep(opening, rows, unfolded && this.#portionsOf(unfolded));
     // An open row of several dishes is drawn unfolded: one followed into a row it did not unfold,
     // as when a serve or the kitchen joins its dish to another row, closes.
     const open = rows.find((row) => this.#open.is(opening, row.id));
-    if (open !== undefined && unfolds(open) && !this.#unfoldedIn(rows).has(open.id))
-      this.#open.toggle(opening, open);
+    if (open !== undefined && unfolds(open) && open.id !== unfolded?.id) this.#open.close();
   }
   protected override updated(): void {
     this.#holdFocus();
@@ -482,13 +485,17 @@ export class TillSentOrders extends LitElement {
       this.#model()
         ?.sections.filter((section) => (section.group?.id ?? null) === groupId)
         .flatMap((section) => section.rows) ?? [];
-    const live = [...rows, ...this.#portionsOf(rows)].find((each) => each.id === row.id);
+    const unfolded = this.#unfoldedRow();
+    const portions = unfolded && rows.includes(unfolded) ? this.#portionsOf(unfolded) : [];
+    const live = [...rows, ...portions].find((each) => each.id === row.id);
     if (live === undefined || sentRowDrawn(live, this.lines) !== drawn) return;
     const line = sentPortionId(live.lead);
-    const lands = this.#portionsOf(this.#rowsOfModel()).find(
-      (each) => sentPortionId(each.lead) === line && each.state !== "served",
+    this.#open.serving(
+      opening,
+      live,
+      () =>
+        portions.find((each) => sentPortionId(each.lead) === line && each.state !== "served")?.id,
     );
-    this.#open.serving(opening, live, lands?.id);
     this.#dispatch("serve-lines", { items: serve.items.map((item) => ({ ...item })) });
     if (!pointer && (this.renderRoot as ShadowRoot).activeElement === event.currentTarget)
       this.#focusAfterServe = {
@@ -602,28 +609,31 @@ export class TillSentOrders extends LitElement {
   #rowsOfModel(): SentRow[] {
     return (this.#model()?.sections ?? []).flatMap((section) => section.rows);
   }
-  /** Every drawn row, and the portions of those unfolded. */
+  /** Every drawn row, and the portions of the one unfolded. */
   #rows(): SentRow[] {
-    const rows = this.#rowsOfModel();
-    return [...rows, ...this.#portionsOf(rows)];
+    const unfolded = this.#unfoldedRow();
+    return [...this.#rowsOfModel(), ...(unfolded ? this.#portionsOf(unfolded) : [])];
   }
-  /** The ids of the rows of `rows` drawn unfolded: a row that holds a dish its unfolded row did
-   * not, as when a serve or the kitchen moves one into a row nobody unfolded, stays folded. */
-  #unfoldedIn(rows: readonly SentRow[]): Set<string> {
-    return new Set(
-      this.#unfolded.flatMap((stood) => {
-        const row = followRow(rows, stood);
-        return row !== undefined &&
-          unfolds(row) &&
-          row.slices.every((slice) => stood.portions.includes(sentPortionId(slice)))
-          ? [row.id]
-          : [];
-      }),
-    );
+  /** The live row drawn unfolded, worked out once per model: a row that holds a dish its unfolded
+   * row did not, as when a serve or the kitchen moves one into a row nobody unfolded, stays
+   * folded. */
+  #unfoldedRow(): SentRow | undefined {
+    const model = this.#model();
+    const stood = this.#unfolded;
+    const known = this.#unfoldedFor;
+    if (known?.model === model && known.stood === stood) return known.row;
+    const row = stood && followRow(this.#rowsOfModel(), stood);
+    const shown =
+      row !== undefined &&
+      unfolds(row) &&
+      row.slices.every((slice) => stood!.portions.includes(sentPortionId(slice)));
+    this.#unfoldedFor = { model, stood, row: shown ? row : undefined };
+    return this.#unfoldedFor.row;
   }
-  #portionsOf(rows: readonly SentRow[]): SentRow[] {
-    const unfolded = this.#unfoldedIn(rows);
-    return rows.filter((row) => unfolded.has(row.id)).flatMap(sentPortions);
+  #portionsOf(row: SentRow): SentRow[] {
+    let portions = this.#portionsByRow.get(row);
+    if (portions === undefined) this.#portionsByRow.set(row, (portions = sentPortions(row)));
+    return portions;
   }
   /** A row's tap: an unfolded row with one of its dishes open opens, staying unfolded; another
    * unfolded or open row closes and folds; any other opens, unfolding when it holds several
@@ -631,16 +641,17 @@ export class TillSentOrders extends LitElement {
   #clickRow(row: SentRow, event: MouseEvent, portion = false): void {
     if (event.detail === 0 || !this.#suppressClick) {
       const opening = this.#opening;
-      const unfolded = this.#unfoldedIn(this.#rowsOfModel()).has(row.id);
+      const open = this.#open.is(opening, row.id);
+      const unfolded = row.id === this.#unfoldedRow()?.id;
       if (portion) this.#open.toggle(opening, row, true);
-      else if (unfolded && sentPortions(row).some((each) => this.#open.is(opening, each.id)))
+      else if (unfolded && this.#portionsOf(row).some((each) => this.#open.is(opening, each.id)))
         this.#open.toggle(opening, row);
-      else if (this.#open.is(opening, row.id) || unfolded) {
-        if (this.#open.is(opening, row.id)) this.#open.toggle(opening, row);
-        this.#unfolded = [];
+      else if (open || unfolded) {
+        if (open) this.#open.close();
+        this.#unfolded = undefined;
       } else {
         this.#open.toggle(opening, row);
-        this.#unfolded = unfolds(row) ? [rowPortions(row)] : [];
+        this.#unfolded = unfolds(row) ? rowPortions(row) : undefined;
       }
       this.requestUpdate();
     }
@@ -769,7 +780,7 @@ export class TillSentOrders extends LitElement {
     const released = servable(section.rows);
     const now = this.#displayNow();
     const opening = this.#opening;
-    const unfoldedIds = this.#unfoldedIn(this.#rowsOfModel());
+    const unfoldedId = this.#unfoldedRow()?.id;
     return html`<section
       class="group"
       data-sent-section=${id}
@@ -800,9 +811,15 @@ export class TillSentOrders extends LitElement {
           section.rows,
           (row) => row.id,
           (row) => {
-            const unfolded = unfoldedIds.has(row.id);
+            const unfolded = row.id === unfoldedId;
             return html`${this.#row(section, linesById, row, opening, now, {
-              end: unfoldArrow(row, unfolded, (event) => this.#clickRow(row, event)),
+              ...sentRowPrice(row, this.coursePrices, (value) => this.#money(value)),
+              end: unfoldArrow(
+                row,
+                unfolded,
+                (event) => this.#pressLine(row, event),
+                (event) => this.#clickRow(row, event),
+              ),
               expanded: unfolds(row) ? unfolded : undefined,
             })}${unfolded ? this.#portions(section, linesById, row, opening, now) : nothing}`;
           },
@@ -824,12 +841,14 @@ export class TillSentOrders extends LitElement {
     opening: string,
     now: number,
   ): TemplateResult[] {
-    const portions = sentPortions(row);
-    const prices = sentPortionPrices(row, portions, this.coursePrices);
+    const portions = this.#portionsOf(row);
+    const prices = sentPortionPrices(row, portions, this.coursePrices, (value) =>
+      this.#money(value),
+    );
     return portions.map((portion) =>
       this.#row(section, linesById, portion, opening, now, {
         portion: portion.id,
-        ...prices.get(portion.id),
+        ...prices.get(portion.id)!,
       }),
     );
   }
@@ -843,8 +862,8 @@ export class TillSentOrders extends LitElement {
       end?: TemplateResult | typeof nothing;
       portion?: string;
       expanded?: boolean;
-      price?: string;
-      inMenu?: boolean;
+      price: string;
+      inMenu: boolean;
     },
   ): TemplateResult {
     const open = this.#open.is(this.#opening, row.id);
@@ -856,7 +875,6 @@ export class TillSentOrders extends LitElement {
       heading: section.title.state,
       now,
       heldNow: this.#heldNow(),
-      ...sentRowPrice(row, this.coursePrices, (value) => this.#money(value)),
       options:
         this.coursePrices !== undefined && line?.lineNo === lineNo
           ? optionNames(line.optionSnapshots)

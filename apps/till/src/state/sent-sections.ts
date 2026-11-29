@@ -43,7 +43,7 @@ const sum = (values: readonly string[]) => sumDecimals(values.map((value) => dec
 export const sentPortionId = (slice: SentSlice): string =>
   `${slice.kind === "cancelled_charged"}:${slice.row.lineId}`;
 
-function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
+export function push<K, V>(map: Map<K, V[]>, key: K, value: V): void {
   const list = map.get(key);
   if (list === undefined) map.set(key, [value]);
   else list.push(value);
