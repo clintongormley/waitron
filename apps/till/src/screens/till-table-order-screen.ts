@@ -1,7 +1,7 @@
 import { sentMenuDishes, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
 import { billDiscountsViews, discountFoot, discountsUnder } from "../widgets/bill-discount-row.js";
 import { flagChoiceStyles, renderFlagChoice } from "../widgets/flag-choice.js";
-import { dishDetailsWindowStyles } from "../widgets/dish-details-window.js";
+import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { tableOrderLoading, tableOrderLoadingStyles } from "./table-order-loading.js";
 import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";

@@ -368,7 +368,7 @@ for (const kind of ["counter", "table"] as const)
           expect(modal.open).toBe(true);
           expect(picker.shadowRoot!.textContent).toContain("Mature farmhouse sheep cheese");
           await tapButtons(picker.shadowRoot!);
-          await capture("line-window");
+          await capture("row-panel");
           const lineClosed = new Promise((resolve) =>
             modal.addEventListener("wt-close", resolve, { once: true }),
           );

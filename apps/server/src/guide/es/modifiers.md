@@ -154,9 +154,9 @@ lo sigue; un plato pesado y un plato de un menú no tienen cantidad. La × de ar
 descartar lo que elegiste.
 
 Para cambiar un plato aún no enviado, abre su fila y elige **Opciones**, o **Nota** para empezar por
-su nota. Se abre la misma pantalla con lo que ya se eligió, y **Guardar** muestra lo que cuesta ahora
+su nota. En el mostrador, toca **ⓘ** junto al plato. Se abre la misma pantalla con lo que ya se eligió, y **Guardar** muestra lo que cuesta ahora
 el plato, como **Guardar · 23,50 €**. En un plato que cuenta en un menú, arriba se ve lo que añade
-al menú y **Guardar** no muestra importe. Sigue en gris hasta que cambias algo. Mientras un plato enviado aún
+a la cuenta y **Guardar** no muestra importe. **Guardar** sigue en gris hasta que cambias algo. Mientras un plato enviado aún
 se puede cambiar, sus **Detalles del plato** muestran sus listas con los mismos botones.
 
 El operador lee siempre el nombre del personal. La caja es una pantalla para el personal: el texto del

@@ -291,7 +291,7 @@ const portionShown = (picker: TillModifierPicker) =>
   picker.shadowRoot!.querySelector(".counted-choice-label .choice-portion")!.textContent!.trim();
 
 /** An unsent row opened with no choices made. */
-async function lineWindow(product: TillProduct) {
+async function openedRow(product: TillProduct) {
   const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
     product,
     initialSelections: {},
@@ -1106,7 +1106,7 @@ describe("till-modifier-picker", () => {
         unitPrice: "4.00",
         available,
       });
-      const winePicker = await lineWindow({
+      const winePicker = await openedRow({
         ...coffee,
         name: "Vino",
         variants: [wineVariant("Sold out", false), wineVariant("Open", true)],
@@ -1483,16 +1483,16 @@ describe("till-modifier-picker", () => {
     });
 
     it("confirms with the detail the panel's Save gives for the same edits", async () => {
-      const windowed = (
+      const panelPicker = (
         await mountWidget<TillModifierPicker>("till-modifier-picker", { ...edited })
       ).el;
-      await makeEdits(windowed);
-      let fromWindow: ModifierConfirmDetail | undefined;
-      windowed.addEventListener(
+      await makeEdits(panelPicker);
+      let fromPanel: ModifierConfirmDetail | undefined;
+      panelPicker.addEventListener(
         "wt-modifier-confirm",
-        (e) => (fromWindow = (e as CustomEvent<ModifierConfirmDetail>).detail),
+        (e) => (fromPanel = (e as CustomEvent<ModifierConfirmDetail>).detail),
       );
-      addButton(windowed).click();
+      addButton(panelPicker).click();
       cleanupWidgets();
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         ...edited,
@@ -1507,11 +1507,11 @@ describe("till-modifier-picker", () => {
       );
       el.confirm();
       await el.updateComplete;
-      expect(fromWindow).toMatchObject({ quantity: "3", note: "sin sal, bien hecha" });
-      expect(fromInline).toEqual(fromWindow);
+      expect(fromPanel).toMatchObject({ quantity: "3", note: "sin sal, bien hecha" });
+      expect(fromInline).toEqual(fromPanel);
       expect({ quantity: seen.at(-2)!.quantity, extras: seen.at(-2)!.extras }).toEqual({
-        quantity: fromWindow!.quantity,
-        extras: fromWindow!.extras,
+        quantity: fromPanel!.quantity,
+        extras: fromPanel!.extras,
       });
       expect(seen.at(-1), "a saved draft is the new baseline").toMatchObject({
         changed: false,

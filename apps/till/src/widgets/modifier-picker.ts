@@ -210,7 +210,7 @@ export class TillModifierPicker extends LitElement {
 
   @property({ attribute: false }) product!: TillProduct;
 
-  /** How many of the dish the line holds — the count the Save amount multiplies every pick by. */
+  /** How many of the dish the line holds when the picker opens; the quantity field and stepper start from it. */
   @property() quantity = "1";
 
   @property({ attribute: false }) retainedExtras: OrderLine["notOfferedExtras"];

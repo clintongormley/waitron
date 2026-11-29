@@ -865,7 +865,7 @@ export const en = {
   "modifier.remove_extras_continue": "Remove extras and continue",
   "modifier.remove_extras_dont_add": "Don't add {dish}",
   "modifier.selection_changed":
-    "A selected extra is no longer available. Cancel and reopen the product to choose again.",
+    "A selected extra is no longer available. Close this and open the dish again to choose again.",
   "modifier.unavailable_choices": "No available choices. This product cannot be added.",
   // A group's rule, at the end of its heading on the dish options screen.
   "modifier.rule_one": "Choose one",
@@ -3695,7 +3695,7 @@ export const es: Record<StringKey, string> = {
   "modifier.remove_extras_continue": "Quitar extras y continuar",
   "modifier.remove_extras_dont_add": "No añadir {dish}",
   "modifier.selection_changed":
-    "Un extra seleccionado ya no está disponible. Cancela y vuelve a abrir el producto para elegir de nuevo.",
+    "Un extra seleccionado ya no está disponible. Ciérralo y vuelve a abrir el plato para elegir de nuevo.",
   "modifier.unavailable_choices": "No hay opciones disponibles. No se puede añadir este producto.",
   "modifier.rule_one": "Elige uno",
   "modifier.rule_optional": "Opcional",

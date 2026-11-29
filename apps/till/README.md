@@ -16,14 +16,14 @@ orders and Waiting replace the menu-side view while your current basket stays in
 order to read its recorded dishes, extras and note before choosing an action.
 
 Filter beside search combines dietary choices and declared-allergen exclusions. The line's
-information action, a held press or a mouse double click opens the existing line window. Unsent
+information action, a held press or a mouse double click opens the row's full-screen dish options panel. Unsent
 quantity, extras and note are staged together; sent facts stay read-only on the Counter; on a table, a dish's Sent window can change it. Both order screens give
 the last-added strip its own space and reveal a dish when an addition creates or grows its line.
 Park opens an optional-name dialog and preserves the order's existing name/number rules.
 
 2026-10-20, A738: these controls replace the earlier lists-under-products layout described in the
 historical slice notes below. The [current UI contract](../../docs/developers/design-system.md#counter-basket-and-payment-space)
-gives the status, line-window and draft rules. The separate A739
+gives the status, row-panel and draft rules. The separate A739
 payment redesign remains open.
 
 ## Table ordering
@@ -37,7 +37,7 @@ New order separates **Fire now**, new held groups and dishes that will join an e
 second bill choice. To fire only some dishes, select them and press **Fire**. Fresh dishes that
 cannot currently be sold stay in New order.
 
-Use **Change dish** in a sent dish's line window to change its details or increase the count.
+Use **Change dish** in a sent dish's **Dish details** to change its details or increase the count.
 Use **Cancel item** to remove sent dishes. At the counter, × on a sent dish opens the same
 cancellation window. Unsent dishes stay in **New order**, where you can edit or remove them
 before sending.

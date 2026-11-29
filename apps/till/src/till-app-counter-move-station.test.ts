@@ -377,7 +377,7 @@ async function inspectPlaced(overrides: Record<string, unknown> = {}) {
   return { el, server, picker };
 }
 
-it("A738 collection line-window Move sends exactly its dish and keeps collection facts read-only after refresh", async () => {
+it("A738 collection row-panel Move sends exactly its dish and keeps collection facts read-only after refresh", async () => {
   const { el, server, picker } = await inspectPlaced();
   expect(picker.readOnly).toBe(true);
   expect(picker.initialSelections?.note).toBe("No salt");
@@ -511,7 +511,7 @@ for (const phase of ["while stations load", "before confirmation"])
     "API",
     "session",
     "disconnect",
-  ])(`A738 line-window Move rejects %s ${phase}`, async (reason) => {
+  ])(`A738 row-panel Move rejects %s ${phase}`, async (reason) => {
     const { el, server, picker } = await inspectPlaced();
     const originalApi = api;
     const stationRead = held<Station[]>();

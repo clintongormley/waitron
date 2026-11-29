@@ -1436,8 +1436,8 @@ case opens a real table.
 panel drawn by `renderDishOptionsPanel` (`apps/till/src/widgets/dish-options-panel.ts`), its groups
 by `apps/till/src/widgets/dish-choice-groups.ts`. Opening a row from the basket (Options, Note,
 holding it, Last added) draws the same panel with the row's answers picked: the note field is always
-shown, and under it the row's amount field (labelled “Amount”, its unit inside the field, for a
-weighed dish or a count that is not whole), course (labelled “Course”), and flag, routing and station
+shown, and under it the row's amount field (for a weighed dish labelled “Amount”, its unit inside
+the field; for a count that is not whole, “Quantity”), course (labelled “Course”), and flag, routing and station
 tools, one `--wt-space-3` gap apart; boxed fields and buttons line up with the note, 12 px in, and a
 line of text there starts 16 px in, where the headings' text does. Last come the dish's declarations
 (`widgets/dish-options-recorded.ts`): “Contains” as a group heading over one line of the tiles'
@@ -1458,7 +1458,7 @@ correct shows “Correct the highlighted fields to continue.” 8 px above the f
 window holds the picker `inline`: the same groups, flush with its count field, two tiles across with
 an 8 px gap, with no top bar or foot. On a phone that window is the screen width less 12 px each side
 (366 at 390), in every language, and at most `--wt-modal-compact-width` elsewhere
-(`widgets/dish-details-window.ts`, through `--wt-dialog-max-width` and the window's `body` part).
+(`widgets/dish-details-window-styles.ts`, through `--wt-dialog-max-width` and the window's `body` part).
 The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt-top-bar` sets
 `close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
 menu price as the subtitle; a set menu's dish shows the folder's price instead (“Included” or
@@ -1498,8 +1498,9 @@ tiles, which the shared tile dims, except a list allowing one extra, whose tiles
 because a tap moves the pick. Guards, under `apps/till/src/`: `widgets/dish-options.look.test.ts`
 (sizes, wrapping only at spaces and the price at the tile's end, at 390 × 844 in English and
 Spanish), `widgets/dish-options.a11y.test.ts` (axe, both themes, four states),
-`widgets/dish-choice-groups.test.ts`, `widgets/modifier-picker.panel.test.ts` and
-`state/choice-rule.test.ts`.
+`widgets/dish-choice-groups.test.ts`, `widgets/modifier-picker.panel.test.ts`,
+`state/choice-rule.test.ts`, and for an opened row `widgets/basket.line-details.test.ts`,
+`widgets/modifier-picker.quantity.test.ts` and `screens/till-table-order-screen.unavailable.test.ts`.
 
 **Table screen: table actions, bill switcher and bill actions.** Tap the table name in the
 order header to open its bottom sheet at every width. The status pin opens table details.
