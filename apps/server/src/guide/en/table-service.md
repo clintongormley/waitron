@@ -662,8 +662,8 @@ Save says "Terrace 1 already uses T1", type another, such as "Tb1". **Add tables
 names it will give, and lets you type them when you choose custom names; **Add joined table** asks
 for one.
 
-If **Save** warns about a booking on a table that you joined, separate the tables before the
-booking starts. In **Bookings**, each booking keeps its assigned table.
+If **Save** warns about a booking on one table of a joined table, separate the tables before the
+booking starts. Find the assigned table in **Bookings**.
 
 ## Switch bills {#bill-switcher}
 

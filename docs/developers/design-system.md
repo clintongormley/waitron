@@ -7594,8 +7594,8 @@ editor returns to its `back` address when that is a dashboard path, else to the 
 the Floor plans page's links set `back` to that page (`layoutPath`). Its header ends with Undo
 and Redo, then Cancel beside Save, the owner's exception to Cancel on the left (A502).
 A successful save lists affected bookings below the header in a status region. Each line pairs a
-warning triangle with the notice text on the warning tint. You can focus the list to scroll it, and
-the next save clears it. The warning uses the relevant period's saved layout. The assigned table
+warning triangle with the notice text on the warning tint. The list expands to show every warning,
+and the next save clears it. Warnings use each affected service's saved layout. The assigned table
 in Bookings keeps its original id.
 
 A zone's grip moves it to another live department. The row stays visible while you drag it,

@@ -12,7 +12,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import type { ZoneFloorLayout } from "@waitron/module";
-import { floorBookingWindow } from "./floor-layout-due.js";
+import { floorBookingWindows } from "./floor-layout-due.js";
 import { addFloorPlanSet } from "./floor-plan-set-store.js";
 import { localTimeOccurrences } from "./hours-occurrences.js";
 import { replaceMenuWeek, saveMenuPeriod } from "./menu-timetable.js";
@@ -122,9 +122,9 @@ const due = async (
 describe("booking warning window", () => {
   it("includes Lunch bookings up to 30 minutes late and stops at the end of Lunch", async () => {
     const f = await fixture();
-    const window = await run(async (tx) => floorBookingWindow(tx, f.restaurant, at("14:00")));
-    expect(window).not.toBeNull();
-    expect(window!.setId).toBe(f.standard);
+    const windows = await run((tx) => floorBookingWindows(tx, f.restaurant, at("14:00")));
+    const window = windows.get(f.standard);
+    expect(window).toBeDefined();
     expect(
       ["13:29", "13:30", "14:40", "15:00", "20:00"].filter((time) =>
         window!.includes(FRIDAY, time),
@@ -134,9 +134,9 @@ describe("booking warning window", () => {
 
   it("looks at Dinner when setting up between periods, through midnight", async () => {
     const f = await fixture("02:00");
-    const window = await run(async (tx) => floorBookingWindow(tx, f.restaurant, at("16:00")));
-    expect(window).not.toBeNull();
-    expect(window!.setId).toBe(f.dinnerSet);
+    const windows = await run((tx) => floorBookingWindows(tx, f.restaurant, at("16:00")));
+    const window = windows.get(f.dinnerSet);
+    expect(window).toBeDefined();
     expect(window!.includes(FRIDAY, "19:59")).toBe(false);
     expect(window!.includes(FRIDAY, "20:00")).toBe(true);
     expect(window!.includes("2026-10-10", "01:59")).toBe(true);
@@ -145,11 +145,9 @@ describe("booking warning window", () => {
 
   it("ends at the business-day boundary when there is no service", async () => {
     const f = await fixture();
-    const window = await run(async (tx) =>
-      floorBookingWindow(tx, f.restaurant, at("14:00", SUNDAY)),
-    );
-    expect(window).not.toBeNull();
-    expect(window!.setId).toBe(f.standard);
+    const windows = await run((tx) => floorBookingWindows(tx, f.restaurant, at("14:00", SUNDAY)));
+    const window = windows.get(f.standard);
+    expect(window).toBeDefined();
     expect(window!.includes("2026-10-12", "05:59")).toBe(true);
     expect(window!.includes("2026-10-12", "06:00")).toBe(false);
   });
@@ -158,8 +156,9 @@ describe("booking warning window", () => {
     const f = await fixture("04:00");
     // 02:15 after the clock moved back. The first 02:10 was over an hour ago.
     const now = new Date("2026-10-25T01:15:00Z");
-    const window = await run(async (tx) => floorBookingWindow(tx, f.restaurant, now));
-    expect(window).not.toBeNull();
+    const windows = await run((tx) => floorBookingWindows(tx, f.restaurant, now));
+    const window = windows.get(f.dinnerSet);
+    expect(window).toBeDefined();
     expect(window!.includes("2026-10-25", "02:10")).toBe(true);
     expect(window!.includes("2026-10-25", "01:59")).toBe(false);
   });

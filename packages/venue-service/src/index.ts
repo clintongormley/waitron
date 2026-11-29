@@ -165,5 +165,5 @@ export {
   type FloorPlanSetsModel,
 } from "./floor-plan-set-store.js";
 export type { DueFloorLayout, FloorPlanSetSummary } from "@waitron/module";
-export { floorBookingWindow } from "./floor-layout-due.js";
+export { floorBookingWindows, type FloorBookingWindow } from "./floor-layout-due.js";
 export { VENUE_SERVICE_BACKUP_VERIFICATION } from "./backup-verification.js";

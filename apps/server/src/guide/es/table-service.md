@@ -703,7 +703,7 @@ mesas del local no pueden compartir un nombre corto, aunque cambien las mayúscu
 dará, y deja escribirlos cuando eliges nombres personalizados; **Añadir mesa unida** pide uno.
 
 Si **Guardar** avisa de una reserva en una de las mesas de una mesa unida, separa las mesas antes
-de que empiece la reserva. En **Reservas**, cada reserva conserva la mesa asignada.
+de que empiece la reserva. Consulta la mesa asignada en **Reservas**.
 
 ## Cambiar de cuenta {#bill-switcher}
 

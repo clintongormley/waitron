@@ -1,9 +1,7 @@
 import type { Transaction } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
-import type { floorBookingWindow } from "@waitron/venue-service";
+import type { FloorBookingWindow } from "@waitron/venue-service";
 import type { LayoutTable } from "./floor-plan.js";
-
-type BookingWindow = NonNullable<Awaited<ReturnType<typeof floorBookingWindow>>>;
 
 export interface FloorBookingWarning {
   guestName: string;
@@ -22,14 +20,11 @@ function joinedIds(tables: readonly LayoutTable[]): Set<string> {
   return new Set(tables.flatMap(({ partOf }) => (partOf === null ? [] : [partOf])));
 }
 
-export async function floorBookingWarnings(
-  tx: Transaction,
-  removals: readonly TableRemoval[],
-  window: BookingWindow,
+function affectedTables(
   followers: ReadonlyMap<string, string>,
   before: readonly LayoutTable[],
   after: readonly LayoutTable[],
-): Promise<FloorBookingWarning[]> {
+) {
   const previous = new Map(before.map((table) => [table.id, table]));
   const current = new Map(after.map((table) => [table.id, table]));
   const previousGroups = joinedIds(before);
@@ -53,17 +48,47 @@ export async function floorBookingWarnings(
     const groups = newPlace === undefined ? previousGroups : currentGroups;
     affected.set(liveId, { tableLabel: table.label, joined: groups.has(masterId) });
   }
-  if (affected.size === 0) return [];
+  return affected;
+}
+
+interface ComparedLayout {
+  window: FloorBookingWindow;
+  before: readonly LayoutTable[];
+  after: readonly LayoutTable[];
+}
+
+export async function floorBookingWarnings(
+  tx: Transaction,
+  removals: readonly TableRemoval[],
+  followers: ReadonlyMap<string, string>,
+  layouts: readonly ComparedLayout[],
+): Promise<FloorBookingWarning[]> {
+  const changes = layouts
+    .map(({ window, before, after }) => ({
+      window,
+      affected: affectedTables(followers, before, after),
+    }))
+    .filter(({ affected }) => affected.size > 0);
+  const first = changes[0];
+  if (first === undefined) return [];
 
   const warnings: FloorBookingWarning[] = [];
-  const ids = [...affected.keys()];
+  const ids = [...new Set(changes.flatMap(({ affected }) => [...affected.keys()]))];
   for (const removal of removals) {
-    const bookings = await removal.bookingsOnTables?.(tx, ids, window.fromDate, window.throughDate);
+    const bookings = await removal.bookingsOnTables?.(
+      tx,
+      ids,
+      first.window.fromDate,
+      first.window.throughDate,
+    );
     for (const booking of bookings ?? []) {
-      const place = affected.get(booking.tableId);
-      if (place !== undefined && window.includes(booking.date, booking.time)) {
+      const change = changes.find(
+        ({ affected, window }) =>
+          affected.has(booking.tableId) && window.includes(booking.date, booking.time),
+      );
+      const place = change?.affected.get(booking.tableId);
+      if (place !== undefined)
         warnings.push({ guestName: booking.guestName, time: booking.time, ...place });
-      }
     }
   }
   return warnings;

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import type { WtButton, WtFloorPlanCanvas, WtModal } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./floor-plan-editor.js";
@@ -234,7 +234,7 @@ it.each(["en-GB", "es-ES"] as const)(
   },
 );
 
-it("lets the keyboard reach every booking warning on a phone", async () => {
+it("shows the full booking warning list on a phone", async () => {
   const before = [window.innerWidth, window.innerHeight] as const;
   await page.viewport(390, 844);
   onTestFinished(() => page.viewport(...before));
@@ -253,13 +253,11 @@ it("lets the keyboard reach every booking warning on a phone", async () => {
   await press(el, "save");
   const list = el.shadowRoot!.querySelector<HTMLUListElement>('[role="status"] ul')!;
   expect(list.getAttribute("aria-label")).toBe("Booking warnings");
-  expect(list.tabIndex).toBe(0);
   expect(list.querySelectorAll('wt-icon[name="warning"]')).toHaveLength(8);
-  expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
-  list.focus();
-  expect(el.shadowRoot!.activeElement).toBe(list);
-  await userEvent.keyboard("{End}");
-  await expect.poll(() => list.scrollTop).toBeGreaterThan(0);
+  expect(list.scrollHeight).toBe(list.clientHeight);
+  expect(list.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    window.innerHeight,
+  );
 });
 
 it("a save marks the sent draft saved at once and reads the plan again", async () => {

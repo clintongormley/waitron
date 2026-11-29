@@ -12,7 +12,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FloorPlanSetSummary, TableRemoval } from "@waitron/module";
-import { floorBookingWindow } from "@waitron/venue-service";
+import { floorBookingWindows, type FloorBookingWindow } from "@waitron/venue-service";
 import { floorBookingWarnings, type FloorBookingWarning } from "./floor-booking-warnings.js";
 import { AppError, shortNameKey } from "@waitron/shared";
 import type { Placement } from "./floor-reset-plan.js";
@@ -465,18 +465,23 @@ export async function saveLayout(
 ): Promise<SavedLayout> {
   const checked = await checkSave(tx, removals, at, input, now);
   const shared = changedShared(checked.masters, checked.tables);
-  const window =
-    checked.followers.size > 0 && removals.some((removal) => removal.bookingsOnTables !== undefined)
-      ? await floorBookingWindow(tx, checked.departmentId, now)
-      : null;
-  const warningLayout =
-    window !== null && (shared || window.setId === at.setId)
-      ? { ...at, setId: window.setId }
-      : null;
-  const before =
-    warningLayout === null || warningLayout.setId === at.setId
-      ? checked.masters
-      : await layoutTables(tx, at.zoneId, (await planOf(tx, warningLayout))?.id ?? null);
+  const warningLayouts: { ref: LayoutRef; window: FloorBookingWindow; before: LayoutTable[] }[] =
+    [];
+  if (
+    checked.followers.size > 0 &&
+    removals.some((removal) => removal.bookingsOnTables !== undefined)
+  ) {
+    const windows = await floorBookingWindows(tx, checked.departmentId, now);
+    for (const [setId, window] of windows) {
+      if (setId !== at.setId && !shared) continue;
+      const ref = { ...at, setId };
+      const before =
+        setId === at.setId
+          ? checked.masters
+          : await layoutTables(tx, at.zoneId, (await planOf(tx, ref))?.id ?? null);
+      warningLayouts.push({ ref, window, before });
+    }
+  }
   const saved = await writeSave(tx, at, checked, now);
   if (shared) {
     const sets = await VENUE_SERVICE.readFloorPlanSets(tx, {
@@ -508,18 +513,13 @@ export async function saveLayout(
   }
   await firstSaveReset(tx, removals, at.zoneId, now);
   const answer: SavedLayout = { revision: saved.revision, ids: saved.ids };
-  if (warningLayout !== null && window !== null) {
-    const after = await layoutTables(tx, at.zoneId, (await planOf(tx, warningLayout))?.id ?? null);
-    const bookingWarnings = await floorBookingWarnings(
-      tx,
-      removals,
-      window,
-      checked.followers,
-      before,
-      after,
-    );
-    if (bookingWarnings.length > 0) answer.bookingWarnings = bookingWarnings;
+  const layouts = [];
+  for (const { ref, before, window } of warningLayouts) {
+    const after = await layoutTables(tx, at.zoneId, (await planOf(tx, ref))?.id ?? null);
+    layouts.push({ window, before, after });
   }
+  const bookingWarnings = await floorBookingWarnings(tx, removals, checked.followers, layouts);
+  if (bookingWarnings.length > 0) answer.bookingWarnings = bookingWarnings;
   return answer;
 }
 

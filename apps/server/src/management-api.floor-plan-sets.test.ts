@@ -1,7 +1,7 @@
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
-import { asc, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
@@ -18,6 +18,7 @@ import type { Logger } from "./logger.js";
 import { mountManagementApi } from "./management-api.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
+import { setsDepartment } from "./testing/floor-today-venue.js";
 
 import type { TradingContext } from "./trading-context.js";
 
@@ -266,6 +267,73 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       )
       .orderBy(asc(bookings.bookingTime));
     expect(after).toEqual(before);
+  });
+
+  it("warns about Dinner when its layout changes during Lunch", async () => {
+    const now = new Date("2026-08-21T11:00:00Z");
+    vi.setSystemTime(now);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const cookie = await login(MANAGER_EMAIL);
+    const {
+      standard,
+      dinner: dinnerId,
+      zoneId,
+    } = await setsDepartment({ db: suite.db }, new Date("2026-08-20T10:00:00Z"));
+    const lunch = { zoneId, setId: standard };
+    const dinner = { zoneId, setId: dinnerId };
+    const table = {
+      key: "a",
+      label: "Late seating",
+      shortName: "LS",
+      seats: 4,
+      fixed: false,
+      placement: PLACE,
+      partKeys: [],
+    };
+    const put = (at: typeof dinner, body: object) =>
+      layout(at, { method: "PUT", body: JSON.stringify(body) }, cookie);
+    const saved = await put(lunch, { revision: 0, tables: [table] });
+    expect(saved.status).toBe(200);
+    const { ids } = (await saved.json()) as { ids: { a: string } };
+    const dinnerSaved = await put(dinner, { revision: 1, tables: [{ ...table, id: ids.a }] });
+    expect(dinnerSaved.status).toBe(200);
+
+    await withTransaction(suite.db, async (tx) => {
+      const [live] = await tx
+        .select()
+        .from(diningTables)
+        .where(eq(diningTables.planTableId, ids.a));
+      const createdBy = await seedPerson(tx, { displayName: "Evening booking clerk" });
+      await tx.insert(bookings).values([
+        {
+          bookingDate: "2026-08-21",
+          bookingTime: "13:30:00",
+          contactName: "Lunch guest",
+          partySize: 2,
+          tableId: live!.id,
+          createdBy,
+        },
+        {
+          bookingDate: "2026-08-21",
+          bookingTime: "21:30:00",
+          contactName: "Dinner guest",
+          partySize: 2,
+          tableId: live!.id,
+          createdBy,
+        },
+      ]);
+    });
+
+    const answer = await put(dinner, {
+      revision: 2,
+      tables: [{ ...table, id: ids.a, placement: null }],
+    });
+    expect(answer.status).toBe(200);
+    expect((await answer.json()).bookingWarnings).toEqual([
+      { guestName: "Dinner guest", tableLabel: "Late seating", time: "21:30", joined: false },
+    ]);
   });
 
   it("refuses to read or save a counter zone's layout", async () => {

@@ -91,50 +91,68 @@ export function dueRun(input: {
   return (running ?? next ?? last)?.run ?? null;
 }
 
-export async function floorBookingWindow(tx: Transaction, departmentId: string, now: Date) {
+export interface FloorBookingWindow {
+  fromDate: string;
+  throughDate: string;
+  includes(date: string, time: string): boolean;
+}
+
+export async function floorBookingWindows(
+  tx: Transaction,
+  departmentId: string,
+  now: Date,
+): Promise<ReadonlyMap<string, FloorBookingWindow>> {
   const clock = await readVenueClock(tx);
   const moment = momentAt(now, clock, undefined);
-  if (moment === null) return null;
+  if (moment === null) return new Map();
   const { businessDay } = moment;
   const { days, context } = await dueDays(tx, [departmentId], moment, clock, undefined);
-  const day = days.get(departmentId)!;
-  const run = dueRun({ day, minute: moment.minute, context, recorded: null });
-  const span = run === null ? { start: -Infinity, end: Infinity } : rangeSpanInDay(run, context);
-  if (moment.minute >= span.end) return null;
-
+  const { runs } = days.get(departmentId)!;
   const sets = await tx
     .select({ id: floorPlanSets.id, isDefault: floorPlanSets.isDefault })
     .from(floorPlanSets)
     .where(eq(floorPlanSets.departmentId, departmentId));
-  const [period] =
-    run === null
-      ? []
-      : await tx
-          .select({ setId: menuPeriods.floorPlanSetId })
-          .from(menuPeriods)
-          .where(eq(menuPeriods.id, run.periodId));
-  const set =
-    sets.find(({ id }) => id === period?.setId) ?? sets.find(({ isDefault }) => isDefault);
-  if (set === undefined) return null;
+  const defaultSet = sets.find(({ isDefault }) => isDefault)?.id;
+  const periods = await tx
+    .select({ id: menuPeriods.id, setId: menuPeriods.floorPlanSetId })
+    .from(menuPeriods)
+    .where(eq(menuPeriods.departmentId, departmentId));
+  const setOf = new Map(periods.map(({ id, setId }) => [id, setId]));
+  const spans = new Map<string, { start: number; end: number }[]>();
+  for (const run of runs) {
+    const setId = setOf.get(run.periodId) ?? defaultSet;
+    if (setId === undefined) continue;
+    const span = rangeSpanInDay(run, context);
+    const held = spans.get(setId);
+    if (held === undefined) spans.set(setId, [span]);
+    else held.push(span);
+  }
+  if (runs.length === 0 && defaultSet !== undefined) {
+    spans.set(defaultSet, [{ start: -Infinity, end: Infinity }]);
+  }
 
   const notBefore = Math.floor(now.getTime() / 60_000) * 60_000 - 30 * 60_000;
-  return {
-    setId: set.id,
-    fromDate: businessDay,
-    throughDate: addDays(businessDay, 1),
-    includes(date: string, time: string): boolean {
-      return localTimeOccurrences(date, time, clock.timeZone).some((instant) => {
-        if (instant.getTime() < notBefore) return false;
-        const booking = serviceMomentAt(instant, clock);
-        return (
-          booking !== null &&
-          booking.businessDay === businessDay &&
-          span.start <= booking.minute &&
-          booking.minute < span.end
-        );
-      });
-    },
-  };
+  const throughDate = addDays(businessDay, 1);
+  return new Map(
+    [...spans].map(([setId, periods]) => [
+      setId,
+      {
+        fromDate: businessDay,
+        throughDate,
+        includes(date: string, time: string): boolean {
+          return localTimeOccurrences(date, time, clock.timeZone).some((instant) => {
+            if (instant.getTime() < notBefore) return false;
+            const booking = serviceMomentAt(instant, clock);
+            return (
+              booking !== null &&
+              booking.businessDay === businessDay &&
+              periods.some(({ start, end }) => start <= booking.minute && booking.minute < end)
+            );
+          });
+        },
+      },
+    ]),
+  );
 }
 
 const NO_LAYOUT: DueFloorLayout = {

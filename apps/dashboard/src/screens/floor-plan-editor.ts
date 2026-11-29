@@ -308,16 +308,10 @@ export class FloorPlanEditor extends LitElement {
         margin: 0 0 var(--wt-space-4);
         padding: var(--wt-space-3) var(--wt-space-4);
         list-style: none;
-        max-block-size: calc(3 * var(--wt-field-height));
-        overflow: auto;
         overflow-wrap: anywhere;
         border-radius: var(--wt-radius-md);
         color: var(--wt-color-notice-text);
         background: var(--wt-color-notice-warning-tint);
-      }
-      .booking-warnings ul:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
       }
       .booking-warnings li {
         display: grid;
@@ -329,6 +323,8 @@ export class FloorPlanEditor extends LitElement {
         margin-block-start: var(--wt-space-1);
       }
       .booking-warnings wt-icon {
+        width: var(--wt-font-size-xl);
+        height: var(--wt-font-size-xl);
         color: var(--wt-color-warning);
       }
       .load-error {
@@ -1439,11 +1435,7 @@ export class FloorPlanEditor extends LitElement {
             ${
               this.bookingWarnings.length === 0
                 ? nothing
-                : html`<ul
-                    role="list"
-                    tabindex="0"
-                    aria-label=${t("floor_plan_editor.booking_warnings")}
-                  >
+                : html`<ul role="list" aria-label=${t("floor_plan_editor.booking_warnings")}>
                     ${this.bookingWarnings.map(
                       ({ guestName, tableLabel, time, joined }) =>
                         html`<li>
