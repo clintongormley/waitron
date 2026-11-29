@@ -4,7 +4,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { batches } from "./batches.js";
 import { assertCategoryNamesFree } from "./category-names.js";
 import { foldName } from "./name-uniqueness.js";
-import { isTopLevelProduct, productWithId } from "./variant-fallback.js";
+import { isTopLevelProduct, manageableProduct, productWithId } from "./variant-fallback.js";
 import "./errors.js";
 
 export interface Category {
@@ -114,8 +114,8 @@ export async function vacateCategories(
     .set({ categoryId: null, updatedAt: now() })
     .where(and(inArray(products.categoryId, ids), isNotNull(products.parentId)));
 }
-/** Are these all distinct top-level products, and Active ones when `active`? A repeat leaves the
- * count short, as an absent id does. */
+/** Are these all distinct top-level products a manager may place, and Active ones when `active`? A
+ * repeat leaves the count short, as an absent id does. */
 export async function allTopLevelProducts(
   tx: Transaction,
   ids: readonly unknown[],
@@ -132,6 +132,7 @@ export async function allTopLevelProducts(
         and(
           inArray(products.id, batch),
           isTopLevelProduct,
+          manageableProduct,
           active ? eq(products.active, true) : undefined,
         ),
       );

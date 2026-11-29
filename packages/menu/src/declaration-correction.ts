@@ -13,7 +13,6 @@ import {
   readRecordedDocuments,
 } from "./menu-publication.js";
 import { readProductDeclarationValues } from "./product-declarations.js";
-import { readUpdatedName } from "./product-names.js";
 import { declarationsInDocument, type PublishedLine } from "./published-declarations.js";
 import { listProductVariants } from "./variants.js";
 import "./errors.js";
@@ -291,8 +290,7 @@ export async function correctMenuDeclarations(
   const at = options.at ?? now();
   const family = [productId, ...(await listProductVariants(tx, productId)).map(({ id }) => id)];
   const current = await readProductDeclarationValues(tx, family);
-  if (!current.has(productId) || (await readUpdatedName(tx, productId)) === undefined)
-    throw new AppError("product.not_found", { productId });
+  if (!current.has(productId)) throw new AppError("product.not_found", { productId });
   const drift = await driftFrom(tx, family, new Map(), current, at);
   const named = new Set(options.queued);
   const menus: { menuId: string; name: string }[] = [];
