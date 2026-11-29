@@ -401,6 +401,11 @@ export class TillTicketView extends LitElement {
     return this.autoRefreshBillDelivery;
   }
 
+  /** The app also re-reads an orderless full or corrective invoice's status by itself. */
+  get #rereadsByItself(): boolean {
+    return this.autoRefreshDelivery || this.receiptCopiesOnly;
+  }
+
   protected get prefersInvoiceDeliveryPrinter(): boolean {
     return this.#showBillA4Printer && !this.useDeviceInvoicePrinter;
   }
@@ -712,7 +717,7 @@ export class TillTicketView extends LitElement {
       ${
         this.deliveriesReadFailed
           ? html`<p role="status" data-test="delivery-read-failed">
-              ${t(this.autoRefreshDelivery ? "invoice.delivery_rechecking" : "invoice.delivery_read_failed")}
+              ${t(this.#rereadsByItself ? "invoice.delivery_rechecking" : "invoice.delivery_read_failed")}
             </p>`
           : nothing
       }
@@ -866,7 +871,7 @@ export class TillTicketView extends LitElement {
                     failedButSuperseded))
                   ? nothing
                   : html`<p>
-                      ${this.originalReceiptReadFailed ? t(this.autoRefreshDelivery ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? codeMessage("printer.deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
+                      ${this.originalReceiptReadFailed ? t(this.#rereadsByItself ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? codeMessage("printer.deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
                     </p>`
               }
               ${this.renderDelivery()}

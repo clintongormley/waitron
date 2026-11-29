@@ -10393,7 +10393,15 @@ export class TillApp extends LitElement {
     const target = this.#ticketDeliveryTarget();
     // The reprint route prints a corrective invoice's original while none has completed.
     if (target?.transaction && !retry && this.result?.invoiceType === "R1")
-      return this.#sendReprint(target.id, undefined, true);
+      return this.#deliveryAction(target, () => this.api.reprintTransaction(target.id), {
+        // The code's own text speaks of a copy; this press prints the original.
+        refused: (refusal) =>
+          this.#refusedInSection(
+            refusal.code === "receipt.no_printer"
+              ? { code: "invoice_delivery.receipt_unavailable" }
+              : refusal,
+          ),
+      });
     if (
       target === undefined ||
       (target.transaction && !retry) ||

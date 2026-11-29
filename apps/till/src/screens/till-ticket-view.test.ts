@@ -1592,6 +1592,30 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       },
     );
 
+    it.each(["F1", "R1"] as const)(
+      "a past orderless %s whose status reads failed says it is trying again, as the till re-reads it by itself",
+      async (invoiceType) => {
+        const { el } = await mountF1(
+          {
+            historical: true,
+            historicalDelivery: true,
+            receiptCopiesOnly: true,
+            originalReceiptPrint: undefined,
+            originalReceiptReadFailed: true,
+            deliveries: statusOf(attempt({ medium: "a4", status: "failed" })),
+            deliveriesReadFailed: true,
+          },
+          { invoiceType, invoiceNumber: "R/1" },
+        );
+        expect(button(el, "delivery-read-failed")!.textContent!.trim()).toBe(
+          "Could not check the invoice's delivery. Trying again…",
+        );
+        const section = button(el, "original-delivery")!.textContent!;
+        expect(section).toContain("Could not check the original print status. Trying again…");
+        expect(section).not.toContain("Check again.");
+      },
+    );
+
     const neverPrinted = { status: "not_queued" } as const;
     const failed = { status: "failed", jobId: "job", canRetry: true } as const;
     it.each([
