@@ -91,9 +91,18 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-surface);
   }
 
+  /* One row, so a sideways phone keeps room for an opened sent dish above the dock; the narrower
+     button padding is what lets Spanish fit the column at 844 px wide. */
   .order-dock.beside .draft-bar {
+    flex-direction: row;
+    flex-wrap: wrap;
     padding-inline: var(--wt-space-4);
     background: var(--wt-color-surface);
+  }
+
+  .order-dock.beside .draft-bar wt-button::part(button) {
+    height: 100%;
+    padding-inline: var(--wt-space-3);
   }
 
   .order-dock[hidden],

@@ -5,6 +5,8 @@ import type { CurrentOrders } from "./api/kitchen-api.js";
 import type { TillProduct } from "./api/menu-api.js";
 import type { TillApp } from "./till-app.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
+import { setLocale, t } from "./i18n/t.js";
+import { resized } from "./screens/till-table-order-screen.test-helpers.js";
 import {
   emit,
   flush,
@@ -160,4 +162,75 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       await page.viewport(oldWidth, oldHeight);
     }
   });
+});
+
+const sentRows = (count: number): CurrentOrders => ({
+  ...orders,
+  groups: [
+    {
+      ...orders.groups[0]!,
+      rows: Array.from({ length: count }, (_, n) => ({
+        ...orders.groups[0]!.rows[0]!,
+        lineId: `line-${n + 1}`,
+        lineNo: n + 1,
+        name: `Dish ${n + 1}`,
+      })),
+    },
+  ],
+});
+
+describe("on a handheld turned sideways, the order keeps room above its dock", () => {
+  it.each(["en", "es"] as const)(
+    "in %s the draft bar's three buttons share one row, leaving room for an opened sent dish",
+    async (locale) => {
+      const oldWidth = innerWidth,
+        oldHeight = innerHeight;
+      await page.viewport(844, 390);
+      try {
+        const { el } = await mountApp({
+          getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+          getDeviceIdentity: vi
+            .fn()
+            .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+          readCurrentOrders: vi.fn(async () => sentRows(16)),
+        });
+        const order = await openPartyTable(el);
+        order
+          .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+          .store.addProduct(dish, "1");
+        setLocale(locale);
+        await flush(el);
+
+        // The language change draws the app afresh, and the new screen lays itself out after.
+        await expect
+          .poll(() => tableOrder(el)?.shadowRoot?.querySelector(".order-dock.beside") ?? null)
+          .not.toBeNull();
+        await resized(tableOrder(el)!);
+        const root = tableOrder(el)!.shadowRoot!;
+        expect(root.querySelector('[data-draft-action="fire-selected"]')!.textContent!.trim()).toBe(
+          t("table.group_fire"),
+        );
+        const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+        expect(dock.getBoundingClientRect().height).toBeGreaterThan(0);
+        const tops = [
+          "[data-draft-move]",
+          "[data-draft-remove]",
+          '[data-draft-action="fire-selected"]',
+        ].map((selector) => root.querySelector<HTMLElement>(selector)!.getBoundingClientRect().top);
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+
+        const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
+        const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+        expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+        const strip =
+          dock.getBoundingClientRect().top -
+          Math.max(header.getBoundingClientRect().bottom, body.getBoundingClientRect().top);
+        // An opened one-line sent dish is 108 px tall; the rest is its gap and CI's larger fonts.
+        expect(strip).toBeGreaterThanOrEqual(150);
+      } finally {
+        setLocale("en");
+        await page.viewport(oldWidth, oldHeight);
+      }
+    },
+  );
 });

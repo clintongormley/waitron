@@ -163,26 +163,26 @@ it("a sent row of several dishes, opened low, brings its box and its rows of one
 });
 
 describe("on a handheld turned sideways, with the strip the app leaves above the bar", () => {
-  // In the app at 844 × 390 the order shows about 118 px between the top bar and the draft bar;
-  // this screen alone draws no total under its bar, so its scroll area starts lower to match.
-  const head = 141;
+  // In the app at 844 × 390 the top bar ends 69 px down and the order shows about 155 px above
+  // the dock (till-app-order-dock-messages.test.ts).
+  const head = 69;
   const noted = dishes.map((dish, n) =>
     n === 4
       ? {
           ...dish,
-          note: "no onions, sauce on the side, well done please, and the chips on a separate plate",
+          note: "no onions, sauce on the side, well done please, the chips on a separate plate, no salt on anything, a little extra lemon, and the dressing apart",
         }
       : dish,
   );
   const visibleTop = (host: HTMLElement) => host.getBoundingClientRect().top + host.clientTop;
 
-  it("a sent dish whose line runs to three lines, opened low, keeps its line in view, its Serve buttons giving way", async () => {
+  it("a sent dish whose line runs to several lines, opened low, keeps its line in view, its Serve buttons giving way", async () => {
     const { el, host } = await onOrder(844, 390, noted, head);
     const n = 4;
     await lastShowing(el, host, n);
     const strip = barTop(el) - visibleTop(host);
-    expect(strip).toBeGreaterThan(110);
-    expect(strip).toBeLessThan(130);
+    expect(strip).toBeGreaterThan(145);
+    expect(strip).toBeLessThan(165);
     const before = host.scrollTop;
     await open(el, host, n);
     const box = sentRow(el, n);
