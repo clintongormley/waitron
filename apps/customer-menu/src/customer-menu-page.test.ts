@@ -317,29 +317,25 @@ describe("Customer menu page", () => {
       const heading = pepper!.querySelector(".dish-heading")!.getBoundingClientRect();
       expect.soft(list.width).toBeCloseTo(listWidth, 0);
       expect.soft(list.height).toBeCloseTo(list.width, 0);
-      if (width === 1440 && size === "large") {
-        expect.soft(heading.width).toBeCloseTo(pepper!.getBoundingClientRect().width, 0);
+      if (width === 1440) {
         expect
           .soft(heading.top)
           .toBeCloseTo(bread!.querySelector(".dish-heading")!.getBoundingClientRect().top, 0);
+        const name = pepper!.querySelector(".dish-name")!.getBoundingClientRect();
+        const description = pepper!.querySelector(".description")!.getBoundingClientRect();
+        const price = document.createRange();
+        price.selectNodeContents(pepper!.querySelector(".price")!);
+        expect.soft(name.width).toBeCloseTo(heading.width, 0);
+        expect.soft(description.top).toBeGreaterThanOrEqual(name.bottom);
+        expect.soft(price.getBoundingClientRect().top).toBeGreaterThanOrEqual(description.bottom);
+        expect.soft(price.getBoundingClientRect().left).toBeCloseTo(name.left, 0);
+      }
+      if (width === 1440 && size === "large") {
+        expect.soft(heading.width).toBeCloseTo(pepper!.getBoundingClientRect().width, 0);
         expect.soft(heading.top).toBeGreaterThan(list.bottom);
-        const price = pepper!.querySelector(".price")!.getBoundingClientRect();
-        expect.soft(price.right).toBeCloseTo(list.right, 0);
-        expect.soft(price.top).toBeLessThan(heading.top + 8);
       } else {
         expect.soft(list.left).toBeGreaterThan(heading.right);
         expect.soft(list.top).toBeCloseTo(heading.top, 0);
-        if (width === 1440) {
-          expect
-            .soft(heading.top)
-            .toBeCloseTo(bread!.querySelector(".dish-heading")!.getBoundingClientRect().top, 0);
-          const name = pepper!.querySelector(".dish-name")!.getBoundingClientRect();
-          const description = pepper!.querySelector(".description")!.getBoundingClientRect();
-          const price = pepper!.querySelector(".price")!.getBoundingClientRect();
-          expect.soft(description.top).toBeGreaterThanOrEqual(name.bottom);
-          expect.soft(price.top).toBeGreaterThanOrEqual(description.bottom);
-          expect.soft(price.left).toBeCloseTo(name.left, 0);
-        }
       }
       const dish = page.getByRole("button", { name: photographed.name, exact: true });
       await dish.click();
@@ -367,6 +363,23 @@ describe("Customer menu page", () => {
       await expect.element(dish).toBeVisible();
     },
   );
+
+  it("gives a dish the whole caption in a desktop Large section without photos", async () => {
+    await page.viewport(1440, 900);
+    const { customer } = await openMenu(publishedSections().menu, "light", true);
+    customer.photos = "large";
+    await customer.updateComplete;
+    const name = page
+      .getByRole("button", { name: "Bread for From the oven", exact: true })
+      .element();
+    const heading = name.closest(".dish-heading")!;
+    const caption = heading.getBoundingClientRect();
+    const nameBox = heading.querySelector(".dish-name")!.getBoundingClientRect();
+    const price = document.createRange();
+    price.selectNodeContents(heading.querySelector(".price")!);
+    expect(nameBox.width).toBeCloseTo(caption.width, 0);
+    expect(price.getBoundingClientRect().left).toBeCloseTo(nameBox.left, 0);
+  });
 
   it("keeps space for the wide preview's dish photo before its size is known", async () => {
     await page.viewport(1440, 900);
@@ -504,8 +517,8 @@ describe("Customer menu page", () => {
       const caution = page.getByText("Check the choices for allergens.");
       await expect.element(caution).toBeVisible();
       const price = dish.element().closest(".dish")!.querySelector(".price")!;
-      expect(caution.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        price.getBoundingClientRect().bottom,
+      expect(price.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        caution.element().getBoundingClientRect().bottom,
       );
       await expectNoA11yViolations(host);
 

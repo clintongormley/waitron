@@ -506,10 +506,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1655 follow-up. Give long dish names the full text width in the desktop customer menu.**
-  In the Large photo list, put the price under or after the name. The Small photo list already
-  places it below the name and description. [Design](superpowers/specs/2026-11-28-image-library-design.md)
-
 - **A1654. Languages and Translations (owner, 28 November 2026).** The Languages card in Venue settings
   saves the main, offered and default receipt languages together (slices 1a and 1b).
   Rename Content languages to Translations and open the editor from each missing count.
