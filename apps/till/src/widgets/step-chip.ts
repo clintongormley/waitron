@@ -1,7 +1,7 @@
 import { css, html, type TemplateResult } from "lit";
 import "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
-import { warningElapsed, type TableWarning } from "../state/table-signals.js";
+import { warningElapsed, warningLabel, type TableWarning } from "../state/table-signals.js";
 import { t } from "../i18n/t.js";
 
 export interface TableWarningSnooze {
@@ -20,10 +20,10 @@ export function warningChip(
   now: number,
   onSnooze: () => void,
 ): TemplateResult {
-  return html`<span class="step-chip" data-chip="table-warning">
+  const label = warningLabel(warning);
+  return html`<span class="step-chip" data-chip="table-warning" data-warning-kind=${warning.kind}>
     <span class="step-name"
-      ><span class="step-title"
-        ><wt-icon name="floor-timer" size="sm"></wt-icon>${t("floor.take_order")}</span
+      ><span class="step-title"><wt-icon name="floor-timer" size="sm"></wt-icon>${label}</span
       ><span class="step-time"
         ><span class="step-separator" aria-hidden="true"> · </span
         >${warningElapsed(Date.parse(warning.dueAt), now)}</span
@@ -33,7 +33,7 @@ export function warningChip(
       type="button"
       class="step-done"
       data-warning-snooze
-      aria-label=${`${t("floor.snooze_warning")} · ${t("floor.take_order")}`}
+      aria-label=${`${t("floor.snooze_warning")} · ${label}`}
       @click=${(event: Event) => {
         event.stopPropagation();
         onSnooze();
@@ -163,6 +163,20 @@ export const warningCardStyles = css`
       border-radius: inherit;
       border-top-left-radius: 0;
       border-top-right-radius: 0;
+    }
+
+    .step-card [data-warning-kind="quiet_table"] .step-name {
+      flex-direction: column;
+      align-items: flex-start;
+      font-weight: var(--wt-font-weight-bold);
+    }
+
+    .step-card [data-warning-kind="quiet_table"] .step-separator {
+      display: none;
+    }
+
+    .step-card [data-warning-kind="quiet_table"] .step-time {
+      margin-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-1));
     }
   }
 

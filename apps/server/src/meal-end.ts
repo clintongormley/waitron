@@ -25,11 +25,7 @@ import { checkAndBumpParty, partyFamily, runServiceCommand } from "./parties.js"
 import { billOwes } from "./party-close.js";
 import { enqueueOriginalReceipt, printerLookup } from "./receipt-print.js";
 import { readIssuedSales } from "./sale-due.js";
-import {
-  readSettledTicket,
-  refuseBillPaymentInFlight,
-  settleIssuedOwingNothing,
-} from "./till-sale.js";
+import { readSettledTicket, refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { markOrderPlaced } from "./working-order-counter.js";
@@ -142,7 +138,15 @@ export async function endMeal(
         await assertDeliveryQueued(tx, req.billId, bill.delivery!.medium as "a4" | "email", saleId);
       if (bill.status === "open")
         await markOrderPlaced(tx, deps.clock, cfg, req.billId, operatorId, deps.attendance);
-      if (decimalToCents(total) === 0) await settleIssuedOwingNothing(tx, deps, req.billId, saleId);
+      if (decimalToCents(total) === 0) {
+        await settleIssuedOrder(
+          tx,
+          { workingOrderId: req.billId, saleId, paid: false },
+          [],
+          deps.clock.now().instant,
+          deps.log,
+        );
+      }
       let invoiceNumber: string;
       if (paper) {
         const ticket = await readSettledTicket(deps.backend, tx, cfg, req.billId);

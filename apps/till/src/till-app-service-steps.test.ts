@@ -71,9 +71,11 @@ function seated(signals: TableState["signals"]): TableState {
 function floorUntilSnoozed(
   snoozeTableWarning: ReturnType<typeof vi.fn>,
   readFailsAfterSnooze: boolean,
+  kind: "no_order_yet" | "quiet_table",
 ) {
   return vi.fn(async () => {
-    if (snoozeTableWarning.mock.calls.length === 0) return [seated([noOrderWarning()])];
+    if (snoozeTableWarning.mock.calls.length === 0)
+      return [seated([{ ...noOrderWarning(), kind }])];
     if (readFailsAfterSnooze) throw { code: "server.internal" };
     return [seated([])];
   });
@@ -81,7 +83,11 @@ function floorUntilSnoozed(
 
 async function mount(
   snoozeTableWarning: ReturnType<typeof vi.fn>,
-  options: { capabilities?: string[]; readFailsAfterSnooze?: boolean } = {},
+  options: {
+    capabilities?: string[];
+    readFailsAfterSnooze?: boolean;
+    kind?: "no_order_yet" | "quiet_table";
+  } = {},
 ) {
   setLocale("en-GB");
   await pageAt(390, 844);
@@ -124,7 +130,11 @@ async function mount(
     getStationQueue: vi.fn().mockResolvedValue({ items: [], notices: [] }),
     listSentDepartmentTransfers: vi.fn().mockResolvedValue({ requests: [] }),
     listZones: vi.fn().mockResolvedValue([room]),
-    getTablesState: floorUntilSnoozed(snoozeTableWarning, options.readFailsAfterSnooze ?? false),
+    getTablesState: floorUntilSnoozed(
+      snoozeTableWarning,
+      options.readFailsAfterSnooze ?? false,
+      options.kind ?? "no_order_yet",
+    ),
     snoozeTableWarning,
     logout: vi.fn().mockResolvedValue(undefined),
     putLocale: vi.fn().mockResolvedValue(undefined),
@@ -152,23 +162,26 @@ const warningRow = (floor: TillFloorScreen | null) =>
 const snoozeButton = (floor: TillFloorScreen | null) =>
   warningRow(floor)?.querySelector("wt-button") ?? null;
 
-it("sends Snooze on the row's order warning to the server, then reads the floor without it", async () => {
-  const snoozeTableWarning = vi.fn().mockResolvedValue(undefined);
-  const { floor, api } = await mount(snoozeTableWarning);
-  const reads = api.getTablesState.mock.calls.length;
+it.each(["no_order_yet", "quiet_table"] as const)(
+  "sends Snooze on %s to the server, then reads the floor without it",
+  async (kind) => {
+    const snoozeTableWarning = vi.fn().mockResolvedValue(undefined);
+    const { floor, api } = await mount(snoozeTableWarning, { kind });
+    const reads = api.getTablesState.mock.calls.length;
 
-  await userEvent.click(snoozeButton(floor)!);
+    await userEvent.click(snoozeButton(floor)!);
 
-  expect(snoozeTableWarning).toHaveBeenCalledExactlyOnceWith(
-    "t9",
-    "no_order_yet",
-    "p9",
-    "2000-01-01T00:00:00.000Z",
-  );
-  await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
-  await vi.waitFor(() => expect(snoozeButton(floor)).toBeNull());
-  expect(warningRow(floor)).toBeNull();
-});
+    expect(snoozeTableWarning).toHaveBeenCalledExactlyOnceWith(
+      "t9",
+      kind,
+      "p9",
+      "2000-01-01T00:00:00.000Z",
+    );
+    await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
+    await vi.waitFor(() => expect(snoozeButton(floor)).toBeNull());
+    expect(warningRow(floor)).toBeNull();
+  },
+);
 
 it.each([
   [

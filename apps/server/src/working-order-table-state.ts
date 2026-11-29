@@ -32,7 +32,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { type UnsentDraft, readUnsentDrafts } from "./order-drafts.js";
 import { type ReleaseReminder, readReleaseReminders } from "./order-group-reads.js";
 import { type FamilyBill, readBillsOfParties } from "./parties.js";
-import { readNoOrderWarnings } from "./table-warnings.js";
+import { readTableWarnings } from "./table-warnings.js";
 import { readTableSteps, stepSignal } from "./service-step-signals.js";
 import { readPartySignals, tableSignals, type SeatedPartyFacts } from "./table-signals.js";
 import { parseUnservedLines, minutesSince } from "./working-order-station-queue.js";
@@ -257,7 +257,7 @@ export async function listTablesWithState(
   const nowMs = Date.now();
   const seatedParties = [...new Set(seated.values())];
   const partySignals = await readPartySignals(tx, seatedParties, facts, nowMs);
-  const warnings = await readNoOrderWarnings(tx, [...seated.keys()], nowMs);
+  const warnings = await readTableWarnings(tx, [...seated.keys()], nowMs, facts);
   const tableSteps = await readTableSteps(
     tx,
     seatedParties.map((party) => ({
@@ -419,7 +419,7 @@ async function readSeatedParties(
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
   const unsentDrafts = await readUnsentDrafts(tx, partyIds, bills);
-  const reminders = await readReleaseReminders(tx, partyIds);
+  const reminders = await readReleaseReminders(tx, partyIds, true);
   const notes = await VENUE_SERVICE.readKitchenNotes(
     tx,
     partyIds.map((partyId) => ({ partyId })),
@@ -433,10 +433,13 @@ async function readSeatedParties(
       continue;
     }
     const own = bills.get(member.partyId)!;
+    const reminder = reminders.get(member.partyId)!;
+    const naturalDueAt = reminder?.naturalDueAt;
     facts.set(member.partyId, {
       bills: own,
       billRequestedAt: member.billRequestedAt,
       openedAt: member.openedAt,
+      ...(naturalDueAt === undefined ? {} : { fireDueAt: naturalDueAt }),
     });
     partyOf.set(member.partyId, {
       id: member.partyId,
@@ -460,7 +463,14 @@ async function readSeatedParties(
       billCount: own.filter((bill) => bill.status !== "abandoned").length,
       tableIds: [member.tableId],
       unsentDrafts: unsentDrafts.get(member.partyId)!,
-      reminder: reminders.get(member.partyId)!,
+      reminder:
+        reminder === null
+          ? null
+          : {
+              groupId: reminder.groupId,
+              dueAt: reminder.dueAt,
+              ...(reminder.courseName === undefined ? {} : { courseName: reminder.courseName }),
+            },
     });
   }
   return {

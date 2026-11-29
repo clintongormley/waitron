@@ -5,6 +5,7 @@ import {
   ticketItems,
   orderGroups,
   workingOrders,
+  parties,
   nowIso,
 } from "@waitron/db";
 import { assertQuantityPrecision, MAX_UNIT_PRECISION } from "@waitron/menu";
@@ -267,6 +268,7 @@ function servedAmount(line: ServableLine, quantity: string, limit: number): numb
 async function writeServed(
   tx: Transaction,
   changes: readonly { line: ServableLine; served: number }[],
+  partyId: string,
 ): Promise<void> {
   if (changes.length === 0) return;
   const at = nowIso();
@@ -298,6 +300,12 @@ async function writeServed(
         .set({ servedQuantity: childServed, servedAt })
         .where(eq(workingOrderLines.id, child.id));
     }
+  }
+  if (changes.some(({ line, served }) => served > line.servedQuantity)) {
+    await tx
+      .update(parties)
+      .set({ quietActivityAt: sql`max(coalesce(${parties.quietActivityAt}, ${at}), ${at})` })
+      .where(eq(parties.id, partyId));
   }
 }
 /**
@@ -371,7 +379,7 @@ async function changeServed(
         );
         return { line, served: line.servedQuantity + (serving ? amount : -amount) };
       });
-      await writeServed(tx, changes);
+      await writeServed(tx, changes, partyId);
       await captureKitchenActivity(
         tx,
         attendance,
@@ -415,7 +423,7 @@ export async function markGroupServed(
       const changes = lines
         .filter((line) => line.servedQuantity < line.activeQuantity)
         .map((line) => ({ line, served: line.activeQuantity }));
-      await writeServed(tx, changes);
+      await writeServed(tx, changes, partyId);
       await captureKitchenActivity(
         tx,
         attendance,

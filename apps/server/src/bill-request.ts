@@ -9,6 +9,9 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
+import { compareDecimal } from "@waitron/shared";
+import { ZERO } from "./bill-allocation.js";
+import { readPaymentsByBill } from "./bill-payment-rows.js";
 import type { Logger } from "./logger.js";
 import type { PartyCommandArgs } from "./order-group-records.js";
 import { checkAndBumpParty, partyFamily, runServiceCommand } from "./parties.js";
@@ -35,12 +38,18 @@ export async function requestBill(
     { partyId, requested, operatorId: args.operatorId },
     async () => {
       const revision = await checkAndBumpParty(tx, partyId, args.expectedPartyRevision, "open");
+      const at = nowIso();
       const [row] = await tx
         .update(parties)
         .set({
-          billRequestedAt: requested
-            ? sql`coalesce(${parties.billRequestedAt}, ${nowIso()})`
-            : null,
+          billRequestedAt: requested ? sql`coalesce(${parties.billRequestedAt}, ${at})` : null,
+          ...(requested
+            ? {
+                quietActivityAt: sql`case when ${parties.billRequestedAt} is null
+                  then max(coalesce(${parties.quietActivityAt}, ${at}), ${at})
+                  else ${parties.quietActivityAt} end`,
+              }
+            : {}),
         })
         .where(eq(parties.id, partyId))
         .returning({ billRequestedAt: parties.billRequestedAt });
@@ -59,6 +68,7 @@ export async function clearBillRequestIfPaid(
   tx: Transaction,
   billId: string,
   log: Logger | undefined,
+  settlement?: { at: string; paid: boolean },
 ): Promise<void> {
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId })
@@ -67,11 +77,26 @@ export async function clearBillRequestIfPaid(
   const partyId = bill?.partyId ?? null;
   if (partyId === null) return;
   const survivor = await survivingParty(tx, partyId);
-  if (survivor.billRequestedAt === null) return;
+  const needsQuietStop = settlement !== undefined && survivor.quietSettledAt === null;
+  if (survivor.billRequestedAt === null && !needsQuietStop) return;
   const bills = await readFamilyBills(tx, await partyFamily(tx, survivor.id));
   if (bills.some(billOwes)) return;
+  let paidAt: string | undefined;
+  if (needsQuietStop) {
+    const paid = settlement.paid || (await familyReceivedPayment(tx, bills, billId));
+    if (paid) paidAt = settlement.at;
+  }
+  if (survivor.billRequestedAt === null && paidAt === undefined) return;
   try {
-    await tx.update(parties).set({ billRequestedAt: null }).where(eq(parties.id, survivor.id));
+    await tx
+      .update(parties)
+      .set({
+        billRequestedAt: null,
+        ...(paidAt === undefined
+          ? {}
+          : { quietSettledAt: sql`coalesce(${parties.quietSettledAt}, ${paidAt})` }),
+      })
+      .where(eq(parties.id, survivor.id));
   } catch (error) {
     // Deliberately catch every trigger refusal so the payment settles.
     // Refusals must leave the transaction open; RAISE(ROLLBACK) would end it.
@@ -84,6 +109,18 @@ export async function clearBillRequestIfPaid(
   }
 }
 
+async function familyReceivedPayment(
+  tx: Transaction,
+  bills: Awaited<ReturnType<typeof readFamilyBills>>,
+  settlingBillId: string,
+): Promise<boolean> {
+  const settled = bills
+    .filter((bill) => bill.id !== settlingBillId && bill.status === "settled" && !bill.leftUnpaid)
+    .map((bill) => bill.id);
+  const { received } = await readPaymentsByBill(tx, settled);
+  return [...received.values()].some((amount) => compareDecimal(amount, ZERO) > 0);
+}
+
 const CLEARING_REFUSALS = [...UNIQUE_VIOLATION, ...NOT_NULL_VIOLATION];
 
 /**
@@ -93,15 +130,25 @@ const CLEARING_REFUSALS = [...UNIQUE_VIOLATION, ...NOT_NULL_VIOLATION];
 async function survivingParty(
   tx: Transaction,
   partyId: string,
-): Promise<{ id: string; billRequestedAt: string | null }> {
-  const { rows } = await tx.execute<{ id: string; bill_requested_at: string | null }>(sql`
-    with recursive chain(id, merged_into, bill_requested_at) as (
-      select id, merged_into_party_id, bill_requested_at from parties where id = ${partyId}
+): Promise<{ id: string; billRequestedAt: string | null; quietSettledAt: string | null }> {
+  const { rows } = await tx.execute<{
+    id: string;
+    bill_requested_at: string | null;
+    quiet_settled_at: string | null;
+  }>(sql`
+    with recursive chain(id, merged_into, bill_requested_at, quiet_settled_at) as (
+      select id, merged_into_party_id, bill_requested_at, quiet_settled_at
+      from parties where id = ${partyId}
       union
-      select p.id, p.merged_into_party_id, p.bill_requested_at
+      select p.id, p.merged_into_party_id, p.bill_requested_at, p.quiet_settled_at
       from parties p join chain c on p.id = c.merged_into
     )
-    select id, bill_requested_at from chain where merged_into is null
+    select id, bill_requested_at, quiet_settled_at from chain where merged_into is null
   `);
-  return { id: rows[0]!.id, billRequestedAt: rows[0]!.bill_requested_at };
+  const row = rows[0]!;
+  return {
+    id: row.id,
+    billRequestedAt: row.bill_requested_at,
+    quietSettledAt: row.quiet_settled_at,
+  };
 }

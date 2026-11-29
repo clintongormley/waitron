@@ -43,6 +43,7 @@ import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { requestBill } from "./bill-request.js";
 import { createStation } from "./kitchen.js";
 import { readBillSignals } from "./table-signals.js";
+import { snoozeTableWarning } from "./table-warnings.js";
 import type { Logger } from "./logger.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
 import { republishMenus } from "./testing/publish-menu.js";
@@ -52,7 +53,7 @@ import { snoozeReminder } from "./order-group-reminders.js";
 import { readCurrentOrders, readHeldCounts } from "./order-group-reads.js";
 import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
 import { finishTable } from "./testing/party-close-fixture.js";
-import { joinTables, moveGuests } from "./testing/table-action-fixture.js";
+import { combineParties, joinTables, moveGuests } from "./testing/table-action-fixture.js";
 import {
   billRow,
   cashContribution,
@@ -77,7 +78,7 @@ import { offerProducts, routeProductTo } from "./testing/zone-offers.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { listHeldOrders } from "./working-order-held-read.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
-import { markServed } from "./working-order-serving.js";
+import { markGroupServed, markServed, unmarkServed } from "./working-order-serving.js";
 import "./errors.js";
 
 // The floor's attention signals (service spec §1; plan Task 10): several on one table at once, each
@@ -1642,6 +1643,197 @@ describe("Take the order", () => {
       expect((await floorRow(v, first)).signals).not.toContainEqual(warning);
     } finally {
       now.mockRestore();
+    }
+  });
+});
+
+it.each([
+  { kind: "no_order_yet", dueAt: "2026-11-28T20:02:00.000Z" },
+  { kind: "quiet_table", dueAt: "2026-11-28T20:10:00.000Z" },
+] as const)("shares the shortest $kind wait and Snooze across joined tables", async (warning) => {
+  const v = await setupPartyVenue(suite.db);
+  const inside = await v.table("Mesa 1");
+  const outside = await inTx(v, async (tx) => {
+    const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
+    const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
+    await tx
+      .update(departments)
+      .set({ noOrderWarnMinutes: 2, quietWarnMinutes: 10 })
+      .where(eq(departments.id, department.id));
+    return (await createTable(tx, { label: "Outside 1", zoneId: zone.id })).id;
+  });
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
+  try {
+    const into = await seat(v, inside);
+    const from = await seat(v, outside);
+    if (warning.kind === "quiet_table")
+      await orderForParty(v, into.partyId, ["Burger"], into.tabId);
+    await inTx(v, (tx) =>
+      combineParties(tx, v.cfg, {
+        from: from.partyId,
+        into: into.partyId,
+        tables: "join",
+        operatorId: OPERATOR,
+      }),
+    );
+    vi.setSystemTime(new Date("2026-11-28T20:25:00.000Z"));
+    expect((await floorRow(v, inside)).signals).toContainEqual(warning);
+    expect((await floorRow(v, outside)).signals).toContainEqual(warning);
+    await inTx(v, (tx) =>
+      snoozeTableWarning(tx, inside, into.partyId, warning.kind, warning.dueAt, Date.now()),
+    );
+    vi.setSystemTime(new Date("2026-11-28T20:29:59.999Z"));
+    expect((await floorRow(v, inside)).signals).not.toContainEqual(
+      expect.objectContaining({ kind: warning.kind }),
+    );
+    expect((await floorRow(v, outside)).signals).not.toContainEqual(
+      expect.objectContaining({ kind: warning.kind }),
+    );
+    vi.setSystemTime(new Date("2026-11-28T20:30:00.000Z"));
+    const returned = { kind: warning.kind, dueAt: "2026-11-28T20:30:00.000Z" };
+    expect((await floorRow(v, inside)).signals).toContainEqual(returned);
+    expect((await floorRow(v, outside)).signals).toContainEqual(returned);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+describe("Check the table", () => {
+  it("starts at the quiet deadline when No order yet is off, and stops when Quiet is off", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
+    try {
+      const { partyId } = await seat(v, table);
+      const warning = { kind: "quiet_table", dueAt: "2026-11-28T20:20:00.000Z" };
+      vi.setSystemTime(new Date("2026-11-28T20:19:59.999Z"));
+      expect((await floorRow(v, table)).signals).not.toContainEqual(warning);
+      vi.setSystemTime(new Date(warning.dueAt));
+      const orderDue = "2026-11-28T20:05:00.000Z";
+      expect((await floorRow(v, table)).signals).toContainEqual({
+        kind: "no_order_yet",
+        dueAt: orderDue,
+      });
+      await inTx(v, (tx) =>
+        snoozeTableWarning(tx, table, partyId, "no_order_yet", orderDue, Date.now()),
+      );
+      expect((await floorRow(v, table)).signals).not.toContainEqual(warning);
+      await inTx(v, (tx) => tx.update(departments).set({ noOrderWarnMinutes: null }));
+      expect((await floorRow(v, table)).signals).toContainEqual(warning);
+      await inTx(v, (tx) => tx.update(departments).set({ quietWarnMinutes: null }));
+      expect((await floorRow(v, table)).signals).not.toContainEqual(warning);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("restarts on serving and firing, and does not count draft edits, replays, no-op serving or undo", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    const lucy = await person(v, "Lucy");
+    await inTx(v, (tx) => setCourseWarningMinutes(tx, 0));
+    const time = (hhmm: string) => new Date(`2026-11-28T${hhmm}:00.000Z`);
+    vi.useFakeTimers({ toFake: ["Date"], now: time("20:00") });
+    try {
+      const { partyId, tabId } = await seat(v, table);
+      await orderForParty(v, partyId, ["Water"], tabId);
+      const held = await holdGroup(v, partyId, "Burger");
+      const [fired] = await inTx(v, (tx) =>
+        tx
+          .select({ id: orderGroups.id })
+          .from(orderGroups)
+          .where(and(eq(orderGroups.partyId, partyId), eq(orderGroups.state, "fired"))),
+      );
+      const items = [{ lineId: await lineId(v, tabId, 1), quantity: "1" }];
+      const quiet = async () =>
+        (await floorRow(v, table)).signals.find(({ kind }) => kind === "quiet_table");
+      vi.setSystemTime(time("20:20"));
+      expect(await quiet()).toEqual({ kind: "quiet_table", dueAt: time("20:20").toISOString() });
+
+      const serving = await command(v, partyId);
+      await inTx(v, (tx) => markServed(tx, v.cfg, partyId, items, serving));
+      expect(await quiet()).toBeUndefined();
+      const snoozing = await command(v, partyId);
+      await inTx(v, (tx) => snoozeReminder(tx, v.cfg, partyId, held, 30, snoozing));
+      vi.setSystemTime(time("20:40"));
+      expect(await quiet()).toBeUndefined();
+      const firing = await command(v, partyId);
+      await inTx(v, (tx) => fireGroup(tx, v.cfg, partyId, held, firing));
+      expect(await quiet()).toBeUndefined();
+
+      vi.setSystemTime(time("20:45"));
+      await inTx(v, (tx) => markServed(tx, v.cfg, partyId, items, serving));
+      const noOp = await command(v, partyId);
+      await inTx(v, (tx) => markGroupServed(tx, v.cfg, partyId, fired!.id, noOp));
+      const undo = await command(v, partyId);
+      await inTx(v, (tx) => unmarkServed(tx, v.cfg, partyId, items, undo));
+      await inTx(v, (tx) =>
+        saveDraft(tx, partyId, lucy, {
+          billId: tabId,
+          draftId: null,
+          revision: 0,
+          lines: [draftLine(v, "Burger")],
+        }),
+      );
+      vi.setSystemTime(time("21:00"));
+      expect(await quiet()).toEqual({ kind: "quiet_table", dueAt: time("21:00").toISOString() });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the last activity when a party moves and uses the destination department timing", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    const target = await inTx(v, async (tx) => {
+      const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
+      const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
+      await tx
+        .update(departments)
+        .set({ quietWarnMinutes: 10 })
+        .where(eq(departments.id, department.id));
+      return (await createTable(tx, { label: "Outside 1", zoneId: zone.id })).id;
+    });
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
+    try {
+      const { partyId, tabId } = await seat(v, table);
+      vi.setSystemTime(new Date("2026-11-28T20:04:00.000Z"));
+      await orderForParty(v, partyId, ["Burger"], tabId);
+      vi.setSystemTime(new Date("2026-11-28T20:15:00.000Z"));
+      const moving = await commandFor(v, partyId);
+      await inTx(v, (tx) =>
+        moveGuests(tx, v.cfg, partyId, target, { ...moving, otherPartyId: null }),
+      );
+      expect((await floorRow(v, target)).signals).toContainEqual({
+        kind: "quiet_table",
+        dueAt: "2026-11-28T20:14:00.000Z",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("uses the first request for the standing bill to restart the clock", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-28T20:00:00.000Z") });
+    try {
+      const { partyId, tabId } = await seat(v, table);
+      await orderForParty(v, partyId, ["Burger"], tabId);
+      vi.setSystemTime(new Date("2026-11-28T20:18:00.000Z"));
+      await askForBill(v, partyId);
+      vi.setSystemTime(new Date("2026-11-28T20:25:00.000Z"));
+      await askForBill(v, partyId);
+      expect((await floorRow(v, table)).signals).not.toContainEqual(
+        expect.objectContaining({ kind: "quiet_table" }),
+      );
+      vi.setSystemTime(new Date("2026-11-28T20:38:00.000Z"));
+      expect((await floorRow(v, table)).signals).toContainEqual({
+        kind: "quiet_table",
+        dueAt: "2026-11-28T20:38:00.000Z",
+      });
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { closeZeroBill } from "./bill-payments.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { readBillEditState } from "./bill-editing.js";
-import { newId, tenders, withTransaction } from "@waitron/db";
+import { newId, parties, tenders, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 
@@ -123,6 +123,9 @@ describe("a human zero-owing command remains attendance evidence", () => {
     expect(closed.invoice).toMatchObject({ total: "0.00", tender: { method: "unpaid" } });
     expect(await operations()).toMatchObject([evidence()]);
     await noMoney();
+    expect(await suite.db.select({ stopped: parties.quietSettledAt }).from(parties)).toEqual([
+      { stopped: null },
+    ]);
 
     vi.spyOn(v.clock, "now").mockImplementation(() => {
       throw new Error("New clock unavailable");

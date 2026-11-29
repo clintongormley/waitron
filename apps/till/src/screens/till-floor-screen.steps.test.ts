@@ -179,36 +179,39 @@ describe("till-floor-screen: a table's order warning", () => {
     expect(opened).toEqual([]);
   });
 
-  it("puts the warning in its precedence place among the marks", async () => {
-    const el = await mount([
-      seated({
-        readyToServe: 2,
-        nextReservation: { time: "21:30" },
-        signals: [
-          noOrderWarning(inMinutes(0)),
-          {
-            kind: "ready",
-            byStation: [
-              {
-                stationId: "bar",
-                stationName: "Bar",
-                count: 2,
-                oldestReadyAt: null,
-                readyWarningAfterMinutes: 3,
-              },
-            ],
-          },
-          { kind: "bill_requested", requestedAt: inMinutes(-1) },
-        ],
-      }),
-    ]);
-    const marks = [...cardOf(el).querySelector(".badges")!.children].map(
-      (mark) =>
-        mark.getAttribute("data-chip") ??
-        mark.getAttributeNames().find((name) => name.startsWith("data-")),
-    );
-    expect(marks).toEqual(["ready", "bill-requested", "table-warning", "data-reserved"]);
-  });
+  it.each(["no_order_yet", "quiet_table"] as const)(
+    "puts %s in its precedence place among the marks",
+    async (kind) => {
+      const el = await mount([
+        seated({
+          readyToServe: 2,
+          nextReservation: { time: "21:30" },
+          signals: [
+            { kind, dueAt: inMinutes(0) },
+            {
+              kind: "ready",
+              byStation: [
+                {
+                  stationId: "bar",
+                  stationName: "Bar",
+                  count: 2,
+                  oldestReadyAt: null,
+                  readyWarningAfterMinutes: 3,
+                },
+              ],
+            },
+            { kind: "bill_requested", requestedAt: inMinutes(-1) },
+          ],
+        }),
+      ]);
+      const marks = [...cardOf(el).querySelector(".badges")!.children].map(
+        (mark) =>
+          mark.getAttribute("data-chip") ??
+          mark.getAttributeNames().find((name) => name.startsWith("data-")),
+      );
+      expect(marks).toEqual(["ready", "bill-requested", "table-warning", "data-reserved"]);
+    },
+  );
 
   it("keeps the Spanish warning and its whole action inside a narrow card", async () => {
     setLocale("es");
@@ -325,6 +328,33 @@ describe("till-floor-screen: a table's order warning", () => {
       expect(snooze.getBoundingClientRect().right).toBeLessThanOrEqual(card.right);
     });
   });
+
+  it.each([
+    ["en", en],
+    ["es", es],
+  ] as const)(
+    "wraps the %s quiet warning above its minutes on a 390 px phone",
+    async (locale, words) => {
+      setLocale(locale);
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      try {
+        await page.viewport(390, 900);
+        const el = await mount([
+          seated({ signals: [{ kind: "quiet_table", dueAt: inMinutes(-4) }] }),
+        ]);
+        const label = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
+        const title = textRects(label, words["floor.check_table"]);
+        const elapsed = textRects(label, "4 min");
+        expect(textRects(label, "·")).toHaveLength(0);
+        expect(title).toHaveLength(1);
+        expect(elapsed).toHaveLength(1);
+        expect(elapsed[0]!.top).toBeGreaterThanOrEqual(title[0]!.bottom - 1);
+        expect(elapsed[0]!.left).toBeCloseTo(title[0]!.left, 0);
+      } finally {
+        await page.viewport(viewport.width, viewport.height);
+      }
+    },
+  );
 
   it("keeps the plain chip on a button card when the device cannot take orders", async () => {
     const el = await mount([seated({ signals: [noOrderWarning(inMinutes(0))] })], {

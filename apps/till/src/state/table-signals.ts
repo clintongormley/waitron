@@ -12,10 +12,14 @@ export function signalOf<K extends TableSignal["kind"]>(
   );
 }
 
-export type TableWarning = Extract<TableSignal, { kind: "no_order_yet" }>;
+export type TableWarning = Extract<TableSignal, { kind: "no_order_yet" | "quiet_table" }>;
 
 export function tableWarning(signals: readonly TableSignal[]): TableWarning | undefined {
-  return signalOf(signals, "no_order_yet");
+  return signalOf(signals, "no_order_yet") ?? signalOf(signals, "quiet_table");
+}
+
+export function warningLabel(warning: TableWarning): string {
+  return t(warning.kind === "no_order_yet" ? "floor.take_order" : "floor.check_table");
 }
 
 export function warningElapsed(dueAt: number, now: number): string {
@@ -23,8 +27,8 @@ export function warningElapsed(dueAt: number, now: number): string {
   return t("floor.job_minutes").replace("{m}", String(minutes));
 }
 
-export function warningWords(dueAt: number, now: number): string {
-  return `${t("floor.take_order")} · ${warningElapsed(dueAt, now)}`;
+export function warningWords(warning: TableWarning, now: number): string {
+  return `${warningLabel(warning)} · ${warningElapsed(Date.parse(warning.dueAt), now)}`;
 }
 
 /** The party's bill request as the floor last read it. */

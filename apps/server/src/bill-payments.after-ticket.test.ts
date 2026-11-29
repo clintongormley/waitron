@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { billPayments, saleSettlements, sales } from "@waitron/db";
+import { billPayments, parties, saleSettlements, sales } from "@waitron/db";
 import { insertCapturedPayment } from "@waitron/payments";
 import { centsToDecimal, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -112,6 +112,13 @@ describe("a printed bill", () => {
       payments.map((row) => [row.id, row.applied]).sort(),
     );
     expect(tenders.reduce((sum, row) => sum + row.amount, 0)).toBe(3000);
+    const [party] = await inTx(venue, (tx) =>
+      tx
+        .select({ stoppedAt: parties.quietSettledAt })
+        .from(parties)
+        .where(eq(parties.id, bill.partyId)),
+    );
+    expect(party?.stoppedAt).toBe(payments.at(-1)!.receivedAt);
   });
 
   it("an amount and equal shares can be paid on a printed bill", async () => {

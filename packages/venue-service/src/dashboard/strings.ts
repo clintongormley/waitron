@@ -507,6 +507,9 @@ const en = {
   "venue.no_order_warn": "No order yet",
   "venue.no_order_warn_hint":
     "Flag a table when nothing has been sent this long after the party sits down.",
+  "venue.quiet_warn": "Quiet table",
+  "venue.quiet_warn_hint":
+    "Flag a table when nothing has been sent, served, asked for or paid this long. Stops once the bill is paid.",
   "venue.after_party_leaves": "After the party leaves",
   "venue.warning_after": "After",
   "venue.warning_off": "Off",
@@ -1467,6 +1470,9 @@ const es: Record<keyof typeof en, string> = {
   "venue.no_order_warn": "Sin pedido",
   "venue.no_order_warn_hint":
     "Avisa si no se ha enviado ningún pedido en este tiempo desde que se sentó el grupo.",
+  "venue.quiet_warn": "Mesa sin actividad",
+  "venue.quiet_warn_hint":
+    "Avisa cuando pasa este tiempo sin que se envíe ni se sirva nada, ni se pida la cuenta ni se pague. Deja de avisar cuando se paga la cuenta.",
   "venue.after_party_leaves": "Cuando el grupo se va",
   "venue.warning_after": "Después de",
   "venue.warning_off": "Desactivado",

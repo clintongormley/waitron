@@ -35,6 +35,7 @@ export type TableSignal =
   | { kind: "held_unavailable"; groupId: string; lineNames: string[] }
   | { kind: "bill_requested"; requestedAt: string }
   | { kind: "no_order_yet"; dueAt: string }
+  | { kind: "quiet_table"; dueAt: string }
   | { kind: "needs_clearing"; since: string };
 
 export interface ServiceStepDue {

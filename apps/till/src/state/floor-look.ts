@@ -17,7 +17,13 @@ import {
   minutesToFire,
   reminderDueAt,
 } from "./release-reminder.js";
-import { signalOf, tableWarning, warningWords } from "./table-signals.js";
+import {
+  signalOf,
+  tableWarning,
+  warningLabel,
+  warningWords,
+  type TableWarning,
+} from "./table-signals.js";
 import { PRECEDENCE, tableStates, type TableStateKind } from "./table-precedence.js";
 
 /** `delivery` and `moving` are drawn on the map only; the list card does not rank them. */
@@ -134,8 +140,21 @@ function soonestHeld(members: readonly TableState[], now: number) {
   return soonest!;
 }
 
+function earliestWarning(members: readonly TableState[]): TableWarning | undefined {
+  let earliest: TableWarning | undefined;
+  for (const member of members) {
+    const warning = tableWarning(member.signals);
+    if (
+      warning !== undefined &&
+      (earliest === undefined || stamp(warning.dueAt) < stamp(earliest.dueAt))
+    )
+      earliest = warning;
+  }
+  return earliest;
+}
+
 function warningStart(members: readonly TableState[]): number {
-  return Math.min(...members.map((member) => stamp(tableWarning(member.signals)?.dueAt)));
+  return stamp(earliestWarning(members)?.dueAt);
 }
 
 function soonestBooking(members: readonly TableState[]): string {
@@ -170,7 +189,7 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
     case "ready":
       return readyText(largestReady(members));
     case "table-warning":
-      return warningWords(warningStart(members), now);
+      return warningWords(earliestWarning(members)!, now);
     case "delivery":
       return `${totalDeliveries(members)} ${t("floor.pending_delivery")}`;
     case "held": {
@@ -338,8 +357,11 @@ export function floorJob(
         oldestSignal(members, "needs_clearing"),
         now,
       );
-    case "table-warning":
-      return timedJob(t("floor.take_order"), t("floor.take_order"), warningStart(members), now);
+    case "table-warning": {
+      const warning = earliestWarning(members)!;
+      const label = warningLabel(warning);
+      return timedJob(label, label, stamp(warning.dueAt), now);
+    }
     case "fire": {
       const reminder = oldestDueReminder(members, now);
       const text = fireWarningWords(reminder, "floor.job_fire");
@@ -475,7 +497,7 @@ export function pinLook(rows: readonly TableState[], now: number): PinLook {
     top === "held"
       ? heldChip(soonestHeld(rows, now).member.signals, Number.POSITIVE_INFINITY, now)!.text
       : top === "table-warning"
-        ? t("floor.take_order")
+        ? warningLabel(earliestWarning(rows)!)
         : top === "ready" && oldestStation(rows) !== undefined
           ? job!.text
           : kindWords(top, rows, now);

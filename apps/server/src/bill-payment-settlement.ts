@@ -204,6 +204,7 @@ interface ReadyBill {
   received: PaymentRow[];
   advancePayments: Set<string>;
   credits: AdvanceCredit[];
+  crediting: boolean;
   ownReceived: PaymentRow[];
   held: PaymentMoney[];
   figures: BillFigures;
@@ -273,7 +274,7 @@ async function readyToIssue(
     throw new AppError("advance.correction_open", { workingOrderId, ...correcting });
   }
   return {
-    ready: { order, received, advancePayments, credits, ownReceived, held, figures },
+    ready: { order, received, advancePayments, credits, crediting, ownReceived, held, figures },
   };
 }
 
@@ -310,10 +311,12 @@ async function issueOrSettleWhenFullyPaid(
     readBillFigures(tx, workingOrderId, advances, options.pricedMeal),
   );
   if (!("ready" in found)) return found.outcome;
-  const { order, received, advancePayments, credits, ownReceived, held, figures } = found.ready;
+  const { order, received, advancePayments, credits, crediting, ownReceived, held, figures } =
+    found.ready;
   const { issued } = figures;
   const zero = compareDecimal(figures.due, ZERO) === 0;
   const holding = held.filter(receivedHoldsMoney);
+  const paid = crediting || holding.some(({ netApplied }) => compareDecimal(netApplied, ZERO) > 0);
   const tendersOfBill: SettleSaleTender[] = [...holding]
     .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
     .map(({ row, netApplied, netTip }) => ({
@@ -335,7 +338,7 @@ async function issueOrSettleWhenFullyPaid(
     const settledAt = zero ? deps.clock.now().instant : new Date(lastReceipt!);
     await settleIssuedOrder(
       tx,
-      { workingOrderId, saleId: issued.saleId },
+      { workingOrderId, saleId: issued.saleId, paid },
       tendersOfBill,
       settledAt,
       deps.log,
@@ -419,7 +422,7 @@ async function issueOrSettleWhenFullyPaid(
     .set({ label: receiptOrder.orderLabel, status: "settled", settledAt })
     .where(eq(workingOrders.id, workingOrderId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [workingOrderId]);
-  await clearBillRequestIfPaid(tx, workingOrderId, deps.log);
+  await clearBillRequestIfPaid(tx, workingOrderId, deps.log, { at: settledAt, paid });
   if (notSent !== null) {
     await raiseDishesNotSent(
       tx,

@@ -43,7 +43,7 @@ export function tableStates(table: TableState, now: number): TableStateKind[] {
   if (fire) active.add("fire");
   if (has("bill_requested")) active.add("bill");
   if (has("ready") || table.readyToServe > 0) active.add("ready");
-  if (has("no_order_yet")) active.add("table-warning");
+  if (has("no_order_yet") || has("quiet_table")) active.add("table-warning");
   if ((table.party?.unsentDrafts.length ?? 0) > 0) active.add("not-sent");
   if (band === "warm") active.add("waiting");
   if (table.condition === "needs_clearing") active.add("clearing");
