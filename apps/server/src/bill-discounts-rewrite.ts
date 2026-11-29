@@ -14,10 +14,12 @@ import {
   decimalToCents,
   isUuid,
   MONEY_SCALE,
+  thousandthsToDecimal,
   toScale,
 } from "@waitron/shared";
 import { eq, inArray, or, type SQL } from "drizzle-orm";
 import { invalid } from "./bill-allocation.js";
+import { perDishExtraPicks } from "./order-line-quantities.js";
 import "./errors.js";
 
 /** A save's answer for a held amount off a dish whose price it changes, naming the discount by its
@@ -78,13 +80,15 @@ export function parseChangedDishDiscounts(value: unknown): ChangedDishDiscountAn
   return [...answers.values()].sort((a, b) => (a.discountId < b.discountId ? -1 : 1));
 }
 
-/** What a dish costs with its extras, in cents, and its quantity, in thousandths. */
+/** What one of a dish costs with its extras, whatever its quantity: `cents / per` cents, from the
+ * stored unit prices, never a rounded line total divided back. */
 export interface DishPrice {
-  total: number;
-  quantity: number;
+  cents: bigint;
+  per: bigint;
 }
 
-/** What each of `dishIds` costs with its extras, read in one query; none when there are none. */
+/** What one of each of `dishIds` costs with its extras, read in one query; none when there are
+ * none. */
 export async function readDishPrices(
   tx: Transaction,
   dishIds: readonly string[],
@@ -96,7 +100,8 @@ export async function readDishPrices(
       id: workingOrderLines.id,
       parentLineId: workingOrderLines.parentLineId,
       quantity: workingOrderLines.quantity,
-      lineTotal: workingOrderLines.lineTotal,
+      priceQuantity: workingOrderLines.priceQuantity,
+      unitPriceGross: workingOrderLines.unitPriceGross,
     })
     .from(workingOrderLines)
     .where(
@@ -105,20 +110,31 @@ export async function readDishPrices(
         inArray(workingOrderLines.parentLineId, [...dishIds]),
       ),
     );
+  const dishes = new Map(lines.map((line) => [line.id, line]));
   for (const line of lines) {
     if (line.parentLineId !== null) continue;
-    prices.set(line.id, { total: line.lineTotal, quantity: line.quantity });
+    // A line charges `unit_price_gross × quantity ÷ price_quantity`; quantities are thousandths.
+    prices.set(line.id, {
+      cents: BigInt(line.unitPriceGross) * 1000n,
+      per: BigInt(line.priceQuantity),
+    });
   }
   for (const line of lines) {
     if (line.parentLineId === null) continue;
-    prices.get(line.parentLineId)!.total += line.lineTotal;
+    const perDish = perDishExtraPicks(
+      thousandthsToDecimal(line.quantity),
+      thousandthsToDecimal(dishes.get(line.parentLineId)!.quantity),
+      thousandthsToDecimal(line.priceQuantity),
+    );
+    const price = prices.get(line.parentLineId)!;
+    price.cents += BigInt(line.unitPriceGross) * BigInt(perDish) * price.per;
   }
   return prices;
 }
 
-/** Whether a dish's price for one of it differs between `before` and `after`. */
+/** Whether one of a dish costs something else `after` than `before`. */
 const repriced = (before: DishPrice, after: DishPrice) =>
-  before.total * after.quantity !== after.total * before.quantity;
+  before.cents * after.per !== after.cents * before.per;
 
 interface ExtraRow {
   id?: string;
