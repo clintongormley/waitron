@@ -521,7 +521,7 @@ export class TaxOfficeScreen extends LitElement {
               invoice.corrects.length === 0
                 ? nothing
                 : html`<span part="mark refs"
-                    >${fill(invoice.kind === "F3" ? "tax_office.replaces" : "tax_office.corrects", {
+                    >${fill("tax_office.corrects", {
                       numbers: invoice.corrects.join(", "),
                     })}</span
                   >`

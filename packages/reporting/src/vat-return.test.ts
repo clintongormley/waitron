@@ -14,7 +14,6 @@ import {
   seedNodeAndSeries,
   seedPurchaseInvoice,
   seedSale,
-  seedSubstitution,
   seedVenueWithSeries,
   seedVoid,
   TICKET,
@@ -257,29 +256,6 @@ describe("computeVatReturn", () => {
     ]);
     expect((await run({ year: 2026, month: 9 })).byRate).toEqual([]);
     expect((await runPeriod({ kind: "quarter", quarter: 3 })).byRate).toEqual([]);
-  });
-
-  it("excludes an F3-canje substitute but keeps the substituted ticket", async () => {
-    const ticket = await seedSale(suite.db, venue, {
-      invoiceNumber: 1,
-      issuedAt: augNoonUtc,
-      total: "121.00",
-      lines: [{ vatRate: "21.00", lineTotal: "100.00" }],
-    });
-    const f3 = await seedSale(suite.db, venue, {
-      invoiceNumber: 2,
-      issuedAt: augNoonUtc,
-      total: "121.00",
-      lines: [{ vatRate: "21.00", lineTotal: "100.00" }],
-    });
-    await seedSubstitution(suite.db, {
-      substitutionSaleId: f3,
-      substitutedSaleId: ticket,
-    });
-    // Only the ticket's 100.00 base, not doubled by the F3.
-    expect((await run({ year: 2026, month: 8 })).byRate).toEqual([
-      { rate: "21.00", base: "100.00", tax: "21.00" },
-    ]);
   });
 
   it("buckets by the filed civil issue date, not the operational business day", async () => {
@@ -852,13 +828,8 @@ describe("computeVatReturn — a period counts what belongs to it and was made b
         { vatRate: "10.00", lineTotal: "-50.00", advanceRole: "deduction", deductsSaleId: advance },
       ],
     });
-    // An exchange invoice, which counts nothing.
-    const exchanged = await sale("2026-11-10");
-    const exchange = await sale("2026-11-11");
-    await seedSubstitution(suite.db, {
-      substitutionSaleId: exchange,
-      substitutedSaleId: exchanged,
-    });
+    await sale("2026-11-10");
+    await sale("2026-11-11");
     // A December invoice corrected in January of the next year.
     const december = await sale("2026-12-10");
     await sale("2027-01-12", {

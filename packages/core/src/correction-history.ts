@@ -1,5 +1,5 @@
-import { eq, inArray } from "drizzle-orm";
-import { saleLines, sales, saleSubstitutions, type Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { saleLines, sales, type Transaction } from "@waitron/db";
 import type { CorrectionAdmission, FiledFigures, FiscalBackend } from "@waitron/fiscal";
 import {
   AppError,
@@ -56,8 +56,7 @@ export interface FullInvoiceCorrection {
  * What a correction of `selection.gross` from the invoice `saleId`, issued by `issuingNodeId`, would
  * file, as the lines and split `recordCorrection` takes; a replaced invoice is read through its
  * replacement (`correctionTargetFor`), as `recordCorrection` files it. Refused with
- * `sale.correction_not_admitted` when the invoice was exchanged for a full invoice (an F3; reason
- * `replaced`), its regime does not admit a correction of it, or the
+ * `sale.correction_not_admitted` when its regime does not admit a correction of it, or the
  * regime's newest filed figures of it or of an earlier correction cannot be read or differ from the
  * stored ones; refused with
  * `sale.correction_unsupported`, as `recordCorrection` is, when the invoice names a customer.
@@ -200,14 +199,6 @@ async function admittedHistory(
   kind: FullInvoiceCorrection,
 ) {
   const saleId = await correctionTargetFor(tx, invoiceId);
-  // The requested invoice as well as its replacement: an exchange names the invoice it took.
-  const [substituted] = await tx
-    .select({ id: saleSubstitutions.id })
-    .from(saleSubstitutions)
-    .where(inArray(saleSubstitutions.substitutedSaleId, [invoiceId, saleId]));
-  if (substituted !== undefined) {
-    throw new AppError("sale.correction_not_admitted", { reason: "replaced" });
-  }
   const admission = kind.admission ?? (await admissionOf(tx, backend, saleId, issuingNodeId));
   const full = isFullInvoiceCorrection(kind, admission);
   kind.kindSeen?.(full);

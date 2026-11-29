@@ -15,7 +15,6 @@ import {
   type Database,
   sales,
   saleSettlements,
-  saleSubstitutions,
   saleVoids,
   tenders,
   refunds,
@@ -263,74 +262,6 @@ it.each([false, true])(
     expect(await withTransaction(receiver.db, listFilingCases)).toEqual(cases);
   },
 );
-
-it("includes the replacement-invoice fact with both commercial originals", async () => {
-  const source = await original("Source", 1, copyBase);
-  const replacementSaleId = await seedSale(suite.db, source, 2);
-  await withTransaction(suite.db, async (tx) => {
-    const pending = altaFor(source, replacementSaleId, 2, 3);
-    pending.input.IDEmisorFactura = source.issuerTaxId;
-    pending.input.SistemaInformatico.NumeroInstalacion = source.installation;
-    pending.input.NumSerieFactura = "Source/2";
-    pending.input.TipoFactura = "F3";
-    pending.input.FacturasSustituidas = [
-      {
-        IDEmisorFactura: pending.input.IDEmisorFactura,
-        NumSerieFactura: "Source/1",
-        FechaExpedicionFactura: pending.input.FechaExpedicionFactura,
-      },
-    ];
-    pending.input.Destinatarios = {
-      IDDestinatario: [{ NombreRazon: "Customer", NIF: "89890001K" }],
-    };
-    await appendToChain(tx, source.nodeId, pending);
-    await tx.insert(saleSubstitutions).values({
-      id: "returned-substitution",
-      substitutionSaleId: replacementSaleId,
-      substitutedSaleId: source.saleId,
-    });
-  });
-  await checkFixture();
-
-  const returned = await withTransaction(suite.db, (tx) =>
-    readReturnedOriginals(tx, source.nodeId),
-  );
-
-  expect(returned.substitutions).toEqual([
-    {
-      id: "returned-substitution",
-      substitution_sale_id: replacementSaleId,
-      substituted_sale_id: source.saleId,
-    },
-  ]);
-  expect(returned.sales.map((row) => row.id).sort()).toEqual(
-    [source.saleId, replacementSaleId].sort(),
-  );
-  expect(
-    await withTransaction(receiver.db, (tx) =>
-      receiveReturnedOriginals(tx, source.nodeId, returned, new Date("2026-07-20T17:22:00.000Z")),
-    ),
-  ).toEqual({ complete: true });
-  expect(receiver.db.all<ReturnRow>(sql`select * from sale_substitutions`)).toEqual(
-    returned.substitutions,
-  );
-  const conflicting = structuredClone(returned);
-  conflicting.substitutions[0]!.id = "conflicting-fact";
-  expect(
-    await withTransaction(receiver.db, (tx) =>
-      receiveReturnedOriginals(
-        tx,
-        source.nodeId,
-        conflicting,
-        new Date("2026-07-20T17:22:00.000Z"),
-      ),
-    ),
-  ).toEqual({ complete: false });
-  expect(receiver.db.all<ReturnRow>(sql`select * from sale_substitutions`)).toEqual(
-    returned.substitutions,
-  );
-  expect(await withTransaction(receiver.db, listFilingCases)).toEqual([]);
-});
 
 it("includes a corrective sale's parent from another node and its payment facts", async () => {
   const parent = await original("Parent", 1);
@@ -1202,57 +1133,6 @@ it.each([
       openedAt: new Date("2026-07-20T17:22:00.000Z"),
     }),
   ]);
-});
-
-it("selects and receives a substitution's earlier sale from a different node", async () => {
-  const parentNode = await seedNode(suite.db, "Parent");
-  const sourceNode = await seedNode(suite.db, "Source");
-  await copyBase();
-  const parent = await appendOriginal(parentNode, "Parent", 1);
-  const source = await appendOriginal(sourceNode, "Source", 2);
-  const replacementSaleId = await seedSale(suite.db, source, 3);
-  const pending = altaFor(source, replacementSaleId, 3, 4);
-  pending.input.IDEmisorFactura = source.issuerTaxId;
-  pending.input.SistemaInformatico.NumeroInstalacion = source.installation;
-  pending.input.NumSerieFactura = "Source/3";
-  pending.input.TipoFactura = "F3";
-  pending.input.FacturasSustituidas = [
-    {
-      IDEmisorFactura: parent.issuerTaxId,
-      NumSerieFactura: "Parent/1",
-      FechaExpedicionFactura: pending.input.FechaExpedicionFactura,
-    },
-  ];
-  pending.input.Destinatarios = { IDDestinatario: [{ NombreRazon: "Customer", NIF: "89890001K" }] };
-  await withTransaction(suite.db, async (tx) => {
-    await appendToChain(tx, source.nodeId, pending);
-    await tx.insert(saleSubstitutions).values({
-      id: "cross-node-substitution",
-      substitutionSaleId: replacementSaleId,
-      substitutedSaleId: parent.saleId,
-    });
-  });
-  await checkFixture();
-
-  const returned = await withTransaction(suite.db, (tx) =>
-    readReturnedOriginals(tx, source.nodeId),
-  );
-  expect(returned.sales.map((row) => row.id).sort()).toEqual(
-    [parent.saleId, source.saleId, replacementSaleId].sort(),
-  );
-  expect(
-    makeReturnedBatches(returned)
-      .flatMap((batch) => batch.sales.map((row) => row.id))
-      .sort(),
-  ).toEqual([parent.saleId, source.saleId, replacementSaleId].sort());
-  expect(
-    await withTransaction(receiver.db, (tx) =>
-      receiveReturnedOriginals(tx, source.nodeId, returned, new Date("2026-07-20T17:22:00.000Z")),
-    ),
-  ).toEqual({ complete: true });
-  expect(receiver.db.all<ReturnRow>(sql`select * from sale_substitutions`)).toEqual(
-    returned.substitutions,
-  );
 });
 
 it("withholds confirmation for changed commercial facts even when the record is identical", async () => {

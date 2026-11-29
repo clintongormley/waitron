@@ -24,7 +24,6 @@ import {
   seedNodeAndSeries,
   seedSale,
   seedVoid,
-  seedSubstitution,
   seedPurchaseInvoice,
   seedTender,
   seedBillPayment,
@@ -351,7 +350,7 @@ describe("accountant workbook", () => {
       "Original invoice number",
       "Voided at (UTC)",
     ]);
-    expect(en[18]).toMatch(/^Notes: F3 replacements omitted;/);
+    expect(en[18]).toMatch(/^Notes: voids listed again as minus rows /);
     expect(en.slice(19)).toEqual([
       "Sale date, when earlier than the issue date",
       "Payment on account",
@@ -460,7 +459,7 @@ describe("accountant workbook", () => {
     expect(row(xml, 4)[3]).toBe("Corrective invoice");
     expect(xml).toContain('<c r="M2" t="n" s="1"><v>10.00</v></c>');
     expect(row(xml, 1)[17]).toBe("Voided at (UTC)");
-    expect(row(xml, 1)[18]).toContain("original tickets retained");
+    expect(row(xml, 1)[18]).toMatch(/^Notes: voids listed again as minus rows /);
     expect(strFromU8(files["xl/styles.xml"]!)).toContain('numFmtId="2"');
   });
 
@@ -925,17 +924,6 @@ describe("accountant period selection", () => {
       total: "12.10",
       lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
     });
-    const replacement = await seedSale(suite.db, venue, {
-      invoiceNumber: 3,
-      issuedAt: "2026-11-03T12:00:00.000Z",
-      total: "12.10",
-      counterpartyTaxId: "B12345674",
-      lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
-    });
-    await seedSubstitution(suite.db, {
-      substitutionSaleId: replacement,
-      substitutedSaleId: ticket,
-    });
     await seedVoid(suite.db, { saleId: ticket }, "2026-12-05T12:34:56.789Z");
 
     const rows = (await list()).invoices;
@@ -1281,11 +1269,6 @@ describe("accountant period selection", () => {
       });
     const voided = await ticket(1, "21.78", "18.00");
     const kept = await ticket(2, "60.50", "50.00");
-    const fullInvoice = await ticket(3, "60.50", "50.00");
-    await seedSubstitution(suite.db, {
-      substitutionSaleId: fullInvoice,
-      substitutedSaleId: kept,
-    });
     const replacement = await seedSale(suite.db, venue, {
       invoiceNumber: 4,
       issuedAt: at("03"),
@@ -1294,8 +1277,7 @@ describe("accountant period selection", () => {
       replacesOriginal: true,
       lines: [{ vatRate: "21.00", lineTotal: "50.00" }],
     });
-    for (const saleId of [voided, fullInvoice, replacement])
-      await seedVoid(suite.db, { saleId }, at("05"));
+    for (const saleId of [voided, replacement]) await seedVoid(suite.db, { saleId }, at("05"));
 
     const rows = (await list()).invoices;
     expect(rows.map((row) => row.invoiceType)).toEqual(["F2", "F2", "replacement", "void"]);
@@ -1311,7 +1293,7 @@ describe("accountant period selection", () => {
     const words = ACCOUNTANT_EXPORT_WORDS.en;
     expect(invoiceLineCells(minus, words)[0]![3]).toBe("Voided");
     expect(words.invoiceNotesColumn).toContain(
-      "; voids listed again as minus rows under the day this column gives;",
+      "Notes: voids listed again as minus rows under the day this column gives;",
     );
     const bases = rows
       .filter((row) => row.invoiceType !== "replacement")

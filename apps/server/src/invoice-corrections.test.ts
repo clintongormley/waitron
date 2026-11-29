@@ -9,7 +9,6 @@ import {
   drawerOpens,
   invoiceCorrectionRefunds,
   invoiceCorrections,
-  invoiceSeries,
   saleLines,
   sales,
   refunds as refundRows,
@@ -19,7 +18,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
 import { createProduct } from "@waitron/menu";
-import { previewCorrectionAmounts, recordSubstitution } from "@waitron/core";
+import { previewCorrectionAmounts } from "@waitron/core";
 import type { TrustedClock } from "@waitron/fiscal";
 import {
   createPinThrottle,
@@ -37,7 +36,6 @@ import {
   decimalToCents,
   deviceOrigin,
   saleId as brandSaleId,
-  seriesId as brandSeriesId,
 } from "@waitron/shared";
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { insertCapturedPayment, recordRefund } from "@waitron/payments";
@@ -897,47 +895,13 @@ describe("openInvoiceCorrection refuses", () => {
     ).resolves.toMatchObject({ correction: { state: "open" } });
   });
 
-  it("a corrective invoice and a substitution invoice, whose source order is another ticket's", async () => {
+  it("a corrective invoice, whose source order is another ticket's", async () => {
     const corrected = await soldForCash("Rib steak", ["12.10"]);
     const { correction } = await open(corrected, { submissionId: randomUUID(), gross: "6.05" });
     const corrective = brandSaleId(
       (await cash(correction.id, "6.05")).correction.correctiveSaleId!,
     );
-    const substituted = await soldForCash("Rib steak", ["12.10"]);
-    const [full] = await venue.db
-      .select({ id: invoiceSeries.id })
-      .from(invoiceSeries)
-      .where(eq(invoiceSeries.purpose, "full"));
-    const { saleId: substitution } = await inTx(venue, (tx) =>
-      recordSubstitution(tx, venue.backend, {
-        operationDescription: "Restaurante",
-        origin: venue.cfg.origin,
-        nodeId: venue.cfg.nodeId,
-        seriesId: brandSeriesId(full!.id),
-        substitutedSaleIds: [substituted],
-        counterparty: { taxId: "B12345674", legalName: "Customer SL", countryCode: "ES" },
-        total: "12.10",
-        lines: [
-          {
-            lineNo: 1,
-            name: "Rib steak",
-            descriptions: { [venue.cfg.locale]: "House Rib steak" },
-            quantity: "1",
-            unitPrice: "10.00",
-            vatRate: "21.00",
-            lineTotal: "10.00",
-          },
-        ],
-        locale: venue.cfg.locale,
-        invoiceLocales: [venue.cfg.locale],
-        clock: venue.clock,
-      }),
-    );
-
-    for (const [saleId, source] of [
-      [corrective, corrected],
-      [substitution, substituted],
-    ] as const) {
+    for (const [saleId, source] of [[corrective, corrected]] as const) {
       const [sale] = await venue.db.select().from(sales).where(eq(sales.id, saleId));
       const [sourceSale] = await venue.db.select().from(sales).where(eq(sales.id, source));
       expect(sale!.workingOrderId).toBeNull();

@@ -99,7 +99,6 @@ export const TILL_LIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
     "tenders",
     "sales",
     "invoice_series",
-    "sale_substitutions",
     "settings.venue",
   ],
   clocking: [

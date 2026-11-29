@@ -5,7 +5,7 @@ import { validatedRangeWindow } from "@waitron/reporting";
 import { rawCentsToDecimal, type Decimal } from "@waitron/shared";
 import { INVOICE_SEARCH } from "./orders-list.js";
 
-export const TAX_OFFICE_KINDS = ["F1", "F2", "F3", "R1", "R4", "R5"] as const;
+export const TAX_OFFICE_KINDS = ["F1", "F2", "R1", "R4", "R5"] as const;
 export type TaxOfficeKind = (typeof TAX_OFFICE_KINDS)[number];
 export const TAX_OFFICE_PAGE_SIZE = 50;
 
@@ -43,7 +43,7 @@ export interface TaxOfficeInvoice {
   customerTaxId: string | null;
   vat: { rate: string; base: string; tax: string }[];
   total: Decimal;
-  /** The corrected invoice of a corrective, or the tickets an F3 replaces. */
+  /** The corrected invoice of a corrective. */
   corrects: string[];
   cancelledAt: string | null;
 }
@@ -61,15 +61,14 @@ const ISSUE_DATE = sql`date(s.issued_at, ${FILED_SHIFT})`;
 const ISSUE_TIME = sql`time(s.issued_at, ${FILED_SHIFT})`;
 
 // As the filing types each record: a corrective naming a customer is R4 when it replaces the
-// original, else R1, and one naming nobody R5; a full invoice replacing tickets is F3; otherwise F1
-// when it names a customer, else F2. `tax-office-list.kinds.e2e.test.ts` pins one filed sale of each kind.
+// original, else R1, and one naming nobody R5; otherwise F1 when it names a customer, else F2.
+// `tax-office-list.kinds.e2e.test.ts` pins one filed sale of each kind.
 const KIND = sql`case
   when s.corrects_sale_id is not null
     then case
       when s.counterparty_tax_id is null then 'R5'
       when s.replaces_original = 1 then 'R4'
       else 'R1' end
-  when exists (select 1 from sale_substitutions sub where sub.substitution_sale_id = s.id) then 'F3'
   when s.counterparty_tax_id is not null then 'F1'
   else 'F2' end`;
 
@@ -127,13 +126,6 @@ export function taxOfficeInvoicesSql(filter: TaxOfficeFilter): SQL {
       s.counterparty_legal_name as customer_name, s.counterparty_tax_id as customer_tax_id,
       s.vat_breakdown as vat_breakdown, cast(s.total as text) as total, ${KIND} as kind,
       cs.code as corrected_series, c.invoice_number as corrected_number,
-      (select json_group_array(json_array(t.code, t.invoice_number))
-         from (select xs.code as code, x.invoice_number as invoice_number
-               from sale_substitutions sub
-               join sales x on x.id = sub.substituted_sale_id
-               join invoice_series xs on xs.id = x.series_id
-               where sub.substitution_sale_id = s.id
-               order by xs.code, x.invoice_number) t) as substituted,
       sv.voided_at as cancelled_at
     from sales s
     join invoice_series sr on sr.id = s.series_id
@@ -160,13 +152,11 @@ interface RawRow extends Record<string, unknown> {
   kind: TaxOfficeKind;
   corrected_series: string | null;
   corrected_number: number | null;
-  substituted: string;
   cancelled_at: string | null;
 }
 
 function toInvoice(row: RawRow): TaxOfficeInvoice {
   const operationDate = row.supply_day ?? row.issue_date;
-  const substituted = JSON.parse(row.substituted) as [string, number][];
   return {
     id: row.id,
     number: formatInvoiceNumber(row.series_code, row.invoice_number),
@@ -186,7 +176,7 @@ function toInvoice(row: RawRow): TaxOfficeInvoice {
     corrects:
       row.corrected_series !== null && row.corrected_number !== null
         ? [formatInvoiceNumber(row.corrected_series, row.corrected_number)]
-        : substituted.map(([code, number]) => formatInvoiceNumber(code, number)),
+        : [],
     cancelledAt: row.cancelled_at,
   };
 }

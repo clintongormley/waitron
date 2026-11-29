@@ -1,12 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  CORE_MIGRATIONS,
-  saleSettlements,
-  saleSubstitutions,
-  saleVoids,
-  tenders,
-  withTransaction,
-} from "@waitron/db";
+import { CORE_MIGRATIONS, saleSettlements, saleVoids, tenders, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { seedBareSale, seedTaxpayer } from "../test/fixtures.js";
@@ -161,27 +154,5 @@ describe("listOutstandingSales", () => {
       voidedAt: new Date("2026-08-01T12:00:00Z").toISOString(),
     });
     expect(await list()).toHaveLength(0);
-  });
-
-  it("hides an F3 canje sale (the substitute), showing neither it nor its settled ticket", async () => {
-    // A settled simplified ticket, then an F3 that substitutes it.
-    const ticketId = await seedBareSale(
-      suite.db,
-      { deviceId, nodeId, seriesId },
-      { total: "70.00", invoiceNumber: 1 },
-    );
-    await settleDirectly(ticketId);
-    const f3Id = await seedBareSale(
-      suite.db,
-      { deviceId, nodeId, seriesId },
-      { total: "70.00", invoiceNumber: 2 },
-    );
-    await suite.db
-      .insert(saleSubstitutions)
-      .values({ substitutionSaleId: f3Id, substitutedSaleId: ticketId });
-
-    const out = await list();
-    expect(out.map((o) => o.saleId)).not.toContain(f3Id);
-    expect(out).toHaveLength(0);
   });
 });

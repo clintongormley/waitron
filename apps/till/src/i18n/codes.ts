@@ -1077,8 +1077,8 @@ const DEFERRED_TAKEN = {
   es: "Alguien ya ha cobrado un pago de esta cuenta, la ha cerrado o la ha anulado. La cuenta en pantalla ya muestra lo que ha pasado.",
 };
 const DEFERRED_CORRECTED = {
-  en: "This bill's invoice has been corrected or replaced, so it can't be closed as a deferred payment. Take payment with Pay instead.",
-  es: "La factura de esta cuenta se ha rectificado o sustituido, así que no se puede cerrar como pago aplazado. Cobra la cuenta con Cobrar.",
+  en: "This bill's invoice has been corrected, so it can't be closed as a deferred payment. Take payment with Pay instead.",
+  es: "La factura de esta cuenta se ha rectificado, así que no se puede cerrar como pago aplazado. Cobra la cuenta con Cobrar.",
 };
 
 /** `deferred_close.ineligible`'s words by the server's `reason` (apps/server/src/deferred-close.ts);
@@ -1089,7 +1089,6 @@ const DEFERRED_INELIGIBLE: Record<string, { en: string; es: string }> = {
   final_without_deferral: DEFERRED_TAKEN,
   void: DEFERRED_TAKEN,
   correction: DEFERRED_CORRECTED,
-  substitution: DEFERRED_CORRECTED,
   non_positive: {
     en: "This bill owes nothing now, so there is nothing to close.",
     es: "Esta cuenta ya no debe nada, así que no hay nada que cerrar.",
@@ -1120,8 +1119,8 @@ const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
     es: "Esta factura se anuló, así que no queda nada por rectificar.",
   },
   not_simplified: {
-    en: "A full invoice made from receipts cannot be corrected here.",
-    es: "Aquí no se puede rectificar una factura completa que sustituye tickets.",
+    en: "This invoice cannot be corrected here.",
+    es: "Aquí no se puede rectificar esta factura.",
   },
   filing_versions_unusable: FIGURES_UNCHECKED,
   filed_figures_unreadable: FIGURES_UNCHECKED,
@@ -1461,8 +1460,8 @@ const GIVE_BACK_NEVER_RECORDED: Record<string, { en: string; es: string }> = {
     es: "Este ticket se anuló, así que el dinero devuelto no se puede registrar en él.",
   },
   not_simplified: {
-    en: "This is a full invoice made from receipts, so the refund cannot be recorded on it here.",
-    es: "Es una factura completa que sustituye tickets, así que aquí no se puede registrar en ella el dinero devuelto.",
+    en: "The refund cannot be recorded on this invoice here.",
+    es: "Aquí no se puede registrar en esta factura el dinero devuelto.",
   },
 };
 

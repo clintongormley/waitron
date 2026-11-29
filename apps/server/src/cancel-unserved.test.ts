@@ -13,7 +13,7 @@ import {
   workingOrders,
   writeNodeMembership,
 } from "@waitron/db";
-import { recordReplacement, recordSubstitution } from "@waitron/core";
+import { recordReplacement } from "@waitron/core";
 import { createExtraList, writeProductModifiers } from "@waitron/menu";
 import {
   correctiveRecordsOf,
@@ -467,43 +467,6 @@ describe("Nothing was served refuses a cancellation", () => {
       status: 409,
       code: "bill.served_dishes",
     });
-  });
-
-  it("of a receipt a full invoice took the place of, as a replaced invoice is refused", async () => {
-    const party = await printedUnserved("Tarta");
-    const saleId = await saleOf(party.tabId);
-    await inTx(venue, async (tx) =>
-      recordSubstitution(tx, venue.backend, {
-        operationDescription: "Restaurante",
-        origin: venue.cfg.origin,
-        nodeId: venue.cfg.nodeId,
-        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full")),
-        substitutedSaleIds: [saleId],
-        counterparty: { taxId: "B12345674", legalName: "Customer SL", countryCode: "ES" },
-        total: "5.00",
-        lines: [
-          {
-            lineNo: 1,
-            name: "Tarta",
-            descriptions: { [venue.cfg.locale]: "Tarta" },
-            quantity: "1",
-            unitPrice: "4.55",
-            vatRate: "10.00",
-            lineTotal: "4.55",
-          },
-        ],
-        locale: venue.cfg.locale,
-        invoiceLocales: [venue.cfg.locale],
-        clock: venue.clock,
-      }),
-    );
-
-    const answer = await expectRefused(party.tabId, () => cancel(party.tabId), {
-      status: 400,
-      code: "sale.correction_not_admitted",
-    });
-    expect(answer.json.params).toEqual({ reason: "replaced" });
-    expect(await voidsOf(saleId)).toEqual([]);
   });
 
   it("of a receipt AEAT refused and that was never replaced, writing no cancellation", async () => {

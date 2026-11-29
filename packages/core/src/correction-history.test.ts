@@ -18,7 +18,6 @@ import {
   newId,
   saleLines,
   sales,
-  saleSubstitutions,
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -846,46 +845,6 @@ describe("a full invoice's correction, asked for with fullInvoice", () => {
       params: { reason: "missing" },
     });
     expect(seen).toEqual([true, false]);
-  });
-});
-
-it("refuses a substituted invoice as replaced before asking the regime", async () => {
-  const { saleId } = await sellSteak();
-  const substitute = await sellSteak();
-  await suite.db
-    .insert(saleSubstitutions)
-    .values({ substitutionSaleId: substitute.saleId, substitutedSaleId: saleId });
-  backend.setCorrectionAdmission({ eligible: false, reason: "missing" });
-
-  expect(await captureError(() => preview(saleId))).toMatchObject({
-    code: "sale.correction_not_admitted",
-    params: { reason: "replaced" },
-  });
-});
-
-it("refuses a replaced invoice that was also exchanged for a full invoice, as replaced", async () => {
-  const { saleId } = await sellSteak();
-  await withTransaction(suite.db, (tx) =>
-    recordReplacement(tx, backend, {
-      operationDescription: "Sale on premises",
-      origin: deviceOrigin(deviceId),
-      nodeId,
-      seriesId: rectSeriesId,
-      correctsSaleId: saleId,
-      authz: { sessionId },
-      clock,
-    }),
-  );
-  // Written directly: `recordSubstitution` refuses a replaced ticket, so this is the history
-  // check's own refusal.
-  const substitute = await sellSteak();
-  await suite.db
-    .insert(saleSubstitutions)
-    .values({ substitutionSaleId: substitute.saleId, substitutedSaleId: saleId });
-
-  expect(await captureError(() => preview(saleId))).toMatchObject({
-    code: "sale.correction_not_admitted",
-    params: { reason: "replaced" },
   });
 });
 

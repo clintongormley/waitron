@@ -2,8 +2,8 @@ import "./errors.js";
 import { prepareIssueClock } from "@waitron/fiscal";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
-import { eq, inArray } from "drizzle-orm";
-import { readLiveSeriesIdTx, saleLines, saleSubstitutions, sales } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { readLiveSeriesIdTx, saleLines, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { correctionTargetFor, recordCorrection, settleSale } from "@waitron/core";
 import type { RecordCorrectionInput, RecordSaleLine } from "@waitron/core";
@@ -41,8 +41,7 @@ export async function readOrderInvoice(
 /**
  * What a cancel files for the bill's invoice, by the permission it needs: a cancellation
  * (`sale.void`) when the bill never held a payment (one given back counts), the invoice has no
- * corrective, replacement or full invoice in its place and names no customer; otherwise a
- * corrective (`sale.rectify`).
+ * corrective or replacement and names no customer; otherwise a corrective (`sale.rectify`).
  */
 export async function cancelPermission(
   tx: Transaction,
@@ -60,19 +59,7 @@ export async function cancelPermission(
     .from(sales)
     .where(eq(sales.correctsSaleId, invoice.id))
     .limit(1);
-  return corrective === undefined && !(await substituted(tx, [invoice.id]))
-    ? "sale.void"
-    : "sale.rectify";
-}
-
-/** Whether a full invoice took the place of any of `saleIds`. */
-async function substituted(tx: Transaction, saleIds: SaleId[]): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: saleSubstitutions.id })
-    .from(saleSubstitutions)
-    .where(inArray(saleSubstitutions.substitutedSaleId, saleIds))
-    .limit(1);
-  return row !== undefined;
+  return corrective === undefined ? "sale.void" : "sale.rectify";
 }
 
 /** Refuses `bill.served_dishes` while {@link servedOrCharged} names any of the bill's rows. */
@@ -98,10 +85,6 @@ export async function creditWholeInvoice(
   await requireEconomicWrite(tx, cfg, deps.admission);
   // A replaced invoice is credited through its replacement, whose lines repeat the invoice's.
   const target = await correctionTargetFor(tx, invoice.id);
-  // `recordCorrection` does not look for a full invoice in the place of the receipt or of its
-  // replacement, as core's correction history does.
-  if (await substituted(tx, [invoice.id, target]))
-    throw new AppError("sale.correction_not_admitted", { reason: "replaced" });
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const seriesId = brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective"));
   const total = centsToDecimal(-invoice.total);

@@ -1,10 +1,9 @@
-import { eq, exists, or, sql } from "drizzle-orm";
+import { eq, exists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { createHash } from "node:crypto";
 import {
   correctivesOf,
   saleSettlements,
-  saleSubstitutions,
   saleVoids,
   sales,
   tenders,
@@ -241,7 +240,7 @@ type IneligibleReason = ErrorParams["deferred_close.ineligible"]["reason"];
 
 const corrections = alias(sales, "corrections");
 
-/** An issued invoice is reused only while nothing has corrected, paid, voided or replaced it. */
+/** An issued invoice is reused only while nothing has corrected, paid or voided it. */
 async function refuseTouchedSale(
   tx: Transaction,
   saleId: string,
@@ -253,7 +252,6 @@ async function refuseTouchedSale(
     [touched!.tendered, "prior_tender"],
     [touched!.settled, "final_without_deferral"],
     [touched!.voided, "void"],
-    [touched!.substituted, "substitution"],
   ];
   const reason = reasons.find(([hit]) => hit)?.[1];
   if (reason !== undefined) throw ineligible(reason);
@@ -278,17 +276,6 @@ function touchedSaleQuery(tx: Transaction, saleId: string) {
       ),
       voided: any(
         tx.select({ saleId: saleVoids.saleId }).from(saleVoids).where(eq(saleVoids.saleId, saleId)),
-      ),
-      substituted: any(
-        tx
-          .select({ id: saleSubstitutions.substitutedSaleId })
-          .from(saleSubstitutions)
-          .where(
-            or(
-              eq(saleSubstitutions.substitutionSaleId, saleId),
-              eq(saleSubstitutions.substitutedSaleId, saleId),
-            ),
-          ),
       ),
     })
     .from(sales)

@@ -31,7 +31,6 @@ import {
   purchaseInvoiceVat,
   purchaseInvoices,
   saleLines,
-  saleSubstitutions,
   saleVoids,
   sales,
   tenders,
@@ -448,16 +447,6 @@ export async function seedPurchaseInvoice(
     })),
   );
   return id;
-}
-
-export async function seedSubstitution(
-  db: Database,
-  ref: { substitutionSaleId: SaleId; substitutedSaleId: SaleId },
-): Promise<void> {
-  await db.insert(saleSubstitutions).values({
-    substitutionSaleId: ref.substitutionSaleId,
-    substitutedSaleId: ref.substitutedSaleId,
-  });
 }
 
 /**

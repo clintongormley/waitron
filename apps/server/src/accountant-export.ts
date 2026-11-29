@@ -6,7 +6,6 @@ import {
   asc,
   between,
   eq,
-  exists,
   inArray,
   isNotNull,
   ne,
@@ -28,7 +27,6 @@ import {
   refunds,
   saleLines,
   sales,
-  saleSubstitutions,
   saleVoids,
   type Transaction,
 } from "@waitron/db";
@@ -65,7 +63,7 @@ export interface AccountantInvoice {
   nodeId: string;
   invoiceNumber: string;
   /** `void` is a voided invoice's minus row. */
-  invoiceType: "F1" | "F2" | "F3" | "corrective" | "replacement" | "void";
+  invoiceType: "F1" | "F2" | "corrective" | "replacement" | "void";
   issueDate: string;
   /** The day the sale happened, present only when it is earlier than `issueDate`. */
   saleDate?: string;
@@ -308,7 +306,7 @@ export function invoiceLineCells(
       nodeId: invoice.nodeId,
       invoiceNumber: invoice.invoiceNumber,
       invoiceType:
-        invoice.invoiceType === "F1" || invoice.invoiceType === "F2" || invoice.invoiceType === "F3"
+        invoice.invoiceType === "F1" || invoice.invoiceType === "F2"
           ? invoice.invoiceType
           : words[invoice.invoiceType][invoice.customerTaxId === null ? "receipt" : "invoice"],
       issueDate: invoice.issueDate,
@@ -475,9 +473,9 @@ export type InvoiceSelection =
 
 /**
  * The invoices of `selection`, with their part payments. A range lists them by the day the
- * workbook lists them under and leaves out substitution (F3) invoices; last come the minus rows of
- * the invoices voided in it, F3 and replacement invoices aside, by the void's day in the sale's
- * offset. A list of sale ids reads each named sale that exists, F3 included, in no particular order.
+ * workbook lists them under; last come the minus rows of the invoices voided in it, replacement
+ * invoices aside, by the void's day in the sale's offset. A list of sale ids reads each named sale
+ * that exists, in no particular order.
  */
 export async function readAccountantInvoices(
   tx: Transaction,
@@ -488,12 +486,6 @@ export async function readAccountantInvoices(
   const replacement = alias(sales, "replacement_invoice");
   const civilDate = stampDate(sales.issuedAt, sales.issuedOffsetMinutes);
   const voidDay = stampDate(saleVoids.voidedAt, sales.issuedOffsetMinutes);
-  const substitutes = exists(
-    tx
-      .select({ id: saleSubstitutions.id })
-      .from(saleSubstitutions)
-      .where(eq(saleSubstitutions.substitutionSaleId, sales.id)),
-  );
   // The day the workbook lists the sale under: a replacement goes with the original it repeats.
   const periodDay = sql<string>`case when ${sales.replacesOriginal} = 1
     then ${saleVatDay({
@@ -527,7 +519,6 @@ export async function readAccountantInvoices(
         vatBreakdown: sales.vatBreakdown,
         correctsSaleId: sales.correctsSaleId,
         replacesOriginal: sales.replacesOriginal,
-        substitution: sql<number>`${substitutes}`.mapWith(Boolean),
         originalCode: originalSeries.code,
         originalNumber: original.invoiceNumber,
         voidedAt: saleVoids.voidedAt,
@@ -548,7 +539,7 @@ export async function readAccountantInvoices(
   if ("range" in selection) {
     const { from, to } = selection.range;
     rows = await query()
-      .where(and(between(periodDay, from, to), not(substitutes)))
+      .where(between(periodDay, from, to))
       .orderBy(asc(periodDay), asc(sales.issuedAt), asc(sales.id));
     voided = await query(voidDay)
       .where(
@@ -564,7 +555,6 @@ export async function readAccountantInvoices(
           ),
           between(voidDay, from, to),
           not(sales.replacesOriginal),
-          not(substitutes),
         ),
       )
       .orderBy(asc(saleVoids.voidedAt), asc(sales.id));
@@ -584,7 +574,6 @@ export async function readAccountantInvoices(
     originalCode,
     originalNumber,
     replacesOriginal,
-    substitution,
     supplyDay,
     listedDay,
     ...row
@@ -597,11 +586,9 @@ export async function readAccountantInvoices(
       ? "replacement"
       : row.correctsSaleId !== null
         ? "corrective"
-        : substitution
-          ? "F3"
-          : row.customerTaxId === null
-            ? "F2"
-            : "F1",
+        : row.customerTaxId === null
+          ? "F2"
+          : "F1",
     originalInvoiceNumber:
       originalCode === null || originalNumber === null
         ? null

@@ -3,13 +3,7 @@ import { CORE_MIGRATIONS, invoiceSeries, withTransaction } from "@waitron/db";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { NodeId, SeriesId } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import {
-  seedNodeAndSeries,
-  seedSale,
-  seedSubstitution,
-  seedVenueWithSeries,
-  seedVoid,
-} from "../test/fixtures.js";
+import { seedNodeAndSeries, seedSale, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
 import { computeVatSummary } from "./vat-summary.js";
 import type { DailyCloseInput } from "./types.js";
@@ -224,24 +218,6 @@ describe("computeVatSummary", () => {
     expect((await run({ businessDay: "2026-08-05" })).byRate).toEqual([]);
   });
 
-  it("does not reverse a voided F3-canje substitute, which was never counted", async () => {
-    const ticket = await seedSale(suite.db, venue, {
-      invoiceNumber: 1,
-      issuedAt: noonUtc,
-      total: "121.00",
-      lines: [{ vatRate: "21.00", lineTotal: "100.00" }],
-    });
-    const f3 = await seedSale(suite.db, venue, {
-      invoiceNumber: 2,
-      issuedAt: noonUtc,
-      total: "121.00",
-      lines: [{ vatRate: "21.00", lineTotal: "100.00" }],
-    });
-    await seedSubstitution(suite.db, { substitutionSaleId: f3, substitutedSaleId: ticket });
-    await seedVoid(suite.db, { saleId: f3 }, new Date("2026-08-05T10:00:00Z").toISOString());
-    expect((await run({ businessDay: "2026-08-05" })).byRate).toEqual([]);
-  });
-
   it("reverses a later void only at the voided sale's own node", async () => {
     const nodeB = await seedNodeAndSeries(suite.db);
     const s = await seedSale(
@@ -259,27 +235,6 @@ describe("computeVatSummary", () => {
     expect((await run({ businessDay: "2026-08-05", nodeIds: [nodeB.nodeId] })).byRate).toEqual([
       { rate: "21.00", base: "-100.00", tax: "-21.00" },
     ]);
-  });
-
-  it("excludes an F3-canje substitute but keeps the substituted ticket", async () => {
-    const ticket = await seedSale(suite.db, venue, {
-      invoiceNumber: 1,
-      issuedAt: noonUtc,
-      total: "121.00",
-      lines: [{ vatRate: "21.00", lineTotal: "100.00" }],
-    });
-    const f3 = await seedSale(suite.db, venue, {
-      invoiceNumber: 2,
-      issuedAt: noonUtc,
-      total: "121.00",
-      lines: [{ vatRate: "21.00", lineTotal: "100.00" }],
-    });
-    await seedSubstitution(suite.db, {
-      substitutionSaleId: f3,
-      substitutedSaleId: ticket,
-    });
-    // Only the ticket's 100.00 base, not doubled by the F3.
-    expect((await run()).byRate).toEqual([{ rate: "21.00", base: "100.00", tax: "21.00" }]);
   });
 
   it("rounds tax PER INVOICE, not on the summed base", async () => {

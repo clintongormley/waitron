@@ -13,7 +13,6 @@ import {
   seedBillPayment,
   seedOpenOrder,
   seedSale,
-  seedSubstitution,
   seedVenueWithSeries,
   seedVoid,
   type SeededVenue,
@@ -136,16 +135,7 @@ describe("the old box's Invoices tab", () => {
       lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
     });
     const advance = await partPayment(3);
-    const substitute = await seedSale(suite.db, venue, {
-      invoiceNumber: 4,
-      issuedAt: "2026-11-20T12:00:00.000Z",
-      total: "12.10",
-      counterpartyLegalName: "Harbour Foods",
-      counterpartyTaxId: "B87654321",
-      lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
-    });
-    await seedSubstitution(suite.db, { substitutionSaleId: substitute, substitutedSaleId: walkUp });
-    const xml = sheet(await build(suite.db, [listing([twoRates, walkUp, advance, substitute])]));
+    const xml = sheet(await build(suite.db, [listing([twoRates, walkUp, advance])]));
     const words = OLD_BOX_DATA_WORDS.en;
     const accountant = ACCOUNTANT_EXPORT_WORDS.en;
 
@@ -204,10 +194,7 @@ describe("the old box's Invoices tab", () => {
     expect(onAccount[2]).toBe("A/3");
     expect(onAccount[19]).toBe(accountant.paymentMethods.cash);
 
-    const f3 = row(xml, 7);
-    expect(f3.slice(2, 6)).toEqual(["A/4", "F3", "2026-11-20", "Harbour Foods"]);
-    expect(f3[21]).toBe("4");
-    expect(row(xml, 8)).toEqual([]);
+    expect(row(xml, 7)).toEqual([]);
 
     expect(xml).toMatch(/<c r="F3" t="inlineStr"><is><t xml:space="preserve">=HYPERLINK/);
     expect(xml).not.toContain("<f>");
@@ -538,7 +525,7 @@ describe("the old box's Invoices tab with the main box's summary from its last a
 });
 
 describe("reading invoices by sale id", () => {
-  it("reads more ids than one statement may bind, in chunks, and keeps a substitution", async () => {
+  it("reads more ids than one statement may bind, in chunks", async () => {
     const firstId = await seedSale(suite.db, venue, {
       invoiceNumber: 1,
       issuedAt: "2026-11-20T10:00:00.000Z",
@@ -552,7 +539,6 @@ describe("reading invoices by sale id", () => {
       counterpartyTaxId: "B87654321",
       lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
     });
-    await seedSubstitution(suite.db, { substitutionSaleId: lastId, substitutedSaleId: firstId });
     const ids = [
       firstId,
       ...Array.from({ length: SQL_VARIABLE_LIMIT }, (_, i) => `missing-${i}`),
@@ -566,37 +552,9 @@ describe("reading invoices by sale id", () => {
     ).toEqual(
       expect.arrayContaining([
         { id: firstId, invoiceNumber: "A/1", invoiceType: "F2" },
-        { id: lastId, invoiceNumber: "A/2", invoiceType: "F3" },
+        { id: lastId, invoiceNumber: "A/2", invoiceType: "F1" },
       ]),
     );
     expect(invoices).toHaveLength(2);
-  });
-
-  it("reads a substitution that replaces two tickets once", async () => {
-    const tickets = [];
-    for (const invoiceNumber of [1, 2])
-      tickets.push(
-        await seedSale(suite.db, venue, {
-          invoiceNumber,
-          issuedAt: "2026-11-20T10:00:00.000Z",
-          total: "12.10",
-          lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
-        }),
-      );
-    const full = await seedSale(suite.db, venue, {
-      invoiceNumber: 3,
-      issuedAt: "2026-11-20T11:00:00.000Z",
-      total: "24.20",
-      counterpartyTaxId: "B87654321",
-      lines: [{ vatRate: "21.00", lineTotal: "20.00" }],
-    });
-    for (const ticket of tickets)
-      await seedSubstitution(suite.db, { substitutionSaleId: full, substitutedSaleId: ticket });
-
-    const invoices = await readAccountantInvoices(suite.db, { saleIds: [full] });
-
-    expect(invoices.map(({ id, invoiceType }) => ({ id, invoiceType }))).toEqual([
-      { id: full, invoiceType: "F3" },
-    ]);
   });
 });

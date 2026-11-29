@@ -8,7 +8,6 @@ import type { SaleId } from "@waitron/shared";
 import {
   at,
   seedSale,
-  seedSubstitution,
   seedVenueWithSeries,
   seedVoid,
   TICKET,
@@ -462,25 +461,6 @@ describe("vatMovements", () => {
       expect(before).toHaveLength(3);
       await seedVoid(suite.db, { saleId: repl }, at("2026-05-10"));
       expect(await movements(Q2)).toEqual(before);
-    });
-  });
-
-  it("gives an exchange invoice (F3) no movement; its tickets carry the VAT", async () => {
-    const ticket = await sale("2026-04-01");
-    const exchange = await sale("2026-04-02");
-    await seedSubstitution(suite.db, { substitutionSaleId: exchange, substitutedSaleId: ticket });
-    await seedVoid(suite.db, { saleId: exchange }, at("2026-04-03"));
-    expect((await movements(Q2)).map((m) => [m.kind, m.saleId])).toEqual([["invoice", ticket]]);
-  });
-
-  it("puts a corrective of an exchange invoice on the exchange invoice's own day", async () => {
-    const ticket = await sale("2026-03-30");
-    const exchange = await sale("2026-04-02");
-    await seedSubstitution(suite.db, { substitutionSaleId: exchange, substitutedSaleId: ticket });
-    const correction = await refund("2026-04-05", exchange);
-    expect((await movements(Q2)).find((m) => m.saleId === correction)).toMatchObject({
-      kind: "correction",
-      belongsDay: "2026-04-02",
     });
   });
 

@@ -5,7 +5,7 @@ import { CORE_MIGRATIONS, invoiceSeries, withTransaction } from "@waitron/db";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedSale, seedSubstitution, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
+import { seedSale, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
 import { computeCloseCounts } from "./counts.js";
 import type { CloseCounts, DailyCloseInput } from "./types.js";
@@ -134,26 +134,6 @@ describe("computeCloseCounts", () => {
       corrections: 1,
       voids: 0,
     });
-  });
-
-  it("excludes an F3 substitute from the sales count", async () => {
-    const ticket = await seedSale(suite.db, venue, {
-      invoiceNumber: 1,
-      issuedAt: noon,
-      total: "12.10",
-      lines: [line],
-    });
-    const f3 = await seedSale(suite.db, venue, {
-      invoiceNumber: 2,
-      issuedAt: noon,
-      total: "12.10",
-      lines: [line],
-    });
-    await seedSubstitution(suite.db, {
-      substitutionSaleId: f3,
-      substitutedSaleId: ticket,
-    });
-    expect(await run()).toEqual({ sales: 1, corrections: 0, voids: 0 });
   });
 
   it.each([

@@ -11,13 +11,13 @@ import {
   sales,
   saleLines,
   saleSettlements,
-  saleSubstitutions,
   tenders,
   refunds,
   printJobs,
   withTransaction,
   floorZones,
   withFoldedPersonChanges,
+  workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDeviceProfiles, seedWorkingOrder } from "@waitron/db/testing/seed.js";
@@ -37,6 +37,7 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { insertCorrective } from "./testing/replacement-fixture.js";
 import { fingerprint } from "./parties.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 
@@ -309,43 +310,61 @@ it.each(["missing", "ended", "device", "deleted", "retired", "admission", "suspe
   },
 );
 
-it("checks every original source zone for all four routes and admits them once allowed", async () => {
-  const first = await placedIssuedBill(venue, "Small beer");
-  expect((await collect(venue, first, "3.00")).status).toBe(200);
-  const [source] = await store.db.select().from(sales).where(eq(sales.workingOrderId, first));
-  const t = await pendingCard();
-  await store.db
-    .insert(saleSubstitutions)
-    .values({ substitutionSaleId: t.saleId, substitutedSaleId: source!.id });
-  const profileId = await profile(),
-    [policy] = await store.db.select().from(floorZones).where(eq(floorZones.id, venue.counterZone));
-  await inTx(venue, (tx) =>
-    setProfileServiceAccess(tx, profileId, {
-      departmentId: policy!.departmentId,
-      allowedZoneIds: [venue.zoneId],
+async function serveZones(allowedZoneIds: string[]) {
+  const profileId = await profile();
+  await inTx(venue, async (tx) => {
+    const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, venue.zoneId));
+    await setProfileServiceAccess(tx, profileId, {
+      departmentId: zone!.departmentId,
+      allowedZoneIds,
       startingZoneId: venue.zoneId,
-    }),
+    });
+  });
+}
+
+it("checks the sale's zone on all four routes and a corrected invoice's zone on the list and create routes, and serves the reads and retry once allowed", async () => {
+  const t = await pendingCard();
+  const [own] = await store.db
+    .select({ orderId: sales.workingOrderId })
+    .from(sales)
+    .where(eq(sales.id, t.saleId));
+  const [counter] = await store.db
+    .select()
+    .from(floorZones)
+    .where(eq(floorZones.id, venue.counterZone));
+  await store.db
+    .update(workingOrders)
+    .set({
+      departmentId: counter!.departmentId,
+      zoneId: venue.counterZone,
+      serviceMode: "ticket_then_pay",
+    })
+    .where(eq(workingOrders.id, own!.orderId!));
+  const order = await placedIssuedBill(venue, "Small beer");
+  expect((await collect(venue, order, "3.00")).status).toBe(200);
+  const [original] = await store.db.select().from(sales).where(eq(sales.workingOrderId, order));
+  const corrective = await inTx(venue, (tx) =>
+    insertCorrective(tx, original!.id, { total: "-1.00" }),
   );
+  await serveZones([venue.zoneId]);
   const before = await effects();
   for (const answer of [
     await list(t.saleId),
     await create(t.saleId, ask(t.tenderId)),
     await status(t.refundId),
     await retry(t.refundId),
+    await list(corrective),
+    await create(corrective, ask(t.tenderId)),
   ])
     expect(answer).toMatchObject({ status: 403, json: { code: "service_zone.not_allowed" } });
   expect(await effects()).toEqual(before);
+  expect(venue.card.refundCalls).toHaveLength(1);
   expect(venue.card.lookupCalls).toHaveLength(0);
-  await inTx(venue, (tx) =>
-    setProfileServiceAccess(tx, profileId, {
-      departmentId: policy!.departmentId,
-      allowedZoneIds: [venue.zoneId, venue.counterZone],
-      startingZoneId: venue.zoneId,
-    }),
-  );
+  await serveZones([venue.zoneId, venue.counterZone]);
   expect((await list(t.saleId)).status).toBe(200);
   expect((await status(t.refundId)).status).toBe(200);
   expect((await retry(t.refundId)).status).toBe(200);
+  expect(await list(corrective)).toMatchObject({ status: 200, json: [] });
 });
 
 it.each(["cash", "manual", "connected"] as const)(

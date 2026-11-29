@@ -5,7 +5,6 @@ import {
   saleLines,
   sales,
   saleSettlements,
-  saleSubstitutions,
   saleVoids,
   workingOrders,
   type Transaction,
@@ -35,10 +34,9 @@ export interface TakenOffBy {
 
 /**
  * The invoice that took each of the advances `advanceSaleIds` off, by advance: the earliest sale
- * with a line deducting it that is neither a corrective, a full invoice issued in substitution,
- * nor the invoice of a bill since reopened, whose money, an advance's payment included, moved to
- * the reopened bill.
- * A corrective, a replacement or a substitution copies that line, so it is never the one named;
+ * with a line deducting it that is neither a corrective nor the invoice of a bill since reopened,
+ * whose money, an advance's payment included, moved to the reopened bill.
+ * A corrective or a replacement copies that line, so it is never the one named;
  * an advance no invoice took off is absent. One read per {@link SQL_VARIABLE_LIMIT} advances.
  */
 export async function advancesTakenOff(
@@ -67,12 +65,6 @@ export async function advancesTakenOff(
               .from(workingOrders)
               .where(eq(workingOrders.reopenedFrom, sales.workingOrderId)),
           ),
-          notExists(
-            tx
-              .select({ id: saleSubstitutions.id })
-              .from(saleSubstitutions)
-              .where(eq(saleSubstitutions.substitutionSaleId, sales.id)),
-          ),
         ),
       )
       .orderBy(sales.issuedAt, sales.invoiceNumber);
@@ -89,8 +81,8 @@ export async function advancesTakenOff(
 /**
  * The invoice numbers of the advances the invoice `finalSaleId` took off ({@link advancesTakenOff})
  * whose payments still hold money, tips aside, that a plain refund could give back, as Refund a payment's cap reads
- * it ({@link readRefundableTenders}), in its lines' order; none for a corrective or substitution,
- * which only copy the deduction lines.
+ * it ({@link readRefundableTenders}), in its lines' order; none for a corrective, which only
+ * copies the deduction lines.
  */
 export async function refundableAdvanceNumbersTakenOffBy(
   tx: Transaction,

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { invoiceSeries, sales, saleSubstitutions, withTransaction } from "@waitron/db";
+import { invoiceSeries, sales, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Counterparty, SaleForFiscalRecord } from "@waitron/fiscal";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
@@ -92,13 +92,6 @@ it("lists each sale with the kind its fiscal record was filed as", async () => {
   await file((tx) => backend.recordSale(tx, f1));
   const f2 = await sale(null, "12.10");
   await file((tx) => backend.recordSale(tx, f2));
-  const ticket = await sale(null, "12.10");
-  await file((tx) => backend.recordSale(tx, ticket));
-  const f3 = await sale(customer, "12.10");
-  await suite.db
-    .insert(saleSubstitutions)
-    .values({ substitutionSaleId: f3.saleId, substitutedSaleId: ticket.saleId });
-  await file((tx) => backend.recordSubstitution(tx, f3, { substitutedSaleIds: [ticket.saleId] }));
   const r5 = await sale(null, "-12.10", { correctsSaleId: f2.saleId });
   await file((tx) => backend.recordCorrection(tx, r5, { correctsSaleId: f2.saleId }));
   const r1 = await sale(customer, "-12.10", { correctsSaleId: f1.saleId });
@@ -127,7 +120,7 @@ it("lists each sale with the kind its fiscal record was filed as", async () => {
     page.rows.map((row) => [row.kind, row.kind]),
   );
   expect(new Set(page.rows.map((row) => row.kind))).toEqual(
-    new Set(["F1", "F2", "F3", "R1", "R4", "R5"]),
+    new Set(["F1", "F2", "R1", "R4", "R5"]),
   );
-  expect(page.rows).toHaveLength(8);
+  expect(page.rows).toHaveLength(6);
 });

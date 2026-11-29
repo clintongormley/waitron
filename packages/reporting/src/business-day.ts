@@ -203,11 +203,6 @@ export function validatedRangeWindow(input: PeriodVatInput): WindowClause {
   return businessDayRangeWindow(input);
 }
 
-/** F3-canje substitutes are never counted: their VAT is already in the F2 tickets they replace. */
-function notSubstituteClause(): SQL {
-  return sql`not exists (select 1 from sale_substitutions sub where sub.substitution_sale_id = s.id)`;
-}
-
 /**
  * A corrective by replacement is never counted: it repeats its original's full amounts, and the
  * original carries the sale. A later refund of the replacement is an ordinary corrective and is
@@ -231,7 +226,6 @@ function saleInTradingWindow(window: WindowClause): SQL {
 /** A condition on `sales s`. Sales and their voids in the same trading window cancel. */
 export function issuedSalesClause(window: WindowClause): SQL {
   return sql`${saleInTradingWindow(window)}
-      and ${notSubstituteClause()}
       and ${notReplacementClause()}
       and not exists (select 1 from sale_voids vd where vd.sale_id = s.id and ${window(sql`vd.voided_at`)})`;
 }
@@ -240,7 +234,6 @@ export function issuedSalesClause(window: WindowClause): SQL {
 export function reversedSalesClause(window: WindowClause): SQL {
   return sql`${window(sql`sv.voided_at`)}
       and not (${saleInTradingWindow(window)})
-      and ${notSubstituteClause()}
       and ${notReplacementClause()}`;
 }
 

@@ -34,7 +34,6 @@ export interface ReturnedOriginals {
   orders: ReturnRow[];
   settlements: ReturnRow[];
   voids: ReturnRow[];
-  substitutions: ReturnRow[];
 }
 
 function refundStaffIds(refund: ReturnRow) {
@@ -118,8 +117,6 @@ export async function readReturnedOriginals(
     select sale_id from verifactu_records where ${chosen.where}
     union select s.corrects_sale_id from sales s join parents p on p.id = s.id
       where s.corrects_sale_id is not null
-    union select s.substituted_sale_id from sale_substitutions s
-      join parents p on p.id = s.substitution_sale_id
   ) select id from parents)`;
   const refunds = tx.all<ReturnRow>(sql`select * from refunds
     where sale_id in ${saleIds} and state <> 'failed' order by id`);
@@ -171,8 +168,6 @@ export async function readReturnedOriginals(
     select id, name as departmentName from departments
     where id in (select value from json_each(${JSON.stringify([...departmentIds(sales)])}))
     order by id`);
-  const substitutions = tx.all<ReturnRow>(sql`select * from sale_substitutions
-    where substitution_sale_id in ${saleIds} order by id`);
   return {
     records,
     sales,
@@ -186,7 +181,6 @@ export async function readReturnedOriginals(
     orders,
     settlements,
     voids,
-    substitutions,
   };
 }
 
@@ -235,7 +229,6 @@ export async function inspectReturnedPayments(
       ["payments", returned.captures],
       ["sale_settlements", returned.settlements],
       ["sale_voids", returned.voids],
-      ["sale_substitutions", returned.substitutions],
     ] as const
   ).flatMap(([table, rows]) =>
     rows.filter((row) => !matches(table, row)).map((row) => ({ table, id: row.id! })),
@@ -404,17 +397,11 @@ export async function receiveReturnedOriginals(
   const needed = new Set(allowed.map((row) => row.sale_id));
   function includeParent(id: ReturnRow[string]) {
     const sale = returned.sales.find((row) => row.id === id);
-    const parents = [
-      sale?.corrects_sale_id,
-      ...returned.substitutions
-        .filter((row) => row.substitution_sale_id === id)
-        .map((row) => row.substituted_sale_id),
-    ];
-    for (const parent of parents)
-      if (parent && !needed.has(parent)) {
-        needed.add(parent);
-        includeParent(parent);
-      }
+    const parent = sale?.corrects_sale_id;
+    if (parent && !needed.has(parent)) {
+      needed.add(parent);
+      includeParent(parent);
+    }
   }
   for (const id of needed) includeParent(id);
   for (const device of returned.devices) {
@@ -602,31 +589,24 @@ export async function receiveReturnedOriginals(
         now,
       });
   }
-  for (const [table, rows] of [
-    ["sale_voids", returned.voids],
-    ["sale_substitutions", returned.substitutions],
-  ] as const) {
-    for (const row of rows) {
-      if (!needed.has(table === "sale_voids" ? row.sale_id : row.substitution_sale_id)) continue;
-      const own = held(tx, table, row.id);
-      let conflict = own !== undefined && canonicalize(own) !== canonicalize(row);
-      if (!own) {
-        try {
-          if (table === "sale_voids") {
-            // The author's row is needed only if this void is accepted.
-            await inSavepoint(async (voidTx) => {
-              await restoreStaff(voidTx, returned.staff, row.voided_by, now.toISOString());
-              await insertRow(voidTx, table, row);
-            });
-          } else await insertRow(tx, table, row);
-        } catch (error) {
-          const key = table === "sale_voids" ? "sale_id" : "substituted_sale_id";
-          if (!refusalOn(error, UNIQUE_VIOLATION, { table, columns: [key] })) throw error;
-          conflict = true;
-        }
+  for (const row of returned.voids) {
+    if (!needed.has(row.sale_id)) continue;
+    const own = held(tx, "sale_voids", row.id);
+    let conflict = own !== undefined && canonicalize(own) !== canonicalize(row);
+    if (!own) {
+      try {
+        // The author's row is needed only if this void is accepted.
+        await inSavepoint(async (voidTx) => {
+          await restoreStaff(voidTx, returned.staff, row.voided_by, now.toISOString());
+          await insertRow(voidTx, "sale_voids", row);
+        });
+      } catch (error) {
+        if (!refusalOn(error, UNIQUE_VIOLATION, { table: "sale_voids", columns: ["sale_id"] }))
+          throw error;
+        conflict = true;
       }
-      if (conflict) saleRowsDiffer = true;
     }
+    if (conflict) saleRowsDiffer = true;
   }
   if (inserted && (await checkFiscalChains(liveBackupQuery(tx))) !== "ok")
     throw new AppError("fiscal.return_invalid", { reason: "chain verification failed" });
@@ -639,7 +619,6 @@ export async function receiveReturnedOriginals(
     ["payments", returned.captures],
     ["sale_settlements", returned.settlements],
     ["sale_voids", returned.voids],
-    ["sale_substitutions", returned.substitutions],
   ] as const) {
     if (others && table !== "verifactu_records") continue;
     for (const row of rows) {
@@ -729,7 +708,6 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
     orders: [],
     settlements: [],
     voids: [],
-    substitutions: [],
   });
   const sales = new Map(snapshot.sales.map((row) => [row.id, row]));
   const devices = new Map(snapshot.devices.map((row) => [row.id, row]));
@@ -748,7 +726,6 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
   const refunds = indexed(snapshot.refunds, "sale_id");
   const settlements = indexed(snapshot.settlements, "sale_id");
   const voids = indexed(snapshot.voids, "sale_id");
-  const substitutions = indexed(snapshot.substitutions, "substitution_sale_id");
   const deliveries = indexed(snapshot.deliveries, "registro_id");
   const batches: ReturnedOriginals[] = [];
   const sent = new Set<ReturnRow[string]>();
@@ -758,8 +735,6 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
     for (const id of ids) {
       const sale = sales.get(id);
       if (sale?.corrects_sale_id) ids.add(sale.corrects_sale_id);
-      for (const substitution of substitutions.get(id) ?? [])
-        ids.add(substitution.substituted_sale_id);
     }
     const unit = empty();
     unit.records = [record];
@@ -775,7 +750,6 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
     );
     unit.settlements = [...newIds].flatMap((id) => settlements.get(id) ?? []);
     unit.voids = [...newIds].flatMap((id) => voids.get(id) ?? []);
-    unit.substitutions = [...newIds].flatMap((id) => substitutions.get(id) ?? []);
     const deviceIds = new Set([
       record.device_id,
       ...unit.sales.map((row) => row.device_id),
@@ -842,7 +816,6 @@ export function readReturnedBatch(raw: CanonicalValue): ReturnedOriginals {
     "orders",
     "settlements",
     "voids",
-    "substitutions",
   ];
   if (
     Object.keys(data).some((key) => !keys.includes(key)) ||
