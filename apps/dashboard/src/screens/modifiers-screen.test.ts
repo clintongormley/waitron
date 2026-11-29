@@ -687,7 +687,7 @@ describe("in English", () => {
     count.click();
     await el.updateComplete;
     expect(detailModal(el).open).toBe(true);
-    expect(detailModal(el).heading).toBe("Used by Breads");
+    expect(detailModal(el).heading).toBe("Where Breads is used");
   });
 
   // Two lists used by the same number of things would otherwise read the same to a screen reader.
@@ -711,11 +711,11 @@ describe("in English", () => {
       };
     };
     expect(named("e1")).toEqual({
-      name: "Used by Breads: 2 products",
+      name: "Where Breads is used: 2 products",
       text: "2 products",
     });
     expect(named("e2")).toEqual({
-      name: "Used by Sauces: 2 products",
+      name: "Where Sauces is used: 2 products",
       text: "2 products",
     });
   });
@@ -1535,7 +1535,7 @@ it("keeps a list name holding a replacement pattern as written in both windows",
     api({ listExtraLists: vi.fn().mockResolvedValue([{ ...extraList, name: "Breads $&" }]) }),
   );
   await clickInTable(el, "extra-lists", "used-by-extra-e1");
-  expect(detailModal(el).heading).toBe("Used by Breads $&");
+  expect(detailModal(el).heading).toBe("Where Breads $& is used");
   await clickInTable(el, "extra-lists", "delete-extra-e1");
   await vi.waitFor(() =>
     expect(deleteDialog(el).shadowRoot!.querySelector("[data-target]")?.textContent).toBe(

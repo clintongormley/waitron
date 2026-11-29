@@ -848,7 +848,7 @@ export const en = {
   "modifiers.dietary_selected_count": "{count} selected",
   "modifiers.dietary_preferences": "Dietary preferences",
   "modifiers.used_by": "Used by",
-  "modifiers.used_by_named": "Used by {name}",
+  "modifiers.used_by_named": "Where {name} is used",
   "modifiers.not_used": "Not used",
   "modifiers.count_products": "{count} products",
   "modifiers.count_products_one": "1 product",
