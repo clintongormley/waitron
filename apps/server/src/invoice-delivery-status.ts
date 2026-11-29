@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, desc, eq, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, inArray, ne, sql } from "drizzle-orm";
 import {
   invoiceDeliveries,
   isA4Printer,
@@ -184,16 +184,18 @@ export async function readInvoiceDeliveryState(
 
 /**
  * How `saleId`'s original went out ({@link originalWent}), read also for a sale not delivered as a
- * full invoice, so a replacement's emails and printed originals count. Null when there is no such
- * sale or no attempt.
+ * full invoice, so a replacement's emails and printed originals count; with `exceptRequestKey`,
+ * leaving that request's attempt out. Null when there is no such sale or no attempt.
  */
 export async function readOriginalWay(
   tx: Transaction,
   saleId: string,
+  exceptRequestKey?: string,
 ): Promise<OriginalWay | null> {
   const states = await readStates(tx, [saleId], {
     emailAvailable: false,
     includeSimplifiedEmail: true,
+    ...(exceptRequestKey === undefined ? {} : { exceptRequestKey }),
   });
   return states.get(saleId)?.original ?? null;
 }
@@ -232,6 +234,7 @@ async function readStates(
   options: InvoiceDeliverySaleReadOptions & {
     includeSimplifiedEmail?: boolean;
     includePageHolds?: boolean;
+    exceptRequestKey?: string;
   },
 ): Promise<Map<string, InvoiceDeliveryState | null>> {
   const {
@@ -239,6 +242,7 @@ async function readStates(
     printers: offer = async () => [],
     includeSimplifiedEmail,
     includePageHolds,
+    exceptRequestKey,
   } = options;
   const ids = [...saleIds];
   const found = await tx
@@ -260,7 +264,14 @@ async function readStates(
     .leftJoin(printJobs, eq(printJobs.id, invoiceDeliveries.printJobId))
     .leftJoin(printers, and(isA4Printer(), eq(printers.id, invoiceDeliveries.printerId)))
     .leftJoin(outgoingMail, invoiceDeliveryMailJoin)
-    .where(inArray(invoiceDeliveries.saleId, ids))
+    .where(
+      and(
+        inArray(invoiceDeliveries.saleId, ids),
+        exceptRequestKey === undefined
+          ? undefined
+          : ne(invoiceDeliveries.requestKey, exceptRequestKey),
+      ),
+    )
     .orderBy(desc(invoiceDeliveries.generation));
   const jobs = await tx
     .select({

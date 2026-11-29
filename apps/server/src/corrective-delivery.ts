@@ -2,6 +2,7 @@ import "./errors.js";
 import { and, desc, eq, or } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
+  invoiceCorrections,
   invoiceDeliveries,
   invoiceSeries,
   isA4Printer,
@@ -66,9 +67,40 @@ async function readNewestCorrective(
   return newest?.id;
 }
 
+/**
+ * The way the corrective full invoice `correctiveSaleId` was meant to go: the way its correction
+ * stored, else (no way was stored) how it went, leaving out the failed attempt its filing records
+ * when it sends nothing, which names no way.
+ */
+async function readCorrectiveWay(
+  tx: Transaction,
+  correctiveSaleId: string,
+): Promise<OriginalWay | null> {
+  const [correction] = await tx
+    .select({ id: invoiceCorrections.id, delivery: invoiceCorrections.delivery })
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.correctiveSaleId, correctiveSaleId));
+  const stored = correction?.delivery ?? null;
+  if (stored?.medium === "email")
+    return { medium: "email", recipient: stored.recipient, printerId: null };
+  if (stored?.medium === "print") {
+    const [printer] = await tx
+      .select({ kind: printers.kind })
+      .from(printers)
+      .where(and(or(isReceiptPrinter(), isA4Printer()), eq(printers.id, stored.printerId)));
+    if (printer !== undefined)
+      return { medium: printer.kind, recipient: null, printerId: stored.printerId };
+  }
+  return readOriginalWay(
+    tx,
+    correctiveSaleId,
+    correction === undefined ? undefined : correctiveRequestKey(correction.id),
+  );
+}
+
 /** How the invoice `targetId` went (for a replacement that never went out, how the invoice it
- * replaced went), and the customer it names. With `previous`, how the newest corrective full
- * invoice filed against it went instead, when there is one with an attempt. */
+ * replaced went), and the customer it names. With `previous`, the way the newest corrective full
+ * invoice filed against it was meant to go instead ({@link readCorrectiveWay}), when it has one. */
 async function readWayOf(
   tx: Transaction,
   targetId: string,
@@ -86,7 +118,7 @@ async function readWayOf(
   // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
   // step back reaches the invoice it replaced.
   const way =
-    (corrective === undefined ? null : await readOriginalWay(tx, corrective)) ??
+    (corrective === undefined ? null : await readCorrectiveWay(tx, corrective)) ??
     (await readOriginalWay(tx, targetId)) ??
     (target!.replaces ? await readOriginalWay(tx, target!.corrects!) : null);
   return { way, customerName: target!.customerName };

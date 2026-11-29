@@ -378,6 +378,41 @@ describe("a second give-back on the same invoice shows the way the previous corr
     expect(await mailUntilEnded(await onlyDeliveryOf(second), "sent")).toBe("sent");
   });
 
+  it("shows the invoice's email when the first corrective stored no way and so was sent nothing", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    const mayPrintAgain = await tillsMayNotPrint();
+    const answer = await give(saleId, await pressBody(saleId, {}, venue.app), venue.app);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await storedChoiceOf(saleId)).toEqual([null]);
+    expect(await failedOf(await filedR1(answer))).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: null },
+    ]);
+    await mayPrintAgain();
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
+  });
+
+  it("shows the address a first corrective that stored no way was emailed to afterwards", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    const mayPrintAgain = await tillsMayNotPrint();
+    const answer = await give(saleId, await pressBody(saleId, {}, venue.app), venue.app);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const first = await filedR1(answer);
+    await delivered(first, { medium: "email", recipient: "new@example.com" });
+    await mayPrintAgain();
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+    expect((shown.json.corrective as { default: unknown }).default).toEqual({
+      medium: "email",
+      recipient: "new@example.com",
+    });
+  });
+
   it.each([
     {
       till: "this till's A4 printer when it has one",
