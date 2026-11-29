@@ -158,6 +158,16 @@ const emailRefusal = () =>
 it("a receipt refusal naming a field that lands while Details shows returns to Receipts, replacing the address, marks the tab and focuses the field", async () => {
   const held = deferred<Response>();
   const { app, editor, modal } = await mountReceiptTab({
+    zones: [
+      {
+        id: "bar-tables",
+        name: "Bar tables",
+        departmentId: "bar",
+        departmentName: "Bar",
+        serviceMode: "table_tab",
+        active: true,
+      },
+    ],
     respond: (path, init) =>
       path.endsWith("/bar/receipt") && init.method === "PUT" ? held.promise : undefined,
   });
