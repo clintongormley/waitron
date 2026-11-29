@@ -10,7 +10,7 @@ import { planVenue, resolveFiscalModules } from "@waitron/provisioning";
 import type { VenueResult } from "@waitron/provisioning";
 import { enabledModules, fiscalSlot, parseModuleConfig } from "@waitron/module";
 import type { WaitronModule } from "@waitron/module";
-import { recordCorrection, recordSale, recordSubstitution, recordVoid } from "@waitron/core";
+import { recordCorrection, recordSale, recordVoid } from "@waitron/core";
 import { hashPassword, hashPin, loginWithPin } from "@waitron/identity";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { nodeId as brandNodeId, seriesId as brandSeriesId, deviceOrigin } from "@waitron/shared";
@@ -24,7 +24,7 @@ import "./errors.js";
  * A GB (`GB-vat`) venue selects the `fiscal-none` slot
  * member end to end — the territory resolves to filing `none`, `venueModuleConfig` enables
  * `fiscal-none` and disables `fiscal-verifactu`, and the slot hands back a `NoneBackend` that
- * records NOTHING. Ringing a sale, a void, a correction and a substitution through the real core
+ * records NOTHING. Ringing a sale, a void and a correction through the real core
  * write path must leave every fiscal table empty and stamp each sale's `fiscal_backend = "none"`.
  *
  * **There is no non-superuser subject.** There are no roles on this engine, so every call below
@@ -233,16 +233,15 @@ describe("a GB (no-regime) venue writes NO fiscal record", () => {
     expect(fiscalMembers).toEqual(["none"]);
   });
 
-  it("rings a sale + void + correction + substitution and files ZERO fiscal rows", async () => {
+  it("rings a sale + void + correction and files ZERO fiscal rows", async () => {
     const venue = await setupGbVenue();
 
     // 1. A sale.
     const sale = await ringSale(venue);
     expect(sale.backendId).toBe("none");
 
-    // 2. Two more ordinary sales: one to correct, one to substitute (an F3 exchanges real tickets).
+    // 2. Another ordinary sale, to correct.
     const toCorrect = await ringSale(venue);
-    const toSubstitute = await ringSale(venue);
 
     // 3. Void the first sale — authorized by the admin session, no fiscal chain work.
     await asApp((tx) =>
@@ -281,49 +280,16 @@ describe("a GB (no-regime) venue writes NO fiscal record", () => {
       }),
     );
 
-    // 5. A factura de canje (F3) substituting the third sale, drawn from the full series.
-    await asApp((tx) =>
-      recordSubstitution(tx, backend, {
-        operationDescription: "Sale on premises",
-        origin: deviceOrigin(venue.deviceId),
-        nodeId: venue.nodeId,
-        seriesId: venue.fullSeriesId,
-        substitutedSaleIds: [toSubstitute.saleId],
-        counterparty: {
-          taxId: "GB999999973",
-          identifierType: "vat-number",
-          identifierCountryCode: "GB",
-          legalName: "Acme Buyer Ltd",
-          countryCode: "GB",
-        },
-        total: "1.50",
-        lines: [
-          {
-            lineNo: 1,
-            name: "Coffee",
-            descriptions: { [LOCALE]: "Coffee" },
-            quantity: "1",
-            unitPrice: "1.50",
-            vatRate: "0.00",
-            lineTotal: "1.50",
-          },
-        ],
-        locale: LOCALE,
-        invoiceLocales: [LOCALE],
-        clock: steadyClock,
-      }),
-    );
-
     // The proof: no fiscal record exists anywhere for this venue — not a registro, not a SIF row,
-    // not a chain head, not an outbox envío — across a sale, a void, a correction and a substitution.
+    // not a chain head, not an outbox envío — across a sale, a void and a correction.
     for (const table of ["verifactu_records", "verifactu_identities", "verifactu_submissions"]) {
       expect(await countRows(table)).toBe(0);
     }
 
     // Every sale the venue rang carries the no-regime backend id (a correction inserts a `sales` row
-    // too, so this is four: sale, correction, F3 — and the corrected/substituted originals).
+    // too, so this is three: the two sales and the correction).
     const backends = await saleBackends();
-    expect(backends.length).toBeGreaterThanOrEqual(4);
+    expect(backends.length).toBeGreaterThanOrEqual(3);
     expect(new Set(backends)).toEqual(new Set(["none"]));
   });
 });

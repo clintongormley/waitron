@@ -211,16 +211,6 @@ const writers: Record<string, () => Promise<Write>> = {
         seat.recordCorrection(tx, input, { correctsSaleId: original.saleId }),
       );
   },
-  recordSubstitution: async () => {
-    const original = await recordedOriginal();
-    const input = await saleInput({
-      counterparty: { taxId: "B12345674", legalName: "Customer Ltd", countryCode: "ES" },
-    });
-    return (seat) =>
-      withTransaction(venue.db, (tx) =>
-        seat.recordSubstitution(tx, input, { substitutedSaleIds: [original.saleId] }),
-      );
-  },
 };
 
 describe.each(Object.keys(writers))("the seat's %s behind the start clock gate", (name) => {

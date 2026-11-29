@@ -1926,7 +1926,8 @@ defaults false: true excludes Waitron slips; false offers Print card slip initia
 No provider printing control or hardware qualification gate. Cash/manual card have no Waitron slip.
 Keep Park · Pay, all four amount modes/journeys, next tender after each part, the settling edit's
 own choice, separate Print/Email and table closure, A790/A796 equipment scope and A582 payment help.
-Issued F1 delivery stays available; F2-to-F3 replacement stays with A556, with receipt/reprint
+Issued F1 delivery stays available; a full invoice for a past receipt belongs to
+[its plan](../superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md), with receipt/reprint
 options retained. No protected fiscal/guard changes beyond the named 21 October slip-copy EXPECTED
 addition. This publishes the plan and updated static boards; product/runtime acceptance remains.
 **All earlier notes and body below remain verbatim history; conflicting open questions and
@@ -1956,7 +1957,7 @@ Durable Document choice pending, recoverable by authorized staff through even a 
 with no timer or zone delivery, is a separate unapproved proposal. Alternatives are an answer
 required before leaving or a five-minute zone fallback; no option is approved. Money/issuance
 recovery stays separate. Complete revision approval is another open question. Keep G5's eligible
-card slips and manual-card exclusion, A790/A796 settings and separate A556/A948/Q17/Q5(d) fiscal
+card slips and manual-card exclusion, A790/A796 settings and separate A948/Q17/Q5(d) fiscal
 work; public F1/F3 stays gated. No rebuild before agreement; no new landing gate or build plan.
 All earlier body bytes below remain historical.
 

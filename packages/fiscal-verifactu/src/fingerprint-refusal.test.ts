@@ -4,13 +4,7 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { incidents, invoiceSeries, taxpayer, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import {
-  recordCorrection,
-  recordSale,
-  recordSubstitution,
-  recordVoid,
-  withIssuanceTransaction,
-} from "@waitron/core";
+import { recordCorrection, recordSale, recordVoid, withIssuanceTransaction } from "@waitron/core";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { deviceOrigin, seriesId as brandSeriesId } from "@waitron/shared";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
@@ -116,8 +110,8 @@ function snapshot() {
   return result;
 }
 
-async function operation(kind: "F2" | "F1" | "R5" | "F3" | "cancellation") {
-  const original = ["R5", "F3", "cancellation"].includes(kind)
+async function operation(kind: "F2" | "F1" | "R5" | "cancellation") {
+  const original = ["R5", "cancellation"].includes(kind)
     ? await withIssuanceTransaction(suite.db, (tx) => recordSale(tx, backend, input()))
     : undefined;
   return (tx: Transaction) => {
@@ -140,20 +134,6 @@ async function operation(kind: "F2" | "F1" | "R5" | "F3" | "cancellation") {
         authz: { sessionId },
         clock: steadyClock,
       });
-    if (kind === "F3")
-      return recordSubstitution(tx, backend, {
-        operationDescription: "Venta en establecimiento",
-        origin: value.origin,
-        nodeId: node.nodeId,
-        seriesId: fullSeries,
-        substitutedSaleIds: [original!.saleId],
-        counterparty: recipient,
-        total: value.total,
-        lines: value.lines,
-        locale: value.locale,
-        invoiceLocales: value.invoiceLocales,
-        clock: steadyClock,
-      });
     return recordSale(
       tx,
       backend,
@@ -170,7 +150,7 @@ async function operation(kind: "F2" | "F1" | "R5" | "F3" | "cancellation") {
 }
 
 describe("new-record fingerprint refusal", () => {
-  it.each(["F2", "F1", "R5", "F3", "cancellation"] as const)(
+  it.each(["F2", "F1", "R5", "cancellation"] as const)(
     "refuses a well-formed wrong fingerprint for %s, then retries the unused number",
     async (kind) => {
       const issue = await operation(kind);
@@ -207,11 +187,9 @@ describe("new-record fingerprint refusal", () => {
           ? [2, 1, 1]
           : kind === "R5"
             ? [2, 1, 2]
-            : kind === "F3"
-              ? [2, 2, 1]
-              : kind === "F1"
-                ? [1, 2, 1]
-                : [2, 1, 1],
+            : kind === "F1"
+              ? [1, 2, 1]
+              : [2, 1, 1],
       );
       expect(await suite.db.select().from(incidents)).toEqual(alerts);
     },

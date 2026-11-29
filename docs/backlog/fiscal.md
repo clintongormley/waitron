@@ -270,7 +270,7 @@ intra-community and import boxes (32–39); a libro-registro / Pre303 export.
 
 A231 [#1256](https://github.com/clintongormley/waitron/pull/1256) adds the `full` purpose beside
 `standard` and `corrective`, provisions its series, and makes core require it for F1 and F3.
-Table bill payments, unpaid departures and Counter bills paid through the shared Pay window can issue F1; no route calls `recordSubstitution`. The separate-series
+Table bill payments, unpaid departures and Counter bills paid through the shared Pay window can issue F1; Waitron issues no F3. The separate-series
 basis is recorded in [verifactu-findings.md §10.1](../compliance/verifactu-findings.md).
 **Next action:** complete A231's remaining paths and qualification below. Asesor Q5(d) was answered
 by answer 1.14 on 15 November, and its F3 half no longer arises: Waitron will issue no F3
@@ -1019,22 +1019,6 @@ From **The product editor and menu (#345, #379, #387) — what is left open.**
 - A voided sale whose lookup AEAT answers under the sale's own reference is not handled; not
   shown to happen either way.
 - An unusable `TiempoEsperaEnvio` is not recorded anywhere (the raw value is dropped).
-
-## A556. A full invoice that later replaces a bill's simplified one would not be delivered through the bill.
-
-_2026-11-28: superseded by [the design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D6 and D9: Waitron will issue no F3, so no replacing
-F3 will exist; delivering the F1 issued for a past ticket belongs to the design's lane A plan (§4).
-This entry is deleted when that code lands._
-
-The dashboard's order detail reaches a bill's invoice as the sale carrying that bill's
-id; a replacing full invoice (an F3) is a separate sale, and whether it would carry the bill's id
-was not checked (A231q's review, read, not run). Nothing issues an F3 today: no route calls
-`recordSubstitution`.
-
-**2026-10-22 source-reading addendum:** core substitution exists, but no public app caller
-was found in the inspected main/product trees. The [A739 owner-flow revision](../superpowers/specs/2026-10-22-a739-owner-payment-and-receipt-flow.md#the-fiscal-dependency-is-visible-not-solved-by-moving-fields)
-records the missing recipient/address, request recovery, bill/delivery and no-charge integration
-here under A556, with A948/Q17/Q5(d). No new fiscal item or enablement is created.
 
 ## Bundle: Settle the hold and the brake once
 

@@ -325,66 +325,6 @@ describe("recordCorrection", () => {
   });
 });
 
-describe("recordSubstitution", () => {
-  beforeEach(() => suite.db.transaction((tx) => backend.registerNode(tx, NODE_A)));
-
-  it("refuses to substitute a sale that was never recorded", async () => {
-    const unrecorded = saleId("00000000-0000-0000-0000-000000000000");
-    try {
-      await suite.db.transaction((tx) =>
-        backend.recordSubstitution(tx, saleOn(NODE_A, 2), { substitutedSaleIds: [unrecorded] }),
-      );
-      expect.unreachable("recordSubstitution should have thrown");
-    } catch (error) {
-      expect((error as AppError).code).toBe("fiscal.sale_not_recorded");
-    }
-  });
-
-  it("refuses an empty substitutedSaleIds list", async () => {
-    await expect(
-      suite.db.transaction((tx) =>
-        backend.recordSubstitution(tx, saleOn(NODE_A, 2), { substitutedSaleIds: [] }),
-      ),
-    ).rejects.toThrow();
-  });
-
-  it("records the substitution as its own new record referencing the substituted sales, without annulling them", async () => {
-    const t1 = saleOn(NODE_A, 1);
-    const t2 = saleOn(NODE_A, 2);
-    await suite.db.transaction((tx) => backend.recordSale(tx, t1));
-    await suite.db.transaction((tx) => backend.recordSale(tx, t2));
-    const substitute = { ...saleOn(NODE_A, 3), total: decimal("24.20") };
-
-    const ref = await suite.db.transaction((tx) =>
-      backend.recordSubstitution(tx, substitute, {
-        substitutedSaleIds: [t1.saleId, t2.saleId],
-      }),
-    );
-
-    const records = await backend.recordsFor(NODE_A);
-    expect(records.map((r) => r.kind)).toEqual(["sale", "sale", "substitution"]);
-    expect(records.map((r) => r.sequence)).toEqual([1, 2, 3]);
-    expect(records[2].saleId).toBe(substitute.saleId);
-    expect(records[2].total).toBe("24.20");
-    expect(ref.recordId).toBe(records[2].recordId);
-    expect(ref.state).toBe("pending");
-  });
-
-  it("leaves no record behind when the transaction rolls back", async () => {
-    const t1 = saleOn(NODE_A, 1);
-    await suite.db.transaction((tx) => backend.recordSale(tx, t1));
-    await expect(
-      suite.db.transaction(async (tx) => {
-        await backend.recordSubstitution(tx, saleOn(NODE_A, 2), {
-          substitutedSaleIds: [t1.saleId],
-        });
-        throw new Error("rolled back by the caller");
-      }),
-    ).rejects.toThrow();
-    expect((await backend.recordsFor(NODE_A)).map((r) => r.kind)).toEqual(["sale"]);
-  });
-});
-
 describe("filedReceiptFor", () => {
   beforeEach(() => suite.db.transaction((tx) => backend.registerNode(tx, NODE_A)));
 

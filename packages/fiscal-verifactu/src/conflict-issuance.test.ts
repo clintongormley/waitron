@@ -76,7 +76,7 @@ async function candidate(): Promise<SaleForFiscalRecord> {
   };
 }
 
-const builders = ["sale", "void", "correction", "substitution"] as const;
+const builders = ["sale", "void", "correction"] as const;
 async function build(kind: (typeof builders)[number]) {
   const sale = await candidate();
   return withTransaction(suite.db, (tx) => {
@@ -94,15 +94,6 @@ async function build(kind: (typeof builders)[number]) {
           ],
         },
         { correctsSaleId: original.saleId },
-      );
-    if (kind === "substitution")
-      return backend.recordSubstitution(
-        tx,
-        {
-          ...sale,
-          counterparty: { taxId: "89890001K", legalName: "Invoice customer", countryCode: "ES" },
-        },
-        { substitutedSaleIds: [original.saleId] },
       );
     return backend.recordSale(tx, sale);
   });

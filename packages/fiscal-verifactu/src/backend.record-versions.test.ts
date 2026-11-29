@@ -52,108 +52,81 @@ async function versions(originalType: "F1" | "F2", currentType: "F1" | "F2") {
   }
 }
 
-async function operationSale(kind: "credit" | "substitution"): Promise<SaleForFiscalRecord> {
-  const credit = kind === "credit";
+async function creditSale(): Promise<SaleForFiscalRecord> {
   return {
     origin: deviceOrigin(node.deviceId),
     nodeId: node.nodeId,
     saleId: await seedSale(suite.db, node, 2),
     seriesId: seriesId(node.seriesId),
-    seriesCode: credit ? "R" : "F3",
+    seriesCode: "R",
     invoiceNumber: 2,
     issuedAt: AT,
     offsetMinutes: 120,
     descriptionOfOperation: "Restaurant adjustment",
-    total: decimal(credit ? "-121.00" : "121.00"),
+    total: decimal("-121.00"),
     vatBreakdown: [
       {
         rate: decimal("21.00"),
-        base: decimal(credit ? "-100.00" : "100.00"),
-        tax: decimal(credit ? "-21.00" : "21.00"),
+        base: decimal("-100.00"),
+        tax: decimal("-21.00"),
       },
     ],
-    counterparty: credit
-      ? null
-      : { legalName: "Customer SL", taxId: "B12345674", countryCode: "ES" },
+    counterparty: null,
   };
 }
 
-it.each(["credit", "substitution"] as const)(
-  "%s admission uses the current corrected invoice type in either query order",
-  async (kind) => {
-    await versions("F2", "F1");
-    const sale = await operationSale(kind);
-    const before = await suite.db
-      .select()
-      .from(verifactuRecords)
-      .orderBy(verifactuRecords.secuencia);
-    for (const reverse of [false, true]) {
-      await expect(
-        withTransaction(suite.db, async (tx) => {
-          await tx.execute(
-            reverse
-              ? sql`pragma reverse_unordered_selects = on`
-              : sql`pragma reverse_unordered_selects = off`,
-          );
-          try {
-            return kind === "credit"
-              ? await backend.recordCorrection(tx, sale, { correctsSaleId: originalSaleId })
-              : await backend.recordSubstitution(tx, sale, {
-                  substitutedSaleIds: [originalSaleId],
-                });
-          } finally {
-            await tx.execute(sql`pragma reverse_unordered_selects = off`);
-          }
-        }),
-      ).rejects.toMatchObject({
-        code:
-          kind === "credit" ? "fiscal.correction_unsupported" : "fiscal.substitution_unsupported",
-        params: { saleId: originalSaleId, tipoFactura: "F1" },
-      });
-    }
-    expect(
-      await suite.db.select().from(verifactuRecords).orderBy(verifactuRecords.secuencia),
-    ).toEqual(before);
-  },
-);
+it("credit admission uses the current corrected invoice type in either query order", async () => {
+  await versions("F2", "F1");
+  const sale = await creditSale();
+  const before = await suite.db.select().from(verifactuRecords).orderBy(verifactuRecords.secuencia);
+  for (const reverse of [false, true]) {
+    await expect(
+      withTransaction(suite.db, async (tx) => {
+        await tx.execute(
+          reverse
+            ? sql`pragma reverse_unordered_selects = on`
+            : sql`pragma reverse_unordered_selects = off`,
+        );
+        try {
+          return await backend.recordCorrection(tx, sale, { correctsSaleId: originalSaleId });
+        } finally {
+          await tx.execute(sql`pragma reverse_unordered_selects = off`);
+        }
+      }),
+    ).rejects.toMatchObject({
+      code: "fiscal.correction_unsupported",
+      params: { saleId: originalSaleId, tipoFactura: "F1" },
+    });
+  }
+  expect(
+    await suite.db.select().from(verifactuRecords).orderBy(verifactuRecords.secuencia),
+  ).toEqual(before);
+});
 
-it.each(["credit", "substitution"] as const)(
-  "%s remains available after correcting the stored invoice type to F2",
-  async (kind) => {
-    await versions("F1", "F2");
-    const sale = await operationSale(kind);
-    const before = await suite.db
-      .select()
-      .from(verifactuRecords)
-      .orderBy(verifactuRecords.secuencia);
-    const result = await withTransaction(suite.db, (tx) =>
-      kind === "credit"
-        ? backend.recordCorrection(tx, sale, { correctsSaleId: originalSaleId })
-        : backend.recordSubstitution(tx, sale, { substitutedSaleIds: [originalSaleId] }),
-    );
-    const stored = await suite.db
-      .select()
-      .from(verifactuRecords)
-      .orderBy(verifactuRecords.secuencia);
-    expect(stored.slice(0, 3)).toEqual(before);
-    expect(stored[3]).toMatchObject({
-      id: result.recordId,
-      tipoFactura: kind === "credit" ? "R5" : "F3",
-      anteriorHuella: before[2]!.huella,
-    });
-    expect(
-      kind === "credit" ? stored[3]!.facturasRectificadas : stored[3]!.facturasSustituidas,
-    ).toEqual({
-      [kind === "credit" ? "IDFacturaRectificada" : "IDFacturaSustituida"]: [
-        {
-          IDEmisorFactura: "89890001K",
-          NumSerieFactura: "A/1",
-          FechaExpedicionFactura: "20-07-2026",
-        },
-      ],
-    });
-  },
-);
+it("credit remains available after correcting the stored invoice type to F2", async () => {
+  await versions("F1", "F2");
+  const sale = await creditSale();
+  const before = await suite.db.select().from(verifactuRecords).orderBy(verifactuRecords.secuencia);
+  const result = await withTransaction(suite.db, (tx) =>
+    backend.recordCorrection(tx, sale, { correctsSaleId: originalSaleId }),
+  );
+  const stored = await suite.db.select().from(verifactuRecords).orderBy(verifactuRecords.secuencia);
+  expect(stored.slice(0, 3)).toEqual(before);
+  expect(stored[3]).toMatchObject({
+    id: result.recordId,
+    tipoFactura: "R5",
+    anteriorHuella: before[2]!.huella,
+  });
+  expect(stored[3]!.facturasRectificadas).toEqual({
+    IDFacturaRectificada: [
+      {
+        IDEmisorFactura: "89890001K",
+        NumSerieFactura: "A/1",
+        FechaExpedicionFactura: "20-07-2026",
+      },
+    ],
+  });
+});
 
 it("a void retains the issued sale's origin after corrections from another origin", async () => {
   await versions("F2", "F2");
@@ -218,7 +191,7 @@ async function correctiveOfOriginal(tipoRectificativa: "S" | "I"): Promise<SaleI
 
 it("corrects a replacement by differences, naming the replacement in an R5 'I'", async () => {
   const replacementId = await correctiveOfOriginal("S");
-  const sale = await operationSale("credit");
+  const sale = await creditSale();
 
   const result = await withTransaction(suite.db, (tx) =>
     backend.recordCorrection(tx, sale, { correctsSaleId: replacementId }),
@@ -242,7 +215,7 @@ it("corrects a replacement by differences, naming the replacement in an R5 'I'",
 
 it("still refuses to correct an R5 by differences", async () => {
   const correctiveId = await correctiveOfOriginal("I");
-  const sale = await operationSale("credit");
+  const sale = await creditSale();
 
   await expect(
     withTransaction(suite.db, (tx) =>

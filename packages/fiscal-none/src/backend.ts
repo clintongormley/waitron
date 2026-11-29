@@ -73,10 +73,6 @@ export class NoneBackend implements FiscalBackend {
     return Promise.resolve(this.recordedRef(sale));
   }
 
-  recordSubstitution(_tx: Transaction, sale: SaleForFiscalRecord): Promise<FiscalRecordRef> {
-    return Promise.resolve(this.recordedRef(sale));
-  }
-
   correctionAdmissionFor(): Promise<CorrectionAdmission> {
     return Promise.resolve({ eligible: false, reason: "unsupported" });
   }

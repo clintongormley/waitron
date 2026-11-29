@@ -67,15 +67,8 @@ async function sale(counterparty: Counterparty | null, invoiceNumber: number) {
   } satisfies SaleForFiscalRecord;
 }
 
-async function record(input: SaleForFiscalRecord, kind: "F1" | "F3") {
-  if (kind === "F1") {
-    return withTransaction(suite.db, (tx) => backend.recordSale(tx, input));
-  }
-  const original = await sale(null, 1);
-  await withTransaction(suite.db, (tx) => backend.recordSale(tx, original));
-  return withTransaction(suite.db, (tx) =>
-    backend.recordSubstitution(tx, input, { substitutedSaleIds: [original.saleId] }),
-  );
+async function record(input: SaleForFiscalRecord) {
+  return withTransaction(suite.db, (tx) => backend.recordSale(tx, input));
 }
 
 const accepted: { title: string; recipient: Counterparty; expected: Destinatario }[] = [
@@ -134,15 +127,15 @@ const accepted: { title: string; recipient: Counterparty; expected: Destinatario
   })),
 ];
 
-describe.each(["F1", "F3"] as const)("%s accepted recipient identity", (kind) => {
+describe("F1 accepted recipient identity", () => {
   it.each(accepted)("files $title without deriving identity from postal country", async (test) => {
     const input = await sale(test.recipient, 2);
-    const ref = await record(input, kind);
+    const ref = await record(input);
     const [stored] = await suite.db
       .select()
       .from(verifactuRecords)
       .where(eq(verifactuRecords.id, ref.recordId));
-    expect(stored?.tipoFactura).toBe(kind);
+    expect(stored?.tipoFactura).toBe("F1");
     expect(stored?.destinatarios).toEqual({ IDDestinatario: [test.expected] });
     const rows = suite.db.all<RegistroRow>(
       // Read the persisted record rather than validating an independently rebuilt input.
@@ -152,7 +145,7 @@ describe.each(["F1", "F3"] as const)("%s accepted recipient identity", (kind) =>
     expect(validate(registro, { now: issuedAt })).toEqual([]);
     expect(
       await withTransaction(suite.db, (tx) => backend.checkIntegrity(tx, seeded.nodeId)),
-    ).toEqual({ ok: true, checked: kind === "F1" ? 1 : 2, issues: [] });
+    ).toEqual({ ok: true, checked: 1, issues: [] });
   });
 });
 
@@ -228,7 +221,7 @@ const invalid: { title: string; recipient: unknown; field: string }[] = [
   },
 ];
 
-describe.each(["F1", "F3"] as const)("%s refused recipient identity", (kind) => {
+describe("F1 refused recipient identity", () => {
   it.each(invalid)("refuses $title without appending a record", async ({ recipient, field }) => {
     const original = await sale(null, 1);
     await withTransaction(suite.db, (tx) => backend.recordSale(tx, original));
@@ -238,11 +231,7 @@ describe.each(["F1", "F3"] as const)("%s refused recipient identity", (kind) => 
       outbox: await suite.db.select().from(verifactuSubmissions),
     };
     const error = await captureError(() =>
-      withTransaction(suite.db, (tx) =>
-        kind === "F1"
-          ? backend.recordSale(tx, input)
-          : backend.recordSubstitution(tx, input, { substitutedSaleIds: [original.saleId] }),
-      ),
+      withTransaction(suite.db, (tx) => backend.recordSale(tx, input)),
     );
     expect(error).toBeInstanceOf(AppError);
     if (!(error instanceof AppError)) throw error;

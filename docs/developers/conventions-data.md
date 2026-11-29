@@ -4875,7 +4875,7 @@ heads it was made at, read through the seat's optional `recordHeads?(tx)` (`pack
 seat. The gate holds on a box that files records while the start waits, and also while a clock set
 is with the host, whatever the start's status. While the gate holds, its `refuseUntilRecordable` throws `clock.unconfirmed` (409, no
 params), so every route that calls it refuses before any card reader, refund send or drawer job;
-and its four writers (`recordSale`, `recordVoid`, `recordCorrection`, `recordSubstitution`) throw
+and its three writers (`recordSale`, `recordVoid`, `recordCorrection`) throw
 the same, so no path through the seat writes a record. Both wrappers are needed: the plan's R6 run
 showed that wrapping the writers alone charged a card and then answered `507`. A card already
 charged when a writer refuses is answered `507 sale.charged_not_recorded` with reason
@@ -4952,7 +4952,7 @@ devices (not in a wait for AEAT's future-date refusal or a new fiscal installati
 Guards: `apps/server/src/start-clock-check.test.ts`, `apps/server/src/start-clock-gate.test.ts`,
 `apps/server/src/clock-unconfirmed-gate.test.ts`, `apps/server/src/boot.start-clock-gate.test.ts`,
 `apps/server/src/clock-watch.start-up.test.ts` and `apps/server/src/till-box-clock-api.test.ts`,
-weaker than the rule: `clock-unconfirmed-gate.test.ts` calls the seat's four writers and sends the
+weaker than the rule: `clock-unconfirmed-gate.test.ts` calls the seat's three writers and sends the
 money routes it lists through a seat wrapped as boot wraps it, and `boot.start-clock-gate.test.ts`
 sends one cash sale and one correction-record request through boot itself; a new money route is
 covered only once that file lists it. The jump cases in `clock-watch.start-up.test.ts` and

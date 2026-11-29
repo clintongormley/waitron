@@ -108,7 +108,7 @@ non-test files and about 1,150 test files to judge. After reading them:
 
 | file:line | text | why it is allowed |
 | --- | --- | --- |
-| `packages/core/src/record-correction.ts:41–44`, `record-sale.ts:102`, `record-void.ts:69`, `record-substitution.ts:32, 60` | `FacturasRectificadas`, `NumSerieFactura`, `IDFacturaAnulada`, `FacturasSustituidas`, `TipoFactura`; one «…» quote of AEAT's developer FAQ (cited at line 42) | AEAT field names in backticks; a verbatim, cited AEAT quote |
+| `packages/core/src/record-correction.ts:41–44`, `record-sale.ts:102`, `record-void.ts:69` | `FacturasRectificadas`, `NumSerieFactura`, `IDFacturaAnulada`, `TipoFactura`; one «…» quote of AEAT's developer FAQ (cited at line 42) | AEAT field names in backticks; a verbatim, cited AEAT quote |
 | `packages/db/src/english-only.ts:123–148, 184–189` | the guard's own word list | The guard's list; excluded by name (`SELF`) |
 | `packages/db/src/schema/columns.ts:158` | `cuota_total` / `importe_total` | Backtick citation of the fiscal package's columns |
 | `apps/server/src/till-sale.ts:316` | `NumSerieFactura` | AEAT field name in a comment |
@@ -207,7 +207,6 @@ the provisioned station breaks that lookup; finding it by `is_default` (as `dev-
 | `apps/server/README.md:347` | setting `WAITRON_CERT_CHECK_NOMBRE` | `…_LEGAL_NAME`, or keep (echoes AEAT's field) |
 | `apps/dashboard/src/api/client.ts:3846`, `widgets/purchase-list.ts:12`, `screens/devices-screen.ts:1113` | «facturas recibidas», «Cocina, Barra» | English |
 | `apps/till/src/screens/till-ticket-view.ts:110, 141`, `widgets/counter-waiting.ts:16`, `table-targets.ts:66, 75`, `station-queue.ts:485`, `tender-pay.ts:47, 79` | «Descuento 12,5%», «fecha de expedición», «Mesa 4», «Entrantes», «(datáfono)» | English |
-| `packages/core/src/record-substitution.ts:43–67` | «factura de canje», «siempre debe llevar el destinatario» — quotes with no source named | Cite or drop |
 | `packages/db/src/schema/purchase-invoices.ts:18–51`, `purchasing/src/types.ts:5` | «factura recibida», «régimen general», «recargo de equivalencia» | English, or a cited term |
 | `packages/db/src/schema/floor-zones.ts:7`, `dining-tables.ts:19`, `venue-service/src/dashboard/hours-view.ts:66`, `catalogue/src/pricing.ts:142` | «Comedor», «Terraza 3», a Spanish date example, «céntimo» | English |
 | demo scripts and seed | `caja1`, `AGUA`, `JAMON`, `MENU_DEL_DIA`, `cocina`, `diaId`, `clase`, `casilla`, key `período`, comments «cierre Z», «descuadre», «rectificativa»; 45 photos named after Spanish dishes (`demo-seed/media/jamon-iberico.png`…) | English names |

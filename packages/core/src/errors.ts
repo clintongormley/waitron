@@ -30,7 +30,6 @@ declare module "@waitron/shared" {
     "sale.correction_not_admitted": {
       reason:
         | Extract<CorrectionAdmission, { eligible: false }>["reason"]
-        | "replaced"
         | "filed_figures_unreadable"
         | "filed_figures_changed";
     };
@@ -54,9 +53,8 @@ declare module "@waitron/shared" {
      * downstream can detect. */
     "sale.series_wrong_node": { seriesId: string; expected: string; actual: string };
     /** The series is the wrong kind for the operation: `recordSale` demands `standard`, or `full`
-     * for a sale naming a customer; `recordSubstitution` demands `full`; `recordCorrection` demands
-     * `corrective`, or `full_corrective` with `fullInvoice`; `recordReplacement` demands
-     * `corrective`, or `full_corrective` when the original names a customer. Corrective invoices
+     * for a sale naming a customer; `recordCorrection` demands `corrective`,
+     * or `full_corrective` with `fullInvoice`; `recordReplacement` demands `corrective`, or `full_corrective` when the original names a customer. Corrective invoices
      * are numbered in their own series (RD 1619/2012 art. 6.1.a). */
     "sale.series_wrong_purpose": { seriesId: string; expected: string; actual: string };
     /** The series is retired: a restore retired it and opened a replacement, so numbering from it
@@ -119,7 +117,7 @@ declare module "@waitron/shared" {
       lineNo: number | null;
       correctsLineId: string | null;
     };
-    /** Thrown by `recordSale`, `recordCorrection` and `recordSubstitution`: the translation of
+    /** Thrown by `recordSale` and `recordCorrection`: the translation of
      * `sales_series_invoice_number_key`'s unique violation, so the number the series allocated is
      * already a sale's in that series. */
     "sale.number_reused": { seriesId: string; invoiceNumber: number };
@@ -131,21 +129,9 @@ declare module "@waitron/shared" {
      * read of `sale_settlements` before writing, the `tenders_reject_post_settlement` trigger, or
      * the `sale_settlements_sale_key` unique violation. */
     "sale.already_settled": { saleId: string };
-    /** A voided sale cannot be settled, corrected, or substituted. Each path refuses it before
+    /** A voided sale cannot be settled or corrected. Each path refuses it before
      * writing. A second void instead raises `sale.already_voided`. */
     "sale.voided": { saleId: string };
-    /** Thrown by `recordSubstitution` for a ticket that already has a `sale_substitutions` row:
-     * the translation of `sale_substitutions_substituted_key`'s unique violation, so no ticket is
-     * exchanged by two F3s. A duplicate id within one call's list is refused earlier, as a plain
-     * Error. */
-    "sale.already_substituted": { saleId: string };
-    /** Thrown by `recordSubstitution`, before a number is allocated, for a ticket a replacement
-     * corrective already takes the place of (`has_replacement`) or that is itself a replacement
-     * (`is_replacement`). */
-    "sale.substitution_not_admitted": {
-      saleId: string;
-      reason: "has_replacement" | "is_replacement";
-    };
     /** A sale with no named customer (a simplified invoice) whose total is over the fiscal
      * regime's `simplifiedInvoiceLimit`. Thrown by `refuseOverSimplifiedLimit` before anything
      * commits or money moves: by `recordSale`, on the base plus VAT it files, and by the till's paths
@@ -159,7 +145,7 @@ declare module "@waitron/shared" {
     /** A VAT breakdown's bases and taxes, summed and compared by value, do not equal the total; a
      * chained record that disagrees with its own total cannot be repaired. Thrown before anything
      * is written: by `recordSale` for a supplied breakdown, compared as given and at the cent; and
-     * by `recordSale`, `recordSubstitution` and `recordCorrection` for a breakdown derived from
+     * by `recordSale` and `recordCorrection` for a breakdown derived from
      * the lines, compared at the cent and only when a line total is past the cent; and by
      * `recordCorrection` for a whole-invoice credit's copied breakdown, at the cent. From an
      * at-the-cent comparison, both params are the at-the-cent values. */

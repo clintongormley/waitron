@@ -182,7 +182,6 @@ function wrapBackend(fake: FakeFiscalBackend, overrides: Partial<FiscalBackend>)
     filedReceiptFor: (tx, saleId) => fake.filedReceiptFor(tx, saleId),
     recordVoid: (tx, id, reason, issuingNodeId) => fake.recordVoid(tx, id, reason, issuingNodeId),
     recordCorrection: (tx, sale, correction) => fake.recordCorrection(tx, sale, correction),
-    recordSubstitution: (tx, sale, substitution) => fake.recordSubstitution(tx, sale, substitution),
     checkIntegrity: (tx, node) => fake.checkIntegrity(tx, node),
     pendingCount: (node) => fake.pendingCount(node),
     ...overrides,
@@ -410,9 +409,6 @@ describe("recordVoid — error propagation", () => {
         throw new Error("recordVoid must not be reached: the insert above always rejects first");
       },
       recordCorrection: () => {
-        throw new Error("not used by this test");
-      },
-      recordSubstitution: () => {
         throw new Error("not used by this test");
       },
       checkIntegrity: async () => ({ ok: true, checked: 0, issues: [] }),

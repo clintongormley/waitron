@@ -23,8 +23,6 @@ export type {
   CorrectionPreview,
   FullInvoiceCorrection,
 } from "./correction-history.js";
-export { recordSubstitution } from "./record-substitution.js";
-export type { RecordSubstitutionInput } from "./record-substitution.js";
 export { listOutstandingSales } from "./list-outstanding-sales.js";
 export type { OutstandingSale } from "./list-outstanding-sales.js";
 export {

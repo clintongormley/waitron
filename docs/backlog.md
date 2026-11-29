@@ -278,10 +278,6 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   An unpaid departure, Print the bill or the close of the business day that issues the invoice of a presented bill loses the table name on it: `issueUnpaidInvoice` saves it only on an open bill (`apps/server/src/working-order-invoice.ts`), and neither `settleIssuedOwingNothing` nor the later collection sets it. A deferred-payment close (`closeBillDeferredTx`, `apps/server/src/deferred-close.ts`) now passes it to `settleIssuedOrder` (A275); a bill that leaves owing needs a decision on when to save it.
   [Issuance and remaining limits](backlog/fiscal.md#a231-full-invoices-at-the-till)
 
-- **A556. A full invoice that later replaces a bill's simplified one would not be delivered through
-  the bill.** Nothing issues an F3 today: no route calls `recordSubstitution`.
-  [Detail](backlog/fiscal.md#a556-a-full-invoice-that-later-replaces-a-bills-simplified-one-would-not-be-delivered-through-the-bill)
-
 - **W41s. Fiscal prevention and offline recovery.**
   Importing, matching or reconciling recovered history, and any missing-history remedy, stay out:
   the owner's answer to Q41 (owner, 2026-11-18, question 10 of the [19 November sheet](compliance/2026-11-19-adviser-meeting.md)) is to
