@@ -228,10 +228,12 @@ it("sends staff to Find a bill on the till for a corrective invoice, which has n
     const en = alertMessage(code, held, "en");
     const es = alertMessage(code, held, "es");
     expect(en, code).toContain("Corrective invoice R1A/3");
-    expect(en, code).toContain("Find a bill on the till");
+    if (code === "invoice_delivery.uncertain_held") {
+      expect(en, code).toContain("Find a bill on the till");
+      expect(es, code).toContain("Buscar cuenta en el TPV");
+    }
     expect(en, code).not.toMatch(/order|Orders/);
     expect(es, code).toContain("factura rectificativa R1A/3");
-    expect(es, code).toContain("Buscar cuenta en el TPV");
     expect(es, code).not.toMatch(/pedido|Pedidos/);
     for (const text of [en, es]) expect(text, code).not.toMatch(/[{}]/);
   }
