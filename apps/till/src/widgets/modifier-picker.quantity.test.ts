@@ -4,7 +4,7 @@ import type { WtInput, WtButton, WtStepper } from "@waitron/ui";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { TillModifierPicker, ModifierConfirmDetail } from "./modifier-picker.js";
-import { cleanupWidgets, mountWidget, stepPortionsTo } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, quantityButton, stepPortionsTo } from "./test-helpers.js";
 import "./modifier-picker.js";
 
 const product: TillProduct = {
@@ -177,3 +177,39 @@ it("starts a read-only row's first section one --wt-space-3 below the top bar, a
     await page.viewport(size.width, size.height);
   }
 });
+
+it.each([
+  ["an opened row", { quantity: "2", lineDetails: true, initialSelections: {} }, 3],
+  ["a new dish", { quantity: "1" }, 2],
+] as const)(
+  "on %s, the portion stepper refuses steps while the picker is busy, so the count shown is the count saved",
+  async (_, props, stepped) => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product,
+      ...props,
+    });
+    const stepper = el.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper")!;
+    await userEvent.click(quantityButton(stepper, 1));
+    await el.updateComplete;
+    expect(stepper.value).toBe(stepped);
+    el.disabled = true;
+    await el.updateComplete;
+    await stepper.updateComplete;
+    expect
+      .soft([quantityButton(stepper, -1).disabled, quantityButton(stepper, 1).disabled])
+      .toEqual([true, true]);
+    // A disabled button would hold userEvent until it timed out, so only an enabled one is pressed.
+    if (!quantityButton(stepper, 1).disabled) await userEvent.click(quantityButton(stepper, 1));
+    el.disabled = false;
+    await el.updateComplete;
+    const sent: ModifierConfirmDetail[] = [];
+    el.addEventListener("wt-modifier-confirm", (e) =>
+      sent.push((e as CustomEvent<ModifierConfirmDetail>).detail),
+    );
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
+    expect({ shown: stepper.value, saved: sent[0]?.quantity }).toEqual({
+      shown: stepped,
+      saved: String(stepped),
+    });
+  },
+);

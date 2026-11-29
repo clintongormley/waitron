@@ -890,6 +890,7 @@ export class TillModifierPicker extends LitElement {
             value: Number(this.editedQuantity),
             label: productName(this.product),
             ...(adding ? {} : { max: Math.max(PORTIONS_AT_ONCE, Number(this.quantity)) }),
+            disabled: this.disabled,
             onChange: (value) => {
               if (!this.isConnected || !this.active || this.disabled) return;
               this.editedQuantity = String(value);

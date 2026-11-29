@@ -213,12 +213,14 @@ export function renderPortionStepper(props: {
   value: number;
   label: string;
   max?: number;
+  disabled: boolean;
   onChange: (value: number) => void;
 }) {
   return html`<wt-stepper
     class="dish-options-quantity"
     .label=${props.label}
     .value=${props.value}
+    .disabled=${props.disabled}
     .min=${1}
     .max=${props.max ?? PORTIONS_AT_ONCE}
     .decreaseLabel=${(name: string) => fill(t("action.decrease"), { label: name })}
