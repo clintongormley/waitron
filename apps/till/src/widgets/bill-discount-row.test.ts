@@ -1,0 +1,298 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { html, render } from "lit";
+import type { PendingDiscountView } from "@waitron/shared";
+import { applyTokens } from "@waitron/ui";
+import { setLocale } from "../i18n/t.js";
+import {
+  type BillDiscountsView,
+  type RemoveDiscountDetail,
+  type TillBillDiscountRow,
+  discountFoot,
+  discountsUnder,
+} from "./bill-discount-row.js";
+import { cleanupWidgets, tokenColour } from "./test-helpers.js";
+
+const tenPercent: PendingDiscountView = {
+  id: "d-10",
+  target: { kind: "bill" },
+  action: "discount_percent",
+  percentBp: 1000,
+  amount: null,
+  takes: "4.50",
+  holds: "yes",
+  origin: "given",
+  reasonName: "Regular",
+};
+const tenEuros: PendingDiscountView = {
+  ...tenPercent,
+  id: "d-eur",
+  action: "discount_amount",
+  percentBp: null,
+  amount: "10.00",
+  takes: "10.00",
+};
+const burgerShare: PendingDiscountView = {
+  ...tenEuros,
+  id: "d-share",
+  target: { kind: "line", lineId: "burger" },
+  amount: "1.20",
+  takes: "1.20",
+  origin: "bill_share",
+};
+const menuHalf: PendingDiscountView = {
+  ...tenPercent,
+  id: "d-menu",
+  target: { kind: "set_menu", lineId: "menu-1" },
+  percentBp: 5000,
+  takes: "5.50",
+};
+
+const names: Record<string, string> = { burger: "Burger", "menu-1": "Lunch menu" };
+const view = (
+  discounts: PendingDiscountView[],
+  over: Partial<BillDiscountsView> = {},
+): BillDiscountsView => ({
+  discounts,
+  nameOf: (lineId) => names[lineId],
+  removing: null,
+  counter: false,
+  ...over,
+});
+
+let host: HTMLElement;
+beforeEach(() => {
+  setLocale("en");
+  host = document.createElement("div");
+  applyTokens(host);
+  document.body.append(host);
+});
+afterEach(() => {
+  host.remove();
+  cleanupWidgets();
+});
+
+async function drawn(template: unknown): Promise<TillBillDiscountRow[]> {
+  render(template, host);
+  const rows = [...host.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
+  await Promise.all(rows.map((row) => row.updateComplete));
+  return rows;
+}
+const inRow = (row: TillBillDiscountRow, selector: string) =>
+  row.shadowRoot!.querySelector<HTMLElement>(selector);
+const text = (row: TillBillDiscountRow, selector: string) =>
+  inRow(row, selector)?.textContent?.trim();
+const remove = (row: TillBillDiscountRow) =>
+  inRow(row, "[data-discount-remove]") as HTMLElementTagNameMap["wt-button"];
+
+describe("the bill's foot", () => {
+  it("draws a percentage and an amount with what each takes off now, under a Discounts heading", async () => {
+    const rows = await drawn(discountFoot(view([tenPercent, tenEuros])));
+
+    expect(host.querySelector("wt-course-heading")!.textContent!.trim()).toBe("Discounts");
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "10%",
+      "Discount €10.00",
+    ]);
+    expect(rows.map((row) => text(row, "[data-discount-amount]"))).toEqual(["−€4.50", "−€10.00"]);
+    expect(rows.map((row) => remove(row).getAttribute("aria-label"))).toEqual([
+      "Remove 10%",
+      "Remove Discount €10.00",
+    ]);
+    expect(rows.map((row) => remove(row).textContent!.trim())).toEqual(["Remove", "Remove"]);
+  });
+
+  it("names a set menu's discount by its set menu, and says Set menu once the till cannot find it", async () => {
+    const gone: PendingDiscountView = {
+      ...menuHalf,
+      id: "d-gone",
+      target: { kind: "set_menu", lineId: null },
+    };
+    const rows = await drawn(discountFoot(view([menuHalf, gone])));
+
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "50% · Lunch menu",
+      "50% · Set menu",
+    ]);
+  });
+
+  it("labels a free bill or set menu Free, as the sheet does", async () => {
+    const free = { action: "comp" as const, percentBp: null, amount: null };
+    const rows = await drawn(
+      discountFoot(
+        view([
+          { ...tenPercent, ...free, id: "d-free" },
+          { ...menuHalf, ...free, id: "d-free-menu" },
+        ]),
+      ),
+    );
+
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "Free",
+      "Free · Lunch menu",
+    ]);
+  });
+
+  it("leaves a dish's discount out of the foot", async () => {
+    const rows = await drawn(discountFoot(view([burgerShare, tenEuros])));
+
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-eur"]);
+  });
+
+  it("draws nothing, not even its heading, for a bill with no discount on the bill", async () => {
+    const rows = await drawn(discountFoot(view([burgerShare])));
+
+    expect(rows).toEqual([]);
+    expect(host.querySelector("wt-course-heading")).toBeNull();
+  });
+
+  it("marks an amount bigger than the bill, which takes what the bill costs, in the text colour", async () => {
+    const [row] = await drawn(
+      discountFoot(view([{ ...tenEuros, holds: "cut_down", takes: "6.50" }])),
+    );
+
+    expect(text(row!, "[data-discount-mark]")).toBe("More than the bill");
+    expect(text(row!, "[data-discount-amount]")).toBe("−€6.50");
+    expect(getComputedStyle(inRow(row!, "[data-discount-amount]")!).color).toBe(
+      tokenColour(row!.shadowRoot!, "--wt-color-text"),
+    );
+  });
+
+  it("marks a set menu's discount whose set menu has gone, which takes nothing, muted", async () => {
+    const [row] = await drawn(
+      discountFoot(view([{ ...menuHalf, holds: "set_menu_gone", takes: "0.00" }])),
+    );
+
+    expect(text(row!, "[data-discount-mark]")).toBe("No longer applies");
+    expect(text(row!, "[data-discount-amount]")).toBe("€0.00");
+    expect(getComputedStyle(inRow(row!, "[data-discount-amount]")!).color).toBe(
+      tokenColour(row!.shadowRoot!, "--wt-color-text-muted"),
+    );
+  });
+
+  it("a discount that holds is not marked", async () => {
+    const [row] = await drawn(discountFoot(view([tenPercent])));
+
+    expect(inRow(row!, "[data-discount-mark]")).toBeNull();
+    expect(row!.hasAttribute("marked")).toBe(false);
+  });
+});
+
+describe("Remove", () => {
+  it("asks to take the discount off, naming it and the surface", async () => {
+    const [row] = await drawn(discountFoot(view([tenPercent], { counter: true })));
+    const heard = vi.fn();
+    host.addEventListener("remove-discount", (event) =>
+      heard((event as CustomEvent<RemoveDiscountDetail>).detail),
+    );
+
+    remove(row!).click();
+
+    expect(heard).toHaveBeenCalledExactlyOnceWith({
+      discountId: "d-10",
+      removed: "10% removed",
+      counter: true,
+    });
+  });
+
+  it("while one Remove is out, it shows its loading state and every other Remove on the bill is disabled", async () => {
+    render(
+      html`${discountFoot(view([tenPercent, tenEuros], { removing: "d-eur" }))}
+      ${discountsUnder(view([burgerShare], { removing: "d-eur" }), ["burger"], true)}`,
+      host,
+    );
+    const rows = [...host.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
+    await Promise.all(rows.map((row) => row.updateComplete));
+    const heard = vi.fn();
+    host.addEventListener("remove-discount", heard);
+
+    expect(rows.map((row) => [row.discount.id, remove(row).loading, remove(row).disabled])).toEqual(
+      [
+        ["d-10", false, true],
+        ["d-eur", true, true],
+        ["d-share", false, true],
+      ],
+    );
+    (remove(rows[0]!).shadowRoot!.querySelector("button") as HTMLButtonElement).click();
+    expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe("under a dish", () => {
+  it("draws a dish's discount as Discount, with its amount and a Remove naming the dish", async () => {
+    const rows = await drawn(discountsUnder(view([burgerShare, tenEuros]), ["burger"], true));
+    const heard = vi.fn();
+    host.addEventListener("remove-discount", (event) =>
+      heard((event as CustomEvent<RemoveDiscountDetail>).detail),
+    );
+
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-share"]);
+    expect(text(rows[0]!, "[data-discount-label]")).toBe("Discount");
+    expect(text(rows[0]!, "[data-discount-amount]")).toBe("−€1.20");
+    expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove the Burger's discount");
+    remove(rows[0]!).click();
+    expect(heard).toHaveBeenCalledExactlyOnceWith({
+      discountId: "d-share",
+      removed: "The Burger's discount removed",
+      counter: false,
+    });
+  });
+
+  it("draws nothing under a dish no discount is on", async () => {
+    const rows = await drawn(discountsUnder(view([burgerShare, tenEuros]), ["hake"], true));
+
+    expect(rows).toEqual([]);
+  });
+
+  it("marks a dish's discount bigger than the dish with the dish's words", async () => {
+    const [row] = await drawn(
+      discountsUnder(view([{ ...burgerShare, holds: "cut_down" }]), ["burger"], false),
+    );
+
+    expect(text(row!, "[data-discount-mark]")).toBe("More than the dish's price");
+  });
+
+  it("takes the dish's state: muted under a sent dish, the text colour under a new one", async () => {
+    const [quiet] = await drawn(discountsUnder(view([burgerShare]), ["burger"], true));
+    const quietColour = getComputedStyle(inRow(quiet!, "[data-discount-amount]")!).color;
+    const [loud] = await drawn(discountsUnder(view([burgerShare]), ["burger"], false));
+
+    expect(quietColour).toBe(tokenColour(quiet!.shadowRoot!, "--wt-color-text-muted"));
+    expect(getComputedStyle(inRow(loud!, "[data-discount-amount]")!).color).toBe(
+      tokenColour(loud!.shadowRoot!, "--wt-color-text"),
+    );
+  });
+});
+
+describe("tokens", () => {
+  it("paints the row, its mark and its strip from their tokens", async () => {
+    const tokens = {
+      "--wt-color-surface": "rgb(1, 2, 3)",
+      "--wt-color-border": "rgb(4, 5, 6)",
+      "--wt-color-text": "rgb(7, 8, 9)",
+      "--wt-color-warning": "rgb(10, 11, 12)",
+      "--wt-color-tab-warning-tint": "rgb(13, 14, 15)",
+      "--wt-font-size-lg": "17px",
+      "--wt-font-size-sm": "11px",
+    };
+    for (const [token, value] of Object.entries(tokens)) host.style.setProperty(token, value);
+    const [plain, marked] = await drawn(
+      discountFoot(view([tenPercent, { ...tenEuros, holds: "cut_down", takes: "6.50" }])),
+    );
+
+    const plainStyle = getComputedStyle(plain!);
+    expect(plainStyle.backgroundColor).toBe(tokens["--wt-color-surface"]);
+    expect(plainStyle.borderBottomColor).toBe(tokens["--wt-color-border"]);
+    expect(plainStyle.borderBottomWidth).toBe("1px");
+    expect(plainStyle.color).toBe(tokens["--wt-color-text"]);
+    expect(getComputedStyle(inRow(plain!, ".label")!).fontSize).toBe(tokens["--wt-font-size-lg"]);
+    const markedStyle = getComputedStyle(marked!);
+    expect(markedStyle.backgroundColor).toBe(tokens["--wt-color-tab-warning-tint"]);
+    expect(markedStyle.borderLeftColor).toBe(tokens["--wt-color-warning"]);
+    expect(markedStyle.borderLeftWidth).toBe("6px");
+    const mark = getComputedStyle(inRow(marked!, "[data-discount-mark]")!);
+    expect(mark.color).toBe(tokens["--wt-color-warning"]);
+    expect(mark.fontSize).toBe(tokens["--wt-font-size-sm"]);
+    const button = getComputedStyle(remove(marked!).shadowRoot!.querySelector("button")!);
+    expect(button.backgroundColor).toBe(tokens["--wt-color-surface"]);
+  });
+});

@@ -81,6 +81,9 @@ test("a rising panel draws a centred, unnamed handle above its header that takes
   expect(box.bottom).toBeLessThan(header.top);
   expect(handle!.getAttribute("aria-hidden")).toBe("true");
   expect(handle!.textContent).toBe("");
+  expect(handle!.getAttribute("part"), "a sheet finds and styles the handle by its part").toBe(
+    "handle",
+  );
 
   host.querySelector<HTMLElement>("[data-before]")!.focus();
   await userEvent.tab();

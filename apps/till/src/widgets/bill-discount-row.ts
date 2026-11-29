@@ -1,0 +1,245 @@
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
+import { baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-course-heading.js";
+import type { PendingDiscountView } from "@waitron/shared";
+import { fill, t } from "../i18n/t.js";
+import { discountValueText, money } from "../state/discount-check-words.js";
+
+export interface RemoveDiscountDetail {
+  discountId: string;
+  /** What the bar says once the box has removed it. */
+  removed: string;
+  counter: boolean;
+}
+
+/** A bill's pending discounts as one surface draws them. */
+export interface BillDiscountsView {
+  discounts: readonly PendingDiscountView[];
+  /** A saved line's staff name by its id; undefined for a line the surface does not hold. */
+  nameOf: (lineId: string) => string | undefined;
+  /** The discount whose Remove is out, if any. */
+  removing: string | null;
+  counter: boolean;
+}
+
+export const NO_DISCOUNTS: readonly PendingDiscountView[] = Object.freeze([]);
+
+/** {@link BillDiscountsView} naming lines by their stored staff names. The view is kept while its
+ * inputs are, so a widget given it is not drawn again for nothing. */
+export function billDiscountsViews(): (
+  discounts: readonly PendingDiscountView[] | undefined,
+  lines: readonly { id: string; name?: string }[] | undefined,
+  removing: string | null,
+  counter?: boolean,
+) => BillDiscountsView {
+  let last: { inputs: unknown[]; view: BillDiscountsView } | undefined;
+  return (discounts = NO_DISCOUNTS, lines, removing, counter = false) => {
+    const inputs = [discounts, lines, removing, counter];
+    if (last?.inputs.every((input, at) => input === inputs[at])) return last.view;
+    const view = {
+      discounts,
+      nameOf: (lineId: string) => lines?.find((line) => line.id === lineId)?.name,
+      removing,
+      counter,
+    };
+    last = { inputs, view };
+    return view;
+  };
+}
+
+/** The row's label: "10%", "Discount €10.00", "Free", or that and " · <set menu>". */
+function discountLabel(discount: PendingDiscountView, nameOf: BillDiscountsView["nameOf"]): string {
+  const value = discountValueText(discount);
+  if (discount.target.kind !== "set_menu") return value;
+  const lineId = discount.target.lineId;
+  const menu = (lineId === null ? undefined : nameOf(lineId)) ?? t("bill_discount.set_menu");
+  return `${value} · ${menu}`;
+}
+
+/** The Discounts heading and a row for each discount not on one dish, in the order given. */
+export function discountFoot(view: BillDiscountsView): TemplateResult | typeof nothing {
+  const shown = view.discounts.filter((discount) => discount.target.kind !== "line");
+  if (shown.length === 0) return nothing;
+  return html`<div data-bill-discounts>
+    <wt-course-heading level="3">${t("bill_discount.heading")}</wt-course-heading>
+    ${repeat(
+      shown,
+      (discount) => discount.id,
+      (discount) =>
+        html`<till-bill-discount-row
+          .discount=${discount}
+          .label=${discountLabel(discount, view.nameOf)}
+          .removing=${view.removing}
+          .counter=${view.counter}
+        ></till-bill-discount-row>`,
+    )}
+  </div>`;
+}
+
+/** The discounts on one of the dishes `lineIds` names, each drawn under that dish. */
+export function discountsUnder(
+  view: BillDiscountsView,
+  lineIds: readonly string[],
+  quiet: boolean,
+): TemplateResult | typeof nothing {
+  const shown = view.discounts.filter(
+    (discount) => discount.target.kind === "line" && lineIds.includes(discount.target.lineId),
+  );
+  if (shown.length === 0) return nothing;
+  return html`${shown.map((discount) => {
+    const lineId = discount.target.kind === "line" ? discount.target.lineId : "";
+    return html`<till-bill-discount-row
+      form="dish"
+      ?quiet=${quiet}
+      .discount=${discount}
+      .label=${t("bill_discount.on_dish")}
+      .dishName=${view.nameOf(lineId) ?? ""}
+      .removing=${view.removing}
+      .counter=${view.counter}
+    ></till-bill-discount-row>`;
+  })}`;
+}
+
+/**
+ * One pending discount: at the bill's foot, or under its dish (`form="dish"`). It shows what the
+ * discount takes off now, as the box worked it out, and a Remove that asks nothing.
+ */
+@customElement("till-bill-discount-row")
+export class TillBillDiscountRow extends LitElement {
+  static override styles = [
+    baseStyles,
+    css`
+      :host {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-3);
+        min-height: calc(var(--wt-tap-min) + var(--wt-space-4));
+        padding: var(--wt-space-2) var(--wt-space-3) var(--wt-space-2) var(--wt-space-4);
+        border-bottom: 1px solid var(--wt-color-border);
+        background: var(--wt-color-surface);
+        color: var(--wt-color-text);
+      }
+      /* Inside a sent row's grid it spans every column. */
+      :host([form="dish"]) {
+        grid-column: 1 / -1;
+        min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+        padding-inline-start: calc(var(--wt-space-4) * 4);
+        border-bottom: 0;
+        background: transparent;
+      }
+      :host([marked]) {
+        border-inline-start: calc(var(--wt-space-2) - 2px) solid var(--wt-color-warning);
+        padding-inline-start: var(--wt-space-4);
+        background: var(--wt-color-tab-warning-tint);
+      }
+      :host([form="dish"][marked]) {
+        padding-inline-start: calc(var(--wt-space-4) * 4 - var(--wt-space-2) + 2px);
+      }
+      .label {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-medium);
+        overflow-wrap: anywhere;
+      }
+      :host([form="dish"]) .label {
+        font-size: var(--wt-font-size-md);
+        font-weight: var(--wt-font-weight-normal);
+      }
+      .mark {
+        color: var(--wt-color-warning);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .amount {
+        flex: none;
+        font-size: var(--wt-font-size-md);
+        font-variant-numeric: tabular-nums;
+      }
+      .amount[data-none],
+      :host([quiet]) .label,
+      :host([quiet]) .amount {
+        color: var(--wt-color-text-muted);
+      }
+      wt-button {
+        flex: none;
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) discount!: PendingDiscountView;
+  @property() label = "";
+  @property({ reflect: true }) form: "foot" | "dish" = "foot";
+  /** Under a sent dish, whose words are muted. */
+  @property({ type: Boolean, reflect: true }) quiet = false;
+  /** On a dish: the dish's name, which Remove's accessible name and the bar after it say. */
+  @property() dishName = "";
+  @property({ attribute: false }) removing: string | null = null;
+  @property({ type: Boolean }) counter = false;
+
+  protected override willUpdate(): void {
+    this.toggleAttribute("marked", this.discount.holds !== "yes");
+  }
+
+  #name(): string {
+    return this.form === "dish"
+      ? fill(t("bill_discount.dish_named"), { dish: this.dishName })
+      : this.label;
+  }
+
+  #remove(): void {
+    if (this.removing !== null) return;
+    const detail: RemoveDiscountDetail = {
+      discountId: this.discount.id,
+      removed: fill(t("bill_discount.removed"), { name: this.#name() }),
+      counter: this.counter,
+    };
+    this.dispatchEvent(
+      new CustomEvent("remove-discount", { detail, bubbles: true, composed: true }),
+    );
+  }
+
+  override render() {
+    const { holds, takes } = this.discount;
+    const none = holds === "set_menu_gone";
+    const mark =
+      holds === "yes"
+        ? undefined
+        : t(
+            none
+              ? "bill_discount.no_longer_applies"
+              : this.form === "dish"
+                ? "bill_discount.more_than_dish"
+                : "bill_discount.more_than_bill",
+          );
+    const off = money(none ? "0.00" : takes);
+    return html`<span class="label"
+        ><span data-discount-label>${this.label}</span
+        >${mark === undefined ? nothing : html`<span class="mark" data-discount-mark>${mark}</span>`}</span
+      >
+      <span class="amount" data-discount-amount ?data-none=${none}>${none ? off : `−${off}`}</span>
+      <wt-button
+        variant="secondary"
+        data-discount-remove=${this.discount.id}
+        aria-label=${
+          this.form === "dish"
+            ? fill(t("bill_discount.remove_dish"), { dish: this.dishName })
+            : fill(t("bill_discount.remove_named"), { name: this.label })
+        }
+        ?loading=${this.removing === this.discount.id}
+        ?disabled=${this.removing !== null}
+        @click=${() => this.#remove()}
+        >${t("action.remove")}</wt-button
+      >`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-bill-discount-row": TillBillDiscountRow;
+  }
+}

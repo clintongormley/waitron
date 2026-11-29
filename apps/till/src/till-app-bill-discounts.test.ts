@@ -1,0 +1,231 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { PendingDiscountView } from "@waitron/shared";
+import { TillApp } from "./till-app.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { setLocale } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import type { TillBillDiscountRow } from "./widgets/bill-discount-row.js";
+import {
+  bill120,
+  billOf,
+  emit,
+  flush,
+  line,
+  lock,
+  openTable,
+  resetBillPayDrafts,
+  stubApi,
+} from "../test/bill-pay-app.js";
+import { menu } from "../test/allergy-app-fixture.js";
+
+import { bar, said } from "./till-app-discounts.test-helpers.js";
+
+beforeEach(() => {
+  setLocale("en");
+  resetBillPayDrafts();
+});
+afterEach(cleanupWidgets);
+
+const tenPercent: PendingDiscountView = {
+  id: "d-10",
+  target: { kind: "bill" },
+  action: "discount_percent",
+  percentBp: 1000,
+  amount: null,
+  takes: "12.00",
+  holds: "yes",
+  origin: "given",
+  reasonName: "Regular",
+};
+
+const footRows = (root: ParentNode) => [
+  ...root.querySelectorAll<TillBillDiscountRow>("[data-bill-discounts] till-bill-discount-row"),
+];
+const removeOf = (row: TillBillDiscountRow) =>
+  row.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-discount-remove]")!;
+
+it("Remove on the table's foot sends the discount's id with the bill's revision, reads the bill again and says it went", async () => {
+  const getPartyBills = vi
+    .fn()
+    .mockResolvedValueOnce([billOf({ discounts: [tenPercent], total: "108.00" })])
+    .mockResolvedValue([billOf()]);
+  const api = stubApi({
+    getPartyBills,
+    getTabLines: vi.fn().mockResolvedValue({ lines: bill120, revision: 0 }),
+    removeDiscount: vi.fn().mockResolvedValue({ revision: 1, party: { id: "v1", revision: 4 } }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const order = await openTable(el);
+  const [row] = footRows(order.shadowRoot!);
+  await row!.updateComplete;
+  expect(row!.label).toBe("10%");
+  const readsBefore = getPartyBills.mock.calls.length;
+
+  removeOf(row!).click();
+  await flush(el, 6);
+
+  expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
+    "wo-4",
+    "d-10",
+    { expectedRevision: 0, expectedEdit: expect.objectContaining({ billId: "wo-4" }) },
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+  expect(getPartyBills.mock.calls.length).toBeGreaterThan(readsBefore);
+  expect(footRows(order.shadowRoot!)).toEqual([]);
+  await bar(el).updateComplete;
+  expect(bar(el).open).toBe(true);
+  expect(said(bar(el))).toBe("10% removed");
+});
+
+it("a refused Remove says the code's words and keeps the discount", async () => {
+  const api = stubApi({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([billOf({ discounts: [tenPercent], total: "108.00" })]),
+    removeDiscount: vi.fn().mockRejectedValue({ code: "bill.payment_in_flight" }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const order = await openTable(el);
+
+  removeOf(footRows(order.shadowRoot!)[0]!).click();
+  await flush(el, 6);
+
+  expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain(
+    codeMessage("bill.payment_in_flight"),
+  );
+  expect(footRows(order.shadowRoot!).map((row) => row.label)).toEqual(["10%"]);
+  expect(bar(el).open).toBe(false);
+});
+
+it("a Remove the box does not answer is sent again, as the till's other bill writes are, and its answer is taken", async () => {
+  const getPartyBills = vi
+    .fn()
+    .mockResolvedValueOnce([billOf({ discounts: [tenPercent], total: "108.00" })])
+    .mockResolvedValue([billOf()]);
+  const api = stubApi({
+    getPartyBills,
+    getTabLines: vi.fn().mockResolvedValue({ lines: bill120, revision: 0 }),
+    removeDiscount: vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue({ revision: 1, party: { id: "v1", revision: 4 } }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const order = await openTable(el);
+
+  removeOf(footRows(order.shadowRoot!)[0]!).click();
+  await vi.waitFor(() => expect(api.removeDiscount).toHaveBeenCalledTimes(2), { timeout: 3000 });
+  await flush(el, 6);
+
+  const [first, second] = vi.mocked(api.removeDiscount).mock.calls;
+  expect(second!.slice(0, 3)).toEqual(first!.slice(0, 3));
+  expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+  expect(footRows(order.shadowRoot!)).toEqual([]);
+  expect(bar(el).message).toBe("10% removed");
+});
+
+it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, and Remove sends the request", async () => {
+  const placed = {
+    zoneId: null,
+    kitchenNote: { scope: { workingOrderId: "wo-42" }, note: null, revision: 0, ownerRevision: 2 },
+    id: "wo-42",
+    orderNumber: 42,
+    label: null,
+    revision: 2,
+    expectedEdit: null,
+    total: "10.80",
+    discounts: [{ ...tenPercent, takes: "1.20" }],
+    lines: [
+      {
+        workingOrderLineId: "l-beer",
+        menuItemId: "offer-beer",
+        productId: "product-offer-beer",
+        quantity: "1.000",
+      },
+      {
+        workingOrderLineId: "l-steak",
+        menuItemId: "offer-steak",
+        productId: "product-offer-steak",
+        quantity: "1.000",
+      },
+      {
+        workingOrderLineId: "l-flan",
+        menuItemId: "offer-flan",
+        productId: "product-offer-flan",
+        quantity: "1.000",
+      },
+    ],
+  };
+  const sentAt = "2026-11-29T21:38:00.000Z";
+  const offered = menu("v1", { Beer: "1.80", Steak: "6.50", Flan: "3.70" });
+  const retrievePlacedOrder = vi.fn().mockResolvedValue(placed);
+  const api = stubApi({
+    listDefaultZoneOffers: vi.fn().mockResolvedValue(offered),
+    listZoneOffers: vi.fn().mockResolvedValue(offered),
+    retrievePlacedOrder,
+    getTabLines: vi.fn().mockResolvedValue({
+      revision: 2,
+      lines: [
+        line({
+          id: "l-beer",
+          lineNo: 1,
+          name: "Beer",
+          unitPriceGross: "1.80",
+          sentAt,
+          firedAt: sentAt,
+        }),
+        line({
+          id: "l-steak",
+          lineNo: 2,
+          name: "Steak",
+          unitPriceGross: "6.50",
+          sentAt,
+          firedAt: sentAt,
+        }),
+        line({
+          id: "l-flan",
+          lineNo: 3,
+          name: "Flan",
+          unitPriceGross: "3.70",
+          sentAt,
+          firedAt: sentAt,
+        }),
+      ],
+    }),
+    removeDiscount: vi.fn().mockResolvedValue({ revision: 3, party: null }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  await flush(el);
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  emit(counter, "pay-waiting-order", { id: "wo-42" });
+  await flush(el, 6);
+  expect(counter.stage).toBe("collect");
+  const basket = counter.shadowRoot!.querySelector("till-basket")!;
+  await basket.updateComplete;
+
+  const [row] = footRows(basket.shadowRoot!);
+  expect(row, "the placed order's foot").toBeDefined();
+  await row!.updateComplete;
+  expect(row!.label).toBe("10%");
+  expect(row!.shadowRoot!.querySelector("[data-discount-amount]")!.textContent!.trim()).toBe(
+    "−€1.20",
+  );
+  expect(removeOf(row!).disabled).toBe(false);
+  const readsBefore = retrievePlacedOrder.mock.calls.length;
+
+  removeOf(row!).click();
+  await flush(el, 6);
+
+  expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
+    "wo-42",
+    "d-10",
+    { expectedRevision: 2, expectedEdit: null },
+    expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  );
+  expect(retrievePlacedOrder.mock.calls.length).toBeGreaterThan(readsBefore);
+  await bar(el).updateComplete;
+  expect(said(bar(el))).toBe("10% removed");
+});

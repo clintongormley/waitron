@@ -23,6 +23,8 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
+import { cancelBelowPaid, cancelBelowPaidStyles } from "./cancel-below-paid.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -107,6 +109,7 @@ function consentKey(read: CancellationRead | null): string {
 export class TillCancelItemDialog extends LitElement {
   static override styles = [
     baseStyles,
+    cancelBelowPaidStyles,
     css`
       .body {
         display: flex;
@@ -160,6 +163,9 @@ export class TillCancelItemDialog extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property() refusal = "";
   @property({ attribute: false }) refusalField: "quantity" | "reason" | "note" | null = null;
+  /** The cancel would leave the bill below what was paid, while a discount it lists still stands. */
+  @property({ attribute: false }) belowPaid: CancelBelowPaidView | null = null;
+  @property({ type: Boolean }) counter = false;
   @state() private draft: Draft = {
     quantity: "",
     outcome: null,
@@ -682,6 +688,7 @@ export class TillCancelItemDialog extends LitElement {
               `
             : nothing
         }
+        ${cancelBelowPaid(this.belowPaid, this.counter)}
         <wt-form-actions
           .error=${[invalid || reasonInvalid || noteInvalid || this.shownRefusalField !== null ? t("form.fix_fields") : "", this.shownRefusalField === null ? this.shownRefusal : ""].filter(Boolean).join(" ")}
         >

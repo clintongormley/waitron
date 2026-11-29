@@ -70,8 +70,13 @@ describe("the Spanish strings call a restaurant menu a carta", () => {
       .filter(([, text]) => menuWord.test(text.replace(/\{[^}]*\}/g, "")))
       .map(([key]) => key);
     expect(saysMenu.sort()).toEqual([
+      "bill_discount.set_menu",
       "bill_pay.items_set_menu_adjusted",
       "bill_pay.items_set_menu_dish",
+      "discount_check.cut_set_menu",
+      "discount_check.gone_other",
+      "discount_check.gone_set_menu",
+      "discount_check.target_set_menu",
       "set_menu.folders",
       "set_menu.in_menu",
       "set_menu.many",
@@ -273,13 +278,20 @@ describe("the advice for a whole payment refused while an unanswered bill paymen
 });
 
 describe("the till's comp words follow the Comp window's (design D10)", () => {
-  // Weaker than its name: its word checks read only the keys starting comp. or adjust., and
-  // table.discount_bill, of the catalogue in strings.ts, so a till string inviting someone to an
-  // account is not refused; codes.ts is not read.
+  // Weaker than its name: its word checks read only the keys starting with one of COMP_PREFIXES,
+  // and table.discount_bill, of the catalogue in strings.ts, so a till string inviting someone to
+  // an account is not refused; codes.ts is not read.
+  const COMP_PREFIXES = [
+    "comp.",
+    "adjust.",
+    "bill_discount.",
+    "discount_check.",
+    "cancel_below_paid.",
+  ];
   const compKeys = (strings: Record<string, string>) =>
     Object.entries(strings).filter(
       ([key]) =>
-        key.startsWith("comp.") || key.startsWith("adjust.") || key === "table.discount_bill",
+        COMP_PREFIXES.some((prefix) => key.startsWith(prefix)) || key === "table.discount_bill",
     );
 
   it.each([
@@ -316,6 +328,25 @@ describe("the till's comp words follow the Comp window's (design D10)", () => {
     expect(compKeys(en).filter(([, text]) => /\bgiv(e|en|ing)\b[^.]*\baway\b/i.test(text))).toEqual(
       [],
     );
+  });
+});
+
+// axe's label-in-name rule: a button whose accessible name is longer than its visible words must
+// still contain them, so speech input can press it by what it shows.
+describe("a discount button's longer name holds the words it shows", () => {
+  it.each([
+    ["en", en],
+    ["es", es],
+  ] as const)("%s", (_, strings) => {
+    const pairs = [
+      ["discount_check.remove_named", "discount_check.remove"],
+      ["discount_check.replace_named", "discount_check.replace"],
+      ["bill_discount.remove_named", "action.remove"],
+      ["bill_discount.remove_dish", "action.remove"],
+    ] as const satisfies readonly (readonly [StringKey, StringKey])[];
+    for (const [named, shown] of pairs) {
+      expect(fill(strings[named], { name: "X", dish: "X" }), named).toContain(strings[shown]);
+    }
   });
 });
 

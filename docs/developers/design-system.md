@@ -972,7 +972,8 @@ Set `rising` to make the panel a sheet risen from the bottom of the screen: roun
 edged with a border-coloured line, a border-coloured handle above the header, so both show in
 either theme, and an upward shadow. It slides up into place each time it appears,
 whether newly added to the page or shown again after `hidden` or `display: none`, unless the
-device asks for reduced motion.
+device asks for reduced motion. The handle is exposed as `part="handle"`, so a sheet can take its
+touch gestures.
 
 `wt-top-bar` centres its heading and optional `subtitle` between the Back and action areas. Supply
 `heading` or put a title button in the `title` slot. Set `back-label` to the previous screen's name

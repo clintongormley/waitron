@@ -9432,3 +9432,127 @@ it.each(["reducing", "adding"])(
     }
   },
 );
+
+it("an unsent dish's save refused because a discount on the bill no longer applies asks Check the discount", async () => {
+  const saveDraft = vi.fn(server.saveDraft).mockRejectedValueOnce({
+    code: "adjustment.no_longer_applies",
+    status: 409,
+    workingOrderId: "wo-4",
+    discounts: [
+      {
+        discountId: "d-50",
+        why: "set_menu_gone",
+        on: { kind: "set_menu", targetName: "Set lunch" },
+        action: "discount_percent",
+        percentBp: 5000,
+        amount: null,
+      },
+    ],
+  });
+  const { el } = await mountApp({ saveDraft });
+  await openTable(el);
+  const sheet = () => el.shadowRoot!.querySelector("till-discounts-check-dialog");
+
+  press(el, "Beer");
+
+  await vi.waitFor(() => expect(saveDraft).toHaveBeenCalled());
+  await vi.waitFor(() => expect(sheet()).not.toBeNull());
+  await sheet()!.updateComplete;
+  expect(sheet()!.shadowRoot!.querySelector("[data-check-sentence]")!.textContent).toContain(
+    "Set lunch",
+  );
+  expect(banner(el), "the sheet alone says what went wrong").toBeNull();
+});
+
+it("Send refused at its save because a discount on the bill no longer applies asks Check the discount alone", async () => {
+  const saveDraft = vi.fn(server.saveDraft).mockRejectedValueOnce(setLunchGone("wo-4"));
+  const { el } = await mountApp({ saveDraft });
+  await openTable(el);
+
+  press(el, "Beer");
+  await act(el, "send-all");
+
+  await vi.waitFor(() => expect(checkSheet(el)).not.toBeNull());
+  expect(saveDraft).toHaveBeenCalledOnce();
+  expect(api.submitDraft).not.toHaveBeenCalled();
+  await flush(el, 6);
+  expect(banner(el), "the sheet alone says what went wrong").toBeNull();
+});
+
+it("Send refused because a discount on the bill no longer applies asks Check the discount, and the dish stays unsent", async () => {
+  const submitDraft = vi.fn(server.submitDraft).mockRejectedValueOnce(setLunchGone("wo-4"));
+  const { el } = await mountApp({ submitDraft });
+  await openTable(el);
+  await tap(el, "Beer");
+  await vi.waitFor(() => expect(server.drafts[0]?.lines).toHaveLength(1));
+
+  await act(el, "send-all");
+
+  await vi.waitFor(() => expect(checkSheet(el)).not.toBeNull());
+  await checkSheet(el)!.updateComplete;
+  const inSheet = (selector: string) =>
+    checkSheet(el)!.shadowRoot!.querySelector(selector)!.textContent!.trim();
+  expect(submitDraft).toHaveBeenCalledOnce();
+  expect(inSheet("[data-check-heading]")).toBe("Check the discount");
+  expect(inSheet("[data-check-sentence]")).toBe(
+    "The 50% off the Set lunch no longer applies: that set menu is no longer on the bill.",
+  );
+  expect(banner(el), "the sheet alone says what went wrong").toBeNull();
+  expect(rows(el)).toEqual(["Beer ×1"]);
+});
+
+it("an unsent dish's save refused for a bill other than the one shown says the code's words, with no sheet", async () => {
+  const saveDraft = vi.fn(server.saveDraft).mockRejectedValueOnce(setLunchGone("wo-elsewhere"));
+  const { el } = await mountApp({ saveDraft });
+  await openTable(el);
+
+  press(el, "Beer");
+
+  await vi.waitFor(() => expect(saveDraft).toHaveBeenCalled());
+  await vi.waitFor(() =>
+    expect(banner(el)?.textContent).toContain(codeMessage("adjustment.no_longer_applies")),
+  );
+  expect(checkSheet(el)).toBeNull();
+});
+
+it("Discard refused at its save because a discount on the bill no longer applies asks Check the discount alone", async () => {
+  let answer!: () => void;
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  const saveDraft = vi.fn(async () => {
+    await answered;
+    throw setLunchGone("wo-4");
+  });
+  const discardDraft = vi.fn();
+  const { el } = await mountApp({ saveDraft, discardDraft });
+  const order = await openTable(el);
+
+  await tap(el, "Beer");
+  await showView(order, "order", { ifShown: true });
+  await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!);
+  await vi.waitFor(() => expect(tableOrder(el)!.groupCommandBusy).toBe(true));
+  answer();
+
+  await vi.waitFor(() => expect(checkSheet(el)).not.toBeNull());
+  await vi.waitFor(() => expect(tableOrder(el)!.groupCommandBusy).toBe(false));
+  expect(saveDraft).toHaveBeenCalledOnce();
+  expect(discardDraft).not.toHaveBeenCalled();
+  await flush(el, 6);
+  expect(banner(el), "the sheet alone says what went wrong").toBeNull();
+});
+
+const checkSheet = (el: TillApp) => el.shadowRoot!.querySelector("till-discounts-check-dialog");
+const setLunchGone = (workingOrderId: string) => ({
+  code: "adjustment.no_longer_applies",
+  status: 409,
+  workingOrderId,
+  discounts: [
+    {
+      discountId: "d-50",
+      why: "set_menu_gone",
+      on: { kind: "set_menu", targetName: "Set lunch" },
+      action: "discount_percent",
+      percentBp: 5000,
+      amount: null,
+    },
+  ],
+});

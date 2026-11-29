@@ -72,6 +72,8 @@ export interface AdjustmentAsk {
 export interface AdjustmentCommand extends AdjustmentAsk {
   submissionId: string;
   approver?: { personId: string; pin: string };
+  /** The pending discount this one replaces. */
+  replacesDiscountId?: string;
 }
 /** What an adjustment would do, read before it is confirmed. `reduction` is what the bill actually
  * loses, which can differ from the discount asked for when a line cannot take its share in whole
@@ -501,6 +503,21 @@ export class PaymentsApi extends KitchenApi {
       `/api/working-orders/${orderId}/adjustments`,
       "POST",
       command,
+      options.signal,
+    );
+  }
+  /** Takes a pending discount off the bill, with no PIN →
+   * `DELETE /api/working-orders/:orderId/discounts/:discountId`. */
+  removeDiscount(
+    orderId: string,
+    discountId: string,
+    observed: { expectedRevision: number; expectedEdit: BillEditExpected | null },
+    options: ReadOptions = {},
+  ): Promise<{ revision: number; party: BillParty }> {
+    return this.#request(
+      `/api/working-orders/${orderId}/discounts/${discountId}`,
+      "DELETE",
+      observed,
       options.signal,
     );
   }

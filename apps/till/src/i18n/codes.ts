@@ -867,6 +867,10 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "A dish with an amount off now costs something else. Choose whether to keep, edit or remove the amount off, then save again",
     es: "Ha cambiado el precio de un plato con un importe descontado. Elige si mantienes, cambias o quitas el descuento y vuelve a guardar",
   },
+  "adjustment.no_longer_applies": {
+    en: "A discount on this bill no longer applies. Remove it or give a different discount on the bill, then try again",
+    es: "Un descuento de esta cuenta ya no se aplica. Quítalo o da otro descuento en la cuenta e inténtalo de nuevo",
+  },
   "adjustment_reason.not_found": {
     en: "That reason no longer exists. Reload and choose another",
     es: "Ese motivo ya no existe. Vuelve a cargar y elige otro",

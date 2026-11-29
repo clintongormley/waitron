@@ -31,6 +31,7 @@ import { trimQuantity } from "../widgets/dish-format.js";
 import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
 import type { ItemsPart } from "./pay-for-items.js";
 import { tabLinePortionKey } from "./portion-groups.js";
+import { discountsOf } from "./discount-check-words.js";
 
 /** What the operator chose to pay. A pick with no `units` is the whole line. An equal share names
  * only how many people are still to pay: the server works out the share and the preview shows it. */
@@ -285,6 +286,7 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
     dishNames?: unknown;
   };
   const unsent = billUnsentOf(error);
+  const discounts = discountsOf(error);
   return {
     code: typeof refused.code === "string" ? refused.code : "server.internal",
     ...(unsent === undefined ? {} : { unsent }),
@@ -317,6 +319,7 @@ export function refusalOf(error: unknown, changes = true): PayRefusal {
           dishNames: refused.dishNames.filter((name): name is string => typeof name === "string"),
         }
       : {}),
+    ...(discounts === null ? {} : { discounts }),
   };
 }
 

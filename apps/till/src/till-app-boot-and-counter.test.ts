@@ -4149,6 +4149,65 @@ describe("till-app logout while a request is waiting for the server", () => {
     ).toBe("F-0001");
   });
 
+  it("a retrieved order's save refused because a discount on it no longer applies asks Check the discount", async () => {
+    const updateWorkingOrder = vi.fn(async (id: string) => {
+      throw {
+        code: "adjustment.no_longer_applies",
+        status: 409,
+        workingOrderId: id,
+        discounts: [
+          {
+            discountId: "d-50",
+            why: "set_menu_gone",
+            on: { kind: "set_menu", targetName: "Set lunch" },
+            action: "discount_percent",
+            percentBp: 5000,
+            amount: null,
+          },
+        ],
+      };
+    });
+    const parkOrder = vi.fn();
+    let sold = "";
+    const retrieveWorkingOrder = vi.fn(async (id: string) => ({
+      zoneId: null,
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      id,
+      orderNumber: 5,
+      label: null,
+      revision: 1,
+      expectedEdit: null,
+      invoiceType: "F2",
+      dining: "takeaway",
+      diningChoice: "none",
+      lines: [{ menuItemId: sold, quantity: "2.000" }],
+    }));
+    const { el } = await mountApp({
+      updateWorkingOrder,
+      parkOrder,
+      retrieveWorkingOrder,
+      getTabLines: vi.fn().mockResolvedValue({ revision: 1, lines: [] }),
+    });
+    const c = await toCounter(el);
+    sold = c.products[0]!.menuItemId!;
+    c.store.addProduct(c.products[0]!, "1");
+    c.store.markPersisted();
+    c.store.setLineQuantity(0, "2");
+    const sheet = () => el.shadowRoot!.querySelector("till-discounts-check-dialog");
+
+    emit(c, "park-order", { label: "Later" });
+    await vi.waitFor(() => expect(updateWorkingOrder).toHaveBeenCalled());
+    await vi.waitFor(() => expect(sheet()).not.toBeNull());
+    await sheet()!.updateComplete;
+
+    expect(updateWorkingOrder).toHaveBeenCalledOnce();
+    expect(sheet()!.shadowRoot!.querySelector("[data-check-sentence]")!.textContent).toContain(
+      "Set lunch ya no se aplica: ese menú ya no está en la cuenta.",
+    );
+    expect(banner(el), "the sheet alone says what went wrong").toBeNull();
+    expect(parkOrder).not.toHaveBeenCalled();
+  });
+
   it.each(["en-GB", "es-ES"])(
     "a retrieved order's save refused for too many portions at once says so when parked or paid (%s)",
     async (locale) => {
