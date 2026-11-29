@@ -1340,7 +1340,7 @@ the flow. Guards: the "fixed foot on a handheld" cases in
 stand-in for the shell's scroll area, not the real `till-shell`, and none checks the action panel's
 margin.
 
-**Table screen below the width: the menu sheet, its Order foot and tile numbers (A797 slice 10).**
+**Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
 side by side, and its `view` state says whether Menu or Order is shown. On Menu, browsing rises as a
 sheet over the order (`[data-menu-sheet]`, a rising `wt-full-screen-panel` from
@@ -7360,7 +7360,7 @@ dishes and actions. Staff choose another counter to see its orders, and open sea
 Back to Counter returns from the basket to the chosen counter through the draft prompt when needed.
 
 Counter and table Order share a last-added strip after the menu: in the layout flow on the Counter
-and the side-by-side table screen, and in the menu sheet's foot, above Order, on the narrow table
+and the side-by-side table screen, and in the foot of the rising menu (`[data-menu-sheet]`), above Order, on the narrow table
 screen. It must leave the final product row uncovered. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
 quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes

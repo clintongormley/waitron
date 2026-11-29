@@ -127,7 +127,7 @@ import {
   splitDraftLine,
 } from "../widgets/draft-portions.js";
 import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
-import { scrollAreaOf } from "../widgets/row-text.js";
+import { areaTop, scrollAreaOf } from "../widgets/row-text.js";
 import "../widgets/last-added.js";
 import "../widgets/menu-browser.js";
 import "../widgets/tender-pay.js";
@@ -497,13 +497,6 @@ function fallbackPortionKeys({
 }: Pick<DishSources, "lines" | "allergy">): (dish: TabLine) => string | null {
   return (dish) =>
     tabLinePortionKey(dish, lines, allergyGuestId(allergy, { kind: "working", id: dish.id }));
-}
-
-/** Where what `scroller` shows starts, in the viewport. */
-function areaTop(scroller: Element): number {
-  return scroller === document.scrollingElement
-    ? 0
-    : scroller.getBoundingClientRect().top + scroller.clientTop;
 }
 
 /** `fire-group`: a held group the waiter confirmed firing. */
