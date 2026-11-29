@@ -25,6 +25,7 @@ import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-k
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import type { KeptRestoreRequest, RestoreRequestDetail } from "../events.js";
+import type { SetupRecoveryCopy } from "./recovery-copy.js";
 import { SetupRestoreScreen } from "./restore-screen.js";
 
 beforeEach(() => {
@@ -315,6 +316,40 @@ describe("SetupRestoreScreen", () => {
     expect([...radios].map((radio) => radio.checked)).toEqual([false, true]);
   });
 
+  it("a kept request's file the first list does not show is cleared, so Review backup sends nothing", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
+    const request: KeptRestoreRequest = {
+      file: OTHER,
+      masterKey: KEY,
+      environment: "production",
+      oldBoxGone: false,
+    };
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+      request,
+      invalidField: "file",
+      errorMessage: "The backup file could not be read.",
+      refusal: {},
+    });
+    const picker = filePicker(el);
+    await vi.waitFor(() =>
+      expect(picker.shadowRoot!.querySelectorAll("input[type=radio]")).toHaveLength(1),
+    );
+    await el.updateComplete;
+    expect(picker.file).toBeUndefined();
+    const radios = picker.shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=radio]");
+    expect([...radios].map((radio) => radio.checked)).toEqual([false]);
+    expect(picker.error).toBe("The backup file could not be read.");
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    const previewRestore = vi.spyOn(copy.api, "previewRestore");
+    await copy.updateComplete;
+    const review = copy.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      "[data-test=preview]",
+    )!;
+    expect(review.disabled).toBe(true);
+    await copy.review();
+    expect(previewRestore).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["after it is drawn", true],
     ["before it is drawn", false],
@@ -332,6 +367,7 @@ describe("SetupRestoreScreen", () => {
   });
 
   it("a late automatic choice never replaces the file a kept request names", async () => {
+    stubRestoreDrives(DRIVE_BACKUP, OLDER_DRIVE_BACKUP);
     const request: KeptRestoreRequest = {
       file: OTHER,
       masterKey: KEY,
@@ -349,6 +385,7 @@ describe("SetupRestoreScreen", () => {
   });
 
   it("the same file named again as a new object keeps the kept request's old-server answer", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
@@ -503,6 +540,7 @@ describe("SetupRestoreScreen", () => {
   // The old-server question is answered by sending the same backup again; the shell hands the last
   // request back so the file does not have to be chosen and the key typed a second time.
   it("comes back from a refusal with the backup, the key and the answers kept", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
@@ -532,6 +570,7 @@ describe("SetupRestoreScreen", () => {
 
   // The old-server check was made on the backup that was sent; another file is another copy.
   it("drops the old-server answer when a different backup file is chosen", async () => {
+    stubRestoreDrives(DRIVE_BACKUP, OLDER_DRIVE_BACKUP);
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
@@ -670,6 +709,9 @@ describe("SetupRestoreScreen", () => {
       masterKey: "Check the master key.",
       environment: "Check the backup environment.",
     } as const;
+    beforeEach(() => {
+      stubRestoreDrives(DRIVE_BACKUP);
+    });
 
     it("shows it under that field and focuses it, leaving Restore working", async () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -723,7 +765,6 @@ describe("SetupRestoreScreen", () => {
     });
 
     it("outlines the backup file list it names in the danger colour", async () => {
-      stubRestoreDrives(DRIVE_BACKUP);
       const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
         request: REQUEST,
         errorMessage: REFUSAL.file,
@@ -1195,6 +1236,7 @@ describe("Restore from backup's master key", () => {
   );
 
   it("the typed master key survives a refusal and a language switch", async () => {
+    stubRestoreDrives(DRIVE_BACKUP);
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,

@@ -187,10 +187,16 @@ export class SetupRestoreScreen extends LitElement {
 
   /**
    * The list's own first choice becomes part of the page's starting point, so leaving at once asks
-   * nothing; it never replaces a file already chosen or kept from a refused request.
+   * nothing; it never replaces a file already chosen or kept from a refused request. A kept file
+   * the list does not find is dropped without dismissing the refusal it came back with.
    */
   #chooseFile({ file, automatic }: DriveFileChange): void {
     if (automatic) {
+      if (file === undefined) {
+        this.file = undefined;
+        this.#scope?.changed();
+        return;
+      }
       if (this.file !== undefined) return;
       this.file = file;
       this.#baseline = { ...this.#baseline!, file };

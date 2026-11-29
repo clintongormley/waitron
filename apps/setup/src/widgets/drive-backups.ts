@@ -17,7 +17,8 @@ import { currentLocale, localTime, t } from "../i18n/t.js";
 
 export interface DriveFileChange {
   file: DriveFileChoice | undefined;
-  /** The list chose the newest file itself, on its first read, because nothing was chosen. */
+  /** The list changed the choice itself, on its first read: the newest because nothing was
+   * chosen, or none because the file passed in is not on the drives. */
   automatic: boolean;
 }
 
@@ -49,7 +50,8 @@ function location(file: DriveFileChoice): string {
 /**
  * The backup files on the USB drives the box reads, newest first as the box sends them, to choose
  * one from. Reads `list()` once when it first draws and again on Look again; says each choice in a
- * `drive-file-change`. The page owns the choice: it sets `file` from the event.
+ * `drive-file-change`, including none when a read no longer finds the chosen file. The page owns
+ * the choice: it sets `file` from the event.
  */
 @customElement("setup-drive-backups")
 export class SetupDriveBackups extends LitElement {
@@ -196,15 +198,12 @@ export class SetupDriveBackups extends LitElement {
       if (read !== this.#read) return;
       this.files = answer.files;
       this.refusal = undefined;
-      if (first) {
-        const newest = answer.files[0];
-        if (this.file === undefined && newest !== undefined)
+      const newest = answer.files[0];
+      if (this.file === undefined) {
+        if (first && newest !== undefined)
           this.#choose({ drive: newest.drive, path: newest.path }, true);
-      } else if (
-        this.file !== undefined &&
-        !answer.files.some((f) => sameDriveFile(this.file, f))
-      ) {
-        this.#choose(undefined, false);
+      } else if (!answer.files.some((f) => sameDriveFile(this.file, f))) {
+        this.#choose(undefined, first);
       }
     } catch (error) {
       if (read !== this.#read) return;

@@ -226,6 +226,19 @@ describe("setup-drive-backups", () => {
     expect(radios(el).map((radio) => radio.checked)).toEqual([true, false]);
   });
 
+  it("a file passed in that the first read does not find is cleared, saying nothing", async () => {
+    const gone = { drive: "sdc1", path: OLDER.path };
+    const { el, changes } = await mount({
+      list: lists([NEWEST, OLDER]),
+      required: true,
+      file: gone,
+    });
+    expect(changes).toEqual([{ file: undefined, automatic: true }]);
+    expect(radios(el).map((radio) => radio.checked)).toEqual([false, false]);
+    expect(text(el, "error")).toBeUndefined();
+    expect(root(el).querySelector("fieldset")!.getAttribute("aria-invalid")).toBe("false");
+  });
+
   it("the newest is never chosen over a file passed in, nor by Look again", async () => {
     const kept = await mount({ list: lists([NEWEST, OLDER]), file: OLDER });
     expect(kept.changes).toEqual([]);
