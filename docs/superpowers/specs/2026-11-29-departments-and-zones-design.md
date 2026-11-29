@@ -59,8 +59,9 @@ What was found, each checked in the source:
 ## 3. The approved look
 
 The mock-up is an HTML drawing on the real tokens, kept outside the repository as the convention
-requires: `/private/tmp/claude-503/-Users-clintongormley-workspace-repos-waitron/0a08ca6c-1eb7-4a30-a998-4004fcd3de26/scratchpad/dz-mock/index.html`
-(a scratch folder; it may be gone, so this section states the look in words).
+requires: `~/waitron-campaign-shared/mockups/2026-11-29-departments-and-zones/`, holding the page
+(`index.html`) and its pictures at 1280 pixels wide in both themes and at 390 in light. Its phone
+picture hides the payment column, which decision 6 overrules.
 
 - **Names start at the column's edge.** A department's name has nothing before it. A zone's row
   starts one indent step in, then its drag handle (the six-dot grip, muted), then its name.
