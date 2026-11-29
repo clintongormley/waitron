@@ -620,7 +620,7 @@ more paid bill; when ready, the floor shows "Deliver to T3 · No. 44" under its 
 
 ## Bundle: For the owner's redesign of the table screens and review of the device screens
 
-16 entries. **Designed on 2026-11-26 in the till redesign's pass 2**: where each one went (answered
+**Designed on 2026-11-26 in the till redesign's pass 2**: where each one went (answered
 by the design, decided, wording fixed in the build, or out of scope) is in
 [the spec's §9.12](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md). The entries below
 are built with TILL-REDESIGN-1 and deleted as each lands. They were separate entries, many of them questions, until
@@ -1198,14 +1198,14 @@ summary, including its decimal spelling. The native held-group and reminder test
 `apps/till/src/screens/till-table-order-screen.sent.test.ts` cover both languages and the
 confirmation's group id; separate cases cover incomplete and stale row reads.
 
-New order keeps its dishes and disables Send all, selected Fire and Move while submission waits
+New order keeps its dishes and disables Send, selected Fire and Move while submission waits
 for an answer. `apps/till/src/till-app-drafts.test.ts`, "locked through native repeated presses",
 checks native double clicks against a held reply: one submission, unchanged saved and local lines,
 then the accepted result. After selected Fire, a new press can send the remaining dish. These
 checks exercise the app with a controlled API reply, not the server's transaction or retry logic.
 
 `apps/till/src/screens/till-table-order-screen.direct-send.a11y.test.ts` measures the native
-Send all, Fire and Move buttons at 390 and 1280 px in both languages and themes: each is at least
+Send, Fire and Move buttons at 390 and 1280 px in both languages and themes: each is at least
 44 px on each axis and stays within the viewport. The main screen suite's "tap target of 44 px"
 case measures the replacement held-group controls, Fire confirmation and Move earlier/later.
 Its twice-pressed Fire/Move cases use scripted clicks.

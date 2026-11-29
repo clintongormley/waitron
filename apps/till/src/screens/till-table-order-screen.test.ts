@@ -1274,7 +1274,7 @@ describe("till-table-order-screen", () => {
     });
 
     describe("direct actions keep their scope", () => {
-      it("offers Send all and an inactive Fire until a line is checked", async () => {
+      it("offers Send N and an inactive Fire until a line is checked", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "2"], [steak, "1"]);
         expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
@@ -1284,7 +1284,7 @@ describe("till-table-order-screen", () => {
         expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(true);
       });
 
-      it("keeps Send all and enables Fire for the two checked lines, with native pressed states", async () => {
+      it("keeps Send and enables Fire for the two checked lines, with native pressed states", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "2"], [croquettes, "1"], [steak, "1"]);
         await toggle(el, "Beer");

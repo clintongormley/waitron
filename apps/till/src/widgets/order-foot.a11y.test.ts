@@ -13,7 +13,7 @@ afterEach(() => {
   setLocale(originalLocale);
 });
 
-describe.each(["light", "dark"] as const)("till-order-foot a11y (%s theme)", (theme) => {
+describe.each(["light", "dark"] as const)("order foot a11y (%s theme)", (theme) => {
   it.each([
     ["with Menu, Pay and a count on Send", { menu: true, payAmount: "59.00", sendCount: 5 }],
     ["without Menu", { menu: false, payAmount: "59.00", sendCount: 2 }],

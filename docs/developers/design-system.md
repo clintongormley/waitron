@@ -1333,34 +1333,28 @@ floor the shell measures the toolbar for its sheets and the app's toasts
 (`apps/till/src/widgets/floor-bar.ts`).
 
 On the Order screen the New order's button bar (Move to… and Remove, then Fire; `.draft-bar`,
-`apps/till/src/screens/till-table-order-screen.ts`) is `position: sticky` with `bottom: 0`, beside
-the menu and on the narrow screen's Order view alike, with a line along its top and the order pane's own
-colour behind it. While the bar's own place is below the foot of the till's scroll area, it stays
-at that foot and what is above it scrolls under it; otherwise it sits in its own place below the
-New order's lines. A line the till scrolls into view (a dish just added while the order is in view) stops just
-above the bar rather than under it: the screen measures
-the bar's height into `--draft-bar-size`, kept on the order pane (`[data-draft-pane]`), which the basket's lines and an opened sent row keep clear below them
-(`scroll-margin-block-end`). Its wrappers, `[data-round-controls]` and `.round-bar`, are
-`display: contents`, so the bar can rise anywhere in the order pane, over the sent rows too.
-While a round is being sent the outer wrapper stays `inert`, and the fade is drawn on each of its
-parts and on the bar's buttons, since a `display: contents` element paints nothing. The screen's
-`:host` is `isolation: isolate`, as the Floor's is, so the bar's `z-index: 1` never draws it over
-an overlay the shell lays over the screen. Guards: in
-`apps/till/src/screens/till-table-order-screen.action-bar.test.ts`, the "keeps Send all on screen"
-cases, "shuts and fades the menu and the order, the bar included, while a round is being sent",
-"is drawn under an overlay" and "a newly added line is not hidden behind the action bar"; weaker
-than the paragraph: they put the screen in stand-ins for the shell's scroll area, not the real
-`till-shell`, the "keeps Send all on screen" cases measure Send all only, and the fade case reads
-computed opacity, not what is painted, on the menu, the order's lines, Move to… and the Fire / Send
-all group only, and the "newly added line" cases cover a line added after the bar is drawn, not a line revealed as
-the screen first draws.
+`apps/till/src/screens/till-table-order-screen.ts`) is drawn in the order's dock, above the foot
+(below); the dock, not the bar, is sticky. While a round is being sent the order's wrapper,
+`[data-round-controls]`, stays `inert` and the fade is drawn on each of its parts, since a
+`display: contents` element paints nothing; the bar is made `inert` itself and its buttons faded.
+The screen's `:host` is `isolation: isolate`, as the Floor's is, so the dock's `z-index: 1` never
+draws it over an overlay the shell lays over the screen. Guards: in
+`apps/till/src/screens/till-table-order-screen.action-bar.test.ts`, the "keeps the foot's Send on
+screen" cases, "shuts and fades the menu and the order, the bar included, while a round is being
+sent", "is drawn under an overlay" and "a newly added line is not hidden behind the action bar";
+weaker than the paragraph: they put the screen in stand-ins for the shell's scroll area, not the
+real `till-shell`, the "keeps the foot's Send on screen" cases measure that Send only, and the fade
+case reads computed opacity, not what is painted, on the menu, the order's lines, Move to… and the
+Fire group only, and the "newly added line" cases cover a line added after the bar is drawn, not a
+line revealed as the screen first draws.
 
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
 one box, `[data-order-dock]`: the draft bar while the New order has a dish (on a till, or side by
 side, even when it is empty), then the sentence a quiet Pay shows, then the foot
-(`<till-order-foot>`, `apps/till/src/widgets/order-foot.ts`, a `wt-foot-button-bar layout="row"`):
+(`renderOrderFoot`, `apps/till/src/widgets/order-foot.ts`, drawn in the screen's own shadow root as a
+`wt-foot-button-bar layout="row"`):
 **Menu** (outlined, an up chevron before the word; narrow only), **Pay** with the bill's amount
-(the amount tabular at medium weight; outlined while quiet; absent where the bill is not paid on
+(the amount tabular at medium weight; always outlined; absent where the bill is not paid on
 the sheet), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
 and reading "Send" with nothing to send. The box is `position: sticky` with `bottom: 0` and
 `margin-block-start: auto`, so it sits at the window's foot under a short order too
@@ -1451,7 +1445,7 @@ text keeps more room. Where that leaves the first line empty or puts a line unde
 wrap differently once the first one is added, and the tile keeps its height: 76 px below a 720 px
 viewport and 84 px from it, at the default text size.
 Every count comes from `apps/till/src/state/new-order-count.ts`: `newOrderItems` (the sheet's
-Order foot) and `newOrderByProduct` (the tiles). A counted line
+Order foot and the order foot's Send) and `newOrderByProduct` (the tiles). A counted line
 contributes its quantity, and a measured line contributes one item. Guards: `till-table-order-screen.view-switch.test.ts`,
 `till-table-order-screen.menu-sheet.test.ts`, the "a tile's number in the New order" cases in
 `widgets/menu-browser.test.ts`, `apps/till/src/widgets/menu-tiles.test.ts` and
@@ -3133,9 +3127,9 @@ the list is empty). Counter and Order: the dishes' search field, whose box links
 guide. Floor: the tables toolbar (its text follows the map or list view and whether today's floor
 may be changed), whose box links to the Table service guide's Take the order section; the layout
 banner; the Needs moving window when it offers Leave it here; and, on a handheld, the Ready bar,
-whose box links to the Table service guide's Ready bar section. Order: the Fire / Send all group,
+whose box links to the Table service guide's Ready bar section. Order: the Fire group,
 whose box links to the Station service guide's section on a dish sent after its period ended; the
-group is drawn only as wide as its buttons so the badge sits on Send all's corner. Counter's payment buttons carry none yet. At phone width the Floor's toolbar and banner keep
+group is drawn only as wide as its buttons so the badge sits on Fire's corner. Counter's payment buttons carry none yet. At phone width the Floor's toolbar and banner keep
 room on their trailing side for half the badge, whether help is on or off, so a badge stays inside
 the window and turning help on moves nothing; the layout banner is only as wide as its words and
 Update layout, so while they fit on one line its badge hangs on that button's corner. On a till wider than a phone, Counter's
@@ -3668,7 +3662,7 @@ and the staffing grid's block editor in the A761 entry):
   as it stands or is stale, or for a part-paid order, keeping the brand colour through a payment being sent,
   through an order being placed from the counter tab, and when only an invalid tip disables Card
   (in dark, while switched off in those cases, the dim disabled fill, A535).
-  On the table screen, Send all waits for at least one sendable dish,
+  On the table screen, the foot's Send waits for at least one sendable dish,
   Fire for a selected sendable dish, and Move to… for a selection. Those actions are quiet while
   disabled and use their primary colour when available. The allergy question and dish assignments
   run before the send when needed.
@@ -3677,11 +3671,8 @@ and the staffing grid's block editor in the A761 entry):
   person's draft of that bill drawn with dishes in its Take over panel; another bill's do not
   count), Pay is drawn `secondary` and is never `disabled`, because the tap
   explains: it starts nothing and shows the bill's label and `bill_pay.unsent` ("Bill 1. Send or
-  remove the unsent dishes before paying.") in a `role="alert"` line at the end of the pay section,
-  brought into view. Showing another bill, or the bill having no unsent dish left, clears the line.
-  Pay keeps its own variant while a payment already sent on this bill is held without an answer,
-  since its tap reopens that payment. On a handheld, it also keeps its variant on a presented bill
-  whose whole payment has no answer.
+  remove the unsent dishes before paying.") in a `role="alert"` line just above the foot (at the end of the pay section where the screen
+  draws no foot), brought into view. Showing another bill, or the bill having no unsent dish left, clears the line.
   The bill payment dialog, reopened from a held payment or opened before the dishes were read,
   starts no new payment while the bill has unsent dishes; its Check again of a payment still without an answer always goes ahead. Guards: in
   `apps/till/src/`, `screens/till-table-order-screen.panel-footer.test.ts` ("quiet Pay while this
