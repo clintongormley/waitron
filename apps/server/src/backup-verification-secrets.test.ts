@@ -11,10 +11,7 @@ import * as credentialReaders from "@waitron/credentials";
 import * as boxReaders from "./box-env.js";
 import * as identityReaders from "./restore.js";
 import * as configReaders from "./backup-config.js";
-import * as cipherReaders from "./artifact-cipher.js";
-import * as archiveReaders from "./backup-archive.js";
-import { type ArchiveEntry, packArchive } from "./backup-archive.js";
-import { encryptArtifactAsync } from "./artifact-cipher.js";
+import { type ArchiveEntry } from "./backup-archive.js";
 import { loadBoxEnv } from "./box-env.js";
 import { issueClientCert, mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
@@ -92,12 +89,6 @@ async function place(input: ArchiveEntry[]) {
     await writeFile(path, entry.bytes);
   }
   return root;
-}
-async function seal(input: ArchiveEntry[]) {
-  return {
-    sealed: await encryptArtifactAsync(packArchive(input), "private-archive-key-sentinel"),
-    archiveKey: "private-archive-key-sentinel",
-  };
 }
 
 describe("private host recovery material", () => {
@@ -296,12 +287,6 @@ Jg==
       ).toEqual(unsupported);
     },
   );
-  it.each([
-    ["a missing saved key", entries()],
-    ["an empty saved key", set(entries(), "backup.env", "WAITRON_BACKUP_RECOVERY_KEY=\n")],
-  ])("authenticates the selected node's sealed state with %s", async (_label, input) => {
-    expect(await verifyBackupStateSecrets(input, source, now, await seal(entries()))).toEqual(pass);
-  });
   it("ignores a backup key in the wrong box settings file", async () => {
     const original = entries();
     const trading = original.find((entry) => entry.name === "secrets/trading.env")!;
@@ -315,56 +300,13 @@ Jg==
       "backup.env",
       "WAITRON_BACKUP_KEY_NUMBER=1\n",
     );
-    expect(await verifyBackupStateSecrets(input, source, now, await seal(original))).toEqual(pass);
-  });
-  it("refuses a wrong saved box key even when the archive key could open the sealed row", async () => {
-    const input = set(
-      entries(),
-      "backup.env",
-      "WAITRON_BACKUP_RECOVERY_KEY=wrong-private-key-sentinel\n",
-    );
-    expect(await verifyBackupStateSecrets(input, source, now, await seal(entries()))).toEqual({
-      status: "unavailable",
-      reason: "decryption_unavailable",
-    });
-  });
-  it("a wrong key for selected-node state stays unavailable", async () => {
-    const sealedState = await seal(entries());
-    sealedState.archiveKey = "wrong-private-key-sentinel";
-    expect(await verifyBackupStateSecrets(entries(), source, now, sealedState)).toEqual({
-      status: "unavailable",
-      reason: "decryption_unavailable",
-    });
-  });
-  it("a damaged authentication tag stays unavailable", async () => {
-    const sealedState = await seal(entries());
-    sealedState.sealed[sealedState.sealed.length - 1] ^= 1;
-    expect(await verifyBackupStateSecrets(entries(), source, now, sealedState)).toEqual({
-      status: "unavailable",
-      reason: "decryption_unavailable",
-    });
-  });
-  it("checks the selected sealed node identity after decryption", async () => {
-    const wrong = set(
-      entries(),
-      "trading.env",
-      "WAITRON_NODE_ID=30000000-0000-4000-8000-000000000003\n",
-    );
-    expect(await verifyBackupStateSecrets(entries(), source, now, await seal(wrong))).toEqual({
-      status: "invalid",
-      reason: "binding_mismatch",
-    });
-  });
-  it("does not accept an authenticated but incomplete sealed state", async () => {
-    expect(await verifyBackupStateSecrets(entries(), source, now, await seal([]))).toEqual(
-      unavailable,
-    );
+    expect(await verifyBackupStateSecrets(input, source, now)).toEqual(pass);
   });
   it("keeps results and logging free of secrets and scratch paths", async () => {
     const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
     const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     const results = [
-      await verifyBackupStateSecrets(entries(), source, now, await seal(entries())),
+      await verifyBackupStateSecrets(entries(), source, now),
       await verifyBackupStateSecrets(
         set(entries(), "tls/server.pem", "private-malformed-sentinel"),
         source,
@@ -473,26 +415,6 @@ describe("actual private key placement", () => {
   });
 });
 
-it("does not classify an unreadable sealed frame as a wrong key", async () => {
-  expect(
-    await verifyBackupStateSecrets(entries(), source, now, {
-      sealed: Buffer.from("private-frame-sentinel"),
-      archiveKey: "private-key-sentinel",
-    }),
-  ).toEqual(invalid);
-});
-it("refuses authenticated plaintext that is not an archive", async () => {
-  const sealed = await encryptArtifactAsync(
-    Buffer.from("private-plaintext-sentinel"),
-    "private-key-sentinel",
-  );
-  expect(
-    await verifyBackupStateSecrets(entries(), source, now, {
-      sealed,
-      archiveKey: "private-key-sentinel",
-    }),
-  ).toEqual(invalid);
-});
 it("requires the captured vault key independently of the key-free trading identity", async () => {
   const dir = await place(entries());
   for (const name of ["secrets/secrets.env", "secrets/trading.env"]) {
@@ -548,12 +470,11 @@ it.each(["root", "signer", "server"])("checks the %s validity independently", as
     ),
   ).toEqual(unavailable);
 });
-it.each(["placement", "identity", "keyring", "settings", "decrypt", "archive"])(
+it.each(["placement", "identity", "keyring", "settings"])(
   "an unexpected %s fault is not a completed integrity verdict",
   async (boundary) => {
     const fault = new Error("private-unexpected-error-sentinel");
     const input = entries();
-    const state = boundary === "decrypt" || boundary === "archive" ? await seal(input) : undefined;
     if (boundary === "placement") {
       vi.spyOn(boxReaders, "loadBoxEnv").mockRejectedValueOnce(fault);
       await expect(verifyBackupKeyPlacement(input, await place(input))).rejects.toBe(fault);
@@ -571,15 +492,7 @@ it.each(["placement", "identity", "keyring", "settings", "decrypt", "archive"])(
       vi.spyOn(configReaders, "loadRecoveryKey").mockImplementationOnce(() => {
         throw fault;
       });
-    if (boundary === "decrypt")
-      vi.spyOn(cipherReaders, "decryptArtifactAsync").mockImplementationOnce(() => {
-        throw fault;
-      });
-    if (boundary === "archive")
-      vi.spyOn(archiveReaders, "unpackArchive").mockImplementationOnce(() => {
-        throw fault;
-      });
-    await expect(verifyBackupStateSecrets(input, source, now, state)).rejects.toBe(fault);
+    await expect(verifyBackupStateSecrets(input, source, now)).rejects.toBe(fault);
   },
 );
 

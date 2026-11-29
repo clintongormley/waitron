@@ -3,8 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { posix } from "node:path";
 import { loadKeyRing, resolveBackupKeyInputs } from "@waitron/credentials";
 import { isAppError, readVariable } from "@waitron/shared";
-import { decryptArtifactAsync } from "./artifact-cipher.js";
-import { unpackArchive, type ArchiveEntry } from "./backup-archive.js";
+import { type ArchiveEntry } from "./backup-archive.js";
 import { loadRecoveryKey } from "./backup-config.js";
 import type { BackupVerificationReason } from "./backup-verification-protocol.js";
 import { loadBoxEnv } from "./box-env.js";
@@ -31,10 +30,7 @@ function inputs(entries: readonly ArchiveEntry[]) {
     backupEnv: null,
   });
   const backup = parseEnvFile(Buffer.from(read("backup.env") ?? []).toString("utf8"));
-  return {
-    env: { ...required, ...backup },
-    hasSavedRecoveryKey: readVariable(backup, "WAITRON_BACKUP_RECOVERY_KEY") !== undefined,
-  };
+  return { ...required, ...backup };
 }
 function keys(env: Readonly<Record<string, string | undefined>>) {
   return loadKeyRing(env);
@@ -45,9 +41,9 @@ export async function verifyBackupKeyPlacement(
   placedStateDir: string,
 ): Promise<"passed" | "unsupported" | "unavailable"> {
   try {
-    const original = keys(inputs(captured).env);
+    const original = keys(inputs(captured));
     const placedEnv = await loadBoxEnv({}, placedStateDir);
-    const retained = inputs(captured.filter((entry) => entry.name !== "secrets/backup.env")).env;
+    const retained = inputs(captured.filter((entry) => entry.name !== "secrets/backup.env"));
     if (
       !readVariable(retained, "WAITRON_CREDENTIALS_KEY") &&
       !readVariable(placedEnv, "WAITRON_CREDENTIALS_KEY")
@@ -65,7 +61,6 @@ export async function verifyBackupStateSecrets(
   entries: readonly ArchiveEntry[],
   source: { nodeId: string },
   now: Date,
-  sealedState?: { sealed: Uint8Array; archiveKey: string },
 ): Promise<StateResult> {
   if (!Number.isFinite(now.getTime())) return UNAVAILABLE;
   const byName = new Map<string, ArchiveEntry>();
@@ -86,17 +81,15 @@ export async function verifyBackupStateSecrets(
     if (!isAppError(error)) throw error;
     return INVALID;
   }
-  const { env, hasSavedRecoveryKey } = inputs(entries);
+  const env = inputs(entries);
   try {
     keys(env);
   } catch (error) {
     if (!isAppError(error)) throw error;
     return UNAVAILABLE;
   }
-  let boxRecoveryKey: string | undefined;
   try {
-    const recoveryKey = loadRecoveryKey(env);
-    boxRecoveryKey = hasSavedRecoveryKey ? recoveryKey : undefined;
+    loadRecoveryKey(env);
   } catch (error) {
     if (!isAppError(error) && !(error instanceof SyntaxError)) throw error;
     return UNSUPPORTED;
@@ -121,28 +114,6 @@ export async function verifyBackupStateSecrets(
   } catch (error) {
     if (errnoOf(error)?.startsWith("ERR_OSSL_")) return INVALID;
     throw error;
-  }
-  if (sealedState !== undefined) {
-    let plaintext: Uint8Array;
-    try {
-      plaintext = await decryptArtifactAsync(
-        sealedState.sealed,
-        boxRecoveryKey ?? sealedState.archiveKey,
-      );
-    } catch (error) {
-      if (!isAppError(error)) throw error;
-      return error.code === "recovery.passphrase_invalid"
-        ? { status: "unavailable", reason: "decryption_unavailable" }
-        : INVALID;
-    }
-    let sealedEntries: ArchiveEntry[];
-    try {
-      sealedEntries = unpackArchive(plaintext);
-    } catch (error) {
-      if (!isAppError(error)) throw error;
-      return INVALID;
-    }
-    return verifyBackupStateSecrets(sealedEntries, source, now);
   }
   return PASSED;
 }

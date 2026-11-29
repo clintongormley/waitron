@@ -261,27 +261,7 @@ export async function verifyBackupArtifact(
         compatibility === "invalid" ? "archive_invalid" : "target_incompatible",
       );
     const { node } = await readCopyNode(before.query, validated.secretEntries);
-    let sealedState: { sealed: Uint8Array; archiveKey: string } | undefined;
-    let hasSealedState = false;
-    for await (const row of before.query.rows(
-      "select name from sqlite_schema where type='table' and name='node_sealed_state'",
-    ))
-      hasSealedState = row.name === "node_sealed_state";
-    if (hasSealedState) {
-      for await (const row of before.query.rows(
-        "select sealed from node_sealed_state where node_id=?",
-        [node.nodeId],
-      )) {
-        if (!(row.sealed instanceof Uint8Array)) refuse("invalid", "secret_invalid");
-        sealedState = { sealed: row.sealed, archiveKey: delivered.secret };
-      }
-    }
-    const secrets = await verifyBackupStateSecrets(
-      validated.secretEntries,
-      node,
-      deps.now(),
-      sealedState,
-    );
+    const secrets = await verifyBackupStateSecrets(validated.secretEntries, node, deps.now());
     if (secrets.status !== "passed") refuse(secrets.status, secrets.reason);
     await boundary();
     const placementPath = join(scratch, "placement.db");
