@@ -52,6 +52,7 @@ export class ContentLanguagesScreen extends LitElement {
     css`
       :host {
         display: block;
+        max-inline-size: 900px;
       }
       .help,
       .settings {
@@ -63,11 +64,7 @@ export class ContentLanguagesScreen extends LitElement {
       wt-data-table {
         margin-block: var(--wt-space-4);
       }
-      @media (max-width: 600px) {
-        wt-data-table::part(table-head) {
-          display: none;
-        }
-      }
+
       wt-data-table::part(language-name) {
         color: var(--wt-color-text);
         font-weight: var(--wt-font-weight-bold);
@@ -75,7 +72,6 @@ export class ContentLanguagesScreen extends LitElement {
       }
       wt-data-table::part(language-meta) {
         display: block;
-        font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
         white-space: normal;
       }
@@ -86,13 +82,40 @@ export class ContentLanguagesScreen extends LitElement {
         gap: var(--wt-space-1);
         padding-inline: var(--wt-space-2);
         border-radius: var(--wt-radius-full);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
       }
       wt-data-table::part(main-language) {
-        background: var(--wt-color-surface-lifted-subtle);
+        background: var(--wt-color-surface-lifted);
         color: var(--wt-color-primary-text);
       }
       wt-data-table::part(required-language) {
         background: var(--wt-color-field-fill);
+      }
+      wt-data-table::part(language-cell) {
+        height: calc(var(--wt-tap-min) + var(--wt-space-3));
+        padding-block: var(--wt-space-1);
+      }
+      wt-data-table::part(missing-count),
+      wt-data-table::part(required-count) {
+        white-space: nowrap;
+      }
+      @media (max-width: 600px) {
+        wt-data-table::part(table-head) {
+          display: none;
+        }
+        wt-data-table::part(language-name),
+        wt-data-table::part(required-language) {
+          display: block;
+        }
+        wt-data-table::part(language-meta) {
+          font-size: var(--wt-font-size-sm);
+        }
+        wt-data-table::part(required-language) {
+          padding-inline: 0;
+          font-weight: inherit;
+          background: transparent;
+        }
       }
       wt-data-table::part(missing-count) {
         --wt-action-text: var(--wt-color-primary-text);
@@ -259,6 +282,7 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   #open(language: string, allNames: boolean, review: typeof this.review = null): void {
+    if (!this.config || !this.rules) return;
     this.review = review;
     this.translationLanguage = language;
     this.allNames = allNames;
@@ -298,10 +322,12 @@ export class ContentLanguagesScreen extends LitElement {
 
   #renderConfig(config: ContentLanguages, rules: TranslationLanguageRules) {
     const collator = new Intl.Collator(currentLocale());
+    const warning = (code: string) =>
+      Number(rules.required.includes(code) && this.#count(code) > 0);
     const others = config.languages
       .filter((code) => code !== config.defaultLanguage)
       .map((code) => ({ code, name: contentName(code) }))
-      .sort((a, b) => collator.compare(a.name, b.name));
+      .sort((a, b) => warning(b.code) - warning(a.code) || collator.compare(a.name, b.name));
     return html` ${this.#warning(config, rules)}
       <wt-data-table
         data-test="languages"
@@ -310,6 +336,7 @@ export class ContentLanguagesScreen extends LitElement {
         .rows=${[config.defaultLanguage, ...others.map(({ code }) => code)]}
         .columns=${this.#languageColumns(config, rules)}
         .rowKey=${(code: string) => code}
+        .rowCellParts=${() => "language-cell"}
       ></wt-data-table>
       ${
         this.gapsFailed
@@ -339,7 +366,7 @@ export class ContentLanguagesScreen extends LitElement {
                 >${t("content_languages.settings_link")}</a
               >`
             : t("content_languages.settings_link")
-        }.
+        }
       </p>`;
   }
 
@@ -398,29 +425,40 @@ export class ContentLanguagesScreen extends LitElement {
       {
         key: "language",
         label: t("content_languages.language"),
-        cell: (code) => html`
-          <span part="language-name">${contentName(code)}</span>
-          ${code === config.defaultLanguage ? html`<span part="language-meta main-language">${t("content_languages.default")}</span>` : nothing}
-          ${
-            rules.required.includes(code)
-              ? html`<span part="language-meta required-language">
-                  ${required}
-                  ${
-                    rules.requiredNote
-                      ? html`<wt-help-tooltip
-                          mode="help-mode"
-                          aria-label=${required}
-                          guide-href=${guideHref("content.languages")}
-                          guide-label=${t("venue_languages.guide")}
-                          >${resolveContentText(rules.requiredNote.reason, locale, "en")}</wt-help-tooltip
-                        >`
-                      : nothing
-                  }
-                </span>`
-              : nothing
-          }
-          ${this.narrow && this.#count(code) === 0 ? html`<span part="language-meta">${this.#completeness(code)}</span>` : nothing}
-        `,
+        cell: (code) => {
+          const main = code === config.defaultLanguage;
+          const needsChip = !main && rules.required.includes(code);
+          const status = this.#completeness(code);
+          return html`
+            <span part="language-name">${contentName(code)}</span>
+            ${
+              main
+                ? html`<span part=${this.narrow ? "language-meta" : "main-language"}>
+                    ${t("content_languages.default")}${this.narrow && !this.#count(code) ? ` · ${status.toLocaleLowerCase(locale)}` : ""}
+                  </span>`
+                : nothing
+            }
+            ${
+              needsChip
+                ? html`<span part="language-meta required-language">
+                    ${required}
+                    ${
+                      rules.requiredNote
+                        ? html`<wt-help-tooltip
+                            mode="help-mode"
+                            aria-label=${required}
+                            guide-href=${guideHref("content.languages")}
+                            guide-label=${t("venue_languages.guide")}
+                            >${resolveContentText(rules.requiredNote.reason, locale, "en")}</wt-help-tooltip
+                          >`
+                        : nothing
+                    }
+                  </span>`
+                : nothing
+            }
+            ${this.narrow && !main && !needsChip && !this.#count(code) ? html`<span part="language-meta">${status}</span>` : nothing}
+          `;
+        },
       },
       ...(!this.narrow
         ? [
@@ -455,6 +493,7 @@ export class ContentLanguagesScreen extends LitElement {
         .error=${this.suggestionActionError || this.suggestionReadError}
         .cloudOrigin=${this.suggestions?.cloudOrigin ?? null}
         .waitingFixes=${this.suggestions?.waitingFixes ?? 0}
+        .reviewDisabled=${!this.config || !this.rules}
         @translate-all=${() => void this.#startRun()}
         @review-suggestions=${() => this.#open(this.config?.defaultLanguage ?? "", true, "suggestions")}
         @review-fixes=${() => this.#open(this.config?.defaultLanguage ?? "", true, "fixes")}

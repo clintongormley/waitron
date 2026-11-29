@@ -445,7 +445,7 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   },
   "content.suggestion_languages_limit": {
     en: "Translate all supports up to 20 content languages. Reduce the enabled languages in Venue settings → Languages and try again.",
-    es: "Traducir todo admite hasta 20 idiomas de contenido. Reduce los idiomas activados en Datos del local → Idiomas e inténtalo de nuevo.",
+    es: "Traducir todo admite hasta 20 idiomas de contenido. Reduce los idiomas activados en Ajustes del local → Idiomas e inténtalo de nuevo.",
   },
   "content.suggestion_limit_reached": {
     en: "This month's translation limit is reached.",

@@ -85,14 +85,13 @@ export class VenueSettingsScreen extends LitElement {
   }
 
   protected override updated(changed: PropertyValues): void {
-    if (
-      (changed.has("card") || changed.has("tab")) &&
-      this.card === "languages" &&
-      this.tab === "venue-details"
-    )
-      this.renderRoot
-        .querySelector("dashboard-venue-languages-panel")
-        ?.scrollIntoView({ block: "start" });
+    if (changed.has("card") || changed.has("tab")) this.#scrollToLanguages();
+  }
+
+  #scrollToLanguages(): void {
+    if (this.card !== "languages" || this.tab !== "venue-details") return;
+    const panel = this.renderRoot.querySelector("dashboard-venue-languages-panel");
+    if (panel?.getClientRects().length) panel.scrollIntoView({ block: "start" });
   }
 
   #select(event: CustomEvent<{ value: string }>): void {
@@ -114,6 +113,7 @@ export class VenueSettingsScreen extends LitElement {
               label=${t("venue_settings.title")}
               .value=${this.tab ?? tabs[0]!}
               .items=${tabs.map((tab) => ({ key: tab, label: t(TAB_LABELS[tab]) }))}
+              @venue-languages-ready=${this.#scrollToLanguages}
               @wt-tab-change=${(event: CustomEvent<{ value: string }>) => this.#select(event)}
             >
               ${repeat(

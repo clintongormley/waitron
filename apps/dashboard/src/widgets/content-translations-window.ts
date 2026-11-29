@@ -96,6 +96,13 @@ export class ContentTranslationWindow extends LitElement {
         padding-block: var(--wt-space-3);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
+      :host([main]:not([main=""])) {
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+      }
+      :host([main]:not([main=""])) .row:last-child {
+        border-block-end: 0;
+      }
       :host([main]:not([main=""])) .row,
       .head {
         display: grid;
@@ -107,6 +114,10 @@ export class ContentTranslationWindow extends LitElement {
       .head {
         background: var(--wt-color-field-fill);
         color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+        border-start-start-radius: var(--wt-radius-md);
+        border-start-end-radius: var(--wt-radius-md);
       }
       :host([main]:not([main=""])) .name,
       :host([width="phone"]) .head,
@@ -129,10 +140,20 @@ export class ContentTranslationWindow extends LitElement {
       .fields {
         display: grid;
         grid-template-columns: repeat(var(--translation-columns), minmax(0, 1fr));
+        align-items: center;
         gap: var(--wt-space-3);
       }
       :host([width="phone"]) .fields {
         grid-template-columns: minmax(0, 1fr);
+      }
+      .translation-field {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+      .translation-field wt-input {
+        flex: 1;
+        min-inline-size: 0;
       }
       .language {
         display: grid;
@@ -351,59 +372,62 @@ export class ContentTranslationWindow extends LitElement {
                               (error) => translationCellKey(error.cell) === key,
                             )?.message;
                             const active = this.drafts.origin(cell) !== null;
-                            return html`<wt-input
-                                name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
-                                lang=${language}
-                                ?hide-label=${Boolean(this.main) && this.width === "desktop" && row.kind !== "unit"}
-                                label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
-                                placeholder=${
-                                  this.main && language !== this.main
-                                    ? fill("translations.blank", { language: mainName })
-                                    : cell.effectiveText?.trim() ||
-                                      cell.effectiveDefaultText?.trim() ||
-                                      cell.staffText ||
-                                      ""
-                                }
-                                .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
-                                .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
-                                ?disabled=${this.disabled || !cell.eligible || (overflow && !active)}
-                                @focusin=${() => this.#focus(row, cell)}
-                                @focusout=${() => this.#blur()}
-                                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
-                              ></wt-input>
-                              ${!cell.eligible ? html`<p data-unavailable=${key}>${t("translations.unavailable")}</p>` : nothing}
-                              ${
-                                staged.has(key)
-                                  ? html`<wt-button
-                                      data-unstage=${key}
-                                      variant="secondary"
-                                      ?disabled=${this.disabled}
-                                      aria-label=${fill("translations.unstage_named", { name: row.name, language: columnName(language), field: t(cell.field === "name" ? "units.name" : "units.abbreviation") })}
-                                      @click=${() => {
-                                        this.drafts.unstage(cell);
-                                        const rejected = new Map(this.rejected);
-                                        rejected.delete(key);
-                                        this.rejected = rejected;
-                                        this.dispatchEvent(
-                                          new CustomEvent<TranslationWindowChange>(
-                                            "translation-change",
-                                            {
-                                              detail: {
-                                                cell,
-                                                value: this.drafts.value(cell),
-                                                accepted: true,
+                            return html`<div class="translation-field">
+                                <wt-input
+                                  name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
+                                  lang=${language}
+                                  ?hide-label=${Boolean(this.main) && this.width === "desktop" && row.kind !== "unit"}
+                                  label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
+                                  placeholder=${
+                                    this.main && language !== this.main
+                                      ? fill("translations.blank", { language: mainName })
+                                      : cell.effectiveText?.trim() ||
+                                        cell.effectiveDefaultText?.trim() ||
+                                        cell.staffText ||
+                                        ""
+                                  }
+                                  .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
+                                  .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
+                                  ?disabled=${this.disabled || !cell.eligible || (overflow && !active)}
+                                  @focusin=${() => this.#focus(row, cell)}
+                                  @focusout=${() => this.#blur()}
+                                  @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
+                                ></wt-input>
+                                ${
+                                  staged.has(key)
+                                    ? html`<wt-button
+                                        data-unstage=${key}
+                                        variant="link"
+                                        size="sm"
+                                        ?disabled=${this.disabled}
+                                        aria-label=${fill("translations.unstage_named", { name: row.name, language: columnName(language), field: t(cell.field === "name" ? "units.name" : "units.abbreviation") })}
+                                        @click=${() => {
+                                          this.drafts.unstage(cell);
+                                          const rejected = new Map(this.rejected);
+                                          rejected.delete(key);
+                                          this.rejected = rejected;
+                                          this.dispatchEvent(
+                                            new CustomEvent<TranslationWindowChange>(
+                                              "translation-change",
+                                              {
+                                                detail: {
+                                                  cell,
+                                                  value: this.drafts.value(cell),
+                                                  accepted: true,
+                                                },
+                                                bubbles: true,
+                                                composed: true,
                                               },
-                                              bubbles: true,
-                                              composed: true,
-                                            },
-                                          ),
-                                        );
-                                        this.requestUpdate();
-                                      }}
-                                      >${t("translations.unstage")}</wt-button
-                                    >`
-                                  : nothing
-                              }`;
+                                            ),
+                                          );
+                                          this.requestUpdate();
+                                        }}
+                                        >${t("translations.unstage")}</wt-button
+                                      >`
+                                    : nothing
+                                }
+                              </div>
+                              ${!cell.eligible ? html`<p data-unavailable=${key}>${t("translations.unavailable")}</p>` : nothing}`;
                           },
                         )
                   }

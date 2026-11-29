@@ -80,8 +80,8 @@ function pageQuery(c: Context): ContentSuggestionQuery & { preview: boolean } {
   };
 }
 
-const authorize = (tx: Transaction, managementSessionId: string, touch = true) =>
-  authorizeManager(tx, { managementSessionId, permission: "menu.manage", touch });
+const authorize = (tx: Transaction, managementSessionId: string) =>
+  authorizeManager(tx, { managementSessionId, permission: "menu.manage" });
 
 export function mountContentSuggestionsApi(
   app: Hono,
@@ -124,7 +124,7 @@ export function mountContentSuggestionsApi(
       const { preview, ...query } = pageQuery(c);
       const available = await service();
       const page = await withTransaction(deps.db, async (tx) => {
-        await authorize(tx, sessionId, !preview);
+        await authorize(tx, sessionId);
         if (!preview && deps.isPrimary()) await markSuggestionRunOpened(tx);
         return listContentSuggestions(tx, query, deps.context);
       });

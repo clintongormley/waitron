@@ -112,9 +112,10 @@ describe("required content languages", () => {
       }),
     );
     for (const code of ["ca", "es"]) {
-      expect(rowOf(el, code).textContent).toContain(t("content_languages.required"));
       expect(q(el, "[data-test=edit-translations-" + code + "]")).not.toBeNull();
     }
+    expect(rowOf(el, "ca").textContent).not.toContain(t("content_languages.required"));
+    expect(rowOf(el, "es").textContent).toContain(t("content_languages.required"));
     expect(rowOf(el, "en").textContent).not.toContain(t("content_languages.required"));
   });
 
@@ -173,7 +174,7 @@ describe("content languages after the server comes back", () => {
     client.liveData.refresh();
     await vi.waitFor(() => expect(shown(el)).toEqual(["Catalán", "Alemán", "Inglés"]));
     expect(q(el, "[role=alert]")).toBeNull();
-    expect(rowOf(el, "ca").textContent).toContain(t("content_languages.required"));
+    expect(rowOf(el, "ca").textContent).toContain(t("content_languages.default"));
   });
 
   it("reads the languages again when reattached while the rules' read fails, once it succeeds", async () => {
@@ -553,6 +554,15 @@ it("opens All names when Edit all is pressed on a complete language", async () =
     ),
   );
   expect(translations(el).language).toBe("en");
+  const show =
+    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "[name=missing]",
+    )!;
+  show.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "de" } }));
+  await vi.waitFor(() =>
+    expect(translations(el).shadowRoot!.querySelector("[data-test=complete]")).not.toBeNull(),
+  );
+  expect(show.isConnected).toBe(true);
 });
 
 it("keeps unknown counts and offers only Close when the chosen language has become complete", async () => {

@@ -80,7 +80,7 @@ conserva la publicación anterior y los nombres registrados con los pedidos.
 
 **Guardar cambios** guarda juntos los campos pendientes, incluidos los de otras páginas, hasta 100
 campos por lote. El nombre y la abreviatura de una unidad son campos separados. Si superas el límite,
-usa **Retirar campo del lote** antes de guardar. Cerrar una ventana con cambios propios sin guardar
+pulsa **Deshacer** junto a un campo editado antes de guardar. Cerrar una ventana con cambios propios sin guardar
 te pregunta qué hacer con ellos.
 
 Si un nombre guardado cambia mientras trabajas, compara **Al abrir**, **Actual** y **Tu borrador**.

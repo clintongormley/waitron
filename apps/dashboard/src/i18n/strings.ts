@@ -1127,8 +1127,8 @@ export const en = {
   "translations.review_batch": "Review these changes",
   "translations.batch_review":
     "The save could not be confirmed. Review this field before editing again.",
-  "translations.unstage": "Unstage field",
-  "translations.unstage_named": "Unstage field · {name} · {language} · {field}",
+  "translations.unstage": "Undo",
+  "translations.unstage_named": "Undo edit · {name} · {language} · {field}",
   "translations.uncertain":
     "The save could not be confirmed. Retry these exact changes, or review every field before editing them again.",
   "translations.scope_shared":
@@ -1155,7 +1155,7 @@ export const en = {
   "suggestions.fixes_filter":
     "Missing in is now All names, showing items with waiting fixes and notes.",
   "suggestions.fix_capacity":
-    "Your batch already has 100 fields. Save or unstage a field before using this fix.",
+    "Your batch already has 100 fields. Save or undo an edit before using this fix.",
   "suggestions.use_fix": "Use fix",
   "suggestions.suggested": "Suggested",
   "suggestions.discard": "Discard suggestion",
@@ -6169,7 +6169,7 @@ export const es: Record<StringKey, string> = {
   "content_languages.edit_all": "Editar todo",
   "content_languages.names": "Nombres",
   "content_languages.settings_hint": "Para ofrecer otro idioma o cambiar el principal, ve a",
-  "content_languages.settings_link": "Datos del local → Idiomas",
+  "content_languages.settings_link": "Ajustes del local → Idiomas",
   "content_gaps.area_warning_one":
     "En {area} es obligatorio ofrecer {language} y falta 1 nombre por traducir. Los clientes que elijan {language} lo verán en {main}.",
   "content_gaps.area_warning":
@@ -6244,8 +6244,8 @@ export const es: Record<StringKey, string> = {
   "translations.review_batch": "Revisar estos cambios",
   "translations.batch_review":
     "No se ha podido confirmar el guardado. Revisa este campo antes de volver a editarlo.",
-  "translations.unstage": "Retirar campo del lote",
-  "translations.unstage_named": "Retirar campo del lote · {name} · {language} · {field}",
+  "translations.unstage": "Deshacer",
+  "translations.unstage_named": "Deshacer cambio · {name} · {language} · {field}",
   "translations.uncertain":
     "No se ha podido confirmar el guardado. Reintenta estos mismos cambios o revisa cada campo antes de volver a editarlos.",
   "translations.scope_shared":

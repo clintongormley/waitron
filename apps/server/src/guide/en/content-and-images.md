@@ -74,7 +74,7 @@ existing publication and recorded order names unchanged.
 
 **Save changes** saves your staged fields together, including edits on other pages, up to 100
 fields per batch. A unit's name and abbreviation are separate fields. If you exceed the limit,
-use **Unstage field** to remove an edit from this batch before saving. Closing a dialog with
+use **Undo** beside an edited field to take it out of the batch. Closing a dialog with
 your own unsaved edits asks what to do with them.
 
 If a saved name changes while you work, compare **When opened**, **Current** and **Your draft**.

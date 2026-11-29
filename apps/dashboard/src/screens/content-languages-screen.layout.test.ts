@@ -32,14 +32,14 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         const api = {
           getContentLanguages: vi
             .fn()
-            .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "ca", "en"] }),
+            .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "ar", "ca", "en"] }),
           getContentLanguageRules: vi.fn().mockResolvedValue({
             required: ["es", "ca"],
             official: ["es", "ca"],
             requiredNote,
           }),
           getContentSuggestions: vi.fn().mockResolvedValue({
-            config: { defaultLanguage: "es", languages: ["es", "ca", "en"] },
+            config: { defaultLanguage: "es", languages: ["es", "ar", "ca", "en"] },
             required: ["es", "ca"],
             configuration: "suggestion-config",
             waitingFixes: 0,
@@ -53,6 +53,7 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
             { language: "es", count: 0 },
             { language: "ca", count: 12345 },
             { language: "en", count: 0 },
+            { language: "ar", count: 0 },
           ]),
         } as unknown as DashboardApi;
         const { el, host } = await mountWidget<ContentLanguagesScreen>(
@@ -75,6 +76,7 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         expect(note()!.scrollHeight).toBeLessThanOrEqual(note()!.clientHeight + 1);
         await table()!.updateComplete;
         expect(table()!.columns).toHaveLength(width === 390 ? 2 : 3);
+        expect(table()!.rows).toEqual(["es", "ca", "ar", "en"]);
         const action = table()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
           "[data-test=missing-translations-ca]",
         )!;
@@ -83,11 +85,18 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
           fill("venue_languages.required_in", { area }),
         );
         expect(!!row.querySelector("[data-test=edit-translations-ca]")).toBe(width !== 390);
+        expect(getComputedStyle(row.querySelector('[part~="required-language"]')!).display).toBe(
+          width === 390 ? "block" : "inline-flex",
+        );
         await action.updateComplete;
         const button = action.shadowRoot!.querySelector("button")!;
         const icon = action.querySelector("wt-icon")!;
         await icon.updateComplete;
         expect(icon.shadowRoot!.querySelector("svg path")).not.toBeNull();
+        const text = [...action.childNodes].find((node) => node.textContent?.includes("12345"))!;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        expect([...range.getClientRects()]).toHaveLength(1);
         const bounds = button.getBoundingClientRect();
         expect(bounds.width).toBeGreaterThan(0);
         expect(bounds.left).toBeGreaterThanOrEqual(0);

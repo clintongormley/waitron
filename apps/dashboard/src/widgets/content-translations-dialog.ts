@@ -67,6 +67,17 @@ export class ContentTranslationsDialog extends LitElement {
         margin-block: var(--wt-space-3);
         align-items: center;
       }
+      wt-modal[height="medium"] {
+        --wt-modal-medium-height: 660px;
+      }
+      .counts wt-switch {
+        margin-inline-end: auto;
+      }
+      @media (max-width: 600px) {
+        .filters [name="missing"] {
+          flex-basis: 100%;
+        }
+      }
       .filters > * {
         flex: 1;
         min-inline-size: min(100%, 16ch);
@@ -127,6 +138,7 @@ export class ContentTranslationsDialog extends LitElement {
   readonly #discardedSuggestions = new Set<string>();
   @state() private suggestionError = "";
   @state() private fixesFilter = false;
+  #showChanged = false;
   #generation = 0;
   #readSequence = 0;
   #personal = "";
@@ -199,6 +211,7 @@ export class ContentTranslationsDialog extends LitElement {
       this.anchor = this.language;
       this.showEveryLanguage = !this.languageView;
       this.missing = this.allNames ? "all" : this.language;
+      this.#showChanged = false;
       if (this.open) void this.#open();
     }
     if (this.open && this.reader && !this.#scope) {
@@ -801,6 +814,8 @@ export class ContentTranslationsDialog extends LitElement {
       !this.staged;
     const closeOnly =
       this.languageView &&
+      !this.allNames &&
+      !this.#showChanged &&
       complete &&
       !this.loading &&
       !this.readError &&
@@ -812,6 +827,7 @@ export class ContentTranslationsDialog extends LitElement {
     return html`<wt-modal
       data-test="translations-dialog"
       size="wide"
+      .height=${this.languageView && this.width === "desktop" ? "medium" : undefined}
       .open=${this.open}
       .beforeClose=${this.#beforeClose}
       heading=${this.languageView ? fill("translations.language_title", { language }) : t("content_languages.edit_translations")}
@@ -888,6 +904,7 @@ export class ContentTranslationsDialog extends LitElement {
                     })),
                   ],
                   (value) => {
+                    this.#showChanged = true;
                     this.missing = value;
                     this.fixesFilter = false;
                     this.staged = false;
@@ -930,6 +947,8 @@ export class ContentTranslationsDialog extends LitElement {
                 <wt-input
                   name="search"
                   label=${t("content_gaps.search")}
+                  placeholder=${t("content_gaps.search")}
+                  hide-label
                   .value=${this.search}
                   ?disabled=${locked}
                   @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -1006,7 +1025,7 @@ export class ContentTranslationsDialog extends LitElement {
                   !this.languageView || count > 0
                     ? html`
                         <span data-test="edited-count"
-                          >${fill("translations.edited", { count: String(count) })}</span
+                          >${fill("translations.edited", { count: String(count) })}${this.languageView ? html`<span aria-hidden="true"> ·</span>` : nothing}</span
                         >
                         ${
                           !this.languageView || reader.hiddenCount > 0

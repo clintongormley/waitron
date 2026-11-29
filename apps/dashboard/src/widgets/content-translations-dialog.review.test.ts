@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { LiveData } from "@waitron/dashboard-kit";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import type {
@@ -89,6 +90,7 @@ async function mount(
   settings = config,
   language = "es",
   theme?: "light" | "dark",
+  languageView = false,
 ) {
   const api = {
     getContentTranslationTargets: vi.fn(async () => result()),
@@ -109,7 +111,7 @@ async function mount(
   };
   const mounted = await mountWidget<ContentTranslationsDialog>(
     "dashboard-content-translations-dialog",
-    { open: true, language, config: settings, api: api as unknown as DashboardApi },
+    { open: true, language, config: settings, api: api as unknown as DashboardApi, languageView },
     theme,
   );
   const { el } = mounted;
@@ -256,20 +258,31 @@ describe("field-specific multilingual review", () => {
     },
   );
   it("Keep retains an intentional clear and sends null with the reviewed token", async () => {
+    const liveData = new LiveData();
     let current = cell("001", "es", "Antes");
-    const { el, api } = await mount({
-      getContentTranslationTargets: vi.fn(async () =>
-        result([{ ...row("001"), cells: [current] }]),
-      ),
-      getContentTranslationCells: vi.fn(async () => ({
-        config,
-        required: [],
-        configuration: "configuration-one",
-        cells: [current],
-      })),
-    });
+    const { el, api } = await mount(
+      {
+        liveData,
+        getContentTranslationTargets: vi.fn(async () =>
+          result([{ ...row("001"), cells: [current] }]),
+        ),
+        getContentTranslationCells: vi.fn(async () => ({
+          config,
+          required: [],
+          configuration: "configuration-one",
+          cells: [current],
+        })),
+      },
+      config,
+      "es",
+      undefined,
+      true,
+    );
     await edit(el, "");
     current = { ...cell("001", "es", "Ahora"), expected: "latest-clear" };
+    expect(button(el, "review")).toBeNull();
+    liveData.invalidate([{ type: "products" }]);
+    await vi.waitFor(() => expect(button(el, "review")).not.toBeNull());
     await refresh(el);
     await vi.waitFor(() => expect(review(el)).toBeTruthy());
     await choose(el, "keep");
@@ -386,17 +399,32 @@ describe("revealing the exact invalid cell", () => {
         saveContentTranslations: save,
       },
       settings,
+      "fr",
+      undefined,
+      true,
     );
+    const showEveryLanguage = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+        "[name=show-every-language]",
+      )!;
+    const setWide = (checked: boolean) =>
+      showEveryLanguage().dispatchEvent(new CustomEvent("wt-change", { detail: { checked } }));
+    setWide(true);
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[name=jump]")).not.toBeNull());
+    await select(el, "jump", "es");
     await edit(el, "Mi borrador");
-    button(el, "review").focus();
-    await select(el, "jump", "ko");
-    await vi.waitFor(() => expect(input(el)).toBeNull());
+    setWide(false);
+    await vi.waitFor(() => {
+      expect(input(el, "001", "fr")).not.toBeNull();
+      expect(input(el)).toBeNull();
+    });
     await select(el, "search", "not present");
     await vi.waitFor(() => expect(windowFor(el).rows).toHaveLength(0));
     button(el, "save").click();
     await vi.waitFor(() => expect(input(el)?.error).toBe(codeMessage("product.invalid")));
     await vi.waitFor(() => expect(input(el)!.shadowRoot!.activeElement?.tagName).toBe("INPUT"));
     expect(input(el)!.value).toBe("Mi borrador");
+    expect(showEveryLanguage().checked).toBe(true);
     expect(button(el, "save").disabled).toBe(false);
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=jump]")!.value,

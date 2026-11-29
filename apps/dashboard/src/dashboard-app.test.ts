@@ -4103,37 +4103,33 @@ describe("dashboard-app", () => {
     expect(location.pathname).toBe("/translations");
   });
 
-  it("takes a viewer from Translations to the Languages card through dashboard navigation", async () => {
+  it("scrolls to the Languages card after venue details arrive", async () => {
     history.replaceState(null, "", "/translations");
-    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
         getContentLanguageRules: vi
           .fn()
           .mockResolvedValue({ required: [], official: [], requiredNote: null }),
         getContentTranslationGaps: vi.fn().mockResolvedValue([]),
-
+        getVenueDetails: vi.fn().mockResolvedValue(venueDetailsFixture()),
         getMe: vi.fn().mockResolvedValue(venueViewer(["menu.manage", "venue.view"], "manager")),
       }),
     });
     await flush(el);
     const face = el.shadowRoot!.querySelector("dashboard-content-languages-screen")!;
-    await vi.waitFor(() =>
-      expect(face.shadowRoot!.querySelector("[data-test=venue-languages-link]")).not.toBeNull(),
-    );
-    face.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=venue-languages-link]")!.click();
+    const link = () =>
+      face.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=venue-languages-link]");
+    await vi.waitFor(() => expect(link()).not.toBeNull());
+    link()!.click();
     await vi.waitFor(() =>
       expect(location.pathname).toBe("/venue-settings/view/venue-details/card/languages"),
     );
-    await vi.waitFor(() =>
-      expect(
-        scroll.mock.instances.some(
-          (node) =>
-            node instanceof HTMLElement && node.localName === "dashboard-venue-languages-panel",
-        ),
-      ).toBe(true),
-    );
-    scroll.mockRestore();
+    await vi.waitFor(() => {
+      const card = venueSettings(el)?.shadowRoot!.querySelector("dashboard-venue-languages-panel");
+      const box = card!.getBoundingClientRect();
+      expect(box.height).toBeGreaterThan(0);
+      expect(box.top).toBeLessThan(window.innerHeight);
+    });
   });
 
   it.each([
