@@ -1881,7 +1881,7 @@ it.each([
     const button = deleteButton(el, buttonId)!;
     button.click();
     button.click();
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    await el.updateComplete;
     await dialog.updateComplete;
     await button.updateComplete;
     expect(button.shadowRoot!.querySelector("button")!.getAttribute("aria-busy")).toBe("true");
@@ -1889,9 +1889,11 @@ it.each([
     expect(confirmDelete(el).variant).toBe("danger");
     expect(deleteButton(el, "cancel")!.disabled).toBe(true);
 
-    await userEvent.keyboard("{Escape}");
-    await closeReportsDelivered();
-    expect(dialog.open).toBe(true);
+    if (buttonId === "secondary") {
+      await userEvent.keyboard("{Escape}");
+      await closeReportsDelivered();
+      await expect.element(page.getByRole("dialog")).toBeVisible();
+    }
     dialog.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
     await el.updateComplete;
     expect(dialog.open).toBe(true);

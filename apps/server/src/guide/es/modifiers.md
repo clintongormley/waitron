@@ -116,10 +116,10 @@ cambia entera. Para quitar uno o varios platos enviados de la cuenta, usa **Canc
 Cuando la estación ya ha empezado un plato, o ya se ha servido parte de él, no se puede cambiar.
 El plato conserva el precio al que se vendió.
 
-Elige **Deshabilitar** en la ventana de confirmación para conservar la lista y sus vínculos con
-los productos. Publica las cartas que la usan para que el TPV deje de ofrecerla en esas cartas.
-Para volver a usarla, enciende **Activa** en el editor y guarda. Si el editor marca algún elemento,
-corrígelo y guarda de nuevo.
+Elige **Deshabilitar** en la ventana de confirmación para apagar la lista y conservar sus vínculos
+con los productos. Para volver a usarla, enciende **Activa** en el editor y guarda. Corrige los
+errores que indique el editor y vuelve a guardar. Publica las cartas afectadas después de
+cualquiera de los dos cambios para aplicarlo en el TPV.
 Para quitarla de un solo producto, elimínala del grupo **Extras y opciones** de ese producto.
 
 ## Alérgenos e información dietética {#allergens}

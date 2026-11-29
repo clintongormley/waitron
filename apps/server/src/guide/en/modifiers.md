@@ -107,9 +107,9 @@ changes together. To take one or more sent dishes off the bill, use **Void…**,
 **Cancel item**. Once the station has started a dish, or any of it has been served, it can no longer be changed.
 The dish keeps the price it was sold at.
 
-Choose **Disable** in the confirmation window to keep the list and its product links. Publish
-the menus that use it so the till stops offering it on those menus. To use the list again, turn
-**Active** on in its editor and save. If the editor flags an item, correct it and save again.
+Choose **Disable** in the confirmation window to switch off the list and keep its product links.
+To use the list again, turn **Active** on in its editor and save. Fix any errors the editor shows
+and save again. Publish the affected menus after either change so the till uses the new setting.
 To take the list off one product, remove it from that product's **Extras and options** group.
 
 ## Allergens and dietary information {#allergens}
