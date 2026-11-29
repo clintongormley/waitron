@@ -20,9 +20,9 @@ import {
 import type { DailyCloseInput, PeriodVatInput, VatSummary } from "./types.js";
 
 /**
- * The shared VAT-aggregation core behind every per-rate summary. Reads the filed per-rate desglose
- * from `sales.vat_breakdown` — the cuota as filed, whichever method (direct or difference) computed
- * it — and sums base and tax per rate. `counted` selects the sales added, from `s`; `reversed`,
+ * The shared VAT-aggregation core behind every per-rate summary. Reads the per-rate desglose from
+ * `sales.vat_breakdown`, which on a restatement holds the change rather than the filed split, and
+ * sums base and tax per rate. `counted` selects the sales added, from `s`; `reversed`,
  * when given, selects voided sales (`sv` joined to `s`) whose breakdown is subtracted.
  */
 async function aggregateVatByRate(
@@ -30,8 +30,8 @@ async function aggregateVatByRate(
   scope: { nodeIds?: readonly NodeId[]; counted: SQL; reversed?: SQL },
 ): Promise<VatSummary> {
   const nodeClause = nodeScopeClause(scope.nodeIds);
-  // `sales.vat_breakdown` is a JSON document whose `base` and `tax` are the decimal literals filed
-  // with the invoice, not integer cents, and this engine has no exact decimal type, so the sum is
+  // `sales.vat_breakdown` is a JSON document whose `base` and `tax` are decimal literals, not
+  // integer cents, and this engine has no exact decimal type, so the sum is
   // taken in Decimal arithmetic by `sumByRate`, one JSON element per row. Nothing in this path
   // bounds an element's width: an amount of any width is summed, and a rate of any width keys its
   // own line, rather than either being refused.

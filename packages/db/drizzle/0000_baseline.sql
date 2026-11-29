@@ -1512,6 +1512,9 @@ CREATE TABLE `sales` (
 	`fiscal_state` text NOT NULL,
 	`corrects_sale_id` text,
 	`replaces_original` integer DEFAULT false NOT NULL,
+	`restates_sale_id` text,
+	`restated_total` integer,
+	`restated_vat_breakdown` text,
 	`credits_sale_id` text,
 	`supply_day` text,
 	`counterparty_tax_id` text,
@@ -1532,6 +1535,7 @@ CREATE TABLE `sales` (
 	FOREIGN KEY (`series_id`) REFERENCES `invoice_series`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`corrects_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`credits_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`restates_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -1540,7 +1544,15 @@ CREATE TABLE `sales` (
 	CONSTRAINT "sales_replaces_original_ck" CHECK("sales"."replaces_original" = 0 or "sales"."corrects_sale_id" is not null),
 	CONSTRAINT "sales_credit_ck" CHECK("sales"."credits_sale_id" is null or ("sales"."corrects_sale_id" is null and "sales"."replaces_original" = 0
         and "sales"."counterparty_tax_id" is null and "sales"."total" < 0)),
-	CONSTRAINT "sales_supply_day_ck" CHECK("sales"."supply_day" is null or "sales"."replaces_original" = 1 or "sales"."corrects_sale_id" is null),
+	CONSTRAINT "sales_supply_day_ck" CHECK("sales"."supply_day" is null or "sales"."replaces_original" = 1 or "sales"."corrects_sale_id" is null
+        or "sales"."restates_sale_id" is not null),
+	CONSTRAINT "sales_restates_other_ck" CHECK("sales"."restates_sale_id" <> "sales"."id"),
+	CONSTRAINT "sales_restatement_ck" CHECK(("sales"."restates_sale_id" is null and "sales"."restated_total" is null
+          and "sales"."restated_vat_breakdown" is null)
+        or ("sales"."restates_sale_id" is not null and "sales"."corrects_sale_id" is not null
+          and "sales"."replaces_original" = 0 and "sales"."restated_total" is not null
+          and "sales"."restated_total" > 0
+          and "sales"."restated_vat_breakdown" is not null)),
 	CONSTRAINT "sales_total_ck" CHECK("sales"."total" >= 0 or "sales"."corrects_sale_id" is not null or "sales"."credits_sale_id" is not null),
 	CONSTRAINT "sales_invoice_number_ck" CHECK("sales"."invoice_number" >= 1),
 	CONSTRAINT "sales_invoice_locales_ck" CHECK(json_array_length("sales"."invoice_locales") between 1 and 2),
@@ -1561,6 +1573,7 @@ CREATE INDEX `sales_supply_day_idx` ON `sales` (`supply_day`) WHERE "sales"."sup
 CREATE INDEX `sales_corrects_idx` ON `sales` (`corrects_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_one_replacement_uq` ON `sales` (`corrects_sale_id`) WHERE "sales"."replaces_original" = 1;--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_one_credit_uq` ON `sales` (`credits_sale_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `sales_one_restatement_uq` ON `sales` (`restates_sale_id`) WHERE "sales"."restates_sale_id" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_series_invoice_number_key` ON `sales` (`series_id`,`invoice_number`);--> statement-breakpoint
 CREATE UNIQUE INDEX `sales_working_order_id_key` ON `sales` (`working_order_id`);--> statement-breakpoint
 CREATE TABLE `tenders` (
@@ -3698,6 +3711,59 @@ BEGIN
       AND new.counterparty_tax_id IS NOT NULL
       AND length(trim(new.counterparty_tax_id, char(9, 10, 11, 12, 13, 32))) > 0)
   );
+END;
+--> statement-breakpoint
+-- The restated sale must already be stored: foreign keys are checked only at the end of the
+-- statement, so a row later in the same INSERT would escape the checks here and in
+-- sales_corrects_an_invoice. The corrected sale is then stored too: it is the restated sale itself,
+-- or the invoice that restatement corrects. A restatement correcting no sale is left to sales_restatement_ck, and one
+-- naming itself to sales_restates_other_ck.
+CREATE TRIGGER sales_restatement_names_latest
+BEFORE INSERT ON sales
+FOR EACH ROW
+WHEN new.restates_sale_id IS NOT NULL AND new.corrects_sale_id IS NOT NULL
+  AND new.restates_sale_id <> new.id
+BEGIN
+  SELECT raise(abort, 'a restatement names its invoice or a restatement of it')
+  WHERE NOT exists (
+    SELECT 1 FROM sales
+    WHERE id = new.restates_sale_id
+      AND (id = new.corrects_sale_id
+        OR (corrects_sale_id = new.corrects_sale_id AND restates_sale_id IS NOT NULL))
+  );
+  SELECT raise(abort, 'an invoice corrected by differences is not restated')
+  WHERE exists (
+    SELECT 1 FROM sales
+    WHERE corrects_sale_id = new.corrects_sale_id
+      AND replaces_original = 0
+      AND restates_sale_id IS NULL
+  );
+END;
+--> statement-breakpoint
+-- A corrective's missing corrected sale is left to sales_corrects_fk, a restatement's to
+-- sales_restatement_names_latest. A stored sale that corrects a new restatement came earlier in the
+-- same statement than the restatement it names.
+CREATE TRIGGER sales_corrects_an_invoice
+BEFORE INSERT ON sales
+FOR EACH ROW
+WHEN new.corrects_sale_id IS NOT NULL
+BEGIN
+  SELECT raise(abort, 'a corrective corrects an invoice, not a restatement')
+  WHERE exists (
+    SELECT 1 FROM sales
+    WHERE id = new.corrects_sale_id
+      AND restates_sale_id IS NOT NULL
+  )
+  OR (new.restates_sale_id IS NOT NULL
+    AND exists (SELECT 1 FROM sales WHERE corrects_sale_id = new.id));
+  SELECT raise(abort, 'a restatement restates an invoice, not a correction')
+  WHERE new.restates_sale_id IS NOT NULL
+    AND exists (
+      SELECT 1 FROM sales
+      WHERE id = new.corrects_sale_id
+        AND corrects_sale_id IS NOT NULL
+        AND replaces_original = 0
+    );
 END;
 --> statement-breakpoint
 -- Created before working_orders_enforce_transition, so that trigger (SQLite fires the newest-created

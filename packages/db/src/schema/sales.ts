@@ -88,8 +88,9 @@ export const sales = table(
     issuedAt: tsString("issued_at").notNull(),
     issuedOffsetMinutes: count("issued_offset_minutes").notNull(),
     total: money("total").notNull(),
-    // The filed per-rate VAT breakdown — the SAME value handed to the fiscal record, stored here
-    // queryably so reporting never re-derives a breakdown that could disagree with what was filed.
+    // The per-rate VAT split matching `total`; on a restatement both hold the change, and
+    // `restated_vat_breakdown` holds the filed split. Stored queryably so reporting never re-derives
+    // a breakdown that could disagree with what was filed.
     vatBreakdown: json<{ rate: string; base: string; tax: string }[]>("vat_breakdown").notNull(),
     locale: label("locale").notNull(),
     invoiceLocales: labelList("invoice_locales").notNull(),
@@ -98,13 +99,20 @@ export const sales = table(
     // Set on a corrective invoice, NULL on an ordinary sale. Kept here so a Z-report, receipt or
     // till can answer "is this a correction, and of what?" with no cross-boundary join.
     correctsSaleId: id("corrects_sale_id"),
-    // A corrective by replacement ("S"): it carries the invoice's full amounts in place of the
-    // one it corrects, rather than a change to it.
+    // Q37's replacement: it carries the invoice's full amounts in place of the one it corrects and
+    // moves no money. Not every corrective by substitution: a restatement leaves this 0.
     replacesOriginal: flag("replaces_original").notNull().default(false),
+    // A restatement: a corrective by substitution that is not Q37's replacement. `total` and
+    // `vat_breakdown` hold the change, as on a correction by differences; these hold the figures
+    // filed. It names the invoice it corrects or that invoice's latest restatement.
+    restatesSaleId: id("restates_sale_id"),
+    restatedTotal: money("restated_total"),
+    restatedVatBreakdown:
+      json<{ rate: string; base: string; tax: string }[]>("restated_vat_breakdown"),
     // Set on a credit: a negative sale that cancels a receipt so a full invoice can replace it.
     creditsSaleId: id("credits_sale_id"),
     // The day the sale really happened, when earlier than the invoice's issue day: on an
-    // ordinary sale or a replacement, never on a corrective by differences.
+    // ordinary sale, a replacement or a restatement, never on a corrective by differences.
     supplyDay: day("supply_day"),
     // The recipient of a full invoice, NULL when the sale names none. Kept here as well as in the
     // fiscal record because it is a reprint/Z-report fact. Mirrors `Counterparty`
@@ -165,7 +173,26 @@ export const sales = table(
     ),
     check(
       "sales_supply_day_ck",
-      sql`${t.supplyDay} is null or ${t.replacesOriginal} = 1 or ${t.correctsSaleId} is null`,
+      sql`${t.supplyDay} is null or ${t.replacesOriginal} = 1 or ${t.correctsSaleId} is null
+        or ${t.restatesSaleId} is not null`,
+    ),
+    foreignKey({
+      columns: [t.restatesSaleId],
+      foreignColumns: [t.id],
+      name: "sales_restates_fk",
+    }).onDelete("restrict"),
+    uniqueIndex("sales_one_restatement_uq")
+      .on(t.restatesSaleId)
+      .where(sql`${t.restatesSaleId} is not null`),
+    check("sales_restates_other_ck", sql`${t.restatesSaleId} <> ${t.id}`),
+    check(
+      "sales_restatement_ck",
+      sql`(${t.restatesSaleId} is null and ${t.restatedTotal} is null
+          and ${t.restatedVatBreakdown} is null)
+        or (${t.restatesSaleId} is not null and ${t.correctsSaleId} is not null
+          and ${t.replacesOriginal} = 0 and ${t.restatedTotal} is not null
+          and ${t.restatedTotal} > 0
+          and ${t.restatedVatBreakdown} is not null)`,
     ),
     foreignKey({
       columns: [t.nodeId],
@@ -180,8 +207,8 @@ export const sales = table(
     }).onDelete("restrict"),
     // At most one sale per working order. NULLs are distinct in a UNIQUE, so walk-up sales coexist.
     unique("sales_working_order_id_key").on(t.workingOrderId),
-    // A corrective invoice by differences, and a credit, carry a NEGATIVE total, which this column
-    // must hold as filed; an ordinary sale (both links NULL) may not be negative.
+    // A corrective invoice by differences, a restatement (whose total is the change) and a credit
+    // carry a NEGATIVE total; an ordinary sale (both links NULL) may not be negative.
     check(
       "sales_total_ck",
       sql`${t.total} >= 0 or ${t.correctsSaleId} is not null or ${t.creditsSaleId} is not null`,

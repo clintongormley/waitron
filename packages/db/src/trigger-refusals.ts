@@ -106,3 +106,22 @@ export const BILL_NUMBER_DECREASE_REFUSAL = "a party's last bill number never go
  * Foreign keys from sales and fiscal series conflicts protect referenced series from deletion.
  */
 export const INVOICE_SERIES_CHANGE_REFUSAL = "invoice_series: only retired_at may be set, once";
+
+/**
+ * `sales_restatement_names_latest`: a restatement names neither its invoice nor a restatement of
+ * that invoice, already stored.
+ */
+export const RESTATEMENT_TARGET_REFUSAL = "a restatement names its invoice or a restatement of it";
+
+/** `sales_restatement_names_latest`: the invoice was already corrected by differences. */
+export const RESTATEMENT_AFTER_DIFFERENCES_REFUSAL =
+  "an invoice corrected by differences is not restated";
+
+/**
+ * `sales_corrects_an_invoice`: the corrected sale is a restatement, or a sale earlier in the same
+ * statement corrects the restatement being inserted.
+ */
+export const CORRECTS_A_RESTATEMENT_REFUSAL = "a corrective corrects an invoice, not a restatement";
+
+/** `sales_corrects_an_invoice`: a restatement's corrected sale is a correction by differences. */
+export const RESTATES_A_CORRECTION_REFUSAL = "a restatement restates an invoice, not a correction";

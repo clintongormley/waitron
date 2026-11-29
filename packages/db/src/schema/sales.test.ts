@@ -15,6 +15,12 @@ import { withTransaction } from "../tenancy.js";
 import { captureError, engineErrorMessage } from "../testing/errors.js";
 import { seedDevice, seedNode, seedPerson, seedVenue } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
+import {
+  CORRECTS_A_RESTATEMENT_REFUSAL,
+  RESTATEMENT_AFTER_DIFFERENCES_REFUSAL,
+  RESTATEMENT_TARGET_REFUSAL,
+  RESTATES_A_CORRECTION_REFUSAL,
+} from "../trigger-refusals.js";
 import { saleVoids } from "./sale-voids.js";
 import { saleLines, sales, tenders } from "./sales.js";
 import { invoiceSeries } from "./series.js";
@@ -939,6 +945,311 @@ describe("sales — a replacement corrective", () => {
       sql`select supply_day from sales where id = ${row!.id}`,
     );
     expect(stored!.supply_day).toBe("2026-02-28");
+  });
+});
+
+describe("sales — a restatement", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+  let targetId = "";
+  let nextNumber = 1;
+  const RESTATED_VAT = [{ rate: "10.00", base: "0.82", tax: "0.08" }];
+
+  beforeEach(async () => {
+    await seed(suite.db);
+    targetId = await recordCompleteSale(suite.db);
+    nextNumber = 1;
+  });
+
+  function insert(overrides: Record<string, unknown>) {
+    nextNumber += 1;
+    return suite.db
+      .insert(sales)
+      .values(saleValues({ invoiceNumber: nextNumber, ...overrides }))
+      .returning({ id: sales.id });
+  }
+
+  /** A restatement of `targetId` that names `restates`, moving -10 cents to a 90-cent total. */
+  async function restate(restates: string, overrides: Record<string, unknown> = {}) {
+    const [row] = await insert({
+      total: -10,
+      correctsSaleId: targetId,
+      restatesSaleId: restates,
+      restatedTotal: 90,
+      restatedVatBreakdown: RESTATED_VAT,
+      ...overrides,
+    });
+    return row!.id;
+  }
+
+  it("stores the restated figures beside the change", async () => {
+    const id = await restate(targetId);
+    const [row] = await suite.db.select().from(sales).where(eq(sales.id, id));
+    expect(row).toMatchObject({
+      total: -10,
+      correctsSaleId: targetId,
+      replacesOriginal: false,
+      restatesSaleId: targetId,
+      restatedTotal: 90,
+      restatedVatBreakdown: RESTATED_VAT,
+    });
+  });
+
+  it("leaves the restated columns null on an ordinary sale", async () => {
+    const [row] = await suite.db.select().from(sales).where(eq(sales.id, targetId));
+    expect(row).toMatchObject({
+      restatesSaleId: null,
+      restatedTotal: null,
+      restatedVatBreakdown: null,
+    });
+  });
+
+  it("refuses restated figures on a sale that restates nothing", async () => {
+    const error = await captureError(() =>
+      insert({ total: -10, correctsSaleId: targetId, restatedTotal: 90 }),
+    );
+    expect(checkFailed(error, "sales_restatement_ck")).toBe(true);
+  });
+
+  it("refuses a restatement that is also a replacement", async () => {
+    const error = await captureError(() => restate(targetId, { replacesOriginal: true }));
+    expect(checkFailed(error, "sales_restatement_ck")).toBe(true);
+  });
+
+  it("refuses a restatement that corrects no sale", async () => {
+    const error = await captureError(() => restate(targetId, { correctsSaleId: null, total: 90 }));
+    expect(checkFailed(error, "sales_restatement_ck")).toBe(true);
+  });
+
+  it("refuses a restatement to a total of zero", async () => {
+    const error = await captureError(() => restate(targetId, { restatedTotal: 0 }));
+    expect(checkFailed(error, "sales_restatement_ck")).toBe(true);
+  });
+
+  it("refuses a restatement with no restated VAT split", async () => {
+    const error = await captureError(() => restate(targetId, { restatedVatBreakdown: null }));
+    expect(checkFailed(error, "sales_restatement_ck")).toBe(true);
+  });
+
+  it("refuses a restatement with no restated total", async () => {
+    const error = await captureError(() => restate(targetId, { restatedTotal: null }));
+    expect(checkFailed(error, "sales_restatement_ck")).toBe(true);
+  });
+
+  it("stores a supply day on a restatement, and still refuses one on a correction by differences", async () => {
+    const id = await restate(targetId, { supplyDay: "2026-02-28" });
+    const [stored] = suite.db.all<{ supply_day: string | null }>(
+      sql`select supply_day from sales where id = ${id}`,
+    );
+    expect(stored!.supply_day).toBe("2026-02-28");
+    const byDifferences = await captureError(() =>
+      insert({ total: -50, correctsSaleId: targetId, supplyDay: "2026-02-28" }),
+    );
+    expect(checkFailed(byDifferences, "sales_supply_day_ck")).toBe(true);
+  });
+
+  it("chains target, first restatement, second restatement, then accepts a correction by differences", async () => {
+    const first = await restate(targetId);
+    const second = await restate(first, { total: -5, restatedTotal: 85 });
+    const [byDifferences] = await insert({ total: -20, correctsSaleId: targetId });
+    const rows = suite.db.all<{ id: string; restates_sale_id: string | null }>(
+      sql`select id, restates_sale_id from sales where corrects_sale_id = ${targetId}
+            order by invoice_number`,
+    );
+    expect(rows).toEqual([
+      { id: first, restates_sale_id: targetId },
+      { id: second, restates_sale_id: first },
+      { id: byDifferences!.id, restates_sale_id: null },
+    ]);
+  });
+
+  it("refuses a restatement naming a sale of another invoice", async () => {
+    const other = await recordCompleteSale(suite.db, { invoiceNumber: 50 });
+    const error = await captureError(() => restate(other));
+    expect(triggerRaised(error, RESTATEMENT_TARGET_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a restatement naming another invoice's restatement", async () => {
+    const other = await recordCompleteSale(suite.db, { invoiceNumber: 50 });
+    const [otherRestatement] = await insert({
+      total: -10,
+      correctsSaleId: other,
+      restatesSaleId: other,
+      restatedTotal: 90,
+      restatedVatBreakdown: RESTATED_VAT,
+    });
+    const error = await captureError(() => restate(otherRestatement!.id));
+    expect(triggerRaised(error, RESTATEMENT_TARGET_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a restatement of an invoice already corrected by differences", async () => {
+    await insert({ total: -20, correctsSaleId: targetId });
+    const error = await captureError(() => restate(targetId));
+    expect(triggerRaised(error, RESTATEMENT_AFTER_DIFFERENCES_REFUSAL)).toBe(true);
+  });
+
+  it("still restates an invoice whose only other corrective is its replacement", async () => {
+    await insert({ total: 100, correctsSaleId: targetId, replacesOriginal: true });
+    const id = await restate(targetId);
+    expect(id).toBeTruthy();
+  });
+
+  it("refuses a corrective of a restatement", async () => {
+    const restatement = await restate(targetId);
+    const error = await captureError(() => insert({ total: -5, correctsSaleId: restatement }));
+    expect(triggerRaised(error, CORRECTS_A_RESTATEMENT_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a restatement of a correction by differences", async () => {
+    const [byDifferences] = await insert({ total: -20, correctsSaleId: targetId });
+    const error = await captureError(() =>
+      restate(byDifferences!.id, { correctsSaleId: byDifferences!.id }),
+    );
+    expect(triggerRaised(error, RESTATES_A_CORRECTION_REFUSAL)).toBe(true);
+  });
+
+  it("refuses a restatement naming itself", async () => {
+    const own = "11111111-1111-4111-8111-111111111111";
+    const error = await captureError(() => restate(own, { id: own }));
+    expect(checkFailed(error, "sales_restates_other_ck")).toBe(true);
+  });
+
+  // Deliberately narrow: the database does not refuse a corrective of a correction by differences.
+  it("still accepts a corrective of a correction by differences", async () => {
+    const [byDifferences] = await insert({ total: -20, correctsSaleId: targetId });
+    const [ofDifferences] = await insert({ total: 5, correctsSaleId: byDifferences!.id });
+    const [row] = await suite.db.select().from(sales).where(eq(sales.id, ofDifferences!.id));
+    expect(row!.correctsSaleId).toBe(byDifferences!.id);
+  });
+
+  it("accepts a corrective of an ordinary sale and of a replacement", async () => {
+    const [byDifferences] = await insert({ total: -20, correctsSaleId: targetId });
+    const [replacement] = await insert({
+      total: 100,
+      correctsSaleId: targetId,
+      replacesOriginal: true,
+    });
+    const [ofReplacement] = await insert({ total: -30, correctsSaleId: replacement!.id });
+    expect(byDifferences!.id).toBeTruthy();
+    expect(ofReplacement!.id).toBeTruthy();
+  });
+
+  it("refuses a second restatement naming the same sale", async () => {
+    const first = await restate(targetId);
+    await restate(first);
+    const error = await captureError(() => restate(first));
+    expect(
+      refusalOn(error, UNIQUE_VIOLATION, { table: "sales", columns: ["restates_sale_id"] }),
+    ).toBe(true);
+    const [index] = suite.db.all<{ name: string; unique: number; partial: number }>(
+      sql`select name, "unique", partial from pragma_index_list('sales')
+            where name = 'sales_one_restatement_uq'`,
+    );
+    expect(index).toEqual({ name: "sales_one_restatement_uq", unique: 1, partial: 1 });
+  });
+
+  it("refuses a restatement of a sale that does not exist", async () => {
+    const error = await captureError(() => restate("99999999-9999-4999-8999-999999999999"));
+    expect(triggerRaised(error, RESTATEMENT_TARGET_REFUSAL)).toBe(true);
+  });
+
+  describe("in one statement of several rows", () => {
+    const FIRST = "11111111-1111-4111-8111-111111111111";
+    const SECOND = "22222222-2222-4222-8222-222222222222";
+
+    /** The values of a restatement of `corrects` naming `restates`, moving -10 cents. */
+    function restatementRow(id: string, corrects: string, restates: string) {
+      nextNumber += 1;
+      return saleValues({
+        id,
+        invoiceNumber: nextNumber,
+        total: -10,
+        correctsSaleId: corrects,
+        restatesSaleId: restates,
+        restatedTotal: 90,
+        restatedVatBreakdown: RESTATED_VAT,
+      });
+    }
+
+    function insertAll(rows: ReturnType<typeof saleValues>[]) {
+      return suite.db.insert(sales).values(rows).returning({ id: sales.id });
+    }
+
+    function storedIds(): string[] {
+      return suite.db
+        .all<{ id: string }>(sql`select id from sales where id in (${FIRST}, ${SECOND})`)
+        .map((row) => row.id);
+    }
+
+    it("refuses two restatements of one invoice naming each other", async () => {
+      const error = await captureError(() =>
+        insertAll([
+          restatementRow(FIRST, targetId, SECOND),
+          restatementRow(SECOND, targetId, FIRST),
+        ]),
+      );
+      expect(triggerRaised(error, RESTATEMENT_TARGET_REFUSAL)).toBe(true);
+      expect(storedIds()).toEqual([]);
+    });
+
+    it("refuses a restatement naming a later row of another invoice", async () => {
+      nextNumber += 1;
+      const error = await captureError(() =>
+        insertAll([
+          restatementRow(FIRST, targetId, SECOND),
+          saleValues({ id: SECOND, invoiceNumber: nextNumber }),
+        ]),
+      );
+      expect(triggerRaised(error, RESTATEMENT_TARGET_REFUSAL)).toBe(true);
+      expect(storedIds()).toEqual([]);
+    });
+
+    it("refuses a restatement naming a later correction by differences as its invoice", async () => {
+      nextNumber += 1;
+      const error = await captureError(() =>
+        insertAll([
+          restatementRow(FIRST, SECOND, SECOND),
+          saleValues({
+            id: SECOND,
+            invoiceNumber: nextNumber,
+            total: -20,
+            correctsSaleId: targetId,
+          }),
+        ]),
+      );
+      expect(triggerRaised(error, RESTATEMENT_TARGET_REFUSAL)).toBe(true);
+      expect(storedIds()).toEqual([]);
+    });
+
+    it("refuses a corrective naming a restatement later in the statement", async () => {
+      nextNumber += 1;
+      const error = await captureError(() =>
+        insertAll([
+          saleValues({ id: FIRST, invoiceNumber: nextNumber, total: -5, correctsSaleId: SECOND }),
+          restatementRow(SECOND, targetId, targetId),
+        ]),
+      );
+      expect(triggerRaised(error, CORRECTS_A_RESTATEMENT_REFUSAL)).toBe(true);
+      expect(storedIds()).toEqual([]);
+    });
+
+    it("accepts an invoice's restatement and a restatement of that, in that order", async () => {
+      const rows = await insertAll([
+        restatementRow(FIRST, targetId, targetId),
+        restatementRow(SECOND, targetId, FIRST),
+      ]);
+      expect(rows.map((row) => row.id)).toEqual([FIRST, SECOND]);
+    });
+
+    it("accepts an invoice and its corrective, in that order", async () => {
+      nextNumber += 1;
+      const invoice = saleValues({ id: FIRST, invoiceNumber: nextNumber });
+      nextNumber += 1;
+      const rows = await insertAll([
+        invoice,
+        saleValues({ id: SECOND, invoiceNumber: nextNumber, total: -5, correctsSaleId: FIRST }),
+      ]);
+      expect(rows.map((row) => row.id)).toEqual([FIRST, SECOND]);
+    });
   });
 });
 

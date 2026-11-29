@@ -1310,6 +1310,10 @@ saleId)` in `packages/db/src/correctives-of.ts` is that set, as a condition on t
 `sales` row named `corrective`. Money readers and "has it been corrected" tests use it. The lines the guard below
 allows instead are listed there, each with its reason.
 
+A restatement (a corrective by substitution that is not a Q37 replacement) stores the change in
+`total` and `vat_breakdown`, as a correction by differences does, and is summed like one; the
+figures it files are in `restated_total` and `restated_vat_breakdown`.
+
 `scripts/corrective-sums.test.ts` holds the rule, and is weaker than its name. It reads non-test
 `.ts` files under `apps/*/src` and `packages/*/src`, leaving out `testing/` folders, one LINE at a
 time, and flags an SQL equality on `corrects_sale_id` and a Drizzle `eq(` or `inArray(` whose
