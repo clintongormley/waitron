@@ -318,12 +318,49 @@ it.each(["backdrop", "Cancel"])(
   },
 );
 
-it("keeps both previews reachable on a short phone", async () => {
+it("keeps the caption under its preview and aligns both photos on desktop", async () => {
+  const viewport = { width: innerWidth, height: innerHeight };
+  await page.viewport(1440, 900);
+  try {
+    const root = await mount();
+    const square = root.querySelector("[data-test=lists]")!.getBoundingClientRect();
+    const dish = root.querySelector("[data-test=dish]")!.getBoundingClientRect();
+    const caption = root.querySelector("[data-test=lists] + figcaption")!;
+    const text = document.createRange();
+    text.selectNodeContents(caption);
+    expect(text.getClientRects()).toHaveLength(2);
+    expect([...text.getClientRects()].every((line) => line.right <= square.right)).toBe(true);
+    expect(dish.left - square.right).toBeGreaterThanOrEqual(16);
+    expect(square.bottom).toBeCloseTo(dish.bottom, 0);
+  } finally {
+    await page.viewport(viewport.width, viewport.height);
+  }
+});
+
+it("uses the framing controls' keyboard instructions for the image", async () => {
+  const root = await mount();
+  const frame = root.querySelector("[data-test=frame]")!;
+  const description = root.getElementById(frame.getAttribute("aria-describedby")!);
+  expect(description!.textContent).toBe(
+    "Drag the photo to choose what shows. Arrow keys move it 1%; Shift and an arrow, 10%.",
+  );
+});
+
+it("fills a short phone and keeps both previews reachable", async () => {
   const viewport = { width: innerWidth, height: innerHeight };
   await page.viewport(390, 580);
   try {
     const root = await mount();
     const modal = root.querySelector("wt-modal")!;
+    const dialog = modal.shadowRoot!.querySelector("dialog")!;
+    const bounds = dialog.getBoundingClientRect();
+    expect([bounds.left, bounds.top, bounds.right, bounds.bottom]).toEqual([0, 0, 390, 580]);
+    const heading = dialog.querySelector("h2")!.getBoundingClientRect();
+    expect(heading.top).toBeGreaterThanOrEqual(16);
+    expect(heading.left).toBeGreaterThanOrEqual(16);
+    const frame = root.querySelector("[data-test=frame]")!.getBoundingClientRect();
+    expect(frame.left).toBeGreaterThanOrEqual(16);
+    expect(390 - frame.right).toBeGreaterThanOrEqual(16);
     const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
     const caption = root.querySelector("[data-test=dish] + figcaption")!;
     expect(caption.getBoundingClientRect().bottom).toBeGreaterThan(

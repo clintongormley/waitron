@@ -134,7 +134,7 @@ export class PhotoFramingDialog extends LitElement {
         justify-self: center;
         touch-action: none;
         cursor: grab;
-        border: 1px solid var(--wt-color-border);
+        border: 2px solid var(--wt-color-focus);
         border-radius: var(--wt-radius-md);
         overflow: hidden;
       }
@@ -147,12 +147,12 @@ export class PhotoFramingDialog extends LitElement {
       }
       .previews {
         display: grid;
-        grid-template-columns: minmax(0, calc(var(--wt-tap-min) * 2)) minmax(
+        grid-template-columns: minmax(0, calc(var(--wt-tap-min) * 2 - var(--wt-space-1))) minmax(
             0,
             calc(var(--wt-tap-min) * 5)
           );
-        align-items: end;
-        gap: var(--wt-space-3);
+        column-gap: calc(var(--wt-space-4) + var(--wt-space-1));
+        row-gap: var(--wt-space-1);
       }
       .previews-heading {
         margin: 0 0 var(--wt-space-2);
@@ -161,14 +161,24 @@ export class PhotoFramingDialog extends LitElement {
         text-transform: uppercase;
       }
       figure {
+        display: grid;
+        grid-template-rows: subgrid;
+        grid-row: span 2;
         margin: 0;
       }
+      figure media-photo-preview {
+        align-self: end;
+      }
+      [data-test="reset"]:not([disabled]) {
+        --wt-action-text: var(--wt-color-primary-text);
+      }
       @media (max-width: 48rem) {
-        wt-modal[full-screen]::part(body) {
-          overflow: auto;
+        wt-modal[full-screen] {
+          --wt-modal-inline-padding: var(--wt-space-4);
         }
-        .controls {
-          padding: 0 var(--wt-space-4) var(--wt-space-4);
+        wt-modal[full-screen]::part(body) {
+          padding: var(--wt-space-4);
+          overflow: auto;
         }
         .content {
           grid-template-columns: minmax(0, 1fr);
@@ -330,7 +340,7 @@ export class PhotoFramingDialog extends LitElement {
   }
   override render() {
     return html`<wt-modal
-      size=${this.#phone.matches ? "full" : "compact"}
+      size=${this.#phone.matches ? nothing : "compact"}
       ?full-screen=${this.#phone.matches}
       open
       heading=${t("image.adjust_framing")}

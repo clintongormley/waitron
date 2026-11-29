@@ -7,7 +7,7 @@ const en = {
   "image.done": "Done",
   "image.photo_position": "Photo position",
   "image.framing_instruction":
-    "Drag the photo to choose what shows. Arrow keys move it 1%, and Shift with an arrow moves it 10%.",
+    "Drag the photo to choose what shows. Arrow keys move it 1%; Shift and an arrow, 10%.",
   "image.photo_loading": "Loading photo…",
   "image.photo_load_error": "The photo could not be loaded.",
   "image.reload_photo": "Discard changes and reload photo",
@@ -152,7 +152,7 @@ const es: Record<keyof typeof en, string> = {
   "image.done": "Hecho",
   "image.photo_position": "Posición de la foto",
   "image.framing_instruction":
-    "Arrastra la foto para elegir qué se ve. Las flechas la mueven un 1%, y Mayús con una flecha, un 10%.",
+    "Arrastra la foto para elegir qué se ve. Las flechas la mueven un 1%; Mayús y una flecha, un 10%.",
   "image.photo_loading": "Cargando foto…",
   "image.photo_load_error": "No se pudo cargar la foto.",
   "image.reload_photo": "Descartar cambios y volver a cargar la foto",

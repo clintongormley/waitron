@@ -108,6 +108,12 @@ it("uploads a mixed batch sequentially, preserves default-language names and kee
   expect(text()).not.toContain("No images found.");
   expect(text()).toContain("Already in the library, so the existing photo was used.");
   const results = el.shadowRoot!.querySelector("[data-test=upload-results]")!;
+  const progress = results.querySelector(".batch-progress")!.getBoundingClientRect();
+  const summary = [...results.querySelectorAll(".upload-result-note")]
+    .find((note) => note.textContent === "1 not uploaded")!
+    .getBoundingClientRect();
+  expect(summary.left).toBeGreaterThan(progress.right);
+  expect(summary.top).toBeLessThan(progress.bottom);
   expect(results.querySelectorAll("li")).toHaveLength(2);
   expect(results.querySelector("[role=alert]")).toBeNull();
   const announcement = el.shadowRoot!.querySelector("[data-test=upload-status]")!.textContent;
@@ -432,8 +438,8 @@ it.each([false, true])(
   },
 );
 it.each([
-  ["en", "1 of 1 photo uploaded."],
-  ["es", "1 de 1 foto subida."],
+  ["en", "1 of 1 photo uploaded"],
+  ["es", "1 de 1 foto subida"],
 ])("uses singular progress for one photo (%s)", async (locale, wanted) => {
   setLocale(locale);
   const api = await mount();
@@ -524,6 +530,21 @@ it("keeps the empty library layout while reloading in a new language", async () 
   request.resolve({ images: [image("bread", "Pan")], total: 1, unusedTotal: 1 });
   await expect.poll(() => el.shadowRoot!.querySelector('[data-image="bread"]')).not.toBeNull();
   expect(empty()).toBeNull();
+});
+
+it("paints Stop and Dismiss with the primary text colour", async () => {
+  const api = await mount();
+  el.style.setProperty("--wt-color-primary-text", "rgb(7, 81, 104)");
+  const upload = deferred<{ image: LibraryImage; created: boolean }>();
+  api.uploadImage.mockReturnValueOnce(upload.promise);
+  drag("drop", [file("photo.png")]);
+  const buttonColour = (action: string) => {
+    const button = el.shadowRoot!.querySelector(action)?.shadowRoot?.querySelector("button");
+    return button && getComputedStyle(button).color;
+  };
+  await expect.poll(() => buttonColour("[data-test=stop-upload]")).toBe("rgb(7, 81, 104)");
+  upload.resolve({ image: image("photo", "Photo"), created: true });
+  await expect.poll(() => buttonColour("[data-test=dismiss-upload]")).toBe("rgb(7, 81, 104)");
 });
 
 it("appends files to the running batch and Stop lets only the current upload finish", async () => {

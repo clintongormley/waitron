@@ -106,23 +106,24 @@ export function renderUploadResults(
   ]
     .flatMap(([count, label]) => (count ? [String(label).replace("{count}", String(count))] : []))
     .join(" · ");
-  const status = summary + (running ? "…" : ".");
   const failures = rows
     .filter(({ result }) => result.kind === "error")
     .map(({ item, result }) => `${item.file.name}. ${result.text}`);
   return html`
     <span class="upload-status" role="status" data-test="upload-status"
       >${guard([generation, running, batch.length > 0], () =>
-        !running && batch.length ? [status, notes, ...failures].filter(Boolean).join(" ") : nothing,
+        !running && batch.length
+          ? [`${summary}.`, notes, ...failures].filter(Boolean).join(" ")
+          : nothing,
       )}</span
     >
     ${
       batch.length
         ? html`<div class="upload-results" data-test="upload-results">
             <div class="upload-results-heading">
-              <div>
-                <strong class="batch-progress">${status}</strong>
-                ${notes ? html`<div class="upload-result-note">${notes}</div>` : nothing}
+              <div class="upload-results-summary">
+                <strong class="batch-progress">${summary}${running ? "…" : nothing}</strong>
+                ${notes ? html`<span class="upload-result-note">${notes}</span>` : nothing}
               </div>
               <wt-button
                 variant="ghost"

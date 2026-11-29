@@ -54,8 +54,8 @@ describe.each(["light", "dark"] as const)("photo framing accessibility (%s)", (t
         frame.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0 }));
         await el.updateComplete;
       }
-      el.style.setProperty("--wt-color-border", "rgb(19, 31, 47)");
-      expect(getComputedStyle(frame).borderTopColor).toBe("rgb(19, 31, 47)");
+      el.style.setProperty("--wt-color-focus", "rgb(19, 31, 47)");
+      expect(getComputedStyle(frame).borderTop).toBe("2px solid rgb(19, 31, 47)");
       const done = el.shadowRoot!.querySelector("[data-test=done]")!;
       expect(done.getBoundingClientRect().width).toBeGreaterThan(0);
       expect(

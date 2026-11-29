@@ -27,7 +27,6 @@ export const imageLibraryStyles = css`
   }
   .upload-results {
     margin-block-start: var(--wt-space-4);
-    padding: var(--wt-space-3);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-lg);
     background: var(--wt-color-surface);
@@ -39,6 +38,19 @@ export const imageLibraryStyles = css`
     justify-content: space-between;
     gap: var(--wt-space-3);
     overflow-wrap: anywhere;
+    padding-inline: calc(var(--wt-space-4) + var(--wt-space-1));
+  }
+  .upload-results-heading {
+    padding-block: var(--wt-space-3);
+  }
+  .upload-results-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--wt-space-1) var(--wt-space-3);
+  }
+  .upload-results-heading wt-button {
+    --wt-action-text: var(--wt-color-primary-text);
   }
   .upload-result-list {
     margin: 0;
