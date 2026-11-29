@@ -1,5 +1,7 @@
 # A1154 changed test checks
 
+_2026-11-29, full-invoice plan PR 1b: `substitution-path.e2e.test.ts` was deleted with the F3 writer; readable at commit 4701f3584e._
+
 _2026-11-24, A974: `served-at-huella.test.ts` moved to `served-at-fiscal-hash.test.ts`. The row below keeps the historical name and links to its current location._
 
 _2026-11-07, A1422: `scripts/fiscal-allocation-migration.test.ts` and `scripts/fiscal-certificate-migration.test.ts` were deleted with the frozen migration history on the owner's word; they are readable at commit f519799de0._
@@ -69,7 +71,7 @@ Historical review inventory, 2026-10-28. The owner authorizes removal of the obs
 | [packages/fiscal-verifactu/src/restore.sold-node.test.ts](../../packages/fiscal-verifactu/src/restore.sold-node.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [packages/fiscal-verifactu/src/restore.test.ts](../../packages/fiscal-verifactu/src/restore.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [packages/fiscal-verifactu/src/slot.test.ts](../../packages/fiscal-verifactu/src/slot.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
-| [packages/fiscal-verifactu/src/substitution-path.e2e.test.ts](../../packages/fiscal-verifactu/src/substitution-path.e2e.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
+| [packages/fiscal-verifactu/src/substitution-path.e2e.test.ts](https://github.com/clintongormley/waitron/blob/4701f3584e3f1e356e28b53fd8781d96e9d1831c/packages/fiscal-verifactu/src/substitution-path.e2e.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [packages/fiscal-verifactu/src/verify.test.ts](../../packages/fiscal-verifactu/src/verify.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [packages/provisioning/src/venue-operation.test.ts](../../packages/provisioning/src/venue-operation.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [scripts/fiscal-allocation-migration.test.ts](https://github.com/clintongormley/waitron/blob/f519799de0509915c3655e39bf8dad1b350ec950/scripts/fiscal-allocation-migration.test.ts) | Remove retired-action variants or convert recovery arithmetic to restore/promote; retain assertions for surviving operations. |

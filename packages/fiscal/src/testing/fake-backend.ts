@@ -103,7 +103,7 @@ export class FakeFiscalBackend implements FiscalBackend {
         -- Text, because this table stores the decimal STRING the backend interface handed it and
         -- recordsFor hands it back digit for digit. Not a money column: money counts whole cents
         -- at the row, and what arrives here is already a decimal amount (total: Decimal,
-        -- packages/fiscal/src/backend.ts:72), above that boundary rather than under it.
+        -- packages/fiscal/src/backend.ts), above that boundary rather than under it.
         --
         -- numeric(12, 2) is the trap this replaced, and it is a trap because the engine ACCEPTS
         -- the type name: it gives the column numeric affinity, so the stored '12.10' comes back as

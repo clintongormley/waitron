@@ -444,8 +444,9 @@ description, its `total`, its VAT breakdown (a list of one entry per VAT rate) a
 `computeHuella`'s input. The money is a different story, and the
 channel is that breakdown, whichever of the three ways it was built. When the caller supplies none,
 `recordSale` derives it from the lines with `deriveVatBreakdown` (`packages/core/src/record-sale.ts`),
-which groups each line's `lineTotal`, rounded to the cent, by its `vatRate`; a substitution always
-takes that path, and so does a correction unless it credits the whole invoice (`wholeInvoice`,
+which groups each line's `lineTotal`, rounded to the cent, by its `vatRate`; a correction
+takes that path unless it supplies its own breakdown (`partialVatBreakdown`) or credits the
+whole invoice (`wholeInvoice`,
 `packages/core/src/record-correction.ts`), which files the invoice's own stored breakdown negated
 after checking that the lines, summed per rate at the cent, are its bases and, where they state
 one, that their gross amounts are its base plus tax. When the caller

@@ -360,6 +360,7 @@ And F3 is not a rectificativa, does not annul the tickets, and carries `Facturas
   exactly as *modelo 303* does. The spec's exclusion was an inference; it is now confirmed.
 - **The fiscal canje code** (`recordSubstitution`, #51) — F3 reads `FacturasSustituidas`, does not annul the
   substituted F2 tickets, and is not a rectificativa. Confirms that design on primary source.
+  _2026-11-29: removed from `main`; kept on branch `archive/f3-canje`._
 
 ---
 

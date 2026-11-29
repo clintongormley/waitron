@@ -2728,6 +2728,8 @@ only what is settled on primary source.
 
 _2026-11-28: (b) to (d) no longer arise. Waitron will issue no F3: a full invoice for a past ticket credits the ticket with a negative F2 and issues an F1, and the F3 code is to be removed from `main` ([design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md), D6 and D9). (b) and (c) were answered (answers 1.14 and 2.4); (d) is not asked. (a)'s customer block is the F1's too and stands as corrected below. Question 15 of the [meeting sheet](2026-11-19-adviser-meeting.md) asks about the new route._
 
+_2026-11-29: removed from `main`; kept on branch `archive/f3-canje`._
+
 **2026-10-29 correction to (a), A963.** The refusal described below is historical. The shared
 `buildDestinatarios` now accepts a Spanish NIF independently of the postal country, or an explicit
 document with its type and issuing country. The document types map to `IDOtro` values 02–06;

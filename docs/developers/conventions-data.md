@@ -1426,6 +1426,8 @@ the cent and agrees with its own total and lines, the invoice and the correction
 against it, and with `sale.correction_history_unusable` when what is stored about the invoice or
 those corrections cannot be checked.
 
+_2026-11-29: `record-substitution.ts` was removed with the F3 writer (kept on `archive/f3-canje`); `record-sale.ts` and `record-correction.ts` remain._
+
 **A guard got quietly weaker and had to be shored up.** With `quantity` and `rate` converted, the
 vocabulary stopped importing `numeric` at all — and `scripts/column-vocabulary.test.ts` DERIVES its
 forbidden set from the vocabulary's own import block, so `numeric` would have become legal in every
