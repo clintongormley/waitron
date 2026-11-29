@@ -1161,7 +1161,7 @@ describe("Year view", () => {
       return path.endsWith("/special-days") ? [] : model();
     }) as DashboardRequest);
     const view = () => el.shadowRoot!.querySelector("opening-hours-year");
-    yearDate(await shownYear(view), "2026-12-10").click();
+    await userEvent.click(yearDate(await shownYear(view), "2026-12-10"));
     await expect.poll(() => dayBox(el)?.error).toBe(t("opening.load_error"));
     el.api.rereadWithSpecialDays();
     await expect.poll(() => dayBox(el)?.line).toBe("Winter standard hours");
@@ -2047,6 +2047,8 @@ describe("Month view", () => {
     });
 
     it("the year link pressed with the keyboard leaves focus on the shown month's name once the Year has drawn it", async () => {
+      const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+      onTestFinished(() => scroll.mockRestore());
       const { el, view, holdYears } = await monthMount("/opening-hours/view/month/month/2026-03");
       const month = await shown(view, "2026-03");
       const release = holdYears();
@@ -2060,6 +2062,7 @@ describe("Month view", () => {
       release();
       await expect.poll(() => monthName(el, "2026-03")).not.toBeNull();
       await expect.poll(focused).toBe(monthName(el, "2026-03"));
+      expect(scroll).not.toHaveBeenCalled();
     });
 
     it("forgets the month to focus when focus moves elsewhere or the view changes before the Year draws", async () => {

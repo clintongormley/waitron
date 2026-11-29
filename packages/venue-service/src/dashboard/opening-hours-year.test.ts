@@ -318,7 +318,7 @@ describe("Opening hours year", () => {
 
   it("lines up six week rows and names each special day and holiday in date order", async () => {
     const el = await mount();
-    el.style.width = "720px";
+    el.style.width = "1400px";
     applyTokens(el);
     const month = (key: string) => root(el).querySelector(`[data-month="2027-${key}"]`)!;
     expect(
@@ -327,15 +327,28 @@ describe("Opening hours year", () => {
       ),
     ).toEqual(Array<number>(12).fill(6));
     expect(text(month("12").querySelector("[data-test=month-marks]"))).toBe(
-      "8 Dec Immaculate Conception 8 Dec Christmas market",
+      "8 Dec Immaculate Conception · Christmas market",
     );
     expect(text(month("02").querySelector("[data-test=month-marks]"))).toBe(
       "No holidays or special days",
     );
+    const cardTop = (key: string) => month(key).getBoundingClientRect().top;
+    expect(cardTop("04")).toBe(cardTop("01"));
+    expect(cardTop("05")).toBeGreaterThan(cardTop("01"));
+    expect(month("12").querySelectorAll("[data-test=month-marks] li")).toHaveLength(1);
     const weekdayTop = (key: string) =>
       month(key).querySelector("thead")!.getBoundingClientRect().top;
     expect(weekdayTop("03")).toBe(weekdayTop("02"));
     expect(text(month("03").querySelector("[data-test=current-month]"))).toBe("This month");
+    const today = root(el).querySelector(".today-line strong")!;
+    expect(text(today)).toBe("Today is Wednesday 10 March");
+    expect(getComputedStyle(today).fontSize).toBe("20px");
+    const holidayKey = root(el).querySelector(".key .sample.holiday")!;
+    expect(getComputedStyle(holidayKey, "::after").width).toBe("9px");
+    expect(getComputedStyle(holidayKey).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    const specialMarker = month("05").querySelector(".marks .sample.special")!;
+    expect(getComputedStyle(specialMarker).width).toBe("9px");
+    expect(getComputedStyle(specialMarker).borderRadius).toBe("1px");
     expect(dayButton(el, "2027-03-10").getAttribute("aria-label")).toContain("Today");
   });
 

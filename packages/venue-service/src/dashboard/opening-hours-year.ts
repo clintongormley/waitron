@@ -70,9 +70,12 @@ export class OpeningHoursYearView extends LitElement {
       .mark-detail {
         color: var(--wt-color-text-muted);
       }
+      .head h2,
+      .today-line strong {
+        font-size: calc((var(--wt-font-size-lg) + var(--wt-font-size-xl)) / 2);
+      }
       .head h2 {
         margin: 0;
-        font-size: var(--wt-font-size-lg);
         font-variant-numeric: tabular-nums;
       }
       season-chips {
@@ -95,7 +98,13 @@ export class OpeningHoursYearView extends LitElement {
         display: grid;
         grid-template-columns: repeat(
           auto-fill,
-          minmax(min(100%, calc(var(--wt-modal-compact-width) / 2)), 1fr)
+          minmax(
+            min(
+              100%,
+              max(calc(var(--wt-modal-compact-width) / 2), calc((100% - 3 * var(--wt-space-3)) / 4))
+            ),
+            1fr
+          )
         );
         gap: var(--wt-space-3);
       }
@@ -119,7 +128,7 @@ export class OpeningHoursYearView extends LitElement {
       .current-month {
         padding: var(--wt-space-1) var(--wt-space-2);
         border-radius: var(--wt-radius-full);
-        background: var(--wt-color-day-standard);
+        background: var(--wt-color-row-selected);
         color: var(--wt-color-primary-text);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
@@ -131,7 +140,7 @@ export class OpeningHoursYearView extends LitElement {
         padding: 0;
       }
       .marks {
-        min-block-size: 4lh;
+        min-block-size: calc(3lh + var(--wt-space-2) + 1px);
         border-block-start: 1px solid var(--wt-color-border);
         padding-block-start: var(--wt-space-2);
         margin-block-start: var(--wt-space-2);
@@ -150,17 +159,30 @@ export class OpeningHoursYearView extends LitElement {
         align-items: baseline;
         gap: var(--wt-space-1);
       }
+      .marks strong {
+        margin-inline-end: var(--wt-space-1);
+        white-space: nowrap;
+      }
       .sample {
         display: inline-block;
         flex: none;
         position: relative;
-        width: var(--wt-space-2);
-        height: var(--wt-space-2);
+        width: calc(var(--wt-space-2) + 1px);
+        height: calc(var(--wt-space-2) + 1px);
         color: var(--wt-color-palette-red);
       }
       .sample.special {
-        border: var(--wt-field-line-width-active) solid var(--wt-color-palette-purple);
+        border: 1px solid var(--wt-color-palette-purple);
+        border-radius: calc(var(--wt-radius-sm) / 4);
+      }
+      .key .sample.special {
+        border-width: var(--wt-field-line-width-active);
         border-radius: var(--wt-radius-sm);
+      }
+      .key .sample.holiday {
+        border-radius: var(--wt-radius-sm);
+        background: var(--wt-color-day-standard);
+        overflow: hidden;
       }
       .key .sample {
         width: calc(var(--wt-space-4) + var(--wt-field-line-width-active));
@@ -289,6 +311,10 @@ export class OpeningHoursYearView extends LitElement {
         height: 100%;
         background: currentColor;
         clip-path: polygon(0 0, 100% 0, 100% 100%);
+      }
+      .key .sample.holiday::after {
+        width: calc(var(--wt-space-2) + 1px);
+        height: calc(var(--wt-space-2) + 1px);
       }
       td.mark-holiday .day::after {
         background: var(--wt-color-palette-red);
@@ -501,17 +527,21 @@ export class OpeningHoursYearView extends LitElement {
           .map((fact) => holidayDisplayName(fact, currentLocale())),
       );
       const closed = day.closed ? t("hours.closed") : "";
-      const rows = [...holidays].map((name) => line("holiday", date, name, closed));
-      if (day.specialDay)
-        rows.push(
-          line(
-            "special",
-            date,
-            day.specialDay.name,
-            closed || this.#closing(day.specialDay.closing),
-          ),
-        );
-      return rows;
+      const special = day.specialDay;
+      if (!special) return [...holidays].map((name) => line("holiday", date, name, closed));
+      const detail = closed || this.#closing(special.closing);
+      if (!holidays.size) return [line("special", date, special.name, detail)];
+      const linked = holidays.has(special.name) ? special.name : holidays.values().next().value;
+      return [...holidays].map((name) =>
+        name === linked
+          ? line(
+              "holiday",
+              date,
+              name === special.name ? name : `${name} · ${special.name}`,
+              detail,
+            )
+          : line("holiday", date, name, closed),
+      );
     });
     return html`<ul class="marks" data-test="month-marks" role="list">
       ${rows.length ? rows : html`<li class="mark-detail">${t("year.no_marks")}</li>`}

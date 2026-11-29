@@ -348,6 +348,10 @@ describe("Opening hours month", () => {
     await named(dayButton(el, day.date)).toHaveAccessibleName(
       containing("08:00–16:00, 20:00–23:00"),
     );
+    day.departments[0]!.ranges[2]!.periodId = "retired";
+    el.model = { ...model };
+    await el.updateComplete;
+    expect(getComputedStyle(dinner!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 
   it("offers All departments and each department, and sends the choice", async () => {
