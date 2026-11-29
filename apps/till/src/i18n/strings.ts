@@ -1957,6 +1957,8 @@ export const en = {
   "table.last_added": "Last added",
   "table.flag_keep": "Keep",
   "table.flag_kept": "Stays in the order until it can be sent",
+  "table.flag_sold_out": "{dish} sold out after it was added.",
+  "table.flag_choices": "Remove takes it off this order; Keep leaves it on until it can be sent.",
   // `{name}` is substituted at the call site; `t()` does not interpolate.
   "table.others_draft": "{name} has an unsent order",
   "table.others_draft_unnamed": "An unsent order",
@@ -4759,6 +4761,9 @@ export const es: Record<StringKey, string> = {
   "table.last_added": "Lo último añadido",
   "table.flag_keep": "Dejar",
   "table.flag_kept": "Se queda en el pedido hasta que se pueda enviar",
+  "table.flag_sold_out": "{dish} se agotó después de añadirlo.",
+  "table.flag_choices":
+    "Quitar lo saca de este pedido; Dejar lo mantiene hasta que se pueda enviar.",
   "table.others_draft": "{name} tiene un pedido sin enviar",
   "table.others_draft_unnamed": "Un pedido sin enviar",
   "table.draft_taken_by": "Tomado por {name}",

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
+import { en } from "../i18n/strings.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
@@ -320,5 +321,66 @@ describe("till-table-order-screen: a dish no longer offered at all", () => {
       "1",
     ]);
     expect(draftRowLabel(shownRows[0]!).trim()).toBe("×2");
+  });
+});
+
+describe("till-table-order-screen: a flagged row's panel says what Remove and Keep do", () => {
+  const why = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-flag-why]");
+
+  it("names a sold-out dish above the two buttons, with the row's badge, and draws Remove in the danger colour", async () => {
+    const { el } = await holding([{ product: flan, quantity: "1", blocked: "unavailable" }]);
+    await openDraftLine(el, 0);
+    await settled(el);
+
+    const line = why(el)!;
+    expect(line.checkVisibility()).toBe(true);
+    expect(line.querySelector('[aria-hidden="true"]')!.textContent).toBe("⚠");
+    expect(line.querySelector(".not-offered")!.textContent).toBe(t("basket.blocked.unavailable"));
+    expect(line.textContent!.replace(/\s+/g, " ")).toContain(
+      `${fill(t("table.flag_sold_out"), { dish: "Flan" })} ${t("table.flag_choices")}`,
+    );
+    const remove = removeButton(el, 0)!;
+    expect(line.compareDocumentPosition(remove) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const danger = document.createElement("span");
+    danger.style.color = "var(--wt-color-danger)";
+    el.shadowRoot!.append(danger);
+    const text = getComputedStyle(remove.shadowRoot!.querySelector("button")!).color;
+    expect(text).toBe(getComputedStyle(danger).color);
+    expect(text).not.toBe(
+      getComputedStyle(keepButton(el, 0)!.shadowRoot!.querySelector("button")!).color,
+    );
+    danger.remove();
+  });
+
+  it("reads in Spanish", async () => {
+    setLocale("es");
+    const { el } = await holding([{ product: flan, quantity: "1", blocked: "unavailable" }]);
+    await openDraftLine(el, 0);
+    await settled(el);
+    expect(why(el)!.textContent!.replace(/\s+/g, " ")).toContain(
+      `${fill(t("table.flag_sold_out"), { dish: "Flan" })} ${t("table.flag_choices")}`,
+    );
+    expect(t("table.flag_choices")).not.toBe(en["table.flag_choices"]);
+  });
+
+  it("gives another flag's reason by the row's own badge, without the sold-out sentence", async () => {
+    const { el } = await holding([{ product: beer, quantity: "2", unavailableOnServer: true }]);
+    await openDraftLine(el, 0);
+    await settled(el);
+    const line = why(el)!;
+    expect(line.querySelector(".not-offered")!.textContent).toBe(t("basket.blocked.server"));
+    expect(line.textContent).toContain(t("table.flag_choices"));
+    expect(line.textContent).not.toContain(fill(t("table.flag_sold_out"), { dish: "Beer" }));
+  });
+
+  it("goes with the buttons once Keep is chosen", async () => {
+    const { el } = await holding([{ product: flan, quantity: "1", blocked: "unavailable" }]);
+    await openDraftLine(el, 0);
+    await settled(el);
+    keepButton(el, 0)!.click();
+    await settled(el);
+    expect(why(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-flag-kept]")).not.toBeNull();
   });
 });

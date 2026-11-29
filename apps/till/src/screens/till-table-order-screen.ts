@@ -1,5 +1,6 @@
 import { sentMenuDishes, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
 import { billDiscountsViews, discountFoot, discountsUnder } from "../widgets/bill-discount-row.js";
+import { flagChoiceStyles, renderFlagChoice } from "../widgets/flag-choice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { tableOrderLoading, tableOrderLoadingStyles } from "./table-order-loading.js";
 import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
@@ -719,6 +720,7 @@ export class TillTableOrderScreen extends LitElement {
     ...tableOrderLoadingStyles,
     guestsStepperStyles,
     formMessageStyles,
+    flagChoiceStyles,
     floorChipStyles,
     draftSlotStyles,
     css`
@@ -1166,16 +1168,6 @@ export class TillTableOrderScreen extends LitElement {
 
       [data-flag-warning] {
         color: var(--wt-color-warning);
-      }
-
-      .flag-choice {
-        display: flex;
-        gap: var(--wt-space-2);
-      }
-
-      .flag-kept {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
 
       .draft-head {
@@ -4822,32 +4814,15 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #flagChoice(store: WorkingOrderStore, line: OrderLine, index: number): TemplateResult {
-    if (this.#kept.has(line.draftLineId ?? line))
-      return html`<span class="flag-kept" data-flag-kept tabindex="-1"
-        >${t("table.flag_kept")}</span
-      >`;
-    const name = shownName(line.product);
-    const busy = !this.#canEditDraftLine(store, line);
-    return html`<span class="flag-choice" role="group" aria-label=${name}>
-      <wt-button
-        variant="secondary"
-        data-flag-remove=${index}
-        aria-label=${`${t("action.remove")} · ${name}`}
-        ?disabled=${busy}
-        @click=${() => void this.#removeFlagged(store, line)}
-      >
-        ${t("action.remove")}
-      </wt-button>
-      <wt-button
-        variant="secondary"
-        data-flag-keep=${index}
-        aria-label=${`${t("table.flag_keep")} · ${name}`}
-        ?disabled=${busy}
-        @click=${() => void this.#keepFlagged(store, line)}
-      >
-        ${t("table.flag_keep")}
-      </wt-button>
-    </span>`;
+    return renderFlagChoice({
+      line,
+      index,
+      name: shownName(line.product),
+      kept: this.#kept.has(line.draftLineId ?? line),
+      busy: !this.#canEditDraftLine(store, line),
+      onRemove: () => void this.#removeFlagged(store, line),
+      onKeep: () => void this.#keepFlagged(store, line),
+    });
   }
 
   #canEditDraftLine(store: WorkingOrderStore, line: OrderLine): boolean {

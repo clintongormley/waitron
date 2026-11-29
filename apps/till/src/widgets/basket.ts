@@ -39,6 +39,7 @@ import {
   draftRowStyles,
   draftRowTap,
   lineMarks,
+  notOfferedBadgeStyles,
   notOfferedMarker,
   pickQuantityBadge,
 } from "./draft-row.js";
@@ -95,6 +96,7 @@ export class TillBasket extends LitElement {
     dietBadgeStyles,
     lineExtrasEditorStyles,
     priceWasStyles,
+    notOfferedBadgeStyles,
     css`
       :host {
         display: block;
@@ -376,17 +378,6 @@ export class TillBasket extends LitElement {
 
       .option-total {
         font-variant-numeric: tabular-nums;
-      }
-
-      .not-offered {
-        display: inline-block;
-        overflow-wrap: normal;
-        padding: 0 var(--wt-space-2);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-warning);
-        color: var(--wt-color-on-warning);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
       }
 
       .period-ended {
