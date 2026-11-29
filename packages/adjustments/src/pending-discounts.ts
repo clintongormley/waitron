@@ -2,9 +2,8 @@ import { eq, getTableColumns, inArray, or, sql } from "drizzle-orm";
 import { unionAll } from "drizzle-orm/sqlite-core";
 import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
 import {
-  byQuantity,
-  byQuantityWithin,
-  workOutBillDiscounts,
+  asLineDiscount,
+  sharesOverParts,
   type BillDiscountLine,
   type PendingBillDiscount,
 } from "./bill-discounts.js";
@@ -152,80 +151,13 @@ export async function placeLineDiscount(
   await tx.update(billDiscounts).set({ lineId }).where(eq(billDiscounts.id, id));
 }
 
-type Held = typeof billDiscounts.$inferSelect;
-
-const asPending = (row: Held, lineId: string, amount: number | null, id = row.id) =>
-  ({
-    id,
-    target: { kind: "line", lineId },
-    action: row.action,
-    percentBp: row.percentBp,
-    amount,
-    origin: row.origin,
-    position: row.position,
-  }) satisfies PendingBillDiscount;
-
-/**
- * What each of `held`, the discounts on the lines `partsOf` splits, holds on its line and on each
- * of that line's parts, in line order: a percentage or Free as it is, and an amount shared as
- * `workOutBillDiscounts` shares an amount over a line's parts: by quantity, no share above what its
- * part costs once the discounts worked out before it are taken off, and what is above the parts'
- * whole cost by quantity on top, so a discount cut down before the split is cut down after it.
- * `lines` are the split lines, their parts and their extras, an extra whose dish is not among them
- * naming no dish; `decided` the discounts on them that are not on a split line.
- */
-export function sharesOverParts(
-  lines: readonly BillDiscountLine[],
-  partsOf: ReadonlyMap<string, readonly string[]>,
-  held: readonly Held[],
-  decided: readonly PendingBillDiscount[],
-): Map<string, { lineId: string; amount: number | null }[]> {
-  const lineOf = new Map(lines.map((line) => [line.id, line]));
-  const placed = [...decided];
-  const heldOf = new Map(held.map((row) => [row.id, row]));
-  const order = workOutBillDiscounts(
-    lines,
-    held.map((row) => asPending(row, row.lineId!, row.amount)),
-  ).discounts.map(({ id }) => heldOf.get(id)!);
-  const shares = new Map<string, { lineId: string; amount: number | null }[]>();
-  for (const row of order) {
-    const parts = [row.lineId!, ...partsOf.get(row.lineId!)!]
-      .map((id) => lineOf.get(id)!)
-      .sort((a, b) => a.lineNo - b.lineNo);
-    let amounts: (number | null)[] = parts.map(() => row.amount);
-    if (row.action === "discount_amount") {
-      // A probe larger than the bill takes each part's whole cost as the discounts before it leave it.
-      const probe = lines.reduce((sum, line) => sum + line.lineTotal, 1);
-      const costs = workOutBillDiscounts(lines, [
-        ...placed,
-        ...parts.map((part, at) => asPending(row, part.id, probe, `${row.id}#${at}`)),
-      ]).discounts.filter(({ id }) => id.startsWith(`${row.id}#`));
-      const quantities = parts.map(({ quantity }) => quantity);
-      const whole = costs.reduce((sum, { takes }) => sum + takes, 0);
-      const within = byQuantityWithin(
-        Math.min(row.amount!, whole),
-        quantities,
-        parts.map((_, at) => costs.find(({ id }) => id === `${row.id}#${at}`)!.takes),
-      );
-      const above = byQuantity(Math.max(0, row.amount! - whole), quantities);
-      amounts = within.map((share, at) => share + above[at]!);
-    }
-    parts.forEach((part, at) => {
-      if (amounts[at] !== 0) placed.push(asPending(row, part.id, amounts[at]!, `${row.id}@${at}`));
-    });
-    shares.set(
-      row.id,
-      parts.map((part, at) => ({ lineId: part.id, amount: amounts[at]! })),
-    );
-  }
-  return shares;
-}
-
 /** What {@link sharesOverParts} works out a split over: the split lines, their parts and their
- * extras, and the discounts on them that are not on a split line. */
+ * extras, and, when `amounts` (only an amount is shared by what is left of its parts), the
+ * discounts on them that are not on a split line. */
 async function readSplitLines(
   tx: Transaction,
   partsOf: ReadonlyMap<string, readonly string[]>,
+  amounts: boolean,
 ): Promise<{ lines: BillDiscountLine[]; decided: PendingBillDiscount[] }> {
   const ids = [...partsOf].flatMap(([from, parts]) => [from, ...parts]);
   const read = await tx
@@ -249,13 +181,14 @@ async function readSplitLines(
     setMenuLineId: null,
     portion: null,
   }));
+  if (!amounts) return { lines, decided: [] };
   const onLines = await tx
     .select()
     .from(billDiscounts)
     .where(inArray(billDiscounts.lineId, [...present]));
   const decided = onLines
     .filter(({ lineId }) => !partsOf.has(lineId!))
-    .map((row) => asPending(row, row.lineId!, row.amount));
+    .map((row) => asLineDiscount(row, row.lineId!, row.amount));
   return { lines, decided };
 }
 
@@ -282,7 +215,11 @@ export async function copyPendingDiscountsToParts(
     .from(billDiscounts)
     .where(inArray(billDiscounts.lineId, [...partsOf.keys()]));
   if (held.length === 0) return;
-  const { lines, decided } = await readSplitLines(tx, partsOf);
+  const { lines, decided } = await readSplitLines(
+    tx,
+    partsOf,
+    held.some(({ action }) => action === "discount_amount"),
+  );
   const shares = sharesOverParts(lines, partsOf, held, decided);
   for (const { id, ...row } of held) {
     for (const { lineId, amount } of shares.get(id)!) {

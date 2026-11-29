@@ -735,3 +735,80 @@ export function workOutBillDiscounts(
   });
   return { discounts: worked, takes: worked.reduce((sum, { takes }) => sum + takes, 0) };
 }
+
+/** A discount held on a line, as {@link sharesOverParts} reads it. */
+export type HeldLineDiscount = Omit<PendingBillDiscount, "target"> & { lineId: string | null };
+
+/** `row` as a discount on line `lineId` holding `amount`, under `id`. */
+export const asLineDiscount = (
+  row: HeldLineDiscount,
+  lineId: string,
+  amount: number | null,
+  id = row.id,
+) =>
+  ({
+    id,
+    target: { kind: "line", lineId },
+    action: row.action,
+    percentBp: row.percentBp,
+    amount,
+    origin: row.origin,
+    position: row.position,
+  }) satisfies PendingBillDiscount;
+
+/**
+ * What each of `held`, the discounts on the lines `partsOf` splits, holds on its line and on each
+ * of that line's parts, in line order: a percentage or Free as it is, and an amount shared as
+ * `workOutBillDiscounts` shares an amount over a line's parts: by quantity, no share above what its
+ * part costs once the discounts worked out before it are taken off, and what is above the parts'
+ * whole cost by quantity on top, so a discount cut down before the split is cut down after it.
+ * `lines` are the split lines, their parts and their extras, an extra whose dish is not among them
+ * naming no dish; `decided` the discounts on them that are not on a split line.
+ */
+export function sharesOverParts(
+  lines: readonly BillDiscountLine[],
+  partsOf: ReadonlyMap<string, readonly string[]>,
+  held: readonly HeldLineDiscount[],
+  decided: readonly PendingBillDiscount[],
+): Map<string, { lineId: string; amount: number | null }[]> {
+  const lineOf = new Map(lines.map((line) => [line.id, line]));
+  const placed = [...decided];
+  const heldOf = new Map(held.map((row) => [row.id, row]));
+  const order = workOutBillDiscounts(
+    lines,
+    held.map((row) => asLineDiscount(row, row.lineId!, row.amount)),
+  ).discounts.map(({ id }) => heldOf.get(id)!);
+  const shares = new Map<string, { lineId: string; amount: number | null }[]>();
+  for (const row of order) {
+    const parts = [row.lineId!, ...partsOf.get(row.lineId!)!]
+      .map((id) => lineOf.get(id)!)
+      .sort((a, b) => a.lineNo - b.lineNo);
+    let amounts: (number | null)[] = parts.map(() => row.amount);
+    if (row.action === "discount_amount") {
+      // A probe larger than the bill takes each part's whole cost as the discounts before it leave it.
+      const probe = lines.reduce((sum, line) => sum + line.lineTotal, 1);
+      const costs = workOutBillDiscounts(lines, [
+        ...placed,
+        ...parts.map((part, at) => asLineDiscount(row, part.id, probe, `${row.id}#${at}`)),
+      ]).discounts.filter(({ id }) => id.startsWith(`${row.id}#`));
+      const quantities = parts.map(({ quantity }) => quantity);
+      const whole = costs.reduce((sum, { takes }) => sum + takes, 0);
+      const within = byQuantityWithin(
+        Math.min(row.amount!, whole),
+        quantities,
+        parts.map((_, at) => costs.find(({ id }) => id === `${row.id}#${at}`)!.takes),
+      );
+      const above = byQuantity(Math.max(0, row.amount! - whole), quantities);
+      amounts = within.map((share, at) => share + above[at]!);
+    }
+    parts.forEach((part, at) => {
+      if (amounts[at] !== 0)
+        placed.push(asLineDiscount(row, part.id, amounts[at]!, `${row.id}@${at}`));
+    });
+    shares.set(
+      row.id,
+      parts.map((part, at) => ({ lineId: part.id, amount: amounts[at]! })),
+    );
+  }
+  return shares;
+}

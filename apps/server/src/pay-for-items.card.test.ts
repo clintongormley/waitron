@@ -643,6 +643,55 @@ describe("A1515 pay for items on the card reader", () => {
     expect(named).toEqual([]);
   });
 
+  it.each([
+    ["cash", { method: "cash", tendered: "18.00" }],
+    ["a reader card", { method: "card", entry: "reader" }],
+  ])(
+    "the preview of paying for the Tarta by %s refuses, as the payment does, an open correction on an advance of a source the move would leave paid",
+    async (_, pay) => {
+      const sourceId = await coffeeAndTarta();
+      const advanceId = await advanceOn(sourceId);
+      await openCorrectionOf(advanceId);
+      const { picks, ...body } = await tartaByReaderBody(venue, sourceId);
+      const { entry, ...handed } = body;
+      void entry;
+      const refused = {
+        code: "advance.correction_open",
+        params: { workingOrderId: sourceId, saleId: advanceId },
+      };
+
+      const previewed = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${sourceId}/item-payments/preview`,
+        { picks, ...pay },
+      );
+      const paid = await sendItemsPayment(sourceId, { ...handed, picks, ...pay });
+
+      expect(previewed.status, JSON.stringify(previewed.json)).toBe(409);
+      expect(previewed.json).toMatchObject(refused);
+      expect(paid.status, JSON.stringify(paid.json)).toBe(409);
+      expect(paid.json).toMatchObject(refused);
+    },
+  );
+
+  it("the preview refuses a reader entry on cash, as the payment does", async () => {
+    const sourceId = await coffeeAndTarta();
+    const { picks } = await tartaByReaderBody(venue, sourceId);
+
+    const previewed = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${sourceId}/item-payments/preview`,
+      { picks, method: "cash", tendered: "18.00", entry: "reader" },
+    );
+
+    expect(previewed.status, JSON.stringify(previewed.json)).toBe(400);
+    expect(previewed.json).toMatchObject({ params: { field: "entry" } });
+  });
+
   it("an open correction on an advance of a source the move leaves owing does not stop the card", async () => {
     const sourceId = await coffeeAndTarta();
     await openCorrectionOf(await advanceOn(sourceId));

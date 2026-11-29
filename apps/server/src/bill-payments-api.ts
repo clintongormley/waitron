@@ -193,6 +193,10 @@ function parseItemsAsk(body: Record<string, unknown>): PayForItemsAsk {
   else if (body.tendered !== undefined) throw invalid("tendered");
   const addedTip = optionalMoney(body.addedTip, "addedTip");
   if (addedTip !== undefined) ask.addedTip = addedTip;
+  if (body.entry !== undefined) {
+    if (method !== "card") throw invalid("entry");
+    ask.entry = oneOf(body.entry, ["reader"] as const, "entry");
+  }
   return ask;
 }
 
@@ -212,10 +216,6 @@ function parseItemsPayment(body: Record<string, unknown>): PayForItemsRequest {
   if (body.partyId !== undefined) {
     if (typeof body.partyId !== "string" || !isUuid(body.partyId)) throw invalid("partyId");
     request.partyId = body.partyId.toLowerCase();
-  }
-  if (body.entry !== undefined) {
-    if (request.method !== "card") throw invalid("entry");
-    request.entry = oneOf(body.entry, ["reader"] as const, "entry");
   }
   const handKeyed = request.method === "card" && request.entry === undefined;
   Object.assign(request, readCardEntry(body, handKeyed, request.entry === "reader"));

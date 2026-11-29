@@ -20,6 +20,9 @@ export interface ItemPaymentAsk {
   tendered?: string;
   /** Cash: the part of the change left as a tip. Card: what is charged above what is due. */
   addedTip?: string;
+  /** A card charged on a reader, whose payment the server refuses differently from a hand-keyed
+   * card's. */
+  entry?: "reader";
 }
 
 /** The chosen items' price as the server reads it, allocated as a whole payment of a bill of that
@@ -46,7 +49,6 @@ export interface ItemPaymentRequest
   expectedEdits: BillEditExpected[];
   expectedPartyRevision?: number;
   partyId?: string;
-  entry?: "reader";
 }
 
 /** The new bill and its payment; `payment.balance` is the new bill's, `sourceBalance` the bill the

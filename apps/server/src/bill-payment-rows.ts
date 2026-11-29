@@ -423,7 +423,7 @@ export interface BillFigures {
   /** The bill's advances. */
   advances: BillAdvances;
   /** The held discounts `meal` took off, read with it; absent when `meal` is an issued sale's,
-   * the caller's, or a lineless order's. */
+   * a lineless order's, or the `pricedMeal` handed to {@link readBillFigures}. */
   discounts?: BillDiscounts;
 }
 /** The bill's {@link BillFigures}; `advances` are the bill's, and `pricedMeal` its priced total
@@ -456,14 +456,18 @@ export function unissuedFigures(id: string, advances: BillAdvances, meal: Decima
  * When the bill's money already covers it, refuses as a payment that covers it is refused:
  * `advance.correction_open` when one of its advances has an open correction, and
  * `adjustment.no_longer_applies` when a discount held on it no longer holds. For a bill whose
- * invoice is held while a card for another bill is collected, before that card is asked.
+ * invoice is held while a card for another bill is collected, before that card is asked; and,
+ * writing nothing, for the bill a move would leave, `figuresOf` answering its figures from the
+ * bill's advances.
  */
 export async function refuseCoveredWhileInvoiceRefused(
   tx: Transaction,
   workingOrderId: string,
+  figuresOf: (advances: BillAdvances) => Promise<BillFigures> = (advances) =>
+    readBillFigures(tx, workingOrderId, advances),
 ): Promise<void> {
   const { held, advances } = await readHeld(tx, [workingOrderId]);
-  const figures = await readBillFigures(tx, workingOrderId, advances);
+  const figures = await figuresOf(advances);
   const funds = fundsOf(workingOrderId, figures.meal, held);
   if (compareDecimal(addDecimal(funds.received, funds.reserved), funds.total) < 0) return;
   if (advances.credits.has(workingOrderId))

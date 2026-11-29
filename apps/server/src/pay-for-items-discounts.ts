@@ -39,6 +39,7 @@ function holding(
   moved: MovedBill,
   rows: readonly PendingDiscount[],
   names: HeldBill["names"],
+  heldAs: ReadonlyMap<string, string>,
 ): BillAfterMove {
   if (rows.length === 0) return { cents: charges(moved.lines), discounts: HOLDS_NONE };
   const bill: HeldBill = {
@@ -56,6 +57,7 @@ function holding(
     },
     held: new Map(rows.map((row) => [row.id, row])),
     names: new Map([...names, ...moved.added]),
+    heldAs,
   };
   const worked = workOutHeldBill(bill);
   return { cents: charges(moved.lines) - worked.takes, discounts: { bill, worked } };
@@ -117,8 +119,12 @@ function partShares(
 
 /** `rows` once the grouping of `moved` had moved each share of a bill on a line it deletes or puts
  * in a set menu ({@link homesOfShares}): the home taking most keeps the share, each other home a
- * share of its own. */
-function rehomed(rows: readonly PendingDiscount[], moved: MovedBill): PendingDiscount[] {
+ * share of its own, which `heldAs` records as standing for the share. */
+function rehomed(
+  rows: readonly PendingDiscount[],
+  moved: MovedBill,
+  heldAs: Map<string, string>,
+): PendingDiscount[] {
   const homes = new Map(
     homesOfShares(rows, moved.lines, moved.regrouped).map(({ share, homes }) => [share.id, homes]),
   );
@@ -129,11 +135,11 @@ function rehomed(rows: readonly PendingDiscount[], moved: MovedBill): PendingDis
     const [[keeper, cents], ...rest] = placed;
     return [
       { ...row, lineId: keeper!, amount: cents! },
-      ...rest.map(([lineId, amount]) => ({
-        ...asShare(row, `${row.id}:${lineId}`),
-        lineId,
-        amount,
-      })),
+      ...rest.map(([lineId, amount]) => {
+        const id = `${row.id}:${lineId}`;
+        heldAs.set(id, row.id);
+        return { ...asShare(row, id), lineId, amount };
+      }),
     ];
   });
 }
@@ -153,8 +159,7 @@ function asShare(row: PendingDiscount, id: string): PendingDiscount {
  * one whose row stays stays on it; and each whole-bill discount is shared as
  * `shareMovedDiscounts` shares it into a new bill ({@link sharesIntoNewBill}). What the move
  * copies or shares onto the new bill keeps the id of the held row it comes from, so a refusal
- * names `billId`'s own discounts; a share the grouping splits between homes is named by its row
- * and its home.
+ * names `billId`'s own discounts, a share the grouping splits between homes by the row it was.
  */
 export async function owedAfterPayingFor(
   tx: Transaction,
@@ -174,6 +179,7 @@ export async function owedAfterPayingFor(
   const stored = new Map(held.input.lines.map((line) => [line.id, line]));
   const rows = [...held.held.values()];
   const own = linesOnOwnBill(reading, stored, taken);
+  const heldAs = new Map<string, string>();
   let leftLines: MovedBill | undefined;
   const leftBill = () => (leftLines ??= linesLeftBehind(reading, stored, taken));
 
@@ -201,7 +207,7 @@ export async function owedAfterPayingFor(
     ),
   );
   const onOwn = [
-    ...rehomed(ownLines, own),
+    ...rehomed(ownLines, own, heldAs),
     ...arriving.map((row) => {
       const dishIds = reading.lines.flatMap(({ id, setMenuRole, setMenuLineId }) =>
         setMenuRole === "dish" && setMenuLineId === row.setMenuLineId && taken.ids.has(id)
@@ -227,7 +233,7 @@ export async function owedAfterPayingFor(
     amount: cents ?? row.amount,
   }));
   return {
-    own: holding(own, [...onOwn, ...copies], held.names),
+    own: holding(own, [...onOwn, ...copies], held.names, heldAs),
     left: () => {
       if (left !== undefined) return left;
       const lines = leftBill();
@@ -236,7 +242,12 @@ export async function owedAfterPayingFor(
         const amount = cents === null ? row.amount : row.amount! - cents;
         return amount === 0 ? [] : [{ ...row, amount }];
       });
-      return (left = holding(lines, [...rehomed(stays, lines), ...kept], held.names));
+      return (left = holding(
+        lines,
+        [...rehomed(stays, lines, heldAs), ...kept],
+        held.names,
+        heldAs,
+      ));
     },
   };
 }

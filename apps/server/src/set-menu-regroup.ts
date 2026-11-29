@@ -663,16 +663,24 @@ export function linesLeftBehind(
   return movedBill(reading, stored, rowsLeftBehind(taken));
 }
 
+/** What `reading`'s rows would come to, in cents, before any discount, each as `rowsAfter`
+ * answers it and grouped as {@link regroupBills} groups them, writing nothing. */
+function chargedAfter(
+  reading: BillMoveReading,
+  rowsAfter: (line: GroupingLine) => readonly GroupingLine[],
+): number {
+  const { lines, plan } = planAfter(reading, rowsAfter);
+  return sum(lines.map(({ lineTotal }) => lineTotal)) - dropOf(lines, plan);
+}
+
 /** What {@link linesOnOwnBill}'s bill would come to, in cents, before any discount. */
 export function chargedOnOwnBill(reading: BillMoveReading, taken: TakenRows): number {
-  const { lines, plan } = planAfter(reading, rowsOnOwnBill(reading, taken));
-  return sum(lines.map(({ lineTotal }) => lineTotal)) - dropOf(lines, plan);
+  return chargedAfter(reading, rowsOnOwnBill(reading, taken));
 }
 
 /** What {@link linesLeftBehind}'s bill would come to, in cents, before any discount. */
 export function chargedLeftBehind(reading: BillMoveReading, taken: TakenRows): number {
-  const { lines, plan } = planAfter(reading, rowsLeftBehind(taken));
-  return sum(lines.map(({ lineTotal }) => lineTotal)) - dropOf(lines, plan);
+  return chargedAfter(reading, rowsLeftBehind(taken));
 }
 
 /**
@@ -686,10 +694,7 @@ export async function totalAfterAdjusting(
   rowsAfter: (line: GroupingLine) => readonly GroupingLine[],
   ending?: Ending,
 ): Promise<number> {
-  const read = await readBillGrouping(tx, billId, ending);
-  const lines = read.lines.flatMap((line) => rowsAfter(line));
-  const drop = await planDrop(tx, lines, read.copies, ending);
-  return sum(lines.map(({ lineTotal }) => lineTotal)) - drop;
+  return chargedAfter(await readBillForMove(tx, billId, ending), rowsAfter);
 }
 
 function sum(cents: readonly number[]): number {

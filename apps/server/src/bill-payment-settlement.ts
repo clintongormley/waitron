@@ -17,6 +17,7 @@ import {
   diskFullIn,
 } from "@waitron/shared";
 import { inArray, eq, and } from "drizzle-orm";
+import type { AdvanceCredit } from "./advance-deduction.js";
 import { issueAdvance, advanceWithOpenCorrection, type BillAdvances } from "./bill-advances.js";
 import { ZERO, money } from "./bill-allocation.js";
 import {
@@ -24,6 +25,7 @@ import {
   refuseDiscountsNotHolding,
 } from "./bill-discounts-crystallise.js";
 import {
+  type PaymentMoney,
   type PaymentRow,
   type BillFigures,
   readHeld,
@@ -41,7 +43,11 @@ import type { BillPaymentDeps } from "./bill-payment-types.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
-import { ORDER_INVOICE_CHOICE, selectOrderInvoice } from "./invoice-selection.js";
+import {
+  ORDER_INVOICE_CHOICE,
+  selectOrderInvoice,
+  type OrderInvoiceChoice,
+} from "./invoice-selection.js";
 import { storePrepayMadeHere } from "./made-here.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { linkSaleDishes } from "./order-portions.js";
@@ -192,6 +198,17 @@ export async function issueWhenFullyPaid(
   await refreshWaitingOriginals(deps.backend, tx, cfg, workingOrderId);
   return done;
 }
+/** What {@link readyToIssue} read of a bill it would go on to issue or settle. */
+interface ReadyBill {
+  order: OrderInvoiceChoice & Pick<typeof workingOrders.$inferSelect, "status" | "partyId">;
+  received: PaymentRow[];
+  advancePayments: Set<string>;
+  credits: AdvanceCredit[];
+  ownReceived: PaymentRow[];
+  held: PaymentMoney[];
+  figures: BillFigures;
+}
+
 /**
  * Whether {@link issueOrSettleWhenFullyPaid} would go on to issue or settle `workingOrderId`, and
  * what it read of it: `outcome` when it would do neither. Refuses `advance.correction_open` as
@@ -203,7 +220,7 @@ async function readyToIssue(
   workingOrderId: string,
   options: Pick<IssueOptions, "moneyMoved" | "closeZero" | "figures">,
   figuresOf: (advances: BillAdvances) => Promise<BillFigures>,
-) {
+): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
     .select({

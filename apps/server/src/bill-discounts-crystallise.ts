@@ -48,8 +48,8 @@ interface Standing {
 
 /**
  * Each discount of `worked` that does not hold: one for each till row, its rows sharing
- * `given_together`, under the id of its first row, by which Remove takes them all (plan D22), with
- * their amounts together.
+ * `given_together`, under the id of its first row, by which Remove takes them all (plan D22), or of
+ * the held row it stands for (`heldAs`), with their amounts together.
  */
 function notHolding(bill: HeldBill, worked: readonly WorkedBillDiscount[]): Standing[] {
   return givenTogether(bill, worked).flatMap((group): Standing[] => {
@@ -73,7 +73,7 @@ function notHolding(bill: HeldBill, worked: readonly WorkedBillDiscount[]): Stan
     return [
       {
         entry: {
-          discountId: id,
+          discountId: bill.heldAs?.get(id) ?? id,
           why,
           on,
           action: row.action,
@@ -99,7 +99,8 @@ function refuseStanding(billId: string, standing: readonly Standing[]): void {
 /**
  * Refuses `adjustment.no_longer_applies` when any discount held on `billId` would be written
  * other than as given (spec 6.6), naming each; writes nothing. `discounts` are the bill's when
- * read earlier in this transaction, with nothing since writing its lines or held discounts.
+ * read earlier in this transaction, with nothing since writing its lines or held discounts, or
+ * those of the bill a move would leave, worked out without writing, which `billId` then only names.
  */
 export async function refuseDiscountsNotHolding(
   tx: Transaction,

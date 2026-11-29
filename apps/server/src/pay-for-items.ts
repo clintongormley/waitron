@@ -27,7 +27,7 @@ import {
   refuseClosedBill,
   type BillCommand,
 } from "./bill-actions.js";
-import { refuseBelowAdvances } from "./bill-advances.js";
+import { refuseBelowAdvances, type BillAdvances } from "./bill-advances.js";
 import { invalid, money, previewAllocation, ZERO, type BillFunds } from "./bill-allocation.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
 import { diskFullBeforePayment, takeBillPaymentIn } from "./bill-payments.js";
@@ -222,23 +222,28 @@ function pickedThousandths(quantity: string): number | null {
  * discounts the move would leave on it ({@link owedAfterPayingFor}). Refused, before a hand-keyed
  * card is charged on its own machine, as the payment would refuse it: `bill.below_advances` when
  * what the bill would keep, after its own discounts, is below what it has taken; when the bill's
- * money would pay off what it keeps, as issuing it refuses ({@link refuseIssuingAsIf}); and
- * `adjustment.no_longer_applies` when a discount the new bill would hold would not hold, naming
- * the bill and its held discounts.
+ * money would pay off what it keeps, as issuing it refuses ({@link refuseIssuingAsIf}), or, paid
+ * by a card `reader`, whose payment holds the bill's invoice, as that payment refuses it
+ * ({@link refuseCoveredWhileInvoiceRefused}); and `adjustment.no_longer_applies` when a discount
+ * the new bill would hold would not hold, naming `fromBillId` and its held discounts (the payment
+ * names the new bill).
  */
 export async function priceItemPicks(
   tx: Transaction,
   fromBillId: string,
   picks: readonly ItemPick[],
+  reader = false,
 ): Promise<Decimal> {
   const { taken, ending } = await readPicks(tx, fromBillId, picks);
   const { own, left } = await owedAfterPayingFor(tx, fromBillId, taken, ending);
   await refuseBelowAdvances(tx, fromBillId, async () => centsToDecimal(left().cents));
   // A printed bill is issued as the bill reopened from it, with no invoice.
-  await refuseIssuingAsIf(tx, fromBillId, async (advances) => {
+  const leftFigures = async (advances: BillAdvances) => {
     const { cents, discounts } = left();
     return { ...unissuedFigures(fromBillId, advances, centsToDecimal(cents)), discounts };
-  });
+  };
+  if (reader) await refuseCoveredWhileInvoiceRefused(tx, fromBillId, leftFigures);
+  else await refuseIssuingAsIf(tx, fromBillId, leftFigures);
   await refuseDiscountsNotHolding(tx, fromBillId, own.discounts);
   return centsToDecimal(own.cents);
 }
@@ -606,6 +611,7 @@ export interface PayForItemsAsk {
   method: "cash" | "card";
   tendered?: string;
   addedTip?: string;
+  entry?: "reader";
 }
 
 /**
@@ -636,7 +642,7 @@ export async function previewPayForItems(
       }
     } else refuseClosedBill(fromBillId, bill.status);
     if (ask.picks.length === 0) throw new AppError("sale.empty_basket", {});
-    const total = await priceItemPicks(tx, fromBillId, ask.picks);
+    const total = await priceItemPicks(tx, fromBillId, ask.picks, ask.entry === "reader");
     const funds: BillFunds = {
       workingOrderId: fromBillId,
       total,

@@ -71,6 +71,7 @@ export function itemsAsk(asked: PayRequest): ItemPaymentAsk {
   const ask: ItemPaymentAsk = { picks: picksOf(itemsOf(asked)), method: asked.pay.method };
   if (asked.pay.method === "cash") ask.tendered = asked.pay.tendered;
   if (asked.pay.addedTip !== undefined) ask.addedTip = asked.pay.addedTip;
+  if (asked.pay.method === "card" && asked.card?.entry === "reader") ask.entry = "reader";
   return ask;
 }
 
