@@ -166,7 +166,7 @@ even when data-theme is set` for the regression test.
 
 ## Retheming a deployment
 
-A venue changes its look on System → Appearance, which stores a theme and writes the 22 colours,
+A venue changes its look on Venue setup → Appearance, which stores a theme and writes the 22 colours,
 three radii, four text sizes, the typeface and three weights of `THEME_TOKENS` (`packages/ui-core/src/theme/tokens.ts`) from the
 venue's choices, warning about hard-to-read colours and text sizes drawn under 12 px rather than refusing them. The override
 described below is for a deployment's own stylesheet. A venue theme's sheet, built from worked-out
@@ -175,7 +175,7 @@ values only, outranks the token layer the same way.
 Override tokens on the theme root, with an ID selector of your own — not an inline style, and not
 a bare `[data-theme]` selector, which stops matching under Follow device because that choice removes
 the attribute (`packages/ui/src/theme-choice.ts`). A class or a bare `[data-wt-theme-root]` selector
-beats the token layer but gives way to a theme the venue saved on System → Appearance, whose sheet
+beats the token layer but gives way to a theme the venue saved on Venue setup → Appearance, whose sheet
 uses that selector (`packages/ui-core/src/theme/sheet.ts`); an ID beats both. Never patch component
 styles.
 
@@ -545,7 +545,7 @@ A user-chosen data colour is the one deliberate exception to "no hex, no hardcod
 colour a person gave a category, a product or a menu section is painted as it is, never mapped to a
 token. Its users are the colour chooser's palette (`apps/dashboard/src/widgets/color-field.ts`), the
 category swatches in the Products tree, the product and section swatches in a menu's Structure tree,
-the brand colour, fix shade and hand-set button colour chips on System → Appearance's Look
+the brand colour, fix shade and hand-set button colour chips on Venue setup → Appearance's Look
 card (`apps/dashboard/src/screens/look-card.ts`), the colour pickers in that card's Advanced
 section (`apps/dashboard/src/widgets/theme-advanced.ts`), the colour chips in the Themes card's rows
 (`apps/dashboard/src/screens/themes-card.ts`), and the till's product tiles (`apps/till/src/widgets/menu-tiles.ts`). A painted till
@@ -3698,7 +3698,7 @@ and nothing guards it across screens:
   `apps/dashboard/src/screens/venue-defaults-panel.unsaved.test.ts`;
 - A980 S1a: Venue settings' Privacy card, editing in place. Its leave cases are in
   `apps/dashboard/src/screens/venue-privacy-panel.unsaved.test.ts`;
-- A841 slice 5: the Look card on System → Appearance, editing in place
+- A841 slice 5: the Look card on Venue setup → Appearance, editing in place
   (`apps/dashboard/src/screens/look-card.ts`). Its leave cases are in `look-card.unsaved.test.ts`
   beside it, Advanced's (A841 slice 6) and its sections' (A841 slice 12) among them;
 - A841 slice 13: the theme name dialog (`apps/dashboard/src/widgets/theme-name-dialog.ts`); Make a
@@ -5173,7 +5173,7 @@ rather than assuming this composition applies unchanged.
 
 ### Appearance (venue themes)
 
-System → Appearance holds two cards: Look (`apps/dashboard/src/screens/look-card.ts`, A841
+Venue setup → Appearance holds two cards: Look (`apps/dashboard/src/screens/look-card.ts`, A841
 slice 5), built with `settingsCard` and `settingsRows`, and below it Themes
 (`apps/dashboard/src/screens/themes-card.ts`, A841 slice 13). The Look card:
 
