@@ -32,7 +32,13 @@ import { clockChangeConflictText } from "./clock-change-conflict.js";
 import { refusalOf } from "./refusal.js";
 import { periodColourStyles } from "./period-colour-styles.js";
 import { paintRow, paintRowStyles } from "./paint-row.js";
-import { seasonStepper, seasonStepperStyles, paintGridFill } from "./painter-parts.js";
+import {
+  seasonStepper,
+  seasonStepperStyles,
+  paintGridFill,
+  painterViewSwitch,
+  type PainterAlternate,
+} from "./painter-parts.js";
 import {
   departmentOf,
   droppedNotice,
@@ -159,6 +165,7 @@ export class SeasonPainter extends LitElement {
   @property() zoneId = "";
   /** For a person who may only look: no paint row, no Save, and a grid that cannot change. */
   @property({ type: Boolean }) readOnly = false;
+  @property({ attribute: false }) otherView?: PainterAlternate;
   /** A period id, or `null` for Closed; a zone always paints Closed. */
   @state() private chosen: string | null | undefined = undefined;
   @state() private draft: Draft = new Map();
@@ -694,6 +701,7 @@ export class SeasonPainter extends LitElement {
           this.forget();
         }}
       >
+        ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         ${this.seasonChip()}${this.picker(department)}
         <p slot="row" class="covers" data-test="covers">
           ${format("painter.week_covers", {

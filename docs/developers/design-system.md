@@ -4669,9 +4669,8 @@ of what the header shows, and outside a search the header's `aria-expanded` and 
 `hidden` follow the set alone. A collapsed group holding the current page hides that page's row;
 arriving at another page in it opens it again. Opening a headed group, by clicking its header
 or arriving at one of its pages, closes every other headed group (A325, owner 2026-10-07).
-Opening a pinned page closes every headed group. Rota under Team opens the Calendar on Rota.
-On that tab, the Rota row is current and Team opens. The Calendar row under Venue setup opens
-Opening hours when you leave Rota through it. An address change or Back step within the same
+Opening a pinned page closes every headed group. Rota under Team opens at `/rota`. Its Week, Month
+and staffing editors share the Rota row. An address change or Back step within the same
 sidebar row leaves a manually opened group alone. Typing a search term leaves those choices
 unchanged.
 
@@ -5909,7 +5908,11 @@ The page is titled Calendar (Calendario). When another module adds a view the pe
 view in `order`; with none, no switch is drawn. A chosen view replaces the Year, the Month or the Week at
 `/view/<id>`, followed by that view's own `<key>/<value>` pairs, and choosing a view from Opening
 hours' Month carries that month into its address, and from the Week the month of the shown week's
-Monday, or, when the Week shows one day, that day's month. The Staffing view
+Monday, or, when the Week shows one day, that day's month.
+
+Team › Rota holds a Week | Month switch that keeps the date and area, and Staffing needs opens the
+current season's staffing editor. Today on each view returns to the venue's current week or month.
+Month
 (`packages/staffing/src/dashboard/staffing-month.ts`) shows the whole Monday-to-Sunday weeks
 covering a month; each day lists the areas with a bar whose width is the area's share of the
 month's largest number, and the number. ‹ › step months, its title keeps one width as the Month's
@@ -5931,22 +5934,22 @@ may only look, it offers "Show <special day> staffing" and "Show <season>'s stan
 a special day. Each opens that staffing painter. Every day's box ends with Rota for this week when
 the person may open the Rota. The arrow keys move between the days. Below 560 px of width each bar
 sits above its label. The staffing painters have their own addresses:
-`/view/staffing[/month/<yyyy-mm>][/area/<area>]/painter/season/season/<id>` and
+`/rota/view/month[/month/<yyyy-mm>][/area/<area>]/painter/season/season/<id>` and
 `…/painter/special-day/special-day/<id>`; the month opens them with its own month, and with the
-area in its own address. Each opens over the month, and closing it returns to the month and
-area in its address.
+area in its own address. The Opening hours | Staffing switch uses the same editor entry. Close
+returns to the Week, Month or Calendar address that originally opened it.
 
 The Rota view (`packages/staffing/src/dashboard/rota-view.ts`) opens for `schedule.manage` at
-`/view/rota/week/<monday>[/area/<area>|/area/everyone]`. The Rota tab opens the week of the last day
-you opened in Staffing, or the venue's current week. An address with a valid Monday opens that
+`/rota/view/week/week/<monday>[/area/<area>|/area/everyone]`. Week opens on the day picked in Month,
+or the venue's current week on a fresh visit. Old Calendar Staffing and Rota addresses go to these
+Team views, with their selections. An address with a valid Monday opens that
 week. A month-only address or an invalid week opens the first week of the addressed or default
-month. Its one bar holds ‹, the week's title, › and a Show menu (Everyone, then every area),
+month. Its bar holds ‹, the week's title, ›, Today and a Show menu (All staff, then every area),
 then at the end the week's state
 (Draft or Published), "Staff still see the published week" while a published week is being
 changed, what needs attention, the labour count (or a quiet "No labour rules to check against")
 and the one action. With no `area`, or an unknown one, the Rota shows its first area; with no active
-area it shows Everyone. The title is the week's range, keeps one width from week to week, and links
-each month it names to Staffing → Month when you may open that view; on a phone it is plain text. The counts (unfilled, partly
+area it shows All staff. The title is the week's date range in plain text and keeps one width from week to week. The counts (unfilled, partly
 uncovered, over; zero counts left out) are buttons: each press moves to the next such slot or
 shift (in Everyone the unfilled count moves to the next day's header, on a phone its strip button),
 wrapping, and scrolls it into view. With none left the bar reads "All slots filled", "No
@@ -5966,7 +5969,7 @@ adjacent-week label. An unfilled slot reads Fill; choosing it opens its picker b
 on its other side, or below it, to stay inside the window), which follows the slot as the grid
 scrolls and closes once the slot scrolls out of view. Staff-role holders come first, with leave or
 overlapping work and their week hours against their contract, and "would go over … h contract" when
-the slot would take them over it; Show everyone includes the other active people. A choice writes at
+the slot would take them over it. All staff includes the other active people. A choice writes at
 once, and a refusal stays in the picker for retry; once the picker closes it shows under the bar
 until the next pick, except that a phone sheet's Cancel discards it. The empty part of a cell holds "+ Add shift", its words shown on
 hover or focus, which opens the shift editor with the day, area and staff role chosen. In an area
@@ -5980,13 +5983,14 @@ slots, those in the person's staff roles first and the rest marked outside staff
 "Another shift…" (the shift editor). An area with no staffing painted for the week says so, explains
 that slots come from staffing paint, and offers "Paint {season}'s standard week" (the season of the week's first ordinary day that has
 one, or on a phone the shown day's; with none, the first special day's editor; "Show…" for someone who may only
-read Staffing; no button without Staffing access) and "Show everyone"; Everyone with no
+read Staffing; no button without Staffing access) and "All staff"; Everyone with no
 shifts keeps everyone's rows with one line saying how to add one. A draft's shifts open the staffing
 shift editor; Save waits for a changed draft, and Delete asks first. Labour warnings appear while
 you plan, and Publish lets you review them before publishing anyway. Change this week copies a
-published week into a draft. The old Team Rota page is retired; Calendar → Rota is the planning
-view. The Staffing month shows unfilled counts for weeks with a roster version, and offers Rota for
-this week when you may read that view.
+published week into a draft. On a week with no saved rota or shifts, a setup card replaces the
+grid if there are no roles, no active person holds a role, or the whole week has no staffing slots.
+The first unfinished step gets the primary action. Month shows unfilled counts for weeks with a
+roster version and offers Rota for this week to people who may open Week.
 
 Below 560 px of the Rota's own width it shows one day at a time: the venue's business day now when
 it falls in the week (until the day's changeover that is still the day before), else Monday. A seven-day strip marks the days that need attention and picks a day, a

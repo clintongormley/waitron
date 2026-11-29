@@ -1,10 +1,9 @@
-import { LitElement, html, nothing } from "lit";
+import { LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import {
   QueryController,
   codeMessage,
   codeOf,
-  t as tKit,
   type CalendarViewHost,
 } from "@waitron/dashboard-kit";
 import {
@@ -13,6 +12,7 @@ import {
   type DraftScope,
   type LeaveCoordinator,
 } from "@waitron/ui";
+import { painterViewSwitch } from "@waitron/venue-service/dashboard/painter-parts";
 import { areaKey, type AreaRef } from "../slots.js";
 import type { StaffRole } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
@@ -34,32 +34,18 @@ export abstract class StaffingPainterBase<
   @property({ attribute: false }) api!: StaffingApi;
   /** The address's area key; the picker starts there and never writes it back. */
   @property() area = "";
-  /** The Calendar's month, YYYY-MM, kept when closing. */
+  /** The month, YYYY-MM, kept when closing. */
   @property() month = "";
   @property({ type: Boolean }) readOnly = false;
-  /** Moves the Calendar's address. */
+  /** Moves to another editor or back to the view underneath. */
   @property({ attribute: false }) open!: CalendarViewHost["open"];
 
   protected viewSwitch(openHours: () => void) {
-    return html`<wt-segmented-control
-      slot="picker"
-      name="calendarView"
-      hide-label
-      .label=${tKit("nav.calendar")}
-      .options=${[
-        { value: "hours", label: tKit("opening.title") },
-        { value: "staffing", label: t("staffing.view.tab") },
-      ]}
-      value="staffing"
-      ?disabled=${this.saving}
-      @wt-change=${(event: Event) => {
-        event.stopPropagation();
-        const control = event.currentTarget as HTMLElementTagNameMap["wt-segmented-control"];
-        // Staffing stays selected until the guarded navigation actually leaves it.
-        control.value = "staffing";
-        openHours();
-      }}
-    ></wt-segmented-control>`;
+    return painterViewSwitch(
+      { label: t("staffing.view.tab"), open: openHours },
+      "staffing",
+      this.saving,
+    );
   }
 
   protected closePainter() {

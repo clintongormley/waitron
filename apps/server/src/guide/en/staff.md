@@ -213,6 +213,23 @@ After you change the idle timeout, clocking or the available screens in a device
 profile, an open till picks up the change when it has no order open. After the till picks up a new
 starting screen, sign out and sign in again to open it.
 
+## Plan the rota {#rota}
+
+Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. **Month** shows how many people each area needs. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
+
+If you are setting up staffing, follow the steps in **Week**.
+
+- Add the roles you need under **Staff roles**.
+- Open each person in **Users** and choose their staff roles.
+- Choose **Staffing needs** to paint the current season's standard week. Set how many people you need for each role, area and time, and save it. Use the arrows in the editor to set another season.
+- Open **Week**, put people into the slots and publish the rota.
+
+For a special day, choose its date in **Month** and open its staffing editor. You can switch between **Opening hours** and **Staffing** in either editor. Close the editor to return to the week, month or Calendar view you opened it from.
+
+On a special day, a date that follows its season shows the season’s staffing in faint blocks. Drawing a block starts an override with the staffing you see on that date already in place. Use the date’s **⋯** menu to **Follow the season** again or **Clear** staffing for that date. If you copy a date that follows the season, the selected dates follow their own seasons.
+
+When special dates have different business-day starts, use the clock scale beside each date. **Copy to…** keeps the clock times of your blocks. If a block crosses the start on a selected date, remove that date from the selection and paint it separately.
+
 ## Hours and breaks {#hours}
 
 If **Check your times** appears, look at the recorded times for each day. If a day has missing

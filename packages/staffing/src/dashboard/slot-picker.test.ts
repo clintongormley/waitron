@@ -65,7 +65,7 @@ describe("the slot picker", () => {
       [...r.querySelectorAll("[data-person]")].map((p) => (p as HTMLElement).dataset.person),
     ).toEqual(["marc", "laia", "joan", "ana", "ibra"]);
   });
-  it("shows each listed person only the warnings filling the slot would add, with Show everyone too", async () => {
+  it("shows each listed person only the warnings filling the slot would add, with All staff too", async () => {
     const el = await mount();
     const late = {
       ...el.week.shifts[0]!,
@@ -198,17 +198,17 @@ describe("the slot picker", () => {
     const el = (await mount()) as Picker & { sheet: boolean };
     const buttons = () =>
       [...el.shadowRoot!.querySelectorAll("wt-button")].map((b) => b.textContent!.trim());
-    expect(buttons()).toEqual(["Show everyone"]);
+    expect(buttons()).toEqual(["All staff"]);
     expect(el.shadowRoot!.textContent).not.toContain("Close");
     const close = vi.fn();
     el.addEventListener("close-picker", close);
     el.sheet = true;
     await el.updateComplete;
-    expect(buttons()).toEqual(["Show everyone", "Cancel"]);
+    expect(buttons()).toEqual(["All staff", "Cancel"]);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
     expect(close).toHaveBeenCalledTimes(1);
   });
-  it("in Spanish, the sentence for a staff role nobody holds names the team as its Show everyone button does", async () => {
+  it("in Spanish, the sentence for a staff role nobody holds names the team as its All staff button does", async () => {
     setLocale("es");
     const f = document.createElement("div");
     document.body.append(f);
@@ -233,7 +233,7 @@ describe("the slot picker", () => {
   it("shows the same chooser in Spanish", async () => {
     setLocale("es");
     const el = await mount();
-    expect(el.shadowRoot!.textContent).toContain("Mostrar a todo el equipo");
+    expect(el.shadowRoot!.textContent).toContain("Todo el equipo");
     expect(el.shadowRoot!.textContent).toContain(STAFFING_STRINGS.es["staffing.rota.leave"]);
   });
   it("checks the unchanged week once per redraw, then once for each person listed", async () => {

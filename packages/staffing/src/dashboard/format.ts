@@ -22,7 +22,6 @@ export const dateLabel = (date: string) =>
     .map(({ type, value }) => (type === "month" ? value.slice(0, 3) : value))
     .join(" ");
 
-/** A Monday-to-Sunday title, with each month linked to its calendar month. */
 export function weekTitleParts(monday: string, language?: string) {
   const sunday = new Date(utc(monday).getTime() + 6 * DAY_MS).toISOString().slice(0, 10);
   return formatWeekTitleParts(monday, sunday, language);

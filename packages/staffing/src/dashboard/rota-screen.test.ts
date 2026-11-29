@@ -1,0 +1,209 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import { OpeningHoursApi } from "@waitron/venue-service/dashboard/opening-hours-client";
+import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
+import { staffingMonth } from "../testing/staffing-month-fixture.js";
+import { rotaWeek } from "../testing/rota-fixture.js";
+import { seasonStaffing } from "../testing/season-staffing-fixture.js";
+import { specialDayStaffing } from "../testing/special-day-staffing-fixture.js";
+import { StaffingApi } from "./client.js";
+import { RotaScreen } from "./rota-screen.js";
+import type { RotaView } from "./rota-view.js";
+
+const managers = ["schedule.manage", "venue.view", "person.admin"];
+const now = "2026-12-16T12:00:00Z";
+const original = location.href;
+afterEach(() => {
+  cleanup();
+  history.replaceState(null, "", original);
+  vi.useRealTimers();
+  setLocale("en");
+});
+
+async function mount(path: string, permissions = managers, weekRead = rotaWeek) {
+  setLocale("en");
+  history.replaceState(null, "", path);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(now));
+  const request = vi.fn(async (pathname: string) => {
+    const url = new URL(pathname, location.origin);
+    if (url.pathname.endsWith("/opening-hours"))
+      return {
+        clockReadable: true,
+        businessDayClock: { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] },
+        currentSeasonId: "autumn",
+        seasons: [{ id: "autumn", name: "Autumn", startsOn: "09-01", colour: "brown" }],
+      };
+    if (url.pathname.endsWith("/staffing/month"))
+      return staffingMonth(url.searchParams.get("month")!);
+    if (url.pathname.endsWith("/staffing/rota")) return weekRead(url.searchParams.get("week")!);
+    if (url.pathname.includes("/staffing/seasons/")) return seasonStaffing();
+    if (url.pathname.includes("/staffing/special-days/")) return specialDayStaffing();
+    if (url.pathname.endsWith("/staff-roles")) return { staffRoles: [] };
+    if (url.pathname.endsWith("/roster/breaches")) return { breaches: [], ruleset: null };
+    throw new Error(`Unexpected Rota read ${pathname}`);
+  });
+  const screen = new RotaScreen();
+  screen.api = new StaffingApi(request as DashboardRequest);
+  screen.hours = new OpeningHoursApi(request as DashboardRequest);
+  screen.permissions = permissions;
+  await mountHost("<div></div>");
+  host.append(screen);
+  await screen.updateComplete;
+  return { screen, request };
+}
+
+const week = (screen: RotaScreen) => screen.shadowRoot!.querySelector<RotaView>("staffing-rota");
+const month = (screen: RotaScreen) => screen.shadowRoot!.querySelector("staffing-month");
+const control = (screen: RotaScreen) => screen.renderRoot.querySelector("wt-segmented-control")!;
+async function choose(screen: RotaScreen, view: "Week" | "Month") {
+  expect(control(screen)).not.toBeNull();
+  await page.elementLocator(control(screen)).getByRole("radio", { name: view }).click();
+}
+
+it("switches views with the chosen date and area and can return to the venue's Today", async () => {
+  const { screen } = await mount("/rota/view/week/week/2026-11-30/area/station%3Akitchen");
+  await choose(screen, "Month");
+  await expect.poll(() => month(screen)?.month).toBe("2026-11");
+  expect(month(screen)?.params.area).toBe("station:kitchen");
+  await choose(screen, "Week");
+  await expect.poll(() => week(screen)?.week).toBe("2026-11-30");
+  expect(week(screen)?.params.area).toBe("station:kitchen");
+
+  await userEvent.click(week(screen)!.renderRoot.querySelector<HTMLElement>("[data-test=today]")!);
+  await expect.poll(() => week(screen)?.week).toBe("2026-12-14");
+});
+
+it("uses a picked Month day even when the view switch replaces its popup", async () => {
+  const { screen } = await mount("/rota/view/month/month/2027-01");
+  const day = () =>
+    month(screen)?.renderRoot.querySelector<HTMLElement>('td[data-date="2027-01-08"] button.day');
+  await expect.poll(day).toBeTruthy();
+  await userEvent.click(day()!);
+  await choose(screen, "Week");
+  await expect.poll(() => week(screen)?.week).toBe("2027-01-04");
+});
+
+it.each([
+  {
+    permissions: ["venue.view"],
+    initial: "week",
+    shown: "staffing-month",
+    allowed: "/staffing/month?",
+    refused: "/staffing/rota?",
+  },
+  {
+    permissions: ["schedule.manage"],
+    initial: "month",
+    shown: "staffing-rota",
+    allowed: "/staffing/rota?",
+    refused: "/opening-hours",
+  },
+])(
+  "reads only permitted data from a $initial address with $permissions",
+  async ({ permissions, initial, shown, allowed, refused }) => {
+    const { screen, request } = await mount(
+      `/rota/view/${initial}/week/2026-11-30/month/2026-12`,
+      permissions,
+    );
+    await expect.poll(() => screen.renderRoot.querySelector(shown)).toBeTruthy();
+    await expect
+      .poll(() => request.mock.calls.map(([url]) => url).some((url) => url.includes(allowed)))
+      .toBe(true);
+    expect(request.mock.calls.map(([url]) => url).some((url) => url.includes(refused))).toBe(false);
+    expect(screen.renderRoot.querySelector("wt-segmented-control")).toBeNull();
+  },
+);
+
+it("defaults to the venue's current week, with an explicit invalid week using the named month", async () => {
+  const { screen, request } = await mount("/rota");
+  await expect.poll(() => week(screen)?.week).toBe("2026-12-14");
+  expect(request.mock.calls.map(([url]) => url)).toContain(
+    "/management-api/staffing/rota?week=2026-12-14",
+  );
+  history.replaceState(null, "", "/rota/view/week/week/bad/month/2027-01");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.poll(() => week(screen)?.week).toBe("2026-12-28");
+});
+
+it.each(["season", "special-day"] as const)(
+  "shows a linked %s painter beside Month, with the same month and area",
+  async (kind) => {
+    const id = kind === "season" ? "winter" : "sd-eve";
+    const { screen, request } = await mount(
+      `/rota/view/month/month/2026-12/area/department%3Adep-bar/painter/${kind}/${kind}/${id}`,
+    );
+    const tag = `staffing-${kind}-painter` as const;
+    const painter = screen.shadowRoot!.querySelector(tag)!;
+    expect(month(screen)?.month).toBe("2026-12");
+    expect(painter.area).toBe("department:dep-bar");
+    expect(painter.month).toBe("2026-12");
+    expect(painter.readOnly).toBe(false);
+    await expect
+      .poll(() => request.mock.calls.map(([url]) => url))
+      .toContain(
+        kind === "season"
+          ? "/management-api/staffing/seasons/winter?month=2026-12"
+          : "/management-api/staffing/special-days/sd-eve",
+      );
+    screen.permissions = ["venue.view"];
+    await screen.updateComplete;
+    expect(painter.readOnly).toBe(true);
+  },
+);
+
+it("opens the current season's staffing from a week in a different season", async () => {
+  const { screen } = await mount("/rota/view/week/week/2026-11-30/area/station%3Akitchen");
+  await expect
+    .poll(() => screen.renderRoot.querySelector<HTMLElement>("[data-test=staffing-needs]"))
+    .toBeTruthy();
+  await userEvent.click(
+    screen.renderRoot.querySelector<HTMLElement>("[data-test=staffing-needs]")!,
+  );
+  await expect
+    .poll(() => screen.renderRoot.querySelector("staffing-season-painter")?.seasonId)
+    .toBe("autumn");
+});
+
+it.each(["roles", "holders", "paint"] as const)(
+  "shows the %s step first when that part is missing",
+  async (step) => {
+    const { screen } = await mount("/rota/view/week/week/2026-11-30", managers, (date) => {
+      const read = rotaWeek(date);
+      read.version = null;
+      read.shifts = [];
+      read.days.forEach((day) =>
+        day.areas.forEach((area) => {
+          area.match.slots = [];
+        }),
+      );
+      if (step === "roles") read.staffRoles = [];
+      if (step === "holders")
+        read.people.forEach((person) => {
+          person.staffRoleIds = [];
+        });
+      return read;
+    });
+    host.style.width = "390px";
+    const card = () => week(screen)?.renderRoot.querySelector("[data-test=rota-setup-steps]");
+    await expect.poll(card).not.toBeFalsy();
+    const current = card()!.querySelector('[aria-current="step"]')!;
+    expect(current.querySelector("h3")?.textContent?.trim()).toBe(
+      {
+        roles: "Staff roles",
+        holders: "Give people their staff roles",
+        paint: "Staffing needs for each season",
+      }[step],
+    );
+    expect(current.querySelector("wt-button")?.variant).toBe("primary");
+    expect(week(screen)?.renderRoot.querySelector("rota-by-area")).toBeNull();
+    expect(week(screen)?.renderRoot.querySelector("[data-test=publish-week]")).toBeNull();
+    if (step === "paint") {
+      await userEvent.click(current.querySelector<HTMLElement>("wt-button")!);
+      await expect
+        .poll(() => screen.renderRoot.querySelector("staffing-season-painter")?.seasonId)
+        .toBe("winter");
+    }
+  },
+);

@@ -28,8 +28,8 @@ function sameSpecialDay(day: Day, neighbour: Day | undefined): boolean {
   return !!day.specialDay && day.specialDay.id === neighbour?.specialDay?.id;
 }
 
-/** The Calendar's Staffing view: one month of whole Monday-to-Sunday weeks, each day listing the
- *  people needed per area as a bar and a number. ‹ › and the area picker move the Calendar's address
+/** The Rota's Month view: one month of whole Monday-to-Sunday weeks, each day listing the
+ *  people needed per area as a bar and a number. ‹ › and the area picker move the Rota's address
  *  through `open`; the host passes the address back as `month` and `params`. */
 @customElement("staffing-month")
 export class StaffingMonthView extends LitElement {
@@ -241,13 +241,14 @@ export class StaffingMonthView extends LitElement {
   ];
 
   @property({ attribute: false }) api!: StaffingApi;
-  /** The Calendar's month, YYYY-MM. */
+  /** The displayed month, YYYY-MM. */
   @property() month = "";
-  /** The address's words after `view/staffing`; `area` holds the chosen area's key. */
+  @property() today = "";
+  /** The address's words after `view/month`; `area` holds the chosen area's key. */
   @property({ attribute: false }) params: Readonly<Record<string, string>> = {};
   @property({ type: Boolean }) canWrite = false;
   @property({ type: Boolean }) canOpenRota = false;
-  /** Moves the Calendar's address. */
+  /** Moves the Rota's address. */
   @property({ attribute: false }) open!: (view: string, params: Record<string, string>) => void;
   @property({ attribute: false }) pickDate?: (day: string) => void;
 
@@ -400,6 +401,7 @@ export class StaffingMonthView extends LitElement {
           titles,
         )}
         ${step(1, "next-month", "staffing.month.next", "›")}
+        ${this.today ? html`<wt-button variant="secondary" data-test="today" @click=${() => this.#go({ ...this.params, month: this.today.slice(0, 7) })}>${t("staffing.rota.today")}</wt-button>` : nothing}
         ${this.read ? this.#picker(this.read.areas) : nothing}
       </div>
       ${
@@ -535,7 +537,7 @@ export class StaffingMonthView extends LitElement {
       .line=${line}
       .rows=${rows}
       .message=${day.closedAllDay ? t("staffing.month.closed") : ""}
-      .detailLine=${this.canOpenRota ? tf("staffing.rota.week_status", { status: t(`staffing.rota.${status}`) }) : ""}
+      .detailLine=${this.canOpenRota ? t(status === "published" ? "staffing.rota.week_published" : "staffing.rota.week_unpublished") : ""}
       @calendar-day-box-close=${this.#boxClosed}
     >
       ${

@@ -1,4 +1,6 @@
 import { css, html } from "lit";
+import "@waitron/ui/src/components/wt-segmented-control.js";
+import { t } from "./strings.js";
 
 export { paintRow } from "./paint-row.js";
 export { flatParent, scrollTargets } from "./flat-tree.js";
@@ -60,3 +62,31 @@ export function seasonStepper(options: {
 // A grid fills its slot less its heading rows, their line, and its two borders.
 export const paintGridFill = (headingRows: 1 | 2) =>
   css`calc(100cqb - var(--wt-tap-min) * ${headingRows} - 3px)`;
+
+export type PainterAlternate = { label: string; open: () => void };
+
+export function painterViewSwitch(
+  alternate: PainterAlternate,
+  side: "hours" | "staffing",
+  busy: boolean,
+) {
+  return html`<wt-segmented-control
+    slot="picker"
+    name="calendarView"
+    hide-label
+    .label=${t("nav.calendar")}
+    .options=${[
+      { value: "hours", label: t("opening.title") },
+      { value: "staffing", label: alternate.label },
+    ]}
+    .value=${side}
+    ?disabled=${busy}
+    @wt-change=${(event: Event) => {
+      event.stopPropagation();
+      const control = event.currentTarget as HTMLElementTagNameMap["wt-segmented-control"];
+      // Keep the current side selected until the guarded navigation is accepted.
+      control.value = side;
+      alternate.open();
+    }}
+  ></wt-segmented-control>`;
+}

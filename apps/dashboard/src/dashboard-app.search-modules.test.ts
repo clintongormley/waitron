@@ -93,6 +93,16 @@ const request = (async (path: string) => {
       areas: [],
       staffRoles: [],
     };
+  if (path.includes("/staffing/seasons/"))
+    return {
+      seasons: model.seasons,
+      month: url.searchParams.get("month"),
+      areas: [],
+      cutoverChanges: [],
+    };
+  if (path.endsWith("/staffing/special-days/sd1"))
+    return { name: "Christmas dinners", dates: [], areas: [] };
+  if (path.endsWith("/staffing/staff-roles")) return { staffRoles: [] };
   if (path.includes("/roster/breaches?")) return { breaches: [], ruleset: null };
   if (path.endsWith("/special-days")) return [];
   if (path.endsWith("/special-days/sd1"))
@@ -219,29 +229,31 @@ const seasonRows = (screen: HTMLElement) =>
   (screen.shadowRoot!.querySelector("wt-data-table")?.rows as { name: string }[] | undefined)
     ?.map((row) => row.name)
     .join(" ") ?? "";
-it("opens the shipped Staffing, Rota for everyone and Routes tab from search", async () => {
+it("opens Team Rota Month, All staff and the Routes tab from search", async () => {
   const { el } = await mount();
   await search(el, "staffing");
-  await userEvent.click(result(el, "calendar:staffing")!);
+  await userEvent.click(result(el, "staffing:month")!);
   await vi.waitFor(() =>
     expect(
-      calendar(el)
+      el
+        .shadowRoot!.querySelector("dashboard-rota-screen")!
         .shadowRoot!.querySelector("staffing-month")
         ?.shadowRoot?.querySelector("[data-test=month]")?.textContent,
     ).toContain("2026"),
   );
-  expect(location.pathname).toBe("/opening-hours/view/staffing");
-  await search(el, "everyone");
-  await userEvent.click(result(el, "calendar:rota:everyone")!);
+  expect(location.pathname).toBe("/rota/view/month");
+  await search(el, "all staff");
+  await userEvent.click(result(el, "staffing:everyone")!);
   await vi.waitFor(() =>
     expect(
-      calendar(el)
+      el
+        .shadowRoot!.querySelector("dashboard-rota-screen")!
         .shadowRoot!.querySelector("staffing-rota")
         ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=area]")
         ?.value,
     ).toBe("everyone"),
   );
-  expect(location.pathname).toBe("/opening-hours/view/rota/area/everyone");
+  expect(location.pathname).toBe("/rota/view/week/area/everyone");
   await search(el, "routes");
   await userEvent.click(result(el, "venue-service:prep:routing")!);
   await vi.waitFor(() =>
@@ -257,10 +269,8 @@ it("opens Rota from Team and restores it on Back from Calendar", async () => {
   const root = el.shadowRoot!;
   const row = (key: string) => root.querySelector<HTMLElement>(`[data-test=nav-${key}]`)!;
   await search(el, "rota");
-  expect(root.querySelector("#nav-group-panel-team [data-test=nav-opening-hours-rota]")).toBe(
-    row("opening-hours-rota"),
-  );
-  expect(row("opening-hours-rota")).not.toBeNull();
+  expect(root.querySelector("#nav-group-panel-team [data-test=nav-rota]")).toBe(row("rota"));
+  expect(row("rota")).not.toBeNull();
   expect(result(el, "calendar:rota")).toBeNull();
 
   let draft = "saved";
@@ -275,7 +285,7 @@ it("opens Rota from Team and restores it on Back from Calendar", async () => {
   });
   draft = "edited";
   scope.changed();
-  await userEvent.click(row("opening-hours-rota"));
+  await userEvent.click(row("rota"));
   const question = root.querySelector("wt-unsaved-changes")!;
   await vi.waitFor(() => expect(question.open).toBe(true));
   await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
@@ -283,17 +293,17 @@ it("opens Rota from Team and restores it on Back from Calendar", async () => {
   expect(location.pathname).toBe("/products");
   expect(draft).toBe("edited");
 
-  await userEvent.click(row("opening-hours-rota"));
+  await userEvent.click(row("rota"));
   await vi.waitFor(() => expect(question.open).toBe(true));
   await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!);
-  await vi.waitFor(() => expect(location.pathname).toBe("/opening-hours/view/rota"));
+  await vi.waitFor(() => expect(location.pathname).toBe("/rota"));
   expect(draft).toBe("saved");
   scope.dispose();
   const current = () =>
     [...root.querySelectorAll('.nav-item[aria-current="page"]')].map((item) =>
       item.getAttribute("data-test"),
     );
-  expect(current()).toEqual(["nav-opening-hours-rota"]);
+  expect(current()).toEqual(["nav-rota"]);
   expect(row("group-team").getAttribute("aria-expanded")).toBe("true");
 
   row("group-operations").click();
@@ -304,49 +314,171 @@ it("opens Rota from Team and restores it on Back from Calendar", async () => {
   await vi.waitFor(() => expect(document.title).toBe("Calendar · Waitron"));
 
   history.back();
-  await vi.waitFor(() => expect(current()).toEqual(["nav-opening-hours-rota"]));
-  expect(location.pathname).toBe("/opening-hours/view/rota");
+  await vi.waitFor(() => expect(current()).toEqual(["nav-rota"]));
+  expect(location.pathname).toBe("/rota");
   expect(row("group-team").getAttribute("aria-expanded")).toBe("true");
 });
 
-it("opens Team on a fresh Rota address", async () => {
-  const { el } = await mount({ path: "/opening-hours/view/rota" });
+it("moves a saved Calendar Rota address to Team, keeping its week and area", async () => {
+  const { el } = await mount({
+    path: "/opening-hours/view/rota/week/2026-11-30/area/station%3Akitchen",
+    waitForScreen: "[data-test=nav-group-team]",
+  });
+  await expect
+    .poll(() => location.pathname)
+    .toBe("/rota/view/week/week/2026-11-30/area/station%3Akitchen");
   await vi.waitFor(() => expect(document.title).toBe("Rota · Waitron"));
   const root = el.shadowRoot!;
   expect(root.querySelector("[data-test=nav-group-team]")!.getAttribute("aria-expanded")).toBe(
     "true",
   );
   expect(root.querySelector('.nav-item[aria-current="page"]')?.getAttribute("data-test")).toBe(
-    "nav-opening-hours-rota",
+    "nav-rota",
   );
 });
 
-it("leaves Rota out when someone can manage staffing but cannot read Calendar", async () => {
+it("uses the normal page fallback for a staffing bookmark after the module is disabled", async () => {
+  const { el } = await mount({
+    path: "/opening-hours/view/staffing/month/2026-12",
+    waitForScreen: "[data-test=nav-opening-hours]",
+    modules: ["venue-service"],
+  });
+  await expect.poll(() => location.pathname).toBe("/overview");
+  expect(el.shadowRoot!.querySelector("dashboard-rota-screen")).toBeNull();
+});
+
+it("offers Team Rota to a schedule manager without Calendar access", async () => {
   const { el } = await mount({
     path: "/staff-roles",
     waitForScreen: "dashboard-staff-roles-screen",
     permissions: ["schedule.manage"],
   });
   await search(el, "rota");
-  expect(el.shadowRoot!.querySelector("[data-test=nav-opening-hours-rota]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=nav-rota]")).not.toBeNull();
 });
 
 it("rebuilds destinations when modules and permissions change at the next session probe", async () => {
   const { el, session, getMe } = await mount();
-  await search(el, "everyone");
-  expect(result(el, "calendar:rota:everyone")).not.toBeNull();
+  await search(el, "all staff");
+  expect(result(el, "staffing:everyone")).not.toBeNull();
   await search(el, "rota");
-  expect(el.shadowRoot!.querySelector("[data-test=nav-opening-hours-rota]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=nav-rota]")).not.toBeNull();
   session.permissions = ["venue.view"];
   document.dispatchEvent(new Event("visibilitychange"));
   await vi.waitFor(() => expect(getMe.mock.calls.length).toBeGreaterThan(1));
-  await vi.waitFor(() => expect(result(el, "calendar:rota:everyone")).toBeNull());
-  expect(el.shadowRoot!.querySelector("[data-test=nav-opening-hours-rota]")).toBeNull();
+  await vi.waitFor(() => expect(result(el, "staffing:everyone")).toBeNull());
+  expect(el.shadowRoot!.querySelector("[data-test=nav-rota]")).not.toBeNull();
   await search(el, "staffing");
-  expect(result(el, "calendar:staffing")).not.toBeNull();
+  expect(result(el, "staffing:month")).not.toBeNull();
   session.modules = ["venue-service"];
   document.dispatchEvent(new Event("visibilitychange"));
-  await vi.waitFor(() => expect(result(el, "calendar:staffing")).toBeNull());
+  await vi.waitFor(() => expect(result(el, "staffing:month")).toBeNull());
+  expect(el.shadowRoot!.querySelector("[data-test=nav-rota]")).toBeNull();
+});
+it.each([
+  ["season", "spring"],
+  ["special-day", "sd1"],
+])(
+  "switches the Calendar's %s editor through Staffing and closes to the original view",
+  async (kind, id) => {
+    const origin = "/opening-hours/view/month/month/2026-12";
+    const { el } = await mount({
+      path: `/opening-hours/view/${kind}/${kind}/${id}?back=${encodeURIComponent(origin)}`,
+    });
+    const hoursPainter = () => calendar(el)?.shadowRoot?.querySelector(`${kind}-painter`);
+    const toggle = () => hoursPainter()?.shadowRoot?.querySelector("wt-segmented-control");
+    await expect.poll(toggle).toBeTruthy();
+    const coordinator = leaveCoordinatorFor(el)!;
+    const draft = { amount: 0 };
+    const scope = coordinator.register({
+      id: hoursPainter()!,
+      current: () => draft.amount,
+      snapshot: (value) => value,
+      equal: (a, b) => a === b,
+      restore: (value) => {
+        draft.amount = value;
+      },
+    });
+    draft.amount = 1;
+    scope.changed();
+    const change = () =>
+      page.elementLocator(toggle()!).getByRole("radio", { name: "Staffing" }).click();
+    await change();
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => question.open).toBe(true);
+    await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
+    await expect.poll(() => question.open).toBe(false);
+    expect(draft.amount).toBe(1);
+    expect(toggle()!.value).toBe("hours");
+
+    await change();
+    await expect.poll(() => question.open).toBe(true);
+    await userEvent.click(
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
+    );
+    await expect.poll(() => location.pathname).toContain(`/rota/view/month/`);
+    expect(location.pathname).toContain(`/painter/${kind}/${kind}/${id}`);
+    expect(draft.amount).toBe(0);
+    scope.dispose();
+    const editor = () =>
+      el
+        .shadowRoot!.querySelector("dashboard-rota-screen")
+        ?.shadowRoot?.querySelector(`staffing-${kind}-painter`);
+    const dismiss = () =>
+      editor()
+        ?.shadowRoot?.querySelector("painter-frame")
+        ?.shadowRoot?.querySelector<HTMLElement>("[data-test=dismiss]");
+    await expect.poll(dismiss).toBeTruthy();
+    await userEvent.click(dismiss()!);
+    await expect.poll(() => location.pathname + location.search).toBe(origin);
+  },
+);
+
+it("closes the hours editor back to the Team week that opened Staffing needs", async () => {
+  const origin = "/rota/view/week/week/2026-11-30";
+  const { el } = await mount({ path: origin, waitForScreen: "dashboard-rota-screen" });
+  const rota = () => el.shadowRoot!.querySelector("dashboard-rota-screen")!;
+  const needs = () => rota().shadowRoot?.querySelector<HTMLElement>("[data-test=staffing-needs]");
+  await expect.poll(needs).toBeTruthy();
+  await userEvent.click(needs()!);
+  const switchBack = () =>
+    rota()
+      .shadowRoot?.querySelector("staffing-season-painter")
+      ?.shadowRoot?.querySelector("wt-segmented-control");
+  await expect.poll(switchBack).toBeTruthy();
+  await page.elementLocator(switchBack()!).getByRole("radio", { name: "Opening hours" }).click();
+  const dismiss = () =>
+    calendar(el)
+      ?.shadowRoot?.querySelector("season-painter")
+      ?.shadowRoot?.querySelector("painter-frame")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-test=dismiss]");
+  await expect.poll(dismiss).toBeTruthy();
+  await userEvent.click(dismiss()!);
+  await expect.poll(() => location.pathname + location.search).toBe(origin);
+});
+
+it("closes a switched legacy staffing link to Team Month", async () => {
+  const { el } = await mount({
+    path: "/opening-hours/view/staffing/month/2026-12/painter/season/season/spring",
+    waitForScreen: "dashboard-rota-screen",
+  });
+  const toggle = () =>
+    el
+      .shadowRoot!.querySelector("dashboard-rota-screen")
+      ?.shadowRoot?.querySelector("staffing-season-painter")
+      ?.shadowRoot?.querySelector("wt-segmented-control");
+  await expect.poll(toggle).toBeTruthy();
+  await page.elementLocator(toggle()!).getByRole("radio", { name: "Opening hours" }).click();
+  const dismiss = () =>
+    calendar(el)
+      ?.shadowRoot?.querySelector("season-painter")
+      ?.shadowRoot?.querySelector("painter-frame")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-test=dismiss]");
+  await expect.poll(dismiss).toBeTruthy();
+  await userEvent.click(dismiss()!);
+  await expect
+    .poll(() => location.pathname + location.search)
+    .toBe("/rota/view/month/month/2026-12");
 });
 it.each(["light", "dark"] as const)(
   "the shipped Seasons page is accessible in %s",
