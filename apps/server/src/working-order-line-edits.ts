@@ -157,14 +157,16 @@ async function correctKitchenBeforeLineEdits(
  *
  * - A stored line keeps its gross price, names and the other facts it was added with; only what the
  *   edit adds is priced now — a new line, and an extra added to a line — except that a dish's own
- *   comp or discount gives its share back when its extras change or a basket save swaps its
- *   variant ({@link endRepricedDishDiscounts}). A note or an options answer carries no price. A
- *   kept extra is matched by list, product and quantity.
- * - A line with no ticket item, or a held one, is changed in place, except that units
- *   added to one a comp or a discount repriced go on a new line, priced now (ruling R12), and any
- *   other whole portion rises by copies of itself in its cohort (a measured one rises in place). A
- *   held one whose group has a queued HOLD ticket also prints HOLD corrections for its change or its
- *   removal ({@link planHeldCorrections}).
+ *   comp or discount already applied to its price gives its share back when its extras change or a
+ *   basket save swaps its variant ({@link endRepricedDishDiscounts}); a held discount stays on the
+ *   dish, and on a swap moves to the new variant or is asked about
+ *   ({@link carrySwappedDishDiscounts}). A note or an options answer carries no price. A kept extra
+ *   is matched by list, product and quantity.
+ * - A line with no ticket item, or a held one, is changed in place, except that units added to one
+ *   a comp or a discount repriced, or holding a discount of its own, go on a new line, priced now
+ *   (ruling R12), and any other whole portion rises by copies of itself in its cohort (a measured
+ *   one rises in place). A held one whose group has a queued HOLD ticket also prints HOLD
+ *   corrections for its change or its removal ({@link planHeldCorrections}).
  * - A change to a dish the kitchen has ends its old work with a RECALLED notice and slip,
  *   then sends the replacement. Sent-dish removal belongs to Cancel item.
  *

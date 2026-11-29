@@ -368,9 +368,10 @@ export async function prepareLineEdits(
       optionSnapshots !== parent.optionSnapshots ||
       extrasChanged;
     if (!changed && rise === 0) return;
-    // A stored line keeps its unit price (bar a dish's own comp or discount, which gives that dish's
-    // share back once its extras change), so its extras and its quantity move what it charges; its
-    // options answer is filed on the sale line, and a card at the reader files the answer it priced.
+    // A stored line keeps its unit price (bar a dish's own comp or discount applied to its price,
+    // which gives that dish's share back once its extras change), so its extras and its quantity
+    // move what it charges; its options answer is filed on the sale line, and a card at the reader
+    // files the answer it priced.
     if (extrasChanged || rise !== 0 || optionSnapshots !== parent.optionSnapshots)
       chargesUnchanged = false;
     const refusedDrop = rise < 0 && plan.refuseSentDrop === true;
@@ -379,7 +380,8 @@ export async function prepareLineEdits(
     if (refusedDrop) refuseSent(parent, fired);
     const action: Action =
       fired === undefined ? "free" : changed ? "change" : rise > 0 ? "raise" : "drop";
-    // Added set-menu units each need their own place. Adjusted prices apply only to existing units.
+    // Added set-menu units each need their own place. A comp or a discount, applied or held, covers
+    // only the units it was given on.
     const addedApart =
       action === "free" && rise > 0 && (parent.adjusted || parent.setMenuId !== null);
     const portion = portionOf.get(parent.id);
