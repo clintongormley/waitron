@@ -259,30 +259,31 @@ async function readSplitLines(
  * percentage or Free as it is, an amount shared over the line and its parts in line order, the
  * cents left over one each from the earliest, as `workOutBillDiscounts` shares it, within what each
  * part costs ({@link sharesOverParts}). A part whose share is nothing holds no copy, and nor then
- * does the line.
+ * does the line. Answers each copy made, `from` the row it copies.
  */
 export async function copyPendingDiscountsToParts(
   tx: Transaction,
   splits: readonly { from: string; to: string }[],
-): Promise<void> {
+): Promise<{ id: string; from: string }[]> {
   const partsOf = new Map<string, string[]>();
   for (const { from, to } of splits) {
     const parts = partsOf.get(from);
     if (parts === undefined) partsOf.set(from, [to]);
     else parts.push(to);
   }
-  if (partsOf.size === 0) return;
+  if (partsOf.size === 0) return [];
   const held = await tx
     .select()
     .from(billDiscounts)
     .where(inArray(billDiscounts.lineId, [...partsOf.keys()]));
-  if (held.length === 0) return;
+  if (held.length === 0) return [];
   const { lines, decided } = await readSplitLines(
     tx,
     partsOf,
     held.some(({ action }) => action === "discount_amount"),
   );
   const shares = sharesOverParts(lines, partsOf, held, decided);
+  const copies: { id: string; from: string }[] = [];
   for (const { id, ...row } of held) {
     for (const { lineId, amount } of shares.get(id)!) {
       if (lineId === row.lineId) {
@@ -291,8 +292,9 @@ export async function copyPendingDiscountsToParts(
           await tx.update(billDiscounts).set({ amount }).where(eq(billDiscounts.id, id));
         }
       } else if (amount !== 0) {
-        await insertPendingDiscount(tx, { ...row, lineId, amount });
+        copies.push({ id: await insertPendingDiscount(tx, { ...row, lineId, amount }), from: id });
       }
     }
   }
+  return copies;
 }

@@ -39,7 +39,7 @@ import {
 } from "./set-menu-bill.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
-import { keptOf } from "./bill-discounts-moves.js";
+import { keptOf, noteDiscountOrigin } from "./bill-discounts-moves.js";
 
 type Calculate = (input: SetMenuGroupingInput) => SetMenuGrouping;
 
@@ -245,7 +245,11 @@ async function keepSharesOfRegroupedLines(
   for (const { share, homes } of homesOfShares(held, lines, dishesOf)) {
     const [[keeper], ...rest] = homes;
     for (const [lineId, amount] of rest) {
-      await moveShare(tx, share.id, amount, { ...keptOf(share), lineId });
+      noteDiscountOrigin(
+        tx,
+        await moveShare(tx, share.id, amount, { ...keptOf(share), lineId }),
+        share.id,
+      );
     }
     await placeLineDiscount(tx, share.id, keeper!);
   }

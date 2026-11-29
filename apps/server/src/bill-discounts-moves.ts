@@ -18,6 +18,41 @@ import { and, eq, inArray } from "drizzle-orm";
 import { readBillDiscountLines, targetOf } from "./bill-discounts-read.js";
 import { refusalOrderName } from "./current-order-label.js";
 
+// Only while `traceDiscountOrigins` runs on a transaction: each discount row a move made on it,
+// and the row it stands for. Keyed by the transaction, as the rows are made deep inside the move.
+const origins = new WeakMap<Transaction, Map<string, string>>();
+
+/** Notes on `tx` that discount row `id` was made to stand for row `from`. */
+export function noteDiscountOrigin(tx: Transaction, id: string, from: string): void {
+  origins.get(tx)?.set(id, from);
+}
+
+/**
+ * Runs `move` on `tx`, then answers, for each discount the bill `billOf` names in its result
+ * holds, the row it stands for that was there before `move` ran: itself, when `move` only moved
+ * it, or the row it was copied or shared from, through every copy or share `move` made of one.
+ */
+export async function traceDiscountOrigins<T>(
+  tx: Transaction,
+  move: () => Promise<T>,
+  billOf: (result: T) => string,
+): Promise<{ result: T; discountsFrom: Map<string, string> }> {
+  const made = new Map<string, string>();
+  origins.set(tx, made);
+  let result: T;
+  try {
+    result = await move();
+  } finally {
+    origins.delete(tx);
+  }
+  const standsFor = (id: string): string => {
+    const from = made.get(id);
+    return from === undefined ? id : standsFor(from);
+  };
+  const held = await readPendingDiscounts(tx, [billOf(result)]);
+  return { result, discountsFrom: new Map(held.map(({ id }) => [id, standsFor(id)])) };
+}
+
 /**
  * How a move carries the whole-bill discounts of the bills it takes dishes from (spec 6.4):
  * `into_new` to a bill made for the move, `into_existing` to one that was already there, `undo`
@@ -311,9 +346,15 @@ export async function shareMovedDiscounts(
     );
     for (const { row, cents } of shares) {
       const copy = { ...keptOf(row), workingOrderId: toBillId };
-      if (cents === null) {
-        await insertPendingDiscount(tx, { ...copy, action: row.action, percentBp: row.percentBp });
-      } else await moveShare(tx, row.id, cents, copy);
+      const id =
+        cents === null
+          ? await insertPendingDiscount(tx, {
+              ...copy,
+              action: row.action,
+              percentBp: row.percentBp,
+            })
+          : await moveShare(tx, row.id, cents, copy);
+      noteDiscountOrigin(tx, id, row.id);
     }
     return;
   }

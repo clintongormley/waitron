@@ -57,7 +57,7 @@ import { fingerprint } from "./parties.js";
 import { lastReopenedBill } from "./reopened-bills.js";
 import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-open.js";
 import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
-import { setMenusHeldWhole } from "./bill-discounts-moves.js";
+import { setMenusHeldWhole, traceDiscountOrigins } from "./bill-discounts-moves.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
 import { owedAfterPayingFor } from "./pay-for-items-discounts.js";
 import type { TakenRows } from "./set-menu-regroup.js";
@@ -273,35 +273,48 @@ export async function moveItemsToNewBill(
   command: BillCommand & { expectedEdits: BillEditExpected[]; admission: TradingAdmission },
   sale: { deps: TillSaleDeps; cfg: DeviceRequestConfig },
   options: { holdSourceInvoice?: boolean; sentOrder?: boolean } = {},
-): Promise<{ billId: string; invoice?: TillSaleResult }> {
+): Promise<{
+  billId: string;
+  invoice?: TillSaleResult;
+  /** Each discount the new bill holds, and the source's row it stands for. */
+  discountsFrom: Map<string, string>;
+}> {
   if (picks.length === 0) throw new AppError("sale.empty_basket", {});
   // `moveDishes` runs these too; here they come before the split, so a stale or closed bill gets
   // its own refusal.
   await requireEconomicWrite(tx, cfg, command.admission);
-  const { billId } = await withSentOrderOpen(
+  const {
+    result: { billId },
+    discountsFrom,
+  } = await traceDiscountOrigins(
     tx,
-    fromBillId,
-    async () => {
-      const path = await guardPathParty(tx, fromBillId, command, { bump: false });
-      refuseClosedBill(fromBillId, path.status);
-      const { picked } = await readPicks(tx, fromBillId, picks);
-      const parts = picked.flatMap((line) =>
-        line.part === undefined ? [] : [{ lineNo: line.lineNo, quantity: line.part }],
-      );
-      const split: ReadonlyMap<string, SplitRow> =
-        parts.length === 0
-          ? new Map()
-          : await splitLinesWithinOrder(tx, cfg, fromBillId, parts, { splitExtras: true });
-      const lineIds = picked.map((line) =>
-        line.part === undefined ? line.id : split.get(line.id)!.id,
-      );
-      return moveDishes(tx, cfg, fromBillId, null, lineIds, command, {
-        sourceMayBeOverpaid: true,
-        tellKitchen: false,
-        paidAlone: true,
-      });
-    },
-    options.sentOrder,
+    () =>
+      withSentOrderOpen(
+        tx,
+        fromBillId,
+        async () => {
+          const path = await guardPathParty(tx, fromBillId, command, { bump: false });
+          refuseClosedBill(fromBillId, path.status);
+          const { picked } = await readPicks(tx, fromBillId, picks);
+          const parts = picked.flatMap((line) =>
+            line.part === undefined ? [] : [{ lineNo: line.lineNo, quantity: line.part }],
+          );
+          const split: ReadonlyMap<string, SplitRow> =
+            parts.length === 0
+              ? new Map()
+              : await splitLinesWithinOrder(tx, cfg, fromBillId, parts, { splitExtras: true });
+          const lineIds = picked.map((line) =>
+            line.part === undefined ? line.id : split.get(line.id)!.id,
+          );
+          return moveDishes(tx, cfg, fromBillId, null, lineIds, command, {
+            sourceMayBeOverpaid: true,
+            tellKitchen: false,
+            paidAlone: true,
+          });
+        },
+        options.sentOrder,
+      ),
+    (moved) => moved.billId,
   );
   const ofSource = (
     column: typeof workingOrders.receiptLocale | typeof workingOrders.collectedAt,
@@ -320,10 +333,10 @@ export async function moveItemsToNewBill(
     // Another action on the source can still issue it while the card is collected; a declined card
     // then leaves the items on their own bill (`putItemsBack`), which keeps the money consistent.
     await refuseCoveredWhileInvoiceRefused(tx, fromBillId);
-    return { billId };
+    return { billId, discountsFrom };
   }
   const invoice = await issueIfFullyPaid(tx, sale.deps, sale.cfg, fromBillId, command.operatorId);
-  return { billId, ...(invoice === null ? {} : { invoice }) };
+  return { billId, discountsFrom, ...(invoice === null ? {} : { invoice }) };
 }
 
 /** What Pay for items is asked: the items, the move's party read, and the payment the till showed. */

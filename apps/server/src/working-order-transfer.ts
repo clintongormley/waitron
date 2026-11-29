@@ -27,6 +27,7 @@ import { or, eq, and, inArray, sql, isNull, isNotNull, exists } from "drizzle-or
 import { setImmediate as nextTurn } from "node:timers/promises";
 import {
   giveSharesBack,
+  noteDiscountOrigin,
   setMenuDiscountsArriving,
   shareMovedDiscounts,
   type DiscountMove,
@@ -662,7 +663,9 @@ async function carveLines(
       }
     }
     await carryLineReductions(tx, carried);
-    await copyPendingDiscountsToParts(tx, carried);
+    for (const { id, from } of await copyPendingDiscountsToParts(tx, carried)) {
+      noteDiscountOrigin(tx, id, from);
+    }
   }
   if (fromTabId !== toTabId) await copyKitchenPrintLinks(tx, fromTabId, toTabId, movedLineIds);
   return { splitLines, movedLineIds };
