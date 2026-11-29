@@ -2053,6 +2053,10 @@ export const en = {
   "receipt.footer_message": "Footer message",
   "floor_plan_editor.title": "Floor plan",
   "floor_plan_editor.layout_title": "{zone} · {set}",
+  "floor_plan_editor.booking_warning":
+    "The ‘{guestName}’ booking starts on table {tableLabel} at {time}.",
+  "floor_plan_editor.booking_warning_joined":
+    "The ‘{guestName}’ booking starts on tables {tableLabel} at {time}.",
   "floor_plan_editor.shared_tables":
     "Tables are shared by every set. Adding, renaming or deleting one here does it in every set.",
   "floor_plan_editor.undo": "Undo",
@@ -7128,6 +7132,10 @@ export const es: Record<StringKey, string> = {
   "receipt.footer_message": "Mensaje de pie",
   "floor_plan_editor.title": "Plano de sala",
   "floor_plan_editor.layout_title": "{zone} · {set}",
+  "floor_plan_editor.booking_warning":
+    "La reserva de «{guestName}» empieza en la mesa {tableLabel} a las {time}.",
+  "floor_plan_editor.booking_warning_joined":
+    "La reserva de «{guestName}» empieza en las mesas {tableLabel} a las {time}.",
   "floor_plan_editor.shared_tables":
     "Las mesas son comunes a todos los conjuntos. Añadir, renombrar o eliminar una aquí lo hace en todos.",
   "floor_plan_editor.undo": "Deshacer",

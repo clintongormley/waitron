@@ -201,6 +201,26 @@ it("Save sends the draft with a key per table", async () => {
   expect(body.tables[0]!.placement!.x).toBe(5);
 });
 
+it.each([
+  ["en-GB", "The ‘Garcia’ booking starts on tables 4+6 at 21:30."],
+  ["es-ES", "La reserva de «Garcia» empieza en las mesas 4+6 a las 21:30."],
+] as const)("shows a booking warning in the save status (%s)", async (locale, expected) => {
+  setLocale(locale);
+  const api = stubApi({
+    saveFloorPlan: vi.fn().mockResolvedValue({
+      revision: 4,
+      ids: savedIds,
+      bookingWarnings: [{ guestName: "Garcia", tableLabel: "4+6", time: "21:30", joined: true }],
+    }),
+  });
+  const el = await open(api);
+  await move(el, "m1", 5);
+  await press(el, "save");
+  await expect
+    .element(page.elementLocator(el).getByRole("status").getByText(expected))
+    .toBeVisible();
+});
+
 it("a save marks the sent draft saved at once and reads the plan again", async () => {
   const reread = deferred<FloorPlan>();
   const getFloorPlan = vi.fn().mockResolvedValueOnce(plan()).mockReturnValueOnce(reread.promise);

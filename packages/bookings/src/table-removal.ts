@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { TableRemoval } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
@@ -6,6 +6,27 @@ import { bookings } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
 export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
+  async bookingsOnTables(tx, tableIds, fromDate, throughDate) {
+    if (tableIds.length === 0) return [];
+    const rows = await tx
+      .select({
+        tableId: bookings.tableId,
+        guestName: bookings.contactName,
+        date: bookings.bookingDate,
+        time: bookings.bookingTime,
+      })
+      .from(bookings)
+      .where(
+        and(
+          inArray(bookings.tableId, [...tableIds]),
+          inArray(bookings.status, ["booked", "seated"]),
+          gte(bookings.bookingDate, fromDate),
+          lte(bookings.bookingDate, throughDate),
+        ),
+      )
+      .orderBy(asc(bookings.bookingDate), asc(bookings.bookingTime), asc(bookings.id));
+    return rows.map((row) => ({ ...row, tableId: row.tableId!, time: row.time.slice(0, 5) }));
+  },
   async deleteRefusals(tx, tableIds) {
     if (tableIds.length === 0) return [];
     const rows = await tx

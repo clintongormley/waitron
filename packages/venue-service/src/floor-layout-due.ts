@@ -11,8 +11,15 @@ import {
 import type { DueFloorLayout, PreparedServiceDay, ZoneFloorLayout } from "@waitron/module";
 import type { BusinessDayClock } from "@waitron/shared";
 import { momentAt, resolveDepartmentsDays, serviceDayOf, type DayPlan } from "./day-resolver.js";
+import { localTimeOccurrences } from "./hours-occurrences.js";
+import { addDays } from "./hours-rules.js";
 import { serviceRuns } from "./menu-timetable.js";
-import { rangeSpanInDay, type ServiceMoment, type ServiceRange } from "./service-day.js";
+import {
+  rangeSpanInDay,
+  serviceMomentAt,
+  type ServiceMoment,
+  type ServiceRange,
+} from "./service-day.js";
 import { serviceDayContext, type ServiceDayContext } from "./service-day-context.js";
 
 export interface RecordedRun {
@@ -82,6 +89,52 @@ export function dueRun(input: {
   const next = runs.find(({ span }) => span.start > minute);
   const last = runs.filter(({ span }) => span.end <= minute).at(-1);
   return (running ?? next ?? last)?.run ?? null;
+}
+
+export async function floorBookingWindow(tx: Transaction, departmentId: string, now: Date) {
+  const clock = await readVenueClock(tx);
+  const moment = momentAt(now, clock, undefined);
+  if (moment === null) return null;
+  const { businessDay } = moment;
+  const { days, context } = await dueDays(tx, [departmentId], moment, clock, undefined);
+  const day = days.get(departmentId)!;
+  const run = dueRun({ day, minute: moment.minute, context, recorded: null });
+  const span = run === null ? { start: -Infinity, end: Infinity } : rangeSpanInDay(run, context);
+  if (moment.minute >= span.end) return null;
+
+  const sets = await tx
+    .select({ id: floorPlanSets.id, isDefault: floorPlanSets.isDefault })
+    .from(floorPlanSets)
+    .where(eq(floorPlanSets.departmentId, departmentId));
+  const [period] =
+    run === null
+      ? []
+      : await tx
+          .select({ setId: menuPeriods.floorPlanSetId })
+          .from(menuPeriods)
+          .where(eq(menuPeriods.id, run.periodId));
+  const set =
+    sets.find(({ id }) => id === period?.setId) ?? sets.find(({ isDefault }) => isDefault);
+  if (set === undefined) return null;
+
+  const notBefore = Math.floor(now.getTime() / 60_000) * 60_000 - 30 * 60_000;
+  return {
+    setId: set.id,
+    fromDate: businessDay,
+    throughDate: addDays(businessDay, 1),
+    includes(date: string, time: string): boolean {
+      return localTimeOccurrences(date, time, clock.timeZone).some((instant) => {
+        if (instant.getTime() < notBefore) return false;
+        const booking = serviceMomentAt(instant, clock);
+        return (
+          booking !== null &&
+          booking.businessDay === businessDay &&
+          span.start <= booking.minute &&
+          booking.minute < span.end
+        );
+      });
+    },
+  };
 }
 
 const NO_LAYOUT: DueFloorLayout = {

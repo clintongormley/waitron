@@ -1,9 +1,12 @@
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeAll, describe, expect, it } from "vitest";
-import { withTransaction } from "@waitron/db";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { bookings } from "@waitron/bookings";
+import { diningTables, withTransaction } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
@@ -13,7 +16,7 @@ import { nodeId } from "@waitron/shared";
 import { createDepartment, createServiceZone, addFloorPlanSet } from "@waitron/venue-service";
 import type { Logger } from "./logger.js";
 import { mountManagementApi } from "./management-api.js";
-import { ALL_MODULES } from "./modules.js";
+import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 
 import type { TradingContext } from "./trading-context.js";
@@ -128,6 +131,7 @@ beforeAll(async () => {
       rpId: "localhost",
       origin: "http://localhost",
       credentialKeyRing: TOTP_KEY_RING,
+      tableRemovals: enabledTableRemovals(ALL_MODULES),
     },
     noopLog,
   );
@@ -168,6 +172,63 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       revision: 1,
       tables: [{ id: ids.a, label, placement: PLACE }],
     });
+  });
+
+  it("warns where a booking starts when joining its table and leaves the booking row alone", async () => {
+    vi.setSystemTime(new Date("2026-08-21T11:00:00Z"));
+    onTestFinished(() => vi.useRealTimers());
+    const cookie = await login(MANAGER_EMAIL);
+    const at = await setAndZone();
+    const suffix = randomUUID().slice(0, 6);
+    const tables = ["four", "six"].map((key, i) => ({
+      key,
+      label: `${key}-${suffix}`,
+      seats: 4,
+      fixed: false,
+      placement: { ...PLACE, x: i * 12 },
+      partKeys: [],
+    }));
+    const put = (body: object) => layout(at, { method: "PUT", body: JSON.stringify(body) }, cookie);
+    const first = await put({ revision: 0, tables });
+    expect(first.status).toBe(200);
+    const { ids } = (await first.json()) as { ids: Record<string, string> };
+    const [booking] = await withTransaction(suite.db, async (tx) => {
+      const [live] = await tx
+        .select()
+        .from(diningTables)
+        .where(eq(diningTables.planTableId, ids.four!));
+      return tx
+        .insert(bookings)
+        .values({
+          bookingDate: "2026-08-21",
+          bookingTime: "15:30:00",
+          partySize: 4,
+          contactName: "Garcia",
+          tableId: live!.id,
+          createdBy: await seedPerson(tx, { displayName: "Booking clerk" }),
+        })
+        .returning();
+    });
+    const response = await put({
+      revision: 1,
+      tables: [
+        ...tables.map(({ key, ...table }) => ({ ...table, key, id: ids[key], placement: null })),
+        {
+          key: "group",
+          label: `4+6-${suffix}`,
+          seats: 8,
+          fixed: false,
+          placement: PLACE,
+          partKeys: ["four", "six"],
+        },
+      ],
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()).bookingWarnings).toEqual([
+      { guestName: "Garcia", tableLabel: `4+6-${suffix}`, time: "15:30", joined: true },
+    ]);
+    const after = await suite.db.select().from(bookings).where(eq(bookings.id, booking!.id));
+    expect(after).toEqual([booking]);
   });
 
   it("refuses to read or save a counter zone's layout", async () => {

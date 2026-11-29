@@ -51,7 +51,10 @@ import type { BackupVerificationContribution } from "./backup-verification.js";
 import type { ModuleHandoverContribution } from "./handover.js";
 import type { ModuleAlerts } from "./alerts.js";
 import type { StaffNoticeSource } from "./staff-notices.js";
+import type { TableRemoval } from "./table-removal.js";
 import "./errors.js";
+
+export type { TableRemoval } from "./table-removal.js";
 
 export type ActivityActor = {
   personId: string | null;
@@ -160,26 +163,6 @@ export interface FloorDeletion {
    * periods' references to the sets, which name them by plain foreign keys.
    */
   removeSets(tx: Transaction, setIds: readonly string[]): Promise<void>;
-}
-
-/** A module's part in removing a live table. */
-export interface TableRemoval {
-  deleteRefusals?(
-    tx: Transaction,
-    tableIds: readonly string[],
-    now: Date,
-  ): Promise<readonly DeleteImpactRefusal[]>;
-  /**
-   * The refusal for each of `tableIds` this module still needs; a table it lets go of has no entry.
-   * A throw is not a refusal: it fails the caller, the till's floor read included.
-   */
-  refuse(
-    tx: Transaction,
-    tableIds: readonly string[],
-    now: Date,
-  ): Promise<ReadonlyMap<string, AppError>>;
-  /** Lets go of every row naming the table, keeping `label` as text where history needs it. */
-  release(tx: Transaction, tableId: string, label: string): Promise<void>;
 }
 
 export type ServiceMode = "table_tab" | "prepay" | "ticket_then_pay";
