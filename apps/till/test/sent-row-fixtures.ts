@@ -82,7 +82,7 @@ export const burgerLine = (id: string, lineNo: number): TabLine => ({
   courseId: null,
   sentAt: at(40),
   firedAt: at(40),
-  state: null,
+  state: "queued",
   groupId: null,
   note: null,
   listId: null,
@@ -90,5 +90,20 @@ export const burgerLine = (id: string, lineNo: number): TabLine => ({
   portion: true,
 });
 
+/** A burger's row in the current orders, whose kitchen record is the ticket item its bill line's
+ * state and movability are read from, as the server reads both. */
 export const burgerDish = (id: string, lineNo: number, over: Partial<CurrentOrderRow> = {}) =>
-  sentDish(id, { name: "Burger", lineNo, netAmount: "9.50", ...over });
+  sentDish(id, {
+    name: "Burger",
+    lineNo,
+    netAmount: "9.50",
+    kitchen: {
+      state: "queued",
+      phase: "waiting",
+      requestedAt: null,
+      firedAt: at(40),
+      stationId: null,
+      movable: (over.servedAt ?? null) === null,
+    },
+    ...over,
+  });

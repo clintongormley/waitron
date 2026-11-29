@@ -279,7 +279,7 @@ describe("till-table-order-screen: Split quantity on a draft line", () => {
     await tap(el, "Beer");
     await tap(el, "Beer");
     await tap(el, "Beer");
-    expect(split(el, 0)!.getAttribute("aria-label")).toBe(`${t("table.split_group_line")} · Beer`);
+    expect(split(el, 0)!.getAttribute("aria-label")).toBe(`${t("table.row_unfold")} · Beer`);
 
     split(el, 0)!.click();
     await el.updateComplete;

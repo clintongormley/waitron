@@ -84,12 +84,14 @@ export function areaTop(scroller: Element): number {
  * is brought there instead. Where the box is taller than the area above that clearance, the scroll
  * goes no further than `line`'s top at the area's top when `line` is given; when the box itself is aimed at,
  * a `line` that starts above the area's top is scrolled down to it. Without `line`, the aim's foot
- * wins. */
+ * wins. A box that fits and has rows drawn under it, `below` the last of them, brings their foot
+ * there too, as far as it can without taking the box's top above the area's top. */
 export function revealOpenBox(
   box: Element,
   scroller: Element,
   aim: Element = box,
   line?: Element,
+  below?: Element,
 ): void {
   const page = scroller === document.scrollingElement;
   const top = areaTop(scroller);
@@ -101,6 +103,14 @@ export function revealOpenBox(
   if (aim === box && tall && line !== undefined) {
     const by = Math.min(Math.max(whole.bottom - limit, 0), line.getBoundingClientRect().top - top);
     if (by !== 0) scroller.scrollBy({ top: by, behavior });
+    return;
+  }
+  if (below !== undefined && !tall) {
+    const by = Math.max(
+      whole.bottom - limit,
+      Math.min(below.getBoundingClientRect().bottom - limit, whole.top - top),
+    );
+    if (by > 0) scroller.scrollBy({ top: by, behavior });
     return;
   }
   const fits = aim !== box && !tall;

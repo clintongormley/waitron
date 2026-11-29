@@ -60,6 +60,20 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
     expect(li.querySelector<HTMLElement>("[data-sent-details]")!.checkVisibility()).toBe(true);
     await expectNoA11yViolations(host);
   });
+  it("has no violations with a row unfolded and one of its portions open", async () => {
+    const { el, host } = await mount();
+    const root = el.shadowRoot!;
+    root.querySelector<HTMLElement>('[data-sent-unfold="l-croq"]')!.click();
+    await el.updateComplete;
+    const portions = root.querySelectorAll<HTMLElement>("li[data-sent-portion]");
+    expect(portions.length).toBeGreaterThan(1);
+    await expectNoA11yViolations(host);
+    const last = portions[portions.length - 1]!;
+    last.querySelector<HTMLElement>("[data-sent-row]")!.click();
+    await el.updateComplete;
+    expect(last.querySelectorAll("[data-sent-serve]")).toHaveLength(1);
+    await expectNoA11yViolations(host);
+  });
   it("has no violations for busy service, unknown reads and an empty bill", async () => {
     const { el, host } = await mount({ busy: true });
     await expectNoA11yViolations(host);

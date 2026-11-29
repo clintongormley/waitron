@@ -78,6 +78,11 @@ export const GRAPHIC_USES: readonly GraphicUse[] = [
     draws: "a blue staff notice's icon",
   },
   {
+    file: "apps/till/src/widgets/sent-row-unfold.ts",
+    selector: ".sent-row-unfold[data-unfolded] wt-icon",
+    draws: "an unfolded sent row's arrow",
+  },
+  {
     file: "packages/ui/src/components/wt-data-table.ts",
     selector: ".eye-toggle wt-icon",
     draws: "the column chooser's eye icon",

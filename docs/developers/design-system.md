@@ -6778,7 +6778,8 @@ one in a unit with no decimals; a weighed or measured line, and a line no portio
 always stand alone.
 
 On the till, a sent row opened in place serves with Serve 1 (its first member left) and Serve {N}
-(every member left); Mark served and Undo served in its details window ask how many and act on its first that
+(every member left); a row unfolded with its arrow ([The order's sent rows](#the-orders-sent-rows-till))
+also draws one row per portion, whose Serve 1 serves that portion; Mark served and Undo served in its details window ask how many and act on its first that
 many members; Move station takes every member; Change dish changes every member; Move dishes picks the row's first members whole
 ([The dish picker](#the-dish-picker)); Comp, discounts and Void act on the row, all of it
 or a count of it. On a sent row that joins served portion lines to lines with dishes left, Void and
@@ -6892,6 +6893,27 @@ Serve buttons brings its box's lower edge `--wt-space-2` above the bar instead, 
 row's does; a box too tall for that scrolls no further than the top of More at the area's top, so its line
 stays in view. A change of the screen's width while it is open brings it back the same
 way.
+
+A row of two or more whole portions, not weighed and not cancelled but charged, carries a muted
+`chevron-down` in its end column (`unfoldArrow`, `apps/till/src/widgets/sent-row-unfold.ts`), 44 px
+wide, spanning the dish's line, its icon level with the price. The arrow is a mark, not a control:
+`aria-hidden`, no focus stop, and a tap on it is the row's tap. Tapping the row opens it and unfolds
+it at once (owner, 2026-11-29): the row's own button carries `aria-expanded`, the arrow turns up in
+`--wt-color-primary`, and the row keeps its count and price while each portion follows as a row of
+one, indented `--wt-space-5`, reading its own state (Held under a Held heading too) and price, and opening on its own, an unserved
+released portion with **Serve 1** for it alone. Opening a portion leaves the row unfolded; tapping
+the row then opens the row's own box, still unfolded, and tapping the open row closes and folds it,
+and opening any other row folds it. More never takes the arrow's
+place: an opened row of several with nothing to serve says its state and draws More on the box's own
+line. The reveal brings the rows of one into view after the box, as far as the box's top allows. After **Serve 1** the box stays on the dish served,
+reading Served, with More alone at its end; on a single line of several, whose dishes are told apart
+only by place, it moves to the one the serve marked served. An **Undo** of that serve leaves the box open on the same dish. A serve that moves the dish into
+another row closes the box, and so does folding the row. The list
+remembers an unfolded row by all its portions, so it stays unfolded when a serve moves its first
+portion into another row; a row is drawn unfolded only while every portion in it is one of those, so
+a newly sent identical dish that joins it folds it, and a row a portion moves into never unfolds by
+itself; an open row followed into such a row closes. The list forgets unfolded rows when the bill, the party or the screen's language changes:
+the till rebuilds its screens on a language change (`keyed(currentLocale(), …)` in `till-app.ts`).
 
 ### The dish picker
 

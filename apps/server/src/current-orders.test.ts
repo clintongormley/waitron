@@ -69,7 +69,8 @@ import { offerProducts } from "./testing/zone-offers.js";
 import { republishMenus } from "./testing/publish-menu.js";
 import { finishTable, seatTable } from "./testing/party-close-fixture.js";
 import { listTablesWithState } from "./working-order-table-state.js";
-import { markGroupServed, markServed } from "./working-order-serving.js";
+import { markGroupServed, markServed, unmarkServed } from "./working-order-serving.js";
+import { readTabLines } from "./stored-order-lines.js";
 import "./errors.js";
 import { mergeBills, splitBill } from "./testing/bill-action-fixture.js";
 import { joinTables } from "./testing/table-action-fixture.js";
@@ -1330,6 +1331,53 @@ describe("readCurrentOrders (spec §4)", () => {
       { countsWholePortions: true },
       { countsWholePortions: true },
     ]);
+  });
+
+  // The till groups a dish whose bill line still reads served while its row reads waiting by the
+  // row's kitchen record, so the two must agree.
+  it("gives each dish row the kitchen state and movability its bill line reads", async () => {
+    const v = await setupVenue();
+    const s = await seated(v);
+    const sent = await group(v, s.partyId, "fire", [line(v, "steak", "7")]);
+    await group(v, s.partyId, "hold", [line(v, "flan")]);
+    const [queued, preparing, ready, madeHere, served, undone, readyServed] = sent.lineIds;
+    const kitchen = (lineId: string, set: Partial<typeof ticketItems.$inferInsert>) =>
+      inTx((tx) =>
+        tx.update(ticketItems).set(set).where(eq(ticketItems.workingOrderLineId, lineId)),
+      );
+    await kitchen(preparing!, { state: "preparing" });
+    await kitchen(ready!, { state: "ready", readyAt: "2026-10-20T18:00:00.000Z" });
+    await kitchen(readyServed!, { state: "ready", readyAt: "2026-10-20T18:00:00.000Z" });
+    await kitchen(madeHere!, { madeHere: true });
+    const one = (lineId: string) => [{ lineId, quantity: "1" }];
+    await serve(v, s.partyId, [...one(served!), ...one(undone!), ...one(readyServed!)]);
+    const command = await args(s.partyId);
+    await inTx((tx) => unmarkServed(tx, v.cfg, s.partyId, one(undone!), command));
+
+    const read = await currentOrders(s.partyId);
+    const rows = [...read.ungrouped, ...read.groups.flatMap((g) => g.rows)];
+    const bill = await inTx((tx) => readTabLines(tx, s.tabId));
+    const dishes = bill.filter((tab) => tab.parentLineNo === null);
+    expect(dishes.map((tab) => tab.id).sort()).toEqual(rows.map((row) => row.lineId).sort());
+    const byRow = new Map(
+      rows.map((row) => [
+        row.lineId,
+        { state: row.kitchen?.state ?? null, movable: row.kitchen?.movable ?? false },
+      ]),
+    );
+    expect(dishes.map((tab) => ({ state: tab.state, movable: tab.movable }))).toEqual(
+      dishes.map((tab) => byRow.get(tab.id)),
+    );
+    // Each case read as it was set, so the comparison covers both answers of each fact.
+    const movable = new Map(dishes.map((tab) => [tab.id, tab.movable]));
+    expect(
+      [queued, preparing, ready, madeHere, served, undone, readyServed].map((id) =>
+        movable.get(id!),
+      ),
+    ).toEqual([true, false, false, false, false, true, false]);
+    expect(new Set(dishes.map((tab) => tab.state))).toEqual(
+      new Set(["queued", "preparing", "ready"]),
+    );
   });
 
   it.each(["queued", "preparing", "ready"] as const)(

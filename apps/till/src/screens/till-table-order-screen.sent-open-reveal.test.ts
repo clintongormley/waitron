@@ -21,9 +21,15 @@ afterEach(async () => {
   await page.viewport(...viewport);
 });
 
+// Each a dish of one: a row of several opens unfolded, its rows of one revealed with it.
 const dishes = Array.from({ length: 16 }, (_, n) =>
-  row(`l-${n}`, `Dish ${n}`, "3.000", { lineNo: n + 1 }),
+  row(`l-${n}`, `Dish ${n}`, "1.000", { lineNo: n + 1 }),
 );
+const withGroup = (n: number) =>
+  dishes.map((dish, index) => (index === n ? { ...dish, quantity: "3.000" } : dish));
+const portionsOf = (el: TillTableOrderScreen) => [
+  ...panel(el).shadowRoot!.querySelectorAll<HTMLElement>("li[data-sent-portion]"),
+];
 const panel = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
 const sentRow = (el: TillTableOrderScreen, n: number) =>
@@ -138,6 +144,24 @@ it("a sent row with nothing to serve, opened low, brings its box's foot above th
   expect(gap(barTop(el))).toBeLessThanOrEqual(gapOf(el, "--wt-space-2") + 1.5);
 });
 
+it("a sent row of several dishes, opened low, brings its box and its rows of one above the bar", async () => {
+  const { el, host } = await onOrder(390, 844, withGroup(8));
+  const n = 8;
+  await lastShowing(el, host, n);
+  await open(el, host, n);
+  const box = sentRow(el, n);
+  expect(box.hasAttribute("data-open")).toBe(true);
+  const portions = portionsOf(el);
+  expect(portions).toHaveLength(3);
+  const foot = portions.at(-1)!.getBoundingClientRect().bottom;
+  const gap = gapOf(el, "--wt-space-1");
+  expect(barTop(el) - foot).toBeGreaterThanOrEqual(gap - 0.5);
+  expect(barTop(el) - foot).toBeLessThanOrEqual(gap + 1.5);
+  expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    host.getBoundingClientRect().top + host.clientTop,
+  );
+});
+
 describe("on a handheld turned sideways, with the strip the app leaves above the bar", () => {
   // In the app at 844 × 390 the order shows about 118 px between the top bar and the draft bar;
   // this screen alone draws no total under its bar, so its scroll area starts lower to match.
@@ -176,6 +200,19 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
     expect(line.top).toBeGreaterThanOrEqual(visibleTop(host) - 0.5);
     expect(line.top).toBeLessThanOrEqual(visibleTop(host) + 1.5);
     expect(name.top).toBeGreaterThanOrEqual(visibleTop(host));
+  });
+
+  it("a sent row of several dishes, opened low, shows its rows of one as far as fit, its box's top at the area's top", async () => {
+    const { el, host } = await onOrder(844, 390, withGroup(4), head);
+    const n = 4;
+    await lastShowing(el, host, n);
+    await open(el, host, n);
+    const box = sentRow(el, n).getBoundingClientRect();
+    const foot = portionsOf(el).at(-1)!.getBoundingClientRect().bottom;
+    // The box and its three rows of one cannot all show between the area's top and the bar.
+    expect(foot - box.top).toBeGreaterThan(barTop(el) - visibleTop(host));
+    expect(box.top).toBeGreaterThanOrEqual(visibleTop(host) - 0.5);
+    expect(box.top).toBeLessThanOrEqual(visibleTop(host) + 1.5);
   });
 
   it("a one-line sent dish, opened low, brings its whole box above the bar, its foot clear of it", async () => {

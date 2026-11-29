@@ -3579,7 +3579,8 @@ export class TillTableOrderScreen extends LitElement {
     dishes: ReturnType<typeof sentMenuDishes>;
   };
 
-  /** {@link sentRowPortionKey} as the sent rows draw it, with each portion's allergy and set menu. */
+  /** {@link sentRowPortionKey} as the sent rows draw it once the bill's lines and current orders
+   * agree, with each portion's allergy and set menu. */
   #sentPortionKey(): (slice: SentSlice) => SentRowPortionKey | null {
     const setMenus = this.#setMenus;
     let cached = this.#sentMenuDishes;
@@ -4445,11 +4446,9 @@ export class TillTableOrderScreen extends LitElement {
               ${
                 this.takeOverSent !== null
                   ? t("table.taking_over")
-                  : draft.busyAction === "split"
-                    ? t("table.split_group_line")
-                    : draft.busyAction === "cancel"
-                      ? t("adjust.cancel_title")
-                      : t("table.round_sending")
+                  : draft.busyAction === "cancel"
+                    ? t("adjust.cancel_title")
+                    : t("table.round_sending")
               }
             </p>`
           : nothing

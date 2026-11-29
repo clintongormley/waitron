@@ -190,6 +190,14 @@ Croquettes”, relayed by the watcher); where this section differs, `docs/develo
     first portion's line id; since a serve no longer parts a portion from its row (item 3), serving
     one leaves the row unfolded. It forgets them when the bill changes, as `willUpdate` clears its
     other state (`:319–336`).
+    _2026-11-29, as built: the list remembers an unfolded row by all its portions, so it stays
+    unfolded when a serve moves its first portion into another row. An opened unserved portion
+    shows no count line, as 8b's opened row keeps only what the closed row shows. It also forgets
+    them when the party changes, and on a language change, because the till rebuilds its screens._
+    _Owner, 2026-11-29 11:12: tapping a sent group opens it and unfolds it at once, and tapping it
+    again closes and folds it; the arrow only marks a row of several dishes and is no longer a
+    button of its own. An opened group with nothing to serve keeps its arrow and draws its state and
+    More on the box's own line. This changes frame g 1's caption for sent groups only._
 
 ## What stays for now, and why
 

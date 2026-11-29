@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { en, es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -44,7 +45,7 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       expect(control.getAttribute("aria-label")).toBe(
-        locale === "en" ? "Split quantity · Beer" : "Separar cantidad · Beer",
+        `${(locale === "en" ? en : es)["table.row_unfold"]} · Beer`,
       );
       await expectNoA11yViolations(host);
       await page.screenshot({

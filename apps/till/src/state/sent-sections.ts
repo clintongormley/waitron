@@ -60,7 +60,7 @@ function stateOf(slices: readonly SentSlice[], left: readonly SentSlice[]): Sent
   return row.firedAt === null && row.requestedAt !== null ? "at_the_pass" : "fired";
 }
 
-function toRow(slices: SentSlice[]): SentRow {
+export function toRow(slices: SentSlice[]): SentRow {
   const left = slices.filter((slice) => slice.kind === "fired" || slice.kind === "held");
   return {
     slices,
