@@ -28,18 +28,24 @@ export async function readTableWarnings(
     no_order_due_ms: number | null;
     quiet_due_ms: number | null;
   }>(sql`
-    with recursive seated as (
-      select distinct parties.id, parties.opened_at, parties.no_order_snoozed_until,
-        parties.quiet_snoozed_until, departments.no_order_warn_minutes,
-        case when parties.quiet_settled_at is null then departments.quiet_warn_minutes end as quiet_minutes
-      from party_tables
-      join parties on parties.id = party_tables.party_id
+    with recursive requested_parties as (
+      select distinct party_id from party_tables
+      where left_at is null
+        and table_id in (select value from json_each(${JSON.stringify(tableIds)}))
+        and ${tableInService(sql`party_tables.table_id`)}
+    ), seated as (
+      select parties.id, parties.opened_at, parties.no_order_snoozed_until,
+        parties.quiet_snoozed_until, min(departments.no_order_warn_minutes) as no_order_warn_minutes,
+        case when parties.quiet_settled_at is null then min(departments.quiet_warn_minutes) end as quiet_minutes
+      from requested_parties
+      join parties on parties.id = requested_parties.party_id
+      join party_tables on party_tables.party_id = parties.id
       join dining_tables on dining_tables.id = party_tables.table_id
-      join floor_zones on floor_zones.id = dining_tables.zone_id and floor_zones.active
+      join floor_zones on floor_zones.id = dining_tables.zone_id
       join departments on departments.id = floor_zones.department_id
       where party_tables.left_at is null and parties.state = 'open'
-        and dining_tables.id in (select value from json_each(${JSON.stringify(tableIds)}))
         and ${tableInService(sql`dining_tables.id`)}
+      group by parties.id
     ), candidates as (
       select *, max(
         ${epochMs(sql`opened_at`)} + no_order_warn_minutes * 60000,
