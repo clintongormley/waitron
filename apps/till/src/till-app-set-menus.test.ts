@@ -751,7 +751,7 @@ function starterMenuQuote(screen: TillTableOrderScreen): DraftPreview {
         extras: [],
       },
       {
-        draftLineId: main!.draftLineId,
+        draftLineId: main!.draftLineId!,
         portion: 0,
         quantity: "1.000",
         charge: "0.00",

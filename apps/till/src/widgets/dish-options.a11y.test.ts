@@ -30,10 +30,7 @@ const withBread: TillProduct = {
       kitchenName: "Bread KDS",
       minPicks: 1,
       maxPicks: 1,
-      items: [
-        offeredExtra("white", "White", "0.00"),
-        offeredExtra("rye", "Rye", "0.50"),
-      ],
+      items: [offeredExtra("white", "White", "0.00"), offeredExtra("rye", "Rye", "0.50")],
     },
   ],
 };
