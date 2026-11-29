@@ -39,26 +39,22 @@ async function updateCustomerMenu(
       throw new AppError("set_menu.wrong_place", { menuId });
     if (!SET_MENU_PRINT_LAYOUTS.some((layout) => layout === print.layout))
       throw new AppError("management.request_invalid", { field: "print" });
-    if (styleId !== null) await requireCustomerMenuStyle(tx, styleId);
-    const [saved] = await tx
-      .update(menus)
-      .set({ customerMenuStyleId: styleId, customerPrintPreferences: print })
-      .where(eq(menus.id, menuId))
-      .returning(selection);
-    return saved!;
+  } else {
+    if (address === null ? enabled : !isCustomerMenuAddress(address))
+      throw new AppError("customer_menu.address_invalid", { field: "address" });
+    if (enabled && !(await liveVersions(tx, [menuId], "format")).has(menuId))
+      throw new AppError("customer_menu.not_published", { menuId });
   }
-  if (address === null ? enabled : !isCustomerMenuAddress(address))
-    throw new AppError("customer_menu.address_invalid", { field: "address" });
-  if (enabled && !(await liveVersions(tx, [menuId], "format")).has(menuId))
-    throw new AppError("customer_menu.not_published", { menuId });
   if (styleId !== null) await requireCustomerMenuStyle(tx, styleId);
   try {
     const [saved] = await tx
       .update(menus)
       .set({
-        onlineEnabled: enabled,
-        onlineAddress: address,
-        onlinePhotos: photos,
+        ...(kind === "menu" && {
+          onlineEnabled: enabled,
+          onlineAddress: address,
+          onlinePhotos: photos,
+        }),
         customerMenuStyleId: styleId,
         customerPrintPreferences: print,
       })

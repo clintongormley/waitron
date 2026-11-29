@@ -182,13 +182,20 @@ it.each([
     expect(pages[0]!.querySelector("h1")?.textContent).toBe("Two courses");
     for (const [index, page] of pages.entries()) {
       expect(page.textContent?.match(/Two courses/g)).toHaveLength(1);
-      if (index > 0) expect(page.textContent).toContain("Two courses (continued)");
+      if (index > 0) {
+        expect(page.textContent).toContain("Two courses (continued)");
+        expect(page.querySelector(".set-course")?.textContent).toBe("Mains (continued)");
+      }
     }
   } else expect(pages[0]!.textContent).toContain("Bread");
   expect(pages[0]!.textContent).not.toContain("€18.00");
   const firstMain = pages.find((page) => page.textContent!.includes("Mains"));
   expect(firstMain?.textContent).toMatch(/Mains\s+Fish 1\s*\+€3\.00/);
-  expect(firstMain!.querySelector(".set-course")).not.toBeNull();
+  expect(
+    [...firstMain!.querySelectorAll(standalone ? "h2" : "h3")].map(
+      (heading) => heading.textContent,
+    ),
+  ).toContain("Mains");
   for (const page of pages.slice(1)) {
     expect(page.textContent).toContain("Two courses (continued)");
   }
@@ -226,6 +233,7 @@ it.each([
         (column) => column.querySelector(".set-course")?.textContent,
       ),
     ).toEqual(["Starters", "Mains"]);
+    expect(css(doc.querySelector(".set-choice")!).justifyContent).toBe("space-between");
   }
 });
 

@@ -2373,7 +2373,11 @@ export class MenusScreen extends LitElement {
         }}
         @wt-set-menu-open=${(event: CustomEvent<{ menuId: string }>) => {
           event.stopPropagation();
-          void this.#url.write({ dashboard: "set-menus", setMenu: event.detail.menuId });
+          void this.#url.write({
+            dashboard: "set-menus",
+            setMenu: event.detail.menuId,
+            view: null,
+          });
         }}
         @wt-set-menu-move=${(event: CustomEvent<{ key: string }>) => {
           event.stopPropagation();

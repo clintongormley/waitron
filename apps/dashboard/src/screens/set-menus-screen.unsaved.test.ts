@@ -1,4 +1,8 @@
-import { DEFAULT_CUSTOMER_MENU_PRINT, type CustomerMenuSettings } from "@waitron/shared";
+import {
+  DEFAULT_CUSTOMER_MENU_PRINT,
+  type CustomerMenuPreview,
+  type CustomerMenuSettings,
+} from "@waitron/shared";
 import { LeaveController, NavigationGuard } from "@waitron/ui";
 import { LitElement, html } from "lit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
@@ -38,7 +42,15 @@ it("opens Print from its address, guards a dirty exit and saves the set's choice
     print: { ...DEFAULT_CUSTOMER_MENU_PRINT, layout: "card" },
   };
   const save = vi.fn(async (_id: string, value: CustomerMenuSettings) => value);
-  const preview = vi.fn(async () => ({ state: "unpublished" }));
+  const preview = vi.fn(async (): Promise<CustomerMenuPreview> => ({
+    state: "published",
+    menu: {
+      name: "Daily menu",
+      language: "en",
+      languages: ["en"],
+      members: [{ kind: "set_menu", name: "Daily menu", price: "14.00", lines: [] }],
+    },
+  }));
   history.replaceState(null, "", "/set-menus/menu/daily/view/customer");
   const { el: app } = await mountWidget<SetMenuLeaveApp>("set-menu-leave-app", {
     api: {
@@ -62,7 +74,7 @@ it("opens Print from its address, guards a dirty exit and saves the set's choice
   onTestFinished(() => guard.dispose());
   const customer = page.getByRole("tab", { name: "Customer menu" });
   await expect.element(customer).toHaveAttribute("aria-selected", "true");
-  await expect.element(page.getByText("No published menu sells this set menu.")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Print or save as PDF" })).toBeEnabled();
   expect(preview).toHaveBeenCalledWith("daily", "", "print", undefined);
   expect(page.getByRole("radio", { name: "Online", exact: true }).query()).toBeNull();
   expect(page.getByText("Photos", { exact: true }).query()).toBeNull();
@@ -82,4 +94,5 @@ it("opens Print from its address, guards a dirty exit and saves the set's choice
   });
   await terms.click();
   await expect.poll(() => location.pathname).toBe("/set-menus/menu/daily");
+  await expect.element(terms).toHaveAttribute("aria-selected", "true");
 });

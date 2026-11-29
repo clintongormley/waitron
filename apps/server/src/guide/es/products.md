@@ -524,8 +524,9 @@ o guardar como PDF** y elige la impresora o el destino del PDF en la ventana del
 
 Para imprimir un menú por separado, ábrelo en **Menús** y elige **Carta para clientes**.
 Elige **Tarjeta**, **Una columna** o **Dos columnas** y ajusta el papel y el estilo.
-La vista previa usa el menú de la carta publicada más reciente que lo ofrece. Si la vista previa
-está vacía o quieres imprimir cambios en los platos o el precio, publica primero una carta que lo ofrezca.
+La vista previa usa el menú de la carta publicada más reciente que lo ofrece.
+Para imprimir cambios en los platos o el precio, publica una carta que lo ofrezca.
+Si ves **Ninguna carta publicada ofrece este menú**, añádelo a una carta y publícala.
 
 ## Corrige la carta publicada en una emergencia {#patch-live-menu}
 

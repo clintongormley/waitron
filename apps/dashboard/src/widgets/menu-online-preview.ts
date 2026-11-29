@@ -465,28 +465,25 @@ export class MenuOnlinePreview extends LitElement {
       }}
     ></wt-combobox>`;
     return html`<div class=${this.paperBounds ? "toolbar print-toolbar" : "toolbar"}>
+      ${this.paperBounds ? this.#paperPaging() : nothing}
       ${
-        this.paperBounds
-          ? this.#paperPaging()
-          : this.standaloneSet
-            ? nothing
-            : html`<wt-segmented-control
-                name="customer-preview-size"
-                label=${t("customer_menu.preview_size")}
-                hide-label
-                .options=${[
-                  { value: "phone", label: t("customer_menu.phone") },
-                  { value: "computer", label: t("customer_menu.computer") },
-                  ...(this.print
-                    ? [{ value: "paper", label: t("customer_menu.print_paper") }]
-                    : []),
-                ]}
-                .value=${this.size}
-                @wt-change=${(event: CustomEvent<{ value: PreviewSize }>) => {
-                  event.stopPropagation();
-                  this.size = event.detail.value;
-                }}
-              ></wt-segmented-control>`
+        this.paperBounds || this.standaloneSet
+          ? nothing
+          : html`<wt-segmented-control
+              name="customer-preview-size"
+              label=${t("customer_menu.preview_size")}
+              hide-label
+              .options=${[
+                { value: "phone", label: t("customer_menu.phone") },
+                { value: "computer", label: t("customer_menu.computer") },
+                ...(this.print ? [{ value: "paper", label: t("customer_menu.print_paper") }] : []),
+              ]}
+              .value=${this.size}
+              @wt-change=${(event: CustomEvent<{ value: PreviewSize }>) => {
+                event.stopPropagation();
+                this.size = event.detail.value;
+              }}
+            ></wt-segmented-control>`
       }
       ${
         this.paperBounds
@@ -542,18 +539,14 @@ export class MenuOnlinePreview extends LitElement {
           >${t("menus.retry")}</wt-button
         >`;
     if (this.answer === null) return html`<p role="status">${t("customer_menu.loading")}</p>`;
+    if (this.answer.state === "unpublished" && this.standaloneSet)
+      return html`<div class="unpublished"><p>${t("customer_menu.set_unpublished")}</p></div>`;
     if (this.answer.state === "unpublished")
       return html`<div class="unpublished">
-        <p>
-          ${t(this.standaloneSet ? "customer_menu.set_unpublished" : "customer_menu.unpublished")}
-        </p>
-        ${
-          this.standaloneSet
-            ? nothing
-            : html`<a href=${this.previewHref} @click=${this.openPreview}
-                >${t("customer_menu.go_to_preview")}</a
-              >`
-        }
+        <p>${t("customer_menu.unpublished")}</p>
+        <a href=${this.previewHref} @click=${this.openPreview}
+          >${t("customer_menu.go_to_preview")}</a
+        >
       </div>`;
     if (this.showingPaper)
       return html` ${this.paperBounds ? nothing : this.#paperPaging()}

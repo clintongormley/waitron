@@ -166,6 +166,8 @@ const printStyles = `
   .set-title { font-size: calc(20pt * var(--paper-type)); margin-block-end: 4mm; line-height: 1.15; }
   .set-course { font-size: calc(14pt * var(--paper-type)); margin-block: 3mm 1mm; }
   .set-choice { line-height: 1.6; }
+  [data-standalone-set][data-layout="one-column"] .column { text-align: start; }
+  [data-standalone-set]:not([data-layout="card"]) .set-choice { justify-content: space-between; }
   .set-total { font-size: calc(20pt * var(--paper-type)); margin-block-start: 4mm; }
   .declarations { font-size: calc(9pt * var(--paper-type)); }
   .declarations > span, .legend-row { display: inline-flex; gap: 1mm; align-items: center; }
@@ -476,6 +478,7 @@ export async function renderPrintMenu(
   root.toggleAttribute("data-lines", dishLines === true);
   root.dataset.photos = preferences.photos;
   root.dataset.layout = preferences.layout;
+  root.toggleAttribute("data-standalone-set", standaloneSet === true);
   root.style.setProperty("--photo-small", preferences.paper === "a3" ? "40mm" : "30mm");
   const logo = logoImage ? options.photoSource?.(logoImage, "logo") : undefined;
   const header = doc.createElement("header");
@@ -506,10 +509,12 @@ export async function renderPrintMenu(
       const member = selectable.get(section.id)!;
       return { ...section, members: section.id === menuId ? member.members : [member] };
     });
-  const setMenus = new Map<HTMLElement, HTMLElement[]>();
+  const groups = new Map<HTMLElement, HTMLElement[]>();
   const blocksFor = (members: GuestMember[], priceGroup?: PriceGroup): HTMLElement[] =>
     [...dishBlocks(members, priceGroup)].flatMap((item) => {
       const parts = dishContent(item, options, words, key, priceGroup);
+      let course: HTMLElement[] | undefined;
+      let courseName = "";
       const group = parts.map((content, index) => {
         const block = doc.createElement("div");
         block.className = "block";
@@ -527,11 +532,22 @@ export async function renderPrintMenu(
         }
         render(content, block);
         if (priceGroup && block.querySelector(".price-labels")) block.dataset.priceRow = "";
-        const name = index === 0 ? item.section : item.dish.name;
-        if (name) continuation.set(block, name);
+        if (standaloneSet) {
+          const heading = block.querySelector(".set-course")?.textContent;
+          if (heading) {
+            courseName = heading;
+            course = [];
+            groups.set(block, course);
+          } else if (courseName) continuation.set(block, courseName);
+          course?.push(block);
+        } else {
+          const name = index === 0 ? item.section : item.dish.name;
+          if (name) continuation.set(block, name);
+        }
         return block;
       });
-      if (item.dish.kind === "set_menu" && group.length > 1) setMenus.set(group[0]!, group);
+      if (!standaloneSet && item.dish.kind === "set_menu" && group.length > 1)
+        groups.set(group[0]!, group);
       return group;
     });
   const panelIds = new Set(
@@ -643,11 +659,10 @@ export async function renderPrintMenu(
   root.getBoundingClientRect();
   await doc.fonts.ready;
   function continueIn(column: HTMLElement, block: HTMLElement) {
-    if (standaloneSet) return;
     const name = continuation.get(block);
     if (name) {
       const heading = doc.createElement("h2");
-      heading.className = "continued";
+      heading.className = standaloneSet ? "set-course" : "continued";
       heading.textContent = `${name} (${words.text.continued})`;
       column.append(heading);
     }
@@ -661,20 +676,25 @@ export async function renderPrintMenu(
     let column = columnAt(index);
     for (const block of blocks) {
       if (block.parentElement === column) continue;
-      const setMenu = setMenus.get(block);
-      if (setMenu && column.childElementCount) {
-        const last = setMenu.at(-1)!;
-        column.append(...setMenu);
+      const group = groups.get(block);
+      if (group && column.childElementCount) {
+        const last = group.at(-1)!;
+        column.append(...group);
         if (fits(column, last)) continue;
-        const next = columnAt(index + 1);
-        continueIn(next, block);
-        next.append(...setMenu);
-        if (fits(next, last)) {
-          index++;
-          column = next;
-          continue;
+        const beforeRemainder = group.at(-5);
+        if (!standaloneSet || !beforeRemainder || fits(column, beforeRemainder)) {
+          const next = columnAt(index + 1);
+          continueIn(next, block);
+          next.append(...group);
+          if (fits(next, last)) {
+            index++;
+            column = next;
+            continue;
+          }
+          next.replaceChildren();
+        } else {
+          for (const part of group) part.remove();
         }
-        next.replaceChildren();
       }
       column.append(block);
       if (fits(column, block)) continue;
@@ -687,7 +707,7 @@ export async function renderPrintMenu(
     return true;
   }
   function balance([left, right]: [HTMLElement, HTMLElement], keyTop?: number) {
-    if (keyTop === undefined && right.childElementCount) return;
+    if (keyTop === undefined && right.childElementCount && !standaloneSet) return;
     const leftBlocks = [...left.querySelectorAll<HTMLElement>(":scope > .block")];
     const rightBlocks = [...right.querySelectorAll<HTMLElement>(":scope > .block")];
     const first = leftBlocks[0];
@@ -697,7 +717,7 @@ export async function renderPrintMenu(
     const rightTop = rightBlocks[0]?.getBoundingClientRect().top ?? filledTo(right);
     const leftHeight = filledTo(left) - leftTop;
     const middle = (leftHeight + filledTo(right) - rightTop) / 2;
-    const setMenuParts = new Set([...setMenus.values()].flatMap((group) => group.slice(1)));
+    const setMenuParts = new Set([...groups.values()].flatMap((group) => group.slice(1)));
     const distance = (block: HTMLElement) =>
       Math.abs(
         block.getBoundingClientRect().top +
@@ -706,9 +726,7 @@ export async function renderPrintMenu(
       );
     const split = blocks
       .slice(1)
-      .filter((block) =>
-        standaloneSet ? block.querySelector(".set-course") !== null : !setMenuParts.has(block),
-      )
+      .filter((block) => (standaloneSet ? groups.has(block) : !setMenuParts.has(block)))
       .sort((a, b) => distance(a) - distance(b))[0];
     if (!split) return;
     const oldLeft = [...left.childNodes];
@@ -766,10 +784,17 @@ export async function renderPrintMenu(
       const [next] = addSheet();
       const lastBlock = column.querySelector<HTMLElement>(":scope > .block:last-of-type");
       if (preferences.layout === "card" && lastBlock?.previousElementSibling?.matches(".block")) {
-        continueIn(next, lastBlock);
-        next.append(lastBlock, legend);
+        const course = standaloneSet
+          ? [...groups.values()].find(
+              (parts) =>
+                parts.at(-1) === lastBlock && parts.every((part) => part.parentElement === column),
+            )
+          : undefined;
+        const closing = course ?? [lastBlock];
+        continueIn(next, closing[0]!);
+        next.append(...closing, legend);
         if (fits(next, legend)) return root.childElementCount;
-        column.append(lastBlock);
+        column.append(...closing);
         next.replaceChildren();
       }
       next.append(legend);
