@@ -186,6 +186,11 @@ describe("paints from its tokens", () => {
       expect(style.fontWeight).toBe(tokens["--wt-font-weight-bold"]);
       expect(style.fontSize).toBe(tokens["--wt-font-size-md"]);
     }
+    expect(getComputedStyle(root.querySelector("[data-pay-invoice-text]")!).lineHeight).toBe(
+      `${parseFloat(tokens["--wt-font-size-md"]) * 1.35}px`,
+    );
+    expect(inner(change!).borderLeftWidth).toBe("0px");
+    expect(inner(change!).borderRightWidth).toBe("0px");
     const tap = document.createElement("div");
     tap.style.height = "var(--wt-tap-min)";
     host.appendChild(tap);

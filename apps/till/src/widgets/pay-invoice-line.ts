@@ -84,6 +84,7 @@ export class TillPayInvoiceLine extends LitElement {
         margin: 0;
         min-inline-size: 0;
         overflow-wrap: anywhere;
+        line-height: 1.35;
         color: var(--wt-color-text-muted);
       }
 
@@ -97,6 +98,7 @@ export class TillPayInvoiceLine extends LitElement {
         flex: none;
         margin-block: calc(var(--wt-space-1) / -2);
         --wt-button-padding-inline: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+        --wt-action-border: 0 solid transparent;
       }
     `,
   ];
