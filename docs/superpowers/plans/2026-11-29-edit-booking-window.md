@@ -1,30 +1,32 @@
 # Edit booking window implementation plan
 
-Press **Cancel** in **Edit booking** to leave without saving the draft or cancelling the booking.
-The editor uses the standard desktop width and fits the phone screen. The owner chose “Land; fix
-the window next (Recommended)” at 16:17 CET on 29 November 2026, recorded by the watcher in
-Lane I’s `questions.md`.
+Press **Cancel** in **Edit booking** to leave without saving an edit. The window uses the
+standard desktop width and fits the phone screen. The owner chose “Land; fix the window next
+(Recommended)” at 16:17 CET on 29 November 2026, recorded by the watcher in Lane I’s `questions.md`.
 
 ## Change and check
 
-1. In `packages/bookings/src/dashboard/booking-form.unsaved.test.ts`, open Edit from the bookings
-   list, change Notes, click the footer Cancel, and wait for the close event. Reopen the booking
-   and check that the saved Notes are back and no write was sent. In `booking-form.test.ts`, check
-   the Edit window’s rendered desktop width against the standard modal width. Run both cases and
-   watch them fail on the missing button and the narrow window.
-2. In `packages/bookings/src/dashboard/booking-form.ts`, render Edit in `wt-modal size="standard"`
-   and use the same form fields and event handlers for Add and Edit. A local choice between the two
-   fixed tag names keeps Add on its existing `wt-dialog`. Place Cancel in the footer’s `cancel` slot
-   and use `requestClose("cancel")` through the existing draft guard. Disable Cancel during a
-   write. Add `action.cancel` in `packages/bookings/src/dashboard/strings.ts`. Keep the current
-   save, field refusal and booking actions. Update existing editor selectors where they name the
-   old host tag, keeping the assertions intact.
-3. Add one line about leaving an edit without saving in the English and Spanish
-   `apps/server/src/guide/{en,es}/table-service.md`. A857 was removed when #4681 landed, and the
-   window follow-up has no separate backlog entry. Run the changed booking browser files, the
-   existing validation, save and accessibility cases, and the guide checks. Capture before and
-   after at 390 and 1440 px in both themes and languages, with the same booking and refusal as
-   #4681. Include the comparison in the PR and keep the screenshot files outside Git.
+1. In `packages/bookings/src/dashboard/booking-form.unsaved.test.ts`, open Edit from the list,
+   change Notes, click the footer Cancel and wait for the close event. Check that the mounted
+   input went back to its saved value, there is no discard question and the browser sent no write.
+   In `booking-form.test.ts`, measure the native dialog at a desktop viewport and expect 672 px,
+   matching `wt-modal.test.ts`. Run both tests and watch each fail for the expected reason.
+2. In `packages/bookings/src/dashboard/booking-form.ts`, use one `wt-modal size="standard"` for
+   the shared Add and Edit form. Add a footer Cancel to both using the `cancel` slot, translated
+   through `action.cancel` in `strings.ts`. Call `requestClose("cancel")` on the modal to reuse the
+   draft guard. Disable the button during a write and assert this in the existing pending-write case.
+   Change `writeCompletion().succeeded()` to find `wt-modal` when calling `closeAfter("saved")`.
+   The existing accepted-write cases cover closing Add and Edit. Keep booking actions on the list,
+   validation and field refusals on their existing paths.
+3. Change the host selector in the five `booking-form*.test.ts` files where it names `wt-dialog`.
+   Keep the existing assertions and run those files plus `bookings-screen.test.ts`, which covers
+   focus returning to Table on refusal. The English and Spanish `apps/server/src/guide/{en,es}/table-service.md`
+   each get one sentence naming the scope of **Cancel** inside **Edit booking**. Run the guide checks.
+4. Use the #4681 capture as the before image and show the same Edit booking in the after image.
+   Include the desktop comparison and the Add comparison in the PR. Look at both themes and
+   languages at 390 and 1440 px. Keep the screenshots outside Git. The 16:17 note waives a
+   separate owner picture review.
 
-Estimate 25–45 production lines and 35–55 test lines, plus the guide lines. Complete the branch
-through the regular review and CI gates. The 16:17 note waives a separate owner picture review.
+Estimate 20–35 production lines and 30–45 test lines, plus the guide lines. Complete the branch
+through the regular review and CI gates. Build after the watcher clears the shared form change
+for Add booking as well as Edit booking.
