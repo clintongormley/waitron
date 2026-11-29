@@ -22,7 +22,7 @@ import { setMenuTag, setMenuTagStyles } from "./set-menu-presentation.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { dishGross, extraGross, needsModifierPicker, quantityLabel } from "../state/order-line.js";
+import { dishGross, extraGross, quantityLabel } from "../state/order-line.js";
 import { asServedAllergens, asServedDiet } from "../state/as-served.js";
 import { dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { lineExtrasEditorStyles, renderLineExtrasEditor } from "./line-extras-editor.js";
@@ -565,11 +565,9 @@ export class TillBasket extends LitElement {
   }
 
   #openModifierPicker(line: OrderLine): void {
-    if (this.store.sending || (!this.lineDetails && this.store.editsLocked) || this.orderInFlight)
-      return;
+    if (!this.lineDetails || this.store.sending || this.orderInFlight) return;
     this.#modifierCourse =
-      this.lineDetails &&
-      (this.courses.length > 0 || (line.course !== undefined && line.course.id === line.courseId))
+      this.courses.length > 0 || (line.course !== undefined && line.course.id === line.courseId)
         ? (line.courseId ?? "")
         : undefined;
     this.modifierLine = line;
@@ -578,7 +576,7 @@ export class TillBasket extends LitElement {
       extras: line.extras ?? [],
       options: line.options ?? [],
       optionSnapshots: line.optionSnapshots,
-      ...(this.lineDetails ? { note: line.note ?? "" } : {}),
+      note: line.note ?? "",
     };
   }
 
@@ -610,38 +608,29 @@ export class TillBasket extends LitElement {
       return false;
     const index = this.store.lines.indexOf(line);
     if (index < 0) return false;
-    const courseChanged =
-      this.lineDetails && detail.courseId !== undefined && detail.courseId !== this.#modifierCourse;
+    const courseChanged = detail.courseId !== undefined && detail.courseId !== this.#modifierCourse;
     if (
       courseChanged &&
       detail.courseId !== "" &&
       !this.courses.some((course) => course.id === detail.courseId)
     )
       return false;
-    const finish = (selection: LineSelection) => {
-      if (!this.lineDetails) {
-        const applied = this.store.setLineModifiers(index, { selection, product: detail.product });
-        if (applied) this.#closeModifierPicker();
-        return applied;
-      }
-      const applied = this.store.setLineDetails(index, {
-        quantity: detail.quantity ?? line.quantity,
-        note: detail.note ?? "",
-        selection,
-        product: detail.product,
-        ...(courseChanged
-          ? {
-              course: {
-                id: detail.courseId || undefined,
-                value: this.courses.find((course) => course.id === detail.courseId),
-              },
-            }
-          : {}),
-      });
-      if (applied) this.#closeModifierPicker();
-      return applied;
-    };
-    return finish(detail);
+    const applied = this.store.setLineDetails(index, {
+      quantity: detail.quantity ?? line.quantity,
+      note: detail.note ?? "",
+      selection: detail,
+      product: detail.product,
+      ...(courseChanged
+        ? {
+            course: {
+              id: detail.courseId || undefined,
+              value: this.courses.find((course) => course.id === detail.courseId),
+            },
+          }
+        : {}),
+    });
+    if (applied) this.#closeModifierPicker();
+    return applied;
   }
 
   constructor() {
@@ -1017,17 +1006,6 @@ export class TillBasket extends LitElement {
                     ? this.#lineActions(line, index, listed, sent, adjustable)
                     : nothing
                 }
-                ${
-                  !this.lineDetails && needsModifierPicker(line.product)
-                    ? html`<wt-button
-                        class="edit-modifiers"
-                        size="sm"
-                        variant="ghost"
-                        @click=${() => this.#openModifierPicker(line)}
-                        >${t("modifier.edit")}</wt-button
-                      >`
-                    : nothing
-                }
                 ${this.#extrasRow(line, index)} ${this.#extrasEditor(line)}
                 ${(line.extras ?? []).map(
                   // No remove control: a pick goes only with its dish. Its own allergens and diet sit
@@ -1098,23 +1076,21 @@ export class TillBasket extends LitElement {
           ? html`<till-modifier-picker
               .draftParent=${this.draftParent}
               .product=${this.#modifierProduct}
-              .lineDetails=${this.lineDetails}
-              .withNote=${this.lineDetails}
+              .lineDetails=${true}
+              .withNote=${true}
               .focusNote=${this.#modifierNote}
-              .readOnly=${this.lineDetails && this.#lineReadOnly(this.modifierLine)}
+              .readOnly=${this.#lineReadOnly(this.modifierLine)}
               .recordedWhenSent=${recordedLine !== undefined}
               .nutrition=${
-                this.lineDetails
-                  ? recordedLine === undefined
-                    ? {
-                        allergens: this.modifierLine.product.allergens,
-                        dietaryDeclarations: nutritionDietLabels(
-                          asServedDiet(this.modifierLine),
-                          this.modifierLine.product.dietaryDeclarations,
-                        ),
-                      }
-                    : (recordedLine.nutrition ?? null)
-                  : null
+                recordedLine === undefined
+                  ? {
+                      allergens: this.modifierLine.product.allergens,
+                      dietaryDeclarations: nutritionDietLabels(
+                        asServedDiet(this.modifierLine),
+                        this.modifierLine.product.dietaryDeclarations,
+                      ),
+                    }
+                  : (recordedLine.nutrition ?? null)
               }
               .initialCourse=${this.#modifierCourse}
               .courseSnapshot=${this.modifierLine.course}

@@ -882,6 +882,7 @@ export const en = {
   "modifier.rule_at_least": "Choose at least {n}",
   "modifier.rule_between": "Choose {min} to {max}",
   "modifier.add_amount": "Add · {amount}",
+  "modifier.save_amount": "Save · {amount}",
   // Theme choice. light/dark/device also name the icon-only buttons in the person's menu.
   "theme.label": "Theme",
   "theme.light": "Light",
@@ -3712,6 +3713,7 @@ export const es: Record<StringKey, string> = {
   "modifier.rule_at_least": "Elige al menos {n}",
   "modifier.rule_between": "Elige de {min} a {max}",
   "modifier.add_amount": "Añadir · {amount}",
+  "modifier.save_amount": "Guardar · {amount}",
   "theme.label": "Tema",
   "theme.light": "Claro",
   "theme.dark": "Oscuro",

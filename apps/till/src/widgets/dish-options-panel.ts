@@ -7,15 +7,17 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { PORTIONS_AT_ONCE } from "@waitron/shared";
-import type { LeaveReason } from "@waitron/ui";
-import { fill, t } from "../i18n/t.js";
+import { formatDecimalInput, formMessage, formMessageStyles, type LeaveReason } from "@waitron/ui";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
+import type { LineSelection } from "../state/working-order.js";
+import { optionAnswers } from "./option-snapshot.js";
 import { setMenuPrice } from "./set-menu-presentation.js";
 import { dishChoiceGroupStyles } from "./dish-choice-groups.js";
 import { trackDialog } from "./track-dialog.js";
 
 /**
- * The full screen a dish's options are chosen on while adding it. A render helper rather than a
+ * The full screen a dish's options are chosen on, adding it or editing a row. A render helper rather than a
  * custom element, as `line-extras-editor.ts` is, so the fields stay in the picker's own shadow root:
  * the picker owns every choice, the leave check and the confirm.
  */
@@ -28,17 +30,26 @@ export interface DishOptionsPanelProps {
   onClosed: (event: Event) => void;
   /** The groups, one under another, with any refusal that keeps Add shut. */
   choices: unknown;
-  note: string;
+  /** No note field when absent, as on a row that can no longer change. */
+  note?: string;
   onNoteChange: (note: string) => void;
+  /** What an opened row shows under its note: its amount, course, tools and declarations. */
+  afterNote?: unknown;
+  /** Makes the body unusable while the host cannot take a change. */
+  inert?: boolean;
   /** What the foot shows before Add, such as a quantity stepper. */
   beforeAdd?: unknown;
-  addLabel: string;
+  /** No Add or Save when absent: the foot is left out and only × leaves. */
+  addLabel?: string;
   addDisabled: boolean;
   onAdd: (event: Event) => void;
+  /** The form's one message about a failed Save, on its own line above the foot's buttons. */
+  footError?: string;
 }
 
 export const dishOptionsPanelStyles = [
   dishChoiceGroupStyles,
+  formMessageStyles,
   css`
     .dish-options-body {
       --wt-dish-note-height: calc(var(--wt-tap-min) + var(--wt-space-2));
@@ -80,6 +91,18 @@ export const dishOptionsPanelStyles = [
     .dish-options-body > .allergen-removal {
       margin-inline: var(--wt-space-3);
     }
+
+    .dish-options-details {
+      padding: 0 var(--wt-space-4) var(--wt-space-4);
+    }
+
+    .dish-options-error {
+      padding-inline: var(--wt-space-3);
+    }
+
+    .dish-options-error .form-message {
+      margin: var(--wt-space-2) 0 0;
+    }
   `,
 ];
 
@@ -102,45 +125,61 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
           @wt-back=${props.onBack}
         ></wt-top-bar>
       </section>
-      <div class="dish-options-body">
+      <div class="dish-options-body" ?inert=${props.inert ?? false}>
         ${props.choices}
-        <wt-input
-          class="dish-options-note"
-          data-test="line-note"
-          name="note"
-          variant="outlined"
-          dashed
-          maxlength="200"
-          .label=${t("line.note.kitchen")}
-          placeholder=${t("line.note.kitchen")}
-          .value=${props.note}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            props.onNoteChange(event.detail.value);
-          }}
-          ><wt-icon slot="start" name="pencil" aria-hidden="true"></wt-icon
-        ></wt-input>
+        ${
+          props.note === undefined
+            ? nothing
+            : html`<wt-input
+                class="dish-options-note"
+                data-test="line-note"
+                name="note"
+                variant="outlined"
+                dashed
+                maxlength="200"
+                .label=${t("line.note.kitchen")}
+                placeholder=${t("line.note.kitchen")}
+                .value=${props.note}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  props.onNoteChange(event.detail.value);
+                }}
+                ><wt-icon slot="start" name="pencil" aria-hidden="true"></wt-icon
+              ></wt-input>`
+        }
+        ${
+          props.afterNote === undefined
+            ? nothing
+            : html`<div class="dish-options-details">${props.afterNote}</div>`
+        }
       </div>
-      <section slot="footer">
-        <wt-foot-button-bar class="dish-options-foot" layout="row">
-          ${props.beforeAdd ?? nothing}
-          <wt-button
-            class="confirm"
-            variant=${props.addDisabled ? "secondary" : "primary"}
-            ?disabled=${props.addDisabled}
-            @click=${props.onAdd}
-            >${props.addLabel}</wt-button
-          >
-        </wt-foot-button-bar>
-      </section>
+      ${
+        props.addLabel === undefined
+          ? nothing
+          : html`<section slot="footer">
+              <div class="dish-options-error">${formMessage(props.footError ?? "")}</div>
+              <wt-foot-button-bar class="dish-options-foot" layout="row">
+                ${props.beforeAdd ?? nothing}
+                <wt-button
+                  class="confirm"
+                  variant=${props.addDisabled ? "secondary" : "primary"}
+                  ?disabled=${props.addDisabled}
+                  @click=${props.onAdd}
+                  >${props.addLabel}</wt-button
+                >
+              </wt-foot-button-bar>
+            </section>`
+      }
     </wt-full-screen-panel>
   </wt-dialog>`;
 }
 
-/** How many of the dish one Add sends, from 1 to the most one write may add. */
+/** How many of the dish one Add sends, from 1 to the most one write may add; an opened row's
+ * `max` is never below its own count, so opening it changes nothing. */
 export function renderPortionStepper(props: {
   value: number;
   label: string;
+  max?: number;
   onChange: (value: number) => void;
 }) {
   return html`<wt-stepper
@@ -148,7 +187,7 @@ export function renderPortionStepper(props: {
     .label=${props.label}
     .value=${props.value}
     .min=${1}
-    .max=${PORTIONS_AT_ONCE}
+    .max=${props.max ?? PORTIONS_AT_ONCE}
     .decreaseLabel=${(name: string) => fill(t("action.decrease"), { label: name })}
     .increaseLabel=${(name: string) => fill(t("action.increase"), { label: name })}
     @wt-change=${(event: CustomEvent<{ value: number }>) => {
@@ -164,4 +203,33 @@ export function setMenuDishSubtitle(product: TillProduct): string {
     ? product.variants.map((variant) => variant.unitPrice)
     : [product.unitPrice];
   return [...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ");
+}
+
+/** What a row that can no longer change shows of itself: its count, picks, answers and note. */
+export function renderRecordedLine(
+  product: TillProduct,
+  quantity: string,
+  selection: LineSelection | undefined,
+) {
+  return html`<p>${formatDecimalInput(quantity, currentLocale())}</p>
+    ${(selection?.extras ?? []).map((extra) => html`<p>${extra.name} ×${extra.quantity}</p>`)}
+    ${
+      selection?.optionSnapshots !== undefined
+        ? optionAnswers(selection.optionSnapshots, { reads: "staff" }).map(
+            (answer) => html`<p>${answer}</p>`,
+          )
+        : (selection?.options ?? []).map(
+            (answer) =>
+              html`<p>
+                ${product.offeredModifiers?.flatMap((list) =>
+                  list.kind === "options" && list.id === answer.listId
+                    ? list.labels
+                        .filter((label) => label.id === answer.labelId)
+                        .map((label) => label.name)
+                    : [],
+                )}
+              </p>`,
+          )
+    }
+    ${selection?.note ? html`<p>${t("line.note.label")}: ${selection.note}</p>` : nothing}`;
 }

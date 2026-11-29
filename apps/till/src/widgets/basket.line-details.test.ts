@@ -1,16 +1,26 @@
-import { afterEach, expect, it, onTestFinished } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { LitElement, html } from "lit";
 import { userEvent } from "vitest/browser";
-import { WorkingOrderStore } from "../state/working-order.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { productAsVariant } from "../state/order-line.js";
-import { formatMoney } from "@waitron/shared";
-import type { WtInput, WtTextarea } from "@waitron/ui";
+import { formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
+import { LeaveController, type WtStepper } from "@waitron/ui";
+import type { WtInput } from "@waitron/ui";
 import type { ModifierConfirmDetail, TillModifierPicker } from "./modifier-picker.js";
 import { dish as listedDish } from "../screens/till-table-order-screen.sent-prices.test-helpers.js";
 import { TillBasket } from "./basket.js";
 import { TillCounterScreen } from "../screens/till-counter-screen.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { ham } from "../screens/till-table-order-screen.test-helpers.js";
+import {
+  choiceSelected,
+  cleanupWidgets,
+  extraCount,
+  mountWidget,
+  pickerCancel,
+  quantityButton,
+} from "./test-helpers.js";
 
 const dish: TillProduct = {
   id: "soup",
@@ -32,6 +42,9 @@ async function opening() {
   const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
   return { store, el, line: store.lines[1]! };
 }
+const noteField = '[data-test="line-note"]';
+const portions = (picker: TillModifierPicker) =>
+  picker.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper");
 const pickerOf = (el: TillBasket) =>
   el.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker");
 
@@ -142,14 +155,11 @@ it("A738 extra and note removal stage the same window without changing the line"
   const picker = pickerOf(el)!;
   await picker.updateComplete;
   expect(store.lines[0]!.extras).toHaveLength(1);
-  expect(
-    picker.shadowRoot!.querySelector<HTMLInputElement>('[id="pick-sides-cheese"]')?.checked ??
-      picker.shadowRoot!.querySelector('[data-test="pick-sides-cheese-count"]')?.textContent,
-  ).toBe("0");
+  expect(extraCount(picker, "pick-sides-cheese")).toBe(0);
   expect(
     picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!.disabled,
   ).toBe(true);
-  await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+  await userEvent.click(pickerCancel(picker));
   await el.updateComplete;
   expect(store.lines[0]!.extras).toHaveLength(1);
   const noteRemove = el.shadowRoot!.querySelector<HTMLElement>("[data-remove-note]");
@@ -158,7 +168,7 @@ it("A738 extra and note removal stage the same window without changing the line"
   await el.updateComplete;
   const notePicker = pickerOf(el)!;
   await notePicker.updateComplete;
-  expect(notePicker.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.value).toBe("");
+  expect(notePicker.shadowRoot!.querySelector<WtInput>(noteField)!.value).toBe("");
   expect(store.lines[0]!.note).toBe("No salt");
   await userEvent.click(notePicker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
   expect(store.lines[0]!.note).toBeUndefined();
@@ -216,12 +226,12 @@ it("A738 collection inspection without a listing has no editable note or Save", 
     const picker = pickerOf(el)!;
     expect(picker).not.toBeNull();
     await picker.updateComplete;
-    expect(picker.shadowRoot!.querySelector("wt-textarea")).toBeNull();
+    expect(picker.shadowRoot!.querySelector(noteField)).toBeNull();
     expect(picker.shadowRoot!.querySelector(".confirm")).toBeNull();
     expect(picker.shadowRoot!.textContent).toContain("No salt");
     expect(picker.shadowRoot!.textContent).toContain("Walnuts");
     expect(picker.shadowRoot!.textContent).toContain("Vegan");
-    expect(picker.shadowRoot!.querySelector(".cancel")!.textContent!.trim()).toBe("Close");
+    expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe("Close");
     picker.dispatchEvent(
       new CustomEvent("wt-modifier-confirm", {
         detail: { product: dish, note: "Changed", quantity: "3" },
@@ -251,7 +261,7 @@ it("A738 a retrieved placed order keeps its Counter basket read-only without adj
   await basket.updateComplete;
   const picker = pickerOf(basket)!;
   await picker.updateComplete;
-  expect(picker.shadowRoot!.querySelector("wt-textarea")).toBeNull();
+  expect(picker.shadowRoot!.querySelector(noteField)).toBeNull();
   expect(picker.shadowRoot!.querySelector(".confirm")).toBeNull();
   expect(basket.shadowRoot!.querySelector(".step-inc")).toBeNull();
   expect(basket.shadowRoot!.querySelector(".remove")).toBeNull();
@@ -296,14 +306,14 @@ it("A738 applies quantity and note together to the same unsent line", async () =
   await el.updateComplete;
   const picker = pickerOf(el)!;
   await picker.updateComplete;
-  const quantity = picker.shadowRoot!.querySelector<WtInput>('[name="quantity"]');
-  expect(quantity, "line window needs a quantity field").not.toBeNull();
+  const quantity = portions(picker);
+  expect(quantity, "line window needs a quantity stepper").not.toBeNull();
   expect(
     picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!.disabled,
   ).toBe(true);
-  quantity!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "3" } }));
+  quantityButton(quantity!).click();
   picker
-    .shadowRoot!.querySelector<WtTextarea>("wt-textarea")!
+    .shadowRoot!.querySelector<WtInput>(noteField)!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: " No onion " } }));
   await picker.updateComplete;
   expect(line.quantity).toBe("2");
@@ -324,11 +334,13 @@ it("A738 an invoice-limit refusal leaves quantity and note together unchanged", 
   await el.updateComplete;
   const picker = pickerOf(el)!;
   await picker.updateComplete;
-  const quantity = picker.shadowRoot!.querySelector<WtInput>('[name="quantity"]');
+  const quantity = portions(picker);
   expect(quantity).not.toBeNull();
-  quantity!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "4" } }));
+  quantityButton(quantity!).click();
+  await picker.updateComplete;
+  quantityButton(quantity!).click();
   picker
-    .shadowRoot!.querySelector<WtTextarea>("wt-textarea")!
+    .shadowRoot!.querySelector<WtInput>(noteField)!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Changed" } }));
   await picker.updateComplete;
   await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
@@ -441,7 +453,7 @@ it("refreshes an open variant line's declaration while retaining staged edits", 
   const picker = pickerOf(el)!;
   await picker.updateComplete;
   picker
-    .shadowRoot!.querySelector<WtTextarea>("wt-textarea")!
+    .shadowRoot!.querySelector<WtInput>(noteField)!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Staged note" } }));
   const dirty = store.dirty;
   const savedProduct = line.product;
@@ -451,7 +463,7 @@ it("refreshes an open variant line's declaration while retaining staged edits", 
   await picker.updateComplete;
   expect(picker.product.allergens).toEqual({ sesame: {} });
   expect(pickerOf(el)).toBe(picker);
-  expect(picker.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.value).toBe("Staged note");
+  expect(picker.shadowRoot!.querySelector<WtInput>(noteField)!.value).toBe("Staged note");
   expect(line.note).toBe("No salt");
   expect(store.dirty).toBe(dirty);
 });
@@ -473,8 +485,8 @@ const sizes: NonNullable<TillProduct["variants"]> = [
   },
 ];
 const cupOfSoup = productAsVariant({ ...dish, menuItemId: "mi-soup", variants: sizes }, sizes[0]!);
-const sizeRadio = (picker: TillModifierPicker, id: string) =>
-  picker.shadowRoot!.querySelector<HTMLInputElement>(`[name="product-variant"][value="${id}"]`)!;
+const sizeTile = (picker: TillModifierPicker, id: string) =>
+  picker.shadowRoot!.querySelector<HTMLElement>(`#variant-${id}`)!;
 
 it("reopens an unsent line on its variant and saves a changed one into the line", async () => {
   const locale = currentLocale();
@@ -487,8 +499,8 @@ it("reopens an unsent line on its variant and saves a changed one into the line"
   await el.updateComplete;
   const picker = pickerOf(el)!;
   await picker.updateComplete;
-  expect(sizeRadio(picker, "v-cup").checked).toBe(true);
-  await userEvent.click(sizeRadio(picker, "v-bowl"));
+  expect(choiceSelected(sizeTile(picker, "v-cup"))).toBe(true);
+  await userEvent.click(sizeTile(picker, "v-bowl"));
   await picker.updateComplete;
   await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
   await el.updateComplete;
@@ -531,7 +543,7 @@ it("opens a sent line's window read-only, offering no other variant, and refuses
   const picker = pickerOf(el)!;
   await picker.updateComplete;
   expect(picker.readOnly).toBe(true);
-  expect(picker.shadowRoot!.querySelectorAll('[name="product-variant"]')).toHaveLength(0);
+  expect(picker.shadowRoot!.querySelectorAll('[id^="variant-"]')).toHaveLength(0);
   expect(picker.shadowRoot!.querySelector(".confirm")).toBeNull();
   const save = new CustomEvent<ModifierConfirmDetail>("wt-modifier-confirm", {
     detail: {
@@ -550,4 +562,315 @@ it("opens a sent line's window read-only, offering no other variant, and refuses
   expect(save.defaultPrevented).toBe(true);
   expect(store.lines[0]!.product).toBe(cupOfSoup);
   expect(store.dirty).toBe(false);
+});
+
+describe("editing a row through the dish options panel", () => {
+  const offeredItem = (productId: string, name: string, price: string) => ({
+    presentation: {
+      name,
+      customerName: null,
+      kitchenName: null,
+      variantName: null,
+      variantCustomerName: null,
+      variantKitchenName: null,
+    },
+    productId,
+    name,
+    customerName: null,
+    kitchenName: null,
+    portion: "1",
+    unit: {
+      id: "each",
+      staffName: "Each",
+      staffAbbreviation: "ea",
+      name: { en: "Each" },
+      abbreviation: { en: "ea" },
+      precision: 0,
+      hardwareUnit: null,
+    },
+    price,
+    maxQuantity: 1,
+    preselected: false,
+    addAllergens: null,
+    suitableFor: [],
+  });
+  const steak: TillProduct = {
+    id: "steak",
+    menuItemId: "offer-steak",
+    name: "Steak",
+    unitPrice: "20.00",
+    pricingUnit: "each",
+    category: null,
+    allergens: null,
+    offeredModifiers: [
+      {
+        kind: "options",
+        id: "doneness",
+        name: "Doneness",
+        customerName: null,
+        kitchenName: null,
+        defaultLabelId: "medium",
+        labels: [
+          { id: "rare", name: "Rare", customerName: null, kitchenName: null, available: true },
+          { id: "medium", name: "Medium", customerName: null, kitchenName: null, available: true },
+        ],
+      },
+      {
+        kind: "extras",
+        id: "sauce",
+        name: "Sauce",
+        customerName: null,
+        kitchenName: null,
+        minPicks: 0,
+        maxPicks: 1,
+        items: [offeredItem("pepper", "Pepper", "1.50"), offeredItem("blue", "Blue", "2.00")],
+      },
+    ],
+  };
+  const answered = {
+    options: [{ listId: "doneness", labelId: "rare" }],
+    extras: [{ listId: "sauce", productId: "pepper", name: "Pepper", price: "1.50", quantity: 1 }],
+  };
+
+  class BasketLeaveHost extends LitElement {
+    readonly leave = new LeaveController(this);
+    store = new WorkingOrderStore();
+    override render() {
+      return html`<till-basket .store=${this.store} .lineDetails=${true}></till-basket
+        >${this.leave.render({
+          heading: t("unsaved.heading"),
+          message: t("unsaved.message"),
+          keepLabel: t("unsaved.keep"),
+          discardLabel: t("unsaved.discard"),
+        })}`;
+    }
+  }
+  customElements.define("basket-leave-test-host", BasketLeaveHost);
+
+  let prior = "";
+  beforeEach(() => {
+    prior = currentLocale();
+    setLocale("en");
+  });
+  afterEach(() => setLocale(prior));
+
+  async function editing(
+    product: TillProduct = steak,
+    quantity = "1",
+    selection: Partial<OrderLine> = answered,
+  ) {
+    const { el: host } = await mountWidget<BasketLeaveHost>("basket-leave-test-host", {});
+    host.store.loadFrom("draft", [{ product, quantity, ...selection }]);
+    await host.updateComplete;
+    const basket = host.shadowRoot!.querySelector<TillBasket>("till-basket")!;
+    await basket.updateComplete;
+    return { host, basket, store: host.store };
+  }
+  async function opened(basket: TillBasket, note = false) {
+    basket.openLineDetails(basket.store.lines[0]!, { note });
+    await basket.updateComplete;
+    const picker = pickerOf(basket)!;
+    await picker.updateComplete;
+    return picker;
+  }
+  const save = (picker: TillModifierPicker) =>
+    picker.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(".confirm");
+  const tile = (picker: TillModifierPicker, id: string) =>
+    picker.shadowRoot!.querySelector<HTMLElement>(`#${id}`)!;
+
+  it("Options opens the full-screen panel with the row's answers picked and Save with the row's amount", async () => {
+    const { basket, store } = await editing();
+    const picker = await opened(basket);
+    expect(picker.shadowRoot!.querySelector("wt-modal")).toBeNull();
+    const dialog = picker.shadowRoot!.querySelector("wt-dialog")!;
+    expect(dialog.fullScreen).toBe(true);
+    expect(dialog.querySelector("wt-top-bar")!.heading).toBe("Steak");
+    expect(choiceSelected(tile(picker, "label-doneness-rare"))).toBe(true);
+    expect(choiceSelected(tile(picker, "label-doneness-medium"))).toBe(false);
+    expect(choiceSelected(tile(picker, "pick-sauce-pepper"))).toBe(true);
+    expect(save(picker)!.textContent!.trim()).toBe(
+      fill(t("modifier.save_amount"), { amount: formatMoney("21.50", currentLocale()) }),
+    );
+    expect(save(picker)!.disabled).toBe(true);
+    tile(picker, "pick-sauce-blue").click();
+    await picker.updateComplete;
+    expect(save(picker)!.textContent!.trim()).toBe(
+      fill(t("modifier.save_amount"), { amount: formatMoney("22.00", currentLocale()) }),
+    );
+    expect(save(picker)!.disabled).toBe(false);
+    save(picker)!.click();
+    await basket.updateComplete;
+    expect(pickerOf(basket)).toBeNull();
+    expect(store.lines[0]!.extras?.map((extra) => extra.productId)).toEqual(["blue"]);
+    expect(store.lines[0]!.options).toEqual([{ listId: "doneness", labelId: "rare" }]);
+  });
+
+  it("reads Save alone at a zero amount", async () => {
+    const { basket } = await editing({ ...steak, unitPrice: "0.00" }, "1", {
+      options: answered.options,
+    });
+    const picker = await opened(basket);
+    expect(save(picker)!.textContent!.trim()).toBe(t("modifier.save"));
+  });
+
+  it("Note opens the panel with the note field shown and focused", async () => {
+    const { basket } = await editing(steak, "1", { ...answered, note: "" });
+    const options = await opened(basket);
+    const field = options.shadowRoot!.querySelector<HTMLElement>('wt-input[data-test="line-note"]');
+    expect(field).not.toBeNull();
+    expect(options.shadowRoot!.querySelector(".add-note")).toBeNull();
+    expect(options.shadowRoot!.activeElement).not.toBe(field);
+    pickerCancel(options).click();
+    await expect.poll(() => pickerOf(basket)).toBeNull();
+    const note = await opened(basket, true);
+    await expect
+      .poll(() => note.shadowRoot!.activeElement)
+      .toBe(note.shadowRoot!.querySelector('wt-input[data-test="line-note"]'));
+  });
+
+  it("a whole-portion row gets the foot's stepper, never below its own count, and saves its count", async () => {
+    const { basket, store } = await editing(steak, "120");
+    const picker = await opened(basket);
+    expect(picker.shadowRoot!.querySelector('[name="quantity"]')).toBeNull();
+    const stepper = picker.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper")!;
+    expect(stepper.value).toBe(120);
+    expect(stepper.max).toBe(120);
+    expect(save(picker)!.disabled).toBe(true);
+    quantityButton(stepper, -1).click();
+    await picker.updateComplete;
+    save(picker)!.click();
+    await basket.updateComplete;
+    expect(store.lines[0]!.quantity).toBe("119");
+  });
+
+  it("a whole-portion row's stepper tops out at the most one write may add", async () => {
+    const { basket } = await editing(steak, "2");
+    const picker = await opened(basket);
+    const stepper = picker.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper")!;
+    expect(stepper.value).toBe(2);
+    expect(stepper.max).toBe(PORTIONS_AT_ONCE);
+  });
+
+  it("a row whose count is not whole keeps its quantity field", async () => {
+    const { basket } = await editing(steak, "1.5");
+    const picker = await opened(basket);
+    expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).toBeNull();
+    expect(picker.shadowRoot!.querySelector<WtInput>('wt-input[name="quantity"]')!.value).toBe(
+      "1.5",
+    );
+  });
+
+  it("a weighed row keeps its amount field below the note", async () => {
+    const { basket, store } = await editing(ham, "0.250", {});
+    const picker = await opened(basket);
+    expect(picker.shadowRoot!.querySelector("wt-dialog")!.fullScreen).toBe(true);
+    expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).toBeNull();
+    const amount = picker.shadowRoot!.querySelector<HTMLElement>(
+      'wt-price-input[name="quantity"]',
+    )!;
+    expect(amount).not.toBeNull();
+    const note = picker.shadowRoot!.querySelector('[data-test="line-note"]')!;
+    expect(note.compareDocumentPosition(amount) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    amount.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.300" } }));
+    await picker.updateComplete;
+    save(picker)!.click();
+    await basket.updateComplete;
+    expect(store.lines[0]!.quantity).toBe("0.300");
+  });
+
+  it("an invalid amount shows the form's one message above Save once Save is pressed", async () => {
+    const { basket } = await editing(ham, "0.250", {});
+    const picker = await opened(basket);
+    picker
+      .shadowRoot!.querySelector('[name="quantity"]')!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0" } }));
+    await picker.updateComplete;
+    expect(picker.shadowRoot!.querySelector("[data-error]")).toBeNull();
+    save(picker)!.click();
+    await picker.updateComplete;
+    const message = picker.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+    expect(message.textContent!.trim()).toBe(t("form.fix_fields"));
+    expect(
+      message.compareDocumentPosition(save(picker)!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(save(picker)!.disabled).toBe(true);
+  });
+
+  it("a sent row's details show the panel with × only", async () => {
+    const store = new WorkingOrderStore();
+    store.loadFrom(
+      "wo-9",
+      [
+        {
+          product: steak,
+          quantity: "2",
+          workingOrderLineId: "l-1",
+          note: "Well rested",
+          ...answered,
+        },
+      ],
+      undefined,
+      4,
+    );
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store,
+      lineDetails: true,
+      storedLines: {
+        orderId: "wo-9",
+        revision: 4,
+        lines: [
+          {
+            ...listedDish,
+            id: "l-1",
+            productId: "steak",
+            quantity: "2.000",
+            unitPriceGross: "20.00",
+            sentAt: "2026-11-12T08:00:00Z",
+          },
+        ],
+      },
+    });
+    const picker = await opened(el);
+    expect(picker.shadowRoot!.querySelector("wt-dialog")!.fullScreen).toBe(true);
+    expect(picker.shadowRoot!.querySelector("wt-modal")).toBeNull();
+    expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe(
+      t("table.submitted_close"),
+    );
+    expect(save(picker)).toBeNull();
+    expect(picker.shadowRoot!.querySelector("wt-stepper")).toBeNull();
+    expect(picker.shadowRoot!.querySelector('[data-test="line-note"]')).toBeNull();
+    expect(picker.shadowRoot!.querySelector("wt-choice-tile")).toBeNull();
+    const shown = picker.shadowRoot!.textContent!;
+    expect(shown).toContain("Pepper ×1");
+    expect(shown).toContain("Well rested");
+    pickerCancel(picker).click();
+    await expect.poll(() => pickerOf(el)).toBeNull();
+  });
+
+  it("× with nothing changed closes at once, and with a change asks first", async () => {
+    const { host, basket, store } = await editing();
+    let picker = await opened(basket);
+    pickerCancel(picker).click();
+    await expect.poll(() => pickerOf(basket)).toBeNull();
+    picker = await opened(basket);
+    tile(picker, "label-doneness-medium").click();
+    await picker.updateComplete;
+    pickerCancel(picker).click();
+    await host.updateComplete;
+    const q = host.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => q.open).toBe(true);
+    expect(pickerOf(basket)).toBe(picker);
+    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    await expect.poll(() => pickerOf(basket)).toBeNull();
+    expect(store.lines[0]!.options).toEqual([{ listId: "doneness", labelId: "rare" }]);
+  });
+
+  it("the basket draws no Modifiers button on a row with choices", async () => {
+    const store = new WorkingOrderStore();
+    store.loadFrom("draft", [{ product: steak, quantity: "1", ...answered }]);
+    const { el } = await mountWidget<TillBasket>("till-basket", { store });
+    expect(el.shadowRoot!.querySelector(".line")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".edit-modifiers")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toContain(t("modifier.edit"));
+  });
 });
