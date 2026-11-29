@@ -1263,6 +1263,8 @@ export class ProductEditor extends LitElement {
         return html`<wt-textarea
           name=${`description-${locale}`}
           label=${`${t("editor.description")} (${locale})`}
+          rows="2"
+          autogrow
           .inherited=${inheritedValue(descriptionHint(locale))}
           .value=${languageText(this.draft.description ?? {}, locale)}
           .disabled=${this.busy}

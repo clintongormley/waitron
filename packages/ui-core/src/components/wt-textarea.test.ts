@@ -60,6 +60,38 @@ test("rows sets the native rows, three by default", async () => {
   expect(parts(tall).textarea.rows).toBe(6);
 });
 
+test("an autogrowing textarea expands at a steady width and returns to its two-row minimum", async () => {
+  const growing = (await mount(
+    '<wt-textarea label="Note" rows="2" autogrow></wt-textarea>',
+  )) as HTMLElementTagNameMap["wt-textarea"];
+  const fixed = await mount('<wt-textarea label="Note" rows="2"></wt-textarea>');
+  const growingControl = parts(growing).textarea;
+  const fixedControl = parts(fixed).textarea;
+  const short = growingControl.getBoundingClientRect();
+  expect(short.height).toBe(fixedControl.getBoundingClientRect().height);
+
+  growing.inherited = { value: "First line\nSecond line\nThird line\nFourth line" };
+  await growing.updateComplete;
+  expect(growingControl.getBoundingClientRect().height).toBe(short.height);
+
+  for (const control of [growingControl, fixedControl]) {
+    control.value = "First line\nSecond line\nThird line\nFourth line";
+    control.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  }
+  const tall = growingControl.getBoundingClientRect();
+  expect(tall.height).toBeGreaterThan(short.height);
+  expect(tall.width).toBe(short.width);
+  expect(fixedControl.getBoundingClientRect().height).toBe(short.height);
+
+  growingControl.value = "Short note";
+  growingControl.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  expect(growingControl.getBoundingClientRect().height).toBe(short.height);
+
+  growingControl.value = "";
+  growingControl.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  expect(growingControl.getBoundingClientRect().height).toBe(short.height);
+});
+
 test("the field box is at least the field height tall and grows with its rows", async () => {
   const one = await mount('<wt-textarea label="Note" rows="1"></wt-textarea>');
   host.style.setProperty("--wt-field-height", "70px");
