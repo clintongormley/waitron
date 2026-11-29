@@ -1187,8 +1187,11 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
   [Detail](backlog/box.md#a-venue-preparing-to-go-live-sends-real-email-through-smtp-owner-2026-10-03--open)
 
 - **A1662. Suggest addresses from the venue name in setup.** In the venue step, offer address
-  suggestions from the venue's name as well as the street. Check what Waitron Cloud can return
-  before changing the setup screen.
+  suggestions from the venue's name as well as the street. In the 29 November Test Cloud trial,
+  choosing Botín in the Street field filled `Calle de Cuchilleros, 28005 Madrid` without the street
+  number. Other choices returned a blank postcode or put the business name in the street field.
+  Setup waits for Cloud to return a complete address for the selected business.
+  [Botín's published address](https://botin.es/en/contacto-botin/)
 
 - **A venue on Microsoft 365 uses its own mail server (owner, 2026-11-23).**
   From the end of December 2026 Microsoft switches off password sign-in for sending mail by
