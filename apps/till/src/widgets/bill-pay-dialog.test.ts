@@ -99,6 +99,7 @@ it("starts full-screen Pay and charges the amount checked before the press", asy
     way: "whole",
     tableName: "Table 4",
     cardReader: "simulator",
+    fixedReader: { name: t("card.instant_simulator") },
   });
   const amount = root(el).querySelector("[data-quiet-pay-amount]")!;
   expect(text(amount)).toBe(money("120.00"));
@@ -291,7 +292,12 @@ it("leaves a tip entered for another card machine out of the opening amount when
 });
 
 it("checks the amount again after Remove tip before starting Charge", async () => {
-  const el = await mount({ quiet: true, way: "whole", cardReader: "simulator" });
+  const el = await mount({
+    quiet: true,
+    way: "whole",
+    cardReader: "simulator",
+    fixedReader: { name: t("card.instant_simulator") },
+  });
   const previews = capture<PayRequest>(el, "bill-pay-preview");
   const payments = capture(el, "bill-pay-confirm");
   await click(el, "[data-quiet-pay-tip]");
@@ -1596,6 +1602,7 @@ describe("till-bill-pay-dialog: a card already in progress", () => {
       way: "contribution",
       balance: holding,
       cardReader: "stripe_terminal",
+      equipment: equipmentWith(SECOND_READER),
     });
     await type(el, "amount", "40");
     if (quiet) await showCardQuote(el, "40.00");

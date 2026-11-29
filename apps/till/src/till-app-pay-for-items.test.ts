@@ -930,6 +930,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         activeReaders: readers.map((reader) => ({ ...reader, provider: "stripe_terminal" })),
         defaultReaderId: readers[0]!.id,
       }),
+      getDeviceEquipment: withReader().getDeviceEquipment,
       getPartyBills: vi.fn(async () =>
         paid ? [creditedWo4, billOf({ workingOrderId: "wo-5", billNumber: 2 })] : [printedWo4],
       ),

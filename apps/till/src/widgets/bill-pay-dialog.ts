@@ -814,10 +814,15 @@ export class TillBillPayDialog extends LitElement {
     return !this.handheld || this.#methods().length > 0;
   }
 
-  /** Pay with the device sheet names, when the payment is taken, the reader the sheet shows; a
-   * till's other Pay names no reader, so the box charges the reader the till holds. */
+  /** Pay with the device sheet names, when the payment is taken, the reader the sheet shows, and
+   * sends no card on the reader while it shows none ready; a till's other Pay names no reader, so
+   * the box charges the reader the till holds. */
   get #namesShownReader(): boolean {
     return this.handheld || this.quiet;
+  }
+
+  #cardOnReader(method: Method): boolean {
+    return method === "card" && !this.#keyed(method);
   }
 
   #readyReader(): FixedReader | null {
@@ -826,10 +831,20 @@ export class TillBillPayDialog extends LitElement {
 
   /** A locked confirmation resends the original request, its reader included, so no equipment
    * holds it. */
-  #heldForEquipment(method: Method): boolean {
+  #heldForEquipment(onReader: boolean): boolean {
     if (this.confirmationLocked) return false;
-    // A till's card does not wait for a reader: without one it is keyed on a separate terminal.
-    return this.handheld ? heldForEquipment(method === "card", this) : this.equipmentBusy;
+    // A till's card on the reader stays pressable without a ready reader, so that pressing it can
+    // open the sheet and say why (`#lacksShownReader`).
+    return this.handheld ? heldForEquipment(onReader, this) : this.equipmentBusy;
+  }
+
+  /** A till's Pay with the sheet asked for a card on the reader while the sheet shows none ready:
+   * nothing is sent, and the app shows why in the sheet, as it does for `reader.not_held`. */
+  #lacksShownReader(onReader: boolean): boolean {
+    if (!this.quiet || this.handheld || this.confirmationLocked) return false;
+    if (!heldForEquipment(onReader, this)) return false;
+    this.#emit("bill-pay-reader-missing");
+    return true;
   }
 
   /** Pay's device sheet opens by itself only while Charge waits for a reader; a printer problem
@@ -931,7 +946,8 @@ export class TillBillPayDialog extends LitElement {
   async #continue(): Promise<void> {
     if (!this.isConnected || !this.#active || this.busy || !this.#canAsk()) return;
     if (this.invoiceReread !== null) return;
-    if (this.#heldForEquipment(this.method)) return;
+    const onReader = this.#cardOnReader(this.method);
+    if (this.#heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
     this.#feedback.press("refusal");
     if (this.#ownErrors().size > 0) {
       await this.#feedback.focus(this.shadowRoot!);
@@ -1241,7 +1257,7 @@ export class TillBillPayDialog extends LitElement {
                 own.size > 0 ||
                 !this.#canAsk() ||
                 this.invoiceReread !== null ||
-                this.#heldForEquipment(this.method)
+                this.#heldForEquipment(this.#cardOnReader(this.method))
               }
               @click=${() => void this.#continue()}
               >${t("bill_pay.continue")}</wt-button
@@ -1257,7 +1273,7 @@ export class TillBillPayDialog extends LitElement {
                     disabled:
                       checked == null ||
                       receiptIncomplete ||
-                      this.#heldForEquipment("card") ||
+                      this.#heldForEquipment(this.#cardOnReader("card")) ||
                       this.invoiceReread !== null,
                     run: () => {
                       this.method = "card";
@@ -1775,7 +1791,7 @@ export class TillBillPayDialog extends LitElement {
           this.askingSecondCard ||
           !this.#canAsk() ||
           this.invoiceReread !== null ||
-          this.#heldForEquipment(this.method)
+          this.#heldForEquipment(this.#cardOnReader(this.method))
         }
         @click=${() => void this.#continue()}
       >
@@ -2160,7 +2176,7 @@ export class TillBillPayDialog extends LitElement {
   ): Promise<void> {
     if (!this.isConnected || !this.#active || this.busy) return;
     const onReader = asked.card?.entry === "reader";
-    if (this.#heldForEquipment(onReader ? "card" : "cash")) return;
+    if (this.#heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
     if (this.#ownReceiptAsked(preview) && this.ownReceipt === null) return;
     const tipChecked = cash !== null && this.tipMode === "part";
     const guestsShown = this.#guestsShown(preview);
@@ -2360,7 +2376,7 @@ export class TillBillPayDialog extends LitElement {
           unanswered ||
           stepErrors.size > 0 ||
           this.invoiceReread !== null ||
-          this.#heldForEquipment(onReader ? "card" : "cash")
+          this.#heldForEquipment(onReader)
         }
         @click=${() => void this.#take(asked, preview, cash)}
       >

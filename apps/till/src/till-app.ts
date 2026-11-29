@@ -11356,6 +11356,7 @@ export class TillApp extends LitElement {
         .readerStopRefusal=${stop?.refusal ?? null}
         @bill-pay-stop=${() => void this.#onBillPayStop()}
         @bill-pay-confirm=${(event: Event) => void this.#onBillPayConfirm(event)}
+        @bill-pay-reader-missing=${() => this.#onBillPayReaderMissing(open)}
         @bill-pay-edit=${() => this.#onBillPayEdit()}
         @bill-pay-deferred=${() => this.#onBillPayDeferred()}
         @bill-pay-close=${() => {
@@ -22840,6 +22841,15 @@ export class TillApp extends LitElement {
       sheet,
     )?.openEquipmentRow();
     await this.#readEquipmentBounded();
+  }
+
+  /** Pay with the sheet sent nothing, for want of a ready reader: it goes back to the view that
+   * draws the sheet, as a send refused `reader.not_held` does. */
+  #onBillPayReaderMissing(open: BillPaying): void {
+    const now = this.#billPayingNow(open.id);
+    if (now === null || now.busy) return;
+    this.billPaying = { ...now, asked: null, preview: null, refusal: null, taken: null };
+    void this.#onReaderNotHeld("till-bill-pay-dialog", now.billId);
   }
 
   #onBillPayEdit(): void {
