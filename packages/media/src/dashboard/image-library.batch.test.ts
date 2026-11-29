@@ -112,7 +112,7 @@ it("uploads a mixed batch sequentially, preserves default-language names and kee
   const summary = [...results.querySelectorAll(".upload-result-note")]
     .find((note) => note.textContent === "1 not uploaded")!
     .getBoundingClientRect();
-  expect(summary.left).toBeGreaterThan(progress.right);
+  expect(summary.left - progress.right).toBeGreaterThanOrEqual(12);
   expect(summary.top).toBeLessThan(progress.bottom);
   expect(results.querySelectorAll("li")).toHaveLength(2);
   expect(results.querySelector("[role=alert]")).toBeNull();

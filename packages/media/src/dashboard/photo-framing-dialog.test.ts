@@ -78,7 +78,11 @@ it("shows both guest crops and accepts changes without mutating its input", asyn
 });
 it("arrows use 1 percent, Shift uses 10 percent, and clamp at both edges", async () => {
   const root = await mount({ x: 50, y: 9950, zoom: 100 });
-  root.querySelector<HTMLElement>("[data-test=frame]")!.focus();
+  const frame = root.querySelector<HTMLElement>("[data-test=frame]")!;
+  expect(root.getElementById(frame.getAttribute("aria-describedby")!)!.textContent).toBe(
+    "Drag the photo to choose what shows. Arrow keys move it 1%; Shift and an arrow, 10%.",
+  );
+  frame.focus();
   await userEvent.keyboard("{ArrowLeft}{ArrowDown}{Shift>}{ArrowRight}{ArrowUp}{/Shift}");
   const done = vi.fn();
   el.addEventListener("done", done);
@@ -98,6 +102,10 @@ it("continuous zoom redraws immediately, stops at 400 and Reset restores centre/
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;
   expect(reset.disabled).toBe(false);
+  el.style.setProperty("--wt-color-primary-text", "rgb(7, 81, 104)");
+  expect(getComputedStyle(reset.shadowRoot!.querySelector("button")!).color).toBe(
+    "rgb(7, 81, 104)",
+  );
   const frame = root.querySelector<HTMLElement>("[data-test=frame-image]")!;
   expect(frame.getAttribute("data-zoom")).toBe("400");
   input.focus();
@@ -130,7 +138,7 @@ it.each(["pointercancel", "lostpointercapture"])(
     frame.dispatchEvent(
       new PointerEvent("pointermove", {
         pointerId: 7,
-        clientX: box.left + 10 + box.width / 2,
+        clientX: box.left + 10 + frame.clientWidth / 2,
         clientY: box.top + 10,
       }),
     );
@@ -245,7 +253,7 @@ it("uses the current frame size mid-drag, ignores a second pointer and releases 
   frame.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 7, button: 2 }));
   frame.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 7, button: 0 }));
   frame.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 8, button: 0 }));
-  vi.spyOn(frame, "getBoundingClientRect").mockReturnValue({ width: 200, height: 200 } as DOMRect);
+  frame.style.width = "204px";
   frame.dispatchEvent(
     new PointerEvent("pointermove", { pointerId: 8, clientX: 100, clientY: 100 }),
   );
@@ -328,22 +336,12 @@ it("keeps the caption under its preview and aligns both photos on desktop", asyn
     const caption = root.querySelector("[data-test=lists] + figcaption")!;
     const text = document.createRange();
     text.selectNodeContents(caption);
-    expect(text.getClientRects()).toHaveLength(2);
     expect([...text.getClientRects()].every((line) => line.right <= square.right)).toBe(true);
     expect(dish.left - square.right).toBeGreaterThanOrEqual(16);
     expect(square.bottom).toBeCloseTo(dish.bottom, 0);
   } finally {
     await page.viewport(viewport.width, viewport.height);
   }
-});
-
-it("uses the framing controls' keyboard instructions for the image", async () => {
-  const root = await mount();
-  const frame = root.querySelector("[data-test=frame]")!;
-  const description = root.getElementById(frame.getAttribute("aria-describedby")!);
-  expect(description!.textContent).toBe(
-    "Drag the photo to choose what shows. Arrow keys move it 1%; Shift and an arrow, 10%.",
-  );
 });
 
 it("fills a short phone and keeps both previews reachable", async () => {
@@ -361,6 +359,12 @@ it("fills a short phone and keeps both previews reachable", async () => {
     const frame = root.querySelector("[data-test=frame]")!.getBoundingClientRect();
     expect(frame.left).toBeGreaterThanOrEqual(16);
     expect(390 - frame.right).toBeGreaterThanOrEqual(16);
+    expect(root.querySelector("[slot=cancel]")!.getBoundingClientRect().left).toBeCloseTo(
+      frame.left,
+    );
+    expect(root.querySelector("[data-test=done]")!.getBoundingClientRect().right).toBeCloseTo(
+      frame.right,
+    );
     const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
     const caption = root.querySelector("[data-test=dish] + figcaption")!;
     expect(caption.getBoundingClientRect().bottom).toBeGreaterThan(

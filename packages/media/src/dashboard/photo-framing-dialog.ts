@@ -286,8 +286,8 @@ export class PhotoFramingDialog extends LitElement {
     const pointer = this.#pointer;
     const size = this.dimensions;
     if (!pointer || pointer.id !== event.pointerId || !size) return;
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    if (!box.width || !box.height) return;
+    const { clientWidth, clientHeight } = event.currentTarget as HTMLElement;
+    if (!clientWidth || !clientHeight) return;
     const crop = cropRect(size.width, size.height, 1, this.draft);
     this.#change({
       ...this.draft,
@@ -297,7 +297,7 @@ export class PhotoFramingDialog extends LitElement {
           10000,
           Math.round(
             this.draft.x -
-              (((event.clientX - pointer.x) * crop.width) / box.width / size.width) * 10000,
+              (((event.clientX - pointer.x) * crop.width) / clientWidth / size.width) * 10000,
           ),
         ),
       ),
@@ -307,7 +307,7 @@ export class PhotoFramingDialog extends LitElement {
           10000,
           Math.round(
             this.draft.y -
-              (((event.clientY - pointer.y) * crop.height) / box.height / size.height) * 10000,
+              (((event.clientY - pointer.y) * crop.height) / clientHeight / size.height) * 10000,
           ),
         ),
       ),
