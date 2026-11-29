@@ -1381,9 +1381,10 @@ itself. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
 named "Menu or order" of two `aria-pressed` buttons); Order's button carries the New order's item
 count after a " · " hidden from screen readers. The sheet's foot holds Last added above an Order
 button (`[data-menu-foot]`) that reads "Order" alone while the New order is empty and otherwise adds
-`table.menu_foot_new`, such as **Order 5 new · +€36.50**: the item count, and how much the bill's
-total rises with the New order (`newOrderRise`); when it does not rise, the count alone
-(`table.menu_foot_count`). The foot only shows Order; nothing is sent from the sheet. While the weighing keypad is up, the sheet
+`table.menu_foot_new`, such as **Order 4 new · +€16.50**: the item count, and how much the bill's
+total rises with the New order (`newOrderRise`). It shows the count alone
+(`table.menu_foot_count`) when the total does not rise, and, at a table whose menus include set
+menus, until the box has priced the New order (`#risePriced`). The foot only shows Order; nothing is sent from the sheet. While the weighing keypad is up, the sheet
 hides its foot. A table opens
 on Order when the bill on screen has sent lines and on Menu otherwise; a bill switch shows Menu;
 narrowing back from side by side shows Order if Order was showing before the widening, and Menu otherwise. Apart from the scroll that showing Order makes (above), the basket scrolls to a dish only when it is added while Order shows
