@@ -226,8 +226,16 @@ const eligible = (number: number) => ({
   original: { number: `A/${number}`, issuedAt: "2026-07-20" },
 });
 
-/** Checks the receipt is admitted, then that its credit writes one F2 alta, queued to send. */
-async function expectCredited(saleId: SaleId, number: number): Promise<void> {
+/**
+ * Checks the receipt is admitted, then that its credit writes one F2 alta, queued to send, either
+ * as the next record on the receipt's installation or as the first record of the current
+ * installation.
+ */
+async function expectCredited(
+  saleId: SaleId,
+  number: number,
+  chain: "next on the receipt's installation" | "first in the current installation",
+): Promise<void> {
   expect(await admission(saleId)).toStrictEqual(eligible(number));
 
   const credit = await creditOf(saleId, LATER_DAY);
@@ -241,6 +249,30 @@ async function expectCredited(saleId: SaleId, number: number): Promise<void> {
   expect(
     suite.db.all(sql`select estado from verifactu_submissions where registro_id = ${rows[0]!.id}`),
   ).toEqual([{ estado: "pendiente" }]);
+
+  const receiptRows = await storedRecords(saleId);
+  expect(receiptRows).toHaveLength(1);
+  const [receipt] = receiptRows;
+  const link = ({ sif_id, primer_registro, anterior_huella }: (typeof rows)[number]) => ({
+    sif_id,
+    primer_registro,
+    anterior_huella,
+  });
+  if (chain === "next on the receipt's installation") {
+    expect(link(rows[0]!)).toEqual({
+      sif_id: receipt!.sif_id,
+      primer_registro: false,
+      anterior_huella: receipt!.huella,
+    });
+  } else {
+    const current = await withTransaction(suite.db, (tx) => currentSif(tx, node.nodeId));
+    expect(current.id).not.toBe(receipt!.sif_id);
+    expect(link(rows[0]!)).toEqual({
+      sif_id: current.id,
+      primer_registro: true,
+      anterior_huella: null,
+    });
+  }
 }
 
 describe("a credit of a receipt", () => {
@@ -320,14 +352,14 @@ describe("a credit of a receipt", () => {
     expect(await storedRecords(credit.saleId)).toHaveLength(1);
   });
 
-  it("admits a receipt still waiting in this installation's own queue, and one AEAT has accepted", async () => {
+  it("admits a receipt waiting to be sent, and one AEAT has accepted", async () => {
     const waiting = await file({ estado: "pendiente" });
     const accepted = await file({ estado: "aceptado" });
     expect(await admission(waiting.saleId)).toStrictEqual(eligible(waiting.number));
     expect(await admission(accepted.saleId)).toStrictEqual(eligible(accepted.number));
   });
 
-  it("admits a refused receipt once a fix replaced it", async () => {
+  it("admits a refused receipt a fix replaced, counting the two as one version", async () => {
     const original = await file({ estado: "rechazado" });
     await file({
       sale: original.saleId,
@@ -338,7 +370,7 @@ describe("a credit of a receipt", () => {
 
   it("credits a receipt AEAT refused that no fix replaced", async () => {
     const { saleId, number } = await file({ estado: "rechazado" });
-    await expectCredited(saleId, number);
+    await expectCredited(saleId, number, "next on the receipt's installation");
   });
 
   it.each(["pendiente", "enviando", "retenido", "detenido", "aceptado"] as const)(
@@ -346,7 +378,7 @@ describe("a credit of a receipt", () => {
     async (estado) => {
       const { saleId, number } = await file({ estado });
       await openNewInstallation();
-      await expectCredited(saleId, number);
+      await expectCredited(saleId, number, "first in the current installation");
     },
   );
 });

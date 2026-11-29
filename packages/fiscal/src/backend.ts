@@ -487,16 +487,16 @@ export interface FiscalBackend {
   ): Promise<CorrectionAdmission>;
 
   /**
-   * Whether `saleId` may be credited. The caller passes the sale the authority holds in the
-   * receipt's place: its replacement when it has one.
+   * Whether `saleId` may be credited. The caller passes the receipt, or its replacement when it has
+   * one, whatever the authority has answered about either.
    */
   creditAdmissionFor?(tx: Transaction, saleId: SaleId): Promise<CreditAdmission>;
 
   /**
    * Records a credit: `sale` is the credit's own negative receipt, naming no customer, and
-   * `credit.creditedSaleId` the sale `creditAdmissionFor` judges. `operationDate` (`YYYY-MM-DD`) is filed only when
-   * earlier than the credit's issue day, as `recordSale` files it; a regime may refuse one that is
-   * not a calendar day.
+   * `credit.creditedSaleId` the sale `creditAdmissionFor` judges. `operationDate` (`YYYY-MM-DD`)
+   * is filed only when earlier than the credit's issue day, as `recordSale` files it; a regime may
+   * refuse one that is not a calendar day.
    */
   recordCredit?(
     tx: Transaction,

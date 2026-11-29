@@ -23,8 +23,9 @@ export async function creditAdmissionFor(
 
 /**
  * Files the credit through `recordSale`, the one filing path for a receipt, once the credited
- * receipt is admitted. Refuses a malformed `operationDate` as `recordCorrection` does. Throws a plain `Error` for a credit naming a customer or not negative: the
- * caller builds the credit, so either is a programming error.
+ * receipt is admitted. Refuses a malformed `operationDate` as `recordCorrection` does. Throws a
+ * plain `Error` for a credit naming a customer or not negative: the caller builds the credit, so
+ * either is a programming error.
  */
 export async function recordCredit(
   tx: Transaction,
