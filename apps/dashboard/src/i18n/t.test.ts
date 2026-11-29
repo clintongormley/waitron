@@ -80,6 +80,7 @@ it("says menú in Spanish only for an on-screen menu or a set menu, never a rest
     .map(([key]) => key);
   expect(saysMenu.sort()).toEqual([
     "appearance.colour.surface-raised",
+    "customer_menu.set_unpublished",
     "kitchen.delete_course_set_menu_lines",
     "kitchen.delete_course_set_menu_lines_one",
     "menus.add_set_menu",
@@ -108,6 +109,7 @@ it("says menú in Spanish only for an on-screen menu or a set menu, never a rest
     "set_menus.search",
   ]);
   expect(codeMessage("product.on_live_menu", "es")).not.toMatch(menu);
+  expect(es["customer_menu.set_unpublished"]).toContain("carta");
   expect(es["sales.set_menus"]).toBe("Menús");
 });
 
