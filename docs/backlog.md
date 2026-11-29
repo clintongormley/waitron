@@ -631,7 +631,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   list, and the wide job list remain.
   The wide floor bar, order, menu,
   table-move and bill action panels, and Send and move allergy prompts remain.
-  The saved-invoice summary and presented whole payment follow Table Pay.
+  The presented whole payment follows Table Pay.
   Dock Pay in the wide order column once PR 12 supplies the wide order shell. PR 14a supplies the
   shared inset. Table and Counter Pay already show the checked amount and receipt questions,
   start the reader from **Charge**, and open cash entry from **Cash**.
