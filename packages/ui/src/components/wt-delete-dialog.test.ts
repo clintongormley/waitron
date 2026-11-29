@@ -671,6 +671,7 @@ test.each([false, true])(
 
     link.focus();
     el.readError = "Could not load the impact.";
+    el.actionError = "The photo could not be deleted.";
     await settle(el);
     expect(deepActiveElement()).toBe(link);
     expect(button(el, "retry")).toBeNull();
