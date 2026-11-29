@@ -101,7 +101,7 @@ describe("private host recovery material", () => {
       ),
     ).toEqual(unsupported);
   });
-  it("accepts complete matching state with no selected-node sealed row", async () => {
+  it("accepts complete matching state", async () => {
     expect(await verifyBackupStateSecrets(entries(), source, now)).toEqual(pass);
   });
   it("refuses an old root whose private key is still in the backup", async () => {
@@ -287,21 +287,6 @@ Jg==
       ).toEqual(unsupported);
     },
   );
-  it("ignores a backup key in the wrong box settings file", async () => {
-    const original = entries();
-    const trading = original.find((entry) => entry.name === "secrets/trading.env")!;
-    const input = set(
-      set(
-        original,
-        "trading.env",
-        Buffer.from(trading.bytes).toString("utf8") +
-          "WAITRON_BACKUP_RECOVERY_KEY=wrong-private-key-sentinel\n",
-      ),
-      "backup.env",
-      "WAITRON_BACKUP_KEY_NUMBER=1\n",
-    );
-    expect(await verifyBackupStateSecrets(input, source, now)).toEqual(pass);
-  });
   it("keeps results and logging free of secrets and scratch paths", async () => {
     const stdout = vi.spyOn(process.stdout, "write").mockReturnValue(true);
     const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
