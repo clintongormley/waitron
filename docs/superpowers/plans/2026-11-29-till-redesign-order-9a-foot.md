@@ -7,7 +7,8 @@ at 23:20 and 2026-11-29 06:36: "Still to pay" counts everything ordered ("I want
 has been ordered"). Design: [§4 The order screen](../specs/2026-11-26-till-handheld-redesign-design.md#4-the-order-screen)
 ("The foot of the screen, always visible"), §14.2 "The foot", §14.4 "The till". Backlog: A1211
 (`docs/backlog/till.md`, its section and its line in the redesign bundle). Line numbers are main at
-`67fbb984da`. Status: written 2026-11-29, for the watcher's clearing.
+`67fbb984da`. Status: cleared by the watcher 2026-11-29 07:19 with the five defaults below; the plan read's six
+changes (watcher 07:23) are folded in.
 
 ## What staff can do when it lands
 
@@ -49,10 +50,12 @@ The Served message, Undo and the other bottom messages sit above the foot and ne
      a printed bill, where `paidInPart` holds only for open bills (`:139`). Plus the unsent lines'
      sum through `panelTotal` (`state/draft-layout.ts:182`), set menus at their placed price.
    - `tableStillToPay`: `party.outstanding` plus the same unsent sum.
-   - **Which unsent lines.** Today `#totals` (`:3292–3296`) takes the other people's drafts INSTEAD
-     of this device's whenever any exist. Task 2 first reads what `otherDrafts` holds
-     (`till-app.ts:13723`, drafts for the bill on screen only) and whether it already includes this
-     device's own draft, then counts each unsent line on the bill on screen once. Unsent dishes on
+   - **Which unsent lines: today's rule, kept** (watcher 07:23, point 1). A bill has one draft at a
+     time (`draft-sync.ts:403`): while a colleague edits it, that draft is listed in `otherDrafts`
+     as theirs and this till's copy is locked (`panel-total.test.ts:50`). So the unsent lines are
+     the colleague's draft lines when `otherDrafts` has any, otherwise this device's draft lines,
+     and never the local recovery copy (`retainedDraft`, `panel-total.test.ts:79`), as `#totals`
+     does today (`:3292–3296`). Counting both would count the same dishes twice. Unsent dishes on
      another bill of the table are not visible to the screen and are not counted; the guide says
      "this bill's unsent dishes".
    - What Pay charges is unchanged: the sheet charges the box's figure, and unsent dishes still make
@@ -63,7 +66,10 @@ The Served message, Undo and the other bottom messages sit above the foot and ne
    `<till-order-foot>`. Narrow, it stays a child of the screen and `position: sticky; bottom: 0`, as
    today, for the reason at `:1276–1278` (a sticky box cannot rise above its parent's top). Side by
    side, it is the last thing in the order column, sticky in the same way, so the foot sits under
-   the order (`m`). `#footFixed` (`:3225`) goes. `#paySection` and `#payHeadSection` merge into one
+   the order (`m`). With a short order a sticky box sits directly under the content, not at the
+   window's bottom (watcher 07:23, point 3), so the order column fills the screen's height and the
+   dock takes `margin-block-start: auto`: the foot is at the window's bottom with one dish too.
+   `#footFixed` (`:3225`) goes. `#paySection` and `#payHeadSection` merge into one
    in-flow section holding what is not the Pay button: bill choices, the part-payment amount and
    received, overpaid and being-paid notices and the zero-total tender (which gets no foot Pay).
    - **Pay** in the foot does what `#paySheetButton`'s click does (`:5293`): a presented bill (placed,
@@ -83,19 +89,38 @@ The Served message, Undo and the other bottom messages sit above the foot and ne
      and the dock, with a test that fails without it.
    - **No draft** (`draft === null`, `:3124`, a bill this device cannot order on): the foot has Pay
      only.
-   - **Total** goes; **Still to pay at this table** shows `tableStillToPay` (question 1).
+   - **Total** goes; **Still to pay at this table** shows `tableStillToPay` only while more than
+     one of the table's bills still owes money (`stillOwed` above zero, counting the shown bill's
+     unsent dishes); with one bill owing it equals Pay's amount and is hidden (watcher 07:23,
+     point 6; question 1).
    - The dock's height goes to `--order-dock-size` as today (`table-order-footer-size.ts`), so rows
      and opened rows keep scrolling clear of it (`:1316–1333`).
 4. **A1211.** The floor already lifts the bottom messages over its controls: it reports their height
    (`floor-controls-resized`, `till-app.ts:24968`) into `--wt-floor-controls-height`, which the
-   messages' `bottom` reads (`widgets/floor-bar.ts:28–36`). The table screen reports its whole dock's
-   height (draft bar plus foot) the same way while it shows, and 0 when it closes, so the Served
-   message, Undo and the other `.submitted-toast` messages sit `--wt-space-2` above the dock.
+   messages' `bottom` reads (`widgets/floor-bar.ts:28–36`). The shell writes 0 into that variable
+   whenever the floor's controls go (`widgets/till-shell.ts:538`, `:788`), so the order screen
+   does NOT share it (watcher 07:23, point 2): it emits `order-dock-resized` with its whole dock's
+   height (draft bar plus foot) while it shows, and 0 when it disconnects; `till-app.ts` writes
+   that into a variable of its own, `--wt-order-dock-height` (declared 0 beside the floor's), and
+   the messages' `bottom` takes the larger of the two. No write order decides anything. The
+   Served message, Undo and the other `.submitted-toast` messages then sit `--wt-space-2` above
+   the dock.
 5. **Back to the floor** stays the shell's **Floor** (lane F's top bar); 9a adds nothing there
    (question 4).
-6. **Size.** The screen is at 7,452 of its 7,500 cap and ends no longer than it starts: the foot's
-   markup and styles go in the new widget; `#footFixed`, the Total row, the fixed-foot styles and
-   the merged `#payHeadSection` go (about 80 lines, measured by reading).
+6. **Size** (estimates, added / removed lines; watcher 07:23, point 5). The screen is at 7,452 of its
+   7,500 cap on main and 7,451 once #4641 lands (`git diff --numstat`: +5 / −6); it ends no longer
+   than 7,451: the foot's markup and styles go in the new widget; `#footFixed`, the Total row, the
+   fixed-foot styles and the merged `#payHeadSection` go.
+
+   | File | Code | Tests |
+   | --- | --- | --- |
+   | `widgets/order-foot.ts` (new) | +120 | `order-foot.test.ts` +120, `order-foot.a11y.test.ts` +40 |
+   | `state/foot-amounts.ts` (new) | +50 | `foot-amounts.test.ts` +120 |
+   | `till-table-order-screen.ts` | +60 / −80 | `…order-foot.test.ts` (new) +350; `…panel-total.test.ts` about +30 / −30 (Total → Pay and Still to pay); other screen tests pinning Send all, Total or the fixed foot about +60 / −60 |
+   | `till-app.ts`, `widgets/floor-bar.ts` | +12, +3 / −1 | the A1211 `till-app` test +120 |
+   | `packages/ui` icons (up chevron) | +5 | — |
+   | strings (EN, ES) | +6 / −2 | — |
+   | guides (EN, ES), `design-system.md`, backlog | about +40 / −40 | — |
 
 ## Tests, failing first
 
@@ -108,15 +133,20 @@ The Served message, Undo and the other bottom messages sit above the foot and ne
 - Screen (`till-table-order-screen.order-foot.test.ts`, new): Send sends what Send all sent (the same
   `submit-draft` detail; a held group stays held); Send's count leaves out a line `#draftSendable`
   refuses; Pay's amount uses the box's figure only at the lines' revision (A1621 6a's rule, through
-  the screen); Pay and Still to pay with this device's draft and another person's draft on the bill
-  both present; Pay with unsent dishes shows the sentence above the foot and opens nothing; Pay on a
+  the screen); the two existing Total tests (`panel-total.test.ts:50`, a colleague's draft counted;
+  `:79`, the recovery copy left out) move onto Pay and Still to pay, with no case where both drafts
+  are present, which cannot happen; Pay's amount with an unsent dish counts it (the owner's
+  "everything ordered"); Still to pay hidden with one bill owing and shown with two; Pay with unsent dishes shows the sentence above the foot and opens nothing; Pay on a
   presented bill dispatches `pay-presented`, on an open one opens the sheet; a part-paid bill off the
   sheet keeps "Pay with bill payments" in the flow; no draft shows Pay only; Menu shows the menu;
-  Order opens with the newest row clear of the dock; the dock is the window's last thing at 390×844,
-  844×390, 800×1280 and 1280×800, and an opened last row scrolls above it.
+  Order opens with the newest row clear of the dock; the dock's bottom is the window's bottom at
+  390×844, 844×390, 800×1280 and 1280×800, both with a one-dish order (fails if the dock sits under
+  short content) and a long one, and an opened last row scrolls above it.
 - A1211 (`till-app` test): at 390×844 and 1024×768, with the Served message up, the point at the
   centre of Pay, Send, Fire, Move to… and Remove is that button (`elementFromPoint`), and the
-  message's bottom is above the dock's top. Fails on today's placement.
+  message's bottom is above the dock's top, checked after opening a table from the floor and again
+  after going back to the floor (where the message sits above the floor's controls, the order's
+  height back at 0). Fails on today's placement.
 - Changed test checks (owner's 2026-10-05 rule, the spec changes them): tests pinning the words
   "Send all", the Total row, the fixed foot on handhelds only or the switch's Order button on the
   order view move to the new foot; each listed in the PR with `file:line`, before and after.
@@ -131,7 +161,9 @@ bundle line deleted; `docs/backlog.md`'s bundle line drops A1211.
 ## Size, review and pictures
 
 About three hours. Implementer subagents, task by task: (1) foot widget and its up chevron; (2) the
-amounts; (3) the screen; (4) A1211; (5) guide and docs. finish-branch's wave (Codex run-it and
+amounts; (3a) the dock at every width, with Send and its count, Menu, the no-draft case and the
+re-anchored scroll helper; (3b) Pay moved into the foot, the merged pay section, the "send first"
+sentence, Total removed and Still to pay (watcher 07:23, point 4); (4) A1211; (5) guide and docs. finish-branch's wave (Codex run-it and
 convention). Pictures: phone 390×844 upright and sideways, till 800×1280 and 1280×800, light and
 dark, English and Spanish, with dishes to send, with none, and with the Served message up, each
 beside `d` 1, `af` 1 or `m`, differences listed (known: the frame's dock has a shadow above it and
@@ -151,8 +183,9 @@ owner's OK; then land.
 
 1. **Total and Still to pay.** `af` 1 and `d` 1 draw neither; Pay carries the bill's amount and the
    bill dropdown (§14.4, not built yet) will carry "1 of 4". Default: **Total goes**; **Still to pay
-   at this table** stays only while the table has more than one bill, counting this bill's unsent
-   dishes, until the bill dropdown lands.
+   at this table** stays only while more than one of the table's bills still owes money, counting
+   this bill's unsent dishes, until the bill dropdown lands. Cleared 07:19; "more than one bill"
+   defined at 07:23.
 2. **Send with nothing new.** No frame draws it. Default: "Send", quiet and disabled.
 3. **The way back from Menu before 10b lands.** Default: the switch stays on the Menu view only.
 4. **"‹ Floor".** The shell already shows **Floor** on the order screen (lane F's top bar, without
