@@ -1364,7 +1364,9 @@ rather than the outlined `wt-input`'s page colour. Last added's label and name s
 spans it. Showing Order scrolls the New order's last row clear of the bar stuck at the foot (a handheld's
 dock, otherwise the draft bar), as far as the switch can rise to the top. Side by side, the service
 lines keep `--wt-space-2` above the menu picker. A weighed dish's
-row sits just above its keypad, so the keypad's top falls between rows. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
+row sits just above its keypad, so the keypad's top falls between rows. On a phone too short for
+that row and the whole keypad, the keypad is shortened to keep the row whole, and scrolls within
+itself. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
 named "Menu or order" of two `aria-pressed` buttons); Order's button carries the New order's item
 count after a " · " hidden from screen readers. The sheet's foot holds Last added above an Order
 button (`[data-menu-foot]`) that reads "Order" alone while the New order is empty and otherwise adds
