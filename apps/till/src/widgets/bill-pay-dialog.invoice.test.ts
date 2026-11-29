@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { setLocale } from "../i18n/t.js";
+import "./bill-pay-dialog.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { PayInvoice, TillPayInvoiceLine } from "./pay-invoice-line.js";
+import type { BillBalance } from "../api/payments-api.js";
+
+const balance: BillBalance = {
+  workingOrderId: "wo-4",
+  status: "open",
+  total: "120.00",
+  received: "0.00",
+  reserved: "0.00",
+  outstanding: "120.00",
+  tips: "0.00",
+  payments: [],
+};
+
+const office: PayInvoice = {
+  name: "Garcia López SL",
+  delivery: { by: "print", printer: "Office" },
+  receiptAllowed: true,
+};
+
+const surfaces = [
+  ["at a table", { tableName: "Table 4" }],
+  ["on the Counter", { counter: true, openingBack: "Counter" }],
+] as const;
+
+beforeEach(async () => {
+  setLocale("en");
+  await page.viewport(390, 844);
+});
+afterEach(cleanupWidgets);
+
+async function mount(over: Partial<TillBillPayDialog>) {
+  const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+    balance,
+    lines: [],
+    way: "whole",
+    quiet: true,
+    cardReader: "simulator",
+    ...over,
+  });
+  return el;
+}
+
+const choice = (el: TillBillPayDialog) =>
+  el.shadowRoot!.querySelector<TillPayInvoiceLine>("till-pay-invoice-line[data-pay-invoice]");
+
+describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
+  it("draws Full invoice instead under the ways to pay with no full invoice set", async () => {
+    const el = await mount({ ...surface, fullInvoices: true });
+    const line = choice(el)!;
+    expect(line.hidden).toBe(false);
+    expect(line.invoice).toBeNull();
+    const link = line.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!;
+    expect(link.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      el.shadowRoot!.querySelector("[data-pay-way]")!.getBoundingClientRect().bottom,
+    );
+    const chosen = vi.fn();
+    el.addEventListener("choose-invoice", chosen);
+    await userEvent.click(link);
+    expect(chosen).toHaveBeenCalledOnce();
+  });
+
+  it("draws the saved full invoice's line in the link's place", async () => {
+    const el = await mount({ ...surface, fullInvoices: true, invoice: office });
+    const line = choice(el)!;
+    expect(line.invoice).toEqual(office);
+    expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).toBeNull();
+    expect(line.shadowRoot!.querySelector("[data-pay-invoice-line]")).not.toBeNull();
+    const receipt = vi.fn();
+    el.addEventListener("receipt-instead", receipt);
+    await userEvent.click(line.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!);
+    expect(receipt).toHaveBeenCalledOnce();
+  });
+
+  it("hides the choice while Pay is busy", async () => {
+    const el = await mount({ ...surface, fullInvoices: true, invoice: office, busy: true });
+    expect(choice(el)!.hidden).toBe(true);
+  });
+
+  it("draws neither with full invoices off", async () => {
+    const el = await mount({ ...surface, invoice: office });
+    expect(choice(el)).toBeNull();
+  });
+});

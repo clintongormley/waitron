@@ -1506,11 +1506,11 @@ describe("till-app: comping a stored counter order", () => {
         emailNeedsReceiptContact: false,
       }),
     });
-    const choose = counter(el)
+    const choice = counter(el)
       .shadowRoot!.querySelector("till-tender-pay")!
-      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-full-invoice]")!;
-    expect(choose.disabled).toBe(false);
-    await press(el, choose);
+      .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!;
+    expect(choice.hidden).toBe(false);
+    await press(el, choice.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!);
     const form = invoiceScreen(el)!;
     expect(invoiceDeliveryShown(form)).toBe("receipt");
   });

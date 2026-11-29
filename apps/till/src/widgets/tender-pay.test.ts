@@ -344,9 +344,11 @@ describe("till-tender-pay", () => {
     el.addEventListener("choose-invoice", chosen);
     el.addEventListener("confirm-payment", payment);
 
-    const button = query(el, "[data-full-invoice]") as HTMLElement;
-    expect(button.textContent?.trim()).toBe("Full invoice");
-    button.click();
+    const link = query(el, "[data-full-invoice]")!.shadowRoot!.querySelector<HTMLElement>(
+      "[data-full-invoice-instead]",
+    )!;
+    expect(link.textContent?.trim()).toBe("Full invoice instead");
+    link.click();
 
     expect(chosen).toHaveBeenCalledOnce();
     expect(payment).not.toHaveBeenCalled();
@@ -428,7 +430,7 @@ describe("till-tender-pay", () => {
       expect(paid).toHaveBeenCalledOnce();
     });
 
-    it("disables the language button with Full invoice while the basket is empty", async () => {
+    it("disables the language button and hides Full invoice while the basket is empty", async () => {
       const store = new WorkingOrderStore();
       const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
         store,
@@ -438,7 +440,7 @@ describe("till-tender-pay", () => {
       });
 
       expect(languageButton(el)!.hasAttribute("disabled")).toBe(true);
-      expect(query(el, "[data-full-invoice]")!.hasAttribute("disabled")).toBe(true);
+      expect(query(el, "[data-full-invoice]")!.hasAttribute("hidden")).toBe(true);
     });
   });
 
@@ -460,7 +462,7 @@ describe("till-tender-pay", () => {
       expect(pay.disabled).toBe(false);
       expect(pay.variant).toBe("primary");
       expect(query(el, ".pay, .pay-card")).toBeNull();
-      expect(query(el, "[data-full-invoice]")!.hasAttribute("disabled")).toBe(false);
+      expect(query(el, "[data-full-invoice]")!.hasAttribute("hidden")).toBe(false);
       await userEvent.click(pay);
       expect(paid).toHaveBeenCalledOnce();
     },
@@ -3070,5 +3072,70 @@ describe("typing cash and weights with a keyboard", () => {
     const inputs = textFieldsIn(weight.el.shadowRoot!);
     expect(inputs).toHaveLength(1);
     expect(inputs[0]).toMatchObject({ name: "quantity", readOnly: false });
+  });
+});
+
+describe("O5b Pay's invoice choice on the Counter", () => {
+  const office = {
+    name: "Garcia López SL",
+    delivery: { by: "print" as const, printer: "Office" },
+    receiptAllowed: true,
+  };
+
+  async function mountCounter(over: Partial<TillTenderPay> = {}) {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    return (
+      await mountWidget<TillTenderPay>("till-tender-pay", { store, fullInvoices: true, ...over })
+    ).el;
+  }
+
+  const choice = (el: TillTenderPay) =>
+    query(el, "till-pay-invoice-line[data-full-invoice]") as
+      HTMLElementTagNameMap["till-pay-invoice-line"] | null;
+
+  it("draws Full invoice instead under the ways to pay with no full invoice set", async () => {
+    const el = await mountCounter();
+    const line = choice(el)!;
+    expect(line.hidden).toBe(false);
+    expect(line.invoice).toBeNull();
+    expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).not.toBeNull();
+    expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      query(el, ".tenders")!.getBoundingClientRect().bottom,
+    );
+  });
+
+  it("draws the saved full invoice's line in the link's place, and passes its events on", async () => {
+    const el = await mountCounter({ invoice: office });
+    const line = choice(el)!;
+    expect(line.invoice).toEqual(office);
+    expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).toBeNull();
+    const receipt = vi.fn();
+    const chosen = vi.fn();
+    el.addEventListener("receipt-instead", receipt);
+    el.addEventListener("choose-invoice", chosen);
+    await userEvent.click(line.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!);
+    await userEvent.click(line.shadowRoot!.querySelector<HTMLElement>("[data-change-invoice]")!);
+    expect(receipt).toHaveBeenCalledOnce();
+    expect(chosen).toHaveBeenCalledOnce();
+  });
+
+  it("hides the choice while busy", async () => {
+    const el = await mountCounter({ busy: true, invoice: office });
+    expect(choice(el)!.hidden).toBe(true);
+  });
+
+  it("hides the choice with no lines", async () => {
+    const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
+      store: new WorkingOrderStore(),
+      fullInvoices: true,
+      invoice: office,
+    });
+    expect(choice(el)!.hidden).toBe(true);
+  });
+
+  it("draws neither with full invoices off", async () => {
+    const el = await mountCounter({ fullInvoices: false, invoice: office });
+    expect(choice(el)).toBeNull();
   });
 });

@@ -40,6 +40,8 @@ import "./numeric-pad.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import "./reader-picker.js";
+import "./pay-invoice-line.js";
+import type { PayInvoice } from "./pay-invoice-line.js";
 import "./modifier-picker.js";
 import type { ModifierConfirmDetail } from "./modifier-picker.js";
 import { segmentedOptionStyles } from "./segmented-control-styles.js";
@@ -237,6 +239,7 @@ export class TillTenderPay extends LitElement {
       .idle-actions .cash-at-till,
       .idle-actions .tenders,
       .idle-actions .place,
+      .idle-actions [data-full-invoice],
       .idle-actions .receipt-language {
         grid-column: 1 / -1;
       }
@@ -342,6 +345,8 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) parks = true;
   /** False at a table, where the bill's own Full invoice is drawn instead of this one. */
   @property({ type: Boolean }) invoices = true;
+  /** The saved full invoice Pay's line shows; null offers Full invoice instead. */
+  @property({ attribute: false }) invoice: PayInvoice | null = null;
   /** Cash and Card are drawn quiet but stay enabled; a tap dispatches `pay-quiet-tap` and starts
    * nothing, so the screen can say why. */
   @property({ type: Boolean }) payQuiet = false;
@@ -1158,18 +1163,14 @@ export class TillTenderPay extends LitElement {
     `;
   }
 
-  #renderInvoiceButton(disabled: boolean) {
+  /** Hidden, not removed, while disabled, so the app can still give it focus back afterwards. */
+  #renderInvoiceChoice(disabled: boolean) {
     if (!this.fullInvoices || !this.invoices) return nothing;
-    return html`<wt-button
+    return html`<till-pay-invoice-line
       data-full-invoice
-      variant="secondary"
-      ?disabled=${disabled}
-      @click=${(event: Event) => {
-        event.stopPropagation();
-        this.dispatchEvent(new CustomEvent("choose-invoice", { bubbles: true, composed: true }));
-      }}
-      >${t("invoice.full")}</wt-button
-    >`;
+      ?hidden=${disabled}
+      .invoice=${this.invoice}
+    ></till-pay-invoice-line>`;
   }
 
   #renderReceiptLanguageButton(disabled: boolean) {
@@ -1243,7 +1244,7 @@ export class TillTenderPay extends LitElement {
               </wt-button>`
             : nothing
         }
-        ${this.#renderInvoiceButton(disabled)}
+        ${this.#renderInvoiceChoice(disabled)}
         ${
           this.parks
             ? html`<span class="help-anchor"

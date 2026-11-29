@@ -1,0 +1,200 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { es } from "../i18n/strings.js";
+import { setLocale } from "../i18n/t.js";
+import "./pay-invoice-line.js";
+import type { PayInvoice, TillPayInvoiceLine } from "./pay-invoice-line.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+
+const office: PayInvoice = {
+  name: "Garcia López SL",
+  delivery: { by: "print", printer: "Office" },
+  receiptAllowed: true,
+};
+
+async function mount(invoice: PayInvoice | null) {
+  const mounted = await mountWidget<TillPayInvoiceLine>("till-pay-invoice-line", { invoice });
+  const root = mounted.el.shadowRoot!;
+  return {
+    ...mounted,
+    link: root.querySelector<HTMLElement>("[data-full-invoice-instead]"),
+    line: root.querySelector<HTMLElement>("[data-pay-invoice-line]"),
+    change: root.querySelector<HTMLElement>("[data-change-invoice]"),
+    receipt: root.querySelector<HTMLElement>("[data-receipt-instead]"),
+    text: () =>
+      root.querySelector<HTMLElement>("[data-pay-invoice-text]")?.innerText.replace(/\s+/g, " "),
+  };
+}
+
+beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale("en");
+});
+
+describe("with no full invoice", () => {
+  it("draws Full invoice instead alone, and a press asks for the choice", async () => {
+    const { el, link, line, receipt } = await mount(null);
+    const chosen = vi.fn();
+    el.addEventListener("choose-invoice", chosen);
+    document.body.addEventListener("choose-invoice", chosen);
+
+    expect(link!.textContent!.trim()).toBe("Full invoice instead");
+    expect(line).toBeNull();
+    expect(receipt).toBeNull();
+    await userEvent.click(link!);
+
+    expect(chosen).toHaveBeenCalledTimes(2);
+    document.body.removeEventListener("choose-invoice", chosen);
+  });
+
+  it("says it in Spanish", async () => {
+    setLocale("es");
+    const { link } = await mount(null);
+    expect(link!.textContent!.trim()).toBe(es["invoice.full_instead"]);
+  });
+});
+
+describe("with a full invoice set up", () => {
+  it("names the customer and the printer, with Change and Receipt instead", async () => {
+    const { link, change, receipt, text } = await mount(office);
+
+    expect(link).toBeNull();
+    expect(text()?.trim()).toBe("Full invoice · Garcia López SL Printed on Office");
+    expect(change!.textContent!.trim()).toBe("Change");
+    expect(receipt!.textContent!.trim()).toBe("Receipt instead");
+  });
+
+  it("reads Printed on A4 for a printer it cannot name", async () => {
+    const { text } = await mount({ ...office, delivery: { by: "print", printer: null } });
+    expect(text()?.trim()).toBe("Full invoice · Garcia López SL Printed on A4");
+  });
+
+  it("says where an emailed invoice goes", async () => {
+    const { text } = await mount({
+      ...office,
+      delivery: { by: "email", address: "ana@example.com" },
+    });
+    expect(text()?.trim()).toBe("Full invoice · Garcia López SL Emailed to ana@example.com");
+  });
+
+  it("draws no second line with no delivery", async () => {
+    const { el, text } = await mount({ ...office, delivery: null });
+    expect(text()?.trim()).toBe("Full invoice · Garcia López SL");
+    expect(el.shadowRoot!.querySelector("[data-pay-invoice-delivery]")).toBeNull();
+  });
+
+  it("raises choose-invoice from Change and receipt-instead from Receipt instead, out of its root", async () => {
+    const { change, receipt } = await mount(office);
+    const chosen = vi.fn();
+    const receiptInstead = vi.fn();
+    document.body.addEventListener("choose-invoice", chosen);
+    document.body.addEventListener("receipt-instead", receiptInstead);
+
+    await userEvent.click(change!);
+    expect(chosen).toHaveBeenCalledOnce();
+    expect(receiptInstead).not.toHaveBeenCalled();
+    await userEvent.click(receipt!);
+    expect(receiptInstead).toHaveBeenCalledOnce();
+    expect(chosen).toHaveBeenCalledOnce();
+
+    document.body.removeEventListener("choose-invoice", chosen);
+    document.body.removeEventListener("receipt-instead", receiptInstead);
+  });
+
+  it("hides Receipt instead when the caller does not allow it", async () => {
+    const { receipt, change } = await mount({ ...office, receiptAllowed: false });
+    expect(receipt).toBeNull();
+    expect(change).not.toBeNull();
+  });
+
+  it("says the line in Spanish", async () => {
+    setLocale("es");
+    const { text, change, receipt } = await mount(office);
+    expect(text()?.trim()).toBe(
+      `${es["invoice.full"]} · Garcia López SL ${es["invoice.pay_printed_on"].replace("{printer}", "Office")}`,
+    );
+    expect(change!.textContent!.trim()).toBe(es["invoice.pay_change"]);
+    expect(receipt!.textContent!.trim()).toBe(es["invoice.choose_receipt"]);
+  });
+
+  it("passes focus to Change, and to the link with no invoice", async () => {
+    const { el, change } = await mount(office);
+    el.focus();
+    expect(el.shadowRoot!.activeElement).toBe(change);
+    el.invoice = null;
+    await el.updateComplete;
+    el.focus();
+    expect(el.shadowRoot!.activeElement).toBe(
+      el.shadowRoot!.querySelector("[data-full-invoice-instead]"),
+    );
+  });
+});
+
+describe("paints from its tokens", () => {
+  const tokens = {
+    "--wt-color-border": "rgb(1, 2, 3)",
+    "--wt-color-surface": "rgb(4, 5, 6)",
+    "--wt-color-text": "rgb(7, 8, 9)",
+    "--wt-color-text-muted": "rgb(10, 11, 12)",
+    "--wt-color-primary-text": "rgb(13, 14, 15)",
+    "--wt-radius-md": "7px",
+    "--wt-font-size-md": "13px",
+    "--wt-font-weight-bold": "800",
+    "--wt-space-3": "11px",
+  };
+
+  async function painted(invoice: PayInvoice | null) {
+    const mounted = await mount(invoice);
+    for (const [token, value] of Object.entries(tokens))
+      mounted.host.style.setProperty(token, value);
+    await mounted.el.updateComplete;
+    return mounted;
+  }
+
+  const inner = (button: HTMLElement) =>
+    getComputedStyle(button.shadowRoot!.querySelector("button")!);
+
+  it("the link: primary text, bold, md", async () => {
+    const { link } = await painted(null);
+    const style = inner(link!);
+    expect(style.color).toBe(tokens["--wt-color-primary-text"]);
+    expect(style.fontWeight).toBe(tokens["--wt-font-weight-bold"]);
+    expect(style.fontSize).toBe(tokens["--wt-font-size-md"]);
+  });
+
+  it("the line's box, words and links", async () => {
+    const { el, line, change, receipt, host } = await painted(office);
+    const box = getComputedStyle(line!);
+    expect(box.borderTopColor).toBe(tokens["--wt-color-border"]);
+    expect(box.borderTopWidth).toBe("1px");
+    expect(box.borderTopStyle).toBe("solid");
+    expect(box.borderTopLeftRadius).toBe(tokens["--wt-radius-md"]);
+    expect(box.backgroundColor).toBe(tokens["--wt-color-surface"]);
+    expect(box.fontSize).toBe(tokens["--wt-font-size-md"]);
+    expect(box.marginTop).toBe(tokens["--wt-space-3"]);
+    const root = el.shadowRoot!;
+    const full = getComputedStyle(root.querySelector("[data-pay-invoice-text] b")!);
+    expect(full.color).toBe(tokens["--wt-color-text"]);
+    expect(full.fontWeight).toBe(tokens["--wt-font-weight-bold"]);
+    expect(getComputedStyle(root.querySelector("[data-pay-invoice-text]")!).color).toBe(
+      tokens["--wt-color-text-muted"],
+    );
+    for (const button of [change!, receipt!]) {
+      const style = inner(button);
+      expect(style.color).toBe(tokens["--wt-color-primary-text"]);
+      expect(style.fontWeight).toBe(tokens["--wt-font-weight-bold"]);
+      expect(style.fontSize).toBe(tokens["--wt-font-size-md"]);
+    }
+    const tap = document.createElement("div");
+    tap.style.height = "var(--wt-tap-min)";
+    host.appendChild(tap);
+    const tapMin = tap.getBoundingClientRect().height;
+    expect(tapMin).toBeGreaterThan(0);
+    for (const button of [change!, receipt!])
+      expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin);
+    expect(receipt!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      line!.getBoundingClientRect().bottom,
+    );
+  });
+});

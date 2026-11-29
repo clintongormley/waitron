@@ -3946,7 +3946,10 @@ describe("till-app", () => {
     c.store.addProduct(coffee, "2");
     await flush(el);
 
-    tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!.click();
+    tenderPay(el)
+      .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!
+      .click();
     await flush(el);
 
     expect(invoiceScreen(el)).not.toBeNull();
@@ -4435,18 +4438,16 @@ describe("till-app", () => {
     const c = await toCounter(el);
     c.store.addProduct(coffee, "2");
     await flush(el);
-    const button = () =>
-      tenderPay(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "[data-full-invoice]",
-      )!;
-    expect(button().disabled).toBe(false);
-    button().click();
+    const choice = () =>
+      tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!;
+    expect(choice().hidden).toBe(false);
+    choice().shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!.click();
     await flush(el);
-    expect(button().disabled).toBe(true);
+    expect(choice().hidden).toBe(true);
     answer({ invoicePrinter: null });
     await flush(el);
     expect(invoiceScreen(el)).not.toBeNull();
-    expect(button().disabled).toBe(false);
+    expect(choice().hidden).toBe(false);
   });
 
   it("opens the counter's full invoice screen on the latest ask's options when an earlier read answers last", async () => {
@@ -4506,7 +4507,10 @@ describe("till-app", () => {
     await flush(el);
     const id = c.store.id;
 
-    tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!.click();
+    tenderPay(el)
+      .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice]")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!
+      .click();
     await flush(el);
     const dialog = invoiceScreen(el)!;
     for (const [name, value] of [
