@@ -85,7 +85,7 @@ const REFUSED_ON_CUSTOM = [
   "frozenExtras",
 ];
 
-/** The operator's own permission; Task 5's approver PIN is not accepted here. */
+/** Confirms by the operator's own `order.custom_item`; no supervisor's PIN is read. */
 export function operatorCustomItemConfirmation(personId: string): CustomItemConfirmation {
   return {
     async confirm(tx) {
@@ -253,7 +253,7 @@ export async function priceCustomBasket<L extends object>(
   if (zone.zoneId === undefined)
     throw new AppError("order.service_context_missing", { workingOrderId: zone.workingOrderId });
   const context = await VENUE_SERVICE.resolveZoneContext(tx, zone.zoneId);
-  // A new custom item is the Counter's alone, whoever asks (plan Decision 7).
+  // A new custom item is the Counter's alone, whoever asks.
   if (fresh && context.serviceMode === "table_tab") throw invalid("lines");
   const authorizedBy = fresh ? await customItems!.confirmation.confirm(tx) : null;
   const productOf = new Map<number | null, string>();

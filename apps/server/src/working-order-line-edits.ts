@@ -223,7 +223,7 @@ export async function applyLineEdits(
     plan.customItemConfirmation === undefined || !plan.fresh.some(isCustomLine)
       ? undefined
       : {
-          // The order's own way, never its department's now (plan Decision 2).
+          // The order's own way, never its department's now.
           dining: await storedOrderDining(tx, orderId),
           confirmation: plan.customItemConfirmation,
         },

@@ -343,7 +343,7 @@ export async function prepareLineEdits(
         intent.makeAt !== parent.makeAtStationId) ||
         ((parent.sentAt !== null || parent.ticket !== null) && rise > 0))
     )
-      // A custom line keeps any station that exists, active or not (plan Decision 9).
+      // A custom line keeps any station that exists, active or not.
       await requireMakeAtStation(tx, intent.makeAt, parent.custom ? "existing" : "active");
     const modifiers = asksModifiers(planned) ? modifiersOf(parent) : NO_MODIFIERS;
     let optionSnapshots = parent.optionSnapshots;
@@ -550,7 +550,7 @@ export async function prepareLineEdits(
   }
 
   // Priced before anything is written, so a refused line leaves the order as it was.
-  // A custom line keeps any station that exists, active or not (plan Decision 9); pricing checks it.
+  // A custom line keeps any station that exists, active or not; pricing checks it.
   await requireMakeAtStation(
     tx,
     plan.fresh.flatMap((line) => (isCustomLine(line) || line.makeAt == null ? [] : [line.makeAt])),

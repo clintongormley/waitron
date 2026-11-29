@@ -177,7 +177,6 @@ declare module "@waitron/shared" {
     "device_profile.no_service_zone": { profileId: string };
     // `route.dish_not_sent` is declared in apps/server's errors.ts, which raises it.
     "order.service_context_missing": { workingOrderId: string };
-    "order.custom_item_rate_required": { workingOrderId: string; lineIds: string[] };
     "kitchen_notice.not_found": { noticeId: string };
     "kitchen_notice.invalid": {
       field:
