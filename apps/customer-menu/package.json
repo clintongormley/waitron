@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/customer-menu-page.ts",
+    "./print": "./src/customer-menu-print.ts",
     "./appearance": "./src/customer-menu-appearance.ts",
     "./snapshot": {
       "types": "./src/customer-menu-snapshot.ts"
@@ -27,6 +28,7 @@
     "@vitest/browser-playwright": "^4.1.12",
     "@vitest/coverage-v8": "^4.1.12",
     "axe-core": "^4.14.1",
+    "pdfjs-dist": "6.5.438",
     "playwright": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.0",

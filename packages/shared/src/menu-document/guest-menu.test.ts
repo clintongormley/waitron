@@ -142,6 +142,42 @@ it("uses the published customer title, shows set-menu cards and leaves hidden st
   });
 });
 
+it.each([false, true])("prints loose dishes before sections (direct include %s)", (included) => {
+  const doc = document();
+  const [dish] = doc.root.members;
+  doc.offers.sectionItem = { ...offer, customerName: { en: "Toast" } };
+  doc.root.members = [
+    {
+      kind: "section",
+      sectionId: "first",
+      internalName: "Starters",
+      names: {},
+      image: null,
+      color: null,
+      members: [{ kind: "product", productId: "toast", menuItemId: "sectionItem" }],
+    },
+    included
+      ? {
+          kind: "section",
+          direct: true,
+          sectionId: "include",
+          internalName: "Included menu",
+          names: {},
+          image: null,
+          color: null,
+          members: [dish!],
+        }
+      : dish!,
+  ];
+  expect(publicGuestMenu(doc, config, "en").members.map(({ name }) => name)).toEqual([
+    "Starters",
+    "Soup",
+  ]);
+  expect(
+    prepareGuestMenu(doc, config, "en", eachUnitId, "print").members.map(({ name }) => name),
+  ).toEqual(["Soup", "Starters"]);
+});
+
 it("projects set-menu choices from their published courses, supplements and declarations", () => {
   const doc = document();
   const placed = (menuItemId: string) => ({

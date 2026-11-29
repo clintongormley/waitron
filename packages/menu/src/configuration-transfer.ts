@@ -5,6 +5,7 @@ import {
   colorOrNull,
   HOME_ORDERS,
   CUSTOMER_MENU_PHOTO_SIZES,
+  checkedCustomerMenuPrint,
   MAX_SET_MENU_AMOUNT_CENTS,
   MEDIA_FILENAME,
   isCalendarDate,
@@ -52,6 +53,15 @@ function checkColors(rows: Rows | undefined, table: string, column = "color"): v
       });
 }
 
+function parsePrintPreferences(value: unknown): unknown {
+  if (typeof value !== "string") return null;
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 function checkMenuPreferences(rows: Rows | undefined): void {
   for (const row of rows ?? []) {
     if (
@@ -64,6 +74,11 @@ function checkMenuPreferences(rows: Rows | undefined): void {
       !(CUSTOMER_MENU_PHOTO_SIZES as readonly unknown[]).includes(row.online_photos)
     )
       throw new AppError("setup.request_invalid", { field: "menus.online_photos" });
+    if (
+      row.customer_print_preferences !== undefined &&
+      checkedCustomerMenuPrint(parsePrintPreferences(row.customer_print_preferences)) === null
+    )
+      throw new AppError("setup.request_invalid", { field: "menus.customer_print_preferences" });
   }
 }
 

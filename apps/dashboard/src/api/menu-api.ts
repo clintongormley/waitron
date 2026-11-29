@@ -14,7 +14,7 @@ import type {
   MenuStatus,
   MenuPreview,
   CustomerMenuStyleAppearance,
-  CustomerMenuOnlineSettings,
+  CustomerMenuSettings,
   CustomerMenuPreview,
   CustomerMenuStyle,
   CustomerMenuStyleCommand,
@@ -222,24 +222,32 @@ export class MenuApi {
   getMenuPreview(id: string): Promise<MenuPreview> {
     return this.#request<MenuPreview>(`/management-api/menus/${id}/preview`, "GET");
   }
-  getCustomerOnlineSettings(id: string): Promise<CustomerMenuOnlineSettings> {
+  getCustomerSettings(id: string): Promise<CustomerMenuSettings> {
     return this.#request(
-      `/management-api/menus/${encodeURIComponent(id)}/customer-online-settings`,
+      `/management-api/menus/${encodeURIComponent(id)}/customer-settings`,
       "GET",
     );
   }
-  saveCustomerOnlineSettings(
-    id: string,
-    value: CustomerMenuOnlineSettings,
-  ): Promise<CustomerMenuOnlineSettings> {
+  saveCustomerSettings(id: string, value: CustomerMenuSettings): Promise<CustomerMenuSettings> {
     return this.#request(
-      `/management-api/menus/${encodeURIComponent(id)}/customer-online-settings`,
+      `/management-api/menus/${encodeURIComponent(id)}/customer-settings`,
       "PUT",
       value,
     );
   }
-  getCustomerPreview(id: string, language: string): Promise<CustomerMenuPreview> {
-    const query = language ? `?${new URLSearchParams({ language })}` : "";
+  getCustomerPreview(
+    id: string,
+    language: string,
+    mode: "online" | "print" = "online",
+    logo?: string | null,
+  ): Promise<CustomerMenuPreview> {
+    const params = new URLSearchParams();
+    if (language) params.set("language", language);
+    if (mode === "print") {
+      params.set("mode", mode);
+      if (logo) params.set("logo", logo);
+    }
+    const query = params.size ? `?${params}` : "";
     return this.#request(
       `/management-api/menus/${encodeURIComponent(id)}/customer-preview${query}`,
       "GET",

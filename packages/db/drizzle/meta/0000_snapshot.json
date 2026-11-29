@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "dd1d26af-0e4f-45f5-8ff2-7776b4f21e4d",
+  "id": "81431314-370a-4ddf-b60d-8ccefb7921a4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8020,6 +8020,14 @@
           "notNull": false,
           "autoincrement": false
         },
+        "customer_print_preferences": {
+          "name": "customer_print_preferences",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{\"paper\":\"a4\",\"orientation\":\"portrait\",\"photos\":\"none\",\"allergens\":\"icons\",\"pageColor\":\"style\",\"layout\":\"one-column\",\"sections\":[]}'"
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -8079,6 +8087,10 @@
         "menus_online_photos_ck": {
           "name": "menus_online_photos_ck",
           "value": "\"menus\".\"online_photos\" in ('none', 'small', 'large')"
+        },
+        "menus_customer_print_preferences_ck": {
+          "name": "menus_customer_print_preferences_ck",
+          "value": "json_valid(\"menus\".\"customer_print_preferences\") and json_type(\"menus\".\"customer_print_preferences\") = 'object'"
         },
         "menus_set_offline_ck": {
           "name": "menus_set_offline_ck",

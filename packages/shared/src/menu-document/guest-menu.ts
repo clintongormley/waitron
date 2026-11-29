@@ -81,7 +81,12 @@ export type CustomerMenuStyleCommand =
 
 export type CustomerMenuPreview =
   | { state: "unpublished" }
-  | { state: "published"; menu: PublicGuestMenu; appearance?: CustomerMenuStyleAppearance };
+  | {
+      state: "published";
+      menu: PublicGuestMenu;
+      appearance?: CustomerMenuStyleAppearance;
+      printPhotos?: Record<string, { square: string; display: string }>;
+    };
 
 export const CUSTOMER_MENU_PHOTO_SIZES = ["none", "small", "large"] as const;
 export type CustomerMenuPhotoSize = (typeof CUSTOMER_MENU_PHOTO_SIZES)[number];
@@ -102,6 +107,7 @@ export function publicGuestMenu(
   config: ContentLanguages,
   requested: string | readonly string[],
   eachUnitId: string,
+  mode: "online" | "print" = "online",
 ): PublicGuestMenu {
   const language =
     matchLanguage(typeof requested === "string" ? [requested] : requested, [
@@ -224,10 +230,17 @@ export function publicGuestMenu(
         },
       ];
     });
+  const members = walk(document.root.members);
   return {
     name: text(document.menuNames, document.menuName),
     language,
     languages: [...config.languages],
-    members: walk(document.root.members),
+    members:
+      mode === "print"
+        ? [
+            ...members.filter((member) => member.kind !== "section"),
+            ...members.filter((member) => member.kind === "section"),
+          ]
+        : members,
   };
 }

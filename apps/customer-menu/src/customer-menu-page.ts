@@ -23,6 +23,7 @@ import type { DirectiveResult } from "lit/directive.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { html as staticHtml, literal, type StaticValue } from "lit/static-html.js";
 import type { PreparedMenuAppearance } from "./customer-menu-snapshot.js";
+import { allergenLabels, courseLabel, dishPrice, unitRate } from "./customer-menu-dish.js";
 import { customerMenuPageStyles } from "./customer-menu-page-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { choiceCaution, filterCustomerMenu, hasCautionedChoice } from "./customer-menu-filters.js";
@@ -58,15 +59,6 @@ function stripDepth(strip: HTMLElement): number {
 
 function icon(name: string, label: string) {
   return html`<wt-icon name=${name} role="img" aria-label=${label} title=${label}></wt-icon>`;
-}
-
-function allergenLabels(allergens: GuestDeclarations["allergens"], { text }: Words) {
-  return ALLERGEN_CODES.filter((code) => allergens && Object.hasOwn(allergens, code)).map(
-    (code) => {
-      const kinds = allergens![code]!.kinds?.map((kind) => text[kind]!).join(", ");
-      return { code, kinds, label: kinds ? `${text[code]} (${kinds})` : text[code]! };
-    },
-  );
 }
 
 function declarations(
@@ -131,26 +123,6 @@ function detailDeclarations(
         </div>
       </div>`
     : nothing;
-}
-
-function courseLabel(
-  { count, courses }: Extract<MenuEntry, { kind: "set_menu" }>["lines"][number],
-  language: string,
-) {
-  const text = new Intl.ListFormat(language, { type: "disjunction" }).format(courses);
-  return count === 1 ? text : `${new Intl.NumberFormat(language).format(count)} × ${text}`;
-}
-
-function unitRate(unit: string) {
-  return unit === "" ? "" : `/${unit}`;
-}
-
-function dishPrice(
-  { price: { min, max }, unit }: Extract<MenuEntry, { kind: "product" }>,
-  language: string,
-) {
-  const minimum = formatMoney(min, language);
-  return `${min === max ? minimum : `${minimum}–${formatMoney(max, language)}`}${unitRate(unit)}`;
 }
 
 function choiceRow(

@@ -3,6 +3,7 @@ import {
   isCustomerMenuAddress,
   type CustomerMenuStyleAppearance,
   type CustomerMenuOnlineSettings,
+  type CustomerMenuPrintPreferences,
   type CustomerMenuStyle,
   type CustomerMenuPhotoSize,
   type MenuStatus,
@@ -29,13 +30,19 @@ import {
   type ReactiveController,
   type TemplateResult,
 } from "lit";
-import type { DirectiveResult } from "lit/directive.js";
 import { toDataURL } from "qrcode";
 import type { DashboardApi } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 
 export const menuOnlineStyles = css`
+  .customer-menu-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+    flex-wrap: wrap;
+  }
   .online-editor {
     container: online-editor / inline-size;
   }
@@ -202,6 +209,30 @@ export const menuOnlineStyles = css`
   wt-segmented-control[name="customer-menu-photos"]::part(button) {
     padding-inline: var(--wt-space-3);
   }
+  .customer-menu-editor[data-print] {
+    display: flex;
+    flex-direction: column;
+    min-block-size: var(--print-editor-min-height, auto);
+  }
+  .customer-menu-editor[data-print] wt-segmented-control[name="customer-menu-mode"] {
+    inline-size: min(100%, calc(10 * var(--wt-space-6)));
+  }
+  .customer-menu-editor[data-print] .customer-menu-toolbar wt-segmented-control::part(button),
+  .print-settings wt-segmented-control::part(button),
+  .print-settings wt-segmented-control::part(label) {
+    font-size: var(--wt-font-size-md);
+  }
+  .customer-menu-editor[data-print] .customer-menu-toolbar wt-segmented-control::part(button),
+  .print-settings wt-segmented-control::part(button) {
+    font-weight: var(--wt-font-weight-normal);
+  }
+  .customer-menu-editor[data-print] .customer-menu-toolbar wt-segmented-control::part(selected),
+  .print-settings wt-segmented-control::part(selected) {
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .print-settings wt-segmented-control::part(button) {
+    padding-inline: var(--wt-space-2);
+  }
   .online-workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -214,25 +245,65 @@ export const menuOnlineStyles = css`
     .online-workspace {
       gap: 0;
     }
-    .online-workspace[data-view="preview"] .online-settings {
+    .customer-menu-editor[data-print] wt-segmented-control[name="customer-menu-mode"] {
+      inline-size: 100%;
+      max-inline-size: none;
+    }
+    .customer-menu-editor[data-print] .customer-menu-toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+    .customer-menu-editor[data-print] .online-view {
+      max-inline-size: none;
+      padding-block-start: var(--wt-space-5);
+    }
+    .customer-menu-editor[data-print] dashboard-menu-customer-style-dialog {
+      margin-block-start: var(--wt-space-4);
+      ${cardFrameStyles}
+    }
+    .customer-menu-editor[data-print][data-view="preview"] dashboard-menu-customer-style-dialog {
+      display: none;
+    }
+    .online-workspace:not([data-print])[data-view="preview"] .online-settings {
       padding-block-end: 0;
     }
-    .online-workspace[data-view="preview"] .online-card {
+    .online-workspace:not([data-print])[data-view="preview"] .online-card {
       display: contents;
     }
-    .online-workspace[data-view="settings"] dashboard-menu-online-preview,
-    .online-workspace[data-view="preview"]
+    /* The frame needs layout to measure sheets while Settings is visible. */
+    .online-workspace[data-print][data-view="settings"] dashboard-menu-online-preview {
+      position: absolute;
+      visibility: hidden;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: clip;
+    }
+    .online-workspace[data-print][data-view="preview"] .online-settings,
+    .online-workspace:not([data-print])[data-view="settings"] dashboard-menu-online-preview,
+    .online-workspace:not([data-print])[data-view="preview"]
       .online-settings
       > :not(.online-card, .online-settings-status),
-    .online-workspace[data-view="preview"] .online-card > :not(.online-availability),
-    .online-workspace[data-view="preview"] .online-unpublished,
-    .online-workspace[data-view="preview"] + wt-form-actions {
+    .online-workspace:not([data-print])[data-view="preview"]
+      .online-card
+      > :not(.online-availability),
+    .online-workspace:not([data-print])[data-view="preview"] .online-unpublished,
+    .online-workspace:not([data-print])[data-view="preview"] + wt-form-actions {
       display: none;
     }
   }
   @container online-editor (inline-size > 760px) {
     .online-workspace {
       grid-template-columns: minmax(min-content, 1fr) minmax(0, 2fr);
+    }
+    .online-workspace[data-print] {
+      grid-template-columns: calc(11 * var(--wt-space-6) + var(--wt-space-2)) minmax(0, 1fr);
+      gap: var(--wt-space-5);
+    }
+    .online-workspace[data-print] > dashboard-menu-online-preview {
+      position: sticky;
+      inset-block-start: 0;
+      align-self: start;
     }
     wt-segmented-control[name="customer-menu-photos"] {
       inline-size: max-content;
@@ -262,13 +333,15 @@ export interface CustomerStyleChange {
   style: CustomerMenuStyle;
 }
 
+type CustomerMenuDraft = CustomerMenuOnlineSettings & { print: CustomerMenuPrintPreferences };
+
 type OnlineView = "settings" | "preview";
 type CopyTarget = "link" | "embed";
 
 export class MenuOnlineSave implements ReactiveController {
   #menuId: string | null = null;
   #generation = 0;
-  #saved: CustomerMenuOnlineSettings | null = null;
+  #saved: CustomerMenuDraft | null = null;
   #pickedStyle?: { id: string | null; appearance: CustomerMenuStyleAppearance };
   #scope?: DraftScope<boolean>;
   #refusal: unknown;
@@ -280,8 +353,9 @@ export class MenuOnlineSave implements ReactiveController {
   #copyTimer?: number;
   #feedback: FormFeedback;
   pendingWrite?: Promise<void>;
-  draft: CustomerMenuOnlineSettings | null = null;
+  draft: CustomerMenuDraft | null = null;
   view: OnlineView = "preview";
+  mode: "online" | "print" = "online";
 
   constructor(
     private readonly host: LitElement,
@@ -318,7 +392,12 @@ export class MenuOnlineSave implements ReactiveController {
       (draft.enabled !== saved.enabled ||
         draft.address !== saved.address ||
         draft.photos !== saved.photos ||
-        draft.styleId !== saved.styleId)
+        draft.styleId !== saved.styleId ||
+        draft.print.paper !== saved.print.paper ||
+        draft.print.orientation !== saved.print.orientation ||
+        draft.print.photos !== saved.print.photos ||
+        draft.print.allergens !== saved.print.allergens ||
+        draft.print.pageColor !== saved.print.pageColor)
     );
   }
 
@@ -357,6 +436,7 @@ export class MenuOnlineSave implements ReactiveController {
     this.#setPublicUrl(undefined);
     this.#loadFailed = false;
     this.view = "preview";
+    this.mode = "online";
     this.#restore();
     if (menuId !== null) void this.#load(menuId);
   }
@@ -367,9 +447,9 @@ export class MenuOnlineSave implements ReactiveController {
     this.host.requestUpdate();
     try {
       const api = this.api();
-      const value = await (api.background ?? api).getCustomerOnlineSettings(menuId);
+      const { styleId, online, print } = await (api.background ?? api).getCustomerSettings(menuId);
       if (generation !== this.#generation) return;
-      this.#saved = value;
+      this.#saved = { ...online, styleId, print };
       this.#restore();
     } catch {
       if (generation !== this.#generation) return;
@@ -403,7 +483,11 @@ export class MenuOnlineSave implements ReactiveController {
     this.#edit({ styleId });
   }
 
-  #edit(change: Partial<CustomerMenuOnlineSettings>): void {
+  editPrint(change: Partial<CustomerMenuPrintPreferences>): void {
+    if (this.draft) this.#edit({ print: { ...this.draft.print, ...change } });
+  }
+
+  #edit(change: Partial<CustomerMenuDraft>): void {
     if (!this.draft || this.pendingWrite) return;
     this.draft = { ...this.draft, ...change };
     if ("address" in change || "enabled" in change) this.#feedback.dismiss("address");
@@ -417,6 +501,7 @@ export class MenuOnlineSave implements ReactiveController {
     if (!menuId || !draft || saveActionState(this.#scope).unchanged || this.pendingWrite) return;
     this.#feedback.press("address", "_form");
     if (this.#addressInvalid) {
+      this.mode = "online";
       this.view = "settings";
       await this.#focusAddress();
       return;
@@ -431,7 +516,8 @@ export class MenuOnlineSave implements ReactiveController {
       return;
     }
     const generation = this.#generation;
-    const write = this.api().saveCustomerOnlineSettings(menuId, draft);
+    const { styleId, print, ...online } = draft;
+    const write = this.api().saveCustomerSettings(menuId, { styleId, online, print });
     this.pendingWrite = write.then(
       () => undefined,
       () => undefined,
@@ -440,15 +526,17 @@ export class MenuOnlineSave implements ReactiveController {
     try {
       const saved = await write;
       if (generation !== this.#generation) return;
-      this.#saved = saved;
+      this.#saved = { ...saved.online, styleId: saved.styleId, print: saved.print };
       this.#restore();
       this.#scope?.commit(false);
     } catch (error) {
       if (generation !== this.#generation) return;
       this.#refusal = error;
       this.#feedback.newRefusal();
-      if (fieldOf(error) === "address" || codeOf(error) === "customer_menu.not_published")
+      if (fieldOf(error) === "address" || codeOf(error) === "customer_menu.not_published") {
+        this.mode = "online";
         this.view = "settings";
+      }
     } finally {
       if (generation === this.#generation) {
         this.pendingWrite = undefined;
@@ -481,11 +569,32 @@ export class MenuOnlineSave implements ReactiveController {
       : "";
   }
 
+  modeControl() {
+    return html`<wt-segmented-control
+      name="customer-menu-mode"
+      ?equal-width=${this.mode === "print"}
+      label=${t("customer_menu.online_view")}
+      hide-label
+      .options=${[
+        { value: "online", label: t("customer_menu.online") },
+        { value: "print", label: t("customer_menu.print") },
+      ]}
+      .value=${this.mode}
+      @wt-change=${(event: CustomEvent<{ value: "online" | "print" }>) => {
+        event.stopPropagation();
+        this.mode = event.detail.value;
+        if (this.mode === "print") this.view = "settings";
+        this.host.requestUpdate();
+      }}
+    ></wt-segmented-control>`;
+  }
+
   viewControl() {
     return html`<wt-segmented-control
       class="online-view"
       name="customer-menu-view"
-      label=${t("customer_menu.online_view")}
+      ?equal-width=${this.mode === "print"}
+      label=${t("customer_menu.view_panel")}
       hide-label
       .options=${[
         { value: "settings", label: t("customer_menu.settings") },
@@ -670,7 +779,6 @@ export class MenuOnlineSave implements ReactiveController {
     status: MenuStatus | null,
     previewHref: string,
     openPreview: (event: MouseEvent) => void,
-    style: DirectiveResult,
     cloud: CustomerMenuCloudStatus | null,
     statusFailed: boolean,
     retryStatus: () => void,
@@ -687,28 +795,29 @@ export class MenuOnlineSave implements ReactiveController {
     const preview = html`<a href=${previewHref} @click=${openPreview}
       >${t("customer_menu.go_to_preview")}</a
     >`;
-    const availability = this.#availability(cloud, statusFailed, retryStatus, unpublished, preview);
+    const availability =
+      this.mode === "online"
+        ? this.#availability(cloud, statusFailed, retryStatus, unpublished, preview)
+        : nothing;
     return html`<div class="online-settings">
-      <div class="online-appearance">
-        ${style}
-        ${
-          draft
-            ? html`<hr class="online-divider" />
-                <wt-segmented-control
-                  name="customer-menu-photos"
-                  label=${t("customer_menu.photos")}
-                  .options=${CUSTOMER_MENU_PHOTO_SIZES.map((value) => ({
-                    value,
-                    label: t(`customer_menu.photos_${value}`),
-                  }))}
-                  .value=${draft.photos}
-                  .disabled=${saving}
-                  @wt-change=${(event: CustomEvent<{ value: CustomerMenuPhotoSize }>) =>
-                    this.#edit({ photos: event.detail.value })}
-                ></wt-segmented-control>`
-            : nothing
-        }
-      </div>
+      ${
+        draft
+          ? html`<div class="online-appearance">
+              <wt-segmented-control
+                name="customer-menu-photos"
+                label=${t("customer_menu.photos")}
+                .options=${CUSTOMER_MENU_PHOTO_SIZES.map((value) => ({
+                  value,
+                  label: t(`customer_menu.photos_${value}`),
+                }))}
+                .value=${draft.photos}
+                .disabled=${saving}
+                @wt-change=${(event: CustomEvent<{ value: CustomerMenuPhotoSize }>) =>
+                  this.#edit({ photos: event.detail.value })}
+              ></wt-segmented-control>
+            </div>`
+          : nothing
+      }
       ${
         draft
           ? html`<div class="online-card">

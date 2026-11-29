@@ -418,7 +418,7 @@ publish, check the version and publication time in the menu heading.
 
 ## Check the published customer menu {#customer-menu}
 
-Open **Customer menu** to set **Online**, the address and photo size. Publish the menu from the
+In **Customer menu**, choose **Online** to set the address and photo size. Publish the menu from the
 menu's **Preview** tab before switching it on. Choose **None**, **Small** or **Large** to see how
 photos will look, then choose **Save**. On a phone, switch between **Settings** and **Preview**
 within **Customer menu**.
@@ -461,6 +461,16 @@ link, follow it to check the setting named in the message.
 
 When you switch a live menu off or change its address, replace the links and printed QR codes that
 used the old address.
+
+## Print a published menu {#customer-menu-print}
+
+Open **Customer menu**, then **Print**. Choose the paper, orientation, photos, allergen display
+and page colour. Loose dishes and set menus appear first, followed by the sections in menu order.
+Choose **Save** to keep those settings with the menu.
+
+Choose **Language** above the preview and use the page arrows to check each sheet. On a phone,
+switch between **Settings** and **Preview**, and scroll to see the sheets in order. Choose **Print
+or save as PDF** and pick your printer or PDF destination in the browser’s print window.
 
 ## Patch the live menu in an emergency {#patch-live-menu}
 

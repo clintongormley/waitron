@@ -1229,11 +1229,13 @@ CREATE TABLE `menus` (
 	`online_address` text,
 	`online_photos` text DEFAULT 'large' NOT NULL,
 	`customer_menu_style_id` text,
+	`customer_print_preferences` text DEFAULT '{"paper":"a4","orientation":"portrait","photos":"none","allergens":"icons","pageColor":"style","layout":"one-column","sections":[]}' NOT NULL,
 	`kind` text DEFAULT 'menu' NOT NULL,
 	`set_price` integer,
 	FOREIGN KEY (`customer_menu_style_id`) REFERENCES `customer_menu_styles`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "menus_home_order_ck" CHECK("menus"."home_order" in ('home_first', 'menu_first')),
 	CONSTRAINT "menus_online_photos_ck" CHECK("menus"."online_photos" in ('none', 'small', 'large')),
+	CONSTRAINT "menus_customer_print_preferences_ck" CHECK(json_valid("menus"."customer_print_preferences") and json_type("menus"."customer_print_preferences") = 'object'),
 	CONSTRAINT "menus_set_offline_ck" CHECK("menus"."kind" = 'menu' or ("menus"."online_enabled" = 0 and "menus"."online_address" is null)),
 	CONSTRAINT "menus_kind_ck" CHECK("menus"."kind" in ('menu', 'set_menu')),
 	CONSTRAINT "menus_set_terms_ck" CHECK(("menus"."kind" = 'set_menu' and "menus"."set_price" is not null)

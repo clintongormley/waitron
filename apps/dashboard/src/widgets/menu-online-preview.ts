@@ -1,8 +1,11 @@
 import "@waitron/customer-menu";
+import { renderPrintMenu } from "@waitron/customer-menu/print";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import {
   contentLanguageDisplayName,
+  type CustomerMenuPrintPreferences,
+  type CustomerMenuStyleAppearance,
   type CustomerMenuPreview,
   type CustomerMenuPhotoSize,
   type MenuStatus,
@@ -15,8 +18,10 @@ import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { MenuApi } from "../api/menu-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
+import { mediaAddress } from "@waitron/ui/src/media-server.js";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 
 const previewPhoto = (image: string, use: "list" | "detail" | "logo") =>
@@ -50,8 +55,57 @@ export class MenuOnlinePreview extends LitElement {
         gap: var(--wt-space-3);
         margin-block: var(--menu-preview-space, var(--wt-space-4));
       }
+      .print-toolbar {
+        align-items: end;
+      }
+      .print-tools,
+      .paper-paging {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+      .print-tools {
+        align-items: end;
+        margin-inline-start: auto;
+      }
+      .paper-paging {
+        gap: var(--wt-space-1);
+        min-block-size: var(--wt-tap-min);
+        white-space: nowrap;
+      }
+      .paper-paging wt-button {
+        --wt-button-padding-inline: 0;
+      }
+      .paper-paging wt-button::part(button) {
+        font-size: var(--wt-font-size-lg);
+      }
       wt-combobox {
         inline-size: min(100%, 16ch);
+      }
+      @container online-editor (inline-size > 760px) {
+        .print-tools {
+          gap: var(--wt-space-3);
+        }
+        .print-tools wt-combobox {
+          inline-size: clamp(12ch, 21cqi, 16ch);
+        }
+        .print-tools wt-button {
+          inline-size: max-content;
+        }
+      }
+      @container online-editor (inline-size <= 760px) {
+        .print-toolbar,
+        .print-tools {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .print-tools {
+          margin-inline-start: 0;
+        }
+        .print-tools wt-combobox,
+        .print-tools wt-button::part(button) {
+          inline-size: 100%;
+        }
       }
       @container online-editor (inline-size <= 760px) {
         .computer {
@@ -64,9 +118,42 @@ export class MenuOnlinePreview extends LitElement {
           }
         }
       }
-      .canvas:focus-visible {
+      :is(.canvas, .paper-tray):focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
+      }
+      .paper-tray {
+        display: grid;
+        place-items: center;
+        background: var(--wt-color-surface-sunken);
+        border-radius: var(--wt-radius-lg);
+        box-shadow: inset 0 0 0 1px var(--wt-color-border);
+        padding: var(--wt-space-2);
+      }
+      @container online-editor (inline-size > 760px) {
+        .paper-tray {
+          --print-sheet-at-a-time: 1;
+          block-size: max(calc(3 * var(--wt-tap-min)), var(--print-tray-height, 0px));
+          background: light-dark(var(--wt-color-surface-sunken), var(--wt-color-surface-raised));
+          padding: var(--wt-space-6);
+        }
+        .paper-viewport {
+          box-shadow: var(--wt-shadow-2);
+        }
+      }
+      .paper-viewport {
+        position: relative;
+        overflow: clip;
+      }
+      iframe {
+        position: absolute;
+        inset-inline-start: 0;
+        width: 1px;
+        height: 1px;
+        border: 0;
+        transform-origin: top left;
+        pointer-events: none;
+        color-scheme: only light;
       }
       .phone {
         max-inline-size: 390px;
@@ -79,6 +166,8 @@ export class MenuOnlinePreview extends LitElement {
   @property({ attribute: false }) menuId = "";
   @property({ attribute: false }) status: MenuStatus | null = null;
   @property({ attribute: false }) defaultLanguage = "en";
+  @property({ attribute: false }) print?: CustomerMenuPrintPreferences;
+  @property({ attribute: false }) printAppearance?: CustomerMenuStyleAppearance;
   @property({ attribute: false }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) waitingForSettings = false;
   @property({ attribute: false }) previewHref = "";
@@ -93,14 +182,42 @@ export class MenuOnlinePreview extends LitElement {
   @state() private size: "phone" | "computer" = matchMedia("(max-width: 760px)").matches
     ? "phone"
     : "computer";
+  @state() private pageCount: number | null | undefined;
+  @state() private pageIndex = 0;
   #request = 0;
+  #printRequest = 0;
+  #scrollTarget?: EventTarget;
+  readonly #resize = new ResizeObserver(() => requestAnimationFrame(() => this.#fitPaper()));
 
   constructor() {
     super();
     new LocaleChangeController(this);
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
+  override connectedCallback(): void {
+    super.connectedCallback();
+    const scroller = this.#scrollBox();
+    this.#scrollTarget = scroller ?? document;
+    this.#scrollTarget.addEventListener("scroll", this.#followPaper, { passive: true });
+    this.#resize.observe(this);
+    this.#resize.observe(scroller ?? document.documentElement);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#resize.disconnect();
+    this.#scrollTarget?.removeEventListener("scroll", this.#followPaper);
+    this.#printRequest++;
+  }
+
+  protected override willUpdate(changed: PropertyValues<this> & Map<string, unknown>): void {
+    if (
+      this.print &&
+      (changed.has("print") || changed.has("printAppearance") || changed.has("answer"))
+    ) {
+      this.pageCount = undefined;
+      this.pageIndex = 0;
+    }
     if (changed.has("menuId") || changed.has("api")) {
       this.language = "";
       this.languages = [];
@@ -108,11 +225,148 @@ export class MenuOnlinePreview extends LitElement {
       return;
     }
     const previous = changed.get("status");
+    const modeChanged =
+      changed.has("print") && Boolean(changed.get("print")) !== Boolean(this.print);
     if (
+      modeChanged ||
+      (this.print &&
+        changed.has("printAppearance") &&
+        changed.get("printAppearance")?.logoImage !== this.printAppearance?.logoImage) ||
       changed.get("savedStyleId") !== undefined ||
       (previous && this.status && editionOf(previous) !== editionOf(this.status))
     )
       void this.reload();
+  }
+
+  protected override updated(changed: PropertyValues<this> & Map<string, unknown>): void {
+    if (
+      this.print &&
+      (changed.has("print") || changed.has("printAppearance") || changed.has("answer"))
+    )
+      void this.#showPaper();
+  }
+
+  #scrollBox() {
+    return scrollAncestors(this).find(
+      (target): target is HTMLElement =>
+        target instanceof HTMLElement && /^(auto|scroll)$/.test(getComputedStyle(target).overflowY),
+    );
+  }
+
+  #fitPaper(): void {
+    if (!this.print) return;
+    const editor = this.closest<HTMLElement>(".customer-menu-editor")!;
+    const actions = editor.querySelector("wt-form-actions")!;
+    const scroller = this.#scrollBox();
+    const bottom = scroller?.getBoundingClientRect().bottom ?? window.innerHeight;
+    const scrollTop = scroller?.scrollTop ?? window.scrollY;
+    const editorTop = editor.getBoundingClientRect().top + scrollTop;
+    editor.style.setProperty("--print-editor-min-height", `${Math.max(0, bottom - editorTop)}px`);
+    this.#resize.observe(actions);
+
+    const tray = this.renderRoot.querySelector<HTMLElement>(".paper-tray");
+    const viewport = tray?.querySelector<HTMLElement>(".paper-viewport");
+    const frame = viewport?.querySelector("iframe");
+    const paper = frame?.contentDocument?.querySelector<HTMLElement>("main");
+    const sheet = paper?.querySelectorAll<HTMLElement>(".sheet")[this.pageIndex];
+    if (!tray || !viewport || !frame || !paper || !sheet || !tray.clientWidth) return;
+
+    const styles = getComputedStyle(tray);
+    const insets = 2 * parseFloat(styles.paddingInlineStart);
+    const availableWidth = tray.clientWidth - insets;
+    const oneSheet = styles.getPropertyValue("--print-sheet-at-a-time") !== "";
+    if (oneSheet) {
+      // The column can be held by sticky positioning while the settings scroll.
+      const travel = tray.getBoundingClientRect().top - this.getBoundingClientRect().top;
+      const deskTop = this.parentElement!.getBoundingClientRect().top + travel + scrollTop;
+      this.style.setProperty("--print-tray-height", `${bottom - deskTop - actions.offsetHeight}px`);
+    }
+    const height = oneSheet ? sheet.offsetHeight : paper.offsetHeight;
+    const heightScale = oneSheet ? (tray.clientHeight - insets) / height : 1;
+    const scale = Math.min(1, availableWidth / sheet.offsetWidth, heightScale);
+    frame.style.width = `${sheet.offsetWidth}px`;
+    frame.style.height = `${paper.offsetHeight}px`;
+    frame.style.insetBlockStart = `${oneSheet ? -sheet.offsetTop * scale : 0}px`;
+    frame.style.transform = `scale(${scale})`;
+    viewport.style.width = `${sheet.offsetWidth * scale}px`;
+    viewport.style.height = `${height * scale}px`;
+    if (!oneSheet) this.#followPaper();
+  }
+
+  readonly #followPaper = (): void => {
+    if (!this.print || typeof this.pageCount !== "number") return;
+    const tray = this.renderRoot.querySelector<HTMLElement>(".paper-tray");
+    const frame = tray?.querySelector("iframe");
+    if (!tray || !frame || getComputedStyle(tray).getPropertyValue("--print-sheet-at-a-time"))
+      return;
+    const bounds = frame.getBoundingClientRect();
+    if (!bounds.width || !tray.clientWidth) return;
+    const scroller = this.#scrollBox();
+    const clipTop = scroller?.getBoundingClientRect().top ?? 0;
+    const scrolling = scroller ?? document.scrollingElement;
+    if (
+      scrolling &&
+      scrolling.scrollTop > 0 &&
+      scrolling.scrollHeight - scrolling.scrollTop - scrolling.clientHeight <= 1
+    ) {
+      this.pageIndex = this.pageCount - 1;
+      return;
+    }
+    const paperTop = ((clipTop - bounds.top + 1) * frame.offsetWidth) / bounds.width;
+    const sheets = frame.contentDocument?.querySelectorAll<HTMLElement>(".sheet");
+    if (!sheets) return;
+    let index = 0;
+    for (const [page, sheet] of sheets.entries()) {
+      if (sheet.offsetTop > paperTop) break;
+      index = page;
+    }
+    this.pageIndex = index;
+  };
+
+  #stepPage(step: number): void {
+    if (typeof this.pageCount !== "number") return;
+    const index = this.pageIndex + step;
+    if (index < 0 || index >= this.pageCount) return;
+    const tray = this.renderRoot.querySelector<HTMLElement>(".paper-tray")!;
+    if (index === 0 || index === this.pageCount - 1) tray.focus({ preventScroll: true });
+    if (getComputedStyle(tray).getPropertyValue("--print-sheet-at-a-time")) {
+      this.pageIndex = index;
+      this.#fitPaper();
+      return;
+    }
+    const frame = tray.querySelector("iframe")!;
+    const sheet = frame.contentDocument!.querySelectorAll(".sheet")[index]!;
+    const bounds = frame.getBoundingClientRect();
+    const top = bounds.top + (sheet.getBoundingClientRect().top * bounds.width) / frame.offsetWidth;
+    const scroller = this.#scrollBox();
+    (scroller ?? window).scrollBy(0, top - (scroller?.getBoundingClientRect().top ?? 0));
+  }
+
+  #paperKeys(event: KeyboardEvent): void {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    this.#stepPage(event.key === "ArrowLeft" ? -1 : 1);
+  }
+
+  async #showPaper(): Promise<void> {
+    const doc = this.renderRoot.querySelector("iframe")?.contentDocument;
+    const request = ++this.#printRequest;
+    if (doc?.readyState !== "complete" || this.answer?.state !== "published" || !this.print) return;
+    const photos = this.answer.printPhotos;
+    const pages = await renderPrintMenu(doc, {
+      menu: this.answer.menu,
+      preferences: this.print,
+      defaults: WAITRON_DEFAULTS,
+      appearance: this.printAppearance ?? this.answer.appearance,
+      defaultLanguage: this.defaultLanguage,
+      photoSource: (filename, size) => {
+        const source = photos?.[filename]?.[size === "small" ? "square" : "display"];
+        return source && mediaAddress(source);
+      },
+    });
+    if (!this.isConnected || request !== this.#printRequest) return;
+    this.pageCount = pages;
+    if (pages !== null) this.#fitPaper();
   }
 
   async reload(): Promise<void> {
@@ -121,7 +375,12 @@ export class MenuOnlinePreview extends LitElement {
     this.failed = false;
     if (!this.api || !this.menuId) return;
     try {
-      const answer = await this.api.getCustomerPreview(this.menuId, this.language);
+      const answer = await this.api.getCustomerPreview(
+        this.menuId,
+        this.language,
+        this.print ? "print" : "online",
+        this.printAppearance?.logoImage,
+      );
       if (!this.isConnected || request !== this.#request) return;
       this.answer = answer;
       if (answer.state === "published") {
@@ -134,40 +393,84 @@ export class MenuOnlinePreview extends LitElement {
   }
 
   #toolbar() {
-    return html`<div class="toolbar">
-      <wt-segmented-control
-        name="customer-preview-size"
-        label=${t("customer_menu.preview_size")}
-        hide-label
-        .options=${[
-          { value: "phone", label: t("customer_menu.phone") },
-          { value: "computer", label: t("customer_menu.computer") },
-        ]}
-        .value=${this.size}
-        @wt-change=${(event: CustomEvent<{ value: "phone" | "computer" }>) => {
-          event.stopPropagation();
-          this.size = event.detail.value;
-        }}
-      ></wt-segmented-control>
-      <wt-combobox
-        name="customer-preview-language"
-        label=${t("content_languages.language")}
-        .value=${this.language}
-        .options=${this.languages.map((value) => ({
+    const language = html`<wt-combobox
+      name="customer-preview-language"
+      label=${t("content_languages.language")}
+      .value=${this.language}
+      .options=${this.languages.map((value) => ({
+        value,
+        label: contentLanguageDisplayName(
           value,
-          label: contentLanguageDisplayName(
-            value,
-            currentLocale(),
-            installedContentLanguagePresentation(),
-          ),
-        }))}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          if (event.detail.value === this.language) return;
-          this.language = event.detail.value;
-          void this.reload();
-        }}
-      ></wt-combobox>
+          currentLocale(),
+          installedContentLanguagePresentation(),
+        ),
+      }))}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        if (event.detail.value === this.language) return;
+        this.language = event.detail.value;
+        void this.reload();
+      }}
+    ></wt-combobox>`;
+    return html`<div class=${this.print ? "toolbar print-toolbar" : "toolbar"}>
+      ${
+        this.print
+          ? this.#paperPaging()
+          : html`<wt-segmented-control
+              name="customer-preview-size"
+              label=${t("customer_menu.preview_size")}
+              hide-label
+              .options=${[
+                { value: "phone", label: t("customer_menu.phone") },
+                { value: "computer", label: t("customer_menu.computer") },
+              ]}
+              .value=${this.size}
+              @wt-change=${(event: CustomEvent<{ value: "phone" | "computer" }>) => {
+                event.stopPropagation();
+                this.size = event.detail.value;
+              }}
+            ></wt-segmented-control>`
+      }
+      ${
+        this.print
+          ? html`<div class="print-tools">
+              ${language}
+              <wt-button
+                variant="secondary"
+                .disabled=${typeof this.pageCount !== "number"}
+                @click=${() => this.renderRoot.querySelector("iframe")?.contentWindow?.print()}
+                >${t("customer_menu.print_action")}</wt-button
+              >
+            </div>`
+          : language
+      }
+    </div>`;
+  }
+
+  #paperPaging() {
+    const count = this.pageCount;
+    if (typeof count !== "number")
+      return count === undefined
+        ? html`<span role="status">${t("customer_menu.print_loading")}</span>`
+        : nothing;
+    const position = fill("customer_menu.print_position", {
+      page: String(this.pageIndex + 1),
+      count: String(count),
+    });
+    return html`<div class="paper-paging">
+      <span role="status">${position}</span>
+      <wt-button
+        aria-label=${t("table.previous_page")}
+        .disabled=${this.pageIndex === 0}
+        @click=${() => this.#stepPage(-1)}
+        ><span aria-hidden="true">‹</span></wt-button
+      >
+      <wt-button
+        aria-label=${t("table.next_page")}
+        .disabled=${this.pageIndex === count - 1}
+        @click=${() => this.#stepPage(1)}
+        ><span aria-hidden="true">›</span></wt-button
+      >
     </div>`;
   }
 
@@ -185,6 +488,24 @@ export class MenuOnlinePreview extends LitElement {
           >${t("customer_menu.go_to_preview")}</a
         >
       </div>`;
+    if (this.print)
+      return html` ${this.pageCount === null ? html`<p role="alert">${t("customer_menu.print_too_large")}</p>` : nothing}
+        <div
+          class="paper-tray"
+          role="region"
+          aria-label=${t("customer_menu.print_preview")}
+          tabindex="0"
+          @keydown=${this.#paperKeys}
+        >
+          <div class="paper-viewport">
+            <iframe
+              srcdoc=${"<!doctype html><meta charset=utf-8>"}
+              title=${t("customer_menu.print")}
+              tabindex="-1"
+              @load=${() => void this.#showPaper()}
+            ></iframe>
+          </div>
+        </div>`;
     return html`<div
       class="canvas"
       role="region"

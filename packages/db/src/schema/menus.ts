@@ -5,6 +5,7 @@ import {
   flag,
   id,
   json,
+  jsonShapeCheck,
   label,
   money,
   newId,
@@ -17,6 +18,8 @@ import {
 import {
   PRODUCT_ORDERINGS,
   CUSTOMER_MENU_PHOTO_SIZES,
+  DEFAULT_CUSTOMER_MENU_PRINT,
+  type CustomerMenuPrintPreferences,
   DEFAULT_HOME_ORDER,
   HOME_ORDERS,
   type AllergenMap,
@@ -46,12 +49,19 @@ export const menus = table(
     customerMenuStyleId: id("customer_menu_style_id").references(() => customerMenuStyles.id, {
       onDelete: "restrict",
     }),
+    customerPrintPreferences: json<CustomerMenuPrintPreferences>("customer_print_preferences")
+      .notNull()
+      .default(DEFAULT_CUSTOMER_MENU_PRINT),
     kind: menuKind("kind").notNull().default("menu"),
     setPrice: money("set_price"),
   },
   (t) => [
     check("menus_home_order_ck", enumCheck(t.homeOrder)),
     check("menus_online_photos_ck", enumCheck(t.onlinePhotos)),
+    check(
+      "menus_customer_print_preferences_ck",
+      jsonShapeCheck(t.customerPrintPreferences, "object"),
+    ),
     check(
       "menus_set_offline_ck",
       sql`${t.kind} = 'menu' or (${t.onlineEnabled} = 0 and ${t.onlineAddress} is null)`,

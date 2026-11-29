@@ -613,6 +613,13 @@ export {
   type GuestChoice,
   type GuestDeclarations,
 } from "./menu-document/guest-menu.js";
+export {
+  checkedCustomerMenuPrint,
+  CUSTOMER_MENU_PRINT_CHOICES,
+  DEFAULT_CUSTOMER_MENU_PRINT,
+  type CustomerMenuPrintPreferences,
+  type CustomerMenuSettings,
+} from "./menu-document/customer-menu-print.js";
 export { guestMenuWords } from "./i18n/guest-menu.js";
 
 export { isSqlIdentifier } from "./sql-identifier.js";

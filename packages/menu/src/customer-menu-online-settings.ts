@@ -1,5 +1,11 @@
 import { menus, refusalOn, UNIQUE_VIOLATION, type Transaction } from "@waitron/db";
-import { AppError, isCustomerMenuAddress, type CustomerMenuOnlineSettings } from "@waitron/shared";
+import {
+  AppError,
+  isCustomerMenuAddress,
+  type CustomerMenuOnlineSettings,
+  type CustomerMenuPrintPreferences,
+  type CustomerMenuSettings,
+} from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { requireCustomerMenuStyle } from "./customer-menu-styles.js";
 import { assertMenuWritable } from "./delete.js";
@@ -12,23 +18,22 @@ const selection = {
   address: menus.onlineAddress,
   photos: menus.onlinePhotos,
   styleId: menus.customerMenuStyleId,
+  print: menus.customerPrintPreferences,
 };
 
-export async function readCustomerMenuOnlineSettings(
-  tx: Transaction,
-  menuId: string,
-): Promise<CustomerMenuOnlineSettings> {
+async function readCustomerMenu(tx: Transaction, menuId: string) {
   await assertMenuWritable(tx, menuId);
   await refuseSetMenu(tx, menuId);
   const [settings] = await tx.select(selection).from(menus).where(eq(menus.id, menuId));
   return settings!;
 }
 
-export async function saveCustomerMenuOnlineSettings(
+async function updateCustomerMenu(
   tx: Transaction,
   menuId: string,
   settings: CustomerMenuOnlineSettings,
-): Promise<CustomerMenuOnlineSettings> {
+  print?: CustomerMenuPrintPreferences,
+) {
   await assertMenuWritable(tx, menuId);
   await refuseSetMenu(tx, menuId);
   const { enabled, address, photos, styleId } = settings;
@@ -45,6 +50,7 @@ export async function saveCustomerMenuOnlineSettings(
         onlineAddress: address,
         onlinePhotos: photos,
         customerMenuStyleId: styleId,
+        customerPrintPreferences: print,
       })
       .where(eq(menus.id, menuId))
       .returning(selection);
@@ -54,4 +60,43 @@ export async function saveCustomerMenuOnlineSettings(
       throw new AppError("customer_menu.address_taken", { field: "address" });
     throw error;
   }
+}
+
+export async function readCustomerMenuOnlineSettings(
+  tx: Transaction,
+  menuId: string,
+): Promise<CustomerMenuOnlineSettings> {
+  const { enabled, address, photos, styleId } = await readCustomerMenu(tx, menuId);
+  return { enabled, address, photos, styleId };
+}
+
+export async function saveCustomerMenuOnlineSettings(
+  tx: Transaction,
+  menuId: string,
+  value: CustomerMenuOnlineSettings,
+): Promise<CustomerMenuOnlineSettings> {
+  const { enabled, address, photos, styleId } = await updateCustomerMenu(tx, menuId, value);
+  return { enabled, address, photos, styleId };
+}
+
+export async function readCustomerMenuSettings(
+  tx: Transaction,
+  menuId: string,
+): Promise<CustomerMenuSettings> {
+  const { styleId, print, ...online } = await readCustomerMenu(tx, menuId);
+  return { styleId, online, print };
+}
+
+export async function saveCustomerMenuSettings(
+  tx: Transaction,
+  menuId: string,
+  value: CustomerMenuSettings,
+): Promise<CustomerMenuSettings> {
+  const { styleId, print, ...online } = await updateCustomerMenu(
+    tx,
+    menuId,
+    { ...value.online, styleId: value.styleId },
+    value.print,
+  );
+  return { styleId, online, print };
 }

@@ -1005,7 +1005,7 @@ segments. Use the `label` and `button` parts to adjust their spacing.
 The chosen button uses the primary colour, with `--wt-color-on-primary` words;
 `variant="dark"` fills it with `--wt-color-text` and writes its words in `--wt-color-surface`
 instead, leaving the other buttons as they are. `disabled`, `hint` and `error` carry the group state. A different choice emits `wt-change` with
-`{ value }`. Tab reaches the selected choice, arrow keys move and select, and Home/End select
+`{ value }`. The chosen button also exposes `part="selected"` for styling. Tab reaches the selected choice, arrow keys move and select, and Home/End select
 the first/last choice. Enter and Space activate without reaching an enclosing form's save handler.
 A choice too wide for its share of the row wraps between words, never inside one, while the
 choices' longest words fit side by side. When they do not, the choices shrink to the control's
@@ -6461,12 +6461,20 @@ Another tab drops that segment. Returning to Structure puts the remembered selec
 current address without a new history entry. Leaving a dirty Structure tab asks before discarding
 its draft.
 
-Customer menu shows the published Online preview. **Use style** stages the choice for the tab’s
+Customer menu shows **Online** and **Print** beside the style control. **Use style** stages the choice for the tab’s
 Save and updates the preview. **Save as new style…** assigns the new style immediately and keeps
 other edits on the tab. **Rename…**, **Make default** and **Delete…** sit beside the style picker.
 The default confirmation names menus that follow the venue default. Delete names the menus using
 the style when it refuses and protects the tab’s staged choice. On a wide editor, Computer fits the column beside
 Settings. In the narrow editor, Computer can scroll inside the preview to show its wider layout.
+In Print, a wide editor shows a whole sheet on a desk beside the paper settings. Turn pages
+with the buttons in the toolbar or the arrow keys while the desk has focus. On a phone, pick
+**Settings** or **Preview**. The Preview view shows the sheets in a stack, and both views keep the
+save bar in reach. Language, page position and **Print or save as PDF** sit above the sheets.
+The preview frame prints its own pages with explicit breaks. Use the tab’s single Save for Online, Print and the
+selected style. The first Print layout shows one column in published menu order, after loose
+items.
+
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links
 remain visible while scrolling and underline the current section. The preview and

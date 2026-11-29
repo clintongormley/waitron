@@ -1,5 +1,6 @@
 import { parkPointerCommands } from "@waitron/ui/src/vitest-park-pointer.js";
 import { playwright } from "@vitest/browser-playwright";
+import { printMenuPdf } from "./test/print-pdf.js";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -9,7 +10,7 @@ export default defineConfig({
   test: {
     browser: {
       enabled: true,
-      commands: { ...parkPointerCommands },
+      commands: { ...parkPointerCommands, printMenuPdf },
       provider: playwright(),
       headless: true,
       instances: [{ browser: "chromium" }],

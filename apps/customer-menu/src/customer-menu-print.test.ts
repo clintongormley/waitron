@@ -1,0 +1,444 @@
+import {
+  ALLERGEN_CODES,
+  DEFAULT_CUSTOMER_MENU_PRINT,
+  type GuestMember,
+  type PublicGuestMenu,
+} from "@waitron/shared";
+import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
+import { afterEach, expect, it } from "vitest";
+import { commands } from "vitest/browser";
+import { renderPrintMenu } from "./customer-menu-print.js";
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    printMenuPdf: (html: string) => Promise<string[]>;
+  }
+}
+
+const frames: HTMLIFrameElement[] = [];
+afterEach(() => frames.splice(0).forEach((frame) => frame.remove()));
+
+function printDocument() {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  frames.push(frame);
+  return frame.contentDocument!;
+}
+
+const pepper: Extract<GuestMember, { kind: "product" }> = {
+  kind: "product",
+  name: "Roast pepper",
+  description: "",
+  image: "pepper",
+  price: { min: "5.00", max: "5.00" },
+  unit: "",
+  variants: [],
+  modifiers: [],
+  allergens: { gluten: { kinds: ["wheat"] }, milk: {} },
+  dietary: ["vegetarian"],
+};
+
+it("places every dish and its price on the same printed sheet, with the heading beside the first dish", async () => {
+  const dishes: GuestMember[] = Array.from({ length: 24 }, (_, i) => ({
+    kind: "product",
+    name: `Dish ${i + 1}`,
+    description: "Roasted peppers with breadcrumbs and fresh herbs.",
+    image: null,
+    allergens: { gluten: { kinds: ["wheat"] } },
+    dietary: [],
+    price: { min: "5.00", max: "5.00" },
+    unit: "",
+    variants: [],
+    modifiers: [],
+  }));
+  const menu: PublicGuestMenu = {
+    name: "Lunch",
+    language: "en",
+    languages: ["en"],
+    members: [
+      {
+        kind: "section",
+        name: "Starters",
+        members: [
+          { kind: "section", name: "Hot dishes", members: dishes.slice(0, 1) },
+          ...dishes.slice(1),
+        ],
+      },
+    ],
+  };
+  const doc = printDocument();
+  const count = await renderPrintMenu(doc, {
+    menu,
+    defaults: WAITRON_DEFAULTS,
+    preferences: {
+      ...DEFAULT_CUSTOMER_MENU_PRINT,
+      paper: "a5",
+      orientation: "landscape",
+      allergens: "words",
+    },
+    defaultLanguage: "en",
+  });
+  const pages = [...doc.querySelectorAll(".sheet")];
+  expect(count).toBe(pages.length);
+  expect(pages.length).toBeGreaterThan(1);
+  expect(pages[0]!.textContent).toContain("Starters");
+  expect(pages[0]!.textContent).toContain("Dish 1");
+  for (const page of pages.slice(1)) {
+    expect(page.querySelector("h1")).toBeNull();
+    expect(page.querySelector("h2")?.textContent).toBe("Starters (continued)");
+  }
+  const firstDish = doc.querySelector(".dish")!;
+  const name = firstDish.querySelector("strong")!.parentElement!.getBoundingClientRect();
+  const price = firstDish.querySelector(".price")!.getBoundingClientRect();
+  expect(price.top).toBeGreaterThanOrEqual(name.bottom);
+  expect(price.left + price.width / 2).toBeCloseTo(name.left + name.width / 2, 0);
+  expect(
+    [...pages[0]!.querySelectorAll("h2, h3")].map(
+      (heading) => `${heading.tagName}: ${heading.textContent}`,
+    ),
+  ).toEqual(["H2: Starters", "H3: Hot dishes", "H2: Starters"]);
+  expect([...doc.querySelectorAll(".dish strong")].map(({ textContent }) => textContent)).toEqual(
+    dishes.map(({ name }) => name),
+  );
+  for (const dish of doc.querySelectorAll(".dish")) {
+    expect(dish.textContent).toContain("€5.00");
+    expect(dish.textContent).toMatch(/gluten.*wheat/i);
+    const page = dish.closest(".sheet")!;
+    expect(dish.getBoundingClientRect().bottom).toBeLessThan(page.getBoundingClientRect().bottom);
+  }
+  const printed = await commands.printMenuPdf(`<!doctype html>${doc.documentElement.outerHTML}`);
+  expect(printed.map((text) => text.match(/Dish \d+/g))).toEqual(
+    pages.map((page) =>
+      [...page.querySelectorAll(".dish strong")].map(({ textContent }) => textContent),
+    ),
+  );
+  expect(printed.map((text) => text.match(/€5\.00/g)?.length)).toEqual(
+    pages.map((page) => page.querySelectorAll(".dish").length),
+  );
+  expect(printed[0]).toContain("Starters");
+});
+
+it("keeps a set menu printable when its choices span several sheets", async () => {
+  const doc = printDocument();
+  const count = await renderPrintMenu(doc, {
+    menu: {
+      name: "Lunch menus",
+      language: "en",
+      languages: ["en"],
+      members: [
+        {
+          kind: "set_menu",
+          name: "Two courses",
+          price: "18.00",
+          lines: [
+            {
+              count: 1,
+              courses: ["Starters"],
+              choices: [{ name: "Soup", price: "0.00", unit: "", allergens: null, dietary: [] }],
+            },
+            {
+              count: 1,
+              courses: ["Mains"],
+              choices: Array.from({ length: 30 }, (_, index) => ({
+                name: `Fish ${index + 1}`,
+                price: "3.00",
+                unit: "",
+                allergens: null,
+                dietary: [],
+              })),
+            },
+          ],
+        },
+      ],
+    },
+    defaults: WAITRON_DEFAULTS,
+    appearance: { dishLines: true },
+    preferences: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5", orientation: "landscape" },
+    defaultLanguage: "en",
+  });
+  const pages = [...doc.querySelectorAll(".sheet")];
+  expect(count).toBe(pages.length);
+  expect(pages.length).toBeGreaterThan(1);
+  expect(pages[0]!.textContent).toMatch(/Two courses\s+Starters\s+Soup/);
+  expect(pages[0]!.textContent).not.toContain("€18.00");
+  const firstMain = pages.find((page) => page.textContent!.includes("Mains"));
+  expect(firstMain?.textContent).toMatch(/Mains\s+Fish 1\s*\+€3\.00/);
+  expect([...firstMain!.querySelectorAll("h3")].map((h) => h.textContent)).toContain("Mains");
+  for (const page of pages.slice(1)) {
+    expect(page.textContent).toContain("Two courses (continued)");
+  }
+  const lastChoice = [...pages.at(-1)!.querySelectorAll(".set-choice")].at(-1)!;
+  expect(lastChoice.textContent).toContain("Fish 30");
+  const lastPage = pages.at(-1)!;
+  expect(lastPage.textContent).toMatch(/Fish 30\s*\+€3\.00\s+€18\.00/);
+  const css = (element: Element) => doc.defaultView!.getComputedStyle(element);
+  const course = firstMain!.querySelector("h3")!;
+  const title = pages[0]!.querySelector("h2")!;
+  const total = [...lastPage.querySelectorAll(".price")].find(
+    ({ textContent }) => textContent === "€18.00",
+  )!;
+  expect(parseFloat(css(title).fontSize)).toBeGreaterThan(parseFloat(css(course).fontSize));
+  expect(parseFloat(css(total).fontSize)).toBeGreaterThan(parseFloat(css(lastChoice).fontSize));
+  expect(doc.body.textContent).not.toContain("€0.00");
+});
+
+it("starts a set menu on a fresh sheet when the whole menu fits there", async () => {
+  const doc = printDocument();
+  const dishes = Array.from({ length: 2 }, (_, index) => ({
+    ...pepper,
+    image: null,
+    name: `Starter ${index + 1}`,
+    description: "Roasted pepper with breadcrumbs and fresh herbs.",
+  }));
+  const count = await renderPrintMenu(doc, {
+    menu: {
+      name: "Lunch",
+      language: "en",
+      languages: ["en"],
+      members: [
+        {
+          kind: "section",
+          name: "Lunch specials",
+          members: [
+            ...dishes,
+            {
+              kind: "set_menu",
+              name: "Set lunch",
+              price: "18.00",
+              lines: [
+                {
+                  count: 1,
+                  courses: ["Mains"],
+                  choices: Array.from({ length: 7 }, (_, index) => ({
+                    name: `Fish ${index + 1}`,
+                    price: "0.00",
+                    unit: "",
+                    allergens: null,
+                    dietary: [],
+                  })),
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    defaults: WAITRON_DEFAULTS,
+    preferences: {
+      ...DEFAULT_CUSTOMER_MENU_PRINT,
+      paper: "a5",
+      orientation: "landscape",
+      allergens: "words",
+    },
+    defaultLanguage: "en",
+  });
+  expect(count).toBe(2);
+  const [first, second] = doc.querySelectorAll(".sheet");
+  expect(first!.textContent).toContain("Starter 2");
+  expect(first!.textContent).not.toContain("Set lunch");
+  expect(second!.querySelector(".continued")?.textContent).toBe("Lunch specials (continued)");
+  expect(second!.querySelector(".set-title")!.textContent).toBe("Set lunch");
+  expect(second!.querySelectorAll(".set-choice")).toHaveLength(7);
+  expect(second!.querySelector(".set-total")!.textContent).toBe("€18.00");
+});
+
+it.each([false, true])(
+  "separates a set menu from nearby dishes with Lines %s",
+  async (dishLines) => {
+    const doc = printDocument();
+    const section = {
+      kind: "section" as const,
+      name: "Lunch",
+      members: [
+        { ...pepper, name: "First dish", image: null },
+        {
+          kind: "set_menu" as const,
+          name: "Set lunch",
+          price: "18.00",
+          lines: [],
+        },
+        { ...pepper, name: "Second dish", image: null },
+      ],
+    };
+    expect(
+      await renderPrintMenu(doc, {
+        menu: { name: "Menu", language: "en", languages: ["en"], members: [section] },
+        defaults: WAITRON_DEFAULTS,
+        appearance: { dishLines },
+        preferences: DEFAULT_CUSTOMER_MENU_PRINT,
+        defaultLanguage: "en",
+      }),
+    ).toBe(1);
+
+    const cardTitle = [...doc.querySelectorAll("h2, h3, h4")].find(
+      ({ textContent }) => textContent === "Set lunch",
+    )!;
+    const heading = doc.querySelector("h2")!;
+    const card = cardTitle.closest(".block")!;
+    const [firstDish, secondDish] = doc.querySelectorAll(".dish");
+    const border = (block: Element) =>
+      doc.defaultView!.getComputedStyle(block, "::before").borderBlockStartStyle;
+    expect(border(card)).toBe(dishLines ? "solid" : "none");
+    expect(border(firstDish!.closest(".block")!)).toBe("none");
+    const total = card.querySelector(".price")!.getBoundingClientRect();
+    expect(secondDish!.getBoundingClientRect().top - total.bottom).toBeGreaterThan(36);
+    const fontSize = (element: Element) =>
+      parseFloat(doc.defaultView!.getComputedStyle(element).fontSize);
+    expect(cardTitle.tagName).toBe("H3");
+    expect(fontSize(cardTitle)).toBe(fontSize(heading));
+  },
+);
+
+it("waits for real pictures and prints an allergen key on white paper", async () => {
+  const doc = printDocument();
+  const logoImage = `${"a".repeat(64)}.webp`;
+  const picture =
+    "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='32'%20height='32'/%3E";
+  const missing = "data:image/png;base64,broken";
+  const portion = { name: "Plate", price: "8.00", unit: "g", allergens: null, dietary: [] };
+  const menu = {
+    name: "Lunch",
+    language: "en",
+    languages: ["en"],
+    members: [
+      { ...pepper, description: "Roasted slowly with olive oil and sea salt." },
+      { ...pepper, name: "Soup", image: "missing", variants: [portion] },
+      { ...pepper, name: "Cheese", image: null, allergens: null, dietary: [] },
+    ],
+  };
+  for (const photos of ["small", "large"] as const) {
+    expect(
+      await renderPrintMenu(doc, {
+        menu,
+        defaults: WAITRON_DEFAULTS,
+        defaultLanguage: "en",
+        appearance: {
+          logoImage,
+          pageColor: "#24302c",
+          textColor: "#f1f1f1",
+          headingColor: "#181818",
+        },
+        preferences: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a4", photos, pageColor: "white" },
+        photoSource: (file, use) =>
+          (file === "pepper" && use === photos) || (file === logoImage && photos === "small")
+            ? picture
+            : missing,
+      }),
+    ).toBe(1);
+    expect([...doc.images].map(({ naturalWidth }) => naturalWidth)).toEqual(
+      photos === "small" ? [32, 32] : [32],
+    );
+    expect(doc.querySelector("footer")?.textContent).toMatch(
+      /Allergen key[\s\S]*gluten[\s\S]*Milk/,
+    );
+    expect(doc.querySelector(".sheet")!.textContent).toContain("€8.00/g");
+    const dish = doc.querySelector(".dish")!;
+    const name = dish.querySelector("strong")!.parentElement!.getBoundingClientRect();
+    const photo = dish.querySelector("img")!.getBoundingClientRect();
+    const value = doc.createRange();
+    value.selectNodeContents(dish.querySelector(".price")!);
+    const price = value.getBoundingClientRect();
+    const sheet = dish.closest(".sheet")!.getBoundingClientRect();
+    const centre = sheet.left + sheet.width / 2;
+    const title = doc.querySelector("h1")!.getBoundingClientRect();
+    expect(title.left + title.width / 2).toBeCloseTo(centre, 0);
+    expect(name.top - photo.bottom).toBeGreaterThan(0);
+    expect(name.top - photo.bottom).toBeLessThan(16);
+    expect(photo.left + photo.width / 2).toBeCloseTo(centre, 0);
+    expect(name.left + name.width / 2).toBeCloseTo(centre, 0);
+    expect(price.left + price.width / 2).toBeCloseTo(centre, 0);
+    expect((photo.width * 25.4) / 96).toBeCloseTo(photos === "small" ? 30 : 60, 0);
+    const description = dish.querySelector("p")!.getBoundingClientRect();
+    expect(description.top - name.bottom).toBeLessThan(9);
+    expect(doc.defaultView!.getComputedStyle(doc.querySelector(".sheet")!).backgroundColor).toBe(
+      "rgb(255, 255, 255)",
+    );
+  }
+});
+
+it("prints the allergen symbols at least 3 mm tall in the dishes and key", async () => {
+  const doc = printDocument();
+  const allergens = Object.fromEntries(ALLERGEN_CODES.map((code) => [code, {}]));
+  expect(
+    await renderPrintMenu(doc, {
+      menu: {
+        name: "Lunch",
+        language: "en",
+        languages: ["en"],
+        members: [{ ...pepper, image: null, allergens }],
+      },
+      defaults: WAITRON_DEFAULTS,
+      preferences: DEFAULT_CUSTOMER_MENU_PRINT,
+      defaultLanguage: "en",
+    }),
+  ).toBe(1);
+  for (const container of [".dish", "footer"]) {
+    const paths = [...doc.querySelectorAll(`${container} svg path`)];
+    expect(paths).toHaveLength(ALLERGEN_CODES.length);
+    const short = paths.flatMap((path) => {
+      const height = (path.getBoundingClientRect().height * 25.4) / 96;
+      return height < 3 ? [path.parentElement!.getAttribute("aria-label")] : [];
+    });
+    expect(short).toEqual([]);
+  }
+});
+
+it("shows distinct declarations and omits a price range when individual prices appear", async () => {
+  const doc = printDocument();
+  await renderPrintMenu(doc, {
+    menu: {
+      name: "Lunch",
+      language: "en",
+      languages: ["en"],
+      members: [
+        {
+          ...pepper,
+          price: { min: "5.00", max: "8.00" },
+          variants: [
+            { ...pepper, name: "Small", price: "5.00", unit: "" },
+            { ...pepper, name: "Large", price: "8.00", unit: "", allergens: { eggs: {} } },
+          ],
+        },
+      ],
+    },
+    defaults: WAITRON_DEFAULTS,
+    preferences: { ...DEFAULT_CUSTOMER_MENU_PRINT, allergens: "words" },
+    defaultLanguage: "en",
+  });
+  const text = doc.querySelector(".dish")!.textContent!;
+  expect(text.match(/Milk/g)).toHaveLength(1);
+  expect(text.match(/Vegetarian/g)).toHaveLength(1);
+  expect(text).toMatch(/Large[^€]*€8\.00[^A-Z]*Eggs/);
+  expect(text.match(/€5\.00/g)).toHaveLength(1);
+  expect(text.match(/€8\.00/g)).toHaveLength(1);
+  const [small, large] = [...doc.querySelectorAll(".dish .price")].map((price) =>
+    price.getBoundingClientRect(),
+  );
+  expect(large!.top).toBeCloseTo(small!.top, 0);
+  expect(large!.left).toBeGreaterThan(small!.right);
+  expect(text).toContain("·");
+  const sheet = doc.querySelector(".sheet")!;
+  const css = (element: Element) => doc.defaultView!.getComputedStyle(element);
+  expect(css(sheet).backgroundColor).toBe("rgb(255, 255, 255)");
+  expect(css(sheet.querySelector("h1")!).color).not.toBe(css(sheet.querySelector("strong")!).color);
+});
+
+it.each([false, true])(
+  "refuses to clip an oversized dish on A5 (after a small dish %s)",
+  async (afterSmall) => {
+    const oversize = { ...pepper, description: "Roasted pepper. ".repeat(1000) };
+    expect(
+      await renderPrintMenu(printDocument(), {
+        menu: {
+          name: "Lunch",
+          language: "en",
+          languages: ["en"],
+          members: afterSmall ? [pepper, oversize] : [oversize],
+        },
+        defaults: WAITRON_DEFAULTS,
+        defaultLanguage: "en",
+        preferences: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5", orientation: "landscape" },
+      }),
+    ).toBeNull();
+  },
+);

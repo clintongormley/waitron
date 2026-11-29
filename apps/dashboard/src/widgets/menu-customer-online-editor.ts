@@ -1,13 +1,14 @@
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuStyleAppearance, MenuStatus } from "@waitron/shared";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
-import { html } from "lit";
+import { html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { DashboardApi } from "../api/client.js";
 import type { CustomerMenuCloudStatus } from "../api/cloud-api.js";
 import type { CustomerStyleChange, MenuOnlineSave } from "./menu-online-save.js";
 import "./menu-customer-style-dialog.js";
 import "./menu-online-preview.js";
+import { renderMenuPrintEditor } from "./menu-print-editor.js";
 
 export function renderCustomerOnlineEditor({
   api,
@@ -38,48 +39,59 @@ export function renderCustomerOnlineEditor({
 }) {
   const readApi = api.background ?? api;
   const photos = online.draft?.photos ?? "none";
-  return html`${online.viewControl()}
-    <div
-      class="online-workspace"
-      data-view=${online.view}
-      @customer-style-default-changed=${(event: CustomEvent<CustomerMenuStyleAppearance>) => {
-        online.defaultStyleChanged(event.detail);
-        void (event.currentTarget as HTMLElement)
-          .querySelector("dashboard-menu-online-preview")
-          ?.reload();
-      }}
-      @customer-style-change=${(event: CustomEvent<CustomerStyleChange>) => {
-        online.styleChanged(event.detail);
-        if (event.detail.action === "edit")
-          void (event.currentTarget as HTMLElement)
-            .querySelector("dashboard-menu-online-preview")
-            ?.reload();
-      }}
-    >
-      ${online.settings(
-        menuName,
-        status,
-        previewHref,
-        openPreview,
-        keyed(
-          menuId,
-          html`<dashboard-menu-customer-style-dialog
-            .api=${api}
-            .readApi=${readApi}
-            .menuId=${menuId}
-            .styleId=${online.draft?.styleId ?? null}
-            .savedStyleId=${online.savedStyleId ?? null}
-            .disabled=${!online.draft || online.pendingWrite !== undefined}
-            .defaultLanguage=${defaultLanguage}
-            .photos=${photos}
-            .previewHref=${previewHref}
-            .openPreview=${openPreview}
-          ></dashboard-menu-customer-style-dialog>`,
-        ),
-        cloud,
-        cloudFailed,
-        retryCloud,
+  const print = online.mode === "print" ? online.draft?.print : undefined;
+  const reloadPreview = (event: Event) =>
+    void (event.currentTarget as HTMLElement)
+      .querySelector("dashboard-menu-online-preview")
+      ?.reload();
+  return html`<div
+    class="customer-menu-editor"
+    ?data-print=${print !== undefined}
+    data-view=${online.view}
+    @customer-style-default-changed=${(event: CustomEvent<CustomerMenuStyleAppearance>) => {
+      online.defaultStyleChanged(event.detail);
+      reloadPreview(event);
+    }}
+    @customer-style-change=${(event: CustomEvent<CustomerStyleChange>) => {
+      online.styleChanged(event.detail);
+      if (event.detail.action === "edit") reloadPreview(event);
+    }}
+  >
+    <div class="customer-menu-toolbar">
+      ${online.modeControl()} ${print ? online.viewControl() : nothing}
+      ${keyed(
+        menuId,
+        html`<dashboard-menu-customer-style-dialog
+          .api=${api}
+          .readApi=${readApi}
+          .menuId=${menuId}
+          .styleId=${online.draft?.styleId ?? null}
+          .savedStyleId=${online.savedStyleId ?? null}
+          .disabled=${!online.draft || online.pendingWrite !== undefined}
+          .defaultLanguage=${defaultLanguage}
+          .photos=${photos}
+          .previewHref=${previewHref}
+          .openPreview=${openPreview}
+        ></dashboard-menu-customer-style-dialog>`,
       )}
+    </div>
+    ${print ? nothing : online.viewControl()}
+    <div class="online-workspace" data-view=${online.view} ?data-print=${print !== undefined}>
+      ${
+        print
+          ? renderMenuPrintEditor(print, online.pendingWrite !== undefined, (change) =>
+              online.editPrint(change),
+            )
+          : online.settings(
+              menuName,
+              status,
+              previewHref,
+              openPreview,
+              cloud,
+              cloudFailed,
+              retryCloud,
+            )
+      }
       <dashboard-menu-online-preview
         .api=${readApi}
         .menuId=${menuId}
@@ -88,10 +100,13 @@ export function renderCustomerOnlineEditor({
         .previewHref=${previewHref}
         .openPreview=${openPreview}
         .photos=${photos}
+        .print=${print}
+        .printAppearance=${online.draftAppearance}
         .waitingForSettings=${online.loading}
         .savedStyleId=${online.savedStyleId}
         .draftAppearance=${prepareMenuAppearance(WAITRON_DEFAULTS, online.draftAppearance)}
       ></dashboard-menu-online-preview>
     </div>
-    ${online.actions(busy, status?.state !== "unpublished" && cloud?.status !== "unavailable")}`;
+    ${online.actions(busy, status?.state !== "unpublished" && cloud?.status !== "unavailable")}
+  </div>`;
 }

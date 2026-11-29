@@ -15,7 +15,16 @@ import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS], timeoutMs: 60_000 });
 const styleId = "0193b4cc-984a-7f73-8cab-b5373af6720f";
-const settings = { enabled: true, address: "lunch", photos: "small", styleId };
+const print = {
+  paper: "a5",
+  orientation: "landscape",
+  photos: "large",
+  allergens: "words",
+  pageColor: "white",
+  layout: "one-column",
+  sections: [],
+};
+const settings = { styleId, online: { enabled: true, address: "lunch", photos: "small" }, print };
 
 async function fixture() {
   await seedVenue(suite.db, { name: "Main" });
@@ -37,9 +46,10 @@ async function fixture() {
       { id: styleId, name: "Terrace", nameKey: "terrace", appearance: {} },
     ]);
     const menu = await createMenu(tx, { name: "Lunch" });
+    const unpublished = await createMenu(tx, { name: "Dinner" });
     const { hash } = await previewMenu(tx, menu.id);
     await publishMenu(tx, menu.id, hash, manager!.id);
-    return { menu, managerSession, staffSession };
+    return { menu, unpublished, managerSession, staffSession };
   });
   const app = new Hono();
   mountMenuApi(
@@ -49,13 +59,15 @@ async function fixture() {
   );
   return {
     staffToken: rows.staffSession.token,
+    unpublishedId: rows.unpublished.id,
     send(
       method: "GET" | "PUT" | "POST" | "PATCH",
       body?: unknown,
       token = rows.managerSession.token,
-      resource = "customer-online-settings",
+      resource = "customer-settings",
+      menuId = rows.menu.id,
     ) {
-      return app.request(`/management-api/menus/${rows.menu.id}/${resource}`, {
+      return app.request(`/management-api/menus/${menuId}/${resource}`, {
         method,
         headers: { cookie: MANAGEMENT_COOKIE + "=" + token, "content-type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -88,12 +100,13 @@ it("requires menu management permission for reads and writes", async () => {
 });
 
 it.each([
-  [{ ...settings, enabled: "true" }, "enabled"],
-  [{ ...settings, address: ["lunch"] }, "address"],
-  [{ ...settings, photos: ["small"] }, "photos"],
+  [{ ...settings, online: { ...settings.online, enabled: "true" } }, "enabled"],
+  [{ ...settings, online: { ...settings.online, address: ["lunch"] } }, "address"],
+  [{ ...settings, online: { ...settings.online, photos: ["small"] } }, "photos"],
   [{ ...settings, styleId: "missing" }, "styleId"],
   [{ ...settings, styleId: "0193b4cc-984a-7f73-8cab-b5373af6721f" }, "styleId"],
-  [{ enabled: false, photos: "small" }, "address"],
+  [{ ...settings, online: { enabled: false, photos: "small" } }, "address"],
+  [{ ...settings, print: { ...print, sections: [{ id: "some-section" }] } }, "print"],
   [null, "body"],
 ])("refuses an invalid request body %j", async (body, field) => {
   const f = await fixture();
@@ -102,6 +115,39 @@ it.each([
   expect(await response.json()).toMatchObject({
     error: { code: "management.request_invalid", params: { field } },
   });
+});
+
+it("keeps the saved print and Online settings if the next save cannot apply", async () => {
+  const f = await fixture();
+  const save = (value: unknown) => f.send("PUT", value, undefined, undefined, f.unpublishedId);
+  const saved = { ...settings, online: { ...settings.online, enabled: false } };
+  expect((await save(saved)).status).toBe(200);
+  const refused = await save({ ...settings, print: { ...print, paper: "a3" } });
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toMatchObject({ error: { code: "customer_menu.not_published" } });
+  const read = await f.send("GET", undefined, undefined, undefined, f.unpublishedId);
+  expect(await read.json()).toEqual(saved);
+});
+
+it("returns an unpublished print preview and preserves the published Online answer", async () => {
+  const f = await fixture();
+  const unpublished = await f.send(
+    "GET",
+    undefined,
+    undefined,
+    "customer-preview?mode=print",
+    f.unpublishedId,
+  );
+  expect(await unpublished.json()).toEqual({ state: "unpublished" });
+  const online = await f.send("GET", undefined, undefined, "customer-preview");
+  const printed = await f.send("GET", undefined, undefined, "customer-preview?mode=print");
+  const answer = await online.json();
+  expect(answer).toEqual({
+    state: "published",
+    appearance: {},
+    menu: { name: "Lunch", language: "en", languages: ["en"], members: [] },
+  });
+  expect(await printed.json()).toEqual(answer);
 });
 
 it("saves a new style for this menu without changing its other settings", async () => {
@@ -131,6 +177,7 @@ it("saves a new style for this menu without changing its other settings", async 
 
 it("saves a library logo, uses a replacement for a style copy, and removes it from that copy", async () => {
   const f = await fixture();
+  expect((await f.send("PUT", settings)).status).toBe(200);
   const prepared = await samplePreparedImage({ width: 43 });
   const { image } = await withTransaction(suite.db, (tx) =>
     uploadImage(tx, { image: prepared, names: { en: "Logo" } }),
@@ -150,6 +197,28 @@ it("saves a library logo, uses a replacement for a style copy, and removes it fr
   const saved = await save({ styleId, appearance });
   expect(saved.status).toBe(200);
   expect(await saved.json()).toMatchObject({ appearance });
+  const preview = await f.send("GET", undefined, undefined, "customer-preview?mode=print");
+  expect(await preview.json()).toMatchObject({
+    printPhotos: {
+      [image.filename]: {
+        square: `/media/renditions/v1/${image.filename}/square/5000-5000-100.webp`,
+        display: `/media/renditions/v1/${image.filename}/display/5000-5000-100.webp`,
+      },
+    },
+  });
+  const draftPreview = await f.send(
+    "GET",
+    undefined,
+    undefined,
+    `customer-preview?mode=print&logo=${replacement.filename}`,
+  );
+  expect(await draftPreview.json()).toMatchObject({
+    printPhotos: {
+      [replacement.filename]: {
+        display: `/media/renditions/v1/${replacement.filename}/display/5000-5000-100.webp`,
+      },
+    },
+  });
   const copiedAppearance = { ...appearance, logoImage: replacement.filename };
   const copied = await save({ styleId, name: "Garden", appearance: copiedAppearance }, "POST");
   expect(copied.status).toBe(201);
