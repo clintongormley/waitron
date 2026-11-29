@@ -42,32 +42,36 @@ it("puts the selected tab's sole action row in the modal footer", async () => {
     expect(form.shadowRoot!.querySelector("wt-form-actions")).toBeNull();
   }
 });
-it.each(["light", "dark"] as const)(
-  "shows a timing refusal at its field and correction above Save (%s)",
-  async (theme) => {
+it.each([
+  ["light", "en"],
+  ["dark", "es"],
+] as const)(
+  "shows a timing refusal at its field and correction above Save (%s, %s)",
+  async (theme, locale) => {
+    setLocale(locale);
     const { app, form, modal } = await mount(
       (async (path, method) => {
         if (method === "GET")
           return path.endsWith("/profiles")
             ? []
             : { receivingProfileId: null, destinationDepartmentIds: [], profiles: [] };
-        throw { code: "management.request_invalid", params: { field: "quietWarnMinutes" } };
+        throw { code: "management.request_invalid", params: { field: "noOrderWarnMinutes" } };
       }) as DashboardRequest,
       theme,
     );
     await selectDepartmentTab(form, "tables");
-    const timing =
-      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "[name=quietWarnMinutes]",
-      )!;
+    const timing = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "[name=noOrderWarnMinutes]",
+    )!;
     timing.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "off" }, bubbles: true, composed: true }),
     );
     await form.updateComplete;
     departmentSave(form).click();
-    await expect.poll(() => timing.error).toBe(VENUE_SERVICE_STRINGS.en["venue.field_refused"]);
+    const words = VENUE_SERVICE_STRINGS[locale];
+    await expect.poll(() => timing.error).toBe(words["venue.field_refused"]);
     const message = await formMessageOf(departmentActions(form));
-    expect(message?.textContent?.trim()).toBe(VENUE_SERVICE_STRINGS.en["venue.fix_fields"]);
+    expect(message?.textContent?.trim()).toBe(words["venue.fix_fields"]);
     expect(message!.checkVisibility()).toBe(true);
     expect(message!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       departmentSave(form).getBoundingClientRect().top,

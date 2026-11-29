@@ -149,6 +149,7 @@ export const warningCardStyles = css`
     }
 
     .step-card .step-name {
+      font-weight: var(--wt-font-weight-medium);
       padding-inline: var(--wt-space-1);
       border-radius: inherit;
       border-bottom-left-radius: 0;

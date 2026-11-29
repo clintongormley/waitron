@@ -302,15 +302,23 @@ describe("till-floor-screen: a table's order warning", () => {
       },
     );
 
-    it("fits the Spanish warning and Snooze on a 390 px phone", async () => {
-      setLocale("es");
+    it.each([
+      ["en", en],
+      ["es", es],
+    ] as const)("fits the %s warning and Snooze on a 390 px phone", async (locale, words) => {
+      setLocale(locale);
       await page.viewport(390, 720);
       const el = await mount(fourCards());
       const card = cardOf(el, "t1").getBoundingClientRect();
       const label = stepChipOf(el, "t1")!.querySelector<HTMLElement>(".step-name")!;
       const snooze = doneOf(el, "t1")!;
-      expect(label.textContent).toContain(es["floor.take_order"]);
-      expect(textRects(label, es["floor.take_order"])).toHaveLength(1);
+      expect(label.textContent).toContain(words["floor.take_order"]);
+      const title = textRects(label, words["floor.take_order"]);
+      const elapsed = textRects(label, "0 min");
+      expect(title).toHaveLength(1);
+      expect(elapsed).toHaveLength(1);
+      expect(elapsed[0]!.top).toBeLessThan(title[0]!.bottom);
+      expect(elapsed[0]!.bottom).toBeGreaterThan(title[0]!.top);
       expect(snooze.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         label.getBoundingClientRect().bottom - 1,
       );
