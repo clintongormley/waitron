@@ -409,7 +409,14 @@ export function mountTillDraftRoutes(
               makeAt: stored?.makeAt ?? null,
             };
             if (stored?.customItemKey == null) asked.push({ ...asLine, productId: line.productId });
-            else asked.push(...(await customDeadEndLine(tx, { ...asLine, name: stored.name })));
+            else
+              asked.push(
+                ...(await customDeadEndLine(tx, {
+                  ...asLine,
+                  name: stored.name,
+                  productId: line.productId,
+                })),
+              );
           }
         return {
           sends,

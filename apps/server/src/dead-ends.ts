@@ -21,11 +21,19 @@ export interface DeadEndAnswer {
   readonly revision?: number;
 }
 
-export async function requireMakeAtStation(tx: Transaction, stationId: string): Promise<void> {
+export async function requireMakeAtStation(
+  tx: Transaction,
+  stationId: string,
+  accepts: "active" | "existing" = "active",
+): Promise<void> {
   const [station] = await tx
     .select({ id: kitchenStations.id })
     .from(kitchenStations)
-    .where(and(eq(kitchenStations.id, stationId), eq(kitchenStations.active, true)));
+    .where(
+      accepts === "active"
+        ? and(eq(kitchenStations.id, stationId), eq(kitchenStations.active, true))
+        : eq(kitchenStations.id, stationId),
+    );
   if (station === undefined) throw new AppError("route.station_inactive", { stationId });
 }
 
@@ -50,14 +58,14 @@ export interface DeadEndLine {
 
 /**
  * A custom line as the kitchen check asks about it: sent Nowhere, it reaches no station and is
- * left out; otherwise it routes as every hidden product does.
+ * left out; otherwise it routes on its stored hidden product, or, new, as every hidden product does.
  */
 export async function customDeadEndLine(
   tx: Transaction,
-  line: Omit<DeadEndLine, "productId">,
+  line: Omit<DeadEndLine, "productId"> & { productId?: string },
 ): Promise<DeadEndLine[]> {
   if (line.makeAt === null) return [];
-  return [{ ...line, productId: await customItemProduct(tx, null) }];
+  return [{ ...line, productId: line.productId ?? (await customItemProduct(tx, null)) }];
 }
 
 export async function findDeadEnds(

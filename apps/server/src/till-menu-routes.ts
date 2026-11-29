@@ -1,4 +1,11 @@
-import { withTransaction, workingOrders, workingOrderLines, ticketItems, newId } from "@waitron/db";
+import {
+  withTransaction,
+  workingOrders,
+  workingOrderLines,
+  ticketItems,
+  newId,
+  products,
+} from "@waitron/db";
 import { requireUuidParam, readJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { eq } from "drizzle-orm";
@@ -6,7 +13,9 @@ import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import type { CounterPaymentBasket } from "./bill-payment-types.js";
 import {
+  assertCustomQuantity,
   isCustomLine,
+  isNewCustomShape,
   isStoredCustomLine,
   type CustomOrderLine,
   type StoredCustomOrderLine,
@@ -207,20 +216,24 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               ? unsentCount > 0
               : lines.length > 0;
         const alreadySent = new Set<string>();
-        const storedNames = new Map<string, string>();
+        const storedCustom = new Map<string, { name: string; productId: string }>();
         if (order !== undefined) {
           const rows = await tx
             .select({
               id: workingOrderLines.id,
               name: workingOrderLines.name,
+              productId: workingOrderLines.productId,
+              customItemKey: products.customItemKey,
               sentAt: workingOrderLines.sentAt,
               ticketId: ticketItems.id,
             })
             .from(workingOrderLines)
             .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+            .leftJoin(products, eq(products.id, workingOrderLines.productId))
             .where(eq(workingOrderLines.workingOrderId, order.id));
           for (const row of rows) {
-            storedNames.set(row.id, row.name);
+            if (row.customItemKey !== null && row.productId !== null)
+              storedCustom.set(row.id, { name: row.name, productId: row.productId });
             if (row.sentAt !== null || row.ticketId !== null) alreadySent.add(row.id);
           }
         }
@@ -229,11 +242,15 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             ? []
             : [{ line, key: String(index) }],
         );
-        // Custom lines name no menu dish: they are asked about apart from the priced ones.
+        // Custom lines name no menu dish: they are asked about apart from the priced ones. A line
+        // with a `custom` key of neither shape is refused, as pricing would refuse it.
         const isCustom = (
           line: (typeof lines)[number],
-        ): line is Extract<typeof line, CustomOrderLine | StoredCustomOrderLine> =>
-          isCustomLine(line);
+        ): line is Extract<typeof line, CustomOrderLine | StoredCustomOrderLine> => {
+          if (isNewCustomShape(line) || isStoredCustomLine(line)) return true;
+          if (isCustomLine(line)) throw invalid("lines");
+          return false;
+        };
         const menuActive = active.flatMap(({ line, key }) =>
           isCustom(line) ? [] : [{ line, key }],
         );
@@ -278,9 +295,22 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               });
               continue;
             }
-            const typed = isStoredCustomLine(line)
-              ? storedNames.get(line.workingOrderLineId)
-              : (line.custom as { name?: unknown } | null)?.name;
+            assertCustomQuantity(line.quantity);
+            if (isStoredCustomLine(line)) {
+              // As a save refuses a custom line's id the order does not hold.
+              const stored = storedCustom.get(line.workingOrderLineId);
+              if (stored === undefined) throw invalid("lines");
+              asked.push(
+                ...(await customDeadEndLine(tx, {
+                  key,
+                  quantity: line.quantity,
+                  makeAt,
+                  ...stored,
+                })),
+              );
+              continue;
+            }
+            const typed = (line.custom as { name?: unknown }).name;
             const name = typeof typed === "string" ? typed : "";
             asked.push(
               ...(await customDeadEndLine(tx, { key, name, quantity: line.quantity, makeAt })),

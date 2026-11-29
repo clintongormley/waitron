@@ -115,6 +115,17 @@ export interface StoredCustomOrderLine {
 
 const STORED_CUSTOM_KEYS = new Set(["workingOrderLineId", "custom", "quantity", "makeAt", "note"]);
 
+/** Whether a till's line has a new custom line's shape: `custom` holding its name and price. */
+export function isNewCustomShape(line: object): line is CustomOrderLine {
+  const custom = (line as { custom?: unknown }).custom;
+  return typeof custom === "object" && custom !== null && !Array.isArray(custom);
+}
+
+/** Refuses `{ field: "quantity" }` a custom line's quantity that is not a whole number of portions. */
+export function assertCustomQuantity(quantity: unknown): asserts quantity is string {
+  if (typeof quantity !== "string" || !WHOLE_QUANTITY.test(quantity)) throw invalid("quantity");
+}
+
 export function isStoredCustomLine(line: object): line is StoredCustomOrderLine {
   return (line as { custom?: unknown }).custom === true;
 }
@@ -155,9 +166,7 @@ function screenCustomLine(line: Record<string | symbol, unknown>, dining: Dining
   }
   const cents = decimalToCents(decimal(unitPriceGross));
   if (cents <= 0) throw invalid("unitPriceGross");
-  if (typeof line.quantity !== "string" || !WHOLE_QUANTITY.test(line.quantity)) {
-    throw invalid("quantity");
-  }
+  assertCustomQuantity(line.quantity);
   const makeAt = line.makeAt ?? null;
   if (makeAt !== null && (typeof makeAt !== "string" || !isUuid(makeAt))) throw invalid("makeAt");
   const rateWanted = dining === "takeaway";

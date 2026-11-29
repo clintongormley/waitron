@@ -21,6 +21,7 @@ import {
 import { readBillEditState } from "./bill-editing.js";
 import { createStation } from "./kitchen.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
+import { createTable } from "./testing/live-table.js";
 import { GIVE_AWAY_REASON, COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -62,11 +63,11 @@ const custom = (name = "Bottle of Albarino", price = "24.50", line: object = {})
   ...line,
 });
 
-async function park(v: Venue, lines: unknown[]) {
+async function park(v: Venue, lines: unknown[], dining: "eat_in" | "takeaway" = "eat_in") {
   const id = randomUUID();
   const answer = await send(v.venue.app, v.venue.cookie, "POST", "/api/working-orders", {
     id,
-    dining: "eat_in",
+    dining,
     zoneId: v.zoneId,
     lines,
   });
@@ -292,6 +293,99 @@ describe("raising, lowering and adjusting a stored custom line", () => {
     expect(await linesOf(v, id)).toEqual(before);
   });
 
+  it("raising a discounted one charges the extra units at the price before the discount", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom("Cava", "31.00")]);
+    const [stored] = await linesOf(v, id);
+    const discounted = await adjust(v, id, stored!.id, {
+      action: "discount_percent",
+      percentBp: 1000,
+      reasonId: await inTx(v.venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON)),
+    });
+    expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
+    const raised = await editLine(v, id, stored!.lineNo, { quantity: "2" });
+    expect(raised.status, JSON.stringify(raised.json)).toBe(200);
+    const rows = await linesOf(v, id);
+    expect(rows.map((row) => [row.name, row.unitPriceGross, row.listUnitPriceGross])).toEqual([
+      ["Cava", 2790, 3100],
+      ["Cava", 3100, null],
+    ]);
+  });
+
+  it("a sent custom line keeps its own station, switched off since, when raised naming it", async () => {
+    const v = await counterVenue();
+    for (const route of ["line", "save"] as const) {
+      const id = await park(v, [custom(undefined, undefined, { makeAt: v.stationId })]);
+      const [stored] = await linesOf(v, id);
+      await fire(v, id, stored!.id);
+      await deactivatePastry(v);
+      const raised =
+        route === "line"
+          ? await editLine(v, id, stored!.lineNo, { quantity: "2", makeAt: v.stationId })
+          : await save(v, id, [resent(stored!, { quantity: "2", makeAt: v.stationId })]);
+      expect(raised.status, `${route}: ${JSON.stringify(raised.json)}`).toBe(200);
+      expect(pricing(await linesOf(v, id))).toEqual(pricing([stored!, stored!]));
+      await inTx(v.venue, (tx) =>
+        tx.update(kitchenStations).set({ active: true }).where(eq(kitchenStations.id, v.stationId)),
+      );
+    }
+
+    // A station that does not exist is still refused.
+    const id = await park(v, [custom(undefined, undefined, { makeAt: v.stationId })]);
+    const [stored] = await linesOf(v, id);
+    await fire(v, id, stored!.id);
+    const fired = await linesOf(v, id);
+    const unknown = randomUUID();
+    const refused = await editLine(v, id, stored!.lineNo, { quantity: "2", makeAt: unknown });
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toMatchObject({
+      code: "route.station_inactive",
+      params: { stationId: unknown },
+    });
+    expect(await linesOf(v, id)).toEqual(fired);
+  });
+
+  it("an unsent custom line moves to a station that is switched off, as park allows", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom()]);
+    const [stored] = await linesOf(v, id);
+    await deactivatePastry(v);
+    const saved = await save(v, id, [resent(stored!, { makeAt: v.stationId })]);
+    expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+    expect((await linesOf(v, id))[0]!.makeAtStationId).toBe(v.stationId);
+  });
+
+  it("an arrived custom line on a table's bill is raised like any line", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom()]);
+    const [stored] = await linesOf(v, id);
+    const { id: tableId } = await inTx(v.venue, (tx) =>
+      createTable(tx, { label: `Table ${randomUUID().slice(0, 8)}`, zoneId: v.venue.zoneId }),
+    );
+    const moved = await send(v.venue.app, v.venue.cookie, "POST", `/api/bills/${id}/move`, {
+      to: { tableId },
+      partyId: null,
+      otherPartyId: null,
+      expectedEdits: [await inTx(v.venue, (tx) => readBillEditState(tx, id))],
+      submissionId: randomUUID(),
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+    });
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const billId = (moved.json.billId as string | undefined) ?? id;
+    const [bill] = await v.venue.db
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+    expect(bill!.partyId).not.toBeNull();
+    const [arrived] = await linesOf(v, billId);
+    expect(arrived).toMatchObject({ name: stored!.name, unitPriceGross: 2450 });
+    await inTx(v.venue, (tx) => setBuiltInRoleForTest(tx, v.venue.operatorId, "staff"));
+    const raised = await editLine(v, billId, arrived!.lineNo, { quantity: "2" });
+    expect(raised.status, JSON.stringify(raised.json)).toBe(200);
+    expect(pricing(await linesOf(v, billId))).toEqual(pricing([arrived!, arrived!]));
+    expect(await customActivities(v)).toHaveLength(1);
+  });
+
   it("Cancel item, a comp and a discount work", async () => {
     const v = await counterVenue();
     const id = await park(v, [custom(), custom("Cava", "31.00"), custom("Cake", "10.00")]);
@@ -386,6 +480,58 @@ function deadEndsOfOrder(v: Venue, workingOrderId: string) {
 }
 
 describe("the kitchen checks and a custom line", () => {
+  it("refuse a line of no custom shape, a bad quantity and an id the order does not hold", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [custom()]);
+    for (const [line, field] of [
+      [{ menuItemId: v.tarta, quantity: "1", custom: false }, "lines"],
+      [custom(undefined, undefined, { quantity: "1.5", makeAt: v.stationId }), "quantity"],
+      [resent({ id: randomUUID() }, { makeAt: v.stationId }), "lines"],
+    ] as const) {
+      const answer = await deadEndsOfSale(v, [line], id);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(400);
+      expect(answer.json).toMatchObject({
+        code: "management.request_invalid",
+        params: { field },
+      });
+    }
+  });
+
+  it("ask about a stored custom line on its own product, creating none", async () => {
+    const v = await counterVenue();
+    const id = await park(
+      v,
+      [
+        {
+          custom: { name: "Bottle to go", unitPriceGross: "24.50", takeawayRateBp: 2100 },
+          quantity: "1",
+          makeAt: v.stationId,
+        },
+      ],
+      "takeaway",
+    );
+    const [stored] = await linesOf(v, id);
+    await deactivatePastry(v);
+    const fallback = await switchOffDefault(v);
+    const hiddenProducts = () =>
+      v.venue.db.all<{ key: string }>(
+        sql`select custom_item_key as key from products where custom_item_key is not null`,
+      );
+    const before = hiddenProducts();
+    expect(before).toEqual([{ key: "2100" }]);
+    const order = await deadEndsOfOrder(v, id);
+    expect(order.status, JSON.stringify(order.json)).toBe(200);
+    expect(order.json.deadEnds).toEqual([
+      expect.objectContaining({ key: stored!.id, name: "Bottle to go", stationId: fallback }),
+    ]);
+    const sale = await deadEndsOfSale(v, [resent(stored!, { makeAt: v.stationId })], id);
+    expect(sale.status, JSON.stringify(sale.json)).toBe(200);
+    expect(sale.json.deadEnds).toEqual([
+      expect.objectContaining({ key: "0", name: "Bottle to go", stationId: fallback }),
+    ]);
+    expect(hiddenProducts()).toEqual(before);
+  });
+
   it("skip Nowhere and active-station custom lines", async () => {
     const v = await counterVenue();
     const id = await park(v, [

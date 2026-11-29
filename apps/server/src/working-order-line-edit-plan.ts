@@ -343,7 +343,8 @@ export async function prepareLineEdits(
         intent.makeAt !== parent.makeAtStationId) ||
         ((parent.sentAt !== null || parent.ticket !== null) && rise > 0))
     )
-      await requireMakeAtStation(tx, intent.makeAt);
+      // A custom line keeps any station that exists, active or not (plan Decision 9).
+      await requireMakeAtStation(tx, intent.makeAt, parent.custom ? "existing" : "active");
     const modifiers = asksModifiers(planned) ? modifiersOf(parent) : NO_MODIFIERS;
     let optionSnapshots = parent.optionSnapshots;
     if (intent.options !== null) {
