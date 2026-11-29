@@ -237,6 +237,73 @@ it.each([
   }
 });
 
+it.each([
+  { courseLengths: [10, 8], icons: false, firstHeadings: ["Starters"], secondHeading: "Mains" },
+  {
+    courseLengths: [1, 11],
+    icons: false,
+    firstHeadings: ["Starters", "Mains"],
+    secondHeading: "Mains (continued)",
+  },
+  {
+    courseLengths: [7],
+    icons: true,
+    firstHeadings: ["Starters"],
+    secondHeading: "Starters (continued)",
+  },
+])(
+  "keeps choices on standalone Card sheets with $courseLengths choices",
+  async ({ courseLengths, icons, firstHeadings, secondHeading }) => {
+    const doc = printDocument();
+    expect(
+      await renderPrintMenu(doc, {
+        menuId: "lunch",
+        menu: {
+          name: "Lunch",
+          language: "en",
+          languages: ["en"],
+          members: [
+            {
+              kind: "set_menu",
+              name: "Lunch",
+              price: "18.00",
+              lines: courseLengths.map((length, course) => ({
+                count: 1,
+                courses: [course === 0 ? "Starters" : "Mains"],
+                choices: Array.from({ length }, (_, index) => ({
+                  name: `Choice ${index + 1}`,
+                  price: "0.00",
+                  unit: "",
+                  allergens: icons ? pepper.allergens : null,
+                  dietary: [],
+                })),
+              })),
+            },
+          ],
+        },
+        defaults: WAITRON_DEFAULTS,
+        standaloneSet: true,
+        preferences: {
+          ...DEFAULT_CUSTOMER_MENU_PRINT,
+          layout: "card",
+          paper: "a5",
+          orientation: "landscape",
+          allergens: icons ? "icons" : "words",
+        },
+        defaultLanguage: "en",
+      }),
+    ).toBe(2);
+    const [first, second] = [...doc.querySelectorAll(".sheet")];
+    expect(
+      [...first!.querySelectorAll(".set-course")].map((heading) => heading.textContent),
+    ).toEqual(firstHeadings);
+    expect(first!.querySelectorAll(".set-choice").length).toBeGreaterThan(1);
+    expect(second!.querySelector(".set-course")?.textContent).toBe(secondHeading);
+    expect(second!.querySelectorAll(".set-choice").length).toBeGreaterThan(0);
+    if (icons) expect(second!.querySelector("footer")?.textContent).toContain("Milk");
+  },
+);
+
 it("starts a set menu on a fresh sheet when the whole menu fits there", async () => {
   const doc = printDocument();
   const dishes = Array.from({ length: 2 }, (_, index) => ({

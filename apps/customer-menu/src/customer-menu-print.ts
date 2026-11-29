@@ -678,11 +678,20 @@ export async function renderPrintMenu(
       if (block.parentElement === column) continue;
       const group = groups.get(block);
       if (group && column.childElementCount) {
+        const roomAlreadyUsed =
+          standaloneSet &&
+          filledTo(column) - column.getBoundingClientRect().top >= column.clientHeight / 3;
         const last = group.at(-1)!;
         column.append(...group);
         if (fits(column, last)) continue;
-        const beforeRemainder = group.at(-5);
-        if (!standaloneSet || !beforeRemainder || fits(column, beforeRemainder)) {
+        const secondChoice = group[2];
+        const beforeShortTail = group.at(-5); // Count the total with the choices it follows.
+        if (
+          !standaloneSet ||
+          !secondChoice ||
+          !fits(column, secondChoice) ||
+          (roomAlreadyUsed && (!beforeShortTail || fits(column, beforeShortTail)))
+        ) {
           const next = columnAt(index + 1);
           continueIn(next, block);
           next.append(...group);
@@ -726,7 +735,7 @@ export async function renderPrintMenu(
       );
     const split = blocks
       .slice(1)
-      .filter((block) => (standaloneSet ? groups.has(block) : !setMenuParts.has(block)))
+      .filter((block) => !setMenuParts.has(block))
       .sort((a, b) => distance(a) - distance(b))[0];
     if (!split) return;
     const oldLeft = [...left.childNodes];
@@ -785,12 +794,15 @@ export async function renderPrintMenu(
       const lastBlock = column.querySelector<HTMLElement>(":scope > .block:last-of-type");
       if (preferences.layout === "card" && lastBlock?.previousElementSibling?.matches(".block")) {
         const course = standaloneSet
-          ? [...groups.values()].find(
-              (parts) =>
-                parts.at(-1) === lastBlock && parts.every((part) => part.parentElement === column),
-            )
+          ? [...groups.values()].find((parts) => parts.at(-1) === lastBlock)
           : undefined;
-        const closing = course ?? [lastBlock];
+        const closing =
+          course?.[0]?.parentElement === column &&
+          course[0].previousElementSibling?.matches(".block")
+            ? course
+            : course?.at(-2)?.parentElement === column
+              ? course.slice(-2)
+              : [lastBlock];
         continueIn(next, closing[0]!);
         next.append(...closing, legend);
         if (fits(next, legend)) return root.childElementCount;
