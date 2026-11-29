@@ -7,6 +7,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
+import type { OfferedModifier } from "../api/client.js";
 import { sellingValuesOf, type TillProduct, type TillZoneMenu } from "../api/menu-api.js";
 afterEach(cleanupWidgets);
 
@@ -477,4 +478,36 @@ it("keeps Add disabled if a filter chosen during weighing excludes every size", 
   );
   picker.confirm();
   expect(el.store.lines).toHaveLength(0);
+});
+
+it("opens a dish with choices on the full-screen options panel, which adds it", async () => {
+  const doneness: OfferedModifier = {
+    kind: "options",
+    id: "doneness",
+    name: "Doneness",
+    customerName: {},
+    kitchenName: "Doneness KDS",
+    defaultLabelId: "medium",
+    labels: [
+      { id: "rare", name: "Rare", customerName: {}, kitchenName: "Rare", available: true },
+      { id: "medium", name: "Medium", customerName: {}, kitchenName: "Medium", available: true },
+    ],
+  };
+  const withChoices = { ...steak, offeredModifiers: [doneness] };
+  const { el, browser } = await mountBrowser({ products: [salad, withChoices, wine, beer] });
+  [...browser().shadowRoot!.querySelectorAll<HTMLElement>("wt-button[data-kind]")]
+    .find((tile) => tile.querySelector(".name")?.textContent?.trim() === "Steak")!
+    .click();
+  await browser().updateComplete;
+  const picker = browser().shadowRoot!.querySelector("till-modifier-picker")!;
+  await picker.updateComplete;
+  const dialog = picker.shadowRoot!.querySelector("wt-dialog")!;
+  expect(dialog.fullScreen).toBe(true);
+  expect(dialog.querySelector("wt-top-bar")!.heading).toBe("Steak");
+  expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).not.toBeNull();
+  picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+  await el.updateComplete;
+  expect(el.store.lines).toMatchObject([
+    { quantity: "1", options: [{ listId: "doneness", labelId: "medium" }] },
+  ]);
 });

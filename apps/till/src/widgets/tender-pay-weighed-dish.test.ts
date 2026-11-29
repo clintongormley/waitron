@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
-import { setLocale } from "../i18n/t.js";
+import { formatMoney } from "@waitron/shared";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget, pickerCancel } from "./test-helpers.js";
 import { TillTenderPay } from "./tender-pay.js";
@@ -183,5 +184,20 @@ it("forwards the active exclusions into a new weighed dish's choices", async () 
   expect(picker.filters).toBe(filters);
   picker.confirm();
   expect(store.lines[0]!.product.variantId).toBe("v-serrano");
+  expect(store.lines[0]!.quantity).toBe("0.250");
+});
+
+it("adds a weighed dish with choices at its weight, with no portion stepper", async () => {
+  const store = new WorkingOrderStore();
+  const { picker } = await openPicker(store);
+  expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).toBeNull();
+  picker.shadowRoot!.querySelector<HTMLElement>("#variant-v-iberico")!.click();
+  await picker.updateComplete;
+  const add = picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!;
+  // 0.250 kg at 30.00
+  expect(add.textContent).toContain(formatMoney("7.50", currentLocale()));
+  add.click();
+  expect(store.lines).toHaveLength(1);
+  expect(store.lines[0]!.product.variantId).toBe("v-iberico");
   expect(store.lines[0]!.quantity).toBe("0.250");
 });

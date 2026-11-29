@@ -47,7 +47,12 @@ import {
   renderOptionChoices,
   renderVariantChoices,
 } from "./dish-choice-groups.js";
-import { dishOptionsPanelStyles, renderDishOptionsPanel } from "./dish-options-panel.js";
+import {
+  dishOptionsPanelStyles,
+  renderDishOptionsPanel,
+  renderPortionStepper,
+  setMenuDishSubtitle,
+} from "./dish-options-panel.js";
 import type { LineSelection, OrderLine, SelectedExtra } from "../state/working-order.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 import type { TillCourse } from "../api/device-session-api.js";
@@ -341,6 +346,8 @@ export class TillModifierPicker extends LitElement {
    * total. The host saves through {@link confirm}, guards leaving through {@link requestLeave} and
    * follows `wt-modifier-change`. */
   @property({ type: Boolean }) inline = false;
+  /** A set menu's dish: added one at a time, under the folder's price. */
+  @property({ type: Boolean }) setMenuDish = false;
   #reported?: ModifierChangeDetail;
   @state() private courseId = "";
   @state() private editedQuantity = "1";
@@ -700,7 +707,7 @@ export class TillModifierPicker extends LitElement {
   #previewLine(): OrderLine {
     return {
       product: this.#selectedProduct,
-      quantity: this.lineDetails ? this.editedQuantity : this.quantity,
+      quantity: this.lineDetails || this.#stepsPortions ? this.editedQuantity : this.quantity,
       extras: this.#selectedExtras(),
       notOfferedExtras: this.retainedExtras,
     };
@@ -927,7 +934,9 @@ export class TillModifierPicker extends LitElement {
     return renderDishOptionsPanel({
       open: this.active,
       heading: productName(this.product),
-      subtitle: productTilePrice(this.product),
+      subtitle: this.setMenuDish
+        ? setMenuDishSubtitle(this.product)
+        : productTilePrice(this.product),
       beforeClose: this.#leave ? this.#beforeClose : undefined,
       onBack: (event) => this.#cancel(event, "navigation"),
       onClosed: (event) => this.#closed(event),
@@ -980,6 +989,17 @@ export class TillModifierPicker extends LitElement {
         this.note = note;
         this.#scope?.changed();
       },
+      beforeAdd: this.#stepsPortions
+        ? renderPortionStepper({
+            value: Number(this.editedQuantity),
+            label: productName(this.product),
+            onChange: (value) => {
+              if (!this.isConnected || !this.active) return;
+              this.editedQuantity = String(value);
+              this.#scope?.changed();
+            },
+          })
+        : nothing,
       addLabel:
         compareDecimal(amount, decimal("0")) === 0
           ? t("action.add")
@@ -1234,7 +1254,15 @@ export class TillModifierPicker extends LitElement {
   }
 
   get #editsQuantity(): boolean {
-    return this.lineDetails && this.initialSelections !== undefined && !this.quantityReadOnly;
+    return (
+      this.#stepsPortions ||
+      (this.lineDetails && this.initialSelections !== undefined && !this.quantityReadOnly)
+    );
+  }
+
+  /** A weighed dish was weighed before it opened; a set menu's dish is added one at a time. */
+  get #stepsPortions(): boolean {
+    return this.#inPanel && !this.setMenuDish && soldByTheUnit(this.product);
   }
 
   #quantityInvalid(): boolean {

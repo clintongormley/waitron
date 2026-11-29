@@ -5,8 +5,12 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-stepper.js";
+import { PORTIONS_AT_ONCE } from "@waitron/shared";
 import type { LeaveReason } from "@waitron/ui";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
+import type { TillProduct } from "../api/menu-api.js";
+import { setMenuPrice } from "./set-menu-presentation.js";
 import { dishChoiceGroupStyles } from "./dish-choice-groups.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -36,10 +40,15 @@ export interface DishOptionsPanelProps {
 export const dishOptionsPanelStyles = [
   dishChoiceGroupStyles,
   css`
+    .dish-options-body {
+      --wt-dish-note-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+    }
+
+    /* An outlined field is --wt-tap-min tall; the frame's note is 52. */
     .dish-options-note {
       display: block;
       margin: var(--wt-space-3);
-      --wt-field-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+      --wt-tap-min: var(--wt-dish-note-height);
     }
 
     .dish-options-foot::part(footer) {
@@ -109,4 +118,33 @@ export function renderDishOptionsPanel(props: DishOptionsPanelProps) {
       </section>
     </wt-full-screen-panel>
   </wt-dialog>`;
+}
+
+/** How many of the dish one Add sends, from 1 to the most one write may add. */
+export function renderPortionStepper(props: {
+  value: number;
+  label: string;
+  onChange: (value: number) => void;
+}) {
+  return html`<wt-stepper
+    class="dish-options-quantity"
+    .label=${props.label}
+    .value=${props.value}
+    .min=${1}
+    .max=${PORTIONS_AT_ONCE}
+    .decreaseLabel=${(name: string) => fill(t("action.decrease"), { label: name })}
+    .increaseLabel=${(name: string) => fill(t("action.increase"), { label: name })}
+    @wt-change=${(event: CustomEvent<{ value: number }>) => {
+      event.stopPropagation();
+      props.onChange(event.detail.value);
+    }}
+  ></wt-stepper>`;
+}
+
+/** A set menu's dish carries its supplement as its price, as the folder shows it. */
+export function setMenuDishSubtitle(product: TillProduct): string {
+  const prices = product.variants?.length
+    ? product.variants.map((variant) => variant.unitPrice)
+    : [product.unitPrice];
+  return [...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ");
 }

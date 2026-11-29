@@ -537,6 +537,20 @@ describe("set-menu folders", () => {
       expect(store.lines[0]!.product.allergens).toEqual({ milk: {} });
     });
 
+    it("adds a folder dish one at a time, under the folder's price", async () => {
+      const { el, store, tapDish } = await mountCorrectedFolder(declared({}, true), true);
+      await tapDish();
+      const picker = root(el).querySelector("till-modifier-picker")!;
+      await picker.updateComplete;
+      expect(picker.setMenuDish).toBe(true);
+      expect(picker.shadowRoot!.querySelector(".dish-options-foot wt-stepper")).toBeNull();
+      expect(picker.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
+        `+${formatMoney("5.00", currentLocale())}`,
+      );
+      await userEvent.click(picker.shadowRoot!.querySelector(".confirm")!);
+      expect(store.lines).toMatchObject([{ quantity: "1", setMenuId: daily.menuId }]);
+    });
+
     it("adds a folder dish with its choices from a corrected offer", async () => {
       const { el, store, tapDish } = await mountCorrectedFolder(declared({}, true), true);
       await tapDish();
@@ -1895,6 +1909,49 @@ describe("till-menu-browser", () => {
       picker.dispatchEvent(new CustomEvent("wt-modifier-confirm", { detail }));
       await el.updateComplete;
       expect(store.lines).toEqual([{ product: wine, quantity: "1", note: "sin hielo" }]);
+      expect(root(el).querySelector("till-modifier-picker")).toBeNull();
+    });
+
+    it("adds two Sirloins with their default as one line of 2", async () => {
+      const sirloin = product("sirloin", "Sirloin", {
+        unitPrice: "20.00",
+        offeredModifiers: [
+          {
+            kind: "options",
+            id: "doneness",
+            name: "Doneness",
+            customerName: {},
+            kitchenName: "Doneness KDS",
+            defaultLabelId: "medium",
+            labels: [
+              { id: "rare", name: "Rare", customerName: {}, kitchenName: "Rare", available: true },
+              {
+                id: "medium",
+                name: "Medium",
+                customerName: {},
+                kitchenName: "Medium",
+                available: true,
+              },
+            ],
+          },
+        ],
+      });
+      const { el, store } = await mount({
+        menu: lunch({ structure: { members: [member("sirloin")] } }),
+        products: [sirloin],
+      });
+      await tap(el, entry(el, "structure", "Sirloin"));
+      const picker = root(el).querySelector("till-modifier-picker")!;
+      await picker.updateComplete;
+      await userEvent.click(
+        picker
+          .shadowRoot!.querySelector(".dish-options-foot wt-stepper")!
+          .shadowRoot!.querySelector<HTMLElement>('button[data-step="1"]')!,
+      );
+      await userEvent.click(picker.shadowRoot!.querySelector(".confirm")!);
+      expect(store.lines).toMatchObject([
+        { quantity: "2", options: [{ listId: "doneness", labelId: "medium" }] },
+      ]);
       expect(root(el).querySelector("till-modifier-picker")).toBeNull();
     });
 

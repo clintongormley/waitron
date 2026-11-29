@@ -388,6 +388,29 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     );
   });
 
+  it("after a dish's options are added, focus is back on the sheet and the dish is in Last added", async () => {
+    const { el } = await inShell();
+    await userEvent.click(
+      [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
+        (tile) => tile.querySelector(".name")?.textContent === "Burger",
+      )!,
+    );
+    await el.updateComplete;
+    const picker = browser(el).shadowRoot!.querySelector("till-modifier-picker")!;
+    await picker.updateComplete;
+    await userEvent.click(picker.shadowRoot!.querySelector("#label-list-cooked-label-medium")!);
+    await userEvent.click(picker.shadowRoot!.querySelector(".confirm")!);
+    await el.updateComplete;
+    await expect
+      .poll(() => browser(el).shadowRoot!.querySelector("till-modifier-picker"))
+      .toBe(null);
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(sheet(el));
+    const last = sheet(el)!.querySelector("till-last-added")!;
+    await expect
+      .poll(() => last.shadowRoot!.querySelector(".last-added-name")?.textContent?.trim())
+      .toBe("Burger");
+  });
+
   it("keeps its foot above the on-screen keyboard", async () => {
     const { el, drill, host } = await inShell();
     await tap(el, "Beer");

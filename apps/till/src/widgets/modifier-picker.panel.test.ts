@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { DEFAULT_HOME_ORDER, formatMoney } from "@waitron/shared";
+import { DEFAULT_HOME_ORDER, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { LeaveController, type WtChoiceTile, type WtStepper } from "@waitron/ui";
 import type { OfferedModifier } from "../api/client.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
@@ -149,6 +149,9 @@ const tile = (picker: TillModifierPicker, id: string) =>
 const add = (picker: TillModifierPicker) =>
   picker.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(".confirm")!;
 
+const portions = (picker: TillModifierPicker) =>
+  picker.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper");
+
 async function tap(picker: TillModifierPicker, id: string) {
   tile(picker, id).click();
   await picker.updateComplete;
@@ -212,6 +215,62 @@ describe("the dish options panel while adding", () => {
     expect(store.lines).toHaveLength(1);
     expect(store.lines[0]!.quantity).toBe("1");
     expect(store.lines[0]!.options).toEqual([{ listId: "doneness", labelId: "medium" }]);
+  });
+
+  it("sends one portion when Add is tapped at once", async () => {
+    const { host, picker } = await mount();
+    expect(portions(picker)!.value).toBe(1);
+    add(picker).click();
+    expect(host.submitted.map((detail) => detail.quantity)).toEqual(["1"]);
+  });
+
+  it("sends 3 from the stepper, and Add shows three dishes with their extras", async () => {
+    const { host, picker } = await mount();
+    await tap(picker, "pick-sauce-pepper");
+    await tap(picker, "pick-side-salad");
+    const stepper = portions(picker)!;
+    for (let i = 0; i < 2; i++) {
+      quantityButton(stepper, 1).click();
+      await picker.updateComplete;
+      await stepper.updateComplete;
+    }
+    expect(stepper.value).toBe(3);
+    // (20.00 + 1.50 + 2.00) × 3
+    expect(add(picker).textContent!.trim()).toBe(
+      fill(t("modifier.add_amount"), { amount: formatMoney("70.50", currentLocale()) }),
+    );
+    add(picker).click();
+    expect(host.submitted.map((detail) => detail.quantity)).toEqual(["3"]);
+  });
+
+  it("counts portions from 1 to the most one send adds", async () => {
+    const { picker } = await mount();
+    const stepper = portions(picker)!;
+    expect(stepper.min).toBe(1);
+    expect(stepper.max).toBe(PORTIONS_AT_ONCE);
+    expect(PORTIONS_AT_ONCE).toBe(99);
+    quantityButton(stepper, -1).click();
+    await picker.updateComplete;
+    expect(stepper.value).toBe(1);
+  });
+
+  it("asks before dropping a changed portion count", async () => {
+    const { host, picker } = await mount();
+    quantityButton(portions(picker)!, 1).click();
+    await picker.updateComplete;
+    pickerCancel(picker).click();
+    const q = await question(host);
+    await expect.poll(() => q.open).toBe(true);
+    expect(host.closes).toBe(0);
+  });
+
+  it("reads Add alone when the amount is zero", async () => {
+    const { picker } = await mount({
+      ...sirloin,
+      unitPrice: "0.00",
+      offeredModifiers: [doneness],
+    });
+    expect(add(picker).textContent!.trim()).toBe(t("action.add"));
   });
 
   it("keeps a chosen answer when it is tapped again, and moves it when another is tapped", async () => {
