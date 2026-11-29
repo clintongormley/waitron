@@ -357,13 +357,19 @@ function receiptPrinterLookup(tx: Transaction, cfg: DeviceRequestConfig, printer
   ) satisfies PrinterLookup;
 }
 
+/** How an attempt that sent nothing records the way it was meant to go. */
+type UnsentWay =
+  | { medium: "email"; recipient: string }
+  | { medium: "a4"; pagePrinterId: string }
+  | { medium: "receipt" };
+
 /**
  * Sends the corrective full invoice `correctiveSaleId` (request key `corrective:<correction id>`),
  * under the person who opened the correction: the way `chosen` at the press while this box can
  * still email it, or its printer is still on and not deleted, whichever till files it, since the
- * device that pressed was checked then; when that way is gone, it sends nothing and records the
- * attempt as failed, so the invoice shows as undelivered. With no way, it sends nothing. A failure
- * to send leaves the filing as it is.
+ * device that pressed was checked then. Whenever it sends nothing (that way is gone, sending it
+ * failed, or there is no way), it records a failed attempt, so the invoice shows as undelivered.
+ * A failure to send or to record leaves the filing as it is.
  */
 export async function sendFiledCorrective(
   tx: Transaction,
@@ -373,23 +379,20 @@ export async function sendFiledCorrective(
   correctiveSaleId: string,
   chosen?: CorrectiveDelivery,
 ): Promise<void> {
-  const refused = await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, async () => {
-    const requestKey = correctiveRequestKey(correction.id);
-    const personId = correction.requestedBy;
-    if (chosen === undefined) return;
+  const requestKey = correctiveRequestKey(correction.id);
+  const personId = correction.requestedBy;
+  // A receipt attempt names no printer, so a print whose printer was not read claims no kind.
+  let unsent: UnsentWay =
+    chosen?.medium === "email"
+      ? { medium: "email", recipient: chosen.recipient }
+      : { medium: "receipt" };
+  const outcome = await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, async () => {
+    if (chosen === undefined) return null;
     let way:
       Exclude<CorrectiveWay, { medium: "receipt" }> | { medium: "receipt"; printer: DevicePrinter };
     if (chosen.medium === "email") {
-      if (!(await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable) {
-        await recordUnsentInvoiceDelivery(tx, correctiveSaleId, {
-          requestKey,
-          personId,
-          medium: "email",
-          recipient: chosen.recipient,
-          failureCode: "transport_failed",
-        });
+      if (!(await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable)
         return "invoice_delivery.email_unavailable" as const;
-      }
       way = { medium: "email", recipient: chosen.recipient };
     } else {
       // Staff may choose a printer of either kind.
@@ -405,17 +408,9 @@ export async function sendFiledCorrective(
         })
         .from(printers)
         .where(and(or(isReceiptPrinter(), isA4Printer()), eq(printers.id, chosen.printerId)));
-      if (printer === undefined || !printer.active || printer.deletedAt !== null) {
-        await recordUnsentInvoiceDelivery(tx, correctiveSaleId, {
-          requestKey,
-          personId,
-          failureCode: "printer_disabled",
-          ...(printer?.kind === "a4"
-            ? { medium: "a4", pagePrinterId: chosen.printerId }
-            : { medium: "receipt" }),
-        });
+      if (printer?.kind === "a4") unsent = { medium: "a4", pagePrinterId: chosen.printerId };
+      if (printer === undefined || !printer.active || printer.deletedAt !== null)
         return "invoice_delivery.printer_invalid" as const;
-      }
       way =
         printer.kind === "a4"
           ? { medium: "a4", printerId: chosen.printerId, printerName: printer.name }
@@ -438,7 +433,7 @@ export async function sendFiledCorrective(
         medium: "email",
         recipient: way.recipient,
       });
-      return;
+      return "sent" as const;
     }
     if (way.medium === "a4") {
       await reserveInvoiceDelivery(tx, correctiveSaleId, {
@@ -447,7 +442,7 @@ export async function sendFiledCorrective(
         medium: "a4",
         pagePrinterId: way.printerId,
       });
-      return;
+      return "sent" as const;
     }
     await enqueueOriginalReceipt(
       tx,
@@ -462,12 +457,28 @@ export async function sendFiledCorrective(
         printerChosen: chosen.byDefault !== true,
       },
     );
+    return "sent" as const;
   });
-  if (refused !== undefined)
+  if (outcome === "sent") return;
+  // `optionalDocument` answers undefined when the send threw; it has already reported that.
+  await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, () =>
+    recordUnsentInvoiceDelivery(tx, correctiveSaleId, {
+      requestKey,
+      personId,
+      failureCode:
+        outcome === "invoice_delivery.email_unavailable"
+          ? "transport_failed"
+          : outcome === "invoice_delivery.printer_invalid"
+            ? "printer_disabled"
+            : null,
+      ...unsent,
+    }),
+  );
+  if (outcome !== null && outcome !== undefined)
     reportOptionalDocumentFailure({
       operation: "sendFiledCorrective",
       saleId: correctiveSaleId,
-      code: refused,
+      code: outcome,
     });
 }
 
@@ -489,7 +500,7 @@ export interface SentCorrective {
   customerName: string | null;
   /** The money it takes off the invoice, as a positive amount. */
   amount: string;
-  /** How it is being sent, in the till's delivery-status shape; null when nothing was sent. */
+  /** How it is being sent, in the till's delivery-status shape; null when no attempt is recorded. */
   delivery: InvoiceDeliveryAttempt | null;
   /** The invoice it corrects went on A4, and the send recorded when it was filed queued it on the
    * receipt printer the give-back form showed, staff keeping it. */
@@ -542,7 +553,7 @@ export async function readSentCorrective(
     delivery,
     printedOnReceiptNotA4:
       sentWhenFiled?.medium === "receipt" &&
-      // A way staff chose that was gone when it was filed records a receipt row with no job.
+      // A receipt attempt recorded as sending nothing has no job.
       sentWhenFiled.printJobId !== null &&
       (await readStoredDelivery(tx, correctionId))?.byDefault === true &&
       (await readCorrectedWay(tx, correctiveSaleId))?.medium === "a4",

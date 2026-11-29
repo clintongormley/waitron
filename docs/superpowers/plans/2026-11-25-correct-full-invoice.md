@@ -327,7 +327,7 @@ dashboard's alert sends staff to Find a bill; nothing falls back to the original
 form's way stores that way (`byDefault`), so a later filing uses it (owner, 2026-11-29: "Always offer a choice of
 destination for the invoice in the moment if sending, using the previous value as the default"; "We don't need to
 remember the original way, just the previous way. So if it is issued in an automated fashion when nobody is there
-and the previous way is no longer available, then create an alert"). The form's way is the previous one: how the newest earlier corrective full invoice of the same invoice went, and only without one how that invoice went (`readWayOf`). Beyond the tasks: a corrective's and a replacement's
+and the previous way is no longer available, then create an alert"). The form's way is the previous one: how the newest earlier corrective full invoice of the same invoice went, and only without one how that invoice went (`readWayOf`). Whenever a filed corrective full invoice sends nothing (its way has gone, sending it threw, or no way was stored), `sendFiledCorrective` records one failed attempt, itself contained so the filing stands, and the alert sends staff to Find a bill. Beyond the tasks: a corrective's and a replacement's
 documents carry the letterhead of the invoice they stand for (`readSaleLetterhead`), and the venue service's
 `readSaleReceiptHeader` is gone._
 

@@ -66,6 +66,35 @@ vi.mock("./invoice-correction-alerts.js", async (importOriginal) => {
   };
 });
 
+/** The next send of a corrective of `on`'s kind throws: reserving an email or A4 delivery, or
+ * reading a receipt print's document. */
+const sendFault = vi.hoisted(() => ({ on: null as "reserve" | "receipt" | null }));
+const injectedFault = (kind: "reserve" | "receipt") => {
+  if (sendFault.on !== kind) return false;
+  sendFault.on = null;
+  return true;
+};
+vi.mock("./invoice-delivery.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./invoice-delivery.js")>();
+  return {
+    ...real,
+    reserveInvoiceDelivery: (...args: Parameters<typeof real.reserveInvoiceDelivery>) =>
+      args[2].requestKey.startsWith("corrective:") && injectedFault("reserve")
+        ? Promise.reject(new Error("injected send fault"))
+        : real.reserveInvoiceDelivery(...args),
+  };
+});
+vi.mock("./transaction-receipt.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./transaction-receipt.js")>();
+  return {
+    ...real,
+    readTransactionReceipt: (...args: Parameters<typeof real.readTransactionReceipt>) =>
+      injectedFault("receipt")
+        ? Promise.reject(new Error("injected document fault"))
+        : real.readTransactionReceipt(...args),
+  };
+});
+
 useVenueDb({
   resetPerTest: false,
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -685,7 +714,8 @@ async function filedOnSecondTill(saleId: string) {
   return (filed.json as { correctiveSaleId: string }).correctiveSaleId;
 }
 
-/** Takes the shared till profile's `print-receipt` away until the test ends. */
+/** Takes the shared till profile's `print-receipt` away until the test ends; answers what gives
+ * it back sooner. */
 async function tillsMayNotPrint() {
   const [profile] = await venue.db
     .select({ id: deviceProfiles.id, capabilities: deviceProfiles.capabilities })
@@ -697,12 +727,14 @@ async function tillsMayNotPrint() {
     .update(deviceProfiles)
     .set({ capabilities: capabilities.filter((action) => action !== "print-receipt") })
     .where(eq(deviceProfiles.id, profile!.id));
-  onTestFinished(async () => {
+  const giveBack = async () => {
     await venue.db
       .update(deviceProfiles)
       .set({ capabilities })
       .where(eq(deviceProfiles.id, profile!.id));
-  });
+  };
+  onTestFinished(giveBack);
+  return giveBack;
 }
 
 /** Takes Office off the till profile's invoice list until the test ends. */
@@ -1131,25 +1163,25 @@ describe("a give-back refuses a corrective way that is no longer there, before a
   });
 });
 
+/** The dashboard's undelivered-invoice alert for `saleId`, sending staff to Find a bill. */
+async function undeliveredAlert(saleId: string) {
+  const now = new Date();
+  const alerts = await inTx(venue, (tx) =>
+    invoiceDeliveryAlertSource({
+      testPages: createPageTestPages(() => now.getTime()),
+    }).read({ tx, now }),
+  );
+  return alerts.find((one) => one.key === `invoice_delivery.undelivered:${saleId}`);
+}
+
+const FAILED_ALERT = {
+  code: "invoice_delivery.failed",
+  params: { invoice: expect.stringMatching(/\S/), corrective: true },
+  severity: "error",
+  since: expect.any(String),
+};
+
 describe("a way chosen at the press that is gone when a reader's refund is filed sends nothing and says so, keeping the money and the filing", () => {
-  /** The dashboard's undelivered-invoice alert for `saleId`, sending staff to Find a bill. */
-  async function undeliveredAlert(saleId: string) {
-    const now = new Date();
-    const alerts = await inTx(venue, (tx) =>
-      invoiceDeliveryAlertSource({
-        testPages: createPageTestPages(() => now.getTime()),
-      }).read({ tx, now }),
-    );
-    return alerts.find((one) => one.key === `invoice_delivery.undelivered:${saleId}`);
-  }
-
-  const FAILED_ALERT = {
-    code: "invoice_delivery.failed",
-    params: { invoice: expect.stringMatching(/\S/), corrective: true },
-    severity: "error",
-    since: expect.any(String),
-  };
-
   /** Gives back on a reader-paid full invoice choosing `chosen`, running `meanwhile` after the
    * reader refunded and before the R1 is filed; checks the send was refused with the press check's
    * `code`, and answers the filed R1 and the answer's corrective part. `original` runs on the
@@ -1423,6 +1455,115 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
         .from(invoiceDeliveries)
         .where(eq(invoiceDeliveries.id, (retried.json as { id: string }).id)),
     ).toEqual([{ recipient: "ana@example.com", status: "queued" }]);
+  });
+});
+
+describe("a filed corrective full invoice that sends nothing raises the undelivered alert, keeping the filing", () => {
+  it.each([
+    {
+      way: "email",
+      fault: "reserve" as const,
+      chosen: () => ({ medium: "email" as const, recipient: "ana@example.com" }),
+      failed: () => ({ medium: "email", recipient: "ana@example.com", printerId: null }),
+    },
+    {
+      way: "A4",
+      fault: "reserve" as const,
+      chosen: () => ({ medium: "print" as const, printerId: officeId }),
+      failed: () => ({ medium: "a4", recipient: null, printerId: officeId }),
+    },
+    {
+      way: "receipt",
+      fault: "receipt" as const,
+      chosen: () => ({ medium: "print" as const, printerId: receiptPrinterId() }),
+      failed: () => ({ medium: "receipt", recipient: null, printerId: null }),
+    },
+  ])(
+    "records one failed $way attempt when sending it throws, and a resend records no other",
+    async ({ fault, chosen, failed }) => {
+      const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+      const body = await pressBody(saleId, { correctiveDelivery: chosen() });
+      const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      onTestFinished(() => warned.mockRestore());
+      sendFault.on = fault;
+      onTestFinished(() => {
+        sendFault.on = null;
+      });
+      const answer = await give(saleId, body);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(sendFault.on).toBeNull();
+      const r1 = await filedR1(answer);
+      expect(warned).toHaveBeenCalledWith("receipt.optional_document_failed", {
+        operation: "sendFiledCorrective",
+        saleId: r1,
+        code: "receipt.document_failed",
+      });
+      expect(await failedOf(r1)).toEqual([{ ...failed(), failureCode: null }]);
+      expect(await jobsOf(r1)).toEqual([]);
+      expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+      const again = await give(saleId, body);
+      expect(again.status, JSON.stringify(again.json)).toBe(200);
+      expect(await deliveriesOf(r1)).toHaveLength(1);
+    },
+  );
+
+  it("keeps the filing when recording the failed send throws too", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const body = await pressBody(saleId, {
+      correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
+    });
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    await venue.db
+      .run(sql`create temp trigger refuse_failed_delivery before insert on invoice_deliveries
+      when new.status = 'failed' begin select raise(abort, 'recording refused'); end`);
+    onTestFinished(() => {
+      venue.db.run(sql`drop trigger if exists temp.refuse_failed_delivery`);
+    });
+    sendFault.on = "reserve";
+    onTestFinished(() => {
+      sendFault.on = null;
+    });
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(
+      warned.mock.calls.filter(
+        ([event, detail]) =>
+          event === "receipt.optional_document_failed" &&
+          (detail as { saleId?: string }).saleId === r1,
+      ),
+    ).toEqual([
+      [
+        "receipt.optional_document_failed",
+        { operation: "sendFiledCorrective", saleId: r1, code: "receipt.document_failed" },
+      ],
+      [
+        "receipt.optional_document_failed",
+        { operation: "sendFiledCorrective", saleId: r1, code: "receipt.document_failed" },
+      ],
+    ]);
+  });
+
+  it("records one failed attempt for a corrective filed later whose window showed no way, and Find a bill's Reprint prints it", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
+    const mayPrintAgain = await tillsMayNotPrint();
+    const body = await leftOpen(saleId, null);
+    expect(await storedChoiceOf(saleId)).toEqual([null]);
+    const r1 = await filedOnSecondTill(saleId);
+    expect(await failedOf(r1)).toEqual([
+      { medium: "receipt", recipient: null, printerId: null, failureCode: null },
+    ]);
+    expect(await jobsOf(r1)).toEqual([]);
+    expect(await undeliveredAlert(r1)).toMatchObject(FAILED_ALERT);
+    const again = await give(saleId, body);
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(await deliveriesOf(r1)).toHaveLength(1);
+    await mayPrintAgain();
+    const printed = await send(mailApp, adminCookie, "POST", `/api/transactions/${r1}/reprint`, {});
+    expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+    expect(await jobsOf(r1)).toEqual([{ printerId: receiptPrinterId(), kind: "document" }]);
   });
 });
 

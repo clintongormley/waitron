@@ -180,8 +180,8 @@ export async function reserveInvoiceDelivery(
 
 /**
  * Records that the invoice `saleId`, which has no delivery attempt yet, was not sent the way
- * `input` names because that way was gone when it was filed: a failed first original, so it
- * shows as undelivered and can be sent again.
+ * `input` names when it was filed: a failed first original, so it shows as undelivered and can be
+ * sent again. `failureCode` is null when no coded cause fits.
  */
 export async function recordUnsentInvoiceDelivery(
   tx: Transaction,
@@ -189,7 +189,7 @@ export async function recordUnsentInvoiceDelivery(
   input: {
     requestKey: string;
     personId: string;
-    failureCode: "transport_failed" | "printer_disabled";
+    failureCode: "transport_failed" | "printer_disabled" | null;
   } & (
     | { medium: "email"; recipient: string }
     | { medium: "a4"; pagePrinterId: string }

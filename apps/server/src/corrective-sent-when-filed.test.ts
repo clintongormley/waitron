@@ -663,7 +663,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     expect(given!.total).toBe(1000);
   });
 
-  it("queues nothing and keeps the filing when the till that opened it has no receipt printer", async () => {
+  it("queues nothing, keeps the filing and records it as not delivered when the till that opened it has no receipt printer", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
     const printerId = receiptPrinterId();
     await venue.db
@@ -682,9 +682,16 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     expect(correction.state).toBe("filed");
     const r1 = correction.correctiveSaleId!;
     expect(await jobsOf(r1)).toEqual([]);
-    expect(await deliveriesOf(r1)).toEqual([]);
+    expect(await deliveriesOf(r1)).toEqual([
+      expect.objectContaining({ medium: "receipt", status: "failed", printerId: null }),
+    ]);
     expect(answer.json).toMatchObject({
-      parts: [{ kind: "correction", corrective: { saleId: r1, delivery: null } }],
+      parts: [
+        {
+          kind: "correction",
+          corrective: { saleId: r1, delivery: { medium: "receipt", status: "failed" } },
+        },
+      ],
     });
   });
 
@@ -705,7 +712,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     const body = await giveBody(saleId, "10.00");
     const first = await give(saleId, body);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
-    expect(correctivePart(first)).toMatchObject({ delivery: null, printedOnReceiptNotA4: false });
+    expect(correctivePart(first)).toMatchObject({
+      delivery: { medium: "receipt", status: "failed" },
+      printedOnReceiptNotA4: false,
+    });
     const r1 = (await correctionOf(first)).correctiveSaleId!;
     await venue.db
       .update(devices)
@@ -713,7 +723,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
       .where(eq(devices.id, venue.deviceId));
     const printed = await send(mailApp, adminCookie, "POST", `/api/transactions/${r1}/reprint`, {});
     expect(printed.status, JSON.stringify(printed.json)).toBe(200);
-    expect(await deliveriesOf(r1)).toEqual([expect.objectContaining({ medium: "receipt" })]);
+    expect(await deliveriesOf(r1)).toEqual([
+      expect.objectContaining({ medium: "receipt", status: "failed" }),
+      expect.objectContaining({ medium: "receipt", status: "queued" }),
+    ]);
     const again = await give(saleId, body);
     expect(again.status, JSON.stringify(again.json)).toBe(200);
     expect(correctivePart(again)?.printedOnReceiptNotA4).toBe(false);
