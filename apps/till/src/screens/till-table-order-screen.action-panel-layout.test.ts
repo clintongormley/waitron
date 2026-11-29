@@ -14,7 +14,7 @@ import type { TableState } from "../api/floor-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import { beer, resized } from "./till-table-order-screen.test-helpers.js";
+import { beer, leaveMenuSheet, resized } from "./till-table-order-screen.test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
 afterEach(async () => {
@@ -82,6 +82,7 @@ async function openAction(action: string) {
     tables: [table(1, true), ...targets.map((n) => table(n))],
   });
   await resized(el);
+  await leaveMenuSheet(el);
   const root = el.shadowRoot!;
   const trigger = root.querySelector("[data-table-menu]")!.shadowRoot!.querySelector("button")!;
   await userEvent.click(trigger);
