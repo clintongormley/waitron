@@ -65,7 +65,7 @@ import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client
 import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
 import { dispatchSetupGoto } from "./events.js";
 import { serversPageOf } from "./servers-page.js";
-import { sameDriveFile } from "./api/client.js";
+import { fileRefusal, sameDriveFile } from "./api/client.js";
 import type {
   BucketRestoreRequestDetail,
   CloudRestoreActionDetail,
@@ -2445,7 +2445,7 @@ export class SetupApp extends LitElement {
               ? say("shell.restore.administrator_password_missing")
               : code === "restore.upload_interrupted"
                 ? say("shell.restore.upload_interrupted")
-                : code === "restore.drive_file_unreadable"
+                : fileRefusal(error) === "unreadable"
                   ? say("shell.restore.drive_file_unreadable")
                   : code === "restore.archive_resource_limit"
                     ? say("shell.restore.archive_resource_limit")

@@ -16,7 +16,7 @@ import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { SetupRecoveryAllocation } from "./recovery-allocation.js";
 import { t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
-import { sameDriveFile } from "../api/client.js";
+import { fileRefusal, sameDriveFile } from "../api/client.js";
 
 /**
  * The environment a refused Review names for its copy, when the form asked for the other one. The
@@ -123,12 +123,10 @@ export class SetupRecoveryCopy extends LitElement {
       if (current()) {
         this.#endIfSetupConflict(cause);
         const error = cause as ApiError | undefined;
+        const fileRefused = fileRefusal(error);
         if (error?.code === "restore.upload_interrupted") this.error = "interrupted";
-        else if (
-          error?.code === "restore.drive_file_unreadable" ||
-          error?.params?.field === "file"
-        ) {
-          this.error = error.code === "restore.drive_file_unreadable" ? "unreadable" : "file";
+        else if (fileRefused !== undefined) {
+          this.error = fileRefused;
           this.#notifyRefusal(error);
         }
         // A named refusal without a backup key number asks for the copy's current master key.
@@ -381,7 +379,7 @@ export class SetupRecoveryCopy extends LitElement {
               : "manifest"
             : error?.code === "restore.upload_interrupted"
               ? "interrupted"
-              : error?.code === "restore.drive_file_unreadable"
+              : fileRefusal(error) === "unreadable"
                 ? "unreadable"
                 : error?.code === "restore.archive_resource_limit"
                   ? "capacity"
@@ -395,7 +393,7 @@ export class SetupRecoveryCopy extends LitElement {
                             error?.code === "backup.archive_invalid" ||
                             error?.code === "recovery.passphrase_invalid" ||
                             field === "artifact" ||
-                            field === "file"
+                            fileRefusal(error) === "file"
                           ? "file"
                           : error?.code === "provisioning.database_ahead" ||
                               error?.code === "restore.schema_too_new"

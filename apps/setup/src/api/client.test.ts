@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SetupApi } from "./client.js";
+import { SetupApi, fileRefusal } from "./client.js";
 import type { ProvisionBody } from "./client.js";
 import { REVIEWED_BUCKET, REVIEWED_CREDENTIALS as CREDENTIALS } from "../widgets/test-helpers.js";
 
@@ -916,5 +916,21 @@ describe("setup email test", () => {
       code: "email.settings_invalid",
       params: { field: "from" },
     });
+  });
+});
+
+describe("fileRefusal", () => {
+  it("tells an unreadable drive file from a refused file, and from anything else", () => {
+    expect(fileRefusal({ code: "restore.drive_file_unreadable", params: {} })).toBe("unreadable");
+    expect(fileRefusal({ code: "restore.drive_file_unreadable", params: { field: "file" } })).toBe(
+      "unreadable",
+    );
+    expect(fileRefusal({ code: "setup.request_invalid", params: { field: "file" } })).toBe("file");
+    expect(fileRefusal({ code: "setup.request_invalid", params: { field: "masterKey" } })).toBe(
+      undefined,
+    );
+    expect(fileRefusal({ code: "restore.upload_interrupted" })).toBeUndefined();
+    expect(fileRefusal(undefined)).toBeUndefined();
+    expect(fileRefusal(null)).toBeUndefined();
   });
 });

@@ -35,6 +35,7 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 import { formatDuration, isValidEmail, makeBrowserUuid } from "@waitron/shared";
 import {
   SetupApi,
+  fileRefusal,
   type HandoverStatus,
   type HandoverSignIn,
   type EmergencyHandoverPreview,
@@ -1029,7 +1030,6 @@ export class SetupHandoverScreen extends LitElement {
     if (code === "handover.copy_predates_destination") return "handover.emergency.backup_too_old";
     if (code === "restore.archive_resource_limit") return "shell.restore.archive_resource_limit";
     if (code === "restore.upload_interrupted") return "shell.restore.upload_interrupted";
-    if (code === "restore.drive_file_unreadable") return "shell.restore.drive_file_unreadable";
     if (code === "restore.manifest_invalid")
       return error?.params?.reason === "unsupported"
         ? "shell.restore.manifest_unsupported"
@@ -1326,17 +1326,20 @@ export class SetupHandoverScreen extends LitElement {
     } catch (cause) {
       const { code, params } = cause as {
         code?: string;
-        params?: { keyName?: unknown; field?: unknown };
+        params?: { keyName?: unknown };
       };
       const keyName = typeof params?.keyName === "string" ? params.keyName : undefined;
       const keyRefusal = ["handover.backup_needs_master_key", "promotion.break_glass_invalid"];
       const keyAsked = keyName !== undefined && keyRefusal.includes(code ?? "");
+      const fileRefused = fileRefusal(cause);
       if (keyAsked) {
         this.backupKeyName = keyName;
         this.masterKeyRefused = code === "promotion.break_glass_invalid";
-      } else if (code === "restore.drive_file_unreadable")
-        this.backupFileError = "shell.restore.drive_file_unreadable";
-      else if (params?.field === "file") this.backupFileError = "restore.preview_file_error";
+      } else if (fileRefused !== undefined)
+        this.backupFileError =
+          fileRefused === "unreadable"
+            ? "shell.restore.drive_file_unreadable"
+            : "restore.preview_file_error";
       else this.actionError = this.#emergencyError(cause);
       this.busy = false;
       if (!keyAsked) return;

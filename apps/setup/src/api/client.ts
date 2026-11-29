@@ -206,6 +206,14 @@ export const sameDriveFile = (
 ): boolean =>
   a === undefined || b === undefined ? a === b : a.drive === b.drive && a.path === b.path;
 
+/** A refusal about the chosen backup file: unreadable on its drive, or refused as a file. */
+export function fileRefusal(error: unknown): "unreadable" | "file" | undefined {
+  const { code, params } = (error ?? {}) as { code?: unknown; params?: { field?: unknown } };
+  if (code === "restore.drive_file_unreadable") return "unreadable";
+  if (params?.field === "file") return "file";
+  return undefined;
+}
+
 export interface DriveBackupFile extends DriveFileChoice {
   size: number;
   takenAt: string;
