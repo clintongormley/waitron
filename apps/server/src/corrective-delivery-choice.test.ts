@@ -2855,6 +2855,43 @@ describe("Find a bill emails a corrective full invoice and emails it again", () 
     expect(await mailUntilEnded(rows[1]!.id, "sent")).toBe("sent");
   });
 
+  it("still answers, on the correction, that the original was emailed after a copy to another address failed", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    const answer = await give(
+      saleId,
+      await pressBody(saleId, {
+        correctiveDelivery: { medium: "email", recipient: "original@example.com" },
+      }),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const r1 = await filedR1(answer);
+    const correctionId = (answer.json as { parts: { correctionId?: string }[] }).parts.find(
+      (part) => part.correctionId !== undefined,
+    )!.correctionId!;
+    expect(await mailUntilEnded(await onlyDeliveryOf(r1), "sent")).toBe("sent");
+    const copy = await findABill(r1, "/deliveries", {
+      medium: "email",
+      recipient: "copy@example.com",
+      requestKey: randomUUID(),
+    });
+    expect(copy.status, JSON.stringify(copy.json)).toBe(200);
+    expect(copy.json).toMatchObject({ designation: "duplicate" });
+    expect(await mailUntilEnded((copy.json as { id: string }).id, "failed")).toBe("failed");
+    const read = await send(
+      mailApp,
+      adminCookie,
+      "GET",
+      `/api/invoice-corrections/${correctionId}`,
+    );
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect((read.json as { corrective: { delivery: unknown } }).corrective.delivery).toMatchObject({
+      medium: "email",
+      designation: "original",
+      status: "sent",
+      invoiceRecipientEmail: "original@example.com",
+    });
+  });
+
   it("raises an alert for a failed corrective that names it as a corrective and points at no order", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const answer = await give(
