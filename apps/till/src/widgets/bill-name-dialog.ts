@@ -183,7 +183,8 @@ export class TillBillNameDialog extends LitElement {
       <wt-full-screen-panel .bodyLabel=${title}>
         <wt-top-bar
           slot="header"
-          .heading=${title}
+          .heading=${t("table.action_name_bill")}
+          .subtitle=${this.bill}
           .backLabel=${t("action.back")}
           @wt-back=${() => void this.renderRoot.querySelector("wt-dialog")!.requestClose("navigation")}
         ></wt-top-bar>

@@ -23,7 +23,7 @@ const save = (el: TillBillNameDialog) =>
   el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-name-save]")!;
 const bottom = (el: TillBillNameDialog) =>
   el.shadowRoot!.querySelector("[data-error]")?.textContent ?? "";
-const heading = (el: TillBillNameDialog) => el.shadowRoot!.querySelector("wt-top-bar")!.heading;
+const panelName = (el: TillBillNameDialog) => el.shadowRoot!.querySelector("wt-dialog")!.ariaLabel;
 
 async function type(el: TillBillNameDialog, value: string): Promise<void> {
   const input = nativeInput(el);
@@ -70,6 +70,13 @@ describe("A803 bill name draft", () => {
           width === 390 ? 300 : 560,
         );
         expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
+        const top = el.shadowRoot!.querySelector("wt-top-bar")!;
+        await top.updateComplete;
+        const title = top.shadowRoot!.querySelector<HTMLElement>(".title")!;
+        expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+        const bill = top.shadowRoot!.querySelector<HTMLElement>(".subtitle");
+        expect(bill?.textContent).toBe("Ana · Bill 2 · Desserts");
+        expect(bill!.scrollWidth).toBeLessThanOrEqual(bill!.clientWidth);
         expect(dialog.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
         expect(dialog.getBoundingClientRect().right).toBeLessThanOrEqual(width);
       } finally {
@@ -79,10 +86,10 @@ describe("A803 bill name draft", () => {
     },
   );
 
-  it("names the bill in its heading, and its one optional field billName, capped at 40, with no placeholder", async () => {
+  it("names the bill in the panel, and its one optional field billName, capped at 40, with no placeholder", async () => {
     const el = await mountDialog();
 
-    expect(heading(el)).toBe("Name this bill: Ana · Bill 2");
+    expect(panelName(el)).toBe("Name this bill: Ana · Bill 2");
     expect(nativeInput(el).name).toBe("billName");
     expect(nativeInput(el).maxLength).toBe(40);
     expect(nativeInput(el).placeholder).toBe("");
@@ -98,21 +105,21 @@ describe("A803 bill name draft", () => {
       setLocale("es");
       const el = await mountDialog({ bill: "Ana · Cuenta 2" });
 
-      expect(heading(el)).toBe(t("table.bill_name_title").replace("{bill}", "Ana · Cuenta 2"));
-      expect(heading(el)).not.toBe(`Name this bill: Ana · Cuenta 2`);
+      expect(panelName(el)).toBe(t("table.bill_name_title").replace("{bill}", "Ana · Cuenta 2"));
+      expect(panelName(el)).not.toBe(`Name this bill: Ana · Cuenta 2`);
       expect(save(el).textContent!.trim()).toBe(t("table.name_save"));
     } finally {
       setLocale(previousLocale);
     }
   });
 
-  it("follows a new bill heading", async () => {
+  it("follows a new bill label", async () => {
     const el = await mountDialog();
 
     el.bill = "Ana · Bill 3";
     await el.updateComplete;
 
-    expect(heading(el)).toBe("Name this bill: Ana · Bill 3");
+    expect(panelName(el)).toBe("Name this bill: Ana · Bill 3");
   });
 
   it("puts the cursor in the name field when it opens", async () => {
@@ -158,11 +165,12 @@ describe("A803 bill name draft", () => {
     expect(nativeInput(el).value).toBe("<b>Ana</b>");
   });
 
-  it("shows a bill name holding markup in the heading as text", async () => {
+  it("shows a bill name holding markup in the subtitle as text", async () => {
     const el = await mountDialog({ bill: "Ana · Bill 2 · <b>x</b>" });
 
-    expect(heading(el)).toBe("Name this bill: Ana · Bill 2 · <b>x</b>");
-    const shown = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!;
+    expect(panelName(el)).toBe("Name this bill: Ana · Bill 2 · <b>x</b>");
+    const shown = el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!;
+    expect(shown.querySelector(".subtitle")?.textContent).toBe("Ana · Bill 2 · <b>x</b>");
     expect(shown.querySelector("b")).toBeNull();
   });
 
