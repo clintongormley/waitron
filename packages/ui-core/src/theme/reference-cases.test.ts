@@ -52,8 +52,8 @@ function holds(reference: ReferenceCase) {
 }
 
 for (const [name, table] of [
-  ["reference cases", cases],
-  ["reference palette cases", paletteCases],
+  ["reference cases with earlier source locations", cases],
+  ["reference palettes with earlier source locations", paletteCases],
 ] as const) {
   describe(name, () => {
     for (const reference of table as unknown as ReferenceCase[]) {
