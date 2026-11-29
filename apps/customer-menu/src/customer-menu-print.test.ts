@@ -590,6 +590,7 @@ it.each([1, 22])(
         ],
       },
       defaults: WAITRON_DEFAULTS,
+      appearance: { textFont: "noto-sans", headingFont: "noto-sans" },
       preferences: {
         ...DEFAULT_CUSTOMER_MENU_PRINT,
         layout: "side-panel",
