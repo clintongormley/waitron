@@ -191,6 +191,7 @@ export class MenuOnlinePreview extends LitElement {
     : "computer";
   @state() private pageCount: number | null | undefined;
   @state() private pageIndex = 0;
+  @state() private allPaperFits = false;
   #request = 0;
   #printRequest = 0;
   #scrollTarget?: EventTarget;
@@ -323,7 +324,10 @@ export class MenuOnlinePreview extends LitElement {
     const scroller = this.#scrollBox();
     const clipTop = scroller?.getBoundingClientRect().top ?? 0;
     const scrolling = scroller ?? document.scrollingElement;
+    this.allPaperFits =
+      !this.paperBounds && bounds.height <= (scroller?.clientHeight ?? window.innerHeight) + 1;
     if (
+      !this.allPaperFits &&
       scrolling &&
       scrolling.scrollTop > 0 &&
       scrolling.scrollHeight - scrolling.scrollTop - scrolling.clientHeight <= 1
@@ -343,7 +347,7 @@ export class MenuOnlinePreview extends LitElement {
   };
 
   #stepPage(step: number): void {
-    if (typeof this.pageCount !== "number") return;
+    if (this.allPaperFits || typeof this.pageCount !== "number") return;
     const index = this.pageIndex + step;
     if (index < 0 || index >= this.pageCount) return;
     const tray = this.renderRoot.querySelector<HTMLElement>(".paper-tray")!;
@@ -503,18 +507,22 @@ export class MenuOnlinePreview extends LitElement {
     });
     return html`<div class="paper-paging">
       <span role="status">${position}</span>
-      <wt-button
-        aria-label=${t("table.previous_page")}
-        .disabled=${this.pageIndex === 0}
-        @click=${() => this.#stepPage(-1)}
-        ><span aria-hidden="true">‹</span></wt-button
-      >
-      <wt-button
-        aria-label=${t("table.next_page")}
-        .disabled=${this.pageIndex === count - 1}
-        @click=${() => this.#stepPage(1)}
-        ><span aria-hidden="true">›</span></wt-button
-      >
+      ${
+        this.allPaperFits
+          ? nothing
+          : html` <wt-button
+                aria-label=${t("table.previous_page")}
+                .disabled=${this.pageIndex === 0}
+                @click=${() => this.#stepPage(-1)}
+                ><span aria-hidden="true">‹</span></wt-button
+              >
+              <wt-button
+                aria-label=${t("table.next_page")}
+                .disabled=${this.pageIndex === count - 1}
+                @click=${() => this.#stepPage(1)}
+                ><span aria-hidden="true">›</span></wt-button
+              >`
+      }
     </div>`;
   }
 

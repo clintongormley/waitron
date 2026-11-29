@@ -508,8 +508,9 @@ impresos que usaban la dirección anterior.
 Abre **Carta para clientes** y elige **Impresión**. Para poner las bebidas junto a los platos,
 elige **Panel lateral** en **Diseño** y marca **Panel lateral** en la fila de bebidas en **Secciones**.
 Elige **Tarjeta** para una carta corta o un menú cerrado. Elige **Lista de precios** para mostrar
-variantes como Copa y Botella en columnas propias. Elige y ordena las secciones para decidir qué
-columnas de variantes aparecen y en qué orden.
+variantes como Copa y Botella en columnas propias. Los precios únicos aparecen antes de los
+encabezados de variantes en cada sección. Elige y ordena las secciones para decidir qué columnas
+de variantes aparecen y en qué orden.
 
 Elige el papel, la orientación, las fotos, los alérgenos y el color de la página.
 En **Secciones**, arrastra las filas para cambiar el orden o

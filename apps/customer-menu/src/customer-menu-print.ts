@@ -19,6 +19,7 @@ import { prepareMenuAppearance } from "./customer-menu-appearance.js";
 const paperSize = { a3: [297, 420], a4: [210, 297], a5: [148, 210] } as const;
 const headingsByDepth = [literal`h2`, literal`h3`, literal`h4`, literal`h5`] as const;
 const priceColumnWidth = 26;
+const priceListWidth = 200;
 const fontUrl = new URL("./assets/menu-noto-sans.woff2", import.meta.url).href;
 const printStyles = `
   @font-face { font-family: "Waitron Menu Noto Sans"; src: url("${fontUrl}") format("woff2"); font-weight: 100 900; }
@@ -110,25 +111,39 @@ const printStyles = `
     font-size: calc(28pt * var(--paper-type)); margin-block-start: 7mm;
   }
 
-  [data-layout="price-list"] .column { text-align: start; }
-  [data-layout="price-list"] .dish .price { white-space: normal; }
-  [data-layout="price-list"] .dish .photo { margin-inline: 0; }
-  .price-name { display: flex; align-items: baseline; gap: 2mm; }
-  .price-name .price { flex: none; max-inline-size: 50%; }
-  .price-grid {
-    display: grid;
-    grid-template-columns: minmax(33.333%, 1fr) repeat(var(--price-columns), minmax(0, ${priceColumnWidth - 2}mm));
-    column-gap: 2mm;
-    align-items: baseline;
+  [data-layout="price-list"] .column {
+    text-align: start; inline-size: min(100%, ${priceListWidth}mm); align-self: center;
   }
-  .price-labels { color: var(--wt-menu-heading-color, var(--wt-color-primary-text));
-    font-weight: var(--wt-font-weight-bold); margin-block-end: 2mm; }
-  [data-price-row] ~ .block .price-labels { display: none; }
+  [data-layout="price-list"] .dish .price { white-space: normal; }
+  .price-item { display: flex; gap: 3mm; align-items: start; }
+  .price-item > div { min-inline-size: 0; }
+  [data-layout="price-list"] .price-item .photo {
+    inline-size: min(20mm, 36%); margin: 0; flex: none;
+  }
+  [data-layout="price-list"][data-photos="large"] .price-item .photo { inline-size: min(32mm, 45%); }
+  .price-grid, .price-plain {
+    display: grid; column-gap: 2mm; align-items: baseline;
+  }
+  .price-grid {
+    grid-template-columns: minmax(33.333%, 1fr) repeat(var(--price-columns), minmax(0, ${priceColumnWidth - 2}mm));
+  }
+  .price-plain { grid-template-columns: minmax(33.333%, 1fr) minmax(0, max-content); }
+  .price-labels { color: var(--wt-color-text-muted); font-size: calc(9pt * var(--paper-type));
+    margin-block-end: 2mm; }
+  [data-price-row] + .block .price-labels { display: none; }
   .price-cell { text-align: end; }
-  .price-cell > span { display: block; }
+  .price-cell > span, .price-cell .price { display: block; }
   [data-layout="price-list"] .declarations > span { display: inline; }
   [data-layout="price-list"] .declarations svg { vertical-align: middle; }
+  [data-layout="price-list"] .set-choice { justify-content: space-between; }
   [data-layout="price-list"] footer { text-align: center; }
+  [data-layout="price-list"] .block + .block[data-opening="group"] { padding-block-start: 7mm; }
+  [data-layout="price-list"] .block + .block[data-opening="section"] { padding-block-start: 5mm; }
+  [data-layout="price-list"] .block + .block[data-opening="dish"] { padding-block-start: 2mm; }
+  [data-layout="price-list"][data-lines] .block::before { content: none; }
+  [data-layout="price-list"][data-lines] .dish {
+    border-block-end: .2mm dotted var(--wt-menu-dish-line); padding-block-end: 1mm;
+  }
   .block { break-inside: avoid; display: flow-root; position: relative; }
   .block + .block[data-opening="dish"] { padding-block-start: 4mm; }
   .block + .block[data-opening="section"],
@@ -182,12 +197,31 @@ export interface PrintMenuOptions {
 
 type Section = Extract<GuestMember, { kind: "section" }>;
 
+function hasNamedPrice(dish: Dish, columns: readonly string[]) {
+  return dish.kind === "product" && dish.variants.some(({ name }) => columns.includes(name));
+}
+
+function* ordinaryPricesFirst(members: GuestMember[], columns: readonly string[]) {
+  let named: Dish[] = [];
+  for (const member of members) {
+    if (member.kind === "section") {
+      yield* named;
+      named = [];
+      yield member;
+    } else if (hasNamedPrice(member, columns)) named.push(member);
+    else yield member;
+  }
+  yield* named;
+}
+
 function* placedDishes(
   members: GuestMember[],
   path: Section[] = [],
+  firstColumns?: readonly string[],
 ): Generator<{ dish: Dish; path: Section[] }> {
-  for (const member of members) {
-    if (member.kind === "section") yield* placedDishes(member.members, [...path, member]);
+  for (const member of firstColumns ? ordinaryPricesFirst(members, firstColumns) : members) {
+    if (member.kind === "section")
+      yield* placedDishes(member.members, [...path, member], firstColumns);
     else yield { dish: member, path };
   }
 }
@@ -202,7 +236,8 @@ function belongsToPriceGroup(dish: Dish, group: PriceGroup) {
 
 function* dishBlocks(members: GuestMember[], priceGroup?: PriceGroup) {
   let previous: Section[] = [];
-  for (const { dish, path } of placedDishes(members)) {
+  const firstColumns = priceGroup?.earlier.size === 0 ? priceGroup.columns : undefined;
+  for (const { dish, path } of placedDishes(members, [], firstColumns)) {
     if (priceGroup && !belongsToPriceGroup(dish, priceGroup)) continue;
     const diverged = path.findIndex((section, index) => section !== previous[index]);
     const first =
@@ -331,7 +366,12 @@ function dishContent(
     const repeated =
       earlier.size > 0 && choices.some(({ choice }) => !choice.name || earlier.has(choice.name));
     const tracks = columns.length ? `--price-columns: ${columns.length}` : nothing;
-    const named = choices.some(({ choice }) => choice.name);
+    const named = hasNamedPrice(dish, columns);
+    const unnamed = repeated
+      ? nothing
+      : choices
+          .filter(({ choice }) => !choice.name)
+          .map((choice) => html`<div>${variantPrice(choice)}</div>`);
     return [
       html`${title}
         ${
@@ -342,25 +382,21 @@ function dishContent(
               </div>`
             : nothing
         }
-        <div class=${columns.length ? "dish price-grid" : "dish"} style=${tracks}>
-          <div>
+        <div class=${named ? "dish price-grid" : "dish price-plain"} style=${tracks}>
+          <div class="price-item">
             ${!repeated && photo ? html`<img class="photo" src=${photo} alt="" />` : nothing}
-            <div class="price-name">${name} ${repeated ? nothing : price}</div>
-            ${
-              repeated
-                ? nothing
-                : html`
-                    ${choices.filter(({ choice }) => !choice.name).map((choice) => html`<div>${variantPrice(choice)}</div>`)}
-                    ${description}
-                  `
-            }
+            <div>${name} ${named ? unnamed : nothing} ${repeated ? nothing : description}</div>
           </div>
-          ${columns.map((column) => {
-            const prices = choices.filter(({ choice }) => choice.name === column);
-            return html`<div class="price-cell">
-              ${prices.length ? prices.map((choice) => html`<span>${variantPrice(choice)}</span>`) : named ? "–" : nothing}
-            </div>`;
-          })}
+          ${
+            named
+              ? columns.map((column) => {
+                  const prices = choices.filter(({ choice }) => choice.name === column);
+                  return html`<div class="price-cell">
+                    ${prices.length ? prices.map((choice) => html`<span>${variantPrice(choice)}</span>`) : "–"}
+                  </div>`;
+                })
+              : html`<div class="price-cell">${price} ${unnamed}</div>`
+          }
         </div>`,
     ];
   }
@@ -522,7 +558,7 @@ export async function renderPrintMenu(
       }
     }
     // Reserve a third of the area inside the sheet's insets for dish names.
-    const available = (width * 0.85 - 2) * (2 / 3);
+    const available = Math.min(priceListWidth, width * 0.85 - 2) * (2 / 3);
     const perSheet = Math.max(1, Math.floor(available / priceColumnWidth));
     const columns = [...names];
     bands = [];

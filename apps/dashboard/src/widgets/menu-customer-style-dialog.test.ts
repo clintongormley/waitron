@@ -245,6 +245,29 @@ it("previews the printed sheets while editing a style in the selected language",
   expect(first() === savedFirst).toBe(true);
 });
 
+it("keeps sheet one current when the entire paper stack fits", async () => {
+  await page.viewport(390, 1000);
+  const { el } = await mount({
+    print: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5", orientation: "landscape" },
+    getCustomerPreview: async () => {
+      const { menu } = published();
+      return { state: "published", menu: { ...menu, members: Array(2).fill(menu.members[0]) } };
+    },
+  });
+  await openEditor();
+  await page.getByRole("radio", { name: "Paper", exact: true }).click();
+  const body = modalOf(el).shadowRoot!.querySelector<HTMLElement>(".body")!;
+  await expect.element(page.getByText("Page 1 of 2", { exact: true })).toBeInTheDocument();
+  body.scrollTop = body.scrollHeight;
+  await new Promise<void>((ready) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => ready())),
+  );
+  await expect
+    .element(page.getByText("Page 1 of 2", { exact: true }), { timeout: 1000 })
+    .toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Next page" })).not.toBeInTheDocument();
+});
+
 it("focuses the logo control when a style save refuses its image", async () => {
   const { el } = await mount({
     getCustomerStyle: async () => stored({}, []),

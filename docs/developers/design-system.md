@@ -6551,7 +6551,9 @@ the style's heading colour with contrasting text, including when the rest of the
 **Card** uses wider insets and a larger set-menu price after the courses. **Price list** shows
 variant columns in the order their displayed names first appear in the selected sections. On a
 later group of columns, a dish appears only if it has a price in one of those columns. A dish
-first appears with its photo and description where it has its first price.
+first appears with its photo and description where it has its first price. Within each section,
+single prices come before variant headings. Price list puts photos beside the dish name and draws
+a rule beneath each row when the style asks for lines.
 
 Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links

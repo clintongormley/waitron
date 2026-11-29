@@ -346,6 +346,7 @@ it("prints price columns for selected variants and repeats only their dishes on 
       ],
     },
     defaults: WAITRON_DEFAULTS,
+    appearance: { dishLines: true },
     defaultLanguage: "en",
     photoSource: () => photo,
     preferences: {
@@ -367,37 +368,51 @@ it("prints price columns for selected variants and repeats only their dishes on 
         .map((row) => [...row.children].slice(1).map((cell) => cell.textContent)),
     ),
   ).toEqual([[["Glass", "Bottle", "Flight"]], [["Magnum", "Carafe"]], [["Magnum", "Carafe"]]]);
-  const dish = (sheet: number, index: number) => sheets[sheet]!.querySelectorAll(".dish")[index]!;
-  const rioja = dish(0, 0);
+  const dish = (sheet: number, name: string) =>
+    [...sheets[sheet]!.querySelectorAll(".dish")].find(
+      (row) => row.querySelector("strong")?.textContent === name,
+    )!;
+  const rioja = dish(0, "Rioja");
   const prices = rioja.querySelectorAll(".price-cell .price");
   expect([...prices].map((price) => price.textContent)).toEqual(["€5.00", "€5.00", "€22.00"]);
   expect(prices[0]!.parentElement!.querySelector("svg")?.getAttribute("aria-label")).toBe("Eggs");
   expect(prices[1]!.parentElement!.querySelector("svg")?.getAttribute("aria-label")).toBe("Fish");
   expect(rioja.textContent).toContain("€8.00");
   expect(rioja.querySelector(".price-cell:last-child")?.textContent?.trim()).toBe("–");
-  const olives = dish(0, 1);
+  const olives = dish(0, "Olives");
   expect(olives.textContent).toMatch(/Olives[\s\S]*€5\.00/);
   const ordinaryPrice = olives.querySelector(".price")!.getBoundingClientRect();
   const oliveName = olives.querySelector("strong")!.getBoundingClientRect();
   expect(Math.abs(ordinaryPrice.top - oliveName.top)).toBeLessThan(4);
-  expect(ordinaryPrice.left).toBeGreaterThan(oliveName.right);
-  expect(
-    [...dish(0, 1).querySelectorAll(".price-cell")].every((cell) => !cell.textContent?.trim()),
-  ).toBe(true);
-  expect(dish(0, 2).getBoundingClientRect().left).toBeCloseTo(rioja.getBoundingClientRect().left);
-  expect(dish(0, 2).textContent).toContain("Dry white with citrus");
-  expect(dish(0, 2).textContent).toContain("€7.00");
-  expect(dish(0, 2).querySelector("img")?.naturalWidth).toBe(32);
-  expect(dish(1, 0).textContent).not.toMatch(/Dry white with citrus|€7\.00/);
-  expect(dish(1, 0).querySelector("img")).toBeNull();
-  expect(dish(0, 3).textContent).toMatch(/Broth[\s\S]*€9\.50/);
-  expect(dish(0, 4).textContent).toMatch(/Sparkling cider[\s\S]*€4\.25/);
-  expect(dish(1, 1).textContent).toMatch(/Sparkling cider[\s\S]*€13\.00/);
-  expect(dish(1, 1).textContent).not.toMatch(/Dry sparkling cider|€4\.25/);
+  expect(ordinaryPrice.right).toBeCloseTo(olives.getBoundingClientRect().right, 0);
+  expect(olives.compareDocumentPosition(rioja) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(rioja.querySelector(".price-cell .price")!.getBoundingClientRect().right).toBeCloseTo(
+    dish(0, "Verdejo").querySelector(".price-cell .price")!.getBoundingClientRect().right,
+    0,
+  );
+  const verdejo = dish(0, "Verdejo");
+  expect(verdejo.querySelector("strong")!.getBoundingClientRect().left).toBeGreaterThan(
+    verdejo.querySelector("img")!.getBoundingClientRect().right,
+  );
+  const css = doc.defaultView!.getComputedStyle(rioja);
+  expect(css.borderBottomStyle).toBe("dotted");
+  expect(olives.querySelectorAll(".price-cell")).toHaveLength(1);
+  expect(dish(0, "Verdejo").getBoundingClientRect().left).toBeCloseTo(
+    rioja.getBoundingClientRect().left,
+  );
+  expect(dish(0, "Verdejo").textContent).toContain("Dry white with citrus");
+  expect(dish(0, "Verdejo").textContent).toContain("€7.00");
+  expect(dish(0, "Verdejo").querySelector("img")?.naturalWidth).toBe(32);
+  expect(dish(1, "Verdejo").textContent).not.toMatch(/Dry white with citrus|€7\.00/);
+  expect(dish(1, "Verdejo").querySelector("img")).toBeNull();
+  expect(dish(0, "Broth").textContent).toMatch(/Broth[\s\S]*€9\.50/);
+  expect(dish(0, "Sparkling cider").textContent).toMatch(/Sparkling cider[\s\S]*€4\.25/);
+  expect(dish(1, "Sparkling cider").textContent).toMatch(/Sparkling cider[\s\S]*€13\.00/);
+  expect(dish(1, "Sparkling cider").textContent).not.toMatch(/Dry sparkling cider|€4\.25/);
   expect(sheets[1]!.textContent).toContain("Wine");
   expect(sheets[1]!.textContent).not.toContain("Glass");
   expect(doc.querySelectorAll("footer")).toHaveLength(1);
-  const cider = dish(2, 0);
+  const cider = dish(2, "Cider");
   expect(cider.textContent).toContain("Dry cider from the orchard");
   expect(cider.querySelector("img")?.naturalWidth).toBe(32);
   const key = sheets[2]!.querySelector("footer")!;
@@ -407,7 +422,7 @@ it("prints price columns for selected variants and repeats only their dishes on 
   expect(
     printed.map((sheet) => sheet.match(/Rioja|Olives|Verdejo|Broth|Sparkling cider|Cider/g)),
   ).toEqual([
-    ["Rioja", "Olives", "Verdejo", "Broth", "Sparkling cider"],
+    ["Olives", "Broth", "Sparkling cider", "Rioja", "Verdejo"],
     ["Verdejo", "Sparkling cider"],
     ["Cider"],
   ]);

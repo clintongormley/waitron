@@ -359,26 +359,29 @@ it("saves the layout and keeps the side panel tick across layout changes", async
   await expect.element(panel).toBeChecked();
 });
 
-it.each([
-  ["en", "Print", "columns"],
-  ["es", "Impresión", "columnas"],
-] as const)("fits whole words in the print layout tiles in %s", async (locale, print, word) => {
-  setLocale(locale);
-  await open();
-  await page.getByRole("radio", { name: print, exact: true }).click();
-  const layouts = page.getByRole("group", { name: t("customer_menu.print_layout"), exact: true });
-  const two = layouts.element().querySelector('[data-layout="two-columns"]')!;
-  const label = two.shadowRoot!.querySelector("[part=label]")!;
-  const range = document.createRange();
-  const text = [...label.childNodes].find((node) => node.textContent?.includes(word))!;
-  range.setStart(text, text.textContent!.indexOf(word));
-  range.setEnd(text, text.textContent!.length);
-  expect(range.getClientRects()).toHaveLength(1);
-  const twoColumns = layouts.getByRole("button", { name: t("customer_menu.print_two-columns") });
-  await twoColumns.click();
-  await expect.element(twoColumns).toHaveAttribute("aria-pressed", "true");
-  expect(range.getClientRects()).toHaveLength(1);
-});
+it.each(["en", "es"] as const)(
+  "fits whole words in the print layout tiles in %s",
+  async (locale) => {
+    setLocale(locale);
+    await open();
+    await page.getByRole("radio", { name: t("customer_menu.print"), exact: true }).click();
+    const layouts = page.getByRole("group", { name: t("customer_menu.print_layout"), exact: true });
+    const label = layouts
+      .element()
+      .querySelector('[data-layout="two-columns"]')!
+      .shadowRoot!.querySelector("[part=label]")!;
+    const word = t("customer_menu.print_two-columns").split(" ").at(-1)!;
+    const range = document.createRange();
+    const text = [...label.childNodes].find((node) => node.textContent?.includes(word))!;
+    range.setStart(text, text.textContent!.indexOf(word));
+    range.setEnd(text, text.textContent!.length);
+    expect(range.getClientRects()).toHaveLength(1);
+    const twoColumns = layouts.getByRole("button", { name: t("customer_menu.print_two-columns") });
+    await twoColumns.click();
+    await expect.element(twoColumns).toHaveAttribute("aria-pressed", "true");
+    expect(range.getClientRects()).toHaveLength(1);
+  },
+);
 
 it("drops a deleted section's side panel tick when saving another section's page break", async () => {
   const drinks = "00000000-0000-4000-8000-000000000001";

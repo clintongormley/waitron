@@ -468,7 +468,8 @@ used the old address.
 Open **Customer menu**, then **Print**. For a drinks list beside the dishes, choose **Side panel**
 under **Layout** and tick **Side panel** on the drinks row under **Sections**. Choose **Card** for
 a short menu or a set menu. Choose **Price list** to show variants like Glass and Bottle in their
-own columns. Choose and order your sections to control which variant columns appear, and in what order.
+own columns. Single prices come before the variant headings in each section. Choose and order your
+sections to control which variant columns appear and in what order.
 
 Choose the paper, orientation, photos, allergen display and page colour.
 Under **Sections**, drag the rows into print order or focus a handle and press
