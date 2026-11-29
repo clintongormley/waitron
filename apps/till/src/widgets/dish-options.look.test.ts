@@ -519,3 +519,30 @@ it("keeps the line asking to correct the fields 8 px clear of the foot", async (
   const bar = foot.shadowRoot!.querySelector('[part="footer"]')!;
   expect(box(bar).top - box(message).bottom).toBeCloseTo(8, 0);
 });
+
+it("starts the text under the note where the headings' text starts, and keeps boxed fields at the note's edge", async () => {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product: { ...sirloin, offeredModifiers: [sauce] },
+    quantity: "1.5",
+    lineDetails: true,
+    withNote: true,
+    initialCourse: "",
+    courseChoices: [{ value: "mains", label: "Mains" }],
+    retainedExtras: [
+      { listId: "gone", productId: "bacon", name: "Bacon", price: "1.00", quantity: 1 },
+    ],
+    initialSelections: {
+      extras: [{ listId: "old", productId: "olive", name: "Olive", price: "0.50", quantity: 1 }],
+    },
+  });
+  const root = el.shadowRoot!;
+  const heading = box(root.querySelector(".choice-heading-name")!).left;
+  const note = box(root.querySelector('[data-test="line-note"]')!).left;
+  expect(heading - note).toBeGreaterThan(0);
+  const refusal = root.querySelector(".dish-options-details .refusal")!;
+  const kept = root.querySelector(".dish-options-details .retained-extras dt")!;
+  expect(textRects(refusal)[0]!.left).toBeCloseTo(heading, 0);
+  expect(textRects(kept)[0]!.left).toBeCloseTo(heading, 0);
+  for (const field of root.querySelectorAll('[name="quantity"], [name="course"]'))
+    expect(box(field).left).toBeCloseTo(note, 0);
+});

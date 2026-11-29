@@ -54,8 +54,10 @@ export function renderFlagChoice(view: FlagChoiceView) {
 export const flagChoiceStyles = [
   notOfferedBadgeStyles,
   css`
+    /* Under the dish panel's note, where the panel's headings start their text. */
     .flag-why {
       margin: 0;
+      padding-inline: var(--wt-space-1);
     }
 
     .flag-why-mark {

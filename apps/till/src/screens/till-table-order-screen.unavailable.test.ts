@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, textRects } from "../widgets/test-helpers.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { en } from "../i18n/strings.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -351,6 +351,21 @@ describe("till-table-order-screen: a flagged row's panel says what Remove and Ke
       getComputedStyle(keepButton(el, 0)!.shadowRoot!.querySelector("button")!).color,
     );
     danger.remove();
+  });
+
+  it("starts the line's text 4 px in from the buttons' edge, where the panel's headings start their text", async () => {
+    const { el } = await holding([{ product: flan, quantity: "1", blocked: "unavailable" }]);
+    await openDraftLine(el, 0);
+    await settled(el);
+    const remove = removeButton(el, 0)!.getBoundingClientRect();
+    const text = textRects(why(el)!)[0]!;
+    const probe = document.createElement("div");
+    probe.style.inlineSize = "var(--wt-space-1)";
+    el.shadowRoot!.append(probe);
+    const inset = probe.getBoundingClientRect().width;
+    probe.remove();
+    expect(inset).toBeGreaterThan(0);
+    expect(text.left - remove.left).toBeCloseTo(inset, 0);
   });
 
   it("reads in Spanish", async () => {

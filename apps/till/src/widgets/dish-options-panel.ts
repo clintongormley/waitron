@@ -127,6 +127,12 @@ export const dishOptionsPanelStyles = [
       margin-block: 0;
     }
 
+    /* Text starts where the headings' text does; a boxed field keeps the note's edge. */
+    .dish-options-details > .refusal,
+    .dish-options-details > .retained-extras {
+      padding-inline: var(--wt-space-1);
+    }
+
     .dish-options-body > .dish-options-details > .min-quantity-action {
       margin-block-start: calc(-1 * var(--wt-space-2));
     }
