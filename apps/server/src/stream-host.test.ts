@@ -772,6 +772,40 @@ describe("the live copy's wiring", () => {
         }
       });
 
+      it("still says to change an unnumbered key when the reseal finds no master key for it", async () => {
+        const litestream = new FakeLitestream();
+        const rt = runtime({
+          spawn: litestream.spawn,
+          store: new SwitchableStore(() => AT),
+          readRecoveryKey: async () => ({ key: "unnumbered-backup-key-for-test" }),
+          refreshSealedState: async () => "no_key",
+        });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ state: "off", reason: "numbered_key_required" });
+          expect(litestream.children).toHaveLength(0);
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      it("asks for a reseal, not a new key, when the reseal finds no key at all", async () => {
+        const litestream = new FakeLitestream();
+        const rt = runtime({
+          spawn: litestream.spawn,
+          store: new SwitchableStore(() => AT),
+          readRecoveryKey: async () => undefined,
+          refreshSealedState: async () => "no_key",
+        });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ state: "off", reason: "reseal_required" });
+          expect(litestream.children).toHaveLength(0);
+        } finally {
+          await rt.stop();
+        }
+      });
+
       it("publishes bucket copy state transitions to open dashboards", async () => {
         const bus = new LiveEvents();
         const states: string[] = [];

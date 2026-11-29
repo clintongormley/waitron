@@ -464,8 +464,16 @@ export class StreamHost {
         this.#notStartedFor("no_membership");
         return;
       }
-      if ((await this.#deps.refreshSealedState()) !== "sealed") {
-        this.#notStartedFor("reseal_required");
+      const sealed = await this.#deps.refreshSealedState();
+      if (sealed !== "sealed") {
+        // An unnumbered key names no master key, so the reseal answers no_key for it; only a new
+        // key helps, which a retry does not give.
+        const key =
+          sealed === "no_key" && "bucket" in target
+            ? await this.#deps.readRecoveryKey()
+            : undefined;
+        const unnumbered = key !== undefined && key.numbered === undefined;
+        this.#notStartedFor(unnumbered ? "numbered_key_required" : "reseal_required");
         return;
       }
       const recoveryKey = await this.#deps.readRecoveryKey();
