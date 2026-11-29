@@ -1,6 +1,7 @@
 import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { html, nothing } from "lit";
+import { guard } from "lit/directives/guard.js";
 import { isLowResolution } from "../image-quality.js";
 import type { LibraryImage } from "./client.js";
 import { t } from "./strings.js";
@@ -28,7 +29,7 @@ function failure(item: BatchPhoto, actions: Actions) {
   switch (item.error) {
     case "image.too_large": {
       const size = new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 1 }).format(
-        item.file.size / (1024 * 1024),
+        Math.ceil((item.file.size * 10) / (1024 * 1024)) / 10,
       );
       return { text: t("image.upload_too_large").replace("{size}", size) };
     }
@@ -37,15 +38,21 @@ function failure(item: BatchPhoto, actions: Actions) {
       return { text: t("image.upload_unreadable") };
     case "image.too_many_pixels":
       return { text: codeMessage(item.error) };
-    default:
+    case "connection.failed":
+    case "connection.timed_out":
+    case "image.busy":
+    case "image.request_failed":
+    case "server.internal":
       return {
         text:
           item.error === "connection.failed"
             ? t("image.upload_connection")
-            : t("image.upload_refused").replace("{reason}", codeMessage(item.error!)),
+            : t("image.upload_refused").replace("{reason}", codeMessage(item.error)),
         label: t("image.retry"),
         run: () => actions.retry(item),
       };
+    default:
+      return { text: t("image.upload_refused").replace("{reason}", codeMessage(item.error!)) };
   }
 }
 
@@ -75,13 +82,18 @@ function outcome(item: BatchPhoto, actions: Actions) {
   if (Math.max(image.width, image.height) > 2 * Math.min(image.width, image.height))
     return {
       kind: "warning",
-      text: t("image.upload_wide"),
+      text: t(image.width > image.height ? "image.upload_wide" : "image.upload_tall"),
       label: actions.canFrame ? t("image.adjust_framing") : undefined,
       run: () => actions.frame(image),
     };
 }
 
-export function renderUploadResults(batch: BatchPhoto[], running: boolean, actions: Actions) {
+export function renderUploadResults(
+  batch: BatchPhoto[],
+  running: boolean,
+  generation: number,
+  actions: Actions,
+) {
   const rows = batch.flatMap((item) => {
     const result = outcome(item, actions);
     return result ? [{ item, result }] : [];
@@ -106,7 +118,9 @@ export function renderUploadResults(batch: BatchPhoto[], running: boolean, actio
     .map(({ item, result }) => `${item.file.name}. ${result.text}`);
   return html`
     <span class="upload-status" role="status" data-test="upload-status"
-      >${!running && batch.length ? [status, notes, ...failures].filter(Boolean).join(" ") : nothing}</span
+      >${guard([generation, running, batch.length > 0], () =>
+        !running && batch.length ? [status, notes, ...failures].filter(Boolean).join(" ") : nothing,
+      )}</span
     >
     ${
       batch.length

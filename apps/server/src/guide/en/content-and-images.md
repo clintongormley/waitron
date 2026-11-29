@@ -146,7 +146,7 @@ On a phone, choose **Take photo** to use the camera. A new photo has a **New** b
 or add a translation, open its menu **⋮** and choose **Edit**.
 
 To skip the files still waiting, choose **Stop**. The upload already sending finishes.
-Use the results card to replace a blurry photo, adjust the framing of a wide photo or try a failed
+Use the results card to replace a blurry photo, adjust the framing of a tall or wide photo or try a failed
 upload again. Choose **Dismiss** when you have dealt with the results.
 
 Waitron keeps a smaller copy of each photograph rather than the file you chose. A phone photo is

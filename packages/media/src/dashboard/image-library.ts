@@ -301,18 +301,23 @@ export class ImageLibrary extends LitElement {
     >`;
   }
   #renderBatch() {
-    return renderUploadResults(this.batchDismissed ? [] : this.batch, this.batchRunning, {
-      name: (image) => this.#text(image.names),
-      stop: () => this.#stopUpload(),
-      dismiss: () => {
-        this.batchDismissed = true;
+    return renderUploadResults(
+      this.batchDismissed ? [] : this.batch,
+      this.batchRunning,
+      this.#batchGeneration,
+      {
+        name: (image) => this.#text(image.names),
+        stop: () => this.#stopUpload(),
+        dismiss: () => {
+          this.batchDismissed = true;
+        },
+        retry: (item) => this.#retryUpload(item),
+        edit: (image) => this.#edit(image),
+        frame: (image) => this.#frameImage(image),
+        editDisabled: this.picker && this.batchRunning,
+        canFrame: !this.picker,
       },
-      retry: (item) => this.#retryUpload(item),
-      edit: (image) => this.#edit(image),
-      frame: (image) => this.#frameImage(image),
-      editDisabled: this.picker && this.batchRunning,
-      canFrame: !this.picker,
-    });
+    );
   }
   #frameImage(image: LibraryImage): void {
     this.#edit(image);

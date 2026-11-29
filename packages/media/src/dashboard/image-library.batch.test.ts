@@ -230,13 +230,14 @@ it("continues all failed uploads and keeps their filenames and errors when a liv
   const api = await mount();
   api.uploadImage.mockRejectedValueOnce({ code: "image.too_large" });
   api.uploadImage.mockRejectedValueOnce({ code: "image.invalid_file" });
-  drag("drop", [file("a.png"), file("b.png")]);
+  const tooLarge = new File([new Uint8Array(20 * 1024 * 1024 + 1)], "large.png");
+  drag("drop", [tooLarge, file("b.png")]);
   await vi.waitFor(() => expect(api.uploadImage).toHaveBeenCalledTimes(2));
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelectorAll("[data-upload-error]")).toHaveLength(2),
   );
   expect(text()).toContain("0 of 2 photos uploaded.");
-  expect(text()).toContain("Export a smaller copy, up to 20 MB.");
+  expect(text()).toContain("Too large (20.1 MB). Export a smaller copy, up to 20 MB.");
   api.liveData.invalidate([{ type: "media_images" }]);
   await vi.waitFor(() => expect(api.listImages).toHaveBeenCalledTimes(2));
   expect(el.shadowRoot!.querySelectorAll("[data-upload-error]")).toHaveLength(2);
@@ -308,7 +309,7 @@ it("an old batch response cannot overwrite a newly mounted batch", async () => {
 
 it("deleting an uploaded photo removes its cached tile and New badge after a confirmed refreshed row", async () => {
   const api = await mount();
-  const uploaded = image("x", "Uploaded");
+  const uploaded = { ...image("x", "Uploaded"), width: 120, height: 90 };
   api.uploadImage.mockResolvedValue({ image: uploaded, created: true });
   api.listImages.mockResolvedValue({ images: [uploaded, image("y", "Other")], total: 2 });
   Object.assign(api, {
@@ -326,6 +327,9 @@ it("deleting an uploaded photo removes its cached tile and New badge after a con
         .disabled,
     ).toBe(false),
   );
+  const status = el.shadowRoot!.querySelector("[data-test=upload-status]")!;
+  const announcement = status.textContent;
+  expect(announcement).toContain("1 to check");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-x]")!.click();
   const confirm = () =>
     el
@@ -338,6 +342,8 @@ it("deleting an uploaded photo removes its cached tile and New badge after a con
   );
   expect(el.shadowRoot!.querySelector("[data-image=x]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-new]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=upload-results] li")).toBeNull();
+  expect(status.textContent).toBe(announcement);
 });
 it("renaming a batch photo outside the query displays the saved name without losing its badge", async () => {
   const api = await mount();
@@ -378,15 +384,23 @@ it.each([false, true])(
       expect(el.shadowRoot!.querySelector("[data-image=existing]")).not.toBeNull(),
     );
     const pending = deferred<{ image: LibraryImage; created: boolean }>();
-    api.uploadImage.mockReturnValueOnce(pending.promise);
+    Object.assign(api, { getImage: vi.fn().mockResolvedValue({ image: existing, uses: [] }) });
+    api.uploadImage
+      .mockResolvedValueOnce({ image: existing, created: false })
+      .mockReturnValueOnce(pending.promise);
     const chooser = el.shadowRoot!.querySelector("wt-file-input[multiple]")!;
     const input = chooser.shadowRoot!.querySelector("input")!;
     const transfer = new DataTransfer();
+    transfer.items.add(file("same.png"));
     transfer.items.add(file("new.png"));
     input.files = transfer.files;
     input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    expect(api.uploadImage).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(api.uploadImage).toHaveBeenCalledTimes(2));
     await el.updateComplete;
+    const resultEdit = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "div.upload-results li wt-button",
+    )!;
+    expect(resultEdit.disabled).toBe(picker);
     for (const action of ["edit", "delete"]) {
       const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
         `[data-test=${action}-existing]`,
@@ -394,6 +408,16 @@ it.each([false, true])(
       await button.updateComplete;
       expect(button.disabled).toBe(picker);
       expect(button.shadowRoot!.querySelector("button")!.disabled).toBe(picker);
+    }
+    if (!picker) {
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-existing]")!.click();
+      await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull());
+      await el.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+      await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".photo-editor")).toBeNull());
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-existing]")!.click();
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("wt-delete-dialog")).not.toBeNull(),
+      );
     }
     pending.resolve({ image: image("new", "New"), created: true });
     await vi.waitFor(() =>
@@ -537,17 +561,26 @@ it("retries the same file after a connection failure and clears the row after su
   expect(results.querySelector("li")).toBeNull();
 });
 
-it("offers the matching actions for two uploaded photos that need checking", async () => {
+it.each([
+  [120, 90, "Low resolution (120 × 90 px)", "Replace photo"],
+  [2000, 900, "Very wide photo.", "Adjust framing"],
+  [900, 2000, "Very tall photo.", "Adjust framing"],
+])("offers the matching action for a %i by %i photo", async (width, height, warning, action) => {
   const api = await mount();
-  const small = { ...image("small", "Small"), width: 120, height: 90 };
-  const wide = { ...image("wide", "Wide"), width: 2000, height: 900 };
-  api.uploadImage.mockResolvedValueOnce({ image: small, created: true });
-  api.uploadImage.mockResolvedValueOnce({ image: wide, created: true });
-  drag("drop", [file("small.png"), file("wide.png")]);
-  await vi.waitFor(() => expect(text()).toContain("2 to check"));
-  const rows = el.shadowRoot!.querySelectorAll("[data-test=upload-results] li");
-  expect(rows[0]!.textContent).toContain("Low resolution (120 × 90 px)");
-  expect(rows[0]!.querySelector("wt-button")!.textContent).toContain("Replace photo");
-  expect(rows[1]!.textContent).toContain("Very wide photo.");
-  expect(rows[1]!.querySelector("wt-button")!.textContent).toContain("Adjust framing");
+  const uploaded = { ...image("uploaded", "Dish"), width, height };
+  api.uploadImage.mockResolvedValueOnce({ image: uploaded, created: true });
+  drag("drop", [file("dish.png")]);
+  await vi.waitFor(() => expect(text()).toContain("1 to check"));
+  const row = el.shadowRoot!.querySelector("[data-test=upload-results] li")!;
+  expect(row.textContent).toContain(warning);
+  expect(row.querySelector("wt-button")!.textContent).toContain(action);
+});
+
+it("does not offer an identical resend when the server refuses the photo name", async () => {
+  const api = await mount();
+  api.uploadImage.mockRejectedValueOnce({ code: "image.translation_required", status: 400 });
+  drag("drop", [file("bread.png")]);
+  await vi.waitFor(() => expect(text()).toContain("Enter a name in the default language."));
+  const result = el.shadowRoot!.querySelector("[data-test=upload-results] li")!;
+  expect(result.querySelector("wt-button")).toBeNull();
 });

@@ -56,7 +56,7 @@ it("shows both guest crops and accepts changes without mutating its input", asyn
   const dish = root.querySelector("[data-test=dish]")!.shadowRoot!.querySelector("canvas")!;
   await vi.waitFor(() => expect(dish.dataset.loaded).toBe("true"));
   expect(dish.width / dish.height).toBeCloseTo(4 / 3, 2);
-  expect(pixel(dish, dish.width - 2)).toEqual([0, 0, 255, 255]);
+  expect(pixel(dish, 355)).toEqual([255, 0, 0, 255]);
   expect(pixel(lists, lists.width - 2)).toEqual([255, 0, 0, 255]);
   expect(lists.getBoundingClientRect().width / lists.getBoundingClientRect().height).toBeCloseTo(
     1,
@@ -65,6 +65,7 @@ it("shows both guest crops and accepts changes without mutating its input", asyn
   const frame = root.querySelector<HTMLElement>("[data-test=frame]")!;
   frame.focus();
   await userEvent.keyboard("{Shift>}{ArrowRight}{/Shift}");
+  await vi.waitFor(() => expect(pixel(dish, 355)).toEqual([0, 0, 255, 255]));
   expect(initial).toEqual({ x: 2500, y: 5000, zoom: 100 });
   const done = vi.fn();
   el.addEventListener("done", done);
@@ -294,21 +295,28 @@ it("a native mouse press captures its pointer before moving or releasing it", as
   expect(captures).toEqual([true]);
 });
 
-it("backdrop dismisses without accepting a private change", async () => {
-  const root = await mount({ x: 2500, y: 7500, zoom: 200 });
-  root.querySelector<HTMLElement>("[data-test=reset]")!.click();
-  const modal = root.querySelector("wt-modal")!;
-  const native = modal.shadowRoot!.querySelector("dialog")!;
-  const close = new Promise((resolve) => el.addEventListener("close", resolve, { once: true }));
-  const done = vi.fn();
-  el.addEventListener("done", done);
-  native.dispatchEvent(
-    new MouseEvent("click", { bubbles: true, composed: true, clientX: -1, clientY: -1 }),
-  );
-  await close;
-  expect(done).not.toHaveBeenCalled();
-  expect(el.framing).toEqual({ x: 2500, y: 7500, zoom: 200 });
-});
+it.each(["backdrop", "Cancel"])(
+  "%s dismisses without accepting a private change",
+  async (action) => {
+    const root = await mount({ x: 2500, y: 7500, zoom: 200 });
+    root.querySelector<HTMLElement>("[data-test=reset]")!.click();
+    const modal = root.querySelector("wt-modal")!;
+    const native = modal.shadowRoot!.querySelector("dialog")!;
+    const close = new Promise((resolve) => el.addEventListener("close", resolve, { once: true }));
+    const done = vi.fn();
+    el.addEventListener("done", done);
+    if (action === "Cancel") {
+      await userEvent.click(page.elementLocator(root.querySelector("wt-button[slot=cancel]")!));
+    } else {
+      native.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true, clientX: -1, clientY: -1 }),
+      );
+    }
+    await close;
+    expect(done).not.toHaveBeenCalled();
+    expect(el.framing).toEqual({ x: 2500, y: 7500, zoom: 200 });
+  },
+);
 
 it("keeps both previews reachable on a short phone", async () => {
   const viewport = { width: innerWidth, height: innerHeight };

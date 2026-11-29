@@ -60,6 +60,7 @@ const en = {
   "image.upload_low_resolution":
     "Low resolution ({dimensions} px). It will look blurry on the customer menu.",
   "image.upload_wide": "Very wide photo. Check what shows in the square.",
+  "image.upload_tall": "Very tall photo. Check what shows in the square.",
   "image.upload_too_large": "Too large ({size} MB). Export a smaller copy, up to 20 MB.",
   "image.upload_unreadable":
     "This file couldn't be read as a photo. Use a JPEG, PNG or WebP photo.",
@@ -204,6 +205,7 @@ const es: Record<keyof typeof en, string> = {
   "image.upload_low_resolution":
     "Baja resolución ({dimensions} px). Se verá borrosa en la carta para clientes.",
   "image.upload_wide": "Foto muy ancha. Comprueba qué se ve en el cuadrado.",
+  "image.upload_tall": "Foto muy alta. Comprueba qué se ve en el cuadrado.",
   "image.upload_too_large":
     "Demasiado grande ({size} MB). Exporta una copia más pequeña, de hasta 20 MB.",
   "image.upload_unreadable":

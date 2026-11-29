@@ -149,7 +149,7 @@ insignia **Nueva**. Para cambiarle el nombre o añadir una traducción, abre su 
 
 Para saltarte los archivos que siguen en espera, elige **Detener**. La subida en curso termina.
 Usa la tarjeta de resultados para reemplazar una foto borrosa, ajustar el encuadre de una foto
-ancha o reintentar una subida que falló. Cuando termines de revisar los resultados, elige **Descartar**.
+alta o ancha, o reintentar una subida que falló. Cuando termines de revisar los resultados, elige **Descartar**.
 
 Waitron guarda una copia más pequeña de cada fotografía en lugar del archivo que elegiste. Una foto
 de un teléfono suele ocupar varios megabytes, y una biblioteca de miles de ellas haría lentas todas
