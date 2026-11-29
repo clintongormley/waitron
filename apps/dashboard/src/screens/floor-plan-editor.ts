@@ -306,13 +306,30 @@ export class FloorPlanEditor extends LitElement {
       }
       .booking-warnings ul {
         margin: 0 0 var(--wt-space-4);
-        padding: var(--wt-space-2) var(--wt-space-6);
+        padding: var(--wt-space-3) var(--wt-space-4);
+        list-style: none;
         max-block-size: calc(3 * var(--wt-field-height));
         overflow: auto;
         overflow-wrap: anywhere;
         border-radius: var(--wt-radius-md);
         color: var(--wt-color-notice-text);
         background: var(--wt-color-notice-warning-tint);
+      }
+      .booking-warnings ul:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: var(--wt-focus-offset);
+      }
+      .booking-warnings li {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: start;
+        gap: var(--wt-space-2);
+      }
+      .booking-warnings li + li {
+        margin-block-start: var(--wt-space-1);
+      }
+      .booking-warnings wt-icon {
+        color: var(--wt-color-warning);
       }
       .load-error {
         margin: var(--wt-space-4) 0;
@@ -1422,11 +1439,18 @@ export class FloorPlanEditor extends LitElement {
             ${
               this.bookingWarnings.length === 0
                 ? nothing
-                : html`<ul>
+                : html`<ul
+                    role="list"
+                    tabindex="0"
+                    aria-label=${t("floor_plan_editor.booking_warnings")}
+                  >
                     ${this.bookingWarnings.map(
                       ({ guestName, tableLabel, time, joined }) =>
                         html`<li>
-                          ${fill(joined ? "floor_plan_editor.booking_warning_joined" : "floor_plan_editor.booking_warning", { guestName, tableLabel, time })}
+                          <wt-icon name="warning" aria-hidden="true"></wt-icon>
+                          <span
+                            >${fill(joined ? "floor_plan_editor.booking_warning_joined" : "floor_plan_editor.booking_warning", { guestName, tableLabel, time })}</span
+                          >
                         </li>`,
                     )}
                   </ul>`

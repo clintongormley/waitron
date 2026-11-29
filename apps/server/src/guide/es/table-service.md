@@ -702,9 +702,9 @@ mesas del local no pueden compartir un nombre corto, aunque cambien las mayúscu
 «Terraza 1 ya usa T1», escribe otro, como «Tb1». **Añadir mesas** muestra los nombres cortos que
 dará, y deja escribirlos cuando eliges nombres personalizados; **Añadir mesa unida** pide uno.
 
-Al guardar un plano de sala, revisa los avisos de reservas antes de usar la nueva distribución.
-Cada aviso indica el nombre de la reserva, la hora de inicio y la mesa o el grupo. La mesa original
-sigue asignada en **Reservas**.
+Si **Guardar** muestra un aviso de reserva al mover una mesa o añadirla a una mesa unida,
+comprueba la mesa asignada en **Reservas** antes de aplicar el plano en la caja. La reserva conserva
+la mesa que tiene asignada.
 
 ## Cambiar de cuenta {#bill-switcher}
 

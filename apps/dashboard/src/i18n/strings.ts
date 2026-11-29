@@ -2053,6 +2053,7 @@ export const en = {
   "receipt.footer_message": "Footer message",
   "floor_plan_editor.title": "Floor plan",
   "floor_plan_editor.layout_title": "{zone} · {set}",
+  "floor_plan_editor.booking_warnings": "Booking warnings",
   "floor_plan_editor.booking_warning":
     "The ‘{guestName}’ booking starts on table {tableLabel} at {time}.",
   "floor_plan_editor.booking_warning_joined":
@@ -7132,6 +7133,7 @@ export const es: Record<StringKey, string> = {
   "receipt.footer_message": "Mensaje de pie",
   "floor_plan_editor.title": "Plano de sala",
   "floor_plan_editor.layout_title": "{zone} · {set}",
+  "floor_plan_editor.booking_warnings": "Avisos de reservas",
   "floor_plan_editor.booking_warning":
     "La reserva de «{guestName}» empieza en la mesa {tableLabel} a las {time}.",
   "floor_plan_editor.booking_warning_joined":

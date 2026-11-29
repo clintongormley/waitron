@@ -7593,8 +7593,10 @@ The zone editor holds only its fields: no opening hours and no floor plan. The f
 editor returns to its `back` address when that is a dashboard path, else to the dashboard's home;
 the Floor plans page's links set `back` to that page (`layoutPath`). Its header ends with Undo
 and Redo, then Cancel beside Save, the owner's exception to Cancel on the left (A502).
-A successful save lists affected bookings below the header in a status region. The warning uses
-the relevant period's saved layout. The assigned table in Bookings keeps its original id.
+A successful save lists affected bookings below the header in a status region. Each line pairs a
+warning triangle with the notice text on the warning tint. You can focus the list to scroll it, and
+the next save clears it. The warning uses the relevant period's saved layout. The assigned table
+in Bookings keeps its original id.
 
 A zone's grip moves it to another live department. The row stays visible while you drag it,
 and Escape cancels. Keyboard users pick up the grip with Space, choose with arrows and move

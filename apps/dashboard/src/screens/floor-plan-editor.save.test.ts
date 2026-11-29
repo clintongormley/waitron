@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtButton, WtFloorPlanCanvas, WtModal } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./floor-plan-editor.js";
@@ -219,6 +219,34 @@ it.each([
   await expect
     .element(page.elementLocator(el).getByRole("status").getByText(expected))
     .toBeVisible();
+});
+
+it("lets the keyboard reach every booking warning on a phone", async () => {
+  const before = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(...before));
+  const bookingWarnings = Array.from({ length: 8 }, (_, index) => ({
+    guestName: `A long guest name for booking ${index + 1}`,
+    tableLabel: "4+6",
+    time: "21:30",
+    joined: true,
+  }));
+  const el = await open(
+    stubApi({
+      saveFloorPlan: vi.fn().mockResolvedValue({ revision: 4, ids: savedIds, bookingWarnings }),
+    }),
+  );
+  await move(el, "m1", 5);
+  await press(el, "save");
+  const list = el.shadowRoot!.querySelector<HTMLUListElement>('[role="status"] ul')!;
+  expect(list.getAttribute("aria-label")).toBe("Booking warnings");
+  expect(list.tabIndex).toBe(0);
+  expect(list.querySelectorAll('wt-icon[name="warning"]')).toHaveLength(8);
+  expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+  list.focus();
+  expect(el.shadowRoot!.activeElement).toBe(list);
+  await userEvent.keyboard("{End}");
+  await expect.poll(() => list.scrollTop).toBeGreaterThan(0);
 });
 
 it("a save marks the sent draft saved at once and reads the plan again", async () => {
