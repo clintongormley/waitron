@@ -42,7 +42,13 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { DashboardApi, PlanPlacement } from "../api/client.js";
-import type { DashboardTable, FloorPlan, FloorPlanSave } from "../api/venue-api.js";
+import type {
+  BookingMove,
+  DashboardTable,
+  FloorPlan,
+  FloorPlanSave,
+  FloorPlanSaved,
+} from "../api/venue-api.js";
 import {
   changePlacement,
   checkDraft,
@@ -304,6 +310,20 @@ export class FloorPlanEditor extends LitElement {
       header.narrow a.close {
         padding-inline: var(--wt-space-2);
       }
+      .booking-moves {
+        align-self: flex-end;
+        max-inline-size: 100%;
+        max-block-size: calc(var(--wt-space-6) * 4);
+        overflow: auto;
+        color: var(--wt-color-text);
+      }
+      header.narrow + .booking-moves {
+        align-self: stretch;
+      }
+      .booking-moves p {
+        margin: 0 0 var(--wt-space-2);
+        font-size: var(--wt-font-size-sm);
+      }
       .load-error {
         margin: var(--wt-space-4) 0;
         color: var(--wt-color-danger);
@@ -408,6 +428,7 @@ export class FloorPlanEditor extends LitElement {
   @state() private back: string | null = null;
   @state() private revision = 0;
   @state() private message: EditorMessage | null = null;
+  @state() private bookingMoves: readonly BookingMove[] = [];
   @state() private outOfDate = false;
   @state() private saving = false;
   @state() private mark: FieldMark | null = null;
@@ -648,6 +669,7 @@ export class FloorPlanEditor extends LitElement {
 
   #clearFeedback(): void {
     this.message = null;
+    this.bookingMoves = [];
     this.outOfDate = false;
     this.mark = null;
     this.typedMarks = [];
@@ -955,9 +977,10 @@ export class FloorPlanEditor extends LitElement {
     const saveRequest = ++this.#saveRequest;
     this.saving = true;
     this.message = null;
+    this.bookingMoves = [];
     this.mark = null;
     this.refused = null;
-    let answer: { revision: number; ids: Record<string, string> };
+    let answer: FloorPlanSaved;
     try {
       answer = await this.api.saveFloorPlan(setId, zoneId, body);
     } catch (error) {
@@ -978,6 +1001,7 @@ export class FloorPlanEditor extends LitElement {
     this.saving = false;
     if (request !== this.#request) return;
     const { ids } = answer;
+    this.bookingMoves = answer.bookingMoves ?? [];
     const saved = rekeyDraft(withSentShortNames(sentDraft, sentDraft), ids);
     const current = rekeyDraft(withSentShortNames(trimLabels(this.draft!, draft), sentDraft), ids);
     const rekey = rekeyWith(ids);
@@ -1404,6 +1428,9 @@ export class FloorPlanEditor extends LitElement {
               >
             </wt-form-actions>
           </header>
+          <div class="booking-moves" role="status" data-booking-moves>
+            ${this.bookingMoves.map((move) => html`<p>${fill("floor_plan_editor.booking_move", { ...move })}</p>`)}
+          </div>
           ${
             this.loadError !== null
               ? html`<p class="load-error" role="alert" data-load-error>

@@ -3,17 +3,27 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it } from "vitest";
-import { withTransaction } from "@waitron/db";
+import { diningTables, floorZones, withTransaction } from "@waitron/db";
+import { bookings } from "@waitron/bookings";
+import { seedPerson } from "@waitron/db/testing/seed.js";
+import { eq } from "drizzle-orm";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import { nodeId } from "@waitron/shared";
-import { createDepartment, createServiceZone, addFloorPlanSet } from "@waitron/venue-service";
+import {
+  createDepartment,
+  createServiceZone,
+  addFloorPlanSet,
+  replaceMenuWeek,
+  saveMenuPeriod,
+} from "@waitron/venue-service";
+import { createMenu } from "@waitron/menu";
 import type { Logger } from "./logger.js";
 import { mountManagementApi } from "./management-api.js";
-import { ALL_MODULES } from "./modules.js";
+import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 
 import type { TradingContext } from "./trading-context.js";
@@ -122,6 +132,7 @@ beforeAll(async () => {
     app,
     {
       db: suite.db,
+      tableRemovals: enabledTableRemovals(ALL_MODULES),
       cfg: { nodeId: cfg.nodeId },
       venueCfg: cfg,
       secureCookies: false,
@@ -168,6 +179,98 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       revision: 1,
       tables: [{ id: ids.a, label, placement: PLACE }],
     });
+  });
+
+  it("reports a joined booking and its split, and a stale save leaves the join in place", async () => {
+    const at = await setAndZone();
+    const suffix = randomUUID().slice(0, 6);
+    const four = `4-${suffix}`;
+    const five = `5-${suffix}`;
+    const group = `4 + 5-${suffix}`;
+    const tables = [
+      { key: "four", label: four, seats: 2, fixed: false, placement: PLACE, partKeys: [] },
+      {
+        key: "five",
+        label: five,
+        seats: 2,
+        fixed: false,
+        placement: { ...PLACE, x: 12 },
+        partKeys: [],
+      },
+    ];
+    const put = (body: object) =>
+      layout(at, { method: "PUT", body: JSON.stringify(body) }, managerCookie);
+    const first = await put({ revision: 0, tables });
+    expect(first.status).toBe(200);
+    const ids = (await first.json()).ids as Record<string, string>;
+    await withTransaction(suite.db, async (tx) => {
+      const [table] = await tx
+        .select({ id: diningTables.id })
+        .from(diningTables)
+        .where(eq(diningTables.planTableId, ids.four!));
+      const [zone] = await tx
+        .select({ departmentId: floorZones.departmentId })
+        .from(floorZones)
+        .where(eq(floorZones.id, at.zoneId));
+      const menu = await createMenu(tx, { name: `Menu-${suffix}` });
+      const dinner = await saveMenuPeriod(tx, zone!.departmentId, {
+        name: "Dinner",
+        menuId: menu.id,
+        staffMenuIds: [],
+      });
+      await replaceMenuWeek(
+        tx,
+        zone!.departmentId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          slots: [{ periodId: dinner.id, startsAt: "20:00", endsAt: "23:00" }],
+        })),
+        new Date(),
+        1,
+      );
+      const createdBy = await seedPerson(tx, { displayName: "Booking clerk" });
+      await tx.insert(bookings).values(
+        (
+          [
+            { contactName: "Lee", bookingTime: "19:00:00", status: "booked" },
+            { contactName: "Garcia", bookingTime: "20:00:00", status: "booked" },
+            { contactName: "Smith", bookingTime: "21:00:00", status: "cancelled" },
+          ] as const
+        ).map((row) => ({
+          ...row,
+          bookingDate: "2099-07-01",
+          partySize: 2,
+          createdBy,
+          tableId: table!.id,
+        })),
+      );
+    });
+    const originals = tables.map((table) => ({ ...table, id: ids[table.key]! }));
+    const joined = [
+      ...originals.map((table) => ({ ...table, placement: null })),
+      {
+        key: "group",
+        label: group,
+        seats: 4,
+        fixed: false,
+        placement: PLACE,
+        partKeys: ["four", "five"],
+      },
+    ];
+    const joinedSave = await put({ revision: 1, tables: joined });
+    expect(joinedSave.status).toBe(200);
+    const answer = await joinedSave.json();
+    expect(answer.bookingMoves).toEqual([{ guestName: "Garcia", time: "20:00", tableName: group }]);
+    const stale = await put({ revision: 1, tables: originals });
+    expect(stale.status).toBe(409);
+    const split = await put({ revision: 2, tables: originals });
+    expect(split.status).toBe(200);
+    expect((await split.json()).bookingMoves).toEqual([
+      { guestName: "Garcia", time: "20:00", tableName: four },
+    ]);
+    const repeat = await put({ revision: 3, tables: originals });
+    expect(repeat.status).toBe(200);
+    expect((await repeat.json()).bookingMoves).toBeUndefined();
   });
 
   it("refuses to read or save a counter zone's layout", async () => {

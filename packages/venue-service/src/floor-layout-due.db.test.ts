@@ -5,6 +5,7 @@ import { createMenu } from "@waitron/menu";
 import {
   CORE_MIGRATIONS,
   floorPlanSets,
+  floorZones,
   menuPeriods,
   withTransaction,
   type Transaction,
@@ -16,6 +17,7 @@ import { addFloorPlanSet } from "./floor-plan-set-store.js";
 import { localTimeOccurrences } from "./hours-occurrences.js";
 import { replaceMenuWeek, saveMenuPeriod } from "./menu-timetable.js";
 import { configureZone, createDepartment } from "./operations.js";
+import { saveSpecialDay } from "./special-days.js";
 import { VENUE_SERVICE } from "./service.js";
 
 const suite = useVenueDb({
@@ -117,6 +119,50 @@ const due = async (
       ),
     ),
   );
+
+it("looks up booking times by their schedule while today's floor still shows Lunch", async () => {
+  const f = await fixture();
+  const zoneId = f.zones.dining;
+  await run(async (tx) => {
+    await tx.update(floorZones).set({ todaySetId: f.standard }).where(eq(floorZones.id, zoneId));
+    await saveSpecialDay(
+      tx,
+      null,
+      {
+        name: "Late dinner",
+        repeatsYearly: false,
+        dates: [{ date: SUNDAY, closedAllDay: false }],
+        paint: [
+          {
+            departmentId: f.restaurant,
+            date: SUNDAY,
+            ranges: [{ periodId: f.dinner, startsAt: "22:00", endsAt: "02:00" }],
+          },
+        ],
+      },
+      at("10:00"),
+      1,
+    );
+  });
+  const layouts = await run((tx) =>
+    VENUE_SERVICE.scheduledFloorLayouts(tx, [
+      { zoneId, date: FRIDAY, time: "14:00" },
+      { zoneId, date: FRIDAY, time: "16:00" },
+      { zoneId, date: "2026-10-10", time: "21:00" },
+      { zoneId, date: "2026-10-18", time: "14:00" },
+      { zoneId, date: "2026-10-12", time: "01:00" },
+      { zoneId, date: "2027-03-28", time: "02:30" },
+    ]),
+  );
+  expect(layouts.map((layout) => layout && [layout.setId, layout.startsAt])).toEqual([
+    [f.standard, new Date("2026-10-09T10:00:00Z")],
+    [f.dinnerSet, new Date("2026-10-09T18:00:00Z")],
+    [f.dinnerSet, new Date("2026-10-10T18:00:00Z")],
+    [f.standard, null],
+    [f.dinnerSet, new Date("2026-10-11T20:00:00Z")],
+    undefined,
+  ]);
+});
 
 describe("which floor layout is due", () => {
   it("is the default set while Lunch runs", async () => {

@@ -22,6 +22,7 @@ import type {
   HomeOrder,
   NextServicePeriod,
 } from "@waitron/shared";
+import type { CoreServices, FloorBooking, ScheduledFloorLayout } from "./core-services.js";
 import type { PartyAllergySnapshot, TicketAllergyCopy } from "./party-allergy.js";
 import type { BillIdentity } from "./bill-identity.js";
 import type { ModuleTimeRecordExport } from "./record-export.js";
@@ -58,20 +59,6 @@ export type ActivityActor = {
   deviceId: string | null;
   authorizedBy: string;
 };
-
-/**
- * The core verbs a module's routes need but cannot import — a module never depends on `apps/server`.
- * Boot implements it with the venue's config bound in, so a verb never takes the config.
- */
-export interface CoreServices {
-  /** Seats a party at a free table: opens its party record, its first table and its tab. */
-  seatTable(
-    tx: Transaction,
-    req: { tableId: string; guestCount: number | null; operatorId: string },
-  ): Promise<{ tabId: string; partyId: string }>;
-  floorDeletion: FloorDeletion;
-  floorPlanSets: FloorPlanSets;
-}
 
 /** Core's floor plan sets: the layout rows a set holds, made and read for the module that names it. */
 export interface FloorPlanSets {
@@ -164,6 +151,7 @@ export interface FloorDeletion {
 
 /** A module's part in removing a live table. */
 export interface TableRemoval {
+  futureFloorBookings?(tx: Transaction, zoneId: string, now: Date): Promise<FloorBooking[]>;
   deleteRefusals?(
     tx: Transaction,
     tableIds: readonly string[],
@@ -811,6 +799,10 @@ export interface VenueServiceContribution {
     at: Date,
     prepared?: PreparedServiceDay,
   ): Promise<ReadonlyMap<string, ZoneFloorLayout>>;
+  scheduledFloorLayouts(
+    tx: Transaction,
+    slots: readonly { zoneId: string; date: string; time: string }[],
+  ): Promise<readonly (ScheduledFloorLayout | undefined)[]>;
   readFloorPlanSets(
     tx: Transaction,
     filter?: { setIds?: readonly string[]; departmentId?: string },

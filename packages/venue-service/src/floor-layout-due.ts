@@ -8,11 +8,23 @@ import {
   floorZones,
   type Transaction,
 } from "@waitron/db";
-import type { DueFloorLayout, PreparedServiceDay, ZoneFloorLayout } from "@waitron/module";
-import type { BusinessDayClock } from "@waitron/shared";
+import type {
+  DueFloorLayout,
+  PreparedServiceDay,
+  ScheduledFloorLayout,
+  VenueServiceContribution,
+  ZoneFloorLayout,
+} from "@waitron/module";
+import { classifySavedTimeZone, type BusinessDayClock } from "@waitron/shared";
 import { momentAt, resolveDepartmentsDays, serviceDayOf, type DayPlan } from "./day-resolver.js";
 import { serviceRuns } from "./menu-timetable.js";
-import { rangeSpanInDay, type ServiceMoment, type ServiceRange } from "./service-day.js";
+import {
+  calendarDateOfTime,
+  rangeSpanInDay,
+  type ServiceMoment,
+  type ServiceRange,
+} from "./service-day.js";
+import { localTimeOccurrences } from "./hours-occurrences.js";
 import { serviceDayContext, type ServiceDayContext } from "./service-day-context.js";
 
 export interface RecordedRun {
@@ -91,6 +103,33 @@ const NO_LAYOUT: DueFloorLayout = {
   periodName: null,
 };
 
+async function tableDepartments(tx: Transaction, zoneIds: readonly string[]) {
+  if (zoneIds.length === 0) return new Map<string, string>();
+  const rows = await tx
+    .select({
+      zoneId: floorZones.id,
+      departmentId: floorZones.departmentId,
+      zoneOrderStart: floorZones.orderStart,
+      departmentOrderStart: departments.orderStart,
+    })
+    .from(floorZones)
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
+    .where(
+      and(
+        eq(departments.active, true),
+        eq(floorZones.active, true),
+        inArray(floorZones.id, [...new Set(zoneIds)]),
+      ),
+    );
+  return new Map(
+    rows.flatMap((row) =>
+      effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table"
+        ? [[row.zoneId, row.departmentId] as const]
+        : [],
+    ),
+  );
+}
+
 /** The due run's period's set, else the department's default; zone closed times do not affect the due layout. */
 export async function dueFloorLayouts(
   tx: Transaction,
@@ -102,33 +141,11 @@ export async function dueFloorLayouts(
   at: Date,
   prepared?: PreparedServiceDay,
 ): Promise<ReadonlyMap<string, ZoneFloorLayout>> {
-  const zoneRows =
-    zones.length === 0
-      ? []
-      : await tx
-          .select({
-            zoneId: floorZones.id,
-            departmentId: floorZones.departmentId,
-            zoneOrderStart: floorZones.orderStart,
-            departmentOrderStart: departments.orderStart,
-          })
-          .from(floorZones)
-          .innerJoin(departments, eq(departments.id, floorZones.departmentId))
-          .where(
-            and(
-              eq(departments.active, true),
-              eq(floorZones.active, true),
-              inArray(
-                floorZones.id,
-                zones.map(({ zoneId }) => zoneId),
-              ),
-            ),
-          );
-  const placed = zoneRows.filter(
-    (row) => effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table",
+  const departmentOf = await tableDepartments(
+    tx,
+    zones.map(({ zoneId }) => zoneId),
   );
-  const departmentOf = new Map(placed.map((row) => [row.zoneId, row.departmentId]));
-  const departmentIds = [...new Set(placed.map((row) => row.departmentId))];
+  const departmentIds = [...new Set(departmentOf.values())];
   const recordedSetIds = [
     ...new Set(
       zones.flatMap(({ recordedSetId }) => (recordedSetId == null ? [] : [recordedSetId])),
@@ -237,3 +254,67 @@ async function dueDays(
     });
   return { moment, context, days };
 }
+
+/** A booking uses the timetable at its wall time, before staff apply it to the live floor. */
+export const scheduledFloorLayouts: VenueServiceContribution["scheduledFloorLayouts"] = async (
+  tx,
+  slots,
+) => {
+  if (slots.length === 0) return [];
+  const clock = await readVenueClock(tx);
+  if (classifySavedTimeZone(clock.timeZone).kind !== "valid") return slots.map(() => undefined);
+  const departmentOf = await tableDepartments(
+    tx,
+    slots.map(({ zoneId }) => zoneId),
+  );
+  const departmentIds = [...new Set(departmentOf.values())];
+  if (departmentIds.length === 0) return slots.map(() => undefined);
+  const times = slots.map(({ date, time }) => {
+    const [at] = localTimeOccurrences(date, time, clock.timeZone);
+    if (at === undefined) return undefined;
+    at.setUTCSeconds(Number(time.slice(6)));
+    const moment = momentAt(at, clock, undefined);
+    return moment === null ? undefined : { at, moment };
+  });
+  const days = [...new Set(times.flatMap((slot) => slot?.moment.businessDay ?? []))];
+  const resolved = await resolveDepartmentsDays(tx, departmentIds, days, clock);
+  const sets = await tx
+    .select()
+    .from(floorPlanSets)
+    .where(inArray(floorPlanSets.departmentId, departmentIds));
+  const defaultOf = new Map(
+    sets.filter(({ isDefault }) => isDefault).map((set) => [set.departmentId, set]),
+  );
+  const setOf = new Map(sets.map((set) => [set.id, set]));
+  const periods = await tx
+    .select({ id: menuPeriods.id, setId: menuPeriods.floorPlanSetId })
+    .from(menuPeriods)
+    .where(inArray(menuPeriods.departmentId, departmentIds));
+  const periodSet = new Map(periods.map(({ id, setId }) => [id, setId]));
+  const contexts = new Map(days.map((day) => [day, serviceDayContext(clock, day)]));
+  return slots.map(({ zoneId }, index): ScheduledFloorLayout | undefined => {
+    const departmentId = departmentOf.get(zoneId);
+    const slot = times[index];
+    if (departmentId === undefined || slot === undefined) return undefined;
+    const { businessDay, minute } = slot.moment;
+    const context = contexts.get(businessDay)!;
+    const run = dueRun({
+      day: { runs: serviceRuns(resolved.get(departmentId)!.get(businessDay)!.ranges) },
+      minute,
+      context,
+      recorded: null,
+    });
+    const setId = run === null ? null : periodSet.get(run.periodId);
+    const set = (setId == null ? undefined : setOf.get(setId)) ?? defaultOf.get(departmentId);
+    if (set === undefined) return undefined;
+    const startsAt =
+      run === null
+        ? null
+        : (localTimeOccurrences(
+            calendarDateOfTime(businessDay, run.startsAt, context.dayCutover),
+            run.startsAt,
+            clock.timeZone,
+          )[0] ?? null);
+    return { setId: set.id, setName: set.name, at: slot.at, startsAt };
+  });
+};

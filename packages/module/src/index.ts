@@ -1,4 +1,10 @@
 export type {
+  CoreServices,
+  FloorBooking,
+  FloorBookingSlot,
+  ScheduledFloorLayout,
+} from "./core-services.js";
+export type {
   BackupModuleStatus,
   BackupCheckCode,
   BackupModuleCheck,
@@ -36,7 +42,6 @@ export type {
   TableRemoval,
   FloorDeletion,
   FloorPlanSets,
-  CoreServices,
   ConfigurationTransferTable,
   JsonReference,
   ModuleConfigurationTransfer,

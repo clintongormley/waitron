@@ -727,6 +727,12 @@ mesas del local no pueden compartir un nombre corto, aunque cambien las mayúscu
 «Terraza 1 ya usa T1», escribe otro, como «Tb1». **Añadir mesas** muestra los nombres cortos que
 dará, y deja escribirlos cuando eliges nombres personalizados; **Añadir mesa unida** pide uno.
 
+## Guardar un plano de sala con reservas {#floor-plan-booking-moves}
+
+Cuando unas o separes mesas en **Plano de sala**, selecciona **Guardar** y revisa los cambios de
+mesa que aparecen debajo. Abre **Reservas** en la fecha correspondiente para ver el nombre de la
+mesa a la hora de cada reserva.
+
 ## Cambiar de cuenta {#bill-switcher}
 
 Es habitual que los clientes paguen por separado: dos parejas en una misma mesa, o alguien que paga

@@ -8,7 +8,7 @@ import { bookings } from "./schema/bookings.js";
 
 export type Booking = InferSelectModel<typeof bookings>;
 
-/** `tableName` is the assigned table's current label, or a removed table's kept name. */
+/** The assigned table's label, its scheduled group, or a removed table's kept name. */
 export type ListedBooking = Booking & { tableName: string | null };
 
 export interface CreateBookingInput {
@@ -100,8 +100,26 @@ export function bookingsOnDay(tx: Transaction, date: string) {
 export async function listBookings(
   tx: Transaction,
   { date }: { date: string },
+  floorLayouts?: CoreServices["bookingFloorLayouts"],
 ): Promise<ListedBooking[]> {
-  return bookingsOnDay(tx, date);
+  const rows = await bookingsOnDay(tx, date);
+  if (floorLayouts === undefined) return rows;
+  const booked = rows.filter(
+    (row): row is ListedBooking & { tableId: string } =>
+      row.status === "booked" && row.tableId !== null,
+  );
+  const layouts = await floorLayouts(
+    tx,
+    booked.map(({ tableId, bookingTime }) => ({
+      tableId,
+      date,
+      time: bookingTime,
+    })),
+  );
+  booked.forEach((row, index) => {
+    row.tableName = layouts[index]?.groupLabel ?? row.tableName;
+  });
+  return rows;
 }
 
 export async function getBooking(tx: Transaction, id: string): Promise<Booking | undefined> {

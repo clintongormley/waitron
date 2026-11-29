@@ -2024,6 +2024,7 @@ export const en = {
   "floor_plan_editor.layout_title": "{zone} · {set}",
   "floor_plan_editor.shared_tables":
     "Tables are shared by every set. Adding, renaming or deleting one here does it in every set.",
+  "floor_plan_editor.booking_move": "{guestName}’s booking at {time} moves to {tableName}.",
   "floor_plan_editor.undo": "Undo",
   "floor_plan_editor.redo": "Redo",
   "floor_plan_editor.tables": "Tables",
@@ -7071,6 +7072,7 @@ export const es: Record<StringKey, string> = {
   "floor_plan_editor.layout_title": "{zone} · {set}",
   "floor_plan_editor.shared_tables":
     "Las mesas son comunes a todos los conjuntos. Añadir, renombrar o eliminar una aquí lo hace en todos.",
+  "floor_plan_editor.booking_move": "La reserva de {guestName} a las {time} pasa a {tableName}.",
   "floor_plan_editor.undo": "Deshacer",
   "floor_plan_editor.redo": "Rehacer",
   "floor_plan_editor.tables": "Mesas",

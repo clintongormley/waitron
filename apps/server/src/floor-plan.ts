@@ -11,9 +11,10 @@ import {
   statementChunks,
   type Transaction,
 } from "@waitron/db";
-import type { FloorPlanSetSummary, TableRemoval } from "@waitron/module";
+import type { FloorBooking, FloorPlanSetSummary, TableRemoval } from "@waitron/module";
 import { AppError, shortNameKey } from "@waitron/shared";
 import type { Placement } from "./floor-reset-plan.js";
+import { bookingFloorLayouts } from "./floor-booking-layouts.js";
 import { placedIdsAsRead } from "./floor-plan-sets.js";
 import { placementOf, resetZone, spareLabels } from "./floor-today-store.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -440,21 +441,43 @@ async function firstSaveReset(
   if (today?.businessDay == null) await resetZone(tx, removals, zoneId, now, "due");
 }
 
-/**
- * Writes a checked save to a set's layout. A save that changes the zone's shared tables moves
- * the revision of every layout of the zone in the set's department, writing the missing ones,
- * so an editor open on another set cannot save a stale table list over it. A zone's first save
- * builds today's plan.
- */
+export interface BookingMove {
+  guestName: string;
+  time: string;
+  tableName: string;
+}
+
+/** A save that changes shared tables moves the revision of every layout of the zone, so another
+ * editor cannot save a stale table list over it. */
 export async function saveLayout(
   tx: Transaction,
   removals: readonly TableRemoval[],
   at: LayoutRef,
   input: ZonePlanSave,
   now: Date = new Date(),
-): Promise<{ revision: number; ids: Record<string, string> }> {
+): Promise<{ revision: number; ids: Record<string, string>; bookingMoves?: BookingMove[] }> {
   const checked = await checkSave(tx, removals, at, input, now);
+  const bookings: FloorBooking[] = [];
+  for (const module of removals) {
+    if (module.futureFloorBookings !== undefined)
+      bookings.push(...(await module.futureFloorBookings(tx, at.zoneId, now)));
+  }
+  const before = await bookingFloorLayouts(tx, bookings);
   const saved = await writeSave(tx, at, checked, now);
+  const after = await bookingFloorLayouts(tx, bookings);
+  const bookingMoves = bookings.flatMap(({ guestName, time, tableName }, index) => {
+    const layout = after[index];
+    const from = before[index]?.groupLabel ?? tableName;
+    const to = layout?.groupLabel ?? tableName;
+    if (
+      layout === undefined ||
+      from === to ||
+      layout.at < now ||
+      (layout.startsAt !== null && layout.at < layout.startsAt)
+    )
+      return [];
+    return [{ guestName, time: time.slice(0, 5), tableName: to }];
+  });
   if (saved.shared) {
     const sets = await VENUE_SERVICE.readFloorPlanSets(tx, {
       departmentId: checked.departmentId,
@@ -484,7 +507,11 @@ export async function saveLayout(
     }
   }
   await firstSaveReset(tx, removals, at.zoneId, now);
-  return { revision: saved.revision, ids: saved.ids };
+  return {
+    revision: saved.revision,
+    ids: saved.ids,
+    ...(bookingMoves.length === 0 ? {} : { bookingMoves }),
+  };
 }
 
 async function writeSave(

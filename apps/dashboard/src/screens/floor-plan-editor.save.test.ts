@@ -517,6 +517,27 @@ it("a re-read kept from a changed draft still gives a new table its live table, 
   expect(body.tables).toContainEqual(expect.objectContaining({ id: "m5", key: "m5" }));
 });
 
+it("shows the saved booking moves even when rereading fails", async () => {
+  const api = stubApi({
+    getFloorPlan: vi
+      .fn()
+      .mockResolvedValueOnce(plan())
+      .mockRejectedValue({ code: "server.internal" }),
+    saveFloorPlan: vi.fn().mockResolvedValue({
+      revision: 4,
+      ids: savedIds,
+      bookingMoves: [{ guestName: "Garcia", time: "21:00", tableName: "4 + 5" }],
+    }),
+  });
+  const el = await open(api);
+  await move(el, "m1", 5);
+  await press(el, "save");
+  await flush(el);
+  expect(
+    el.shadowRoot!.querySelector('[role="status"][data-booking-moves]')?.textContent,
+  ).toContain("Garcia’s booking at 21:00 moves to 4 + 5");
+});
+
 it("a save in progress keeps a second press from sending", async () => {
   const write = deferred<{ revision: number; ids: Record<string, string> }>();
   const saveFloorPlan = vi.fn().mockReturnValue(write.promise);

@@ -56,7 +56,7 @@ import { resolveMakers, resolveExtraMakers, routingAt, stationStates } from "./r
 import { stationDestinations, closeStationForToday, openStationForToday } from "./station-times.js";
 import type { VenueServiceContribution } from "@waitron/module";
 import { readServiceDay } from "./day-resolver.js";
-import { dueFloorLayouts } from "./floor-layout-due.js";
+import { dueFloorLayouts, scheduledFloorLayouts } from "./floor-layout-due.js";
 import { readFloorPlanSets } from "./floor-plan-set-store.js";
 import { kitchenNoteKey, readKitchenNotes, writeKitchenNote } from "./order-kitchen-notes.js";
 import {
@@ -135,6 +135,7 @@ export const VENUE_SERVICE: VenueServiceContribution = {
   readMenuDeletePeriods,
   replaceDeletedPeriodMenus,
   dueFloorLayouts,
+  scheduledFloorLayouts,
   readServiceDay,
   readFloorPlanSets,
   readPartyAllergy,

@@ -146,7 +146,9 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
         const date = requirePeriod(c.req.query("date"), "date");
-        const rows = await gated(sessionId, (tx) => listBookings(tx, { date }));
+        const rows = await gated(sessionId, (tx) =>
+          listBookings(tx, { date }, core.bookingFloorLayouts),
+        );
         return c.json(rows);
       }),
     );

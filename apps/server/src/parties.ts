@@ -37,6 +37,7 @@ import type { Logger } from "./logger.js";
 import { enqueuePartyNameChange } from "./kitchen-ticket-corrections.js";
 import { floorDeletionFor } from "./floor-delete.js";
 import { floorPlanSetsFor } from "./floor-plan-sets.js";
+import { bookingFloorLayouts } from "./floor-booking-layouts.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readOrderDinings, type DiningChoice } from "./order-dining.js";
 import { createOpenOrder, openTab } from "./working-order-open.js";
@@ -208,6 +209,7 @@ export function moduleCoreServices(
     },
     floorDeletion: floorDeletionFor(removals),
     floorPlanSets: floorPlanSetsFor(),
+    bookingFloorLayouts,
   };
 }
 
