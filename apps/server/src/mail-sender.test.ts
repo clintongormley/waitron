@@ -872,23 +872,15 @@ describe("one mail sender", () => {
     expect(sendCloudEmail).toHaveBeenCalledOnce();
   });
 
-  it.each([true, false])(
-    "sends a queued report only when the fresh grant is paid (%s)",
-    async (paid) => {
-      await queue("report", { kind: "daily_report" });
+  it.each(["paid", "withdrawn", "smtp_saved"] as const)(
+    "uses the paid grant only while there is no saved SMTP (%s)",
+    async (mode) => {
+      const paid = mode !== "withdrawn";
+      let smtpSaved = false;
+      await queue("attendance", { kind: "attendance_question" });
       const staffNotice = {
-        class: "daily_report" as const,
-        facts: {
-          businessDay: "2026-11-09",
-          salesUrl: "https://box.test/sales",
-          totals: {
-            received: "0.00",
-            deferredPayments: "0.00",
-            billsClosed: { count: 0, total: "0.00" },
-            tips: "0.00",
-            gross: "0.00",
-          },
-        },
+        class: "attendance_question" as const,
+        facts: { businessDay: "2026-11-09", missing: "both" as const },
         displayName: "Corner Bistro",
         locale: "en-GB",
         timeZone: "Europe/Madrid",
@@ -907,18 +899,45 @@ describe("one mail sender", () => {
         owners: [
           {
             ...owner,
-            kind: "daily_report",
-            deliveryRule: "venue_smtp",
-            compose: async () => ({ subject: "Daily report", text: "Message", staffNotice }),
+            kind: "attendance_question",
+            deliveryRule: "notice",
+            compose: async () => ({ subject: "Attendance question", text: "Message", staffNotice }),
+          },
+          {
+            ...owner,
+            kind: "account_action",
+            compose: async () => ({
+              subject: "Reset",
+              text: "Message",
+              accountEmail: {
+                class: "password_reset",
+                recipient: "private@example.test",
+                displayName: "Local recipient",
+                locale: "en-GB",
+                timeZone: "Europe/Madrid",
+                expiresAt: "2026-11-09T13:00:00.000Z",
+                token: Buffer.alloc(32, 7).toString("base64url"),
+              },
+            }),
           },
         ],
         resolveDelivery: async () => ({ mode: "unconfigured" }),
-        paidRelayAllowed: async () => true,
-        resolveAccountRelay: async () => grant,
+        paidRelayAllowed: async () => !smtpSaved,
+        accountRelayAllowed: async () => !smtpSaved,
+        resolveAccountRelay: async () => {
+          if (mode === "smtp_saved") {
+            smtpSaved = true;
+            await queue("account", { kind: "account_action" });
+          }
+          return grant;
+        },
         sendCloudEmail,
       });
-      expect(await row("report")).toMatchObject({ status: paid ? "sent" : "pending" });
-      if (paid) {
+      expect(await row("attendance")).toMatchObject({
+        status: mode === "paid" ? "sent" : "pending",
+      });
+      if (mode === "smtp_saved") expect(await row("account")).toMatchObject({ status: "pending" });
+      if (mode === "paid") {
         expect(sendCloudEmail).toHaveBeenCalledExactlyOnceWith(
           grant,
           expect.any(String),

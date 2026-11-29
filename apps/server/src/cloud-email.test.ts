@@ -1,3 +1,4 @@
+import { decimal } from "@waitron/shared";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -377,7 +378,90 @@ it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending",
     expect(await f.client.sendEmail(grant(), randomUUID(), payload)).toMatchObject({
       status: "rejected",
     });
+    expect(
+      await f.client.sendEmail({ ...authority, enabled: false }, randomUUID(), payload),
+    ).toMatchObject({ status: "rejected" });
     expect(submit).toHaveBeenCalledOnce();
+  } finally {
+    await f.close();
+  }
+});
+
+it("sends every row of a daily report larger than the signed body limit", async () => {
+  const id = randomUUID();
+  const authority = { ...grant(), paid: true };
+  const payload = {
+    class: "daily_report" as const,
+    recipient: "manager@example.test",
+    displayName: "Corner Bistro",
+    locale: "en-GB",
+    timeZone: "Europe/Madrid",
+    expiresAt: new Date(Date.now() + 1800000).toISOString(),
+    facts: {
+      businessDay: "2026-11-29",
+      salesUrl: "https://box.test/sales",
+      totals: {
+        received: decimal("1200.00"),
+        deferredPayments: decimal("0.00"),
+        billsClosed: { count: 300, total: decimal("1200.00") },
+        tips: decimal("0.00"),
+        gross: decimal("1200.00"),
+      },
+      counts: { sales: 300, corrections: 0, voids: 0 },
+      byOrigin: [
+        {
+          deviceName: "Bar",
+          byMethod: [{ method: "cash" as const, amount: decimal("1200.00"), tip: decimal("0.00") }],
+        },
+      ],
+      vat: { baseTotal: decimal("1200.00"), taxTotal: decimal("0.00"), byRate: [] },
+      outsidePayments: Array.from({ length: 300 }, (_, i) => ({
+        orderNumber: i + 1,
+        amount: decimal("4.00"),
+        refunded: decimal("0.00"),
+      })),
+      drawerCloses: [{ name: "Bar", counted: decimal("1200.00"), difference: decimal("0.00") }],
+      drawerReminders: [{ name: "Terrace", needsTill: true }],
+      openFloats: ["Alex"],
+      departments: [],
+      topSellers: [
+        { name: "Coffee", quantity: decimal("300.000"), total: decimal("1200.00"), variants: [] },
+      ],
+    },
+  };
+  const { businessDay, salesUrl, totals, ...details } = payload.facts;
+  const report = JSON.stringify(details);
+  expect(Buffer.byteLength(report)).toBeGreaterThan(4096);
+  const submit = vi.fn();
+  const f = await installationFixture(undefined, {
+    email: async (v, _saved, _req, res, sent) => {
+      submit(JSON.parse(String(v[7])), sent.report);
+      res.end(
+        JSON.stringify({
+          version: 1,
+          messageId: id,
+          state: "accepted",
+          statusRevision: 1,
+          expiresAt: payload.expiresAt,
+          reason: null,
+        }),
+      );
+    },
+  });
+  try {
+    expect(await f.client.sendEmail(authority, id, payload)).toEqual({ status: "sent" });
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        version: 2,
+        class: "daily_report",
+        report: {
+          length: Buffer.byteLength(report),
+          sha256: createHash("sha256").update(report).digest("hex"),
+        },
+      }),
+      report,
+    );
+    expect(submit.mock.calls[0]![0].facts).toEqual({ businessDay, salesUrl, totals });
   } finally {
     await f.close();
   }

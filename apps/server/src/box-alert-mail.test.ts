@@ -108,8 +108,19 @@ const paidCases = [
   { code: "start.selling_unconfirmed", params: {}, facts: {} },
   {
     code: "venue.bank_account_changed",
-    params: { previousAccount: null, newAccount: "ES••••1234" },
-    facts: { previousAccount: null, newAccount: "ES••••1234", editorName: null },
+    params: {
+      changedAt: "2026-11-09T11:30:00.000Z",
+      changedAtOffset: 60,
+      previousAccount: null,
+      newAccount: "ES••••1234",
+    },
+    facts: {
+      changedAt: "2026-11-09T11:30:00.000Z",
+      changedAtOffset: 60,
+      previousAccount: null,
+      newAccount: "ES••••1234",
+      editorName: null,
+    },
   },
 ] as const;
 const cloudCases = [

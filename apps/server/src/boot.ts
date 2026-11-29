@@ -2490,9 +2490,9 @@ async function bootServer(
   const captureOnly = !config.devMode && config.onboardingIntent === "demo";
   const resolveAccountEmail = () =>
     resolveEmailDelivery(db, ring, captureAccountEmail, captureOnly);
-  const usesSavedAccountSmtp = async (tx: Transaction) => !captureOnly && (await hasSavedSmtp(tx));
+  const accountRelayAllowed = async (tx: Transaction) => captureOnly || !(await hasSavedSmtp(tx));
   const accountMailMode = async (tx: Transaction) => {
-    if (await usesSavedAccountSmtp(tx)) {
+    if (!(await accountRelayAllowed(tx))) {
       try {
         return (await resolveMailDeliveryIn(tx, ring, config, "notice")).mode;
       } catch (error) {
@@ -2507,19 +2507,19 @@ async function bootServer(
     }
     return (await resolveMailDeliveryIn(tx, ring, config, "notice")).mode;
   };
-  const { paidRelayAllowed, invoiceEmailAvailable, invoiceEmailAvailableIn } = paidEmailRouting(
-    db,
-    ring,
-    config,
-    cloudConnection,
-  );
+  const paidMail = paidEmailRouting(db, ring, config, cloudConnection);
   const cloudMail: Pick<
     MailSenderDeps,
-    "resolveAccountRelay" | "sendCloudEmail" | "noticeRelayAllowed" | "paidRelayAllowed"
+    | "resolveAccountRelay"
+    | "sendCloudEmail"
+    | "noticeRelayAllowed"
+    | "paidRelayAllowed"
+    | "accountRelayAllowed"
   > = {
-    paidRelayAllowed,
+    paidRelayAllowed: paidMail.paidRelayAllowed,
+    accountRelayAllowed,
     resolveAccountRelay: async (signal: AbortSignal) => {
-      if (!cloudConnection || (await usesSavedAccountSmtp(db))) return null;
+      if (!cloudConnection || !(await accountRelayAllowed(db))) return null;
       return cloudConnection.emailRelay(signal);
     },
     sendCloudEmail: cloudConnection?.sendEmail,
@@ -2871,7 +2871,7 @@ async function bootServer(
       onboardingIntent: config.onboardingIntent,
       devMode: config.devMode,
       deviceChooserEnabled,
-      invoiceEmailAvailable: invoiceEmailAvailableIn,
+      invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
       addressLookup: { connection: cloudConnection, isPrimary: () => cloudServing() },
       testPages,
       workforceEnabled,
@@ -3496,7 +3496,7 @@ async function bootServer(
       tradingContext,
       devMode: config.devMode,
       deviceChooserEnabled,
-      invoiceEmailAvailable,
+      invoiceEmailAvailable: paidMail.invoiceEmailAvailable,
     },
     log,
   );
@@ -3867,7 +3867,7 @@ async function bootServer(
         venueLanguage: venueLocale === "es-ES" ? "es" : "en",
       }),
     cloudRelayEnabled: async () => !captureAccountEmail && boxNoticeRelayAllowed(db),
-    paidCloudRelayEnabled: () => paidRelayAllowed(db),
+    paidCloudRelayEnabled: () => paidMail.paidRelayAllowed(db),
     send: createTextEmailSender(),
     isPrimary: () => holders.singletonRole.current === "primary",
     log,
@@ -4792,7 +4792,7 @@ async function bootServer(
             refundProviderFor,
             attendance: attendanceRecorder,
             clockUnconfirmed: startClockHolds,
-            invoiceEmailAvailable: invoiceEmailAvailableIn,
+            invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
             stopSignal,
             log,
           }),

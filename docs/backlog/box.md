@@ -286,6 +286,7 @@ The hosted test release and live Google qualification remain open.
 The owner decided on 2026-11-21 that a paid Cloud plan sends every email the box would send, from
 the venue's own domain or a Waitron address. On 2026-11-22 the owner chose five free notice types
 in addition to invitations, resets and email-change codes. [Cloud's note](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backlog/venue-email.md)
+A venue using the free Cloud relay without a saved mail server still has no email route for the bank-account change alert.
 The setup email test issue below remains separate open work.
 
 ## Paid venue email qualification and delivery follow-up (A1679)

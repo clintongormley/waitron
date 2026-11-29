@@ -108,8 +108,13 @@ it("queues a report once per day and recipient and rechecks each recipient at se
   );
 });
 
-it("sends calculated totals through the paid daily report template", async () => {
+it("carries the detailed sales report through the paid template", async () => {
   const venue = await provisionBillVenue(suite.db);
+  await recordSyntheticInvoice(suite.db, venue.cfg.nodeId, {
+    full: false,
+    operationDescription: "Coffee sale",
+    quantity: "1.5",
+  });
   const [manager] = await seedPersons(suite.db, {
     displayName: "Manager",
     email: "manager@example.test",
@@ -152,7 +157,11 @@ it("sends calculated totals through the paid daily report template", async () =>
         totals: expect.objectContaining({
           received: "0.00",
           billsClosed: { count: 0, total: "0.00" },
+          gross: "1.50",
         }),
+        counts: { sales: 1, corrections: 0, voids: 0 },
+        vat: expect.objectContaining({ baseTotal: "1.50", taxTotal: "0.00" }),
+        topSellers: [{ name: "Coffee", quantity: "1.500", total: "1.50", variants: [] }],
       }),
     }),
   ]);

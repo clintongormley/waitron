@@ -43,8 +43,10 @@ function cloudFacts(
       if (typeof params.errorCode === "string") return { code, errorCode: params.errorCode };
       break;
     case BANK_ACCOUNT_CHANGED_EMAIL_CODE: {
-      const { previousAccount, newAccount, editorName } = params;
+      const { previousAccount, newAccount, editorName, changedAt, changedAtOffset } = params;
       if (
+        typeof changedAt === "string" &&
+        typeof changedAtOffset === "number" &&
         (typeof previousAccount === "string" || previousAccount === null) &&
         (typeof newAccount === "string" || newAccount === null)
       )
@@ -52,6 +54,8 @@ function cloudFacts(
           code,
           previousAccount,
           newAccount,
+          changedAt,
+          changedAtOffset,
           editorName: typeof editorName === "string" ? cloudNoticeLabel(editorName) : null,
         };
       break;

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import type { DailyReportFacts } from "./daily-report-mail.js";
 import type { InvoiceEmailPrivacy } from "./invoice-email.js";
 import type { FiscalCertificateReminder } from "@waitron/fiscal";
 import type { BuiltInRoleKey } from "@waitron/identity";
@@ -61,6 +62,9 @@ export function rememberPaidEmailConfiguration(state: SavedCloudState, reply: un
   if (paid || state.paidEmailRelayEnabled !== undefined) state.paidEmailRelayEnabled = paid;
 }
 
+type DetachedEmailContent = { attachment: string } | { report: string };
+const emailRequestTooLarge = new Error("Email request exceeds the relay limit");
+
 async function emailExchange(
   state: CloudInstallationCredentials,
   action: "configuration" | "email-submit" | "email-status",
@@ -71,7 +75,7 @@ async function emailExchange(
     ? "/api/installations/configuration"
     : "/v1/installations/email/" + action.slice(6),
   issuedAt?: number,
-  attachment?: string,
+  content?: DetachedEmailContent,
 ) {
   const bytes = machinePayload(
     state,
@@ -81,11 +85,10 @@ async function emailExchange(
   const envelope = {
     payload: bytes.toString("base64url"),
     signature: signCloudPayload(bytes, state.privateKey),
-    ...(attachment !== undefined && { attachment }),
+    ...content,
   };
   const requestBody = JSON.stringify(envelope);
-  if (attachment !== undefined && Buffer.byteLength(requestBody) > 1536 * 1024)
-    throw new AppError("cloud.unavailable", {});
+  if (content && Buffer.byteLength(requestBody) > 1536 * 1024) throw emailRequestTooLarge;
   const response = await fetch(state.origin + endpoint, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -230,6 +233,8 @@ type PaidBoxAlertFacts =
   | { code: "start.shutdown_upload_stalled" | "start.selling_unconfirmed" }
   | {
       code: "venue.bank_account_changed";
+      changedAt: string;
+      changedAtOffset: number;
       editorName: string | null;
       previousAccount: string | null;
       newAccount: string | null;
@@ -280,20 +285,7 @@ export function isPaidCloudBoxAlert(code: unknown): code is PaidBoxAlertFacts["c
 export type CloudStaffNotice = CloudEmailDetails &
   (
     | { class: "email_changed"; facts: EditorFacts }
-    | {
-        class: "daily_report";
-        facts: {
-          businessDay: string;
-          salesUrl: string;
-          totals: {
-            received: string;
-            deferredPayments: string;
-            billsClosed: { count: number; total: string };
-            tips: string;
-            gross: string;
-          };
-        };
-      }
+    | { class: "daily_report"; facts: DailyReportFacts }
     | {
         class: "attendance_question";
         facts: { businessDay: string; missing: "in" | "out" | "both" };
@@ -361,6 +353,18 @@ function requiresPaidGrant(message: CloudEmail): boolean {
   }
 }
 
+function contentProof(bytes: Buffer | string) {
+  return {
+    length: Buffer.byteLength(bytes),
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+}
+
+function reportSubmission({ businessDay, salesUrl, totals, ...details }: DailyReportFacts) {
+  const body = JSON.stringify(details);
+  return { body, proof: { facts: { businessDay, salesUrl, totals }, report: contentProof(body) } };
+}
+
 export async function sendCloudEmail(
   state: SavedCloudState,
   grant: CloudEmailGrant,
@@ -373,7 +377,7 @@ export async function sendCloudEmail(
     state.environment !== "test" ||
     state.lifecycle?.revoked ||
     !state.lifecycle?.lease ||
-    (requiresPaidGrant(message) && grant.paid !== true)
+    (requiresPaidGrant(message) && (!grant.enabled || grant.paid !== true))
   )
     return refused();
   const { pdf, ...template } =
@@ -382,9 +386,14 @@ export async function sendCloudEmail(
   const attachment = pdf && {
     filename: pdf.filename,
     contentType: "application/pdf",
-    length: pdf.bytes.length,
-    sha256: createHash("sha256").update(pdf.bytes).digest("hex"),
+    ...contentProof(pdf.bytes),
   };
+  const report = template.class === "daily_report" ? reportSubmission(template.facts) : undefined;
+  const content = pdf
+    ? { attachment: pdf.bytes.toString("base64") }
+    : report === undefined
+      ? undefined
+      : { report: report.body };
   const deadline = AbortSignal.timeout(30000);
   const stop = signal ? AbortSignal.any([signal, deadline]) : deadline;
   let revision = 0;
@@ -401,6 +410,7 @@ export async function sendCloudEmail(
               grantRevision: grant.revision,
               ...template,
               ...(attachment && { attachment }),
+              ...report?.proof,
               ...(notice && {
                 expiresAt: new Date(
                   Math.min(Date.parse(message.expiresAt), issuedAt + 86400000),
@@ -418,7 +428,7 @@ export async function sendCloudEmail(
         stop,
         undefined,
         issuedAt,
-        submit ? pdf?.bytes.toString("base64") : undefined,
+        submit ? content : undefined,
       );
       if (!response.ok)
         return submit && record(value) && REFUSALS[response.status]?.includes(String(value.error))
@@ -446,8 +456,8 @@ export async function sendCloudEmail(
           { signal: stop },
         );
       }
-    } catch {
-      return unknown();
+    } catch (error) {
+      return error === emailRequestTooLarge ? refused() : unknown();
     }
   }
 }

@@ -102,6 +102,7 @@ export interface MailSenderDeps {
   resolveDelivery: (tx: Transaction, rule: MailDeliveryRule) => Promise<EmailDelivery>;
   send?: MailTransport;
   noticeRelayAllowed?: (tx: Transaction, kind: OutgoingMailKind) => Promise<boolean>;
+  accountRelayAllowed?: (tx: Transaction) => Promise<boolean>;
   paidRelayAllowed?: (tx: Transaction) => Promise<boolean>;
   resolveAccountRelay?: (signal: AbortSignal) => Promise<CloudEmailGrant | null>;
   sendCloudEmail?: (
@@ -339,10 +340,16 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
       for (const row of rows) {
         const owner = owners.get(row.kind)!;
         if (!due(row, owner, now.getTime()) || Date.parse(row.notAfter) <= now.getTime()) continue;
-        if (row.kind === "account_action" && !accountRelayRead) continue;
+        const accountMail = row.kind === "account_action";
+        if (accountMail && !accountRelayRead) continue;
         let delivery =
-          (row.kind === "account_action" ? accountDelivery : undefined) ??
-          deliveries.get(owner.deliveryRule)!;
+          (accountMail && accountDelivery && (await deps.accountRelayAllowed?.(tx)) !== false
+            ? accountDelivery
+            : undefined) ?? deliveries.get(owner.deliveryRule);
+        if (!delivery) {
+          delivery = await deps.resolveDelivery(tx, owner.deliveryRule);
+          deliveries.set(owner.deliveryRule, delivery);
+        }
         if (
           delivery.mode === "unconfigured" &&
           deps.resolveAccountRelay &&

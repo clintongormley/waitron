@@ -49,6 +49,28 @@ interface PreparedReport {
   openFloats: string[];
 }
 
+type ReportFigures = PreparedReport["figures"];
+export interface DailyReportFacts {
+  businessDay: string;
+  salesUrl: string;
+  totals: ReportFigures["closureSummary"] & { tips: string; gross: string };
+  counts: ReportFigures["close"]["counts"];
+  byOrigin: Pick<ReportFigures["cash"]["byOrigin"][number], "deviceName" | "byMethod">[];
+  outsidePayments: Pick<
+    ReportFigures["outsidePayments"][number],
+    "orderNumber" | "amount" | "refunded"
+  >[];
+  vat: Omit<ReportFigures["close"]["vat"], "grossTotal">;
+  drawerCloses: PreparedReport["drawerCloses"];
+  drawerReminders: Pick<PreparedReport["reminders"][number], "name" | "needsTill">[];
+  openFloats: string[];
+  departments: Pick<
+    ReportFigures["close"]["departmentTakings"][number],
+    "departmentName" | "byMethod" | "billsClosed"
+  >[];
+  topSellers: ReportFigures["topSellers"];
+}
+
 export function dailyReportMail(deps: {
   venueLanguage: "en" | "es";
   nodeId: string;
@@ -147,6 +169,23 @@ export function dailyReportMail(deps: {
             businessDay,
             salesUrl,
             totals: { ...closureSummary, tips: cash.tipTotal, gross: vat.grossTotal },
+            counts,
+            byOrigin: cash.byOrigin.map(({ deviceName, byMethod }) => ({ deviceName, byMethod })),
+            outsidePayments: outsidePayments.map(({ orderNumber, amount, refunded }) => ({
+              orderNumber,
+              amount,
+              refunded,
+            })),
+            vat: { byRate: vat.byRate, baseTotal: vat.baseTotal, taxTotal: vat.taxTotal },
+            drawerCloses,
+            drawerReminders: reminders.map(({ name, needsTill }) => ({ name, needsTill })),
+            openFloats,
+            departments: departmentTakings.map(({ departmentName, byMethod, billsClosed }) => ({
+              departmentName,
+              byMethod,
+              billsClosed,
+            })),
+            topSellers,
           },
         },
         text: [
