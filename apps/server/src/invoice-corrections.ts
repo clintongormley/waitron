@@ -53,7 +53,11 @@ import {
   waitsForRecordsCheck,
 } from "./invoice-correction-legs.js";
 import { linkCorrectionToCancels } from "./cancelled-lines.js";
-import { sendFiledCorrective, type CorrectiveDelivery } from "./corrective-delivery.js";
+import {
+  readShownCorrectiveDelivery,
+  sendFiledCorrective,
+  type CorrectiveDelivery,
+} from "./corrective-delivery.js";
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
@@ -86,7 +90,8 @@ export interface InvoiceCorrectionAsk {
   note: string | null;
   /** The split the preview answered, positive. */
   expectedSplit: SplitLine[];
-  /** Where staff chose to send the corrective full invoice; absent, it goes the original's way. */
+  /** Where staff chose to send the corrective full invoice; absent, it goes the way the give-back
+   * form showed this device, worked out when the correction opens. */
   delivery?: CorrectiveDelivery;
 }
 
@@ -356,7 +361,11 @@ export async function openInvoiceCorrection(
       fingerprint: print,
       gross: decimalToCents(preview.gross),
       lineIds: ask.lineIds ?? null,
-      delivery: ask.delivery ?? null,
+      delivery:
+        ask.delivery ??
+        (preview.fullInvoice === true
+          ? await readShownCorrectiveDelivery(tx, deps, cfg, saleId)
+          : null),
       reason: (ask.note === null ? reason.name : `${reason.name}: ${ask.note}`).slice(0, 500),
       requestedBy: actor.personId,
       authorizedBy: actor.authorization.authorizedBy,

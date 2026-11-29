@@ -2,6 +2,7 @@ import "./errors.js";
 import { and, eq, or } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
+  invoiceCorrections,
   invoiceDeliveries,
   invoiceSeries,
   isA4Printer,
@@ -85,7 +86,8 @@ export type CorrectiveWay =
   | { medium: "a4"; printerId: string; printerName: string }
   | { medium: "receipt"; printerId: string; printerName: string };
 
-/** The way staff chose on the give-back form; checked by {@link checkCorrectiveDelivery}. */
+/** The way staff chose on the give-back form, checked by {@link checkCorrectiveDelivery}, or the
+ * way the form showed when they kept it (`byDefault`). */
 export type CorrectiveDelivery = InvoiceCorrectionDelivery;
 
 /**
@@ -192,6 +194,41 @@ async function readCorrectiveOffers(
   };
 }
 
+/** The way the give-back form shows for the corrective full invoice of `originalSaleId` on `cfg`'s
+ * device, and the customer it names. */
+async function readDefaultWay(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  originalSaleId: string,
+  emailable: () => Promise<boolean>,
+): Promise<{ way: CorrectiveWay | null; customerName: string | null }> {
+  const target = await readWayOf(tx, await correctionTargetFor(tx, brandSaleId(originalSaleId)));
+  return {
+    way: await defaultCorrectiveWay(tx, cfg, target.way, emailable),
+    customerName: target.customerName,
+  };
+}
+
+/** The way the give-back form showed on `cfg`'s device for the corrective full invoice of
+ * `originalSaleId`, as stored when staff keep it; null when it showed none. */
+export async function readShownCorrectiveDelivery(
+  tx: Transaction,
+  deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
+  cfg: DeviceRequestConfig,
+  originalSaleId: string,
+): Promise<CorrectiveDelivery | null> {
+  const { way } = await readDefaultWay(
+    tx,
+    cfg,
+    originalSaleId,
+    async () => (await readEmailNow(tx, deps, originalSaleId)).emailAvailable,
+  );
+  if (way === null) return null;
+  return way.medium === "email"
+    ? { medium: "email", recipient: way.recipient, byDefault: true }
+    : { medium: "print", printerId: way.printerId, byDefault: true };
+}
+
 /** The give-back form's corrective block for a give-back on `originalSaleId` from `device`. */
 export async function readCorrectiveChoice(
   tx: Transaction,
@@ -203,16 +240,15 @@ export async function readCorrectiveChoice(
   let email: Promise<EmailNow> | undefined;
   const emailNow = () => (email ??= readEmailNow(tx, deps, originalSaleId));
   const offers = await readCorrectiveOffers(tx, device, emailNow);
-  const target = await readWayOf(tx, await correctionTargetFor(tx, brandSaleId(originalSaleId)));
-  const way = await defaultCorrectiveWay(
+  const { way, customerName } = await readDefaultWay(
     tx,
     cfg,
-    target.way,
+    originalSaleId,
     async () => (await emailNow()).emailAvailable,
   );
   const first = way !== null && way.medium !== "email" ? way.printerId : null;
   return {
-    customerName: target.customerName,
+    customerName,
     default:
       way?.medium === "email" && !offers.mayPrint ? { medium: "email", recipient: null } : way,
     printers: [
@@ -244,12 +280,13 @@ export function parseCorrectiveDelivery(value: unknown): CorrectiveDelivery {
   return { medium: "email", recipient: given.recipient.trim() };
 }
 
-/** Whether `stored` (null: nobody chose) is the way `given` names (absent: nobody chose). */
+/** Whether a press that chose `given` (absent: kept the form's way) stored `stored`. */
 export function sameCorrectiveDelivery(
   stored: CorrectiveDelivery | null,
   given: CorrectiveDelivery | undefined,
 ): boolean {
-  if (stored === null || given === undefined) return stored === null && given === undefined;
+  if (given === undefined) return stored === null || stored.byDefault === true;
+  if (stored === null || stored.byDefault === true) return false;
   return stored.medium === "print"
     ? given.medium === "print" && given.printerId === stored.printerId
     : given.medium === "email" && given.recipient === stored.recipient;
@@ -292,11 +329,11 @@ function receiptPrinterLookup(tx: Transaction, cfg: DeviceRequestConfig, printer
 
 /**
  * Sends the corrective full invoice `correctiveSaleId` (request key `corrective:<correction id>`),
- * under the person who opened the correction: the way `chosen` on the give-back form while this
- * box can still email it, or its printer is still on and not deleted, whichever till files it,
- * since the device that chose was checked at the press; when that way is gone, it sends nothing
- * and records the attempt as failed, so the invoice shows as undelivered. With no choice, the way
- * {@link defaultCorrectiveWay} gives. A failure to send leaves the filing as it is.
+ * under the person who opened the correction: the way `chosen` at the press while this box can
+ * still email it, or its printer is still on and not deleted, whichever till files it, since the
+ * device that pressed was checked then; when that way is gone, it sends nothing and records the
+ * attempt as failed, so the invoice shows as undelivered. With no way, it sends nothing. A failure
+ * to send leaves the filing as it is.
  */
 export async function sendFiledCorrective(
   tx: Transaction,
@@ -309,8 +346,10 @@ export async function sendFiledCorrective(
   const refused = await optionalDocument(tx, "sendFiledCorrective", correctiveSaleId, async () => {
     const requestKey = correctiveRequestKey(correction.id);
     const personId = correction.requestedBy;
-    let way: CorrectiveWay | { medium: "receipt"; printer: DevicePrinter | null } | null;
-    if (chosen?.medium === "email") {
+    if (chosen === undefined) return;
+    let way:
+      Exclude<CorrectiveWay, { medium: "receipt" }> | { medium: "receipt"; printer: DevicePrinter };
+    if (chosen.medium === "email") {
       if (!(await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable) {
         await recordUnsentInvoiceDelivery(tx, correctiveSaleId, {
           requestKey,
@@ -321,8 +360,8 @@ export async function sendFiledCorrective(
         });
         return "invoice_delivery.email_unavailable" as const;
       }
-      way = chosen;
-    } else if (chosen?.medium === "print") {
+      way = { medium: "email", recipient: chosen.recipient };
+    } else {
       // Staff may choose a printer of either kind.
       const [printer] = await tx
         .select({
@@ -361,16 +400,7 @@ export async function sendFiledCorrective(
                 opensDrawer: false,
               },
             };
-    } else {
-      way = await defaultCorrectiveWay(
-        tx,
-        cfg,
-        await readCorrectedWay(tx, correctiveSaleId),
-        async () => (await readEmailNow(tx, deps, correctiveSaleId)).emailAvailable,
-      );
-      if (way?.medium === "receipt") way = { medium: "receipt", printer: null };
     }
-    if (way === null) return;
     if (way.medium === "email") {
       await reserveInvoiceDelivery(tx, correctiveSaleId, {
         requestKey,
@@ -397,9 +427,8 @@ export async function sendFiledCorrective(
       {
         personId,
         requestKey,
-        ...(way.printer === null
-          ? {}
-          : { printers: receiptPrinterLookup(tx, cfg, way.printer), printerChosen: true }),
+        printers: receiptPrinterLookup(tx, cfg, way.printer),
+        printerChosen: true,
       },
     );
   });
@@ -409,6 +438,17 @@ export async function sendFiledCorrective(
       saleId: correctiveSaleId,
       code: refused,
     });
+}
+
+async function readStoredDelivery(
+  tx: Transaction,
+  correctionId: string,
+): Promise<CorrectiveDelivery | null> {
+  const [row] = await tx
+    .select({ delivery: invoiceCorrections.delivery })
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.id, correctionId));
+  return row!.delivery;
 }
 
 /** A filed corrective full invoice as a give-back's answer shows it. */
@@ -421,7 +461,7 @@ export interface SentCorrective {
   /** How it is being sent, in the till's delivery-status shape; null when nothing was sent. */
   delivery: InvoiceDeliveryAttempt | null;
   /** The invoice it corrects went on A4, and the send recorded when it was filed queued it on the
-   * till's receipt printer without staff choosing that printer. */
+   * receipt printer the give-back form showed, staff keeping it. */
   printedOnReceiptNotA4: boolean;
 }
 
@@ -455,7 +495,6 @@ export async function readSentCorrective(
     .select({
       medium: invoiceDeliveries.medium,
       printJobId: invoiceDeliveries.printJobId,
-      printerChosen: invoiceDeliveries.printerChosen,
     })
     .from(invoiceDeliveries)
     .where(
@@ -474,7 +513,7 @@ export async function readSentCorrective(
       sentWhenFiled?.medium === "receipt" &&
       // A way staff chose that was gone when it was filed records a receipt row with no job.
       sentWhenFiled.printJobId !== null &&
-      !sentWhenFiled.printerChosen &&
+      (await readStoredDelivery(tx, correctionId))?.byDefault === true &&
       (await readCorrectedWay(tx, correctiveSaleId))?.medium === "a4",
   };
 }

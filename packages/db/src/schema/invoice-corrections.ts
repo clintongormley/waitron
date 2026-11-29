@@ -20,9 +20,11 @@ import { nodes } from "./nodes.js";
 import { originChecks, saleSourceColumn } from "./origin.js";
 import { sales } from "./sales.js";
 
-/** Where staff chose to send the corrective full invoice. */
-export type InvoiceCorrectionDelivery =
-  { medium: "print"; printerId: string } | { medium: "email"; recipient: string };
+/** Where the corrective full invoice goes: the way staff chose, or, with `byDefault`, the way the
+ * give-back window showed when they kept it. */
+export type InvoiceCorrectionDelivery = (
+  { medium: "print"; printerId: string } | { medium: "email"; recipient: string }
+) & { byDefault?: true };
 
 export const invoiceCorrectionState = enumType(["open", "filed", "discarded", "closed"]);
 
@@ -48,7 +50,7 @@ export const invoiceCorrections = table(
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     endedAt: tsString("ended_at"),
     endedBy: id("ended_by"),
-    // Null: the corrective full invoice goes the way the original went, worked out when it files.
+    // Null: no way was there at the press, so nothing is sent.
     // The printer id has no foreign key: filing records a failed delivery when that printer is gone.
     delivery: json<InvoiceCorrectionDelivery>("delivery"),
   },
