@@ -75,6 +75,10 @@ export class WtChoiceTile extends LitElement {
         overflow-wrap: anywhere;
       }
 
+      :host([label-weight="medium"]) button:not([aria-pressed="true"]) [part="label"] {
+        font-weight: var(--wt-font-weight-medium);
+      }
+
       [part="detail"] {
         display: block;
         color: var(--wt-color-text-muted);
@@ -112,6 +116,8 @@ export class WtChoiceTile extends LitElement {
   @property({ type: Boolean }) selected = false;
   @property({ type: Boolean }) disabled = false;
   @property({ reflect: true }) variant: "tile" | "pill" = "tile";
+  /** `medium` draws the label in the medium weight until the tile is picked, then bold. */
+  @property({ attribute: "label-weight", reflect: true }) labelWeight: "bold" | "medium" = "bold";
   @property({ attribute: "check-position", reflect: true }) checkPosition:
     "start" | "end" | "none" = "end";
 

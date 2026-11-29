@@ -155,3 +155,19 @@ test("a selected pill paints its detail and hint in its own inverted text colour
   expect(getComputedStyle(detail).color).toBe("rgb(90, 91, 92)");
   expect(getComputedStyle(hint).color).toBe("rgb(90, 91, 92)");
 });
+
+test("a medium-weight label is medium at rest and bold when picked; the default stays bold", async () => {
+  const weightOf = (tile: Element) =>
+    getComputedStyle(tile.shadowRoot!.querySelector("[part=label]")!).fontWeight;
+  const plain = await mount('<wt-choice-tile label="Bill 2"></wt-choice-tile>');
+  host.style.setProperty("--wt-font-weight-medium", "500");
+  host.style.setProperty("--wt-font-weight-bold", "700");
+  expect(weightOf(plain)).toBe("700");
+  const tile = await mount('<wt-choice-tile label="Rare" label-weight="medium"></wt-choice-tile>');
+  host.style.setProperty("--wt-font-weight-medium", "500");
+  host.style.setProperty("--wt-font-weight-bold", "700");
+  expect(weightOf(tile)).toBe("500");
+  tile.setAttribute("selected", "");
+  await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  expect(weightOf(tile)).toBe("700");
+});
