@@ -19,11 +19,11 @@ export const helpEn = {
   "help.counter.guests":
     "Leave it empty for no guests line. With a number, the receipt shows the guests and what each person pays.",
   "help.floor.tables_map":
-    "Tap a free table to seat guests, or a table in use to go back to its order. Hold a table and let go to see its details; hold and drag to move it for today. Its details list a service step with Done.",
+    "Tap a free table to seat guests, or a table in use to go back to its order. Hold a table and let go to see its details; hold and drag to move it for today. If Take the order appears, tap Snooze 5 min in Details to come back later.",
   "help.floor.tables_map_view":
-    "Tap a table in use to go back to its order. Hold a table and let go to see its details. Its details show a service step.",
+    "Tap a table in use to go back to its order. Hold a table and let go to see its details. Its details show Take the order when no order has been sent.",
   "help.floor.tables_list":
-    "Tap a card to go back to a table in use, or, if you may take orders, to seat guests at a free table. A card marked Needs clearing has a button for that; one marked Needs moving has buttons too, if you may take orders. Tap Done on a service step when the guests want nothing.",
+    "Tap a card to go back to a table in use, or, if you may take orders, to seat guests at a free table. A card marked Needs clearing has a button for that; one marked Needs moving has buttons too, if you may take orders. Tap Snooze 5 min on Take the order if the guests need more time.",
   "help.floor.layout_due":
     "Update layout moves this zone's free tables to the new plan now. Tables with guests or still to clear keep their place until they are free, then show Needs moving. Tables taken off today stay off.",
   "help.floor.needs_moving":
@@ -80,11 +80,11 @@ export const helpEs: Record<HelpKey, string> = {
   "help.counter.guests":
     "Déjalo vacío para que no salga la línea de comensales. Con un número, el ticket muestra los comensales y lo que paga cada persona.",
   "help.floor.tables_map":
-    "Toca una mesa libre para sentar a los clientes, o una ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles; mantenla y arrástrala para moverla hoy. Sus detalles muestran el paso de servicio con Hecho.",
+    "Toca una mesa libre para sentar a los clientes, o una ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles; mantenla y arrástrala para moverla hoy. Si aparece Tomar nota, toca Posponer 5 min en los detalles para volver más tarde.",
   "help.floor.tables_map_view":
-    "Toca una mesa ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles. Sus detalles muestran el paso de servicio.",
+    "Toca una mesa ocupada para volver a su pedido. Mantén pulsada una mesa y suéltala para ver sus detalles. Sus detalles muestran Tomar nota cuando aún no se ha enviado un pedido.",
   "help.floor.tables_list":
-    "Toca una tarjeta para volver a una mesa ocupada o, si puedes tomar pedidos, para sentar a los clientes en una mesa libre. Una tarjeta Por recoger tiene un botón para ello; una Por mover también tiene botones, si puedes tomar pedidos. Toca Hecho en un paso de servicio cuando los clientes no quieran nada.",
+    "Toca una tarjeta para volver a una mesa ocupada o, si puedes tomar pedidos, para sentar a los clientes en una mesa libre. Una tarjeta Por recoger tiene un botón para ello; una Por mover también tiene botones, si puedes tomar pedidos. Toca Posponer 5 min en Tomar nota si los clientes necesitan más tiempo.",
   "help.floor.layout_due":
     "Actualizar plano coloca ya las mesas libres de esta zona según el plano nuevo. Las mesas con clientes o por recoger se quedan donde están hasta quedar libres, y entonces aparecen Por mover. Las mesas quitadas hoy siguen quitadas.",
   "help.floor.needs_moving":

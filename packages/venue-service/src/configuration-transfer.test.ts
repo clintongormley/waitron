@@ -1011,6 +1011,17 @@ describe("configuration order starts", () => {
   );
 });
 
+it.each([
+  ["no_order_warn_minutes", 20],
+  ["quiet_warn_minutes", "20"],
+] as const)("refuses a malformed department %s", (column, value) => {
+  expect(() =>
+    VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
+      departments: [{ id: RESTAURANT, [column]: value }],
+    }),
+  ).toThrowError(refusal(`departments.${column}`));
+});
+
 describe("configuration department dining", () => {
   const bundle = (row: Record<string, unknown>) => ({
     departments: [{ id: RESTAURANT, ...row }],

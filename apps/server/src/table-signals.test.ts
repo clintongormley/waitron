@@ -2,7 +2,11 @@ import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { addGroupedTabRound, addTabRound } from "./testing/order-writer-fixture.js";
-import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
+import { submitDraft } from "./order-drafts.js";
+import {
+  expectedDraftEditForTest,
+  saveDraftForTest as saveDraft,
+} from "./testing/draft-command-fixture.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNotNull, isNull, sql, inArray } from "drizzle-orm";
 import { DatabaseSync } from "node:sqlite";
@@ -18,6 +22,7 @@ import {
   units,
 } from "@waitron/menu";
 import {
+  departments,
   diningTables,
   kitchenStations,
   lineServiceCancellations,
@@ -31,7 +36,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { recordStepCompletions } from "@waitron/venue-service";
+import { createDepartment, createServiceZone, recordStepCompletions } from "@waitron/venue-service";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import { setNeedsClearingInEveryDepartment } from "./testing/needs-clearing.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
@@ -47,7 +52,7 @@ import { snoozeReminder } from "./order-group-reminders.js";
 import { readCurrentOrders, readHeldCounts } from "./order-group-reads.js";
 import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
 import { finishTable } from "./testing/party-close-fixture.js";
-import { joinTables } from "./testing/table-action-fixture.js";
+import { joinTables, moveGuests } from "./testing/table-action-fixture.js";
 import {
   billRow,
   cashContribution,
@@ -66,6 +71,7 @@ import {
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { serveLine } from "./testing/serve-line.js";
+import { createTable } from "./testing/live-table.js";
 import { departmentOf, setSteps } from "./testing/service-steps.js";
 import { offerProducts, routeProductTo } from "./testing/zone-offers.js";
 import { listTablesWithState } from "./working-order-table-state.js";
@@ -1473,6 +1479,138 @@ describe("a bill request", () => {
     expect((await floorRow(v, table2)).signals).not.toContainEqual(
       expect.objectContaining({ kind: "bill_requested" }),
     );
+  });
+});
+
+describe("Take the order", () => {
+  it("starts at the seated deadline, survives a draft, and clears on placement", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const table = await v.table("Mesa 1");
+    const { partyId, tabId } = await seat(v, table);
+    const lucy = await person(v, "Lucy");
+    await inTx(v, (tx) =>
+      tx
+        .update(parties)
+        .set({ openedAt: "2026-11-28T20:00:00.000Z" })
+        .where(eq(parties.id, partyId)),
+    );
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T20:04:59.999Z"));
+    const warning = { kind: "no_order_yet", dueAt: "2026-11-28T20:05:00.000Z" };
+    try {
+      expect((await floorRow(v, table)).signals).not.toContainEqual(warning);
+      const draft = await inTx(v, (tx) =>
+        saveDraft(tx, partyId, lucy, {
+          billId: tabId,
+          draftId: null,
+          revision: 0,
+          lines: [draftLine(v, "Burger")],
+        }),
+      );
+      now.mockReturnValue(Date.parse("2026-11-28T20:05:00.000Z"));
+      expect((await floorRow(v, table)).signals).toContainEqual(warning);
+      const command = await commandFor(v, partyId);
+      await inTx(v, async (tx) =>
+        submitDraft(tx, v.cfg, partyId, draft.id, {
+          ...command,
+          operatorId: lucy,
+          submissionId: randomUUID(),
+          expectedEdit: await expectedDraftEditForTest(tx, draft),
+          draftRevision: draft.revision,
+          groups: [{ lineIds: draft.lines.map(({ id }) => id), release: "hold" }],
+        }),
+      );
+      expect((await floorRow(v, table)).signals).not.toContainEqual(warning);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("uses the new department's timing after a move and leaves it off when set to Off", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const first = await v.table("Mesa 1");
+    const { partyId } = await seat(v, first);
+    const target = await inTx(v, async (tx) => {
+      const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
+      const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
+      const { id } = await createTable(tx, { label: "Outside 1", zoneId: zone.id });
+      await tx
+        .update(departments)
+        .set({ noOrderWarnMinutes: 10 })
+        .where(eq(departments.id, department.id));
+      await tx
+        .update(parties)
+        .set({ openedAt: "2026-11-28T20:00:00.000Z" })
+        .where(eq(parties.id, partyId));
+      return { tableId: id, departmentId: department.id };
+    });
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T20:08:00.000Z"));
+    try {
+      expect((await floorRow(v, first)).signals).toContainEqual({
+        kind: "no_order_yet",
+        dueAt: "2026-11-28T20:05:00.000Z",
+      });
+      const moving = await commandFor(v, partyId);
+      await inTx(v, (tx) =>
+        moveGuests(tx, v.cfg, partyId, target.tableId, {
+          ...moving,
+          otherPartyId: null,
+        }),
+      );
+      expect((await floorRow(v, target.tableId)).signals).not.toContainEqual(
+        expect.objectContaining({ kind: "no_order_yet" }),
+      );
+      now.mockReturnValue(Date.parse("2026-11-28T20:10:00.000Z"));
+      expect((await floorRow(v, target.tableId)).signals).toContainEqual({
+        kind: "no_order_yet",
+        dueAt: "2026-11-28T20:10:00.000Z",
+      });
+      await inTx(v, (tx) =>
+        tx
+          .update(departments)
+          .set({ noOrderWarnMinutes: null })
+          .where(eq(departments.id, target.departmentId)),
+      );
+      expect((await floorRow(v, target.tableId)).signals).not.toContainEqual(
+        expect.objectContaining({ kind: "no_order_yet" }),
+      );
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("counts the placed order of a party merged into the seated party", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const first = await v.table("Mesa 1");
+    const second = await v.table("Mesa 3");
+    const into = await seat(v, first);
+    const from = await seat(v, second);
+    await inTx(v, (tx) =>
+      tx
+        .update(parties)
+        .set({ openedAt: "2026-11-28T20:00:00.000Z" })
+        .where(eq(parties.id, into.partyId)),
+    );
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-28T20:08:00.000Z"));
+    const warning = { kind: "no_order_yet", dueAt: "2026-11-28T20:05:00.000Z" };
+    try {
+      await inTx(v, async (tx) =>
+        placeGroups(tx, v.cfg, from.partyId, {
+          billId: from.tabId,
+          operatorId: OPERATOR,
+          groups: [{ release: "fire", lines: [{ menuItemId: v.item("Burger"), quantity: "1" }] }],
+        }),
+      );
+      expect((await floorRow(v, first)).signals).toContainEqual(warning);
+      const joining = {
+        ...(await commandFor(v, into.partyId)),
+        otherPartyId: from.partyId,
+        expectedOtherPartyRevision: await revisionOf(v, from.partyId),
+      };
+      await inTx(v, (tx) => joinTables(tx, v.cfg, into.partyId, second, joining));
+      expect((await floorRow(v, first)).signals).not.toContainEqual(warning);
+    } finally {
+      now.mockRestore();
+    }
   });
 });
 

@@ -16,6 +16,7 @@ const model: VenueServiceView = {
 
   needsClearingDepartmentIds: [],
   lateSendManagerDepartmentIds: [],
+  warningMinutesByDepartment: {},
   estimatedMarginByDepartment: {},
   serviceSteps: [],
   courses: [],

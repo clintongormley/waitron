@@ -32,6 +32,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { type UnsentDraft, readUnsentDrafts } from "./order-drafts.js";
 import { type ReleaseReminder, readReleaseReminders } from "./order-group-reads.js";
 import { type FamilyBill, readBillsOfParties } from "./parties.js";
+import { readNoOrderWarnings } from "./table-warnings.js";
 import { readTableSteps, stepSignal } from "./service-step-signals.js";
 import { readPartySignals, tableSignals, type SeatedPartyFacts } from "./table-signals.js";
 import { parseUnservedLines, minutesSince } from "./working-order-station-queue.js";
@@ -256,6 +257,7 @@ export async function listTablesWithState(
   const nowMs = Date.now();
   const seatedParties = [...new Set(seated.values())];
   const partySignals = await readPartySignals(tx, seatedParties, facts, nowMs);
+  const warnings = await readNoOrderWarnings(tx, [...seated.keys()], nowMs);
   const tableSteps = await readTableSteps(
     tx,
     seatedParties.map((party) => ({
@@ -269,6 +271,7 @@ export async function listTablesWithState(
   const states = result.rows.map((r) => {
     const hasOpenTab = Number(r.open_bills) > 0;
     const party = seated.get(r.id);
+    const warning = party === undefined ? undefined : warnings.get(party.id);
     const pendingDeliveries = Number(r.pending_deliveries);
     const state: TableState["state"] =
       party !== undefined ? "open-tab" : pendingDeliveries > 0 ? "delivery-pending" : "free";
@@ -310,11 +313,14 @@ export async function listTablesWithState(
       ...(party !== undefined && facts.get(party.id)!.bills.some((bill) => bill.deferred)
         ? { hasDeferredBill: true as const }
         : {}),
-      signals: tableSignals(
-        party === undefined ? undefined : partySignals.get(party.id),
-        stepSignal(tableSteps.get(r.id)),
-        r.needs_clearing_since,
-      ),
+      signals: [
+        ...tableSignals(
+          party === undefined ? undefined : partySignals.get(party.id),
+          stepSignal(tableSteps.get(r.id)),
+          r.needs_clearing_since,
+        ),
+        ...(warning === undefined ? [] : [warning]),
+      ],
       ...(hasOpenTab
         ? {
             tabLineCount: Number(r.tab_line_count),

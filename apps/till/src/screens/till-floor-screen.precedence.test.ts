@@ -7,7 +7,7 @@ import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import type { TableSignal } from "@waitron/shared";
-import { dueStepSignal } from "../../test/service-steps.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 
 const now = Date.parse("2026-09-30T20:00:00.000Z");
 const past = new Date(now - 60_000).toISOString();
@@ -202,7 +202,7 @@ describe("till-floor-screen: the card's ring", () => {
     ],
     ["bill", { signals: [{ kind: "bill_requested", requestedAt: past }] }],
     ["ready", { readyToServe: 1 }],
-    ["step", { signals: [dueStepSignal("Take order")] }],
+    ["table-warning", { signals: [noOrderWarning()] }],
     [
       "not-sent",
       {
@@ -396,7 +396,7 @@ describe("till-floor-screen: the card's marks in the order of precedence", () =>
         nextReservation: { time: "21:30" },
         party: party({ reminder: { groupId: "g2", dueAt: past }, unsentDrafts: [draft] }),
         signals: [
-          dueStepSignal("Take order"),
+          noOrderWarning(),
           {
             kind: "ready",
             byStation: [
@@ -422,7 +422,7 @@ describe("till-floor-screen: the card's marks in the order of precedence", () =>
       '[data-chip="held-unavailable"]',
       "[data-fire-due]",
       '[data-chip="bill-requested"]',
-      '[data-chip="service-step"]',
+      '[data-chip="table-warning"]',
       "[data-unsent]",
       "[data-reserved]",
     ]);
@@ -609,7 +609,7 @@ describe("till-floor-screen: the calm card", () => {
         seated("t4", {}, { reminder: { groupId: "g4", dueAt: past } }),
         seated("t5", { signals: [{ kind: "bill_requested", requestedAt: past }] }),
         seated("t6", { readyToServe: 1 }),
-        seated("t7", { signals: [dueStepSignal("Take order")] }),
+        seated("t7", { signals: [noOrderWarning()] }),
         seated("t8", {}, { unsentDrafts: [draft] }),
         seated("t9", { timingBand: "fresh", signals: [longWait("warm")] }),
       ],

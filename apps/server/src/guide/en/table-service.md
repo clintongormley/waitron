@@ -496,43 +496,14 @@ the bill was paid over its total.
 If a refund gets no answer, check the bill's payments before trying again. The first request may
 already have succeeded.
 
-## Clear a service step {#service-steps}
+## Take the order {#service-steps}
 
-A service step reminds you to go back to a table at the right moment, such as **Take order** a
-couple of minutes after **Set up** is done, or **Dessert?** five minutes after Mains are served.
-A new venue starts with **Set up**, **Take order**, **Dessert?** and **Coffee or bill?**, which is
-due five minutes after Desserts are served. If either preset course is missing, a new department
-starts with the first two steps; add your own course-linked visits in Tables.
-Each step starts at a moment like that and falls due a set number of minutes later. Your venue sets
-them up under **Service steps** on the department's **Tables** tab in the dashboard. There you can
-read the meal from seating to leaving, with its fixed moments and steps. Choose **Save** to keep
-changes to the department’s steps. On **Courses**, choose **Fire now** or a **Hold** option to set
-the same timing for each course across the venue.
+Look for **Take the order** on the floor when a seated table is still waiting for its first order.
+Open the table to take the order, or tap **Snooze 5 min** on its card or in its details if the guests
+need more time. Send the order to clear the warning, including when you hold dishes for later.
 
-Choose a step's start by name, such as **After Set up**, then set its delay. The list places it
-beside that start. Renaming another step keeps the link; deleting it also removes steps that
-start from it, so check those followers before you save.
-
-When a step is due, the table's card shows its name, with a **Done** button if you may take orders.
-On the map, unless something more urgent is showing, the table turns blue with a bell. Open its
-details to read the step and use **Done** if you may take orders. A table shows one
-step at a time: the one that fell due last.
-
-A step waiting five minutes gets an amber outline unless a stronger warning takes priority. Open
-the table’s details for the step and its wait; **5′** beside the map’s bell means five minutes.
-
-Tap **Done** when you have been to the table and the guests want nothing. It clears the step on show
-and any earlier step it was hiding. Often you don't need to tap it, because these clear a step too:
-
-- An order sent once the step is due. This also clears an earlier step hidden behind it.
-- The party's first order, which clears every step that started before it.
-- The party leaving.
-
-Until the first order is sent, no step shows while an order is being taken for the table.
-
-A cleared step comes back when the moment it starts from happens again, such as more of a course
-being served. A step that repeats every few minutes after the last order comes back with each
-repeat: **Done** clears the one on show, and another order starts the count again.
+To change when this warning appears, set **No order yet** on the department's **Tables** tab in the
+dashboard. Choose **Off** to turn the warning off there, then select **Save**.
 
 ## Fire a held course {#held-course-warning}
 

@@ -1,3 +1,11 @@
+export const NO_ORDER_WARN_MINUTES = [2, 5, 10, 15] as const;
+export const QUIET_WARN_MINUTES = [10, 15, 20, 30, 45, 60] as const;
+
+export interface TableWarningMinutes {
+  noOrderWarnMinutes: number | null;
+  quietWarnMinutes: number | null;
+}
+
 /**
  * One thing on a table that wants attention (service spec §1). Several coexist on one table. The
  * party's bills and their dishes' kitchen state are read over its FAMILY — the party and every party
@@ -26,6 +34,7 @@ export type TableSignal =
   /** A held group holding a line whose product cannot be sold now, and those lines' staff names. */
   | { kind: "held_unavailable"; groupId: string; lineNames: string[] }
   | { kind: "bill_requested"; requestedAt: string }
+  | { kind: "no_order_yet"; dueAt: string }
   | { kind: "needs_clearing"; since: string };
 
 export interface ServiceStepDue {

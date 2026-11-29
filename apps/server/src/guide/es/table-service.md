@@ -525,47 +525,14 @@ como mucho lo que la cuenta se pagó de más.
 Si una devolución no recibe respuesta, revisa los pagos de la cuenta antes de intentarla otra vez.
 La primera petición puede haberse completado.
 
-## Marcar un paso de servicio como hecho {#service-steps}
+## Tomar nota {#service-steps}
 
-Un paso de servicio te recuerda volver a una mesa en el momento adecuado, como **Tomar nota** un par
-de minutos después de marcar **Montar mesa** como hecho, o **¿Postre?** cinco minutos después de servir
-los Platos principales. Un local nuevo empieza con **Montar mesa**, **Tomar nota**, **¿Postre?** y
-**¿Café o la cuenta?**, que vence cinco minutos después de servir los Postres. Si falta cualquiera
-de esos órdenes de plato iniciales, un departamento nuevo empieza con los dos primeros pasos.
-Añade tus propias visitas ligadas a un orden de plato en **Mesas**. Cada paso empieza en un momento
-así y vence unos minutos después. Configúralos en **Pasos de servicio**, en la pestaña **Mesas** del
-departamento, en el panel. Allí puedes ver los momentos fijos y los pasos desde que el grupo se
-sienta hasta que se va. Pulsa **Guardar** para conservar los cambios en los pasos. En **Orden de
-platos**, elige **Marchar ya** o una opción de **Dejar** para aplicar el mismo ajuste en todo el
-local.
+Busca **Tomar nota** en el plano cuando una mesa ocupada aún espera su primer pedido. Abre la mesa
+para tomar nota o toca **Posponer 5 min** en su tarjeta o en sus detalles si los clientes necesitan
+más tiempo. Envía el pedido para quitar el aviso, incluso si dejas platos para después.
 
-Elige por nombre cuándo empieza un paso, por ejemplo **Tras Montar mesa**, y ajusta su demora.
-La lista lo coloca junto a ese inicio. Cambiar el nombre de otro paso conserva el vínculo;
-eliminarlo también quita los pasos que empiezan tras él. Revisa esos pasos antes de guardar.
-
-Cuando vence un paso, la tarjeta de la mesa muestra su nombre, con un botón **Hecho** si puedes
-tomar pedidos. En el plano, si no hay nada más urgente, la mesa se vuelve azul con una campana. Los
-detalles de la mesa muestran el paso, con **Hecho** si puedes tomar pedidos.
-Una mesa muestra un paso cada vez: el último que ha vencido.
-
-Un paso que lleva cinco minutos esperando recibe un contorno ámbar, salvo que tenga prioridad un
-aviso más urgente. Abre los detalles de la mesa para leer el paso y su espera; **5′** junto a la
-campana del plano significa cinco minutos.
-
-Toca **Hecho** cuando hayas pasado por la mesa y los clientes no quieran nada. Quita el paso que se
-ve y cualquier paso anterior que estuviera tapando. Muchas veces no hace falta tocarlo, porque estas
-cosas también lo quitan:
-
-- Un pedido enviado después de que venza el paso. También quita un paso anterior que quedara tapado
-  detrás.
-- El primer pedido de los clientes, que quita todos los pasos que empezaron antes.
-- Que los clientes se vayan.
-
-Hasta que se envía el primer pedido, no se muestra ningún paso mientras se toma nota en la mesa.
-
-Un paso ya hecho vuelve cuando ocurre otra vez el momento en que empieza, como cuando se sirven más
-platos del mismo orden del plato. Un paso que se repite cada pocos minutos desde el último pedido vuelve con cada
-repetición: **Hecho** quita la que se ve, y otro pedido vuelve a empezar la cuenta.
+Para cambiar cuándo aparece el aviso, ajusta **Sin pedido** en la pestaña **Mesas** del departamento
+en el panel. Elige **Desactivado** para quitar el aviso allí y pulsa **Guardar**.
 
 ## Marchar un grupo en espera {#held-course-warning}
 

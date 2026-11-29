@@ -30,6 +30,7 @@ function model(count = 2): VenueServiceView {
 
     needsClearingDepartmentIds: [],
     lateSendManagerDepartmentIds: [],
+    warningMinutesByDepartment: {},
     estimatedMarginByDepartment: {},
     serviceSteps: [],
     courses: [],

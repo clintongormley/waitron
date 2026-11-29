@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import type { TableSignal } from "@waitron/shared";
-import { dueStepSignal } from "../../test/service-steps.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 import { chipState, heldChip, signalChips } from "./signal-chips.js";
 
 const now = Date.parse("2026-09-30T20:00:00.000Z");
@@ -60,50 +60,35 @@ describe("signalChips", () => {
     expect(signalChips([signal]).map((chip) => chip.icon)).toEqual([icon]);
   });
 
-  it("draws the overdue wait with the timer, and a service step with the bell", () => {
+  it("draws the overdue wait and the order warning with a timer", () => {
     expect(signalChips([{ kind: "long_wait", band: "overdue" }])[0]?.icon).toBe("floor-timer");
-    expect(signalChips([dueStepSignal("Dessert?", new Date(now).toISOString())], { now })).toEqual([
-      { key: "service-step", text: "Dessert?", tone: "primary-filled", icon: "floor-step" },
-    ]);
-  });
-
-  it("says how long a step has waited when the device cannot mark it Done", () => {
-    expect(
-      signalChips([dueStepSignal("Dessert?", new Date(now - 300_000).toISOString())], { now }),
-    ).toEqual([
+    expect(signalChips([noOrderWarning(new Date(now - 300_000).toISOString())], { now })).toEqual([
       {
-        key: "service-step",
-        text: "Dessert? · Waiting 5 min",
-        tone: "primary-filled",
-        icon: "floor-step",
+        key: "table-warning",
+        text: "Take the order · 5 min",
+        tone: "warning",
+        icon: "floor-timer",
       },
     ]);
   });
 
-  it("gives no step chip without a clock", () => {
-    expect(signalChips([dueStepSignal("Dessert?")])).toEqual([]);
+  it("gives the order warning its name before a clock is supplied", () => {
+    expect(signalChips([noOrderWarning()])[0]?.text).toBe("Take the order");
   });
 
-  it("draws the latest due step, and none while no step is due", () => {
-    const signals: TableSignal[] = [
-      {
-        kind: "service_step",
-        steps: [
-          { stepId: "s1", name: "Set up", dueAt: new Date(now - 60_000).toISOString() },
-          { stepId: "s2", name: "Take order", dueAt: new Date(now).toISOString() },
-          { stepId: "s3", name: "Dessert?", dueAt: new Date(now + 60_000).toISOString() },
-        ],
-      },
-    ];
-    expect(signalChips(signals, { now }).map((chip) => chip.text)).toEqual(["Take order"]);
-    expect(signalChips(signals, { now: now - 120_000 })).toEqual([]);
+  it("skips a legacy service step", () => {
+    const step: TableSignal = {
+      kind: "service_step",
+      steps: [{ stepId: "s1", name: "Ask", dueAt: new Date(now).toISOString() }],
+    };
+    expect(signalChips([step], { now })).toEqual([]);
   });
 });
 
 describe("chipState", () => {
   it("puts every chip signalChips gives, and the held chip, in its table state", () => {
     const signals: TableSignal[] = [
-      dueStepSignal("Take order"),
+      noOrderWarning(),
       {
         kind: "ready",
         byStation: [
@@ -128,7 +113,7 @@ describe("chipState", () => {
       { kind: "bill_requested", requestedAt: "2026-09-30T19:59:00.000Z" },
     ];
     expect(signalChips(signals, { now }).map((chip) => chipState(chip, signals))).toEqual([
-      "step",
+      "table-warning",
       "ready",
       "ready",
       "overdue",
@@ -159,7 +144,7 @@ describe("heldChip", () => {
   const held = (count: number) => [{ kind: "held" as const, count }];
 
   it("gives no chip without held dishes", () => {
-    expect(heldChip([dueStepSignal("Take order")], now + 240_000, now)).toBeNull();
+    expect(heldChip([noOrderWarning()], now + 240_000, now)).toBeNull();
     expect(heldChip([], Number.POSITIVE_INFINITY, now)).toBeNull();
   });
 

@@ -1,7 +1,7 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, renderFloorChips } from "@waitron/ui";
-import { decimal, formatMoney, isZeroDecimal, type ServiceStepDue } from "@waitron/shared";
+import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import type { UnsentDraft } from "../api/drafts-api.js";
 import { countText, currentLocale, named, t } from "../i18n/t.js";
@@ -9,11 +9,10 @@ import { readyText } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
 import { type SheetAction, sheetActions } from "../state/floor-today.js";
 import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
-import { currentStep } from "../state/service-steps.js";
 import { byPrecedence } from "../state/table-precedence.js";
-import { signalOf } from "../state/table-signals.js";
+import { signalOf, tableWarning } from "../state/table-signals.js";
 import { chipState, signalChipStyles, signalChips } from "./signal-chips.js";
-import { stepChip, stepChipStyles } from "./step-chip.js";
+import { snoozeWarningDetail, warningChip, stepChipStyles } from "./step-chip.js";
 import { trackDialog } from "./track-dialog.js";
 
 export function unsentText({ billNumber, ownerName, lineCount }: UnsentDraft): string {
@@ -68,11 +67,9 @@ const ACTION_LABELS = {
  * Everything the floor knows about one table, in a dialog. It saves nothing.
  *
  * `details-close` (no detail) asks the holder to close it; it is sent on Close, on Escape and after
- * Mark cleared or Done, never when the holder closed it by taking its table away. With `actions`, it
+ * Mark cleared, never when the holder closed it by taking its table away. With `actions`, it
  * offers today's changes for the table: each sends `today-action` `{ action, tableId }`, then
- * `details-close`, except Rotate, which leaves it open to be pressed again. With `canMarkSteps`, the
- * party's due step is drawn whole with Done, which sends `service-step-done`
- * `{ partyId, stepId, dueAt, tableId }`, then `details-close`.
+ * `details-close`, except Rotate, which leaves it open to be pressed again. An allowed Snooze sends the displayed warning occurrence.
  */
 @customElement("till-table-details-sheet")
 export class TillTableDetailsSheet extends LitElement {
@@ -138,8 +135,8 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) tables: readonly TableState[] = [];
   /** False leaves Join with… out. */
   @property({ attribute: false }) offersJoinWith = true;
-  /** The device's profile allows `take-orders`, so the party's due step is offered with Done. */
-  @property({ attribute: false }) canMarkSteps = false;
+  /** The device's profile allows `take-orders`, so a warning can be snoozed. */
+  @property({ attribute: false }) canSnoozeWarnings = false;
 
   #emit(type: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -152,12 +149,6 @@ export class TillTableDetailsSheet extends LitElement {
 
   #markCleared(table: TableState): void {
     this.#emit("mark-cleared", { tableId: table.id });
-    this.#emit("details-close");
-  }
-
-  #stepDone(table: TableState, partyId: string, step: ServiceStepDue): void {
-    const { stepId, dueAt } = step;
-    this.#emit("service-step-done", { partyId, stepId, dueAt, tableId: table.id });
     this.#emit("details-close");
   }
 
@@ -234,14 +225,15 @@ export class TillTableDetailsSheet extends LitElement {
     const seats = seatsFor(table);
     const now = this.now ?? Date.now();
     const party = table.party;
-    const step = this.canMarkSteps && party !== null ? currentStep(table.signals, now) : null;
+    const warning =
+      this.canSnoozeWarnings && party !== null ? tableWarning(table.signals) : undefined;
     const chips = byPrecedence(
       signalChips(table.signals, { now }).filter(
-        (chip) => step === null || chip.key !== "service-step",
+        (chip) => warning === undefined || chip.key !== "table-warning",
       ),
       (chip) => chipState(chip, table.signals),
     );
-    const lines = this.#lines(table, chips.length + (step === null ? 0 : 1));
+    const lines = this.#lines(table, chips.length + (warning === undefined ? 0 : 1));
     if (seats !== null)
       lines.unshift(
         html`<li data-seats>${countText(seats, "floor.seats", "floor.seats_one")}</li>`,
@@ -261,10 +253,10 @@ export class TillTableDetailsSheet extends LitElement {
             </ul>`
       }
       ${
-        step === null
+        warning === undefined
           ? nothing
           : html`<div class="step">
-              ${stepChip(step, { onDone: () => this.#stepDone(table, party!.id, step), now })}
+              ${warningChip(warning, now, () => this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning)))}
             </div>`
       }
       ${chips.length === 0 ? nothing : html`<div class="chips">${renderFloorChips(chips)}</div>`}

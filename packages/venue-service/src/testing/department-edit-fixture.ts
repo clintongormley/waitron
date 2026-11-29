@@ -41,6 +41,19 @@ export function departmentSettingsAnswer(
       ...fields,
       printTradingName: false,
     });
+  const { noOrderWarnMinutes, quietWarnMinutes } = input;
+  if (noOrderWarnMinutes !== undefined || quietWarnMinutes !== undefined) {
+    const warnings = answer.warningMinutesByDepartment[departmentId] ?? {
+      noOrderWarnMinutes: 5,
+      quietWarnMinutes: 20,
+    };
+    answer.warningMinutesByDepartment[departmentId] = {
+      noOrderWarnMinutes:
+        noOrderWarnMinutes === undefined ? warnings.noOrderWarnMinutes : noOrderWarnMinutes,
+      quietWarnMinutes:
+        quietWarnMinutes === undefined ? warnings.quietWarnMinutes : quietWarnMinutes,
+    };
+  }
   if (input.needsClearing !== undefined)
     answer.needsClearingDepartmentIds = [
       ...answer.needsClearingDepartmentIds.filter((id) => id !== departmentId),

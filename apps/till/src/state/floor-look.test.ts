@@ -5,7 +5,7 @@ import type { TableParty, TableState, TableToday } from "../api/floor-api.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { PRECEDENCE } from "./table-precedence.js";
-import { dueStepSignal } from "../../test/service-steps.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 import {
   MAP_PRECEDENCE,
   TAB_KINDS,
@@ -95,7 +95,7 @@ const unsent = {
 const wait = (band: "warm" | "overdue" | "forgotten"): TableSignal => ({ kind: "long_wait", band });
 const unavailable: TableSignal = { kind: "held_unavailable", groupId: "g1", lineNames: ["Steak"] };
 const bill: TableSignal = { kind: "bill_requested", requestedAt: inMinutes(-3) };
-const takeOrder: TableSignal = dueStepSignal("Take order", inMinutes(0));
+const takeOrder: TableSignal = noOrderWarning(inMinutes(0));
 const held = (count: number): TableSignal => ({ kind: "held", count });
 const due = (m: number | null) =>
   party({ reminder: { groupId: "g2", dueAt: m === null ? null : inMinutes(m) } });
@@ -115,7 +115,11 @@ const look = (members: TableState[]): Look => {
 describe("MAP_PRECEDENCE", () => {
   it("is PRECEDENCE with delivery after step and moving after clearing", () => {
     const expected = PRECEDENCE.flatMap((kind) =>
-      kind === "step" ? [kind, "delivery"] : kind === "clearing" ? [kind, "moving"] : [kind],
+      kind === "table-warning"
+        ? [kind, "delivery"]
+        : kind === "clearing"
+          ? [kind, "moving"]
+          : [kind],
     );
     expect(MAP_PRECEDENCE).toEqual(expected);
   });
@@ -232,12 +236,12 @@ describe("mapLook", () => {
     );
   });
 
-  it("gives a newly due step a word as well as minutes on a small table", () => {
-    const tbl = table({ signals: [dueStepSignal("Take order", inMinutes(0))] });
+  it("gives a newly due warning a word as well as minutes on a small table", () => {
+    const tbl = table({ signals: [noOrderWarning(inMinutes(0))] });
     expect(mapLook([tbl], now).job).toMatchObject({
-      text: "Take order",
+      text: "Take the order",
       time: "0 min",
-      compact: "Step",
+      compact: "Take the order",
       compactTime: "0′",
     });
   });
@@ -274,31 +278,20 @@ describe("mapLook", () => {
     expect(reminderClock([tbl], now)).not.toBe(reminderClock([tbl], now + 30_000));
   });
 
-  it("adds Waiting's outline five minutes after a step, retaining its blue fill and bell", () => {
-    const tbl = table({ signals: [dueStepSignal("Take order", inMinutes(0))] });
-    expect(mapLook([tbl], now + 299_999).outline).toBeNull();
+  it("keeps the order warning amber as the elapsed time increases", () => {
+    const tbl = table({ signals: [noOrderWarning(inMinutes(0))] });
     expect(mapLook([tbl], now + 300_000)).toMatchObject({
-      fill: "seated",
-      outline: "waiting",
+      fill: "warning",
+      outline: null,
       pulse: null,
-      cue: { icon: "floor-step", text: "5′" },
-      description: "Seated, Take order · Waiting 5 min",
+      cue: { icon: "floor-timer", text: "5′" },
+      description: "Seated, Take the order · 5 min",
     });
     expect(mapLook([tbl], now + 360_000).cue?.text).toBe("6′");
   });
 
-  it.each(["ready", "bill"] as const)("keeps a late step's outline beneath %s", (kind) => {
-    const late = dueStepSignal("Take order", inMinutes(-5));
-    const tbl = table({
-      signals: kind === "bill" ? [late, bill] : [late],
-      readyToServe: kind === "ready" ? 2 : 0,
-    });
-    expect(look([tbl])).toMatchObject({ outline: "waiting", pulse: null });
-    expect(mapLook([tbl], now).top).toBe(kind);
-  });
-
-  it("keeps stronger floor warnings above a late step", () => {
-    const late = dueStepSignal("Take order", inMinutes(-5));
+  it("keeps stronger floor warnings above the order warning", () => {
+    const late = noOrderWarning(inMinutes(-5));
     expect(look([table({ signals: [late], timingBand: "forgotten" })])).toMatchObject({
       fill: "danger",
       outline: null,
@@ -376,13 +369,13 @@ describe("mapLook", () => {
       { fill: "ready", outline: null, pulse: null, cue: { icon: "floor-ready", text: "2" } },
     ],
     [
-      "step",
+      "table-warning",
       { signals: [takeOrder] },
       {
-        fill: "seated",
+        fill: "warning",
         outline: null,
         pulse: null,
-        cue: { icon: "floor-step", text: "Take order" },
+        cue: { icon: "floor-timer", text: "0′" },
       },
     ],
     [
@@ -497,10 +490,10 @@ describe("mapLook", () => {
       { icon: "floor-ready", text: "1" },
     ],
     [
-      "step",
+      "table-warning",
       { signals: [wait("warm"), takeOrder] },
-      "seated",
-      { icon: "floor-step", text: "Take order" },
+      "warning",
+      { icon: "floor-timer", text: "0′" },
     ],
     [
       "not-sent",
@@ -557,15 +550,14 @@ describe("mapLook", () => {
     expect(merged.description).toBe(`${en["floor.status_seated"]}, ${readyText(2)}`);
   });
 
-  it("a merge says the step of the member due latest", () => {
+  it("a merge reads the oldest order warning whichever table is first", () => {
     const members = [
-      table({ id: "a", signals: [dueStepSignal("Set up", inMinutes(-10))] }),
-      table({ id: "b", signals: [dueStepSignal("Dessert?", inMinutes(-2))] }),
-      table({ id: "c", signals: [dueStepSignal("Coffee?", inMinutes(5))] }),
+      table({ id: "a", signals: [noOrderWarning(inMinutes(-10))] }),
+      table({ id: "b", signals: [noOrderWarning(inMinutes(-2))] }),
     ];
     for (const order of [members, [...members].reverse()]) {
-      expect(kindWords("step", order, now)).toBe("Dessert?");
-      expect(mapLook(order, now).cue).toEqual({ icon: "floor-step", text: "Dessert?" });
+      expect(kindWords("table-warning", order, now)).toBe("Take the order · 10 min");
+      expect(mapLook(order, now).cue).toEqual({ icon: "floor-timer", text: "10′" });
     }
   });
 
@@ -692,7 +684,7 @@ describe("mapLook", () => {
     expect(words("forgotten")).toBe(en["floor.forgotten"]);
     expect(words("overdue")).toBe(en["signal.wait_overdue"]);
     expect(words("fire")).toBe(en["floor.fire_due"]);
-    expect(words("step", { signals: [takeOrder] })).toBe("Take order");
+    expect(words("table-warning", { signals: [takeOrder] })).toBe("Take the order · 0 min");
     expect(words("delivery", { pendingDeliveries: 2 })).toBe(`2 ${en["floor.pending_delivery"]}`);
     expect(words("not-sent")).toBe(en["floor.unsent_mark"]);
     expect(words("waiting")).toBe(en["signal.wait_warm"]);
@@ -870,13 +862,11 @@ describe("mapLook's description", () => {
 });
 
 describe("pinLook", () => {
-  it("keeps a late step's name on the pin without an elapsed clock of its own", () => {
-    expect(
-      pinLook([table({ signals: [dueStepSignal("Take order", inMinutes(-5))] })], now),
-    ).toEqual({
-      fill: "seated",
-      icon: "floor-step",
-      text: "Take order",
+  it("keeps the order warning on the pin without an elapsed clock of its own", () => {
+    expect(pinLook([table({ signals: [noOrderWarning(inMinutes(-5))] })], now)).toEqual({
+      fill: "warning",
+      icon: "floor-timer",
+      text: "Take the order",
     });
   });
   const startLocale = currentLocale();
@@ -1067,41 +1057,14 @@ describe("reminderClock", () => {
   });
 });
 
-describe("reminderClock and service steps", () => {
-  it("changes when a current step becomes late and on each elapsed minute", () => {
-    const tables = [table({ signals: [dueStepSignal("Take order", inMinutes(0))] })];
-    const at = (ms: number) => reminderClock(tables, now + ms);
-    expect(at(0)).toBe(at(59_999));
-    expect(at(59_999)).not.toBe(at(60_000));
-    expect(at(299_999)).not.toBe(at(300_000));
-    expect(at(300_000)).toBe(at(359_999));
-    expect(at(359_999)).not.toBe(at(360_000));
-  });
-
-  it("changes to the next step at its due time", () => {
-    const dueAt = now + 4 * 60_000;
-    const tables = [
-      table({
-        id: "a",
-        signals: [
-          {
-            kind: "service_step",
-            steps: [
-              { stepId: "s1", name: "Set up", dueAt: inMinutes(0) },
-              { stepId: "s2", name: "Dessert?", dueAt: new Date(dueAt).toISOString() },
-            ],
-          },
-        ],
-      }),
-    ];
-    const at = (ms: number) => reminderClock(tables, ms);
-    expect(at(dueAt - 60_000)).toBe(at(dueAt - 1));
-    expect(at(dueAt - 1)).not.toBe(at(dueAt));
-    expect(at(dueAt)).toBe(at(dueAt + 59_999));
-    expect(
-      reminderClock([table({ id: "b", signals: [dueStepSignal("Set up", inMinutes(1))] })], now),
-    ).toBe("");
-  });
+it("changes the order warning's clock on every elapsed minute", () => {
+  const tables = [table({ signals: [noOrderWarning(inMinutes(0))] })];
+  const at = (ms: number) => reminderClock(tables, now + ms);
+  expect(at(0)).toBe(at(59_999));
+  expect(at(59_999)).not.toBe(at(60_000));
+  expect(at(299_999)).not.toBe(at(300_000));
+  expect(at(300_000)).toBe(at(359_999));
+  expect(at(359_999)).not.toBe(at(360_000));
 });
 
 describe("topTabKind", () => {
@@ -1148,7 +1111,7 @@ describe("topTabKind", () => {
       "unavailable",
       "fire",
       "bill",
-      "step",
+      "table-warning",
       "delivery",
       "not-sent",
       "waiting",

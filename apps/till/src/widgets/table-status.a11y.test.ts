@@ -5,7 +5,7 @@ import { setLocale } from "../i18n/t.js";
 import "./table-status.js";
 import type { TillTableStatus } from "./table-status.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
-import { dueStepSignal } from "../../test/service-steps.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("es-ES"));
@@ -64,7 +64,7 @@ const forFill = {
     signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T11:00:00Z" }],
   }),
   ready: table({ ...seated, readyToServe: 2 }),
-  seated: table({ ...seated, signals: [dueStepSignal("Take order")] }),
+  seated: table({ ...seated, pendingDeliveries: 1, state: "delivery-pending" }),
   calm: table({ ...seated, pendingToServe: 2 }),
 } satisfies Partial<Record<FloorMapFill, TableState>>;
 
@@ -81,15 +81,15 @@ describe.each(["light", "dark"] as const)("till-table-status a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
-  it("says the due step's name on the pin, with the bell, and has no violations", async () => {
+  it("says to take the order on the pin, with the timer, and has no violations", async () => {
     const { el, host } = await mountWidget<TillTableStatus>(
       "till-table-status",
-      { party, tables: [table({ ...seated, signals: [dueStepSignal("Dessert?")] })] },
+      { party, tables: [table({ ...seated, signals: [noOrderWarning()] })] },
       theme,
     );
     const pin = el.shadowRoot!.querySelector<HTMLButtonElement>("[data-status-pin]")!;
-    expect(pin.textContent!.trim()).toBe("Dessert?");
-    expect(pin.querySelector('wt-icon[name="floor-step"]')).not.toBeNull();
+    expect(pin.textContent!.trim()).toBe("Tomar nota");
+    expect(pin.querySelector('wt-icon[name="floor-timer"]')).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

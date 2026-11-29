@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import { dueStepSignal } from "../test/service-steps.js";
+import { noOrderWarning } from "../test/table-warning.js";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -67,21 +67,21 @@ function seated(signals: TableState["signals"]): TableState {
   };
 }
 
-/** The floor holds the step until Done has been sent, then reads without it, or fails to read. */
-function floorUntilDone(
-  markServiceStepDone: ReturnType<typeof vi.fn>,
-  readFailsAfterDone: boolean,
+/** The floor holds the step until Snooze has been sent, then reads without it, or fails to read. */
+function floorUntilSnoozed(
+  snoozeTableWarning: ReturnType<typeof vi.fn>,
+  readFailsAfterSnooze: boolean,
 ) {
   return vi.fn(async () => {
-    if (markServiceStepDone.mock.calls.length === 0) return [seated([dueStepSignal("Dessert?")])];
-    if (readFailsAfterDone) throw { code: "server.internal" };
+    if (snoozeTableWarning.mock.calls.length === 0) return [seated([noOrderWarning()])];
+    if (readFailsAfterSnooze) throw { code: "server.internal" };
     return [seated([])];
   });
 }
 
 async function mount(
-  markServiceStepDone: ReturnType<typeof vi.fn>,
-  options: { capabilities?: string[]; readFailsAfterDone?: boolean } = {},
+  snoozeTableWarning: ReturnType<typeof vi.fn>,
+  options: { capabilities?: string[]; readFailsAfterSnooze?: boolean } = {},
 ) {
   setLocale("en-GB");
   await pageAt(390, 844);
@@ -124,8 +124,8 @@ async function mount(
     getStationQueue: vi.fn().mockResolvedValue({ items: [], notices: [] }),
     listSentDepartmentTransfers: vi.fn().mockResolvedValue({ requests: [] }),
     listZones: vi.fn().mockResolvedValue([room]),
-    getTablesState: floorUntilDone(markServiceStepDone, options.readFailsAfterDone ?? false),
-    markServiceStepDone,
+    getTablesState: floorUntilSnoozed(snoozeTableWarning, options.readFailsAfterSnooze ?? false),
+    snoozeTableWarning,
     logout: vi.fn().mockResolvedValue(undefined),
     putLocale: vi.fn().mockResolvedValue(undefined),
   };
@@ -140,52 +140,37 @@ async function mount(
   );
   const floor = () => el.shadowRoot!.querySelector<TillFloorScreen>("till-floor-screen");
   await vi.waitFor(() =>
-    expect(options.capabilities === undefined ? done(floor()) : stepRow(floor())).toBeTruthy(),
+    expect(
+      options.capabilities === undefined ? snoozeButton(floor()) : warningRow(floor()),
+    ).toBeTruthy(),
   );
   return { el, floor: floor()!, api };
 }
 
-const stepRow = (floor: TillFloorScreen | null) =>
-  floor?.shadowRoot?.querySelector('[data-job-table="t9"][data-job="step"]') ?? null;
-const done = (floor: TillFloorScreen | null) => stepRow(floor)?.querySelector("wt-button") ?? null;
+const warningRow = (floor: TillFloorScreen | null) =>
+  floor?.shadowRoot?.querySelector('[data-job-table="t9"][data-job="table-warning"]') ?? null;
+const snoozeButton = (floor: TillFloorScreen | null) =>
+  warningRow(floor)?.querySelector("wt-button") ?? null;
 
-it("sends Done on the row's step to the server, then reads the floor without it", async () => {
-  const markServiceStepDone = vi.fn().mockResolvedValue({ cleared: ["step-Dessert?"] });
-  const { floor, api } = await mount(markServiceStepDone);
+it("sends Snooze on the row's order warning to the server, then reads the floor without it", async () => {
+  const snoozeTableWarning = vi.fn().mockResolvedValue(undefined);
+  const { floor, api } = await mount(snoozeTableWarning);
   const reads = api.getTablesState.mock.calls.length;
 
-  await userEvent.click(done(floor)!);
+  await userEvent.click(snoozeButton(floor)!);
 
-  expect(markServiceStepDone).toHaveBeenCalledExactlyOnceWith(
+  expect(snoozeTableWarning).toHaveBeenCalledExactlyOnceWith(
+    "t9",
+    "no_order_yet",
     "p9",
-    "step-Dessert?",
     "2000-01-01T00:00:00.000Z",
   );
   await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
-  await vi.waitFor(() => expect(done(floor)).toBeNull());
-  expect(stepRow(floor)).toBeNull();
-});
-
-it("says a deleted step no longer exists, and still reads the floor", async () => {
-  const markServiceStepDone = vi.fn().mockRejectedValue({
-    code: "service_step.not_found",
-    status: 404,
-  });
-  const { el, floor, api } = await mount(markServiceStepDone);
-  const reads = api.getTablesState.mock.calls.length;
-
-  await userEvent.click(done(floor)!);
-
-  await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(
-      codeMessage("service_step.not_found"),
-    ),
-  );
+  await vi.waitFor(() => expect(snoozeButton(floor)).toBeNull());
+  expect(warningRow(floor)).toBeNull();
 });
 
 it.each([
-  ["a closed party", { code: "party.not_open" }, () => codeMessage("party.not_open")],
   [
     "a zone the device does not serve",
     { code: "service_zone.not_allowed" },
@@ -197,27 +182,30 @@ it.each([
     () => codeMessage("device.forbidden_action"),
   ],
   ["a failure with no code", new Error("offline"), () => t("table.error")],
-])("says why Done was refused for %s, and still reads the floor", async (_name, refusal, said) => {
-  const markServiceStepDone = vi.fn().mockRejectedValue(refusal);
-  const { el, floor, api } = await mount(markServiceStepDone);
+])(
+  "says why Snooze was refused for %s, and still reads the floor",
+  async (_name, refusal, said) => {
+    const snoozeTableWarning = vi.fn().mockRejectedValue(refusal);
+    const { el, floor, api } = await mount(snoozeTableWarning);
+    const reads = api.getTablesState.mock.calls.length;
+
+    await userEvent.click(snoozeButton(floor)!);
+
+    await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(said()),
+    );
+  },
+);
+
+it("shows no error when Snooze succeeds and the floor read after it fails", async () => {
+  const snoozeTableWarning = vi.fn().mockResolvedValue(undefined);
+  const { el, floor, api } = await mount(snoozeTableWarning, { readFailsAfterSnooze: true });
   const reads = api.getTablesState.mock.calls.length;
 
-  await userEvent.click(done(floor)!);
+  await userEvent.click(snoozeButton(floor)!);
 
-  await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(said()),
-  );
-});
-
-it("shows no error when Done succeeds and the floor read after it fails", async () => {
-  const markServiceStepDone = vi.fn().mockResolvedValue({ cleared: ["step-Dessert?"] });
-  const { el, floor, api } = await mount(markServiceStepDone, { readFailsAfterDone: true });
-  const reads = api.getTablesState.mock.calls.length;
-
-  await userEvent.click(done(floor)!);
-
-  expect(markServiceStepDone).toHaveBeenCalledOnce();
+  expect(snoozeTableWarning).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
   await expect(api.getTablesState.mock.results[reads]!.value).rejects.toEqual({
     code: "server.internal",
@@ -228,8 +216,8 @@ it("shows no error when Done succeeds and the floor read after it fails", async 
   expect(el.shadowRoot!.querySelector(".error")).toBeNull();
 });
 
-it("shows the step and no Done on a device that cannot take orders", async () => {
+it("shows the warning and hides Snooze on a device that cannot take orders", async () => {
   const { floor } = await mount(vi.fn(), { capabilities: [] });
-  expect(stepRow(floor)?.textContent).toContain("Dessert?");
-  expect(done(floor)).toBeNull();
+  expect(warningRow(floor)?.textContent).toContain("Take the order");
+  expect(snoozeButton(floor)).toBeNull();
 });

@@ -1,12 +1,12 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { formatMoney, type ServiceStepDue } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
 import type { FloorJobActions } from "../state/floor-job-actions.js";
 import { collectedMinutes, type floorJobs } from "../state/floor-jobs.js";
-import { currentStep } from "../state/service-steps.js";
+import { tableWarning, type TableWarning } from "../state/table-signals.js";
 import { quantityText } from "../widgets/dish-format.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 
@@ -17,7 +17,7 @@ interface ListActions {
   clear: (table: TableState) => void;
   move?: (table: TableState) => void;
   moving: (table: TableState) => boolean;
-  done?: (table: TableState, step: ServiceStepDue) => void;
+  snooze?: (table: TableState, warning: TableWarning) => void;
 }
 
 function action(text: string, name: string, run: () => void, disabled = false): TemplateResult {
@@ -165,7 +165,8 @@ export function floorJobList(
                 jobs.other,
                 ({ kind, table }) => `${kind}:${table.id}`,
                 ({ table, kind, name, text, time }) => {
-                  const step = kind === "step" ? currentStep(table.signals, now) : null;
+                  const warning =
+                    kind === "table-warning" ? tableWarning(table.signals) : undefined;
                   const button =
                     kind === "clearing"
                       ? action(t("floor.job_cleared"), name, () => actions.clear(table))
@@ -176,8 +177,10 @@ export function floorJobList(
                             () => actions.move!(table),
                             actions.moving(table),
                           )
-                        : step && actions.done
-                          ? action(t("floor.step_done"), name, () => actions.done!(table, step))
+                        : warning && actions.snooze
+                          ? action(t("floor.snooze_warning"), name, () =>
+                              actions.snooze!(table, warning),
+                            )
                           : nothing;
                   return row(
                     table,
@@ -264,6 +267,7 @@ export const floorJobListStyles = css`
     [data-job="overdue"],
     [data-job="waiting"],
     [data-job="unavailable"],
+    [data-job="table-warning"],
     [data-job="reserved"],
     [data-job="clearing"]
   ) {
@@ -272,7 +276,7 @@ export const floorJobListStyles = css`
   .floor-job[data-job="bill"] {
     --job-color: var(--wt-color-table-bill);
   }
-  .floor-job:is([data-job="step"], [data-job="not-sent"], [data-job="delivery"]) {
+  .floor-job:is([data-job="not-sent"], [data-job="delivery"]) {
     --job-color: var(--wt-color-table-seated);
   }
   .floor-job-open {

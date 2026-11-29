@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { ReadyAtStation, TableSignal } from "@waitron/shared";
 import { seated, table } from "../../test/party-app-fixture.js";
-import { dueStepSignal } from "../../test/service-steps.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 import { floorJobs } from "./floor-jobs.js";
 
 const now = Date.parse("2026-11-28T12:00:00Z");
@@ -38,13 +38,13 @@ it("sorts stations by name and a station’s tables by oldest ready time, unknow
   ).toEqual(["Bar 9, Bar 7, Bar 4", "Kitchen 4"]);
 });
 
-it("groups shared jobs once, keeps local steps and includes a reserved table in the free count", () => {
+it("groups shared jobs once and includes a reserved table in the free count", () => {
   const readyRows: TableSignal[] = [ready(["Bar", 3]), { kind: "held", count: 2 }];
-  const first = seated({ signals: [...readyRows, dueStepSignal("Offer water", at(2))] });
+  const first = seated({ signals: [...readyRows, noOrderWarning(at(1))] });
   const second = seated({
     id: "t5",
     label: "5",
-    signals: [...readyRows, dueStepSignal("Bring bread", at(1))],
+    signals: [...readyRows, noOrderWarning(at(1))],
   });
   const booked = table({ id: "t6", label: "6", nextReservation: { time: "21:30" } });
   const calm = seated({ id: "t8", label: "8" }, { id: "v8", tableIds: ["t8"] });
@@ -52,8 +52,7 @@ it("groups shared jobs once, keeps local steps and includes a reserved table in 
 
   expect(jobs.stations[0]?.map(({ name }) => name)).toEqual(["4+5"]);
   expect(jobs.other.map(({ kind, name }) => [kind, name])).toEqual([
-    ["step", "4"],
-    ["step", "5"],
+    ["table-warning", "4+5"],
     ["held", "4+5"],
     ["reserved", "6"],
   ]);

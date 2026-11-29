@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   lineServiceCancellations,
   orderDrafts,
@@ -20,6 +20,7 @@ import {
   type StepRule,
 } from "./service-step-reckoning.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
+import { isOrderArrival, placedOrderEvent } from "./table-warnings.js";
 
 export interface StepParty {
   partyId: string;
@@ -125,29 +126,17 @@ export async function readStepFacts(
   // A party with orders of its own keeps their times: a bill arriving is not this table ordering.
   const orders = new Map<string, OrderTimes>();
   const arrivals = new Map<string, OrderTimes>();
-  const isArrival = sql<number>`${orderEvents.kind} = 'group.lines_moved'`;
   const orderRows = await tx
     .select({
       partyId: orderEvents.partyId,
-      isArrival,
+      isArrival: isOrderArrival,
       // Every event is stamped by the column's `nowIso`, so text order is time order.
       first: sql<string>`min(${orderEvents.at})`,
       last: sql<string>`max(${orderEvents.at})`,
     })
     .from(orderEvents)
-    .where(
-      and(
-        inArray(orderEvents.partyId, members),
-        or(
-          inArray(orderEvents.kind, ["group.submitted", "group.joined"]),
-          and(
-            eq(orderEvents.kind, "group.lines_moved"),
-            sql`json_extract(${orderEvents.detail}, '$.arrived') = 1`,
-          ),
-        ),
-      ),
-    )
-    .groupBy(orderEvents.partyId, isArrival);
+    .where(and(inArray(orderEvents.partyId, members), placedOrderEvent))
+    .groupBy(orderEvents.partyId, isOrderArrival);
   for (const row of orderRows) {
     const first = Date.parse(row.first);
     const last = Date.parse(row.last);

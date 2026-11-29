@@ -13,8 +13,9 @@ The watcher cleared this split on 29 November at 05:33 CET within the owner's de
   `quietWarnMinutes` (10, 15, 20, 30, 45, 60, default 20) to `packages/db/src/schema/venue-service/service.ts`.
   Null means Off. Use venue-service's operations, routes, configuration transfer and dashboard draft
   and Save. Omitted fields keep their values. Show the warning group with a Courses link and then
-  Needs clearing. Hide the seated, bill and leaves lines and step editor. Keep their underlying code
-  for slice 3. Test independent saves, null, invalid inputs, transfer and dashboard edit/reload.
+  Needs clearing. Remove the timeline and its dashboard draft wiring (watcher, 05:40 CET). Keep the
+  standalone editor, server settings and data for slice 3. Test separate saves, Off, invalid inputs,
+  configuration transfer and dashboard edit/reload.
 - **Signal.** Add shared `no_order_yet` with ISO `dueAt`. Use seating, the current department and
   placed orders across the family, including held orders and the existing bill-arrival rule. A draft
   leaves the clock alone. Batch facts once for `working-order-table-state.ts` and Snooze through

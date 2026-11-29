@@ -57,13 +57,7 @@ import type {
   FloorTable,
   ZoneTab,
 } from "@waitron/ui";
-import {
-  decimal,
-  formatMoney,
-  isZeroDecimal,
-  partyTablesName,
-  type ServiceStepDue,
-} from "@waitron/shared";
+import { decimal, formatMoney, isZeroDecimal, partyTablesName } from "@waitron/shared";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import "../widgets/seat-dialog.js";
 import "../widgets/today-seats-dialog.js";
@@ -141,13 +135,19 @@ import {
   readyByStation,
   readyTables,
   signalOf,
+  tableWarning,
+  type TableWarning,
   type ReadyBarTable,
   type ReadyTable,
   type StationReady,
 } from "../state/table-signals.js";
 import { chipState, signalChipStyles } from "../widgets/signal-chips.js";
-import { stepChip, stepChipStyles } from "../widgets/step-chip.js";
-import { currentStep, nextStepChangeAt } from "../state/service-steps.js";
+import {
+  snoozeWarningDetail,
+  warningChip,
+  stepChipStyles,
+  warningCardStyles,
+} from "../widgets/step-chip.js";
 import {
   byPrecedence,
   lateBand,
@@ -318,6 +318,7 @@ export class TillFloorScreen extends LitElement {
     floorRingStyles,
     signalChipStyles,
     stepChipStyles,
+    warningCardStyles,
     helpAnchorStyles,
     css`
       /* Isolated so nothing raised inside the Floor, the Ready bar included, paints over an overlay
@@ -420,6 +421,7 @@ export class TillFloorScreen extends LitElement {
 
       [data-zone-state="unavailable"],
       [data-zone-state="fire"],
+      [data-zone-state="table-warning"],
       [data-zone-state="waiting"],
       [data-zone-state="clearing"],
       [data-zone-state="moving"] {
@@ -437,7 +439,6 @@ export class TillFloorScreen extends LitElement {
         --zone-bar: var(--wt-color-success);
       }
 
-      [data-zone-state="step"],
       [data-zone-state="delivery"],
       [data-zone-state="not-sent"] {
         --zone-tint: var(--wt-color-tab-seated-tint);
@@ -537,58 +538,6 @@ export class TillFloorScreen extends LitElement {
         font: inherit;
         text-align: left;
         cursor: pointer;
-      }
-
-      .card-open {
-        position: absolute;
-        inset: 0;
-        margin: 0;
-        padding: 0;
-        border: none;
-        border-radius: inherit;
-        background: transparent;
-        cursor: pointer;
-      }
-
-      .card-open:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-
-      /* Above the cover, so Done takes its own clicks. */
-      .step-card .step-done {
-        position: relative;
-        z-index: 1;
-      }
-
-      .step-card {
-        container: step-card / inline-size;
-      }
-
-      /* A card too narrow for a step's name beside Done puts Done under it, so the name has the full width. */
-      @container step-card (width < 150px) {
-        .step-card .badges {
-          align-self: stretch;
-        }
-
-        .step-card .step-chip {
-          flex-direction: column;
-          width: 100%;
-        }
-
-        .step-card .step-name {
-          border-radius: inherit;
-          border-bottom-left-radius: 0;
-          border-bottom-right-radius: 0;
-        }
-
-        .step-card .step-done {
-          border-left: none;
-          border-top: 1px solid var(--wt-color-primary);
-          border-radius: inherit;
-          border-top-left-radius: 0;
-          border-top-right-radius: 0;
-        }
       }
 
       .card.state-free {
@@ -887,9 +836,8 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) operatorSession = 0;
   /** The device's profile allows `take-orders`. */
   @property({ attribute: false }) canChangeToday = false;
-  /** The device's profile allows `take-orders`, so a card offers Done on its step. Its own
-   * property, not `canChangeToday`: Done must not follow if today's floor gets its own action. */
-  @property({ attribute: false }) canMarkSteps = false;
+  /** The device profile allows snoozing a warning through `take-orders`. */
+  @property({ attribute: false }) canSnoozeWarnings = false;
   @property({ attribute: false }) canCollectFloorJobs = false;
   @property({ attribute: false }) floorServeSettled?: FloorServeSettled;
   readonly #jobActions = new FloorJobActions(this, (cause) => {
@@ -1136,7 +1084,7 @@ export class TillFloorScreen extends LitElement {
     for (const table of this.tables) {
       next = Math.min(
         next,
-        nextStepChangeAt(table.signals, this.#drawnAt),
+        nextMapJobMinute(table, this.#drawnAt, "table-warning"),
         table.zoneId === zone?.activeKey && table.party?.reminder?.courseName !== undefined
           ? nextMapJobMinute(table, this.#drawnAt, "fire")
           : Number.POSITIVE_INFINITY,
@@ -1299,7 +1247,7 @@ export class TillFloorScreen extends LitElement {
       .savedName=${this.#savedName(table)}
       .now=${this.#drawnAt}
       .actions=${this.canChangeToday}
-      .canMarkSteps=${this.canMarkSteps}
+      .canSnoozeWarnings=${this.canSnoozeWarnings}
       .tables=${this.tables}
       .offersJoinWith=${this.#offersJoinWith(table)}
       @today-action=${(event: Event) => this.#onTodayAction(event)}
@@ -2486,8 +2434,8 @@ export class TillFloorScreen extends LitElement {
                       clear: (table) => this.#markCleared(table),
                       move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,
                       moving: (table) => this.sendingToday.has(table.id),
-                      done: this.canMarkSteps
-                        ? (table, step) => this.#onStepDone(table, step)
+                      snooze: this.canSnoozeWarnings
+                        ? (table, warning) => this.#onWarningSnooze(table, warning)
                         : undefined,
                     })
                 : this.#plannedMap(onMap, unplaced, activeKey)
@@ -2940,7 +2888,7 @@ export class TillFloorScreen extends LitElement {
     const moving = !this.#prefersReducedMotion();
     const edge = top === "forgotten" && !moving ? " edge-forgotten" : "";
     const calm = top === "held" || top === "nothing-needed" ? " calm" : "";
-    if (this.#doneOffered(table)) {
+    if (this.#snoozeOffered(table)) {
       return html`<div
         class="card state-${table.state}${edge}${calm} step-card"
         data-table=${table.id}
@@ -2980,18 +2928,12 @@ export class TillFloorScreen extends LitElement {
       >`;
   }
 
-  #doneOffered(table: TableState): boolean {
-    return (
-      this.canMarkSteps &&
-      table.party !== null &&
-      currentStep(table.signals, this.#drawnAt) !== null
-    );
+  #snoozeOffered(table: TableState): TableWarning | undefined {
+    return this.canSnoozeWarnings && table.party !== null ? tableWarning(table.signals) : undefined;
   }
 
-  #onStepDone(table: TableState, step: ServiceStepDue): void {
-    if (table.party === null) return;
-    const { stepId, dueAt } = step;
-    this.#emit("service-step-done", { partyId: table.party.id, stepId, dueAt, tableId: table.id });
+  #onWarningSnooze(table: TableState, warning: TableWarning): void {
+    this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning));
   }
 
   #marks(table: TableState, top: TableStateKind | undefined): CardMark[] {
@@ -3039,13 +2981,13 @@ export class TillFloorScreen extends LitElement {
         >`,
       });
     }
-    const step = this.#doneOffered(table) ? currentStep(table.signals, this.#drawnAt) : null;
+    const warning = this.#snoozeOffered(table);
     for (const chip of tableChips(table, this.#drawnAt)) {
       const kind = chipState(chip, table.signals);
-      if (step !== null && chip.key === "service-step") {
+      if (warning !== undefined && chip.key === "table-warning") {
         marks.push({
           kind,
-          mark: stepChip(step, { onDone: () => this.#onStepDone(table, step), now: this.#drawnAt }),
+          mark: warningChip(warning, this.#drawnAt, () => this.#onWarningSnooze(table, warning)),
         });
       } else marks.push({ kind, mark: renderFloorChips([chip])[0]! });
     }

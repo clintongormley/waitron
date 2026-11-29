@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TableSignal } from "@waitron/shared";
 import type { TableParty, TableState } from "../api/floor-api.js";
-import { dueStepSignal } from "../../test/service-steps.js";
+import { noOrderWarning } from "../../test/table-warning.js";
 import {
   PRECEDENCE,
   byPrecedence,
@@ -91,7 +91,7 @@ describe("PRECEDENCE", () => {
       "unavailable",
       "fire",
       "bill",
-      "step",
+      "table-warning",
       "not-sent",
       "waiting",
       "clearing",
@@ -115,7 +115,7 @@ describe("tableStates", () => {
     ["fire", { party: party({ reminder: { groupId: "g2", dueAt: inMinutes(-1) } }) }, ["fire"]],
     ["bill", { signals: [{ kind: "bill_requested", requestedAt: inMinutes(-1) }] }, ["bill"]],
     ["ready", { signals: [ready] }, ["ready"]],
-    ["step", { signals: [dueStepSignal("Take order")] }, ["step"]],
+    ["table-warning", { signals: [noOrderWarning()] }, ["table-warning"]],
     ["not-sent", { party: party({ unsentDrafts: [unsent] }) }, ["not-sent"]],
     ["waiting", { timingBand: "warm" }, ["waiting"]],
     ["clearing", { party: null, state: "free", condition: "needs_clearing" }, ["clearing"]],
@@ -130,10 +130,16 @@ describe("tableStates", () => {
     expect(tableStates(table(over), now)).toEqual(kinds);
   });
 
-  it("a step not yet due ranks nothing", () => {
-    const ahead = table({ signals: [dueStepSignal("Dessert?", inMinutes(1))] });
-    expect(tableStates(ahead, now)).not.toContain("step");
-    expect(tableStates(ahead, now)).toEqual(["nothing-needed"]);
+  it("ignores a legacy step even if it is due", () => {
+    const due = table({
+      signals: [
+        {
+          kind: "service_step",
+          steps: [{ stepId: "s1", name: "Dessert?", dueAt: inMinutes(-1) }],
+        },
+      ],
+    });
+    expect(tableStates(due, now)).toEqual(["nothing-needed"]);
   });
 
   it("ready counts a ready signal or count, ignoring retired dispatch", () => {
@@ -182,7 +188,7 @@ describe("tableStates", () => {
         unsentDrafts: [unsent],
       }),
       signals: [
-        dueStepSignal("Take order"),
+        noOrderWarning(),
         { kind: "held", count: 2 },
         ready,
         { kind: "bill_requested", requestedAt: inMinutes(-1) },
@@ -195,22 +201,18 @@ describe("tableStates", () => {
       "unavailable",
       "fire",
       "bill",
-      "step",
+      "table-warning",
       "not-sent",
       "reserved",
     ]);
     expect(tableStates(busy, now)[0]).toBe("ready");
   });
 
-  it("puts collection before a bill request and a service step", () => {
+  it("puts collection before a bill request and the order warning", () => {
     const t4 = table({
-      signals: [
-        ready,
-        { kind: "bill_requested", requestedAt: inMinutes(-1) },
-        dueStepSignal("Take order"),
-      ],
+      signals: [ready, { kind: "bill_requested", requestedAt: inMinutes(-1) }, noOrderWarning()],
     });
-    expect(tableStates(t4, now)).toEqual(["ready", "bill", "step"]);
+    expect(tableStates(t4, now)).toEqual(["ready", "bill", "table-warning"]);
     expect(tableStates(t4, now)[0]).toBe("ready");
   });
 

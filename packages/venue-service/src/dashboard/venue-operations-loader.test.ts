@@ -23,6 +23,7 @@ function model(name = "Restaurant"): VenueServiceView {
 
     needsClearingDepartmentIds: [],
     lateSendManagerDepartmentIds: [],
+    warningMinutesByDepartment: {},
     estimatedMarginByDepartment: {},
     serviceSteps: [],
     courses: [],
@@ -571,64 +572,20 @@ it.each(["live", "one-off"] as const)(
     await expect.poll(() => inputValue(shown, "name")).toBe("Another manager");
   },
 );
-it("an older live copy cannot remove a saved Coffee step from the next save", async () => {
+it("an older live copy cannot undo a saved warning timing", async () => {
   const initial = model();
-  initial.serviceSteps = [
-    {
-      afterStepId: null,
-      id: "s1",
-      departmentId: "d1",
-      name: "Set up",
-      start: "seated",
-      courseId: null,
-      minutes: 0,
-    },
-    {
-      afterStepId: "s1",
-      id: "s2",
-      departmentId: "d1",
-      name: "Take order",
-      start: "after_step",
-      courseId: null,
-      minutes: 2,
-    },
-    {
-      afterStepId: "s2",
-      id: "s3",
-      departmentId: "d1",
-      name: "Dessert?",
-      start: "after_step",
-      courseId: null,
-      minutes: 10,
-    },
-  ];
+  initial.warningMinutesByDepartment = { d1: { noOrderWarnMinutes: 5, quietWarnMinutes: 20 } };
   const { shell, request, liveData, value, deferRead, readFailure } = await mount(
     "/venue-operations/department/d1/view/service",
     initial,
   );
   const form = await openSettings(shell);
-  const steps = form.shadowRoot!.querySelector("department-service-steps")!;
-  await steps.updateComplete;
-  steps.shadowRoot!.querySelector<HTMLElement>("[data-test=add-service-step]")!.click();
-  await steps.updateComplete;
-  await form.updateComplete;
-  await steps.updateComplete;
-  const names =
-    steps.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>("[name=serviceStepName]");
-  emit(names[3]!, "wt-change", { value: "Coffee" });
+  emit(form.shadowRoot!.querySelector("[name=noOrderWarnMinutes]")!, "wt-change", { value: "off" });
   await form.updateComplete;
   const pending = deferRead();
   await invalidate(liveData, request);
   const saved = structuredClone(initial);
-  saved.serviceSteps.push({
-    afterStepId: "s3",
-    id: "coffee-saved",
-    departmentId: "d1",
-    name: "Coffee",
-    start: "after_step",
-    courseId: null,
-    minutes: 0,
-  });
+  saved.warningMinutesByDepartment.d1!.noOrderWarnMinutes = null;
   value(saved);
   readFailure(true);
   submit(form);
@@ -636,64 +593,13 @@ it("an older live copy cannot remove a saved Coffee step from the next save", as
     .poll(() => request.mock.calls.filter(([, method]) => method === "PUT").length)
     .toBe(1);
   pending.resolve(initial);
-  await expect
-    .poll(() => shell.model.serviceSteps.map((step) => step.name))
-    .toEqual(["Set up", "Take order", "Dessert?", "Coffee"]);
+  await expect.poll(() => shell.model.warningMinutesByDepartment.d1?.noOrderWarnMinutes).toBeNull();
   const shown = await reopen(shell);
-  emit(shown.shadowRoot!.querySelector("[name=tradingName]")!, "wt-change", {
-    value: "New receipt name",
-  });
-  await shown.updateComplete;
-  const list = shown.shadowRoot!.querySelector("department-service-steps")!;
-  await list.updateComplete;
-  expect(list.steps.map((step) => step.name)).toEqual([
-    "Set up",
-    "Take order",
-    "Dessert?",
-    "Coffee",
-  ]);
-  list.shadowRoot!.querySelector<HTMLElement>("[data-test=add-service-step]")!.click();
-  await shown.updateComplete;
-  await list.updateComplete;
-  emit(list.shadowRoot!.querySelectorAll("[name=serviceStepName]")[4] as HTMLElement, "wt-change", {
-    value: "Tea",
-  });
-  await shown.updateComplete;
-  submit(shown);
-  await expect
-    .poll(() => request.mock.calls.filter(([, method]) => method === "PUT").length)
-    .toBe(2);
-  const second = request.mock.calls.filter(([, method]) => method === "PUT")[1]![2] as {
-    serviceSteps: unknown[];
-  };
-  expect(second.serviceSteps).toEqual([
-    ...initial.serviceSteps.map(({ id, name, start, courseId, minutes, afterStepId }) => ({
-      key: id,
-      afterStepKey: afterStepId,
-      id,
-      name,
-      start,
-      courseId,
-      minutes,
-    })),
-    {
-      key: expect.any(String),
-      afterStepKey: expect.any(String),
-      id: "coffee-saved",
-      name: "Coffee",
-      start: "after_step",
-      courseId: null,
-      minutes: 0,
-    },
-    {
-      key: expect.any(String),
-      afterStepKey: expect.any(String),
-      name: "Tea",
-      start: "after_step",
-      courseId: null,
-      minutes: 0,
-    },
-  ]);
+  expect(
+    shown.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "[name=noOrderWarnMinutes]",
+    )!.value,
+  ).toBe("off");
 });
 
 it("a department save answered after leaving reaches its shell without restarting reads", async () => {

@@ -1,8 +1,10 @@
 import type { DepartmentReceiptConfig, ReceiptLogoRasters } from "@waitron/shared";
+import { NO_ORDER_WARN_MINUTES, QUIET_WARN_MINUTES } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { check, foreignKey, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { mediaImages } from "../media/images.js";
 import {
+  count,
   enumCheck,
   flag,
   id,
@@ -31,6 +33,8 @@ export const departments = table(
     tradingName: label("trading_name").notNull(),
     isDefault: flag("is_default").notNull().default(false),
     active: flag("active").notNull().default(true),
+    noOrderWarnMinutes: count("no_order_warn_minutes").default(5),
+    quietWarnMinutes: count("quiet_warn_minutes").default(20),
     needsClearing: flag("needs_clearing").notNull().default(false),
     lateSendNeedsManager: flag("late_send_needs_manager").notNull().default(false),
     orderStart: orderStart("order_start").notNull().default("counter"),
@@ -50,6 +54,20 @@ export const departments = table(
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },
   (t) => [
+    check(
+      "departments_no_order_warn_minutes_ck",
+      sql`${t.noOrderWarnMinutes} in (${sql.join(
+        NO_ORDER_WARN_MINUTES.map((minute) => sql`${minute}`),
+        sql`, `,
+      )})`.inlineParams(),
+    ),
+    check(
+      "departments_quiet_warn_minutes_ck",
+      sql`${t.quietWarnMinutes} in (${sql.join(
+        QUIET_WARN_MINUTES.map((minute) => sql`${minute}`),
+        sql`, `,
+      )})`.inlineParams(),
+    ),
     check("departments_order_start_ck", enumCheck(t.orderStart)),
     check("departments_paid_when_ck", enumCheck(t.paidWhen)),
     check("departments_collection_number_ck", enumCheck(t.collectionNumber)),

@@ -91,6 +91,24 @@ function captureEvents(el: TillTableDetailsSheet): string[] {
   return seen;
 }
 
+it("snoozes the warning occurrence shown for the party at the table", async () => {
+  const dueAt = "2026-11-28T20:05:00.000Z";
+  const el = await mount({
+    canSnoozeWarnings: true,
+    now: Date.parse("2026-11-28T20:07:00.000Z"),
+    table: table({ party, signals: [{ kind: "no_order_yet", dueAt }] }),
+  });
+  const heard: unknown[] = [];
+  el.addEventListener("table-warning-snooze", (event) => {
+    expect(event.bubbles && event.composed).toBe(true);
+    heard.push((event as CustomEvent).detail);
+  });
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>("[data-warning-snooze]");
+  expect(button?.textContent?.trim()).toBe("Snooze 5 min");
+  await userEvent.click(button!);
+  expect(heard).toEqual([{ tableId: "t1", partyId: "p1", kind: "no_order_yet", dueAt }]);
+});
+
 describe("till-table-details-sheet's actions for today", () => {
   it("shows no actions unless asked", async () => {
     const el = await mount({ actions: false });
