@@ -2247,13 +2247,21 @@ describe("till-app: Print the bill with dishes not served", () => {
     expect(menu.shadowRoot!.activeElement).toBe(opener);
   });
 
-  it("opens the same choice in the order column from Finish table's unpaid notice", async () => {
+  it("opens the choice in the order column and returns to Finish table Print after the last dish is served", async () => {
     await pageAt(1180, 820);
     const { el, endMeal } = await openBill({
       finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
-      endMeal: vi.fn().mockRejectedValue(unservedRefusal),
+      endMeal: vi
+        .fn()
+        .mockRejectedValue({ ...unservedRefusal, dishes: [unservedRefusal.dishes[0]] }),
     });
-    await pressPrintFromFinishRefusal(el);
+    emit(tableOrder(el), "finish-table", {});
+    await flush(el);
+    const finishPrint = shadow(el).querySelector<HTMLElement>(
+      "[data-finish-refusal] [data-print-bill]",
+    )!;
+    await userEvent.click(finishPrint);
+    await flush(el, 6);
 
     expect(endMeal).toHaveBeenCalledOnce();
     const panel = shadow(el).querySelector<HTMLElement>("[data-bill-print-panel]");
@@ -2267,6 +2275,10 @@ describe("till-app: Print the bill with dishes not served", () => {
     };
     await expect.poll(bounds).toEqual([left, 0, 1180, 820]);
     expect(shadow(el).querySelector("[data-finish-refusal]")).not.toBeNull();
+    await userEvent.click(panel!.querySelector<HTMLElement>("[data-mark-served]")!);
+    await expect.poll(() => warning(el)).toBeNull();
+    expect(finishPrint.isConnected).toBe(true);
+    expect(shadow(el).activeElement).toBe(finishPrint);
   });
 
   it("a backdrop tap dismisses the choice without issuing the bill", async () => {
