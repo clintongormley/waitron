@@ -2407,6 +2407,10 @@ export const en = {
     "This device no longer has that card reader. Choose the reader you are using. No card was charged.",
   "bill_pay.reader_not_held_unknown":
     "This device no longer has that card reader. Choose the reader you are using. The first payment may have gone through: look at the bill’s payments before taking it again.",
+  "bill_pay.reader_not_shown":
+    "This device shows no card reader ready. Choose the reader you are using. No card was charged.",
+  "bill_pay.reader_not_shown_unknown":
+    "This device shows no card reader ready. Choose the reader you are using. The first payment may have gone through: look at the bill’s payments before taking it again.",
   "bill_pay.not_checked":
     "The box could not check this payment. The first payment may have gone through: look at the bill's payments before taking it again.",
   "bill_pay.ticket_unread":
@@ -5150,6 +5154,10 @@ export const es: Record<StringKey, string> = {
     "Este dispositivo ya no tiene ese lector de tarjetas. Elige el lector que vas a usar. No se ha cobrado ninguna tarjeta.",
   "bill_pay.reader_not_held_unknown":
     "Este dispositivo ya no tiene ese lector de tarjetas. Elige el lector que vas a usar. El primer cobro puede haberse realizado: mira los pagos de la cuenta antes de volver a cobrarlo.",
+  "bill_pay.reader_not_shown":
+    "Este dispositivo no muestra ningún lector de tarjetas listo. Elige el lector que vas a usar. No se ha cobrado ninguna tarjeta.",
+  "bill_pay.reader_not_shown_unknown":
+    "Este dispositivo no muestra ningún lector de tarjetas listo. Elige el lector que vas a usar. El primer cobro puede haberse realizado: mira los pagos de la cuenta antes de volver a cobrarlo.",
   "bill_pay.not_checked":
     "El servidor no ha podido comprobar este cobro. El primer cobro puede haberse realizado: mira los pagos de la cuenta antes de volver a cobrarlo.",
   "bill_pay.ticket_unread":

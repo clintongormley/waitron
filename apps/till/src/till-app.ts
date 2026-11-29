@@ -22847,13 +22847,19 @@ export class TillApp extends LitElement {
   async #onReaderNotHeld(
     sheet: "till-bill-pay-dialog" | "till-presented-pay-dialog",
     billId: string,
+    unsent = false,
   ): Promise<void> {
+    const unknown = this.#unknownCardOutcome.has(billId);
     this.#setPayEquipmentError(
       "card_terminal",
       t(
-        this.#unknownCardOutcome.has(billId)
-          ? "bill_pay.reader_not_held_unknown"
-          : "bill_pay.reader_not_held",
+        unsent
+          ? unknown
+            ? "bill_pay.reader_not_shown_unknown"
+            : "bill_pay.reader_not_shown"
+          : unknown
+            ? "bill_pay.reader_not_held_unknown"
+            : "bill_pay.reader_not_held",
       ),
     );
     // Opened now, not on the re-read's answer, which may never come.
@@ -22869,7 +22875,7 @@ export class TillApp extends LitElement {
     const now = this.#billPayingNow(open.id);
     if (now === null || now.busy) return;
     this.billPaying = { ...now, asked: null, preview: null, refusal: null, taken: null };
-    void this.#onReaderNotHeld("till-bill-pay-dialog", now.billId);
+    void this.#onReaderNotHeld("till-bill-pay-dialog", now.billId, true);
   }
 
   #onBillPayEdit(): void {

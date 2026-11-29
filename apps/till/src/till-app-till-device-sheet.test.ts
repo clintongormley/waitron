@@ -450,7 +450,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
 
     expect(sent()).toEqual([]);
     expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
-    expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_held"));
+    expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_shown"));
     expect(
       dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!
         .error,
@@ -463,6 +463,69 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     await flush(el);
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).toMatchObject({ entry: "reader", readerId: SECOND_READER.id });
+  });
+
+  it("a till showing no ready reader, on a bill whose earlier card got no answer, charges no card and says that card may have gone through, never that nothing was charged", async () => {
+    const waiting = balanceOf({ reserved: "40.00", outstanding: "80.00" });
+    const getBillBalance = vi.fn().mockResolvedValue(balanceOf());
+    const takeBillPayment = vi.fn(async () => {
+      if (takeBillPayment.mock.calls.length > 1) throw new Error("no second card may be sent");
+      getBillBalance.mockResolvedValue(waiting);
+      return {
+        ...takenOf(
+          { method: "card", entry: "reader", state: "pending", applied: "40.00", tendered: null },
+          waiting,
+        ),
+        outcome: "timeout" as const,
+      };
+    });
+    const previewBillPayment = vi
+      .fn()
+      .mockResolvedValue({ ...wholeCard, applied: "40.00", charged: "40.00" });
+    const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentOf(SECOND_READER));
+    const { el } = await mountTill(
+      onTill({ getDeviceEquipment, getBillBalance, takeBillPayment, previewBillPayment }),
+    );
+    const order = await openTable(el);
+    let answer!: (equipment: DeviceEquipment) => void;
+    getDeviceEquipment.mockImplementationOnce(
+      () => new Promise<DeviceEquipment>((resolve) => (answer = resolve)),
+    );
+    order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(typeof answer).toBe("function"));
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "40");
+    await userEvent.click(await readyBillCharge(el));
+    await flush(el);
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ method: "card", entry: "reader" });
+    expect(dialog(el)!.taken?.pending).toBe("40.00");
+
+    previewBillPayment.mockResolvedValue({ ...wholeCard, applied: "80.00", charged: "80.00" });
+    await type(el, "amount", "80");
+    await press(el, "[data-pay-continue]");
+    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    answer(equipmentOf(null));
+    await flush(el);
+    expect(deviceSheetOpen(el)).toBe(false);
+    const readsBefore = getDeviceEquipment.mock.calls.length;
+
+    await press(el, "[data-pay-confirm]");
+    await flush(el);
+    await vi.waitFor(() => expect(deviceSheetOpen(el)).toBe(true));
+    await flush(el);
+
+    expect(sent()).toHaveLength(1);
+    expect(getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
+    expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_shown_unknown"));
+    const notCharged = t("bill_pay.reader_not_shown").split(". ").at(-1)!;
+    expect(t("bill_pay.reader_not_held")).toContain(notCharged);
+    const shownText = (root: ParentNode): string =>
+      [...root.querySelectorAll("*")]
+        .map((node) => (node.shadowRoot === null ? "" : shownText(node.shadowRoot)))
+        .join(" ") + ` ${root.textContent ?? ""}`;
+    expect(shownText(dialog(el)!.shadowRoot!)).not.toContain(notCharged);
   });
 
   it("a card confirmation whose reader the opening read took away charges nothing, and the sheet says why", async () => {
@@ -507,7 +570,7 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
 
     expect(sent().map((request) => request.method)).toEqual(["cash"]);
     await vi.waitFor(() => expect(deviceSheetOpen(el)).toBe(true));
-    expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_held"));
+    expect(field(el, "cardReaderId")!.error).toBe(t("bill_pay.reader_not_shown"));
   });
 
   it("an earlier Pay's equipment answer, arriving after a newer Pay's, leaves the newer reader shown", async () => {
