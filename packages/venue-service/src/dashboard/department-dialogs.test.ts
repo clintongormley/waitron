@@ -132,6 +132,40 @@ it.each(dialogs)("$kind opens a standard-width modal at the medium height", asyn
   expect(modal.getAttribute("size")).toBe("standard");
   expect(modal.getAttribute("height")).toBe("medium");
 });
+
+it.each([
+  ["en", "Move Patio to another department"],
+  ["es", "Mover Patio a otro departamento"],
+] as const)("names the zone in the Move to department window (%s)", async (locale, title) => {
+  setLocale(locale);
+  await mount({ kind: "move-to-department", row: view.floorZones[0]! });
+  await expect.element(page.getByRole("dialog")).toHaveAccessibleName(title);
+  await expect.element(page.getByRole("heading", { name: title })).toBeVisible();
+});
+
+it("keeps the move window and its controls inside the phone gutters", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    expect(window.innerWidth).toBe(390);
+    const { el } = await mount({
+      kind: "move-to-department",
+      row: { id: "z1", name: "Patio with the covered tables beside the main dining room" },
+    });
+    const dialog = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("dialog")!;
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    expect(left).toBeGreaterThanOrEqual(16);
+    expect(right).toBeLessThanOrEqual(window.innerWidth - 16);
+    expect(top).toBeGreaterThan(0);
+    expect(bottom).toBeLessThan(window.innerHeight);
+    const body = dialog.querySelector<HTMLElement>(".body")!;
+    expect(body.scrollWidth).toBe(body.clientWidth);
+    await expect.element(page.elementLocator(save(el))).toBeInViewport();
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
 it("creates a department with name only and emits the saved id", async () => {
   const { el, request } = await mount(dialogs[0]!);
   const saved = vi.fn();

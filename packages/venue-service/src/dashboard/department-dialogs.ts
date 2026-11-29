@@ -52,6 +52,9 @@ export class DepartmentDialogs extends LitElement {
         display: block;
         min-width: 0;
       }
+      .move-to-department {
+        --wt-modal-inline-margin: var(--wt-space-4);
+      }
       .form {
         display: grid;
         gap: var(--wt-space-4);
@@ -420,7 +423,7 @@ export class DepartmentDialogs extends LitElement {
       case "add-to-department":
         return t("venue.add_to_department");
       case "move-to-department":
-        return t("venue.move_to_department");
+        return format("venue.move_to_department", { zone: dialog.row.name });
       case "delete-department":
       case "delete-zone":
         return serviceDeleteCopy(dialog.kind === "delete-department" ? "department" : "zone")
@@ -468,6 +471,7 @@ export class DepartmentDialogs extends LitElement {
       dialog,
       html`<wt-modal
         open
+        class=${dialog.kind === "move-to-department" ? "move-to-department" : nothing}
         size=${dialog.kind === "move-to-department" ? "compact" : "standard"}
         height=${dialog.kind === "move-to-department" ? nothing : "medium"}
         heading=${this.heading(dialog)}

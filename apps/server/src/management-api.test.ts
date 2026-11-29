@@ -368,20 +368,29 @@ describe("/management-api/zones", () => {
     },
   );
 
-  it("POST without displayOrder defaults it to 0", async () => {
-    const name = unique("Terrace");
-    const { id } = (await (
-      await req(
-        "/venue-service/zones",
-        { method: "POST", body: JSON.stringify({ name }) },
-        managerCookie,
-      )
-    ).json()) as { id: string };
+  it("POST without displayOrder puts the zone after existing zones", async () => {
+    const existing = await req(
+      "/venue-service/zones",
+      {
+        method: "POST",
+        body: JSON.stringify({ name: unique("Patio"), displayOrder: 2_147_483_647 }),
+      },
+      managerCookie,
+    );
+    expect(existing.status).toBe(201);
+    const created = await req(
+      "/venue-service/zones",
+      { method: "POST", body: JSON.stringify({ name: unique("Garden") }) },
+      managerCookie,
+    );
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
     const list = (await (await req("/zones", { method: "GET" }, managerCookie)).json()) as {
       id: string;
       displayOrder: number;
     }[];
-    expect(list.find((z) => z.id === id)).toMatchObject({ displayOrder: 0 });
+    expect(list.at(-1)).toMatchObject({ id });
+    expect(list.at(-1)!.displayOrder).toBeGreaterThan(2_147_483_647);
   });
 
   it("POST with a duplicate name → 409 zone.name_taken", async () => {
