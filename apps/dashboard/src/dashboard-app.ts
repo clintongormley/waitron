@@ -3908,6 +3908,7 @@ export class DashboardApp extends LitElement {
           .canManage=${this.#sessionPermissions.includes("system.manage")}
           .onboardingIntent=${this.onboardingIntent}
           @admin-sign-in=${() => void this.#onLogout()}
+          @wt-alert-go-to=${this.#onAlertGoTo}
         ></dashboard-backup-screen>`;
       case "servers":
         return html`<dashboard-servers-screen

@@ -21,6 +21,8 @@ import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
+import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js";
+import { goToLabel, streamAlertSuggestsDiagnostics } from "../widgets/alert-format.js";
 
 type Field = keyof StreamBucketBody;
 
@@ -66,25 +68,6 @@ function isField(value: unknown): value is Field {
   return typeof value === "string" && Object.hasOwn(EMPTY, value);
 }
 
-const EXPLAINED_REFUSALS: ReadonlySet<string | null> = new Set([
-  "pointer_changed",
-  "pointer_newer_term",
-  "config_unsafe",
-  "folder_in_use",
-]);
-const STOPPED_BY_ITSELF: ReadonlySet<string | null> = new Set([
-  "supervisor_failed",
-  "litestream_unavailable",
-]);
-
-/** Mirrors when `streamAlerts` (`apps/server/src/alert-sources.ts`) raises `backup.stream_stopped`. */
-function stoppedByItself(status: StreamStatusView): boolean {
-  if (!("reason" in status) || status.reason === "first_start_pending") return false;
-  if (!("lagMs" in status)) return true;
-  if (status.state === "refused") return !EXPLAINED_REFUSALS.has(status.reason);
-  return status.state === "off" && STOPPED_BY_ITSELF.has(status.reason);
-}
-
 function stateKey(status: StreamStatusView): StringKey {
   switch (status.state) {
     case "streaming":
@@ -93,12 +76,6 @@ function stateKey(status: StreamStatusView): StringKey {
       return "stream.state.opening";
     case "paused":
       return "stream.state.paused";
-    case "refused":
-      if (status.reason === "pointer_missing") return "stream.state.pointer_missing";
-      if (status.reason === "folder_in_use") return "stream.state.folder_in_use";
-      return status.reason === "pointer_changed" || status.reason === "pointer_newer_term"
-        ? "stream.state.another_server"
-        : "stream.state.unusable";
     default:
       return "stream.state.not_running";
   }
@@ -136,6 +113,9 @@ export class StreamSettingsPanel extends LitElement {
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text);
       }
+      section {
+        container: stream-panel / inline-size;
+      }
       p {
         margin: 0;
       }
@@ -165,6 +145,15 @@ export class StreamSettingsPanel extends LitElement {
         gap: var(--wt-space-2);
         align-items: center;
         flex-wrap: wrap;
+      }
+      @container stream-panel (max-width: 440px) {
+        .actions {
+          flex-direction: column;
+          align-items: stretch;
+        }
+      }
+      .status-action {
+        margin-block-start: var(--wt-space-2);
       }
       .error {
         color: var(--wt-color-danger);
@@ -524,7 +513,7 @@ export class StreamSettingsPanel extends LitElement {
           ? this.#renderForm(s.configured)
           : html`<div class="actions">
               ${
-                stoppedByItself(s.status)
+                canRetryStream(s.status)
                   ? html`<wt-button
                       variant="primary"
                       data-test="restart"
@@ -538,7 +527,7 @@ export class StreamSettingsPanel extends LitElement {
                 >${t("stream.change")}</wt-button
               >
               <wt-button
-                variant=${this.turnOffArmed ? "danger" : "ghost"}
+                variant=${this.turnOffArmed ? "danger" : "secondary"}
                 data-armed=${this.turnOffArmed ? "true" : nothing}
                 data-test="turn-off"
                 ?disabled=${this.busy}
@@ -551,10 +540,39 @@ export class StreamSettingsPanel extends LitElement {
   }
 
   #renderStatus(status: StreamStatusView): TemplateResult {
+    const failure = streamFailureAlert(status);
     return html`
       <dl class="status" data-test="stream-status">
         <dt>${t("stream.status.state")}</dt>
-        <dd data-test="stream-state">${t(stateKey(status))}</dd>
+        <dd>
+          <span data-test="stream-state"
+            >${
+              failure === undefined
+                ? t(stateKey(status))
+                : alertMessage(failure.code, failure.params, currentLocale())
+            }</span
+          >
+          ${
+            failure !== undefined && streamAlertSuggestsDiagnostics(failure)
+              ? html`<div class="status-action">
+                  <wt-button
+                    size="sm"
+                    variant="secondary"
+                    data-test="go-to-diagnostics"
+                    @click=${() =>
+                      this.dispatchEvent(
+                        new CustomEvent("wt-alert-go-to", {
+                          bubbles: true,
+                          composed: true,
+                          detail: { screen: "diagnostics" },
+                        }),
+                      )}
+                    >${goToLabel("diagnostics")}</wt-button
+                  >
+                </div>`
+              : nothing
+          }
+        </dd>
         ${"lagMs" in status ? this.#renderFreshness(status.lagMs, status.lastConfirmedUploadAt) : nothing}
         ${
           "bucketProblem" in status && status.bucketProblem !== null

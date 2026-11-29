@@ -1695,8 +1695,7 @@ declare module "@waitron/shared" {
      * same object was still in flight; the second is refused rather than allowed to interleave its
      * teardown with the first. */
     "backup.reload_in_progress": Record<string, never>;
-    /** Start the copy again was asked while the copy is refused because another box was found
-     * writing this venue's copy to the same bucket (`pointer_changed`, `pointer_newer_term`). */
+    /** The bucket's copy marker changed or records a newer claim, so the existing copy cannot be retried. */
     "backup.stream_held_by_another_box": Record<string, never>;
     /** Saving bucket settings was asked while this box holds a pair link: the venue copies to its
      * standby. */
@@ -1894,10 +1893,11 @@ declare module "@waitron/shared" {
      * restart, or, on a bucket that refuses a conditional write to a missing object with 412, a
      * pointer that was deleted. Built as data by the backups alert source, never
      * thrown. */
-    "backup.stream_refused": { toSpare?: true };
-    /** The live copy refused to start because a value bound for Litestream could not be written
-     * into its configuration safely. Built as data by the backups alert source, never thrown. */
-    "backup.stream_settings_unusable": { toSpare?: true };
+    "backup.stream_refused": { reason: "pointer_changed" | "pointer_newer_term"; toSpare?: true };
+    "backup.stream_settings_unusable": {
+      reason: "config_unsafe" | "folder_in_use";
+      toSpare?: true;
+    };
     /** The copy's bucket refuses this box's key or fails the bucket check; or, when the copy goes to
      * the standby (`toSpare`), its store cannot be reached or refuses this box. Built as data by the
      * backups alert source, never thrown. */

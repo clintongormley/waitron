@@ -541,19 +541,17 @@ describe("backupAlertSource and the bucket copy", () => {
     ).toEqual([["backup.stream_bucket_unusable", "2026-09-15T11:50:00.000Z"]]);
   });
 
-  it("words a refusal by its reason: another box, or settings it cannot use", async () => {
+  it.each([
+    ["pointer_changed", "backup.stream_refused"],
+    ["pointer_newer_term", "backup.stream_refused"],
+    ["config_unsafe", "backup.stream_settings_unusable"],
+    ["folder_in_use", "backup.stream_settings_unusable"],
+  ])("carries %s on %s so the dashboard can explain the refusal", async (reason, code) => {
     const since = "2026-09-15T11:40:00.000Z";
-    expect(
-      await codesAndSince(
-        stream({ state: "refused", reason: "pointer_newer_term", stateSince: since }),
-      ),
-    ).toEqual([["backup.stream_refused", since]]);
-    expect(
-      await codesAndSince(stream({ state: "refused", reason: "config_unsafe", stateSince: since })),
-    ).toEqual([["backup.stream_settings_unusable", since]]);
-    expect(
-      await codesAndSince(stream({ state: "refused", reason: "folder_in_use", stateSince: since })),
-    ).toEqual([["backup.stream_settings_unusable", since]]);
+    const alerts = await src(configured, none, () =>
+      stream({ state: "refused", reason, stateSince: since }),
+    ).read(ctx);
+    expect(alerts.map((a) => [a.code, a.params, a.since])).toEqual([[code, { reason }, since]]);
   });
 
   it.each(["something_new", "pointer_missing"])(
@@ -810,10 +808,10 @@ describe("backupAlertSource and the copy to the standby server", () => {
     ).toEqual([["backup.stream_stopped", { reason: "supervisor_failed", toSpare: true }]]);
     expect(
       await codesAndParams(toSpare({ state: "refused", reason: "pointer_changed", lagMs })),
-    ).toEqual([["backup.stream_refused", { toSpare: true }]]);
+    ).toEqual([["backup.stream_refused", { reason: "pointer_changed", toSpare: true }]]);
     expect(
       await codesAndParams(toSpare({ state: "refused", reason: "config_unsafe", lagMs })),
-    ).toEqual([["backup.stream_settings_unusable", { toSpare: true }]]);
+    ).toEqual([["backup.stream_settings_unusable", { reason: "config_unsafe", toSpare: true }]]);
   });
 
   it("marks a copy to the standby that could not start as the standby's", async () => {

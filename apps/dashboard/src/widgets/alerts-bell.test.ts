@@ -271,6 +271,25 @@ describe("dashboard-alerts-bell", () => {
     expect(popup(el).matches(":popover-open")).toBe(false);
   });
 
+  it("opens Diagnostics directly from a stopped bucket copy alert", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [
+        { ...ongoing, code: "backup.stream_stopped", params: { reason: "litestream_unavailable" } },
+      ],
+      canOpen: (screen: string) => screen === "backup",
+    });
+    expect(q(el, "[data-test=alert-go-to-diagnostics]")).toBeNull();
+    el.canOpen = () => true;
+    await el.updateComplete;
+    const goTo = vi.fn();
+    el.addEventListener("wt-alert-go-to", goTo);
+    el.open();
+    await userEvent.click(q(el, "[data-test=alert-go-to-diagnostics]")!);
+    expect(goTo.mock.calls[0]![0].detail).toEqual({ screen: "diagnostics" });
+    expect(q(el, "[data-test=alert-go-to]")?.textContent).toContain("Go to Backups");
+  });
+
   it("offers both Mark handled and Go to Check card payments for the held-payments alert", async () => {
     setLocale("en-GB");
     const held: AlertView = {

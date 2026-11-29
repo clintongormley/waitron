@@ -396,6 +396,20 @@ describe("boxStatusRows", () => {
     expect(row(rows, "readers").details).toEqual(["Reader 1, Reader 2"]);
   });
 
+  it("shows a failed copy program from health before the bell catches up", () => {
+    const health = quietHealth();
+    const stream = {
+      ...health.stream,
+      state: "off" as const,
+      reason: "litestream_unavailable",
+      stateSince: UPLOADED,
+    };
+    const { rows } = boxStatusRows({ ...health, stream }, []);
+    const bucket = row(rows, "bucket");
+    expect(bucket.line).toContain("copy program");
+    expect(bucket.state).toBe("attention");
+  });
+
   it("words each state of the bucket copy", () => {
     const base = {
       generation: null,

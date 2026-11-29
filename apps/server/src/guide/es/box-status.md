@@ -72,6 +72,7 @@ Cuando no pasa nada, cada fila dice:
 - **Copia en el bucket**: **Al día**, y cuándo se confirmó el último envío. Dice **No
   configurada** cuando no hay ninguna copia configurada, y cuántos minutos de retraso lleva
   cuando se retrasa.
+  Si se detiene la copia, lee aquí el motivo y abre [Copias de seguridad](backups.md#bucket-copy) para ver qué puedes hacer.
 - **Servidor de reserva**: cuando el servidor principal copia a un servidor de reserva emparejado, esta fila sustituye
   a **Copia en el bucket**. Muestra el retraso medido en segundos y cuándo se recibió la
   última copia. Deja ambos servidores encendidos cuando veas **Actualización pendiente** o

@@ -45,3 +45,7 @@ Demostración no ofrece esta copia.
 En **Copia continua en tu bucket**, introduce los datos de conexión del bucket. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios que aún no están en el bucket** para saber cómo de reciente es tu copia.
 
 Usa **Cambiar de bucket** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
+
+Si la copia se detiene, lee el motivo junto a **Copia en el bucket**. Si aparece **Volver a iniciar la copia**, vuelve a intentarlo con los ajustes guardados. Si la carpeta contiene una copia que Waitron no puede usar, elige una carpeta sin usar en **Cambiar de bucket**.
+
+Si el bucket indica que otro servidor puede estar guardando la copia, usa **Cambiar de bucket** solo si sabes que este servidor atiende al local. Si el bucket indica que otro servidor puede haber tomado el relevo, la copia seguirá detenida aunque reinicies el servidor. Elige una carpeta nueva solo si sabes que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.

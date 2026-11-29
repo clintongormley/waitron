@@ -47,6 +47,16 @@ export function screenTargetOf(
   return alert.screen !== undefined && canOpen(alert.screen) ? alert.screen : null;
 }
 
+export function streamAlertSuggestsDiagnostics(alert: Pick<AlertView, "code" | "params">): boolean {
+  const reason = alert.params.reason;
+  return (
+    (alert.code === "backup.stream_stopped" && alert.params.numberedKeyRequired !== true) ||
+    (alert.code === "backup.stream_refused" &&
+      reason !== "pointer_changed" &&
+      reason !== "pointer_newer_term")
+  );
+}
+
 export type AlertDestination = { screen: string; orderId?: string };
 
 export function alertDestination(alert: AlertView, screen: string): AlertDestination {

@@ -4,6 +4,7 @@ import { formatIsoMinute } from "../date-utils.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { streamFailureMessage } from "./stream-status-guidance.js";
 
 export function ssidName(hex: string): string {
   return new TextDecoder().decode(
@@ -179,6 +180,7 @@ export function boxStatusRows(
     else list.push(alert);
   }
   const blocked = identityChangeBlocked(alerts);
+  const bucketFailure = streamFailureMessage(health.stream);
   const rows = parts.map((id) => {
     const notices = noticesOn.get(id)!;
     const rowAlerts = alertsOn.get(id)!;
@@ -189,13 +191,14 @@ export function boxStatusRows(
         : notices.length > 0 ||
             rowAlerts.length > 0 ||
             (id === "spare" && spareNeedsAttention(health.spare!)) ||
-            clockOff(id, health)
+            clockOff(id, health) ||
+            (id === "bucket" && bucketFailure !== undefined)
           ? "attention"
           : "ok";
     return {
       id,
       state,
-      line: lineOf(id, health, notices, stopped, rowAlerts, blocked),
+      line: lineOf(id, health, notices, stopped, rowAlerts, blocked, bucketFailure),
       details: detailsOf(id, health, notices),
       alerts: rowAlerts,
       screen: SCREENS[id],
@@ -226,6 +229,7 @@ function lineOf(
   stopped: readonly Notice[],
   alerts: readonly AlertView[],
   blocked: AlertView | undefined,
+  bucketFailure: string | undefined,
 ): string {
   if (id === "sales") {
     // A full disk stops everything, so it wins over a wrong clock.
@@ -260,7 +264,7 @@ function lineOf(
   const first = alerts[0];
   if (notices.length === 0 && first !== undefined)
     return alertMessage(first.code, first.params, currentLocale());
-  return factLine(id, health, notices);
+  return (id === "bucket" ? bucketFailure : undefined) ?? factLine(id, health, notices);
 }
 
 function factLine(id: PartId, health: BoxHealth, notices: readonly Notice[]): string {
