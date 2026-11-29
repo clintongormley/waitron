@@ -12,13 +12,13 @@ import {
   seasonTints,
   seasonTintStyles,
 } from "@waitron/venue-service/dashboard/season-tint";
-import { fixedTitle, fixedTitleStyles } from "@waitron/venue-service/dashboard/fixed-title";
+import { rotaDateTitle, rotaDateTitleStyles, staffingMonthTitle } from "./rota-date-title.js";
 import "@waitron/venue-service/dashboard/calendar-day-box";
 import { areaKey } from "../slots.js";
 import type { StaffingArea, StaffingMonth } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
-import { formatStaffingBlock, mondayFirst, utc } from "./format.js";
-import { STAFFING_STRINGS, t, tf } from "./strings.js";
+import { formatStaffingBlock, mondayFirst } from "./format.js";
+import { t, tf } from "./strings.js";
 
 type Day = StaffingMonth["days"][number];
 
@@ -28,15 +28,15 @@ function sameSpecialDay(day: Day, neighbour: Day | undefined): boolean {
   return !!day.specialDay && day.specialDay.id === neighbour?.specialDay?.id;
 }
 
-/** The Calendar's Staffing view: one month of whole Monday-to-Sunday weeks, each day listing the
- *  people needed per area as a bar and a number. ‹ › and the area picker move the Calendar's address
+/** The Rota's Month view: one month of whole Monday-to-Sunday weeks, each day listing the
+ *  people needed per area as a bar and a number. ‹ › and the area picker move the Rota's address
  *  through `open`; the host passes the address back as `month` and `params`. */
 @customElement("staffing-month")
 export class StaffingMonthView extends LitElement {
   static override styles = [
     baseStyles,
     seasonTintStyles,
-    fixedTitleStyles,
+    rotaDateTitleStyles,
     css`
       :host {
         display: block;
@@ -48,8 +48,17 @@ export class StaffingMonthView extends LitElement {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-2) var(--wt-space-1);
         margin-block-end: var(--wt-space-2);
+      }
+      @container staffing-month (max-width: 560px) {
+        .fixed-title {
+          flex: 1 1 0;
+          min-width: 0;
+        }
+        .head wt-combobox {
+          flex-basis: 100%;
+        }
       }
       .alert {
         margin: 0 0 var(--wt-space-2);
@@ -241,13 +250,14 @@ export class StaffingMonthView extends LitElement {
   ];
 
   @property({ attribute: false }) api!: StaffingApi;
-  /** The Calendar's month, YYYY-MM. */
+  /** The displayed month, YYYY-MM. */
   @property() month = "";
-  /** The address's words after `view/staffing`; `area` holds the chosen area's key. */
+  @property() today = "";
+  /** The address's words after `view/month`; `area` holds the chosen area's key. */
   @property({ attribute: false }) params: Readonly<Record<string, string>> = {};
   @property({ type: Boolean }) canWrite = false;
   @property({ type: Boolean }) canOpenRota = false;
-  /** Moves the Calendar's address. */
+  /** Moves the Rota's address. */
   @property({ attribute: false }) open!: (view: string, params: Record<string, string>) => void;
   @property({ attribute: false }) pickDate?: (day: string) => void;
 
@@ -387,19 +397,11 @@ export class StaffingMonthView extends LitElement {
         >${glyph}</wt-button
       >`;
     };
-    const year = Number(current.slice(0, 4));
-    const title = (month: string, language?: string) =>
-      `${dateFormat({ month: "long" }, language).format(utc(`${current.slice(0, 4)}-${month}-01`))} ${year}`;
-    const titles = Object.keys(STAFFING_STRINGS).flatMap((language) =>
-      Array.from({ length: 12 }, (_, index) => title(String(index + 1).padStart(2, "0"), language)),
-    );
     return html`<div class="head">
         ${step(-1, "previous-month", "staffing.month.previous", "‹")}
-        ${fixedTitle(
-          html`<h2 data-test="month" aria-live="polite">${title(current.slice(5, 7))}</h2>`,
-          titles,
-        )}
+        ${rotaDateTitle(html`<h2 data-test="month" aria-live="polite">${staffingMonthTitle(current)}</h2>`)}
         ${step(1, "next-month", "staffing.month.next", "›")}
+        ${this.today ? html`<wt-button variant="secondary" data-test="today" @click=${() => this.#go({ ...this.params, month: this.today.slice(0, 7) })}>${t("staffing.rota.today")}</wt-button>` : nothing}
         ${this.read ? this.#picker(this.read.areas) : nothing}
       </div>
       ${
@@ -535,7 +537,7 @@ export class StaffingMonthView extends LitElement {
       .line=${line}
       .rows=${rows}
       .message=${day.closedAllDay ? t("staffing.month.closed") : ""}
-      .detailLine=${this.canOpenRota ? tf("staffing.rota.week_status", { status: t(`staffing.rota.${status}`) }) : ""}
+      .detailLine=${this.canOpenRota ? t(status === "published" ? "staffing.rota.week_published" : "staffing.rota.week_unpublished") : ""}
       @calendar-day-box-close=${this.#boxClosed}
     >
       ${

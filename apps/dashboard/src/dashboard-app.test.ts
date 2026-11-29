@@ -2365,7 +2365,7 @@ describe("dashboard-app", () => {
     expect(countH1(el)).toBe(1);
   });
 
-  it("reaches rota planning through Calendar without a second Rota entry in Team", async () => {
+  it("keeps Staffing and Rota out of the Calendar when both views are available under Team", async () => {
     const request: DashboardRequest = async (path) =>
       path === "/management-api/venue-service/opening-hours"
         ? ({
@@ -2404,13 +2404,12 @@ describe("dashboard-app", () => {
     expect(mountedScreens(el)).toEqual([]);
     expect(allH1(el.shadowRoot!)).toHaveLength(1);
     const calendar = el.shadowRoot!.querySelector("dashboard-opening-hours-screen")!;
-    const rotaChoice = calendar.shadowRoot!.querySelector<HTMLInputElement>(
-      'input[name="calendarView"][value="rota"]',
-    );
-    expect(rotaChoice).not.toBeNull();
-    await userEvent.click(rotaChoice!);
-    await expect.poll(() => calendar.shadowRoot!.querySelector("staffing-rota")).not.toBeNull();
-    expect(new URL(location.href).pathname).toBe("/opening-hours/view/rota");
+    expect(
+      calendar.shadowRoot!.querySelector('input[name="calendarView"][value="rota"]'),
+    ).toBeNull();
+    expect(
+      calendar.shadowRoot!.querySelector('input[name="calendarView"][value="staffing"]'),
+    ).toBeNull();
   });
 
   it("navigates to the approvals screen", async () => {

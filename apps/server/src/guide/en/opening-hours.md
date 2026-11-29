@@ -61,15 +61,7 @@ Review public holidays after changing the venue’s city. Choosing another holid
 
 Open **Seasons** under **Venue setup**. Choose a row to change its name, colour or start date, or **Add season** to create one. Each season runs until the next starts. Use the row’s **⋯** menu to edit or delete a season; check which hours will be lost before confirming a deletion.
 
-In **Calendar** → **Staffing**, select a date to see how many people each area needs and the hours for each role. If you can manage the rota, the day box shows whether that week’s rota is **Draft** or **Published**. Select **Rota for this week** to open it.
-
-To plan staffing for a season, open the season from the month you want to plan. Check any dated change to the business-day start above the grid. In a Staffing painter, select **Opening hours** to see the timetable for the same season or special day. Close it to return to Opening hours for the same month.
-
-On a special day, a date that follows its season shows the season’s staffing in faint blocks. Drawing a block starts an override with the staffing you see on that date already in place. Use the date’s **⋯** menu to **Follow the season** again or **Clear** staffing for that date. If you copy a date that follows the season, the selected dates follow their own seasons.
-
-When special dates have different business-day starts, use the clock scale beside each date. **Copy to…** keeps the clock times of your blocks. If a block crosses the start on a selected date, remove that date from the selection and paint it separately.
-
-Enter **Rota** in **Search pages** and open the result to go straight to the rota. In Calendar, open the **Rota** tab to see the week of the last date you selected in **Staffing**. Until you select a date, the tab shows the venue’s current week.
+Select **Staffing** in a season or special-day editor to set how many people you need. [Plan the rota](staff.md#rota) under **Team**.
 
 ## Edit periods and check their hours {#periods}
 

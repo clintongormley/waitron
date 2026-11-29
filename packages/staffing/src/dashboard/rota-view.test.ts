@@ -6,8 +6,8 @@ import { applyTokens } from "@waitron/ui";
 import { rotaApi, rotaWeek } from "../testing/rota-fixture.js";
 import type { StaffingApi } from "./client.js";
 import type { RotaWeek } from "../staffing-types.js";
-import { STAFFING_DASHBOARD } from "./index.js";
 import type { LitElement } from "lit";
+import "./rota-view.js";
 
 const frames: HTMLElement[] = [];
 beforeEach(() => setLocale("en"));
@@ -60,15 +60,6 @@ async function everyone(el: View) {
 }
 
 describe("the Rota by area", () => {
-  it("offers a Rota calendar contribution restricted to schedule managers", () => {
-    const view = STAFFING_DASHBOARD.calendarViews!.find((v) => v.id === "rota");
-    expect(view).toMatchObject({
-      labelKey: "staffing.rota.tab",
-      order: 20,
-      requiresPermission: "schedule.manage",
-      readPermission: "schedule.manage",
-    });
-  });
   it("draws staff roles in position order and every slot state, overflow, closed days and week hours", async () => {
     const el = await mount();
     const r = area(el).shadowRoot!;
@@ -244,7 +235,7 @@ describe("the Rota by area", () => {
     await el.updateComplete;
     const picker = el.shadowRoot!.querySelector<LitElement>("slot-picker")!;
     await picker.updateComplete;
-    expect(picker.shadowRoot!.textContent).toContain("Show everyone");
+    expect(picker.shadowRoot!.textContent).toContain("Everyone");
     filled = true;
     picker.shadowRoot!.querySelector<HTMLElement>("[data-person=marc]")!.click();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("slot-picker")).toBeNull());
@@ -644,17 +635,19 @@ describe("the Rota's bar", () => {
     );
     expect(box(q(el, "[data-test=no-rules]")!).left).toBeGreaterThan(box(counts(el).at(-1)!).left);
   });
-  it("Publish is in the bar of every unpublished week: quiet with no shifts or no version, loud once a shift exists", async () => {
+  it("keeps Publish disabled until there is a shift in an unpublished week", async () => {
     for (const version of [null, { id: "draft", status: "draft", changedSincePublished: false }]) {
       const el = await mount(
         withWarnings(async (w) => {
           const r = noShifts(w);
           r.version = version as RotaWeek["version"];
+          if (!version)
+            r.days[4]!.areas[0]!.match.slots = rotaWeek(w).days[4]!.areas[0]!.match.slots;
           return r;
         }).api,
         "1280px",
         {},
-        "[data-test=unpainted]",
+        version ? "[data-test=unpainted]" : "rota-by-area",
       );
       await vi.waitFor(() => expect(q(el, "[data-test=labour-count]")).toBeTruthy());
       const publish = q<Button>(el, "[data-test=bar] [data-test=publish-week]")!;
@@ -875,36 +868,11 @@ describe("the Rota's week title", () => {
     expect(normal(q(el, "[data-test=week]")!.textContent!)).toBe("");
     expect(request).not.toHaveBeenCalled();
   });
-  it("each month name opens that month's Staffing", async () => {
+  it("keeps a cross-month title as plain text when Month is available", async () => {
     const el = (await mount()) as Linked;
-    expect(months(el)).toHaveLength(0);
     el.canOpenStaffing = true;
     await el.updateComplete;
-    const [nov, dec] = months(el);
-    expect(months(el).map((b) => normal(b.textContent!))).toEqual(["Nov", "Dec"]);
-    for (const link of [nov!, dec!]) {
-      const hint = el.shadowRoot!.getElementById(link.getAttribute("aria-describedby")!);
-      expect(normal(hint!.textContent!)).toBe("Opens this month's staffing");
-    }
-    nov!.click();
-    expect(el.open).toHaveBeenLastCalledWith("staffing", {
-      month: "2026-11",
-      area: "station:kitchen",
-    });
-    dec!.click();
-    expect(el.open).toHaveBeenLastCalledWith("staffing", {
-      month: "2026-12",
-      area: "station:kitchen",
-    });
-    el.params = { area: "everyone" };
-    await vi.waitFor(() => expect(q(el, "rota-by-person")).toBeTruthy());
-    months(el)[0]!.click();
-    expect(el.open).toHaveBeenLastCalledWith("staffing", { month: "2026-11" });
-    months(el)[1]!.click();
-    expect(el.open).toHaveBeenLastCalledWith("staffing", { month: "2026-12" });
-    el.canOpenStaffing = false;
-    await el.updateComplete;
-    expect(q(el, "[data-test=week]")!.querySelector("button")).toBeNull();
+    expect(months(el)).toHaveLength(0);
     expect(title(el)).toBe("30 Nov – 6 Dec 2026");
   });
 });
@@ -1048,7 +1016,7 @@ describe("the Rota's slot picker beside its slot", () => {
     );
     expect(document.activeElement).not.toBe(document.body);
   });
-  it("the picker stays inside the window when Show everyone lengthens it", async () => {
+  it("the picker stays inside the window when Everyone lengthens it", async () => {
     await useViewport(1280, 900);
     const el = await mount(
       rotaApi(async (week) => {
@@ -1296,7 +1264,7 @@ describe("the Rota's empty weeks", () => {
   }
   const message = (el: View) => q(el, "[data-test=unpainted]")!;
   const paint = (el: View) => q<Button>(el, "[data-test=unpainted] [data-test=paint]");
-  it("an area with no paint this week says why and offers its season's painter and Show everyone", async () => {
+  it("an area with no paint this week says why and offers its season's painter and Everyone", async () => {
     const el = await mountUnpainted(unpainted());
     expect(normal(message(el).querySelector("h3")!.textContent!)).toBe(
       "No staffing is painted for Kitchen this week",
@@ -1316,7 +1284,7 @@ describe("the Rota's empty weeks", () => {
       season: "winter",
     });
     const everyoneButton = q<Button>(el, "[data-test=unpainted] [data-test=show-everyone]")!;
-    expect(normal(everyoneButton.textContent!)).toBe("Show everyone");
+    expect(normal(everyoneButton.textContent!)).toBe("Everyone");
     expect(everyoneButton.variant).toBe("secondary");
     everyoneButton.click();
     expect(el.open).toHaveBeenLastCalledWith("rota", { week: "2026-11-30", area: "everyone" });
@@ -1330,6 +1298,7 @@ describe("the Rota's empty weeks", () => {
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
+    expect(show(el).options[0]?.label).toBe("Todo el equipo");
     expect(normal(message(el).querySelector("p")!.textContent!)).toMatch(
       /\. Puedes seguir añadiendo \S+ en Todo el equipo\.$/,
     );
@@ -1801,7 +1770,7 @@ describe("the Rota on a phone", () => {
     await vi.waitFor(() => expect(q(el, "rota-by-area")).toBeTruthy());
     expect(q(el, "rota-day")).toBeNull();
     expect(q(el, "[data-test=strip]")).toBeNull();
-    expect(q(el, "[data-test=week] button")).toBeTruthy();
+    expect(title(el)).toBe("30 Nov – 6 Dec 2026");
     frames[0]!.style.width = "390px";
     await vi.waitFor(() => expect(q(el, "rota-day")).toBeTruthy());
     expect(q(el, "rota-by-area")).toBeNull();
@@ -2109,7 +2078,7 @@ describe.each(["light", "dark"] as const)("the Rota's card warnings (%s)", (them
 });
 
 describe("the sheets' foot", () => {
-  it("on a phone the picker's Show everyone and the open-slots menu's Another shift… are underlined links at the start of the foot, and Cancel sits at its end", async () => {
+  it("on a phone the picker's Everyone and the open-slots menu's Another shift… are underlined links at the start of the foot, and Cancel sits at its end", async () => {
     await useViewport(390, 844);
     const el = await mount(rotaApi().api, "390px", { area: "station:kitchen" });
     await userEvent.click(q(el, "[data-test=strip] [data-day='2026-12-04']")!);

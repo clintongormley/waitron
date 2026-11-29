@@ -2038,6 +2038,9 @@ export class DashboardApp extends LitElement {
     this.#calendarNav.clear();
     this.#activePanels = [];
     const calendarViews = this.#calendarViews(enabled);
+    const calendarPainter = DASHBOARD_MODULES.filter((module) => enabled.includes(module.module))
+      .map((module) => module.calendarPainter)
+      .find((painter) => painter && this.#sessionPermissions.includes(painter.readPermission));
     this.#coreSearchContext = {
       request: this.request,
       liveData: this.api.liveData,
@@ -2083,6 +2086,7 @@ export class DashboardApp extends LitElement {
         liveData: this.api.liveData,
         renderPanel: this.#renderPanel,
         calendarViews,
+        calendarPainter,
       };
       this.#moduleContexts.set(c.module, ctx);
       if (c.menuPeriodUsage) {
@@ -3036,17 +3040,11 @@ export class DashboardApp extends LitElement {
   }
 
   #writeScreenUrl(screen: ScreenId, replace = false, removeQuery: readonly string[] = []) {
-    return this.#url.write(
-      { dashboard: screen, ...(this.#url.read("dashboard") === screen ? {} : { view: null }) },
-      replace,
-      removeQuery,
-    );
+    const view: Record<string, null> = this.#url.read("dashboard") === screen ? {} : { view: null };
+    return this.#url.write({ dashboard: screen, ...view }, replace, removeQuery);
   }
 
-  /** "profile" opens the modal over the current screen, or over the person's default when none is
-   * resolved yet. An already-resolved screen is left alone because this also runs on every re-probe,
-   * including the one a profile save triggers while the URL still reads "profile". The cost: a module
-   * disabled server-side while the modal is open is not re-gated until the next navigation. */
+  /** A session re-probe keeps the already resolved screen beneath the profile modal. */
   #applyRequestedScreen(requested: string | null): void {
     if (this.tradingAdmission.state !== "ready") {
       this.profileOpen = false;

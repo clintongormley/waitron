@@ -542,7 +542,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   [Design](superpowers/specs/2026-11-24-last-orders-per-station-design.md)
 
 - **A1625. Calendar redesign: today, now, clear colours, one way around (owner, 29 November
-  2026).** Move Staffing and Rota to Team › Rota with setup steps. Add one Year | Month | Week switch,
+  2026).** Add one Year | Month | Week switch,
   put the season chips on all three views after A1669 slice 1, and name the running period on the Now
   line. Show zones in the editors and day pop-up. Add Select days on every view, keyboard painting,
   and the remaining phone layout and editor changes. The till's side of "which period is on" is A1624.

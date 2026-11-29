@@ -61,15 +61,7 @@ Revisa los festivos después de cambiar la ciudad del local. Si eliges otra zona
 
 Abre **Temporadas** en **Configuración del local**. Elige una fila para cambiar su nombre, color o fecha de inicio, o **Añadir temporada** para crear una. Cada temporada dura hasta que empieza la siguiente. Usa el menú **⋯** de la fila para editar o eliminar una temporada; revisa qué horarios se perderán antes de confirmar la eliminación.
 
-En **Calendario** → **Personal**, elige una fecha para ver cuántas personas necesita cada área y el horario de cada puesto. Si puedes gestionar los turnos, el recuadro del día muestra **Borrador** o **Publicado** para los turnos de esa semana. Selecciona **Turnos de esta semana** para abrir esa semana en **Turnos**.
-
-Para planificar el personal de una temporada, abre la temporada desde el mes que quieres planificar. Revisa los cambios del inicio del día de trabajo indicados encima de la cuadrícula. En el editor de **Personal**, selecciona **Horario de apertura** para ver el horario de la misma temporada o del mismo día especial. Al cerrarlo, vuelves a Horario de apertura en el mismo mes.
-
-En un día especial, las fechas que siguen su temporada muestran los bloques de personal de esa temporada en tonos suaves. Al dibujar un bloque, empiezas a editar la fecha con el personal que ves en esa fecha ya colocado. Usa el menú **⋯** de la fecha para volver a **Seguir la temporada** o **Vaciar** el personal de esa fecha. Si copias una fecha que sigue su temporada, cada fecha de destino pasa a seguir la suya.
-
-Si las fechas especiales tienen distintos inicios de jornada, usa la escala horaria junto a cada fecha. **Copiar a…** conserva las horas de los bloques. Si un bloque cruza el inicio de la jornada en una fecha seleccionada, quita esa fecha de la selección y píntala por separado.
-
-Escribe **Turnos** en **Buscar páginas** y abre el resultado para ir directamente a los turnos. En Calendario, abre la pestaña **Turnos** para ver la semana de la última fecha que elegiste en **Personal**. Si aún no has elegido una fecha, la pestaña muestra la semana actual del local.
+Elige **Personal** en el editor de una temporada o un día especial para indicar cuántas personas necesitas. [Planifica los turnos](staff.md#rota).
 
 ## Edita los periodos y consulta sus horarios {#periods}
 

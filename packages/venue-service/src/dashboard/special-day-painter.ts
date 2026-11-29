@@ -38,7 +38,7 @@ import type { AddDates, RemoveDates } from "./add-dates-calendar.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import type { PaintChange, PaintColumn, PaintPeriod } from "./paint-grid.js";
 import { paintRow, paintRowStyles } from "./paint-row.js";
-import { paintGridFill } from "./painter-parts.js";
+import { paintGridFill, painterViewSwitch, type PainterAlternate } from "./painter-parts.js";
 import { PeriodEditing } from "./period-editing.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
@@ -413,6 +413,7 @@ export class SpecialDayPainter extends LitElement {
   /** The public holidays the host knows of on the dates in view, for the Every year note. */
   @property({ attribute: false }) holidays: readonly HolidayFact[] = [];
   @property({ type: Boolean }) readOnly = false;
+  @property({ attribute: false }) otherView?: PainterAlternate;
   /** The department or zone shown; the first active department when none or an unknown one. */
   @property() departmentId = "";
   @property() zoneId = "";
@@ -1858,6 +1859,7 @@ export class SpecialDayPainter extends LitElement {
               >`
             : nothing
         }
+        ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
         ${this.pickerFor()}
         <div class="body">
           ${this.offered ? this.offer(this.offered) : this.panel(locked)}

@@ -1314,13 +1314,15 @@ it("shows weekly rota status for the selected day, including closed days", async
 
   let box = await openBox(el, "2026-12-01");
   await expect
-    .element(page.elementLocator(box).getByText("Week’s rota is Published"))
+    .element(page.elementLocator(box).getByText("This week’s rota: published"))
     .toBeVisible();
   const closed = boxClosed(box);
   await userEvent.keyboard("{Escape}");
   await closed;
   box = await openBox(el, "2026-12-07");
-  await expect.element(page.elementLocator(box).getByText("Week’s rota is Draft")).toBeVisible();
+  await expect
+    .element(page.elementLocator(box).getByText("This week’s rota: not published yet"))
+    .toBeVisible();
 });
 
 it.each(["390px", "1280px"])("keeps Monday and Tuesday day heights equal at %s", async (width) => {

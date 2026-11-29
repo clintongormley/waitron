@@ -231,6 +231,23 @@ un perfil de dispositivo, la caja aplica el cambio cuando no tiene ningún pedid
 reciba la nueva pantalla de inicio, cierra la sesión y vuelve a iniciarla para
 abrirla.
 
+## Planifica los turnos {#rota}
+
+Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige si quieres ver todos los turnos o solo los de un área. En **Mes** ves cuántas personas necesita cada área. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
+
+Si estás preparando los turnos por primera vez, sigue los pasos de **Semana**.
+
+- Añade los roles que necesitas en **Roles de personal**.
+- Abre cada persona en **Usuarios** y elige sus roles de personal.
+- Elige **Personal necesario** para pintar la semana estándar de la temporada actual. Indica cuántas personas necesitas para cada rol, área y hora, y guarda los cambios. Usa las flechas del editor para elegir otra temporada. Los pasos de **Semana** abren el editor correspondiente a la semana que estás preparando.
+- Abre **Semana**, asigna las personas y publica los turnos.
+
+Para un día especial, elige su fecha en **Mes** y abre el editor de personal. Puedes alternar entre **Horario de apertura** y **Personal** en los dos editores. Al cerrar el editor vuelves a la semana, al mes o a la vista de Calendario desde la que lo abriste.
+
+En un día especial, las fechas que siguen su temporada muestran los bloques de personal de esa temporada en tonos suaves. Al dibujar un bloque, empiezas a editar la fecha con el personal que ves en esa fecha ya colocado. Usa el menú **⋯** de la fecha para volver a **Seguir la temporada** o **Vaciar** el personal de esa fecha. Si copias una fecha que sigue su temporada, cada fecha de destino pasa a seguir la suya.
+
+Si las fechas especiales tienen distintos inicios de jornada, usa la escala horaria junto a cada fecha. **Copiar a…** conserva las horas de los bloques. Si un bloque cruza el inicio de la jornada en una fecha seleccionada, quita esa fecha de la selección y píntala por separado.
+
 ## Horas y descansos {#hours}
 
 Si aparece **Comprueba tus horas**, revisa los fichajes de cada día. Si falta algún fichaje, pulsa

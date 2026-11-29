@@ -1,4 +1,4 @@
-import { encodePathSegment } from "@waitron/ui";
+import { encodePathSegment, navigationGuardFor } from "@waitron/ui";
 
 /** The Calendar's address; every address below starts with it. */
 export const openingHoursPath = "/opening-hours";
@@ -63,3 +63,23 @@ export const seasonsPath = "/seasons";
 export const periodsPath = "/periods";
 
 export const periodPath = (id: string): string => `${periodsPath}/period/${encodePathSegment(id)}`;
+
+/** Painters can replace each other while keeping the address of the view underneath. */
+export function closeLinkedPainter(current: URL, replace: (destination: URL) => void): boolean {
+  const destination = current.searchParams.get("back");
+  if (!destination?.startsWith("/")) return false;
+  const back = URL.parse(destination, current);
+  if (!back || back.origin !== current.origin || back.searchParams.has("back")) return false;
+  const guard = navigationGuardFor(window);
+  if (guard && guard.position.index > 0) history.back();
+  else replace(back);
+  return true;
+}
+
+export function keepPainterOrigin(destination: URL, origin: URL): URL {
+  destination.searchParams.set(
+    "back",
+    origin.searchParams.get("back") ?? `${origin.pathname}${origin.search}${origin.hash}`,
+  );
+  return destination;
+}

@@ -1,0 +1,321 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
+import { baseStyles, navigationGuardFor, pageTitleStyles, UrlStateController } from "@waitron/ui";
+import { businessDateToday } from "@waitron/venue-service/dashboard/business-date";
+import { FIRST_MONTH, LAST_MONTH, mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
+import { browserToday } from "@waitron/venue-service/dashboard/hours-view";
+import type { OpeningHoursApi } from "@waitron/venue-service/dashboard/opening-hours-client";
+import {
+  closeLinkedPainter,
+  keepPainterOrigin,
+  seasonPainterPath,
+  specialDayPainterPath,
+} from "@waitron/venue-service/dashboard/opening-hours-paths";
+import type { StaffingApi } from "./client.js";
+import { rotaFields, rotaPath, type RotaViewName } from "./rota-path.js";
+import "./rota-view.js";
+import "./staffing-month.js";
+import "./staffing-season-painter.js";
+import "./staffing-special-day-painter.js";
+import { t } from "./strings.js";
+
+@customElement("dashboard-rota-screen")
+export class RotaScreen extends LitElement {
+  static override styles = [
+    baseStyles,
+    pageTitleStyles,
+    css`
+      :host {
+        display: block;
+        min-width: 0;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--wt-space-3);
+        margin-block-end: var(--wt-space-3);
+      }
+      h1 {
+        margin: 0;
+      }
+      wt-segmented-control::part(button) {
+        font-size: var(--wt-font-size-md);
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) api!: StaffingApi;
+  @property({ attribute: false }) hours!: OpeningHoursApi;
+  @property({ attribute: false }) permissions: readonly string[] = [];
+  @state() private today?: string;
+  @state() private currentSeason?: string;
+  private stopHours?: () => void;
+  private picked?: { month: string; day: string };
+
+  private readonly url = new UrlStateController(this, () => this.requestUpdate(), {
+    basePath: "",
+    primary: "page",
+    children: { rota: rotaFields },
+  });
+
+  private get canWeek() {
+    return this.permissions.includes("schedule.manage");
+  }
+
+  private get canMonth() {
+    return this.permissions.includes("venue.view");
+  }
+
+  override willUpdate(changed: Map<string, unknown>): void {
+    const previous = changed.get("permissions") as readonly string[] | undefined;
+    const readAccessChanged =
+      changed.has("permissions") && (previous?.includes("venue.view") ?? false) !== this.canMonth;
+    if (!changed.has("hours") && !readAccessChanged) return;
+    this.stopHours?.();
+    this.stopHours = undefined;
+    this.today = undefined;
+    this.currentSeason = undefined;
+    if (!this.canMonth) return;
+    this.stopHours = this.hours.watchOpeningHours(
+      (model) => {
+        this.today = businessDateToday(model) || browserToday();
+        this.currentSeason = model.currentSeasonId ?? undefined;
+      },
+      () => {
+        this.today = browserToday();
+      },
+      () => undefined,
+    );
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.requestUpdate("hours");
+  }
+
+  override disconnectedCallback(): void {
+    this.stopHours?.();
+    this.stopHours = undefined;
+    super.disconnectedCallback();
+  }
+
+  private write(destination: string | URL, replace = false) {
+    const guard = navigationGuardFor(window);
+    if (guard) void guard.write(destination, replace);
+    else {
+      if (replace) history.replaceState(history.state, "", destination);
+      else history.pushState(history.state, "", destination);
+      this.requestUpdate();
+    }
+  }
+
+  private readonly open = (
+    view: string,
+    params: Record<string, string>,
+    options?: { replace?: boolean },
+  ) => {
+    const current = new URL(navigationGuardFor(window)?.href ?? location.href);
+    const replace = options?.replace ?? false;
+    const painterOpen = this.url.read("painter") !== null;
+    const area = this.url.read("area");
+    const origin =
+      painterOpen && !current.searchParams.has("back")
+        ? new URL(rotaPath("month", { month: this.shownMonth, ...(area ? { area } : {}) }), current)
+        : current;
+    if (view === "rota" && this.canWeek) {
+      this.write(rotaPath("week", params), replace);
+    } else if (view === "staffing" && this.canMonth) {
+      if (
+        painterOpen &&
+        !params.painter &&
+        replace &&
+        closeLinkedPainter(current, (destination) => this.write(destination, true))
+      )
+        return;
+      const destination = new URL(rotaPath("month", params), current);
+      this.write(params.painter ? keepPainterOrigin(destination, origin) : destination, replace);
+    } else if (this.canMonth && (view === "season" || view === "special-day")) {
+      const path =
+        view === "season"
+          ? seasonPainterPath({
+              seasonId: params.season,
+              departmentId: params.department,
+              month: this.shownMonth,
+            })
+          : specialDayPainterPath({
+              specialDayId: params["special-day"] ?? null,
+              month: this.shownMonth,
+            });
+      this.write(keepPainterOrigin(new URL(path, current), origin), true);
+    }
+  };
+
+  private get view(): RotaViewName {
+    return this.canWeek && (this.url.read("view") !== "month" || !this.canMonth) ? "week" : "month";
+  }
+
+  private get todayDate() {
+    return this.today ?? (this.canMonth ? "" : browserToday());
+  }
+
+  private get shownMonth() {
+    const month = this.url.read("month") ?? this.url.read("week")?.slice(0, 7);
+    if (
+      month &&
+      /^\d{4}-(0[1-9]|1[0-2])$/.test(month) &&
+      month >= FIRST_MONTH &&
+      month <= LAST_MONTH
+    )
+      return month;
+    return this.todayDate.slice(0, 7);
+  }
+
+  private get shownWeek() {
+    const date = this.url.read("week");
+    if (validWeek(date)) return date;
+    if (date !== null || this.url.read("month") !== null)
+      return this.shownMonth ? mondayOf(`${this.shownMonth}-01`) : "";
+    return this.todayDate ? mondayOf(this.todayDate) : "";
+  }
+
+  private switchView(view: RotaViewName, area: string | null) {
+    this.picked = this.view === "month" ? this.picked : undefined;
+    const chosen =
+      view === "month" && area === "everyone"
+        ? "all"
+        : view === "week" && area === "all"
+          ? "everyone"
+          : area;
+    const params: Record<string, string> = chosen === null ? {} : { area: chosen };
+    if (view === "month") {
+      const week = this.shownWeek;
+      this.write(rotaPath("month", { month: week.slice(0, 7), week, ...params }));
+    } else {
+      const month = this.shownMonth;
+      const date = this.picked?.month === month ? this.picked?.day : undefined;
+      const week = date
+        ? mondayOf(date)
+        : this.url.read("week") !== null
+          ? this.shownWeek
+          : this.todayDate.startsWith(month)
+            ? mondayOf(this.todayDate)
+            : mondayOf(`${month}-01`);
+      this.write(rotaPath("week", { week, ...params }));
+    }
+  }
+
+  override render() {
+    const view = this.view;
+    const month = this.shownMonth;
+    const week = this.shownWeek;
+    const area = this.url.read("area");
+    const params: Record<string, string> = area === null ? {} : { area };
+    const painter = this.url.read("painter");
+    const season = this.url.read("season");
+    const special = this.url.read("special-day");
+    return html`<header>
+        <h1>${t("staffing.rota.tab")}</h1>
+        ${
+          this.canWeek && this.canMonth
+            ? html`<wt-segmented-control
+                name="rotaView"
+                hide-label
+                .label=${t("staffing.rota.tab")}
+                .value=${view}
+                .options=${[
+                  { value: "week", label: t("staffing.rota.week_view") },
+                  { value: "month", label: t("staffing.rota.month_view") },
+                ]}
+                ?disabled=${!month || !week}
+                @wt-change=${(event: CustomEvent<{ value: RotaViewName }>) => {
+                  (event.currentTarget as HTMLElementTagNameMap["wt-segmented-control"]).value =
+                    view;
+                  this.switchView(event.detail.value, area);
+                }}
+              ></wt-segmented-control>`
+            : nothing
+        }
+        ${
+          this.canMonth && this.currentSeason
+            ? html`<wt-button
+                variant="secondary"
+                data-test="staffing-needs"
+                @click=${() =>
+                  this.open("staffing", {
+                    ...params,
+                    month: this.todayDate.slice(0, 7),
+                    painter: "season",
+                    season: this.currentSeason!,
+                  })}
+                >${t("staffing.rota.needs")}</wt-button
+              >`
+            : nothing
+        }
+      </header>
+      ${
+        view === "week" && this.canWeek && week
+          ? html`<staffing-rota
+              .api=${this.api}
+              .week=${week}
+              .today=${this.todayDate}
+              .canOpenUsers=${this.canMonth}
+              .openSetupPage=${(page: string) => this.write(page)}
+              .params=${params}
+              .canWrite=${this.canWeek}
+              .canWriteStaffing=${this.canMonth && this.canWeek}
+              .canOpenStaffing=${this.canMonth}
+              .open=${this.open}
+            ></staffing-rota>`
+          : nothing
+      }
+      ${
+        view === "month" && this.canMonth && month
+          ? html`<staffing-month
+                .api=${this.api}
+                .month=${month}
+                .today=${this.todayDate}
+                .pickDate=${(day: string) => {
+                  this.picked = { month, day };
+                }}
+                .params=${params}
+                .canWrite=${this.canWeek}
+                .canOpenRota=${this.canWeek}
+                .open=${this.open}
+              ></staffing-month>
+              ${
+                painter === "season" && season
+                  ? html`<staffing-season-painter
+                      .api=${this.api}
+                      .seasonId=${season}
+                      .area=${area ?? ""}
+                      .month=${month}
+                      .readOnly=${!this.canWeek}
+                      .open=${this.open}
+                    ></staffing-season-painter>`
+                  : painter === "special-day" && special
+                    ? html`<staffing-special-day-painter
+                        .api=${this.api}
+                        .specialDayId=${special}
+                        .area=${area ?? ""}
+                        .month=${month}
+                        .readOnly=${!this.canWeek}
+                        .open=${this.open}
+                      ></staffing-special-day-painter>`
+                    : nothing
+              }`
+          : nothing
+      }`;
+  }
+}
+
+function validWeek(value: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return (
+    Number.isFinite(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value &&
+    date.getUTCDay() === 1
+  );
+}

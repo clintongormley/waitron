@@ -1,14 +1,15 @@
 import { DaySwipe, PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
+import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
 import "./publish-dialog.js";
 import "./shift-edit-dialog.js";
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import { businessDayAt } from "@waitron/shared";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
-import { fixedTitle, fixedTitleStyles } from "@waitron/venue-service/dashboard/fixed-title";
+import { rotaDateTitle, rotaDateTitleStyles } from "./rota-date-title.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
@@ -23,7 +24,8 @@ import {
   type Show,
   type Target,
 } from "./rota-model.js";
-import { STAFFING_STRINGS, countWords, t, tf } from "./strings.js";
+import { rotaSetupStep, rotaSetupSteps, rotaSetupStyles } from "./rota-setup-steps.js";
+import { countWords, t, tf } from "./strings.js";
 import "./rota-by-area.js";
 import "./rota-by-person.js";
 import "./rota-day.js";
@@ -59,27 +61,12 @@ function businessDayNow(read: RotaWeek): string {
   );
 }
 
-let widthCandidates: TemplateResult[] | undefined;
-/** The titles of every week whose Monday falls in 2026, in each interface language, its month
- *  names shaped as the links are, as the Calendar Week sizes its title. */
-function titleCandidates(): TemplateResult[] {
-  if (!widthCandidates) {
-    widthCandidates = [];
-    for (const language of Object.keys(STAFFING_STRINGS))
-      for (let monday = "2026-01-05"; monday < "2027-01-01"; monday = step(monday, 7))
-        widthCandidates.push(
-          html`${weekTitleParts(monday, language).map((part) =>
-            part.month ? html`<span class="title-link">${part.text}</span>` : part.text,
-          )}`,
-        );
-  }
-  return widthCandidates;
-}
 @customElement("staffing-rota")
 export class RotaView extends LitElement {
   static override styles = [
     baseStyles,
-    fixedTitleStyles,
+    rotaDateTitleStyles,
+    rotaSetupStyles,
     css`
       :host {
         display: block;
@@ -93,22 +80,8 @@ export class RotaView extends LitElement {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-2) var(--wt-space-1);
         margin-block-end: var(--wt-space-3);
-      }
-      .title-link {
-        display: inline-block;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: var(--wt-color-primary-text);
-        font: inherit;
-        text-decoration: underline;
-        cursor: pointer;
-      }
-      .title-link:focus-visible {
-        outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
-        outline-offset: var(--wt-focus-offset);
       }
       .head wt-combobox {
         min-width: calc(var(--wt-tap-min) * 4);
@@ -280,6 +253,9 @@ export class RotaView extends LitElement {
   ];
   @property({ attribute: false }) api!: StaffingApi;
   @property() week = "";
+  @property() today = "";
+  @property({ type: Boolean }) canOpenUsers = false;
+  @property({ attribute: false }) openSetupPage?: (path: string) => void;
   @property({ attribute: false }) params: Readonly<Record<string, string>> = {};
   @property({ type: Boolean }) canWrite = false;
   @property({ type: Boolean }) canWriteStaffing = false;
@@ -772,22 +748,6 @@ export class RotaView extends LitElement {
       </div>
     </section>`;
   }
-  #title(show: Show | undefined) {
-    if (!this.week) return nothing;
-    return weekTitleParts(this.week).map((part) => {
-      const { month } = part;
-      if (!month || !this.canOpenStaffing || this.narrow) return part.text;
-      return html`<button
-        type="button"
-        class="title-link"
-        aria-describedby="month-hint"
-        @click=${() =>
-          this.open("staffing", { month, ...(show?.kind === "area" ? { area: show.key } : {}) })}
-      >
-        ${part.text}
-      </button>`;
-    });
-  }
   /** The phone's week: a button per day, marked when it needs attention and muted when Closed. */
   #strip(read: RotaWeek, show: Show) {
     return html`<div
@@ -882,9 +842,10 @@ export class RotaView extends LitElement {
   override render() {
     const read = this.read?.week === this.week ? this.read : undefined;
     const show = read ? this.#showOf(read) : undefined;
+    const setup = read ? rotaSetupStep(read) : 0;
     const attention = read && show ? this.#attention(read, show) : undefined;
     const published = read?.version?.status === "published";
-    const action = read ? this.#action(read, show!) : nothing;
+    const action = read && !setup ? this.#action(read, show!) : nothing;
     return html`<div class="head ${this.narrow ? "phone" : ""}" data-test="bar">
         <wt-button
           variant="secondary"
@@ -893,7 +854,17 @@ export class RotaView extends LitElement {
           @click=${() => this.#stepWeek(-7)}
           >‹</wt-button
         >
-        ${fixedTitle(html`<h2 data-test="week">${this.#title(show)}</h2>`, titleCandidates())}
+        ${rotaDateTitle(
+          html`<h2 data-test="week">
+            ${
+              this.week
+                ? weekTitleParts(this.week)
+                    .map(({ text }) => text)
+                    .join("")
+                : nothing
+            }
+          </h2>`,
+        )}
         <wt-button
           variant="secondary"
           data-test="next-week"
@@ -901,9 +872,10 @@ export class RotaView extends LitElement {
           @click=${() => this.#stepWeek(7)}
           >›</wt-button
         >
+        ${this.today ? html`<wt-button variant="secondary" data-test="today" @click=${() => this.#go(mondayOf(this.today))}>${t("staffing.rota.today")}</wt-button>` : nothing}
         ${
           read
-            ? html`${this.narrow ? this.#strip(read, show!) : nothing}
+            ? html`${this.narrow && !setup ? this.#strip(read, show!) : nothing}
                 <wt-combobox
                   name="area"
                   label=${t("staffing.month.area")}
@@ -912,24 +884,27 @@ export class RotaView extends LitElement {
                   .options=${[{ value: EVERYONE, fixed: true, label: t("staffing.rota.everyone") }, ...read.areas.map((a) => ({ value: areaKey(a.area), label: a.name }))]}
                   @wt-change=${(e: CustomEvent<{ value: string }>) => this.#go(this.week, e.detail.value)}
                 ></wt-combobox>
-                <div class="end">
-                  <span class="state" data-test="state" ?data-published=${published}
-                    >${t(published ? "staffing.rota.published" : "staffing.rota.draft")}</span
-                  >
-                  ${
-                    !published && read.version?.changedSincePublished
-                      ? html`<span class="note" data-test="still-published"
-                          >${t("staffing.rota.still_published")}</span
-                        >`
-                      : nothing
-                  }
-                  <span class="attention" data-test="attention">${attention!.body}</span>
-                  ${this.#labour()} ${this.narrow ? nothing : action}
-                </div>`
+                ${
+                  setup
+                    ? nothing
+                    : html`<div class="end">
+                        <span class="state" data-test="state" ?data-published=${published}
+                          >${t(published ? "staffing.rota.published" : "staffing.rota.draft")}</span
+                        >
+                        ${
+                          !published && read.version?.changedSincePublished
+                            ? html`<span class="note" data-test="still-published"
+                                >${t("staffing.rota.still_published")}</span
+                              >`
+                            : nothing
+                        }
+                        <span class="attention" data-test="attention">${attention!.body}</span>
+                        ${this.#labour()} ${this.narrow ? nothing : action}
+                      </div>`
+                }`
             : nothing
         }
       </div>
-      <span id="month-hint" class="visually-hidden">${t("staffing.rota.month_hint")}</span>
       <span class="visually-hidden" role="status" data-test="attention-status"
         >${attention?.words ?? ""}</span
       >
@@ -939,7 +914,26 @@ export class RotaView extends LitElement {
       ${this.loadError ? html`<p class="error" role="alert" data-test="load-error">${this.loadError}</p>` : nothing}
       ${this.actionError && !this.#pick() ? html`<p class="error" role="alert" data-test="fill-error">${this.actionError}</p>` : nothing}
       ${
-        read
+        read && setup
+          ? rotaSetupSteps(read, setup, {
+              staffRoles: this.canWriteStaffing
+                ? () => this.openSetupPage?.("/staff-roles")
+                : undefined,
+              users: this.canOpenUsers ? () => this.openSetupPage?.("/staff") : undefined,
+              paint: this.canWriteStaffing
+                ? (target) =>
+                    this.open("staffing", {
+                      ...this.params,
+                      month: this.week.slice(0, 7),
+                      painter: target.painter,
+                      [target.painter]: target.id,
+                    })
+                : undefined,
+            })
+          : nothing
+      }
+      ${
+        read && !setup
           ? html`${read.areas.length === 0 ? html`<p>${t("staffing.rota.empty")}</p>` : nothing}
               ${
                 show!.kind === "everyone" &&
@@ -996,7 +990,7 @@ export class RotaView extends LitElement {
                       : nothing
                 }
               </rota-popup>`
-          : this.loadError
+          : read || this.loadError
             ? nothing
             : html`<p role="status">${t("staffing.rota.loading")}</p>`
       }

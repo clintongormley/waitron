@@ -27,12 +27,25 @@ export interface DashboardModuleContext {
   /** The enabled modules' Calendar views the person may read, ordered by `order`, each with whether
    * the person holds its `requiresPermission`. */
   calendarViews?: readonly CalendarViewEntry[];
+  calendarPainter?: DashboardCalendarPainter;
 }
 
 export type DashboardPanelRenderer = (
   panel: string,
   subject: { id: string; name: string },
 ) => TemplateResult | null;
+
+/** An alternate view of the same week or special day in a contributed editor. */
+export interface DashboardCalendarPainter {
+  labelKey: string;
+  readPermission: string;
+  path(target: {
+    kind: "season" | "special-day";
+    id: string;
+    month: string;
+    departmentId?: string;
+  }): string;
+}
 
 /** A mounted screen instance: the app calls render() to paint it. */
 export interface DashboardScreenHandle {
@@ -175,6 +188,7 @@ interface DashboardContributionBase {
   moreScreens?: readonly DashboardFurtherScreen[];
   settingsPanels?: readonly DashboardSettingsPanel[];
   calendarViews?: readonly DashboardCalendarView[];
+  calendarPainter?: DashboardCalendarPainter;
   menuPeriodUsage?: {
     readPermission: string;
     editPermission: string;

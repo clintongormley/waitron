@@ -265,6 +265,7 @@ it.each(GUIDE_LANGUAGES)(
       "job-roles",
       "device-profiles",
       "device-profile-sign-in",
+      "rota",
       "hours",
       "approve-hours",
       "monthly-hours-close",

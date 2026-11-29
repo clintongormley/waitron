@@ -59,7 +59,9 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
     "loading",
     "error",
     "picker",
-    "no-version",
+    "setup roles",
+    "setup holders",
+    "setup paint",
     "changing",
     "all-filled",
     "published-all-filled",
@@ -98,9 +100,14 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
           for (const a of day.areas) a.match = { slots: [], over: [] };
         }
       }
-      if (state === "no-version") {
+      if (state.startsWith("setup ")) {
         read.version = null;
         read.shifts = [];
+        if (state === "setup roles") read.staffRoles = [];
+        if (state === "setup holders")
+          read.people.forEach((person) => {
+            person.staffRoleIds = [];
+          });
         for (const day of read.days) {
           day.notInSlot = [];
           for (const a of day.areas) a.match = { slots: [], over: [] };
@@ -139,6 +146,11 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
       el.params = { area: "everyone" };
     if (state === "draft" || state === "unpainted") el.canOpenStaffing = true;
     if (state === "unpainted") el.canWriteStaffing = true;
+    if (state.startsWith("setup ")) {
+      el.canWriteStaffing = true;
+      el.canOpenUsers = true;
+      el.openSetupPage = () => undefined;
+    }
     host.append(el);
     if (phone) {
       await vi.waitFor(() => expect(el.shadowRoot?.querySelector("rota-day")).toBeTruthy());
@@ -204,13 +216,15 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
           el.shadowRoot?.querySelector("[data-test=unpainted] [data-test=paint]"),
         ).toBeTruthy(),
       );
-    else if (state === "no-version")
+    else if (state.startsWith("setup "))
       await vi.waitFor(() =>
-        expect(el.shadowRoot?.querySelector("[data-test=unpainted]")).toBeTruthy(),
+        expect(
+          el.shadowRoot?.querySelector("[data-test=rota-setup-steps] [aria-current=step]"),
+        ).toBeTruthy(),
       );
     else await vi.waitFor(() => expect(el.shadowRoot?.querySelector("rota-by-area")).toBeTruthy());
     if (state === "draft")
-      expect(el.shadowRoot!.querySelectorAll("[data-test=week] button")).toHaveLength(2);
+      expect(el.shadowRoot!.querySelectorAll("[data-test=week] button")).toHaveLength(0);
     if (state === "picker") {
       const area = el.shadowRoot!.querySelector("rota-by-area")!;
       await (area as import("lit").LitElement).updateComplete;
