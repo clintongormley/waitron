@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MenuStatePoll } from "./menu-state-poll.js";
+import { menuServiceChanged, MenuStatePoll } from "./menu-state-poll.js";
 import type { MenuState } from "../api/client.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 
@@ -353,4 +353,43 @@ it("ignores an immediate read after stop and does not start reads while stopped"
   await done;
   expect(reads[0]!.signal.aborted).toBe(true);
   expect(onState).not.toHaveBeenCalled();
+});
+
+describe("menuServiceChanged", () => {
+  const lunch = { name: "Lunch", startsAt: "13:00", endsAt: "16:30" };
+  const service = (change: Partial<MenuState["service"]> = {}): MenuState["service"] => ({
+    ...state("v1").service,
+    periodName: "Bar",
+    keepOpen: { periodId: "bar", periodName: "Bar", endsAt: "13:00", running: true },
+    nextPeriod: lunch,
+    ...change,
+  });
+
+  it("is false for the same service, and true when nothing was held before", () => {
+    expect(menuServiceChanged(service(), service())).toBe(false);
+    expect(menuServiceChanged(service(), null)).toBe(true);
+  });
+
+  it.each([
+    ["open", { open: false }],
+    ["zoneOpen", { zoneOpen: false }],
+    ["periodName", { periodName: "Lunch" }],
+    ["periodOccurrenceKey", { periodOccurrenceKey: "2026-11-29/bar" }],
+    ["closedZoneName", { closedZoneName: "Terrace" }],
+    ["keepOpen", { keepOpen: null }],
+    ["the next period's name", { nextPeriod: { ...lunch, name: "Brunch" } }],
+    ["the next period's start", { nextPeriod: { ...lunch, startsAt: "13:30" } }],
+    ["the next period's end", { nextPeriod: { ...lunch, endsAt: "17:00" } }],
+    ["a next period that is gone", { nextPeriod: null }],
+  ] as const)("is true when only %s changes", (_, change) => {
+    expect(menuServiceChanged(service(change), service())).toBe(true);
+  });
+
+  it("counts a missing next period the same as null", () => {
+    const missing = service();
+    delete missing.nextPeriod;
+    expect(menuServiceChanged(missing, service({ nextPeriod: null }))).toBe(false);
+    expect(menuServiceChanged(service({ nextPeriod: null }), missing)).toBe(false);
+    expect(menuServiceChanged(missing, service())).toBe(true);
+  });
 });
