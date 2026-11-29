@@ -5274,7 +5274,8 @@ export class TillTableOrderScreen extends LitElement {
 
   /** A retained whole payment keeps its existing confirmation. Zero-total completion uses the
    * whole-sale path rather than creating a bill payment with no money, and only while the tender
-   * would charge that zero too: it charges the lines' sum while the two reads disagree. */
+   * would charge that zero too: its amount is the box's figure only for an open bill read at the
+   * lines' revision ({@link openBillTotal}), and the lines' sum otherwise. */
   #paysOnSheet(shown: PartyBill | undefined): boolean {
     const zero = decimal("0");
     if (

@@ -274,7 +274,8 @@ export class WorkingOrderStore {
   #id: string = newRowId();
   #label?: string;
   #total: Decimal | null = null;
-  /** The box's `total` for the order and the revision it was read at; see {@link holdBoxTotal}. */
+  /** The box's `total` for the order and the revision it holds for; see {@link holdBoxTotal} and
+   * {@link markChoiceSaved}. */
   #boxTotal?: { total: string; revision: number };
   /**
    * Whether {@link id} already names an OPEN row server-side. A persisted order must be synced with

@@ -18,7 +18,7 @@ export interface PendingOff {
 }
 
 // Cast to text for `rawCentsToDecimal`; see its doc comment. Grouped by `workingOrders.id`, with
-// the bill's lines left-joined.
+// the bill's lines left-joined and nothing else joined that can repeat a line.
 export const heldTotalCents = (off: PendingOff) =>
   sql<string>`cast(coalesce(sum(${workingOrderLines.lineTotal}), 0) - ${off.of(workingOrders.id)} as text)`;
 
