@@ -1,0 +1,282 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, type TemplateResult } from "lit";
+import { formatMoney } from "@waitron/shared";
+import type { WtChoiceTile, WtStepper } from "@waitron/ui";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { allergenName } from "../i18n/allergen-names.js";
+import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
+import {
+  renderExtraChoices,
+  renderOptionChoices,
+  renderVariantChoices,
+} from "./dish-choice-groups.js";
+
+const hosts: HTMLElement[] = [];
+afterEach(() => {
+  for (const host of hosts.splice(0)) host.remove();
+});
+
+async function drawn(template: TemplateResult): Promise<HTMLElement> {
+  const host = document.createElement("div");
+  document.body.append(host);
+  hosts.push(host);
+  render(template, host);
+  await Promise.all(
+    [...host.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>("*")].map(
+      (el) => el.updateComplete,
+    ),
+  );
+  return host;
+}
+
+const tile = (host: HTMLElement, id: string) => host.querySelector<WtChoiceTile>(`#${id}`)!;
+
+const item = (
+  productId: string,
+  price: string,
+  over: Partial<OfferedExtraItem> = {},
+): OfferedExtraItem => ({
+  productId,
+  name: productId[0]!.toUpperCase() + productId.slice(1),
+  customerName: null,
+  kitchenName: null,
+  presentation: {
+    name: productId,
+    customerName: null,
+    kitchenName: null,
+    variantName: null,
+    variantCustomerName: null,
+    variantKitchenName: null,
+  },
+  portion: "1",
+  unit: {
+    id: "each",
+    staffName: "Each",
+    staffAbbreviation: "ea",
+    name: { en: "Each" },
+    abbreviation: { en: "ea" },
+    precision: 0,
+    hardwareUnit: null,
+  },
+  price,
+  maxQuantity: 1,
+  preselected: false,
+  addAllergens: null,
+  suitableFor: [],
+  ...over,
+});
+
+const sides = (items: OfferedExtraItem[]): OfferedExtrasList => ({
+  kind: "extras",
+  id: "sides",
+  name: "Side",
+  customerName: null,
+  kitchenName: null,
+  minPicks: 0,
+  maxPicks: 2,
+  items,
+});
+
+const doneness: OfferedOptionsList = {
+  kind: "options",
+  id: "doneness",
+  name: "Doneness",
+  customerName: null,
+  kitchenName: null,
+  defaultLabelId: "medium",
+  labels: [
+    { id: "rare", name: "Rare" },
+    { id: "medium", name: "Medium" },
+  ] as OfferedOptionsList["labels"],
+};
+
+const extrasProps = (list: OfferedExtrasList, counts: Record<string, number> = {}) => ({
+  list,
+  countOf: (productId: string) => counts[productId] ?? 0,
+  atListMax: false,
+  onToggle: vi.fn(),
+  onCount: vi.fn(),
+});
+
+describe("an options group", () => {
+  it("is a group named by its heading and its rule", async () => {
+    const host = await drawn(
+      renderOptionChoices({ list: doneness, selectedId: "medium", onPick: () => {} }),
+    );
+    const group = host.querySelector('[role="group"]')!;
+    expect(group.getAttribute("aria-label")).toBe("Doneness, Choose one");
+    expect(group.querySelector(".choice-heading-name")!.textContent!.trim()).toBe("Doneness");
+    expect(group.querySelector(".choice-heading-rule")!.textContent!.trim()).toBe("Choose one");
+  });
+
+  it("draws one tile per answer under today's ids, with the chosen one selected and no hint", async () => {
+    const onPick = vi.fn();
+    const host = await drawn(renderOptionChoices({ list: doneness, selectedId: "medium", onPick }));
+    expect(tile(host, "label-doneness-rare").label).toBe("Rare");
+    expect(tile(host, "label-doneness-rare").selected).toBe(false);
+    expect(tile(host, "label-doneness-medium").selected).toBe(true);
+    expect(tile(host, "label-doneness-medium").hint).toBe("");
+    tile(host, "label-doneness-rare").click();
+    expect(onPick).toHaveBeenCalledWith("rare");
+  });
+
+  it("refuses a list with no available answers", async () => {
+    const host = await drawn(
+      renderOptionChoices({
+        list: { ...doneness, labels: [] },
+        selectedId: undefined,
+        onPick: () => {},
+      }),
+    );
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain(
+      "No available choices. This product cannot be added.",
+    );
+  });
+});
+
+describe("a size group", () => {
+  const variants = [
+    { id: "half", name: "Half", unitPrice: "6.00", available: true },
+    { id: "whole", name: "Whole", unitPrice: "11.50", available: false },
+  ];
+
+  it("hints each size with its full price, never an added amount", async () => {
+    const host = await drawn(
+      renderVariantChoices({ variants, selectedId: "half", onPick: () => {} }),
+    );
+    expect(host.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe(
+      "Variant, Choose one",
+    );
+    expect(tile(host, "variant-half").hint).toBe(formatMoney("6.00", currentLocale()));
+    expect(tile(host, "variant-whole").hint).toBe(formatMoney("11.50", currentLocale()));
+    expect(tile(host, "variant-half").hint.startsWith("+")).toBe(false);
+  });
+
+  it("selects the chosen size and disables one not available", async () => {
+    const onPick = vi.fn();
+    const host = await drawn(renderVariantChoices({ variants, selectedId: "half", onPick }));
+    expect(tile(host, "variant-half").selected).toBe(true);
+    expect(tile(host, "variant-half").disabled).toBe(false);
+    expect(tile(host, "variant-whole").disabled).toBe(true);
+    tile(host, "variant-half").click();
+    expect(onPick).toHaveBeenCalledWith("half");
+  });
+});
+
+describe("an extras group", () => {
+  it("is named by its heading and its own rule", async () => {
+    const host = await drawn(renderExtraChoices(extrasProps(sides([item("chips", "0.00")]))));
+    expect(host.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe(
+      "Side, Choose up to 2",
+    );
+  });
+
+  it("hints a priced extra with the amount it adds and a free one with nothing", async () => {
+    const host = await drawn(
+      renderExtraChoices(extrasProps(sides([item("chips", "0.00"), item("peppers", "1.50")]))),
+    );
+    expect(tile(host, "pick-sides-peppers").hint).toBe(`+${formatMoney("1.50", currentLocale())}`);
+    expect(tile(host, "pick-sides-chips").hint).toBe("");
+    expect(tile(host, "pick-sides-chips").label).toBe("Chips · 1 ea");
+  });
+
+  it("carries an extra's allergen marks in the tile's detail slot, and nothing for one without", async () => {
+    const host = await drawn(
+      renderExtraChoices(
+        extrasProps(
+          sides([
+            item("walnuts", "1.00", { addAllergens: { nuts: { kinds: ["walnuts"] } } }),
+            item("chips", "0.00", { addAllergens: {} }),
+          ]),
+        ),
+      ),
+    );
+    const detail = tile(host, "pick-sides-walnuts").querySelector('[slot="detail"]')!;
+    expect(detail.querySelector('[data-test="pick-sides-walnuts-allergens"]')).not.toBeNull();
+    expect(detail.textContent).toContain(allergenName("nuts", currentLocale()));
+    expect(tile(host, "pick-sides-chips").querySelector('[slot="detail"]')).toBeNull();
+  });
+
+  it("selects a picked extra, toggles on a tap, and disables the unpicked ones at the list's maximum", async () => {
+    const props = {
+      ...extrasProps(sides([item("chips", "0.00"), item("rice", "0.00")]), { chips: 1 }),
+      atListMax: true,
+    };
+    const host = await drawn(renderExtraChoices(props));
+    expect(tile(host, "pick-sides-chips").selected).toBe(true);
+    expect(tile(host, "pick-sides-chips").disabled).toBe(false);
+    expect(tile(host, "pick-sides-rice").selected).toBe(false);
+    expect(tile(host, "pick-sides-rice").disabled).toBe(true);
+    tile(host, "pick-sides-chips").click();
+    expect(props.onToggle).toHaveBeenCalledWith("chips", false);
+  });
+
+  it("tells a tap on an unpicked extra to pick it", async () => {
+    const props = extrasProps(sides([item("rice", "0.00")]));
+    const host = await drawn(renderExtraChoices(props));
+    tile(host, "pick-sides-rice").click();
+    expect(props.onToggle).toHaveBeenCalledWith("rice", true);
+  });
+
+  it.each([3, null])(
+    "draws an extra allowed %s times as a full-width counted row with a stepper, not a tile",
+    async (maxQuantity) => {
+      const props = extrasProps(
+        sides([
+          item("bread", "0.80", {
+            maxQuantity,
+            addAllergens: { gluten: { kinds: ["wheat"] } },
+          }),
+        ]),
+        { bread: 2 },
+      );
+      const host = await drawn(renderExtraChoices(props));
+      expect(host.querySelector("wt-choice-tile")).toBeNull();
+      const row = host.querySelector<HTMLElement>("#pick-sides-bread")!;
+      expect(row.classList.contains("counted-choice")).toBe(true);
+      expect(row.querySelector(".counted-choice-name")!.textContent!.trim()).toBe("Bread · 1 ea");
+      expect(row.querySelector(".counted-choice-hint")!.textContent!.trim()).toBe(
+        `+${formatMoney("0.80", currentLocale())}`,
+      );
+      expect(row.querySelector('[data-test="pick-sides-bread-allergens"]')).not.toBeNull();
+      const stepper = row.querySelector<WtStepper>("wt-stepper")!;
+      expect(stepper.value).toBe(2);
+      expect(stepper.min).toBe(0);
+      expect(stepper.max).toBe(maxQuantity);
+      expect(stepper.label).toBe("Bread");
+      stepper.dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value: 3 }, bubbles: true, composed: true }),
+      );
+      expect(props.onCount).toHaveBeenCalledWith("bread", 3);
+    },
+  );
+
+  it("stops a counted row's + at the list's maximum", async () => {
+    const props = {
+      ...extrasProps(sides([item("bread", "0.80", { maxQuantity: 3 })]), { bread: 2 }),
+      atListMax: true,
+    };
+    const host = await drawn(renderExtraChoices(props));
+    expect(host.querySelector<WtStepper>("#pick-sides-bread wt-stepper")!.max).toBe(2);
+  });
+
+  it("draws a free counted extra with no hint", async () => {
+    const host = await drawn(
+      renderExtraChoices(extrasProps(sides([item("bread", "0.00", { maxQuantity: 3 })]))),
+    );
+    expect(host.querySelector("#pick-sides-bread .counted-choice-hint")).toBeNull();
+  });
+
+  it("words its heading in Spanish", async () => {
+    const before = currentLocale();
+    setLocale("es-ES");
+    try {
+      const host = await drawn(renderExtraChoices(extrasProps(sides([item("chips", "0.00")]))));
+      expect(host.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe(
+        "Side, Elige hasta 2",
+      );
+    } finally {
+      setLocale(before);
+    }
+  });
+});
