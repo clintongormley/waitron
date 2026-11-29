@@ -1555,7 +1555,7 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
   The recovery-pack status suite uses Martha Green for its staff sample and name readback.
   The single- and multi-bill editor suites use Anna and Lewis as local staff samples.
   The `floor-today-*` route suites use Anna as their staff sample.
-  Local course-retention, service-step, status, kitchen-note, allergy, today-join, course and party route fixtures use Anna for staff.
+  Local course-retention, status, kitchen-note, allergy, today-join, course and party route fixtures use Anna for staff.
   The provision, setup-api.throwaway, break-glass-command and
   backup-api.settings-evidence suites use Administrator for their local administrator display-name samples.
   The setup-api and setup-api.throwaway suites use Anna Mary and Smith Green for their administrator real-name samples.

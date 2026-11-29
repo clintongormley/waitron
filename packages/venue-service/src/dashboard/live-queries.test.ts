@@ -51,8 +51,6 @@ it("refreshes the routing grid and the operations screen on a routing cell chang
     "opening_hours",
     "special_days",
     "special_day_dates",
-
-    "kitchen_courses",
   ]);
 });
 
@@ -99,7 +97,6 @@ it.each(["zone-delete-impact", "department-delete-impact"] as const)(
       "devices",
       "routing_cells",
       "routing_cell_periods",
-
       "menu_periods",
       "opening_hours",
       "department_transfer_destinations",

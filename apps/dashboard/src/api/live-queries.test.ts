@@ -1183,7 +1183,6 @@ it.each(["Zone", "Department"] as const)(
       "devices",
       "routing_cells",
       "routing_cell_periods",
-
       "menu_periods",
       "opening_hours",
       "department_transfer_destinations",

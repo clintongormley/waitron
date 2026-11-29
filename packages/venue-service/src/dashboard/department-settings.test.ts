@@ -243,11 +243,10 @@ it("saves only the changed warning timing and reads Off back on Tables", async (
   expect(field(saved.el, "quietWarnMinutes").value).toBe("off");
 });
 
-it("replaces the timeline with warnings above Needs clearing", async () => {
+it("shows warnings above Needs clearing", async () => {
   const { el } = await mount();
   await selectDepartmentTab(el, "tables");
   const panel = shownPanel(el);
-  expect(panel.querySelector("[data-moment]")).toBeNull();
   expect(
     panel
       .querySelector('a[href="/courses"]')

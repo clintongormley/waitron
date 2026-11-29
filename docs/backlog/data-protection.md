@@ -81,7 +81,7 @@ by the answers):
     `device_invoice_save_operations`, `document_delivery_requests` and `document_page_reprints`.
     The guard also lists `recovery_packs.made_by`, a table A1323 removes, and `master_keys.made_by`.
   - **Other modules' actor columns**: fiscal operations, payment requests and resolutions, payment
-    refund approvals, department transfer senders, service steps, handover activations
+    refund approvals, department transfer senders, handover activations
     (`handover_activations.person_id`, and `authorisedBy` inside its signed evidence), and the
     adjustments module's `credited_to`, whose sale the item counted as. Adjustments, Payments, Menu
     and Bookings have their own `personal-data.coverage.test.ts` guards. Each module's part is read

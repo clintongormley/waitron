@@ -321,10 +321,6 @@ describe.each(["light", "dark"] as const)("department-settings tabs (%s)", (them
       theme,
     )) as HTMLElementTagNameMap["department-settings"];
     el.model = structuredClone(model);
-    el.model.courses = [
-      { id: "first", name: "Starters" },
-      { id: "next", name: "Mains" },
-    ];
     el.departmentId = "d1";
     el.api = new VenueServiceApi((async (path) =>
       path.endsWith("/profiles")
