@@ -1022,6 +1022,16 @@ When you join tables to seat guests, **Join with…** leaves out any table that 
 If an unsent order blocks a join from the map, choose **Take over draft** for each bill listed.
 Close the message and drag again or use **Join with…** again.
 
+## Floor plan sets {#floor-plan-sets}
+
+Use **Floor plans** in the dashboard to arrange the same tables for different services. You could
+keep the terrace clear in your Standard set and open it in a Summer terrace set. Choose a zone
+under a set to place its tables. A table you leave off the plan is spare.
+
+Choose **Add set** beside the department, then open each zone you want to arrange.
+Each period uses its department's default set unless you choose another in **Periods**.
+Select a period's name on a set to open that period.
+
 ## Reset a zone to today's plan {#zone-reset}
 
 When the next service starts, the map puts free tables in place for that service. Tables with guests

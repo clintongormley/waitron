@@ -1,9 +1,13 @@
-import { t as tableText } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { rowActionTail, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-data-table.js";
+import { repeat } from "lit/directives/repeat.js";
+import { styleMap } from "lit/directives/style-map.js";
+import { rowActionTail, baseStyles, pageTitleStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-notice.js";
+import "@waitron/ui/src/components/wt-placeholder.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import type { FloorPlanSetsModel } from "../floor-plan-set-types.js";
@@ -21,6 +25,8 @@ import type {
 } from "./floor-plan-set-delete-dialog.js";
 import "./floor-plan-set-delete-dialog.js";
 import { format } from "./hours-view.js";
+import { guideHref } from "./help-guide.js";
+import { periodPath, periodsPath } from "./opening-hours-paths.js";
 import { PERIOD_COLOUR_TOKENS } from "./period-colour-styles.js";
 import { refusalOf } from "./refusal.js";
 import { t } from "./strings.js";
@@ -28,17 +34,6 @@ import { t } from "./strings.js";
 type Department = FloorPlanSetsModel["departments"][number];
 type FloorPlanSet = Department["sets"][number];
 type Zone = Department["zones"][number];
-type Row =
-  | { kind: "department"; key: string; department: Department }
-  | { kind: "set"; key: string; department: Department; set: FloorPlanSet }
-  | {
-      kind: "zone";
-      key: string;
-      set: FloorPlanSet;
-      zone: Zone;
-      layout: FloorPlanSet["layouts"][number];
-    };
-
 type Deletion = {
   departmentId: string;
   setId: string;
@@ -57,12 +52,10 @@ export function layoutPath(setId: string, zoneId: string): string {
 
 const swatchColours = unsafeCSS(
   Object.entries(PERIOD_COLOUR_TOKENS)
-    .map(([colour, { fill }]) => `wt-data-table::part(colour-${colour}) { background: ${fill}; }`)
+    .map(([colour, { fill }]) => `.swatch[data-colour="${colour}"] { background: ${fill}; }`)
     .join("\n"),
 );
 
-/** Every active department's floor plan sets, and under each set its department's zones, as an
- *  always-open tree, so a screen reader hears each row's level. */
 @customElement("dashboard-floor-plans-screen")
 export class FloorPlansScreen extends LitElement {
   static override styles = [
@@ -72,76 +65,280 @@ export class FloorPlansScreen extends LitElement {
       :host {
         display: block;
         min-width: 0;
+        container-type: inline-size;
       }
-      .toolbar {
+      .layout-probe {
+        block-size: 0;
+      }
+      @container (width >= 600px) {
+        .layout-probe {
+          display: none;
+        }
+      }
+      .title,
+      .department-heading,
+      .set-heading {
         display: flex;
-        justify-content: space-between;
         align-items: center;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-        margin-block-end: var(--wt-space-4);
+        gap: var(--wt-space-2);
       }
-      h1 {
+      h1,
+      h2,
+      h3 {
         margin: 0;
       }
-      wt-data-table::part(department-cell) {
-        background: var(--wt-color-bg);
-        font-weight: var(--wt-font-weight-bold);
+      .lead {
+        max-inline-size: 72ch;
+        margin-block: var(--wt-space-4) var(--wt-space-5);
       }
-      wt-data-table::part(set-name) {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      wt-data-table::part(muted) {
-        margin-inline-start: var(--wt-space-2);
-        color: var(--wt-color-text-muted);
-        font-weight: var(--wt-font-weight-normal);
-      }
-      wt-data-table::part(default) {
-        margin-inline-start: var(--wt-space-1);
-        padding: 0 var(--wt-space-2);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-normal);
-        white-space: nowrap;
-      }
-      wt-data-table::part(not-used) {
-        color: var(--wt-color-text-muted);
-      }
-      wt-data-table::part(zone-link) {
+      a {
         color: var(--wt-color-primary-text);
+        text-underline-offset: calc(var(--wt-space-1) / 2);
       }
-      wt-data-table::part(zone-link):focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
+      section {
+        margin-block-end: var(--wt-space-5);
       }
-      wt-data-table::part(count) {
-        white-space: nowrap;
+      .department-heading,
+      .set-heading {
+        justify-content: space-between;
       }
-      wt-data-table::part(empty) {
+      .department-heading {
+        margin-block-end: var(--wt-space-2);
+      }
+      .department-heading h2 {
+        font-size: var(--wt-font-size-lg);
+        overflow-wrap: anywhere;
+      }
+      .department-heading wt-button {
+        flex: none;
+      }
+      .grid,
+      .card,
+      .skeleton-grid {
+        background: var(--wt-color-surface);
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-lg);
+      }
+      .grid {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-spacing: 0;
+        min-inline-size: calc(200px + 220px * var(--floor-plan-set-count));
+        table-layout: fixed;
+      }
+      th,
+      td {
+        border-block-end: 1px solid var(--wt-color-border);
+        border-inline-end: 1px solid var(--wt-color-border);
+        text-align: start;
+        overflow-wrap: anywhere;
+      }
+      tr > :last-child {
+        border-inline-end: 0;
+      }
+      tbody tr:last-child > * {
+        border-block-end: 0;
+      }
+      th {
+        padding-inline: var(--wt-space-4);
+        font-weight: var(--wt-font-weight-medium);
+      }
+      th:first-child {
+        inline-size: 200px;
+      }
+      thead th {
+        padding-block: var(--wt-space-2);
+      }
+      thead th:first-child {
+        vertical-align: bottom;
+        padding-block-end: var(--wt-space-3);
+      }
+      td {
+        padding: 0;
+      }
+      .periods-cell,
+      .card .periods {
+        padding: var(--wt-space-3) var(--wt-space-4);
+      }
+      .set-heading {
+        min-block-size: var(--wt-tap-min);
+      }
+      th .set-heading wt-row-actions {
+        margin-inline-end: calc(-1 * var(--wt-space-3));
+      }
+      .set-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--wt-space-1) var(--wt-space-2);
+        font-size: var(--wt-font-size-md);
+        font-weight: var(--wt-font-weight-bold);
+        overflow-wrap: anywhere;
+      }
+      .default {
+        border: 1px solid var(--wt-color-field-line);
+        border-radius: var(--wt-radius-sm);
+        padding: 0 calc(var(--wt-space-1) + var(--wt-space-1) / 2);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      .summary-label {
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .muted,
+      .summary-label,
+      .lead,
+      .empty {
         color: var(--wt-color-text-muted);
       }
-      wt-data-table::part(chips) {
+      .chips {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-1);
       }
-      wt-data-table::part(chip) {
+      .chip {
+        box-sizing: border-box;
         display: inline-flex;
         align-items: center;
-        padding: 0 var(--wt-space-2);
+        max-inline-size: 100%;
+        min-block-size: calc(var(--wt-space-4) + var(--wt-space-3));
+        gap: var(--wt-space-2);
+        padding-inline: var(--wt-space-2);
         border: 1px solid var(--wt-color-border);
-        /* A long name wraps on a phone, where a pill would turn into an oval. */
         border-radius: var(--wt-radius-md);
+        font-size: var(--wt-font-size-sm);
+        text-decoration: none;
+        color: var(--wt-color-text);
+        overflow-wrap: anywhere;
       }
-      wt-data-table::part(swatch) {
+      .chip[href]:hover {
+        text-decoration: underline;
+      }
+      .swatch {
         flex: none;
-        display: inline-block;
         inline-size: var(--wt-space-3);
         block-size: var(--wt-space-3);
-        margin-inline-end: var(--wt-space-1);
         border-radius: var(--wt-radius-sm);
+      }
+      .zone-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-block-size: var(--wt-menu-row-height);
+        gap: var(--wt-space-2);
+        padding: var(--wt-space-1) var(--wt-space-4);
+        box-sizing: border-box;
+        color: var(--wt-color-text);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      a.zone-row:hover {
+        background: var(--wt-color-surface-lifted-subtle);
+      }
+      .zone-row wt-icon {
+        flex: none;
+        color: var(--wt-color-text-muted);
+      }
+      a.zone-row:hover wt-icon {
+        color: var(--wt-color-primary-text);
+      }
+      .zone-row:focus-visible,
+      .grid:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
+      td:has(> a.zone-row) {
+        position: relative;
+      }
+      td > a.zone-row::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+      }
+      td:has(> a.zone-row:hover) {
+        background: var(--wt-color-surface-lifted-subtle);
+      }
+      td > a.zone-row:focus-visible {
+        outline: none;
+      }
+      td > a.zone-row:focus-visible::after {
+        outline: var(--wt-focus-ring);
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--wt-space-3);
+      }
+      .card .set-heading {
+        padding: var(--wt-space-1) var(--wt-space-2) 0 var(--wt-space-4);
+      }
+      .card .summary-label {
+        margin: 0 0 var(--wt-space-2);
+      }
+      .card .zone-row {
+        border-block-start: 1px solid var(--wt-color-border);
+      }
+      .card .zone-row:last-child {
+        border-radius: 0 0 var(--wt-radius-lg) var(--wt-radius-lg);
+      }
+      .card .zone-name {
+        font-weight: var(--wt-font-weight-medium);
+      }
+      .card .count {
+        margin-inline-start: auto;
+        text-align: end;
+      }
+      .empty {
+        margin: 0;
+        border: 1px dashed var(--wt-color-field-line);
+        border-radius: var(--wt-radius-lg);
+        padding: var(--wt-space-3) var(--wt-space-4);
+      }
+      .read-notice {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-3);
+        margin-block-end: var(--wt-space-4);
+        border: 1px solid var(--wt-color-danger-pulse-dim);
+        border-radius: var(--wt-radius-lg);
+        background: var(--wt-color-notice-danger-tint);
+        padding: var(--wt-space-3) var(--wt-space-4);
+      }
+      .read-notice wt-icon {
+        color: var(--wt-color-danger);
+      }
+      .read-notice wt-button {
+        flex: none;
+        margin-inline-start: auto;
+      }
+      .skeleton-heading {
+        inline-size: min(100%, 180px);
+        block-size: var(--wt-space-4);
+        margin-block-end: var(--wt-space-3);
+      }
+      .skeleton-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .skeleton-cell {
+        display: flex;
+        align-items: center;
+        min-block-size: var(--wt-menu-row-height);
+        padding-inline: var(--wt-space-4);
+      }
+      .skeleton-cell:not(:nth-child(3n)) {
+        border-inline-end: 1px solid var(--wt-color-border);
+      }
+      .skeleton-cell:nth-child(-n + 9) {
+        border-block-end: 1px solid var(--wt-color-border);
+      }
+      .skeleton-cell wt-placeholder {
+        inline-size: min(100%, 100px);
+        block-size: var(--wt-space-3);
       }
       ${swatchColours}
     `,
@@ -150,7 +347,13 @@ export class FloorPlansScreen extends LitElement {
   @property({ type: Boolean }) readOnly = false;
   @state() private model?: FloorPlanSetsModel;
   @state() private readError = "";
-  @state() private editing?: { mode: FloorPlanSetMode; set?: { id: string; name: string } };
+  @state() private editing?: {
+    mode: FloorPlanSetMode;
+    set?: { id: string; name: string };
+    departmentId?: string;
+  };
+  @state() private narrow?: boolean;
+  private sizeObserver?: ResizeObserver;
   @state() private busy = false;
   @state() private deleting?: Deletion;
   @state() private actionError = "";
@@ -158,6 +361,13 @@ export class FloorPlansScreen extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback();
+    void this.updateComplete.then(() => {
+      if (!this.isConnected) return;
+      const probe = this.renderRoot.querySelector(".layout-probe")!;
+      this.sizeObserver ??= new ResizeObserver(() => this.chooseLayout(probe));
+      this.sizeObserver.observe(probe);
+      this.chooseLayout(probe);
+    });
     this.detach = this.api.watchFloorPlanSets(
       (model) => {
         this.model = model;
@@ -174,90 +384,203 @@ export class FloorPlansScreen extends LitElement {
   override disconnectedCallback() {
     this.detach?.();
     this.detach = undefined;
+    this.sizeObserver?.disconnect();
     super.disconnectedCallback();
   }
 
-  private rows(model: FloorPlanSetsModel): Row[] {
-    return model.departments.flatMap((department) => [
-      { kind: "department" as const, key: `department:${department.id}`, department },
-      ...department.sets.flatMap((set) => [
-        { kind: "set" as const, key: `set:${set.id}`, department, set },
-        ...department.zones.map((zone) => ({
-          kind: "zone" as const,
-          key: `zone:${set.id}:${zone.id}`,
-          set,
-          zone,
-          layout: set.layouts.find((layout) => layout.zoneId === zone.id)!,
-        })),
-      ]),
-    ]);
+  private chooseLayout(probe: Element) {
+    const narrow = getComputedStyle(probe).display !== "none";
+    if (narrow === this.narrow) return;
+    const root = this.shadowRoot!;
+    const heading = root.activeElement
+      ?.closest(".grid, .cards")
+      ?.closest("section")
+      ?.querySelector("h2");
+    this.narrow = narrow;
+    if (heading)
+      void this.updateComplete.then(() => {
+        if (heading.isConnected && !root.activeElement) heading.focus({ preventScroll: true });
+      });
   }
 
-  private nameCell(row: Row) {
-    if (row.kind === "department")
-      return row.department.sets.length
-        ? row.department.name
-        : html`${row.department.name} <span part="muted">${t("floor_plans.no_sets")}</span>`;
-    if (row.kind === "set")
-      return html`<span part="set-name">${row.set.name}</span>${
-          row.set.isDefault
-            ? html` <span part="default">${t("floor_plans.default")}</span>`
-            : nothing
-        }`;
-    // No data-own-click: the dashboard shell's link handler routes this href itself.
+  private setName(set: FloorPlanSet) {
+    return html`${set.name}${
+      set.isDefault ? html` <span class="default">${t("floor_plans.default")}</span>` : nothing
+    }`;
+  }
+
+  private periods(set: FloorPlanSet) {
+    if (!set.usedBy.length) return html`<span class="muted">${t("floor_plans.not_used")}</span>`;
+    return html`<div class="chips">
+      ${set.usedBy.map((period) => {
+        const content = html`<span
+            class="swatch"
+            data-colour=${period.colour}
+            aria-hidden="true"
+          ></span
+          ><span>${period.name}</span>`;
+        return this.readOnly
+          ? html`<span class="chip">${content}</span>`
+          : html`<a class="chip" href=${periodPath(period.id)}>${content}</a>`;
+      })}
+    </div>`;
+  }
+
+  private zoneRow(department: Department, set: FloorPlanSet, zone: Zone, showZone = false) {
+    const { onPlan, spare } = set.layouts.find((layout) => layout.zoneId === zone.id)!;
+    const count = !zone.tableCount
+      ? t("floor_plans.no_tables")
+      : onPlan
+        ? format("floor_plans.on_plan", { n: String(onPlan) })
+        : t("floor_plans.none_on_plan");
+    const spareText =
+      zone.tableCount && spare ? format("floor_plans.spare", { m: String(spare) }) : "";
+    const content = html` ${showZone ? html`<span class="zone-name">${zone.name}</span>` : nothing}
+      <span class=${onPlan ? "count" : "count muted"}
+        >${count}${spareText ? html` <span class="muted">${spareText}</span>` : nothing}</span
+      >`;
+    if (this.readOnly) return html`<div class="zone-row">${content}</div>`;
     return html`<a
-      part="zone-link"
-      href=${layoutPath(row.set.id, row.zone.id)}
-      aria-label=${format("floor_plans.zone_layout", { zone: row.zone.name, set: row.set.name })}
-      >${row.zone.name}</a
-    >`;
+      class="zone-row"
+      href=${layoutPath(set.id, zone.id)}
+      aria-label=${format(showZone ? "floor_plans.card_layout" : "floor_plans.zone_layout", {
+        department: department.name,
+        zone: zone.name,
+        set: set.name,
+        counts: spareText ? `${count} ${spareText}` : count,
+      })}
+      >${content}<wt-icon name="chevron-right" aria-hidden="true"></wt-icon
+    ></a>`;
   }
 
-  private usedByCell(row: Row) {
-    if (row.kind !== "set") return nothing;
-    if (!row.set.usedBy.length)
-      return html`<span part="not-used">${t("floor_plans.not_used")}</span>`;
-    return html`<span part="chips"
-      >${row.set.usedBy.map(
-        (period) =>
-          html`<span part="chip"
-            ><span part=${`swatch colour-${period.colour}`} data-colour=${period.colour}></span
-            >${period.name}</span
-          >`,
-      )}</span
-    >`;
+  private grid(department: Department, headingId: string) {
+    const { sets, zones } = department;
+    return html`<div class="grid" role="region" aria-labelledby=${headingId} tabindex="0">
+      <table
+        aria-labelledby=${headingId}
+        style=${styleMap({ "--floor-plan-set-count": String(sets.length) })}
+      >
+        <thead>
+          <tr>
+            <th scope="col" class="summary-label">${t("floor_plans.zone")}</th>
+            ${repeat(
+              sets,
+              (set) => set.id,
+              (set) =>
+                html`<th scope="col">
+                  <div class="set-heading">
+                    <span class="set-title">${this.setName(set)}</span>
+                    ${this.actions(department, set)}
+                  </div>
+                </th>`,
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row" class="summary-label">${t("period.title")}</th>
+            ${repeat(
+              sets,
+              (set) => set.id,
+              (set) => html`<td class="periods-cell">${this.periods(set)}</td>`,
+            )}
+          </tr>
+          ${repeat(
+            zones,
+            (zone) => zone.id,
+            (zone) =>
+              html`<tr>
+                <th scope="row">${zone.name}</th>
+                ${repeat(
+                  sets,
+                  (set) => set.id,
+                  (set) => html`<td>${this.zoneRow(department, set, zone)}</td>`,
+                )}
+              </tr>`,
+          )}
+        </tbody>
+      </table>
+    </div>`;
   }
 
-  private tablesCell(row: Row) {
-    if (row.kind !== "zone") return nothing;
-    const { onPlan, spare } = row.layout;
-    const n = String(onPlan);
-    const m = String(spare);
-    const [part, text] =
-      row.zone.tableCount === 0
-        ? ["count empty", t("floor_plans.no_tables")]
-        : onPlan === 0
-          ? [
-              "count empty",
-              spare
-                ? format("floor_plans.none_on_plan_spare", { m })
-                : t("floor_plans.none_on_plan"),
-            ]
-          : [
-              "count",
-              spare
-                ? format("floor_plans.on_plan_spare", { n, m })
-                : format("floor_plans.on_plan", { n }),
-            ];
-    return html`<span part=${part}>${text}</span>`;
+  private cards(department: Department) {
+    return html`<div class="cards">
+      ${repeat(
+        department.sets,
+        (set) => set.id,
+        (set) =>
+          html` <article class="card">
+            <div class="set-heading">
+              <h3 class="set-title">${this.setName(set)}</h3>
+              ${this.actions(department, set)}
+            </div>
+            <div class="periods">
+              <p class="summary-label">${t("period.title")}</p>
+              ${this.periods(set)}
+            </div>
+            ${repeat(
+              department.zones,
+              (zone) => zone.id,
+              (zone) => this.zoneRow(department, set, zone, true),
+            )}
+          </article>`,
+      )}
+    </div>`;
   }
 
-  private actionsCell(row: Row) {
-    if (row.kind !== "set") return nothing;
-    const set = { id: row.set.id, name: row.set.name };
+  private department(department: Department) {
+    const headingId = `floor-plans-${department.id}`;
+    const hasZones = department.zones.length > 0;
+    return html`<section>
+      <div class="department-heading">
+        <h2 id=${headingId} tabindex="-1">${department.name}</h2>
+        ${
+          hasZones && !this.readOnly
+            ? html`<wt-button
+                variant="secondary"
+                size="sm"
+                icon="menu-add"
+                data-test="add-set"
+                @click=${() => this.edit("add", undefined, department.id)}
+                >${t("floor_plans.add_set")}</wt-button
+              >`
+            : nothing
+        }
+      </div>
+      ${
+        !hasZones
+          ? html`<p class="empty">
+              ${format("floor_plans.no_zones", { department: department.name })}
+              ${
+                this.readOnly
+                  ? nothing
+                  : html`<a
+                      href=${`/venue-operations/department/${encodeURIComponent(department.id)}`}
+                      >${t("floor_plans.change_order_start")}</a
+                    >`
+              }
+            </p>`
+          : !department.sets.length
+            ? html`<p class="empty">
+                ${t(this.readOnly ? "floor_plans.no_sets" : "floor_plans.add_first_set")}
+              </p>`
+            : this.narrow
+              ? this.cards(department)
+              : this.grid(department, headingId)
+      }
+    </section>`;
+  }
+
+  private actions(department: Department, floorPlanSet: FloorPlanSet) {
+    if (this.readOnly) return nothing;
+    const set = { id: floorPlanSet.id, name: floorPlanSet.name };
     return html`<wt-row-actions
-      data-set-id=${row.set.id}
-      label=${`${row.set.name}: ${t("venue.actions")}`}
+      data-set-id=${set.id}
+      label=${format("floor_plans.set_actions", {
+        set: set.name,
+        department: department.name,
+        actions: t("venue.actions"),
+      })}
       align="end"
     >
       <wt-button icon="menu-rename" data-test="rename-set" @click=${() => this.edit("rename", set)}
@@ -267,7 +590,7 @@ export class FloorPlansScreen extends LitElement {
         >${t("floor_plans.copy")}</wt-button
       >
       ${
-        row.set.isDefault
+        floorPlanSet.isDefault
           ? nothing
           : html`<wt-button
                 icon="menu-default"
@@ -279,7 +602,7 @@ export class FloorPlansScreen extends LitElement {
                   icon="menu-delete"
                   variant="danger"
                   data-test="delete-set"
-                  @click=${() => this.askDelete(row.department.id, set.id)}
+                  @click=${() => this.askDelete(department.id, set.id)}
                   >${t("floor_plans.delete")}</wt-button
                 >`,
               ])}`
@@ -393,10 +716,10 @@ export class FloorPlansScreen extends LitElement {
     );
   }
 
-  private edit(mode: FloorPlanSetMode, set?: { id: string; name: string }) {
+  private edit(mode: FloorPlanSetMode, set?: { id: string; name: string }, departmentId?: string) {
     if (this.readOnly || !this.model || this.editing || this.deleting) return;
     this.actionError = "";
-    this.editing = { mode, set };
+    this.editing = { mode, set, departmentId };
   }
 
   private async save(event: CustomEvent<FloorPlanSetSave>) {
@@ -437,7 +760,13 @@ export class FloorPlansScreen extends LitElement {
         .busy=${this.busy}
         .mode=${editing.mode}
         .set=${editing.set}
-        .departments=${this.model.departments}
+        .departments=${
+          editing.departmentId === undefined
+            ? this.model.departments
+            : this.model.departments.filter(
+                ({ id, zones }) => id === editing.departmentId && zones.length > 0,
+              )
+        }
         @floor-plan-set-save=${(event: CustomEvent<FloorPlanSetSave>) => void this.save(event)}
         @floor-plan-set-close=${(event: Event) => {
           event.stopPropagation();
@@ -447,85 +776,71 @@ export class FloorPlansScreen extends LitElement {
     );
   }
 
+  private loading() {
+    return html`<div aria-hidden="true">
+      <wt-placeholder class="skeleton-heading"></wt-placeholder>
+      <div class="skeleton-grid">
+        ${Array.from(
+          { length: 12 },
+          (_, i) =>
+            html`<div class="skeleton-cell">
+              ${
+                i === 0
+                  ? html`<span class="summary-label">${t("floor_plans.zone")}</span>`
+                  : html`<wt-placeholder></wt-placeholder>`
+              }
+            </div>`,
+        )}
+      </div>
+    </div>`;
+  }
+
   override render() {
     const model = this.model;
-    const columns: DataTableColumn<Row>[] = [
-      { key: "name", label: t("floor_plans.column.set_zone"), cell: (row) => this.nameCell(row) },
-      {
-        key: "usedBy",
-        choosable: "shown",
-        label: t("floor_plans.column.used_by"),
-        cell: (row) => this.usedByCell(row),
-      },
-      {
-        key: "tables",
-        choosable: "shown",
-        label: t("floor_plans.column.tables"),
-        cell: (row) => this.tablesCell(row),
-      },
-      ...(this.readOnly
-        ? []
-        : [
-            {
-              key: "actions",
-              label: t("venue.actions"),
-              pinned: "end",
-              cell: (row: Row) => this.actionsCell(row),
-            } satisfies DataTableColumn<Row>,
-          ]),
-    ];
-    return html`<div class="toolbar">
+    return html`<div class="layout-probe" aria-hidden="true"></div>
+      <div class="title">
         <h1>${t("floor_plans.title")}</h1>
-        ${
-          this.readOnly
-            ? nothing
-            : html`<wt-button
-                data-test="add-set"
-                variant="secondary"
-                ?disabled=${!model}
-                @click=${() => this.edit("add")}
-                >${t("floor_plans.add_set")}</wt-button
-              >`
-        }
+        <wt-help-tooltip
+          mode="help-mode"
+          guide-href=${guideHref("floor-plans")}
+          guide-label=${t("floor_plans.guide")}
+          >${t("floor_plans.help")}</wt-help-tooltip
+        >
       </div>
-      ${this.readError ? html`<p role="alert" data-test="read-error">${this.readError}</p>` : nothing}
+      <p class="lead">
+        ${t("floor_plans.lead")
+          .split(/(\{periods\})/)
+          .map((part) =>
+            part === "{periods}" ? html`<a href=${periodsPath}>${t("period.title")}</a>` : part,
+          )}
+      </p>
       ${
-        this.actionError
-          ? html`<p role="alert" data-test="action-error">${this.actionError}</p>`
+        this.readError
+          ? html`<wt-notice class="read-notice" duration="0" role="alert" data-test="read-error">
+              <wt-icon name="menu-report" aria-hidden="true"></wt-icon>
+              <span>${this.readError}</span>
+              <wt-button
+                variant="secondary"
+                size="sm"
+                @click=${() => this.api.rereadFloorPlanSets()}
+                >${t("floor_plans.try_now")}</wt-button
+              >
+            </wt-notice>`
           : nothing
       }
+      ${this.actionError ? html`<p role="alert" data-test="action-error">${this.actionError}</p>` : nothing}
       ${
-        !model
-          ? nothing
-          : model.departments.length === 0
-            ? html`<p data-test="no-departments">${t("menu.no_departments")}</p>`
-            : html`<wt-data-table
-                wrap-to-fit
-                aria-label=${t("floor_plans.title")}
-                viewKey="waitron.floor-plans.table"
-                customiseColumnsLabel=${tableText("table.customise_columns")}
-                customiseLabel=${tableText("table.customise")}
-                restoreColumnsLabel=${tableText("table.restore_columns")}
-                doneLabel=${tableText("table.done")}
-                moveColumnLabel=${tableText("table.move_column")}
-                showColumnLabel=${tableText("table.show_column")}
-                hideColumnLabel=${tableText("table.hide_column")}
-                alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-                lastShownColumnLabel=${tableText("table.column_last_shown")}
-                columnPositionLabel=${tableText("table.column_position")}
-                .columns=${columns}
-                .rows=${this.rows(model)}
-                .rowKey=${(row: Row) => row.key}
-                .rowParent=${(row: Row) =>
-                  row.kind === "set"
-                    ? `department:${row.department.id}`
-                    : row.kind === "zone"
-                      ? `set:${row.set.id}`
-                      : null}
-                hide-tree-spacer
-                .rowCollapsible=${() => false}
-                .rowCellParts=${(row: Row) => (row.kind === "department" ? "department-cell" : "")}
-              ></wt-data-table>`
+        model && this.narrow !== undefined
+          ? model.departments.length
+            ? repeat(
+                model.departments,
+                (department) => department.id,
+                (department) => this.department(department),
+              )
+            : html`<p data-test="no-departments">${t("menu.no_departments")}</p>`
+          : this.readError
+            ? nothing
+            : this.loading()
       }
       ${this.readOnly ? nothing : this.renderDialog()}
       ${this.readOnly ? nothing : this.renderDeletion()}`;

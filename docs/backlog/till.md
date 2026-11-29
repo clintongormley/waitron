@@ -488,8 +488,8 @@ and 360 px in the till page and bring any zone under either limit back to the ow
 
 ## A859. Floor plans and the till's layout banner: looks left to the owner
 
-**A859 (2026-10-18).** A504's LOOK passes kept these as built, as judgement calls: the solid
-"Default" badge (the mock-up's is a pale pill); no explanation line in the Add set dialog; the
+**A859 (2026-10-18).** A504's LOOK passes kept these as built, as judgement calls: no
+explanation line in the Add set dialog; the
 Delete dialog's "Used by Dinner." reads oddly when a set and a period share a name; the till's
 banner is a plain line where the mock-up draws a tinted box (`wt-banner` would be close); the 390 px
 floor menu's heading is in sentence case, not small capitals. Mock-ups:
@@ -692,7 +692,7 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look-after-a757-lands)
 - **A856. Moving and clearing share a dashed outline on the till map.** Their words say which action to take.
   Settle the shared outline in the owner's look review.
-- **A859. Floor plans and the till's layout banner.** Five looks kept as built.
+- **A859. Floor plans and the till's layout banner.** Four looks kept as built.
   [Detail](till.md#a859-floor-plans-and-the-tills-layout-banner-looks-left-to-the-owner)
 - **A561. A 2 × 2 table's name is cut short on the till map.** It shows "Cou…".
   [Detail](till.md#a561-a-2--2-tables-name-is-cut-short-on-the-till-map)
