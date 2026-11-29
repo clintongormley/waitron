@@ -31,6 +31,13 @@ Status: written 2026-11-28 for lane L; revised the same day after one fresh-cont
 `dc97abe4b7`, read, not run, unless a run is named (#4560 landed as `9eae032090` before it). Lines on
 unlanded branches name the branch and its head.
 
+**PR 0's answers, part A (AEAT's test service, 2026-11-28 23:23 UTC, run
+[46201306917](https://github.com/waitron-io/verifactu/actions/runs/46201306917) on verifactu `main`
+`457a965`, `cases=part-a`, exit 0).** A1 (an F1 credited to zero, R4 "I"), A2 (the same as an R1 "I"),
+A3 (one dish credited, R1 "I", then the rest, R4 "I") and A4 (an R1 "S" one dish lower, then an R4 "I"
+to zero naming that restatement): every record `Correcto`, and each found once, `Correcto`, on lookup.
+Part B has not run: it waits for a second test customer (the owner's secret).
+
 **Words.** A *receipt* is a simplified invoice (AEAT's F2). A *full invoice* names the customer (F1).
 A *corrective* is a new invoice correcting an earlier one: R1 for art. 80 causes (money back,
 discounts, a sale undone), R4 for "the rest", R5 for any receipt's. *By differences* ("I") carries
