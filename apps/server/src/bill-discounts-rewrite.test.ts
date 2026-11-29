@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { beforeAll, expect, it } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import {
   adjustments,
   billDiscounts,
@@ -37,7 +37,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { parkOrder } from "./working-order-open.js";
-import { updateHeldOrder } from "./working-order-held-write.js";
+import { saveHeldOrderIn, updateHeldOrder } from "./working-order-held-write.js";
 import type { UpdateHeldOrderRequest } from "./working-order-edit-state.js";
 import "./errors.js";
 
@@ -1450,4 +1450,71 @@ it("refuses a counter payment's Edit of a changed Burger's 2.00 off from someone
       json: { outcome: "received" },
     });
   });
+});
+
+/** The SQL of every statement a save of `billId` sends: its first dish keeps its variant and has its
+ * Olives raised from 1 to 2, and its second is changed to a Half burger. */
+async function statementsOfSave(billId: string): Promise<string[]> {
+  const dishes = (await rowsOf(venue, billId)).filter(({ parentLineId }) => parentLineId === null);
+  return inTx(venue, async (tx) => {
+    const request: UpdateHeldOrderRequest = {
+      expectedEdit: await readBillEditState(tx, billId),
+      revision: await readOrderRevision(tx, billId),
+      operatorId: venue.staffId,
+      lines: [
+        {
+          menuItemId: burger.offer,
+          workingOrderLineId: dishes[0]!.id,
+          variantId: burger.whole,
+          quantity: "1",
+          extras: twoOlives(),
+        },
+        {
+          menuItemId: burger.offer,
+          workingOrderLineId: dishes[1]!.id,
+          variantId: burger.half,
+          quantity: "1",
+        },
+      ],
+    };
+    const session = (
+      tx as unknown as { session: { prepareQuery: (query: { sql: string }) => unknown } }
+    ).session;
+    const prepared = vi.spyOn(session, "prepareQuery");
+    try {
+      await saveHeldOrderIn(tx, venue.cfg, billId, request);
+      return prepared.mock.calls.map(([query]) => query.sql);
+    } finally {
+      prepared.mockRestore();
+    }
+  });
+}
+
+/** `readDishPrices`'s statement. */
+const PRICES_READ =
+  'select "id", "parent_line_id", "quantity", "price_quantity", "unit_price_gross" from "working_order_lines"';
+
+it("sends no held-discount read but the basket's own when a save changes extras and a variant on a bill holding no discount", async () => {
+  const burgers = [
+    { name: "Burger", variantId: burger.whole, olives: 1 },
+    { name: "Burger", variantId: burger.whole },
+  ];
+  const item = (name: string) => (name === "Burger" ? burger.offer : venue.item(name));
+  const bare = await billWith({ ...venue, item }, burgers, { release: "hold" });
+  const held = await billWith({ ...venue, item }, burgers, { release: "hold" });
+  const [first, olives, second] = await rowsOf(venue, held.billId);
+  await inTx(venue, async (tx) => {
+    await holdDiscount(tx, giver, { lineId: first!.id });
+    await holdDiscount(tx, giver, { lineId: olives!.id, action: "comp", percentBp: null });
+    await holdDiscount(tx, giver, { lineId: second!.id });
+  });
+
+  const none = await statementsOfSave(bare.billId);
+  const some = await statementsOfSave(held.billId);
+
+  const discountReads = (sent: string[]) => sent.filter((sql) => sql.includes('"bill_discounts"'));
+  expect(discountReads(none)).toEqual([expect.stringContaining('"line_service_cancellations"')]);
+  expect(none.filter((sql) => sql.startsWith(PRICES_READ))).toEqual([]);
+  expect(discountReads(some).length).toBeGreaterThan(3);
+  expect(some.filter((sql) => sql.startsWith(PRICES_READ)).length).toBeGreaterThan(0);
 });

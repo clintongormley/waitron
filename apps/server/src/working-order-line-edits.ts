@@ -220,7 +220,16 @@ export async function applyLineEdits(
     zoneConfirmation,
   );
   let chargesUnchanged = preparedChargesUnchanged;
-  const extrasBefore = await readDishPrices(tx, extrasChangedIds);
+  // `readEditableOrder` read these in this transaction, and the save puts no held discount on a dish
+  // that held none, so the held-discount steps below skip such dishes.
+  const holdsOwn = new Set(order.lines.filter((line) => line.holdsDiscount).map(({ id }) => id));
+  const holdsAny = new Set(
+    order.lines.filter((line) => line.holdsDiscount).map((line) => line.parentLineId ?? line.id),
+  );
+  const extrasBefore = await readDishPrices(
+    tx,
+    extrasChangedIds.filter((id) => holdsOwn.has(id)),
+  );
   const groups: {
     rows: WorkingOrderLineInsert[];
     contexts: typeof priced.lineContexts;
@@ -317,7 +326,7 @@ export async function applyLineEdits(
     tx,
     editedDishes.map((change) => ({
       dishId: change.parent.id,
-      removed: change.removedChildren,
+      removed: change.removedChildren.filter((extra) => extra.holdsDiscount),
       added: change.addedAt === null ? [] : groups[change.addedAt]!.rows,
     })),
   );
@@ -743,7 +752,7 @@ export async function applyLineEdits(
   );
   const swapped = new Set(swaps.map(({ fromId }) => fromId));
   await carryChangedDishDiscounts(tx, orderId, {
-    swaps,
+    swaps: swaps.filter(({ fromId }) => holdsAny.has(fromId)),
     extrasBefore,
     goneLineIds: new Set(
       plan.removed.flatMap((parent) =>
