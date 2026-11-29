@@ -9,7 +9,6 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-textarea.js";
-import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-spinner.js";
@@ -47,7 +46,8 @@ import { passwordVisibility, currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
-import { fileInputCopy } from "../file-input-copy.js";
+import { type DriveFileChange } from "../widgets/drive-backups.js";
+import "../widgets/drive-backups.js";
 
 const activated = (status?: HandoverStatus) =>
   status?.role === "destination" &&
@@ -171,7 +171,7 @@ export class SetupHandoverScreen extends LitElement {
       }
       wt-input,
       wt-textarea,
-      wt-file-input,
+      setup-drive-backups,
       wt-segmented-control {
         display: block;
         margin-bottom: var(--wt-space-3);
@@ -264,7 +264,7 @@ export class SetupHandoverScreen extends LitElement {
   /** Proceed was pressed on the prepared copy, so the statements are asked. */
   @state() private proceeded = false;
   @state() private backupOpen = false;
-  @state() private backup?: File;
+  @state() private backup?: DriveFileChoice;
   /** The master key the chosen backup needs, named by the spare when its own key does not open it. */
   @state() private backupKeyName?: string;
   @state() private masterKey = "";
@@ -1294,7 +1294,7 @@ export class SetupHandoverScreen extends LitElement {
       await this.#step(
         (signIn) =>
           this.api.selectEmergencyBackup(
-            backup as unknown as DriveFileChoice,
+            backup,
             signIn,
             this.backupKeyName === undefined ? undefined : this.masterKey,
           ),
@@ -1341,7 +1341,7 @@ export class SetupHandoverScreen extends LitElement {
     this.#forgetBackup();
     this.actionError = "";
     await this.updateComplete;
-    this.shadowRoot!.querySelector<HTMLElement>('[name="handover-backup"]')?.focus();
+    this.shadowRoot!.querySelector("setup-drive-backups")?.focus();
   }
   #validDeclaration(): boolean {
     return (
@@ -1772,13 +1772,13 @@ export class SetupHandoverScreen extends LitElement {
           ? html`<p>
               <wt-button
                 variant="link"
-                data-test="upload-backup"
+                data-test="use-backup-file"
                 @click=${async () => {
                   this.backupOpen = true;
                   await this.updateComplete;
-                  this.shadowRoot!.querySelector<HTMLElement>('[name="handover-backup"]')?.focus();
+                  this.shadowRoot!.querySelector("setup-drive-backups")?.focus();
                 }}
-                >${t("handover.emergency.upload_backup")}</wt-button
+                >${t("handover.emergency.use_backup_file")}</wt-button
               >
             </p>`
           : nothing
@@ -1788,21 +1788,29 @@ export class SetupHandoverScreen extends LitElement {
   }
   #backupFields() {
     return html`<p>${t("handover.emergency.backup_intro")}</p>
-      <wt-file-input
-        name="handover-backup"
-        label=${t("handover.emergency.backup_file")}
-        .files=${this.backup ? [this.backup] : []}
-        .copy=${fileInputCopy()}
-        .locale=${currentLocale()}
-        ?disabled=${this.busy}
-        @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
+      <setup-drive-backups
+        spare
+        .list=${() => this.#listDrives()}
+        .file=${this.backup}
+        @drive-file-change=${(event: CustomEvent<DriveFileChange>) => {
           event.stopPropagation();
           this.#forgetBackup();
-          this.backup = event.detail.files[0];
+          this.backup = event.detail.file;
           this.actionError = "";
         }}
-      ></wt-file-input>
+      ></setup-drive-backups>
       ${this.backupKeyName === undefined ? nothing : this.#masterKeyField(this.backupKeyName)}`;
+  }
+  /** A refused sign-in goes back to the sign-in, as at any step; the list words the rest. */
+  async #listDrives() {
+    try {
+      return await this.#step((signIn) => this.api.listEmergencyDrives(signIn), "prompt");
+    } catch (cause) {
+      const error = cause as { code?: string; params?: { reason?: string } } | null;
+      if (SIGN_IN_REFUSAL_KEYS.has(this.#refusalKey(error?.code, error, cause)))
+        this.actionError = this.#emergencyError(cause);
+      throw cause;
+    }
   }
   #masterKeyField(keyName: string) {
     const words = masterKeyFieldWords();

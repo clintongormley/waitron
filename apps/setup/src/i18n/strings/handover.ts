@@ -74,8 +74,7 @@ export const handoverEn = {
     "This is the copy from when this spare joined. It has nothing newer.",
   "handover.emergency.spare_joined": "This spare joined on {joined}.",
   "handover.emergency.backup_intro":
-    "Choose an encrypted backup file. It replaces the copy on this spare, and the box restarts before you go on.",
-  "handover.emergency.backup_file": "Encrypted backup file",
+    "Plug the USB stick or drive with the backup into this spare, then choose the file. It replaces the copy on this spare, and the box restarts before you go on.",
   "handover.emergency.use_backup": "Use this backup",
   "handover.emergency.choose_another_file": "Choose another file",
   "handover.emergency.backup_needs_master_key": "This backup needs the master key dated {name}.",
@@ -157,7 +156,7 @@ export const handoverEn = {
   "handover.emergency.step_working": "In progress:",
   "handover.emergency.step_waiting": "Not started:",
   "handover.emergency.proceed": "Proceed",
-  "handover.emergency.upload_backup": "Upload a backup file instead",
+  "handover.emergency.use_backup_file": "Use a backup file instead",
   "handover.emergency.keep_open":
     "Keep this page open. This box may restart; the page carries on by itself.",
   "handover.emergency.ready_heading": "Ready to switch",
@@ -206,8 +205,7 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
     "Es la copia de cuando se incorporó este servidor de reserva. No tiene nada posterior.",
   "handover.emergency.spare_joined": "Este servidor de reserva se incorporó el {joined}.",
   "handover.emergency.backup_intro":
-    "Elige un archivo de copia de seguridad cifrada. Sustituye la copia de este servidor de reserva, y el servidor se reinicia antes de que sigas.",
-  "handover.emergency.backup_file": "Archivo de copia de seguridad cifrada",
+    "Conecta a este servidor de reserva la memoria USB o el disco con la copia y elige el archivo. Sustituye la copia de este servidor de reserva, que se reinicia antes de continuar.",
   "handover.emergency.use_backup": "Usar esta copia",
   "handover.emergency.choose_another_file": "Elegir otro archivo",
   "handover.emergency.backup_needs_master_key": "Esta copia necesita la clave maestra del {name}.",
@@ -346,7 +344,7 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.step_working": "En curso:",
   "handover.emergency.step_waiting": "Pendiente:",
   "handover.emergency.proceed": "Seguir",
-  "handover.emergency.upload_backup": "Subir un archivo de copia de seguridad en su lugar",
+  "handover.emergency.use_backup_file": "Usar un archivo de copia de seguridad en su lugar",
   "handover.emergency.keep_open":
     "Mantén esta página abierta. Este servidor puede reiniciarse; la página sigue sola.",
   "handover.emergency.ready_heading": "Listo para cambiar",

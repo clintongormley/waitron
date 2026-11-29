@@ -163,6 +163,16 @@ export class SetupDriveBackups extends LitElement {
     new LocaleChangeController(this);
   }
 
+  /** Focuses the chosen file's row, else the first row, else the list itself. */
+  override focus(options?: FocusOptions): void {
+    const root = this.renderRoot;
+    (
+      root.querySelector<HTMLElement>("input:checked") ??
+      root.querySelector<HTMLElement>("input") ??
+      root.querySelector<HTMLElement>("fieldset")
+    )?.focus(options);
+  }
+
   protected override firstUpdated(): void {
     void this.#look(true);
   }

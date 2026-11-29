@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { focusFirstInvalid } from "@waitron/ui";
 import type { DriveBackupFile, DriveBackupList, DriveFileChoice } from "../api/client.js";
+import { restoreEs } from "../i18n/strings/restore.js";
 import { localTime, setLocale } from "../i18n/t.js";
 import type { DriveFileChange, SetupDriveBackups } from "./drive-backups.js";
 import "./drive-backups.js";
@@ -119,10 +121,11 @@ describe("setup-drive-backups", () => {
   it("on the switch, with nothing found, asks for the drive in this spare", async () => {
     setLocale("es-ES");
     const { el } = await mount({ list: lists([]), spare: true });
-    expect(text(el, "none-found")).toBe(
-      "No se ha encontrado ningún archivo de copia. Conecta a este servidor de reserva la memoria USB o el disco con la copia y pulsa Buscar de nuevo.",
+    expect(text(el, "none-found")).toBe(restoreEs["restore.drive.none_found_spare"]);
+    expect(restoreEs["restore.drive.none_found_spare"]).not.toBe(
+      restoreEs["restore.drive.none_found"],
     );
-    expect(text(el, "look-again")).toBe("Buscar de nuevo");
+    expect(text(el, "look-again")).toBe(restoreEs["restore.drive.look_again"]);
   });
 
   it("says it is looking while the box reads its drives, and Look again waits", async () => {
@@ -257,5 +260,37 @@ describe("setup-drive-backups", () => {
     await el.updateComplete;
     expect(fieldset.getAttribute("aria-invalid")).toBe("false");
     expect(root(el).querySelector("[data-test=error]")).toBeNull();
+  });
+
+  it("keeps keyboard focus on a missing backup file visible under the danger outline", async () => {
+    const { el } = await mount({ list: lists([NEWEST, OLDER]), required: true });
+    el.parentElement!.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
+    el.file = undefined;
+    el.error = "Choose a backup file.";
+    await el.updateComplete;
+    await userEvent.keyboard("{Shift}");
+    const radio = radios(el)[0]!;
+    radio.focus();
+    expect(radio.matches(":focus-visible")).toBe(true);
+    expect(getComputedStyle(radio).outlineStyle).not.toBe("none");
+    expect(getComputedStyle(root(el).querySelector("ul")!).borderColor).toBe("rgb(4, 5, 6)");
+    const fieldset = root(el).querySelector("fieldset")!;
+    fieldset.focus();
+    expect(fieldset.matches(":focus-visible")).toBe(true);
+    expect(getComputedStyle(fieldset).outlineStyle).not.toBe("none");
+    expect(getComputedStyle(root(el).querySelector("ul")!).borderColor).toBe("rgb(4, 5, 6)");
+  });
+
+  it("takes focus on the chosen file, else the first, else the list itself", async () => {
+    const { el } = await mount({ list: lists([NEWEST, OLDER]), file: OLDER });
+    el.focus();
+    expect(root(el).activeElement).toBe(radios(el)[1]);
+    el.file = undefined;
+    await el.updateComplete;
+    el.focus();
+    expect(root(el).activeElement).toBe(radios(el)[0]);
+    const { el: empty } = await mount({ list: lists([]) });
+    empty.focus();
+    expect(root(empty).activeElement).toBe(root(empty).querySelector("fieldset"));
   });
 });

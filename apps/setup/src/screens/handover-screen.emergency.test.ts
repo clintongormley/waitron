@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
-import type { WtFileInput } from "@waitron/ui";
 import { encodeMasterKeyCode, formatDuration } from "@waitron/shared";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
-import { SetupApi } from "../api/client.js";
+import { SetupApi, type DriveBackupFile } from "../api/client.js";
 import { format, setLocale, t } from "../i18n/t.js";
 import { handoverEs } from "../i18n/strings/handover.js";
-import { chooseFiles, drawnFileName } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  DRIVE_BACKUP,
+  OLDER_DRIVE_BACKUP,
+  chooseDriveFile,
+  cleanupWidgets,
+  driveChoice,
+  mountWidget,
+} from "../widgets/test-helpers.js";
+import type { SetupDriveBackups } from "../widgets/drive-backups.js";
 import { SetupHandoverScreen } from "./handover-screen.js";
 
 const MAIN = "https://box-aaaa.waitron.local";
@@ -110,6 +116,10 @@ async function mount(
     backupRefusalReason?: string;
     /** The chosen backup was made under an older master key, so only OLDER_MASTER_KEY opens it. */
     olderBackup?: boolean;
+    /** The backup files on the spare's USB drives, newest first; the two fakes by default. */
+    driveFiles?: DriveBackupFile[];
+    /** Every drive list read is refused with this code. */
+    driveRefusal?: string;
     theme?: "light" | "dark";
     /** The spare still holds its joining copy; takes answer these in turn, the last repeating. */
     held?: boolean;
@@ -186,6 +196,8 @@ async function mount(
   } = {},
 ) {
   const posts: { path: string; body: Record<string, unknown> }[] = [];
+  /** The sign-in each drive list read carried, kept apart from the copy steps in `posts`. */
+  const driveReads: Record<string, unknown>[] = [];
   clockRequests = 0;
   const probes: (RequestInit | undefined)[] = [];
   let recorded = options.saved ?? false;
@@ -244,10 +256,21 @@ async function mount(
           },
         }),
       );
-    const body =
-      init?.body instanceof FormData
-        ? (JSON.parse(String(init.body.get("request"))) as Record<string, unknown>)
-        : (JSON.parse(init!.body as string) as Record<string, unknown>);
+    const body = JSON.parse(init!.body as string) as Record<string, unknown>;
+    if (path.endsWith("/emergency/drives")) {
+      expect(Object.keys(body)).toEqual(["signIn"]);
+      driveReads.push(body);
+      const refused = proof && switchSignIn(proof, path, body.signIn);
+      if (refused) return refused;
+      if (options.driveRefusal) return refusal(options.driveRefusal, 409);
+      const files = options.driveFiles ?? [DRIVE_BACKUP, OLDER_DRIVE_BACKUP];
+      return new Response(
+        JSON.stringify({
+          drives: [{ drive: "sdb1", fileSystem: "exfat", readable: true }],
+          files,
+        }),
+      );
+    }
     posts.push({ path, body });
     const take = path.endsWith("/emergency/followed")
       ? (options.takes ?? ["taken"])[Math.min(takes, (options.takes ?? ["taken"]).length - 1)]
@@ -280,8 +303,8 @@ async function mount(
     const proofRefusal = proof && switchSignIn(proof, path, body.signIn, take);
     if (proofRefusal) return proofRefusal;
     if (path.endsWith("/emergency/backup")) {
-      expect(init!.body).toBeInstanceOf(FormData);
-      expect((init!.body as FormData).get("artifact")).toBeInstanceOf(File);
+      expect(new Headers(init!.headers).get("content-type")).toBe("application/json");
+      expect(Object.keys(body.file as object)).toEqual(["drive", "path"]);
       if (options.backupRefusal) {
         return new Response(
           JSON.stringify({
@@ -518,7 +541,7 @@ async function mount(
   if (options.explanation)
     await vi.waitFor(() => expect(q(el, "[data-test=start-switching]")).not.toBeNull());
   else if (typeof options.mainUrl !== "string") await startSwitching(el);
-  return { el, host, posts, probes };
+  return { el, host, posts, probes, driveReads };
 }
 /** Presses Start switching on the page that explains the switch, which opens the sign-in. */
 async function startSwitching(el: SetupHandoverScreen) {
@@ -561,7 +584,8 @@ function switchSignIn(
   signIn: unknown,
   take?: string,
 ): Response | undefined {
-  if (!/\/(preview|followed|backup|declare|preparation|activate)$/.test(path)) return undefined;
+  if (!/\/(preview|followed|backup|drives|declare|preparation|activate)$/.test(path))
+    return undefined;
   const passkey = (signIn as { passkey?: { response: { clientDataJSON: string } } } | undefined)
     ?.passkey;
   if (passkey) {
@@ -696,10 +720,20 @@ async function failAutomaticPreparation(el: SetupHandoverScreen) {
   await passwordSignIn(el, signIn.email, signIn.password, signIn.totp);
   await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_unchecked")));
 }
-/** Opens the backup choice on Preparing the venue. */
+/** Opens the backup choice on Preparing the venue, which lists the spare's drives. */
 async function useDifferentCopy(el: SetupHandoverScreen) {
-  q(el, "[data-test=upload-backup]").click();
+  q(el, "[data-test=use-backup-file]").click();
   await el.updateComplete;
+}
+const driveList = (el: SetupHandoverScreen) => q<SetupDriveBackups>(el, "setup-drive-backups");
+/** The list's radio rows, once the spare's answer is drawn. */
+async function driveRadios(el: SetupHandoverScreen) {
+  await vi.waitFor(() =>
+    expect(driveList(el).shadowRoot!.querySelectorAll("input[type=radio]").length).toBeGreaterThan(
+      0,
+    ),
+  );
+  return [...driveList(el).shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=radio]")];
 }
 /**
  * The switch's clock step is drawn. It checks the clocks and asks for the start by itself, so it
@@ -723,31 +757,100 @@ afterEach(() => {
   saved.operationId = "emergency-one";
 });
 
-it("draws the backup picker's words in the chooser's language, not the browser's", async () => {
+it("draws the drive list's words in the chooser's language, not the browser's", async () => {
   const { el } = await mount({ later: failedAutomaticCopy });
   await failAutomaticPreparation(el);
   await useDifferentCopy(el);
+  await driveRadios(el);
   setLocale("es-ES");
   await el.updateComplete;
-  const picker = q<WtFileInput>(el, 'wt-file-input[name="handover-backup"]');
-  expect(picker).not.toBeNull();
-  await picker.updateComplete;
-  const words = picker.shadowRoot!.textContent!;
-  expect(words).toContain(t("file_input.drop", "es-ES"));
-  expect(words).toContain(t("file_input.choose", "es-ES"));
-  expect(words).not.toContain(t("file_input.choose", "en-GB"));
+  const list = driveList(el);
+  await list.updateComplete;
+  const words = list.shadowRoot!.textContent!;
+  expect(words).toContain(t("restore.backup_file", "es-ES"));
+  expect(words).toContain(t("restore.drive.look_again", "es-ES"));
+  expect(words).not.toContain(t("restore.drive.look_again", "en-GB"));
+  expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.backup_intro", "es-ES"));
 });
 
-it("writes the chosen backup's size in the chooser's language", async () => {
+it("writes each backup's size in the chooser's language", async () => {
   setLocale("es-ES");
   const { el } = await mount({ later: failedAutomaticCopy });
   await failAutomaticPreparation(el);
   await useDifferentCopy(el);
-  const picker = q<WtFileInput>(el, 'wt-file-input[name="handover-backup"]');
-  chooseFiles(picker, new File([new Uint8Array(48_200)], "venue.enc"));
-  await el.updateComplete;
-  await picker.updateComplete;
-  expect(picker.shadowRoot!.textContent!).toContain("48,2 kB");
+  await driveRadios(el);
+  expect(driveList(el).shadowRoot!.querySelector("[data-test=size]")!.textContent).toBe("3,4 GB");
+});
+
+it("Use a backup file instead lists the spare's drives after sign-in", async () => {
+  const { el, driveReads } = await mount({ later: failedAutomaticCopy });
+  await failAutomaticPreparation(el);
+  expect(driveList(el)).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]").textContent!.trim()).toBe(
+    "Use a backup file instead",
+  );
+  await useDifferentCopy(el);
+  const radios = await driveRadios(el);
+  expect(driveReads).toEqual([{ signIn }]);
+  expect(radios.map((radio) => radio.getAttribute("aria-label"))).toEqual([
+    expect.stringContaining(DRIVE_BACKUP.path.split("/").at(-1)!),
+    expect.stringContaining(OLDER_DRIVE_BACKUP.path.split("/").at(-1)!),
+  ]);
+  expect(driveList(el).spare).toBe(true);
+  expect(driveList(el).shadowRoot!.querySelector("[data-test=label]")!.textContent!.trim()).toBe(
+    "Backup file",
+  );
+  expect(el.shadowRoot!.textContent).toContain(
+    "Plug the USB stick or drive with the backup into this spare, then choose the file.",
+  );
+  // The newest is chosen, so Use this backup is ready.
+  expect(radios.map((radio) => radio.checked)).toEqual([true, false]);
+  expect(q(el, "[data-test=emergency-backup]")).not.toBeNull();
+  // Look again reads again, with the sign-in.
+  driveList(el).shadowRoot!.querySelector<HTMLElement>("[data-test=look-again]")!.click();
+  await vi.waitFor(() => expect(driveReads).toEqual([{ signIn }, { signIn }]));
+});
+
+it("a drive list refused by the box says why under the list and keeps the page", async () => {
+  const { el } = await mount({ later: failedAutomaticCopy, driveRefusal: "box_host.busy" });
+  await failAutomaticPreparation(el);
+  await useDifferentCopy(el);
+  await vi.waitFor(() =>
+    expect(
+      driveList(el).shadowRoot!.querySelector("[data-test=refusal]")?.textContent!.trim(),
+    ).toBe(t("restore.drive.busy")),
+  );
+  expect(actions(el)).toContain(t("handover.emergency.copy_unchecked"));
+});
+
+it("a drive list whose sign-in is refused goes back to the sign-in and says why", async () => {
+  const { el } = await mount({ later: failedAutomaticCopy, driveRefusal: "password.throttled" });
+  await failAutomaticPreparation(el);
+  await useDifferentCopy(el);
+  await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.throttled")));
+  expect(q(el, "[data-test=sign-in-password]")).not.toBeNull();
+  expect(driveList(el)).toBeNull();
+});
+
+it("Use this backup sends the chosen file", async () => {
+  const { el, posts } = await mount({ later: failedAutomaticCopy });
+  await useBackupFile(el, OLDER_DRIVE_BACKUP);
+  await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(1));
+  expect(backupPosts(posts)).toEqual([{ signIn, file: driveChoice(OLDER_DRIVE_BACKUP) }]);
+});
+
+it("an older backup asks for its master key and sends it with the same file", async () => {
+  const { el, posts } = await mount({ later: failedAutomaticCopy, olderBackup: true });
+  await useBackupFile(el, OLDER_DRIVE_BACKUP);
+  await vi.waitFor(() => expect(keyField(el)).not.toBeNull());
+  await typeBackupMasterKey(el, OLDER_MASTER_KEY);
+  q(el, "[data-test=emergency-backup]").click();
+  await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(2));
+  const file = driveChoice(OLDER_DRIVE_BACKUP);
+  expect(backupPosts(posts)).toEqual([
+    { signIn, file },
+    { signIn, masterKey: OLDER_MASTER_KEY, file },
+  ]);
 });
 
 const localesAndThemes = ["en-GB", "es-ES"].flatMap((locale) =>
@@ -765,11 +868,12 @@ const drawnKeyField = (el: SetupHandoverScreen) =>
   )!;
 const backupPosts = (posts: { path: string; body: Record<string, unknown> }[]) =>
   posts.filter(({ path }) => path.endsWith("/backup")).map(({ body }) => body);
-/** Chooses a backup file and presses Use this backup once. */
-async function useBackupFile(el: SetupHandoverScreen, name = "venue.enc") {
+/** Chooses a backup file from the spare's drives and presses Use this backup once. */
+async function useBackupFile(el: SetupHandoverScreen, file: DriveBackupFile = DRIVE_BACKUP) {
   await failAutomaticPreparation(el);
   await useDifferentCopy(el);
-  chooseFiles(q(el, 'wt-file-input[name="handover-backup"]'), new File(["archive"], name));
+  await driveRadios(el);
+  chooseDriveFile(el, file);
   await el.updateComplete;
   await userEvent.click(q(el, "[data-test=emergency-backup]"));
 }
@@ -795,8 +899,8 @@ it.each(localesAndThemes)(
         t("handover.emergency.selected_backup"),
       ),
     );
-    expect(backupPosts(posts)).toEqual([{ signIn }]);
-    expect(Object.keys(backupPosts(posts)[0]!)).toEqual(["signIn"]);
+    expect(backupPosts(posts)).toEqual([{ signIn, file: driveChoice(DRIVE_BACKUP) }]);
+    expect(Object.keys(backupPosts(posts)[0]!)).toEqual(["signIn", "file"]);
     expect(keyField(el)).toBeNull();
     expect(q(el, "[data-test=choose-another-backup]")).toBeNull();
   },
@@ -854,7 +958,11 @@ it.each(localesAndThemes)(
         t("handover.emergency.selected_backup"),
       ),
     );
-    expect(backupPosts(posts)).toEqual([{ signIn }, { signIn, masterKey: OLDER_MASTER_KEY }]);
+    const file = driveChoice(DRIVE_BACKUP);
+    expect(backupPosts(posts)).toEqual([
+      { signIn, file },
+      { signIn, masterKey: OLDER_MASTER_KEY, file },
+    ]);
     await proceed(el);
     await edit(el, "emergency-reason", saved.reason);
     for (const box of el.shadowRoot!.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) {
@@ -873,11 +981,14 @@ it.each(localesAndThemes)(
 );
 
 it.each(["en-GB", "es-ES"])(
-  "Choose another file clears the file and the key (%s)",
+  "Choose another file clears the choice and key, list stays (%s)",
   async (locale) => {
     setLocale(locale);
-    const { el, posts } = await mount({ later: failedAutomaticCopy, olderBackup: true });
-    await useBackupFile(el, "older.enc");
+    const { el, posts, driveReads } = await mount({
+      later: failedAutomaticCopy,
+      olderBackup: true,
+    });
+    await useBackupFile(el, OLDER_DRIVE_BACKUP);
     await vi.waitFor(() => expect(keyField(el)).not.toBeNull());
     await typeBackupMasterKey(el, WRONG_MASTER_KEY);
     q(el, "[data-test=emergency-backup]").click();
@@ -890,20 +1001,24 @@ it.each(["en-GB", "es-ES"])(
     q(el, "[data-test=choose-another-backup]").click();
     expect(Reflect.get(el, "masterKey")).toBe("");
     await vi.waitFor(() => expect(keyField(el)).toBeNull());
-    const picker = q<WtFileInput>(el, 'wt-file-input[name="handover-backup"]');
-    expect(picker.files).toEqual([]);
+    const list = driveList(el);
+    expect(list.file).toBeUndefined();
+    await list.updateComplete;
+    // The list stays open with both files, none chosen, and is not read again.
+    expect((await driveRadios(el)).map((radio) => radio.checked)).toEqual([false, false]);
+    expect(driveReads).toHaveLength(1);
     expect(q(el, "[data-test=backup-needs-master-key]")).toBeNull();
     expect(q(el, "[data-test=choose-another-backup]")).toBeNull();
     expect(q(el, "[data-test=emergency-backup]")).toBeNull();
     expect(actions(el)).toBe("");
-    expect(el.shadowRoot!.activeElement).toBe(picker);
+    expect(el.shadowRoot!.activeElement).toBe(list);
     // The next file is sent as a first press again, with no key.
-    chooseFiles(picker, new File(["archive"], "current.enc"));
+    chooseDriveFile(el, DRIVE_BACKUP);
     await el.updateComplete;
     expect(keyField(el)).toBeNull();
     q(el, "[data-test=emergency-backup]").click();
     await vi.waitFor(() => expect(backupPosts(posts)).toHaveLength(3));
-    expect(backupPosts(posts)[2]).toEqual({ signIn });
+    expect(backupPosts(posts)[2]).toEqual({ signIn, file: driveChoice(DRIVE_BACKUP) });
   },
 );
 
@@ -928,7 +1043,11 @@ it.each(localesAndThemes)(
     expect(q(el, "[data-test=choose-another-backup]")).not.toBeNull();
     // A key to correct is not a refused copy check, so the page offers no Try again.
     expect(q(el, "[data-test=emergency-preview]")).toBeNull();
-    expect(backupPosts(posts)).toEqual([{ signIn }, { signIn, masterKey: WRONG_MASTER_KEY }]);
+    const file = driveChoice(DRIVE_BACKUP);
+    expect(backupPosts(posts)).toEqual([
+      { signIn, file },
+      { signIn, masterKey: WRONG_MASTER_KEY, file },
+    ]);
     expect(posts.some(({ path }) => path.endsWith("/declare"))).toBe(false);
     // Typing again clears the server's line.
     await typeBackupMasterKey(el, OLDER_MASTER_KEY);
@@ -957,16 +1076,15 @@ it.each([
     });
     await failAutomaticPreparation(el);
     await useDifferentCopy(el);
-    const input = q(el, 'wt-file-input[name="handover-backup"]');
-    expect(input).not.toBeNull();
-    chooseFiles(input, new File(["archive"], "venue.enc"));
+    await driveRadios(el);
+    chooseDriveFile(el, OLDER_DRIVE_BACKUP);
     await el.updateComplete;
     q(el, "[data-test=emergency-backup]").click();
     await vi.waitFor(() => expect(actions(el)).toContain(t(key)));
-    const picker = q<WtFileInput>(el, 'wt-file-input[name="handover-backup"]');
-    expect(picker.files[0]?.name).toBe("venue.enc");
-    await picker.updateComplete;
-    expect(drawnFileName(picker)).toBe("venue.enc");
+    expect(driveList(el).file).toEqual(driveChoice(OLDER_DRIVE_BACKUP));
+    await driveList(el).updateComplete;
+    expect((await driveRadios(el)).map((radio) => radio.checked)).toEqual([false, true]);
+    expect(backupPosts(posts)).toEqual([{ signIn, file: driveChoice(OLDER_DRIVE_BACKUP) }]);
     expect(keyField(el)).toBeNull();
     expect(posts.some(({ path }) => path.endsWith("/declare"))).toBe(false);
   },
@@ -1477,7 +1595,7 @@ it.each([
       expect(actions(el)).toContain(t("handover.emergency.copy_unchecked_only")),
     );
     expect(heading(el)).toBe(t("handover.emergency.ready_heading"));
-    expect(q(el, "[data-test=upload-backup]")).toBeNull();
+    expect(q(el, "[data-test=use-backup-file]")).toBeNull();
     expect(
       q<HTMLElement & { disabled: boolean }>(el, "[data-test=emergency-declare]").disabled,
     ).toBe(true);
@@ -1496,7 +1614,7 @@ it("a copy that fails its check at Switch goes back to Preparing the venue, offe
   expect(heading(el)).toBe(t("handover.emergency.preparing_heading"));
   expect(q(el, ".form-message").nextElementSibling).toBe(q(el, ".choices"));
   expect(q(el, "[data-test=emergency-copy]")).toBeNull();
-  expect(q(el, "[data-test=upload-backup]")).not.toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).not.toBeNull();
   const again = q<HTMLElement & { disabled: boolean }>(el, "[data-test=emergency-preview]");
   expect(again.textContent!.trim()).toBe(t("handover.try_again"));
   expect(again.disabled).toBe(false);
@@ -1575,7 +1693,7 @@ it("while the spare catches up the page waits and says so, then offers the copy 
   await vi.waitFor(() => catchingUp(el));
   expect(followedTakes(posts)).toBe(1);
   expect(q(el, "[data-test=emergency-held]")).toBeNull();
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   await vi.advanceTimersByTimeAsync(2000);
   expect(followedTakes(posts)).toBe(2);
   await vi.advanceTimersByTimeAsync(56_000);
@@ -1584,7 +1702,7 @@ it("while the spare catches up the page waits and says so, then offers the copy 
   await el.updateComplete;
   expect(q(el, "[data-test=emergency-held]")).not.toBeNull();
   expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.still_catching_up"));
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   const taken = followedTakes(posts);
   vi.useRealTimers();
   q(el, "[data-test=emergency-held]").click();
@@ -1619,7 +1737,7 @@ it.each([
     expect(actions(el)).toContain(t(key));
     expect(el.shadowRoot!.textContent).not.toContain(t("handover.emergency.held_waiting"));
     await useDifferentCopy(el);
-    expect(q(el, 'wt-file-input[name="handover-backup"]')).not.toBeNull();
+    expect(driveList(el)).not.toBeNull();
     expect(q(el, "[data-test=emergency-copy]")).toBeNull();
     expect(posts.map(({ path }) => path.split("/").at(-1))).toEqual([
       "preview",
@@ -1651,7 +1769,7 @@ it("from the press, waits visibly and offers the held copy at 60 seconds even wh
   await vi.waitFor(() => expect(followedTakes(posts)).toBe(1));
   await el.updateComplete;
   catchingUp(el);
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   await vi.advanceTimersByTimeAsync(59_000);
   expect(q(el, "[data-test=emergency-held]")).toBeNull();
   await vi.advanceTimersByTimeAsync(1000);
@@ -1745,7 +1863,7 @@ it("pressing the held copy while the old process is still going down waits for t
     expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.held_waiting")),
   );
   expect(actions(el)).not.toContain(t("handover.emergency.failed"));
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   await vi.advanceTimersByTimeAsync(4000);
   await vi.waitFor(() =>
     expect(q(el, "[data-test=emergency-copy]").textContent).toContain(t("handover.emergency.copy")),
@@ -1791,7 +1909,7 @@ it("a person only the up-to-date copy knows waits for it, with no held copy to o
   expect(q(el, "[data-test=emergency-held]")).toBeNull();
   expect(q(el, "[data-test=held-copy]")).toBeNull();
   expect(actions(el)).not.toContain(t("handover.emergency.sign_in_failed"));
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
 });
 
 it("a followed copy placed earlier goes through the take, which may find a newer one", async () => {
@@ -1943,9 +2061,9 @@ it.each([
 it("a controlled handover already under way is linked from the copy, without the backup picker", async () => {
   const { el } = await mount({ controlledOperation: true });
   await authenticate(el);
-  expect(q(el, 'wt-file-input[name="handover-backup"]')).toBeNull();
+  expect(driveList(el)).toBeNull();
   // No other copy can be chosen here, so nothing offers one.
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   expect(heading(el)).toBe(t("handover.emergency.preparing_heading"));
   expect(q(el, 'a[href="/handover/controlled%20one"]').textContent).toBe(
     t("handover.emergency.controlled_link"),
@@ -1956,7 +2074,7 @@ it("a controlled handover already under way is linked from the copy, without the
     '[data-test=emergency-ready] a[href="/handover/controlled%20one"]',
   );
   expect(link.textContent).toBe(t("handover.emergency.controlled_link"));
-  expect(q(el, 'wt-file-input[name="handover-backup"]')).toBeNull();
+  expect(driveList(el)).toBeNull();
   expect(q(el, "[data-test=emergency-declare]")).not.toBeNull();
 });
 
@@ -2043,8 +2161,7 @@ it("the held copy is offered with no sign-in field left to empty, and a refused 
 async function chooseBackup(el: SetupHandoverScreen) {
   await failAutomaticPreparation(el);
   await useDifferentCopy(el);
-  chooseFiles(q(el, 'wt-file-input[name="handover-backup"]'), new File(["archive"], "venue.enc"));
-  await el.updateComplete;
+  await driveRadios(el);
   q(el, "[data-test=emergency-backup]").click();
   await vi.waitFor(() => expect(keyField(el)).not.toBeNull());
   await typeBackupMasterKey(el, OLDER_MASTER_KEY);
@@ -2110,10 +2227,10 @@ it.each([
     q(el, "[data-test=emergency-declare]").click();
     await vi.waitFor(() => expect(actions(el)).toContain(t(key)));
     expect(actions(el)).not.toContain(t("handover.emergency.copy_failed"));
-    if (controlledOperation) expect(q(el, "[data-test=upload-backup]")).toBeNull();
+    if (controlledOperation) expect(q(el, "[data-test=use-backup-file]")).toBeNull();
     else {
       await useDifferentCopy(el);
-      expect(q(el, 'wt-file-input[name="handover-backup"]')).not.toBeNull();
+      expect(driveList(el)).not.toBeNull();
     }
   },
 );
@@ -2949,7 +3066,7 @@ it("a backup chosen while the box restarts may open the prompt though the restar
   await useDifferentCopy(el);
   q(el, "[data-test=emergency-preview]").click();
   await vi.waitFor(() => catchingUp(el));
-  chooseFiles(q(el, 'wt-file-input[name="handover-backup"]'), new File(["archive"], "venue.enc"));
+  chooseDriveFile(el, OLDER_DRIVE_BACKUP);
   await vi.waitFor(
     () => expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.followed_restarting")),
     { timeout: 5000 },
@@ -3629,7 +3746,7 @@ const signInDrawn = (el: SetupHandoverScreen) =>
     '[name="handover-email"], [data-test=sign-in-email]',
     '[name="handover-password"]',
     '[name="handover-code"]',
-    'wt-file-input[name="handover-backup"]',
+    "setup-drive-backups",
   ].map((selector) => el.shadowRoot!.querySelector(selector) !== null);
 const leaveLink = (el: SetupHandoverScreen) =>
   el.shadowRoot!.querySelector<HTMLAnchorElement>(`a[href="/"]`)!;
@@ -3646,14 +3763,14 @@ it.each(["en-GB", "es-ES"])(
     expect(signInDrawn(el)).toEqual([false, false, false, false, false]);
     expect(el.shadowRoot!.textContent).not.toContain(t("handover.emergency.sign_in"));
     expect(el.shadowRoot!.textContent).not.toContain(t("handover.emergency.backup_intro"));
-    const upload = q(el, "[data-test=upload-backup]");
-    expect(upload.textContent!.trim()).toBe(t("handover.emergency.upload_backup"));
+    const upload = q(el, "[data-test=use-backup-file]");
+    expect(upload.textContent!.trim()).toBe(t("handover.emergency.use_backup_file"));
     expect(upload.getAttribute("variant")).toBe("link");
     upload.click();
     await el.updateComplete;
     expect(signInDrawn(el)).toEqual([false, false, false, false, true]);
     expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.backup_intro"));
-    expect(q(el, "[data-test=upload-backup]")).toBeNull();
+    expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   },
 );
 
@@ -3665,7 +3782,7 @@ it("a folded sign-in is still sent with the declaration", async () => {
   q(el, "[data-test=emergency-declare]").click();
   await startVenue(el);
   expect(posts.find(({ path }) => path.endsWith("/declare"))!.body.signIn).toEqual(signIn);
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   expect(signInDrawn(el)).toEqual([false, false, false, false, false]);
 });
 
@@ -3683,7 +3800,7 @@ it("a refusal that needs the sign-in opens it again, before Declare", async () =
   expect(code.shadowRoot!.querySelector("input")!.value).toBe(signIn.totp);
 });
 
-it("an expired code at the clock check opens the sign-in again, without Upload a backup file instead", async () => {
+it("an expired code at the clock check opens the sign-in again, without Use a backup file instead", async () => {
   const { el } = await mount({ saved: true, preparationRefusal: "password.invalid" });
   await authenticate(el);
   expect(signInDrawn(el)).toEqual([false, false, false, false, false]);
@@ -3692,7 +3809,7 @@ it("an expired code at the clock check opens the sign-in again, without Upload a
   await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.code_expired")));
   // After Switch to this box the copy cannot change, so the backup choice stays away.
   expect(signInDrawn(el)).toEqual([true, true, true, true, false]);
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
 });
 
 it("a successful start whose progress cannot be read asks for nothing until the step is pressed again", async () => {
@@ -3759,14 +3876,12 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
-it("Enter on Upload a backup file instead moves focus to the backup file it reveals", async () => {
+it("Enter on Use a backup file instead moves focus to the backup file list it reveals", async () => {
   const { el } = await mount({ later: failedAutomaticCopy });
   await failAutomaticPreparation(el);
-  q(el, "[data-test=upload-backup]").shadowRoot!.querySelector("button")!.focus();
+  q(el, "[data-test=use-backup-file]").shadowRoot!.querySelector("button")!.focus();
   await userEvent.keyboard("{Enter}");
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.activeElement).toBe(q(el, 'wt-file-input[name="handover-backup"]')),
-  );
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(driveList(el)));
 });
 
 it.each(["en-GB", "es-ES"])(
@@ -3878,7 +3993,7 @@ it.each(["en-GB", "es-ES"])(
     expect(el.shadowRoot!.querySelector(`a[href="${preview.sourceServersUrl}"]`)).toBeNull();
     expect(q(el, "[data-test=proceed]").textContent!.trim()).toBe(t("handover.emergency.proceed"));
     expect(q(el, "[data-test=proceed]").getAttribute("variant")).toBe("primary");
-    expect(q(el, "[data-test=upload-backup]")).toBeNull();
+    expect(q(el, "[data-test=use-backup-file]")).toBeNull();
     expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.keep_open"));
     expect(q(el, ".statements")).toBeNull();
     expect(q(el, "[data-test=emergency-declare]")).toBeNull();
@@ -3919,7 +4034,7 @@ it("enables no button while catching up or checking, then offers only Proceed", 
   await vi.waitFor(() => expect(posts.some(({ path }) => path.endsWith("/followed"))).toBe(true));
   await el.updateComplete;
   expect(enabledButtons(el)).toEqual([]);
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   catchingUp(el);
   // The take answers taken, and the copy's check waits on its answer.
   await vi.waitFor(
@@ -3928,7 +4043,7 @@ it("enables no button while catching up or checking, then offers only Proceed", 
   );
   await el.updateComplete;
   expect(enabledButtons(el)).toEqual([]);
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   expect([step(el, "follow"), step(el, "check")]).toEqual(["done", "working"]);
   open();
   await vi.waitFor(() => expect(q(el, "[data-test=emergency-copy]")).not.toBeNull());
@@ -3937,14 +4052,14 @@ it("enables no button while catching up or checking, then offers only Proceed", 
 
 it("offers the backup file on Preparing the venue behind its link, never on the sign-in page", async () => {
   const { el } = await mount({ later: failedAutomaticCopy });
-  expect(q(el, 'wt-file-input[name="handover-backup"]')).toBeNull();
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(driveList(el)).toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   await failAutomaticPreparation(el);
-  expect(q(el, 'wt-file-input[name="handover-backup"]')).toBeNull();
-  q(el, "[data-test=upload-backup]").click();
+  expect(driveList(el)).toBeNull();
+  q(el, "[data-test=use-backup-file]").click();
   await el.updateComplete;
-  expect(q(el, 'wt-file-input[name="handover-backup"]')).not.toBeNull();
-  expect(q(el, "[data-test=upload-backup]")).toBeNull();
+  expect(driveList(el)).not.toBeNull();
+  expect(q(el, "[data-test=use-backup-file]")).toBeNull();
   expect(q(el, '[name="handover-email"]')).toBeNull();
   expect(heading(el)).toBe(t("handover.emergency.preparing_heading"));
 });
@@ -3974,7 +4089,7 @@ it.each(["en-GB", "es-ES"])(
     expect(el.shadowRoot!.activeElement).toBe(q(el, "h1"));
     expect(q(el, "[data-test=emergency-copy]")).toBeNull();
     expect(el.shadowRoot!.textContent).not.toContain(t("handover.emergency.latest_activity"));
-    expect(q(el, "[data-test=upload-backup]")).toBeNull();
+    expect(q(el, "[data-test=use-backup-file]")).toBeNull();
     expect(
       [...el.shadowRoot!.querySelectorAll(".statements label")].map((label) =>
         label.textContent!.trim(),
