@@ -82,6 +82,7 @@ import type {
 } from "./product-editor-model.js";
 import {
   comparablePrice,
+  inheritedOption,
   productEditorSaveBody,
   modifierKey,
   modifierListName,
@@ -93,7 +94,7 @@ import { fill, t, currentLocale } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { guideHref, type GuideLink } from "../help-guide.js";
 import { allergenWords, vatRateText } from "../i18n/domain.js";
-import { inheritedOption, renderTax } from "./product-editor-vat.js";
+import { renderTax } from "./product-editor-vat.js";
 
 const SUMMARY_SEPARATOR = " · ";
 

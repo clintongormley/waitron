@@ -1,20 +1,11 @@
 import { html, nothing, type TemplateResult } from "lit";
-import type { ComboboxOption } from "@waitron/ui";
 import type { InheritedValues } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-combobox.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { GuideLink } from "../help-guide.js";
 import { vatRateNumber, vatRateText } from "../i18n/domain.js";
-
-export function inheritedOption(valueLabel: string): ComboboxOption {
-  return {
-    value: "",
-    label: fill("inherit.value", { value: valueLabel }),
-    valueLabel,
-    inherited: true,
-  };
-}
+import { inheritedOption } from "./product-editor-model.js";
 
 /** What the product editor hands its VAT fields. */
 export interface VatFieldContext {

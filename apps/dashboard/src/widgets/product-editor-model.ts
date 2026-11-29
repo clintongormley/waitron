@@ -1,7 +1,8 @@
 export type LocalizedText = Record<string, string>;
 import { decimal, MONEY_SCALE, toScale } from "@waitron/shared";
 import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
-import { t } from "../i18n/t.js";
+import type { ComboboxOption } from "@waitron/ui";
+import { fill, t } from "../i18n/t.js";
 import type {
   DietaryLabel,
   InheritedValues,
@@ -133,4 +134,13 @@ export interface ProductRoutingChoice {
 
 export function comparablePrice(raw: string | null): string | null {
   return raw !== null && isProductPrice(raw) ? toScale(decimal(raw), MONEY_SCALE) : raw;
+}
+
+export function inheritedOption(valueLabel: string): ComboboxOption {
+  return {
+    value: "",
+    label: fill("inherit.value", { value: valueLabel }),
+    valueLabel,
+    inherited: true,
+  };
 }
