@@ -246,6 +246,10 @@ it("keeps the Print and Online drafts through a switch and saves them together",
     .element()
     .getBoundingClientRect();
   const printRect = printButton.element().getBoundingClientRect();
+  const printStyle = getComputedStyle(printButton.element());
+  expect(parseFloat(printStyle.paddingInlineStart)).toBe(
+    parseFloat(printStyle.getPropertyValue("--wt-space-4")),
+  );
   expect(printRect.left - language.right).toBeGreaterThanOrEqual(0);
   expect(printRect.left - language.right).toBeLessThan(24);
   expect(printRect.top).toBeLessThan(language.bottom);

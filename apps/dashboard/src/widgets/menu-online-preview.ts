@@ -57,7 +57,6 @@ export class MenuOnlinePreview extends LitElement {
       }
       .print-toolbar {
         align-items: end;
-        gap: var(--wt-space-1);
       }
       .print-tools,
       .paper-paging {
@@ -85,13 +84,12 @@ export class MenuOnlinePreview extends LitElement {
       }
       @container online-editor (inline-size > 760px) {
         .print-tools {
-          gap: var(--wt-space-1);
+          gap: var(--wt-space-3);
         }
         .print-tools wt-combobox {
           inline-size: clamp(12ch, 21cqi, 16ch);
         }
         .print-tools wt-button {
-          --wt-button-padding-inline: var(--wt-space-1);
           inline-size: max-content;
         }
       }
@@ -136,6 +134,7 @@ export class MenuOnlinePreview extends LitElement {
         .paper-tray {
           --print-sheet-at-a-time: 1;
           block-size: max(calc(3 * var(--wt-tap-min)), var(--print-tray-height, 0px));
+          background: light-dark(var(--wt-color-surface-sunken), var(--wt-color-surface-raised));
           padding: var(--wt-space-6);
         }
         .paper-viewport {
