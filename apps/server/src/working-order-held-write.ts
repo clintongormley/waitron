@@ -41,7 +41,7 @@ import {
 import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
 import type { VariantSwap } from "./dish-discount-ending.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
-import { screenNote } from "./working-order-pricing.js";
+import { screenNote } from "./screen-note.js";
 import { countEdit, rowPortions, rowRise } from "./working-order-removal.js";
 
 export async function setWorkingOrderLabel(

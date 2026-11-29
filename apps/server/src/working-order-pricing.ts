@@ -23,7 +23,6 @@ import {
 import type { ExtrasUnit } from "@waitron/menu/src/unit-extras.js";
 import { prepareUnitSnapshot } from "@waitron/menu/src/unit-presentation.js";
 import type { ZoneMenuOffer, ZoneOffers, LineContextInput } from "@waitron/module";
-import { requireNullableString } from "@waitron/server-kit";
 import {
   type OptionList,
   type ContentLanguages,
@@ -45,6 +44,7 @@ import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js
 import { lastOrderDishes, offeredKey, type LastOrdersDecision } from "@waitron/venue-service";
 import { and, inArray, eq } from "drizzle-orm";
 import { countsAsCourses } from "./counts-as-courses.js";
+import { screenNote } from "./screen-note.js";
 import { requireCourse, requireLiveCourse } from "./kitchen.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import {
@@ -960,21 +960,4 @@ export async function priceOrderLines(
   }));
   const portionable = lineMeta.map((meta) => meta.kind === "parent" && meta.portionable);
   return { lineRows, portionable, gross, identities, lineContexts, offers, setMenuLinks };
-}
-
-/**
- * A line's free-text kitchen note, trimmed, or `null` for none. The body is JSON, so a non-string is
- * screened out before it can reach `.trim()` as a TypeError.
- */
-export function screenNote(value: unknown): string | null {
-  const NOTE_LIMIT = 200;
-  const screened = value === undefined ? null : requireNullableString(value, "note");
-  const trimmed = screened?.trim() ?? "";
-  if (trimmed.length > NOTE_LIMIT) {
-    throw new AppError("working_order.note_too_long", {
-      length: trimmed.length,
-      limit: NOTE_LIMIT,
-    });
-  }
-  return trimmed.length === 0 ? null : trimmed;
 }

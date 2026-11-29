@@ -21,7 +21,8 @@ import {
 } from "@waitron/shared";
 import { invalid, MONEY } from "./bill-allocation.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { screenNote, type priceOrderLines } from "./working-order-pricing.js";
+import { screenNote } from "./screen-note.js";
+import type { priceOrderLines } from "./working-order-pricing.js";
 import "./errors.js";
 
 /** A line for an item not on the menu: the till's typed name, VAT-inclusive price and, taken
@@ -166,6 +167,11 @@ export async function priceCustomBasket<L extends object>(
       .where(inArray(kitchenStations.id, named));
     if (found.length < named.length) throw invalid("makeAt");
   }
+  if (zone.zoneId === undefined)
+    throw new AppError("order.service_context_missing", { workingOrderId: zone.workingOrderId });
+  const context = await VENUE_SERVICE.resolveZoneContext(tx, zone.zoneId);
+  // A new custom item is the Counter's alone, whoever asks (plan Decision 7).
+  if (context.serviceMode === "table_tab") throw invalid("lines");
   const authorizedBy = await customItems.confirmation.confirm(tx);
   const productOf = new Map<number | null, string>();
   for (const line of screened) {
@@ -173,17 +179,13 @@ export async function priceCustomBasket<L extends object>(
     productOf.set(line.takeawayRateBp, await customItemProduct(tx, line.takeawayRateBp));
   }
   const menuLines = basket.filter((line): line is L => !isCustomLine(line));
-  if (menuLines.length === 0 && zone.periodCheck === "added") {
-    if (zone.zoneId === undefined)
-      throw new AppError("order.service_context_missing", { workingOrderId: zone.workingOrderId });
-    const context = await VENUE_SERVICE.resolveZoneContext(tx, zone.zoneId);
+  if (menuLines.length === 0 && zone.periodCheck === "added")
     await VENUE_SERVICE.assertZoneTakesNewOrders(
       tx,
       context.zoneId,
       zone.at,
       zone.zoneConfirmation,
     );
-  }
   const menu = await priceMenu(menuLines);
   const customs = screened.flatMap((line) => (line === undefined ? [] : [line]));
   const invoiceLocales = await readInvoiceLocales(tx);

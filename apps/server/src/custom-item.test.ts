@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   activityLog,
+  floorZones,
   kitchenStations,
   printJobs,
   products,
@@ -10,12 +11,20 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
+import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
+import { createExtraList, writeProductModifiers } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { CUSTOM_ITEMS_CLASSIFICATION_ID, type Dining } from "@waitron/shared";
-import { departments, setDepartmentSalePolicyField } from "@waitron/venue-service";
+import {
+  departments,
+  menuPeriods,
+  replaceMenuWeek,
+  replaceZoneClosedWeek,
+  setDepartmentSalePolicyField,
+} from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { createStation } from "./kitchen.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -30,17 +39,22 @@ import {
 import { printedLines } from "./testing/decode-ticket.js";
 import { createTable } from "./testing/live-table.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
+import { routingOnce } from "./working-order-kitchen-fire.js";
+import { priceOrderLines } from "./working-order-pricing.js";
 import "./errors.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
 });
+afterEach(() => vi.useRealTimers());
 
 interface CounterVenue {
   venue: BillVenue;
   counter: ZoneOffers;
   tarta: string;
+  /** Croquettes, offered as an extra on Tarta. */
+  garnish: { listId: string; productId: string };
   stationId: string;
   stationPrinterId: string;
 }
@@ -52,11 +66,29 @@ async function counterVenue(role: "supervisor" | "staff" = "supervisor"): Promis
   const made = await inTx(venue, async (tx) => {
     for (const { id } of await tx.select({ id: departments.id }).from(departments))
       await setDepartmentSalePolicyField(tx, id, "dining", "till_choice");
-    const counter = await offerProducts(tx);
     const [tarta] = await tx
       .select({ id: products.id })
       .from(products)
       .where(eq(products.name, "Tarta"));
+    const [croquettes] = await tx
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.name, "Croquettes"));
+    const list = await createExtraList(
+      tx,
+      {
+        name: "Garnish",
+        customerName: null,
+        kitchenName: null,
+        minPicks: 0,
+        maxPicks: 1,
+        active: true,
+        items: [{ productId: croquettes!.id, maxQuantity: 1, preselected: false, price: "1.00" }],
+      },
+      venue.cfg.locale,
+    );
+    await writeProductModifiers(tx, tarta!.id, [{ kind: "extras", id: list.id }]);
+    const counter = await offerProducts(tx);
     const station = await createStation(tx, { name: "Pastry" });
     const printer = await createPrinter(tx, {
       name: "Pastry paper",
@@ -68,6 +100,7 @@ async function counterVenue(role: "supervisor" | "staff" = "supervisor"): Promis
     return {
       counter,
       tarta: counter.offerFor(tarta!.id),
+      garnish: { listId: list.id, productId: croquettes!.id },
       stationId: station.id,
       stationPrinterId: printer.id,
     };
@@ -196,12 +229,10 @@ describe("a custom item parked on the Counter", () => {
     const receipt = jobs
       .filter((job) => job.printerId !== v.stationPrinterId && job.kind !== "drawer")
       .flatMap((job) => printedLines(job.payload));
-    for (const paper of [ticket, receipt]) {
-      const named = paper.filter((printed) => printed.includes("Bottle of Albariño"));
-      expect(named, paper.join("\n")).not.toEqual([]);
-      for (const printed of named) expect(printed).not.toMatch(/\b(each|ud\.?|uds\.?)\b/i);
-    }
-    expect(ticket.join("\n")).toMatch(/2\s*(x\s*)?Bottle of Albariño/);
+    // A stored unit word prints on the ticket ("1 ud x …"); the receipt prints none whether or not
+    // the line stores one, so only the ticket can show it is absent.
+    expect(ticket, ticket.join("\n")).toContain("2 x Bottle of Albariño");
+    expect(receipt, receipt.join("\n")).toContain("2  Bottle of Albariño                49,00");
   });
 
   it("three of one custom item are three portions of one cohort", async () => {
@@ -275,6 +306,138 @@ describe("a custom item parked on the Counter", () => {
       menuId: null,
       soldInEach: null,
     });
+  });
+
+  it("lines keep the order the till sent them in, an extra under its dish", async () => {
+    const v = await counterVenue();
+    const extra = [
+      { listId: v.garnish.listId, picks: [{ productId: v.garnish.productId, quantity: 1 }] },
+    ];
+    const basket = [
+      custom({ unitPriceGross: "5" }),
+      { menuItemId: v.tarta, quantity: "1", extras: extra },
+      custom({ name: "Second", unitPriceGross: "2" }),
+    ];
+    const { id, answer } = await park(v, basket);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const rows = await linesOf(v, id);
+    expect(rows.map((row) => [row.lineNo, row.name])).toEqual([
+      [1, "Bottle of Albariño"],
+      [2, "Tarta"],
+      [3, "Croquettes"],
+      [4, "Second"],
+    ]);
+    expect(rows[2]!.parentLineId).toBe(rows[1]!.id);
+
+    const priced = await inTx(v.venue, (tx) =>
+      priceOrderLines(
+        tx,
+        v.venue.cfg,
+        randomUUID(),
+        basket as Parameters<typeof priceOrderLines>[3],
+        v.counter.zoneId,
+        undefined,
+        "refuse",
+        "added",
+        undefined,
+        undefined,
+        routingOnce(tx, new Date()),
+        undefined,
+        { dining: "eat_in", confirmation: { confirm: () => Promise.resolve(null) } },
+      ),
+    );
+    expect(priced.gross.lines.map((line) => [line.lineNo, line.name, line.parentLineNo])).toEqual([
+      [1, "Bottle of Albariño", null],
+      [2, "Tarta", null],
+      [3, "Croquettes", 2],
+      [4, "Second", null],
+    ]);
+    expect(priced.lineRows.map((row) => row.lineNo)).toEqual([1, 2, 3, 4]);
+    expect(priced.gross.total).toBe("26.00");
+  });
+
+  it("a custom line is refused outside a Counter, whoever asks", async () => {
+    const v = await counterVenue();
+    const id = randomUUID();
+    const answer = await send(v.venue.app, v.venue.cookie, "POST", "/api/working-orders", {
+      id,
+      dining: "eat_in",
+      zoneId: v.venue.zoneId,
+      lines: [custom()],
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(400);
+    expect(answer.json).toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "lines" },
+    });
+    expect(await v.venue.db.select().from(workingOrders).where(eq(workingOrders.id, id))).toEqual(
+      [],
+    );
+  });
+
+  it("a basket of custom lines alone is refused while the Counter is closed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-05T23:00:00+02:00") });
+    const v = await counterVenue();
+    await inTx(v.venue, async (tx) => {
+      await seedBusinessDay(tx, { dayCutover: "06:00" });
+      const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, v.counter.zoneId));
+      const [period] = await tx
+        .select()
+        .from(menuPeriods)
+        .where(
+          and(eq(menuPeriods.departmentId, zone!.departmentId), eq(menuPeriods.name, "Always")),
+        );
+      await replaceMenuWeek(
+        tx,
+        zone!.departmentId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          slots: [{ periodId: period!.id, startsAt: "06:00", endsAt: "06:00" }],
+        })),
+        new Date(),
+        1,
+      );
+      await replaceZoneClosedWeek(
+        tx,
+        v.counter.zoneId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          ranges: [{ startsAt: "23:30", endsAt: "06:00" }],
+        })),
+        1,
+        new Date(),
+      );
+    });
+    vi.setSystemTime(new Date("2026-10-05T23:45:00+02:00"));
+    const parkWith = async (closedZoneId?: string) => {
+      const id = randomUUID();
+      const answer = await send(v.venue.app, v.venue.cookie, "POST", "/api/working-orders", {
+        id,
+        dining: "eat_in",
+        zoneId: v.counter.zoneId,
+        lines: [custom()],
+        ...(closedZoneId === undefined ? {} : { closedZoneId }),
+      });
+      return { id, answer };
+    };
+    for (const closedZoneId of [undefined, v.venue.zoneId]) {
+      const { id, answer } = await parkWith(closedZoneId);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(409);
+      expect(answer.json.code).toBe("service_zone.closed");
+      expect(await v.venue.db.select().from(workingOrders).where(eq(workingOrders.id, id))).toEqual(
+        [],
+      );
+    }
+    expect(await activities(v)).toEqual([]);
+    const confirmed = await parkWith(v.counter.zoneId);
+    expect(confirmed.answer.status, JSON.stringify(confirmed.answer.json)).toBe(200);
+    expect(
+      await v.venue.db
+        .select()
+        .from(activityLog)
+        .where(eq(activityLog.kind, "zone.closed_action_confirmed")),
+    ).toHaveLength(1);
+    expect(await activities(v)).toHaveLength(1);
   });
 
   it("staff without the permission refuses", async () => {

@@ -46,7 +46,7 @@ import {
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
 import { createOpenOrder } from "./working-order-open.js";
-import { screenNote } from "./working-order-pricing.js";
+import { screenNote } from "./screen-note.js";
 import { readOrderRevision } from "./working-order-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { requireMakeAtStation } from "./dead-ends.js";

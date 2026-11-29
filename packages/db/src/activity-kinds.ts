@@ -159,8 +159,6 @@ export interface ActivityKindData {
     readonly requestedBy: string;
     readonly approvedBy: string | null;
   };
-  /** Who kept as a tip what a bill was paid over its total: the whole amount, and
-   * how much each bill payment moved from its applied money to its tip. */
   /** A line for an item not on the menu, by its first portion's id, its VAT-inclusive unit price
    * and who approved it (null: the person adding it held the permission). Never its typed name,
    * which staff may write a guest's name into. */
@@ -169,6 +167,8 @@ export interface ActivityKindData {
     readonly unitPriceGross: string;
     readonly authorizedBy: string | null;
   };
+  /** Who kept as a tip what a bill was paid over its total: the whole amount, and
+   * how much each bill payment moved from its applied money to its tip. */
   readonly "bill.overpaid_kept_as_tip": {
     readonly amount: string;
     readonly payments: readonly { readonly billPaymentId: string; readonly amount: string }[];
