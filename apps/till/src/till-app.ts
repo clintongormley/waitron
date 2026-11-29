@@ -15202,14 +15202,16 @@ export class TillApp extends LitElement {
               >${t("expo.undo")}</wt-button
             >`,
           );
-    if (inPrintChoice && served !== null) {
+    if (inPrintChoice) {
       const message =
-        served.items.length > 1
-          ? fill(t("meal_end.served_count"), { count: String(served.items.length) })
-          : served.names[0] === undefined
-            ? t("table.row_served")
-            : fill(t("meal_end.served_named"), { dish: served.names[0] });
-      return html`<div class="print-served" data-print-served>
+        served === null
+          ? ""
+          : served.items.length > 1
+            ? fill(t("meal_end.served_count"), { count: String(served.items.length) })
+            : served.names[0] === undefined
+              ? t("table.row_served")
+              : fill(t("meal_end.served_named"), { dish: served.names[0] });
+      return html`<div class=${served === null ? "" : "print-served"} data-print-served>
         <span role="status">${message}</span>${undo}
       </div>`;
     }
@@ -20395,11 +20397,6 @@ export class TillApp extends LitElement {
       : said.shown;
   }
 
-  #mealEndChoiceToast(): TemplateResult | typeof nothing {
-    const served = this.#currentServedCommand();
-    return served === null ? nothing : this.#renderServedToast(served, true);
-  }
-
   #mealEndListRevision(): number | undefined {
     const said = this.#mealEndOnScreen()?.said;
     return said !== undefined && "shown" in said ? said.revision : undefined;
@@ -23766,7 +23763,7 @@ export class TillApp extends LitElement {
       .finishRefused=${this.finishRefused}
       .mealEnd=${this.#mealEndShown()}
       .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
-      .mealEndServedToast=${this.#mealEndChoiceToast()}
+      .mealEndServedToast=${this.#renderServedToast(this.#currentServedCommand(), true)}
       .canMarkServed=${this.capabilities.includes("hand-over-orders")}
       .canPrintReceipt=${this.#mayPrintReceipt}
       .takesPayment=${this.permissions.includes("payment.take")}
@@ -24002,7 +23999,7 @@ export class TillApp extends LitElement {
           .finishRefused=${this.finishRefused}
           .mealEnd=${this.#mealEndShown()}
           .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
-          .mealEndServedToast=${this.#mealEndChoiceToast()}
+          .mealEndServedToast=${this.#renderServedToast(this.#currentServedCommand(), true)}
           .canMarkServed=${this.capabilities.includes("hand-over-orders")}
           .canPrintReceipt=${this.#mayPrintReceipt}
           .takesPayment=${this.permissions.includes("payment.take")}

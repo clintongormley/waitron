@@ -2334,9 +2334,12 @@ describe("till-app: Print the bill with dishes not served", () => {
       unmarkServed,
     });
     await printBill(el);
+    const announcement = warning(el)!.querySelector('[data-print-served] [role="status"]');
+    expect(announcement?.textContent?.trim()).toBe("");
     warning(el)!.querySelector<HTMLElement>("[data-mark-served]")!.click();
     await expect.poll(() => text(warning(el))).not.toContain("Paella");
     expect(text(warning(el))).toContain("Ribeye");
+    expect(announcement!.textContent?.trim()).toBe(t("table.row_served"));
 
     const undo = warning(el)!.querySelector<HTMLElement>("[data-print-served] [data-undo-served]");
     expect(undo).not.toBeNull();
