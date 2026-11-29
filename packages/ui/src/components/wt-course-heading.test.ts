@@ -409,3 +409,36 @@ describe("laying out a title, the mark and an action", () => {
     expect(sameLine(rect(titleBox(el)), button)).toBe(true);
   });
 });
+
+describe("the end group", () => {
+  const end = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>(".end")!;
+
+  it("is hidden, taking no gap, with no mark and no action", async () => {
+    const el = await mount("<wt-course-heading>Mains</wt-course-heading>");
+    expect(end(el).hidden).toBe(true);
+    expect(getComputedStyle(end(el)).display).toBe("none");
+  });
+
+  it("hides again once its action is taken away", async () => {
+    const el = (await mount(
+      '<wt-course-heading>Mains<button slot="end">Fire</button></wt-course-heading>',
+    )) as WtCourseHeading;
+    await el.updateComplete;
+    expect(end(el).hidden).toBe(false);
+    const slot = el.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="end"]')!;
+    const changed = new Promise((resolve) => {
+      slot.addEventListener("slotchange", resolve, { once: true });
+    });
+    el.querySelector("button")!.remove();
+    await changed;
+    await el.updateComplete;
+    expect(end(el).hidden).toBe(true);
+    expect(getComputedStyle(end(el)).display).toBe("none");
+  });
+
+  it("draws a sent mark with no word until it is given one", async () => {
+    const el = await mount('<wt-course-heading mark="sent">Mains</wt-course-heading>');
+    expect(mark(el)!.textContent!.trim()).toBe("");
+    expect(heading(el).textContent!.trim()).toBe("");
+  });
+});
