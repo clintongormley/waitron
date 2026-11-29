@@ -1,8 +1,9 @@
 # A1649 slice 2. Extras and Options pages
 
-The owner said “go” to the design and queue on 2026-11-28 in `waitron-34`. The watcher set
-this slice’s scope on 2026-11-29 at 04:47. Build from main after slice 1 lands and the watcher
-clears this plan. [Design](../specs/2026-11-28-extras-and-options-pages.md).
+The owner said “go” to the design and queue on 2026-11-28 in `waitron-34`. The watcher set this
+slice’s scope at 04:47 and cleared the plan at 05:25 on 2026-11-29. Build on the head of slice 1
+(#4649) so the pictures include its phone cards. Rebase onto main after slice 1 lands.
+[Design](../specs/2026-11-28-extras-and-options-pages.md).
 
 Managers open **Extras** and **Options** under Products and menus. Each page explains when to use
 it and links to the other. The tabs and `/modifiers` go. The product editor says **Extras and
@@ -29,6 +30,8 @@ its **Tabs selected visible** bundle from `docs/backlog.md` and `docs/backlog/me
    and products, and replace the old tab-width matrix with a 310 px Spanish Options header check.
    Reuse `navigation.test.ts`, `screens/modifier-owners.unsaved.test.ts` and both
    `widgets/content-translations-dialog{,.fixes}.test.ts` files for path, draft and owner links.
+   Update the matching entries in `scripts/dashboard-table-customisation.test.ts` if the table
+   markup they pin moves.
 
 3. **Wording and guides.** Apply §4 in dashboard `i18n/strings.ts`. Use `widgets/product-editor.test.ts`
    for the editor and `widgets/product-list.test.ts` for the labels shared with the Menus Structure
