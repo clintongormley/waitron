@@ -14,7 +14,7 @@ import {
   expectRowMenusOnScreen,
   formMessageOf,
 } from "@waitron/ui/src/test-helpers.js";
-import { WtCombobox } from "@waitron/ui";
+import { setHelpMode, WtCombobox } from "@waitron/ui";
 import { ModifiersScreen } from "./modifiers-screen.js";
 import type {
   DashboardApi,
@@ -248,6 +248,17 @@ async function bottomOf(form: OptionListForm | ExtraListForm) {
 
 // ---------------------------------------------------------------------------
 // The two pages
+
+it("links to the guide from the Extras help bubble", async () => {
+  setLocale("en-GB");
+  setHelpMode(true);
+  onTestFinished(() => setHelpMode(false));
+  await mount();
+
+  await page.getByRole("button", { name: "About extras" }).click();
+  const link = page.getByRole("link", { name: "Read more in the guide" });
+  await expect.element(link).toHaveAttribute("href", "/help/en/modifiers#kinds");
+});
 
 it("reads Options and content languages without loading Extras or products", async () => {
   history.replaceState(null, "", "/options");

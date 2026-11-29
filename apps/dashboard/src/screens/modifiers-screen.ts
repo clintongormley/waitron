@@ -654,7 +654,7 @@ export class ModifiersScreen extends LitElement {
             mode="help-mode"
             aria-label=${t(`${kind}.help_label`)}
             guide-href=${guideHref("modifiers.kinds")}
-            guide-label=${t(`${kind}.help_label`)}
+            guide-label=${t("help.guide_link")}
             >${t(`${kind}.help`)}</wt-help-tooltip
           >
         </div>
