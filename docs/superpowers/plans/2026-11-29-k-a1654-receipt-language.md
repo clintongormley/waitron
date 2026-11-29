@@ -1,39 +1,40 @@
 # A1654 slice 1b · Receipt language in Venue settings
 
 A manager can review and save the default receipt language with the main and offered languages in
-one Languages window. Defaults keeps the takeaway VAT rate. This completes the card in
-[design §§4.1–4.3](../specs/2026-11-28-languages-and-translations-design.md) and the
+one Languages window. Defaults keeps the takeaway VAT rate where it applies. This completes the card
+in [design §§4.1–4.3](../specs/2026-11-28-languages-and-translations-design.md) and the
 [cleared slice 1 split](2026-11-28-k-a1654-languages-and-translations.md#slice-1a-and-1b).
 
-**Save once.** Extend `apps/server/src/venue-settings-api.ts` and the dashboard's `api/venue-api.ts`.
-`GET /management-api/venue-languages` adds the stored receipt language, pack choices and fixed
-rule from the existing receipt read. PUT accepts either or both `content` and `receiptLanguage`,
-each with `expected` and `value`. Compare the changed fields with the stored settings inside the
-existing `gated` transaction. Reuse `checkedContentLanguages`, receipt choice and fixed-language
-checks, and the open-order count. Persist valid changes with one `saveVenueFields` call. Use
-`venue.detail_changed` for stale drafts and keep the current receipt refusal codes. Remove the
-receipt write from `/venue-defaults` and update its client. Move the legacy `/receipt-language`
-read and the warning on the old Content languages page into Venue settings. Update
-`api/live-queries.ts` and route callers and inventories. Keep the VAT save independent.
+**Save once.** Extend `apps/server/src/venue-settings-api.ts` and dashboard `api/venue-api.ts`.
+`GET /management-api/venue-languages` adds the stored language, pack choices, fixed rule and copies
+offered by `readOfferedReceiptLanguages`. PUT accepts a non-empty subset of `content` and
+`receiptLanguage`, each with `expected` and `value`. Compare the supplied fields inside the existing
+`gated` transaction. Reuse `checkedContentLanguages`, the receipt choice and fixed-language checks,
+and the open-order count. Persist valid changes with one `saveVenueFields` call. Use
+`venue.detail_changed` for stale drafts and keep the current receipt refusal codes. Remove receipt
+fields from the Defaults read and write. Retire `GET /management-api/receipt-language`, its client,
+`api/live-queries.ts` subscription, the old Content languages warning and route inventory entries.
 
-**Show what staff will get.** Extend `screens/venue-languages-panel.ts` and reuse `wt-combobox`,
-`widgets/receipt-language.ts` and the existing draft and Save rules. The card names the stored
-language. The window shows the area's fixed choice read-only with its chip. If it differs from the
-stored choice, opening the window stages the correction, as Defaults does today. A manager can
-inspect the change and cancel or save it. Put the live missing-content warning and any receipt-field
-refusal by the field. Share the existing pure `offeredReceiptLanguages` calculation with the till's
-server read in `venue-locale.ts` for the card and draft copy lists. Compare frames 1–5 and 8 in
-both themes, including 390 px. Leave the Translations redesign and filing and printing paths for
-their own work.
+**Show the choice.** Extend `screens/venue-languages-panel.ts` using `wt-combobox`,
+`widgets/receipt-language.ts` and the existing draft and Save rules. Keep the stored language in the
+picker even if the pack does not offer it. The card shows the stored language, the existing mismatch
+notice and the till's copy choices. Hide Defaults when takeaway VAT does not apply. Where the area
+fixes the language, show the fixed choice and its reason read-only. On a saved mismatch, stage the
+correction on opening as today, with Save active, a preview and the existing discard prompt. Recommend
+an Undo beside the staged correction, with a way to stage it again. That lets a manager save content
+choices while an open order blocks the correction. Get the watcher's clearance for that control.
+Put the live content warning and receipt-field refusal beside the field. Move the pure selection
+rule to `@waitron/shared` for the till and draft; with no saved or staged content use the till's
+receipt-language fallback. Leave the primary language out of the copies line. Translations, filing
+and printing stay outside this slice.
 
-**Prove the move.** Write the failing cases first. In `venue-languages-api.test.ts`, check one revision
-for a combined save, a stale receipt value and both settings left intact on refusal. Carry the
-malformed, fixed and open-order cases over from the old route suites. Keep the existing content and
-permission cases. The selector tests keep the till's exact locale matching. In
-`venue-languages-panel.test.ts` and its unsaved sibling, cover one request, staged effects and copies,
-inline refusal, and Cancel on a receipt-only or fixed-area correction. Retain the settings and
-receipt editor boundary checks using their new owning card or a VAT draft. Run the changed files
-and the route and guide checks. Update EN/ES guides, the design system, products and A1654 backlog.
-Use two Claude run-it reviews for the shared write contract, then Lane P's screen read and the
-owner's recorded screen approval. Estimate 300–450 added or rewritten product lines and 200–300
-test lines, plus removal of the superseded Defaults controls and tests unique to them.
+**Prove the move.** Write failing cases first. In `venue-languages-api.test.ts`, check one revision for
+both changes, a stale receipt value, and the existing permissions. Retarget the open-order suite's
+route helper and cover both a content-only Save that works and a refused combined Save that keeps both
+settings. Retarget the existing malformed and fixed-choice cases. Keep the selector tests for exact
+locale matching. In `venue-languages-panel.test.ts` and its unsaved sibling, check one request, staged
+effects and copies, the mismatch note, Undo, inline refusal and discard. Use a VAT draft for the
+receipt-editor boundary tests. Run changed files and route and guide checks. Update EN/ES guides, the
+design system, products and A1654 backlog. Compare frames 1–5 and 8 in both themes at 390 px. Two
+Claude run-it reviews, Lane P's screen read and recorded owner screen approval precede landing.
+Estimate 300–450 product and 200–300 test lines added or rewritten, plus the superseded controls.
