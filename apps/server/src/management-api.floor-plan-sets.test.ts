@@ -181,9 +181,15 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     });
     const cookie = await login(MANAGER_EMAIL);
     const at = await setAndZone();
-    const suffix = randomUUID().slice(0, 6);
-    const tables = ["four", "six"].map((key, i) => ({
-      key,
+    const suffix = "a12345";
+    const tables = [
+      ["four", "F4"],
+      ["six", "S6"],
+      ["eight", "E8"],
+      ["group", "J46"],
+    ].map(([key, shortName], i) => ({
+      key: key!,
+      shortName,
       label: `${key}-${suffix}`,
       seats: 4,
       fixed: false,
@@ -198,7 +204,7 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       const live = await tx
         .select({ id: diningTables.id, planTableId: diningTables.planTableId })
         .from(diningTables)
-        .where(inArray(diningTables.planTableId, [ids.four!, ids.six!]));
+        .where(inArray(diningTables.planTableId, Object.values(ids)));
       const createdBy = await seedPerson(tx, { displayName: "Booking clerk" });
       return tx
         .insert(bookings)
@@ -210,8 +216,17 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
               bookingTime: "12:50:00",
               status: "seated" as const,
             },
+            {
+              key: "six",
+              contactName: "Cancelled",
+              bookingTime: "14:15:00",
+              status: "cancelled" as const,
+            },
+            { key: "eight", contactName: "Unaffected table", bookingTime: "14:30:00" },
             { key: "four", contactName: "Garcia", bookingTime: "15:30:00" },
             { key: "six", contactName: "Lee", bookingTime: "15:45:00" },
+            { key: "group", contactName: "Sanchez", bookingTime: "16:00:00" },
+            { key: "four", contactName: "Later service", bookingTime: "17:30:00" },
           ].map(({ key, ...slot }) => ({
             ...slot,
             bookingDate: "2026-08-21",
@@ -225,21 +240,20 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     const response = await put({
       revision: 1,
       tables: [
-        ...tables.map(({ key, ...table }) => ({ ...table, key, id: ids[key], placement: null })),
-        {
-          key: "group",
-          label: `4+6-${suffix}`,
-          seats: 8,
-          fixed: false,
-          placement: PLACE,
-          partKeys: ["four", "six"],
-        },
+        ...tables.map((table) => ({
+          ...table,
+          id: ids[table.key],
+          ...(table.key === "group"
+            ? { label: `4+6-${suffix}`, seats: 8, placement: PLACE, partKeys: ["four", "six"] }
+            : { placement: table.key === "eight" ? table.placement : null }),
+        })),
       ],
     });
     expect(response.status).toBe(200);
     expect((await response.json()).bookingWarnings).toEqual([
       { guestName: "Garcia", tableLabel: `four-${suffix}`, time: "15:30", joined: false },
       { guestName: "Lee", tableLabel: `six-${suffix}`, time: "15:45", joined: false },
+      { guestName: "Sanchez", tableLabel: `4+6-${suffix}`, time: "16:00", joined: true },
     ]);
     const after = await suite.db
       .select()
