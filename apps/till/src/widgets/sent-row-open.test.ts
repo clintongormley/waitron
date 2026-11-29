@@ -396,7 +396,7 @@ it("a wholly served row, a held row and a row not yet released open with no Serv
   const el = await mount(
     sentCurrent(
       [
-        sentDish("done", { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) }),
+        sentDish("done", { servedQuantity: "1.000", servedAt: at(50) }),
         sentDish("waiting", { released: false, firedAt: null, lineNo: 2 }),
       ],
       [sentGroup("g", [sentDish("held", { released: false, firedAt: null, lineNo: 3 })])],
@@ -470,12 +470,7 @@ it.each([
       sentCurrent(
         [
           sentDish("bravas"),
-          sentDish("done", {
-            quantity: "2.000",
-            servedQuantity: "2.000",
-            servedAt: at(50),
-            lineNo: 2,
-          }),
+          sentDish("done", { servedQuantity: "1.000", servedAt: at(50), lineNo: 2 }),
         ],
         [sentGroup("g", [sentDish("held", { released: false, firedAt: null, lineNo: 3 })])],
       ),
@@ -964,7 +959,9 @@ it("Serve 1 until nothing is left keeps the same row open, with no Serve", async
   el.snapshot = { ...el.snapshot!, current: servedOf("2.000") };
   await el.updateComplete;
   expect(find(el, `li[data-open] ${toggle("bravas")}`)).not.toBeNull();
-  expect(text(find(el, "li[data-open] .row-more")!)).toBe("Served");
+  // A row of several dishes says Served on its box's line, beside More.
+  expect(find(el, "li[data-open] .row-more")).toBeNull();
+  expect(text(find(el, "li[data-open] [data-sent-open-state]")!)).toBe("Served");
   expect(find(el, "li[data-open] [data-sent-serve]")).toBeNull();
   expect(find(el, "li[data-open] [data-sent-details]")).not.toBeNull();
 });
@@ -1590,7 +1587,7 @@ it("names the More button for its dish in Spanish", async () => {
 it("a held row and a wholly served row show the More button on its own, at the box's end", async () => {
   const el = await mount(
     sentCurrent(
-      [sentDish("done", { quantity: "2.000", servedQuantity: "2.000", servedAt: at(50) })],
+      [sentDish("done", { servedQuantity: "1.000", servedAt: at(50) })],
       [sentGroup("g", [sentDish("held", { released: false, firedAt: null, lineNo: 3 })])],
     ),
   );

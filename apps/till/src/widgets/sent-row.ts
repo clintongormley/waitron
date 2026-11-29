@@ -10,7 +10,8 @@ import "./fired-ago.js";
 
 export interface SentRowView {
   row: SentRow;
-  /** The section heading's state: a row in the same state does not repeat it. */
+  /** The section heading's state: a row in the same state does not repeat it, bar a held
+   * portion. */
   heading: SentSectionTitle["state"];
   now: number;
   /** Set while the list holds time still; otherwise a fired age keeps its own clock. */
@@ -25,6 +26,16 @@ export interface SentRowView {
   open: (event: MouseEvent) => void;
   /** The opened row's line under it, or nothing while it is closed. */
   opened: TemplateResult | typeof nothing;
+  /** What the end column holds: the unfold arrow, or nothing. */
+  end?: TemplateResult | typeof nothing;
+  /** Whether the row's button reads expanded, when not whether it is open: an unfolding row's
+   * dishes showing under it. */
+  expanded?: boolean;
+  /** Set while the opened box's own line says the row's state, which the dish's line then leaves
+   * out. */
+  stateInBox?: boolean;
+  /** Set on an unfolded row's portion: its id. */
+  portion?: string;
 }
 
 const STATE_WORDS: Partial<Record<SentRowState, StringKey>> = {
@@ -48,12 +59,24 @@ export function sentStateWords(
     : html`<till-fired-ago .firedAt=${firedAt} .now=${heldNow}></till-fired-ago>`;
 }
 
+/** A held dish of an unfolded row says Held under a Held heading too, so the open row reads as
+ * open. */
 function stateText(view: SentRowView): TemplateResult | string | undefined {
-  const { row } = view;
-  if (row.state === view.heading) return undefined;
+  const heldPortion = view.portion !== undefined && view.row.state === "held";
+  if ((view.row.state === view.heading && !heldPortion) || view.stateInBox === true)
+    return undefined;
+  return sentRowStateWords(view.row, view.now, view.heldNow);
+}
+
+/** A sent row's state in words, whatever its section heading says. */
+export function sentRowStateWords(
+  row: SentRow,
+  now: number,
+  heldNow: number | undefined,
+): TemplateResult | string {
   const dish = row.lead.row;
-  if (row.state !== "ready") return sentStateWords(row.state, dish.firedAt, view.heldNow);
-  const minutes = Math.max(0, Math.floor((view.now - Date.parse(dish.readyAt!)) / 60_000));
+  if (row.state !== "ready") return sentStateWords(row.state, dish.firedAt, heldNow);
+  const minutes = Math.max(0, Math.floor((now - Date.parse(dish.readyAt!)) / 60_000));
   return html`<span class="row-ready"
     >${t("table.row_ready_ago").replace("{n}", String(minutes))}</span
   >`;
@@ -107,7 +130,8 @@ export function sentRow(view: SentRowView): TemplateResult {
       ...(served === undefined ? [] : [served]),
     ])}<span class="row-price" ?data-in-menu=${view.inMenu}>${view.price}</span>`;
   return html`<li
-    class="sent-row"
+    class=${view.portion === undefined ? "sent-row" : "sent-row sent-portion"}
+    data-sent-portion=${view.portion ?? nothing}
     data-fired-line=${fired ? dish.lineId : nothing}
     data-held-line=${first.kind === "held" ? dish.lineId : nothing}
     data-served-line=${row.left.length === 0 ? dish.lineId : nothing}
@@ -118,14 +142,14 @@ export function sentRow(view: SentRowView): TemplateResult {
       type="button"
       class="sent-row-open"
       data-sent-row=${dish.lineId}
-      aria-expanded=${open}
+      aria-expanded=${view.expanded ?? open}
       @pointerdown=${view.press}
       @contextmenu=${preventTouchContextMenu}
       @click=${view.open}
     >
       ${contents}
     </button>
-    ${view.opened}
+    ${view.opened} ${view.end ?? nothing}
   </li>`;
 }
 

@@ -9837,10 +9837,43 @@ describe("till-app: Current orders", () => {
           .toBe(es["table.row_served_of"].replace("{served}", "1").replace("{quantity}", "3"));
       });
 
-      it("keeps a row of three one-portion lines open after Serve 1 when the bill's lines are read before its current orders", async () => {
-        // As the box sends a dish of three: one line a portion, the first served. Serving a line
-        // makes it no longer movable, and the app draws the bill's lines before the current
-        // orders arrive, so for one draw the served line stands apart from the last one.
+      it("serves one of three by opening the row, which unfolds it, and opening one dish", async () => {
+        const { el, panel, markServed } = await openThree("en");
+        const root = panel.shadowRoot!;
+        const row = root.querySelector<HTMLElement>(
+          'li:not([data-sent-portion]) [data-sent-row="line-1"]',
+        )!;
+        expect(row.getAttribute("aria-expanded")).toBe("true");
+        const portions = () => [...root.querySelectorAll<HTMLElement>("li[data-sent-portion]")];
+        expect(portions()).toHaveLength(3);
+        await userEvent.click(portions()[1]!.querySelector<HTMLElement>("[data-sent-row]")!);
+        await panel.updateComplete;
+        const open = root.querySelector<HTMLElement>("li[data-open]")!;
+        expect(open.hasAttribute("data-sent-portion")).toBe(true);
+        // Nothing of it served yet, so the dish's second line draws no count, as its closed row.
+        expect(open.querySelector(".row-more")).toBeNull();
+        expect(
+          [...open.querySelectorAll("[data-sent-serve]")].map((each) => each.textContent!.trim()),
+        ).toEqual(["Serve 1"]);
+        expect(open.querySelector("[data-sent-more]")).not.toBeNull();
+        await userEvent.click(open.querySelector<HTMLElement>('[data-sent-serve="one"]')!);
+        await flush(el, 6);
+        expect(markServed).toHaveBeenCalledExactlyOnceWith(
+          "v1",
+          [{ lineId: "line-1", quantity: "1" }],
+          { submissionId: expect.any(String), expectedPartyRevision: 3 },
+        );
+        await expect
+          .poll(() => portions().filter((li) => li.hasAttribute("data-served-line")).length)
+          .toBe(1);
+        expect(row.getAttribute("aria-expanded")).toBe("true");
+      });
+
+      /** Table 4's dish of three sent as three one-portion lines, the first served. Serving a line
+       * makes it no longer movable, in its kitchen record as on its bill line, and the bill's lines
+       * are read back at once but the current orders `late` ms later, as the app can draw them, so
+       * for that time the served line would stand apart from the rest. */
+      async function threeLines(late = 50) {
         const state = structuredClone(orders);
         state.reminder = null;
         const first = state.groups[0]!.rows[0]!;
@@ -9851,6 +9884,14 @@ describe("till-app: Current orders", () => {
           lineNo: index + 1,
           servedQuantity: index === 0 ? "1.000" : "0.000",
           servedAt: index === 0 ? "2026-09-28T19:55:00.000Z" : null,
+          kitchen: {
+            state: "queued",
+            phase: "waiting",
+            requestedAt: first.requestedAt,
+            firedAt: first.firedAt,
+            stationId: null,
+            movable: index !== 0,
+          },
         }));
         const lines: TabLine[] = state.groups[0]!.rows.map((row) => ({
           ...tabLine,
@@ -9861,9 +9902,9 @@ describe("till-app: Current orders", () => {
           unitPrecision: 0,
           sentAt: row.firedAt,
           firedAt: row.firedAt,
-          state: "queued",
+          state: row.kitchen!.state,
           servedAt: row.servedAt,
-          movable: row.servedAt === null,
+          movable: row.kitchen!.movable,
         }));
         let ordersLate = false;
         const markServed = vi.fn(async (_party: string, items: { lineId: string }[]) => {
@@ -9871,6 +9912,7 @@ describe("till-app: Current orders", () => {
             const row = state.groups[0]!.rows.find((each) => each.lineId === lineId)!;
             row.servedQuantity = "1.000";
             row.servedAt = "2026-09-28T20:00:00.000Z";
+            row.kitchen!.movable = false;
             Object.assign(
               lines.find((line) => line.id === lineId)!,
               {
@@ -9883,17 +9925,78 @@ describe("till-app: Current orders", () => {
           ordersLate = true;
           return { revision: state.revision };
         });
+        let billReply: Promise<void> | undefined;
+        /** Another till's Undo of the first line's serve, whose bill's lines this till reads only
+         * once `reply` settles. */
+        const undoFirstOnPeer = (reply: Promise<void>) => {
+          billReply = reply;
+          const row = state.groups[0]!.rows[0]!;
+          Object.assign(row, { servedAt: null, servedQuantity: "0.000" });
+          row.kitchen!.movable = true;
+          Object.assign(lines[0]!, { servedAt: null, movable: true });
+          state.revision += 1;
+        };
         const { el } = await mountApp({
-          getTabLines: vi.fn(async () => ({ lines: structuredClone(lines), revision: 0 })),
+          getTabLines: vi.fn(async () => {
+            await billReply;
+            return { lines: structuredClone(lines), revision: 0 };
+          }),
           readCurrentOrders: vi.fn(async () => {
             const read = structuredClone(state);
-            if (ordersLate) await new Promise((resolve) => setTimeout(resolve, 50));
+            if (ordersLate) await new Promise((resolve) => setTimeout(resolve, late));
             return read;
           }),
           markServed,
         });
         const order = await openPartyTable(el);
         const panel = await visiblePanel(order);
+        return { el, order, panel, markServed, undoFirstOnPeer };
+      }
+
+      it("keeps an opened served portion open through another till's Undo when the current orders are read before the bill's lines", async () => {
+        const { el, order, panel, undoFirstOnPeer } = await threeLines();
+        const root = panel.shadowRoot!;
+        await userEvent.click(root.querySelector<HTMLElement>('[data-sent-unfold="line-2"]')!);
+        await panel.updateComplete;
+        const portion = root.querySelector<HTMLElement>(
+          'li[data-sent-portion] [data-sent-row="line-1"]',
+        )!;
+        await userEvent.click(portion);
+        await panel.updateComplete;
+        const open = () =>
+          root
+            .querySelector("li[data-sent-portion][data-open] [data-sent-row]")
+            ?.getAttribute("data-sent-row") ?? null;
+        expect(open()).toBe("line-1");
+        expect(portion.closest("li")!.querySelector(".row-more")!.textContent!.trim()).toBe(
+          "Served",
+        );
+        let answerBill = () => {};
+        undoFirstOnPeer(new Promise<void>((resolve) => (answerBill = resolve)));
+        const between: (string | null)[] = [];
+        try {
+          window.dispatchEvent(new Event("focus"));
+          await expect.poll(() => order.currentOrders?.revision).toBe(4);
+          await flush(el);
+          await panel.updateComplete;
+          expect(panel.lines.find((line) => line.id === "line-1")?.servedAt).not.toBeNull();
+          between.push(open());
+        } finally {
+          answerBill();
+        }
+        await expect
+          .poll(() => panel.lines.find((line) => line.id === "line-1")?.servedAt)
+          .toBeNull();
+        await panel.updateComplete;
+        expect({
+          between,
+          agreed: open(),
+          portions: root.querySelectorAll("li[data-sent-portion]").length,
+        }).toEqual({ between: ["line-1"], agreed: "line-1", portions: 3 });
+      });
+
+      it("keeps a row of three one-portion lines open after Serve 1 when the bill's lines are read before its current orders", async () => {
+        const { el, order, panel, markServed } = await threeLines();
         const box = await openSentRow(panel, "line-2");
         const openRows = () =>
           [...panel.shadowRoot!.querySelectorAll<HTMLElement>("li[data-open]")].map((li) => [
@@ -9913,6 +10016,40 @@ describe("till-app: Current orders", () => {
           { submissionId: expect.any(String), expectedPartyRevision: 3 },
         );
         expect(openRows()).toEqual([["line-3", "2 of 3 served", ["Serve 1"]]]);
+      });
+
+      it("paints an unfolded dish's box in every frame between Serve 1 and its current orders", async () => {
+        // Long enough for the test browser, whose frames come 13 to 120 ms apart, to draw several.
+        const { el, order, panel } = await threeLines(500);
+        const root = panel.shadowRoot!;
+        await userEvent.click(root.querySelector<HTMLElement>('[data-sent-unfold="line-2"]')!);
+        await panel.updateComplete;
+        const portions = () => [...root.querySelectorAll<HTMLElement>("li[data-sent-portion]")];
+        await userEvent.click(portions()[2]!.querySelector<HTMLElement>("[data-sent-row]")!);
+        await panel.updateComplete;
+        await userEvent.click(
+          root.querySelector<HTMLElement>('li[data-open] [data-sent-serve="one"]')!,
+        );
+        // What is drawn at an animation frame is what that frame paints: sample each frame until
+        // the current orders arrive, and keep those drawn from the new lines and the old orders.
+        const between: [boolean, boolean | undefined][] = [];
+        for (let frame = 0; frame < 600 && order.currentOrders?.revision === 3; frame += 1) {
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const served = panel.lines.find((line) => line.id === "line-3")?.servedAt ?? null;
+          if (served !== null && order.currentOrders?.revision === 3)
+            between.push([
+              portions()[2]?.hasAttribute("data-open") === true,
+              portions()[2]?.querySelector<HTMLButtonElement>('[data-sent-serve="one"]')?.disabled,
+            ]);
+        }
+        expect(between.length).toBeGreaterThan(0);
+        // Drawn, its Serve 1 disabled while the list is busy with the serve.
+        expect(between).toEqual(between.map(() => [true, true]));
+        await expect.poll(() => order.currentOrders?.revision).toBe(4);
+        await flush(el);
+        await panel.updateComplete;
+        expect(portions()[2]!.hasAttribute("data-open")).toBe(true);
+        expect(portions()[2]!.querySelector(".row-more")?.textContent!.trim()).toBe("Served");
       });
     });
 

@@ -29,7 +29,8 @@ pass, served, or cancelled but charged. Tapping a row still serves what is left 
 back.
 
 **8c.** A row of several identical dishes carries an arrow; it unfolds them into rows of one, each
-opened and served on its own.
+opened and served on its own. _Owner, 2026-11-29: opening the row unfolds it; the arrow is a mark
+(item 12)._
 
 ## The frames it builds to
 
@@ -190,6 +191,16 @@ Croquettes”, relayed by the watcher); where this section differs, `docs/develo
     first portion's line id; since a serve no longer parts a portion from its row (item 3), serving
     one leaves the row unfolded. It forgets them when the bill changes, as `willUpdate` clears its
     other state (`:319–336`).
+    _2026-11-29, as built: the list remembers an unfolded row by all its portions, so it stays
+    unfolded when a serve moves its first portion into another row. An opened unserved portion
+    shows no count line, as 8b's opened row keeps only what the closed row shows. It also forgets
+    them when the party changes, and on a language change, because the till rebuilds its screens._
+    _Owner, 2026-11-29 11:12: tapping a sent group opens it and unfolds it at once, and tapping it
+    again closes and folds it; the arrow only marks a row of several dishes and is no longer a
+    button of its own. An opened group with nothing to serve keeps its arrow and draws its state and
+    More on the box's own line. This changes frame g 1's caption for sent groups only._
+    _Owner, 2026-11-29 15:30: in such a group the state and More sit on the line straight under the
+    dish's text, not on a line of their own; design-system.md's sent rows section has it as built._
 
 ## What stays for now, and why
 
@@ -275,7 +286,8 @@ on a grouped row ask how many”) says the open row's Serve 1 and Serve all and 
 `docs/backlog/till.md`'s “Replacement order controls” (`:1301–1308`) and the A773 section's
 “partial-serving trials remain separate backlog entries” (`:2157–2158`) name the new route.
 
-**8c**: the same `{#portions}` paragraphs add that the arrow gives one row per dish.
+**8c**: the same `{#portions}` paragraphs add that the arrow gives one row per dish. _As built
+after the owner's 2026-11-29 decision (item 12): opening the row shows one row per dish._
 
 **Backlog**, in the PR that finishes each: 8a deletes A1108 (`till.md:600`) and the “at the pass”
 entry (`:574`), and edits the bundle's wording bullet (`:800–805`) to keep A470 and A1107 only. 8b

@@ -1,4 +1,4 @@
-import { type TemplateResult, css, html } from "lit";
+import { type TemplateResult, css, html, nothing } from "lit";
 import { t } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { portionLineFacts } from "../state/portion-groups.js";
@@ -81,60 +81,90 @@ export function sentRowDrawn(row: SentRow, lines: readonly TabLine[]): string {
   );
 }
 
-interface Opened {
-  opening: string;
-  id: string;
+const holds = (slices: readonly SentSlice[], id: string) =>
+  slices.some((slice) => sentPortionId(slice) === id);
+
+/** A row's portions as it stands, by id: the unserved ones and all of them. */
+export interface RowPortions {
   left: string[];
   portions: string[];
 }
 
-const opened = (opening: string, row: SentRow): Opened => ({
-  opening,
-  id: row.id,
+export const rowPortions = (row: SentRow): RowPortions => ({
   left: row.left.map(sentPortionId),
   portions: row.slices.map(sentPortionId),
 });
 
+/** The row of `rows` that a row, by its portions as they stood, now stands in: the row holding the
+ * first of its unserved ones still unserved; once none is, a row holding any of them that has none
+ * left. */
+export const followRow = (rows: readonly SentRow[], { left, portions }: RowPortions) =>
+  left.map((id) => rows.find((each) => holds(each.left, id))).find((each) => each !== undefined) ??
+  rows.find((each) => each.left.length === 0 && portions.some((id) => holds(each.slices, id)));
+
+interface Opened extends RowPortions {
+  opening: string;
+  id: string;
+  /** An unfolded row's portion: it stays on its own portion, or moves to the one its serve marked
+   * served, and never follows its line into a folded row. */
+  unfolded: boolean;
+  /** The portion a serve sent from an unfolded portion marks served, which the box moves to once
+   * it reads served: a line's portions are told apart only by their place. */
+  lands?: string;
+}
+
+const opened = (opening: string, row: SentRow, unfolded: boolean, lands?: string): Opened => ({
+  opening,
+  id: row.id,
+  ...rowPortions(row),
+  unfolded,
+  lands,
+});
+
 /**
  * Which sent row is open in place, one at a time. A serve can join a portion to another row and
- * change which line a row starts with, so the open row is followed by its portions as it stood when
- * opened or last served from: to the row holding the first of its unserved ones still unserved;
- * once none is, to a row holding any of its portions that has none left. It closes when the bill
- * or party changes or no row qualifies. Following does not narrow the portions it
- * remembers: the bill's lines and its current orders arrive in separate draws, and a row drawn
- * from one new and one old can hold only part of the dish.
+ * change which line a row starts with, so the open row is followed (`followRow`) by its portions as
+ * it stood when opened or last served from. It closes when the bill or party changes or no row
+ * qualifies. An open portion of an unfolded row follows `keep`'s rules instead, and closes once it
+ * is not drawn, as when its row folds.
  */
 export class OpenSentRow {
   #open?: Opened;
 
-  toggle(opening: string, row: SentRow): void {
-    this.#open = this.is(opening, row.id) ? undefined : opened(opening, row);
+  toggle(opening: string, row: SentRow, unfolded = false): void {
+    this.#open = this.is(opening, row.id) ? undefined : opened(opening, row, unfolded);
   }
 
-  /** Remembers `row`'s portions as they stand when a serve is sent from it. */
-  serving(opening: string, row: SentRow): void {
-    if (this.is(opening, row.id)) this.#open = opened(opening, row);
+  close(): void {
+    this.#open = undefined;
+  }
+
+  /** Remembers `row`'s portions as they stand when a serve is sent from it, and for an unfolded
+   * portion the portion `lands` names, which the serve marks served. */
+  serving(opening: string, row: SentRow, lands: () => string | undefined): void {
+    if (this.is(opening, row.id)) {
+      const { unfolded } = this.#open!;
+      this.#open = opened(opening, row, unfolded, unfolded ? lands() : undefined);
+    }
   }
 
   is(opening: string, id: string): boolean {
     return this.#open?.opening === opening && this.#open.id === id;
   }
 
-  /** Follows the open row into `rows`, drawn under `opening`, or closes it. */
-  keep(opening: string, rows: readonly SentRow[]): void {
+  /** Follows the open row into `rows`, drawn under `opening`, or closes it. An open portion stays
+   * open while `portions` holds it, or moves to the portion its serve marked served. */
+  keep(opening: string, rows: readonly SentRow[], portions: readonly SentRow[] = []): void {
     const open = this.#open;
     if (open === undefined) return;
-    const holds = (slices: readonly SentSlice[], id: string) =>
-      slices.some((slice) => sentPortionId(slice) === id);
-    const row =
-      open.opening !== opening
-        ? undefined
-        : (open.left
-            .map((id) => rows.find((each) => holds(each.left, id)))
-            .find((each) => each !== undefined) ??
-          rows.find(
-            (each) => each.left.length === 0 && open.portions.some((id) => holds(each.slices, id)),
-          ));
+    if (open.unfolded) {
+      const landed = portions.find((each) => each.id === open.lands && each.state === "served");
+      if (open.opening !== opening) this.#open = undefined;
+      else if (landed !== undefined) this.#open = { ...open, id: landed.id, lands: undefined };
+      else if (!portions.some((each) => each.id === open.id)) this.#open = undefined;
+      return;
+    }
+    const row = open.opening !== opening ? undefined : followRow(rows, open);
     this.#open = row && { ...open, id: row.id };
   }
 }
@@ -146,6 +176,9 @@ export interface SentOpenView {
   press: (serve: SentServe, event: PointerEvent) => void;
   serve: (serve: SentServe, event: Event) => void;
   details: (event: Event) => void;
+  /** With nothing to serve, the row's state, said on the box's own line before More rather than
+   * More taking the end of the dish's line. */
+  state?: TemplateResult | string;
 }
 
 const serveWords = (serve: SentServe) =>
@@ -153,14 +186,24 @@ const serveWords = (serve: SentServe) =>
     ? t("table.row_serve")
     : t("table.row_serve_n").replace("{n}", quantityText(serve.count));
 
-/** The opened row's line under its dish: its Serve buttons, then More, whose menu sheet holds Dish
- * details. With nothing to serve, More alone sits at the end of the dish's own line. */
+/** The opened row's line under its dish: its Serve buttons, or the state it is given, then More,
+ * whose menu sheet holds Dish details. With neither, More alone sits at the end of the dish's own
+ * line. */
 export function sentOpenControls(view: SentOpenView): TemplateResult {
-  const { row } = view;
+  const { row, state } = view;
   const name = row.lead.row.name;
   const serves = sentServes(row);
-  return html`<div class="sent-open" data-sent-open ?data-more-only=${serves.length === 0}>
-    ${serves.map(
+  const moreOnly = serves.length === 0 && state === undefined;
+  const stateOnly = serves.length === 0 && state !== undefined;
+  return html`<div
+    class="sent-open"
+    data-sent-open
+    ?data-more-only=${moreOnly}
+    ?data-state-only=${stateOnly}
+  >
+    ${
+      stateOnly ? html`<span class="sent-open-state" data-sent-open-state>${state}</span>` : nothing
+    }${serves.map(
       (each) =>
         html`<wt-button
           variant="secondary"
@@ -239,8 +282,55 @@ export const sentOpenStyles = css`
   .sent-open[data-more-only] {
     align-self: baseline;
   }
+  /* A group's box with nothing to serve says its state on the line under the dish's text, More
+     centred on that line's end, its square taking no height. Taps reach More only on that line, the
+     arrow anywhere in its own box, and the row's button everywhere else from its start to the box's
+     end. */
+  .sent-row[data-open]:has(> .sent-open[data-state-only]) {
+    position: relative;
+  }
+  .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-open {
+    min-height: 0;
+    padding-block-end: 0;
+  }
+  .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-open::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: ${OPEN_LEAD} 0;
+  }
+  .sent-row[data-open]:has(> .sent-open[data-state-only]) > .sent-row-unfold {
+    position: relative;
+  }
+  .sent-open[data-state-only] {
+    position: relative;
+    padding-block-end: var(--wt-space-1);
+    pointer-events: none;
+  }
+  .sent-open[data-state-only] > [data-sent-more] {
+    margin-block: calc(-1 * var(--wt-tap-min));
+  }
+  .sent-open[data-state-only] > [data-sent-more]::part(popup) {
+    pointer-events: auto;
+  }
+  .sent-open[data-state-only] > [data-sent-more]::part(trigger) {
+    position: static;
+  }
+  .sent-open[data-state-only] > [data-sent-more]::part(trigger)::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: var(--wt-tap-min);
+    pointer-events: auto;
+  }
   .sent-open > [data-sent-serve] {
     flex: 1 1 0;
+  }
+  .sent-open-state {
+    min-width: 0;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
   }
   .sent-open > [data-sent-serve]:not([disabled]) {
     --wt-action-text: var(--wt-color-primary-text);
@@ -278,7 +368,7 @@ export const sentOpenStyles = css`
   /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons
      start under the quantity and keep a narrower inline padding. */
   @container (width < 330px) {
-    .sent-open {
+    .sent-open:not([data-state-only]) {
       padding-inline-start: 0;
     }
     .sent-open > [data-sent-serve] {

@@ -106,6 +106,8 @@ amounts, rising from the bottom, and "+ New bill" (owner chose the dropdown over
   again folds them. Folded, a mixed row reads "3 Burger · 2 Chips · 1 Salad". The owner asked for
   the arrow in place of a "Split into 3" button: "the split needs to be easier. i think it should
   just be a chevron to expand from 1 row into 3 rows". Sent rows carry the arrow too.
+  Owner, 2026-11-29: tapping a sent group opens it and unfolds it at once; the arrow only marks a
+  row of several dishes. (This changes frame g 1's caption for sent groups only.)
 - **Tapping a row opens it in place**, with what can be done to that line right under it; tapping
   again closes it (owner, 2026-11-26: "I like the order rows opening up").
   - A new row: − quantity +, Options, Note.
