@@ -689,10 +689,6 @@ describe("stream-settings-panel: once set up", () => {
 
   it.each([
     ["paused", "side_file_limit", "stream.state.paused"],
-    ["refused", "pointer_changed", "stream.state.another_server"],
-    ["refused", "pointer_newer_term", "stream.state.another_server"],
-    ["refused", "config_unsafe", "stream.state.unusable"],
-    ["off", "supervisor_failed", "stream.state.not_running"],
     ["off", "stopped", "stream.state.not_running"],
   ] as const)("words a supervisor that is %s for %s as %s", async (state, reason, key) => {
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state, reason })));
@@ -700,21 +696,23 @@ describe("stream-settings-panel: once set up", () => {
     expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
   });
 
-  it("does not say another box is writing when the settings are what stopped the copy", async () => {
-    const { el } = await mount(
-      stubApi({}, withStatus({ ...STREAMING, state: "refused", reason: "config_unsafe" })),
-    );
-    expect(text(el, "[data-test=stream-state]")).not.toBe(t("stream.state.another_server"));
+  it.each([
+    ["pointer_changed", "Save and turn on"],
+    ["pointer_newer_term", "even after a restart"],
+  ])("explains the effect of restarting after %s", async (reason, hint) => {
+    const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state: "refused", reason })));
+    expect(text(el, "[data-test=stream-state]")).toContain(hint);
+    expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
   });
 
   it.each([
     [
       "en-GB",
-      "Stopped — this bucket folder holds another copy. Choose a different prefix in Change bucket.",
+      "This bucket folder holds a copy Waitron cannot use. Choose an unused folder under Change bucket.",
     ],
     [
       "es-ES",
-      "Detenida: esta carpeta del bucket contiene otra copia. Elige otro prefijo en Cambiar de bucket.",
+      "Esta carpeta del bucket contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en Cambiar de bucket.",
     ],
   ])("explains an occupied bucket folder in %s", async (locale, message) => {
     const previous = currentLocale();
@@ -740,7 +738,11 @@ describe("stream-settings-panel: once set up", () => {
     "says a copy that is %s is not running, with no lag or last-copy rows",
     async (_n, status) => {
       const { el } = await mount(stubApi({}, withStatus(status)));
-      expect(text(el, "[data-test=stream-state]")).toBe(t("stream.state.not_running"));
+      expect(text(el, "[data-test=stream-state]")).toBe(
+        "reason" in status
+          ? "The bucket copy is stopped. The venue does not recognise this box. Open Diagnostics."
+          : t("stream.state.not_running"),
+      );
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
       expect(q(el, "[data-test=stream-last]")).toBeNull();
       expect(q(el, "[data-test=bucket-problem]")).toBeNull();
@@ -1102,7 +1104,7 @@ describe("A1089 unsafe bucket settings choices", () => {
         type(el, "bucket-prefix", "reconsidered");
         await press(el, "cancel");
         expect(q(el, "[data-test=change]")).not.toBeNull();
-        expect(text(el, "[data-test=stream-state]")).toBe(t("stream.state.unusable"));
+        expect(text(el, "[data-test=stream-state]")).toBe(message);
         expect(api.saveStreamSettings).not.toHaveBeenCalled();
         expect(api.testStreamBucket).not.toHaveBeenCalled();
         expect(api.turnOffStream).not.toHaveBeenCalled();
@@ -1133,12 +1135,12 @@ describe("stream-settings-panel: Start the copy again", () => {
   it.each([
     [
       "en-GB",
-      "Stopped — the copy pointer disappeared and could not be recreated.",
+      "The bucket copy is stopped. The box could not find or create the copy marker. Try Start the copy again in Backups. If it stops again, open Diagnostics.",
       "Start the copy again",
     ],
     [
       "es-ES",
-      "Detenida: el puntero de la copia desapareció y no se pudo volver a crear.",
+      "La copia en el bucket está detenida. El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.",
       "Volver a iniciar la copia",
     ],
   ])("explains the missing pointer and offers recovery in %s", async (locale, message, label) => {
@@ -1154,9 +1156,6 @@ describe("stream-settings-panel: Start the copy again", () => {
       expect(text(el, "[data-test=stream-state]")).toBe(message);
       expect(text(el, "[data-test=restart]")).toBe(label);
       expect(disabled(el, "restart")).toBe(false);
-      expect(alertMessage("backup.stream_stopped", {}, locale)).toContain(
-        locale === "en-GB" ? "Start the copy again" : "Volver a iniciar la copia",
-      );
       await press(el, "restart");
       expect(restartStream).toHaveBeenCalledOnce();
     } finally {
@@ -1173,7 +1172,19 @@ describe("stream-settings-panel: Start the copy again", () => {
 
   it.each<[string, StreamStatusView]>([
     ["streaming", STREAMING],
-    ["another box writes the copy", { ...STREAMING, state: "refused", reason: "pointer_changed" }],
+    [
+      "the venue does not recognise this box",
+      { state: "off", reason: "no_membership", stateSince: "x" },
+    ],
+    [
+      "the copy needs a backup key",
+      { state: "off", reason: "numbered_key_required", stateSince: "x" },
+    ],
+    [
+      "the copy refused for an unknown reason",
+      { ...STREAMING, state: "refused", reason: "unexplained" },
+    ],
+    ["the copy marker changed", { ...STREAMING, state: "refused", reason: "pointer_changed" }],
     [
       "the first start after a restore waits",
       { state: "off", reason: "first_start_pending", stateSince: "x" },
@@ -1202,8 +1213,8 @@ describe("stream-settings-panel: Start the copy again", () => {
       { ...STREAMING, state: "off", reason: "litestream_unavailable" },
     ],
     [
-      "the copy is refused for a reason with no alert of its own",
-      { ...STREAMING, state: "refused", reason: "unexplained" },
+      "the recovery data could not be prepared",
+      { state: "off", reason: "reseal_required", stateSince: "x" },
     ],
   ])("is offered when %s", async (_, status) => {
     const { el } = await mount(stubApi({}, withStatus(status)));
@@ -1261,10 +1272,10 @@ describe("stream-settings-panel: Start the copy again", () => {
     const { el } = await mount(api);
     await press(el, "restart");
     expect(text(el, "[data-test=refusal]")).toBe(codeMessage("backup.stream_held_by_another_box"));
-    expect(codeMessage("backup.stream_held_by_another_box")).toMatch(/^Another box/);
+    expect(text(el, "[data-test=refusal]")).toContain("copy marker");
     expect(codeMessage("backup.stream_held_by_another_box")).not.toMatch(/support/i);
     expect(codeMessage("backup.stream_held_by_another_box")).toMatch(
-      /if that box replaced this one, switch this box off\.$/,
+      /If another box replaced this one, switch this box off\.$/,
     );
     expect(invalidate).not.toHaveBeenCalled();
   });

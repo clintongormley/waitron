@@ -64,6 +64,7 @@ When nothing is wrong, each row says:
   send records to the tax agency says so instead.
 - **Bucket copy**: **Up to date**, and when the last upload was confirmed. It says **Not set up**
   when no copy is set up, and how many minutes behind the copy is when it falls behind.
+  If the copy stops, read the reason here, then open [Backups](backups.md#bucket-copy) for the available steps.
 - **Spare box**: when your main box copies to a paired spare, this replaces **Bucket copy**.
   It shows the measured delay in seconds and when the spare last applied an update.
   Keep both boxes on when you see **Update pending** or **Rebuilding the copy**.

@@ -1068,7 +1068,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 - **A1089: bucket-copy host-configuration failures need guided diagnosis.** The settings refusal explains Change bucket, Test, Save and turn on, and Cancel. A configuration failure outside those fields still needs authenticated diagnosis and an applicable correction; preserve recovery keys and existing copies.
   [Remaining workflow](backlog/self-service-refusals.md#backup-stream).
 
-- **A1089: a refused bucket stream needs ownership choices, and a stopped one reason-specific guidance.** Start the copy again (A1089 B1) restarts a stopped copy with its saved settings. Distinguish an unavailable process from a conflicting writer; do not suggest resuming an unauthorised primary.
+- **A1089: a disputed bucket copy needs an ownership decision.** Establish which box is authorised to resume the copy before it writes again. Save and a box restart start a new copy attempt over a changed marker, which the dashboard now warns about.
   [Audit](backlog/self-service-refusals.md#backup-stream).
 
 - **A1089: unusable archive settings still have no repair beyond choosing them again.**

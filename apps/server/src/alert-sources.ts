@@ -119,13 +119,13 @@ function streamAlerts(
   if (refused && (stream.reason === "pointer_changed" || stream.reason === "pointer_newer_term")) {
     explained = streamAlert({
       code: "backup.stream_refused",
-      params: spare,
+      params: { reason: stream.reason, ...spare },
       since: stream.stateSince,
     });
   } else if (refused && (stream.reason === "config_unsafe" || stream.reason === "folder_in_use")) {
     explained = streamAlert({
       code: "backup.stream_settings_unusable",
-      params: spare,
+      params: { reason: stream.reason, ...spare },
       since: stream.stateSince,
     });
   } else if (refused || (stream.state === "off" && STOPPED_BY_ITSELF.has(stream.reason))) {

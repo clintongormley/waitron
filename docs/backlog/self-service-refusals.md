@@ -45,7 +45,7 @@ referrals, not completed recovery experiments.
 | [Incomplete join](#setup-reset) | Give the person an authenticated retry/restart choice and its outcome if the half-join remains. |
 | [Setup readiness](#setup-readiness) | Explain the missing capability or refused source and offer an applicable source/image/recovery choice. Replace administrator referrals in repeated status failures too. |
 | [Archive settings](#backup-settings) | Referral reworked: Backups shows the load error, accepts replacement choices, retains a field refusal and permits leaving without applying. The **What the box recorded** panel shows what the box recorded; repair (key numbers, an old credentials key, rewriting the record) remains open. |
-| [Bucket stream](#backup-stream) | Settings refusal explains editing, testing, applying and cancelling below. Start the copy again (A1089 B1) restarts a copy that stopped or could not start, but not one refused because another box was found writing to the same bucket. Host-configuration diagnosis, reason-specific guidance for a stopped copy and ownership choices remain open, with authentication and evidence before resuming a primary. |
+| [Bucket stream](#backup-stream) | Box status, the bell and Backups explain the reported stop or refusal and name the applicable next step. Host-configuration diagnosis and a decision about who may resume a disputed copy remain open. |
 | [Sealed state](#backup-state) | The alert names the cause (A1089 B2): a full disk, missing own files, or another. Missing own files now says it is a fault (A1089, 2026-11-11), with no route planned; an unrecognised cause has no correction beyond a restart. |
 | [Backup preparation](#backup-preparation) | Referral reworked (A1089, 2026-11-11): missing own files and any other cause now say it is a fault; any other cause also says Waitron tries again at the next scheduled backup. Still open: a supported disk-recovery choice when no reclaimable files remain ([below](#backup-preparation)). |
 | [Restored first start](#restore-start) | Preserve the completion refusal and offer a specific correction when restart fails again. |
@@ -798,11 +798,9 @@ or show that replacing settings repairs every configuration failure.
 limit. Add authenticated diagnosis and the applicable correction separately; do not discard keys
 or existing backup files.
 
-**A refused bucket stream needs ownership choices, and a stopped one reason-specific guidance.**
-Start the copy again (A1089 B1) restarts a stopped copy with its saved settings. Distinguish an
-unavailable process from a conflicting writer; do not suggest resuming an unauthorised primary.
-2026-11-11, A1499: the refused-copy alert and the Start the copy again refusal now say to switch
-this box off if the other box replaced it; choosing which box keeps the bucket is still open.
+**A disputed bucket copy needs an ownership decision.** Establish which box may resume the copy.
+Save and a box restart start a fresh attempt over a changed marker, as the dashboard guidance
+warns. Start the copy again refuses both a changed marker and a newer claim.
 
 ### backup-state
 

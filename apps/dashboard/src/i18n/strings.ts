@@ -2802,12 +2802,6 @@ export const en = {
   "stream.state.opening": "Starting",
   "stream.state.streaming": "On",
   "stream.state.paused": "Paused — the bucket cannot be reached",
-  "stream.state.another_server": "Stopped — another box is writing to this bucket",
-  "stream.state.unusable": "Stopped — the bucket settings cannot be used",
-  "stream.state.folder_in_use":
-    "Stopped — this bucket folder holds another copy. Choose a different prefix in Change bucket.",
-  "stream.state.pointer_missing":
-    "Stopped — the copy pointer disappeared and could not be recreated.",
   "stream.state.not_running": "Not running",
   "stream.status.lag": "Changes not yet in the bucket",
   "stream.status.lag_none": "None",
@@ -7896,12 +7890,6 @@ export const es: Record<StringKey, string> = {
   "stream.state.opening": "Iniciando",
   "stream.state.streaming": "Activada",
   "stream.state.paused": "En pausa: no se puede acceder al bucket",
-  "stream.state.another_server": "Detenida: otro servidor está escribiendo en este bucket",
-  "stream.state.unusable": "Detenida: los ajustes del bucket no se pueden usar",
-  "stream.state.folder_in_use":
-    "Detenida: esta carpeta del bucket contiene otra copia. Elige otro prefijo en Cambiar de bucket.",
-  "stream.state.pointer_missing":
-    "Detenida: el puntero de la copia desapareció y no se pudo volver a crear.",
   "stream.state.not_running": "No está en marcha",
   "stream.status.lag": "Cambios que aún no están en el bucket",
   "stream.status.lag_none": "Ninguno",

@@ -45,3 +45,7 @@ Demo does not offer this copy.
 In **Continuous copy to your bucket**, enter your bucket's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes not yet in the bucket** to see how recent your copy is.
 
 Use **Change bucket** to update the connection. If you need to restore the copy on another box, follow [Choose your copy](backup-recovery.md#source).
+
+If the copy stops, read the reason beside **Bucket copy**. When **Start the copy again** is offered, it retries with the saved settings. If the folder holds a copy Waitron cannot use, choose an unused folder under **Change bucket**.
+
+If the copy marker changed, leave **Save and turn on** and **Restart the box** alone until you know this box is serving the venue. Either starts a new copy attempt over the changed marker. If the marker records a newer claim, a restart still leaves the copy refused. Keep a box that has been replaced switched off.

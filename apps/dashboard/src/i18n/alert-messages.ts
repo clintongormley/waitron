@@ -12,6 +12,28 @@ const NOT_FIXED_ES = " Marcarla como resuelta no lo soluciona.";
 
 type Words = { readonly en: string; readonly es: string };
 
+const COPY_DIAGNOSTICS: Words = { en: "Open Diagnostics.", es: "Abre Diagnóstico." };
+const COPY_NEWER_CLAIM: Words = {
+  en: "The copy marker records a newer claim. The copy stays refused even after a restart.",
+  es: "El marcador de la copia registra un intento más reciente. La copia sigue rechazada incluso tras reiniciar.",
+};
+const COPY_PROGRAM: Words = {
+  en: "The box could not run the copy program.",
+  es: "El servidor no ha podido ejecutar el programa de copia.",
+};
+const COPY_NO_MEMBERSHIP: Words = {
+  en: "The venue does not recognise this box. Open Diagnostics.",
+  es: "El local no reconoce este servidor. Abre Diagnóstico.",
+};
+const COPY_RETRY_STANDBY: Words = {
+  en: "This box tries again each time it starts: when the restaurant is not serving, open Box status and press Restart the box.",
+  es: "Este servidor lo vuelve a intentar cada vez que arranca: cuando no haya servicio, abre Estado del servidor y pulsa Reiniciar el servidor.",
+};
+const COPY_FAILED: Words = {
+  en: "Start the copy again retries with the saved settings. If it stops again, open Diagnostics.",
+  es: "Volver a iniciar la copia usa los ajustes guardados. Si vuelve a detenerse, abre Diagnóstico.",
+};
+
 const HOST_SILENT_AFTER_START: Words = {
   en: "It cannot see its internet time, because the part of the box that reads it is not answering, and its clock cannot be corrected from Waitron until that part answers.",
   es: "No puede ver su hora de internet porque la parte del servidor que la lee no responde, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
@@ -175,19 +197,19 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_refused": {
-    en: "The bucket copy has stopped because another box is writing this venue's copy to the same bucket. Two boxes must never sell for one venue: if that box replaced this one, switch this box off.",
-    es: "La copia en el bucket se ha detenido porque otro servidor está escribiendo la copia de este local en el mismo bucket. Nunca deben vender dos servidores para un mismo local: si ese servidor sustituyó a este, apaga este servidor.",
+    en: "The bucket copy was refused. {reason:bucket_copy_refusal} If another box replaced this one, switch this box off.",
+    es: "Se ha rechazado la copia en el bucket. {reason:bucket_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
     variants: {
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box has stopped because another box is writing this venue's copy to the standby box. Two boxes must never sell for one venue: if that box replaced this one, switch this box off.",
-        es: "La copia en el servidor en espera se ha detenido porque otro servidor está escribiendo la copia de este local en el servidor en espera. Nunca deben vender dos servidores para un mismo local: si ese servidor sustituyó a este, apaga este servidor.",
+        en: "The copy to the standby box was refused. {reason:standby_copy_refusal} If another box replaced this one, switch this box off.",
+        es: "Se ha rechazado la copia en el servidor en espera. {reason:standby_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
       },
     },
   },
   "backup.stream_settings_unusable": {
-    en: "The bucket copy has not started because its settings could not be used safely. In Backups, Change bucket lets you edit them. Test checks the bucket without saving settings; Save and turn on applies them; Cancel keeps the saved settings. This form cannot diagnose faults in the box's own configuration.",
-    es: "La copia en el bucket no se ha iniciado porque no se han podido usar sus ajustes de forma segura. En Copias de seguridad, Cambiar de bucket permite editarlos. Probar comprueba el bucket sin guardar ajustes; Guardar y activar los aplica; Cancelar conserva los ajustes guardados. Este formulario no puede diagnosticar fallos de configuración del propio servidor.",
+    en: "{reason:bucket_copy_settings}",
+    es: "{reason:bucket_copy_settings}",
     variants: {
       toSpare: {
         mode: "replace",
@@ -208,8 +230,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_stopped": {
-    en: "The bucket copy is not running, so new changes are not reaching your bucket. Sales continue. Open Backups and press Start the copy again. If it stops again, choose Change bucket there and press Test to check the bucket.",
-    es: "La copia en el bucket no está en marcha, así que los cambios nuevos no llegan a tu bucket. Las ventas continúan. Abre Copias de seguridad y pulsa Volver a iniciar la copia. Si se vuelve a detener, elige allí Cambiar de bucket y pulsa Probar para comprobar el bucket.",
+    en: "The bucket copy is stopped. {reason:bucket_copy_stop}",
+    es: "La copia en el bucket está detenida. {reason:bucket_copy_stop}",
     variants: {
       numberedKeyRequired: {
         mode: "replace",
@@ -218,8 +240,8 @@ export const ALERT_MESSAGES: Readonly<
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue. This box tries again each time it starts: when the restaurant is not serving, open Box status and press Restart the box.",
-        es: "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan. Este servidor lo vuelve a intentar cada vez que arranca: cuando no haya servicio, abre Estado del servidor y pulsa Reiniciar el servidor.",
+        en: "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue. {reason:standby_copy_stop}",
+        es: "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan. {reason:standby_copy_stop}",
       },
     },
   },
@@ -606,6 +628,70 @@ export const ALERT_WORDS: Readonly<
     }
   >
 > = {
+  bucket_copy_refusal: {
+    words: {
+      pointer_changed: {
+        en: "The copy marker changed unexpectedly. Save and turn on or Restart the box starts a new copy attempt over that marker. Leave both alone until you know this is the box serving the venue. Open Diagnostics to see why the copy stopped.",
+        es: "El marcador de la copia ha cambiado sin esperarlo. Guardar y activar o Reiniciar el servidor inicia un nuevo intento de copia sobre ese marcador. Evita ambas opciones hasta saber que este servidor atiende al local. Abre Diagnóstico para ver por qué se detuvo.",
+      },
+      pointer_newer_term: COPY_NEWER_CLAIM,
+    },
+    otherwise: { en: "Open Diagnostics to see why.", es: "Abre Diagnóstico para ver el motivo." },
+  },
+  standby_copy_refusal: {
+    words: {
+      pointer_changed: {
+        en: "The copy marker changed unexpectedly. Restart the box starts a new copy attempt over that marker. Leave it alone until you know this is the box serving the venue.",
+        es: "El marcador de la copia ha cambiado sin esperarlo. Reiniciar el servidor inicia un nuevo intento de copia sobre ese marcador. Evita esa opción hasta saber que este servidor atiende al local.",
+      },
+      pointer_newer_term: COPY_NEWER_CLAIM,
+    },
+    otherwise: { en: "Open Diagnostics to see why.", es: "Abre Diagnóstico para ver el motivo." },
+  },
+  bucket_copy_settings: {
+    words: {
+      folder_in_use: {
+        en: "This bucket folder holds a copy Waitron cannot use. Choose an unused folder under Change bucket.",
+        es: "Esta carpeta del bucket contiene una copia que Waitron no puede usar. Elige una carpeta sin usar en Cambiar de bucket.",
+      },
+    },
+    otherwise: {
+      en: "The bucket copy has not started because its settings could not be used safely. In Backups, Change bucket lets you edit them. Test checks the bucket without saving settings; Save and turn on applies them; Cancel keeps the saved settings. This form cannot diagnose faults in the box's own configuration.",
+      es: "La copia en el bucket no se ha iniciado porque no se han podido usar sus ajustes de forma segura. En Copias de seguridad, Cambiar de bucket permite editarlos. Probar comprueba el bucket sin guardar ajustes; Guardar y activar los aplica; Cancelar conserva los ajustes guardados. Este formulario no puede diagnosticar fallos de configuración del propio servidor.",
+    },
+  },
+  bucket_copy_stop: {
+    words: {
+      supervisor_failed: COPY_FAILED,
+      start_failed: COPY_FAILED,
+      litestream_unavailable: {
+        en: `${COPY_PROGRAM.en} Press Start the copy again in Backups. If it stops again, open Diagnostics.`,
+        es: `${COPY_PROGRAM.es} Pulsa Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.`,
+      },
+      reseal_required: {
+        en: "The box could not prepare the recovery data. Press Start the copy again in Backups to check again.",
+        es: "El servidor no ha podido preparar los datos de recuperación. Pulsa Volver a iniciar la copia en Copias de seguridad para volver a comprobarlos.",
+      },
+      no_membership: COPY_NO_MEMBERSHIP,
+      pointer_missing: {
+        en: "The box could not find or create the copy marker. Try Start the copy again in Backups. If it stops again, open Diagnostics.",
+        es: "El servidor no ha podido encontrar ni crear el marcador de la copia. Prueba Volver a iniciar la copia en Copias de seguridad. Si vuelve a detenerse, abre Diagnóstico.",
+      },
+    },
+    otherwise: COPY_DIAGNOSTICS,
+  },
+  standby_copy_stop: {
+    words: {
+      start_failed: COPY_RETRY_STANDBY,
+      supervisor_failed: COPY_RETRY_STANDBY,
+      litestream_unavailable: {
+        en: `${COPY_PROGRAM.en} ${COPY_RETRY_STANDBY.en} If it stops again, open Diagnostics.`,
+        es: `${COPY_PROGRAM.es} ${COPY_RETRY_STANDBY.es} Si vuelve a detenerse, abre Diagnóstico.`,
+      },
+      no_membership: COPY_NO_MEMBERSHIP,
+    },
+    otherwise: COPY_DIAGNOSTICS,
+  },
   spare_copy_phase: {
     words: {
       upload: {

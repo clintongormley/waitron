@@ -417,8 +417,8 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     [
       "backup.stream_refused",
       {},
-      "The copy to the standby box has stopped because another box is writing this venue's copy to the standby box. Two boxes must never sell for one venue: if that box replaced this one, switch this box off.",
-      "La copia en el servidor en espera se ha detenido porque otro servidor está escribiendo la copia de este local en el servidor en espera. Nunca deben vender dos servidores para un mismo local: si ese servidor sustituyó a este, apaga este servidor.",
+      "The copy to the standby box was refused. Open Diagnostics to see why. If another box replaced this one, switch this box off.",
+      "Se ha rechazado la copia en el servidor en espera. Abre Diagnóstico para ver el motivo. Si otro servidor sustituyó a este, apaga este servidor.",
     ],
     [
       "backup.stream_settings_unusable",
@@ -446,6 +446,48 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
     }
   });
 
+  it.each([
+    ["backup.stream_refused", "pointer_changed", "Save and turn on", "Guardar y activar"],
+    [
+      "backup.stream_refused",
+      "pointer_newer_term",
+      "even after a restart",
+      "incluso tras reiniciar",
+    ],
+    ["backup.stream_settings_unusable", "folder_in_use", "unused folder", "carpeta sin usar"],
+    ["backup.stream_stopped", "litestream_unavailable", "copy program", "programa de copia"],
+    ["backup.stream_stopped", "supervisor_failed", "saved settings", "ajustes guardados"],
+    ["backup.stream_stopped", "reseal_required", "recovery data", "datos de recuperación"],
+    [
+      "backup.stream_stopped",
+      "no_membership",
+      "does not recognise this box",
+      "no reconoce este servidor",
+    ],
+    [
+      "backup.stream_stopped",
+      "pointer_missing",
+      "find or create the copy marker",
+      "encontrar ni crear el marcador",
+    ],
+    ["backup.stream_stopped", "unknown_reason", "Diagnostics", "Diagnóstico"],
+  ])("explains %s with reason %s in both languages", (code, reason, en, es) => {
+    expect(alertMessage(code, { reason }, "en")).toContain(en);
+    expect(alertMessage(code, { reason }, "es")).toContain(es);
+  });
+
+  it.each([
+    ["litestream_unavailable", "copy program", "programa de copia"],
+    ["no_membership", "does not recognise this box", "no reconoce este servidor"],
+  ])("names %s when copying to a standby box", (reason, en, es) => {
+    const params = { reason, toSpare: true };
+    const english = alertMessage("backup.stream_stopped", params, "en");
+    const spanish = alertMessage("backup.stream_stopped", params, "es");
+    expect(english).toContain(en);
+    expect(spanish).toContain(es);
+    for (const message of [english, spanish]) expect(message).not.toMatch(/bucket|internet/i);
+  });
+
   it("keeps the bucket wording when the copy goes to a bucket", () => {
     expect(alertMessage("backup.stream_behind", { minutes: 20 }, "en")).toBe(
       "The bucket copy is 20 minutes behind: your most recent sales are not in it yet. Sales continue. Check the box's internet connection, and the bucket on the Backups page.",
@@ -454,9 +496,6 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
       "backup.stream_paused",
       "backup.stream_bucket_unusable",
       "backup.disabled",
-      "backup.stream_stopped",
-      "backup.stream_refused",
-      "backup.stream_settings_unusable",
     ]) {
       expect(alertMessage(code, {}, "en")).toBe(ALERT_MESSAGES[code]!.en);
       expect(alertMessage(code, {}, "es")).toBe(ALERT_MESSAGES[code]!.es);
@@ -939,13 +978,13 @@ describe("refusals that name a way out the product already has", () => {
       "en",
       "en-GB",
       /install|support|manager/i,
-      "Two boxes must never sell for one venue: if that box replaced this one, switch this box off.",
+      "If another box replaced this one, switch this box off.",
     ],
     [
       "es",
       "es-ES",
       /instal|soporte|encargad|gerente/i,
-      "Nunca deben vender dos servidores para un mismo local: si ese servidor sustituyó a este, apaga este servidor.",
+      "Si otro servidor sustituyó a este, apaga este servidor.",
     ],
   ] as const)(
     "tells %s readers of a bucket copy another box holds to switch this box off if that box replaced it, and sends nobody elsewhere",
