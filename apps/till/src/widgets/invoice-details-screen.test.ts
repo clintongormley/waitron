@@ -6,8 +6,8 @@ import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import "./invoice-details-screen.js";
 import type { TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
-import type { InvoiceRecipientDetail } from "./invoice-details-screen.js";
 import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
+import { confirmations, fill, mountDialog } from "../../test/invoice-screen-widget.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
@@ -68,14 +68,6 @@ async function saveState(el: TillInvoiceDetailsScreen) {
   await el.updateComplete;
   await saveButton(el).updateComplete;
   return { variant: saveButton(el).variant, disabled: saveButton(el).disabled };
-}
-
-function confirmations(el: TillInvoiceDetailsScreen) {
-  const sent: InvoiceRecipientDetail[] = [];
-  el.addEventListener("invoice-recipient-confirm", (event) =>
-    sent.push((event as CustomEvent<InvoiceRecipientDetail>).detail),
-  );
-  return sent;
 }
 
 it("is a full-screen panel whose top bar names the screen before, the heading and the bill", async () => {
@@ -197,21 +189,6 @@ it("shows the changed-printer refusal under Printer and clears it when another p
   await choose(el, "printer", "receipt");
   expect(edits).toEqual(["printer"]);
 });
-
-async function mountDialog() {
-  const { el } = await mountWidget<TillInvoiceDetailsScreen>("till-invoice-details-screen", {});
-  return el;
-}
-
-async function fill(el: TillInvoiceDetailsScreen, name: string, value: string) {
-  const field = el.shadowRoot!.querySelector<HTMLElement>(
-    `:is(wt-input,wt-address-lookup)[name=${name}]`,
-  )!;
-  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await el.updateComplete;
-}
 
 describe("till-invoice-details-screen layout and refusals", () => {
   const innerDialog = (el: TillInvoiceDetailsScreen) =>
