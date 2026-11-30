@@ -7277,3 +7277,351 @@ it("submits only entered regional product names and clearing a version restores 
   save(edited);
   expect(cleared.mock.calls[0]![0].detail.value.customerName).toEqual({ en: "chips" });
 });
+
+describe("the takeaway VAT changes scheduled for later days", () => {
+  const later = { from: "2999-01-01", rate: "21.00" };
+  const scheduled = (changes = [later]) =>
+    ({ ...saved, takeawayVatRateWas: "10.00", takeawayVatChanges: changes }) as ProductEditorDraft;
+  const gone = {
+    code: "product.takeaway_vat_change_gone",
+    params: { productId: "coffee", from: "2999-01-01", reason: "changed" },
+  };
+  const goneWords =
+    "Someone else changed or removed the change for that day meanwhile. The product's rates are shown again.";
+  function fakeApi(overrides: Record<string, unknown> = {}) {
+    return {
+      imageLibraryRequest: vi.fn().mockResolvedValue({}),
+      scheduleTakeawayVatRate: vi.fn().mockResolvedValue(undefined),
+      removeTakeawayVatChange: vi.fn(),
+      getProductEditor: vi.fn(),
+      ...overrides,
+    };
+  }
+  async function mountScheduled(
+    value: ProductEditorDraft = scheduled(),
+    api = fakeApi(),
+    props: Partial<ProductEditor> = {},
+  ) {
+    inLocale("en-GB");
+    const el = await mountTakeaway(value, true, {
+      takeawayVatToday: "2026-12-31",
+      api: api as never,
+      ...props,
+    });
+    await openSection(el, "details");
+    return { el, api };
+  }
+  const listed = (el: ProductEditor) =>
+    [...el.shadowRoot!.querySelectorAll("[data-test=takeaway-vat-change]")].map((row) =>
+      row.querySelector("[data-test=takeaway-vat-change-text]")!.textContent!.trim(),
+    );
+  const removeButton = (el: ProductEditor) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-remove]");
+  const changeFrom = (el: ProductEditor) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-change-from]");
+  const listMessage = (el: ProductEditor) =>
+    el.shadowRoot!.querySelector("[data-test=takeaway-vat-changes-message]")?.textContent?.trim() ??
+    "";
+  const changeDialog = (el: ProductEditor) =>
+    el.shadowRoot!.querySelector("dashboard-takeaway-vat-change-dialog")!;
+  async function settled(el: ProductEditor) {
+    for (let turn = 0; turn < 5; turn++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await el.updateComplete;
+      await changeDialog(el)?.updateComplete;
+    }
+  }
+  async function scheduleIn(el: ProductEditor, rate: string, from: string) {
+    changeFrom(el)!.click();
+    await el.updateComplete;
+    const dialog = changeDialog(el);
+    await dialog.updateComplete;
+    expect(dialog.open).toBe(true);
+    await chooseOption(
+      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        "wt-combobox[name=takeawayVatRate]",
+      )!,
+      rate,
+    );
+    dialog
+      .shadowRoot!.querySelector("wt-input[name=takeawayVatFrom]")!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value: from }, bubbles: true, composed: true }),
+      );
+    await dialog.updateComplete;
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("close", resolve, { once: true }),
+    );
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-save]")!.click();
+    await settled(el);
+    return { dialog, closed };
+  }
+  const dialogBottom = (el: ProductEditor) =>
+    changeDialog(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
+      "wt-form-actions",
+    )!.error;
+
+  it("lists a product's change on a later day under the takeaway field, with Remove and Change from…", async () => {
+    const { el } = await mountScheduled();
+    expect(listed(el)).toEqual(["21% from 1 Jan 2999"]);
+    expect(removeButton(el)!.textContent!.trim()).toBe("Remove");
+    expect(changeFrom(el)!.textContent!.trim()).toBe("Change from…");
+    expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("lists every stored change as stored, even one equal to the rate before it", async () => {
+    const { el } = await mountScheduled(
+      scheduled([
+        { from: "2999-01-01", rate: "21.00" },
+        { from: "2999-06-01", rate: "21.00" },
+      ]),
+    );
+    expect(listed(el)).toEqual(["21% from 1 Jan 2999", "21% from 1 Jun 2999"]);
+  });
+
+  it("removes a change through the route, empties the list and leaves Save quiet", async () => {
+    const api = fakeApi({
+      removeTakeawayVatChange: vi.fn().mockResolvedValue({
+        takeawayVatRate: "10.00",
+        takeawayVatRateWas: "10.00",
+        takeawayVatChanges: [],
+      }),
+    });
+    const { el } = await mountScheduled(scheduled(), api);
+    removeButton(el)!.click();
+    await settled(el);
+    expect(api.removeTakeawayVatChange).toHaveBeenCalledExactlyOnceWith(
+      "coffee",
+      "2999-01-01",
+      "21.00",
+    );
+    expect(listed(el)).toEqual([]);
+    expect(changeFrom(el)).not.toBeNull();
+    expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+    expect(combobox(el, "takeaway-tax")!.value).toBe("10.00");
+  });
+
+  it("shows a gone refusal from Remove in its own words and reads the product's rates again", async () => {
+    const api = fakeApi({
+      removeTakeawayVatChange: vi.fn().mockRejectedValue(gone),
+      getProductEditor: vi.fn().mockResolvedValue({
+        ...scheduled([{ from: "2999-01-01", rate: "4.00" }]),
+        takeawayVatRate: "10.00",
+      }),
+    });
+    const { el } = await mountScheduled(scheduled(), api);
+    removeButton(el)!.click();
+    await settled(el);
+    expect(listMessage(el)).toBe(goneWords);
+    expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
+    expect(listed(el)).toEqual(["4% from 1 Jan 2999"]);
+    expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("shows a waiting clock's own words when Remove is refused for it", async () => {
+    const api = fakeApi({
+      removeTakeawayVatChange: vi.fn().mockRejectedValue({ code: "clock.unconfirmed", params: {} }),
+    });
+    const { el } = await mountScheduled(scheduled(), api);
+    removeButton(el)!.click();
+    await settled(el);
+    expect(listMessage(el)).toBe(
+      "Not recorded: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+    );
+    expect(listed(el)).toEqual(["21% from 1 Jan 2999"]);
+    expect(removeButton(el)!.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("opens Change from… at the venue's tomorrow, never the browser's day", async () => {
+    const { el } = await mountScheduled();
+    changeFrom(el)!.click();
+    await el.updateComplete;
+    expect(changeDialog(el).open).toBe(true);
+    expect(changeDialog(el).earliest).toBe("2027-01-01");
+    expect(changeDialog(el).productName).toBe("Coffee");
+    expect(changeDialog(el).rates).toEqual(pickableRates);
+  });
+
+  it("opens Change from… with no earliest day while the venue's day is unknown", async () => {
+    const { el } = await mountScheduled(scheduled(), fakeApi(), { takeawayVatToday: null });
+    changeFrom(el)!.click();
+    await el.updateComplete;
+    expect(changeDialog(el).open).toBe(true);
+    expect(changeDialog(el).earliest).toBeNull();
+  });
+
+  it("sends seen: null for a day the list shows empty, saves through the route and lists the new change with Save quiet", async () => {
+    const api = fakeApi({
+      getProductEditor: vi.fn().mockResolvedValue({
+        ...scheduled([{ from: "2998-03-01", rate: "4.00" }, later]),
+        takeawayVatRate: "10.00",
+      }),
+    });
+    const { el } = await mountScheduled(scheduled(), api);
+    const { dialog, closed } = await scheduleIn(el, "4.00", "2998-03-01");
+    expect(api.scheduleTakeawayVatRate).toHaveBeenCalledExactlyOnceWith(
+      ["coffee"],
+      "4.00",
+      "2998-03-01",
+      null,
+    );
+    expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
+    await closed;
+    expect(dialog.open).toBe(false);
+    expect(listed(el)).toEqual(["4% from 1 Mar 2998", "21% from 1 Jan 2999"]);
+    expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+    expect(combobox(el, "takeaway-tax")!.value).toBe("10.00");
+  });
+
+  it("sends the listed rate as seen for a day the list shows", async () => {
+    const api = fakeApi({
+      getProductEditor: vi.fn().mockResolvedValue({
+        ...scheduled([{ from: "2999-01-01", rate: "4.00" }]),
+      }),
+    });
+    const { el } = await mountScheduled(scheduled(), api);
+    await scheduleIn(el, "4.00", "2999-01-01");
+    expect(api.scheduleTakeawayVatRate).toHaveBeenCalledExactlyOnceWith(
+      ["coffee"],
+      "4.00",
+      "2999-01-01",
+      "21.00",
+    );
+    expect(listed(el)).toEqual(["4% from 1 Jan 2999"]);
+  });
+
+  it("shows a gone refusal from Change from… in its own words and reads the product's rates again", async () => {
+    const api = fakeApi({
+      scheduleTakeawayVatRate: vi.fn().mockRejectedValue(gone),
+      getProductEditor: vi.fn().mockResolvedValue({
+        ...scheduled([{ from: "2999-01-01", rate: "10.00" }]),
+      }),
+    });
+    const { el } = await mountScheduled(scheduled([]), api);
+    const { dialog } = await scheduleIn(el, "4.00", "2999-01-01");
+    expect(dialog.open).toBe(true);
+    expect(dialogBottom(el)).toBe(goneWords);
+    expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
+    expect(listed(el)).toEqual(["10% from 1 Jan 2999"]);
+  });
+
+  it("answers a request that throws, so the dialog's Save works again", async () => {
+    const api = fakeApi({
+      scheduleTakeawayVatRate: vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValueOnce(undefined),
+      getProductEditor: vi.fn().mockResolvedValue({ ...scheduled() }),
+    });
+    const { el } = await mountScheduled(scheduled([]), api);
+    const { dialog, closed } = await scheduleIn(el, "21.00", "2999-01-01");
+    expect(dialog.open).toBe(true);
+    expect(dialog.busy).toBe(false);
+    expect(dialogBottom(el)).not.toBe("");
+    const dialogSave = dialog.shadowRoot!.querySelector<HTMLElement>(
+      "[data-test=takeaway-vat-save]",
+    )!;
+    expect(dialogSave.hasAttribute("disabled")).toBe(false);
+    dialogSave.click();
+    await settled(el);
+    expect(api.scheduleTakeawayVatRate).toHaveBeenCalledTimes(2);
+    await closed;
+    expect(dialog.open).toBe(false);
+    expect(listed(el)).toEqual(["21% from 1 Jan 2999"]);
+  });
+
+  it("closes the dialog once the change is saved, and says so under the list when reading the rates again fails", async () => {
+    const api = fakeApi({
+      getProductEditor: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    });
+    const { el } = await mountScheduled(scheduled([]), api);
+    const { dialog, closed } = await scheduleIn(el, "21.00", "2999-01-01");
+    await closed;
+    expect(api.scheduleTakeawayVatRate).toHaveBeenCalledOnce();
+    expect(dialog.open).toBe(false);
+    expect(listMessage(el)).not.toBe("");
+    expect(changeFrom(el)!.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("takes today's rate from an answer only while the field is untouched", async () => {
+    const moved = {
+      takeawayVatRate: "4.00",
+      takeawayVatRateWas: "4.00",
+      takeawayVatChanges: [],
+    };
+    const api = fakeApi({ removeTakeawayVatChange: vi.fn().mockResolvedValue(moved) });
+    const { el } = await mountScheduled(scheduled(), api);
+    removeButton(el)!.click();
+    await settled(el);
+    expect(combobox(el, "takeaway-tax")!.value).toBe("4.00");
+    expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+    cleanupWidgets();
+    const touchedApi = fakeApi({ removeTakeawayVatChange: vi.fn().mockResolvedValue(moved) });
+    const { el: touched } = await mountScheduled(scheduled(), touchedApi);
+    await chooseOption(combobox(touched, "takeaway-tax")!, "21.00");
+    await touched.updateComplete;
+    removeButton(touched)!.click();
+    await settled(touched);
+    expect(combobox(touched, "takeaway-tax")!.value).toBe("21.00");
+    expect(submittedValue(touched).takeawayVatRateWas).toBe("10.00");
+  });
+
+  it("keeps Enter and Escape in the Change from… dialog from reaching the product's form", async () => {
+    const { el } = await mountScheduled();
+    await edit(el);
+    const submit = vi.fn();
+    el.addEventListener("wt-submit", submit);
+    changeFrom(el)!.click();
+    await el.updateComplete;
+    const dialog = changeDialog(el);
+    await dialog.updateComplete;
+    const from = dialog
+      .shadowRoot!.querySelector("wt-input[name=takeawayVatFrom]")!
+      .shadowRoot!.querySelector("input")!;
+    await userEvent.click(from);
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+    expect(submit).not.toHaveBeenCalled();
+    const closed = new Promise((resolve) =>
+      dialog.addEventListener("close", resolve, { once: true }),
+    );
+    await userEvent.keyboard("{Escape}");
+    await closed;
+    await el.updateComplete;
+    expect(el.open).toBe(true);
+    expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+  });
+
+  it("shows neither the list nor Change from… on a variant following its product", async () => {
+    const { el } = await mountScheduled({
+      ...glass,
+      takeawayVatRate: null,
+      takeawayVatRateWas: null,
+      takeawayVatChanges: [],
+    } as ProductEditorDraft);
+    expect(el.shadowRoot!.querySelector("[data-test=takeaway-vat-changes]")).toBeNull();
+    expect(changeFrom(el)).toBeNull();
+  });
+
+  it("shows the list and Change from… on a variant with a rate of its own", async () => {
+    const { el } = await mountScheduled({
+      ...glass,
+      takeawayVatRate: "10.00",
+      takeawayVatRateWas: "10.00",
+      takeawayVatChanges: [later],
+    } as ProductEditorDraft);
+    expect(listed(el)).toEqual(["21% from 1 Jan 2999"]);
+    expect(changeFrom(el)).not.toBeNull();
+  });
+
+  it("shows none of it where the area has no takeaway VAT, nor on a new product", async () => {
+    inLocale("en-GB");
+    const off = await mountTakeaway(scheduled(), false, { takeawayVatToday: "2026-12-31" });
+    expect(off.shadowRoot!.querySelector("[data-test=takeaway-vat-changes]")).toBeNull();
+    expect(changeFrom(off)).toBeNull();
+    cleanupWidgets();
+    const fresh = await mountTakeaway(null, true, { takeawayVatToday: "2026-12-31" });
+    expect(fresh.shadowRoot!.querySelector("[data-test=takeaway-vat-changes]")).toBeNull();
+    expect(changeFrom(fresh)).toBeNull();
+  });
+});

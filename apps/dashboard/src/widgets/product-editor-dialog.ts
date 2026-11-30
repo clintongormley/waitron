@@ -483,6 +483,7 @@ export class ProductEditorDialog implements ReactiveController {
         .vatRates=${choices.menuSettings?.vatRates ?? []}
         .defaultTakeawayVatRate=${choices.menuSettings?.defaultTakeawayVatRate ?? ""}
         .dineInVatRate=${choices.menuSettings?.dineInVatRate ?? ""}
+        .takeawayVatToday=${choices.menuSettings?.takeawayVatToday ?? null}
         .defaultColor=${choices.menuSettings?.defaultColor ?? null}
         .newCategoryId=${this.#newCategoryId}
         .fieldErrors=${this.#fieldErrors}

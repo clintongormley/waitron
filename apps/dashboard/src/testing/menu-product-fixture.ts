@@ -78,6 +78,7 @@ export function menuProductApi(product: Product = menuProduct): MenuProductApi {
       dineInVatRate: "10.00",
       takeawayVat: true,
       vatRates: ["10.00", "21.00"],
+      takeawayVatToday: "2026-01-01",
     }),
     getMenuStatus: async () => ({ state: "unpublished", clashes: 0 }),
     getMenuStatuses: async () => ({}),
