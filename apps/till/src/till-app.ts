@@ -76,7 +76,7 @@ import {
   type EndedPeriod,
   type LateSendAsked,
 } from "./state/late-send.js";
-import { isCustomItemRefusal } from "./state/custom-item-refusal.js";
+import { asksCustomItemPin, isCustomItemRefusal } from "./state/custom-item-refusal.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
 import {
@@ -7058,10 +7058,7 @@ export class TillApp extends LitElement {
     const tender = event.target as HTMLElement & { store?: WorkingOrderStore };
     if (tender.store !== this.#store || this.stage !== "order") return;
     event.preventDefault();
-    const asks =
-      this.#store.holdsNewCustomLine &&
-      this.#store.customItemApproval === undefined &&
-      !this.permissions.includes("order.custom_item");
+    const asks = asksCustomItemPin(this.#store, this.permissions);
     void (asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true))
       .then((approved) => approved && this.#askCounterDeadEnds("pay"))
       .then(resolve);
@@ -7070,13 +7067,19 @@ export class TillApp extends LitElement {
   /** Asks through the Counter's PIN dialog; false when the Counter is not on screen. */
   #askCustomItemApproval(prompt: StringKey): Promise<boolean> {
     const counter = this.renderRoot.querySelector("till-counter-screen");
-    return counter?.askCustomItemApproval(prompt) ?? Promise.resolve(false);
+    if (counter !== null) return counter.askCustomItemApproval(prompt);
+    this.errorKey = "custom_item.approval_off_screen";
+    return Promise.resolve(false);
   }
 
-  /** A stored order's custom line with no id is read back, so no later send adds it again. */
+  /** A stored order's custom line with no id is read back. Unread, edits stay locked until the basket
+   * is loaded again or cleared, as {@link #readBackSaved} leaves them, so no save sends it as new. */
   async #readCustomLineIds(id: string, session: number): Promise<boolean> {
     if (this.#hasLeftCounterOrder(id, session) || !this.#store.holdsNewCustomLine) return true;
-    return (await this.#reloadCounterOrder(id, session)) === "read";
+    const read = (await this.#reloadCounterOrder(id, session)) === "read";
+    if (this.#hasLeftCounterOrder(id, session)) return false;
+    if (!read && this.#store.holdsNewCustomLine) this.#store.lockEdits();
+    return read;
   }
 
   /** The approval held for the refused send is dropped; a right PIN sends it again. */
