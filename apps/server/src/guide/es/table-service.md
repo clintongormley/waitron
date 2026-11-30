@@ -623,29 +623,12 @@ fila mientras no se haya pagado nada de él.
 
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
-En un turno con mucho trabajo es fácil empezar un pedido en una mesa, que te llamen desde otra y
-olvidar los platos que no llegaste a enviar. Por eso, en un móvil o una tableta, la barra de arriba
-muestra un botón como **✎ M4**, con el nombre corto de la mesa, por cada mesa
-donde tienes platos sin enviar; aunque varias cuentas tuyas tengan platos sin enviar allí, la mesa
-tiene un solo botón. Toca un botón para volver a esa mesa. La mesa en la que estás aparece
-resaltada. Cuando ya no queda nada tuyo sin enviar en ella, por ejemplo después de enviarlo todo, su
-botón sigue resaltado sin el ✎ hasta que sales, y entonces desaparece, mientras que una mesa de la
-que sales con platos aún sin enviar conserva su botón con ✎. Si
-otra persona se queda con tu cuenta, deja de contar como tuya: al momento en la mesa en la que
-estás, y en cualquier otra mesa cuando Sala vuelva a actualizar sus mesas. Cuando hay más botones
-de los que caben, deslízalos hacia un lado. Un borde difuminado indica dónde hay más. En un
-móvil o una tableta con la sala en pantalla ancha, **Sala** aparece primero. Con un teclado, usa las flechas
-izquierda y derecha para pasar de **Sala** a tus mesas. Inicio abre **Sala** y Fin abre la última
-mesa. En una pantalla estrecha, usa Tab para llegar al botón de una mesa y Enter para abrirla.
+En una pantalla estrecha, toca una mesa en **Mapa** o su fila **Sin enviar** en **Lista** para
+volver a tus platos sin enviar. Busca **✎** en la barra superior si la sala no está a la vista,
+si los platos solo están guardados en este dispositivo o si Sala no se pudo actualizar. Tu
+pedido abierto también tiene un acceso directo. En una pantalla de mano ancha, usa **✎** para
+volver a cualquier mesa donde tengas platos sin enviar.
 
-Elige **Sala** después de una mesa para abrir su zona, si este dispositivo la muestra. En una
-pantalla estrecha, toca el nombre de la zona abajo y busca la marca junto a tu zona actual. Toca
-otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **Más** (☰) en la misma barra para fichar, cambiar el plano de hoy,
-buscar cuentas, gestionar el efectivo, consultar tu jornada, pedir ayuda o abrir los ajustes. Elige
-**Iniciar descanso** debajo de tu nombre. Pulsa **Terminar descanso** encima de la barra inferior cuando
-vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
-En un móvil o una tableta con la sala en pantalla ancha, abre **Más** arriba para encontrar
-**Equipo**, **Idioma** y **Tema** en **Ajustes**.
 
 ## Abrir el plano o la carta cuando el servidor tarda {#floor-first-read}
 
@@ -1074,8 +1057,10 @@ En una pantalla estrecha, abre **Lista** para ver las tareas de la zona. **Para 
 mesas por estación de preparación y muestra primero la que más lleva esperando. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
 marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
-**Deshacer**. Toca la fila para abrir la mesa. Consulta **Otras tareas** para ver las demás. Toca
-un recuento con una flecha para encontrar una mesa ocupada o libre.
+**Deshacer**. En **Otras tareas**, toca **Marchar** para enviar el pase pendiente. Responde al
+aviso de alergias si aparece. Toca **Cobrar** para abrir el cobro de la primera cuenta pendiente.
+Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
+ocupada o libre.
 
 Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas para ver sus tareas juntas.
 Toca una mesa para abrirla y vuelve a **Sala** para seguir en la misma lista. Si tu TPV también
@@ -1087,6 +1072,13 @@ que la zona se abre igual la próxima vez, y cambiar una zona no cambia las dem�
 has cambiado se abre como mapa cuando tiene mesas colocadas en su plano, y como lista cuando no
 tiene ninguna. Si las mesas están demasiado juntas para tocarlas en el mapa, cambia esa zona a
 **Lista**. Cuando el mapa muestre **Arrastra para ver más**, arrástralo para ver las demás.
+En una pantalla estrecha, toca el nombre de la zona abajo y busca la marca junto a tu zona actual. Toca
+otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **Más** (☰) en la misma barra para fichar, cambiar el plano de hoy,
+buscar cuentas, gestionar el efectivo, consultar tu jornada, pedir ayuda o abrir los ajustes. Elige
+**Iniciar descanso** debajo de tu nombre. Pulsa **Terminar descanso** encima de la barra inferior cuando
+vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
+En un móvil o una tableta con la sala en pantalla ancha, abre **Más** arriba para encontrar
+**Equipo**, **Idioma** y **Tema** en **Ajustes**.
 
 ## Atiende una zona cerrada {#closed-zone}
 

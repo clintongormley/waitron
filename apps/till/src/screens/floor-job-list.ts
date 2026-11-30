@@ -5,19 +5,25 @@ import type { TableState } from "../api/floor-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
-import type { FloorJobActions } from "../state/floor-job-actions.js";
+import {
+  floorOrderAction,
+  type FloorJobActions,
+  type FloorOrderOpen,
+} from "../state/floor-job-actions.js";
 import { collectedMinutes, type floorJobs } from "../state/floor-jobs.js";
-import { tableWarning, type TableWarning } from "../state/table-signals.js";
+import { tableWarning, type StationReady, type TableWarning } from "../state/table-signals.js";
 import { quantityText } from "../widgets/dish-format.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 
 interface ListActions {
-  open: (table: TableState) => void;
+  open: (table: TableState, job?: FloorOrderOpen) => void;
   card: (table: TableState) => TemplateResult;
   allZones: boolean;
   counters: readonly CounterReadyZone[];
   openCounter: (zoneId: string) => void;
   collect?: FloorJobActions;
+  canFire: boolean;
+  canPay: boolean;
   clear: (table: TableState) => void;
   move?: (table: TableState) => void;
   moving: (table: TableState) => boolean;
@@ -50,7 +56,11 @@ function row(
     data-job-table=${table.id}
     ?data-job-warning=${warning}
   >
-    <button class="floor-job-open" type="button" @click=${() => open(table)}>
+    <button
+      class="floor-job-open"
+      type="button"
+      @click=${() => open(table, kind === "not-sent" ? { draft: true } : undefined)}
+    >
       <span class="floor-job-title"
         >${title}${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
       >
@@ -213,21 +223,29 @@ export function floorJobList(
                   const label = tableJobName(table, name);
                   const warning =
                     kind === "table-warning" ? tableWarning(table.signals) : undefined;
+                  const direct = floorOrderAction(table, kind);
+                  const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
                   const button =
-                    kind === "clearing"
-                      ? action(t("floor.job_cleared"), label, () => actions.clear(table))
-                      : kind === "moving" && actions.move
-                        ? action(
-                            t("floor.mark_moved"),
-                            label,
-                            () => actions.move!(table),
-                            actions.moving(table),
-                          )
-                        : warning && actions.snooze
-                          ? action(t("floor.snooze_warning"), label, () =>
-                              actions.snooze!(table, warning),
+                    direct && shortcut
+                      ? action(
+                          t(direct.kind === "fire" ? "table.group_fire" : "action.pay"),
+                          label,
+                          () => actions.open(table, { floorAction: direct }),
+                        )
+                      : kind === "clearing"
+                        ? action(t("floor.job_cleared"), label, () => actions.clear(table))
+                        : kind === "moving" && actions.move
+                          ? action(
+                              t("floor.mark_moved"),
+                              label,
+                              () => actions.move!(table),
+                              actions.moving(table),
                             )
-                          : nothing;
+                          : warning && actions.snooze
+                            ? action(t("floor.snooze_warning"), label, () =>
+                                actions.snooze!(table, warning),
+                              )
+                            : nothing;
                   return row(
                     table,
                     kind,
@@ -244,6 +262,32 @@ export function floorJobList(
     }
     ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
   </div>`;
+}
+
+export function floorStationRow(
+  station: StationReady,
+  open?: (id: string) => void,
+): TemplateResult {
+  const tables = station.parties
+    .map(({ name, count }) => fill(t("floor.station_table"), { table: name, n: String(count) }))
+    .join(", ");
+  return html`<li class="station-ready" data-station-ready=${station.stationId}>
+    <span class="station-tables" data-station-tables
+      >${fill(t("floor.station_tables"), { station: station.stationName, tables })}</span
+    >
+    ${
+      open !== undefined
+        ? html`<wt-button
+            size="sm"
+            variant="secondary"
+            data-open-station=${station.stationId}
+            @click=${() => open(station.stationId)}
+          >
+            ${t("floor.open_station").replace("{station}", () => station.stationName)}
+          </wt-button>`
+        : nothing
+    }
+  </li>`;
 }
 
 export const floorJobListStyles = css`

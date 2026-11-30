@@ -376,9 +376,9 @@ export const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen");
 export const banner = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>(".error");
 
-export async function toFloor(el: TillApp): Promise<TillFloorScreen> {
+export async function toFloor(el: TillApp, permissions: string[] = []): Promise<TillFloorScreen> {
   await flush(el);
-  emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions });
   await flush(el);
   emit(shell(el), "screen-select", { screen: "floor" });
   await flush(el);

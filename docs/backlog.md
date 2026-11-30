@@ -610,8 +610,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   On the narrow Floor, List groups the room's collection jobs by station, names dishes and offers
   Collected for all fully ready dishes at the table, with Undo. All zones brings those jobs from
   the device’s table zones into one list. A single room shows the most urgent job elsewhere.
-  A narrow till with Counter can open a queue from its ready count. Fire and Pay from the list,
-  and the wide job list remain.
+  A narrow till with Counter can open a queue from its ready count. The wide job list remains.
   The wide floor bar, order, menu,
   table-move and bill action panels, and Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.

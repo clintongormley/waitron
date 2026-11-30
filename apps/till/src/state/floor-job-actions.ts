@@ -1,7 +1,50 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { TableState, TableParty } from "../api/floor-api.js";
+import type { OrderGroup } from "../api/kitchen-api.js";
 import type { FloorCollectionJob } from "./floor-jobs.js";
+import { reminderDueAt } from "./release-reminder.js";
+
+export type FloorOrderAction =
+  | { kind: "fire"; partyId: string; groupId: string }
+  | { kind: "pay"; partyId: string; billId: string };
+
+export type FloorOrderOpen = { draft: true } | { floorAction: FloorOrderAction };
+
+export interface OpenTableDetail {
+  tableId: string;
+  seated: boolean;
+  guestCount?: number | null;
+  withTableIds?: string[];
+  fromBar?: boolean;
+  billId?: string;
+  draft?: true;
+  floorAction?: FloorOrderAction;
+}
+
+export function floorOrderAction(table: TableState, kind: string): FloorOrderAction | undefined {
+  const party = table.party;
+  if (party?.state !== "open") return;
+  if (kind === "fire" && party.reminder !== null)
+    return { kind, partyId: party.id, groupId: party.reminder.groupId };
+  if (kind === "bill" && party.openingBillId !== null)
+    return { kind: "pay", partyId: party.id, billId: party.openingBillId };
+}
+
+export function floorFireDue(
+  tables: readonly TableState[],
+  tableId: string,
+  action: Extract<FloorOrderAction, { kind: "fire" }>,
+  groups: readonly OrderGroup[],
+): boolean {
+  const party = tables.find(({ id }) => id === tableId)?.party;
+  return (
+    party?.id === action.partyId &&
+    party.reminder?.groupId === action.groupId &&
+    reminderDueAt(party.reminder) <= Date.now() &&
+    groups.some(({ id, state }) => id === action.groupId && state === "held")
+  );
+}
 
 type Items = Parameters<TillApi["markServed"]>[1];
 export type FloorServeSettled = (

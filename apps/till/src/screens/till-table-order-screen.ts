@@ -3300,9 +3300,7 @@ export class TillTableOrderScreen extends LitElement {
         ${this.#totals(draft)}
         ${
           pays
-            ? html`<div class="pay foot-pay">
-                ${this.#payUnsent()} ${this.#paySheetButton(this.#shownBill)}
-              </div>`
+            ? html`<div class="pay foot-pay">${this.#payUnsent()} ${this.#paySheetButton()}</div>`
             : nothing
         }
       </div>
@@ -5241,7 +5239,7 @@ export class TillTableOrderScreen extends LitElement {
     if (partlyPaid === undefined)
       return html`<section class="pay">
         <h2>${t("table.pay_title")}</h2>
-        ${this.#paySheetButton(shown)}
+        ${this.#paySheetButton()}
         ${this.paymentConfirmation === undefined ? this.#billChoices(shown) : nothing}
         ${this.#payUnsent()}
       </section>`;
@@ -5258,7 +5256,7 @@ export class TillTableOrderScreen extends LitElement {
       }
       ${
         sheet
-          ? html`${this.#paySheetButton(shown)} ${this.#billChoices(shown)}`
+          ? html`${this.#paySheetButton()} ${this.#billChoices(shown)}`
           : html`<wt-button
                 variant=${this.#payQuiet("bill-pay") ? "secondary" : "primary"}
                 data-pay-rest
@@ -5294,7 +5292,7 @@ export class TillTableOrderScreen extends LitElement {
     return shown === undefined || shown.status === "open" || shown.status === "placed";
   }
 
-  #paySheetButton(shown: PartyBill | undefined): TemplateResult {
+  #paySheetButton(): TemplateResult {
     return html`<wt-button
       variant=${
         this.#payQuiet("sheet") ||
@@ -5304,15 +5302,19 @@ export class TillTableOrderScreen extends LitElement {
       }
       data-pay-sheet
       .disabled=${this.busy}
-      @click=${() => {
-        if (this.#payQuietTap("sheet")) return;
-        // A printed bill takes part payments; the presented sheet takes the whole amount only.
-        if (shown?.status === "placed" && shown.invoiceNumber === undefined)
-          this.#dispatch("pay-presented", { workingOrderId: shown.workingOrderId });
-        else this.#payPart("whole");
-      }}
+      @click=${() => this.openPay()}
       >${t("action.pay")}</wt-button
     >`;
+  }
+
+  openPay(): void {
+    const shown = this.#shownBill;
+    if (this.busy || !this.#payOffered() || !this.#paysOnSheet(shown) || this.#payQuietTap("sheet"))
+      return;
+    // The presented sheet takes the whole amount only; a printed bill also takes part payments.
+    if (shown?.status === "placed" && shown.invoiceNumber === undefined)
+      this.#dispatch("pay-presented", { workingOrderId: shown.workingOrderId });
+    else this.#payPart("whole");
   }
 
   /** For a bill still owing: Full invoice while full invoices are on and no sale is filed, with the

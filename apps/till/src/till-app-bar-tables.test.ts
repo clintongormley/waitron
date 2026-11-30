@@ -2,7 +2,7 @@ import { openOrderAddress } from "../test/order-address.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   floorPartyBills,
   cleanupWidgets,
@@ -322,6 +322,8 @@ const tableOrder = (el: TillApp) =>
 const browser = (el: TillApp) =>
   tableOrder(el)!.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser");
 const draft = (el: TillApp) => tableOrder(el)!.draftStore!;
+const unsentRow = (tableName: string) =>
+  page.getByRole("button", { name: new RegExp(`Not sent.*${tableName}`) });
 
 /** The navigation's controls as `[Floor]`, `✎ T4`: brackets mark the selected tab. */
 function bar(el: TillApp): string[] {
@@ -385,13 +387,15 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await cleanupWidgets();
+  await resetPage();
   history.replaceState(null, "", "/");
 });
 
 describe("till-app: a handheld's bar buttons for this person's tables", () => {
-  it("shows ✎ T4 on the Floor when the floor read names this person's unsent order there", async () => {
+  it("shows ✎ T4 on the Floor for this person’s unsent order in a room off screen", async () => {
     const { el } = await mountApp({
-      getTablesState: vi.fn().mockResolvedValue([table4With("p1"), table9]),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z2"])),
+      getTablesState: vi.fn().mockResolvedValue([table4With("p1"), { ...table9, zoneId: "z2" }]),
     });
     await flush(el);
     await signIn(el);
@@ -714,7 +718,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(bar(el)).toEqual(["Floor", "[✎ T4]"]);
   });
 
-  it("keeps ✎ T9 while T9's draft loads after its button is tapped", async () => {
+  it("keeps ✎ T9 while T9's draft loads after its Not sent row is tapped", async () => {
     const { el } = await mountApp();
     await openTable(el, "t9");
     await tap(el, "Beer");
@@ -724,7 +728,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
     await flush(el);
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T9"]);
+    expect(bar(el)).toEqual([]);
 
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
@@ -733,7 +737,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
       if (partyId === "v9") await gate;
       return read(partyId, ...rest);
     });
-    barButton(el, "t9").click();
+    await unsentRow("T9").click();
     const shown: string[][] = [];
     const arrays = new Set<unknown>();
     for (let i = 0; i < 8; i++) {
@@ -772,7 +776,8 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
 
   it("rebuilds the buttons for the next person", async () => {
     const { el } = await mountApp({
-      getTablesState: vi.fn().mockResolvedValue([table4With("p1"), table9]),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z2"])),
+      getTablesState: vi.fn().mockResolvedValue([table4With("p1"), { ...table9, zoneId: "z2" }]),
     });
     await flush(el);
     await signIn(el);
@@ -804,7 +809,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     await flush(el);
     await signIn(el);
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T9"]);
+    expect(bar(el)).toEqual([]);
     api.getTablesState!.mockRejectedValue(new TypeError("Failed to fetch"));
 
     // Seating re-reads the floor through `#reloadTables`, which empties `tables` when it fails.
@@ -813,9 +818,11 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(api.seatTable).toHaveBeenCalledOnce();
     expect(api.getTablesState!.mock.settledResults.at(-1)?.type).toBe("rejected");
     expect(bar(el)).toEqual(["Floor", "[T5]", "✎ T9"]);
+    await toFloor(el);
+    expect(bar(el)).toEqual(["✎ T9"]);
   });
 
-  it("names a party another device moved by its new table, and its button opens that table", async () => {
+  it("names a party another device moved by its new table, and its Not sent row opens that table", async () => {
     const { el } = await mountApp();
     await openTable(el);
     await tap(el, "Beer");
@@ -826,17 +833,17 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     });
     api.getTablesState!.mockResolvedValue([table("t4", "T4", null), table("t9", "T9", moved)]);
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T9"]);
+    expect(bar(el)).toEqual([]);
     expect(shell(el).barTables.map((button) => button.tableId)).toEqual(["t9"]);
 
-    barButton(el, "t9").click();
+    await unsentRow("T9").click();
     await flush(el, 6);
     expect(selected(el)).toEqual(["T9"]);
     expect(tableOrder(el)?.party?.id).toBe("v1");
     expect(draft(el).lines.map((line) => line.product.name)).toEqual(["Beer"]);
   });
 
-  it("shows ✎ T4 for a party seated at T4 since the held one left it", async () => {
+  it("shows Not sent at T4 for a party seated at T4 since the held one left it", async () => {
     const { el } = await mountApp();
     await openTable(el);
     const since = party({
@@ -847,10 +854,10 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     api.getTablesState!.mockResolvedValue([table("t4", "T4", since)]);
     await toFloor(el);
     expect(floor(el)?.tables[0]?.party?.id).toBe("v-new");
-    expect(bar(el)).toEqual(["✎ T4"]);
+    await expect.element(unsentRow("T4")).toBeVisible();
   });
 
-  it("opens the party seated at T4 since the held one left it from ✎ T4", async () => {
+  it("opens the party seated at T4 since the held one left it from its Not sent row", async () => {
     const { el } = await mountApp();
     await openTable(el);
     const since = party({
@@ -860,9 +867,9 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     });
     api.getTablesState!.mockResolvedValue([table("t4", "T4", since)]);
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
+    expect(bar(el)).toEqual([]);
 
-    barButton(el, "t4").click();
+    await unsentRow("T4").click();
     await flush(el, 6);
     expect(selected(el)).toEqual(["T4"]);
     expect(tableOrder(el)?.party?.id).toBe("v-new");
@@ -908,7 +915,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(floor(el)).not.toBeNull();
     expect(tableOrder(el)).toBeNull();
     expect(location.pathname).toBe("/till/tabs/floor");
-    expect(bar(el)).toEqual(["✎ T4"]);
+    await expect.element(unsentRow("T4")).toBeVisible();
   });
 });
 
@@ -924,6 +931,56 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     savedAt: at,
     billNumber,
   });
+
+  it.each(["list", "map"])(
+    "opens the saved bill from the %s and keeps the shortcut for a room off screen",
+    async (view) => {
+      await pageAt(390, 844);
+      server.bills.add("wo-5");
+      const t4 = t4Unsent(savedAt(unsent("wo-5", "p1"), "2026-10-26T12:05:00.000Z", 2));
+      const { el } = await mountApp({
+        ...twoBills,
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: phone }),
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1", "z2"])),
+        getTablesState: vi.fn().mockResolvedValue([
+          {
+            ...t4,
+            today: {
+              placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+              seats: 4,
+              fixed: false,
+              takenOff: false,
+              joinId: null,
+              joinSeats: null,
+              zoneRevision: 0,
+            },
+          },
+          { ...table9WithAnas, zoneId: "z2" },
+        ]),
+      });
+      await signIn(el);
+      await toFloor(el);
+
+      const changeView = page.getByRole("button", {
+        name: view === "list" ? "List" : "Map",
+        exact: true,
+      });
+      if (changeView.query() !== null) await changeView.click();
+      if (view === "list") {
+        await page.getByRole("button", { name: /Not sent.*T4/ }).click({ timeout: 1_000 });
+      } else {
+        const map = floor(el)!.shadowRoot!.querySelector("wt-floor-map")!;
+        await userEvent.click(map.shadowRoot!.querySelector<HTMLElement>('[data-table-id="t4"]')!);
+      }
+      await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-5"));
+      expect(barButton(el, "t4")).not.toBeNull();
+      await toFloor(el);
+      await vi.waitFor(() => expect(barButton(el, "t4")).toBeNull());
+      expect(barButton(el, "t9")).not.toBeNull();
+    },
+  );
 
   it("opens T4 from another table on the bill this person saved last, not the floor's opening bill", async () => {
     server.bills.add("wo-5");
@@ -945,14 +1002,15 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     expect(tableOrder(el)?.orderId).toBe("wo-5");
   });
 
-  it("goes back to the held table and switches to the other bill holding this person's unsent dishes", async () => {
+  it("goes back to the held table from the wide Floor’s shortcut and switches to the other bill holding this person's unsent dishes", async () => {
+    await pageAt(900, 844);
     server.bills.add("wo-5");
     const t4 = t4Unsent(savedAt(unsent("wo-5", "p1"), "2026-10-26T12:05:00.000Z", 2));
     const { el } = await mountApp({ ...twoBills, getTablesState: vi.fn().mockResolvedValue([t4]) });
     await openTable(el);
     expect(tableOrder(el)?.orderId).toBe("wo-4");
     await toFloor(el);
-    expect(bar(el)).toEqual(["✎ T4"]);
+    expect(bar(el)).toContain("✎ T4");
 
     barButton(el, "t4").click();
     await flush(el, 6);
@@ -1083,7 +1141,7 @@ describe("till-app: a table left for another keeps its button", () => {
     await waitForSave();
     api.getTablesState!.mockResolvedValue([table4With("p1"), table9WithAnas]);
     await toFloor(el);
-    barButton(el, "t4").click();
+    await unsentRow("T4").click();
     await flush(el);
     expect(bar(el)).toEqual(["Floor", "[✎ T4]", "✎ T9"]);
 

@@ -71,7 +71,13 @@ import {
 } from "./state/late-send.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
-import { newestOpeningParty, type FloorServeSettled } from "./state/floor-job-actions.js";
+import {
+  floorFireDue,
+  newestOpeningParty,
+  type FloorOrderAction,
+  type FloorServeSettled,
+  type OpenTableDetail,
+} from "./state/floor-job-actions.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
 import { counterReadyZones } from "./state/counter-ready.js";
 import {
@@ -12398,7 +12404,7 @@ export class TillApp extends LitElement {
   /** A free table seats a party with the guest count given; a seated one resumes its party on the
    * bill the floor names, checked against the party's bills ({@link #followBillsRead}). */
   async #onOpenTable(event: Event): Promise<void> {
-    const detail = (event as CustomEvent<{ tableId: string; seated: boolean }>).detail;
+    const detail = (event as CustomEvent<OpenTableDetail>).detail;
     const seatingDraft =
       !detail.seated && detail.tableId === this.activeTableId && this.orderParty === null;
     if (!seatingDraft && this.#partylessScope?.isDirty()) {
@@ -12486,16 +12492,18 @@ export class TillApp extends LitElement {
       withTableIds,
       fromBar = false,
       billId,
-    } = (
-      event as CustomEvent<{
-        tableId: string;
-        seated: boolean;
-        guestCount?: number | null;
-        withTableIds?: string[];
-        fromBar?: boolean;
-        billId?: string;
-      }>
-    ).detail;
+      draft,
+      floorAction,
+    } = (event as CustomEvent<OpenTableDetail>).detail;
+    const table = this.#openingFloor(fromBar).find((row) => row.id === tableId);
+    if (
+      floorAction !== undefined &&
+      (this.#activeTab() !== "floor" ||
+        table?.party?.id !== floorAction.partyId ||
+        !this.#deviceZoneAllows(table.zoneId ?? "") ||
+        !this.#allowsFloorAction(floorAction))
+    )
+      return;
     const unassigned =
       !seated && tableId === this.activeTableId && this.orderParty === null
         ? this.#partylessDraft
@@ -12519,13 +12527,11 @@ export class TillApp extends LitElement {
     this.#clearErrorKeepingLateChange();
     this.#tableOpensPending++;
     const session = this.#operatorSession;
+    const api = this.api;
     this.#showOrderScreen(tableId);
     try {
       const leaving = this.#draftSync;
-      if (
-        leaving !== undefined &&
-        leaving.partyId !== this.#openingFloor(fromBar).find((row) => row.id === tableId)?.party?.id
-      )
+      if (leaving !== undefined && leaving.partyId !== table?.party?.id)
         this.#releaseDraft(leaving);
       else if (this.#draftReady) await this.#flushDraft(true);
       if (abandoned() || session !== this.#operatorSession) return;
@@ -12538,13 +12544,66 @@ export class TillApp extends LitElement {
         carried,
         true,
         fromBar,
-        billId,
+        floorAction?.kind === "pay"
+          ? floorAction.billId
+          : draft && table?.party != null
+            ? this.#floorDraftBill(table.party)
+            : billId,
       );
+      if (floorAction !== undefined) {
+        const current = () =>
+          !abandoned() &&
+          session === this.#operatorSession &&
+          api === this.api &&
+          this.isConnected &&
+          this.#tableMenuActive() &&
+          this.orderParty?.id === floorAction.partyId &&
+          this.activeTableId === tableId &&
+          this.#deviceZoneAllows(this.#tableZoneId ?? "") &&
+          this.#allowsFloorAction(floorAction);
+        await this.#runFloorOrderAction(floorAction, tableId, current);
+      }
     } finally {
       unlock?.();
       this.#tableOpensPending--;
       if (offerRequest === this.#tableOfferRequest) this.#endTableOpening();
     }
+  }
+
+  #canPayFromFloor(): boolean {
+    return (
+      this.permissions.includes("payment.take") &&
+      (this.#takesCash() ||
+        this.capabilities.includes("integrated-card-payment") ||
+        this.capabilities.includes("hand-keyed-card-payment"))
+    );
+  }
+
+  #allowsFloorAction(action: FloorOrderAction): boolean {
+    return action.kind === "fire"
+      ? this.capabilities.includes("take-orders")
+      : this.#canPayFromFloor();
+  }
+
+  async #runFloorOrderAction(
+    action: FloorOrderAction,
+    tableId: string,
+    current: () => boolean,
+  ): Promise<void> {
+    if (!current()) return;
+    if (action.kind === "fire") {
+      const due = () =>
+        current() &&
+        this.#groupsReadFor === action.partyId &&
+        !this.#groupsUnread &&
+        floorFireDue(this.tables, tableId, action, this.tabGroups);
+      if ((await this.#fireGroup(action.groupId, due)) && current()) this.#returnToFloor();
+      return;
+    }
+    await this.updateComplete;
+    const bill = this.partyBills.find((bill) => bill.workingOrderId === action.billId);
+    if (current() && this.activeTabId === action.billId && bill !== undefined && stillToPay(bill))
+      this.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen")?.openPay();
   }
 
   /** A bar button opens from the floor the bar is drawn from: a failed reload empties `tables` but
@@ -13101,6 +13160,22 @@ export class TillApp extends LitElement {
       onScreen: this.#orderScreenShown(),
     };
   }
+
+  #floorDraftBill(party: TableParty): string | undefined {
+    const held = this.#heldBill();
+    return barBillToOpen(party, this.#sessionPersonId, [
+      ...this.#released.map(({ bill }) => bill),
+      ...(held === null ? [] : [held]),
+    ]);
+  }
+
+  readonly #hasSavedFloorDraft = (party: TableParty): boolean => {
+    const billId = this.#floorDraftBill(party);
+    return party.unsentDrafts.some(
+      (draft) =>
+        draft.billId === billId && draft.ownerId === this.#sessionPersonId && draft.lineCount > 0,
+    );
+  };
 
   /** D9: the held bill's button shows its order screen; any other opens its table. Both close an
    * open overlay first. Slice 11, D6–D7: either shows the bill {@link barBillToOpen} names, if any. */
@@ -14725,24 +14800,28 @@ export class TillApp extends LitElement {
     await this.#fireGroup(groupId);
   }
 
-  async #fireGroup(groupId: string): Promise<void> {
+  async #fireGroup(groupId: string, current = () => true): Promise<boolean> {
+    let sent = false;
     await this.#onGroupCommand(
       async (party) => {
         const allergy = await this.#prepareTableAllergy(
           party.id,
           { kind: "group", groupId },
-          () => true,
+          current,
         );
         if (allergy === null) return;
         const written = await this.#writeTableAllergy(allergy, (command, signal) =>
           allergy.api.fireGroup(party.id, groupId, command, { signal }),
         );
-        if (written === null || !allergy.current()) return;
+        if (written === null) return;
+        sent = true;
+        if (!allergy.current()) return;
         this.#notePartyRevision(party.id, written.value.revision);
       },
-      undefined,
+      current,
       "send",
     );
+    return sent;
   }
 
   async #onFireHeldLine(event: Event): Promise<void> {
@@ -23735,6 +23814,8 @@ export class TillApp extends LitElement {
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
+        .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
+        .hasSavedFloorDraft=${this.#hasSavedFloorDraft}
         .floorServeSettled=${this.#floorServeSettled}
         .handheld=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
         .viewMemory=${this.#floorViewChoices()}

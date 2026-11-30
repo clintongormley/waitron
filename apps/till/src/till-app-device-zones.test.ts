@@ -2473,7 +2473,8 @@ describe("a handheld's zones", () => {
           ]),
         });
         await showZone(el, "garden");
-        await openFromBar(el, garden.id);
+        await page.getByRole("button", { name: /Not sent.*table-garden/i }).click();
+        await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
         await tapFloor(el);
         expect(await activeTab(el)).toBe("garden");
         await showZone(el, "room");

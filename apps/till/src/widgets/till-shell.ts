@@ -1391,12 +1391,6 @@ export class TillShell extends LitElement {
     </wt-row-actions>`;
   }
 
-  #floorShortcuts(): TemplateResult | typeof nothing {
-    return this.formFactor !== "till" && this.barTables.length > 0
-      ? html`<header class="head">${this.#primaryTabs([], undefined, false, "")}</header>`
-      : nothing;
-  }
-
   #floorMenu(floor: TillFloorScreen): TemplateResult {
     const items = this.#items(true);
     return floorMoreSheet(
@@ -1558,9 +1552,9 @@ export class TillShell extends LitElement {
     activeScreen: TabScreen | undefined,
     counterMenu: boolean,
     counterName: string,
+    tables = this.formFactor === "till" ? [] : this.barTables,
   ): TemplateResult {
     const counterLabel = counterName ? `${t("tab.counter")}: ${counterName}` : t("tab.counter");
-    const tables = this.formFactor === "till" ? [] : this.barTables;
     const tableOnScreen = tables.some((table) => table.current);
     const asTabs = !counterMenu && screens.length > 0;
     return html` <nav
@@ -1658,9 +1652,15 @@ export class TillShell extends LitElement {
     const counterName =
       this.counterZones.find((zone) => zone.id === this.selectedCounterZoneId)?.name ?? "";
     const tabs = this.#primaryTabs(screens, activeScreen, counterMenu, counterName);
+    const shortcuts =
+      bottomFloor && this.formFactor !== "till"
+        ? this.barTables.filter(
+            ({ current, tableId }) => current || !bottomFloor.coversDraft(tableId),
+          )
+        : [];
     return html`
       <div class="shell">
-        ${bottomFloor ? this.#floorShortcuts() : nothing}
+        ${shortcuts.length ? html`<header class="head">${this.#primaryTabs([], undefined, false, "", shortcuts)}</header>` : nothing}
         ${
           this.#barless() ||
           bottomFloor ||
