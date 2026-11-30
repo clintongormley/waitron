@@ -541,11 +541,16 @@ import {
   type BarLocal,
   type BarTable,
   type HeldBill,
-  type LocalBill,
 } from "./state/bar-tables.js";
 import {
+  localBill,
+  NO_BAR_TABLES,
+  seatedTables,
+  type ReleasedBill,
+  type TablesRead,
+} from "./state/floor-table-opening.js";
+import {
   carryRevisions,
-  mergeMembersOf,
   nextFloorMoment,
   shownUnder,
   type CarriedRevision,
@@ -717,37 +722,13 @@ type SettlementDocument = {
 
 type Drill = { kind: "table-order" | "ticket" | TillDestination; fromFloorChooser?: boolean };
 
-/** A till draws no table buttons; one shared list, so the shell never sees a new one. */
-const NO_BAR_TABLES: readonly BarTable[] = Object.freeze([]);
 const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 // One object each, so a boot's reset of state still at rest schedules no update.
 const NO_REFRESH_RETRIES: Partial<Record<RefreshList, RefreshRetry>> = Object.freeze({});
 
-interface ReleasedBill {
-  personId: string;
-  bill: LocalBill;
-  savedBefore?: number;
-}
-
 /** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
 function quietPayOf(open: BillPaying): boolean {
   return open.surface === "table" || open.counterPayPanel === true;
-}
-
-/** A bill this device holds or released, for the bar (D4, D10): its store's lines, and whether
- * someone else now edits it. A failed save reloads the store from the box and keeps this device's
- * lines as the candidate. */
-function localBill(
-  ids: Pick<LocalBill, "partyId" | "tableId" | "billId">,
-  store: { readonly lines: readonly unknown[] } | null,
-  sync: DraftSync | undefined,
-): LocalBill {
-  const editorId = sync?.edit?.editorId ?? null;
-  return {
-    ...ids,
-    lines: (store?.lines.length ?? 0) || (sync?.candidate?.lines.length ?? 0),
-    takenByOther: editorId !== null && editorId !== sync?.personId,
-  };
 }
 
 type RefreshList = "held" | "waiting";
@@ -759,11 +740,6 @@ interface SplitRefusalReads {
   /** A refusal saying the table was reloaded is waiting on the read that brings the panel's rows. */
   rowsOwed: boolean;
   ended: AbortController;
-}
-
-interface TablesRead {
-  number: number;
-  startedAt: number;
 }
 
 /** How reading an adjusted order again ended. */
@@ -867,18 +843,6 @@ const PRESENTED_CARD_REFUSALS = {
   network_unavailable: "card_network",
   timeout: "card_timeout",
 } as const;
-
-/** The tables a seat holds: each one it named, with every member of that table's merge. */
-function seatedTables(tables: readonly TableState[], named: readonly string[]): string[] {
-  const held = new Set<string>();
-  for (const id of named) {
-    held.add(id);
-    const table = tables.find((each) => each.id === id);
-    if (table === undefined) continue;
-    for (const member of mergeMembersOf(tables, table)) held.add(member.id);
-  }
-  return [...held];
-}
 
 function refusedSplitSide(
   refused: { code?: string; field?: string } | undefined,
@@ -12401,8 +12365,7 @@ export class TillApp extends LitElement {
       };
   }
 
-  /** A free table seats a party with the guest count given; a seated one resumes its party on the
-   * bill the floor names, checked against the party's bills ({@link #followBillsRead}). */
+  /** The Floor's opening bill is checked in {@link #followBillsRead}. */
   async #onOpenTable(event: Event): Promise<void> {
     const detail = (event as CustomEvent<OpenTableDetail>).detail;
     const seatingDraft =
