@@ -752,6 +752,49 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
     expect(payMessage(el)).toBe(t("bill_pay.invoice_unanswered"));
   });
 
+  it.each([
+    ["no answer", lostReply],
+    ["a server error", () => ({ code: "server.internal" })],
+  ])(
+    "draws and pays the receipt the box holds after a Counter Receipt instead gets %s",
+    async (_, failure) => {
+      const { el, api } = await retrievedCounterOrder(null, counterPayApi());
+      await openCounterPay(el);
+      const screen = await openPayInvoice(el);
+      await fill(screen, SPANISH_CUSTOMER);
+      await useFullInvoice(el, screen);
+      await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+      vi.mocked(api.setOrderInvoiceChoice).mockRejectedValue(failure());
+
+      await payReceiptInstead(el);
+      await vi.waitFor(() => expect(payMessage(el)).toBe(t("bill_pay.invoice_unanswered")));
+      await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
+      expect(payInvoiceLine(el)!.invoice).toBeNull();
+      await type(el, "tendered", "30");
+      await press(el, "[data-pay-continue]");
+      await press(el, "[data-pay-confirm]");
+      await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
+      expect(shownIn(vi.mocked(api.takeBillPayment).mock.calls[0]!)).toBeNull();
+    },
+  );
+
+  it("draws the receipt the box still holds when a Counter Use full invoice gets no answer", async () => {
+    const { el, api } = await retrievedCounterOrder(null, {
+      ...counterPayApi(),
+      setOrderInvoiceChoice: vi.fn().mockRejectedValue(lostReply()),
+    });
+    await openCounterPay(el);
+    const reads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
+    const screen = await openPayInvoice(el);
+    await fill(screen, SPANISH_CUSTOMER);
+    await useFullInvoice(el, screen);
+    await vi.waitFor(() =>
+      expect(vi.mocked(api.retrieveWorkingOrder).mock.calls.length).toBeGreaterThan(reads),
+    );
+    await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
+    expect(payInvoiceLine(el)!.invoice).toBeNull();
+  });
+
   it("opens no invoice screen when Pay closed during its delivery read", async () => {
     const read = deferred<unknown>();
     const { el } = await openTablePay({

@@ -11321,8 +11321,12 @@ export class TillApp extends LitElement {
    * order read next is what Pay draws and sends. */
   #dropChangedChoice(billId: string, error: unknown): boolean {
     if (!invoiceChanged(error)) return false;
-    if (this.invoiceChoice?.orderId === billId) this.invoiceChoice = undefined;
+    this.#dropCounterChoice(billId);
     return true;
+  }
+
+  #dropCounterChoice(billId: string): void {
+    if (this.invoiceChoice?.orderId === billId) this.invoiceChoice = undefined;
   }
 
   async #rereadFoundInvoice(billId: string): Promise<void> {
@@ -11438,6 +11442,7 @@ export class TillApp extends LitElement {
       }
     } catch (error) {
       reached = !definitelyRefused(error);
+      if (reached && surface === "counter") this.#dropCounterChoice(billId);
       refusal = reached
         ? { code: "network", text: t("bill_pay.invoice_unanswered") }
         : refusalOf(error);
