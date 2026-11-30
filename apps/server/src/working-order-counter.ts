@@ -446,7 +446,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
     const tx = deps.db;
     const atCounter = isNull(workingOrders.partyId);
     const waitingIds = sql`(
-      select ${workingOrders.id} from ${workingOrders} indexed by working_orders_status_idx
+      select ${workingOrders.id} from ${workingOrders}
       where ${workingOrders.status} = ${"placed"} and ${atCounter}
       union all
       select ${workingOrders.id} from ${workingOrders} indexed by working_orders_uncollected_idx

@@ -42,7 +42,7 @@ change. Physical box and cold-storage timings remain open. [Previous measurement
 
 1. In `apps/server/src/history-read-plans.test.ts`, use the existing history fixture and capture
    helper. Assert the same Counter waiting result after adding collected history. Assert the
-   partial-index lookup, bill-keyed line searches and absence of a full line scan. Run this case
+   partial-index lookup, bill-keyed line searches and absence of full bill or line scans. Run this case
    red for the plan. Counter handover covers which bills appear, handover flags and totals.
 2. In `apps/server/src/working-order-counter.ts`, select candidate IDs from placed counter bills
    through `working_orders_status_idx` and uncollected settled counter bills through

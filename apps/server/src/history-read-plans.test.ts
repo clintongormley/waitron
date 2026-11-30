@@ -206,7 +206,11 @@ describe("current service reads with collected history", () => {
     const discovery = after.plans.find(({ sql }) =>
       sql.includes('max(case when "ticket_items"."state"'),
     )!;
-    expect(discovery.details.join("\n")).not.toMatch(/SCAN working_order_lines\b/);
+    const plan = discovery.details.join("\n");
+    expect(plan).not.toMatch(/SCAN working_order_lines\b/);
+    expect(plan).not.toMatch(
+      /SCAN working_orders\b(?! USING INDEX working_orders_uncollected_idx)/,
+    );
     expectLiveTicketLookup(discovery.details);
   });
 
