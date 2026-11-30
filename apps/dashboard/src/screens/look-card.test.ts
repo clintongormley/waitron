@@ -1255,11 +1255,19 @@ describe("readability warnings in the editor", () => {
     );
     expect(preview(el).theme.light["--wt-color-primary"]).toBe("#ededab");
     expect(button(el, "save").disabled).toBe(false);
+    const customRow = q(el, ".custom-row")!;
+    expect(customRow.getBoundingClientRect().bottom).toBe(
+      customRow.closest("fieldset")!.getBoundingClientRect().bottom,
+    );
     await userEvent.click(button(el, "save"));
     await codeField(el).updateComplete;
-    expect(picker.getBoundingClientRect().top).toBe(
-      codeField(el).shadowRoot!.querySelector('[part="field"]')!.getBoundingClientRect().top,
-    );
+    const codeRoot = codeField(el).shadowRoot!;
+    const codeBox = codeRoot.querySelector('[part="field"]')!.getBoundingClientRect();
+    const error = codeRoot.querySelector("[data-error]")!.getBoundingClientRect();
+    expect(picker.getBoundingClientRect().top).toBe(codeBox.top);
+    expect(error.left).toBe(customRow.getBoundingClientRect().left);
+    expect(error.right).toBe(customRow.getBoundingClientRect().right);
+    expect(error.top).toBeGreaterThanOrEqual(codeBox.bottom);
     await typeInCode(el, "#ededab");
     expect(q(el, "[data-test=brand-warning-light]")).not.toBeNull();
     expect(text(preview(el).shadowRoot!.querySelector(".held-note"))).toBe("");

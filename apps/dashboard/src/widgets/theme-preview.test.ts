@@ -144,11 +144,13 @@ async function mountOutside(theme: ThemeChoices): Promise<Preview> {
 }
 
 it("dims the held samples with the note outside them", async () => {
-  const { el } = await mountWithLogo(null);
+  const { el, host } = await mountWithLogo(null);
+  host.dataset.theme = "dark";
   el.heldNote = "Showing #ededab until the colour code is complete";
   await el.updateComplete;
   const note = el.shadowRoot!.querySelector<HTMLElement>(".held-note")!;
   expect(note.textContent?.trim()).toBe(el.heldNote);
+  expect(getComputedStyle(note).backgroundColor).toBe("rgb(34, 38, 46)");
   const panels = panel(el, "light").closest(".panels")!;
   expect(Number(getComputedStyle(panels).opacity)).toBeLessThan(1);
   expect(panels.contains(note)).toBe(false);

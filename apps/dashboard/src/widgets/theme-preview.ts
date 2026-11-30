@@ -75,7 +75,7 @@ export class ThemePreview extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-lifted);
+        background: var(--wt-color-surface-raised);
         color: var(--wt-color-text);
         box-shadow: var(--wt-shadow-2);
       }

@@ -193,10 +193,19 @@ export const colorFieldStyles = css`
     visibility: hidden;
   }
   .custom-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: var(--wt-space-2);
+    display: flow-root;
+  }
+  /* The input box flows beside the well. Its error can use the whole row below it. */
+  .custom-row > .custom {
+    float: left;
+    float: inline-start;
+    margin-inline-end: var(--wt-space-2);
+  }
+  .custom-row > wt-input::part(field) {
+    max-inline-size: 20ch;
+  }
+  .custom-row + .field-error:empty {
+    display: none;
   }
   .field-error {
     color: var(--wt-color-danger);
