@@ -650,12 +650,12 @@ with the number of dishes it will send, such as **Send 5**. Each course heading 
 has a pill: **sends now** goes to the kitchen when you send, and **held · fire later** waits until
 you fire it. On the first order, Mains on its own sends now. With Drinks, Mains set to Hold is held.
 To have it prepared with the drinks, tick its dishes, tap **Move to…** and choose the course that
-sends now. **+ New course** holds the ticked dishes in a new course at the end. After you send
+sends now. **+ New course** holds the ticked dishes in a new course. After you send
 everything, a handheld stays on the table until you tap **Floor**. On a screen 720 px wide or more, such as a tablet's, the
 menu and the order sit side by side.
 
 On a phone or tablet, to move a dish in **New order**, press its row until the outline appears.
-Keep your finger down, drag to the heading of the group you want, then lift your finger.
+Keep your finger down, drag to the heading of the course you want, then lift your finger.
 
 Tap the menu's name at the top of the menu to see which period is on now and which comes next, and
 to switch between the menus on now. A menu whose period is not on is not listed. Scroll past the

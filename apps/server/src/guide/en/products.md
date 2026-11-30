@@ -171,10 +171,8 @@ your products, or edit the list to suit your service.
 Use the **Course** field under **Prep station**, in **Details**, to choose the course for new dishes. It saves
 with the product. At a table, **New order** shows the dishes under course headings, each saying
 whether it **sends now** or is **held · fire later**. Tick dishes and use **Move to…** to put them
-in another course, or **+ New course** to hold them in a new course at the end. You can change an
+in another course, or **+ New course** to hold them in a new course. You can change an
 unsent dish's course before sending it.
-Use groups to choose which dishes you fire together, rather than treating each course as one
-fixed section for the whole table.
 
 On **Courses**, use **When ordered at a table** to set the same timing across the venue.
 Choose **Fire now** to send a course straight to its station. Choose a **Hold** option to make it

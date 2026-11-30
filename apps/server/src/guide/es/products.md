@@ -182,9 +182,9 @@ inicial. Asigna estos órdenes de plato a tus productos o adapta la lista a tu s
 Usa el campo **Orden de plato**, en **Estación de preparación** dentro de **Detalles**, para
 elegir el de los platos nuevos. Se guarda con el producto. En una mesa, organiza los platos en
 **Nuevo pedido**, donde aparecen bajo títulos de orden de plato que indican si **sale ya** o está
-**En espera**. Marca platos y usa **Mover a…** para pasarlos a otro orden de plato, o
-**+ Nuevo orden del plato** para dejarlos en espera en uno nuevo al final. Antes de enviar un plato,
-puedes cambiar su orden de plato. Usa los grupos para elegir qué platos marchas juntos sin tratar cada orden de plato como una sección fija para toda la mesa.
+**en espera**. Marca platos y usa **Mover a…** para pasarlos a otro orden de plato, o
+**+ Nuevo orden del plato** para dejarlos en espera en uno nuevo. Antes de enviar un plato,
+puedes cambiar su orden de plato.
 
 En **Orden de platos**, usa **Al pedirlo en mesa** para elegir cuándo se marcha ese orden de plato
 en todo el local. Elige **Marchar ya** para enviar ese orden de plato directamente a su estación.
