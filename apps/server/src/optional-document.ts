@@ -7,7 +7,8 @@ type SaleDocument =
   | "sendFiledCorrective"
   | "readSentCorrective"
   | "reserveStagedInvoiceDelivery"
-  | "refreshWaitingOriginal";
+  | "refreshWaitingOriginal"
+  | "deliverReissue";
 
 type PaymentSlip = "enqueueRequestedPaymentSlip" | "printSettledPaymentSlip";
 const isPaymentSlip = (operation: SaleDocument | PaymentSlip): operation is PaymentSlip =>

@@ -658,7 +658,8 @@ ones by construction. A receipt already reissued stands as its full invoice
 `writeSale(tx, backend, input, file)` where `file` is the backend call and an optional
 `creditsSaleId` is written to the row; `recordSale` passes `backend.recordSale`, behaviour
 unchanged), `packages/core/src/index.ts`, `packages/core/src/errors.ts`
-(`"sale.reissue_not_admitted": { saleId: string; reason: ReissueRefusal }`, and the unused
+(`"sale.reissue_not_admitted": { saleId: string; reason: ReissueRefusal }`, with `invoiceSaleId`
+added for `already_reissued` as built on 30 November, and the unused
 `reissued` reason of `sale.correction_not_admitted` deleted),
 `scripts/write-path-tables.json` (Task 2.1's entry), `scripts/alert-codes.test.ts` only if it scans
 the new file.
@@ -901,10 +902,15 @@ receipt, `recordReissue`; then the delivery inside `optionalDocument` (`optional
 `invoiceType: "F1"`; receipt paper enqueues FF/12 then FS/140 at the device's receipt printer; A4 or
 email reserves FF/12 through `reserveInvoiceDelivery` with `requestKey` `reissue:<invoiceSaleId>`,
 and A4 also prints FS/140 at the device's receipt printer (N6). A second press on the same receipt is refused
-`sale.reissue_not_admitted` (reason `already_reissued`) and writes nothing (as built, 30 November:
+`sale.reissue_not_admitted` (reason `already_reissued`, its `invoiceSaleId` naming the full invoice
+made from the receipt) and writes nothing (as built, 30 November:
 what is stored cannot tell a till's own lost answer from another till's press, so the write takes no
 request key). Status map: `sale.reissue_not_admitted` and `fiscal.credit_not_admitted` 409, `sale.not_found` 404,
-`invoice.recipient_invalid` 400, `fiscal.taxpayer_domicile_missing` 409.
+`invoice.recipient_invalid` 400, `fiscal.taxpayer_domicile_missing` 409. As built, 30 November:
+the zones are checked with `checkZones` over `resolveTransactionScope` inside the transaction, not
+`gateZones`; the delivery choice is checked before anything is filed, so an invalid one refuses the
+press; receipt paper prints only where the till's profile may print receipts; and the answer's
+`delivery` is null whenever no delivery was recorded, failed sends included.
 
 - [ ] **Step 1: Failing tests:** one per refusal reason (asserting the code and reason); no
   `take-orders` refused; outside the zones refused; the clock not confirmed refused before any read;
@@ -979,8 +985,8 @@ Tests: the request bodies written literally in a new `apps/till/src/full-invoice
 (a later change to them goes to the owner); the answer "Full invoice FF/12 for Acme SL is printing on
 Office" / "… has been emailed to …" (D9 of CORRECT-FULL-INVOICE's wording rule for "is being
 emailed"); a refused write keeps the typed details; a write refused `already_reissued` (the
-answer to an earlier press was lost, or another till made it first) re-reads the receipt and shows the
-full invoice its `reissue` block names, not an error; Back asks before losing them (`draftScopeFor`).
+answer to an earlier press was lost, or another till made it first) shows the full invoice the
+refusal's `invoiceSaleId` names, not an error (the till's receipt read carries no `reissue` block); Back asks before losing them (`draftScopeFor`).
 
 - [ ] Steps: failing tests, implement, rerun, commit.
 

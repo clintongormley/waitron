@@ -23,6 +23,7 @@ import { mountInvoiceLookupApi } from "./invoice-lookup-api.js";
 import { mountFindBillApi } from "./find-bill-api.js";
 import { mountTransactionReceiptApi } from "./transaction-receipt-api.js";
 import { mountTenderRefundApi } from "./tender-refund-api.js";
+import { mountFullInvoiceReissueApi } from "./full-invoice-reissue-api.js";
 import { mountGiveBackApi } from "./give-back-api.js";
 import { mountInvoiceCorrectionApi } from "./invoice-correction-api.js";
 import { mountDrawerApi } from "./drawer-api.js";
@@ -153,6 +154,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountTenderRefundApi(app, deps, log, pinThrottle);
   mountInvoiceCorrectionApi(app, deps, log, pinThrottle);
   mountGiveBackApi(app, deps, log, pinThrottle);
+  mountFullInvoiceReissueApi(app, deps, log);
   mountDeferredCloseApi(app, deps, log, run);
   mountDrawerApi(app, deps, log, run);
 

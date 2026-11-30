@@ -1,0 +1,685 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { previewCorrectionAmounts, recordCorrection, recordSale } from "@waitron/core";
+import {
+  devices,
+  floorZones,
+  invoiceCorrections,
+  readLiveSeriesIdTx,
+  refunds,
+  saleVoids,
+  taxpayer,
+  tenders,
+  withTransaction,
+} from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
+import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
+import { filedInvoicesOf, filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { loginWithPin } from "@waitron/identity";
+import type { ProfileAction } from "@waitron/layouts";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import {
+  decimal,
+  negateDecimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  workingOrderId as brandWorkingOrderId,
+  type SaleId,
+} from "@waitron/shared";
+import {
+  createDepartment,
+  createServiceZone,
+  setProfileServiceAccess,
+} from "@waitron/venue-service";
+import { DEVICE_COOKIE } from "./device-session.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
+import { readInvoiceNumber } from "./stored-order-lines.js";
+import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import { enrolDeviceForTest } from "./testing/enrol.js";
+import * as fixture from "./testing/full-invoice-give-back.js";
+import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { addTabRound } from "./testing/order-writer-fixture.js";
+import { reissue } from "./testing/reissued-receipt.js";
+import { BASIC_ACTIONS } from "./testing/session-device.js";
+import { SESSION_COOKIE } from "./till-session.js";
+
+let venue: BillVenue;
+/** The administrator, holding every right, signed in on the first till. */
+let adminCookie: string;
+/** A till whose profile lacks take-orders. */
+let noOrdersTill: string;
+/** A till whose profile serves only a zone where no test sells. */
+let zonedTill: string;
+let officeId: string;
+/** The first till's profile, which may print receipts unless a case says. */
+let tillProfileId: string;
+
+/** Lets the first till's profile print receipts, or stops it. */
+async function mayPrintReceipts(may: boolean): Promise<void> {
+  venue.db.run(sql`update device_profiles set capabilities = (
+      select json_group_array(value) from json_each(capabilities) where value <> 'print-receipt'
+    ) where id = ${tillProfileId}`);
+  if (may)
+    venue.db.run(sql`update device_profiles
+      set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where id = ${tillProfileId}`);
+}
+
+const CUSTOMER = {
+  taxId: fixture.CUSTOMER_TAX_ID,
+  legalName: "Acme SL",
+  address: "Calle Mayor 2, 28013 Madrid, Madrid",
+  countryCode: "ES",
+};
+
+/** A till of its own on a profile declaring `actions`, signed in as the operator; its cookie. */
+async function tillOn(
+  db: BillVenue["db"],
+  name: string,
+  actions: readonly ProfileAction[],
+  zoned: boolean,
+): Promise<string> {
+  const profileId = await withTransaction(db, async (tx) => {
+    const [profile] = await seedDeviceProfiles(tx, {
+      name,
+      formFactor: "till",
+      capabilities: [...actions],
+    });
+    if (zoned) {
+      const department = await createDepartment(tx, { name, orderStart: "table" });
+      const zone = await createServiceZone(tx, { name, departmentId: department.id });
+      const [policy] = await tx
+        .select({ departmentId: floorZones.departmentId })
+        .from(floorZones)
+        .where(eq(floorZones.id, zone.id));
+      await setProfileServiceAccess(tx, profile!.id, {
+        departmentId: policy!.departmentId,
+        allowedZoneIds: [zone.id],
+        startingZoneId: zone.id,
+      });
+    }
+    return profile!.id;
+  });
+  const device = await enrolDeviceForTest(db, venue.cfg, { name, profileId });
+  const session = await withTransaction(db, (tx) =>
+    loginWithPin(tx, { deviceId: device.deviceId, personId: venue.operatorId, pin: "5555" }),
+  );
+  return `${SESSION_COOKIE}=${session.token}; ${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
+}
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionBillVenue(db);
+    await inTx(venue, async (tx) => {
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+      adminCookie = await fixture.adminTillCookie(tx, venue);
+      officeId = await insertA4Printer(tx, { name: "Office" });
+      const [till] = await tx
+        .select({ profileId: devices.deviceProfileId })
+        .from(devices)
+        .where(eq(devices.id, venue.deviceId));
+      await listInvoicePrinter(tx, {
+        profileId: till!.profileId,
+        pagePrinterId: officeId,
+        isDefault: true,
+      });
+      tillProfileId = till!.profileId;
+    });
+    await mayPrintReceipts(true);
+    noOrdersTill = await tillOn(
+      db,
+      "No orders till",
+      BASIC_ACTIONS.filter((action) => action !== "take-orders"),
+      false,
+    );
+    zonedTill = await tillOn(db, "Zoned till", BASIC_ACTIONS, true);
+  },
+});
+
+const preview = (saleId: string, cookie = adminCookie, app = venue.app) =>
+  send(app, cookie, "POST", `/api/transactions/${saleId}/full-invoice/preview`, {});
+
+const write = (saleId: string, body: unknown, cookie = adminCookie, app = venue.app) =>
+  send(app, cookie, "POST", `/api/transactions/${saleId}/full-invoice`, body);
+
+const request = (delivery?: unknown, recipient: unknown = CUSTOMER) => ({
+  recipient,
+  ...(delivery === undefined ? {} : { delivery }),
+});
+
+/** A receipt paid in cash for one Small beer (3.00, line 1) and two more on one line (6.00, line
+ * 2); its sale and bill. */
+async function receipt(): Promise<{ saleId: SaleId; billId: string }> {
+  const billId = await tabWith(venue, "Small beer");
+  await inTx(venue, (tx) =>
+    addTabRound(tx, venue.cfg, billId, [
+      { menuItemId: venue.offerFor("Small beer"), quantity: "2" },
+    ]),
+  );
+  await fixture.payPart(venue, billId, { cash: "9.00" });
+  return { saleId: brandSaleId(await fixture.saleOf(venue, billId)), billId };
+}
+
+/** The fiscal and delivery rows a press could write. */
+function written() {
+  const count = (table: string) =>
+    venue.db.all<{ n: number }>(sql.raw(`select count(*) as n from ${table}`))[0]!.n;
+  return {
+    sales: count("sales"),
+    reissues: count("sale_reissues"),
+    records: count("verifactu_records"),
+    deliveries: count("invoice_deliveries"),
+    jobs: count("print_jobs"),
+  };
+}
+
+/** The print jobs naming `saleIds`, in the order they were queued: whose, and on which printer. */
+function jobsFor(...saleIds: string[]) {
+  return venue.db
+    .all<{ saleId: string; printerId: string }>(
+      sql`select sale_id as saleId, printer_id as printerId from print_jobs
+          where sale_id in (${sql.join(
+            saleIds.map((id) => sql`${id}`),
+            sql`, `,
+          )}) order by rowid`,
+    )
+    .map((job) => ({ saleId: job.saleId, printerId: job.printerId }));
+}
+
+const receiptPrinterId = () =>
+  venue.db.all<{ id: string }>(
+    sql`select receipt_printer_id as id from devices where id = ${venue.deviceId}`,
+  )[0]!.id;
+
+/** A receipt sold through core on a fresh bill with these lines and settlement, carrying the
+ * receipt facts a till sale stores. */
+async function soldThroughCore(
+  lines: Parameters<typeof recordSale>[2]["lines"],
+  settlement: Parameters<typeof recordSale>[2]["settlement"],
+): Promise<SaleId> {
+  const billId = await tabWith(venue, "Small beer");
+  const facts = venue.db.all<{ departmentId: string; tradingName: string; prints: number }>(
+    sql`select receipt_department_id as departmentId, receipt_trading_name as tradingName,
+        receipt_prints_trading_name as prints from sales
+        where receipt_trading_name is not null limit 1`,
+  )[0]!;
+  return inTx(venue, async (tx) => {
+    const { saleId } = await recordSale(tx, venue.backend, {
+      receipt: {
+        guestCount: null,
+        departmentId: facts.departmentId,
+        tradingName: facts.tradingName,
+        printsTradingName: facts.prints === 1,
+      },
+      operationDescription: "Restaurante",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: venue.seriesId,
+      workingOrderId: brandWorkingOrderId(billId),
+      locale: venue.cfg.locale,
+      invoiceLocales: [venue.cfg.locale],
+      total: "3.00",
+      lines,
+      clock: venue.clock,
+      settlement,
+      operatorId: venue.operatorId,
+    });
+    return saleId;
+  });
+}
+
+const BEER = {
+  lineNo: 1,
+  name: "Beer",
+  descriptions: {} as Record<string, string>,
+  quantity: "1",
+  unitPrice: "2.73",
+  vatRate: "10.00",
+  lineTotal: "2.73",
+  lineGross: "3.00",
+};
+const beer = () => ({ ...BEER, descriptions: { [venue.cfg.locale]: "Beer" } });
+const paidInCash = () => ({
+  kind: "immediate" as const,
+  tenders: [{ method: "cash" as const, amount: "3.00", tipAmount: "0.00", settledAt: new Date() }],
+});
+
+/** Gives `gross` of the receipt back through core, as Give back files it. */
+async function givenBack(saleId: SaleId, gross: string): Promise<SaleId> {
+  return inTx(venue, async (tx) => {
+    const session = await loginWithPin(tx, {
+      deviceId: venue.deviceId,
+      personId: venue.adminId,
+      pin: "1234",
+    });
+    const amounts = await previewCorrectionAmounts(tx, venue.backend, saleId, venue.cfg.nodeId, {
+      gross: decimal(gross),
+    });
+    const { saleId: correctionId } = await recordCorrection(tx, venue.backend, {
+      operationDescription: "Restaurante",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+      correctsSaleId: saleId,
+      total: negateDecimal(amounts.gross),
+      lines: amounts.lines,
+      partialVatBreakdown: amounts.vatBreakdown.map(({ rate, base, tax }) => ({
+        rate,
+        base: negateDecimal(base),
+        tax: negateDecimal(tax),
+      })),
+      authz: { sessionId: session.id },
+      clock: venue.clock,
+    });
+    return correctionId;
+  });
+}
+
+async function tenderOf(saleId: string) {
+  const [row] = await venue.db.select().from(tenders).where(eq(tenders.saleId, saleId));
+  return row!;
+}
+
+/** Refusal reasons, each with the sale whose press meets it. */
+const REFUSALS: [reason: string, make: () => Promise<SaleId>][] = [
+  [
+    "is_credit",
+    async () => brandSaleId((await reissue(venue, (await receipt()).saleId)).creditSaleId),
+  ],
+  [
+    "not_simplified",
+    async () => brandSaleId((await fixture.fullInvoice(venue, { cash: "37.00" })).saleId),
+  ],
+  [
+    "voided",
+    async () => {
+      const { saleId } = await receipt();
+      await venue.db.insert(saleVoids).values({
+        saleId,
+        reason: "Rung by mistake",
+        voidedAt: new Date().toISOString(),
+        voidedBy: venue.adminId,
+      });
+      return saleId;
+    },
+  ],
+  [
+    "correction_open",
+    async () => {
+      const { saleId } = await receipt();
+      await venue.db.insert(invoiceCorrections).values({
+        originalSaleId: saleId,
+        submissionId: randomUUID(),
+        fingerprint: "f",
+        gross: 300,
+        reason: "Wrong dish",
+        requestedBy: venue.adminId,
+        authorizedBy: venue.adminId,
+        viaOverride: false,
+        source: "device",
+        deviceId: venue.deviceId,
+        nodeId: venue.cfg.nodeId,
+        state: "open",
+      });
+      return saleId;
+    },
+  ],
+  [
+    "refund_pending",
+    async () => {
+      const { saleId } = await receipt();
+      await venue.db.insert(refunds).values({
+        saleId,
+        tenderId: (await tenderOf(saleId)).id,
+        submissionId: randomUUID(),
+        fingerprint: "refund",
+        appliedAmount: 300,
+        reason: "Goodwill",
+        authorizedBy: venue.adminId,
+        requestedBy: venue.adminId,
+        source: "device",
+        deviceId: venue.deviceId,
+        nodeId: venue.cfg.nodeId,
+        method: "cash",
+        state: "pending",
+      });
+      return saleId;
+    },
+  ],
+  [
+    "advance",
+    () => soldThroughCore([{ ...beer(), advanceRole: "payment_on_account" }], paidInCash()),
+  ],
+  [
+    "takes_off_advance",
+    async () => {
+      const advance = await soldThroughCore([beer()], paidInCash());
+      return soldThroughCore(
+        [{ ...beer(), advanceRole: "deduction", deductsSaleId: advance }],
+        paidInCash(),
+      );
+    },
+  ],
+  ["unpaid", () => soldThroughCore([beer()], { kind: "deferred" })],
+  [
+    "nothing_left",
+    async () => {
+      const { saleId } = await receipt();
+      await givenBack(saleId, "9.00");
+      return saleId;
+    },
+  ],
+  [
+    "filing_versions_unusable",
+    async () => {
+      const { saleId } = await receipt();
+      const admission = vi
+        .spyOn(venue.backend, "creditAdmissionFor")
+        .mockResolvedValue({ eligible: false, reason: "filing_versions_unusable" });
+      onTestFinished(() => admission.mockRestore());
+      return saleId;
+    },
+  ],
+];
+
+describe("POST /api/transactions/:saleId/full-invoice/preview", () => {
+  it("answers what the full invoice would repeat, writing nothing", async () => {
+    const { saleId } = await receipt();
+    const before = written();
+    const answer = await preview(saleId);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toEqual({
+      number: await inTx(venue, (tx) => readInvoiceNumber(tx, saleId)),
+      total: "9.00",
+      lines: [
+        expect.objectContaining({ lineNo: 1, quantity: "1.000", lineGross: "3.00" }),
+        expect.objectContaining({ lineNo: 2, quantity: "2.000", lineGross: "6.00" }),
+      ],
+      operationDay: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    expect(written()).toEqual(before);
+  });
+});
+
+describe("POST /api/transactions/:saleId/full-invoice", () => {
+  it.each(REFUSALS)(
+    "refuses a receipt the swap does not admit as %s, in the preview and the write, writing nothing",
+    async (reason, make) => {
+      const saleId = await make();
+      const before = written();
+      const refusal = {
+        status: 409,
+        json: { code: "sale.reissue_not_admitted", params: { saleId, reason } },
+      };
+      expect(await preview(saleId)).toEqual(refusal);
+      expect(await write(saleId, request({ medium: "receipt" }))).toEqual(refusal);
+      expect(written()).toEqual(before);
+    },
+  );
+
+  it("refuses a second press on a receipt it made a full invoice, naming that invoice and writing nothing", async () => {
+    const { saleId } = await receipt();
+    const first = await write(saleId, request({ medium: "receipt" }));
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const { invoiceSaleId } = first.json as Record<string, string>;
+    const before = written();
+    const refusal = {
+      status: 409,
+      json: {
+        code: "sale.reissue_not_admitted",
+        params: { saleId, reason: "already_reissued", invoiceSaleId },
+      },
+    };
+    expect(await write(saleId, request({ medium: "receipt" }))).toEqual(refusal);
+    expect(await preview(saleId)).toEqual(refusal);
+    expect(written()).toEqual(before);
+  });
+
+  it("refuses a sale that does not exist with sale.not_found", async () => {
+    const missing = randomUUID();
+    const refusal = { status: 404, json: { code: "sale.not_found", params: { saleId: missing } } };
+    expect(await preview(missing)).toEqual(refusal);
+    expect(await write(missing, request())).toEqual(refusal);
+  });
+
+  it("refuses a till whose profile lacks take-orders, writing nothing", async () => {
+    const { saleId } = await receipt();
+    const before = written();
+    const refusal = {
+      status: 403,
+      json: { code: "device.forbidden_action", params: { action: "take-orders" } },
+    };
+    expect(await preview(saleId, noOrdersTill)).toEqual(refusal);
+    expect(await write(saleId, request({ medium: "receipt" }), noOrdersTill)).toEqual(refusal);
+    expect(written()).toEqual(before);
+  });
+
+  it("refuses a till whose profile loses take-orders after the sign-in is read, writing nothing", async () => {
+    const { saleId } = await receipt();
+    const before = written();
+    const recordable = venue.backend.refuseUntilRecordable.bind(venue.backend);
+    // Inside the press's own transaction, before its session is checked again; the refusal rolls
+    // the change back with everything else.
+    const revoking = vi
+      .spyOn(venue.backend, "refuseUntilRecordable")
+      .mockImplementation(async (tx, now) => {
+        await tx.run(sql`update device_profiles set capabilities = (
+            select json_group_array(value) from json_each(capabilities) where value <> 'take-orders'
+          ) where id = ${tillProfileId}`);
+        return recordable(tx, now);
+      });
+    onTestFinished(() => {
+      revoking.mockRestore();
+      venue.db.run(sql`update device_profiles
+        set capabilities = json_insert(capabilities, '$[#]', 'take-orders')
+        where id = ${tillProfileId}
+          and not exists (select 1 from json_each(capabilities) where value = 'take-orders')`);
+    });
+    const refusal = {
+      status: 403,
+      json: { code: "device.forbidden_action", params: { action: "take-orders" } },
+    };
+    expect(await preview(saleId)).toEqual(refusal);
+    expect(await write(saleId, request({ medium: "receipt" }))).toEqual(refusal);
+    expect(written()).toEqual(before);
+  });
+
+  it("refuses a till whose profile does not serve the receipt's zone, writing nothing", async () => {
+    const { saleId } = await receipt();
+    const before = written();
+    const refusal = {
+      status: 403,
+      json: { code: "service_zone.not_allowed", params: { zoneId: venue.zoneId } },
+    };
+    expect(await preview(saleId, zonedTill)).toEqual(refusal);
+    expect(await write(saleId, request({ medium: "receipt" }), zonedTill)).toEqual(refusal);
+    expect(written()).toEqual(before);
+  });
+
+  it("refuses while the box's time waits to be confirmed, before reading the sale", async () => {
+    const waiting = venue.appWith({ backend: gateSeatOnStartClock(venue.backend, () => true) });
+    const refusal = { status: 409, json: { code: "clock.unconfirmed", params: {} } };
+    // A sale that does not exist: read first, it would answer sale.not_found.
+    const missing = randomUUID();
+    expect(await preview(missing, adminCookie, waiting)).toEqual(refusal);
+    expect(await write(missing, request(), adminCookie, waiting)).toEqual(refusal);
+  });
+
+  it("refuses an incomplete customer naming its field, writing nothing", async () => {
+    const { saleId } = await receipt();
+    const before = written();
+    expect(
+      await write(saleId, request({ medium: "receipt" }, { ...CUSTOMER, legalName: " " })),
+    ).toEqual({
+      status: 400,
+      json: { code: "invoice.recipient_invalid", params: { field: "legalName" } },
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("files the credit and the full invoice, queues both records and prints the full invoice then the credit on receipt paper", async () => {
+    const { saleId } = await receipt();
+    const answer = await write(saleId, request({ medium: "receipt" }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    const [invoiceNumber, creditNumber] = await inTx(venue, async (tx) => [
+      await readInvoiceNumber(tx, brandSaleId(invoiceSaleId!)),
+      await readInvoiceNumber(tx, brandSaleId(creditSaleId!)),
+    ]);
+    expect(answer.json).toEqual({
+      invoiceSaleId,
+      invoiceNumber,
+      creditSaleId,
+      creditNumber,
+      delivery: expect.objectContaining({ medium: "receipt", designation: "original" }),
+    });
+    expect(
+      venue.db.all(
+        sql`select credit_sale_id as credit, invoice_sale_id as invoice from sale_reissues
+            where original_sale_id = ${saleId}`,
+      ),
+    ).toEqual([{ credit: creditSaleId, invoice: invoiceSaleId }]);
+
+    const now = venue.clock.now().instant;
+    expect(filedInvoicesOf(venue.db, creditSaleId!, now)).toEqual([
+      expect.objectContaining({ kind: "F2", total: "-9.00", errors: [] }),
+    ]);
+    expect(filedInvoicesOf(venue.db, invoiceSaleId!, now)).toEqual([
+      expect.objectContaining({ kind: "F1", total: "9.00", errors: [] }),
+    ]);
+    expect(await filedRecordsOf(venue.db, creditSaleId!)).toEqual([
+      { kind: "invoice", state: "pendiente" },
+    ]);
+    expect(await filedRecordsOf(venue.db, invoiceSaleId!)).toEqual([
+      { kind: "invoice", state: "pendiente" },
+    ]);
+
+    const printer = receiptPrinterId();
+    expect(jobsFor(invoiceSaleId!, creditSaleId!)).toEqual([
+      { saleId: invoiceSaleId, printerId: printer },
+      { saleId: creditSaleId, printerId: printer },
+    ]);
+  });
+
+  it("refuses an A4 printer the till's profile does not list, writing nothing", async () => {
+    const unlisted = await inTx(venue, (tx) =>
+      insertA4Printer(tx, { name: "Back office", host: "10.255.0.5" }),
+    );
+    onTestFinished(() => {
+      venue.db.run(sql`delete from printers where id = ${unlisted}`);
+    });
+    const { saleId } = await receipt();
+    const before = written();
+    expect(await write(saleId, request({ medium: "a4", pagePrinterId: unlisted }))).toEqual({
+      status: 409,
+      json: { code: "invoice_delivery.printer_invalid", params: {} },
+    });
+    expect(written()).toEqual(before);
+  });
+
+  it("sends a full invoice chosen on A4 to the office printer and prints the credit on receipt paper", async () => {
+    const { saleId } = await receipt();
+    const answer = await write(saleId, request({ medium: "a4", pagePrinterId: officeId }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(answer.json).toMatchObject({
+      delivery: { medium: "a4", designation: "original" },
+    });
+    expect(
+      venue.db.all(
+        sql`select medium, request_key as requestKey from invoice_deliveries
+            where sale_id = ${invoiceSaleId}`,
+      ),
+    ).toEqual([{ medium: "a4", requestKey: `reissue:${invoiceSaleId}` }]);
+    expect(jobsFor(invoiceSaleId!, creditSaleId!)).toEqual([
+      { saleId: invoiceSaleId, printerId: officeId },
+      { saleId: creditSaleId, printerId: receiptPrinterId() },
+    ]);
+  });
+
+  it("emails the full invoice alone, printing neither document", async () => {
+    const saved = venue.db.all<{ id: string; receiptText: string | null }>(
+      sql`select id, receipt_text as receiptText from departments`,
+    );
+    onTestFinished(() => {
+      for (const { id, receiptText } of saved)
+        venue.db.run(sql`update departments set receipt_text = ${receiptText} where id = ${id}`);
+    });
+    // The address invoices are emailed from; the departments' other receipt settings stay.
+    venue.db.run(sql`update departments
+      set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'invoices@example.test')`);
+    const mailing = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    const { saleId } = await receipt();
+    const answer = await write(
+      saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailing,
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(answer.json).toMatchObject({ delivery: { medium: "email", designation: "original" } });
+    expect(
+      venue.db.all(
+        sql`select sale_id as saleId, medium, recipient from invoice_deliveries
+            where sale_id in (${invoiceSaleId}, ${creditSaleId})`,
+      ),
+    ).toEqual([{ saleId: invoiceSaleId, medium: "email", recipient: "ana@example.com" }]);
+    expect(jobsFor(invoiceSaleId!, creditSaleId!)).toEqual([]);
+  });
+
+  it("files both documents but prints nothing on a till whose profile may not print receipts", async () => {
+    await mayPrintReceipts(false);
+    onTestFinished(() => mayPrintReceipts(true));
+    const { saleId } = await receipt();
+    const paper = await write(saleId, request({ medium: "receipt" }));
+    expect(paper.status, JSON.stringify(paper.json)).toBe(200);
+    expect(paper.json).toMatchObject({ delivery: null });
+    const onPaper = paper.json as Record<string, string>;
+    expect(jobsFor(onPaper.invoiceSaleId!, onPaper.creditSaleId!)).toEqual([]);
+
+    const office = await write(
+      (await receipt()).saleId,
+      request({ medium: "a4", pagePrinterId: officeId }),
+    );
+    expect(office.json).toMatchObject({ delivery: { medium: "a4" } });
+    const onA4 = office.json as Record<string, string>;
+    expect(jobsFor(onA4.invoiceSaleId!, onA4.creditSaleId!)).toEqual([
+      { saleId: onA4.invoiceSaleId, printerId: officeId },
+    ]);
+  });
+
+  it("still answers the documents it filed, with no delivery, when sending them fails", async () => {
+    const { saleId } = await receipt();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    venue.db.run(sql`create temp trigger refuse_reissue_delivery before insert on invoice_deliveries
+      begin select raise(abort, 'delivery refused'); end`);
+    onTestFinished(() => {
+      venue.db.run(sql`drop trigger if exists temp.refuse_reissue_delivery`);
+    });
+    const before = written();
+    const answer = await write(saleId, request({ medium: "a4", pagePrinterId: officeId }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      invoiceSaleId: expect.any(String),
+      creditSaleId: expect.any(String),
+      delivery: null,
+    });
+    expect(written()).toEqual({
+      ...before,
+      sales: before.sales + 2,
+      reissues: before.reissues + 1,
+      records: before.records + 2,
+    });
+    expect(warned).toHaveBeenCalledWith(
+      "receipt.optional_document_failed",
+      expect.objectContaining({ saleId: (answer.json as Record<string, string>).invoiceSaleId }),
+    );
+  });
+});

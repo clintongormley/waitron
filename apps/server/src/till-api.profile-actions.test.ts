@@ -352,6 +352,8 @@ const ROUTES: readonly Row[] = [
     forbidden("invoice_delivery_retry"),
     {},
   ],
+  ordering("POST", `/api/transactions/${id}/full-invoice/preview`),
+  ordering("POST", `/api/transactions/${id}/full-invoice`),
   [
     "POST",
     `/api/transactions/${id}/receipt-print/retry`,

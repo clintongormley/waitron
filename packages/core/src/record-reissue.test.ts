@@ -651,6 +651,16 @@ it("refuses a receipt already made a full invoice, through the receipt or its fu
   await expectRefused(invoiceSaleId, "not_simplified");
 });
 
+it("names the full invoice already made when it refuses a receipt as already_reissued", async () => {
+  const receipt = await sell();
+  const { invoiceSaleId } = await swap(receipt);
+  const named = { saleId: receipt, reason: "already_reissued", invoiceSaleId };
+  await expect(swap(receipt)).rejects.toMatchObject({ params: named });
+  await expect(
+    withTransaction(suite.db, (tx) => previewReissue(tx, backend, receipt)),
+  ).rejects.toMatchObject({ params: named });
+});
+
 async function openCorrectionOn(saleId: SaleId) {
   await suite.db.insert(invoiceCorrections).values({
     originalSaleId: saleId,
@@ -888,7 +898,7 @@ it("gives a second writer on the same receipt already_reissued and no number", a
 
   await expect(second).rejects.toMatchObject({
     code: "sale.reissue_not_admitted",
-    params: { saleId: receipt, reason: "already_reissued" },
+    params: { saleId: receipt, reason: "already_reissued", invoiceSaleId },
   });
   expect(await written()).toEqual(afterFirst);
   expect(await suite.db.select().from(saleReissues)).toEqual([
@@ -940,7 +950,7 @@ it("translates a link refused because the receipt is already linked into already
   linking.otherInvoice = otherInvoice;
   await expect(swap(receipt, linking)).rejects.toMatchObject({
     code: "sale.reissue_not_admitted",
-    params: { saleId: receipt, reason: "already_reissued" },
+    params: { saleId: receipt, reason: "already_reissued", invoiceSaleId: otherInvoice },
   });
 });
 
