@@ -196,9 +196,9 @@ pertenece a una entrada cuya imagen sustituiste, y ninguna foto actual usa ese a
 pide que edites esa entrada o que elijas otro archivo.
 
 Abre el menú **⋮** de la fotografía y elige **Editar** para darle un nombre en tus idiomas
-principales, encuadrar la imagen o reemplazarla. Para añadir un nombre regional, elige
-**Editar todo** para esa variante en **Traducciones**. También puedes abrir **Editar** desde la
-foto a tamaño completo.
+principales, encuadrar la imagen o reemplazarla. Para añadir o cambiar un nombre regional que ves
+en la biblioteca, elige **Editar todo** para esa variante en **Traducciones**. También puedes
+abrir **Editar** desde la foto a tamaño completo.
 El editor muestra sus dimensiones originales, el nombre de archivo si está registrado, la fecha
 de subida y enlaces a cada sitio donde se usa.
 
