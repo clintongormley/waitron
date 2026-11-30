@@ -256,7 +256,7 @@ it.each([
 });
 
 it.each(["en-GB", "es-ES"])(
-  "names the full invoice a receipt was made, its customer and its credit, in %s",
+  "names the full invoice a receipt was made into, its customer and its credit, in %s",
   async (locale) => {
     setLocale(locale);
     const strings = locale === "es-ES" ? es : en;

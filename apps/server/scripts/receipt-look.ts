@@ -719,28 +719,27 @@ const creditIn = (locale: string): ReceiptDocumentInput => ({
     credits: { invoiceNumber: "FS/123", issuedAt: "2026-08-17T20:00:00.000Z" },
     total: "-407.00",
     vatBreakdown: [{ rate: "10.00", base: "-370.00", tax: "-37.00" }],
-    lines: MOCKUP.result.lines.map((sold) => ({
-      ...sold,
-      quantity: `-${sold.quantity}`,
-      gross: `-${sold.gross}`,
-      ...(sold.unitPriceGross === undefined ? {} : { unitPriceGross: sold.unitPriceGross }),
-    })),
+    lines: MOCKUP.result.lines.map((sold) => {
+      const credited = { ...sold, quantity: `-${sold.quantity}`, gross: `-${sold.gross}` };
+      delete credited.unitPriceGross;
+      delete credited.listUnitPriceGross;
+      return credited;
+    }),
     tender: { method: "unpaid" },
     qr: aeatQr("B00000000", "FS/124", "20-08-2026", "-407.00"),
   },
 });
-for (const locale of ["es-ES", "en-GB"]) {
-  const reissued = reissuedIn(locale);
-  const pages = await renderInvoiceRaster(reissued, 300);
-  for (const [index, page] of pages.entries())
-    await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
-      .png()
-      .toFile(join(out, `reissued-${locale}-a4-page${index + 1}.png`));
-  for (const [paper, printer] of Object.entries(PRINTERS)) {
-    await ticketPng(formatReceipt({ ...reissued, printer }), `reissued-${locale}-${paper}.png`);
-    await ticketPng(
-      formatReceipt({ ...creditIn(locale), printer }),
-      `credit-${locale}-${paper}.png`,
-    );
+for (const locale of LOCALES)
+  for (const [name, input] of [
+    ["reissued", reissuedIn(locale)],
+    ["credit", creditIn(locale)],
+  ] as const) {
+    const pages = await renderInvoiceRaster(input, 300);
+    for (const [index, page] of pages.entries())
+      await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
+        .png()
+        .toFile(join(out, `${name}-${locale}-a4-page${index + 1}.png`));
+    writeFileSync(join(out, `${name}-${locale}-a4.pdf`), await renderInvoicePdf(input));
+    for (const [paper, printer] of Object.entries(PRINTERS))
+      await ticketPng(formatReceipt({ ...input, printer }), `${name}-${locale}-${paper}.png`);
   }
-}
