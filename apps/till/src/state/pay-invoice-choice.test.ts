@@ -229,3 +229,32 @@ describe("Pay's saved full invoice line", () => {
     });
   });
 });
+
+describe("Pay's Full invoice instead on the Counter", () => {
+  const facts = {
+    fullInvoices: true,
+    bills: [],
+    partyOpen: false,
+    counterOrderId: "wo-1",
+    chosen: undefined,
+    stored: undefined,
+    equipment: null,
+    limit: null,
+  };
+  const open = (total: string | null) => ({
+    surface: "counter" as const,
+    billId: "wo-1",
+    visit: 1,
+    counterPayPanel: true,
+    balance: total === null ? null : balanceOf({ workingOrderId: "wo-1", total }),
+  });
+
+  it("is offered on a bill above 0.00, and not on one that comes to nothing", () => {
+    expect(payInvoiceChoiceFor(open("0.01"), facts).offered).toBe(true);
+    expect(payInvoiceChoiceFor(open("0.00"), facts).offered).toBe(false);
+  });
+
+  it("is offered before the bill's balance is read", () => {
+    expect(payInvoiceChoiceFor(open(null), facts).offered).toBe(true);
+  });
+});
