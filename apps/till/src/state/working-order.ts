@@ -325,7 +325,6 @@ export class WorkingOrderStore {
   #lastAddition = 0;
   #limit: Decimal | null = null;
   #fullInvoiceOrderId?: string;
-  #refusedAdd?: () => void;
   #dining: Dining = "eat_in";
   #diningStart: ZoneDining | null = null;
   /** Whether staff chose this unsaved draft's way, which a till-choice department keeps. */
@@ -373,18 +372,13 @@ export class WorkingOrderStore {
     this.#limit = limit === null ? null : decimal(limit);
   }
 
-  /** Adds the new line the last limit refusal refused again, if it refused one. */
-  get refusedAdd(): (() => void) | undefined {
-    return this.#refusedAdd;
-  }
-
   allowFullInvoiceFor(orderId: string): void {
     if (orderId === this.#id) this.#fullInvoiceOrderId = orderId;
   }
 
   /** Whether replacing `before`'s gross with `after`'s would take the total past the limit, said
    * with a `"refused"` event when it would. */
-  #passesLimit(before: Decimal, after: Decimal, customItem = false, add?: () => void): boolean {
+  #passesLimit(before: Decimal, after: Decimal, customItem = false): boolean {
     if (
       this.#limit === null ||
       this.#fullInvoiceOrderId === this.#id ||
@@ -398,7 +392,6 @@ export class WorkingOrderStore {
       limit: this.#limit,
       ...(customItem ? { customItem: true as const } : {}),
     };
-    this.#refusedAdd = add;
     this.emit("refused", refusal);
     return true;
   }
@@ -648,16 +641,7 @@ export class WorkingOrderStore {
     if (replacing !== undefined && index < 0) return;
     if (this.#refusesSelection(product, selection?.setMenu?.id)) return;
     const line = newLine(product, quantity, selection);
-    const add =
-      replacing === undefined ? () => this.addProduct(product, quantity, selection) : undefined;
-    if (
-      this.#passesLimit(
-        replacing === undefined ? ZERO : lineGross(replacing),
-        lineGross(line),
-        false,
-        add,
-      )
-    )
+    if (this.#passesLimit(replacing === undefined ? ZERO : lineGross(replacing), lineGross(line)))
       return;
     if (index >= 0) this.#lines.splice(index, 1);
     this.#lines.push(line);
@@ -689,15 +673,7 @@ export class WorkingOrderStore {
       into === undefined
         ? undefined
         : { ...into, quantity: addDecimal(decimal(into.quantity), decimal(quantity)) };
-    const add = () => this.addMerging(product, quantity, selection, canMerge);
-    if (
-      this.#passesLimit(
-        into === undefined ? ZERO : lineGross(into),
-        lineGross(merged ?? line),
-        false,
-        add,
-      )
-    )
+    if (this.#passesLimit(into === undefined ? ZERO : lineGross(into), lineGross(merged ?? line)))
       return;
     const recheck = this.#placementAfterEdit();
     if (recheck === undefined && placement?.shift !== undefined)

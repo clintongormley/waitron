@@ -1983,24 +1983,6 @@ describe("WorkingOrderStore — the simplified-invoice limit", () => {
 
   const refusal = { code: "sale.total_exceeds_simplified_limit", limit: "3010.00" };
 
-  it("adds a refused new line again once the order may go past the limit", () => {
-    for (const add of ["addProduct", "addMerging"] as const) {
-      const { store } = limited();
-      store[add](banquet, "4");
-      expect(store.lines).toEqual([]);
-      store.allowFullInvoiceFor(store.id);
-      store.refusedAdd!();
-      expect(store.lines).toMatchObject([{ product: { id: "banquete" }, quantity: "4" }]);
-    }
-  });
-
-  it("offers no add again for a refused change to a line", () => {
-    const { store } = limited();
-    store.addProduct(banquet, "3");
-    store.addProduct(banquet, "4", undefined, store.lines[0]);
-    expect(store.refusedAdd).toBeUndefined();
-  });
-
   it("adds a line up to the limit, and refuses one past it, leaving the basket as it was", () => {
     const { store, refusals } = limited();
     store.addProduct(banquet, "3");

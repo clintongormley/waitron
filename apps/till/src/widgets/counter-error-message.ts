@@ -121,20 +121,6 @@ export function errorText(
         ></span
       >`;
   }
-  if ("overLimit" in error && error.fullInvoice === true)
-    return html`<span class="error-part">${overLimitText(error.overLimit)}</span
-      ><span class="error-action"
-        ><wt-button
-          variant="secondary"
-          size="sm"
-          data-over-limit-full-invoice
-          @click=${(event: Event) =>
-            event.currentTarget!.dispatchEvent(
-              new CustomEvent("over-limit-full-invoice", { bubbles: true, composed: true }),
-            )}
-          >${t("invoice.full")}</wt-button
-        ></span
-      >`;
   if ("overLimit" in error) return overLimitText(error.overLimit);
   if ("sentDishRefused" in error) return sentDishRefusalText(error.sentDishRefused);
   if ("clockUnusable" in error)
