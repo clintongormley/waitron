@@ -1,46 +1,41 @@
-# Counter order ticket and handheld entry (A1709, 9b)
+# Counter order ticket and foot (A1709, 9b.1) · PLAN FOR APPROVAL
 
-On a till, phone or tablet, choose an allowed Counter zone, open **New order** or resume an open
-order, and use the same dish rows and order foot as at a table. **Back to Counter** returns to that
-zone and offers to keep or discard an unfinished order. The owner approved the design’s first two
-passes on 26 November. The watcher assigned 9b to Lane H on 30 November at 18:55.
-[Design §§3–4, 8 and 9.8](../specs/2026-11-26-till-handheld-redesign-design.md) ·
-[9b and its prerequisites](2026-11-26-till-handheld-redesign-pass-1.md#pass-2-split--plan-for-approval).
+On a till, open **New order** or return to an order from Counter. Its rows, Menu sheet and foot
+use the table order's presentation. **Back to Counter** returns to that zone through the existing
+Keep or Discard prompt. The owner approved both passes of the design on 26 November, as recorded
+in its Status. The watcher assigned 9b at 18:55 on 30 November and split it into two PRs at 19:03.
+[Design §§3–4 and 8](../specs/2026-11-26-till-handheld-redesign-design.md) ·
+[Pass 2, 9b](2026-11-26-till-handheld-redesign-pass-1.md#pass-2-split--plan-for-approval).
 
-- [ ] **Share the order view.** Start with failing browser cases in `till-counter-screen.test.ts`
-  and `till-counter-screen.layout.test.ts`. A new dish has the table ticket’s compact row and opens
-  quantity, Options and Note on tap. A reopened sent dish stays separate from new rows. At phone
-  width, **Menu** opens the browsing sheet and **Order** returns with the same basket. The foot
-  shows the payable amount and counts only dishes Send will send. Prepay has Pay and sends through
-  the existing payment flow. An unpaid sent order keeps its outstanding amount and payment path.
-- [ ] In `screens/till-counter-screen.ts` and `screens/till-table-order-screen.ts`, extract the
-  ticket rendering they share into `screens/order-ticket.ts`. Reuse `till-basket` compact rows,
-  the table’s opened-row controls and sent-row presentation, `tableMenuSheet`, and `renderOrderFoot`.
-  Keep Counter’s existing store and use its saved line status for sent rows. Extract the Counter
-  and table mount bindings from `till-app.ts` into `screens/order-mount.ts` with typed inputs from
-  each caller. Keep Counter’s selected zone, totals, dining choice and existing Hold, receipt,
-  handover and recovery paths. Connect the foot to the existing guarded Pay and Send entry points
-  in `widgets/tender-pay.ts` and `till-app.ts`, using `newOrderItems` for the count. Preserve the
-  existing wide till’s menu access. Use A1707’s bar if it is on main when building, preserving one
-  Counter title with the zone name. Wide columns belong to 12c, selection and drag to 9c/9d, and
-  Pay panel changes to 15b. This slice uses the existing server routes and payment rules.
-- [ ] **Open Counter on permitted handhelds.** First fail tests in `state/device-zones.test.ts`
-  for selected table and Counter zones and in `till-app-device-zones.test.ts` for phone and tablet.
-  Pick an allowed counter from the real chooser, open its queue and New order, and return to that
-  queue. Check a saved Counter start and a denied restored Counter route with no allowed zone.
-  Update `state/device-zones.ts`, `built-in-screens.ts`, `widgets/till-shell.ts` and `till-app.ts`.
-  Use the same selected profile-zone list to offer and resolve Counter, recheck after the offer
-  read, and reuse the Counter floor’s zone-scoped offers and queue reads. A table start still opens
-  Floor. Keep current table navigation and device and staff permissions, including after a profile
-  switch. In `till-app-boot-and-counter.test.ts`, exercise reopening a parked order, the existing
-  Back confirmation and the real Send/Pay handlers through the foot in their respective modes.
-- [ ] **Verify.** Run the named files and `till-table-order-screen.open-row.test.ts`,
-  `till-app-counter-payment-window.test.ts`, product-size and guide guards, and Lane H’s unchanged
-  fiscal and published-menu checks. Update the EN/ES `table-service.md` guides, the design system’s
-  fixed screens and the redesign backlog. Capture 390×844, 844×390 and till width in English and
-  Spanish, in light and dark, beside the approved order and Counter frames. Obtain Lane P’s read
-  and the owner’s picture approval before landing the one PR.
+- [ ] **Draw the ticket.** In `screens/till-counter-screen.test.ts`, add a dish and tap its compact
+  row. Check the existing quantity, Options and Note controls. Render a saved Counter order in
+  the collect stage. Its rows appear as sent and read-only, with no Send. Confirm both cases fail
+  before changing the screen. Keep the existing app test that opens an unpaid sent order from Waiting.
+  In `screens/till-counter-screen.ts`, reuse `till-basket` compact rows and extract the common
+  opened-row presentation from `screens/till-table-order-screen.ts` where needed. Draw sent rows
+  from the saved status in `counterLines`, passed today as `nutritionLines`. Keep its separate
+  editing listing and the Counter store. Keep paid waiting orders' preview, Hand over, kitchen
+  note and Move to station in their queue. Use `tableMenuSheet` on narrow screens and preserve
+  menu state when returning to the ticket. Extract only the Counter mount from `till-app.ts` if
+  needed for its 25,250-line cap. Carry A1707's bar into Counter if it lands first.
+- [ ] **Wire the foot.** In `till-app-boot-and-counter.test.ts`, click Send on a `ticket_then_pay`
+  order with two unsent dishes and check **Send 2** calls the existing place flow. From a
+  prepay order, click Pay and check the current guarded Pay flow opens without a separate Send.
+  Keep Pay before Send where Counter already permits it. In `widgets/order-foot.ts` and
+  `widgets/tender-pay.ts`, share the Pay action with its existing `check-before-tender` guard and
+  use the current `place-order` action for Send. Count the dishes it sends with `newOrderItems`.
+  Show Pay once, teal when it is the main action, using the existing amount and busy/held states.
+  Retain the existing direct tender controls for cases that don't open the payment window,
+  including zero total and an already invoiced unpaid order. Keep Hold, receipt, balance and
+  recovery controls reachable. Preserve existing Back, parked retrieval and set-menu assertions.
+- [ ] **Verify.** In `screens/till-counter-screen.layout.test.ts`, open Menu and return with the
+  same basket at phone width. Run the changed cases, `till-counter-screen.a11y.test.ts`,
+  `till-table-order-screen.open-row.test.ts`, `till-app-counter-payment-window.test.ts`, size and
+  guide guards, and the lane's unchanged fiscal and published-menu checks. Update EN/ES
+  `table-service.md` and the redesign backlog. Capture 390×844, 844×390, and upright and wide till
+  views in both languages and themes beside `af` (order), `d` 2 (menu), `g` 3 (open row), `m` and
+  `s` (till). Lane P reads them before the owner decides on landing.
 
-Estimate 350–550 added product lines (including moves), 170–260 added test lines. Move touched code
-out of capped files. Report additions and deletions separately. Build after Claude’s review and
-watcher clearance.
+Estimate 260–420 added product lines including moves and 130–205 added test lines. Report adds and
+deletes and take growth beyond 1.5 times the estimate to the watcher. The side-by-side refit is 12c.
+Handheld entry follows in [9b.2](2026-11-30-h-a1709-handheld-counter.md). Build after clearance.
