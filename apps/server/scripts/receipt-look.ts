@@ -571,7 +571,7 @@ for (const [name, input] of Object.entries(A4)) {
   writeFileSync(join(out, `${name}-a4.pdf`), await renderInvoicePdf(input));
 }
 
-const LOCALES = ["es-ES", "en-GB", "ca-ES", "gl-ES", "eu-ES"] as const;
+const LOCALES = ["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const;
 const ACCOUNT: BankAccount = { iban: "ES9121000418450200051332", bankName: "OPENBANK" };
 const LOGO_SIZE = 160;
 const logoBits = new Uint8Array((LOGO_SIZE / 8) * LOGO_SIZE);

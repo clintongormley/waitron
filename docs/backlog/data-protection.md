@@ -302,6 +302,7 @@ by the answers):
     for an invoice in English. A Girona venue's invoice email has the subject `Factura F1/23` and
     the Spanish notice. Alternative: the notice in each of Spain's receipt languages, whose
     Catalan, Galician and Basque words would need a native speaker's check before they ship.
+    With [C125-1](languages.md), Valencian invoice emails also use the Spanish notice.
   - **E. The notice shows on duplicates too.** Staff resend Jordi's invoice and the copy carries
     the same notice. On 27 October its text started "Factura F1/23 — DUPLICADO".
     [A1587](../superpowers/plans/2026-11-25-a1587-invoice-email-copy.md) puts the duplicate mark on

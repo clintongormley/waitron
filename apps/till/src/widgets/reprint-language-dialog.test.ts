@@ -173,7 +173,7 @@ it("names Valencian in the Spain pack's choices and confirms the exact tag", asy
   const { choices } = resolveInstalledReceiptLanguageRules({ country: "ES", area: "Valencia" });
   const el = await mountDialog({ languages: [...choices] });
   const seen = captured(el);
-  expect(optionTexts(el)).toContain("Valencian");
+  expect(optionTexts(el)).toEqual(["Spanish", "Catalan", "Valencian", "Galician", "Basque"]);
   radios(el)
     .find((radio) => radio.value === "ca-ES-valencia")!
     .click();

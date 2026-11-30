@@ -526,8 +526,8 @@ around A4 printing).
 
 - **A copy can be printed in another receipt language (C114, #1022; narrowed by A497, owner
   2026-10-11).** The till's choice and a copy are both offered in the venue's receipt language,
-  then in each of the pack's receipt languages (Spanish, Catalan, Galician and Basque today) that is
-  one of the venue's content languages (`readOfferedReceiptLanguages`,
+  then in each of the pack's receipt languages (Spanish, Catalan, Valencian, Galician and Basque)
+  that is one of the venue's content languages (`readOfferedReceiptLanguages`,
   `apps/server/src/venue-locale.ts`); a copy is also offered in the sale's own language. No English
   receipts (owner, 2026-10-11). Spanish stays offered in Catalonia, where it is a required content
   language (`packages/country-es/src/spain.ts`), as the customer's right there on request (Spain's
@@ -535,9 +535,9 @@ around A4 printing).
   [regional-language-rules.md](../compliance/regional-language-rules.md), Catalonia). Until A497 a
   copy was offered in every receipt language the pack has.
 
-- **A Valencian venue is not offered Catalan receipts (owner, 2026-10-11).** Content and receipt
-  languages match by exact code, so a `ca-ES-valencia` content language does not offer `ca-ES`
-  (`offeredReceiptLanguages`, `apps/server/src/venue-locale.ts`).
+- **Extra receipt choices match the exact content code (owner, 2026-10-11).** Valencian content
+  offers Valencian receipts with C125-1. Add Catalan content to offer Catalan as an extra choice
+  (`offeredReceiptLanguages`, `packages/shared/src/content-languages.ts`).
 - **Stored print data is not compressed (watcher, 2026-11-15 23:01, database growth work).** The one-off saving measured, 156,401,664 bytes, did not justify about 430 lines of code and making every later reader unpack it.
 - **Staff are not shown a message for a chosen invoice copy (email or office printer) that was never queued (watcher agreed, 2026-11-18 07:09; not the owner's).** Tracing found no venue event that leaves one unqueued: a removed contact, printer or invoice-printer listing each leaves a delivery row the till already shows. The plan's words: "The recommendation (DEFAULT 1) is not to build it. The tracing below found no event at a venue that leaves a chosen copy unqueued".
 
