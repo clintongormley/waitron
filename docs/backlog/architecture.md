@@ -657,7 +657,7 @@ the day figures from recorded transactions. No removal was missed. `recovery_pac
 
 ## Bundle: Query plans and indexes, measured on a year of data
 
-2 entries, size M.
+2 entries, size M. The [A1691 replay](../superpowers/plans/2026-11-30-a1691-unticketed-bills.md#one-year-replay) records Counter waiting, pass board and station queue timings.
 
 - **Measure Find a bill and table warnings (A1370 follow-up).** Replay `find-bill-bills` and
   `table-warnings` with a year of history using the box image's SQLite.

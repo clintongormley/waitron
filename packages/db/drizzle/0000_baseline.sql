@@ -228,6 +228,7 @@ CREATE TABLE `working_orders` (
 	`items_paid_from` text,
 	`set_menus_exact` integer DEFAULT true NOT NULL,
 	`reopened_from` text,
+	`kitchen_ticketed` integer DEFAULT false NOT NULL,
 	FOREIGN KEY (`device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`delivery_table_id`) REFERENCES `dining_tables`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`editor_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE no action,
@@ -253,7 +254,7 @@ CREATE TABLE `working_orders` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `working_orders_party_bill_number_key` ON `working_orders` (`party_id`,`bill_number`) WHERE "working_orders"."bill_number" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `working_orders_order_number_key` ON `working_orders` (`order_number`);--> statement-breakpoint
-CREATE INDEX `working_orders_uncollected_idx` ON `working_orders` (`id`) WHERE "working_orders"."collected_at" is null and "working_orders"."status" <> 'abandoned';--> statement-breakpoint
+CREATE INDEX `working_orders_uncollected_idx` ON `working_orders` (`id`) WHERE "working_orders"."collected_at" is null and "working_orders"."status" <> 'abandoned' and "working_orders"."kitchen_ticketed" = 1;--> statement-breakpoint
 CREATE INDEX `working_orders_status_idx` ON `working_orders` (`status`);--> statement-breakpoint
 CREATE INDEX `working_orders_opened_at_idx` ON `working_orders` (`opened_at`);--> statement-breakpoint
 CREATE INDEX `working_orders_trusted_opened_at_idx` ON `working_orders` (`trusted_opened_at`);--> statement-breakpoint
@@ -3830,8 +3831,9 @@ FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'working order cannot make that transition')
   WHERE NOT (
-    old.status = 'open'
+    (old.status = 'open' AND new.kitchen_ticketed IS old.kitchen_ticketed)
     OR (old.status = 'placed' AND new.status IN ('settled', 'abandoned')
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.before_restore IS old.before_restore
         AND new.invoice_type IS old.invoice_type
@@ -3848,6 +3850,7 @@ BEGIN
         AND new.reopened_from IS old.reopened_from
         AND new.dining IS old.dining)
     OR (old.status = 'placed' AND new.status = 'placed'
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND new.id IS old.id
         AND new.source IS old.source
         AND new.device_id IS old.device_id
@@ -3876,43 +3879,8 @@ BEGIN
                AND new.invoice_type IN ('F1', 'F2')
                AND NOT EXISTS (SELECT 1 FROM sales WHERE working_order_id = old.id)))
         AND new.delivery_table_label IS old.delivery_table_label)
-    OR (old.status = 'placed' AND new.status = 'placed'
-        AND old.collected_at IS NULL AND new.collected_at IS NOT NULL
-        AND new.id IS old.id
-        AND new.source IS old.source
-        AND new.device_id IS old.device_id
-        AND new.node_id IS old.node_id
-        AND new.order_number IS old.order_number
-        AND new.label IS old.label
-        AND new.opened_at IS old.opened_at
-        AND new.trusted_opened_at IS old.trusted_opened_at
-        AND new.before_restore IS old.before_restore
-        AND new.settled_at IS old.settled_at
-        AND new.delivery_table_id IS old.delivery_table_id
-        AND new.revision IS old.revision
-        AND new.invoice_type IS old.invoice_type
-        AND new.recipient_tax_id IS old.recipient_tax_id
-        AND new.recipient_legal_name IS old.recipient_legal_name
-        AND new.recipient_address IS old.recipient_address
-        AND new.recipient_country_code IS old.recipient_country_code
-        AND new.recipient_identifier_type IS old.recipient_identifier_type
-        AND new.recipient_identifier_country_code IS old.recipient_identifier_country_code
-        AND new.invoice_delivery IS old.invoice_delivery
-        AND new.receipt_locale IS old.receipt_locale
-        AND new.items_paid_from IS old.items_paid_from
-        AND new.set_menus_exact IS old.set_menus_exact
-        AND new.reopened_from IS old.reopened_from
-        AND new.dining IS old.dining
-        AND new.zone_id IS old.zone_id
-        AND new.department_id IS old.department_id
-        AND new.service_mode IS old.service_mode
-        AND new."party_id" IS old."party_id"
-        AND new.bill_number IS old.bill_number
-        AND new.bill_name IS old.bill_name
-        AND new.editor_id IS old.editor_id
-        AND new.editor_version IS old.editor_version
-        AND new.delivery_table_label IS old.delivery_table_label)
     OR (old.status = 'placed' AND new.status = 'open'
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.party_id IS NULL
         AND old.service_mode IS 'ticket_then_pay'
         AND NOT EXISTS (SELECT 1 FROM sales WHERE working_order_id = old.id)
@@ -3951,8 +3919,17 @@ BEGIN
         AND new.items_paid_from IS old.items_paid_from
         AND new.set_menus_exact IS old.set_menus_exact
         AND new.reopened_from IS old.reopened_from)
-    OR (old.status = 'settled' AND new.status = 'settled'
-        AND old.collected_at IS NULL AND new.collected_at IS NOT NULL
+    OR (new.status IS old.status
+        AND ((old.status IN ('placed', 'settled')
+             AND old.collected_at IS NULL AND new.collected_at IS NOT NULL
+             AND new.kitchen_ticketed IS old.kitchen_ticketed)
+          OR (new.collected_at IS old.collected_at
+             AND new.kitchen_ticketed IS NOT old.kitchen_ticketed
+             AND new.kitchen_ticketed = EXISTS (
+               SELECT 1 FROM working_order_lines AS line
+               JOIN ticket_items AS ticket ON ticket.working_order_line_id = line.id
+               WHERE line.working_order_id = old.id
+             )))
         AND new.id IS old.id
         AND new.source IS old.source
         AND new.device_id IS old.device_id
@@ -3989,6 +3966,7 @@ BEGIN
         AND new.delivery_table_label IS old.delivery_table_label)
     -- settled: party, bill number, bill name and editor may change (owner, 2026-11-04)
     OR (old.status = 'settled' AND new.status = 'settled'
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND (new.party_id IS NOT old.party_id
           OR new.bill_number IS NOT old.bill_number
           OR new.bill_name IS NOT old.bill_name
@@ -4026,6 +4004,7 @@ BEGIN
         AND new.reopened_from IS old.reopened_from
         AND new.dining IS old.dining)
     OR (old.delivery_table_id IS NOT NULL AND new.delivery_table_id IS NULL
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.delivery_table_label IS NULL AND new.delivery_table_label IS NOT NULL
         AND new.id IS old.id
         AND new.source IS old.source
@@ -4062,6 +4041,7 @@ BEGIN
         AND new.editor_id IS old.editor_id
         AND new.editor_version IS old.editor_version)
     OR (old.status = 'placed' AND new.status = 'placed'
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.trusted_opened_at IS NULL AND new.trusted_opened_at IS NOT NULL
         AND new.before_restore IS old.before_restore
         AND new.id IS old.id
@@ -4098,6 +4078,7 @@ BEGIN
         AND new.department_id IS old.department_id
         AND new.service_mode IS old.service_mode)
     OR (old.status = 'placed' AND new.status = 'placed'
+        AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.before_restore = 0 AND new.before_restore = 1
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.id IS old.id
@@ -4134,6 +4115,60 @@ BEGIN
         AND new.department_id IS old.department_id
         AND new.service_mode IS old.service_mode)
   );
+END;
+--> statement-breakpoint
+CREATE TRIGGER ticket_items_index_bill_insert
+AFTER INSERT ON ticket_items
+FOR EACH ROW
+BEGIN
+  UPDATE working_orders SET kitchen_ticketed = 1
+  WHERE kitchen_ticketed = 0
+    AND id = (SELECT working_order_id FROM working_order_lines WHERE id = new.working_order_line_id);
+END;
+--> statement-breakpoint
+CREATE TRIGGER ticket_items_index_bill_delete
+AFTER DELETE ON ticket_items
+FOR EACH ROW
+BEGIN
+  UPDATE working_orders SET kitchen_ticketed = 0
+  WHERE kitchen_ticketed = 1
+    AND id = (SELECT working_order_id FROM working_order_lines WHERE id = old.working_order_line_id)
+    AND NOT EXISTS (
+      SELECT 1 FROM working_order_lines AS line
+      JOIN ticket_items AS ticket ON ticket.working_order_line_id = line.id
+      WHERE line.working_order_id = working_orders.id
+    );
+END;
+--> statement-breakpoint
+-- A cascading ticket delete cannot find the line's bill after the line is gone.
+CREATE TRIGGER working_order_lines_index_bill_delete
+AFTER DELETE ON working_order_lines
+FOR EACH ROW
+BEGIN
+  UPDATE working_orders SET kitchen_ticketed = 0
+  WHERE kitchen_ticketed = 1 AND id = old.working_order_id
+    AND NOT EXISTS (
+      SELECT 1 FROM working_order_lines AS line
+      JOIN ticket_items AS ticket ON ticket.working_order_line_id = line.id
+      WHERE line.working_order_id = old.working_order_id
+    );
+END;
+--> statement-breakpoint
+CREATE TRIGGER working_order_lines_index_bill_move
+AFTER UPDATE OF working_order_id ON working_order_lines
+FOR EACH ROW
+WHEN new.working_order_id IS NOT old.working_order_id
+  AND EXISTS (SELECT 1 FROM ticket_items WHERE working_order_line_id = new.id)
+BEGIN
+  UPDATE working_orders SET kitchen_ticketed = 1
+  WHERE kitchen_ticketed = 0 AND id = new.working_order_id;
+  UPDATE working_orders SET kitchen_ticketed = 0
+  WHERE kitchen_ticketed = 1 AND id = old.working_order_id
+    AND NOT EXISTS (
+      SELECT 1 FROM working_order_lines AS line
+      JOIN ticket_items AS ticket ON ticket.working_order_line_id = line.id
+      WHERE line.working_order_id = old.working_order_id
+    );
 END;
 --> statement-breakpoint
 CREATE TRIGGER sections_media_image_fk_insert

@@ -30,6 +30,7 @@ export async function releaseDeliveries(
  */
 export function foodOnItsWay(): SQL {
   return sql`(${workingOrders.status} <> 'abandoned' and ${workingOrders.collectedAt} is null
+    and ${workingOrders.kitchenTicketed} = 1
     and exists (
       select 1 from ${ticketItems}
       join ${workingOrderLines} on ${workingOrderLines.id} = ${ticketItems.workingOrderLineId}

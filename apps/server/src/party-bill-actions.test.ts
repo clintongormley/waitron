@@ -277,6 +277,16 @@ describe("split a bill", () => {
     expect(await activeTablesOf(v, partyId)).toEqual([table4]);
   });
 
+  it("moves the kitchen index entry when the source bill keeps only an unticketed item", async () => {
+    const { partyId, tabId } = await seat(v, await v.table("Split sent dish from water"));
+    await orderForParty(v, partyId, ["Burger", "Water"]);
+    expect((await billRow(v, tabId)).kitchenTicketed).toBe(true);
+    const check = await splitOff(partyId, tabId, [1]);
+    expect((await linesOf(v, tabId)).map(({ name }) => name)).toEqual(["Water"]);
+    expect((await billRow(v, tabId)).kitchenTicketed).toBe(false);
+    expect((await billRow(v, check)).kitchenTicketed).toBe(true);
+  });
+
   it("refuses a presented bill, changing nothing", async () => {
     const { partyId, tabId } = await seat(v, await v.table("Table 5"));
     await order(v, tabId, "Burger", "Red wine bottle");

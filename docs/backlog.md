@@ -1483,7 +1483,7 @@ _Formerly parts of B9 and Track C._ Open work:
 
 _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._ Detail: [backlog/architecture.md](backlog/architecture.md).
 
-- **Query plans and indexes, measured on a year of data** (bundle of 2, 1 important, size M). Find a bill, table warnings and the time the staff download holds the write lock. [Detail](backlog/architecture.md#bundle-query-plans-and-indexes-measured-on-a-year-of-data)
+- **Query plans and indexes, measured on a year of data** (bundle of 2, 1 important, size M). Find a bill, table warnings and the time the staff download holds the write lock. [Detail](backlog/architecture.md#bundle-query-plans-and-indexes-measured-on-a-year-of-data) [Counter and kitchen replay](superpowers/plans/2026-11-30-a1691-unticketed-bills.md#one-year-replay)
 
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.

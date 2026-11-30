@@ -452,11 +452,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       select ${workingOrders.id} from ${workingOrders} indexed by working_orders_uncollected_idx
       where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> 'abandoned'
         and ${workingOrders.status} = ${"settled"} and ${atCounter}
-        and exists (
-          select 1 from ${workingOrderLines}
-          inner join ${ticketItems} on ${ticketItems.workingOrderLineId} = ${workingOrderLines.id}
-          where ${workingOrderLines.workingOrderId} = ${workingOrders.id}
-        )
+        and ${workingOrders.kitchenTicketed} = 1
     )`;
     const off = await readPendingOff(tx);
     const rows = await tx

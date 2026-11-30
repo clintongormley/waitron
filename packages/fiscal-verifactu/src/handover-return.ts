@@ -513,6 +513,8 @@ export async function receiveReturnedOriginals(
               department_id: context ? order.department_id! : null,
               service_mode: context ? order.service_mode! : null,
               items_paid_from: kept(paymentTx, "working_orders", order.items_paid_from),
+              // This copy carries the refund anchor without its kitchen tickets.
+              kitchen_ticketed: 0,
               // working_orders_reopened_from_insert refuses any inserted link.
               reopened_from: null,
             });
