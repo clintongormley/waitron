@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { invoiceSeries, sales, withTransaction } from "@waitron/db";
+import { invoiceSeries, saleReissues, sales, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Counterparty, SaleForFiscalRecord } from "@waitron/fiscal";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
@@ -43,6 +43,7 @@ async function sale(
   counterparty: Counterparty | null,
   total: string,
   correction?: { correctsSaleId: SaleId; replaces?: true },
+  creditsSaleId?: SaleId,
 ): Promise<SaleForFiscalRecord> {
   const id = saleId(randomUUID());
   const invoiceNumber = nextNumber++;
@@ -68,6 +69,7 @@ async function sale(
     counterpartyCountryCode: counterparty?.countryCode ?? null,
     correctsSaleId: correction?.correctsSaleId ?? null,
     replacesOriginal: correction?.replaces ?? false,
+    creditsSaleId: creditsSaleId ?? null,
   });
   return {
     origin: jobOrigin("readiness_test"),
@@ -123,4 +125,41 @@ it("lists each sale with the kind its fiscal record was filed as", async () => {
     new Set(["F1", "F2", "R1", "R4", "R5"]),
   );
   expect(page.rows).toHaveLength(6);
+});
+
+it("types a receipt's credit F2 and its full invoice F1, as filed, each naming the receipt", async () => {
+  const receipt = await sale(null, "12.10");
+  await file((tx) => backend.recordSale(tx, receipt));
+  const credit = await sale(null, "-12.10", undefined, receipt.saleId);
+  await file((tx) => backend.recordCredit(tx, credit, { creditedSaleId: receipt.saleId }));
+  const invoice = await sale(customer, "12.10");
+  await file((tx) => backend.recordSale(tx, invoice));
+  await suite.db.insert(saleReissues).values({
+    originalSaleId: receipt.saleId,
+    creditSaleId: credit.saleId,
+    invoiceSaleId: invoice.saleId,
+  });
+
+  const page = await file((tx) =>
+    listTaxOfficeInvoices(tx, {
+      issued: { from: "2026-03-01", to: "2026-03-01", timeZone: "Europe/Madrid" },
+      limit: 50,
+    }),
+  );
+  const filed = await filedKindsBySale(
+    suite.db,
+    page.rows.map((row) => row.id),
+  );
+  const byId = new Map(page.rows.map((row) => [row.id, row]));
+  const receiptNumber = byId.get(receipt.saleId)!.number;
+  expect(
+    [receipt, credit, invoice].map(({ saleId }) => {
+      const row = byId.get(saleId)!;
+      return [row.kind, filed.get(saleId), row.reissueOf];
+    }),
+  ).toEqual([
+    ["F2", "F2", null],
+    ["F2", "F2", receiptNumber],
+    ["F1", "F1", receiptNumber],
+  ]);
 });

@@ -1054,6 +1054,7 @@ describe("the month's CSV and README", () => {
     vat: [],
     total: decimal("3.00"),
     corrects: ["A/0", "B/0"],
+    reissueOf: null,
     cancelledAt: null,
   };
 
