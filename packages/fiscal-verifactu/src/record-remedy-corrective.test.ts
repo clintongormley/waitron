@@ -4,13 +4,14 @@ import { randomUUID } from "node:crypto";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { recordSale, type RecordCorrectionInput } from "@waitron/core";
+import { recordReissue, recordSale, type RecordCorrectionInput } from "@waitron/core";
 import {
   invoiceSeries,
   saleLines,
   saleSettlements,
   sales,
   refunds,
+  taxpayer,
   tenders,
   withTransaction,
 } from "@waitron/db";
@@ -434,6 +435,76 @@ it("refuses a case whose invoice was replaced, rather than crediting the replace
     correctsSaleId: original!.id,
     replacesOriginal: true,
   });
+  await refuses("fiscal.remedy_invalid");
+});
+it("refuses the credit that cancelled a receipt made a full invoice, refused by AEAT", async () => {
+  const credit = await withTransaction(suite.db, async (tx) => {
+    const receipt = await recordSale(
+      tx,
+      input.backend,
+      saleInput({
+        nodeId: node.nodeId,
+        seriesId: brandSeriesId(node.seriesId),
+        origin: deviceOrigin(node.deviceId),
+        operationDescription: "Food and drink",
+        locale: "en",
+        invoiceLocales: ["en"],
+        total: "12.10",
+        lines: [
+          {
+            lineNo: 1,
+            name: "Coffee",
+            descriptions: { en: "Coffee" },
+            quantity: "2",
+            unitPrice: "5.00",
+            vatRate: "21.00",
+            lineTotal: "10.00",
+            lineGross: "12.10",
+          },
+        ],
+        settlement: {
+          kind: "immediate",
+          tenders: [{ method: "cash", amount: "12.10", tipAmount: "0.00", settledAt: NOW }],
+        },
+      }),
+    );
+    const [fullSeries] = await tx
+      .insert(invoiceSeries)
+      .values({ nodeId: node.nodeId, code: "FF", purpose: "full" })
+      .returning();
+    await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+    const { creditSaleId } = await recordReissue(tx, input.backend, {
+      origin: deviceOrigin(node.deviceId),
+      nodeId: node.nodeId,
+      receiptSaleId: receipt.saleId,
+      receiptSeriesId: brandSeriesId(node.seriesId),
+      fullSeriesId: brandSeriesId(fullSeries!.id),
+      counterparty: { taxId: "B12345674", legalName: "Acme SL", countryCode: "ES" },
+      recipientAddress: "Calle Mayor 2, 28013 Madrid",
+      operatorId: personId,
+      clock: input.generation.clock,
+      locale: "en",
+      invoiceLocales: ["en"],
+      operationDescription: "Food and drink",
+    });
+    const [record] = await tx
+      .select({ id: verifactuRecords.id })
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.saleId, creditSaleId));
+    await tx
+      .update(verifactuSubmissions)
+      .set({ estado: "rechazado", codigoError: "1112" })
+      .where(eq(verifactuSubmissions.registroId, record!.id));
+    await openFilingCase(tx, {
+      registroId: record!.id,
+      cause: "fiscal.registro_rechazado",
+      evidence: { codigo: 1112, mensaje: null, csv: null },
+      now: NOW,
+    });
+    return record!.id;
+  });
+  input.request.registroId = credit;
+  input.request.caseRegistroId = credit;
   await refuses("fiscal.remedy_invalid");
 });
 it.each([false, true])("keeps the enabled policy effective on replay=%s", async (replay) => {

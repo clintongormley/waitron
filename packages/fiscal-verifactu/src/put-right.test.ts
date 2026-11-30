@@ -40,6 +40,7 @@ function refused(
     lookups: [],
     heldBehind: 0,
     cancelledNeverHeld: false,
+    receiptCredit: false,
   };
 }
 
@@ -73,6 +74,28 @@ describe("putRightFor, code 1112 (issue date in the future)", () => {
   });
   it.each(["R1", "R5"])("offers nothing yet for a refused corrective %s", (tipoFactura) => {
     expect(putRightFor(refused(1112, { tipoFactura }))).toEqual({ kind: "none", why: "not-yet" });
+  });
+});
+
+describe("putRightFor, the credit that cancelled a receipt made a full invoice (N10)", () => {
+  it.each([
+    [1112, null],
+    [1100, DESCRIPTION_MESSAGE],
+  ])("offers no fix for a credit refused %s", (code, mensajeError) => {
+    expect(putRightFor({ ...refused(code, { mensajeError }), receiptCredit: true })).toEqual({
+      kind: "none",
+      why: "credit",
+    });
+  });
+  it("offers no fix for a credit refused 1112 once full-invoice replacement is on", () => {
+    expect(
+      putRightFor({ ...refused(1112), receiptCredit: true }, { fullInvoiceReplacement: true }),
+    ).toEqual({ kind: "none", why: "credit" });
+  });
+  it("says not yet for a credit's case that is not a refusal", () => {
+    expect(
+      putRightFor({ ...refused(1112), cause: "fiscal.huella_divergente", receiptCredit: true }),
+    ).toEqual({ kind: "none", why: "not-yet" });
   });
 });
 

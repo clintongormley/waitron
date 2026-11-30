@@ -497,14 +497,12 @@ describe("a refused credit (N10)", () => {
     expect(await chain()).toEqual(before);
   });
 
-  // Red on this branch: put-right offers an F2 refused 1112 its replacement whether or not it is
-  // a credit, and the remedy route reaches recordReplacement's own refusal (task-3.4-report.md).
   it("offers no fix for FS/140 refused 1112, and the Fiscal filing page refuses it with fiscal.remedy_invalid, writing nothing", async () => {
     const { creditSaleId: fs140 } = await swappedFs123();
     const fs140Record = await refused(fs140);
     const before = await chain();
 
-    expect(putRightFor(await filingCase(fs140Record))).toMatchObject({ kind: "none" });
+    expect(putRightFor(await filingCase(fs140Record))).toEqual({ kind: "none", why: "credit" });
 
     const answer = await replaceThroughFilingPage(fs140Record);
     expect(await answer.json()).toEqual({

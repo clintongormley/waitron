@@ -439,6 +439,7 @@ describe("readFilingOverview", () => {
         "lookups",
         "heldBehind",
         "cancelledNeverHeld",
+        "receiptCredit",
       ],
       ".cases[].evidence": ["codigo", "mensaje", "csv"],
       ".cases[].record": [
@@ -619,5 +620,39 @@ describe("readFilingOverview — an invoice cancelled in Waitron", () => {
     const caseOf = await read();
 
     expect(caseOf(uncoded).cancelledNeverHeld).toBe(false);
+  });
+});
+
+describe("readFilingOverview — the credit that cancelled a receipt made a full invoice", () => {
+  it("says which refused record is a receipt's credit, and the page offers it no fix", async () => {
+    const seeded = await seedPendingEnvios(suite.db, { count: 1 });
+    const [receipt] = seeded.registroIds as [string];
+    const [receiptRecord] = await suite.db
+      .select({ saleId: verifactuRecords.saleId })
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.id, receipt));
+    const { registroId: credit } = await appendPendingAlta(suite.db, seeded, 2, {
+      creditsSaleId: receiptRecord!.saleId,
+    });
+    for (const registroId of [receipt, credit]) {
+      await setEnvio(registroId, { estado: "rechazado", codigoError: "1112" });
+      await inTx((tx) =>
+        openFilingCase(tx, {
+          registroId,
+          cause: "fiscal.registro_rechazado",
+          evidence: { codigo: 1112, mensaje: null, csv: null },
+          now: new Date("2026-07-21T09:00:00.000Z"),
+        }),
+      );
+    }
+
+    const overview = await inTx((tx) => readFilingOverview(tx, { nodeId: null, limit: null }));
+    const caseOf = (registroId: string) =>
+      overview.cases.find((each) => each.registroId === registroId)!;
+
+    expect(caseOf(credit).receiptCredit).toBe(true);
+    expect(caseOf(receipt).receiptCredit).toBe(false);
+    expect(putRightFor(caseOf(credit))).toEqual({ kind: "none", why: "credit" });
+    expect(putRightFor(caseOf(receipt))).toEqual({ kind: "replacement-invoice" });
   });
 });

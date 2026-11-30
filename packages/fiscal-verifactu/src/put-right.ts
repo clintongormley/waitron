@@ -5,12 +5,13 @@ import type { FilingCaseView } from "./filing-overview-types.js";
 export type PutRight =
   | { kind: "record-correction" }
   | { kind: "replacement-invoice" }
-  | { kind: "none"; why: "full-invoice" | "not-yet" | "voided" | "set-aside" };
+  | { kind: "none"; why: "full-invoice" | "not-yet" | "voided" | "set-aside" | "credit" };
 
 /** The parts of a case `putRightFor` reads. */
 export interface PutRightCase {
   cause: FilingCaseView["cause"];
   cancelledNeverHeld?: boolean;
+  receiptCredit: boolean;
   evidence: Pick<FilingCaseView["evidence"], "codigo" | "mensaje">;
   record: Pick<FilingCaseView["record"], "tipoRegistro" | "tipoFactura">;
   submission: Pick<
@@ -53,6 +54,7 @@ export function putRightFor(
     view.record.tipoRegistro !== "alta"
   )
     return NOT_YET;
+  if (view.receiptCredit) return { kind: "none", why: "credit" };
   if (code === 1112) {
     if (view.record.tipoFactura === "F2") return { kind: "replacement-invoice" };
     if (fullInvoiceReplacement)

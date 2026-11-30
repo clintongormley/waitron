@@ -99,6 +99,9 @@ export interface FilingCaseView {
    * The page's "nothing to fix" for it holds only while the `release-held-cancellation` remedy is
    * off (`record-remedy.ts`). */
   cancelledNeverHeld: boolean;
+  /** The record's sale is the credit that cancelled a receipt made a full invoice
+   * (`sales.credits_sale_id`), which no remedy corrects or replaces. */
+  receiptCredit: boolean;
 }
 
 export interface ActiveConflictView {
