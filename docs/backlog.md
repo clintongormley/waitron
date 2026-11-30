@@ -938,6 +938,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
 - **Regional languages** (bundle of 2, size L, needs the owner). C125, the staff screens in every
   official language, is off hold (owner, 2026-11-08). Extend the setup working-language choices and
   starter translations beyond English and Spanish here. [Detail](backlog/languages.md#bundle-regional-languages)
+  The [C125 spec](superpowers/specs/2026-11-30-c125-regional-languages.md) records the receipt
+  wording evidence and the sequence for adding the new languages.
 
 
 ### Alerts, logging and diagnostics
