@@ -94,7 +94,7 @@ it.each([
       const { el } = await mountWidget<TillShell>("till-shell", {
         formFactor: "till",
         activeScreen: "counter",
-        operatorName: "María de los Ángeles",
+        operatorName: "Alex Morgan Smith Jones",
         transferAvailable: true,
         showFloor: true,
         showCounter: true,
