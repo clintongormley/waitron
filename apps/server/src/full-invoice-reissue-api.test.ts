@@ -459,6 +459,36 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(written()).toEqual(before);
   });
 
+  it("refuses a till whose profile loses take-orders after the sign-in is read, writing nothing", async () => {
+    const { saleId } = await receipt();
+    const before = written();
+    const recordable = venue.backend.refuseUntilRecordable.bind(venue.backend);
+    // Inside the press's own transaction, before its session is checked again; the refusal rolls
+    // the change back with everything else.
+    const revoking = vi
+      .spyOn(venue.backend, "refuseUntilRecordable")
+      .mockImplementation(async (tx, now) => {
+        await tx.run(sql`update device_profiles set capabilities = (
+            select json_group_array(value) from json_each(capabilities) where value <> 'take-orders'
+          ) where id = ${tillProfileId}`);
+        return recordable(tx, now);
+      });
+    onTestFinished(() => {
+      revoking.mockRestore();
+      venue.db.run(sql`update device_profiles
+        set capabilities = json_insert(capabilities, '$[#]', 'take-orders')
+        where id = ${tillProfileId}
+          and not exists (select 1 from json_each(capabilities) where value = 'take-orders')`);
+    });
+    const refusal = {
+      status: 403,
+      json: { code: "device.forbidden_action", params: { action: "take-orders" } },
+    };
+    expect(await preview(saleId)).toEqual(refusal);
+    expect(await write(saleId, request({ medium: "receipt" }))).toEqual(refusal);
+    expect(written()).toEqual(before);
+  });
+
   it("refuses a till whose profile does not serve the receipt's zone, writing nothing", async () => {
     const { saleId } = await receipt();
     const before = written();

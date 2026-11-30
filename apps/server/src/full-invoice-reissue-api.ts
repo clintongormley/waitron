@@ -37,6 +37,7 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { pathId } from "./tender-refund-api.js";
 import { STATUS } from "./till-api-errors.js";
+import { recheckFireSession } from "./till-order-commands.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -70,13 +71,15 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
     "till.failed",
   );
 
-  /** The clock first, so a box waiting for its time reads no sale; then the receipt's orders. */
+  /** The clock first, so a box waiting for its time reads no sale; then the session, read again
+   * inside this transaction; then the receipt's orders. */
   async function admit(tx: Transaction, session: Session, id: SaleId): Promise<void> {
     await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+    const current = await recheckFireSession(tx, session);
     const { workingOrderIds } = await resolveTransactionScope(tx, id);
     await checkZones(
       tx,
-      session,
+      current,
       workingOrderIds.map((orderId) => ({ orderId })),
     );
   }
