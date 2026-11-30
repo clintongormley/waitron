@@ -4,7 +4,7 @@ import type { LitElement } from "lit";
 import { decimal, type BillSetMenuState } from "@waitron/shared";
 import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { en, es } from "../i18n/strings.js";
 import { cleanupWidgets, mountWidget, touchContextMenu } from "./test-helpers.js";
@@ -1230,7 +1230,9 @@ it("opens served and held details, preserving notes, extras and no-kitchen statu
   );
   const details = collect(el, "sent-line-info");
   expect(second(el, "[data-served-line=served]")).toBe("Served");
-  expect(text(find(el, "[data-served-line=served] .row-note"))).toBe("No salt");
+  expect(text(find(el, "[data-served-line=served] .row-note"))).toBe(
+    `${t("line.note.kitchen")}: No salt`,
+  );
   expect(second(el, "[data-fired-line=water]")).toBe("Ice · Ready 1 min");
   await openDetails(el, "[data-held-line=held]");
   await openDetails(el, "[data-served-line=served]");

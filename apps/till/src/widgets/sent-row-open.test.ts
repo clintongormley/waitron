@@ -3,7 +3,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { CurrentOrderRow, CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import { es } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import {
   PHONE_FONT,
   cleanupWidgets,
@@ -1438,12 +1438,12 @@ it("an opened part-served row keeps its count on its second line, where the clos
   };
   expect(more()).toBe("1 of 3 served");
   const closed = under();
-  expect(text(li.querySelector(".row-note")!)).toBe("no salt");
+  expect(text(li.querySelector(".row-note")!)).toBe(`${t("line.note.kitchen")}: no salt`);
   await tap(el, toggle("bravas"));
   expect(li.hasAttribute("data-open")).toBe(true);
   expect(more()).toBe("1 of 3 served");
   expect(li.querySelectorAll(".row-more")).toHaveLength(1);
-  expect(text(li.querySelector(".row-note")!)).toBe("no salt");
+  expect(text(li.querySelector(".row-note")!)).toBe(`${t("line.note.kitchen")}: no salt`);
   expect(li.querySelector("[data-sent-open-count], .sent-open-count")).toBeNull();
   const open = under();
   expect(Math.abs(open[0]! - closed[0]!)).toBeLessThanOrEqual(0.5);

@@ -1082,11 +1082,16 @@ describe("till-table-order-screen", () => {
       note: "Extra hot",
     });
     await el.updateComplete;
+    await leaveMenuSheet(el);
     const row = draftRow(el, 0)!;
+    expect(row.checkVisibility()).toBe(true);
     const extras = row.querySelector(".row-more")!;
     const note = row.querySelector(".row-note");
     expect(extras.textContent?.trim()).toBe("Oat milk");
-    expect(note?.textContent?.trim()).toBe("Extra hot");
+    await expect
+      .element(page.elementLocator(row), { timeout: 2000 })
+      .toHaveAccessibleName(/Note for the kitchen: Extra hot/);
+    expect(note?.textContent?.trim()).toBe("Note for the kitchen: Extra hot");
     expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       extras.getBoundingClientRect().bottom,
     );
@@ -2401,7 +2406,7 @@ describe("till-table-order-screen", () => {
           const note = row.querySelector(".row-note");
           const readyText = t("table.row_ready_ago").replace("{n}", "3");
           expect(words(details)).toBe(ready ? `Lemon · ${readyText}` : "Lemon");
-          expect(note?.textContent?.trim()).toBe("On the side");
+          expect(note?.textContent?.trim()).toBe(`${t("line.note.kitchen")}: On the side`);
           expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
             details.getBoundingClientRect().bottom,
           );

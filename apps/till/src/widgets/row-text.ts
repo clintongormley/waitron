@@ -1,5 +1,7 @@
 import { type TemplateResult, css, html, nothing } from "lit";
+import { visuallyHiddenStyles } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
+import { t } from "../i18n/t.js";
 import { kitchenNoteIcon } from "./kitchen-note-icon.js";
 
 /** A row's second line: its parts joined by " · ", or nothing when it has none. */
@@ -15,7 +17,11 @@ export function rowMore(
 
 export function rowNote(note: string | null | undefined): TemplateResult | typeof nothing {
   return note
-    ? html`<span class="row-note">${kitchenNoteIcon}<span>${note}</span></span>`
+    ? html`<span class="row-note"
+        >${kitchenNoteIcon}<span
+          ><span class="visually-hidden">${t("line.note.kitchen")}: </span>${note}</span
+        ></span
+      >`
     : nothing;
 }
 
@@ -56,11 +62,14 @@ export const rowTextStyles = css`
   .row-note > svg {
     flex: none;
     margin-block-start: 1px;
-    width: var(--wt-font-size-sm);
-    height: var(--wt-font-size-sm);
+    width: var(--wt-font-size-md);
+    height: var(--wt-font-size-md);
   }
   .row-note > span {
     min-inline-size: 0;
+  }
+  .row-note .visually-hidden {
+    ${visuallyHiddenStyles}
   }
   .row-price {
     margin-inline-start: var(--wt-space-2);
