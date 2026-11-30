@@ -135,6 +135,8 @@ generated files.
   (`till-app.ts:11203-11233`: a slip printer, and a payment id the reader does not slip itself).
 - **Phone on its side (844 × 390)**: the tick and amount beside the list, as Pay's
   `@media (max-height: 480px) and (orientation: landscape)` grid does (`quiet-pay.ts`).
+  (2026-11-30, after lane P's picture review: Next, Back and the slip sit side by side, and the
+  tick-and-amount column stays in view as the list scrolls; see the PR.)
 - **A till at 1280 × 800**: the screen covers what Pay covers.
 
 **Where the receipt went** (question 2), only what the till can know, without O9's "why not, with
@@ -266,6 +268,8 @@ flow), lane P's "ready for the owner" and the owner's visual OK.
     would have read Guest 3 and €48.86);
   - the same on a phone: Paid with "card in progress"; `cardEnded(taken, false)` ends the run, and
     today's window shows "Take the next" with no count (the phone's existing rule, 675-686);
+    (2026-11-30: while the card is at the reader the screen is titled Split equally and reads
+    "Guest n: card at the reader", after lane P's review; see the PR.)
   - a phone at 390 px: "Paid" over "Bill 1 · €24.43 left", "Guest 2 paid", "€24.43 by card", rows
     paid, paid, current "next", "Next: Guest 3 · €24.43" (today: "Take the next (3 of 3)");
   - **focus** on the top bar's back after the answer; the status element's text holds "Guest 2

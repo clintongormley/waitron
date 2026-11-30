@@ -28,7 +28,7 @@ export interface SharePaid {
   readonly fullInvoice: boolean;
   /** The change to give from the answer, for cash. */
   readonly change: string | null;
-  /** In the tick and amount's place: a card still at the reader. */
+  /** A card still at the reader: in the tick and sentence's place, and the screen is titled Split equally. */
   readonly result: TemplateResult | typeof nothing;
   /** Above the list: warnings and notices that stay whatever the screen. */
   readonly notices: TemplateResult;
@@ -55,7 +55,7 @@ function receiptLine(share: PaidShare, fullInvoice: boolean): string {
     : fill(t("paid.own_receipt_sent"), { printer: printer.name });
 }
 
-/** The Paid screen after one guest of Split equally has paid, while guests are left to pay. */
+/** The screen after one guest of Split equally pays, or leaves a card at the reader, while guests are left to pay. */
 export function sharePaidScreen(paid: SharePaid): TemplateResult {
   const { run, balance } = paid;
   const last = run.paid.at(-1)!;

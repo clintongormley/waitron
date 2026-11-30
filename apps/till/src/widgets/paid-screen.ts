@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, type WtButton, type WtTopBar } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
@@ -9,6 +9,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { t } from "../i18n/t.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 
 /** Print payment slip as the foot's link: once queued it is plain text, so it cannot print twice. */
@@ -36,11 +37,11 @@ function slipLink(action: PaymentSlipAction | null) {
   </div>`;
 }
 
-const LANDSCAPE_PHONE = "(max-height: 480px) and (orientation: landscape)";
-
 /** What one payment took, with what the host places under it (`slot`) and the next step; the
  * `result` slot takes the tick and sentence's place, as a card still at the reader does, and
- * `message` is a refusal above the foot's buttons. */
+ * `message` is a refusal above the foot's buttons. The result and what was paid are one status
+ * from the start, so a card going through changes a status already on the page; what the host
+ * gives as the result must not carry a role of its own. */
 @customElement("till-paid-screen")
 export class TillPaidScreen extends LitElement {
   static override styles = [
@@ -111,7 +112,7 @@ export class TillPaidScreen extends LitElement {
         color: var(--wt-color-danger);
       }
 
-      @media (max-height: 480px) and (orientation: landscape) {
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
         .paid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -123,11 +124,19 @@ export class TillPaidScreen extends LitElement {
           inset-block-start: 0;
         }
 
+        /* The slip sits beside Next and Back, or the foot leaves the result too little height. */
+        wt-foot-button-bar::part(footer) {
+          grid-auto-flow: column;
+          grid-template-columns: minmax(0, 2fr);
+          grid-auto-columns: minmax(0, 1fr);
+          align-items: center;
+        }
+
         wt-foot-button-bar wt-button {
           flex: 1 1 0;
         }
 
-        ::slotted([slot="message"]) {
+        slot[name="message"]::slotted(*) {
           flex-basis: 100%;
         }
       }
@@ -175,7 +184,7 @@ export class TillPaidScreen extends LitElement {
         }}
       ></wt-top-bar>
       <div class="paid">
-        <div class="result">
+        <div class="result" role="status">
           <slot
             name="result"
             class=${this.resultGiven ? "given" : ""}
@@ -187,7 +196,7 @@ export class TillPaidScreen extends LitElement {
               <wt-icon name="check"></wt-icon>
             </div>
           </slot>
-          <wt-amount-block role=${this.resultGiven ? nothing : "status"}>
+          <wt-amount-block>
             <span slot="label">${this.label}</span>
             ${this.resultGiven ? nothing : this.sentence}
             <div slot="breakdown">

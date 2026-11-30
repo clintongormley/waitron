@@ -1,4 +1,4 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { registerIcons, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -8,6 +8,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { BILL_PAY_WAYS, type PayChoice } from "../state/bill-payment.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { helpBadge } from "./help-badge.js";
 
 registerIcons({
@@ -49,7 +50,7 @@ export const quietPayStyles = css`
     margin-block: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
   }
 
-  @media (max-height: 480px) and (orientation: landscape) {
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
     .quiet-pay-content {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));

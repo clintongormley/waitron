@@ -9,6 +9,7 @@ import {
 } from "./outside-card.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { choiceRowStyles } from "./choice-styles.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import {
   quietPay,
   quietPayStyles,
@@ -1105,8 +1106,7 @@ export class TillBillPayDialog extends LitElement {
     const paying = list?.shares.findIndex(({ state }) => state === "current") ?? -1;
     if (paying === this.#shownPaying) return;
     this.#shownPaying = paying;
-    if (paying < 0 || !matchMedia("(max-height: 480px) and (orientation: landscape)").matches)
-      return;
+    if (paying < 0 || !matchMedia(LANDSCAPE_PHONE).matches) return;
     void list!.updateComplete.then(() =>
       list!.shadowRoot!.querySelector('li[aria-current="step"]')?.scrollIntoView({
         block: "nearest",
@@ -1410,7 +1410,8 @@ export class TillBillPayDialog extends LitElement {
       slip: slipFailed ? { ...slip, state: slip.state ?? "failed" } : slip,
       fullInvoice: this.invoice !== null,
       change: this.taken?.change ?? null,
-      result: this.taken?.pending === undefined ? nothing : this.#uncertain(this.taken.pending),
+      result:
+        this.taken?.pending === undefined ? nothing : this.#uncertain(this.taken.pending, false),
       notices: html`${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
       ${this.#captureWarning()} ${this.#refundNotice()} ${this.#notice()}`,
       payments: this.#payments(),
@@ -1507,8 +1508,8 @@ export class TillBillPayDialog extends LitElement {
     </div>`;
   }
 
-  #uncertain(pending: string): TemplateResult {
-    return html`<div class="tone" role="status" data-pay-uncertain>
+  #uncertain(pending: string, announced = true): TemplateResult {
+    return html`<div class="tone" role=${announced ? "status" : nothing} data-pay-uncertain>
       <p class="tone-title" data-pay-uncertain-title>${t("bill_pay.uncertain_title")}</p>
       <p class="tone-body" data-pay-taken>
         ${t("bill_pay.uncertain").replace("{amount}", () => this.#money(pending))}

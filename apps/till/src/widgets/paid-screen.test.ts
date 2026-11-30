@@ -1,7 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  measured,
+  mountWidget,
+  pageAt,
+  resetPage,
+  tokenColour,
+} from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import "./paid-screen.js";
 import type { TillPaidScreen } from "./paid-screen.js";
@@ -38,7 +44,7 @@ async function mount(props: Partial<TillPaidScreen> = {}, inside?: string) {
 
 const root = (el: TillPaidScreen) => el.shadowRoot!;
 const topBar = (el: TillPaidScreen) => root(el).querySelector<WtTopBar>("wt-top-bar")!;
-const status = (el: TillPaidScreen) => root(el).querySelector<WtAmountBlock>('[role="status"]')!;
+const status = (el: TillPaidScreen) => root(el).querySelector<HTMLElement>('[role="status"]')!;
 const amountBlock = (el: TillPaidScreen) =>
   root(el).querySelector<WtAmountBlock>("wt-amount-block")!;
 const tick = (el: TillPaidScreen) => root(el).querySelector<HTMLElement>("[data-paid-tick]")!;
@@ -50,18 +56,28 @@ const slipButton = (el: TillPaidScreen) =>
   root(el).querySelector<WtButton>("wt-button[data-print-payment-slip]");
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim();
 
-const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-
-async function atViewport(width: number, height: number, run: () => Promise<void>): Promise<void> {
-  const before = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(width, height);
-  await frame();
-  try {
-    await run();
-  } finally {
-    await page.viewport(before.width, before.height);
-  }
+/** Mounts the screen filling the page, as Pay's full-screen dialog holds it. */
+async function mountFull(props: Partial<TillPaidScreen>, inside: string) {
+  const el = await mount(props, inside);
+  Object.assign(el.parentElement!.style, { position: "fixed", inset: "0" });
+  await measured();
+  return el;
 }
+
+const body = (el: TillPaidScreen) =>
+  root(el)
+    .querySelector("wt-full-screen-panel")!
+    .shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+
+async function scrollToEnd(el: TillPaidScreen): Promise<void> {
+  const scroller = body(el);
+  expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+  scroller.scrollTop = scroller.scrollHeight;
+  await measured();
+  expect(scroller.scrollTop).toBeGreaterThan(0);
+}
+
+const guests = Array.from({ length: 12 }, (_, i) => `<p>Guest ${i + 1}</p>`).join("");
 
 function deepActive(): Element | null {
   let focused = document.activeElement;
@@ -80,7 +96,7 @@ describe("till-paid-screen", () => {
     const shown = [
       topBar(el),
       tick(el),
-      status(el),
+      amountBlock(el),
       root(el).querySelector("slot:not([name])")!,
       root(el).querySelector("wt-foot-button-bar")!,
     ];
@@ -111,15 +127,19 @@ describe("till-paid-screen", () => {
 
   it("writes what was paid at 30 px and the change in the text colour", async () => {
     const el = await mount({ extraLine: "Give €5.57 in change" });
-    const amount = status(el).shadowRoot!.querySelector('[part="amount"]')!;
+    const amount = amountBlock(el).shadowRoot!.querySelector('[part="amount"]')!;
     expect(getComputedStyle(amount).fontSize).toBe("30px");
-    const change = status(el).querySelector("[data-paid-extra]")!;
+    const change = amountBlock(el).querySelector("[data-paid-extra]")!;
     expect(getComputedStyle(change).color).toBe(tokenColour(root(el), "--wt-color-text"));
   });
 
   it("puts what the host gives as the result in the tick and sentence's place, keeping the label and receipt line", async () => {
     const el = await mount(
-      { receiptLine: "Own receipt prints when the card goes through" },
+      {
+        heading: "Split equally",
+        label: "Guest 2: card at the reader",
+        receiptLine: "Own receipt prints when the card goes through",
+      },
       '<p slot="result" data-held>Card payment in progress</p>',
     );
     await el.updateComplete;
@@ -128,7 +148,7 @@ describe("till-paid-screen", () => {
     expect(tick(el)?.checkVisibility() ?? false).toBe(false);
     expect(amountBlock(el).checkVisibility()).toBe(true);
     expect(text(amountBlock(el))).toBe(
-      "Guest 2 paid Own receipt prints when the card goes through",
+      "Guest 2: card at the reader Own receipt prints when the card goes through",
     );
     const line = [...amountBlock(el).querySelectorAll("div")].find(
       (shown) => text(shown) === "Own receipt prints when the card goes through",
@@ -136,12 +156,31 @@ describe("till-paid-screen", () => {
     expect(line?.checkVisibility()).toBe(true);
   });
 
-  it("leaves the announcing to what the host gives as the result, and announces the amount itself otherwise", async () => {
-    const el = await mount();
-    expect(amountBlock(el).getAttribute("role")).toBe("status");
+  it("announces through one status that holds what the host gives as the result and stays as the card goes through", async () => {
+    const el = await mount(
+      {
+        heading: "Split equally",
+        label: "Guest 2: card at the reader",
+        receiptLine: "Own receipt prints when the card goes through",
+      },
+      '<p slot="result" data-held>Card payment in progress</p>',
+    );
+    const statuses = () => [...root(el).querySelectorAll('[role="status"]')];
+    const [announcer] = statuses();
+    expect(statuses()).toHaveLength(1);
+    expect(announcer!.contains(el.querySelector("[data-held]")!.assignedSlot)).toBe(true);
+    expect(text(announcer!)).not.toContain("€24.43 by card");
 
-    el.innerHTML = '<p slot="result" role="status">Card payment in progress</p>';
-    await expect.poll(() => amountBlock(el).hasAttribute("role")).toBe(false);
+    Object.assign(el, {
+      heading: "Paid",
+      label: "Guest 2 paid",
+      receiptLine: "Own receipt sent to Bar",
+    });
+    el.innerHTML = "";
+    await expect
+      .poll(() => text(statuses()[0]!))
+      .toBe("Guest 2 paid €24.43 by card Own receipt sent to Bar");
+    expect(statuses()).toEqual([announcer]);
   });
 
   it("insets what the host gives as the result like the list, under the top bar's gap", async () => {
@@ -156,20 +195,63 @@ describe("till-paid-screen", () => {
   });
 
   it("puts Next and Back side by side and keeps the tick and amount in view on a landscape phone", async () => {
-    const el = await mount();
-    const foot = () => root(el).querySelector("wt-foot-button-bar")!;
-    const result = () => getComputedStyle(root(el).querySelector(".result")!);
-    expect([foot().getAttribute("layout"), result().position]).toEqual([null, "static"]);
+    const el = await mountFull({}, guests);
+    const buttons = () =>
+      [...root(el).querySelectorAll("wt-foot-button-bar wt-button")].map((button) =>
+        button.getBoundingClientRect(),
+      );
+    const [next, back] = buttons();
+    expect(back!.left).toBe(next!.left);
+    expect(back!.top).toBeGreaterThanOrEqual(next!.bottom);
 
-    await atViewport(844, 390, async () => {
-      await expect.poll(() => foot().getAttribute("layout")).toBe("row");
-      expect([foot().getAttribute("layout"), result().position, result().top]).toEqual([
-        "row",
-        "sticky",
-        "0px",
-      ]);
-    });
-    await expect.poll(() => foot().getAttribute("layout")).toBeNull();
+    await pageAt(844, 390);
+    onTestFinished(resetPage);
+    await expect.poll(() => buttons()[1]!.top - buttons()[0]!.top).toBe(0);
+    expect(buttons()[1]!.left).toBeGreaterThanOrEqual(buttons()[0]!.right);
+    const amount = () => amountBlock(el).shadowRoot!.querySelector('[part="amount"]')!;
+    const tops = () => [tick(el), amount()].map((shown) => shown.getBoundingClientRect().top);
+    const before = tops();
+    await scrollToEnd(el);
+    expect(tops()).toEqual(before);
+  });
+
+  it("on a landscape phone, keeps the result whole below the top bar with a failed slip and a refusal in the foot, however far the list scrolls", async () => {
+    await pageAt(844, 390);
+    onTestFinished(resetPage);
+    const el = await mountFull(
+      {
+        sentence: "€30.00 in cash",
+        extraLine: "Give €5.57 in change",
+        receiptLine: "Own receipt sent to Bar printer",
+        slip: { print: () => {}, state: "failed" },
+      },
+      `${guests}<p slot="message" role="alert" style="margin: 0">The box did not answer.</p>`,
+    );
+    const shown = () => [
+      root(el).querySelector(".result")!,
+      tick(el),
+      amountBlock(el).shadowRoot!.querySelector('[part="amount"]')!,
+      amountBlock(el).querySelector("[data-paid-extra]")!,
+      [...amountBlock(el).querySelectorAll("div")].find(
+        (line) => text(line) === "Own receipt sent to Bar printer",
+      )!,
+    ];
+    const expectWhole = () => {
+      const view = body(el).getBoundingClientRect();
+      expect(view.top).toBe(topBar(el).getBoundingClientRect().bottom);
+      for (const line of shown()) {
+        const box = line.getBoundingClientRect();
+        expect([box.top >= view.top, box.bottom <= view.bottom]).toEqual([true, true]);
+      }
+    };
+    expectWhole();
+    const [next, back, slip] = ["[data-pay-next]", "[data-pay-close]", ".slip"].map((selector) =>
+      root(el).querySelector(selector)!.getBoundingClientRect(),
+    );
+    const refusal = el.querySelector('[slot="message"]')!.getBoundingClientRect();
+    expect([slip!.left >= back!.right, refusal.bottom <= next!.top]).toEqual([true, true]);
+    await scrollToEnd(el);
+    expectWhole();
   });
 
   it("shows no change line and no Next when none is given", async () => {

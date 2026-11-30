@@ -216,7 +216,7 @@ describe("sharePaidScreen", () => {
   it("titles a guest's card still at the reader Split equally, and says the card is at the reader", () => {
     const pending = shown(
       { taken: { pending: "24.44" } },
-      { result: html`<p role="status">We don't know yet</p>` },
+      { result: html`<p>We don't know yet</p>` },
     );
     expect([pending.heading, pending.label]).toEqual([
       "Split equally",

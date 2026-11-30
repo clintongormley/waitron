@@ -220,7 +220,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     );
   });
 
-  it("on a phone, a card at the reader shows on Paid, and once declined the next-guest window has no count", async () => {
+  it("on a phone, a card at the reader shows under Split equally, and once declined the next-guest window has no count", async () => {
     const { el, quotes } = await started(true);
     await choose(el, "share");
     await splitAmong(el, 3);
@@ -239,7 +239,9 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
 
     expect(rows(el)[0]).toEqual(["Guest 1", "card in progress", money("24.44"), "pending"]);
     expect(root(el).querySelector("till-paid-screen [data-pay-uncertain]")).not.toBeNull();
+    expect(root(el).querySelector('till-paid-screen [role="status"]')).toBeNull();
     expect(inPaid(el, "[data-paid-tick]")!.checkVisibility()).toBe(false);
+    expect(paid(el)!.heading).toBe("Split equally");
 
     el.cardEnded(taken, false);
     await settle(el);
@@ -393,7 +395,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(paid(el)!.receiptLine).toBe("Own receipt sent to Bar");
   });
 
-  /** A phone's Paid for Guest 1, own receipt Yes, its card still at the reader. */
+  /** A phone's between-guests screen for Guest 1, titled Split equally: own receipt Yes, its card still at the reader. */
   async function cardAtReader() {
     const { el, quotes } = await started(true, {
       ownReceiptOffered: true,
@@ -445,8 +447,10 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
   // The box picks the printer when the card goes through, not when it reached the reader.
   it("on a phone, a card that goes through later names the printer the device has then", async () => {
     const el = await cardAtReader();
+    const announcer = inPaid(el, '[role="status"]');
     await cardThrough(el, equipmentItem("p2", "Kitchen"));
     expect(paid(el)!.receiptLine).toBe("Own receipt sent to Kitchen");
+    expect(inPaid(el, '[role="status"]')).toBe(announcer);
   });
 
   it("on a phone, a card that goes through after the printer was switched off says it was not printed", async () => {

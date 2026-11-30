@@ -3,6 +3,9 @@ import { css, unsafeCSS } from "lit";
 /** The till's phone width. */
 export const PHONE_WIDTH = "(max-width: 40rem)";
 
+/** A phone on its side. */
+export const LANDSCAPE_PHONE = "(max-height: 480px) and (orientation: landscape)";
+
 /**
  * The till's placement of `wt-language-chooser`: `.language-corner` holds it, after the theme
  * chooser, at the top right on a screen with no top bar, and at phone width the trigger shows the

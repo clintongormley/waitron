@@ -5256,7 +5256,7 @@ export const es: Record<StringKey, string> = {
   "split_equally.next_guest": "Siguiente: {guest} · {amount}",
   "split_equally.change_count": "Cambiar el número de comensales",
   "split_equally.guest_paid": "{guest} ha pagado",
-  "split_equally.guest_at_reader": "{guest}: tarjeta en el datáfono",
+  "split_equally.guest_at_reader": "{guest}: tarjeta en el lector",
   "paid.title": "Pagado",
   "paid.by_card": "{amount} con tarjeta",
   "paid.in_cash": "{amount} en efectivo",

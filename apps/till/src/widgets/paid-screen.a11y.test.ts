@@ -43,6 +43,20 @@ describe.each(["light", "dark"] as const)("till-paid-screen a11y (%s theme)", (t
     );
     await expectNoA11yViolations(host);
   });
+
+  it("has no violations while a card is at the reader", async () => {
+    const { el, host } = await mountWidget<TillPaidScreen>(
+      "till-paid-screen",
+      { ...PAID, heading: "Split equally", label: "Guest 2: card at the reader", extraLine: null },
+      theme,
+    );
+    el.innerHTML = `<div slot="result">
+      <p>We don’t know yet whether it was charged</p>
+      <p>The reader has not answered. €24.43 stays held on the bill.</p>
+    </div>`;
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
 });
 
 it("hides the tick from screen readers", async () => {

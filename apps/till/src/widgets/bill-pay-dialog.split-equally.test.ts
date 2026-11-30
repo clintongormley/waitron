@@ -443,7 +443,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     ]);
   });
 
-  it("on a phone, Paid's Next opens the next guest's screen, the record's guests paid or with a card in progress", async () => {
+  it("on a phone, Next between guests opens the next guest's screen, the record's guests paid or with a card in progress", async () => {
     const el = await onPhone();
     const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
     el.quoteContext = "table bill";

@@ -1003,9 +1003,12 @@ closes an open sheet, and `badge` when the receipt cannot print now. Other Pay v
 device still use the folded row, `till-pay-equipment`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default. Use `layout="row"`
-for the order buttons. A ghost button in the `link` slot goes below the main actions. Set
+for buttons that sit side by side, such as the order buttons and Paid's foot on a phone held
+sideways. A ghost button in the `link` slot goes below the main actions. Set
 `--wt-foot-padding-bottom` when the surrounding screen supplies its own bottom inset.
-Use the `footer` part to remove the top border when the buttons share the sheet's surface.
+Use the `footer` part to remove the top border when the buttons share the sheet's surface. Paid on
+a phone held sideways also uses it to put the link in a column beside the actions; that rule
+assumes the foot holds only the actions and the link.
 Use `wt-choice-tile` for an individual option that can be picked. Supply `label`, optional `hint` and
 `selected`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
 under the label in small muted text, inside the button and its name. `variant="pill"` draws a fully rounded tile with no check, filled in the text colour while selected; on a selected pill the detail line and the hint take the pill's own text colour. `check-position="start"` keeps a leading check column for ways to pay. The default check
@@ -7632,21 +7635,31 @@ while who has paid and the amount left are unchanged; Back again shows the way t
 equally chosen. A Counter order keeps the typed people-still-to-pay field.
 
 A payment's Paid screen is `till-paid-screen`, a full-screen panel: a top bar whose back names the
-table, titled "Paid" over the bill's name and what is left; a 56 px success circle holding the
-check icon, hidden from screen readers; a `wt-amount-block` in one `role="status"` element with who
-paid as its label, what was taken ("€24.43 by card") at 30 px, and under it any change to give, in
-the text colour, and where the receipt went; whatever the host slots under it; and a foot with the
-next step (primary), Back to the table (secondary) where the host names it, and Print payment slip
-as the foot's link over the note "Only if the guest asks. It prints once." Once the slip is queued
-the link becomes the muted text "Slip printed", which does nothing; a failed print keeps the link
-and shows the alert. On a phone held sideways the tick and amount sit beside what the host slots.
+table, with the title the host gives ("Paid", or "Split equally" while a card is at the reader) over
+the bill's name and what is left; a 56 px success circle holding the check icon, hidden from screen
+readers, 18 px above the label; and a `wt-amount-block` with who paid as its label, what was taken
+("€24.43 by card") at 30 px, and under it any change to give, in the text colour, and where the
+receipt went. The circle and the amount block sit in one `role="status"` element from the start, so
+a card going through changes a status already on the page. Content in the `result` slot takes the circle's and the
+sentence's place, 16 px under the top bar and 12 px in from the sides, and is announced as part of
+that status, not as a status of its own. Then comes whatever the host slots under it, and a foot
+with the next step (primary), Back to the table (secondary) where the host names it, and Print
+payment slip as the foot's link over the note "Only if the guest asks. It prints once." Once the
+slip is queued the link becomes the muted text "Slip printed", which does nothing; a failed print
+keeps the link and shows the alert. On a phone held sideways the tick and amount sit beside what
+the host slots and stay in view while it scrolls; in the foot, the next step and Back to the
+table sit side by side with any refusal on its own line above them, and the slip sits in a
+narrower column beside them.
 
 After a guest of Split equally on a table pays, on a phone or a till, Pay shows the Paid screen
-while guests are left: "Guest n paid", what the bill's record of the payment took (amount and
+while guests are left: "Guest n paid" (on a phone while the guest's card is still at the reader,
+titled "Split equally" and labelled "Guest n: card at the reader", with the card warning in place
+of the tick and of what was taken), what the bill's record of the payment took (amount and
 tip), and where the receipt went (on the bill's receipt or full invoice at the end, or the guest's
 own receipt sent to the receipt printer the device had when the payment was received, not printed
-for want of one switched on, or waiting for the card), over the share list
-with the next guest `current` and detailed "next", then Change the number of guests, which opens
+for want of one switched on, or waiting for the card), over any warnings and notices, 12 px in from
+the sides, a small gap apart and 12 px above the share list,
+with the next guest `current` and detailed "next", then Change the number of guests, a ghost button in `--wt-color-primary-text`, which opens
 Split equally with the count kept. The foot's next step names the next guest and their share. A
 till whose share card is left at the reader ends the split and shows Pay's form; Counter, An
 amount and Items keep their window or form.

@@ -3325,7 +3325,7 @@ describe("till-app: the next guest on a handheld", () => {
       });
   });
 
-  it("a card still at the reader warns, and Paid offers the next guest by name and share", async () => {
+  it("a card still at the reader warns, and the screen between guests offers the next guest by name and share", async () => {
     const { el } = await mountApp(
       onPhone({
         previewBillPayment: vi.fn().mockResolvedValue(share),
