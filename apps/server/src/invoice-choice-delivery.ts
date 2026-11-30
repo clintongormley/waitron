@@ -33,6 +33,8 @@ export async function checkedInvoiceChoiceDelivery(
     /** The printers the staging device may choose (`readInvoicePrinterChoices`); empty, or absent, when no device stages the choice, so a named printer is refused. */
     printers?: () => Promise<readonly InvoicePrinterChoice[]>;
     deviceId?: string | null;
+    /** False where a chosen receipt printer would not be used, so naming one is refused. */
+    receiptPrinters?: boolean;
   },
 ): Promise<StagedInvoiceDelivery | null> {
   const delivery = input.delivery;
@@ -41,6 +43,7 @@ export async function checkedInvoiceChoiceDelivery(
   const saving = typeof input.deviceId === "string" ? { deviceId: input.deviceId } : {};
   if (delivery.medium === "receipt") {
     if (delivery.printerId === undefined) return { medium: "receipt", ...saving };
+    if (input.receiptPrinters === false) throw new AppError("invoice_delivery.printer_invalid", {});
     const printer = (await input.printers?.())?.find(({ id }) => id === delivery.printerId);
     if (printer?.kind !== "receipt") throw new AppError("invoice_delivery.printer_invalid", {});
     return { medium: "receipt", printerId: printer.id, ...saving };

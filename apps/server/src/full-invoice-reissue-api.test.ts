@@ -582,6 +582,18 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     expect(written()).toEqual(before);
   });
 
+  it("refuses receipt paper that names a printer, even the till's own receipt printer, writing nothing", async () => {
+    const { saleId } = await receipt();
+    const before = written();
+    expect(
+      await write(saleId, request({ medium: "receipt", printerId: receiptPrinterId() })),
+    ).toEqual({
+      status: 409,
+      json: { code: "invoice_delivery.printer_invalid", params: {} },
+    });
+    expect(written()).toEqual(before);
+  });
+
   it("sends a full invoice chosen on A4 to the office printer and prints the credit on receipt paper", async () => {
     const { saleId } = await receipt();
     const answer = await write(saleId, request({ medium: "a4", pagePrinterId: officeId }));
