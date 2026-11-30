@@ -1572,6 +1572,68 @@ describe("a custom item's approval at Pay", () => {
       expect(pay.mock.calls[1]![0]).toMatchObject(byMarta);
     });
 
+    const unanswered = [
+      ["timed out", () => vi.fn().mockResolvedValueOnce({ outcome: "timeout" })],
+      ["got no answer", () => vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch"))],
+    ] as const;
+
+    it.each(unanswered)(
+      "a reader payment that %s holds the basket, so an edit is refused and Park saves nothing",
+      async (_, payOf) => {
+        const pay = payOf();
+        const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 4 });
+        const { el, counter } = await pinApp({
+          api: {
+            pay,
+            getTill: readerTill,
+            ...stored,
+            updateWorkingOrder,
+            getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
+          },
+        });
+        await fillIn(el, await approvedWindow(el, counter()), {
+          name: "Birthday cake",
+          price: "12.50",
+        });
+        await collect(el, counter());
+        expect(counter().store.persisted).toBe(true);
+        expect(counter().store.editsLocked).toBe(true);
+        counter().store.setLineQuantity(0, "2");
+        expect(counter().store.lines[0]!.quantity).toBe("1");
+        emit(counter(), "place-order");
+        await flush(el, 8);
+        emit(counter(), "park-order", { label: undefined });
+        await flush(el, 8);
+        expect(updateWorkingOrder).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(unanswered)(
+      "a reader payment that %s is sent again as it was, and a decline then reads the line's id and frees the basket",
+      async (_, payOf) => {
+        const pay = payOf().mockResolvedValue({ outcome: "declined" });
+        const { el, counter } = await pinApp({
+          api: {
+            pay,
+            getTill: readerTill,
+            ...stored,
+            getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
+          },
+        });
+        await fillIn(el, await approvedWindow(el, counter()), {
+          name: "Birthday cake",
+          price: "12.50",
+        });
+        await collect(el, counter());
+        expect(counter().store.editsLocked).toBe(true);
+        await collect(el, counter());
+        expect(pay).toHaveBeenCalledTimes(2);
+        expect(sentLines(pay, 1)).toEqual(asNew);
+        expect(counter().store.lines.map((line) => line.workingOrderLineId)).toEqual(["l1"]);
+        expect(counter().store.editsLocked).toBe(false);
+      },
+    );
+
     it("Place reads the parked order so its line has an id, then places; after the place call is refused, a changed basket saves the line by its id", async () => {
       const placeOrder = vi
         .fn()
