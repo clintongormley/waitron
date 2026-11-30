@@ -8011,7 +8011,7 @@ A failed re-read keeps the last impact and preserves a valid choice. After a cha
 Delete stays disabled while the dialog reads the impact again. The dialog sends the revision from
 the latest displayed impact. If the read fails, offer Try again. The refusal returns when the read
 succeeds and stays until Delete is pressed again.
-Keep the confirmation choice in the dialog without a draft scope.
+The choice confirms one deletion, so it stays in the dialog without a draft scope.
 Cases: the `periods-list*.test.ts`, `period-dialog*.test.ts` and `period-delete-dialog*.test.ts`
 files.
 

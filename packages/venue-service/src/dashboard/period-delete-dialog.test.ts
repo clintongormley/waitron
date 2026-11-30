@@ -125,7 +125,9 @@ it("warns that deleting the only painted period closes the department every day"
 it("avoids a gendered adjective in the Spanish only-period hint", async () => {
   setLocale("es");
   const el = await mount(impactOf({ seasons: ["Winter"], replacements: [] }));
-  expect(body(el)).not.toContain(VENUE_SERVICE_STRINGS.es["special.open"].toLowerCase());
+  const hint = el.shadowRoot!.querySelector(".body .hint")?.textContent;
+  expect(hint).toContain("Restaurant");
+  expect(hint).not.toContain(VENUE_SERVICE_STRINGS.es["special.open"].toLowerCase().slice(0, -1));
 });
 
 it("a period painted nowhere and named nowhere says only that no hours change", async () => {
@@ -442,6 +444,10 @@ it("Cancel and the modal's close emit period-delete-close", async () => {
 
 it("busy blocks Cancel, close and a second confirm", async () => {
   const el = await mount(impactOf({ seasons: ["Winter"] }));
+  await choose(el, "p2");
+  const transfer = el.shadowRoot!.querySelector<HTMLInputElement>("#transfer-hours")!;
+  expect(confirm(el).disabled).toBe(false);
+  expect(getComputedStyle(transfer).opacity).toBe("1");
   el.busy = true;
   await el.updateComplete;
   const closes = listen(el, "period-delete-close");
@@ -450,6 +456,8 @@ it("busy blocks Cancel, close and a second confirm", async () => {
   expect(confirm(el).disabled).toBe(true);
   expect(confirm(el).loading).toBe(true);
   expect(picker(el)!.disabled).toBe(true);
+  expect(transfer.matches(":disabled")).toBe(true);
+  expect(getComputedStyle(transfer).opacity).toBe("0.5");
   const modal = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal")!;
   expect(modal.dismissible).toBe(false);
   cancel(el).click();

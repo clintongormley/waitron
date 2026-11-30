@@ -92,6 +92,10 @@ export class PeriodDeleteDialog extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
+      input[type="radio"]:disabled {
+        opacity: var(--wt-opacity-disabled);
+        cursor: default;
+      }
       @media (forced-colors: active) {
         input[type="radio"],
         input[type="radio"]:checked {
