@@ -1285,8 +1285,8 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
   });
 
   /* On a menu with set menus the Courses / Bill switch leaves the top of the order when a dish is
-     added and comes back with the New order's price, about 0.55 s later on the demo stack: after
-     a short reveal has ended, and below the order's lead, which scroll anchoring then holds in
+     added and comes back with the New order's price, after a short reveal has
+     ended, and below the order's lead, which scroll anchoring then holds in
      place. Here the bill gaining and losing its set menus stands in for the price coming and
      going. */
   it("at 1280 × 800, on a table with only sent dishes, a dish added as the Courses / Bill switch comes back after the reveal is shown whole above the dock", async () => {

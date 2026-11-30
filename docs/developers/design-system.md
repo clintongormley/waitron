@@ -1494,7 +1494,10 @@ and, under fourteen sent rows at the same two sizes, the line the
 store grew last shown at opening though it is neither the order's last line nor its last row, and
 the order's last line shown at opening, though the New order draws it first, when the store holds
 no line it added, an order of sent rows alone opening at its top at 1280 × 800 and on its last
-sent row at 844 × 390, the loading
+sent row at 844 × 390, a long allergy note at 844 × 500 and 1280 × 800 keeping Change, a row's
+room and Pay and Send in view with its last words a scroll away, an opening whose wait is let go
+after a table switch, a bill switch, the screen's removal or the time limit writing nothing, a dish
+added as the Courses / Bill switch comes back shown whole above the dock at 1280 × 800, the loading
 screen's order column's width, divider and far edge at 1280 × 800 and 800 × 1280 and its left
 edge matching the loaded column's, the foot's button
 heights at 1280 × 800 and 390 × 844, a tap on Pay and Send at 1280 × 800, 800 × 1280 and

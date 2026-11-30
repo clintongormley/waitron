@@ -116,8 +116,7 @@ export function scrollAreaOf(element: Element): Element {
 /** Scrolls `row` into view, again when that scroll ends, and again whenever what sits above it
  * in its scroll area grows or shrinks, while the row still scrolls in the same area, until a person
  * touches or scrolls the area or 1.5 s pass. What sits above a dish just added can still change
- * after the reveal (the box's price of the New order brings back the set-menu switch, about 0.55 s
- * after the add on the demo stack), and neither Chromium's smooth scroll nor scroll anchoring
+ * after the reveal (the box's price of the New order brings back the set-menu switch), and neither Chromium's smooth scroll nor scroll anchoring
  * follows the row: a smooth scroll can end where it first aimed, and anchoring holds a part above
  * the change in place. Revealing a row already shown moves nothing. */
 export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
