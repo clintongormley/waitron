@@ -256,7 +256,7 @@ it("shows the current season's grouped hours and distinguishes periods open only
   expect(cell(viewer, "period:p2", "hours")?.querySelector("a")).toBeNull();
 });
 
-it("shows stored season hours without calling the season current when the venue clock is unreadable", async () => {
+it("shows stored season hours without calling the season current when none is known", async () => {
   const read = {
     ...withWinterHours(),
     clockReadable: false,

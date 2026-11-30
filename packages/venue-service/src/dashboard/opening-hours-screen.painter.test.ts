@@ -440,7 +440,7 @@ describe("links into the painter", () => {
     vi.spyOn(el.api, "readSeasonDeleteImpact").mockResolvedValue({ departments: [] });
     const save = vi.spyOn(el.api, "saveSeasons").mockImplementation(async () => {
       stored = { ...stored, seasons: stored.seasons.filter(({ id }) => id !== "spring") };
-      throw { code: "season.not_found" };
+      throw { code: "season.not_found", params: { seasonId: "spring" } };
     });
     const seasonChips = await chips(el);
     const menu = seasonChips.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
