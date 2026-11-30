@@ -1580,7 +1580,7 @@ test.each([
   ["en-GB", "12.50", false],
   ["es-ES", "12,50", true],
 ] as const)(
-  "puts the inherited %s amount and arrow between its currency and unit",
+  "puts the arrow before the inherited %s amount and its currency",
   async (locale, shown, fixed) => {
     const { el, input, currency } = await mountPrice(
       `<wt-price-input label="Price" placeholder="Example" unit="kg" locale="${locale}" ${fixed ? "fixed-unit" : ""}></wt-price-input>`,
@@ -1601,8 +1601,12 @@ test.each([
     const sign = currency!.getBoundingClientRect();
     expect(cue.right).toBeLessThanOrEqual(amount.left);
     expect(cue.left).toBeGreaterThanOrEqual(input.getBoundingClientRect().left);
-    if (fixed) expect(amount.right).toBeLessThanOrEqual(sign.left);
-    else expect(sign.right).toBeLessThanOrEqual(cue.left);
+    if (fixed) {
+      expect(amount.right).toBeLessThanOrEqual(sign.left);
+    } else {
+      expect(cue.right).toBeLessThanOrEqual(sign.left);
+      expect(sign.right).toBeLessThanOrEqual(amount.left);
+    }
     expect(Math.max(amount.right, sign.right)).toBeLessThanOrEqual(
       unit.getBoundingClientRect().left,
     );
@@ -1613,6 +1617,12 @@ test.each([
     expect(description).toEqual(
       fixed ? [`${shown} inherited`, "€", "kg"] : [`${shown} inherited`, "€"],
     );
+
+    el.value = "12.50";
+    await el.updateComplete;
+    expect(arrow?.checkVisibility()).toBe(false);
+    if (!fixed) expect(currency!.getBoundingClientRect().left).toBeCloseTo(cue.left);
+    el.value = "";
 
     el.inherited = { value: "12.50", inTable: true };
     await el.updateComplete;
