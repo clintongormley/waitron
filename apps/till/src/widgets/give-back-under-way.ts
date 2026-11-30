@@ -167,6 +167,12 @@ export class TillGiveBackUnderWay extends LitElement {
   #money(value: string): string {
     return formatMoney(value, currentLocale());
   }
+  /** The sale whose payments this correction gives back to, which every card refund here is sent
+   * and saved under: the box answers a refund on that sale, which for a receipt's full invoice is
+   * the receipt, not the invoice staff opened. */
+  get #paymentSaleId(): string {
+    return this.correction.saleId;
+  }
   async #readTenders(): Promise<boolean> {
     try {
       this.tenders = await this.api.getRefundableTenders(this.saleId, {});
@@ -178,7 +184,7 @@ export class TillGiveBackUnderWay extends LitElement {
   /** The card refund this till saved for this correction, if one is still unsettled. */
   #savedCard(): SavedTenderRefund | null {
     try {
-      const saved = this.refunds.read(this.saleId);
+      const saved = this.refunds.read(this.#paymentSaleId);
       return saved?.request.invoiceCorrectionId === this.current.id.toLowerCase() ? saved : null;
     } catch {
       return null;
@@ -188,7 +194,7 @@ export class TillGiveBackUnderWay extends LitElement {
   #abandonCard(): void {
     if (this.#savedCard() === null) return;
     try {
-      this.refunds.abandon(this.saleId);
+      this.refunds.abandon(this.#paymentSaleId);
     } catch {
       // Unreadable storage: Check again or the next press says so.
     }
@@ -196,14 +202,14 @@ export class TillGiveBackUnderWay extends LitElement {
   /** Any card refund this till saved on the receipt, for this correction or not. */
   #savedOnReceipt(): SavedTenderRefund | null {
     try {
-      return this.refunds.read(this.saleId);
+      return this.refunds.read(this.#paymentSaleId);
     } catch {
       return null;
     }
   }
   #refusedOnly(): boolean {
     try {
-      return this.refunds.refusedOnly(this.saleId);
+      return this.refunds.refusedOnly(this.#paymentSaleId);
     } catch {
       return false;
     }
@@ -226,7 +232,8 @@ export class TillGiveBackUnderWay extends LitElement {
   /** Check again: reads what is back, settling a saved card refund first, then has the box ask the
    * card company about each refund on the receipt that still waits for it. */
   async #checkAgain(): Promise<void> {
-    if (this.#savedOnReceipt()?.refundId) this.#cardDone(await this.refunds.resume(this.saleId));
+    if (this.#savedOnReceipt()?.refundId)
+      this.#cardDone(await this.refunds.resume(this.#paymentSaleId));
     await this.#refresh();
     this.#asked = true;
     const answers = await this.refunds.askAgain(
@@ -383,7 +390,7 @@ export class TillGiveBackUnderWay extends LitElement {
   #sendCard(row: RefundableTender, target: string, manualConfirmed: boolean): Step {
     return async () => {
       const result = await this.refunds.submit(
-        this.saleId,
+        this.#paymentSaleId,
         {
           tenderId: row.tenderId,
           appliedAmount: target,
@@ -426,7 +433,7 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   #resendCard(): void {
     void this.#run(async () => {
-      this.#cardDone(await this.refunds.retry(this.saleId, this.#override));
+      this.#cardDone(await this.refunds.retry(this.#paymentSaleId, this.#override));
       await this.#refreshAfter();
     }, "give_back.uw_unknown");
   }

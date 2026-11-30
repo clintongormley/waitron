@@ -967,6 +967,67 @@ describe("a card", () => {
   });
 });
 
+describe("a card on a receipt's full invoice, whose payments the receipt holds", () => {
+  /** The box answers every refund on the receipt "sale-1", whichever of the two ids it came by. */
+  function receiptsApi() {
+    const api = fakeApi();
+    api.refundTransaction.mockImplementation(async (_saleId, request) =>
+      refundOf("sale-1", request),
+    );
+    return api;
+  }
+  async function mountOnFullInvoice(api: Api) {
+    const { el } = await mountWidget<TillGiveBackUnderWay>("till-give-back-under-way", {
+      api,
+      saleId: "invoice-1",
+      fullInvoice: true,
+      correction: OPEN,
+      corrections: new InvoiceCorrectionSession(SCOPE, api),
+      refunds: new TenderRefundSession(SCOPE, api),
+      capabilities: EVERY_METHOD,
+      close: vi.fn(),
+    });
+    await vi.waitFor(() => expect(root(el).querySelector("[data-choice=check]")).not.toBeNull());
+    await el.updateComplete;
+    return el;
+  }
+  const saved = (saleId: string) => new TenderRefundSession(SCOPE, fakeApi()).read(saleId);
+
+  it("takes the box's answer on the receipt as this refund's, keeping nothing saved", async () => {
+    const api = receiptsApi();
+    api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "6.05", left: "0.00" });
+    const el = await mountOnFullInvoice(api);
+
+    press(el, "card");
+    await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€0.00"));
+    expect(bottom(el)).toBe("");
+    expect(api.refundTransaction).toHaveBeenCalledOnce();
+    expect([saved("invoice-1"), saved("sale-1")]).toEqual([null, null]);
+  });
+
+  it("settles a refund waiting for the card company on Check again", async () => {
+    const api = receiptsApi();
+    api.refundTransaction.mockImplementationOnce(async (_saleId, request) =>
+      refundOf("sale-1", request, "pending"),
+    );
+    const el = await mountOnFullInvoice(api);
+    press(el, "card");
+    await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(idle(el)).toBe(true));
+    expect(bottom(el)).toBe("");
+    api.getTenderRefund.mockImplementation(async () =>
+      refundOf("sale-1", api.refundTransaction.mock.calls[0]![1]),
+    );
+    api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "6.05", left: "0.00" });
+
+    press(el, "check");
+    await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€0.00"));
+    expect(api.getTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1");
+    expect(api.refundTransaction).toHaveBeenCalledOnce();
+    expect([saved("invoice-1"), saved("sale-1")]).toEqual([null, null]);
+  });
+});
+
 describe("one step at a time, and what the till saved", () => {
   it("settles a card refund waiting for the card company before reading again on Check again", async () => {
     const api = fakeApi();

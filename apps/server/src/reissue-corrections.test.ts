@@ -201,7 +201,9 @@ describe("the payment routes the Give back window calls with FF/12's id", () => 
     expect(await read(invoiceSaleId)).toEqual(fromReceipt);
   });
 
-  it("pays a correction's card leg from the receipt's card", async () => {
+  // The till sends and saves a correction's card leg under the sale the correction names, and
+  // takes the answer as its own only when it names that same sale.
+  it("pays a correction's card leg from the receipt's card, answering on the receipt the correction names by either id", async () => {
     const { saleId, invoiceSaleId, card } = await paidTwoWays();
     const opened = await give(
       invoiceSaleId,
@@ -211,24 +213,37 @@ describe("the payment routes the Give back window calls with FF/12's id", () => 
     const correctionId = (opened.json as { parts: { correctionId?: string }[] }).parts.find(
       (part) => part.correctionId !== undefined,
     )!.correctionId!;
-
-    const leg = await send(
+    const correction = await send(
       venue.app,
       adminCookie,
-      "POST",
-      `/api/transactions/${invoiceSaleId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId: card,
-        appliedAmount: "2.00",
-        tipAmount: "0.00",
-        reason: "Goodwill",
-        invoiceCorrectionId: correctionId,
-        override: { personId: venue.adminId, pin: "1234" },
-      },
+      "GET",
+      `/api/invoice-corrections/${correctionId}`,
     );
+    expect(correction).toMatchObject({ status: 200, json: { saleId } });
 
-    expect(leg).toMatchObject({ status: 200, json: { state: "completed", appliedAmount: "2.00" } });
+    const press = {
+      submissionId: randomUUID(),
+      tenderId: card,
+      appliedAmount: "2.00",
+      tipAmount: "0.00",
+      reason: "Goodwill",
+      invoiceCorrectionId: correctionId,
+      override: { personId: venue.adminId, pin: "1234" },
+    };
+    const refundBy = (id: string) =>
+      send(venue.app, adminCookie, "POST", `/api/transactions/${id}/refunds`, press);
+    const leg = await refundBy(invoiceSaleId);
+
+    expect(leg).toMatchObject({
+      status: 200,
+      json: { saleId, state: "completed", appliedAmount: "2.00" },
+    });
+    const refundId = (leg.json as { id: string }).id;
+    expect(await refundBy(saleId)).toEqual(leg);
+    expect(await refundBy(invoiceSaleId)).toEqual(leg);
+    expect(
+      await send(venue.app, adminCookie, "GET", `/api/tender-refunds/${refundId}`),
+    ).toMatchObject({ status: 200, json: { id: refundId, saleId } });
     expect(refundsOf(saleId)).toEqual([
       { applied: 400, method: "cash", state: "completed", cancel: null },
       { applied: 200, method: "card", state: "completed", cancel: null },
