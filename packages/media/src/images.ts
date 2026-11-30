@@ -28,7 +28,6 @@ import {
   contentLanguageCode,
   FALLBACK_LOCALE,
   foldForSearch,
-  resolveContentText,
   textSearch,
   type SearchRank,
 } from "@waitron/shared";
@@ -132,9 +131,10 @@ function normalizeTranslations(
   const result: Record<string, string> = {};
   for (const [key, text] of Object.entries(value)) {
     const language = contentLanguageCode(key);
-    if (typeof text !== "string" || text.length > maxLength || Object.hasOwn(result, language)) {
+    if (typeof text !== "string" || Object.hasOwn(result, language)) {
       throw new AppError("image.invalid_metadata", {});
     }
+    if (text.length > maxLength) throw new AppError("image.invalid_metadata", { language });
     result[language] = text.trim();
   }
   return result;
@@ -392,17 +392,6 @@ export async function updateImage(
     undefined,
     fallbackLanguage,
   );
-}
-
-export async function listImageTranslationGaps(
-  tx: Transaction,
-  language: string,
-): Promise<{ kind: "image"; id: string }[]> {
-  const code = contentLanguageCode(language);
-  const rows = await tx.select({ id: mediaImages.id, names: mediaImages.names }).from(mediaImages);
-  return rows
-    .filter((row) => resolveContentText(row.names, code, code) === "")
-    .map((row) => ({ kind: "image", id: row.id }));
 }
 
 export async function pruneBlobs(

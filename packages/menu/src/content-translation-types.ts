@@ -1,4 +1,4 @@
-import type { ContentLanguages, TranslationGapKind } from "@waitron/shared";
+import type { ContentLanguages, ModuleTranslationKind, TranslationGapKind } from "@waitron/shared";
 
 /** The most UTF-8 bytes the save route takes in one name. */
 export const TRANSLATION_NAME_BYTES = 4096;
@@ -31,6 +31,7 @@ export interface TranslationCell extends TranslationCellRef {
 }
 export interface TranslationItem extends TranslationRef {
   name: string;
+  href?: string;
   parent?: { id: string; name: string; kind?: "set_menu" };
   owners: TranslationOwners | null;
   cells: TranslationCell[];
@@ -64,7 +65,7 @@ export interface TranslationItemPage {
 export type TranslationOwners =
   | { kind: "product"; parentId: null }
   | { kind: "variant"; parentId: string }
-  | { kind: "option_list" | "extra_list" | "unit" | "course" }
+  | { kind: "option_list" | "extra_list" | "unit" | "course" | ModuleTranslationKind }
   | { kind: "option_label"; listId: string }
   | { kind: "menu" | "set_menu"; menuId: string; rootId: string }
   | { kind: "section"; menuId: string }

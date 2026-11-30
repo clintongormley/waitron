@@ -2,10 +2,20 @@ import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
 import { suggestionsJob } from "./content-suggestion-runner.js";
 import { runTestJob } from "./testing/run-job.js";
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, kitchenCourses, withTransaction, type Transaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  adjustmentReasons,
+  kitchenCourses,
+  mediaImages,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { uploadImage } from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import {
   contentSuggestionJobs,
   contentSuggestions,
@@ -21,6 +31,8 @@ import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { translationCloudFixture, type FakeJobBody } from "../test/translation-cloud-fixture.js";
 import { contentSuggestionsAlertSource } from "./alert-sources.js";
+import { translationContextFor } from "./menu-api-deps.js";
+import { ALL_MODULES } from "./modules.js";
 import { createCloudConnection } from "./cloud-client.js";
 import { refusalOf, type CollectedPage } from "./cloud-translation.js";
 import {
@@ -42,8 +54,8 @@ const RELEASE = "translation-release";
 const ABANDON = "translation-abandon";
 
 /** A connected fake Cloud whose last configuration reply carried the translation service. */
-async function connected(): Promise<Fake> {
-  const f = await translationCloudFixture();
+async function connected(options?: Parameters<typeof translationCloudFixture>[0]): Promise<Fake> {
+  const f = await translationCloudFixture(options);
   await f.client.refresh(); // renew: no lease yet
   await f.client.refresh(); // configuration, four services
   expect(await f.client.translationService()).toBe("on");
@@ -684,6 +696,60 @@ it("keeps product and set-menu suggestions when Cloud reports every course faile
     expect(stored).toEqual([
       { kind: "product", itemId: product },
       { kind: "set_menu", itemId: root },
+    ]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("sends named images and reasons and keeps other suggestions when Cloud fails the reason", async () => {
+  const f = await connected({ acceptsWiderTranslationKinds: true });
+  try {
+    const [product] = await venue(["STAFF Bread"]);
+    const named = await samplePreparedImage({ width: 19 });
+    const unnamed = await samplePreparedImage({ width: 20 });
+    const { image } = await inTx(async (tx) => {
+      await tx.insert(adjustmentReasons).values({
+        id: "wrong-order",
+        name: "Wrong order",
+        names: { es: "Wrong order" },
+        kind: "void",
+        actions: ["cancel"],
+        position: 0,
+      });
+      const { image: photo } = await uploadImage(tx, {
+        image: unnamed,
+        originalFilename: "do-not-send.png",
+        names: { es: "Placeholder" },
+      });
+      await tx.update(mediaImages).set({ names: {} }).where(eq(mediaImages.id, photo.id));
+      return uploadImage(tx, { image: named, names: { es: "Dessert" } });
+    });
+    f.failRefs(["adjustment_reason:wrong-order"]);
+    const context = translationContextFor({ venueLocale: "es-ES", modules: ALL_MODULES });
+    await inTx((tx) => startSuggestionRun(tx, context));
+    await runToIdle(createContentSuggestionRunner(deps(f, { context })));
+
+    const { version, items } = JSON.parse(f.submissions[0]!.body) as FakeJobBody;
+    expect(version).toBe(1);
+    expect(items).toMatchObject([
+      { ref: `product:${product}` },
+      { kind: "image", ref: `image:${image.id}`, staffName: "Dessert", missing: ["en"] },
+      {
+        kind: "adjustment_reason",
+        ref: "adjustment_reason:wrong-order",
+        staffName: "Wrong order",
+        missing: ["en"],
+      },
+    ]);
+    expect(await runView()).toMatchObject({ state: "partly_done", failed: 1 });
+    const stored = await suite.db
+      .select({ kind: contentSuggestions.kind, itemId: contentSuggestions.itemId })
+      .from(contentSuggestions)
+      .orderBy(contentSuggestions.kind);
+    expect(stored).toEqual([
+      { kind: "image", itemId: image.id },
+      { kind: "product", itemId: product },
     ]);
   } finally {
     await f.close();

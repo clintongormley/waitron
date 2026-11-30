@@ -7,7 +7,7 @@ import {
   type SuggestionJobRow,
   type Transaction,
 } from "@waitron/db";
-import type { ContentLanguages, TranslationGapKind } from "@waitron/shared";
+import type { TranslationGapKind } from "@waitron/shared";
 import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { batches } from "./batches.js";
 import { TRANSLATION_GAP_KINDS as KIND_ORDER } from "@waitron/shared";
@@ -98,7 +98,7 @@ export async function readLiveItems(
   settings: TranslationSettings,
 ): Promise<Map<string, LiveItem>> {
   const live = new Map<string, LiveItem>();
-  for (const [key, row] of await readTranslationRows(tx, refs)) {
+  for (const [key, row] of await readTranslationRows(tx, refs, settings)) {
     const entry = resolveTranslationRow(row, settings.config.defaultLanguage, settings);
     if (isLiveTarget(entry)) live.set(key, { row, entry });
   }
@@ -116,7 +116,7 @@ export async function readSuggestionGaps(
   const { config } = settings;
   const gaps = new SuggestionGaps(settings);
   // Every gap row is live: the listing's liveness filter implies `isLiveTarget`.
-  for (const row of await listTranslationGapRows(tx, config)) {
+  for (const row of await listTranslationGapRows(tx, config, settings.contributions)) {
     const entry = resolveTranslationRow(row, config.defaultLanguage, settings);
     const effective = effectiveNames(entry);
     gaps.set(suggestionRef(entry.target), {
@@ -172,9 +172,10 @@ async function readCategoryNames(
 /** Turns live items into job items, in `wanted`'s order, less what Cloud's bounds would refuse. */
 async function describeItems(
   tx: Transaction,
-  config: ContentLanguages,
+  settings: TranslationSettings,
   wanted: readonly { entry: LiveTarget; missing: string[] }[],
 ): Promise<SuggestionItem[]> {
+  const { config, contributions } = settings;
   const productIds = new Set<string>();
   const menuIds = new Set<string>();
   for (const { entry } of wanted) {
@@ -189,15 +190,17 @@ async function describeItems(
   for (const { entry, missing } of wanted) {
     const productId = productOf(entry.target);
     const category = productId === null ? null : (categoryNames.get(productId) ?? null);
-    if (!fits(entry.target.name) || (category !== null && category.length > TEXT_LIMIT)) continue;
     const effective = effectiveNames(entry);
+    const contribution = contributions?.find(({ kind }) => kind === entry.target.kind);
+    const source = contribution?.suggestionSource?.(effective, config) ?? entry.target.name;
+    if (!fits(source) || (category !== null && category.length > TEXT_LIMIT)) continue;
     items.push({
       ref: suggestionRef(entry.target),
       // Cloud echoes the ref, so the result keeps its local kind even with the older wire name.
       kind: cloudKind(entry.target.kind),
       family: familyOf(entry.target, roots),
       category: category !== null && !blankName(category) ? category : null,
-      staffName: entry.target.name,
+      staffName: source,
       existing: Object.fromEntries(
         config.languages
           .filter((language) => !missing.includes(language) && fits(effective[language] ?? ""))
@@ -251,7 +254,7 @@ export async function collectSuggestionItems(
       entry: gap.entry,
       missing: config.languages.filter((language) => gap.missing.has(language)),
     }));
-  return describeItems(tx, config, wanted);
+  return describeItems(tx, all.settings, wanted);
 }
 
 export const JOB_ITEM_LIMIT = 1000;
@@ -344,7 +347,7 @@ async function readContextHeads(
   const live = [...known, ...[...read.values()].map((item) => item.entry)];
   const heads = await describeItems(
     tx,
-    gaps.settings.config,
+    gaps.settings,
     live.map((entry) => ({ entry, missing: [] })),
   );
   return new Map(heads.map((head) => [head.ref, head]));

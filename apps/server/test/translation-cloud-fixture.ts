@@ -79,7 +79,6 @@ const KINDS = new Set([
   "unit",
   "course",
 ]);
-const kind = (v: unknown) => typeof v === "string" && KINDS.has(v);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const JOB_BYTES = 1_048_576;
 const JOB_ITEMS = 1000;
@@ -165,7 +164,8 @@ function jobIdIn(signedBody: string, action: string): { jobId: string; cursor: u
 }
 
 /** Null when the job breaks a field rule (contract, "Submit"); the caller checks the 1,000-item bound. */
-function readJob(body: string): FakeJobBody | null {
+function readJob(body: string, acceptedKinds: ReadonlySet<string>): FakeJobBody | null {
+  const kind = (v: unknown) => typeof v === "string" && acceptedKinds.has(v);
   let v: unknown;
   try {
     v = JSON.parse(body);
@@ -273,7 +273,12 @@ function defaultTranslator(item: FakeItem): Omit<FakeResult, "ref"> {
  * holds only the item's `missing` languages, and the fake lets a test break that so the box's
  * dropping of extra names can be tested.
  */
-export async function translationCloudFixture(options: { cloudBeforeVersion2?: boolean } = {}) {
+export async function translationCloudFixture(
+  options: { cloudBeforeVersion2?: boolean; acceptsWiderTranslationKinds?: boolean } = {},
+) {
+  const acceptedKinds = options.acceptsWiderTranslationKinds
+    ? new Set([...KINDS, "image", "set_menu", "adjustment_reason"])
+    : KINDS;
   const jobs = new Map<string, FakeJob>();
   const byOperation = new Map<string, FakeJob>();
   const calls: Call[] = [];
@@ -401,7 +406,7 @@ export async function translationCloudFixture(options: { cloudBeforeVersion2?: b
       return answer(413, { error: "translation_job_too_large" });
     if (!verifySubmitVector({ body, signedBody })) return answer(401, { error: "invalid_proof" });
     submissions.push({ operationId, body });
-    const job = readJob(body);
+    const job = readJob(body, acceptedKinds);
     if (!job) return answer(400, { error: "invalid_request" });
     if (job.items.length > JOB_ITEMS) return answer(413, { error: "translation_job_too_large" });
     const earlier = byOperation.get(operationId);

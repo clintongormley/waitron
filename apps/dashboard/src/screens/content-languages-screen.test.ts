@@ -335,7 +335,7 @@ it("shows the main and required languages, and warns above the rows about missin
         languages: ["en", "en-GB", "ca"],
       }),
       getContentLanguageRules: vi.fn().mockResolvedValue({
-        required: ["ca"],
+        required: ["en", "ca"],
         official: OFFICIAL,
         requiredNote: {
           area: { en: "Catalonia", es: "Cataluña" },
@@ -343,7 +343,7 @@ it("shows the main and required languages, and warns above the rows about missin
         },
       }),
       getContentTranslationGaps: vi.fn().mockResolvedValue([
-        { language: "en", count: 0 },
+        { language: "en", count: 1 },
         { language: "ca", count: 2 },
       ]),
     }),
@@ -351,6 +351,8 @@ it("shows the main and required languages, and warns above the rows about missin
   expect(q(el, "h1")!.textContent).toBe("Translations");
   expect(rows(el)[0]!.textContent).toContain("Main language");
   expect(rows(el)[1]!.textContent).toContain("Required in Catalonia");
+  expect(el.shadowRoot!.querySelector("[data-test=required-gaps-en]")).toBeNull();
+  expect(q(el, "[data-test=missing-translations-en]")!.textContent!.trim()).toBe("1 missing");
   expect(el.shadowRoot!.querySelector('[role="note"]')?.textContent).toContain(
     "Catalan is required in Catalonia and 2 names have no Catalan yet.",
   );

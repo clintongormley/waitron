@@ -452,7 +452,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   Paper previews the sheets in the style window. A set menu’s Customer menu tab prints it on its own.
   Delivery 6 still needs Cloud's live test gateway pairing and qualification, shareable dish links
   and production sharing. [Box pairing contract](developers/cloud-connection.md#pair-a-test-gateway-with-the-customer-menu)
-  The box-side **Translate all** for course names follows Cloud D645.
   Hosted copies can show stale prices, allergens and diet labels until Cloud removes them in
   piece 6. [Design](superpowers/specs/2026-11-24-customer-menu-design.md)
 
@@ -504,11 +503,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
-
-- **A1654. Wider translation coverage (owner, 28 November 2026).** Add image names and Voids and
-  comps reasons to counts, editing and Translate all. Use the modules' `contentTranslations`
-  seat and the kinds Cloud already accepts.
-  [Design](superpowers/specs/2026-11-28-languages-and-translations-design.md#47-every-name-customers-see-decision-6)
 
 - **A1666. Venue settings in three tabs (owner, 29 November 2026).** Split the page into
   Business, Venue and Languages tabs, Business first, and retire the empty Kitchen tab. Put each

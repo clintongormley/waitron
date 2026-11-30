@@ -3,7 +3,7 @@ import { type Logger, requireManagementSession } from "@waitron/server-kit";
 import { type ContentLanguageRules, FALLBACK_LOCALE } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
-import { translationKindsFor, type MenuApiDeps } from "./menu-api-deps.js";
+import { translationContextFor, translationKindsFor, type MenuApiDeps } from "./menu-api-deps.js";
 import { run } from "./menu-api-errors.js";
 
 const NO_CONTENT_LANGUAGE_RULES: ContentLanguageRules = { required: [], official: [] };
@@ -14,6 +14,7 @@ export function mountMenuLanguageRoutes(
   gated: GatedWork,
   log: Logger,
 ): void {
+  const context = translationContextFor(deps);
   app.get("/management-api/content-languages", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
@@ -45,7 +46,8 @@ export function mountMenuLanguageRoutes(
           listTranslationGapCounts(
             tx,
             await readContentLanguages(tx, deps.venueLocale ?? FALLBACK_LOCALE),
-            translationKindsFor(authority),
+            translationKindsFor(authority, context),
+            context.contributions,
           ),
         ),
       );

@@ -10,7 +10,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
+  adjustmentReasons,
+  contentSuggestions,
   kitchenCourses,
+  mediaImages,
   products,
   withTransaction,
   type Transaction,
@@ -20,12 +23,16 @@ import { seedVenueSettings, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import {
   startManagementSession,
   dashboardSessions,
+  registerModulePermissions,
   withPassiveManagementRead,
 } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { readImage, uploadImage } from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import {
   createMenu,
   createProduct,
+  listContentSuggestions,
   writeContentLanguages,
   setProductVariants,
   addMember,
@@ -43,11 +50,14 @@ import type {
 } from "@waitron/menu/src/content-translation-types.js";
 type TranslationBatch = { edits: TranslationCellEdit[] };
 import { mountMenuApi } from "./menu-api.js";
+import { translationContextFor } from "./menu-api-deps.js";
+import { ALL_MODULE_PERMISSIONS, ALL_MODULES } from "./modules.js";
 import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
 });
+registerModulePermissions(ALL_MODULE_PERMISSIONS);
 const app = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, fn);
 let managerCookie: string;
 let managerId: string;
@@ -85,6 +95,7 @@ beforeEach(async () => {
       db: suite.db,
       venueLocale: "es-ES",
       contentLanguageRules: { required: ["es", "ca"], official: [] },
+      modules: ALL_MODULES,
     },
     () => {},
   );
@@ -168,6 +179,141 @@ const kinds = [
   "included_menu",
   "unit",
 ] as const;
+
+async function missingCounts() {
+  const response = await send(
+    "GET",
+    undefined,
+    managerCookie,
+    "/management-api/content-translation-gaps",
+  );
+  expect(response.status).toBe(200);
+  return response.json() as Promise<{ language: string; count: number }[]>;
+}
+
+it("counts an unnamed image in each base language and saves its translation as an image revision", async () => {
+  const before = await missingCounts();
+  const prepared = await samplePreparedImage({ width: 21 });
+  const { image } = await app((tx) =>
+    uploadImage(tx, { image: prepared, originalFilename: "dessert.png", names: { es: "Dessert" } }),
+  );
+  await suite.db.update(mediaImages).set({ names: {} }).where(eq(mediaImages.id, image.id));
+  expect(await missingCounts()).toEqual(
+    before.map(({ language, count }) => ({ language, count: count + 1 })),
+  );
+  const images = await page("?kind=image&missing=language&missingLanguage=en");
+  expect(images.rows).toMatchObject([{ id: image.id, name: "dessert.png", href: "/images" }]);
+  const [row] = (await page(`?language=es&target=image:${image.id}`)).rows;
+  const [cell] = row!.cells;
+  const input = {
+    edits: [
+      {
+        kind: "image",
+        id: image.id,
+        language: "es",
+        field: "name",
+        expected: cell!.expected,
+        text: "Dessert",
+      },
+    ],
+  };
+  expect((await send("PUT", input)).status).toBe(200);
+  expect((await send("PUT", input)).status).toBe(200);
+  expect(await app((tx) => readImage(tx, image.id))).toMatchObject({
+    names: { es: "Dessert" },
+    revision: image.revision + 1,
+    framing: image.framing,
+  });
+  expect(await missingCounts()).toEqual(
+    before.map(({ language, count }) => ({ language, count: count + Number(language !== "es") })),
+  );
+});
+
+it("counts an image placeholder in Review fixes", async () => {
+  const prepared = await samplePreparedImage({ width: 21 });
+  const { image } = await app((tx) =>
+    uploadImage(tx, { image: prepared, names: { es: "Dessert" } }),
+  );
+  await suite.db
+    .insert(contentSuggestions)
+    .values({ kind: "image", itemId: image.id, placeholder: true });
+  const context = translationContextFor({ venueLocale: "es-ES", modules: ALL_MODULES });
+
+  expect(await app((tx) => listContentSuggestions(tx, { fixesOnly: true }, context))).toMatchObject(
+    {
+      waitingFixes: 1,
+    },
+  );
+});
+
+it("reports the language of an image name that is too long in a mixed-language save", async () => {
+  const prepared = await samplePreparedImage({ width: 21 });
+  const { image } = await app((tx) =>
+    uploadImage(tx, { image: prepared, names: { es: "Dessert" } }),
+  );
+  const [row] = (await page(`?language=ca&language=en&target=image:${image.id}`)).rows;
+  const edits = ["ca", "en"].map((language) => ({
+    kind: "image",
+    id: image.id,
+    language,
+    field: "name",
+    expected: row!.cells.find((cell) => cell.language === language)!.expected,
+    text: language === "ca" ? "Cake" : "x".repeat(201),
+  }));
+  const response = await send("PUT", { edits });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    error: {
+      code: "content.translation_refused",
+      params: { kind: "image", id: image.id, language: "en", causeCode: "image.invalid_metadata" },
+    },
+  });
+});
+
+it("saves only the reason's translations and refuses a mixed batch after adjustment access is removed", async () => {
+  const { product } = await fixture();
+  await suite.db.insert(adjustmentReasons).values({
+    id: "broken-plate",
+    name: "Broken plate",
+    names: { es: "Plate on floor" },
+    kind: "void",
+    actions: ["cancel"],
+    position: 0,
+  });
+  const reason = { kind: "adjustment_reason", id: "broken-plate" } as const;
+  const [original] = await suite.db.select().from(adjustmentReasons);
+  const input = await batch([reason]);
+  expect((await send("PUT", input)).status).toBe(200);
+  expect(await suite.db.select().from(adjustmentReasons)).toEqual([
+    { ...original, names: { es: "Plate on floor", en: "CLIENT English adjustment_reason" } },
+  ]);
+  const mixed = await batch([{ kind: "product", id: product }, reason]);
+  mixed.edits[1]!.text = "Changed reason";
+  const full = await missingCounts();
+  await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "adjustment.manage"));
+  expect(await missingCounts()).toEqual(
+    full.map(({ language, count }) => ({ language, count: count - Number(language === "ca") })),
+  );
+  expect((await page("?missing=all")).rows.some(({ kind }) => kind === reason.kind)).toBe(false);
+  const direct = new URLSearchParams({ language: "en", target: `${reason.kind}:${reason.id}` });
+  await error(
+    await send("GET", undefined, managerCookie, `${path}?${direct}`),
+    403,
+    "authorization.not_permitted",
+  );
+  const cells = new URLSearchParams({
+    cell: JSON.stringify([reason.kind, reason.id, "en", "name"]),
+  });
+  await error(
+    await send("GET", undefined, managerCookie, `${path}/cells?${cells}`),
+    403,
+    "authorization.not_permitted",
+  );
+  await error(await send("PUT", mixed), 403, "authorization.not_permitted");
+  const [unchanged] = await suite.db.select().from(products).where(eq(products.id, product));
+  expect(unchanged!.customerName).toEqual({ es: "CLIENT ES bread" });
+});
+
 async function fixture() {
   await seedTaxpayer(suite.db);
   return app(async (tx) => {
@@ -281,21 +427,11 @@ it("hides course names from menu-only readers and refuses a mixed save after ven
     { kind: "product", id: product },
     { kind: "course", id: "first" },
   ]);
-  const counts = async () => {
-    const response = await send(
-      "GET",
-      undefined,
-      managerCookie,
-      "/management-api/content-translation-gaps",
-    );
-    expect(response.status).toBe(200);
-    return response.json() as Promise<{ language: string; count: number }[]>;
-  };
-  const full = await counts();
+  const full = await missingCounts();
   const [before] = await suite.db.select().from(products).where(eq(products.id, product));
   await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "venue.configure"));
 
-  expect(await counts()).toEqual(
+  expect(await missingCounts()).toEqual(
     full.map(({ language, count }) => ({ language, count: count - 1 })),
   );
   const menuOnly = await page("?missing=all");

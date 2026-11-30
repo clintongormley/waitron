@@ -6,7 +6,7 @@ import {
   FALLBACK_LOCALE,
   resolveEnabledContentText,
   type ContentLanguages,
-  TRANSLATION_GAP_KINDS,
+  MENU_TRANSLATION_KINDS,
 } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { readSettings, VENUE_SETTINGS, saveVenueFields } from "@waitron/db";
@@ -94,7 +94,7 @@ export async function readContentTranslationCandidates(
       id, case when kind = 'variant' then owner else null end as product_id,
       coalesce(case when kind = 'included_menu' then json_patch(inherited, names)
         else names end, '{}') as translations, abbreviations
-    from (${liveTranslationRows(TRANSLATION_GAP_KINDS.filter((kind) => kind !== "course"))})
+    from (${liveTranslationRows(MENU_TRANSLATION_KINDS.filter((kind) => kind !== "course"))})
     where kind <> 'included_menu' or exists (select 1 from json_each(names))
   `);
   return result.rows;

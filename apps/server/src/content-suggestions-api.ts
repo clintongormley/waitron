@@ -19,6 +19,10 @@ import {
   type TranslationContext,
 } from "@waitron/menu";
 import type { CloudConnection } from "./cloud-client.js";
+import {
+  createContentSuggestionRunner,
+  type ContentSuggestionRunner,
+} from "./content-suggestion-runner.js";
 import { translationKindsFor } from "./menu-api-deps.js";
 import type { Logger } from "./logger.js";
 import "@waitron/menu/src/errors.js";
@@ -26,7 +30,8 @@ import "./errors.js";
 
 export interface ContentSuggestionsApiDeps {
   db: Database;
-  connection?: Pick<CloudConnection, "translationService">;
+  connection?: Pick<CloudConnection, "translationService"> &
+    Partial<Pick<CloudConnection, "translation">>;
   cloudOrigin?: string;
   context: TranslationContext;
   managementOrigin: string;
@@ -88,7 +93,7 @@ export function mountContentSuggestionsApi(
   app: Hono,
   deps: ContentSuggestionsApiDeps,
   log: Logger,
-): void {
+): ContentSuggestionRunner | undefined {
   // Reads the saved connection file, never the network, so it may run before a transaction opens.
   const service = async () =>
     deps.connection ? deps.connection.translationService() : ("not_connected" as const);
@@ -112,7 +117,12 @@ export function mountContentSuggestionsApi(
           const { authority } = await authorize(tx, sessionId);
           if (available !== "on") throw new AppError("cloud.not_configured", {});
           if (!deps.isPrimary()) throw new AppError("cloud.not_primary", {});
-          return startSuggestionRun(tx, deps.context, undefined, translationKindsFor(authority));
+          return startSuggestionRun(
+            tx,
+            deps.context,
+            undefined,
+            translationKindsFor(authority, deps.context),
+          );
         });
         if (started) deps.wake();
         return c.json({ run: started });
@@ -127,7 +137,12 @@ export function mountContentSuggestionsApi(
       const page = await withTransaction(deps.db, async (tx) => {
         const { authority } = await authorize(tx, sessionId);
         if (!preview && deps.isPrimary()) await markSuggestionRunOpened(tx);
-        return listContentSuggestions(tx, query, deps.context, translationKindsFor(authority));
+        return listContentSuggestions(
+          tx,
+          query,
+          deps.context,
+          translationKindsFor(authority, deps.context),
+        );
       });
       const reply: ContentSuggestionRead = {
         ...page,
@@ -144,9 +159,19 @@ export function mountContentSuggestionsApi(
       const id = c.req.param("id");
       await withTransaction(deps.db, async (tx) => {
         const { authority } = await authorize(tx, sessionId);
-        await discardContentSuggestion(tx, id, translationKindsFor(authority));
+        await discardContentSuggestion(tx, id, translationKindsFor(authority, deps.context));
       });
       return c.json({ deleted: id });
     }),
   );
+
+  const connection = deps.connection;
+  if (!connection?.translation) return;
+  return createContentSuggestionRunner({
+    ...deps,
+    connection: {
+      translation: connection.translation,
+      translationService: connection.translationService,
+    },
+  });
 }

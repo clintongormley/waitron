@@ -440,6 +440,11 @@ in one database read. Both use the same gap query and count an item at most once
 `listContentTranslationGaps` retains its menu-specific identifiers and a variant's product id
 for its internal callers, with the same discovery rules.
 
+Media and Adjustments contribute their name queries, writers, permissions and editor links through
+`WaitronModule.contentTranslations`. The server supplies the active contributions when it assembles
+the translation routes and worker. An image with no saved name uses its file name in the editor
+and waits for manual entry. An image name save advances its image revision.
+
 On Translations, choose a missing count to open the editor for that language, or Edit all to
 include names that already have text. The editor puts your main-language names alongside the
 chosen language. Show every language opens the wider view. Each field saves independently.

@@ -14,7 +14,9 @@ export type TranslationGapKind =
   | "section"
   | "included_menu"
   | "unit"
-  | "course";
+  | "course"
+  | "image"
+  | "adjustment_reason";
 
 export type TranslationGapReason = "partial" | "absent";
 

@@ -296,7 +296,10 @@ export class ContentLanguagesScreen extends LitElement {
     return (this.gaps ?? [])
       .filter(
         ({ language, count }) =>
-          count > 0 && rules.required.includes(language) && config.languages.includes(language),
+          count > 0 &&
+          (!area || language !== config.defaultLanguage) &&
+          rules.required.includes(language) &&
+          config.languages.includes(language),
       )
       .map(
         ({ language, count }) =>

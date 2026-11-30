@@ -181,6 +181,8 @@ it.each([
   ["getContentSuggestions", [], "content_suggestion_jobs"],
   ["getContentTranslationGaps", [], "menus"],
   ["getContentTranslationGaps", [], "kitchen_courses"],
+  ["getContentTranslationGaps", [], "media_images"],
+  ["getContentTranslationTargets", [translationQuery], "adjustment_reasons"],
   ["getContentTranslationTargets", [translationQuery], "content_suggestions"],
   [
     "getContentTranslationCells",
@@ -315,6 +317,8 @@ it("refreshes the open alerts passively and when incidents change", async () => 
       "menus",
       "units",
       "kitchen_courses",
+      "media_images",
+      "adjustment_reasons",
     ].map((type) => ({ type })),
   ]);
   expect(query.refreshMs).toBe(60_000);
@@ -465,6 +469,8 @@ it.each([
       "menus",
       "units",
       "kitchen_courses",
+      "media_images",
+      "adjustment_reasons",
     ],
   ],
 ] as const)("subscribes %s %j to its live sources", async (name, args, types) => {

@@ -62,9 +62,11 @@ names and abbreviations are optional and independent. The missing-name count inc
 when either field is blank in that language, counting it once when both are blank.
 
 Use **Show**, **Kind** and **Search names** to find the names you want. Choose **Set menu** for
-the wording on a set menu or **Course** for a course name. To edit courses, you need permission to
-configure the venue. The editor shows your
-main-language names beside the language you chose. Turn on **Show every language** to work on
+the wording on a set menu, **Course** for a course name, **Image** for the Image library or **Reason**
+for Cancellations and discounts. To edit courses, you need **Change venue settings**. To edit
+reasons, you need **Manage comps**. Find unnamed images by their file names
+and enter a name in the main language. The editor shows your main-language names beside the
+language you chose. Turn on **Show every language** to work on
 several languages together, and use **Jump to language** to bring another one into view.
 
 Clear a field to remove its saved translation. **Next** and **Previous** change pages while
@@ -87,8 +89,8 @@ you read the current names and decide each submitted field before preparing a di
 If your venue is connected to Waitron Cloud and Translate all is switched on for it there,
 **Translate all** at the top of the Translations page requests suggestions for missing names.
 Choose **Review suggestions** to open them in the editor. Suggestions fill empty fields as drafts marked **Suggested**, within the same 100-field
-batch limit, and do not replace text you typed. Units receive name suggestions; you enter their
-abbreviations yourself. Nothing is saved until you choose **Save changes**. **Discard suggestion**
+batch limit, and do not replace text you typed. Enter unit abbreviations and names for unnamed
+images yourself. Nothing is saved until you choose **Save changes**. **Discard suggestion**
 removes one you do not want; closing the dialog leaves unaccepted suggestions available for later.
 
 A spelling correction waits for **Use fix**. Selecting it checks the latest saved name before

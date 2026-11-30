@@ -58,7 +58,7 @@ const textKeys = [
   "inheritedDefaultText",
 ];
 const structureKeys = ["role", "active", "ownerActive", "rootMatched", "parentRole", "childActive"];
-const ownerKeys: Record<TranslationRef["kind"], string[]> = {
+const ownerKeys: Partial<Record<TranslationRef["kind"], string[]>> = {
   product: ["kind", "parentId"],
   variant: ["kind", "parentId"],
   option_list: ["kind"],
@@ -145,9 +145,9 @@ function readBaseline(
     invalid();
   const owners = value.owners;
   if (
-    !keys(owners, ownerKeys[edit.kind]) ||
+    !keys(owners, ownerKeys[edit.kind] ?? ["kind"]) ||
     owners.kind !== edit.kind ||
-    ownerKeys[edit.kind].some(
+    ownerKeys[edit.kind]?.some(
       (key) =>
         key !== "kind" &&
         (edit.kind === "product"

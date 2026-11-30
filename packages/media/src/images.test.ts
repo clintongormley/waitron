@@ -32,6 +32,7 @@ import {
   optionLabels,
   extraLists,
   listContentTranslationGaps,
+  listTranslationGapReport,
   previewMenu,
   publishMenu,
 } from "@waitron/menu";
@@ -52,10 +53,10 @@ import {
   deleteImage,
   readImage,
   listImageUsages,
-  listImageTranslationGaps,
   listImages,
 } from "./images.js";
 import { datedImagePageQuery } from "./image-page-query.js";
+import { MEDIA_MODULE } from "./module.js";
 import type { PreparedImage } from "./prepare.js";
 import { samplePreparedImage } from "./testing/sample-image.js";
 
@@ -76,6 +77,15 @@ beforeEach(async () => {
 const prepare = (width: number): Promise<PreparedImage> => samplePreparedImage({ width });
 const photo = await prepare(8);
 beforeEach(() => seedVenueSettings(suite.db));
+
+async function missingImageNames(tx: Transaction, language: string) {
+  const [report] = await listTranslationGapReport(
+    tx,
+    { defaultLanguage: language, languages: [language] },
+    [MEDIA_MODULE.contentTranslations!],
+  );
+  return report!.gaps.filter(({ kind }) => kind === "image").map(({ id }) => id);
+}
 
 describe("image library", () => {
   it("does not read the same image row again when counting its uses", async () => {
@@ -385,9 +395,7 @@ describe("metadata and references", () => {
         },
         { fallbackLanguage: "en" },
       );
-      expect(await listImageTranslationGaps(tx, "fr")).toEqual([
-        { kind: "image", id: nameless.image.id },
-      ]);
+      expect(await missingImageNames(tx, "fr")).toEqual([nameless.image.id]);
     });
   });
 });
@@ -1426,9 +1434,7 @@ describe("free default choice with incomplete menu and image text", () => {
         { image: photo, names: { en: "Image" } },
         { fallbackLanguage: "en" },
       );
-      expect(await listImageTranslationGaps(tx, "es")).toEqual([
-        { kind: "image", id: uploaded.image.id },
-      ]);
+      expect(await missingImageNames(tx, "es")).toEqual([uploaded.image.id]);
       const snapshot = async () => {
         const tables = (
           await tx.execute<{ name: string }>(
@@ -1489,9 +1495,7 @@ describe("free default choice with incomplete menu and image text", () => {
         languages: ["es", "en"],
       });
       expect(await snapshot()).toEqual(before);
-      expect(await listImageTranslationGaps(tx, "es")).toEqual([
-        { kind: "image", id: uploaded.image.id },
-      ]);
+      expect(await missingImageNames(tx, "es")).toEqual([uploaded.image.id]);
     });
   });
 

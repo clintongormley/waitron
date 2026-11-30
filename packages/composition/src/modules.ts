@@ -13,6 +13,7 @@ import {
   ADJUSTMENTS_PROVISIONING,
   ADJUSTMENTS_ROUTES,
   ADJUSTMENTS_SETTINGS,
+  ADJUSTMENT_REASON_TRANSLATIONS,
 } from "@waitron/adjustments";
 import { NODE_CLASSIFICATION } from "@waitron/node-db";
 import {
@@ -381,6 +382,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     backup: { verification: ADJUSTMENTS_BACKUP_VERIFICATION },
     changes: ADJUSTMENTS_CHANGE_SOURCES,
     routes: ADJUSTMENTS_ROUTES,
+    contentTranslations: ADJUSTMENT_REASON_TRANSLATIONS,
     permissions: ADJUSTMENTS_PERMISSIONS,
     provisioning: ADJUSTMENTS_PROVISIONING,
     configurationTransfer: ADJUSTMENTS_CONFIGURATION_TRANSFER,

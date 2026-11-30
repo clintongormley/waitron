@@ -1,7 +1,13 @@
 import { sql, type SQL } from "drizzle-orm";
+import type { ContentTranslationContribution } from "@waitron/module";
 import type { ContentLanguages, TranslationGapKind } from "@waitron/shared";
 import { mainContentLanguages, TRANSLATION_GAP_KINDS as KINDS } from "@waitron/shared";
 import type { TranslationItem, TranslationRef } from "./content-translation-types.js";
+
+export interface TranslationCandidateSources {
+  config: ContentLanguages;
+  contributions?: readonly ContentTranslationContribution[];
+}
 
 export type NamedRow = {
   kind: TranslationGapKind;
@@ -63,8 +69,9 @@ export const ABSENT = sql`kind <> 'included_menu' and kind <> 'unit'
 export function translationGapsQuery(
   config: ContentLanguages,
   kinds: readonly TranslationGapKind[] = KINDS,
+  contributions?: readonly ContentTranslationContribution[],
 ): SQL {
-  return sql`with candidates as materialized (${namedRows(undefined, kinds)}), gaps as (
+  return sql`with candidates as materialized (${namedRows(undefined, kinds, { config, contributions })}), gaps as (
     select candidates.*, language.value as language from candidates
       cross join json_each(${JSON.stringify(mainContentLanguages(config.languages))}) as language
     where ${LIVE_CANDIDATE} and ${blankIn(sql`'$."' || language.value || '"'`)})`;
@@ -72,6 +79,7 @@ export function translationGapsQuery(
 export function namedRows(
   refs?: readonly TranslationRef[],
   kinds: readonly TranslationGapKind[] = KINDS,
+  sources?: TranslationCandidateSources,
 ): SQL {
   const filter = (kind: TranslationGapKind, id: SQL) =>
     !kinds.includes(kind)
@@ -79,7 +87,7 @@ export function namedRows(
       : refs
         ? sql`${id} in (select json_extract(value, '$.id') from json_each(${JSON.stringify(refs)}) where json_extract(value, '$.kind') = ${kind})`
         : sql`1`;
-  return sql`
+  const menu = sql`
     select 'product' as kind, p.id, p.name, p.customer_name as names, null as inherited,
       p.parent_id as owner, null as owner_name, null as container, null as child, null as child_menu,
       case when p.parent_id is null then 'product' else 'variant' end as role,
@@ -121,7 +129,21 @@ export function namedRows(
       null, null, null, null, c.active, 1, 1, null, 1, null, null
     from kitchen_courses c where ${filter("course", sql`c.id`)}
   `;
+  if (!sources?.contributions?.length) return menu;
+  const contributed = sources.contributions
+    .filter(({ kind }) => kinds.includes(kind) && (!refs || refs.some((ref) => ref.kind === kind)))
+    .map(
+      ({ kind, candidates }) => sql`
+      select ${kind}, id, name, names, null, null, null,
+        null, null, null, null, 1, 1, 1, null, 1, null, null
+      from (${candidates(sources.config.defaultLanguage)}) where ${filter(kind, sql`id`)}
+    `,
+    );
+  return sql.join([menu, ...contributed], sql` union all `);
 }
-export function liveTranslationRows(kinds: readonly TranslationGapKind[]): SQL {
-  return sql`select * from (${namedRows(undefined, kinds)}) where ${LIVE_CANDIDATE}`;
+export function liveTranslationRows(
+  kinds: readonly TranslationGapKind[],
+  sources?: TranslationCandidateSources,
+): SQL {
+  return sql`select * from (${namedRows(undefined, kinds, sources)}) where ${LIVE_CANDIDATE}`;
 }

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "67f97534-0392-42df-986f-5895e228fd1f",
+  "id": "567a6a7b-af42-43fe-bd6b-65522fd8f8ee",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -15593,7 +15593,7 @@
       "checkConstraints": {
         "content_suggestions_kind_ck": {
           "name": "content_suggestions_kind_ck",
-          "value": "\"content_suggestions\".\"kind\" in ('product', 'variant', 'option_list', 'option_label', 'extra_list', 'menu', 'set_menu', 'section', 'included_menu', 'unit', 'course')"
+          "value": "\"content_suggestions\".\"kind\" in ('product', 'variant', 'option_list', 'option_label', 'extra_list', 'menu', 'set_menu', 'section', 'included_menu', 'unit', 'course', 'image', 'adjustment_reason')"
         },
         "content_suggestions_name_ck": {
           "name": "content_suggestions_name_ck",
