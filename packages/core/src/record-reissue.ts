@@ -50,7 +50,7 @@ export interface RecordReissueInput {
   counterparty: Counterparty;
   recipientAddress: string;
   operatorId: string;
-  /** One clock for both documents, so they carry one instant. */
+  /** Read once; both documents carry that one reading. */
   clock: TrustedClock;
   locale: string;
   invoiceLocales: string[];
@@ -93,7 +93,7 @@ export async function recordReissue(
     nodeId: input.nodeId,
     locale: input.locale,
     invoiceLocales: input.invoiceLocales,
-    clock: input.clock,
+    clock: oneReadingOf(input.clock),
     operatorId: input.operatorId,
     settlement: { kind: "deferred" },
     operationDate: standing.operationDay,
@@ -146,6 +146,17 @@ export async function recordReissue(
   }
 
   return { creditSaleId: credit.saleId, invoiceSaleId: invoice.saleId };
+}
+
+/** `source` read now, answering that reading at every later `now()`. */
+function oneReadingOf(source: TrustedClock): TrustedClock {
+  const reading = source.now();
+  const instant = reading.instant.getTime();
+  return {
+    now: () => ({ ...reading, instant: new Date(instant) }),
+    anchor: (trusted) => source.anchor(trusted),
+    currentAnchor: () => source.currentAnchor(),
+  };
 }
 
 function refusal(saleId: SaleId, reason: ReissueRefusal): AppError {

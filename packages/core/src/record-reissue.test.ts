@@ -523,6 +523,33 @@ it("files no sale day on either document when the swap is on the receipt's own d
   expect(filings(credits)[0]![2]).toEqual({ creditedSaleId: receipt });
 });
 
+it("issues both documents at one reading of its clock, though later readings cross midnight", async () => {
+  const receipt = await sell();
+  // Madrid's 23:59:59 on 30 September, then 00:00:01 on 1 October.
+  const readings = ["2026-09-30T21:59:59Z", "2026-09-30T22:00:01Z"];
+  let read = 0;
+  const crossing: TrustedClock = {
+    ...swapClock,
+    now: () => ({ ...swapClock.now(), instant: new Date(readings[Math.min(read++, 1)]!) }),
+  };
+
+  const { creditSaleId, invoiceSaleId } = await swap(receipt, backend, crossing);
+
+  const credit = await saleRow(creditSaleId);
+  const invoice = await saleRow(invoiceSaleId);
+  expect([credit.issuedAt, credit.issuedOffsetMinutes, credit.supplyDay]).toEqual([
+    "2026-09-30T21:59:59.000Z",
+    120,
+    null,
+  ]);
+  expect([invoice.issuedAt, invoice.issuedOffsetMinutes, invoice.supplyDay]).toEqual([
+    credit.issuedAt,
+    credit.issuedOffsetMinutes,
+    credit.supplyDay,
+  ]);
+  expect(read).toBe(1);
+});
+
 it("previews the standing it would credit and writes nothing", async () => {
   const receipt = await sell();
   const before = await written();
