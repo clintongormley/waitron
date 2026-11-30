@@ -1752,7 +1752,7 @@ describe("a custom item's approval at Pay", () => {
 
     /** A basket of a custom item and a dish of menu version v1, held by a reader payment `pay`
      * leaves unanswered; then a sign-in reads the menu's version v2. */
-    async function heldAcrossNewerMenu(pay: ReturnType<typeof vi.fn>) {
+    async function heldAcrossNewerMenu(pay: ReturnType<typeof vi.fn>, available = true) {
       const app = await pinApp({
         offers: tostadaMenu("v1"),
         api: {
@@ -1770,8 +1770,8 @@ describe("a custom item's approval at Pay", () => {
       counter().store.addProduct(menuOfferToTillProduct(tostadaOffer(), "v1"), "1");
       await collect(el, counter());
       expect(counter().store.editsHeldFor).toBe("card_unanswered");
-      vi.mocked(api.listDefaultZoneOffers).mockResolvedValue(tostadaMenu("v2"));
-      vi.mocked(api.listZoneOffers).mockResolvedValue(tostadaMenu("v2"));
+      vi.mocked(api.listDefaultZoneOffers).mockResolvedValue(tostadaMenu("v2", available));
+      vi.mocked(api.listZoneOffers).mockResolvedValue(tostadaMenu("v2", available));
       emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
       await flush(el);
       emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
@@ -1785,7 +1785,7 @@ describe("a custom item's approval at Pay", () => {
         .shadowRoot!.querySelector("till-tender-pay")!
         .shadowRoot!.querySelector<HTMLButtonElement>(selector)!;
 
-    it("a sign-in or a menu review while the reader has not answered leaves the basket as sent, and Retry sends the same payment", async () => {
+    it("a sign-in or a menu review while the reader has not answered leaves the basket as sent, and Retry sends the same lines", async () => {
       const pay = vi
         .fn()
         .mockResolvedValueOnce({ outcome: "timeout" })
@@ -1813,6 +1813,91 @@ describe("a custom item's approval at Pay", () => {
       payButton.click();
       await flush(el, 8);
       expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
+    });
+
+    it("a sign-in that reads a newer menu without the dish leaves Pay open on a basket waiting for the reader", async () => {
+      const pay = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      const { counter } = await heldAcrossNewerMenu(pay, false);
+      expect(counter().store.lines[1]!.blocked).toBe("unavailable");
+      expect(tenderButton(counter(), "wt-button[data-counter-pay]").disabled).toBe(false);
+    });
+
+    it.each([
+      [
+        "before the box took the edit",
+        2,
+        [
+          ["l1", "Birthday cake"],
+          [undefined, "Candles"],
+        ],
+      ],
+      [
+        "after the box took the edit",
+        3,
+        [
+          ["l1", "Birthday cake"],
+          ["l2", "Candles"],
+        ],
+      ],
+    ] as const)(
+      "a saved order's new custom item whose resent reader payment is refused %s keeps every line, and the basket can be changed",
+      async (_, revision, lines) => {
+        const pay = vi
+          .fn()
+          .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+          .mockRejectedValueOnce({ code: "device.forbidden_action", action: "pay", status: 403 });
+        const { el, counter } = await reopened([storedCustom("l1")], [listedCustom("l1", 1)], {
+          pay,
+          getTill: readerTill,
+        });
+        await fillIn(el, await openWindow(el, counter()), { name: "Candles", price: "2.00" });
+        await collect(el, counter());
+        expect(counter().store.editsHeldFor).toBe("card_unanswered");
+        const candles = storedCustom("l2", { name: "Candles", unitPriceGross: "2.00" });
+        vi.mocked(counter().api.retrieveWorkingOrder).mockResolvedValue({
+          ...parked(revision === 2 ? [storedCustom("l1")] : [storedCustom("l1"), candles]),
+          revision,
+        } as never);
+        vi.mocked(counter().api.getTabLines).mockResolvedValue({
+          revision,
+          lines:
+            revision === 2
+              ? [listedCustom("l1", 1)]
+              : [listedCustom("l1", 1), listedCustom("l2", 2, { name: "Candles" })],
+        });
+        await collect(el, counter());
+        expect(pay).toHaveBeenCalledTimes(2);
+        expect(
+          counter().store.lines.map((line) => [line.workingOrderLineId, line.product.name]),
+        ).toEqual(lines);
+        expect(counter().store.editsLocked).toBe(false);
+        counter().store.setLineQuantity(1, "2");
+        expect(counter().store.lines[1]!.quantity).toBe("2");
+      },
+    );
+
+    it("a saved order's new custom item whose resent reader payment is refused, and whose order cannot then be read, is held as unread", async () => {
+      const pay = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockRejectedValueOnce({ code: "device.forbidden_action", action: "pay", status: 403 });
+      const { el, counter } = await reopened([storedCustom("l1")], [listedCustom("l1", 1)], {
+        pay,
+        getTill: readerTill,
+      });
+      await fillIn(el, await openWindow(el, counter()), { name: "Candles", price: "2.00" });
+      await collect(el, counter());
+      vi.mocked(counter().api.retrieveWorkingOrder).mockRejectedValue({
+        code: "server.internal",
+        status: 500,
+      });
+      await collect(el, counter());
+      expect(counter().store.editsHeldFor).toBe("unread");
+      expect(counter().store.lines.map((line) => line.product.name)).toEqual([
+        "Birthday cake",
+        "Candles",
+      ]);
+      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
     });
 
     const definite = [
@@ -2289,8 +2374,8 @@ describe("a custom item's approval at Pay", () => {
   });
 });
 
-function tostadaMenu(version: string): ZoneOffers {
-  const offer = tostadaOffer();
+function tostadaMenu(version: string, available = true): ZoneOffers {
+  const offer = { ...tostadaOffer(), available };
   return {
     ...offers,
     menus: servedMenus(

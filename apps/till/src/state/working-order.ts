@@ -506,6 +506,13 @@ export class WorkingOrderStore {
     this.emit("changed");
   }
 
+  /** Ends a {@link holdEditsUntilLoad} hold without loading the basket again. */
+  endEditsHold(): void {
+    if (this.#heldFor === null) return;
+    this.#heldFor = null;
+    this.emit("changed");
+  }
+
   /** Whether {@link holdEditsUntilLoad} holds the basket. */
   get editsHeld(): boolean {
     return this.#heldFor !== null;

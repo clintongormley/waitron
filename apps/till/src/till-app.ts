@@ -5937,7 +5937,8 @@ export class TillApp extends LitElement {
     this.basketStale = unsaved.some(
       (line) => line.blocked === undefined && isStale(line, versions, lookup),
     );
-    // The box answers a card-held basket's resend from its first attempt's record, unpriced.
+    // A card-held basket cannot be reviewed. Its Pay saves no new lines: `#collectCard` sends only
+    // the matching resend, and `#syncIfDirty` refuses a changed basket before the payment window.
     this.basketHeld =
       this.#store.editsHeldFor !== "card_unanswered" &&
       unsaved.some((line) => line.blocked !== undefined || isStale(line, versions, lookup));
@@ -6871,7 +6872,8 @@ export class TillApp extends LitElement {
       // The first attempt is still pending at the box, so the hold waits for its answer.
       else if (!(heldByCard && isPaymentInFlight(error))) {
         this.#heldForCardAnswer = undefined;
-        if (heldByCard && reachedFiscal) await this.#readCustomLineIds(id, session);
+        if (heldByCard && reachedFiscal)
+          await this.#afterRefusedCardResend(id, session, edit?.revision);
       }
       paidMeanwhile = isPaymentsReceived(error);
     } finally {
@@ -7117,6 +7119,27 @@ export class TillApp extends LitElement {
     if (this.#hasLeftCounterOrder(id, session)) return false;
     if (!read) this.#holdUnreadCustomLine(id, session, visit);
     return read;
+  }
+
+  /** A refused resend of a card-held basket. An edit it carried from `edited` was saved only if the
+   * order's revision moved; otherwise the box never held its lines, which stay as new. */
+  async #afterRefusedCardResend(
+    id: string,
+    session: number,
+    edited: number | undefined,
+  ): Promise<void> {
+    if (edited !== undefined) {
+      const visit = this.#store.loadGeneration;
+      let revision: number;
+      try {
+        revision = (await this.api.retrieveWorkingOrder(id)).revision;
+      } catch {
+        return this.#holdUnreadCustomLine(id, session, visit);
+      }
+      if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
+      if (revision === edited) return this.#store.endEditsHold();
+    }
+    await this.#readCustomLineIds(id, session);
   }
 
   /** A basket held while a reader payment of it has no answer, whose retry alone goes on as sent. */

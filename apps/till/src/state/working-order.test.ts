@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WorkingOrderStore } from "./working-order.js";
 import { DraftStore } from "./draft-sync.js";
 import { lineGross, productAsVariant, toWireProductIdentity } from "./order-line.js";
@@ -1001,6 +1001,22 @@ describe("WorkingOrderStore", () => {
   });
 
   describe("a basket refreshed against a new menu version", () => {
+    it("endEditsHold ends a hold without loading, notifying only when it held", () => {
+      const s = new WorkingOrderStore();
+      s.addProduct(coffee, "1");
+      const changed = vi.fn();
+      s.subscribe(changed);
+      s.endEditsHold();
+      expect(changed).not.toHaveBeenCalled();
+      s.holdEditsUntilLoad("card_unanswered");
+      changed.mockClear();
+      s.endEditsHold();
+      expect(s.editsHeld).toBe(false);
+      expect(s.editsLocked).toBe(false);
+      expect(changed).toHaveBeenCalledOnce();
+      expect(s.lines).toHaveLength(1);
+    });
+
     it("adoptLines replaces the named lines, re-prices the total, marks dirty and notifies", () => {
       const s = new WorkingOrderStore();
       s.addProduct(coffee, "2");
