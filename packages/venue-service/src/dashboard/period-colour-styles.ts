@@ -41,5 +41,5 @@ export const closedHatch = css`repeating-linear-gradient(
   var(--wt-color-surface),
   var(--wt-color-surface) var(--wt-space-1),
   var(--closed-hatch-stripe, var(--wt-color-border)) var(--wt-space-1),
-  var(--closed-hatch-stripe, var(--wt-color-border)) var(--wt-space-2)
+  var(--closed-hatch-stripe, var(--wt-color-border)) var(--closed-hatch-cycle, var(--wt-space-2))
 )`;

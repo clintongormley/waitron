@@ -109,7 +109,9 @@ describe("Opening hours week", () => {
       );
     }
     const hatch = terrace.querySelector<HTMLElement>(".closure")!;
-    expect(getComputedStyle(hatch).backgroundImage).toContain("repeating-linear-gradient");
+    const stripes = getComputedStyle(hatch).backgroundImage;
+    expect(stripes).toContain("repeating-linear-gradient");
+    expect(stripes).toMatch(/ 6px\)$/);
     const leftPercent = (part: Element) =>
       ((part.getBoundingClientRect().left - terrace.getBoundingClientRect().left) / width) * 100;
     expect(leftPercent(hatch)).toBeCloseTo(58.33, 1);
@@ -120,6 +122,16 @@ describe("Opening hours week", () => {
     expect(opened).toEqual([]);
     await userEvent.click(blocks[2]!);
     expect(opened.map(({ date }) => date)).toEqual(["2026-12-01"]);
+  });
+
+  it("hatches every department period on desktop when its zone is closed throughout", async () => {
+    const date = "2026-12-02";
+    const model = monthModel();
+    const day = model.days.find((candidate) => candidate.date === date)!;
+    day.departments[0]!.zones[0]!.closed = [{ startsAt: "08:00", endsAt: "23:00" }];
+    const el = await mount({ date, model });
+    expect(track(el, date, "terrace").querySelectorAll(".closure")).toHaveLength(3);
+    expect(text(row(el, date, "terrace").querySelector(".spoken"))).toBe("Terrace: Closed");
   });
 
   it("names a special day and a holiday; only a date closed all day says so in its track", async () => {
@@ -357,6 +369,7 @@ describe("Opening hours week on a phone", () => {
     expect(text(rest.querySelector(".words"))).toBe(
       "Breakfast 08:00–11:00 · Lunch 13:00–16:00 · Dinner 20:00–23:00",
     );
+    expect(text(rest.querySelector(".track"))).toBe("");
     const terrace = cardRow(el, "terrace");
     expect(text(terrace.querySelector(".row-name"))).toBe("Terrace");
     expect(bold(terrace.querySelector(".row-name")!)).toBe(false);

@@ -301,6 +301,7 @@ export class OpeningHoursWeekView extends LitElement {
         position: absolute;
         inset-block: 0;
         --closed-hatch-stripe: var(--wt-color-text-muted);
+        --closed-hatch-cycle: calc(var(--wt-space-1) * 1.5);
         background: ${closedHatch};
       }
       .text {
