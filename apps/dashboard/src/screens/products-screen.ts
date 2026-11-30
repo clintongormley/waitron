@@ -516,6 +516,8 @@ export class ProductsScreen extends LitElement {
         .canAddProduct=${readyToAdd && hasLanguages && hasUnits}
         .defaultColor=${this.menuSettings?.defaultColor ?? null}
         .takeawayVat=${this.menuSettings?.takeawayVat ?? false}
+        .vatRates=${this.menuSettings?.vatRates ?? []}
+        .takeawayVatToday=${this.menuSettings?.takeawayVatToday ?? null}
         @add-product=${(event: CustomEvent<{ categoryId: string | null }>) => {
           event.stopPropagation();
           const { categoryId } = event.detail;

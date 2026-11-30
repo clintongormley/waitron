@@ -353,4 +353,73 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
     }
     await expectNoA11yViolations(host);
   });
+
+  it.each(["button", "dialog"] as const)(
+    "renders Change takeaway VAT's %s accessibly",
+    async (state) => {
+      const { el, host } = await mountWidget<ProductBrowser>(
+        "dashboard-product-browser",
+        {
+          products: [
+            {
+              ...PRODUCTS[3]!,
+              variants: [
+                {
+                  id: "bread-rye",
+                  name: "Rye",
+                  customerName: null,
+                  kitchenName: null,
+                  image: null,
+                  unitPrice: null,
+                  active: true,
+                  available: true,
+                  allergensInherited: true,
+                  ownTakeawayVatRate: true,
+                  effective: {
+                    allergens: null,
+                    unitPrice: "2.00",
+                    takeawayVatRate: "4.00",
+                    primaryCategoryId: null,
+                    courseId: null,
+                  },
+                  courseId: null,
+                },
+              ],
+            },
+            ...PRODUCTS.slice(0, 3),
+          ],
+          api: {} as DashboardApi,
+          categories: [],
+          takeawayVat: true,
+          vatRates: ["4.00", "10.00", "21.00"],
+          takeawayVatToday: "2026-12-01",
+        },
+        theme,
+      );
+      const list = el.shadowRoot!.querySelector("dashboard-product-list")!;
+      await list.updateComplete;
+      el.shadowRoot!.querySelector('wt-icon-button[data-test="select"]')!
+        .shadowRoot!.querySelector("button")!
+        .click();
+      await el.updateComplete;
+      await list.updateComplete;
+      const table = list.shadowRoot!.querySelector("wt-data-table")!;
+      await table.updateComplete;
+      table.shadowRoot!.querySelector<HTMLInputElement>('[data-test="select-bread"]')!.click();
+      await el.updateComplete;
+      const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        '[data-test="change-takeaway-vat"]',
+      )!;
+      expect(button.disabled).toBe(false);
+      if (state === "dialog") {
+        await userEvent.click(button);
+        const dialog = el.shadowRoot!.querySelector("dashboard-takeaway-vat-change-dialog")!;
+        await vi.waitFor(() => expect(dialog.open).toBe(true));
+        await dialog.updateComplete;
+        expect(dialog.shadowRoot!.querySelector('[data-test="takeaway-vat-note"]')).not.toBeNull();
+        await dialog.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+      }
+      await expectNoA11yViolations(host);
+    },
+  );
 });

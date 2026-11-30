@@ -59,7 +59,8 @@ import {
   productAvailabilityFeedbackStyles,
   productBatchAvailabilityNotice,
 } from "./product-list-action-feedback.js";
-import { ProductAvailabilityActions } from "./product-availability-actions.js";
+import { ProductAvailabilityActions, productSelectionOf } from "./product-availability-actions.js";
+import { ProductTakeawayVatActions } from "./product-takeaway-vat-actions.js";
 import type { ProductAvailabilityChange } from "./product-tree-availability.js";
 import { deleteExtraListWarning } from "./delete-extra-lists.js";
 import { offMenusSentence } from "./off-menus.js";
@@ -143,6 +144,8 @@ export class ProductBrowser extends LitElement {
   @property({ type: Boolean }) tableHidden = false;
   @property({ attribute: false }) defaultColor: string | null = null;
   @property({ attribute: false }) takeawayVat = false;
+  @property({ attribute: false }) vatRates: string[] = [];
+  @property({ attribute: false }) takeawayVatToday: string | null = null;
   @state() private search = "";
   @state() private hiddenSave: { id: string; name: string } | null = null;
   @state() private nameDraft: CategoryNameDraft | null = null;
@@ -160,7 +163,6 @@ export class ProductBrowser extends LitElement {
   @state() private selected: string[] = [];
   @state() private hiddenSelected = 0;
   #selectionVersion = 0;
-  #availabilitySelectionVersion?: number;
   @state() private operation: "move" | "delete" | null = null;
   @state() private operationSelection: ProductSelection = { productIds: [], categoryIds: [] };
   @state() private destination = "";
@@ -184,7 +186,13 @@ export class ProductBrowser extends LitElement {
     ids: readonly string[],
     available: boolean,
   ) => void;
-  readonly #availability = new ProductAvailabilityActions(this);
+  readonly #availability = new ProductAvailabilityActions(this, {
+    keys: () => this.selected,
+    version: () => this.#selectionVersion,
+    ready: () => this.selecting && !this.summaryLoading && !this.operationBusy,
+    keep: (keys) => (this.selected = keys),
+  });
+  readonly #takeawayVatActions = new ProductTakeawayVatActions(this, this.#availability);
   @state() private actionError = "";
   readonly #operationOwner = {};
   #operationScope?: DraftScope<OperationDraft>;
@@ -277,7 +285,7 @@ export class ProductBrowser extends LitElement {
       this.selecting &&
       !changed.has("view") &&
       this.shadowRoot?.activeElement?.matches('wt-button[data-test^="mark-"]') &&
-      !this.#availabilityIds().length
+      !this.#availability.ids().length
     )
       this.#doneButton?.focus();
     if (
@@ -463,10 +471,7 @@ export class ProductBrowser extends LitElement {
   }
 
   #selection(keys = this.selected): ProductSelection {
-    return {
-      productIds: keys.filter((key) => !key.startsWith("folder:")),
-      categoryIds: keys.filter((key) => key.startsWith("folder:")).map((key) => key.slice(7)),
-    };
+    return productSelectionOf(keys);
   }
   /** A row inside a category that moves goes with it; listed as well, the server would re-file it
    * at the destination and pull it out of its category. */
@@ -1011,33 +1016,6 @@ export class ProductBrowser extends LitElement {
     void this.#availability.changeOne(event.detail);
   };
 
-  #availabilityIds({ productIds, categoryIds } = this.#selection()): string[] {
-    return [
-      ...new Set([
-        ...productIds,
-        ...activeProductIdsInCategories(categoryIds, this.products, this.categories),
-      ]),
-    ];
-  }
-
-  readonly #markAvailability = async (available: boolean): Promise<void> => {
-    const submitted = new Set(this.selected);
-    const selection = this.#selection();
-    const ids = this.#availabilityIds(selection);
-    if (!this.selecting || !ids.length || this.summaryLoading || this.operationBusy) return;
-
-    const selectionVersion = this.#selectionVersion;
-    if (this.#availability.batch === null) this.#availabilitySelectionVersion = selectionVersion;
-    const saved = await this.#availability.changeSelected(
-      ids,
-      available,
-      selection.categoryIds.length > 0,
-    );
-    if (!saved || !this.isConnected || selectionVersion !== this.#selectionVersion) return;
-
-    this.selected = this.selected.filter((id) => !submitted.has(id));
-  };
-
   get #emptyProducts(): boolean {
     return !this.products.some(({ active }) => active);
   }
@@ -1064,11 +1042,11 @@ export class ProductBrowser extends LitElement {
     const renamed = this.#renamed(this.nameDraft);
     const boxColor = this.nameColor !== undefined ? this.nameColor : (renamed?.color ?? null);
     const emptyTree = !this.tableHidden && this.view === "tree" && this.#emptyProducts;
-    const availability = this.#availabilityIds();
+    const availability = this.#availability.ids();
     const batchNotice =
       !this.tableHidden &&
       this.selecting &&
-      this.#availabilitySelectionVersion === this.#selectionVersion
+      this.#availability.selectionVersion === this.#selectionVersion
         ? this.#availability.batchNotice
         : null;
     return html`${productAvailabilityFeedback(this.#availability.refusal)}${productBatchAvailabilityNotice(
@@ -1186,8 +1164,10 @@ export class ProductBrowser extends LitElement {
           availabilityCount: availability.length,
           availabilityWaiting: availability.some((id) => this.#availability.pending.has(id)),
           availabilityWriting: this.#availability.batch,
-          showAvailabilityProgress: this.#availabilitySelectionVersion === this.#selectionVersion,
-          markAvailability: (available) => void this.#markAvailability(available),
+          showAvailabilityProgress: this.#availability.selectionVersion === this.#selectionVersion,
+          markAvailability: (available) => void this.#availability.markSelected(available),
+          takeawayVat: this.takeawayVat,
+          changeTakeawayVat: () => this.#takeawayVatActions.open(),
           move: () => this.#openMove(),
           remove: () => void this.#openDelete(),
           done: () => void this.#leaveSelection(),
@@ -1201,7 +1181,7 @@ export class ProductBrowser extends LitElement {
         ${productListActionFeedback(this.#actionNotice, !this.operation && !this.colorTarget)}
       </dashboard-product-list>
       ${emptyTree ? html`<div class="empty-tree-action"><slot name="empty-action"></slot></div>` : nothing}
-      ${this.#operationDialog()}<dashboard-category-color-form
+      ${this.#operationDialog()}${this.#takeawayVatActions.render({ vatRates: this.vatRates, today: this.takeawayVatToday })}<dashboard-category-color-form
         .open=${this.colorTarget !== null}
         .busy=${this.colorBusy}
         heading=${this.colorTarget ? this.#colorHeading(renamed) : ""}

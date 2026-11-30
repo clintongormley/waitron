@@ -175,6 +175,9 @@ export function productSelectionBar(options: {
   availabilityWriting: boolean | null;
   showAvailabilityProgress: boolean;
   markAvailability: (available: boolean) => void;
+  /** Whether the area charges takeaway VAT, so Change takeaway VAT is offered. */
+  takeawayVat: boolean;
+  changeTakeawayVat: () => void;
   move: () => void;
   remove: () => void;
   done: () => void;
@@ -241,6 +244,22 @@ export function productSelectionBar(options: {
                 >${t(available ? "product.mark_available" : "product.mark_unavailable")}</wt-button
               >`;
             })}
+            ${
+              options.takeawayVat
+                ? html`<wt-button
+                    data-test="change-takeaway-vat"
+                    variant="secondary"
+                    .disabled=${
+                      !options.availabilityCount ||
+                      options.busy ||
+                      options.availabilityWaiting ||
+                      options.availabilityWriting !== null
+                    }
+                    @click=${options.changeTakeawayVat}
+                    >${t("product.change_takeaway_vat")}</wt-button
+                  >`
+                : nothing
+            }
             <wt-button
               data-test="delete"
               variant=${options.deleteWaiting ? "secondary" : "danger"}

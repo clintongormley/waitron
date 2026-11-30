@@ -82,15 +82,18 @@ export function productBatchAvailabilityNotice(
   notice: ProductBatchAvailabilityNotice | null,
   dismiss: (event: Event) => void,
 ) {
-  const result = notice !== null && !("error" in notice);
-  const message = result
-    ? countOf(
-        notice.available ? "product.marked_available" : "product.marked_unavailable",
-        notice.count,
-      )
-    : notice === null
+  const result = notice !== null && ("message" in notice ? !notice.refused : !("error" in notice));
+  const message =
+    notice === null
       ? ""
-      : availabilityRefusalText(notice);
+      : "message" in notice
+        ? notice.message
+        : "error" in notice
+          ? availabilityRefusalText(notice)
+          : countOf(
+              notice.available ? "product.marked_available" : "product.marked_unavailable",
+              notice.count,
+            );
   return html`<wt-toast
     class="batch-availability-notice"
     data-test="batch-availability-notice"

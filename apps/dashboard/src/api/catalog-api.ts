@@ -219,6 +219,14 @@ export class CatalogApi extends MenuApi {
       seen,
     });
   }
+  /** Sends no `seen`: a change already set on `from` is replaced. */
+  async scheduleTakeawayVatRates(productIds: string[], rate: string, from: string): Promise<void> {
+    await this.#request("/management-api/products/takeaway-vat", "PUT", {
+      productIds,
+      rate,
+      from,
+    });
+  }
   removeTakeawayVatChange(
     productId: string,
     from: string,
