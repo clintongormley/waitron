@@ -7,7 +7,7 @@ export const settingsCardStyles = css`
     --wt-form-actions-surface: var(--wt-color-surface);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-lg);
-    padding: var(--wt-space-5);
+    padding: var(--wt-space-4);
     margin: 0;
     min-width: 0;
   }
@@ -27,11 +27,18 @@ export const settingsCardStyles = css`
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-bold);
   }
+  .settings-note {
+    margin: var(--wt-space-2) 0 0;
+    color: var(--wt-color-text-muted);
+  }
   .settings-rows {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    grid-template-columns: var(--wt-settings-label-width) minmax(0, 1fr);
     gap: var(--wt-space-3) var(--wt-space-4);
     margin: 0;
+  }
+  .settings-rows + .settings-note {
+    margin-inline-start: calc(var(--wt-settings-label-width) + var(--wt-space-4));
   }
   .settings-rows dt {
     color: var(--wt-color-text-muted);
@@ -45,6 +52,9 @@ export const settingsCardStyles = css`
     .settings-rows {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--wt-space-1);
+    }
+    .settings-rows + .settings-note {
+      margin-inline-start: 0;
     }
     .settings-rows dd {
       margin: 0 0 var(--wt-space-2);

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { GUIDE_LINKS } from "../apps/dashboard/src/help-guide.js";
 import { GUIDE_LINKS as TILL_GUIDE_LINKS } from "../apps/till/src/help-guide.js";
+import { GUIDE_LINKS as FISCAL_GUIDE_LINKS } from "../packages/fiscal-verifactu/src/dashboard/help-guide.js";
 import { GUIDE_LINKS as VENUE_GUIDE_LINKS } from "../packages/venue-service/src/dashboard/help-guide.js";
 import {
   GUIDE_LANGUAGES,
@@ -36,6 +37,11 @@ function guideWriters(root: string): string[] {
 describe.each([
   { app: "dashboard", links: GUIDE_LINKS, src: DASHBOARD_SRC },
   { app: "till", links: TILL_GUIDE_LINKS, src: TILL_SRC },
+  {
+    app: "fiscal-verifactu",
+    links: FISCAL_GUIDE_LINKS,
+    src: join(import.meta.dirname, "..", "packages", "fiscal-verifactu", "src", "dashboard"),
+  },
   {
     app: "venue-service",
     links: VENUE_GUIDE_LINKS,

@@ -75,12 +75,17 @@ async function press(panel: Panel): Promise<void> {
   await dialogHost(panel).updateComplete;
 }
 
-it("offers Change legal name in the Business card's header only when the panel can be edited", async () => {
+it("offers Change beside the legal name only when Business can be edited", async () => {
   setLocale("en-GB");
   const editable = await mount(stubApi());
   const shown = button(editable)!;
-  expect(shown.textContent!.trim()).toBe("Change legal name");
-  expect(shown.closest("header")?.parentElement?.matches("[data-test=issuer]")).toBe(true);
+  expect(shown.textContent!.trim()).toBe("Change");
+  expect(shown.shadowRoot!.querySelector("button")?.getAttribute("aria-label")).toBe(
+    "Change legal name",
+  );
+  expect(shown.closest("dd")?.parentElement).toBe(
+    editable.shadowRoot!.querySelector("[data-test=saved-legalName]")!.parentElement,
+  );
   expect(shown.variant).toBe("secondary");
   const readOnly = await mount(stubApi(), true);
   expect(button(readOnly)).toBeNull();

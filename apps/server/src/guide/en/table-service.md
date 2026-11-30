@@ -217,9 +217,13 @@ printer**, the invoice prints when you choose **Print the bill**; otherwise it p
 close the window after payment. If the screen says email isn't offered, add a contact email on the department's **Receipts** tab
 in **Departments and zones**, in the dashboard.
 
+## Set your business details for invoices {#business-details}
+
+Open **Venue settings → Business**. To update your legal name, choose **Change** next to **Legal name**
+after registering the new name with the tax agency.
+
 Every full invoice prints your business's registered address. If it is wrong or incomplete,
-correct it in **Venue settings → Business**: choose **Change registered address** on the
-**Business** card. If you use **Same as the venue's address**, correct the venue's address
+choose **Change** next to **Registered business address**. If you use **Same as the venue's address**, correct the venue's address
 first. Invoices issued afterwards print the new address; invoices
 already issued keep the one they were issued with.
 
@@ -227,8 +231,7 @@ In either address form, start typing the street and number in **Street address**
 appear, choose one, review the filled address and save. When suggestions are on, Waitron Cloud
 sends the street text it searches for and any suggestion you choose to Google Maps.
 
-For bills closed as a [deferred payment](table-service.md#deferred-payment), set your bank account with **Change
-bank account** on the same **Business** card: enter the **IBAN** and, if you want, the bank.
+For bills closed as a [deferred payment](table-service.md#deferred-payment), choose **Change** next to **Bank account** on the same card. Enter the **IBAN** and, if you want, the bank.
 If you [add your own mail server](email.md#set-up), Waitron emails every administrator with an
 email address about each change; if you get one that
 nobody in your team made, check the account straight away.
@@ -1269,7 +1272,7 @@ profile, under **Device profiles** on the dashboard.
 
 The receipt and the invoice ask the customer to pay by bank transfer, quoting the invoice
 number, and print your bank account. Without a bank account in **Venue settings → Business**
-([how to set it](table-service.md#full-invoice)), they say only **Deferred payment**.
+([how to set it](table-service.md#business-details)), they say only **Deferred payment**.
 
 In **Sales & takings** on the dashboard, select the trading days you want and choose **Download
 for accountant (XLSX)**. The deferred payments sheet lists the bills closed on those days.

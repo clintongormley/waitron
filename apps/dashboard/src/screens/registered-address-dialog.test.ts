@@ -157,12 +157,17 @@ it("shows the saved registered address in the Business card, or Not set when non
   ).toBe(t("venue_details.unset"));
 });
 
-it("offers Change registered address in the Business card's header only when the panel can be edited", async () => {
+it("offers Change beside the registered address only when Business can be edited", async () => {
   setLocale("en-GB");
   const editable = await mount(stubApi());
   const shown = button(editable)!;
-  expect(shown.textContent!.trim()).toBe("Change registered address");
-  expect(shown.closest("header")?.parentElement?.matches("[data-test=issuer]")).toBe(true);
+  expect(shown.textContent!.trim()).toBe("Change");
+  expect(shown.shadowRoot!.querySelector("button")?.getAttribute("aria-label")).toBe(
+    "Change registered address",
+  );
+  expect(shown.closest("dd")?.parentElement).toBe(
+    editable.shadowRoot!.querySelector("[data-test=saved-taxpayerDomicile]")!.parentElement,
+  );
   expect(shown.variant).toBe(
     editable.shadowRoot!.querySelector<WtButton>("[data-test=change-legal-name]")!.variant,
   );

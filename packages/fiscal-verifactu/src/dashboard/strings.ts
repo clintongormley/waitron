@@ -5,13 +5,13 @@ const en = {
   "aeat_certificate.diagnosis.source": "Certificate to inspect",
   "aeat_certificate.diagnosis.installed": "Installed certificate",
   "aeat_certificate.diagnosis.candidate": "Selected replacement, not installed",
-  "aeat_certificate.diagnosis.confirm": "Confirm selected source",
+  "aeat_certificate.diagnosis.confirm": "Use this certificate",
   "aeat_certificate.diagnosis.inspect": "Read again",
   "aeat_certificate.diagnosis.check": "Run check",
   "aeat_certificate.diagnosis.again": "Check again",
   "aeat_certificate.diagnosis.stop": "Stop",
   "aeat_certificate.diagnosis.revision_changed":
-    "The installed certificate changed. Stop and reload the saved card, then reopen diagnosis and confirm the source. Nothing was changed by this check.",
+    "The installed certificate changed. Stop and reload the saved card, then reopen diagnosis and choose the certificate again. Nothing was changed by this check.",
   "aeat_certificate.diagnosis.reload_card": "Stop and reload saved card",
   "aeat_certificate.diagnosis.edit": "Edit selected file",
   "aeat_certificate.diagnosis.sign_in": "Sign in with permission to manage the system",
@@ -21,12 +21,12 @@ const en = {
   "aeat_certificate.diagnosis.unread": "Not yet read",
   "aeat_certificate.diagnosis.environment": "Configured environment",
   "aeat_certificate.diagnosis.destination": "Configured destination",
-  "aeat_certificate.diagnosis.kind": "Current material type",
+  "aeat_certificate.diagnosis.kind": "Certificate file type",
   "aeat_certificate.diagnosis.saved": "Saved installation record",
   "aeat_certificate.diagnosis.unverified":
-    "This saved record has not been verified against the current material.",
+    "This saved record has not been checked against the certificate file.",
   "aeat_certificate.diagnosis.verified":
-    "The current material matches the saved installation record.",
+    "The certificate file matches the saved installation record.",
   "aeat_certificate.diagnosis.no_saved": "No saved installation record.",
   "aeat_certificate.diagnosis.observed": "Observed",
   "aeat_certificate.diagnosis.cause": "Cause",
@@ -35,11 +35,11 @@ const en = {
   "aeat_certificate.diagnosis.http":
     "The check received HTTP {status}. The cause is not established. Nothing was changed.",
   "aeat_certificate.diagnosis.query":
-    "This query completed at {time} using the selected material. Nothing was installed. This does not establish whether a future filing will succeed.",
+    "This query completed at {time} using the chosen certificate file. Nothing was installed. This does not establish whether a future filing will succeed.",
   "aeat_certificate.diagnosis.repair": "Repair is not available in this panel.",
   "aeat_certificate.diagnosis.intro":
-    "Opening this panel sends no query. Read again inspects the selected material locally. Run check sends one read-only query; it files no invoice and installs nothing.",
-  "aeat_certificate.diagnosis.busy": "Inspecting selected material…",
+    "Opening this panel sends nothing to AEAT. Read again checks the chosen file without contacting AEAT. Run check sends AEAT one read-only request; it files nothing and installs nothing.",
+  "aeat_certificate.diagnosis.busy": "Checking the certificate file…",
   "aeat_certificate.diagnosis.unavailable":
     "The result is unavailable. No remote cause has been established. Choose Read again for a new inspection.",
   "aeat_certificate.diagnosis.copy": "Copy evidence",
@@ -48,11 +48,11 @@ const en = {
   "aeat_certificate.diagnosis.preproduction": "Preproduction",
   "aeat_certificate.diagnosis.production": "Production",
   "aeat_certificate.diagnosis.no_candidate":
-    "Choose the replacement file and enter its passphrase. Installed material is never substituted.",
+    "Choose the replacement file and enter its passphrase. The installed certificate is never used in its place.",
   "aeat_certificate.diagnosis.local-ready":
-    "The selected material passed the local checks. No network query was sent.",
+    "The chosen certificate file passed the local checks. No network query was sent.",
   "aeat_certificate.diagnosis.local-finding":
-    "The local checks found a problem with the selected material.",
+    "The local checks found a problem with the chosen certificate file.",
   "aeat_certificate.diagnosis.name-lookup-failed": "The destination name could not be resolved.",
   "aeat_certificate.diagnosis.connection-refused": "The connection was refused.",
   "aeat_certificate.diagnosis.deadline-elapsed": "The check reached its time limit.",
@@ -67,6 +67,10 @@ const en = {
   "aeat_certificate.diagnosis.unknown": "The check did not establish an observation.",
 
   "aeat_certificate.title": "AEAT certificate",
+  "aeat_certificate.help_label": "Help: AEAT certificate",
+  "aeat_certificate.help_guide": "AEAT certificate guide",
+  "aeat_certificate.help":
+    "Use Diagnose connection to check the certificate file or ask AEAT a read-only question.",
   "aeat_certificate.issued_to": "Issued to",
   "aeat_certificate.tax_id": "Tax ID",
   "aeat_certificate.type": "Type",
@@ -405,13 +409,13 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.source": "Certificado que se va a inspeccionar",
   "aeat_certificate.diagnosis.installed": "Certificado instalado",
   "aeat_certificate.diagnosis.candidate": "Sustitución elegida, sin instalar",
-  "aeat_certificate.diagnosis.confirm": "Confirmar el certificado elegido",
+  "aeat_certificate.diagnosis.confirm": "Usar este certificado",
   "aeat_certificate.diagnosis.inspect": "Volver a leer",
   "aeat_certificate.diagnosis.check": "Comprobar",
   "aeat_certificate.diagnosis.again": "Comprobar de nuevo",
   "aeat_certificate.diagnosis.stop": "Parar",
   "aeat_certificate.diagnosis.revision_changed":
-    "El certificado instalado ha cambiado. Para y recarga la ficha guardada; después, abre el diagnóstico y confirma el origen. Esta comprobación no ha cambiado nada.",
+    "El certificado instalado ha cambiado. Para y recarga la ficha guardada; después, abre el diagnóstico y vuelve a elegir el certificado. Esta comprobación no ha cambiado nada.",
   "aeat_certificate.diagnosis.reload_card": "Parar y recargar la ficha guardada",
   "aeat_certificate.diagnosis.edit": "Cambiar archivo",
   "aeat_certificate.diagnosis.sign_in": "Iniciar sesión con permiso para gestionar el sistema",
@@ -421,12 +425,12 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.unread": "Aún no se ha leído",
   "aeat_certificate.diagnosis.environment": "Entorno configurado",
   "aeat_certificate.diagnosis.destination": "Destino configurado",
-  "aeat_certificate.diagnosis.kind": "Tipo del certificado actual",
+  "aeat_certificate.diagnosis.kind": "Tipo de archivo del certificado",
   "aeat_certificate.diagnosis.saved": "Registro de instalación guardado",
   "aeat_certificate.diagnosis.unverified":
-    "Este registro guardado no se ha verificado con el certificado actual.",
+    "Este registro guardado no se ha comprobado con el archivo del certificado.",
   "aeat_certificate.diagnosis.verified":
-    "El certificado actual coincide con el registro de instalación guardado.",
+    "El archivo del certificado coincide con el registro de instalación guardado.",
   "aeat_certificate.diagnosis.no_saved": "No hay un registro de instalación guardado.",
   "aeat_certificate.diagnosis.observed": "Observado",
   "aeat_certificate.diagnosis.cause": "Causa",
@@ -436,11 +440,11 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.http":
     "La comprobación recibió HTTP {status}. No se ha determinado la causa. No se ha cambiado nada.",
   "aeat_certificate.diagnosis.query":
-    "Esta consulta terminó a las {time} con el certificado elegido. No se ha instalado nada. Esto no determina si un envío futuro tendrá éxito.",
+    "Esta consulta terminó a las {time} con el archivo del certificado elegido. No se ha instalado nada. Esto no determina si un envío futuro tendrá éxito.",
   "aeat_certificate.diagnosis.repair": "La reparación no está disponible en este panel.",
   "aeat_certificate.diagnosis.intro":
-    "Abrir este panel no envía ninguna consulta. Volver a leer inspecciona el certificado localmente. Comprobar envía una consulta de solo lectura; no registra facturas ni instala nada.",
-  "aeat_certificate.diagnosis.busy": "Inspeccionando el certificado elegido…",
+    "Abrir este panel no envía nada a la AEAT. Volver a leer comprueba el archivo elegido sin contactar con la AEAT. Comprobar envía una consulta de solo lectura a la AEAT; no registra facturas ni instala nada.",
+  "aeat_certificate.diagnosis.busy": "Comprobando el archivo del certificado…",
   "aeat_certificate.diagnosis.unavailable":
     "El resultado no está disponible. No se ha determinado ninguna causa remota. Elige Volver a leer para iniciar otra inspección.",
   "aeat_certificate.diagnosis.copy": "Copiar datos observados",
@@ -451,9 +455,9 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.no_candidate":
     "Elige el archivo de sustitución e introduce su contraseña. Nunca se sustituye por el certificado instalado.",
   "aeat_certificate.diagnosis.local-ready":
-    "El certificado elegido ha pasado las comprobaciones locales. No se ha enviado ninguna consulta de red.",
+    "El archivo del certificado elegido ha pasado las comprobaciones locales. No se ha enviado ninguna consulta de red.",
   "aeat_certificate.diagnosis.local-finding":
-    "Las comprobaciones locales han encontrado un problema con el certificado elegido.",
+    "Las comprobaciones locales han encontrado un problema con el archivo del certificado elegido.",
   "aeat_certificate.diagnosis.name-lookup-failed":
     "No se ha podido resolver el nombre del destino.",
   "aeat_certificate.diagnosis.connection-refused": "Se ha rechazado la conexión.",
@@ -470,6 +474,10 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.unknown": "La comprobación no ha establecido ninguna observación.",
 
   "aeat_certificate.title": "Certificado de la AEAT",
+  "aeat_certificate.help_label": "Ayuda: Certificado de la AEAT",
+  "aeat_certificate.help_guide": "Guía del certificado de la AEAT",
+  "aeat_certificate.help":
+    "Usa Diagnosticar conexión para comprobar el archivo del certificado o enviar una consulta de solo lectura a la AEAT.",
   "aeat_certificate.issued_to": "Emitido a",
   "aeat_certificate.tax_id": "NIF",
   "aeat_certificate.type": "Tipo",

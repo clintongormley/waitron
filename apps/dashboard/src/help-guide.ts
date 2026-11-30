@@ -14,6 +14,7 @@ export const GUIDE_LINKS = {
   "email.google-workspace": { page: "email", section: "google-workspace" },
   "email.remove": { page: "email", section: "remove" },
   "email.test-results": { page: "email", section: "test-results" },
+  "venue.business-details": { page: "table-service", section: "business-details" },
   "venue.time-zone": { page: "time-zone", section: "confirm" },
   "opening-hours.business-day-start": { page: "opening-hours", section: "business-day-start" },
   "products.selling-unit": { page: "products", section: "selling-unit" },

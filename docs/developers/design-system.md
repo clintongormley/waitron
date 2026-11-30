@@ -3818,7 +3818,7 @@ and nothing guards it across screens:
   `apps/dashboard/src/screens/registered-address-dialog.unsaved.test.ts`;
 - A1566: Venue settings → Business's Change bank account dialog. Its leave cases are in
   `apps/dashboard/src/screens/bank-account-dialog.unsaved.test.ts`;
-- A755: Venue settings' Venue card and Defaults card, each editing in place. Their leave cases are
+- A755: Venue settings' Venue and New products cards, each editing in place. Their leave cases are
   in `apps/dashboard/src/screens/venue-details-panel.unsaved.test.ts` and
   `apps/dashboard/src/screens/venue-defaults-panel.unsaved.test.ts`;
 - A980 S1a: Venue settings' Privacy card, editing in place. Its leave cases are in
@@ -5132,17 +5132,18 @@ passkey and Google.
 
 Venue settings uses `apps/dashboard/src/widgets/settings-card.ts` across three tabs. Business holds
 the Business card and the Veri\*Factu module’s AEAT certificate card. Venue holds Venue, Business day,
-Defaults and Privacy in that order. Languages has one card. Each card has its heading and action
-in its header. The Venue, Defaults and Privacy cards edit in place rather than in a
-modal, each on its own while the others stay in view mode; the Business card's Change legal name,
-Change registered address and Change bank account and the Business day card's change of start open dialogs. Since 2026-10-18 (A788) the Business day
+New products and Privacy in that order. Languages has one card and edits its settings in dialogs.
+The Venue, New products and Privacy cards edit in place. On Business each Change button sits beside
+its value and opens a dialog. The buttons keep their accessible names, Change legal name, Change
+registered address and Change bank account. On a phone the label stacks above the value and the
+button stays to their right. The Business day card opens a dialog. Since 2026-10-18 (A788) the Business day
 card's one action is Change start, even while a change waits, and it shows one New start row per
 waiting change ("offers only Change start while a change waits, and opens the dialog from it" and
 "shows one New start row per waiting change after a Save while one already waits" in
 `apps/dashboard/src/screens/business-day-start-editor.test.ts`); its dialog has no date field and
 says when the change takes effect ("previews when the change takes effect and how long today's
 business day runs"). Inside each card a row puts its label
-beside its value, the label muted and the value in normal weight, and stacks them on a phone
+beside its value, with a 260px label column on wide screens and a stacked label and value on a phone
 (`settingsRows`), as the owner's approved mock-ups drew.
 
 Printer details open in a modal over the tab they were opened from (A405). Each fact is one row,
@@ -6645,7 +6646,7 @@ Old top-level tab addresses are replaced with the list URL. Venue settings
 (`/venue-settings`) is last in Venue setup. Its tabs are `business`, `venue` and `languages` in that order.
 A tab appears only when a panel on it is visible to the session. An address naming a hidden or
 retired tab opens the first visible tab. The core cards need `venue.view` to read and
-`venue.configure` to edit. Defaults appears where the venue
+`venue.configure` to edit. New products appears where the venue
 charges takeaway VAT and holds the rate new products start at. The Languages card holds the default
 receipt language. The Veri\*Factu module adds the AEAT certificate card, which needs `fiscal.view`
 to read and `system.manage` to replace. Cancellations and discounts

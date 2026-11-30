@@ -24,7 +24,7 @@ import {
   findAdministrativeArea,
   getCountryPack,
 } from "@waitron/country-packs";
-import { classifySavedTimeZone, formatIban } from "@waitron/shared";
+import { classifySavedTimeZone } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
 import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
@@ -47,6 +47,7 @@ import {
 import "./bank-account-dialog.js";
 import "./legal-name-dialog.js";
 import "./registered-address-dialog.js";
+import { businessCard, businessCardStyles } from "./venue-business-card.js";
 import type { TaxpayerField, VenueIdentityChanged } from "./taxpayer-field-dialog.js";
 
 function withTaxpayerField(
@@ -108,6 +109,7 @@ export class VenueDetailsPanel extends LitElement {
   static override styles = [
     baseStyles,
     settingsCardStyles,
+    businessCardStyles,
     css`
       :host {
         display: grid;
@@ -120,11 +122,6 @@ export class VenueDetailsPanel extends LitElement {
       dashboard-bank-account-dialog {
         display: block;
         position: absolute;
-      }
-      .card-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
       }
       form {
         display: grid;
@@ -813,26 +810,15 @@ export class VenueDetailsPanel extends LitElement {
       ${this.#field("province")} ${this.#field("timeZone")}
     </div>`;
   }
-  #changeButton(
-    dataTest: string,
-    label: StringKey,
-    open: (model: VenueDetailsModel) => void,
-    current: () => boolean,
-  ): TemplateResult {
-    return html`<wt-button
-      data-test=${dataTest}
-      @click=${() => {
-        if (current() && this.model) open(this.model);
-      }}
-      >${t(label)}</wt-button
-    >`;
-  }
   override render(): TemplateResult {
     const model = this.model;
     const expected = this.#expected;
     const generation = this.#generation;
     const current = () =>
       this.isConnected && expected === this.#expected && generation === this.#generation;
+    const changeBusiness = (open: (shown: VenueDetailsModel) => void) => () => {
+      if (current() && this.model) open(this.model);
+    };
     const saveAction = saveActionState(this.#scope);
     const identityChanged =
       (field: TaxpayerField) => (event: CustomEvent<VenueIdentityChanged>) => {
@@ -867,75 +853,27 @@ export class VenueDetailsPanel extends LitElement {
           ? nothing
           : html`<p role="status">${t("venue_details.loading")}</p>`
         : this.section === "business"
-          ? html` ${settingsCard({
-                id: "business-card",
-                heading: t("venue_settings.card.business"),
-                dataTest: "issuer",
-                editing: false,
-                action: this.readOnly
-                  ? nothing
-                  : html`<span class="card-actions"
-                      >${this.#changeButton(
-                        "change-legal-name",
-                        "venue_details.change_legal_name",
-                        (shown) =>
-                          this.renderRoot
-                            .querySelector("dashboard-legal-name-dialog")
-                            ?.show(shown.issuer.legalName),
-                        current,
-                      )}${this.#changeButton(
-                        "change-taxpayer-domicile",
-                        "venue_details.change_taxpayer_domicile",
-                        (shown) => this.#openRegisteredAddress(shown.taxpayerDomicile ?? ""),
-                        current,
-                      )}${this.#changeButton(
-                        "change-bank-account",
-                        "venue_details.change_bank_account",
-                        (shown) =>
-                          this.renderRoot.querySelector("dashboard-bank-account-dialog")?.show({
-                            iban: shown.bankAccount?.iban ?? "",
-                            bankName: shown.bankAccount?.bankName ?? "",
-                          }),
-                        current,
-                      )}</span
-                    >`,
-                body: settingsRows([
-                  {
-                    label: t("venue_details.legal_name"),
-                    value: model.issuer.legalName,
-                    dataTest: "saved-legalName",
-                  },
-                  {
-                    label: t("venue_details.tax_id"),
-                    value: model.issuer.taxId,
-                    dataTest: "saved-taxId",
-                  },
-                  {
-                    label: t("venue_details.taxpayer_domicile"),
-                    value: model.taxpayerDomicile ?? t("venue_details.unset"),
-                    dataTest: "saved-taxpayerDomicile",
-                  },
-                  {
-                    label: t("venue_details.country"),
-                    value: new Intl.DisplayNames([currentLocale()], { type: "region" }).of(
-                      model.issuer.country,
-                    )!,
-                    dataTest: "saved-country",
-                  },
-                  {
-                    label: t("venue_details.bank_account"),
-                    value: model.bankAccount
-                      ? html`<div>${formatIban(model.bankAccount.iban)}</div>
-                          ${
-                            model.bankAccount.bankName
-                              ? html`<div>${model.bankAccount.bankName}</div>`
-                              : nothing
-                          }`
-                      : t("venue_details.unset"),
-                    dataTest: "saved-bankAccount",
-                  },
-                ]),
-              })}
+          ? html` ${businessCard(
+                model,
+                this.readOnly
+                  ? undefined
+                  : {
+                      legalName: changeBusiness((shown) =>
+                        this.renderRoot
+                          .querySelector("dashboard-legal-name-dialog")
+                          ?.show(shown.issuer.legalName),
+                      ),
+                      registeredAddress: changeBusiness((shown) =>
+                        this.#openRegisteredAddress(shown.taxpayerDomicile ?? ""),
+                      ),
+                      bankAccount: changeBusiness((shown) =>
+                        this.renderRoot.querySelector("dashboard-bank-account-dialog")?.show({
+                          iban: shown.bankAccount?.iban ?? "",
+                          bankName: shown.bankAccount?.bankName ?? "",
+                        }),
+                      ),
+                    },
+              )}
               <dashboard-legal-name-dialog
                 .api=${this.api}
                 .lateRefusalFor=${this.lateRefusalFor}

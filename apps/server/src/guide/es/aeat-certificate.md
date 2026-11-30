@@ -61,26 +61,25 @@ no determinan por sí solos por qué ha fallado la solicitud.
 
 ## Elige qué vas a inspeccionar {#diagnosis-source}
 
-Elige **Certificado instalado** para inspeccionar el material guardado actualmente en este servidor,
+Elige **Certificado instalado** para inspeccionar el archivo del certificado guardado en este servidor,
 o **Sustitución elegida, sin instalar** para el archivo y la contraseña que elijas aquí.
-Confirma el origen y pulsa **Volver a leer**. Esta acción comprueba el material seleccionado
+Pulsa **Usar este certificado** y luego **Volver a leer**. Esta acción comprueba el archivo del certificado elegido
 localmente, sin enviar una consulta de red. No sustituye tu archivo por el certificado instalado.
 
 El **Registro de instalación guardado** describe una instalación anterior. Su tipo y su fecha no
-son datos actuales verificados hasta que el panel indique que el material actual coincide con ese
+son datos actuales verificados hasta que el panel indique que el archivo del certificado coincide con ese
 registro. Tras una inspección local satisfactoria, puedes ver el entorno configurado, la etiqueta
-del destino y el tipo del material actual.
+del destino y el tipo de archivo del certificado.
 
 ## Identifícate al realizar la acción {#diagnosis-authority}
 
 Si puedes leer la ficha pero no administrar el sistema, pulsa **Iniciar sesión con permiso para gestionar el sistema** o **Parar**. Al identificarte puedes cambiar la cuenta del panel. Después
-de un cambio de cuenta o permisos, vuelve a elegir el archivo e introducir su contraseña, confirma
-el origen y pulsa **Volver a leer**. Identificarte no reanuda una comprobación ni pulsa Guardar por ti.
+de un cambio de cuenta o permisos, vuelve a elegir el archivo e introducir su contraseña, pulsa **Usar este certificado** y luego **Volver a leer**. Identificarte no reanuda una comprobación ni pulsa Guardar por ti.
 
 ## Interpreta el resultado con sus límites {#diagnosis-results}
 
 Tras una inspección local satisfactoria, **Comprobar** envía una consulta de solo lectura con ese
-material. No presenta facturas ni instala nada. **Comprobar de nuevo** inicia otro intento explícito;
+archivo del certificado. No presenta facturas ni instala nada. **Comprobar de nuevo** inicia otro intento explícito;
 el panel no reintenta automáticamente. Una consulta completada describe ese intento, no garantiza
 que una presentación posterior vaya a funcionar. [Estado del servidor explica los registros
 pendientes](box-status.md#retry-now).
@@ -93,7 +92,7 @@ Puedes pulsar **Volver a leer** para una nueva inspección local o **Parar**.
 
 Si el certificado instalado ha cambiado mientras tanto, pulsa **Parar y recargar la ficha guardada**.
 Esta acción cierra el diagnóstico y realiza una lectura normal de la ficha con tu sesión iniciada.
-Vuelve a abrir el diagnóstico, confirma el origen e inspecciona antes de comprobar otra vez.
+Vuelve a abrir el diagnóstico, pulsa **Usar este certificado** e inspecciona antes de comprobar otra vez.
 **Volver a leer** no puede reutilizar la revisión antigua.
 
 ## Para, copia o elige una sustitución {#diagnosis-stop}

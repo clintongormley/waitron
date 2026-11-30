@@ -109,8 +109,8 @@ it("shows the saved issuer and venue values as text without a second page h1", a
   expect(rows(q(business, "[data-test=issuer]"))).toEqual([
     "Legal name: Issuer SL",
     "Tax ID: B12345678",
-    "Registered business address: Calle Fiscal 8, 28013 Madrid",
     "Country: Spain",
+    "Registered business address: Calle Fiscal 8, 28013 Madrid",
     "Bank account: Not set",
   ]);
   expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Venue");
@@ -670,8 +670,8 @@ it("shows the legal name, tax ID and country name as labelled rows outside the f
   const expected = [
     "Legal name: Issuer SL",
     "Tax ID: B12345678",
-    "Registered business address: Calle Fiscal 8, 28013 Madrid",
     "Country: Spain",
+    "Registered business address: Calle Fiscal 8, 28013 Madrid",
     "Bank account: Not set",
   ];
   expect(rows(q(business, "[data-test=issuer]"))).toEqual(expected);
@@ -687,8 +687,8 @@ it("names the country in the screen's language", async () => {
   expect(rows(q(el, "[data-test=issuer]"))).toEqual([
     "Razón social: Issuer SL",
     "NIF: B12345678",
-    "Domicilio fiscal del negocio: Calle Fiscal 8, 28013 Madrid",
     "País: España",
+    "Domicilio fiscal del negocio: Calle Fiscal 8, 28013 Madrid",
     `${t("venue_details.bank_account")}: ${t("venue_details.unset")}`,
   ]);
 });
@@ -716,7 +716,7 @@ it("shows an unknown country code as the code itself in this browser", async () 
   expect(text(q(el, "[data-test=saved-country]"))).toBe("XQ");
 });
 
-it("draws Business and Venue cards headed by h2s, each with its action in its header", async () => {
+it("draws Business and Venue cards headed by h2s, with Business actions beside their values", async () => {
   setLocale("en-GB");
   const api = rig().api;
   const el = await mount(api);
@@ -735,9 +735,24 @@ it("draws Business and Venue cards headed by h2s, each with its action in its he
     "Address",
     "Time zone",
   ]);
-  expect(q(identity, "[data-test=change-legal-name]")!.closest("header")?.parentElement).toBe(
-    business,
-  );
+  expect(business!.querySelector("header wt-button")).toBeNull();
+  expect(business!.textContent).toContain("Invoices and tax records carry these details.");
+  expect(
+    [...business!.querySelectorAll("dt")].map((label) => {
+      const action = label.parentElement!.querySelector("wt-button");
+      return [
+        text(label),
+        text(action),
+        action?.shadowRoot?.querySelector("button")?.getAttribute("aria-label"),
+      ];
+    }),
+  ).toEqual([
+    ["Legal name", "Change", "Change legal name"],
+    ["Tax ID", "", undefined],
+    ["Country", "", undefined],
+    ["Registered business address", "Change", "Change registered address"],
+    ["Bank account", "Change", "Change bank account"],
+  ]);
   expect(q(el, "[data-test=edit]")!.closest("header")?.parentElement).toBe(venue);
 });
 
@@ -748,7 +763,7 @@ it.each([
   setLocale("en-GB");
   const el = await mount(rig().api, true, section);
   expect(cards(el).map((card) => text(card.querySelector("h2")))).toEqual([heading]);
-  expect(el.shadowRoot!.querySelectorAll("section.settings-card header wt-button")).toHaveLength(0);
+  expect(el.shadowRoot!.querySelectorAll("section.settings-card wt-button")).toHaveLength(0);
 });
 
 it("reads Venue before the business-day editor", async () => {
@@ -976,9 +991,7 @@ it("leaves the Business card in view mode while the Venue card is open", async (
   expect(business!.hasAttribute("data-editing")).toBe(false);
   expect(business!.querySelector("form, wt-input")).toBeNull();
   expect(rows(business)[0]).toBe("Legal name: Issuer SL");
-  expect(q(identity, "[data-test=change-legal-name]")!.closest("header")?.parentElement).toBe(
-    business,
-  );
+  expect(business!.querySelector("dl [data-test=change-legal-name]")).not.toBeNull();
 });
 
 const deepText = (root: ShadowRoot | Element): string =>
