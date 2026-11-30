@@ -1724,6 +1724,35 @@ describe("a custom item's approval at Pay", () => {
       expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
     });
 
+    it("a placed order's held basket marked as changed still takes a reader payment, which sends no lines", async () => {
+      const pay = vi.fn().mockResolvedValue({ outcome: "declined" });
+      const { el, counter } = await pinApp({
+        offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
+        api: {
+          ...stored,
+          askSaleDeadEnds: noDeadEnds,
+          placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
+          getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
+          pay,
+          getTill: readerTill,
+        },
+      });
+      await fillIn(el, await approvedWindow(el, counter()), {
+        name: "Birthday cake",
+        price: "12.50",
+      });
+      emit(counter(), "place-order");
+      await flush(el, 8);
+      expect((el as unknown as { stage: string }).stage).toBe("collect");
+      counter().store.holdEditsUntilLoad();
+      counter().store.adoptLines(new Map());
+      expect(counter().store.dirty).toBe(true);
+      emit(counter(), "collect-card", { readerId: "r-2" });
+      await flush(el, 6);
+      expect(pay).toHaveBeenCalledOnce();
+      expect(text(el.shadowRoot!.querySelector(".error"))).not.toContain(t("held.reread_failed"));
+    });
+
     it.each(["cash", "reader"] as const)(
       "a %s payment straight from the pay card sends nothing while the basket is held after a failed read",
       async (which) => {

@@ -6655,7 +6655,7 @@ export class TillApp extends LitElement {
     closedZoneId?: string,
   ): Promise<void> {
     if (this.submitting || this.#refusePaidInPart()) return;
-    if (this.#refuseUnreadBasket(this.stage === "collect" && !this.#store.dirty)) return;
+    if (this.#refuseUnreadBasket(this.stage === "collect")) return;
     const placed = this.stage === "collect";
     const storedChoice = this.#counterStoredInvoice;
     const savedFullInvoice =
@@ -6900,7 +6900,7 @@ export class TillApp extends LitElement {
   }
 
   /** A basket held after its stored copy could not be read sends no lines until it is loaded again. */
-  #refuseUnreadBasket(collecting = this.stage === "collect"): boolean {
+  #refuseUnreadBasket(collecting: boolean): boolean {
     if (!this.#store.editsHeld || collecting) return false;
     this.errorKey = "held.reread_failed";
     return true;
