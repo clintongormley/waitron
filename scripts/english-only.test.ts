@@ -325,7 +325,6 @@ describe("the lists", () => {
       "packages/venue-service/src/dashboard/service-edit-dialog.legacy.test.ts",
       "packages/venue-service/src/dashboard/special-day-painter.paint.test.ts",
       "packages/venue-service/src/dashboard/special-day-painter.test.ts",
-      "packages/venue-service/src/dashboard/station-delete-copy.test.ts",
       "packages/venue-service/src/dashboard/station-show.test.ts",
       "packages/venue-service/src/dashboard/station-table.test.ts",
       "packages/venue-service/src/dashboard/strings.test.ts",
