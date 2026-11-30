@@ -242,6 +242,15 @@ function chain() {
   return suite.db.select().from(verifactuRecords).orderBy(asc(verifactuRecords.secuencia));
 }
 
+/** Every record's delivery state, in chain order. */
+function submissionsInChainOrder() {
+  return suite.db
+    .select({ registroId: verifactuSubmissions.registroId, estado: verifactuSubmissions.estado })
+    .from(verifactuSubmissions)
+    .innerJoin(verifactuRecords, eq(verifactuRecords.id, verifactuSubmissions.registroId))
+    .orderBy(asc(verifactuRecords.secuencia));
+}
+
 /** The alta of `saleId`, in the library's own shape. */
 async function altaOf(saleId: string): Promise<RegistroAlta> {
   const { rows } = await suite.db.execute<Record<string, unknown>>(
@@ -356,18 +365,17 @@ describe("recordReissue against the real Veri*Factu backend", () => {
     expect(invoice.Destinatarios).toEqual({
       IDDestinatario: [{ NombreRazon: "Acme SL", NIF: "B12345674" }],
     });
-    expect(credit.Desglose).toMatchObject([
-      { BaseImponibleOimporteNoSujeto: "-5.45", CuotaRepercutida: "-0.55" },
+    const tenPercent = { ClaveRegimen: "01", CalificacionOperacion: "S1", TipoImpositivo: "10.00" };
+    expect(credit.Desglose).toEqual([
+      { ...tenPercent, BaseImponibleOimporteNoSujeto: "-5.45", CuotaRepercutida: "-0.55" },
     ]);
-    expect(invoice.Desglose).toMatchObject([
-      { BaseImponibleOimporteNoSujeto: "5.45", CuotaRepercutida: "0.55" },
+    expect(invoice.Desglose).toEqual([
+      { ...tenPercent, BaseImponibleOimporteNoSujeto: "5.45", CuotaRepercutida: "0.55" },
     ]);
     expect(validate(credit, { now: SWAP_DAY.now().instant })).toEqual([]);
     expect(validate(invoice, { now: SWAP_DAY.now().instant })).toEqual([]);
 
-    const pending = await suite.db
-      .select({ registroId: verifactuSubmissions.registroId, estado: verifactuSubmissions.estado })
-      .from(verifactuSubmissions);
+    const pending = await submissionsInChainOrder();
     expect(
       pending.filter(({ registroId }) => registroId === rows[2]!.id || registroId === rows[3]!.id),
     ).toEqual([
@@ -400,9 +408,7 @@ describe("recordReissue against the real Veri*Factu backend", () => {
       [creditSaleId, "F2", "-9.00"],
       [invoiceSaleId, "F1", "9.00"],
     ]);
-    const states = await suite.db
-      .select({ registroId: verifactuSubmissions.registroId, estado: verifactuSubmissions.estado })
-      .from(verifactuSubmissions);
+    const states = await submissionsInChainOrder();
     expect(states.filter(({ estado }) => estado === "pendiente").map((s) => s.registroId)).toEqual([
       rows[1]!.id,
       rows[2]!.id,

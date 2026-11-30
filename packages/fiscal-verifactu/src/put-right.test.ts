@@ -78,14 +78,19 @@ describe("putRightFor, code 1112 (issue date in the future)", () => {
 });
 
 describe("putRightFor, the credit that cancelled a receipt made a full invoice (N10)", () => {
-  it.each([
-    [1112, null],
-    [1100, DESCRIPTION_MESSAGE],
-  ])("offers no fix for a credit refused %s", (code, mensajeError) => {
-    expect(putRightFor({ ...refused(code, { mensajeError }), receiptCredit: true })).toEqual({
+  it("offers no replacement for a credit refused 1112", () => {
+    expect(putRightFor({ ...refused(1112), receiptCredit: true })).toEqual({
       kind: "none",
       why: "credit",
     });
+  });
+  it("offers the description fix for a credit refused 1100 for its description", () => {
+    expect(
+      putRightFor({
+        ...refused(1100, { mensajeError: DESCRIPTION_MESSAGE }),
+        receiptCredit: true,
+      }),
+    ).toEqual({ kind: "record-correction" });
   });
   it("offers no fix for a credit refused 1112 once full-invoice replacement is on", () => {
     expect(

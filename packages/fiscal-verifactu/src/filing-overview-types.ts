@@ -100,7 +100,7 @@ export interface FilingCaseView {
    * off (`record-remedy.ts`). */
   cancelledNeverHeld: boolean;
   /** The record's sale is the credit that cancelled a receipt made a full invoice
-   * (`sales.credits_sale_id`), which no remedy corrects or replaces. */
+   * (`sales.credits_sale_id`), which no corrective invoice corrects or replaces. */
   receiptCredit: boolean;
 }
 

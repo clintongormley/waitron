@@ -54,8 +54,8 @@ export function putRightFor(
     view.record.tipoRegistro !== "alta"
   )
     return NOT_YET;
-  if (view.receiptCredit) return { kind: "none", why: "credit" };
   if (code === 1112) {
+    if (view.receiptCredit) return { kind: "none", why: "credit" };
     if (view.record.tipoFactura === "F2") return { kind: "replacement-invoice" };
     if (fullInvoiceReplacement)
       return view.record.tipoFactura === "F1" ? { kind: "replacement-invoice" } : NOT_YET;
