@@ -665,8 +665,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Table screen panels that do not fit** (bundle of 1, size S). Holds A1565. [Detail](backlog/till.md#bundle-table-screen-panels-that-do-not-fit)
 
 - **A1261. A full invoice for a bill already paid, from the table's ⋮ (left open by A803 slice 3,
-  Owner question 2, #2360).** Refund (A802) does not issue a full invoice; offer one
-  from the ⋮ for a paid bill once something does.
+  Owner question 2, #2360).** Since TILL-REDESIGN-FISCAL PR 6 (2026-11-30), **Make it a full
+  invoice** on a past receipt in Find a bill issues one; the ⋮ for a paid bill can open the same flow.
   [Detail](backlog/till.md#a1261-a-full-invoice-for-a-bill-already-paid-from-the-tables-)
 
 - **Other till sentences still send the person to somebody else, against the refusal rule (left

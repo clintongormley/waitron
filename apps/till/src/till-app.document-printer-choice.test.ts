@@ -557,6 +557,7 @@ it("an orderless F2 retains the immediate Receipt copy and never reads Invoice d
       .fn()
       .mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "F2", locale: "en-GB" }),
     reprintTransaction: vi.fn().mockResolvedValue(undefined),
+    previewFullInvoice: vi.fn().mockReturnValue(new Promise(() => {})),
   });
   expect(part(el, "document-print-toggle")).toBeNull();
   await press(el, "reprint");

@@ -5,6 +5,7 @@ import {
   printers,
   printJobs,
   receiptReprints,
+  saleReissues,
   sales,
   withTransaction,
   type Transaction,
@@ -51,11 +52,20 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 /**
- * Find a bill emails only a corrective: the till reads its delivery status for an orderless F1 but
- * cannot email one. The status and both email writes ask this.
+ * Find a bill emails a corrective or a full invoice made from a past receipt, never another
+ * orderless F1. The status and both email writes ask this.
  */
-const emailsFromFindABill = (sale: { correctsSaleId: string | null }) =>
-  sale.correctsSaleId !== null;
+async function emailsFromFindABill(
+  tx: Transaction,
+  sale: { id: string; correctsSaleId: string | null },
+): Promise<boolean> {
+  if (sale.correctsSaleId !== null) return true;
+  const [reissue] = await tx
+    .select({ id: saleReissues.id })
+    .from(saleReissues)
+    .where(eq(saleReissues.invoiceSaleId, sale.id));
+  return reissue !== undefined;
+}
 function parsedId(value: string): string {
   if (!isUuid(value)) throw new AppError("sale.not_found", { saleId: value });
   return value.toLowerCase();
@@ -102,7 +112,8 @@ export function mountTransactionReceiptApi(
     const sale = await orderlessSale(tx, session, id);
     if (!deliversAsFullInvoice(sale))
       throw new AppError("invoice_delivery.full_invoice_required", {});
-    if (!emailsFromFindABill(sale)) throw new AppError("invoice_delivery.corrective_only", {});
+    if (!(await emailsFromFindABill(tx, sale)))
+      throw new AppError("invoice_delivery.corrective_only", {});
     return id;
   }
 
@@ -150,7 +161,7 @@ export function mountTransactionReceiptApi(
     canDeliverInvoice: boolean,
   ) {
     const state = await readState(tx, session, sale.id, {
-      withEmail: emailsFromFindABill(sale),
+      withEmail: await emailsFromFindABill(tx, sale),
       includeInvoiceRecipientEmail: canDeliverInvoice,
     });
     return state.status;

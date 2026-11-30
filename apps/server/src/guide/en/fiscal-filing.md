@@ -42,7 +42,9 @@ invoice because its date was in the future, give the day the sale really happene
 **Send the replacement**: Waitron issues a replacement corrective receipt, dated today. The
 replacement does not print by itself: on a till, open it in **Find a bill** and choose
 **Reprint**. That first print is the original; later prints are copies. Only an administrator can
-send either; anyone else can sign in as one from the case.
+send either; anyone else can sign in as one from the case. When the refused simplified invoice
+is the credit issued when a receipt was made a full invoice, Fiscal filing offers no replacement:
+your tax adviser decides what to issue.
 
 When AEAT refuses a receipt already cancelled in Waitron, its case stays open beside a
 **Cancellation set aside** case, and Fiscal filing offers no fix for either.

@@ -46,6 +46,11 @@ export interface TillSaleLine {
    */
   listUnitPriceGross?: string;
   /**
+   * Full invoices only: the line has a list total but no `listUnitPriceGross`, because it repeats a
+   * receipt's line, keeping its quantity and price (`net.unitPrice`) while charged what is left.
+   */
+  keepsUnitPrice?: true;
+  /**
    * Simplified receipts only: the unit price with VAT per price quantity the line was sold at, from
    * the stored order line; absent when no stored order line of the same number still has the line's
    * quantity, price quantity and total, and on a printed row merging lines sold at different prices.

@@ -1,0 +1,112 @@
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
+import { codeMessage } from "../i18n/codes.js";
+import { t } from "../i18n/t.js";
+import type { FullInvoiceReissueApi } from "../api/full-invoice-reissue-api.js";
+
+const REFUSALS = new Set(["sale.reissue_not_admitted", "fiscal.credit_not_admitted"]);
+
+type Offer =
+  | { kind: "make" }
+  | { kind: "show"; invoiceSaleId: string }
+  | { kind: "refused"; code: string; reason: unknown };
+
+function offerFor(error: unknown): Offer | null {
+  if (typeof error !== "object" || error === null) return null;
+  const { code, reason, invoiceSaleId } = error as Record<string, unknown>;
+  if (typeof code !== "string" || !REFUSALS.has(code)) return null;
+  if (reason === "already_reissued" && typeof invoiceSaleId === "string")
+    return { kind: "show", invoiceSaleId };
+  return { kind: "refused", code, reason };
+}
+
+/** A past receipt's Make it a full invoice, offered only once its preview answers. */
+@customElement("till-receipt-full-invoice")
+export class TillReceiptFullInvoice extends LitElement {
+  static override styles = [
+    baseStyles,
+    css`
+      :host {
+        display: block;
+        flex-basis: 100%;
+      }
+      wt-button {
+        inline-size: 100%;
+      }
+      .hint,
+      p {
+        color: var(--wt-color-text-muted);
+      }
+      p {
+        margin: 0;
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) api?: Pick<FullInvoiceReissueApi, "previewFullInvoice">;
+  @property() saleId = "";
+  /** A full invoice already known to be made from this receipt: offered whatever the preview says. */
+  @property() made = "";
+  @state() private offer: Offer | null = null;
+  #reading = 0;
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("saleId") || changed.has("api")) this.read();
+  }
+
+  read(): void {
+    const reading = ++this.#reading;
+    this.offer = null;
+    const { api, saleId } = this;
+    if (api === undefined || saleId === "") return;
+    api.previewFullInvoice(saleId).then(
+      () => {
+        if (reading === this.#reading) this.offer = { kind: "make" };
+      },
+      (error: unknown) => {
+        if (reading === this.#reading) this.offer = offerFor(error);
+      },
+    );
+  }
+
+  #send(type: "full-invoice-open" | "full-invoice-show", saleId: string): void {
+    this.dispatchEvent(
+      new CustomEvent(type, { detail: { saleId }, bubbles: true, composed: true }),
+    );
+  }
+
+  protected override render() {
+    const offer: Offer | null =
+      this.made === "" ? this.offer : { kind: "show", invoiceSaleId: this.made };
+    if (offer === null) return nothing;
+    switch (offer.kind) {
+      case "make":
+        return html`<wt-button
+          variant="secondary"
+          data-full-invoice-make
+          @click=${() => this.#send("full-invoice-open", this.saleId)}
+          >${t("full_invoice.make")}
+          <span class="hint">${t("full_invoice.make_hint")}</span></wt-button
+        >`;
+      case "show":
+        return html`<wt-button
+          variant="secondary"
+          data-full-invoice-show
+          @click=${() => this.#send("full-invoice-show", offer.invoiceSaleId)}
+          >${t("full_invoice.show")}</wt-button
+        >`;
+      case "refused":
+        return html`<p data-full-invoice-refused>
+          ${codeMessage(offer.code, undefined, { reason: offer.reason })}
+        </p>`;
+    }
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-receipt-full-invoice": TillReceiptFullInvoice;
+  }
+}

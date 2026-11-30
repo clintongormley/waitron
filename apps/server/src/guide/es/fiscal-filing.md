@@ -46,7 +46,9 @@ verdad la venta y elige **Enviar el rectificativo**: Waitron emite un ticket rec
 sustituye, con fecha de hoy. El rectificativo no se imprime solo: en una caja, ábrelo en **Buscar cuenta** y elige
 **Reimprimir**. Esa primera impresión es el original; las
 siguientes son copias. Solo un administrador puede enviar cualquiera de los dos; cualquier otra
-persona puede iniciar sesión como administrador desde el caso.
+persona puede iniciar sesión como administrador desde el caso. Cuando la factura simplificada
+rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a la AEAT no
+ofrece ningún rectificativo: tu asesor fiscal decide qué emitir.
 
 Si la AEAT rechaza un ticket ya anulado en Waitron, su caso sigue abierto junto a un caso
 **Anulación apartada**, y Remisión a la AEAT no ofrece ninguna corrección para ninguno de los dos.

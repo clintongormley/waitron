@@ -23,6 +23,7 @@ import {
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { qrSvg } from "../qr.js";
 import "../widgets/invoice-email-dialog.js";
+import "./till-receipt-full-invoice.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { InvoiceEmailRefusal } from "../widgets/invoice-email-dialog.js";
 import type {
@@ -31,6 +32,7 @@ import type {
   OriginalReceiptPrint,
 } from "../api/invoice-delivery-api.js";
 import type { TillSaleResult, TransactionReceipt } from "../api/payments-api.js";
+import type { TillReceiptFullInvoice } from "./till-receipt-full-invoice.js";
 import type { EquipmentItem, RoleEquipment } from "../api/device-session-api.js";
 
 export interface TicketIssuer {
@@ -170,13 +172,20 @@ export class TillTicketView extends LitElement {
   /** Used by the settlement document dialog. */
   @property({ type: Boolean }) simulated = false;
   @property({ type: Boolean }) simulatedCardPayment = false;
-  @property({ type: Boolean }) historical = false;
+  @property({ type: Boolean, reflect: true }) historical = false;
   @property({ type: Boolean }) historicalDelivery = false;
   @property({ type: Boolean, attribute: "auto-refresh-bill-delivery", reflect: true })
   autoRefreshBillDelivery = false;
   @property({ type: Boolean }) useDeviceInvoicePrinter = false;
   @property({ type: Boolean }) receiptCopiesOnly = false;
   @property({ type: Boolean }) refundable = false;
+  /** With `saleId`, offers a past receipt's Make it a full invoice. */
+  @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
+  @property() saleId = "";
+  /** How a full invoice just made from a receipt went, shown above it. */
+  @property() fullInvoiceLine = "";
+  /** A full invoice made from this receipt during this sign-in when the till did not open it. */
+  @property() fullInvoiceMade = "";
   /** True only while the issuance-time original action remains available on this completion screen. */
   @property({ type: Boolean }) originalReceiptAvailable = false;
   @property({ attribute: false }) originalReceiptPrint?: OriginalReceiptPrint;
@@ -212,6 +221,26 @@ export class TillTicketView extends LitElement {
   constructor() {
     super();
     new ChangeObserver(this, subscribeMediaServer);
+  }
+
+  /** After a refund, what the receipt can become may have changed. */
+  readFullInvoice(): void {
+    this.shadowRoot?.querySelector("till-receipt-full-invoice")?.read();
+  }
+
+  /** Where focus goes when Make it a full invoice's details close over this ticket: the line
+   * saying how it went, else the offer, else Back to results. */
+  async focusFullInvoice(): Promise<void> {
+    await this.updateComplete;
+    const root = this.shadowRoot!;
+    const line = root.querySelector<HTMLElement>("[data-full-invoice-line]");
+    if (line !== null) return line.focus({ focusVisible: false } as FocusOptions);
+    const offer = root.querySelector("till-receipt-full-invoice");
+    await offer?.updateComplete;
+    (
+      offer?.shadowRoot!.querySelector<HTMLElement>("wt-button") ??
+      root.querySelector<HTMLElement>("[data-back-to-find-bill]")
+    )?.focus();
   }
 
   #documentChoice(document: "receipt" | "invoice"): void {
@@ -836,6 +865,14 @@ export class TillTicketView extends LitElement {
         this.deliveryRefusal !== undefined);
     const closingPrints =
       notQueued && !this.originalReceiptReadFailed && this.closingQueuesOriginal();
+    // Make it a full invoice's line already says where the invoice is; "not delivered" beside it
+    // reads as a fault.
+    const lineSaysIt =
+      this.fullInvoiceLine !== "" &&
+      !warning &&
+      !delivered &&
+      !uncertain &&
+      !this.#handoverConfirmed;
     if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
     return html`
       ${
@@ -852,7 +889,7 @@ export class TillTicketView extends LitElement {
               ?data-warning=${warning}
             >
               ${
-                deliversAsFullInvoice(this.result)
+                deliversAsFullInvoice(this.result) && !lineSaysIt
                   ? html`<p role="status">
                       <strong
                         >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${this.result?.invoiceType === "R1" ? "corrective_" : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
@@ -922,6 +959,7 @@ export class TillTicketView extends LitElement {
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
     const documentPrinter = this.#renderDocumentPrinter();
     return html`
+      ${this.fullInvoiceLine === "" ? nothing : html`<p class="full-invoice-line" role="status" tabindex="-1" data-full-invoice-line>${this.fullInvoiceLine}</p>`}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
       <section data-outside-payment-facts>
         ${
@@ -968,7 +1006,7 @@ export class TillTicketView extends LitElement {
               ${t("document.taken_off_by").replace("{number}", () => r.takenOffBy!.invoiceNumber)}
             </p>`
       }
-      <div class="receipt-actions">
+      <div class="receipt-actions" ?data-beside-print=${documentPrinter !== nothing}>
         ${
           this.historical && this.refundable
             ? html`<wt-button
@@ -978,6 +1016,15 @@ export class TillTicketView extends LitElement {
                 @click=${() => this.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }))}
                 >${t("give_back.title")}</wt-button
               >`
+            : nothing
+        }
+        ${
+          this.historical && r.invoiceType === "F2" && r.credits === undefined
+            ? html`<till-receipt-full-invoice
+                .api=${this.fullInvoiceApi}
+                .saleId=${this.saleId}
+                .made=${this.fullInvoiceMade}
+              ></till-receipt-full-invoice>`
             : nothing
         }
         ${

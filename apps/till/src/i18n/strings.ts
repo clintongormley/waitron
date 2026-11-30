@@ -322,6 +322,16 @@ export const en = {
     "The box's answer did not arrive. Press again: the same request is sent, so nothing happens twice.",
   "give_back.uw_unknown_end":
     "The box's answer did not arrive. Press Check again to see whether it was done before pressing anything else.",
+  "full_invoice.make": "Make it a full invoice",
+  "full_invoice.make_hint": "for a company",
+  "full_invoice.show": "Open the full invoice",
+  "full_invoice.made_printing": "Full invoice {number} for {name} is printing.",
+  "full_invoice.made_held": "Full invoice {number} for {name} is waiting at {printer}.",
+  "full_invoice.made_emailing": "Full invoice {number} for {name} is being emailed to {address}.",
+  "full_invoice.made":
+    "Full invoice {number} for {name} has been made. Print or email it from here.",
+  "full_invoice.no_answer":
+    "The box did not answer. Press Make it a full invoice again: if it was made, the till opens it.",
   "invoice_correction.split": "VAT {rate}%: base {base}, VAT {tax}",
 
   "kitchen_note.changed": "Station note changed",
@@ -3243,6 +3253,17 @@ export const es: Record<StringKey, string> = {
     "No ha llegado la respuesta del servidor. Vuelve a pulsar: se envía la misma petición, así que nada ocurre dos veces.",
   "give_back.uw_unknown_end":
     "No ha llegado la respuesta del servidor. Pulsa Comprobar de nuevo para ver si se hizo antes de pulsar nada más.",
+  "full_invoice.make": "Pasar a factura completa",
+  "full_invoice.make_hint": "para una empresa",
+  "full_invoice.show": "Abrir la factura completa",
+  "full_invoice.made_printing": "La factura completa {number} para {name} se está imprimiendo.",
+  "full_invoice.made_held": "La factura completa {number} para {name} está esperando en {printer}.",
+  "full_invoice.made_emailing":
+    "La factura completa {number} para {name} se está enviando por correo a {address}.",
+  "full_invoice.made":
+    "La factura completa {number} para {name} se ha emitido. Imprímela o envíala por correo desde aquí.",
+  "full_invoice.no_answer":
+    "El servidor no ha respondido. Vuelve a pulsar Pasar a factura completa: si ya se hizo, la caja la abre.",
   "invoice_correction.split": "IVA {rate} %: base {base}, IVA {tax}",
 
   "kitchen_note.changed": "Nota para la estación cambiada",

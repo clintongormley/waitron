@@ -26,7 +26,8 @@ type Inputs = Pick<
   | "handheld"
 >;
 
-export interface InvoiceDetailsView extends Inputs {
+export interface InvoiceDetailsView
+  extends Inputs, Partial<Pick<TillInvoiceDetailsScreen, "saveLabel">> {
   simplified(screen: TillInvoiceDetailsScreen): void;
   edited(field: string): void;
   confirmed(detail: InvoiceRecipientDetail, screen: TillInvoiceDetailsScreen): void;
@@ -49,6 +50,7 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
     .refusal=${view.refusal}
     .refusalField=${view.refusalField}
     .offerSimplified=${view.offerSimplified}
+    .saveLabel=${view.saveLabel ?? ""}
     .handheld=${view.handheld}
     @invoice-recipient-simplified=${(event: Event) => view.simplified(screen(event))}
     @invoice-recipient-edit=${(event: CustomEvent<{ field: string }>) =>
@@ -58,6 +60,11 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
     @invoice-recipient-cancel=${() => view.left()}
   ></till-invoice-details-screen>`;
 }
+
+const REASONED = new Set<string | undefined>([
+  "sale.reissue_not_admitted",
+  "fiscal.credit_not_admitted",
+]);
 
 /** What a refused save says, and the field it is shown under ("" for the message above the foot). */
 export function invoiceRefusalOf(error: unknown): {
@@ -70,9 +77,14 @@ export function invoiceRefusalOf(error: unknown): {
     return { code, message: t("invoice.delivery_printer_changed"), field: "printer" };
   if (code === "management.request_invalid" && field === "delivery.recipient")
     return { code, message: t("invoice.email_invalid"), field: "email" };
+  const { reason } = (error ?? {}) as { reason?: unknown };
   return {
     code,
-    message: codeMessage(code ?? "server.internal"),
+    message: codeMessage(
+      code ?? "server.internal",
+      undefined,
+      REASONED.has(code) ? { reason } : {},
+    ),
     field:
       code === "invoice.recipient_invalid" &&
       field !== undefined &&

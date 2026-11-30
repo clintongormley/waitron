@@ -103,6 +103,8 @@ export class TillInvoiceDetailsScreen extends LitElement {
   ) => Promise<CloudAddressReply>;
   /** Words its own printers as this phone's rather than this till's. */
   @property({ attribute: false }) handheld = false;
+  /** The save's words; "" for Use full invoice. */
+  @property({ attribute: false }) saveLabel = "";
   /** Offers a simplified invoice instead, for a bill already saved as a full one. */
   @property({ attribute: false }) offerSimplified = false;
   @state() private active = true;
@@ -406,7 +408,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
               variant=${saveAction.variant}
               ?disabled=${saveAction.disabled}
               @click=${() => this.#save()}
-              >${t("invoice.save_choice")}</wt-button
+              >${this.saveLabel || t("invoice.save_choice")}</wt-button
             >
             ${
               this.offerSimplified

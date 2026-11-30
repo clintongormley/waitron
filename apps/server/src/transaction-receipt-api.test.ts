@@ -65,6 +65,7 @@ import {
   resendInvoicePrintJob,
 } from "./invoice-print.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
+import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { RECEIPT_OUT_OF_DATE, saleReceiptLayout } from "./receipt-print.js";
 import * as receiptDocument from "./receipt-document.js";
 const store = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -397,6 +398,31 @@ it("refuses to email, or email again, an orderless full invoice that is not a co
     }),
   ).toMatchObject(refused);
   expect(await rows()).toEqual(before);
+});
+it("offers and sends email for a full invoice made from a past receipt", async () => {
+  const swap = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
+  const saleId = swap.fullInvoice.saleId;
+  for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
+    await seedDepartmentReceipt(store.db, department.id, {
+      operationDescription: "Restaurante",
+      email: "dining@example.test",
+    });
+  const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  const path = `/api/transactions/${saleId}/deliveries`;
+  const status = await send(app, venue.cookie, "GET", path);
+  expect(status.status, JSON.stringify(status.json)).toBe(200);
+  expect((status.json.actions as { email: unknown }).email).not.toBeNull();
+  const sent = await send(app, venue.cookie, "POST", path, {
+    medium: "email",
+    recipient: "ana@example.com",
+    requestKey: randomUUID(),
+  });
+  expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+  expect(
+    await inTx(venue, (tx) =>
+      tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, saleId)),
+    ),
+  ).toMatchObject([{ id: sent.json.id, medium: "email", recipient: "ana@example.com" }]);
 });
 /**
  * A corrective full invoice whose department has an email contact, and an app whose mail-settings
