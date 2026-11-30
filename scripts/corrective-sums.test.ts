@@ -10,10 +10,10 @@ import { describe, expect, it } from "vitest";
  *
  * Weaker than its name: it reads TEXT, line by line, in non-test `.ts` files under `apps/*\/src`
  * and `packages/*\/src` (`testing/` folders left out). It flags an SQL equality on
- * `corrects_sale_id` and a Drizzle `eq(`/`inArray(` whose first argument is a `correctsSaleId`
- * column. A sum built any other way passes it: a column renamed through an alias in a `sql`
- * template, a comparison split across lines, a helper it does not recognise, or SQL outside those
- * folders, such as the `sale_settlements_check_coverage` trigger in `packages/db/triggers/core.sql`.
+ * `corrects_sale_id`, a Drizzle `eq(`/`inArray(` whose first argument is a `correctsSaleId`
+ * column, and a call to `ownCorrectivesOf(`. A sum built any other way passes it: a column renamed
+ * through an alias in a `sql` template, a comparison split across lines, `ownCorrectivesOf` under
+ * another name, any other helper it does not recognise, or SQL outside those folders, such as the `sale_settlements_check_coverage` trigger in `packages/db/triggers/core.sql`.
  */
 
 const repoRoot = join(import.meta.dirname, "..");
