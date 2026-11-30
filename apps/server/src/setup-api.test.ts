@@ -750,9 +750,12 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
 
   it("keeps the setup key private when the installed disk refuses enrolment", async () => {
     const app = new Hono();
+    let decodedKey: Uint8Array | undefined;
     const { deps, calls, requestRestart } = makeDeps({
       installationOrigin: "usb",
-      writeDiskMasterKey: async () => {
+      writeDiskMasterKey: async (_boxId, key) => {
+        expect(key.some((byte) => byte !== 0)).toBe(true);
+        decodedKey = key;
         throw new AppError("box_host.failed", { reason: "host_failed" });
       },
     });
@@ -765,6 +768,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     expect(calls).not.toContain("saveMasterKey");
     expect(calls).not.toContain("persistTrading");
     expect(requestRestart).not.toHaveBeenCalled();
+    expect(decodedKey?.every((byte) => byte === 0)).toBe(true);
   });
 
   it("refuses a blank Prepare password beside its field without a Cloud binding", async () => {
@@ -4556,6 +4560,27 @@ describe("setup routes — remaining refusals and resumption paths", () => {
       release();
       expect((await restoring).status).toBe(202);
       await tick();
+    });
+
+    it("passes the typed key to the installed box's restore staging without restarting on disk refusal", async () => {
+      const stageRestore = vi
+        .fn()
+        .mockRejectedValue(new AppError("box_host.failed", { reason: "host_failed" }));
+      const { deps, requestRestart } = makeDeps({
+        installationOrigin: "usb",
+        writeDiskMasterKey: async () => {},
+        stageRestore,
+      });
+      const app = new Hono();
+      mountSetup(app, deps, noopLog);
+      const response = await postRestore(app, Uint8Array.from([4, 5]), "preproduction");
+      expect(response.status).toBe(502);
+      expect(stageRestore).toHaveBeenCalledWith(expect.anything(), {
+        oldBoxGone: false,
+        masterKey: RESTORE_MASTER_KEY_TEXT,
+      });
+      await tick();
+      expect(requestRestart).not.toHaveBeenCalled();
     });
 
     it("stages a restore directly when this box keeps no setup progress", async () => {

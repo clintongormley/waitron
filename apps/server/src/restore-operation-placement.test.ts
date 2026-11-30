@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
@@ -34,6 +34,7 @@ import { withRecoveryKeyOperation } from "./operation-authentication.js";
 import { restoreFromArtifactFile, writeValidated, type PlacementDeps } from "./restore.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { packSealedArchive } from "./testing/master-key-archive.js";
+import { enrolRestoreDiskKey } from "./disk-master-key.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS],
@@ -179,6 +180,32 @@ it("the admission check's folder holds the backup's node copy, not an empty node
     await suite.node.run(sql`drop table backup_marker`);
   }
 });
+
+it.each(["superseded key", "host refusal"] as const)(
+  "keeps the previous installation when a local disk backup restore has a %s",
+  async (reason) => {
+    const f = await fixture(regime(async () => ({ report: "restored" })));
+    const previousIdentity = "previous installation";
+    await writeFile(join(f.deps.stateDir, "trading.env"), previousIdentity);
+    const write = vi.fn(async () => {
+      throw new AppError("box_host.failed", { reason: "host_failed" });
+    });
+    const moving = vi.fn();
+    const correctKey = reason === "host refusal";
+    await expect(
+      writeValidated(f.validated, {
+        ...f.deps,
+        enrolRestoreDiskKey: enrolRestoreDiskKey(write, correctKey ? nodeKey : WRONG_MASTER_KEY),
+        beforeDatabaseMove: moving,
+      }),
+    ).rejects.toMatchObject({
+      code: correctKey ? "box_host.failed" : "promotion.break_glass_invalid",
+    });
+    expect(write).toHaveBeenCalledTimes(correctKey ? 1 : 0);
+    expect(moving).not.toHaveBeenCalled();
+    expect(await readFile(join(f.deps.stateDir, "trading.env"), "utf8")).toBe(previousIdentity);
+  },
+);
 
 it("refuses a wrong master key before hooks or restored identity are published", async () => {
   let entered = false;

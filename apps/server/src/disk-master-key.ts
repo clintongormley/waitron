@@ -1,7 +1,10 @@
-import { diskKey, masterKeyId, sealingPublicKey } from "@waitron/credentials";
+import { diskKey, masterKeyId, masterKeyMatches, sealingPublicKey } from "@waitron/credentials";
+import { readCurrentMasterKeyCheck } from "@waitron/db";
 import { AppError, decodeMasterKeyCode, readVariable } from "@waitron/shared";
+import { openBackupQuery } from "@waitron/store";
 import { isDevMode } from "./config.js";
-import { readArtifactNode, type ValidatedArtifact } from "./restore.js";
+import { wrongMasterKey } from "./operation-authentication.js";
+import { readCopyNode, type ValidatedArtifact } from "./restore.js";
 import { askHost, createHostPlaces, type HostPlaces } from "./box-host-api.js";
 import { boxHostRequests, type BoxHostRequests, type DiskMasterSlot } from "./box-host-client.js";
 import "./errors.js";
@@ -64,13 +67,37 @@ export function restoreDiskHost(env: Readonly<Record<string, string | undefined>
   return { write: diskMasterKeyWriter(host, places), retireRestoreDiskKey };
 }
 
+export async function writeDiskSlotForCode(
+  write: WriteDiskMasterKey | undefined,
+  boxId: string,
+  code: string,
+  retire: boolean,
+): Promise<void> {
+  if (write === undefined) return;
+  const bytes = decodeMasterKeyCode(code);
+  try {
+    await write(boxId, bytes, retire);
+  } finally {
+    bytes.fill(0);
+  }
+}
+
 export function enrolRestoreDiskKey(write: WriteDiskMasterKey | undefined, masterKey?: string) {
   if (write === undefined || masterKey === undefined) return undefined;
   return async (copy: ValidatedArtifact) => {
-    const { nodeId } = await readArtifactNode(copy);
     const bytes = decodeMasterKeyCode(masterKey);
     try {
-      await write(nodeId, bytes, false);
+      const opened = await openBackupQuery(copy.databasePath);
+      let boxId: string;
+      try {
+        const current = await readCurrentMasterKeyCheck(opened.query);
+        if (current === null || !masterKeyMatches(bytes, current.checkValue))
+          throw wrongMasterKey(current?.name);
+        boxId = (await readCopyNode(opened.query, copy.secretEntries)).node.nodeId;
+      } finally {
+        await opened.close();
+      }
+      await write(boxId, bytes, false);
     } finally {
       bytes.fill(0);
     }
