@@ -3589,6 +3589,7 @@ describe("menu-screen", () => {
             available: true,
             active: true,
             allergensInherited: true,
+            ownTakeawayVatRate: false,
             effective: {
               allergens: null,
               unitPrice: "8.50",

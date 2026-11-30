@@ -154,6 +154,7 @@ const products: Product[] = [
         available: false,
         active: true,
         allergensInherited: true,
+        ownTakeawayVatRate: false,
         effective: {
           allergens: {},
           unitPrice: "4.50",
@@ -173,6 +174,7 @@ const products: Product[] = [
         available: true,
         active: false,
         allergensInherited: true,
+        ownTakeawayVatRate: false,
         effective: {
           allergens: {},
           unitPrice: "3.00",

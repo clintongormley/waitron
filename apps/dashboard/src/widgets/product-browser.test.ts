@@ -1499,6 +1499,7 @@ it("searches a folder's own name and a product's variant names, never a product'
             active: true,
             available: true,
             allergensInherited: true,
+            ownTakeawayVatRate: false,
             effective: {
               allergens: null,
               unitPrice: "2.00",
@@ -2109,6 +2110,7 @@ it("keeps a variant match on its parent until the manager expands it", async () 
             active: true,
             available: true,
             allergensInherited: true,
+            ownTakeawayVatRate: false,
             effective: {
               allergens: null,
               unitPrice: "2.00",
@@ -2677,6 +2679,7 @@ it("selects folders and products but never variants", async () => {
             active: true,
             available: true,
             allergensInherited: true,
+            ownTakeawayVatRate: false,
             effective: {
               allergens: {},
               unitPrice: "2.00",
@@ -5182,6 +5185,7 @@ it("A462 Products root reopening leaves product variants closed", async () => {
             active: true,
             available: true,
             allergensInherited: true,
+            ownTakeawayVatRate: false,
             effective: {
               allergens: null,
               unitPrice: "2.00",
@@ -5503,6 +5507,7 @@ it("names active descendant and variant extras only when deleting folder content
       active: true,
       available: true,
       allergensInherited: true,
+      ownTakeawayVatRate: false,
       effective: {
         allergens: null,
         unitPrice: "2.00",
@@ -5522,6 +5527,7 @@ it("names active descendant and variant extras only when deleting folder content
       active: false,
       available: true,
       allergensInherited: true,
+      ownTakeawayVatRate: false,
       effective: {
         allergens: null,
         unitPrice: "2.00",

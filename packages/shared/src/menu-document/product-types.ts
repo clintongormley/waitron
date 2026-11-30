@@ -79,6 +79,8 @@ export type ProductVariantInput = Omit<ProductVariant, "id"> & { id?: string };
  */
 export interface ListedVariant extends ProductVariant {
   allergensInherited: boolean;
+  /** Whether the variant has takeaway VAT rows of its own, even where they match its parent's. */
+  ownTakeawayVatRate: boolean;
   courseId: string | null;
   effective: {
     allergens: ProductAllergens | null;

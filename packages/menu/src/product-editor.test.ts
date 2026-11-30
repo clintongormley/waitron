@@ -1,5 +1,5 @@
 import type { ProductEditorSaveBody } from "@waitron/shared";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import {
   kitchenCourses,
@@ -300,6 +300,63 @@ describe("a product's and a variant's takeaway VAT rate", () => {
     )!;
     expect(listed.takeawayVatRate).toBe("4.00");
     expect((await read(saved.id)).takeawayVatRate).toBe("4.00");
+  });
+
+  const threeVariants = (name: string) =>
+    saveNew({
+      ...input,
+      name,
+      takeawayVatRate: "4.00",
+      variants: [...input.variants, { ...input.variants[0]!, name: "Medium" }],
+    });
+
+  it("lists whether each variant's rate is its own, even where it equals its product's", async () => {
+    await seedBusinessDay(fx.db);
+    const saved = await threeVariants("Own rates");
+    const [following, ownSame, ownDifferent] = saved.variants.map((variant) => variant.id);
+    await fx.db.insert(productTakeawayVatRates).values([
+      { productId: ownSame!, startsOn: null, rate: 400 },
+      { productId: ownDifferent!, startsOn: null, rate: 2100 },
+    ]);
+    const listed = await Promise.all(
+      [following!, ownSame!, ownDifferent!].map((id) => listedVariant(saved.id, id)),
+    );
+    expect(
+      listed.map((variant) => [variant.effective.takeawayVatRate, variant.ownTakeawayVatRate]),
+    ).toEqual([
+      ["4.00", false],
+      ["4.00", true],
+      ["21.00", true],
+    ]);
+  });
+
+  it("reads whose rate is its own in one more query, however many variants are listed", async () => {
+    await seedBusinessDay(fx.db);
+    const reads = () =>
+      withTransaction(fx.db, async (tx) => {
+        const select = vi.spyOn(tx, "select");
+        try {
+          await listProducts(tx, new Date());
+          return select.mock.calls.length;
+        } finally {
+          select.mockRestore();
+        }
+      });
+    const plain = await saveNew({ ...input, name: "Plain", variants: [] });
+    // A dated row makes every listing below read the venue's date, whatever the variants hold.
+    await fx.db
+      .insert(productTakeawayVatRates)
+      .values({ productId: plain.id, startsOn: "2000-01-01", rate: 400 });
+    const withoutVariants = await reads();
+    await threeVariants("First");
+    expect(await reads()).toBe(withoutVariants + 1);
+    const second = await threeVariants("Second");
+    await fx.db
+      .insert(productTakeawayVatRates)
+      .values(
+        second.variants.map((variant) => ({ productId: variant.id, startsOn: null, rate: 2100 })),
+      );
+    expect(await reads()).toBe(withoutVariants + 1);
   });
 
   const ownRows = (productId: string) =>

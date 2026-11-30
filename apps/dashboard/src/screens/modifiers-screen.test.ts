@@ -491,6 +491,7 @@ it("shows a saved variant in the extras list's Items column", async () => {
     active: true,
     available: true,
     allergensInherited: true,
+    ownTakeawayVatRate: false,
     effective: {
       allergens: null,
       unitPrice: "1.50",

@@ -204,6 +204,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
         available: true,
         active: true,
         allergensInherited: true,
+        ownTakeawayVatRate: false,
         courseId: null,
         effective: {
           unitPrice: "4.00",
@@ -223,6 +224,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
         available: true,
         active: true,
         allergensInherited: false,
+        ownTakeawayVatRate: true,
         courseId: f.ownCourseId,
         effective: {
           unitPrice: "5.50",

@@ -39,6 +39,7 @@ import { readNewProductVatRates } from "./settings.js";
 import {
   checkPickableTakeawayVatRate,
   insertFirstTakeawayVatRate,
+  readOwnTakeawayVatSchedules,
   readTakeawayVatSchedules,
   readVenueVatRates,
   takeawayVatRatesToday,
@@ -1047,7 +1048,11 @@ export async function listProducts(tx: Transaction, at: Date): Promise<Product[]
   // An empty list makes `takeawayVatRatesToday` refuse a product with no rows (plan D3).
   for (const id of ids) if (!schedules.has(id)) schedules.set(id, []);
   const rates = await takeawayVatRatesToday(schedules, () => venueDateAt(tx, at));
-  const variantsByProduct = groupListedVariants(variantRows, rates);
+  const ownSchedules = await readOwnTakeawayVatSchedules(
+    tx,
+    variantRows.map((row) => row.id),
+  );
+  const variantsByProduct = groupListedVariants(variantRows, rates, ownSchedules);
   return rows.map((row) => ({
     ...toProduct(row, rates.get(row.id)!, variantsByProduct.get(row.id) ?? []),
     modifiers: modifiers.get(row.id) ?? [],
@@ -1081,10 +1086,12 @@ async function listedVariantRows(tx: Transaction, productIds: readonly string[])
     .orderBy(products.parentId, products.variantOrder, products.id);
 }
 
-/** {@link listedVariantRows} grouped by parent, each carrying its takeaway rate today from `rates`. */
+/** {@link listedVariantRows} grouped by parent, each carrying its takeaway rate today from `rates`
+ * and whether that rate is its own: whether `ownSchedules` holds rows for it. */
 function groupListedVariants(
   rows: Awaited<ReturnType<typeof listedVariantRows>>,
   rates: ReadonlyMap<string, string>,
+  ownSchedules: ReadonlyMap<string, unknown>,
 ): Map<string, ListedVariant[]> {
   const grouped = new Map<string, ListedVariant[]>();
   for (const {
@@ -1102,6 +1109,7 @@ function groupListedVariants(
       ...row,
       unitPrice: priceOrNull(ownPrice),
       allergensInherited: ownAllergens === null,
+      ownTakeawayVatRate: ownSchedules.has(row.id),
       effective: {
         allergens,
         unitPrice: centsToDecimal(unitPrice),

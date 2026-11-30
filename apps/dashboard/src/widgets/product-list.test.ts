@@ -180,8 +180,8 @@ const mains: Course = {
  * whichever one it happened to find. */
 function product(
   overrides: Omit<Partial<Product>, "variants"> & {
-    variants?: (Omit<ListedVariant, "effective" | "allergensInherited"> &
-      Partial<Pick<ListedVariant, "effective" | "allergensInherited">>)[];
+    variants?: (Omit<ListedVariant, "effective" | "allergensInherited" | "ownTakeawayVatRate"> &
+      Partial<Pick<ListedVariant, "effective" | "allergensInherited" | "ownTakeawayVatRate">>)[];
   } = {},
 ): Product {
   const { variants = [], ...rest } = overrides;
@@ -223,6 +223,7 @@ function product(
     variants: variants.map((variant) => ({
       ...variant,
       allergensInherited: variant.allergensInherited ?? true,
+      ownTakeawayVatRate: variant.ownTakeawayVatRate ?? false,
       effective: variant.effective ?? {
         allergens: base.allergens,
         unitPrice: variant.unitPrice ?? base.unitPrice,
@@ -7412,6 +7413,7 @@ describe("A668 effective allergen cells", () => {
       id,
       name: id,
       allergensInherited: false,
+      ownTakeawayVatRate: false,
       effective: {
         unitPrice: "1.00",
         takeawayVatRate: "10.00",
