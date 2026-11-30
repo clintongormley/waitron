@@ -15,7 +15,6 @@ import {
   invoiceCorrections,
   invoiceSeries,
   readLiveSeriesIdTx,
-  saleReissues,
   sales,
   saleSettlements,
   type Transaction,
@@ -137,16 +136,6 @@ export type InvoiceCorrectionEndDeps = InvoiceCorrectionDeps &
   Pick<TenderRefundDeps, "db" | "admission" | "log">;
 
 const ZERO = decimal("0.00");
-
-/** The sale a correction opened from `saleId` is kept on: for a receipt's full invoice
- * (`sale_reissues`), the receipt, which holds the payments; otherwise `saleId` itself. */
-export async function correctionSaleOf(tx: Transaction, saleId: SaleId): Promise<SaleId> {
-  const [reissue] = await tx
-    .select({ receiptId: saleReissues.originalSaleId })
-    .from(saleReissues)
-    .where(eq(saleReissues.invoiceSaleId, saleId));
-  return reissue === undefined ? saleId : (reissue.receiptId as SaleId);
-}
 
 /**
  * The checks both the preview and Open run, in order, so the preview refuses what Open refuses
