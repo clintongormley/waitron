@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyTokens } from "@waitron/ui-core/tokens";
 import { baseStyles } from "./base-styles.js";
+import { currentContentLanguages } from "./content-languages.js";
 import { readableTextColor } from "./category-color.js";
 import { menuPath, menuPathStyles } from "./menu-path.js";
 import { menuSearch, menuSearchStyles } from "./menu-search.js";
@@ -51,7 +52,7 @@ async function drawTile(width: number): Promise<HTMLElement> {
   return root.querySelector<HTMLElement>(".tile")!;
 }
 
-it("keeps the vacant shortcut slot and divides the menu from shortcuts", async () => {
+it("keeps the vacant shortcut slot and divides the menu from shortcuts", () => {
   const root = menuRoot();
   const open = vi.fn();
   const labels = { menu: "Full menu", shortcuts: "Shortcuts" };
@@ -63,7 +64,11 @@ it("keeps the vacant shortcut slot and divides the menu from shortcuts", async (
   expect(root.querySelector('[data-region="shortcuts"] .slot')?.getAttribute("aria-hidden")).toBe(
     "true",
   );
-  expect(root.querySelector('[data-region="structure"] .divider')?.textContent).toBe("Full menu");
+  const divider = root.querySelector('[data-region="structure"] .divider')!;
+  expect(divider.textContent).toBe("Full menu");
+  expect(getComputedStyle(divider, "::before").borderBlockStartWidth).toBe("1px");
+  expect(root.querySelector('[data-region="shortcuts"] .divider')).toBeNull();
+  expect(root.querySelector('[data-region="shortcuts"] .kind')).toBeNull();
   expect(root.querySelector('[data-kind="section"][disabled] .kind')?.textContent).toBe(
     "Filtered out",
   );
@@ -73,10 +78,12 @@ it("keeps the vacant shortcut slot and divides the menu from shortcuts", async (
   expect(
     root.querySelector('[data-region="shortcuts"] .grid[data-editing] button')?.textContent,
   ).toBe("Add shortcuts");
+  expect(root.querySelector('[data-region="structure"] .grid[data-editing]')).toBeNull();
 });
 
 it("renders the menu's search and path with their supplied words and actions", async () => {
   const root = menuRoot();
+  host!.style.setProperty("--wt-color-surface", "rgb(4, 32, 54)");
   const search = vi.fn();
   const goHome = vi.fn();
   const goDrinks = vi.fn();
@@ -94,11 +101,16 @@ it("renders the menu's search and path with their supplied words and actions", a
   const input = field.shadowRoot!.querySelector("input")!;
   expect(input.value).toBe("Tea");
   expect(input.placeholder).toBe("Search the menu");
+  expect(getComputedStyle(field.shadowRoot!.querySelector('[part="field"]')!).backgroundColor).toBe(
+    "rgb(4, 32, 54)",
+  );
   input.value = "Mint";
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   expect(search.mock.calls[0]?.[0].detail.value).toBe("Mint");
   const path = root.querySelector<HTMLElement>('nav[aria-label="Menu path"][inert]')!;
-  expect(path.querySelector('[aria-current="location"]')?.textContent).toBe("Tea");
+  const location = path.querySelector('[aria-current="location"]')!;
+  expect(location.textContent).toBe("Tea");
+  expect(getComputedStyle(location).minBlockSize).toBe("44px");
   path.inert = false;
   const [home, drinks] = path.querySelectorAll("wt-button");
   expect(home?.getAttribute("aria-label")).toBe("Home");
@@ -115,6 +127,12 @@ describe("menu tile styles", () => {
   ])("draws a tile $height px tall at $width px", async ({ width, height }) => {
     const tile = await drawTile(width);
     expect(tile.getBoundingClientRect().height).toBe(height);
+    expect(
+      (tile.getRootNode() as ShadowRoot).querySelector('[data-region="shortcuts"]'),
+    ).toBeNull();
+    expect(tile.querySelector(".name")?.getAttribute("lang")).toBe(
+      currentContentLanguages().defaultLanguage,
+    );
   });
 
   it("keeps room at the grid's top and end for a corner count", async () => {

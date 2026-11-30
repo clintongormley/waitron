@@ -2,7 +2,7 @@ import { mediaTestReference } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { registerIcons } from "@waitron/ui";
+import { registerIcons, type WtIcon } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import type { DocumentMember, HomeTile, MenuDocument } from "../api/client.js";
 import type { DocumentTile } from "@waitron/shared";
@@ -622,7 +622,7 @@ describe("dashboard-device-home-preview", () => {
         await click(el, tile(el, "section", "Beer para clientes"));
         const field = root(el).querySelector('[data-region="search"] wt-input')!;
         expect(field.getAttribute("variant")).toBe("outlined");
-        const icon = field.querySelector('wt-icon[slot="start"]')!;
+        const icon = field.querySelector<WtIcon>('wt-icon[slot="start"]')!;
         await icon.updateComplete;
         const path = icon.shadowRoot!.querySelector("path")!.getAttribute("d");
         expect(path).toMatch(/^M/);
