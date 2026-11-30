@@ -2018,7 +2018,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     }
     async function opened(el: TillApp) {
       await expect
-        .poll(() => giving(el)?.shadowRoot!.querySelector("[data-purpose]") ?? null)
+        .poll(() => giving(el)?.shadowRoot!.querySelector("wt-price-input[name=amount]") ?? null)
         .not.toBeNull();
       await giving(el)!.updateComplete;
       return giving(el)!;

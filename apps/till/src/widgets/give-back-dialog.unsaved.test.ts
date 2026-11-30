@@ -273,7 +273,9 @@ it("closing the under-way view closes the window at once and ends nothing", asyn
 it("a window filled in after a cancel closes without asking, and asks once a dish is unticked", async () => {
   GiveBackLeaveApp.fill = { cancellationIds: ["cancel-1"], reasonId: "complaint" };
   const { app, form } = await mount();
-  await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[data-purpose]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(form.shadowRoot!.querySelector("wt-price-input[name=amount]")).not.toBeNull(),
+  );
   expect(unload()).toBe(false);
   form
     .shadowRoot!.querySelector('wt-dish-pick-row[data-line="paella"]')!

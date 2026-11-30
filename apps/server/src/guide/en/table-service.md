@@ -467,18 +467,18 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
 - **An amount**. Enter the **Amount to refund** you choose, up to the balance shown.
 - **The tip**. Refund some or all of the money the guest paid on top of the bill.
 
-With **Dishes** or **An amount**, when the chosen payment also holds extra paid on top, turn on
-**Refund the extra paid on top too** to refund it as well.
-
 Choose a **Reason**. A reason such as **Other** also asks for a note. Choose **Next**.
 
 Under **How it goes back**, choose a method. Each shows how much you can refund that way.
+With **Dishes** or **An amount**, when the chosen payment also holds extra paid on top, turn on
+**Refund the extra paid on top too** to refund it as well.
+
 Choose **Refund** with the amount. If **Supervisor approval required** appears, hand the phone
 to a supervisor or manager. They choose their name under **Who approves**, enter their PIN and
 choose **Authorize**.
 
-If you refund in cash, hand the money to the customer when the drawer opens. When the refund
-finishes, choose **Back to the receipt** or **Find a bill**.
+If you refund in cash, hand the money to the customer when the drawer opens. After a successful refund,
+choose **Back to the receipt** or **Find a bill**.
 
 For a card keyed on a separate card terminal, the window asks you to refund it on that terminal
 first. Do so, tick **I have refunded … on the separate card terminal**, then choose **Record the

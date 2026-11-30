@@ -3512,7 +3512,7 @@ describe("till-app: service cancellation consent", () => {
     /** The window once it has opened on A dish, filled in. */
     async function filledForm(el: TillApp) {
       await expect
-        .poll(() => giving(el)?.shadowRoot!.querySelector("[data-purpose]") ?? null)
+        .poll(() => giving(el)?.shadowRoot!.querySelector("wt-price-input[name=amount]") ?? null)
         .not.toBeNull();
       await giving(el)!.updateComplete;
       return giving(el)!;
@@ -4143,7 +4143,9 @@ describe("till-app: service cancellation consent", () => {
       await openTable4(el);
       await cancelAndRefundOne(el);
       expect(vi.mocked(api.readGiveBack)).toHaveBeenCalledWith("own-sale", {});
-      expect(inForm(el, "[data-purpose]")!.textContent!.trim()).toBe(t("give_back.dishes"));
+      expect(inForm<HTMLElementTagNameMap["wt-top-bar"]>(el, "wt-top-bar")!.heading).toBe(
+        t("give_back.dishes"),
+      );
       expect(
         inForm<HTMLElementTagNameMap["wt-dish-pick-row"]>(
           el,
@@ -4589,7 +4591,7 @@ describe("till-app: service cancellation consent", () => {
       );
       await flush(el);
       await expect.poll(() => inForm(el, "[data-what-for]")).not.toBeNull();
-      expect(inForm(el, "[data-purpose]")).toBeNull();
+      expect(inForm(el, "wt-price-input[name=amount]")).toBeNull();
       inForm(el, "[data-choice=dishes]")!.click();
       await giving(el)!.updateComplete;
       expect(

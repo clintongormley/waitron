@@ -262,8 +262,8 @@ export class TillGiveBackDialog extends LitElement {
   #extraPaid(): string {
     return sumDecimals(this.view!.ways.map((way) => decimal(way.extraLeft)));
   }
-  #limit() {
-    return refundLimit(this.purpose, this.view!, this.#way(), this.draft);
+  #limit(details = false) {
+    return refundLimit(this.purpose, this.view!, this.#way(), this.draft, details);
   }
   #extra(): string {
     const way = this.#way();
@@ -351,10 +351,10 @@ export class TillGiveBackDialog extends LitElement {
     if (!positive(way.extraLeft)) change.extraOn = false;
     this.#set(change);
   }
-  #errors(): Map<Field, string> {
+  #errors(details = false): Map<Field, string> {
     const errors = new Map<Field, string>();
     const amount = typedMoney(this.draft.amount);
-    const { amount: limit, forDishes } = this.#limit();
+    const { amount: limit, forDishes } = this.#limit(details);
     if (amount === null || !positive(amount) || compareDecimal(decimal(amount), decimal(limit)) > 0)
       errors.set(
         "amount",
@@ -721,13 +721,13 @@ export class TillGiveBackDialog extends LitElement {
   #next(): void {
     if (this.purpose === "dishes" && this.draft.lineIds.length === 0) return;
     this.#feedback.press();
-    this.choosingWay = this.#errors().size === 0;
+    this.choosingWay = this.#errors(true).size === 0;
     if (!this.choosingWay) void this.#feedback.focus(this.shadowRoot!);
   }
   #details(view: GiveBackView, purpose: GiveBackPurpose) {
-    const own = this.#errors();
+    const own = this.#errors(true);
     const errors = new Map<Field, string>(this.#feedback.attempted ? own : []);
-    const shown = this.sendRefusal ?? this.#refusal();
+    const shown = this.sendRefusal;
     if (this.#amountRefusal(shown))
       errors.set("amount", this.#refusalText(shown!, "give_back.preview_failed"));
     return {
@@ -737,7 +737,7 @@ export class TillGiveBackDialog extends LitElement {
         draft: this.draft,
         namesLocale: this.namesLocale,
         allocation: this.#answer()?.parts.find((part) => part.kind === "correction")?.allocation,
-        limit: this.#money(this.#limit().amount),
+        limit: this.#money(this.#limit(true).amount),
         reasons: this.reasons,
         reasonsLoading: this.reasonsLoading,
         errors,
@@ -946,7 +946,7 @@ export class TillGiveBackDialog extends LitElement {
         ${refundPanel(
           heading,
           this.invoiceNumber,
-          backLabel,
+          this.step?.kind === "terminal" ? "" : backLabel,
           form?.body ?? this.#body(),
           form?.footer,
           this.#writing() || this.confirming,

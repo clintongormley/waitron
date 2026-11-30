@@ -491,19 +491,19 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
 - **Un importe**. Escribe el **Dinero a devolver** que elijas, hasta el saldo que aparece.
 - **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 
-Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa
-**Devolver también lo pagado de más** para devolverlo a la vez.
-
 Elige un **Motivo**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**.
 
 En **Cómo se devuelve**, elige cómo devolver el dinero. Cada opción muestra su importe máximo.
+Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa
+**Devolver también lo pagado de más** para devolverlo a la vez.
+
 Elige **Devolver** con el importe. Si aparece **Hace falta la aprobación de un responsable**,
 pásale el teléfono a un responsable o encargado. Esa persona elige su nombre en **Quién
 aprueba**, introduce su PIN y pulsa **Autorizar**.
 
-Si haces la devolución en efectivo, entrega el dinero al cliente cuando se abra el cajón. Cuando
-termine la devolución, elige **Volver al ticket** o **Buscar cuenta**.
+Si haces la devolución en efectivo, entrega el dinero al cliente cuando se abra el cajón. Cuando se complete la
+devolución, elige **Volver al ticket** o **Buscar cuenta**.
 
 En una tarjeta tecleada en un datáfono aparte, la ventana te pide que la devuelvas antes en ese
 datáfono. Hazlo, marca **He devuelto … en el datáfono aparte** y elige **Registrar la

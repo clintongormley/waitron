@@ -165,9 +165,9 @@ describe("the choice", () => {
       "This invoice has no filing record, so it cannot be corrected.",
     );
     await choose(el, "goodwill");
-    expect(root(el).querySelector("[data-purpose]")).toBeNull();
+    expect(root(el).querySelector("wt-price-input[name=amount]")).toBeNull();
     await choose(el, "extra");
-    expect(text(root(el).querySelector("[data-purpose]"))).toBe("The tip");
+    expect(heading(el)).toBe("The tip");
   });
 
   it("on a full invoice, hands that on to Money back under way", async () => {
@@ -951,29 +951,42 @@ describe("How it goes back", () => {
     ).toBe("complaint");
   });
 
-  it("lets staff change method when the default holds less than the entered amount", async () => {
-    const api = withView({ ways: [CASH, { ...CARD, moneyLeft: "40.00" }] });
-    api.previewGiveBack.mockImplementation(async (_saleId, request) => {
-      if (request.way === "cash") throw { code: "management.request_invalid", field: "amount" };
-      return previewFor(request);
-    });
-    const { el } = await mount(api);
-    await choose(el, "goodwill");
-    await reason(el, "complaint");
-    await type(el, "35");
+  it.each([
+    { purpose: "goodwill", amount: "35", label: "Refund €35.00" },
+    { purpose: "extra", amount: "5", label: "Refund €5.00" },
+  ])(
+    "lets staff change method when the default holds less than the entered $purpose amount",
+    async ({ purpose, amount, label }) => {
+      const api = withView({
+        ways: [
+          { ...CASH, extraLeft: "2.00" },
+          { ...CARD, moneyLeft: "40.00", extraLeft: "5.00" },
+        ],
+      });
+      api.previewGiveBack.mockImplementation(async (_saleId, request) => {
+        if (request.purpose === "goodwill" && request.way === "cash")
+          throw { code: "management.request_invalid", field: "amount" };
+        return previewFor(request);
+      });
+      const { el } = await mount(api);
+      await choose(el, purpose);
+      await reason(el, "complaint");
+      await type(el, amount);
 
-    const next = root(el).querySelector<HTMLElement>("[data-next]");
-    expect(next).not.toBeNull();
-    await userEvent.click(page.elementLocator(next!));
-    expect(submit(el).disabled).toBe(true);
-    expect(bottom(el)).toContain("go back");
-    await userEvent.click(
-      page.elementLocator(root(el).querySelector<HTMLElement>('[data-way="card-1"]')!),
-    );
-    await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
-    expect(text(submit(el))).toBe("Refund €35.00");
-    expect(api.giveBack).not.toHaveBeenCalled();
-  });
+      const next = root(el).querySelector<HTMLElement>("[data-next]");
+      expect(next).not.toBeNull();
+      await userEvent.click(page.elementLocator(next!));
+      expect(submit(el)).not.toBeNull();
+      expect(submit(el).disabled).toBe(true);
+      expect(bottom(el)).toContain("go back");
+      await userEvent.click(
+        page.elementLocator(root(el).querySelector<HTMLElement>('[data-way="card-1"]')!),
+      );
+      await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+      expect(text(submit(el))).toBe(label);
+      expect(api.giveBack).not.toHaveBeenCalled();
+    },
+  );
 
   it("offers each payment up to what it holds, and shows a held one unavailable with its line", async () => {
     const held = { code: "tender.refund_in_progress" };
@@ -1490,17 +1503,18 @@ describe("pressing before the preview answered", () => {
     expect(bottom(el)).toBe(codeMessage("invoice_correction.refund_pending", "en"));
   });
 
-  it("puts an amount the preview refuses under the amount", async () => {
+  it("shows a preview's method refusal after Next", async () => {
     const api = fakeGiveBackApi();
     api.previewGiveBack.mockRejectedValue({ code: "invoice_correction.money_short" });
     const { el } = await mount(api);
     await choose(el, "goodwill");
+    await reason(el, "complaint");
     await type(el, "6");
-    await vi.waitFor(() =>
-      expect(amountField(el).error).toBe(codeMessage("invoice_correction.money_short", "en")),
-    );
-    expect(bottom(el)).toBe(t("form.fix_fields"));
-    expect(nextButton(el).disabled).toBe(false);
+    expect(amountField(el).error).toBe("");
+    expect(bottom(el)).toBe("");
+    await openRefundMethod(el);
+    expect(submit(el).disabled).toBe(true);
+    expect(bottom(el)).toContain(codeMessage("invoice_correction.money_short", "en"));
   });
 });
 
@@ -2015,6 +2029,7 @@ describe("sending", () => {
       manual: true,
     });
     await vi.waitFor(() => expect(root(el).querySelector("[data-terminal]")).not.toBeNull());
+    expect(root(el).querySelector("wt-top-bar")!.backLabel).toBe("");
     const step = text(root(el).querySelector("[data-terminal]"));
     expect(step).toContain("Refund it on the separate card terminal");
     expect(step).toContain("€10.00");
@@ -2564,6 +2579,8 @@ describe("sending", () => {
     await vi.waitFor(() => expect(outcomeText(el)).toContain("€2.00 is refunded to card ···4242."));
     expect(outcomeText(el)).toContain(codeMessage("give_back.refund_failed", "en"));
     expect(root(el).querySelector("[data-check-again]")).toBeNull();
+    expect(heading(el)).toBe("Partly refunded");
+    expect(root(el).querySelector("[data-refunded-tick]")).toBeNull();
   });
 
   it.each([
@@ -3088,7 +3105,12 @@ describe("sending", () => {
     expect(outcomeText(reopened)).toContain(
       "€3.00 is not refunded yet: it follows when the card company answers.",
     );
-    expect(reopened.shadowRoot!.querySelector("[data-check-again]")).not.toBeNull();
+    later.getTenderRefund.mockResolvedValue({ state: "completed" });
+    answering(later, { needs: ["sale.rectify"] });
+    root(reopened).querySelector<HTMLElement>("[data-check-again]")!.click();
+    await vi.waitFor(() => expect(approval(reopened)).not.toBeNull());
+    expect(heading(reopened)).toBe("Refund waiting");
+    expect(root(reopened).querySelector("[data-refunded-tick]")).toBeNull();
   });
 
   it("says a rest with nothing waiting goes back at a press, and sends it with fresh ids, also after reopening", async () => {
@@ -3214,7 +3236,9 @@ describe("opened filled in after a cancel (D9)", () => {
       namesLocale: "en",
       fill,
     });
-    await vi.waitFor(() => expect(root(el).querySelector("[data-purpose]")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(root(el).querySelector("wt-price-input[name=amount]")).not.toBeNull(),
+    );
     await el.updateComplete;
     return { el, api };
   }
@@ -3222,7 +3246,7 @@ describe("opened filled in after a cancel (D9)", () => {
 
   it("opens on A dish with the dish still owed on a cancel ticked at what it is owed, the cancel's reason and the payment chosen", async () => {
     const { el, api } = await mountFilled();
-    expect(text(root(el).querySelector("[data-purpose]"))).toBe(t("give_back.dishes"));
+    expect(heading(el)).toBe(t("give_back.dishes"));
     expect(dish(el, "paella")!.checked).toBe(true);
     expect(dish(el, "croquetas")!.checked).toBe(false);
     expect(amountField(el).value).toBe("20.00");
@@ -3345,7 +3369,7 @@ describe("opened filled in after a cancel (D9)", () => {
       fill: FILL,
     });
     await vi.waitFor(() => expect(root(el).querySelector("[data-what-for]")).not.toBeNull());
-    expect(root(el).querySelector("[data-purpose]")).toBeNull();
+    expect(root(el).querySelector("wt-price-input[name=amount]")).toBeNull();
   });
 });
 

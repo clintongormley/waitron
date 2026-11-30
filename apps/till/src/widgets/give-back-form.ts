@@ -64,8 +64,7 @@ export function refundDetails(
     Pick<ReasonPicker, "reasons" | "reasonsLoading" | "onReason" | "onNote" | "onRetry">,
 ) {
   const { purpose, view, draft, errors } = options;
-  return html`<span hidden data-purpose>${t(`give_back.${purpose}`)}</span>
-    ${
+  return html`${
       purpose === "dishes"
         ? dishLines(view, { ...options, ticked: draft.lineIds, portionCounts: draft.portionCounts })
         : nothing
