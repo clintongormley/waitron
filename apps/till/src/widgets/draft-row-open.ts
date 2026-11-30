@@ -107,13 +107,13 @@ export class OpenDraftRow implements ReactiveController {
     return opened.line;
   }
 
-  /** The open row's controls, for its `opened-<n>` slot. Given `remove`, and while it is
-   * `allowed`, the stepper's − is a bin at 1 that calls `run`. */
+  /** The `opened-<n>` controls. When removal is allowed, − becomes a bin at 1.
+   * `binWithoutStepper` gives a row with no stepper its own bin. */
   controls(
     store: WorkingOrderStore,
     line: OrderLine,
     index: number,
-    remove?: { allowed: boolean; withoutStepper?: boolean; run: () => void },
+    remove?: { allowed: boolean; binWithoutStepper?: boolean; run: () => void },
   ): TemplateResult | typeof nothing {
     if (this.line(store) !== line) return nothing;
     const name = lineProductName(line.product);
@@ -168,7 +168,7 @@ export class OpenDraftRow implements ReactiveController {
                   (event.currentTarget as WtStepper).value = Number(line.quantity);
                 }}
               ></wt-stepper>`
-            : remove?.allowed && remove.withoutStepper
+            : remove?.allowed && remove.binWithoutStepper
               ? html`<wt-button
                   variant="secondary"
                   icon="menu-delete"

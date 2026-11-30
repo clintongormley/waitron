@@ -764,7 +764,7 @@ export class TillCounterScreen extends LitElement {
             ${this.store.lines.map((line, index) =>
               this.#openRow.controls(this.store, line, index, {
                 allowed: true,
-                withoutStepper: true,
+                binWithoutStepper: true,
                 run: () => this.store.removeLine(this.store.lines.indexOf(line)),
               }),
             )}

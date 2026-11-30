@@ -1,9 +1,10 @@
-# Counter order ticket and foot (A1709, 9b.1) · PLAN FOR APPROVAL
+# Counter order ticket and foot (A1709, 9b.1)
 
 On a till, start or resume a Counter order with the table order's dish rows, Menu sheet and foot.
 **Back to Counter** returns to that zone through the existing Keep or Discard prompt. The owner
 approved the two design passes on 26 November, as recorded in its Status. The watcher assigned
-9b at 18:55 on 30 November and split it into two PRs at 19:03.
+9b at 18:55 on 30 November and split it into two PRs at 19:03. Claude reviewed this plan and the
+watcher cleared it at 19:17.
 [Design §§3–4 and 8](../specs/2026-11-26-till-handheld-redesign-design.md) ·
 [Pass 2, 9b](2026-11-26-till-handheld-redesign-pass-1.md#pass-2-split--plan-for-approval).
 
@@ -24,6 +25,7 @@ approved the two design passes on 26 November, as recorded in its Status. The wa
   `newOrderItems` and the amount, busy and held states. Pay is teal when it is the main action.
   Keep existing Pay-before-Send where allowed. An empty order shows only the foot for actions.
   A nonempty zero-total order or an already invoiced unpaid order keeps direct tender controls.
+  Set-menu orders use the shared Pay panel in both cases, as required by #4275.
   Hold, Full invoice, receipt language, balance and recovery remain available where offered today.
 - [ ] **Place and verify.** Keep the menu and last-added strip on the wide till's left and dock the
   foot under the ticket on the right. Keep dining choice above the rows. Keep the separate total
