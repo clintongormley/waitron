@@ -264,19 +264,8 @@ it.each(["en-GB", "es-ES"])(
       getOrder: vi.fn().mockResolvedValue({
         ...detail,
         reissue: {
-          invoice: {
-            number: "FF/12",
-            customer: "Acme SL",
-            issuedAt: "2026-10-02T10:00:00Z",
-            total: "6.00",
-            rungBy: "Luis",
-          },
-          credit: {
-            number: "FS/140",
-            issuedAt: "2026-10-02T10:00:00Z",
-            total: "-6.00",
-            rungBy: "Luis",
-          },
+          invoice: { number: "FF/12", customer: "Acme SL" },
+          credit: { number: "FS/140" },
         },
       }),
       liveData: new LiveData(),

@@ -77,12 +77,6 @@ export interface OrdersPageDto {
   to: string | null;
 }
 
-export interface OrderReissuedDocumentDto {
-  number: string;
-  issuedAt: string;
-  total: string;
-  rungBy: string | null;
-}
 export interface OrderDetailDto {
   row: OrderRowDto;
   lines: {
@@ -116,10 +110,7 @@ export interface OrderDetailDto {
     rungBy: string | null;
   }[];
   /** Null unless the bill's receipt was made a full invoice. */
-  reissue: {
-    invoice: OrderReissuedDocumentDto & { customer: string | null };
-    credit: OrderReissuedDocumentDto;
-  } | null;
+  reissue: { invoice: { number: string; customer: string }; credit: { number: string } } | null;
   tenders: { method: string; amount: string; tip: string }[];
   payments: {
     method: string;

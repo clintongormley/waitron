@@ -8,6 +8,7 @@ import {
   liveBackupQuery,
   POST_SETTLEMENT_REFUSAL,
   refusalOn,
+  saleReissues,
   triggerRaised,
   UNIQUE_VIOLATION,
   type Transaction,
@@ -120,8 +121,6 @@ export async function readReturnedOriginals(
       where s.corrects_sale_id is not null
     union select s.credits_sale_id from sales s join parents p on p.id = s.id
       where s.credits_sale_id is not null
-    union select r.original_sale_id from sale_reissues r join parents p on p.id = r.invoice_sale_id
-    union select r.credit_sale_id from sale_reissues r join parents p on p.id = r.invoice_sale_id
   ) select id from parents)`;
   const refunds = tx.all<ReturnRow>(sql`select * from refunds
     where sale_id in ${saleIds} and state <> 'failed' order by id`);
@@ -173,6 +172,8 @@ export async function readReturnedOriginals(
     select id, name as departmentName from departments
     where id in (select value from json_each(${JSON.stringify([...departmentIds(sales)])}))
     order by id`);
+  // The swap files the credit just before the full invoice, on one chain, so a return holding the
+  // full invoice's record holds the credit's too, or the receiver already does.
   const reissues = tx.all<ReturnRow>(sql`select * from sale_reissues
     where invoice_sale_id in ${saleIds} order by id`);
   return {
@@ -406,13 +407,7 @@ export async function receiveReturnedOriginals(
   const needed = new Set(allowed.map((row) => row.sale_id));
   function includeParent(id: ReturnRow[string]) {
     const sale = returned.sales.find((row) => row.id === id);
-    const parents = [
-      sale?.corrects_sale_id,
-      sale?.credits_sale_id,
-      ...returned.reissues
-        .filter((row) => row.invoice_sale_id === id)
-        .flatMap((row) => [row.original_sale_id, row.credit_sale_id]),
-    ];
+    const parents = [sale?.corrects_sale_id, sale?.credits_sale_id];
     for (const parent of parents)
       if (parent && !needed.has(parent)) {
         needed.add(parent);
@@ -632,7 +627,15 @@ export async function receiveReturnedOriginals(
     let conflict = own !== undefined && canonicalize(own) !== canonicalize(row);
     if (!own) {
       try {
-        await inSavepoint((reissueTx) => insertRow(reissueTx, "sale_reissues", row));
+        await inSavepoint(async (reissueTx) => {
+          await reissueTx.insert(saleReissues).values({
+            id: String(row.id),
+            originalSaleId: String(row.original_sale_id),
+            creditSaleId: String(row.credit_sale_id),
+            invoiceSaleId: String(row.invoice_sale_id),
+            createdAt: String(row.created_at),
+          });
+        });
       } catch (error) {
         // Each of the three sales is its own unique key; SQLite names whichever index it checked first.
         if (
@@ -777,8 +780,6 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
       const sale = sales.get(id);
       if (sale?.corrects_sale_id) ids.add(sale.corrects_sale_id);
       if (sale?.credits_sale_id) ids.add(sale.credits_sale_id);
-      for (const reissue of reissues.get(id) ?? [])
-        ids.add(reissue.original_sale_id).add(reissue.credit_sale_id);
     }
     const unit = empty();
     unit.records = [record];

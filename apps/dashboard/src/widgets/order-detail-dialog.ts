@@ -469,7 +469,7 @@ export class OrderDetailDialog extends LitElement {
                         ? html`<li data-reissue>
                             ${fill("orders.detail.reissued", {
                               invoice: detail.reissue.invoice.number,
-                              customer: detail.reissue.invoice.customer ?? "",
+                              customer: detail.reissue.invoice.customer,
                               credit: detail.reissue.credit.number,
                             })}
                           </li>`

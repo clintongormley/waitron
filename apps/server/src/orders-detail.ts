@@ -75,17 +75,10 @@ export interface OrderInvoice {
   rungBy: string | null;
 }
 
-export interface OrderReissuedDocument {
-  number: string;
-  issuedAt: string;
-  total: Decimal;
-  rungBy: string | null;
-}
-
 /** The swap that made a paid receipt a full invoice: the full invoice and the receipt's credit. */
 export interface OrderReissue {
-  invoice: OrderReissuedDocument & { customer: string | null };
-  credit: OrderReissuedDocument;
+  invoice: { number: string; customer: string };
+  credit: { number: string };
 }
 
 export interface OrderTender {
@@ -518,26 +511,21 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
       id: sales.id,
       number: sales.invoiceNumber,
       code: invoiceSeries.code,
-      issuedAt: sales.issuedAt,
-      total: sales.total,
-      rungBy: persons.displayName,
       customer: sales.counterpartyLegalName,
     })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .leftJoin(persons, eq(persons.id, sales.operatorId))
     .where(inArray(sales.id, [link.creditId, link.invoiceId]));
-  const shown = (id: string): OrderReissuedDocument => {
-    const document = documents.find((candidate) => candidate.id === id)!;
-    return {
-      number: formatInvoiceNumber(document.code, document.number),
-      issuedAt: document.issuedAt,
-      total: centsToDecimal(document.total),
-      rungBy: document.rungBy,
-    };
+  const credit = documents.find((document) => document.id === link.creditId)!;
+  const invoice = documents.find((document) => document.id === link.invoiceId)!;
+  return {
+    // recordReissue files the full invoice through checkedCounterparty, which refuses a blank name.
+    invoice: {
+      number: formatInvoiceNumber(invoice.code, invoice.number),
+      customer: invoice.customer!,
+    },
+    credit: { number: formatInvoiceNumber(credit.code, credit.number) },
   };
-  const customer = documents.find((document) => document.id === link.invoiceId)!.customer;
-  return { invoice: { ...shown(link.invoiceId), customer }, credit: shown(link.creditId) };
 }
 
 async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender[]> {

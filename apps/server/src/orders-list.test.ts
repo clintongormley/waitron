@@ -309,24 +309,19 @@ describe("a receipt made a full invoice", () => {
     const party = await seatedWith(venue, "Small beer");
     const swap = await seedReissuedReceipt(venue, party.tabId, { refundBeer: true });
     const detail = await detailOf(party.tabId);
-    const rungBy = detail.invoices[0]!.rungBy;
-    expect(rungBy).not.toBeNull();
     expect(detail.reissue).toEqual({
-      invoice: {
-        number: swap.fullInvoice.number,
-        customer: REISSUE_CUSTOMER.legalName,
-        issuedAt: expect.any(String),
-        total: "6.00",
-        rungBy,
-      },
-      credit: {
-        number: swap.credit.number,
-        issuedAt: expect.any(String),
-        total: "-6.00",
-        rungBy,
-      },
+      invoice: { number: swap.fullInvoice.number, customer: REISSUE_CUSTOMER.legalName },
+      credit: { number: swap.credit.number },
     });
-    expect(detail.invoices.map((invoice) => invoice.kind)).toEqual(["invoice", "corrective"]);
+    expect(detail.row).toMatchObject({
+      total: "9.00",
+      credited: "in_part",
+      correctives: [swap.beerRefund!.correction.number],
+    });
+    expect(detail.invoices.map(({ kind, total }) => [kind, total])).toEqual([
+      ["invoice", "9.00"],
+      ["corrective", "-3.00"],
+    ]);
 
     const plain = await placedIssuedBill(venue, "Small beer");
     expect((await detailOf(plain)).reissue).toBeNull();
