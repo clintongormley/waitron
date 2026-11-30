@@ -44,6 +44,16 @@ export function requireFullInvoiceOriginal(
   }
 }
 
+/** A corrective other than a replacement is never corrected again. */
+export function refuseCorrectiveTarget(original: {
+  correctsSaleId: string | null;
+  replacesOriginal: boolean;
+}): void {
+  if (original.correctsSaleId !== null && !original.replacesOriginal) {
+    throw new AppError("sale.correction_not_admitted", { reason: "not_simplified" });
+  }
+}
+
 /** The business's registered address as it is now, which every full invoice core writes names. */
 export async function requireTaxpayerDomicile(tx: Transaction): Promise<string> {
   const [row] = await tx.select({ domicile: taxpayer.taxpayerDomicile }).from(taxpayer);

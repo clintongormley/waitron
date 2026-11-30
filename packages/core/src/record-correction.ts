@@ -27,6 +27,7 @@ import { recordIncident } from "./incidents.js";
 import type { IncidentSeverity } from "./incidents.js";
 import { assertSumsTo, atCents, deriveVatBreakdown } from "./record-sale.js";
 import {
+  refuseCorrectiveTarget,
   refuseCreditCorrection,
   requireFullInvoiceCorrection,
   requireFullInvoiceNotWholeCredit,
@@ -243,9 +244,7 @@ export async function recordCorrection(
   } else {
     requireSupportedCorrection(original.counterpartyTaxId, correctsSaleId);
   }
-  if (original.correctsSaleId !== null && !original.replacesOriginal) {
-    throw new AppError("sale.correction_not_admitted", { reason: "not_simplified" });
-  }
+  refuseCorrectiveTarget(original);
   const counterparty = fullInvoice ? storedCounterparty(original) : null;
 
   // After the gate, so a session that may not correct is not told what is left on the invoice.
