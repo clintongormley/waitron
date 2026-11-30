@@ -86,29 +86,52 @@ describe("Opening hours week", () => {
     const sections = [...root(el).querySelectorAll("section")];
     expect(sections).toHaveLength(7);
     for (const s of sections)
-      expect([...s.querySelectorAll<HTMLElement>(".row")].map((r) => r.dataset.row)).toEqual([
-        "rest",
-        "bar",
-      ]);
+      expect([...s.querySelectorAll<HTMLElement>(".row")].map((r) => r.dataset.row)).toEqual(
+        s.getAttribute("data-date") === "2026-12-01" ? ["rest", "terrace", "bar"] : ["rest", "bar"],
+      );
   });
 
-  it("draws the chosen department and its zones, a zone faded where it follows", async () => {
+  it("draws a thin, full-colour zone track with a passive hatch where the zone closes", async () => {
     const el = await mount({ departmentId: "rest" });
-    const terrace = track(el, "2026-12-01", "terrace");
-    const faded = [...terrace.querySelectorAll<HTMLElement>(".block[data-faded]")];
-    expect(faded).toHaveLength(2);
-    const disabled = Number(getComputedStyle(el).getPropertyValue("--wt-opacity-disabled").trim());
-    expect(disabled).toBeLessThan(1);
-    for (const block of faded) {
-      expect(text(block)).toBe("");
-      expect(Number(getComputedStyle(block).opacity)).toBeCloseTo(disabled, 5);
-    }
-    const blocks = [...terrace.querySelectorAll<HTMLElement>(".block")];
-    const dinner = blocks.find((b) => text(b) === "Dinner 22:00–23:00")!;
+    const date = "2026-12-01";
+    const terrace = track(el, date, "terrace");
     const width = terrace.getBoundingClientRect().width;
-    const left = dinner.getBoundingClientRect().left - terrace.getBoundingClientRect().left;
-    expect(Math.abs((left / width) * 100 - 66.67)).toBeLessThan(0.1);
-    expect(blocks.map(text)).toEqual(["", "", "Dinner 22:00–23:00"]);
+    const department = track(el, date, "rest");
+    expect(terrace.getBoundingClientRect().height).toBe(12);
+    expect(department.getBoundingClientRect().height).toBeGreaterThan(12);
+    const blocks = [...terrace.querySelectorAll<HTMLElement>(".block")];
+    const departmentBlocks = [...department.querySelectorAll(".block")];
+    expect(blocks.map(text)).toEqual(["", "", ""]);
+    for (const [i, block] of blocks.entries()) {
+      expect(getComputedStyle(block).opacity).toBe("1");
+      expect(getComputedStyle(block).backgroundColor).toBe(
+        getComputedStyle(departmentBlocks[i]!).backgroundColor,
+      );
+    }
+    const hatch = terrace.querySelector<HTMLElement>(".closure")!;
+    const stripes = getComputedStyle(hatch).backgroundImage;
+    expect(stripes).toContain("repeating-linear-gradient");
+    expect(stripes.match(/\d+px/g)).toEqual(["4px", "4px", "6px"]);
+    const leftPercent = (part: Element) =>
+      ((part.getBoundingClientRect().left - terrace.getBoundingClientRect().left) / width) * 100;
+    expect(leftPercent(hatch)).toBeCloseTo(58.33, 1);
+    expect(leftPercent(blocks[2]!)).toBeCloseTo(66.67, 1);
+    expect((hatch.getBoundingClientRect().width / width) * 100).toBeCloseTo(8.33, 1);
+    const opened = events<CalendarDayOpen>(el, "calendar-day-open");
+    await userEvent.click(hatch);
+    expect(opened).toEqual([]);
+    await userEvent.click(blocks[2]!);
+    expect(opened.map(({ date }) => date)).toEqual(["2026-12-01"]);
+  });
+
+  it("hatches every department period on desktop when its zone is closed throughout", async () => {
+    const date = "2026-12-02";
+    const model = monthModel();
+    const day = model.days.find((candidate) => candidate.date === date)!;
+    day.departments[0]!.zones[0]!.closed = [{ startsAt: "08:00", endsAt: "23:00" }];
+    const el = await mount({ date, model });
+    expect(track(el, date, "terrace").querySelectorAll(".closure")).toHaveLength(3);
+    expect(text(row(el, date, "terrace").querySelector(".spoken"))).toBe("Terrace: Closed");
   });
 
   it("names a special day and a holiday; only a date closed all day says so in its track", async () => {
@@ -346,9 +369,10 @@ describe("Opening hours week on a phone", () => {
     expect(text(rest.querySelector(".words"))).toBe(
       "Breakfast 08:00–11:00 · Lunch 13:00–16:00 · Dinner 20:00–23:00",
     );
+    expect(rest.querySelector(".track")!.textContent!.trim()).toBe("");
     const terrace = cardRow(el, "terrace");
     expect(text(terrace.querySelector(".row-name"))).toBe("Terrace");
-    expect(bold(terrace.querySelector(".row-name")!)).toBe(true);
+    expect(bold(terrace.querySelector(".row-name")!)).toBe(false);
     expect(text(terrace.querySelector(".words"))).toBe(
       "Breakfast 08:00–11:00 · Lunch 13:00–16:00 · Dinner 22:00–23:00 · closed 20:00–22:00",
     );
@@ -361,27 +385,29 @@ describe("Opening hours week on a phone", () => {
     const blocks = [...terraceTrack.querySelectorAll<HTMLElement>(".block")];
     expect(blocks.length).toBeGreaterThan(0);
     for (const b of blocks) expect(text(b)).toBe("");
-    expect(terraceTrack.querySelectorAll(".block[data-faded]")).toHaveLength(2);
+    expect(terraceTrack.querySelectorAll(".closure")).toHaveLength(1);
     expect(blocks).toHaveLength(3);
     expect(root(el).querySelector(".ruler")).toBeNull();
     expect(testId(el, "block-tip")).toBeNull();
 
     el.date = "2026-12-02";
     await el.updateComplete;
-    const followed = cardRow(el, "terrace");
-    expect(text(followed.querySelector(".words"))).toBe("as Restaurant");
-    expect(bold(followed.querySelector(".row-name")!)).toBe(false);
+    expect(card(el).querySelector('[data-row="terrace"]')).toBeNull();
   });
 
-  it("a zone that follows its department has its words muted as its name is", async () => {
-    const el = await mount({ date: "2026-12-02", departmentId: "rest" });
-    const colour = (row: HTMLElement, part: string) =>
-      getComputedStyle(row.querySelector(part)!).color;
-    const followed = cardRow(el, "terrace");
-    expect(text(followed.querySelector(".words"))).toBe("as Restaurant");
-    expect(colour(followed, ".words")).toBe(colour(followed, ".row-name"));
+  it("indents and mutes the name and times of a zone with different hours", async () => {
+    const el = await mount({ date: "2026-12-01", departmentId: "rest" });
+    const terrace = cardRow(el, "terrace");
     const rest = cardRow(el, "rest");
-    expect(colour(rest, ".words")).not.toBe(colour(followed, ".words"));
+    const name = terrace.querySelector(".row-name")!;
+    const words = terrace.querySelector(".words")!;
+    const muted = resolved(el, "--wt-color-text-muted");
+    expect(getComputedStyle(name).color).toBe(muted);
+    expect(getComputedStyle(words).color).toBe(muted);
+    expect(getComputedStyle(rest.querySelector(".words")!).color).not.toBe(muted);
+    expect(name.getBoundingClientRect().left).toBeGreaterThan(
+      rest.querySelector(".row-name")!.getBoundingClientRect().left,
+    );
   });
 
   it("decides on its content width when it is first drawn", async () => {
@@ -1049,12 +1075,17 @@ it.each([1280, 390])(
   async (width) => {
     await page.viewport(width, 844);
     const el = await mount({
+      date: "2026-12-01",
       show: "all",
       stations: STATIONS,
       station: { id: "", state: "loading" },
     });
     const sent = events<CalendarDayOpen>(el, "calendar-day-open");
-    const department = () => root(el).querySelector<HTMLElement>('.row[data-row="rest"]')!;
+    const day = () => (width === 390 ? testId(el, "day-card")! : section(el, "2026-12-01"));
+    const department = () => day().querySelector<HTMLElement>('[data-row="rest"]')!;
+    const rowKeys = () =>
+      [...day().querySelectorAll<HTMLElement>(".row")].map((r) => r.dataset.row);
+    expect(rowKeys()).toEqual(["rest", "terrace", "bar"]);
     const click = (element: HTMLElement) => {
       const rect = element.getBoundingClientRect();
       element.dispatchEvent(
@@ -1082,13 +1113,14 @@ it.each([1280, 390])(
     }));
     el.station = mixed;
     await el.updateComplete;
+    expect(rowKeys()).toEqual(["rest", "terrace", "bar", "grill"]);
     sent.length = 0;
     click(department().querySelector<HTMLElement>(".track")!);
     expect(sent).toHaveLength(0);
     click(department().querySelector<HTMLElement>(".block")!);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.point).toBeUndefined();
-    const station = root(el).querySelector<HTMLElement>('.row[data-row="grill"]')!;
+    const station = day().querySelector<HTMLElement>('[data-row="grill"]')!;
     click(station.querySelector<HTMLElement>(".track")!);
     expect(sent).toHaveLength(2);
     expect(sent[1]!.point).toBeDefined();

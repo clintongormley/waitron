@@ -21,7 +21,8 @@ import {
 import type { CalendarDayOpen, MonthDepartment } from "./opening-hours-month.js";
 import type { ShowStation, StationShow } from "./station-show.js";
 import { fixedTitle, fixedTitleStyles } from "./fixed-title.js";
-import { periodColourStyles } from "./period-colour-styles.js";
+import type { Placed } from "../zone-own-hours.js";
+import { closedHatch, periodColourStyles } from "./period-colour-styles.js";
 import { dayNameWords, dayNameWordStyles } from "./day-name-words.js";
 import { t, VENUE_SERVICE_STRINGS } from "./strings.js";
 import {
@@ -55,6 +56,10 @@ interface Body {
 const RULER_STEP = 120;
 /** How many steps apart the ruler's labels may be drawn, the closest that fits chosen. */
 const RULER_SPACINGS = [1, 2, 3, 4, 6, 12];
+
+function spanStyle({ start, end }: Placed, span: number) {
+  return styleMap({ left: `${(start / span) * 100}%`, width: `${((end - start) / span) * 100}%` });
+}
 
 let widthCandidates: string[] | undefined;
 function titleCandidates(): string[] {
@@ -250,8 +255,12 @@ export class OpeningHoursWeekView extends LitElement {
         white-space: nowrap;
         color: var(--wt-color-text);
       }
-      .row-name.strong {
+      .row:not(.zone) .row-name {
         font-weight: var(--wt-font-weight-bold);
+      }
+      .zone .row-name {
+        margin-inline-start: var(--wt-space-3);
+        color: var(--wt-color-text-muted);
       }
       .spoken {
         ${visuallyHiddenStyles}
@@ -282,8 +291,18 @@ export class OpeningHoursWeekView extends LitElement {
         color: var(--period-on-fill);
         font-weight: var(--wt-font-weight-bold);
       }
-      .block[data-faded] {
-        opacity: var(--wt-opacity-disabled);
+      .zone .track {
+        height: var(--wt-space-3);
+      }
+      .zone .block {
+        padding-inline: 0;
+      }
+      .closure {
+        position: absolute;
+        inset-block: 0;
+        --closed-hatch-stripe: var(--wt-color-text-muted);
+        --closed-hatch-cycle: calc(var(--wt-space-1) * 1.5);
+        background: ${closedHatch};
       }
       .text {
         overflow: hidden;
@@ -331,8 +350,10 @@ export class OpeningHoursWeekView extends LitElement {
         display: block;
         white-space: normal;
       }
-      .card .row-name:not(.strong),
-      .card .row-name:not(.strong) + .words,
+      .card .zone .words {
+        margin-inline-start: var(--wt-space-3);
+      }
+      .card .zone .words,
       .card .words[data-no-orders] {
         color: var(--wt-color-text-muted);
       }
@@ -633,35 +654,41 @@ export class OpeningHoursWeekView extends LitElement {
 
   #phoneRow(row: WeekRow, day: Day, names: MonthNames, orders: boolean) {
     const stationRow = Boolean(this.station && (orders || row.station));
-    const span = day.endMinute;
     return html`<div
-      class="row"
+      class="row ${row.zone ? "zone" : ""}"
       data-row=${row.key}
       @click=${stationRow ? (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow) : nothing}
     >
-      <span class="row-name ${row.strong ? "strong" : ""}"
-        >${row.station ? stationIcon() : nothing}${row.name}</span
-      >
+      <span class="row-name">${row.station ? stationIcon() : nothing}${row.name}</span>
       <span class="words" ?data-no-orders=${orders && !row.blocks.length}>${row.words}</span>
       <div class="track-wrap">
-        <div class="track" aria-hidden="true">
-          ${row.blocks.map(
-            (block) =>
-              html`<span
-                class="block"
-                @click=${stationRow ? nothing : (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow)}
-                data-colour=${names.period(block.periodId).colour || nothing}
-                ?data-faded=${block.faded}
-                style=${styleMap({
-                  left: `${(block.start / span) * 100}%`,
-                  width: `${((block.end - block.start) / span) * 100}%`,
-                })}
-              ></span>`,
-          )}
-        </div>
+        <div class="track" aria-hidden="true">${this.#trackSpans(row, day, names, stationRow)}</div>
         ${nowMark(this.mark, day)}
       </div>
     </div>`;
+  }
+
+  #trackSpans(row: WeekRow, day: Day, names: MonthNames, stationRow: boolean) {
+    const span = day.endMinute;
+    return html`
+      ${row.closures?.map(
+        (closure) => html`<span class="closure" style=${spanStyle(closure, span)}></span>`,
+      )}
+      ${row.blocks.map(
+        (block) =>
+          html`<span
+            class="block"
+            @click=${
+              stationRow
+                ? nothing
+                : (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow)
+            }
+            data-colour=${names.period(block.periodId).colour || nothing}
+            style=${spanStyle(block, span)}
+            >${!this.narrow && block.text ? html`<span class="text">${block.text}</span>` : nothing}</span
+          >`,
+      )}
+    `;
   }
 
   #show({ model, chosen, names }: Drawn) {
@@ -740,11 +767,11 @@ export class OpeningHoursWeekView extends LitElement {
     const stationRow = Boolean(this.station && (orders || row.station));
     const span = day.endMinute;
     return html`<div
-      class="row"
+      class="row ${row.zone ? "zone" : ""}"
       data-row=${row.key}
       @click=${stationRow ? (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow) : nothing}
     >
-      <span class="row-name ${row.zone ? "" : "strong"}" aria-hidden="true"
+      <span class="row-name" aria-hidden="true"
         >${row.station ? stationIcon() : nothing}${row.name}</span
       >
       <span class="spoken"
@@ -757,21 +784,8 @@ export class OpeningHoursWeekView extends LitElement {
           style=${styleMap({ width: `${(span / longest) * 100}%` })}
         >
           ${
-            row.blocks.length
-              ? row.blocks.map(
-                  (block) =>
-                    html`<span
-                      class="block"
-                      @click=${stationRow ? nothing : (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow)}
-                      data-colour=${names.period(block.periodId).colour || nothing}
-                      ?data-faded=${block.faded}
-                      style=${styleMap({
-                        left: `${(block.start / span) * 100}%`,
-                        width: `${((block.end - block.start) / span) * 100}%`,
-                      })}
-                      ><span class="text">${block.text}</span></span
-                    >`,
-                )
+            row.blocks.length || row.closures?.length
+              ? this.#trackSpans(row, day, names, stationRow)
               : row.empty
           }
         </div>

@@ -61,22 +61,19 @@ describe("weekRows", () => {
     expect(more).toEqual([]);
     expect(rest!.key).toBe("rest");
     expect(rest!.zone).toBe(false);
-    expect(rest!.strong).toBe(true);
     expect(rest!.blocks.map((b) => b.text)).toEqual([
       "Breakfast 08:00–11:00",
       "Lunch 13:00–16:00",
       "Dinner 20:00–23:00",
     ]);
-    expect(rest!.blocks.some((b) => b.faded)).toBe(false);
 
     expect(terrace!.key).toBe("terrace");
     expect(terrace!.zone).toBe(true);
-    expect(terrace!.strong).toBe(true);
     const open = terrace!.blocks;
-    expect(open.map((b) => [b.periodId, b.faded, b.text])).toEqual([
-      ["breakfast", true, ""],
-      ["lunch", true, ""],
-      ["dinner", false, "Dinner 22:00–23:00"],
+    expect(open.map((b) => [b.periodId, b.text])).toEqual([
+      ["breakfast", ""],
+      ["lunch", ""],
+      ["dinner", ""],
     ]);
     expect(open[2]!.start).toBe(960);
     expect(terrace!.words).toBe(
@@ -85,31 +82,28 @@ describe("weekRows", () => {
     expect(terrace!.empty).toBe("");
   });
 
-  it("fades every piece of a zone that only follows its department", () => {
-    const terrace = rowsOn("2026-12-02", "rest")[1]!;
-    expect(terrace.blocks.length).toBe(3);
-    expect(terrace.blocks.every((b) => b.faded && b.text === "")).toBe(true);
-    expect(terrace.words).toBe("as Restaurant");
-    expect(terrace.strong).toBe(false);
+  it("shows only effective zone differences beneath their department", () => {
+    expect(rowsOn("2026-12-01", "").map((row) => row.key)).toEqual(["rest", "terrace", "bar"]);
+    expect(rowsOn("2026-12-02", "rest").map((row) => row.key)).toEqual(["rest"]);
+    const beforeOpening = terraceClosed("2026-12-02", [{ startsAt: "06:00", endsAt: "08:00" }]);
+    expect(rowsOn("2026-12-02", "rest", beforeOpening).map((row) => row.key)).toEqual(["rest"]);
   });
 
   it("leaves a department closed on an ordinary day as an empty track with no words in it", () => {
-    const [rest, terrace] = rowsOn("2026-12-06", "rest");
+    const [rest, ...zones] = rowsOn("2026-12-06", "rest");
     expect(rest!.blocks).toEqual([]);
     expect(rest!.empty).toBe("");
     expect(rest!.words).toBe("Closed");
-    expect(terrace!.blocks).toEqual([]);
-    expect(terrace!.empty).toBe("");
-    expect(terrace!.words).toBe("as Restaurant");
+    expect(zones).toEqual([]);
   });
 
   it("writes Closed all day only in a department's track on a date closed all day", () => {
     const all = rowsOn("2026-12-25", "");
     expect(all.map((r) => r.key)).toEqual(["rest", "bar"]);
     expect(all.map((r) => r.empty)).toEqual(["Closed all day", "Closed all day"]);
-    const [rest, terrace] = rowsOn("2026-12-25", "rest");
+    const [rest, ...zones] = rowsOn("2026-12-25", "rest");
     expect(rest!.empty).toBe("Closed all day");
-    expect(terrace!.empty).toBe("");
+    expect(zones).toEqual([]);
   });
 
   it("reads an id the day lacks as every department", () => {
@@ -125,7 +119,6 @@ describe("weekRows", () => {
       end: 1200,
       startsAt: "10:00",
       endsAt: "02:00",
-      faded: false,
     });
   });
 
@@ -137,8 +130,9 @@ describe("weekRows", () => {
     )[1]!;
     expect(late.words).toContain("closed 22:00–23:00");
     expect(
-      late.blocks.filter((b) => b.periodId === "dinner").map((b) => [b.faded, b.text]),
-    ).toEqual([[false, "Dinner 20:00–22:00"]]);
+      late.blocks.filter((b) => b.periodId === "dinner").map((b) => [b.startsAt, b.endsAt]),
+    ).toEqual([["20:00", "22:00"]]);
+    expect(late.closures).toMatchObject([{ start: 960, end: 1020 }]);
 
     const whole = rowsOn(
       "2026-12-02",
@@ -148,6 +142,11 @@ describe("weekRows", () => {
     expect(whole.blocks).toEqual([]);
     expect(whole.empty).toBe("");
     expect(whole.words).toBe("Closed");
+    expect(whole.closures).toMatchObject([
+      { start: 120, end: 300 },
+      { start: 420, end: 600 },
+      { start: 840, end: 1020 },
+    ]);
   });
 
   it("places a range on a 25-hour day up to the day's end", () => {
@@ -205,7 +204,7 @@ describe("weekStationRows", () => {
     expect(rows.map(({ key, name, station, zone }) => ({ key, name, station, zone }))).toEqual([
       { key: "grill", name: "Grill", station: true, zone: false },
     ]);
-    expect(rows[0]!.blocks.every((block) => block.periodId === "grill" && !block.faded)).toBe(true);
+    expect(rows[0]!.blocks.every((block) => block.periodId === "grill")).toBe(true);
     expect(weekStationRows({ ...day, departments: [] }, stationNames)).toEqual([]);
   });
 
@@ -224,7 +223,7 @@ describe("weekStationRows", () => {
   });
 });
 
-it("joins closure words across a period boundary while retaining the open periods", () => {
+it("joins the hatch and closure words across a period boundary while retaining the open periods", () => {
   const model = terraceClosed("2026-12-02", [{ startsAt: "23:00", endsAt: "00:00" }]);
   const read = model.days.find((day) => day.date === "2026-12-02")!.departments[0]!;
   read.ranges = [
@@ -233,6 +232,7 @@ it("joins closure words across a period boundary while retaining the open period
   ];
   const terrace = rowsOn("2026-12-02", "rest", model)[1]!;
   expect(terrace.words).toBe("Lunch 09:00–23:00 · closed 23:00–00:00");
+  expect(terrace.closures).toMatchObject([{ start: 1020, end: 1080 }]);
   expect(
     terrace.blocks.map(({ periodId, startsAt, endsAt }) => [periodId, startsAt, endsAt]),
   ).toEqual([["lunch", "09:00", "23:00"]]);

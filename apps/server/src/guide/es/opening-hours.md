@@ -8,7 +8,7 @@ Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Elige **Hoy
 
 Mes muestra los periodos de cada departamento con su propio color. Abre una fecha para consultar el horario de cada departamento y ver qué zonas abren más tarde o cierran antes.
 
-Para consultar el detalle por periodo, elige **Abrir esta semana** en la ventana del día. En Semana, pulsa el encabezado de un día o cualquiera de sus barras para abrir su horario. Un hueco en las barras de una zona indica que está cerrada durante ese tramo.
+Para consultar el detalle por periodo, elige **Abrir esta semana** en la ventana del día. En Semana, busca debajo del departamento las zonas con un horario distinto. Las franjas marcan cuándo está cerrada la zona mientras el departamento sigue abierto. Pulsa el encabezado del día o una barra de color para consultar su horario.
 
 Para cambiar el horario habitual, elige la acción de la temporada, por ejemplo **Editar la semana estándar de Otoño**. Para una excepción, elige **Crear un día especial** o edita el día especial que aparece.
 
