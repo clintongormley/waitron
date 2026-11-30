@@ -199,13 +199,13 @@ export class OpeningHoursMonthView extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
       td[data-tint] .day {
-        border-block-start-color: var(--season-tint-line);
+        border-block-start-color: var(--calendar-tick-outline, var(--season-tint-line));
       }
-      td[data-outside] .day {
+      td[data-outside] .day:not(:has(input:checked)) {
         background: var(--wt-color-bg);
         color: var(--wt-color-text-muted);
       }
-      td[data-outside] .track {
+      td[data-outside] .day:not(:has(input:checked)) .track {
         opacity: 0.4;
       }
       td[data-outside] .empty-track {

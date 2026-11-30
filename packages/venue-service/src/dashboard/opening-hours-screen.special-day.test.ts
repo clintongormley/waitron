@@ -564,8 +564,15 @@ describe("Select days", () => {
     await expect
       .poll(() => action(el, "special-read-error")?.textContent)
       .toBe("Could not check the selected date. Try again.");
+    const firstAlert = action(el, "special-read-error");
     await userEvent.click(action(el, "open-selection")!);
     await expect.poll(() => months.filter((month) => month === "2027-01")).toHaveLength(2);
+    await expect
+      .poll(() => {
+        const alert = action(el, "special-read-error");
+        return alert !== null && alert !== firstAlert;
+      })
+      .toBe(true);
     expect(painterOf(el)).toBeNull();
     await userEvent.click(action(el, "done-selection")!);
     expect(action(el, "special-read-error")).toBeNull();

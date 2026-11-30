@@ -189,6 +189,12 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
       expect(date.getAttribute("aria-label")).toContain(String(date.value.slice(0, 4)));
       await userEvent.click(date);
       expect(date.checked).toBe(true);
+      if (view === "opening-hours-month") {
+        const tile = date.closest("label")!;
+        expect(getComputedStyle(tile.querySelector(".track")!).opacity).toBe("1");
+        expect(getComputedStyle(tile).borderTopColor).not.toBe("transparent");
+        expect(getComputedStyle(tile).boxShadow).toContain(getComputedStyle(tile).borderTopColor);
+      }
       expect(screen.shadowRoot!.querySelector("[data-test=selection-bar]")).not.toBeNull();
     }
     await expectNoA11yViolations(host);

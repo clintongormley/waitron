@@ -1068,7 +1068,6 @@ export class OpeningHoursScreen extends LitElement {
   /** Opens the special-day painter over the current view; `holidays` are the ones the view sent. */
   private async openSpecialPainter(address: SpecialAddress, holidays: readonly HolidayFact[] = []) {
     if (!this.isConnected || this.readOnly || this.overlaid()) return;
-    this.failedSelection = undefined;
     this.sentHolidays = address.date ? { date: address.date, holidays } : undefined;
     await this.writeAddress(this.withCalendarOrigin(this.specialUrl(address)));
     this.markPushedPainter(false);
@@ -1305,14 +1304,14 @@ export class OpeningHoursScreen extends LitElement {
   }
   private openTicks = async (dates: readonly LocalDate[]) => {
     const current = () => this.selection.ticks?.dates === dates && !this.moduleView;
-    try {
-      const args = [this.api, dates[0]!, this.monthModel, this.yearModel] as const;
-      const id = dates.length === 1 ? await tickedSpecialDay(...args) : null;
-      const address = { specialDayId: id, date: null, dates: id ? undefined : dates };
-      if (current()) await this.openSpecialPainter(address);
-    } catch {
+    this.failedSelection = undefined;
+    const failed = () => {
       if (current()) this.failedSelection = dates;
-    }
+    };
+    const args = [this.api, dates[0]!, this.monthModel, this.yearModel] as const;
+    const id = dates.length === 1 ? await tickedSpecialDay(...args).catch(failed) : null;
+    const address = { specialDayId: id ?? null, date: null, dates: id ? undefined : dates };
+    if (id !== undefined && current()) await this.openSpecialPainter(address);
   };
   private openDays(event: CustomEvent<CalendarDaysOpen>) {
     event.stopPropagation();

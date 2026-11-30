@@ -47,10 +47,6 @@ export const calendarSelectModeStyles = css`
     color: var(--wt-color-primary-text);
     border-color: var(--wt-color-primary);
   }
-  .select-days:focus-visible {
-    outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
-    outline-offset: var(--wt-focus-offset);
-  }
   .selection-hint {
     margin: var(--wt-space-2) 0 0;
     color: var(--wt-color-text-muted);
@@ -68,8 +64,8 @@ export const calendarTickStyles = css`
     cursor: pointer;
     -webkit-touch-callout: none;
   }
-  label.calendar-tick.day:has(input:checked),
-  label.calendar-tick.week-tick:has(input:checked) {
+  label.calendar-tick:is(.day, .week-tick):has(input:checked) {
+    --calendar-tick-outline: var(--wt-color-primary);
     background: var(--wt-color-row-selected);
     box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
   }
@@ -99,12 +95,16 @@ export interface CalendarTicks {
 }
 
 export class CalendarSelectMode {
-  ticks?: CalendarTicks;
+  #ticks?: CalendarTicks;
 
   constructor(private readonly host: LitElement) {}
 
+  get ticks() {
+    return this.#ticks;
+  }
+
   #set(dates?: readonly LocalDate[]) {
-    this.ticks = dates && { dates, change: this.#change, add: this.#add };
+    this.#ticks = dates && { dates, change: this.#change, add: this.#add };
     this.host.requestUpdate();
   }
 
@@ -147,18 +147,15 @@ export class CalendarSelectMode {
   bar(open: (dates: readonly LocalDate[]) => void, failure?: readonly LocalDate[]) {
     const ticks = this.ticks;
     if (!ticks) return nothing;
-    const focus = () => this.host.renderRoot.querySelector<HTMLElement>(".select-days")?.focus();
+    const resetAndFocus = (dates?: readonly LocalDate[]) => {
+      this.#set(dates);
+      this.host.renderRoot.querySelector<HTMLElement>(".select-days")?.focus();
+    };
     return calendarSelection({
       dates: ticks.dates,
       failed: failure === ticks.dates,
-      clear: () => {
-        this.clear();
-        focus();
-      },
-      done: () => {
-        this.#set();
-        focus();
-      },
+      clear: () => resetAndFocus([]),
+      done: () => resetAndFocus(),
       open: () => open(ticks.dates),
     });
   }
