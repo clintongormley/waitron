@@ -108,7 +108,8 @@ export class TakeawayVatSchedule {
   #busy = false;
   #dialogOpen = false;
   #refusal: unknown = null;
-  #message = "";
+  /** Worded at each render, so it follows a language change. */
+  #message: (() => string) | null = null;
 
   constructor(
     private readonly host: ScheduleHost,
@@ -130,7 +131,7 @@ export class TakeawayVatSchedule {
     this.#busy = false;
     this.#dialogOpen = false;
     this.#refusal = null;
-    this.#message = "";
+    this.#message = null;
   }
 
   #take(rates: ProductTakeawayVatRates): void {
@@ -142,10 +143,9 @@ export class TakeawayVatSchedule {
     this.applied(this.#rates);
   }
 
-  /** A refused or failed request: gone means the list is stale, so it is read again. */
-  async #refused(error: unknown, current: () => boolean, inDialog: () => boolean): Promise<void> {
-    if (inDialog()) this.#refusal = error;
-    else this.#message = codeMessage(codeOf(error), currentLocale(), paramsOf(error));
+  /** Words under the list; a gone refusal means the list is stale, so it is read again. */
+  async #refusedUnderList(error: unknown, current: () => boolean): Promise<void> {
+    this.#message = () => codeMessage(codeOf(error), currentLocale(), paramsOf(error));
     if (codeOf(error) !== "product.takeaway_vat_change_gone") return;
     try {
       const read = await this.host.api!.getProductEditor(this.#productId!);
@@ -155,9 +155,8 @@ export class TakeawayVatSchedule {
     }
   }
 
-  /** `inDialog` says whether a failure belongs to the dialog's request or under the list. */
   async #run(
-    inDialog: () => boolean,
+    failed: (error: unknown, current: () => boolean) => Promise<void>,
     write: (api: DashboardApi, productId: string) => Promise<ProductTakeawayVatRates>,
   ): Promise<boolean> {
     const api = this.host.api;
@@ -166,7 +165,7 @@ export class TakeawayVatSchedule {
     const current = () => generation === this.#generation;
     this.#busy = true;
     this.#refusal = null;
-    this.#message = "";
+    this.#message = null;
     this.host.requestUpdate();
     let ok = false;
     try {
@@ -176,7 +175,7 @@ export class TakeawayVatSchedule {
         ok = true;
       }
     } catch (error) {
-      if (current()) await this.#refused(error, current, inDialog);
+      if (current()) await failed(error, current);
     } finally {
       if (current()) {
         this.#busy = false;
@@ -188,7 +187,7 @@ export class TakeawayVatSchedule {
 
   #remove(change: { from: string; rate: string }): void {
     void this.#run(
-      () => false,
+      (error, current) => this.#refusedUnderList(error, current),
       (api, id) => api.removeTakeawayVatChange(id, change.from, change.rate),
     );
   }
@@ -201,10 +200,18 @@ export class TakeawayVatSchedule {
     let written = false;
     // Set at once, not at the editor's next render, so a second press in the dialog sends nothing.
     dialog.busy = true;
-    // The schedule route answers nothing, so the editor's read gives the rates it now holds; a
-    // failed read after the write is a load failure, shown under the list, and the dialog closes.
+    // The schedule route answers nothing, so the editor's read gives the rates it now holds.
     const read = await this.#run(
-      () => !written,
+      async (error, current) => {
+        if (written) {
+          // A load failure, not a failed save: the change is stored and the dialog closes.
+          this.#message = () => t("editor.takeaway_vat_changes_reload_failed");
+        } else if (codeOf(error) === "product.takeaway_vat_change_gone") {
+          // The day's change is shown in the list, outside the dialog, before anyone chooses again.
+          this.#dialogOpen = false;
+          await this.#refusedUnderList(error, current);
+        } else this.#refusal = error;
+      },
       async (api, id) => {
         await api.scheduleTakeawayVatRate([id], sent.rate, sent.from, seen?.rate ?? null);
         written = true;
@@ -252,7 +259,7 @@ export class TakeawayVatSchedule {
         @click=${() => {
           this.#dialogOpen = true;
           this.#refusal = null;
-          this.#message = "";
+          this.#message = null;
           this.host.requestUpdate();
         }}
         >${t("editor.takeaway_vat_change_from")}</wt-button
@@ -260,7 +267,7 @@ export class TakeawayVatSchedule {
       ${
         this.#message
           ? html`<p class="error" role="alert" data-test="takeaway-vat-changes-message">
-              ${this.#message}
+              ${this.#message()}
             </p>`
           : nothing
       }
@@ -271,10 +278,6 @@ export class TakeawayVatSchedule {
         .rates=${view.rates}
         .earliest=${view.today === null ? null : dayAfter(view.today)}
         .refusal=${this.#refusal}
-        @keydown=${(event: KeyboardEvent) => {
-          // The product form above saves on Enter; a key in this dialog is the dialog's own.
-          event.stopPropagation();
-        }}
         @save=${(event: CustomEvent<TakeawayVatChange>) => void this.#schedule(event)}
         @close=${(event: Event) => {
           event.stopPropagation();

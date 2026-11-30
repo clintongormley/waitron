@@ -26,6 +26,7 @@ import type { CategorySummary, ProductSaveBody } from "../api/catalog-api.js";
 import type { InheritedValues } from "@waitron/shared";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import { allergenName, vatRateText } from "../i18n/domain.js";
 
 // The app registers these at startup; without them every icon in the editor — the "+" chip, both
@@ -7490,7 +7491,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(listed(el)).toEqual(["4% from 1 Jan 2999"]);
   });
 
-  it("shows a gone refusal from Change from… in its own words and reads the product's rates again", async () => {
+  it("closes Change from… on a gone refusal and shows its words under the list read again", async () => {
     const api = fakeApi({
       scheduleTakeawayVatRate: vi.fn().mockRejectedValue(gone),
       getProductEditor: vi.fn().mockResolvedValue({
@@ -7499,10 +7500,25 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     });
     const { el } = await mountScheduled(scheduled([]), api);
     const { dialog } = await scheduleIn(el, "4.00", "2999-01-01");
-    expect(dialog.open).toBe(true);
-    expect(dialogBottom(el)).toBe(goneWords);
+    expect(dialog.open).toBe(false);
+    expect(listMessage(el)).toBe(goneWords);
     expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
     expect(listed(el)).toEqual(["10% from 1 Jan 2999"]);
+    expect(api.scheduleTakeawayVatRate).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a waiting clock's refusal in the dialog, with no second read", async () => {
+    const api = fakeApi({
+      scheduleTakeawayVatRate: vi.fn().mockRejectedValue({ code: "clock.unconfirmed", params: {} }),
+    });
+    const { el } = await mountScheduled(scheduled([]), api);
+    const { dialog } = await scheduleIn(el, "4.00", "2999-01-01");
+    expect(dialog.open).toBe(true);
+    expect(dialogBottom(el)).toBe(
+      "Not recorded: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
+    );
+    expect(listMessage(el)).toBe("");
+    expect(api.getProductEditor).not.toHaveBeenCalled();
   });
 
   it("marks the dialog busy as soon as it saves, so a second press sends nothing", async () => {
@@ -7570,8 +7586,26 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     await closed;
     expect(api.scheduleTakeawayVatRate).toHaveBeenCalledOnce();
     expect(dialog.open).toBe(false);
-    expect(listMessage(el)).not.toBe("");
+    expect(listMessage(el)).toBe(
+      "Saved. The scheduled changes could not be loaded again; open the product again to see them.",
+    );
     expect(changeFrom(el)!.hasAttribute("disabled")).toBe(false);
+    setLocale("es-ES");
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(listMessage(el)).toBe(es["editor.takeaway_vat_changes_reload_failed"]);
+  });
+
+  it("never sends the changes it read in the product's save body", async () => {
+    const { el } = await mountScheduled();
+    await edit(el);
+    const submit = vi.fn();
+    el.addEventListener("wt-submit", submit);
+    save(el);
+    expect(submit).toHaveBeenCalledOnce();
+    const { value, body } = submit.mock.calls[0]![0].detail;
+    expect(value).not.toHaveProperty("takeawayVatChanges");
+    expect(body).not.toHaveProperty("takeawayVatChanges");
   });
 
   it("takes today's rate from an answer only while the field is untouched", async () => {

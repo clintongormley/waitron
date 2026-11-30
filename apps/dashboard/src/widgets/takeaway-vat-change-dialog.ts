@@ -264,11 +264,15 @@ export class TakeawayVatChangeDialog extends LitElement {
         this.open
           ? html`<div
               class="fields"
-              @keydown=${(event: KeyboardEvent) =>
+              @keydown=${(event: KeyboardEvent) => {
                 submitOnEnter(
                   event,
                   this.renderRoot.querySelector<HTMLElement>("[data-test=takeaway-vat-save]"),
-                )}
+                );
+                // Enter in a field is this dialog's even while Save is off, never a form's around it.
+                if (event.key === "Enter" && event.composedPath()[0] instanceof HTMLInputElement)
+                  event.stopPropagation();
+              }}
             >
               <p data-test="takeaway-vat-subject">${this.#subject()}</p>
               <wt-combobox

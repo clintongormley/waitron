@@ -905,6 +905,7 @@ export class ProductEditor extends LitElement {
   private submissionValue(draft: ProductEditorDraft): ProductEditorDraft {
     const value = structuredClone(draft);
     delete value.inherited;
+    delete value.takeawayVatChanges;
     if (draft.inherited != null) {
       if (!(value.unitPrice ?? "").trim()) value.unitPrice = null;
       // A variant always has its product's category, unit and colour; the server refuses its own.

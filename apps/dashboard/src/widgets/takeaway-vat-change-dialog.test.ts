@@ -305,3 +305,19 @@ it("names one product and draws no note line without one", async () => {
   );
   expect(root.querySelector("[data-test=takeaway-vat-note]")).toBeNull();
 });
+
+it("keeps Enter in a field inside the dialog while Save is off, so a form around it does not act on it", async () => {
+  const { el, from, save, saved } = await fixture();
+  const outside = vi.fn();
+  el.parentElement!.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") outside();
+  });
+  expect(save().disabled).toBe(true);
+  await userEvent.click(from().shadowRoot!.querySelector("input")!);
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  expect(outside).not.toHaveBeenCalled();
+  expect(saved).not.toHaveBeenCalled();
+  await userEvent.keyboard("a");
+  expect(outside).not.toHaveBeenCalled();
+});

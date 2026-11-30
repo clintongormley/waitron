@@ -2998,6 +2998,8 @@ export const en = {
   "editor.takeaway_vat_change_remove": "Remove {change}",
   "editor.takeaway_vat_remove": "Remove",
   "editor.takeaway_vat_change_from": "Change from…",
+  "editor.takeaway_vat_changes_reload_failed":
+    "Saved. The scheduled changes could not be loaded again; open the product again to see them.",
   "takeaway_vat_change.heading": "Change takeaway VAT",
   "takeaway_vat_change.rate": "Rate",
   "takeaway_vat_change.from": "From",
@@ -8193,6 +8195,8 @@ export const es: Record<StringKey, string> = {
   "editor.takeaway_vat_change_remove": "Quitar {change}",
   "editor.takeaway_vat_remove": "Quitar",
   "editor.takeaway_vat_change_from": "Cambiar desde…",
+  "editor.takeaway_vat_changes_reload_failed":
+    "Guardado. No se han podido volver a cargar los cambios programados; vuelve a abrir el producto para verlos.",
   "takeaway_vat_change.heading": "Cambiar el IVA para llevar",
   "takeaway_vat_change.rate": "Tipo de IVA",
   "takeaway_vat_change.from": "Desde",

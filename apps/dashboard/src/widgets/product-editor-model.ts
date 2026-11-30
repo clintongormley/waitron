@@ -27,6 +27,8 @@ export type ProductEditorDraft = ProductEditorBody & {
   courseId: string | null;
   inherited?: InheritedValues | null;
   takeawayVatRateWas?: string | null;
+  /** Read with the product and never sent back: the editor shows and saves these on their own. */
+  takeawayVatChanges?: { from: string; rate: string }[];
 };
 export function productEditorSaveBody(
   value: ProductEditorDraft,
