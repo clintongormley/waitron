@@ -90,6 +90,10 @@ export const shellEn = {
   "shell.provision.throwaway_refused":
     "This box is stamped for production, so it does not offer Demo or Prepare your restaurant. Reload to choose another option.",
 
+  "shell.disk_master_key.unavailable":
+    "The box could not prepare the disk for the master key. Check that the box is running the current Waitron version, then try again.",
+  "shell.disk_master_key.retry":
+    "The box could not prepare the disk for the master key. Wait a moment, then try again.",
   "shell.provision.failed":
     "Provisioning failed. Check that the box is on and your device is connected to its network, then try again. If you see a certificate warning, use the certificate help below.",
 
@@ -310,6 +314,10 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.provision.throwaway_refused":
     "Este servidor está marcado para producción, así que no ofrece Demostración ni Prepara tu restaurante. Recarga para elegir otra opción.",
 
+  "shell.disk_master_key.unavailable":
+    "El servidor no ha podido preparar el disco para la clave maestra. Comprueba que el servidor usa la versión actual de Waitron y vuelve a intentarlo.",
+  "shell.disk_master_key.retry":
+    "El servidor no ha podido preparar el disco para la clave maestra. Espera un momento y vuelve a intentarlo.",
   "shell.provision.failed":
     "La configuración ha fallado. Comprueba que el servidor está encendido y que tu dispositivo está conectado a su red, e inténtalo de nuevo. Si ves un aviso de certificado, usa la ayuda sobre el certificado de abajo.",
 

@@ -1805,6 +1805,10 @@ export const en = {
     "Make a new master key tries again. Stop closes this window.",
   "recovery_pack_dialog.not_kept":
     "The box did not take the new master key, so it kept the current one.",
+  "recovery_pack_dialog.disk_host_unavailable":
+    "The box could not prepare the disk for this master key. Keep both keys. Check that the box is running the current Waitron version, then choose Try again.",
+  "recovery_pack_dialog.disk_host_retry":
+    "The box could not prepare the disk for this master key. Keep both keys, wait a moment, then choose Try again.",
   "recovery_pack_dialog.not_known":
     "The box may be using this new master key: this browser could not confirm it. Keep this pack, then choose Try again. Stop closes this window.",
   "recovery_pack_dialog.lost":
@@ -7008,6 +7012,10 @@ export const es: Record<StringKey, string> = {
     "Crear una clave maestra nueva lo vuelve a intentar. Parar cierra esta ventana.",
   "recovery_pack_dialog.not_kept":
     "El servidor no aceptó la clave maestra nueva, así que sigue con la actual.",
+  "recovery_pack_dialog.disk_host_unavailable":
+    "El servidor no ha podido preparar el disco para esta clave maestra. Guarda ambas claves. Comprueba que el servidor usa la versión actual de Waitron y elige Volver a intentarlo.",
+  "recovery_pack_dialog.disk_host_retry":
+    "El servidor no ha podido preparar el disco para esta clave maestra. Guarda ambas claves, espera un momento y elige Volver a intentarlo.",
   "recovery_pack_dialog.not_known":
     "Puede que el servidor esté usando esta clave maestra nueva: este navegador no ha podido confirmarlo. Guarda este paquete y elige Volver a intentarlo. Parar cierra esta ventana.",
   "recovery_pack_dialog.lost":

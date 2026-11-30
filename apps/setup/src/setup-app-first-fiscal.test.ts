@@ -723,6 +723,17 @@ async function activationRefused(refusal: { code: string; params: Record<string,
 const ownerWords = (owner: HTMLElement) =>
   owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
 
+it("explains why an installed host refused the disk slot during activation", async () => {
+  const { owner } = await activationRefused({
+    code: "box_host.unavailable",
+    params: { reason: "unsupported", detail: "unknown_request" },
+  });
+  expect(ownerWords(owner)).toBe(
+    "The box could not prepare the disk for the master key. Check that the box is running the current Waitron version, then try again.",
+  );
+  expect(enabled(owner, "reconnect-first")).toBe(true);
+});
+
 for (const [locale, shell, ownerStrings] of [
   ["en-GB", shellEn, initialOwnerStrings.en],
   ["es-ES", shellEs, initialOwnerStrings.es],

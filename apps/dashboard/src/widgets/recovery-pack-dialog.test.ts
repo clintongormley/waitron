@@ -491,6 +491,7 @@ describe("confirming the new master key", () => {
     after: RecoveryPackStatus | Error,
     settled: string,
     locale: "en-GB" | "es-ES" = "en-GB",
+    refusal = lost,
   ) {
     setLocale(locale);
     const api = stubApi();
@@ -500,7 +501,7 @@ describe("confirming the new master key", () => {
       madeAt: "2026-11-23T09:00:00.000Z",
       masterKey: { key: KEY, name: NAME },
     });
-    api.markRecoveryPackReceived.mockRejectedValueOnce(lost).mockRejectedValueOnce(lost);
+    api.markRecoveryPackReceived.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
     if (after instanceof Error) api.getRecoveryPackStatus.mockRejectedValue(after);
     else api.getRecoveryPackStatus.mockResolvedValue(after);
     const opened = await open({ api, at: HELD, kind: "master-key" });
@@ -512,6 +513,21 @@ describe("confirming the new master key", () => {
     await opened.el.updateComplete;
     return { ...opened, seen };
   }
+
+  it("explains an installed host's refusal and keeps confirmation available", async () => {
+    const { el } = await unconfirmed(
+      status({ ...HELD, newKeyWaiting: true }),
+      "not-known",
+      "en-GB",
+      {
+        code: "box_host.unavailable",
+      },
+    );
+    expect(el.shadowRoot!.querySelector("[data-test=not-known]")?.textContent?.trim()).toBe(
+      "The box could not prepare the disk for this master key. Keep both keys. Check that the box is running the current Waitron version, then choose Try again.",
+    );
+    expect(button(el, "retry-pack")?.disabled).toBe(false);
+  });
 
   it("sends back the key it was shown, and hands the card the PDF only once the box confirms", async () => {
     const api = stubApi();
