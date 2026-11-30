@@ -1073,11 +1073,28 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
         JSON.stringify({ name: "Harbour Restaurant Ltd", live: false })
       )
         throw new Error("real writer tag mismatch");
+      const preserves = (before, after) =>
+        Object.entries(before).every(
+          ([key, value]) => JSON.stringify(after[key]) === JSON.stringify(value),
+        );
+      const addedSlots = Object.keys(afterTag.keyslots).filter(
+        (slot) => !Object.hasOwn(beforeTag.keyslots, slot),
+      );
+      const addedTokens = Object.keys(afterTag.otherTokens).filter(
+        (token) => !Object.hasOwn(beforeTag.otherTokens, token),
+      );
+      const master = afterTag.otherTokens[addedTokens[0]];
       if (
-        JSON.stringify(beforeTag.keyslots) !== JSON.stringify(afterTag.keyslots) ||
-        JSON.stringify(beforeTag.otherTokens) !== JSON.stringify(afterTag.otherTokens)
+        !preserves(beforeTag.keyslots, afterTag.keyslots) ||
+        !preserves(beforeTag.otherTokens, afterTag.otherTokens) ||
+        addedSlots.length !== 1 ||
+        addedTokens.length !== 1 ||
+        master?.type !== "waitron-master-key" ||
+        JSON.stringify(master.keyslots) !== JSON.stringify(addedSlots)
       )
-        throw new Error("tag writer changed unlock material");
+        throw new Error(
+          "Prepare did not add just one bound master slot and preserve the original slots",
+        );
       for (const name of ["first", "again"]) {
         const serial = await readFile(join(runDir, `${name}-serial.log`), "utf8");
         if (!rigLine(serial, "B3_CLOCK:") || !serial.includes("B3_SOCKET_DENIED:EACCES"))
