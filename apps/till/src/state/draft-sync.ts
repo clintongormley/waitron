@@ -78,6 +78,8 @@ export class DraftStore extends WorkingOrderStore {
 
   declare firstOrderPlacement?: () => DraftPlacement | undefined;
   declare placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
+  /** {@link DraftSync.holdSaves} of the sync that owns this draft. */
+  declare holdSaves?: () => () => void;
 
   override addProduct(product: TillProduct, quantity: string, selection?: LineSelection): void {
     this.addMerging(product, quantity, selection);
@@ -321,6 +323,7 @@ export class DraftSync {
     this.personId = options.personId;
     this.#candidates = options.candidates ?? new Map();
     this.store.ownershipLocked = true;
+    this.store.holdSaves = () => this.holdSaves();
     this.#unsubscribe = this.store.subscribe(() => this.#onChange());
   }
 

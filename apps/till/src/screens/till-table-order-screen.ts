@@ -209,6 +209,7 @@ import {
   ShortWindow,
   TickedRowKept,
 } from "./order-columns.js";
+import { DraftUndo, undoBar, undoBarStyles } from "./draft-undo.js";
 import "../widgets/party-name-dialog.js";
 import "../widgets/party-guests-dialog.js";
 import "../widgets/table-status.js";
@@ -702,6 +703,7 @@ export class TillTableOrderScreen extends LitElement {
 
   static override styles = [
     orderLayoutStyles,
+    undoBarStyles,
     orderFootStyles,
     priceWasStyles,
     billControlStyles,
@@ -1957,6 +1959,7 @@ export class TillTableOrderScreen extends LitElement {
     this.removeEventListener("weighing-change", this.#onWeighing);
     this.draftMoveStore = null;
     this.#draftMoveOpening = undefined;
+    this.#undo.end();
     super.disconnectedCallback();
     this.#serveScope?.dispose();
     this.#serveScope = undefined;
@@ -2226,6 +2229,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#savedSetMenuBill = undefined;
     }
     if (changed.has("draftStore")) this.#kitchenNoteVisit++;
+    if (this.#undo.store !== undefined && this.#undo.store !== this.#draftStore) this.#undo.end();
     if (changed.has("changeRefusal")) this.#reopenRefusedChange();
     if (this.sentLinePending !== null && this.#sentLine() === undefined)
       this.sentLinePending = null;
@@ -3050,7 +3054,8 @@ export class TillTableOrderScreen extends LitElement {
       ?hidden=${!this.wide && draft !== null && this.view !== "order"}
       ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
-      ${bar} ${this.#payUnsent()} ${this.#foot(draft, pays, barDue && bar === nothing)}
+      ${undoBar(this.#undo, () => void this.#undoRemoval())} ${bar} ${this.#payUnsent()}
+      ${this.#foot(draft, pays, barDue && bar === nothing)}
     </div>`;
   }
 
@@ -4742,12 +4747,21 @@ export class TillTableOrderScreen extends LitElement {
   async #removeDraftLines(store: WorkingOrderStore, chosen: readonly OrderLine[]): Promise<void> {
     const lines = chosen.filter((line) => this.#canEditDraftLine(store, line));
     if (lines.length === 0) return;
-    for (const line of lines.reverse()) {
-      store.removeLine(store.lines.indexOf(line));
-      this.#selected.delete(line);
-    }
+    this.#undo.remove(store, lines);
+    for (const line of lines) this.#selected.delete(line);
     this.requestUpdate();
     // The pressed Remove turns disabled, or the pressed bin leaves with its row, so focus goes to the order's heading.
+    await this.#focusDraftTitle();
+  }
+
+  readonly #undo = new DraftUndo(() => this.requestUpdate());
+
+  async #undoRemoval(): Promise<void> {
+    this.#undo.undo();
+    await this.#focusDraftTitle();
+  }
+
+  async #focusDraftTitle(): Promise<void> {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>("#draft-title")?.focus();
   }
