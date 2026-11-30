@@ -53,8 +53,15 @@ export class PaintGrid extends LitElement {
     paintGridStyles,
     addHoursStyles,
     css`
-      .day:focus-visible,
-      .day[data-adding] {
+      .day:focus-visible {
+        outline: none;
+      }
+      .day:is(:focus-visible, [data-adding])::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
         outline: var(--wt-focus-ring);
         outline-offset: calc(-2 * var(--wt-focus-offset));
       }

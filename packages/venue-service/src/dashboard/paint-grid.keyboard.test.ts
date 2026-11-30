@@ -41,7 +41,7 @@ test("Tab stops once on each day and Enter opens Add hours on an empty day", asy
   const popup = el.shadowRoot!.querySelector('[role="dialog"]:popover-open');
   expect(popup?.getAttribute("aria-label")).toBe("Add hours on Tuesday");
   expect(el.shadowRoot!.activeElement).toBe(popup?.querySelector('wt-combobox[name="period"]'));
-  const outline = getComputedStyle(day(el, "tue"));
+  const outline = getComputedStyle(day(el, "tue"), "::after");
   expect(outline.outlineStyle).toBe("solid");
   expect(parseFloat(outline.outlineOffset)).toBeLessThan(0);
 });
