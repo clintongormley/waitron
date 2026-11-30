@@ -60,15 +60,18 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
   const { run, balance } = paid;
   const last = run.paid.at(-1)!;
   const nextShare = equalShare(decimal(balance.outstanding), run.left);
+  const atReader = paid.result !== nothing;
   return html`<till-paid-screen
     ${ref(focusOnArrival)}
     .backLabel=${paid.place}
-    .heading=${t("paid.title")}
+    .heading=${t(atReader ? "bill_pay.way_share" : "paid.title")}
     .subtitle=${fill(t("split_equally.subtitle_left"), {
       bill: paid.billName,
       amount: money(balance.outstanding),
     })}
-    .label=${fill(t("split_equally.guest_paid"), { guest: guest(run.paidCount) })}
+    .label=${fill(t(atReader ? "split_equally.guest_at_reader" : "split_equally.guest_paid"), {
+      guest: guest(run.paidCount),
+    })}
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
@@ -93,9 +96,9 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
       paid.close();
     }}
   >
-    ${paid.result === nothing ? nothing : html`<div slot="result">${paid.result}</div>`}
+    ${atReader ? html`<div slot="result">${paid.result}</div>` : nothing}
     <div class="share-paid">
-      ${paid.notices}
+      <div class="share-paid-notices">${paid.notices}</div>
       ${shareList(run, run.left, nextShare, balance.outstanding, "split_equally.next")}
       <wt-button variant="ghost" data-paid-change-count @click=${paid.changeCount}
         >${t("split_equally.change_count")}</wt-button
@@ -113,8 +116,13 @@ export const sharePaidStyles = [
       display: grid;
     }
 
+    .share-paid-notices > * {
+      margin-inline: var(--wt-space-3);
+    }
+
     .share-paid [data-paid-change-count] {
       justify-self: center;
+      --wt-action-text: var(--wt-color-primary-text);
     }
   `,
 ];

@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { html, nothing, render } from "lit";
 import { formatMoney } from "@waitron/shared";
-import type { WtShareList } from "@waitron/ui";
+import { applyTokens, type WtButton, type WtShareList } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { ShareRun, type ShareTaken } from "../state/share-run.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import { BAR_PRINTER, equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { payPrinterOf } from "../state/pay-equipment.js";
-import { sharePaidScreen, type SharePaid } from "./share-paid.js";
+import { sharePaidScreen, sharePaidStyles, type SharePaid } from "./share-paid.js";
+import { tokenColour } from "./test-helpers.js";
 import type { TillPaidScreen } from "./paid-screen.js";
 
 const originalLocale = currentLocale();
@@ -98,6 +99,35 @@ function drawn(run: ShareRun, over: Partial<SharePaid> = {}): TillPaidScreen {
 const shown = (share: Share = {}, over: Partial<SharePaid> = {}): TillPaidScreen =>
   drawn(recorded(share), over);
 
+/** Guest 1 of 3 paid, drawn as Paid inside a shadow root carrying the dialog's share styles. */
+function styled(over: Partial<SharePaid> = {}): ShadowRoot {
+  const shadow = host.attachShadow({ mode: "open" });
+  applyTokens(host);
+  shadow.adoptedStyleSheets = sharePaidStyles.map((style) => style.styleSheet!);
+  const noop = () => {};
+  render(
+    sharePaidScreen({
+      run: recorded(),
+      balance,
+      billName: "Bill 1",
+      place: "Table 4",
+      slip: null,
+      change: null,
+      fullInvoice: false,
+      result: nothing,
+      notices: html``,
+      payments: nothing,
+      refusal: nothing,
+      next: noop,
+      changeCount: noop,
+      close: noop,
+      ...over,
+    }),
+    shadow,
+  );
+  return shadow;
+}
+
 describe("sharePaidScreen", () => {
   it("counts a guest's tip in what was taken, and names it on their row", () => {
     const screen = shown({ tip: "2.44" });
@@ -181,6 +211,36 @@ describe("sharePaidScreen", () => {
     expect(screen.receiptLine).toBe("");
     const status = screen.shadowRoot!.querySelector('[role="status"]')!;
     expect(status.querySelectorAll('[slot="breakdown"] > *')).toHaveLength(0);
+  });
+
+  it("titles a guest's card still at the reader Split equally, and says the card is at the reader", () => {
+    const pending = shown(
+      { taken: { pending: "24.44" } },
+      { result: html`<p role="status">We don't know yet</p>` },
+    );
+    expect([pending.heading, pending.label]).toEqual([
+      "Split equally",
+      "Guest 1: card at the reader",
+    ]);
+
+    const paid = shown();
+    expect([paid.heading, paid.label]).toEqual(["Paid", "Guest 1 paid"]);
+  });
+
+  it("insets the notices above the list like the list", async () => {
+    const shadow = styled({ notices: html`<p role="alert" data-capture-warning>Charged less</p>` });
+    await shadow.querySelector<TillPaidScreen>("till-paid-screen")!.updateComplete;
+    const notice = getComputedStyle(shadow.querySelector("[data-capture-warning]")!);
+    expect([notice.marginLeft, notice.marginRight]).toEqual(["12px", "12px"]);
+  });
+
+  it("draws Change the number of guests in the link colour", async () => {
+    const shadow = styled();
+    const change = shadow.querySelector<WtButton>("[data-paid-change-count]")!;
+    await change.updateComplete;
+    expect(getComputedStyle(change.shadowRoot!.querySelector("button")!).color).toBe(
+      tokenColour(shadow, "--wt-color-primary-text"),
+    );
   });
 
   it("puts a share with no receipt of its own on the bill's receipt, or its full invoice", () => {

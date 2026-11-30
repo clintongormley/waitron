@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { page } from "vitest/browser";
 import type { WtAmountBlock, WtButton, WtTopBar } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -38,6 +39,8 @@ async function mount(props: Partial<TillPaidScreen> = {}, inside?: string) {
 const root = (el: TillPaidScreen) => el.shadowRoot!;
 const topBar = (el: TillPaidScreen) => root(el).querySelector<WtTopBar>("wt-top-bar")!;
 const status = (el: TillPaidScreen) => root(el).querySelector<WtAmountBlock>('[role="status"]')!;
+const amountBlock = (el: TillPaidScreen) =>
+  root(el).querySelector<WtAmountBlock>("wt-amount-block")!;
 const tick = (el: TillPaidScreen) => root(el).querySelector<HTMLElement>("[data-paid-tick]")!;
 const footButtons = (el: TillPaidScreen) =>
   [...root(el).querySelectorAll<WtButton>("wt-foot-button-bar wt-button")].map((button) =>
@@ -46,6 +49,19 @@ const footButtons = (el: TillPaidScreen) =>
 const slipButton = (el: TillPaidScreen) =>
   root(el).querySelector<WtButton>("wt-button[data-print-payment-slip]");
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim();
+
+const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+async function atViewport(width: number, height: number, run: () => Promise<void>): Promise<void> {
+  const before = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(width, height);
+  await frame();
+  try {
+    await run();
+  } finally {
+    await page.viewport(before.width, before.height);
+  }
+}
 
 function deepActive(): Element | null {
   let focused = document.activeElement;
@@ -110,12 +126,50 @@ describe("till-paid-screen", () => {
 
     expect(el.querySelector("[data-held]")!.checkVisibility()).toBe(true);
     expect(tick(el)?.checkVisibility() ?? false).toBe(false);
-    expect(status(el).checkVisibility()).toBe(true);
-    expect(text(status(el))).toBe("Guest 2 paid Own receipt prints when the card goes through");
-    const line = [...status(el).querySelectorAll("div")].find(
+    expect(amountBlock(el).checkVisibility()).toBe(true);
+    expect(text(amountBlock(el))).toBe(
+      "Guest 2 paid Own receipt prints when the card goes through",
+    );
+    const line = [...amountBlock(el).querySelectorAll("div")].find(
       (shown) => text(shown) === "Own receipt prints when the card goes through",
     );
     expect(line?.checkVisibility()).toBe(true);
+  });
+
+  it("leaves the announcing to what the host gives as the result, and announces the amount itself otherwise", async () => {
+    const el = await mount();
+    expect(amountBlock(el).getAttribute("role")).toBe("status");
+
+    el.innerHTML = '<p slot="result" role="status">Card payment in progress</p>';
+    await expect.poll(() => amountBlock(el).hasAttribute("role")).toBe(false);
+  });
+
+  it("insets what the host gives as the result like the list, under the top bar's gap", async () => {
+    const el = await mount({}, '<p slot="result" data-held>Card payment in progress</p>');
+    const held = getComputedStyle(el.querySelector("[data-held]")!);
+    expect([held.marginTop, held.marginLeft, held.marginRight]).toEqual(["16px", "12px", "12px"]);
+  });
+
+  it("leaves 18 px between the tick and the label", async () => {
+    const el = await mount();
+    expect(getComputedStyle(amountBlock(el)).paddingTop).toBe("18px");
+  });
+
+  it("puts Next and Back side by side and keeps the tick and amount in view on a landscape phone", async () => {
+    const el = await mount();
+    const foot = () => root(el).querySelector("wt-foot-button-bar")!;
+    const result = () => getComputedStyle(root(el).querySelector(".result")!);
+    expect([foot().getAttribute("layout"), result().position]).toEqual([null, "static"]);
+
+    await atViewport(844, 390, async () => {
+      await expect.poll(() => foot().getAttribute("layout")).toBe("row");
+      expect([foot().getAttribute("layout"), result().position, result().top]).toEqual([
+        "row",
+        "sticky",
+        "0px",
+      ]);
+    });
+    await expect.poll(() => foot().getAttribute("layout")).toBeNull();
   });
 
   it("shows no change line and no Next when none is given", async () => {

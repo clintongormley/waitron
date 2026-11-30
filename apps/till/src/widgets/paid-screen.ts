@@ -8,6 +8,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { t } from "../i18n/t.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 
 /** Print payment slip as the foot's link: once queued it is plain text, so it cannot print twice. */
@@ -35,6 +36,8 @@ function slipLink(action: PaymentSlipAction | null) {
   </div>`;
 }
 
+const LANDSCAPE_PHONE = "(max-height: 480px) and (orientation: landscape)";
+
 /** What one payment took, with what the host places under it (`slot`) and the next step; the
  * `result` slot takes the tick and sentence's place, as a card still at the reader does, and
  * `message` is a refusal above the foot's buttons. */
@@ -58,6 +61,14 @@ export class TillPaidScreen extends LitElement {
         inline-size: var(--wt-space-5);
         block-size: var(--wt-space-5);
         color: inherit;
+      }
+
+      slot[name="result"]::slotted(*) {
+        margin: var(--wt-space-4) var(--wt-space-3) 0;
+      }
+
+      slot:not(.given) + wt-amount-block {
+        padding-block-start: calc(var(--wt-space-4) + var(--wt-space-1) / 2);
       }
 
       wt-amount-block::part(amount) {
@@ -106,6 +117,19 @@ export class TillPaidScreen extends LitElement {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           align-items: start;
         }
+
+        .result {
+          position: sticky;
+          inset-block-start: 0;
+        }
+
+        wt-foot-button-bar wt-button {
+          flex: 1 1 0;
+        }
+
+        ::slotted([slot="message"]) {
+          flex-basis: 100%;
+        }
       }
     `,
   ];
@@ -123,6 +147,7 @@ export class TillPaidScreen extends LitElement {
   @property({ attribute: false }) backToTable: string | null = null;
   @property({ attribute: false }) slip: PaymentSlipAction | null = null;
   @state() private resultGiven = false;
+  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
 
   async focusBack(): Promise<void> {
     await this.updateComplete;
@@ -153,6 +178,7 @@ export class TillPaidScreen extends LitElement {
         <div class="result">
           <slot
             name="result"
+            class=${this.resultGiven ? "given" : ""}
             @slotchange=${(event: Event) => {
               this.resultGiven = (event.target as HTMLSlotElement).assignedElements().length > 0;
             }}
@@ -161,7 +187,7 @@ export class TillPaidScreen extends LitElement {
               <wt-icon name="check"></wt-icon>
             </div>
           </slot>
-          <wt-amount-block role="status">
+          <wt-amount-block role=${this.resultGiven ? nothing : "status"}>
             <span slot="label">${this.label}</span>
             ${this.resultGiven ? nothing : this.sentence}
             <div slot="breakdown">
@@ -176,7 +202,7 @@ export class TillPaidScreen extends LitElement {
         </div>
         <slot></slot>
       </div>
-      <wt-foot-button-bar slot="footer">
+      <wt-foot-button-bar slot="footer" layout=${this.#landscape.matches ? "row" : nothing}>
         <slot name="message"></slot>
         ${
           this.next === null

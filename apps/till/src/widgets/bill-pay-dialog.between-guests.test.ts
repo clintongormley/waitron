@@ -437,7 +437,8 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       (shown) => text(shown) === waiting,
     );
     expect(line?.checkVisibility()).toBe(true);
-    expect(text(inPaid(el, "wt-amount-block"))).toBe(`Guest 1 paid ${waiting}`);
+    expect(text(inPaid(el, "wt-amount-block"))).toBe(`Guest 1: card at the reader ${waiting}`);
+    expect(paid(el)!.heading).toBe("Split equally");
     expect(inPaid(el, "[data-paid-tick]")?.checkVisibility() ?? false).toBe(false);
   });
 
