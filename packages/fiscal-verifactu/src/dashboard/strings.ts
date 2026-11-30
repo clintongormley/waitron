@@ -338,6 +338,8 @@ const en = {
     "This invoice has already been replaced, so nothing was sent. The case stays open.",
   "fiscal_filing.refused.correction_unsupported":
     "AEAT holds, or may still receive, another record of this invoice, so a replacement could count the sale twice. Nothing was sent, and nothing can be done here; the case stays open.",
+  "fiscal_filing.refused.corrects_a_correction":
+    "This record is itself a correction, and a correction is not corrected again, so nothing was sent. The case stays open.",
   "fiscal_filing.refused.no_corrective_series":
     "This box has no series for corrective receipts, so nothing was sent. Waitron makes one when it sets up, restores or promotes a box, so this is a fault in Waitron; the case stays open.",
   "fiscal_filing.refused.no_full_corrective_series":
@@ -748,6 +750,8 @@ const es: Record<AeatCertificateKey, string> = {
     "Esta factura ya se ha sustituido, así que no se ha enviado nada. El caso sigue abierto.",
   "fiscal_filing.refused.correction_unsupported":
     "La AEAT tiene, o aún puede recibir, otro registro de esta factura, así que un rectificativo podría contar la venta dos veces. No se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
+  "fiscal_filing.refused.corrects_a_correction":
+    "Este registro ya es una rectificación, y una rectificación no se vuelve a rectificar, así que no se ha enviado nada. El caso sigue abierto.",
   "fiscal_filing.refused.no_corrective_series":
     "Este servidor no tiene una serie para tickets rectificativos, así que no se ha enviado nada. Waitron la crea al configurar, restaurar o promocionar un servidor, así que es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.refused.no_full_corrective_series":

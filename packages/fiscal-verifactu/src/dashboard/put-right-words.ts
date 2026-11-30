@@ -38,6 +38,7 @@ export const REFUSAL_WORDS: Record<RemedyRefusal, AeatCertificateKey> = {
   "fiscal.operation_date_invalid": "fiscal_filing.refused.operation_date",
   "sale.replacement_not_first": "fiscal_filing.refused.replacement_not_first",
   "fiscal.correction_unsupported": "fiscal_filing.refused.correction_unsupported",
+  "sale.correction_not_admitted": "fiscal_filing.refused.corrects_a_correction",
   "series.no_corrective_for_node": "fiscal_filing.refused.no_corrective_series",
   "series.no_full_corrective_for_node": "fiscal_filing.refused.no_full_corrective_series",
   "fiscal.taxpayer_domicile_missing": "fiscal_filing.refused.taxpayer_domicile",

@@ -125,7 +125,9 @@ export interface RecordCorrectionInput {
  *
  * `fullInvoice` beside `wholeInvoice` is refused before every other check. The authorization gate
  * runs after the sale and series checks, so those still report their own
- * codes, and before the number is allocated, so a correction it refuses burns no number. A
+ * codes, and before the number is allocated, so a correction it refuses burns no number. A target
+ * that is itself a corrective, other than a replacement, is refused with
+ * `sale.correction_not_admitted` (`not_simplified`) after the gate and the full-invoice checks. A
  * derived breakdown's `sale.total_mismatch` refusal comes before all three; a whole-invoice
  * credit's refusals come after the gate and `sale.correction_exceeds_total`, because they read
  * what is on the invoice, and before the number, a line value the converters refuse (overflow,
@@ -240,6 +242,9 @@ export async function recordCorrection(
     taxpayerDomicile = await requireTaxpayerDomicile(tx);
   } else {
     requireSupportedCorrection(original.counterpartyTaxId, correctsSaleId);
+  }
+  if (original.correctsSaleId !== null && !original.replacesOriginal) {
+    throw new AppError("sale.correction_not_admitted", { reason: "not_simplified" });
   }
   const counterparty = fullInvoice ? storedCounterparty(original) : null;
 

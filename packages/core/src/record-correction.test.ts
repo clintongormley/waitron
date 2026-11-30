@@ -939,20 +939,6 @@ describe("recordCorrection — a sale may be corrected more than once", () => {
 });
 
 describe("recordCorrection — never below zero", () => {
-  /** The fake refuses to correct anything but a sale; the `none` backend (fiscal-none) records a
-   * correction of a corrective, which this stands in for. */
-  class CorrectsCorrectivesBackend extends FakeFiscalBackend {
-    override recordCorrection(
-      tx: Transaction,
-      sale: SaleForFiscalRecord,
-      // Kept so the override matches the interface's signature, as in the parent fake.
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- see comment above
-      _correction: { correctsSaleId: SaleId },
-    ) {
-      return this.recordSale(tx, sale);
-    }
-  }
-
   it("refuses a correction one cent larger than the invoice, and writes nothing", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sell(backend);
@@ -1051,13 +1037,17 @@ describe("recordCorrection — never below zero", () => {
     expect(await countCorrectives(originalId)).toBe(0);
   });
 
-  it("still records a positive correction of a corrective", async () => {
-    const backend = new CorrectsCorrectivesBackend(suite.db);
+  it("refuses a correction of a corrective, of either sign, before writing or filing anything", async () => {
+    const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sell(backend);
     const { saleId: creditId } = await correct(backend, originalId);
-
+    const filed = vi.spyOn(backend, "recordCorrection");
+    const salesCount = async () =>
+      (await suite.db.execute<{ n: number }>(sql`select count(*) as n from sales`)).rows[0]!.n;
+    const salesBefore = await salesCount();
+    const nextBefore = await rectSeriesNext();
     // 0.41 at 21% is 0.50.
-    const { saleId: correctiveId } = await correct(backend, creditId, {
+    const raise: Partial<RecordCorrectionInput> = {
       total: "0.50",
       lines: [
         {
@@ -1070,24 +1060,19 @@ describe("recordCorrection — never below zero", () => {
           lineTotal: "0.41",
         },
       ],
-    });
+    };
 
-    const [row] = await suite.db.select().from(sales).where(eq(sales.id, correctiveId));
-    expect(row?.total).toBe(50);
-    expect(row?.correctsSaleId).toBe(creditId);
-  });
+    for (const overrides of [raise, credit("0.41", "-0.50")]) {
+      await expect(correct(backend, creditId, overrides)).rejects.toMatchObject({
+        code: "sale.correction_not_admitted",
+        params: { reason: "not_simplified" },
+      });
+    }
 
-  it("refuses a negative correction of a corrective, which is already below zero", async () => {
-    const backend = new CorrectsCorrectivesBackend(suite.db);
-    const { saleId: originalId } = await sell(backend);
-    const { saleId: creditId } = await correct(backend, originalId);
-
-    // 0.41 at 21% is 0.50.
-    await expect(correct(backend, creditId, credit("0.41", "-0.50"))).rejects.toMatchObject({
-      code: "sale.correction_exceeds_total",
-      params: { saleId: creditId, remaining: "-14.41", correction: "-0.50" },
-    });
+    expect(await salesCount()).toBe(salesBefore);
     expect(await countCorrectives(creditId)).toBe(0);
+    expect(await rectSeriesNext()).toBe(nextBefore);
+    expect(filed).not.toHaveBeenCalled();
   });
 
   it("refuses before allocating a number, even when the caller catches the refusal and commits", async () => {

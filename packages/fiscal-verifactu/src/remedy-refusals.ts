@@ -33,6 +33,7 @@ export const REMEDY_REFUSALS = {
   "fiscal.operation_date_invalid": 400,
   "sale.replacement_not_first": 400,
   "fiscal.correction_unsupported": 409,
+  "sale.correction_not_admitted": 409,
   "series.no_corrective_for_node": 409,
   "series.no_full_corrective_for_node": 409,
   "fiscal.taxpayer_domicile_missing": 409,

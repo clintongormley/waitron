@@ -1714,6 +1714,10 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     ],
     ["series.no_corrective_for_node", "This box has no series for corrective receipts"],
     ["series.no_full_corrective_for_node", "This box has no series for corrective invoices"],
+    [
+      "sale.correction_not_admitted",
+      "This record is itself a correction, and a correction is not corrected again, so nothing was sent. The case stays open.",
+    ],
   ] as const)("says what %s means under the actions, keeping Send", async (code, words) => {
     const request = replacementServer(futureCase("2026-11-03"), async () => {
       throw refusal(code);
