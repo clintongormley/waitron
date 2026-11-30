@@ -1,10 +1,16 @@
 import { invoiceScreen } from "../test/invoice-screen.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
-import { cleanupWidgets, mountWidget, servedMenus } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  servedMenus,
+  startCounterBasket,
+} from "./widgets/test-helpers.js";
+import { SPANISH_CUSTOMER, fill, useFullInvoice } from "../test/invoice-choice-requests-app.js";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 import { quantityLabel } from "./state/order-line.js";
@@ -191,6 +197,100 @@ it("asks for the full-invoice recipient before saving or quoting a Counter order
   expect(dialog(el)).toBeNull();
   expect(api.parkOrder).not.toHaveBeenCalled();
   expect(api.previewBillPayment).not.toHaveBeenCalled();
+});
+
+async function overLimitCounter(api: ReturnType<typeof stubApi>) {
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await flush(el);
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+  await flush(el);
+  await startCounterBasket(el);
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  return { el, counter };
+}
+
+const overLimitTill = () =>
+  vi.fn().mockResolvedValue({ ...till, fullInvoices: true, simplifiedInvoiceLimit: "20.00" });
+
+const refusalFullInvoice = (el: TillApp) =>
+  el.shadowRoot!.querySelector<HTMLElement>("p.error [data-over-limit-full-invoice]");
+
+it("sells a first item over the limit through the refusal's Full invoice", async () => {
+  let id = "";
+  const api = stubApi({
+    getTill: overLimitTill(),
+    parkOrder: vi.fn(async (request: { id: string }) => {
+      id = request.id;
+      return { id, orderNumber: 7 };
+    }),
+    retrieveWorkingOrder: vi.fn(async () => ({
+      zoneId: null,
+      id,
+      orderNumber: 7,
+      revision: 0,
+      label: null,
+      expectedEdit: null,
+      kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+      lines: [
+        { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product },
+      ],
+    })),
+    setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 1 }),
+  });
+  const { el, counter } = await overLimitCounter(api);
+  counter.store.addProduct(product, "1");
+  await flush(el);
+  expect(counter.store.lineCount).toBe(0);
+  const offered = refusalFullInvoice(el);
+  expect(offered?.textContent).toContain(t("invoice.full"));
+  await userEvent.click(offered!);
+  await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
+  const form = invoiceScreen(el)!;
+  await form.updateComplete;
+  await fill(form, SPANISH_CUSTOMER);
+  await useFullInvoice(el, form);
+  expect(counter.store.lineCount).toBe(1);
+  expect(counter.store.lines[0]!.product.id).toBe("meal");
+  const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!);
+  await vi.waitFor(() => expect(api.setOrderInvoiceChoice).toHaveBeenCalled());
+  expect(api.parkOrder).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls[0]![0]).toBe(id);
+  expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls[0]![1]).toMatchObject({
+    invoiceType: "F1",
+  });
+  expect(api.recordSale).not.toHaveBeenCalled();
+});
+
+it("adds nothing when the refusal's Full invoice is left without choosing", async () => {
+  const { el, counter } = await overLimitCounter(stubApi({ getTill: overLimitTill() }));
+  counter.store.addProduct(product, "1");
+  await flush(el);
+  await userEvent.click(refusalFullInvoice(el)!);
+  await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
+  const form = invoiceScreen(el)!;
+  await form.updateComplete;
+  form.dispatchEvent(
+    new CustomEvent("invoice-recipient-cancel", { bubbles: true, composed: true }),
+  );
+  await flush(el);
+  expect(invoiceScreen(el)).toBeNull();
+  expect(counter.store.lineCount).toBe(0);
+});
+
+it("offers no Full invoice on the refusal when the basket already holds items", async () => {
+  const cheap = { ...product, id: "tapa", menuItemId: "offer-tapa", unitPrice: "5.00" };
+  const { el, counter } = await overLimitCounter(stubApi({ getTill: overLimitTill() }));
+  counter.store.addProduct(cheap, "1");
+  counter.store.addProduct(product, "1");
+  await flush(el);
+  expect(counter.store.lineCount).toBe(1);
+  expect(el.shadowRoot!.querySelector("p.error")?.textContent).toContain("20");
+  expect(refusalFullInvoice(el)).toBeNull();
+  const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  expect(tender.shadowRoot!.querySelector("[data-full-invoice]")).not.toBeNull();
 });
 
 it.each([undefined, "F1/7"])(

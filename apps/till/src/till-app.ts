@@ -371,6 +371,7 @@ import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
+import { OverLimitAdd } from "./state/over-limit-add.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
 import type { DeadEndsDecision } from "./widgets/dead-ends-dialog.js";
@@ -1010,6 +1011,7 @@ export class TillApp extends LitElement {
   @property({ attribute: false }) api: TillApi = new TillApi();
   readonly #lookupInvoiceAddress: TillApi["addressLookup"] = (operation, signal) =>
     this.api.addressLookup(operation, signal);
+  readonly #overLimitAdd = new OverLimitAdd();
   readonly #fullInvoice = new FullInvoiceReissueFlow({
     host: this,
     api: () => this.api,
@@ -1810,7 +1812,14 @@ export class TillApp extends LitElement {
           ? "menu.last_orders_ended"
           : refusal.code === "extras.invalid"
             ? "held.extra_blocks_raise"
-            : { overLimit: refusal.limit };
+            : this.fullInvoices &&
+                this.#overLimitAdd.hold(
+                  this.#store.id,
+                  this.#store.lineCount === 0,
+                  this.#store.refusedAdd,
+                )
+              ? { overLimit: refusal.limit, fullInvoice: true }
+              : { overLimit: refusal.limit };
     });
   }
 
@@ -20957,6 +20966,7 @@ export class TillApp extends LitElement {
           this.invoiceChoice = { orderId: id, invoice: detail };
           this.#rememberAddress(id, form.confirmedAddress);
           this.#store.allowFullInvoiceFor(id);
+          this.#overLimitAdd.chosen(id, this.#store.lineCount === 0);
         }
         this.invoiceRecipientOpen = false;
         this.invoiceRecipientOrderId = undefined;
@@ -20966,6 +20976,7 @@ export class TillApp extends LitElement {
         if (this.invoiceRecipientBill !== undefined)
           this.#returnInvoiceFocus(this.invoiceRecipientBill);
         else this.#returnCounterInvoiceFocus();
+        this.#overLimitAdd.drop();
         this.invoiceRecipientOpen = false;
         this.invoiceRecipientOrderId = undefined;
         this.invoiceRecipientBill = undefined;
@@ -24594,6 +24605,10 @@ export class TillApp extends LitElement {
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
         @choose-bill-receipt-language=${(event: Event) => this.#onChooseBillReceiptLanguage(event)}
         @refund-excess=${(event: Event) => void this.#onRefundExcess(event)}
+        @over-limit-full-invoice=${() => {
+          this.errorKey = undefined;
+          this.#askInvoiceRecipientForOrder();
+        }}
         @keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onKeepAsTip(event.detail.overpaid)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}

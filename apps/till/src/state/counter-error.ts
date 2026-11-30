@@ -59,8 +59,9 @@ export type CounterError =
   | { splitGone: string }
   /** The bill another refusal's Refund named has left the party: its label. */
   | { refundGone: string }
-  /** An order past the simplified-invoice limit, `overLimit` being the limit. */
-  | { overLimit: string }
+  /** An order past the simplified-invoice limit, `overLimit` being the limit; `fullInvoice` when
+   * the refusal offers Full invoice for a first item. */
+  | { overLimit: string; fullInvoice?: true }
   | { clockUnusable: { clockAt: string; offsetMinutes: number } }
   | { unsentBill: BillUnsent }
   | { takenOver: string; unsent?: true }
