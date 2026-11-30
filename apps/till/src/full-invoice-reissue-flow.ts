@@ -16,6 +16,14 @@ export interface FullInvoiceFlowDeps {
   handheld(): boolean;
   /** Opens a sale's ticket as Find a bill opens a row. */
   openInvoice(saleId: string): Promise<void>;
+  /** The receipt the ticket shows (a new object at each opening), the sign-in and the API. */
+  ticket(): Ticket;
+}
+
+interface Ticket {
+  receipt: { saleId: string } | null;
+  session: number;
+  api: unknown;
 }
 
 interface Open {
@@ -63,22 +71,42 @@ function madeLine(
 export class FullInvoiceReissueFlow {
   readonly #deps: FullInvoiceFlowDeps;
   #open: Open | null = null;
+  #asking: Ticket | null = null;
   #writing = false;
-  #made: { saleId: string; line: string } | null = null;
+  #made: { receipt: object; line: string } | null = null;
 
   constructor(deps: FullInvoiceFlowDeps) {
     this.#deps = deps;
   }
 
   async start(saleId: string, billName: string, workingOrderId: string | null): Promise<void> {
+    const asked = (this.#asking = this.#deps.ticket());
+    if (asked.receipt?.saleId !== saleId) return;
     const options = workingOrderId === null ? null : await this.#deps.readOptions(workingOrderId);
+    const now = this.#deps.ticket();
+    if (
+      this.#asking !== asked ||
+      now.receipt !== asked.receipt ||
+      now.session !== asked.session ||
+      now.api !== asked.api
+    )
+      return;
+    this.#asking = null;
     this.#open = { saleId, billName, options, refusal: { message: "", field: "" } };
     this.#deps.host.requestUpdate();
   }
 
-  /** The line for the ticket showing `saleId`, "" for any other. */
-  lineFor(saleId: string | undefined): string {
-    return this.#made !== null && this.#made.saleId === saleId ? this.#made.line : "";
+  /** Drops the details, an options read still out and the line, as a sign-out must. */
+  close(): void {
+    this.#open = null;
+    this.#asking = null;
+    this.#made = null;
+    this.#deps.host.requestUpdate();
+  }
+
+  /** The line for the ticket's receipt: only on the opening the write made, "" on any other. */
+  lineFor(receipt: object | null): string {
+    return this.#made !== null && this.#made.receipt === receipt ? this.#made.line : "";
   }
 
   async #confirm(open: Open, detail: InvoiceRecipientDetail, complete: () => boolean) {
@@ -86,16 +114,14 @@ export class FullInvoiceReissueFlow {
     this.#writing = true;
     const delivery: InvoiceDeliveryChoice = detail.delivery ?? { medium: "receipt" };
     let opened: string;
+    let line: string | undefined;
     try {
       const made = await this.#deps
         .api()
         .makeFullInvoice(open.saleId, { recipient: detail.recipient, delivery });
       if (this.#open !== open) return;
       opened = made.invoiceSaleId;
-      this.#made = {
-        saleId: opened,
-        line: madeLine(made, detail.recipient.legalName, delivery, open.options),
-      };
+      line = madeLine(made, detail.recipient.legalName, delivery, open.options);
     } catch (error) {
       if (this.#open !== open) return;
       const earlier = madeEarlier(error);
@@ -107,14 +133,18 @@ export class FullInvoiceReissueFlow {
         return;
       }
       opened = earlier;
-      this.#made = null;
     } finally {
       this.#writing = false;
     }
     complete();
     this.#open = null;
+    this.#made = null;
     this.#deps.host.requestUpdate();
     await this.#deps.openInvoice(opened);
+    const shown = this.#deps.ticket().receipt;
+    if (line === undefined || shown?.saleId !== opened) return;
+    this.#made = { receipt: shown, line };
+    this.#deps.host.requestUpdate();
   }
 
   render() {

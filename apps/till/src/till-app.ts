@@ -1065,6 +1065,11 @@ export class TillApp extends LitElement {
     handheld: () => this.handheldMode,
     openInvoice: (saleId) =>
       this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
+    ticket: () => ({
+      receipt: this.historicalReceipt,
+      session: this.#operatorSession,
+      api: this.api,
+    }),
   });
 
   @property({ attribute: false }) router?: ServerRouter;
@@ -21077,6 +21082,7 @@ export class TillApp extends LitElement {
     this.#closeCancelCrediting();
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
+    this.#fullInvoice.close();
     this.findingBill = false;
     this.equipmentOpen = false;
     this.equipmentTaken = null;
@@ -24009,7 +24015,7 @@ export class TillApp extends LitElement {
           @give-back-open=${() => this.#openGiveBack()}
           .fullInvoiceApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
-          .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt?.saleId)}
+          .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt)}
           @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void this.#fullInvoice.start(event.detail.saleId, this.result?.invoiceNumber ?? "", this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.workingOrderId : null)}
           @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
           .historical=${this.historicalReceipt !== null}

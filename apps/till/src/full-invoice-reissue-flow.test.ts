@@ -4,7 +4,7 @@ import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, fill as fillText, setLocale } from "./i18n/t.js";
 import { en, es } from "./i18n/strings.js";
 import { codeMessage } from "./i18n/codes.js";
-import { emit, flush, resetBillPayDrafts } from "../test/bill-pay-app.js";
+import { emit, flush, lock, resetBillPayDrafts } from "../test/bill-pay-app.js";
 import {
   OFFICE,
   SPANISH_CUSTOMER,
@@ -12,7 +12,7 @@ import {
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceMessage, invoiceScreen } from "../test/invoice-screen.js";
-import { attempt, made, openDetails, recipient } from "../test/full-invoice-app.js";
+import { attempt, made, openDetails, openReceipt, recipient } from "../test/full-invoice-app.js";
 
 const originalLocale = currentLocale();
 beforeEach(() => {
@@ -287,4 +287,62 @@ it("a second press after no answer opens the full invoice the first one made", a
   await useFullInvoice(el, form);
   await vi.waitFor(() => expect(ticket().saleId).toBe("invoice-9"));
   expect(makeFullInvoice).toHaveBeenCalledTimes(2);
+});
+
+describe("Make it a full invoice and the ticket around it", () => {
+  it("an idle sign-out closes the details and what was typed in them", async () => {
+    const activity = {
+      configure: vi.fn(),
+      noteInteraction: vi.fn(),
+      reacquire: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+    };
+    const { el, form } = await openDetails({}, vi.fn(), { props: { sessionActivity: activity } });
+    await fill(form, SPANISH_CUSTOMER);
+    expect(typedName(form)).toBe("Example Guest");
+    (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+    await flush(el);
+    expect(lock(el)).not.toBeNull();
+    expect(invoiceScreen(el)).toBeNull();
+    expect(form.isConnected).toBe(false);
+  });
+
+  it("opens no details over another receipt when the options arrive after it opened", async () => {
+    let answer!: (value: unknown) => void;
+    const getInvoiceDeliveryOptions = vi
+      .fn()
+      .mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const makeFullInvoice = vi.fn();
+    const { el, findOpen, press, ticket } = await openReceipt({}, makeFullInvoice, {
+      api: { getInvoiceDeliveryOptions },
+    });
+    await press();
+    expect(getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
+    emit(ticket(), "back-to-find-bill");
+    await flush(el);
+    await findOpen("receipt-2", "wo-5");
+    answer({ printers: [], emailAvailable: false, emailNeedsReceiptContact: false });
+    await getInvoiceDeliveryOptions.mock.results[0]!.value;
+    await flush(el);
+    await flush(el);
+    expect(ticket().saleId).toBe("receipt-2");
+    expect(invoiceScreen(el)).toBeNull();
+    expect(makeFullInvoice).not.toHaveBeenCalled();
+  });
+
+  it("says how it went only on the visit the write opened", async () => {
+    const makeFullInvoice = vi.fn().mockResolvedValue(made(attempt({})));
+    const { el, form, findOpen, ticket } = await openDetails({}, makeFullInvoice);
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    await vi.waitFor(() =>
+      expect(line(el)).toBe("Full invoice FF-0012 for Example Guest is printing."),
+    );
+    emit(ticket(), "back-to-find-bill");
+    await flush(el);
+    await findOpen("invoice-9", "wo-4");
+    await flush(el);
+    expect(line(el) ?? "").toBe("");
+  });
 });

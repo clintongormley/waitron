@@ -3260,9 +3260,9 @@ export const es: Record<StringKey, string> = {
   "full_invoice.made_emailing":
     "La factura completa {number} para {name} se está enviando por correo a {address}.",
   "full_invoice.made":
-    "La factura completa {number} para {name} está hecha. Imprímela o envíala por correo desde aquí.",
+    "La factura completa {number} para {name} se ha emitido. Imprímela o envíala por correo desde aquí.",
   "full_invoice.no_answer":
-    "El servidor no ha respondido. Vuelve a pulsar Pasar a factura completa: si ya se hizo, el till la abre.",
+    "El servidor no ha respondido. Vuelve a pulsar Pasar a factura completa: si ya se hizo, la caja la abre.",
   "invoice_correction.split": "IVA {rate} %: base {base}, IVA {tax}",
 
   "kitchen_note.changed": "Nota para la estación cambiada",

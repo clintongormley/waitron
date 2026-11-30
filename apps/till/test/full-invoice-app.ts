@@ -36,9 +36,14 @@ export const made = (delivery: unknown) => ({
   delivery,
 });
 
-export async function openDetails(
+/** Mounts the till with `props` and `api` over the stubs and opens receipt-1 from Find a bill. */
+export async function openReceipt(
   options: Record<string, unknown>,
   makeFullInvoice: ReturnType<typeof vi.fn>,
+  {
+    api: over = {},
+    props = {},
+  }: { api?: Record<string, unknown>; props?: Record<string, unknown> } = {},
 ) {
   const receipt = { ...invoiceOf("120.00"), invoiceNumber: "T-0007", invoiceType: "F2" as const };
   const api = stubApi({
@@ -48,7 +53,7 @@ export async function openDetails(
     getTransactionReceipt: vi
       .fn()
       .mockImplementation(async (saleId: string) =>
-        saleId === "receipt-1"
+        saleId === "receipt-1" || saleId === "receipt-2"
           ? receipt
           : { ...invoiceOf("120.00"), invoiceNumber: "FF-0012", invoiceType: "F1" },
       ),
@@ -62,24 +67,41 @@ export async function openDetails(
       ...options,
     }),
     makeFullInvoice,
+    ...over,
   });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const { el } = await mountWidget<TillApp>("till-app", { api, ...props });
   await openTable(el);
   emit(shell(el), "find-bill");
   await flush(el);
-  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", {
-    row: transactionRow({ saleId: "receipt-1", workingOrderId: "wo-4" }),
-  });
-  await flush(el);
   const ticket = () => el.shadowRoot!.querySelector("till-ticket-view")!;
+  const findOpen = async (saleId: string, workingOrderId: string) => {
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", {
+      row: transactionRow({ saleId, workingOrderId }),
+    });
+    await flush(el);
+    await vi.waitFor(() => expect(ticket()?.saleId).toBe(saleId));
+  };
+  await findOpen("receipt-1", "wo-4");
   const offer = () => ticket().shadowRoot!.querySelector("till-receipt-full-invoice")!;
-  await vi.waitFor(() =>
-    expect(offer().shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
-  );
-  offer().shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-make]")!.click();
-  await flush(el);
-  await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
-  const form = invoiceScreen(el)!;
+  const press = async () => {
+    await vi.waitFor(() =>
+      expect(offer().shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
+    );
+    offer().shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-make]")!.click();
+    await flush(el);
+  };
+  return { api, el, findOpen, press, ticket };
+}
+
+export async function openDetails(
+  options: Record<string, unknown>,
+  makeFullInvoice: ReturnType<typeof vi.fn>,
+  more: Parameters<typeof openReceipt>[2] = {},
+) {
+  const opened = await openReceipt(options, makeFullInvoice, more);
+  await opened.press();
+  await vi.waitFor(() => expect(invoiceScreen(opened.el)).not.toBeNull());
+  const form = invoiceScreen(opened.el)!;
   await form.updateComplete;
-  return { api, el, form, ticket };
+  return { ...opened, form };
 }
