@@ -22,6 +22,7 @@ export {
   readCorrectableLines,
   readCorrectionAdmission,
 } from "./correction-history.js";
+export { shareByMenuPrice, type CorrectionSelection } from "./correction-allocation.js";
 export type {
   CorrectableLine,
   CorrectionPreview,

@@ -69,6 +69,31 @@ it("sends a give-back on the encoded receipt with the request's fields at the to
   });
 });
 
+it("sends returned counts and the approved row amounts when refunding the rest", async () => {
+  const allocation = { "line-1": { count: 1, cents: 500 } };
+  const request = {
+    purpose: "dishes" as const,
+    lineIds: ["line-1"],
+    portionCounts: { "line-1": 1 },
+    allocation,
+    amount: "5.00",
+    extra: "0.00",
+    way: "cash",
+  };
+  const expected = [
+    { kind: "correction" as const, amount: "5.00", way: "cash", lineIds: ["line-1"], allocation },
+  ];
+  const press = {
+    expected,
+    reasonId: "reason-1",
+    note: null,
+    submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
+  };
+  const fetcher = vi.fn().mockResolvedValue(response({ parts: [] }));
+  await new TillApi("", fetcher).giveBack("sale/1", { request, ...press });
+  expect(JSON.parse(fetcher.mock.calls[0]![1].body as string)).toEqual({ ...request, ...press });
+});
+
 it("sends only the request's own fields, never another property found on it", async () => {
   const request = { purpose: "goodwill" as const, amount: "5.00", extra: "0.00", way: "cash" };
   const body = {

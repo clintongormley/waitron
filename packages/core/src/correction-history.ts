@@ -19,6 +19,7 @@ import {
   type CorrectionAmountAllocation,
   type CorrectionAmountHistory,
   type CorrectionAmountPreview,
+  type CorrectionSelection,
   remainingLines,
 } from "./correction-allocation.js";
 import {
@@ -73,7 +74,7 @@ export async function previewCorrectionAmounts(
   backend: FiscalBackend,
   saleId: SaleId,
   issuingNodeId: NodeId,
-  selection: { gross: Decimal; lineIds?: readonly string[] },
+  selection: CorrectionSelection,
   kind: FullInvoiceCorrection = {},
 ): Promise<CorrectionPreview> {
   const { admission, full, history, invoiceLines, partsTaken } = await admittedHistory(

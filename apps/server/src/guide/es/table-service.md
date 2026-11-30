@@ -477,20 +477,16 @@ las zonas, aunque hayas usado una caja en otro mostrador.
 
 ## Devolución desde un ticket {#give-money-back}
 
-En un ticket anterior, elige **Devolución**. **¿Por qué se devuelve?** ofrece:
+En un ticket anterior, elige **Devolución**. **¿Por qué se devuelve?** ofrece tres opciones.
 
-- **Un plato**: algo que pidieron no llegó o no estaba bien. Marca la casilla de cada plato
-  que quieras devolver en **¿Qué platos?**. Para devolver parte de una fila, marca solo esa fila
-  y elige cuántas porciones con **−** o **+**. Para añadir otros platos, elige todas las porciones
-  o desmarca la fila. **Dinero a devolver** se rellena con el importe elegido. Puedes cambiarlo.
-  En una fila con **Ya devuelto**, el precio muestra lo que queda. Escribe cuánto quieres
-  devolver de ese saldo.
-- **Cortesía o queja**: escribe el **Dinero a devolver** que elijas, hasta el importe que muestra
-  la ventana.
-- **Lo pagado de más**: aparece cuando el cliente pagó más que la cuenta. Devuelve una parte o todo
-  eso, y nada más. En el ticket figura como Propina.
+- **Platos**. Marca cada plato que quieras devolver en **¿Qué platos?**. Usa **−** o **+** en
+  cualquier fila marcada para elegir cuántas porciones devolver. **Dinero a devolver** se rellena
+  con el valor de lo que has marcado. Puedes reducirlo. Si quieres devolver más de lo que valen
+  esos platos, elige **Un importe**. Al volver a abrir la devolución, comprueba qué porciones quedan.
+- **Un importe**. Escribe el **Dinero a devolver** que elijas, hasta el saldo que aparece.
+- **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 
-Con **Un plato** o **Cortesía o queja**, si el pago elegido también tiene algo pagado de más, activa
+Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa
 **Devolver también lo pagado de más** para devolverlo a la vez.
 
 Elige un **Motivo**. Un motivo que necesita una nota, como **Otro motivo**, te pide que la escribas.
@@ -510,7 +506,7 @@ devolución**; un responsable o encargado aprueba registrarla con su PIN. Consul
 [Devolver una tarjeta en un datáfono aparte](table-service.md#separate-terminal).
 
 Después de **Cancelar y devolver**, o de **Cerrar mesa** con platos marcados, la ventana se abre en
-**Un plato**, rellenada con los platos cancelados, su importe y el motivo de la cancelación. En un
+**Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación. En un
 ticket, la aprobación de la cancelación cubre ese dinero, así que no se pide otro PIN salvo que
 devuelvas más. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
 cubre el dinero que va en una factura rectificativa: salvo que tengas

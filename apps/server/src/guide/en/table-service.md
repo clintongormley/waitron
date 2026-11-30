@@ -454,20 +454,17 @@ till at a different counter.
 
 ## Refund from a receipt {#give-money-back}
 
-On a past receipt, choose **Refund**. **What is it for?** offers:
+On a past receipt, choose **Refund**. **What is the refund for?** offers three choices.
 
-- **A dish**: something they ordered never came, or was not right. Tick the box beside each dish
-  you want to refund under **Which dishes?**. To refund part of one row, tick that row on its own
-  and use **−** or **+** to choose how many. To add other dishes, choose all portions or clear
-  the row. **Amount to refund** starts at what you picked. You can edit it. On a row marked
-  **Already refunded**, the price shows what is left. Enter the amount to refund from that balance.
-- **Goodwill or a complaint**: enter the **Amount to refund** you choose, up to the amount the window
-  shows.
-- **Extra paid on top of the bill**: shown when the guest paid more than the bill. It refunds
-  some or all of that extra, and nothing else. The receipt shows it as Tip.
+- **Dishes**. Tick each dish you want to refund under **Which dishes?**. Use **−** or **+** on
+  any selected row to choose how many to return. **Amount to refund** starts at the value of the
+  dishes you picked. You can lower it. If you want to refund more than those dishes are worth,
+  choose **An amount**. The next time you open Refund, check which portions are still listed.
+- **An amount**. Enter the **Amount to refund** you choose, up to the balance shown.
+- **The tip**. Refund some or all of the money the guest paid on top of the bill.
 
-With **A dish** or **Goodwill or a complaint**, when the chosen payment also holds extra paid on
-top, turn on **Refund the extra paid on top too** to refund it as well.
+With **Dishes** or **An amount**, when the chosen payment also holds extra paid on top, turn on
+**Refund the extra paid on top too** to refund it as well.
 
 Choose a **Reason**. A reason that needs a note, such as **Other**, asks you to type one.
 
@@ -485,8 +482,7 @@ first. Do so, tick **I have refunded … on the separate card terminal**, then c
 refund**; a supervisor or manager approves recording it with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
 
-After **Cancel and refund**, or **Finish table** with dishes ticked, the window opens on **A
-dish**, filled in with the cancelled dishes, their amount and the cancel's reason. On a receipt, the
+After **Cancel and refund**, or **Finish table** with dishes ticked, the window opens on **Dishes**, filled in with the cancelled dishes, their amount and the cancel's reason. On a receipt, the
 cancel's approval covers that money, so no new PIN is asked unless you refund more. On a full
 invoice naming a customer, the cancel's approval does not cover money that goes on a corrective
 invoice: unless you have both **Refund payments** and **Issue

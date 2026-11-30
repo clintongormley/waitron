@@ -748,6 +748,24 @@ describe("steaks given back from a full invoice's row of three", () => {
     return { billId, saleId, steak: lines[0]! };
   };
 
+  it("keeps two steaks on the next Refund after under-refunding one", async () => {
+    const { saleId, steak } = await threeSteaks();
+    const request = ask("dishes", "20.00", {
+      lineIds: [steak.id],
+      portionCounts: { [steak.id]: 1 },
+    });
+    const answer = await give(saleId, await giveBody(saleId, request));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const read = await send(venue.app, adminCookie, "GET", `/api/transactions/${saleId}/give-back`);
+    expect((read.json as unknown as GiveBackView).lines).toEqual([
+      expect.objectContaining({
+        quantity: "2.000",
+        left: "55.00",
+        portionAmounts: ["25.00", "25.00"],
+      }),
+    ]);
+  });
+
   /** The corrective's one line as the reprinted receipt and the emailed document carry it. */
   const printedCorrective = async (saleId: string) => {
     const [corrective] = venue.db.all<{ id: string }>(

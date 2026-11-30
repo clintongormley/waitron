@@ -119,27 +119,15 @@ const way = (el: TillGiveBackDialog, id: string) =>
 const summary = (el: TillGiveBackDialog) => root(el).querySelector("[data-summary]");
 
 describe("the choice", () => {
-  it("offers a dish, goodwill and the extra paid on top, the extra with its amount", async () => {
+  it("offers Dishes, An amount and The tip, with the tip amount", async () => {
     const { el, api } = await mount();
     expect(api.readGiveBack).toHaveBeenCalledWith("sale-1", expect.anything());
-    expect(text(root(el).querySelector("[data-what-for]"))).toBe("What is it for?");
+    expect(text(root(el).querySelector("[data-what-for]"))).toBe("What is the refund for?");
     const rows = [...root(el).querySelectorAll("wt-choice-row")];
     expect(rows.map((row) => [row.dataset.choice, row.heading, text(row)])).toEqual([
-      [
-        "dishes",
-        "A dish",
-        "Something they ordered never came, or was not right. You tick the dishes.",
-      ],
-      [
-        "goodwill",
-        "Goodwill or a complaint",
-        "Refund an amount you choose, for example for a complaint.",
-      ],
-      [
-        "extra",
-        "Extra paid on top of the bill",
-        "Refund some or all of the €3.00 paid on top of the bill, and nothing else. The receipt shows it as Tip.",
-      ],
+      ["dishes", "Dishes", "Something never came, or was not right."],
+      ["goodwill", "An amount", "For example, for a complaint."],
+      ["extra", "The tip", "Some or all of the €3.00 paid on top of the bill."],
     ]);
   });
 
@@ -165,7 +153,7 @@ describe("the choice", () => {
     await choose(el, "goodwill");
     expect(root(el).querySelector("[data-purpose]")).toBeNull();
     await choose(el, "extra");
-    expect(text(root(el).querySelector("[data-purpose]"))).toBe("Extra paid on top of the bill");
+    expect(text(root(el).querySelector("[data-purpose]"))).toBe("The tip");
   });
 
   it("on a full invoice, hands that on to Money back under way", async () => {
@@ -269,8 +257,8 @@ describe("the choice", () => {
   });
 });
 
-describe("A dish", () => {
-  it("fills exact shares with the stepper and sends the edited amount for one filed row", async () => {
+describe("Dishes", () => {
+  it("fills exact shares and sends the chosen count and edited amount", async () => {
     const { el, api } = await mount(withView({ lines: PORTION_LINES }));
     await choose(el, "dishes");
     await tick(el, "croquetas");
@@ -281,10 +269,24 @@ describe("A dish", () => {
     await el.updateComplete;
     expect(amountField(el).value).toBe("5.34");
     expect(dish(el, "croquetas")!.shadowRoot!.querySelector("input")!.indeterminate).toBe(true);
-    expect(dish(el, "paella")!.shadowRoot!.querySelector("input")!.disabled).toBe(true);
+    expect(dish(el, "paella")!.shadowRoot!.querySelector("input")!.disabled).toBe(false);
     expect(text(root(el))).not.toContain("Select all portions or clear this dish to pick others.");
+    api.previewGiveBack.mockResolvedValueOnce({
+      parts: [
+        {
+          kind: "correction",
+          amount: "5.00",
+          way: "cash",
+          lineIds: ["croquetas"],
+          allocation: { croquetas: { count: 2, cents: 500 } },
+        },
+      ],
+      leftUnderWay: "0.00",
+      needs: [],
+      manual: false,
+    });
     await type(el, "5.00");
-    expect(dish(el, "croquetas")!.portionAmount).toBe("€5.00");
+    await vi.waitFor(() => expect(dish(el, "croquetas")!.portionAmount).toBe("€5.00"));
     await reason(el, "complaint");
     await vi.waitFor(() => expect(summary(el)).not.toBeNull());
     submit(el).click();
@@ -292,34 +294,65 @@ describe("A dish", () => {
     expect(asksOf(el)[0]!.request).toEqual({
       purpose: "dishes",
       lineIds: ["croquetas"],
+      portionCounts: { croquetas: 2 },
       amount: "5.00",
       extra: "0.00",
       way: "cash",
     });
   });
 
-  it("unlocks other dishes after choosing the whole row or clearing a partial choice", async () => {
-    const { el } = await mount(withView({ lines: PORTION_LINES }));
+  it("keeps two selected rows' portion steppers independent", async () => {
+    const first = PORTION_LINES[0]!;
+    const second = {
+      ...first,
+      id: "burger",
+      descriptions: { en: "Burger" },
+      gross: "43.50",
+      left: "43.50",
+      portionAmounts: ["14.50", "14.50", "14.50"],
+    };
+    const { el, api } = await mount(withView({ lines: [first, second] }));
     await choose(el, "dishes");
     await tick(el, "croquetas");
-    const stepper = dish(el, "croquetas")!.querySelector("wt-stepper");
-    expect(stepper).not.toBeNull();
-    const [less, more] = stepper!.shadowRoot!.querySelectorAll("button");
-    await userEvent.click(page.elementLocator(less!));
-    await userEvent.click(page.elementLocator(more!));
-    expect(amountField(el).value).toBe("8.02");
-    await tick(el, "paella");
-    expect(amountField(el).value).toBe("28.02");
-    expect(dish(el, "croquetas")!.querySelector("wt-stepper")).toBeNull();
-    await tick(el, "paella");
-    await userEvent.click(
-      page.elementLocator(
-        dish(el, "croquetas")!.querySelector("wt-stepper")!.shadowRoot!.querySelector("button")!,
+    const stepper = (id: string) => dish(el, id)!.querySelector("wt-stepper")!;
+    const less = (id: string) =>
+      userEvent.click(page.elementLocator(stepper(id).shadowRoot!.querySelector("button")!));
+    await less("croquetas");
+    await tick(el, "burger");
+    expect(stepper("croquetas").value).toBe(2);
+    expect(stepper("burger").value).toBe(3);
+    await less("burger");
+    await less("burger");
+    expect(amountField(el).value).toBe("19.84");
+    await vi.waitFor(() =>
+      expect(api.previewGiveBack).toHaveBeenLastCalledWith(
+        "sale-1",
+        expect.objectContaining({
+          portionCounts: { croquetas: 2, burger: 1 },
+        }),
       ),
     );
     await tick(el, "croquetas");
-    await tick(el, "paella");
-    expect(amountField(el).value).toBe("20.00");
+    expect(amountField(el).value).toBe("14.50");
+    expect(stepper("burger").value).toBe(1);
+  });
+
+  it("shows the selected single dish's amount on its row and explains the editable total", async () => {
+    const drink = {
+      ...PORTION_LINES[0]!,
+      id: "water",
+      descriptions: { en: "Sparkling water" },
+      gross: "4.00",
+      quantity: "1.000",
+      left: "4.00",
+      portionAmounts: undefined,
+    };
+    const { el } = await mount(withView({ lines: [drink] }));
+    await choose(el, "dishes");
+    await tick(el, "water");
+    expect(dish(el, "water")!.amount).toBe("€4.00");
+    expect(dish(el, "water")!.portionLabel).toBe("");
+    expect(text(root(el).querySelector("[data-amount-change]"))).toBe("You can lower the amount.");
   });
 
   it("lists the dishes with only what Waitron knows, extras under their dish", async () => {
@@ -376,9 +409,9 @@ describe("A dish", () => {
     const row = dish(el, "croquetas")!;
     expect([row.label, row.quantity, row.amount, row.description]).toEqual([
       "Croquetas",
-      "",
+      "2",
       "€5.00",
-      "Already refunded: €3.00",
+      "Refunded €3.00",
     ]);
     expect(dish(el, "bread")).toBeNull();
     await tick(el, "croquetas");

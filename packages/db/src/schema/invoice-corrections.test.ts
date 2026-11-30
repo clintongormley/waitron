@@ -234,6 +234,17 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
     expect(next!.state).toBe("open");
   });
 
+  it("keeps the approved allocation fixed when the correction files", async () => {
+    const [row] = await open();
+    const changed = await captureError(() =>
+      db.run(sql`
+      update invoice_corrections set state = 'filed', corrective_sale_id = ${correctiveSaleId},
+        ended_at = ${AT}, allocation = '{}' where id = ${row!.id}
+    `),
+    );
+    expect(triggerRaised(changed, GUARD)).toBe(true);
+  });
+
   it("moves an open correction once, and refuses every other change and every delete", async () => {
     const [written] = await open();
     const filedWithoutSale = await captureError(() =>

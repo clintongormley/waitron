@@ -1,4 +1,5 @@
-import type { Transaction } from "@waitron/db";
+import { shareByMenuPrice } from "@waitron/core";
+import type { InvoiceCorrectionAllocation, Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import { holds, type PersonAuthority } from "@waitron/identity";
 import {
@@ -6,7 +7,12 @@ import {
   centsToDecimal,
   decimal,
   decimalToCents,
+  compareDecimal,
+  divideDecimal,
   isUuid,
+  multiplyDecimal,
+  thousandthsToDecimal,
+  type Decimal,
   type SaleId,
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
@@ -42,6 +48,9 @@ export interface GiveBackRequest {
   purpose: GiveBackPurpose;
   /** The ticked lines, for `dishes`. */
   lineIds?: string[];
+  portionCounts?: Record<string, number>;
+  /** A correction left unstarted by an earlier press keeps its approved row amounts. */
+  allocation?: InvoiceCorrectionAllocation;
   /** The money to give back; for `extra`, the extra itself. */
   amount: string;
   /** The extra given back beside dishes or goodwill; "0.00" for `extra`. */
@@ -58,7 +67,13 @@ export interface GiveBackRequest {
 export type GiveBackPart =
   | { kind: "refund"; amount: string; way: string; cancellationIds?: string[] }
   | { kind: "extra"; amount: string; way: string }
-  | { kind: "correction"; amount: string; way: string; lineIds: string[] };
+  | {
+      kind: "correction";
+      amount: string;
+      way: string;
+      lineIds: string[];
+      allocation?: InvoiceCorrectionAllocation;
+    };
 
 export type GiveBackRight = "sale.refund" | "sale.rectify";
 
@@ -88,6 +103,40 @@ function idsOf(value: unknown, field: string): string[] {
   return ids;
 }
 
+function countsOf(value: unknown, ids: readonly string[]): Record<string, number> {
+  if (value === null || typeof value !== "object" || Array.isArray(value))
+    throw invalid("portionCounts");
+  const counts = new Map<string, number>();
+  for (const [key, count] of Object.entries(value)) {
+    const id = key.toLowerCase();
+    if (!ids.includes(id) || counts.has(id) || !Number.isSafeInteger(count) || count <= 0)
+      throw invalid("portionCounts");
+    counts.set(id, count);
+  }
+  if (counts.size === 0) throw invalid("portionCounts");
+  return orderedEntries(Object.fromEntries(counts));
+}
+
+export function orderedEntries<T>(record: Readonly<Record<string, T>>): Record<string, T> {
+  return Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)));
+}
+
+export function parseDishAllocation(value: unknown, field: string): InvoiceCorrectionAllocation {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) throw invalid(field);
+  const rows = new Map<string, { count: number; cents: number }>();
+  for (const [key, row] of Object.entries(value)) {
+    const id = key.toLowerCase();
+    if (!isUuid(key) || rows.has(id) || row === null || typeof row !== "object")
+      throw invalid(field);
+    const { count, cents } = row;
+    if (!Number.isSafeInteger(count) || count < 0 || !Number.isSafeInteger(cents) || cents <= 0)
+      throw invalid(field);
+    rows.set(id, { count, cents });
+  }
+  if (rows.size === 0) throw invalid(field);
+  return orderedEntries(Object.fromEntries(rows));
+}
+
 /** `body` as a {@link GiveBackRequest}, refusing the first field that is not one. */
 export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackRequest {
   if (typeof body.purpose !== "string" || !PURPOSES.includes(body.purpose))
@@ -99,12 +148,21 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
   if (typeof body.way !== "string" || body.way === "") throw invalid("way");
   if (purpose === "dishes" ? body.lineIds === undefined : body.lineIds !== undefined)
     throw invalid("lineIds");
+  const lineIds = body.lineIds === undefined ? undefined : idsOf(body.lineIds, "lineIds");
+  if (body.allocation !== undefined && body.portionCounts === undefined)
+    throw invalid("allocation");
   return {
     purpose,
     amount: body.amount as string,
     extra: body.extra as string,
     way: body.way.toLowerCase(),
-    ...(body.lineIds === undefined ? {} : { lineIds: idsOf(body.lineIds, "lineIds") }),
+    ...(lineIds === undefined ? {} : { lineIds }),
+    ...(body.portionCounts === undefined
+      ? {}
+      : { portionCounts: countsOf(body.portionCounts, lineIds ?? []) }),
+    ...(body.allocation === undefined
+      ? {}
+      : { allocation: parseDishAllocation(body.allocation, "allocation") }),
     ...(body.fromCancel === undefined ? {} : { fromCancel: idsOf(body.fromCancel, "fromCancel") }),
     ...(body.correctiveDelivery === undefined
       ? {}
@@ -201,6 +259,13 @@ export function rightsFor(parts: {
   ];
 }
 
+export function pickedValue(line: GiveBackLine, count: number): number | undefined {
+  if (line.cancelled !== null || line.givenFree || !line.available) return undefined;
+  const portions = line.portionAmounts ?? (line.quantity === "1.000" ? [line.gross] : []);
+  if (count > portions.length) return undefined;
+  return Math.min(cents(line.left), sumCents(portions.slice(0, count)));
+}
+
 export async function planWithRights(
   tx: Transaction,
   deps: GiveBackDeps,
@@ -216,7 +281,9 @@ export async function planWithRights(
   filesFullCorrective: boolean;
 }> {
   const request = parseGiveBackRequest(body as Record<string, unknown>);
-  const facts = await readFacts(tx, deps, cfg, reading, saleId, device);
+  const facts = await readFacts(tx, deps, cfg, reading, saleId, device, {
+    includeDishDetails: request.portionCounts !== undefined,
+  });
   const { view, waits } = facts;
   refuseUnless(view.choices[request.purpose], "amount");
   const ticked = (request.lineIds ?? []).map((id) => {
@@ -254,6 +321,33 @@ export async function planWithRights(
     owed =
       owedIds.length === 0 ? 0 : (await allocateToCancels(tx, saleId, owedIds, 0)).canStillTake;
   }
+  const picked =
+    request.portionCounts === undefined
+      ? undefined
+      : view.lines
+          .filter((line) => ticked.includes(line))
+          .map((line) => {
+            const count = request.portionCounts![line.id] ?? 0;
+            const value = count === 0 ? cents(line.left) : pickedValue(line, count);
+            if (value === undefined) throw invalid("portionCounts");
+            const { menu, quantity } = facts.lineValues.get(line.id)!;
+            const weight =
+              count === 0
+                ? menu
+                : divideDecimal(
+                    multiplyDecimal(menu, decimal(String(count))),
+                    thousandthsToDecimal(quantity),
+                    6,
+                  );
+            return {
+              line,
+              count,
+              value,
+              menu: compareDecimal(weight, decimal("0")) === 0 ? centsToDecimal(value) : weight,
+            };
+          });
+  if (picked !== undefined && amount > picked.reduce((sum, line) => sum + line.value, 0))
+    throw invalid("amount");
   let refund = request.purpose === "extra" ? 0 : Math.min(amount, owed);
   let rest = request.purpose === "extra" ? 0 : amount - refund;
   if (extra > cents(way.extraLeft))
@@ -278,15 +372,41 @@ export async function planWithRights(
       const named = ticked.filter((line) => cents(line.left) - owedHere(line) > 0);
       const linesHold =
         named.reduce((total, line) => total + cents(line.left) - owedHere(line), 0) >= rest;
+      const allocation =
+        picked === undefined
+          ? undefined
+          : allocatePicked(
+              picked.map((row) => ({
+                ...row,
+                gross: centsToDecimal(Math.max(0, row.value - owedHere(row.line))),
+              })),
+              rest,
+              facts,
+            );
       correction = {
         kind: "correction",
         amount: centsToDecimal(rest),
         way: way.way,
-        lineIds: linesHold ? named.flatMap((line) => facts.namedFor(line.id)) : [],
+        lineIds:
+          allocation === undefined
+            ? linesHold
+              ? named.flatMap((line) => facts.namedFor(line.id))
+              : []
+            : ticked
+                .flatMap((line) => facts.namedFor(line.id))
+                .filter((id) => allocation[id] !== undefined),
+        ...(allocation === undefined ? {} : { allocation }),
       };
       leftUnderWay = Math.max(0, rest - (wayMoney - refund));
     }
   }
+  if (
+    request.allocation !== undefined &&
+    (correction?.kind !== "correction" ||
+      correction.allocation === undefined ||
+      JSON.stringify(orderedEntries(correction.allocation)) !== JSON.stringify(request.allocation))
+  )
+    throw new AppError("give_back.changed", { saleId });
   if (refund > wayMoney) throw invalid("amount");
   if (refund > 0 && (await isPartPayment(tx, saleId)))
     await refusePlainRefundOfAdvance(tx, saleId, { tenderId: tenders[0]!.tenderId });
@@ -321,4 +441,31 @@ export async function planWithRights(
     rights,
     filesFullCorrective,
   };
+}
+
+function allocatePicked(
+  picked: readonly { line: GiveBackLine; count: number; gross: Decimal; menu: Decimal }[],
+  total: number,
+  { lineValues, namedFor }: Pick<Awaited<ReturnType<typeof readFacts>>, "lineValues" | "namedFor">,
+): InvoiceCorrectionAllocation {
+  if (total > sumCents(picked.map((row) => row.gross))) throw invalid("amount");
+  const shares = shareByMenuPrice(centsToDecimal(total), picked);
+  const allocation: InvoiceCorrectionAllocation = {};
+  for (const [index, { line, count }] of picked.entries()) {
+    const share = shares[index]!;
+    if (cents(share) === 0) {
+      if (count > 0) throw invalid("amount");
+      continue;
+    }
+    const members = namedFor(line.id);
+    const byMember = shareByMenuPrice(
+      share,
+      members.map((id) => lineValues.get(id)!),
+    );
+    for (const [index, id] of members.entries()) {
+      const amount = cents(byMember[index]!);
+      if (amount > 0) allocation[id] = { count: id === line.id ? count : 0, cents: amount };
+    }
+  }
+  return allocation;
 }

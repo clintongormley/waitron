@@ -2,6 +2,7 @@ import {
   AppError,
   addDecimal,
   compareDecimal,
+  centsToDecimal,
   decimal,
   divideDecimal,
   shareByWeight,
@@ -46,9 +47,15 @@ export interface CorrectionAmountPreview {
   vatBreakdown: VatBreakdownLine[];
 }
 
+export interface CorrectionSelection {
+  gross: Decimal;
+  lineIds?: readonly string[];
+  lineAmounts?: Readonly<Record<string, number>>;
+}
+
 export function allocateCorrectionAmounts(
   history: CorrectionAmountHistory,
-  selection: { gross: Decimal; lineIds?: readonly string[] },
+  selection: CorrectionSelection,
 ): CorrectionAmountPreview {
   const remaining = remainingLines(history);
   const amount = selection.gross;
@@ -68,7 +75,25 @@ export function allocateCorrectionAmounts(
   if (compareDecimal(amount, sumDecimals(lines.map((line) => line.gross))) > 0) {
     throw new AppError("sale.correction_amount_invalid", {});
   }
-  const grossByLine = shareByMenuPrice(amount, lines);
+  const explicit = selection.lineAmounts;
+  if (
+    explicit !== undefined &&
+    Object.entries(explicit).some(
+      ([id, cents]) =>
+        !Number.isSafeInteger(cents) || cents <= 0 || !lines.some((line) => line.id === id),
+    )
+  )
+    throw new AppError("sale.correction_amount_invalid", {});
+  const grossByLine =
+    explicit === undefined
+      ? shareByMenuPrice(amount, lines)
+      : lines.map((line) => centsToDecimal(explicit[line.id] ?? 0));
+  if (
+    explicit !== undefined &&
+    (grossByLine.some((gross, index) => compareDecimal(gross, lines[index]!.gross) > 0) ||
+      compareDecimal(sumDecimals(grossByLine), amount) !== 0)
+  )
+    throw new AppError("sale.correction_amount_invalid", {});
   const allocations: CorrectionAmountAllocation[] = lines
     .map((line, index) => ({
       saleLineId: line.id,
@@ -117,7 +142,10 @@ export function allocateCorrectionAmounts(
  * left of it: a line whose share is over takes what is left, and the rest is shared again over the
  * others, until none is over. `amount` must not exceed what is left of `lines` together.
  */
-function shareByMenuPrice(amount: Decimal, lines: readonly CorrectionAmountLine[]): Decimal[] {
+export function shareByMenuPrice(
+  amount: Decimal,
+  lines: readonly Pick<CorrectionAmountLine, "gross" | "menu">[],
+): Decimal[] {
   const shares = lines.map(() => ZERO);
   let open = lines.flatMap((line, index) => (compareDecimal(line.gross, ZERO) > 0 ? [index] : []));
   let left = amount;

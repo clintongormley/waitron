@@ -7,6 +7,7 @@ import {
   recordCorrection,
   type CorrectableLine,
   type CorrectionPreview,
+  type CorrectionSelection,
   type RecordCorrectionInput,
 } from "@waitron/core";
 import {
@@ -17,6 +18,7 @@ import {
   readLiveSeriesIdTx,
   sales,
   saleSettlements,
+  type InvoiceCorrectionAllocation,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -44,6 +46,7 @@ import { invalid, MONEY } from "./bill-allocation.js";
 import {
   AS_ADMITTED,
   closableRefusal,
+  correctionSelection,
   readCorrectionLegs,
   readCorrectionLegsOf,
   readCorrectionRow,
@@ -89,6 +92,7 @@ export interface InvoiceCorrectionAsk {
   /** The money back, VAT included. */
   gross: Decimal;
   lineIds?: string[];
+  allocation?: InvoiceCorrectionAllocation;
   reasonId: string;
   note: string | null;
   /** The split the preview answered, positive. */
@@ -148,7 +152,7 @@ async function checkCorrectionOpenable(
   cfg: Pick<DeviceRequestConfig, "nodeId">,
   reading: TrustedReading,
   saleId: SaleId,
-  selection: { gross: Decimal; lineIds?: readonly string[] },
+  selection: CorrectionSelection,
 ): Promise<CorrectionPreview & { moneyRefundable: Decimal }> {
   const [settled] = await tx
     .select({ id: saleSettlements.id })
@@ -303,11 +307,11 @@ export async function previewInvoiceCorrection(
   cfg: Pick<DeviceRequestConfig, "nodeId">,
   reading: TrustedReading,
   saleId: SaleId,
-  selection: { gross: string; lineIds?: readonly string[] },
+  selection: Omit<CorrectionSelection, "gross"> & { gross: string },
 ): Promise<CorrectionPreview & { moneyRefundable: Decimal }> {
   return checkCorrectionOpenable(tx, backend, cfg, reading, saleId, {
+    ...selection,
     gross: moneyOf(selection.gross, "gross"),
-    ...(selection.lineIds === undefined ? {} : { lineIds: selection.lineIds }),
   });
 }
 
@@ -327,6 +331,7 @@ export async function openInvoiceCorrection(
   const print = fingerprint({
     gross: ask.gross,
     lineIds: ask.lineIds === undefined ? null : [...ask.lineIds].sort(),
+    ...(ask.allocation === undefined ? {} : { allocation: ask.allocation }),
     reasonId: ask.reasonId,
     note: ask.note,
     expectedSplit: splitKey(ask.expectedSplit),
@@ -353,9 +358,13 @@ export async function openInvoiceCorrection(
   if (reason.noteRequired && ask.note === null) throw new AppError("adjustment.note_required", {});
 
   const reading = deps.clock.now();
+  const selection = correctionSelection(
+    { lineIds: ask.lineIds ?? null, allocation: ask.allocation ?? null },
+    decimalToCents(ask.gross),
+  );
   const preview = await checkCorrectionOpenable(tx, deps.backend, cfg, reading, saleId, {
+    ...selection,
     gross: ask.gross,
-    ...(ask.lineIds === undefined ? {} : { lineIds: ask.lineIds }),
   });
   await refuseChangedSplit(tx, saleId, preview, ask.expectedSplit, preview.moneyRefundable);
 
@@ -367,6 +376,7 @@ export async function openInvoiceCorrection(
       fingerprint: print,
       gross: decimalToCents(preview.gross),
       lineIds: ask.lineIds ?? null,
+      allocation: ask.allocation ?? null,
       delivery: await storedCorrectiveDelivery(
         tx,
         cfg,
@@ -423,10 +433,7 @@ export async function readInvoiceCorrection(
     fileNow:
       row.state !== "open" || pending > 0 || back === 0
         ? null
-        : await fileNowFor(tx, backend, cfg, row.originalSaleId, {
-            gross: centsToDecimal(back),
-            ...(row.lineIds === null ? {} : { lineIds: row.lineIds }),
-          }),
+        : await fileNowFor(tx, backend, cfg, row.originalSaleId, correctionSelection(row, back)),
   };
 }
 
@@ -515,10 +522,7 @@ export async function fileCorrectionIn(
     deps.backend,
     saleId,
     cfg.nodeId,
-    {
-      gross: centsToDecimal(completed),
-      ...(correction.lineIds === null ? {} : { lineIds: correction.lineIds }),
-    },
+    correctionSelection(correction, completed),
     AS_ADMITTED,
   );
   const fullInvoice = preview.fullInvoice === true;
@@ -628,10 +632,7 @@ export async function closeInvoiceCorrection(
       deps.backend,
       cfg,
       correction.originalSaleId,
-      {
-        gross: centsToDecimal(completed),
-        ...(correction.lineIds === null ? {} : { lineIds: correction.lineIds }),
-      },
+      correctionSelection(correction, completed),
       (seen) => (fullInvoice = seen),
     );
     if (!("refusal" in filing) || !filing.closable)
@@ -711,7 +712,7 @@ export async function previewOrRefusal(
   backend: FiscalBackend,
   cfg: Pick<DeviceRequestConfig, "nodeId">,
   saleId: string,
-  selection: { gross: Decimal; lineIds?: readonly string[] },
+  selection: CorrectionSelection,
   kindSeen?: (fullInvoice: boolean) => void,
 ): Promise<CorrectionPreview | { refusal: AppError; closable: boolean }> {
   try {
@@ -734,7 +735,7 @@ async function fileNowFor(
   backend: FiscalBackend,
   cfg: Pick<DeviceRequestConfig, "nodeId">,
   saleId: string,
-  selection: { gross: Decimal; lineIds?: readonly string[] },
+  selection: CorrectionSelection,
 ): Promise<InvoiceCorrectionView["fileNow"]> {
   const filing = await previewOrRefusal(tx, backend, cfg, saleId, selection);
   if ("refusal" in filing) {

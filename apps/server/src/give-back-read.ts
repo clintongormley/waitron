@@ -1,5 +1,6 @@
+import { and, eq, isNotNull } from "drizzle-orm";
 import { refuseCreditCorrection } from "@waitron/core";
-import type { Transaction } from "@waitron/db";
+import { invoiceCorrections, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import {
   AppError,
@@ -321,7 +322,42 @@ interface GiveBackFacts {
   /** The lines a correction names for each ticked line: a cancelled dish's family, those of its
    * lines Correct invoice still holds money on. */
   namedFor: (lineId: string) => string[];
+  lineValues: ReadonlyMap<string, { gross: Decimal; menu: Decimal; quantity: number }>;
   recordsUnchecked: () => Promise<boolean>;
+}
+
+export async function readRemainingDishQuantities(
+  tx: Transaction,
+  saleId: SaleId,
+  invoice?: Awaited<ReturnType<typeof correctionTargetLines>>,
+): Promise<Map<string, { quantity: number; returnedCount: number }>> {
+  const { lines, toLine } = invoice ?? (await correctionTargetLines(tx, saleId));
+  const filed = await tx
+    .select({ allocation: invoiceCorrections.allocation })
+    .from(invoiceCorrections)
+    .where(
+      and(
+        eq(invoiceCorrections.originalSaleId, saleId),
+        eq(invoiceCorrections.state, "filed"),
+        isNotNull(invoiceCorrections.allocation),
+      ),
+    );
+  const returned = new Map<string, number>();
+  for (const { allocation } of filed) {
+    for (const [id, { count }] of Object.entries(allocation!)) {
+      const target = toLine(id) ?? id;
+      if (count > 0) returned.set(target, (returned.get(target) ?? 0) + count);
+    }
+  }
+  return new Map(
+    lines.map((line) => {
+      const returnedCount = returned.get(line.id) ?? 0;
+      return [
+        line.id,
+        { quantity: Math.max(0, line.quantity - returnedCount * 1000), returnedCount },
+      ];
+    }),
+  );
 }
 
 export async function readFacts(
@@ -362,19 +398,28 @@ export async function readFacts(
   // What this device can give back: a way it cannot use counts as held, with the preview's code.
   const usableHere = waysHere.map(({ way, here }) => ({ ...way, reason: here }));
   const money = moneyAvailability(usableHere);
-  const { lines: filed, toLine } = await correctionTargetLines(tx, saleId);
+  const invoice = await correctionTargetLines(tx, saleId);
+  const { lines: filed, toLine } = invoice;
   const { cancelled, cancelIds, members, partOf, free, filedBack, portionAmounts } =
     await cancelsAndFreeByLine(tx, saleId, toLine, {
       filedLegs: correctable.fullInvoice && correctable.lines !== null,
       includePortions: includeDishDetails,
     });
+  const remaining = includeDishDetails
+    ? await readRemainingDishQuantities(tx, saleId, invoice)
+    : undefined;
   const correctableById = new Map(correctable.lines?.map((line) => [line.id, line]));
   const grossOf = new Map(filed.map((line) => [line.id, line.lineGross ?? 0]));
   const leftOf = (id: string) =>
     decimalToCents(correctableById.get(id)?.left ?? centsToDecimal(grossOf.get(id) ?? 0));
   const familyOf = (id: string) => [...(members.get(id) ?? [id])];
   // A filed corrective's links never exceed what it took off the dish, which `left` already counts.
-  const lines = filed.map((line) => {
+  const lines = filed.flatMap((line) => {
+    const { quantity, returnedCount } = remaining?.get(line.id) ?? {
+      quantity: line.quantity,
+      returnedCount: 0,
+    };
+    if (returnedCount > 0 && quantity === 0) return [];
     const cancel = cancelled.get(line.id);
     const dish = partOf.get(line.id);
     const rest =
@@ -385,7 +430,7 @@ export async function readFacts(
     const view = {
       id: line.id,
       descriptions: line.descriptions,
-      quantity: thousandthsToDecimal(line.quantity),
+      quantity: thousandthsToDecimal(quantity),
       gross: centsToDecimal(line.lineGross ?? 0),
       left: centsToDecimal(left),
       cancelled:
@@ -402,25 +447,27 @@ export async function readFacts(
       dish === undefined
         ? lineAvailability(view, waits, money, correctable.fullInvoice)
         : { available: false, reason: null };
-    const amounts = portionAmounts.get(line.id);
+    const amounts = portionAmounts.get(line.id)?.slice(returnedCount);
     const corrected = correctableById.get(line.id);
     const credited =
-      includeDishDetails && cancel === undefined && !view.givenFree
+      includeDishDetails && returnedCount === 0 && cancel === undefined && !view.givenFree
         ? corrected?.credited
         : undefined;
-    return {
-      ...view,
-      ...availability,
-      ...(credited === undefined ? {} : { credited }),
-      ...(amounts !== undefined &&
-      availability.available &&
-      cancel === undefined &&
-      !view.givenFree &&
-      corrected !== undefined &&
-      decimalToCents(corrected.left) === line.lineGross
-        ? { portionAmounts: amounts }
-        : {}),
-    };
+    return [
+      {
+        ...view,
+        ...availability,
+        ...(credited === undefined ? {} : { credited }),
+        ...(amounts !== undefined &&
+        availability.available &&
+        cancel === undefined &&
+        !view.givenFree &&
+        corrected !== undefined &&
+        (returnedCount > 0 || decimalToCents(corrected.left) === line.lineGross)
+          ? { portionAmounts: amounts }
+          : {}),
+      },
+    ];
   });
   return {
     view: {
@@ -438,6 +485,16 @@ export async function readFacts(
     fullInvoice: correctable.fullInvoice,
     cancelIds,
     namedFor: (lineId) => familyOf(lineId).filter((id) => leftOf(id) > 0),
+    lineValues: new Map(
+      filed.map((line) => [
+        line.id,
+        {
+          gross: centsToDecimal(leftOf(line.id)),
+          menu: centsToDecimal(line.listGross ?? line.lineGross ?? 0),
+          quantity: line.quantity,
+        },
+      ]),
+    ),
     recordsUnchecked,
   };
 }

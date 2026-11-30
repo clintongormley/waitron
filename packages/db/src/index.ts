@@ -162,6 +162,7 @@ export { invoicePdfDownloads } from "./schema/invoice-pdf-downloads.js";
 export {
   invoiceCorrections,
   invoiceCorrectionState,
+  type InvoiceCorrectionAllocation,
   type InvoiceCorrectionDelivery,
 } from "./schema/invoice-corrections.js";
 export { invoiceCorrectionRefunds } from "./schema/invoice-correction-refunds.js";

@@ -1,10 +1,11 @@
 import { html, nothing } from "lit";
-import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { centsToDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import type { WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type {
+  GiveBackAllocation,
   GiveBackAvailability,
   GiveBackLine,
   GiveBackPurpose,
@@ -12,7 +13,7 @@ import type {
   GiveBackWaitReason,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { usable } from "./give-back-draft.js";
+import { startOf, usable } from "./give-back-draft.js";
 import { lineName } from "../screens/till-ticket-view.js";
 import { quantityText, unservedDishText } from "./dish-format.js";
 
@@ -30,9 +31,9 @@ function cancelledLabel(line: GiveBackLine): string {
 export interface DishLinesOptions {
   namesLocale: string;
   ticked: readonly string[];
-  portionCount: number | null;
-  portionAmount: string;
-  onPortions: (amounts: readonly string[], count: number) => void;
+  portionCounts: Readonly<Record<string, number>>;
+  allocation?: GiveBackAllocation;
+  onPortions: (line: GiveBackLine, count: number) => void;
   onTick: (line: GiveBackLine, checked: boolean) => void;
   reasonText: (reason: NonNullable<GiveBackLine["reason"]>) => string;
 }
@@ -66,23 +67,40 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
                 : cancelledLabel(line)
               : fill(t("give_back.credited"), { amount: formatMoney(credited, currentLocale()) });
           const checked = options.ticked.includes(line.id);
-          const partial = checked && options.portionCount !== null;
-          const amounts = checked && options.ticked.length === 1 ? line.portionAmounts : undefined;
-          const count = options.portionCount ?? amounts?.length ?? 0;
+          const count = options.portionCounts[line.id];
+          const amounts = line.portionAmounts;
+          const partial =
+            checked && count !== undefined && amounts !== undefined && count < amounts.length;
+          const quoted = options.allocation?.[line.id]?.cents;
+          const refund = !checked
+            ? undefined
+            : quoted !== undefined
+              ? centsToDecimal(quoted)
+              : count === undefined
+                ? undefined
+                : startOf(line, count);
+          const shown =
+            amounts === undefined
+              ? credited === undefined
+                ? line.gross
+                : line.left
+              : startOf(line, amounts.length);
+          const showRefund =
+            refund !== undefined && (refund !== shown || (amounts?.length ?? 0) > 1);
           return html`<wt-dish-pick-row
             name="dish"
             data-line=${line.givenFree ? nothing : line.id}
             data-free=${line.givenFree ? line.id : nothing}
             .label=${label}
-            .quantity=${credited === undefined ? quantityText(line.quantity) : ""}
-            .amount=${formatMoney(credited === undefined ? line.gross : line.left, currentLocale())}
+            .quantity=${quantityText(line.quantity)}
+            .amount=${formatMoney(shown, currentLocale())}
             .description=${description}
             .displayOnly=${line.givenFree}
             .checked=${checked}
             .indeterminate=${partial}
-            .disabled=${line.givenFree || !line.available || (options.portionCount !== null && !checked)}
-            .portionLabel=${amounts === undefined ? "" : t("give_back.refunding_portions")}
-            .portionAmount=${amounts === undefined ? "" : options.portionAmount}
+            .disabled=${line.givenFree || !line.available}
+            .portionLabel=${showRefund ? t("give_back.refunding_portions") : ""}
+            .portionAmount=${showRefund ? formatMoney(refund, currentLocale()) : ""}
             @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
               event.stopPropagation();
               options.onTick(line, !partial && event.detail.checked);
@@ -90,7 +108,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
           >
             ${extrasOf(line)}
             ${
-              amounts === undefined
+              !checked || count === undefined || amounts === undefined || amounts.length < 2
                 ? nothing
                 : html`<wt-stepper
                     slot="stepper"
@@ -104,7 +122,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
                     .increaseLabel=${(name: string) => fill(t("action.increase"), { label: name })}
                     @wt-change=${(event: CustomEvent<{ value: number }>) => {
                       event.stopPropagation();
-                      options.onPortions(amounts, event.detail.value);
+                      options.onPortions(line, event.detail.value);
                     }}
                   ></wt-stepper>`
             }
