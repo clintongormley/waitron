@@ -567,6 +567,7 @@ const BUCKET_FIELD_PATHS: Record<string, BucketField> = {
 };
 
 const CLOUD_FIELD_PATHS: Record<string, CloudField> = {
+  masterKey: "masterKey",
   recoveryOperation: "recoveryOperation",
   nodeRecoverySecret: "nodeRecoverySecret",
   oldBoxGone: "oldBoxGone",
@@ -597,6 +598,7 @@ const BUCKET_FIELD_CHECKS: Record<BucketField, StringKey> = {
 
 /** Keyed by the field the refusal names; `pointId` is not a field the screen shows. */
 const CLOUD_FIELD_CHECKS: Record<CloudField | "pointId", StringKey> = {
+  masterKey: "restore.check.master_key",
   recoveryOperation: "restore.allocation_invalid",
   nodeRecoverySecret: "restore.allocation_key_missing",
   pointId: "cloud_restore.check.point",
@@ -2580,12 +2582,17 @@ export class SetupApp extends LitElement {
     try {
       const detail = event.detail;
       if (detail.action === "restore") {
-        const { pointId, oldBoxGone } = detail;
+        const { pointId, masterKey, oldBoxGone } = detail;
         if (!pointId || pointId !== this.cloudRecoveryView?.point?.id) throw new Error();
         this.#clearProvisionOutcome();
         phase = "provisioning";
         this.screen = phase;
-        await this.api.restoreFromCloud(pointId, oldBoxGone, recoveryCredentials(detail));
+        await this.api.restoreFromCloud(
+          pointId,
+          masterKey,
+          oldBoxGone,
+          recoveryCredentials(detail),
+        );
         if (current()) {
           this.restored = "cloud";
           this.screen = "done";
@@ -2663,9 +2670,9 @@ export class SetupApp extends LitElement {
           this.cloudLiveSince = undefined;
           this.cloudLiveUnknown = true;
         } else if (code === "promotion.break_glass_invalid") {
-          this.cloudInvalidField = "nodeRecoverySecret";
+          this.cloudInvalidField = "masterKey";
           this.cloudRecoveryError =
-            keyNamedInRefusal(code, params) ?? say(CLOUD_FIELD_CHECKS.nodeRecoverySecret);
+            keyNamedInRefusal(code, params) ?? say(CLOUD_FIELD_CHECKS.masterKey);
         } else if (code === "setup.request_invalid") {
           this.cloudInvalidField = refusedField(code, params, {}, CLOUD_FIELD_PATHS);
           this.cloudRecoveryError = say(

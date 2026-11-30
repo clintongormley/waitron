@@ -19,9 +19,15 @@ import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { SingletonRole } from "@waitron/db";
-import { readActivityForSubject, settings, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  openVenueDatabase,
+  readActivityForSubject,
+  settings,
+  withTransaction,
+} from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { applyMigrationSet, useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPassword, hashPin } from "@waitron/identity";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
@@ -132,9 +138,8 @@ function nextNif(): string {
   return `${String(76_000_000 + nifCounter).padStart(8, "0")}K`;
 }
 
-// The venue the supervisor opens. Unmigrated, so every module's applied schema version reads 0 and
-// the manifest is a valid one describing an empty box — enough for routes that never look inside an
-// archive.
+// Separate source for the supervisor's reads and copies. It only needs core and the held backup
+// key's master row because these routes exercise capture without restoring the archive.
 const venueDir = mkdtempSync(join(tmpdir(), "backup-api-venue-"));
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -465,7 +470,15 @@ describe("backup admin routes", () => {
   beforeAll(async () => {
     await setupVenue();
     MASTER = await mintMasterKey(suite.db, { bytes: MASTER_BYTES });
+    const source = await openVenueDatabase(venueDir);
+    try {
+      await applyMigrationSet(source.venue, CORE_MIGRATIONS);
+      await mintMasterKey(source.venue, { bytes: MASTER_BYTES });
+    } finally {
+      await source.close();
+    }
   }, 180_000);
+  afterAll(() => rm(venueDir, { recursive: true, force: true }));
 
   it.each([
     ["/api/backup/run-now", "POST"],

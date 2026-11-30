@@ -14,8 +14,13 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { modulesWithSets, orderedMigrationSets } from "@waitron/module";
 import * as store from "@waitron/store";
 import { useVenueDb, type VenueDb } from "@waitron/db/testing/venue-db.js";
-import { withNodeTransaction } from "@waitron/db";
-import { loadKeyRing, sealNodeSigningKeyTx } from "@waitron/credentials";
+import { readCurrentMasterKey, withNodeTransaction } from "@waitron/db";
+import {
+  establishNodeSigningKey,
+  loadKeyRing,
+  sealingPublicKey,
+  sealNodeSigningKeyTx,
+} from "@waitron/credentials";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import { buildManifest } from "./backup-manifest.js";
 import { packArchive, type ArchiveEntry } from "./backup-archive.js";
@@ -28,6 +33,9 @@ import {
 } from "./backup-verification-protocol.js";
 import * as entry from "./backup-verification-entry.js";
 import * as archiveReaders from "./backup-verification-archive.js";
+import { mintMasterKey } from "./testing/master-key.js";
+import { HELD_MASTER_KEY } from "./testing/recovery-key.js";
+import { sealNodeState } from "./sealed-state.js";
 
 vi.mock("node:fs/promises", async (original) => {
   const real = await original<typeof import("node:fs/promises")>();
@@ -92,6 +100,14 @@ async function fixture(source = { db: suite.db, node: suite.node, modules }) {
   const scratchRoot = join(root, "scratch");
   await mkdir(scratchRoot, { mode: 0o700 });
   const databasePath = join(root, "source.db");
+  if ((await readCurrentMasterKey(source.db)) === null)
+    await mintMasterKey(source.db, { bytes: HELD_MASTER_KEY });
+  await establishNodeSigningKey(
+    source.db,
+    source.node,
+    loadKeyRing({ WAITRON_CREDENTIALS_KEY: vault }),
+    sourceNodeId,
+  );
   await source.db.archiveTo(databasePath);
   const manifest = await buildManifest({
     db: source.db,
@@ -104,7 +120,16 @@ async function fixture(source = { db: suite.db, node: suite.node, modules }) {
     { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
     { name: "db.dump", bytes: await readFile(databasePath) },
     await nodeDumpEntry(source.node, root),
-    ...recoveryEntries.map((e) => ({ name: e.name, bytes: Buffer.from(e.bytes) })),
+    ...recoveryEntries
+      .filter((entry) => entry.name === "secrets/trading.env")
+      .map((e) => ({ ...e })),
+    {
+      name: "sealed.wsp",
+      bytes: sealNodeState(
+        recoveryEntries.filter((entry) => entry.name !== "secrets/trading.env"),
+        sealingPublicKey(HELD_MASTER_KEY),
+      ),
+    },
   ];
   const artifactPath = join(root, "input.enc");
   const target = buildBackupVerificationTarget({

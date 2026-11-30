@@ -52,13 +52,13 @@ it.each(["bucket", "cloud"])(
   "previews the %s copy without staging, restart, cache or credentials in logs",
   async (kind) => {
     const f = fixture();
-    const body = kind === "bucket" ? { ...source, oldBoxGone: true } : { pointId };
+    const body = kind === "bucket" ? { ...source, oldBoxGone: true } : { pointId, masterKey };
     const response = await send(f.app, kind, body);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(selected);
     expect(response.headers.get("cache-control")).toBe("no-store");
     if (kind === "bucket") expect(f.readBucket).toHaveBeenCalledWith(body, expect.any(AbortSignal));
-    else expect(f.readCloud).toHaveBeenCalledWith(pointId);
+    else expect(f.readCloud).toHaveBeenCalledWith(pointId, masterKey);
     expect(f.stage).not.toHaveBeenCalled();
     expect(f.restart).not.toHaveBeenCalled();
     for (const secret of [bucket.secretAccessKey, masterKey])
@@ -82,7 +82,7 @@ it.each([
 });
 it.each([null, "wrong", 123])("rejects invalid Cloud point %j", async (pointId) => {
   const f = fixture();
-  const response = await send(f.app, "cloud", { pointId });
+  const response = await send(f.app, "cloud", { pointId, masterKey });
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({
     error: { code: "setup.request_invalid", params: { field: "pointId" } },
@@ -94,7 +94,7 @@ it.each(["bucket", "cloud"])("releases %s preview's gate after failure", async (
   (kind === "bucket" ? f.readBucket : f.readCloud).mockRejectedValueOnce(
     new AppError("restore.environment_mismatch", { backup: "production", target: "preproduction" }),
   );
-  const body = kind === "bucket" ? source : { pointId };
+  const body = kind === "bucket" ? source : { pointId, masterKey };
   const refused = await send(f.app, kind, body);
   expect(refused.status).toBe(409);
   expect(await refused.json()).toEqual({
@@ -116,14 +116,14 @@ it("holds the shared setup gate while a copy is downloaded", async () => {
   );
   const pending = send(f.app, "bucket", source);
   await vi.waitFor(() => expect(f.readBucket).toHaveBeenCalledOnce());
-  const response = await send(f.app, "cloud", { pointId });
+  const response = await send(f.app, "cloud", { pointId, masterKey });
   expect(response.status).toBe(409);
   expect(await response.json()).toEqual({
     error: { code: "setup.already_provisioning", params: {} },
   });
   resolve(selected);
   expect((await pending).status).toBe(200);
-  expect((await send(f.app, "cloud", { pointId })).status).toBe(200);
+  expect((await send(f.app, "cloud", { pointId, masterKey })).status).toBe(200);
 });
 it.each(["bucket", "cloud"])("reports unavailable %s preview", async (kind) => {
   const app = new Hono();

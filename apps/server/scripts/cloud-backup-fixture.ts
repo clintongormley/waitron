@@ -16,7 +16,9 @@ import { tmpdir } from "node:os";
 // The store backup query forbids PRAGMAs; this read-only copy needs integrity_check.
 import { DatabaseSync } from "node:sqlite";
 import { readVenue, openVenueDatabase } from "@waitron/db";
-import { randomBytes } from "node:crypto";
+import { loadBackupKey } from "../src/backup-config.js";
+import { backupKeyFrameInput } from "../src/backup-key-record.js";
+import { loadBoxEnv } from "../src/box-env.js";
 import { decryptArtifactUnderBackupKey, encryptArtifact } from "../src/artifact-cipher.js";
 import { runOnce } from "../src/backup-sweep.js";
 import { validateArtifact, writeValidated } from "../src/restore.js";
@@ -50,6 +52,7 @@ for await (const chunk of process.stdin) {
 const request = JSON.parse(input) as {
   command: "capture" | "restore";
   recoveryKey: string;
+  masterKey?: string;
   sourceNodeId?: string;
   modules?: Record<string, number>;
   expectedVenue?: string;
@@ -82,12 +85,9 @@ if (request.command === "capture") {
   try {
     // A Cloud copy is frame version 1 under Cloud's key. The real Cloud target flushes with fsync,
     // which the permission model refuses, so the sweep's archive is sealed again as one.
-    const sweepKey = {
-      backupKey: randomBytes(32),
-      keyNumber: 1,
-      masterKeyId: randomBytes(8),
-      masterKeyDay: "2026-11-23",
-    };
+    const held = loadBackupKey(await loadBoxEnv({}, stateDir));
+    assert(held, "Source box has no numbered backup key");
+    const sweepKey = backupKeyFrameInput(held);
     let swept: Uint8Array | undefined;
     await runOnce({
       nodeId: readVariable(
@@ -141,8 +141,9 @@ if (request.command === "capture") {
       decryptArtifactUnderBackupKey(swept, sweepKey.backupKey),
       request.recoveryKey,
     );
-    const checked = await validateArtifact({ ...validation, artifact });
+    const checked = await validateArtifact({ ...validation, artifact, skipSecrets: true });
     try {
+      assert(checked.sealedRecovery, "Captured archive has no sealed recovery files");
       const trading = checked.secretEntries.find((entry) => entry.name === "secrets/trading.env");
       assert(trading);
       const identity = parseEnvFile(Buffer.from(trading.bytes).toString());
@@ -154,7 +155,7 @@ if (request.command === "capture") {
           manifest: checked.manifest,
           sourceNodeId: readVariable(identity, "WAITRON_NODE_ID"),
           venueName: venue.name,
-          entries: checked.secretEntries.map((entry) => entry.name),
+          entries: [...checked.secretEntries.map((entry) => entry.name), "sealed.wsp"],
         }),
       );
     } finally {
@@ -170,7 +171,8 @@ if (request.command === "capture") {
     "Restore target must be fresh",
   );
   const artifact = await readFile(join(root, "input.backup.enc"));
-  const checked = await validateArtifact({ ...validation, artifact });
+  assert(request.masterKey, "Restore needs the venue master key");
+  const checked = await validateArtifact({ ...validation, artifact, masterKey: request.masterKey });
   try {
     assert.deepEqual(checked.manifest.modules, request.modules);
     const trading = checked.secretEntries.find((entry) => entry.name === "secrets/trading.env");

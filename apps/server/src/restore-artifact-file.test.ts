@@ -1,9 +1,15 @@
 import { gunzipSync } from "node:zlib";
-import { HELD_BACKUP_FRAME, HELD_BACKUP_KEY } from "./testing/recovery-key.js";
+import {
+  HELD_BACKUP_FRAME,
+  HELD_BACKUP_KEY,
+  HELD_MASTER_KEY,
+  HELD_MASTER_KEY_TEXT,
+} from "./testing/recovery-key.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { resolve } from "node:path";
 import * as kdf from "./scrypt-kdf.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
@@ -25,14 +31,23 @@ import {
   encryptArtifactUnderBackupKey,
 } from "./artifact-cipher.js";
 import { backupKey, masterKeyId, sealingPublicKey } from "@waitron/credentials";
-import { packArchive } from "./backup-archive.js";
+import { packArchive, unpackArchive } from "./backup-archive.js";
+import { makeMasterKey } from "@waitron/credentials";
+import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
+import { sealNodeState } from "./sealed-state.js";
+import { mintSelfSignedServerCert } from "./self-signed-cert.js";
+import { X509Certificate } from "node:crypto";
 import { validateArtifactFile, restoreFromArtifactFile, type RestoreFileDeps } from "./restore.js";
 import { captureCloudArchive } from "./testing/cloud-archive.js";
 import { validateArtifact } from "./restore.js";
 import { runOnce } from "./backup-sweep.js";
 import { parseBackupArchiveKey } from "./backup-keys.js";
 import { LocalFsBackend } from "./local-fs-backend.js";
-import { stageRestoreRequest, runStagedRestore } from "./restore-request.js";
+import {
+  stageRestoreRequest,
+  runStagedRestore,
+  validateArchiveForStaging,
+} from "./restore-request.js";
 import { runRestore } from "./restore-command.js";
 import { AppError } from "@waitron/shared";
 const guard = vi.hoisted(() => ({ forbidden: new Set<string>() }));
@@ -57,6 +72,7 @@ const ids = {
   series: "b7000000-0000-4000-8000-000000000003",
 };
 beforeAll(async () => {
+  await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
   await withTransaction(suite.db, async (tx) => {
     await tx
       .insert(taxpayer)
@@ -67,6 +83,12 @@ beforeAll(async () => {
     });
     await seedBusinessDay(tx, {});
     await tx.insert(nodes).values({ id: ids.node, name: "File node" });
+    await seedPersons(tx, {
+      displayName: "Archive administrator",
+      role: "admin",
+      status: "active",
+      passwordHash: "archive-admin-hash",
+    });
     await tx.insert(invoiceSeries).values({ id: ids.series, nodeId: ids.node, code: "FILE" });
     await tx.insert(invoiceSeries).values({ nodeId: ids.node, code: "FULL", purpose: "full" });
   });
@@ -278,7 +300,11 @@ it("roundtrips real SQLite and state through scheduled capture, local file stora
     signal: new AbortController().signal,
   });
   guard.forbidden.add(f.artifactPath);
-  await restoreFromArtifactFile({ ...f, recoveryKey: HELD_BACKUP_KEY.key });
+  await restoreFromArtifactFile({
+    ...f,
+    recoveryKey: HELD_BACKUP_KEY.key,
+    masterKey: HELD_MASTER_KEY_TEXT,
+  });
   const opened = await openVenueDatabase(f.venueDir);
   try {
     expect((await opened.venue.select().from(taxpayer))[0].legalName).toBe("File roundtrip");
@@ -360,6 +386,85 @@ it("default staged archive keeps its payload on a real busy lock, then restores 
   );
 });
 
+it("opens a sealed Cloud archive before staging and places its certificate after restart", async () => {
+  const f = await fixture();
+  const entries = unpackArchive(decryptArtifact(await artifact(f), f.recoveryKey));
+  const privateEntries = entries.filter(({ name }) => name === "secrets/secrets.env");
+  const tls = mintSelfSignedServerCert({
+    hostnames: ["localhost"],
+    ipAddresses: [],
+    now: new Date("2026-11-30T00:00:00Z"),
+  });
+  privateEntries.push(
+    { name: "secrets/tls/ca.crt", bytes: Buffer.from(tls.caCertPem) },
+    { name: "secrets/tls/ca.key", bytes: Buffer.from(tls.caKeyPem) },
+    { name: "secrets/tls/server.pem", bytes: Buffer.from(tls.serverCertPem + tls.serverKeyPem) },
+  );
+  const archive = packArchive([
+    ...entries.filter(({ name }) => name !== "secrets/secrets.env"),
+    { name: "sealed.wsp", bytes: sealNodeState(privateEntries, sealingPublicKey(HELD_MASTER_KEY)) },
+  ]);
+  const input = encryptArtifact(archive, f.recoveryKey);
+  const stage = (masterKey: string) =>
+    stageRestoreRequest(
+      f.stateDir,
+      {
+        artifact: input,
+        recoveryKey: f.recoveryKey,
+        masterKey,
+        environment: f.environment,
+      },
+      (candidate, authority) =>
+        validateArchiveForStaging(
+          candidate,
+          { ...f, oldBoxGone: true, now: () => new Date() },
+          authority,
+        ),
+    );
+  await expect(stage(WRONG_MASTER_KEY)).rejects.toMatchObject({
+    code: "promotion.break_glass_invalid",
+  });
+  const folder = join(f.stateDir, "flows/restore");
+  await expect(stat(join(folder, "record.json"))).rejects.toMatchObject({ code: "ENOENT" });
+  await stage(HELD_MASTER_KEY_TEXT);
+  const staged = join(folder, "entries");
+  expect((await stat(staged)).mode & 0o777).toBe(0o600);
+  const stagedEntries = await readFile(staged);
+  expect(stagedEntries.includes(Buffer.from(HELD_MASTER_KEY_TEXT))).toBe(false);
+  expect(stagedEntries.includes(HELD_MASTER_KEY)).toBe(false);
+  const stagedArtifact = join(folder, "artifact");
+  await writeFile(stagedArtifact, encryptArtifact(archive, f.recoveryKey));
+  await expect(runStagedRestore(f)).rejects.toMatchObject({
+    code: "backup.artifact_invalid",
+    params: { reason: "staged_source_changed" },
+  });
+  await writeFile(stagedArtifact, input);
+  expect(await runStagedRestore(f)).toBe(true);
+  await expect(stat(staged)).rejects.toMatchObject({ code: "ENOENT" });
+  const certificate = new X509Certificate(await readFile(join(f.stateDir, "tls/server.pem")));
+  expect(certificate.fingerprint256).toBe(new X509Certificate(tls.serverCertPem).fingerprint256);
+});
+
+it("refuses a local archive when its packet names a different key from the outer frame", async () => {
+  const f = await fixture();
+  const entries = unpackArchive(decryptArtifact(await artifact(f), f.recoveryKey));
+  const input = encryptArtifactUnderBackupKey(
+    packArchive([
+      ...entries.filter(({ name }) => name !== "secrets/secrets.env"),
+      { name: "sealed.wsp", bytes: sealNodeState([], sealingPublicKey(makeMasterKey())) },
+    ]),
+    HELD_BACKUP_FRAME,
+  );
+  await writeFile(f.artifactPath, input);
+  await expect(
+    validateArtifactFile({ ...f, recoveryKey: HELD_BACKUP_KEY.key, skipSecrets: true }),
+  ).rejects.toMatchObject({
+    code: "backup.artifact_invalid",
+    params: { reason: "sealed_key_mismatch" },
+  });
+  expect(await readdir(f.stagingDir)).toEqual([]);
+});
+
 it("accepts a raw Cloud archive through staged upload validation", async () => {
   const f = await fixture();
   for (const rel of RECOVERY_FILES) {
@@ -381,7 +486,7 @@ it("accepts a raw Cloud archive through staged upload validation", async () => {
   expect(Buffer.from(raw.subarray(0, 4)).toString()).toBe("WBA1");
   const { unpackArchive } = await import("./backup-archive.js");
   const legacy = encryptArtifact(raw, f.recoveryKey);
-  const copy = await validateArtifact({ ...f, artifact: legacy });
+  const copy = await validateArtifact({ ...f, artifact: legacy, masterKey: HELD_MASTER_KEY_TEXT });
   try {
     expect(await readFile(copy.databasePath)).toEqual(
       unpackArchive(raw).find((e) => e.name === "db.dump")!.bytes,

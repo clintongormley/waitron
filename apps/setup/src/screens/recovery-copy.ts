@@ -163,7 +163,7 @@ export class SetupRecoveryCopy extends LitElement {
               masterKey: this.masterKey,
               environment: this.environment,
             }
-          : { kind: "cloud" as const, pointId: this.cloudPointId! };
+          : { kind: "cloud" as const, pointId: this.cloudPointId!, masterKey: this.masterKey };
       const result = await this.api.prepareRecovery(source, request);
       if (!current()) throw new Error("Selected recovery copy changed");
       return result;
@@ -315,7 +315,7 @@ export class SetupRecoveryCopy extends LitElement {
             this.bucket.secretAccessKey,
           ].every((value) => value.trim() !== "")
       : this.cloudPointId !== undefined
-        ? this.cloudPointId !== ""
+        ? this.cloudPointId !== "" && this.masterKey !== ""
         : this.file !== undefined && this.masterKey !== "";
   }
 
@@ -357,7 +357,7 @@ export class SetupRecoveryCopy extends LitElement {
         bucket !== undefined
           ? await api.previewBucketRestore({ bucket, masterKey, environment }, oldBoxGone)
           : cloudPointId !== undefined
-            ? await api.previewCloudRestore(cloudPointId)
+            ? await api.previewCloudRestore(cloudPointId, masterKey)
             : await api.previewRestore(file!, masterKey, environment);
       if (current() && preview.fiscalSelection !== undefined && !preview.nodeRecoveryKeyName) {
         this.error = "noMasterKey";
@@ -497,7 +497,7 @@ export class SetupRecoveryCopy extends LitElement {
                   this.#invalidate();
                 }}
                 .preview=${preview}
-                .masterKey=${this.cloudPointId === undefined ? this.masterKey : undefined}
+                .masterKey=${this.masterKey}
                 .prepare=${this.#prepare}
                 .boxAddress=${this.boxAddress}
                 .errorMessage=${
@@ -510,7 +510,7 @@ export class SetupRecoveryCopy extends LitElement {
             </section>`
       }
       <wt-form-actions
-        .error=${this.error === undefined || this.error === "namedKey" ? "" : t(errors[this.error])}
+        .error=${this.error === undefined || this.error === "namedKey" || (this.cloudPointId !== undefined && this.error === "key") ? "" : t(errors[this.error])}
       >
         <wt-button
           data-test="preview"

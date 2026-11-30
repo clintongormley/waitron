@@ -7,6 +7,7 @@ import {
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
   reviewBackup,
+  typeMasterKey,
 } from "../widgets/test-helpers.js";
 import type { SetupCloudRestoreScreen } from "./cloud-restore-screen.js";
 import "./cloud-restore-screen.js";
@@ -55,6 +56,27 @@ const ACKNOWLEDGE_PROBLEM =
   "Confirm that the old box and surviving peers are stopped, and that you accept losing changes after this snapshot.";
 
 describe("Cloud restore screen", () => {
+  it.each([
+    ["en-GB", "Master key"],
+    ["es-ES", "Clave maestra"],
+  ] as const)("uses the selected copy's master key for review in %s", async (locale, label) => {
+    setLocale(locale);
+    const view = approvedView();
+    const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+      view,
+    });
+    const copy = el.shadowRoot!.querySelector("setup-recovery-copy")!;
+    await copy.updateComplete;
+    const review = vi.spyOn(el.api, "previewCloudRestore").mockResolvedValue(REVIEWED_PREVIEW);
+    const field = el.shadowRoot!.querySelector("wt-master-key-input");
+    expect(field?.copy?.label).toBe(label);
+    const preview = copy.shadowRoot!.querySelector("wt-button[data-test=preview]")!;
+    expect(preview).toHaveProperty("disabled", true);
+    await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await el.updateComplete;
+    await copy.review();
+    expect(review).toHaveBeenCalledWith(view.point.id, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+  });
   it("returns keyboard focus to the radio after a choice is confirmed", async () => {
     const view = approvedView();
     const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
@@ -99,6 +121,8 @@ describe("Cloud restore screen", () => {
     vi.spyOn(el.api, "previewCloudRestore").mockReturnValue(reply);
     const copy = el.shadowRoot!.querySelector("setup-recovery-copy")!;
     await copy.updateComplete;
+    await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await el.updateComplete;
     const reviewing = copy.review();
     await el.updateComplete;
     const choices = el.shadowRoot!.querySelector<HTMLFieldSetElement>("fieldset")!;
@@ -164,6 +188,7 @@ describe("Cloud restore screen", () => {
     q(el, "[data-test=restore]")!.click();
     expect(listener.mock.calls[0]?.[0].detail).toEqual({
       action: "restore",
+      masterKey: REVIEWED_CREDENTIALS.nodeRecoverySecret,
       ...REVIEWED_CREDENTIALS,
       pointId: el.view.point!.id,
       oldBoxGone: false,
@@ -181,6 +206,8 @@ describe("Cloud restore screen", () => {
     await tick(el, "[data-test=acknowledge]");
     const listener = vi.fn();
     host.addEventListener("cloud-restore-action", listener);
+    await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await el.updateComplete;
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(listener).not.toHaveBeenCalled();
@@ -196,6 +223,8 @@ describe("Cloud restore screen", () => {
     el.view = approvedView();
     await el.updateComplete;
     await tick(el, "[data-test=acknowledge]");
+    await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await el.updateComplete;
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(await bottomOf(el)).toBe(
@@ -398,6 +427,7 @@ describe("Cloud restore screen asking whether the old box is gone", () => {
     expect(listener.mock.calls.map(([event]) => event.detail)).toEqual([
       {
         action: "restore",
+        masterKey: REVIEWED_CREDENTIALS.nodeRecoverySecret,
         ...REVIEWED_CREDENTIALS,
         pointId: el.view!.point!.id,
         oldBoxGone: true,
@@ -475,6 +505,8 @@ describe("Cloud restore screen listing what is still unanswered", () => {
       liveUnknown: true,
       errorMessage: "Cloud recovery is unavailable. Try again.",
     });
+    await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await el.updateComplete;
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([ACKNOWLEDGE_PROBLEM, oldBoxProblem()]);
@@ -509,6 +541,8 @@ describe("Cloud restore screen listing what is still unanswered", () => {
       view: approvedView(),
       liveUnknown: true,
     });
+    await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+    await el.updateComplete;
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(q(el, "[data-test=restore]")!.hasAttribute("disabled")).toBe(true);

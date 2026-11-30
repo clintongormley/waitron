@@ -799,6 +799,7 @@ export async function managedHttp(f: Awaited<ReturnType<typeof archiveHost>>) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       pointId,
+      masterKey: key.secret,
       oldBoxGone: true,
       recoveryOperation: { binding: f.options.binding, input: f.outcome.input },
       nodeRecoverySecret: key.secret,

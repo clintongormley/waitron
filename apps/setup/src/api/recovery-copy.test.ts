@@ -53,7 +53,7 @@ it.each(["bucket", "cloud"])(
     const outcome =
       kind === "bucket"
         ? await api.previewBucketRestore(source, true)
-        : await api.previewCloudRestore("selected-point");
+        : await api.previewCloudRestore("selected-point", masterKey);
     expect(outcome).toEqual(metadata);
     expect(transport).toHaveBeenCalledWith(
       kind === "bucket" ? "/setup-api/restore-bucket/preview" : "/setup-api/cloud-recovery/preview",
@@ -62,7 +62,9 @@ it.each(["bucket", "cloud"])(
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(
-          kind === "bucket" ? { ...source, oldBoxGone: true } : { pointId: "selected-point" },
+          kind === "bucket"
+            ? { ...source, oldBoxGone: true }
+            : { pointId: "selected-point", masterKey },
         ),
       },
     );

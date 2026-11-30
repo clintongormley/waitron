@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
   FormFeedback,
+  type MasterKeyChangeDetail,
   baseStyles,
   pageTitleStyles,
   bottomMessage,
@@ -10,6 +11,11 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-master-key-input.js";
+import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
+import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
+import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
+import type { ApiError } from "../api/client.js";
 import { SetupApi } from "../api/client.js";
 import type { RecoveryEntryField } from "./recovery-allocation.js";
 import { SetupRecoveryCopy } from "./recovery-copy.js";
@@ -20,13 +26,13 @@ import { localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { oldBoxQuestion } from "./old-box-question.js";
 
-/** The one field the screen shows that a refusal of the Cloud restore can name. */
-export type CloudField = "oldBoxGone" | RecoveryEntryField;
+export type CloudField = "oldBoxGone" | "masterKey" | RecoveryEntryField;
 
 export interface CloudRestoreConfirmation {
   approvalBinding: string | undefined;
   acknowledged: boolean;
   oldBoxGone: boolean;
+  masterKey?: string;
 }
 
 @customElement("setup-cloud-restore-screen")
@@ -72,6 +78,9 @@ export class SetupCloudRestoreScreen extends LitElement {
   /** Set by the shell from `restore.stream_source_unchecked`. */
   @property({ type: Boolean }) liveUnknown = false;
   @state() private acknowledged = false;
+  @state() private masterKey = "";
+  @state() private previewKeyRefusal?: ApiError;
+  #syncKeyField = false;
   @state() private oldBoxGone = false;
   /** As `setup-recovery-copy` last announced. */
   @state() private reviewNeeded = false;
@@ -98,6 +107,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       approvalBinding: this.#approvalBinding,
       acknowledged: this.acknowledged,
       oldBoxGone: this.oldBoxGone,
+      masterKey: this.masterKey,
     };
   }
 
@@ -112,6 +122,9 @@ export class SetupCloudRestoreScreen extends LitElement {
         this.retryConfirmation?.approvalBinding === binding
           ? this.retryConfirmation
           : undefined;
+      this.masterKey = confirmation?.masterKey ?? "";
+      this.previewKeyRefusal = undefined;
+      this.#syncKeyField = true;
       this.acknowledged = confirmation?.acknowledged ?? false;
       this.oldBoxGone = confirmation?.oldBoxGone ?? false;
       this.reviewing = false;
@@ -122,6 +135,10 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    if (this.#syncKeyField) {
+      this.#syncKeyField = false;
+      this.shadowRoot!.querySelector("wt-master-key-input")?.fill(this.masterKey);
+    }
     if (changed.has("busy") && !this.busy && this.#returnChoiceFocus) {
       this.#returnChoiceFocus = false;
       if (document.activeElement === document.body) {
@@ -169,7 +186,9 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
 
   get #incomplete(): boolean {
-    return !this.acknowledged || this.recoveryInvalid || this.#oldBoxUnanswered;
+    return (
+      !this.acknowledged || this.masterKey === "" || this.recoveryInvalid || this.#oldBoxUnanswered
+    );
   }
 
   #action(action: "start" | "status" | "start-again" | "restore"): void {
@@ -206,6 +225,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       "setup-recovery-copy",
     )?.readCredentials({
       cloudPointId: this.view?.point?.id,
+      masterKey: this.masterKey,
       selectionId: this.#currentApprovalBinding(),
     });
     return credentials
@@ -213,6 +233,7 @@ export class SetupCloudRestoreScreen extends LitElement {
           action: "restore",
           ...credentials,
           pointId: this.view!.point!.id,
+          masterKey: this.masterKey,
           oldBoxGone: this.#askingOldBox && this.oldBoxGone,
         }
       : undefined;
@@ -227,11 +248,24 @@ export class SetupCloudRestoreScreen extends LitElement {
     const fieldsInvalid = Boolean(approved) && this.feedback.attempted && this.#incomplete;
     const shownRefusal = this.#shownRefusal;
     const refused = this.#refusalUnder(shownRefusal);
+    const previewKeyName = refusedKeyName(this.previewKeyRefusal);
+    const keyError =
+      refused === "masterKey"
+        ? shownRefusal
+        : this.previewKeyRefusal !== undefined
+          ? previewKeyName === undefined
+            ? t("restore.check.master_key")
+            : masterKeyFieldWords().wrongKey(previewKeyName)
+          : this.feedback.attempted && this.masterKey === ""
+            ? t("restore.check.master_key")
+            : undefined;
     const bottom = bottomMessage(
       this.#shows(this.invalidField)
         ? null
         : (shownRefusal ?? (notice ? t(`cloud_restore.selection.${notice}`) : null)),
-      fieldsInvalid || refused !== undefined ? t("cloud_restore.fix_fields") : null,
+      fieldsInvalid || refused !== undefined || keyError !== undefined
+        ? t("cloud_restore.fix_fields")
+        : null,
       approved && this.reviewNeeded ? t("restore.review_first") : null,
     );
     return html`
@@ -326,6 +360,23 @@ export class SetupCloudRestoreScreen extends LitElement {
                                 >
                               </p>`
                         }
+                        <wt-master-key-input
+                          class="field"
+                          data-test="master-key"
+                          required
+                          .draftParent=${this}
+                          .copy=${masterKeyFieldWords()}
+                          .readPack=${loadRecoveryPackReader}
+                          .maxPdfBytes=${MAX_PACK_PDF}
+                          .attempted=${this.feedback.attempted}
+                          .error=${keyError ?? ""}
+                          @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
+                            event.stopPropagation();
+                            this.masterKey = event.detail.masterKey ?? "";
+                            this.previewKeyRefusal = undefined;
+                            if (this.invalidField === "masterKey") this.feedback.dismiss("field");
+                          }}
+                        ></wt-master-key-input>
                         <setup-recovery-copy
                           .errorMessage=${shownRefusal}
                           .refusedField=${this.invalidField}
@@ -353,6 +404,14 @@ export class SetupCloudRestoreScreen extends LitElement {
                           .api=${this.api}
                           .boxAddress=${this.boxAddress}
                           .cloudPointId=${approved.id}
+                          .masterKey=${this.masterKey}
+                          @preview-refusal=${(
+                            event: CustomEvent<{ field?: string; cause?: ApiError }>,
+                          ) => {
+                            event.stopPropagation();
+                            this.previewKeyRefusal =
+                              event.detail.field === "masterKey" ? event.detail.cause : undefined;
+                          }}
                           .selectionId=${this.#currentApprovalBinding()}
                           .reviewDisabled=${this.busy}
                         ></setup-recovery-copy>

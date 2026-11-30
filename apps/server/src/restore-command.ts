@@ -98,7 +98,8 @@ const DECRYPT_PHASE_CODES: ReadonlySet<string> = new Set([
 
 /**
  * A backup file or bucket copy opens with the master key. A Waitron Cloud copy (version 1) opens
- * with `WAITRON_BACKUP_RECOVERY_KEY`. Keys stay out of argv because argv is visible in `ps`.
+ * its outer frame with `WAITRON_BACKUP_RECOVERY_KEY` and its recovery files with the master key.
+ * Keys stay out of argv because argv is visible in `ps`.
  *
  * Returns a process exit code: 0 on success, 1 on a failure, 2 on a usage error.
  */
@@ -188,6 +189,7 @@ async function restoreArtifact(
       withModuleOperations,
       artifactPath,
       recoveryKey,
+      masterKey,
       checkSourceLive: (validated) =>
         refuseIfArchiveSourceLive({
           validated,
@@ -470,7 +472,7 @@ async function archiveRecoveryRunner(
 ): Promise<RestoreOperationRunner> {
   const path = readVariable(deps.env, "WAITRON_RECOVERY_OPERATION_FILE");
   const operation = await readRecoveryOperationFile(path ?? "");
-  const copy = await validateArtifactFile({ ...target, artifactPath, recoveryKey });
+  const copy = await validateArtifactFile({ ...target, artifactPath, recoveryKey, masterKey });
   try {
     return await selectedRecoveryRunner(
       deps,

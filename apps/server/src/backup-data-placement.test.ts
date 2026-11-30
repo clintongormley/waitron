@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { sql } from "drizzle-orm";
 import { afterAll, afterEach, expect, it, vi } from "vitest";
@@ -23,7 +23,9 @@ import { packArchive, type ArchiveEntry } from "./backup-archive.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { buildManifest } from "./backup-manifest.js";
 import { validateBackupArtifactFile } from "./backup-verification-archive.js";
-import { RECOVERY_FILES } from "./state-secrets.js";
+import { HELD_MASTER_KEY } from "./testing/recovery-key.js";
+import { sealingPublicKey } from "@waitron/credentials";
+import { sealNodeState } from "./sealed-state.js";
 import { placeBackupData, placeBackupDatabase } from "./backup-data-placement.js";
 
 import { restoreSecrets } from "./restore.js";
@@ -129,19 +131,23 @@ async function fixture() {
     { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
     { name: "db.dump", bytes: await readFile(source) },
     await nodeDumpEntry(suite.node, root),
-    ...RECOVERY_FILES.map((name) => ({
-      name: "secrets/" + name,
-      bytes: Buffer.from(
-        name === "trading.env"
-          ? `WAITRON_NODE_ID=${node}\nWAITRON_ENV=preproduction\n`
-          : `private-${name}`,
-      ),
-    })),
+    {
+      name: "secrets/trading.env",
+      bytes: Buffer.from(`WAITRON_NODE_ID=${node}\nWAITRON_ENV=preproduction\n`),
+    },
     { name: "secrets/module-evidence/menu/probe.json", bytes: Buffer.from('{"kept":true}') },
     {
-      name: "secrets/backup.env",
-      bytes: Buffer.from(
-        "ARCHIVE_FOLDER=/old/private/destination\nWAITRON_BACKUP_RECOVERY_KEY=private-long-enough-key\n",
+      name: "sealed.wsp",
+      bytes: sealNodeState(
+        [
+          {
+            name: "secrets/backup.env",
+            bytes: Buffer.from(
+              "ARCHIVE_FOLDER=/old/private/destination\nWAITRON_BACKUP_RECOVERY_KEY=short\n",
+            ),
+          },
+        ],
+        sealingPublicKey(HELD_MASTER_KEY),
       ),
     },
   ];
@@ -233,7 +239,7 @@ function readDatabase(path: string) {
     db.close();
   }
 }
-it("places real data and private declared material without hooks, series settlement or markers", async () => {
+it("places real data without writing any recovery files, running hooks or settling series", async () => {
   const f = await fixture();
   const input = await seal(f);
   const before = readDatabase(f.source);
@@ -247,25 +253,11 @@ it("places real data and private declared material without hooks, series settlem
     expect(placed.suggestions).toEqual(before.suggestions);
     expect(placed.foreignKeys).toEqual([]);
     expect(f.hook).not.toHaveBeenCalled();
-    expect(await readdir(f.stateDir)).toContain("trading.env");
-    for (const entry of f.entries.filter(
-      (e) => e.name.startsWith("secrets/") && e.name !== "secrets/backup.env",
-    )) {
-      const history = entry.name === "secrets/module-evidence/menu/probe.json";
-      const path = join(
-        f.stateDir,
-        history ? "module-records/menu.json" : entry.name.slice("secrets/".length),
-      );
-      if (history)
-        expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
-          version: 1,
-          prepared: [],
-          retained: { probe: { kept: true } },
-        });
-      else expect(await readFile(path)).toEqual(entry.bytes);
-      expect((await stat(path)).mode & 0o777).toBe(0o600);
-      expect((await stat(dirname(path))).mode & 0o777).toBe(0o700);
-    }
+    expect(
+      (await readdir(f.stateDir, { recursive: true, withFileTypes: true })).filter((entry) =>
+        entry.isFile(),
+      ),
+    ).toEqual([]);
     expect((await stat(f.venueDir)).mode & 0o777).toBe(0o700);
     expect((await stat(join(f.venueDir, "venue.db"))).mode & 0o777).toBe(0o600);
     for (const name of ["backup.env", "flows/restore/record.json", "trading.env.replaced"]) {
@@ -304,30 +296,6 @@ it("migrates the populated menu predecessor and preserves every original column 
     db.close();
   }
 });
-it.each(["ARCHIVE_FOLDER=/old/private/destination\n", ""])(
-  "rejects an invalid archived backup key before moving the database (destination=%s)",
-  async (destination) => {
-    const f = await fixture();
-    f.entries.find((e) => e.name === "secrets/backup.env")!.bytes = Buffer.from(
-      `${destination}WAITRON_BACKUP_RECOVERY_KEY=short\n`,
-    );
-    await seal(f);
-    const validated = await validateBackupArtifactFile(f);
-    try {
-      await expect(placeBackupData(validated, f)).rejects.toMatchObject({
-        code: "backup.recovery_key_too_short",
-      });
-      await expect(stat(join(f.venueDir, "venue.db"))).rejects.toMatchObject({ code: "ENOENT" });
-      const names = await readdir(f.stateDir);
-      for (const name of ["trading.env", "secrets.env", "backup.env"]) {
-        expect(names).not.toContain(name);
-      }
-      expect((await stat(validated.databasePath)).isFile()).toBe(true);
-    } finally {
-      await validated.discard();
-    }
-  },
-);
 it.each([
   ["secrets/../../escape", "restore.unsafe_entry_path"],
   ["secrets/tls/../trading.env", "restore.unsafe_entry_path"],
@@ -362,7 +330,11 @@ it("places the throwaway copy without a single sync, where a real restore of it 
   const validated = await validateBackupArtifactFile(f);
   try {
     expect(await syncs(() => placeBackupData(validated, f))).toEqual([]);
-    expect(await readFile(join(f.stateDir, "trading.env"), "utf8")).toContain(node);
+    expect(
+      (await readdir(f.stateDir, { recursive: true, withFileTypes: true })).filter((entry) =>
+        entry.isFile(),
+      ),
+    ).toEqual([]);
     const restored = join(f.root, "restored-state");
     const synced = await syncs(() =>
       restoreSecrets({ entries: validated.secretEntries, stateDir: restored, log: f.log }),
@@ -373,9 +345,8 @@ it("places the throwaway copy without a single sync, where a real restore of it 
   }
 });
 
-it("accepts absent optional backup state and a module with no private entry obligations", async () => {
+it("allows modules without private entry obligations in the database rehearsal", async () => {
   const f = await fixture();
-  f.entries = f.entries.filter((entry) => entry.name !== "secrets/backup.env");
   f.modules = f.modules.map((module, index) =>
     index === 0 ? { ...module, backup: undefined } : module,
   );
@@ -389,45 +360,6 @@ it("accepts absent optional backup state and a module with no private entry obli
     await validated.discard();
   }
 });
-it("uses captured env precedence to validate backup settings without reaching the old destination", async () => {
-  const f = await fixture();
-  f.entries.find((entry) => entry.name === "secrets/secrets.env")!.bytes = Buffer.from(
-    "WAITRON_BACKUP_RECOVERY_KEY=earlier-valid-archive-key\n",
-  );
-  f.entries.find((entry) => entry.name === "secrets/backup.env")!.bytes = Buffer.from(
-    "ARCHIVE_FOLDER=/old/unreachable/destination\n",
-  );
-  await seal(f);
-  const validated = await validateBackupArtifactFile(f);
-  try {
-    await placeBackupData(validated, f);
-    expect(readDatabase(join(f.venueDir, "venue.db")).jobs).toHaveLength(1);
-    expect(await readFile(join(f.stateDir, "secrets.env"), "utf8")).toBe(
-      "WAITRON_BACKUP_RECOVERY_KEY=earlier-valid-archive-key\n",
-    );
-    await expect(stat(join(f.stateDir, "backup.env"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally {
-    await validated.discard();
-  }
-});
-
-it("refuses missing vault input before moving the database", async () => {
-  const f = await fixture();
-  f.entries = f.entries.filter((entry) => entry.name !== "secrets/secrets.env");
-  await seal(f);
-  const validated = await validateBackupArtifactFile(f);
-  try {
-    await expect(placeBackupData(validated, f)).rejects.toMatchObject({
-      code: "recovery.state_incomplete",
-      params: { missing: "secrets.env" },
-    });
-    expect((await stat(validated.databasePath)).isFile()).toBe(true);
-    await expect(stat(join(f.venueDir, "venue.db"))).rejects.toMatchObject({ code: "ENOENT" });
-  } finally {
-    await validated.discard();
-  }
-});
-
 it("restores the target's append-only protection when the private source lacks its triggers", async () => {
   const f = await fixture();
   const source = new DatabaseSync(f.source);

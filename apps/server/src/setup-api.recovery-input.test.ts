@@ -115,7 +115,7 @@ function request(kind: string, supplied: Record<string, unknown> = credentials) 
       body: JSON.stringify({
         ...(kind === "bucket"
           ? { ...bucketSource, environment: "preproduction", venueConfirmed: "89890001K" }
-          : { pointId }),
+          : { pointId, masterKey: MASTER_KEY_TEXT }),
         oldBoxGone: true,
         ...supplied,
       }),
@@ -154,6 +154,7 @@ it.each(["archive", "bucket", "cloud"])(
               }
             : { kind: "archive-file", artifactPath: "/fixture/cloud-archive" }),
           recoveryKey: kind === "archive" ? OPENING_KEY : "archive-cloud-key",
+          masterKey: MASTER_KEY_TEXT,
           environment: "preproduction",
           ...credentials,
         },
@@ -166,21 +167,24 @@ it.each(["archive", "bucket", "cloud"])(
   },
 );
 
-it("the master key typed for a file restore also authorises it when no other key is sent", async () => {
-  const { app, stageRestore, log } = setup();
-  const req = request("archive", { recoveryOperation: operation });
-  const response = await app.request(req.path, req.init);
-  expect(response.status).toBe(202);
-  expect(stageRestore).toHaveBeenCalledWith(
-    expect.objectContaining({
-      recoveryKey: OPENING_KEY,
-      recoveryOperation: operation,
-      nodeRecoverySecret: MASTER_KEY_TEXT,
-    }),
-    { oldBoxGone: true },
-  );
-  expect(JSON.stringify(log.mock.calls)).not.toContain(MASTER_KEY_TEXT);
-});
+it.each(["archive", "cloud"])(
+  "the master key for %s restore also authorises it when no other key is sent",
+  async (kind) => {
+    const { app, stageRestore, log } = setup();
+    const req = request(kind, { recoveryOperation: operation });
+    const response = await app.request(req.path, req.init);
+    expect(response.status).toBe(202);
+    expect(stageRestore).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recoveryKey: kind === "archive" ? OPENING_KEY : "archive-cloud-key",
+        recoveryOperation: operation,
+        nodeRecoverySecret: MASTER_KEY_TEXT,
+      }),
+      { oldBoxGone: true },
+    );
+    expect(JSON.stringify(log.mock.calls)).not.toContain(MASTER_KEY_TEXT);
+  },
+);
 
 it("Restore backup stages backup key N, never the master key", async () => {
   const stateDir = await mkdtemp(join(tmpdir(), "setup-restore-staged-key-"));
@@ -407,10 +411,11 @@ it.each(["archive", "bucket", "cloud"])(
     const { app, stageRestore, stageBucketRestore } = setup();
     const bad = [
       { recoveryOperation: null, nodeRecoverySecret: "node-paper-key" },
-      // A file restore's typed master key stands in for a missing separate one.
-      ...(kind === "archive" ? [] : [{ recoveryOperation: operation }]),
+      // File and Cloud restore can use the copy’s master key for both steps.
+      ...(kind === "bucket" ? [{ recoveryOperation: operation }] : []),
       { nodeRecoverySecret: "node-paper-key" },
       { recoveryOperation: operation, nodeRecoverySecret: " " },
+      ...(kind === "archive" ? [] : [{ recoveryOperation: operation, nodeRecoverySecret: null }]),
       { recoveryOperation: operation, nodeRecoverySecret: "x".repeat(4097) },
       {
         recoveryOperation: { ...operation, binding: { ...operation.binding, action: "promote" } },

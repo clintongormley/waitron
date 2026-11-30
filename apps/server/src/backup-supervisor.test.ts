@@ -42,6 +42,7 @@ import * as shutdownBackup from "./admin-shutdown-backup.js";
 import * as placement from "./backup-data-placement.js";
 import { holdRecoveryKey } from "./testing/recovery-key.js";
 import { heldBackupKey } from "./testing/backup-key.js";
+import { mintMasterKey } from "./testing/master-key.js";
 import { unpackArchive } from "./backup-archive.js";
 import { buildBackupBackend } from "./backup-backends.js";
 import type { BackupConfig } from "./backup-config.js";
@@ -101,6 +102,7 @@ beforeAll(async () => {
     for (const options of migrationOptionsFor(manifestSets(), null)) {
       await runMigrations(store.venue, options);
     }
+    await mintMasterKey(store.venue, { bytes: SUPERVISOR_MASTER_KEY });
   } finally {
     // Closed before anything copies the directory, so the copy is not taken mid-write.
     await store.close();
@@ -277,13 +279,21 @@ it.each(["failed upload", "damaged copy"] as const)(
   },
 );
 
-it("rehearses placement of its saved shutdown archive and clears the private copy", async () => {
+it("rehearses placement of only the shutdown archive database and clears the copy", async () => {
   const folder = await makeDestDir();
   const { sup, restoreScratch, outcomes } = await shutdownSupervisor([folder]);
+  const { rm: remove } = await vi.importActual<typeof fs>("node:fs/promises");
+  let rehearsalState: string[] | undefined;
+  vi.spyOn(fs, "rm").mockImplementation(async (path, options) => {
+    if (dirname(String(path)) === restoreScratch)
+      rehearsalState = await readdir(join(String(path), "state"));
+    await remove(path, options);
+  });
   try {
     await sup.runForShutdown(new AbortController().signal, null);
     expect(await listArchives(folder)).toHaveLength(1);
     expect(outcomes.failed.has("primary")).toBe(false);
+    expect(rehearsalState).toEqual([]);
     expect(await readdir(restoreScratch)).toEqual([]);
   } finally {
     await sup.stop();

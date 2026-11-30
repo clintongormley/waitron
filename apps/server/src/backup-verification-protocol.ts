@@ -64,6 +64,7 @@ export type BackupVerificationReason =
   | "module_data_check_requires_authority"
   | "secret_unavailable"
   | "secret_invalid"
+  | "sealed_key_mismatch"
   | "secret_format_unsupported"
   | "decryption_unavailable"
   | "cancelled"
@@ -112,6 +113,7 @@ const REASONS = {
     "sqlite_integrity",
     "module_integrity",
     "secret_invalid",
+    "sealed_key_mismatch",
   ],
   needs_authority: ["module_data_check_requires_authority"],
   unsupported: [

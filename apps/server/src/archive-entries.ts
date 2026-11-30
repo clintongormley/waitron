@@ -10,6 +10,9 @@ import { readModulePreparationHistory, readModuleRecord } from "@waitron/provisi
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
+export const SEALED_RECOVERY_ENTRY = "sealed.wsp";
+export const TRADING_ENV_ENTRY = `secrets/${TRADING_ENV_FILE}`;
+
 /** Everything a backup archive carries besides its manifest and the database copy, read off disk. */
 export interface StateParts {
   readonly nodeDump: Uint8Array;
@@ -100,13 +103,12 @@ export function assembleArchiveEntries(
     ...parts.nonDbState,
   ];
   if (sealRecovery === undefined) return [...entries, ...stateEntries];
-  const trading = `secrets/${TRADING_ENV_FILE}`;
   return [
     ...entries,
-    ...stateEntries.filter(({ name }) => name === trading),
+    ...stateEntries.filter(({ name }) => name === TRADING_ENV_ENTRY),
     {
-      name: "sealed.wsp",
-      bytes: sealRecovery(stateEntries.filter(({ name }) => name !== trading)),
+      name: SEALED_RECOVERY_ENTRY,
+      bytes: sealRecovery(stateEntries.filter(({ name }) => name !== TRADING_ENV_ENTRY)),
     },
   ];
 }

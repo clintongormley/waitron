@@ -20,7 +20,11 @@ it.each([
     masterKey: REVIEWED_BUCKET.masterKey,
     environment: "production" as const,
   },
-  { kind: "cloud" as const, pointId: "00000000-0000-4000-8000-000000000002" },
+  {
+    kind: "cloud" as const,
+    masterKey: REVIEWED_BUCKET.masterKey,
+    pointId: "00000000-0000-4000-8000-000000000002",
+  },
 ])("prepares the selected $kind through the authenticated source endpoint", async (source) => {
   const transport = vi.fn<typeof fetch>(async () => Response.json({ id: "clock-comparison" }));
   const api = new SetupApi("", transport);
@@ -80,7 +84,11 @@ it.each(["archive", "cloud"])(
             masterKey: "password",
             environment: "production" as const,
           }
-        : { kind: "cloud" as const, pointId: "selected-point" };
+        : {
+            kind: "cloud" as const,
+            masterKey: REVIEWED_BUCKET.masterKey,
+            pointId: "selected-point",
+          };
     await expect(api.prepareRecovery(source, input)).rejects.toEqual({
       code: "setup.request_invalid",
       params: { field: "nodeRecoverySecret" },

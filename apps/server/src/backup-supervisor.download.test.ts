@@ -109,6 +109,7 @@ it("restores the latest sale, fiscal record and local role from the checked shut
           ...f.roots,
           artifactPath: upload.artifactPath,
           recoveryKey: held.key,
+          masterKey: key.secret,
           stagingDir,
           migrationsRoot: null,
           modules: ALL_MODULES,

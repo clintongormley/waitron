@@ -130,8 +130,9 @@ Para Waitron Cloud, elige **Iniciar la recuperación desde Cloud**, introduce el
 muestra la página en tu cuenta de Waitron Cloud (**Abrir Waitron Cloud**) y aprueba allí la
 solicitud. En el servidor, elige **Comprobar la aprobación**. El servidor selecciona la copia
 indicada en la aprobación de Cloud o la copia comprobada más reciente si no se indicó ninguna.
-Comprueba la fecha y la hora de la copia seleccionada. Puedes elegir otra antes de pulsar
-**Revisar copia**, que fija tu elección. Para cambiarla después, usa **Cerrar acceso de
+Comprueba la fecha y la hora de la copia seleccionada. Introduce su **Clave maestra** o elige
+su paquete de recuperación. Puedes elegir otra copia antes de pulsar **Revisar copia**, que
+fija tu elección. Para cambiarla después, usa **Cerrar acceso de
 recuperación** en Waitron Cloud e inicia una nueva solicitud. Si todavía no hay copias comprobadas,
 vuelve a pulsar **Comprobar la
 aprobación** cuando haya una disponible.
@@ -149,7 +150,8 @@ Mantén separados producción y preproducción. Si el manifiesto está dañado o
 copia completa. Si el formato no es compatible, instala una versión de Waitron que lo admita antes
 de volver a intentarlo.
 
-Conserva los paquetes anteriores: un archivo de copia o una copia en el bucket puede necesitar la clave maestra de uno de ellos. Para una copia en Cloud, consigue la aprobación en Waitron Cloud.
+Conserva los paquetes de recuperación anteriores. Puede que necesites una de sus claves
+maestras para abrir una copia.
 
 En un servidor de prueba restaurado desde Waitron Cloud, si **Servicios Cloud** dice que no se puede
 leer la solicitud guardada de reconexión, elige **Obtener una nueva solicitud de reconexión** y pide
@@ -162,15 +164,10 @@ vez. Elige **Descargar**, **Imprimir** o **Copiar**, guarda el paquete o la clav
 **Continuar**. Abre **Copias de seguridad** desde el aviso del
 panel para configurar tus copias.
 
-Para una copia en Cloud, bajo la revisión, en «Recuperar este servidor», elige con **Elegir el PDF del paquete de recuperación** el paquete de
-recuperación que tenga la clave maestra de esta copia, o escanea su código QR de la clave maestra con
-**Escanear el paquete de recuperación**; o escribe la clave maestra impresa en él en
-**Clave maestra**. Un paquete con una clave maestra más nueva no abre una copia anterior. Para un
-archivo de copia o una copia en el bucket, se usa la clave maestra que introdujiste arriba. Si la copia que contiene necesita
-otra clave maestra, aparece ahí un segundo campo **Clave maestra** con la fecha de la clave que
-necesita.
-Marca «El servidor anterior se ha apagado.», «Soy la única persona recuperando este local.» y
-«Estos datos son correctos.».
+Para recuperar el local se usa la clave maestra que introdujiste al revisar la copia. Si el local
+restaurado necesita otra clave maestra, **Recuperar este servidor** te indica cuál. Elige el PDF
+de su paquete de recuperación, escanea su código QR o escribe la clave. Marca cada confirmación
+después de comprobarla.
 
 Si **Copias** no puede confirmar la clave guardada, conserva tanto la clave anterior como la que
 acabas de guardar. Al cambiar una clave, aún puedes copiar o descargar ambas claves mostradas

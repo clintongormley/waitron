@@ -26,10 +26,11 @@ export type RecoveryPreparationSource =
       kind: "archive";
       artifact: Uint8Array;
       recoveryKey: string;
+      masterKey?: string;
       environment: "production" | "preproduction";
     }
   | ({ kind: "bucket" } & BucketRestoreSource)
-  | { kind: "cloud"; pointId: string }
+  | { kind: "cloud"; pointId: string; masterKey: string }
   | { kind: "staged"; stagedId: string };
 export type ArchivePreparationSource =
   | Extract<RecoveryPreparationSource, { kind: "archive" }>
@@ -37,6 +38,7 @@ export type ArchivePreparationSource =
       kind: "archive-file";
       artifactPath: string;
       recoveryKey: string;
+      masterKey?: string;
       environment: "production" | "preproduction";
     };
 export type StageRecovery = (
@@ -209,6 +211,7 @@ export function mountRecoveryPreparationApi(
             kind: "archive-file",
             artifactPath: received.artifactPath,
             recoveryKey: await openingKeyFor(received, masterKey),
+            masterKey,
             environment: checkedEnvironment,
           }),
         );
@@ -262,6 +265,7 @@ export function mountRecoveryPreparationApi(
           kind: "archive",
           artifact,
           recoveryKey: await openingKeyFor({ artifact }, masterKey),
+          masterKey,
           environment: checkedEnvironment,
         };
       } else if (rawSource?.kind === "staged") {
@@ -277,11 +281,15 @@ export function mountRecoveryPreparationApi(
           environment: environment(raw.environment),
         };
       } else {
-        const raw = exact(rawSource, ["kind", "pointId"]);
+        const raw = exact(rawSource, ["kind", "pointId", "masterKey"]);
         if (raw.kind !== "cloud" || typeof raw.pointId !== "string" || !isUuid(raw.pointId))
           invalid("pointId");
         if (artifact !== undefined) invalid("artifact");
-        source = { kind: "cloud", pointId: raw.pointId };
+        source = {
+          kind: "cloud",
+          pointId: raw.pointId,
+          masterKey: asMasterKey(raw.masterKey, "masterKey"),
+        };
       }
       const onBox = (deps.requestFromBox ?? requestFromBox)(c);
       return c.json(

@@ -194,7 +194,13 @@ function cloudRecoveryAction(
     new CustomEvent("cloud-restore-action", {
       detail:
         action === "restore"
-          ? { action, pointId, oldBoxGone: oldBoxGone ?? false, ...REVIEWED_CREDENTIALS }
+          ? {
+              action,
+              pointId,
+              masterKey: REVIEWED_CREDENTIALS.nodeRecoverySecret,
+              oldBoxGone: oldBoxGone ?? false,
+              ...REVIEWED_CREDENTIALS,
+            }
           : { action, pointId, oldBoxGone },
       bubbles: true,
       composed: true,
@@ -1202,7 +1208,12 @@ describe("setup-app", () => {
     ).not.toBeNull();
     cloudRecoveryAction(el, "restore", pointId);
     await flush(el);
-    expect(restoreFromCloud).toHaveBeenCalledWith(pointId, false, REVIEWED_CREDENTIALS);
+    expect(restoreFromCloud).toHaveBeenCalledWith(
+      pointId,
+      REVIEWED_CREDENTIALS.nodeRecoverySecret,
+      false,
+      REVIEWED_CREDENTIALS,
+    );
     expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
     const done = (await screenHost(el, "done")) as SetupDoneScreen;
     expect(done.restored).toBe("cloud");
@@ -1381,7 +1392,12 @@ describe("setup-app", () => {
     restore.click();
     restore.click();
     expect(restoreFromCloud).toHaveBeenCalledTimes(1);
-    expect(restoreFromCloud).toHaveBeenCalledWith(pointId, false, REVIEWED_CREDENTIALS);
+    expect(restoreFromCloud).toHaveBeenCalledWith(
+      pointId,
+      REVIEWED_CREDENTIALS.nodeRecoverySecret,
+      false,
+      REVIEWED_CREDENTIALS,
+    );
     finishRestore({ restoreStaged: true, restarting: true });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
@@ -5533,9 +5549,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
         expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull(),
       );
       expect(restoreFromCloud.mock.calls).toEqual([
-        [pointId, false, REVIEWED_CREDENTIALS],
-        [pointId, true, REVIEWED_CREDENTIALS],
-        [pointId, true, REVIEWED_CREDENTIALS],
+        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false, REVIEWED_CREDENTIALS],
+        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true, REVIEWED_CREDENTIALS],
+        [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true, REVIEWED_CREDENTIALS],
       ]);
     },
   );
@@ -5578,12 +5594,24 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       await userEvent.click(
         retained.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!,
       );
+      const warning = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
+        "wt-unsaved-changes",
+      )!;
+      expect(warning.open).toBe(true);
+      warning.dispatchEvent(
+        new CustomEvent("wt-unsaved-choice", {
+          detail: { decision: "discard" },
+          bubbles: true,
+          composed: true,
+        }),
+      );
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-test=screen-restore]")).not.toBeNull(),
       );
       goto(el, "cloud-restore");
       await flush(el);
       const returned = await cloudScreen(el);
+      expect(returned.shadowRoot!.querySelector("setup-recovery-copy")!.masterKey).toBe("");
       expect(
         returned.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!.checked,
       ).toBe(false);
@@ -5632,6 +5660,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       goto(el, "cloud-restore");
       await flush(el);
       const returned = await cloudScreen(el);
+      expect(returned.shadowRoot!.querySelector("setup-recovery-copy")!.masterKey).toBe("");
       expect(
         returned.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!.checked,
       ).toBe(false);
@@ -5661,8 +5690,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, true);
     await flush(el);
     expect(restoreFromCloud.mock.calls).toEqual([
-      [pointId, false, REVIEWED_CREDENTIALS],
-      [pointId, true, REVIEWED_CREDENTIALS],
+      [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, false, REVIEWED_CREDENTIALS],
+      [pointId, REVIEWED_CREDENTIALS.nodeRecoverySecret, true, REVIEWED_CREDENTIALS],
     ]);
     expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
   });
@@ -5837,7 +5866,12 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     await reviewBackup(screen);
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
     await flush(el);
-    expect(restoreFromCloud).toHaveBeenLastCalledWith(pointId, true, REVIEWED_CREDENTIALS);
+    expect(restoreFromCloud).toHaveBeenLastCalledWith(
+      pointId,
+      REVIEWED_CREDENTIALS.nodeRecoverySecret,
+      true,
+      REVIEWED_CREDENTIALS,
+    );
     screen = await cloudScreen(el);
     expect(screen.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(sentence);
     expect(
@@ -6794,6 +6828,7 @@ describe("a recovery request refused because another setup holds the server", ()
       host.file = driveChoice(DRIVE_BACKUP);
       host.masterKey = "archive password";
     } else if (source === "bucket") enterBucket(host);
+    else await typeMasterKey(host, MASTER_KEY);
     await (host as unknown as LitElement).updateComplete;
     const copy = host.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
     await copy.updateComplete;
@@ -6929,15 +6964,14 @@ describe("a recovery request refused because another setup holds the server", ()
       await fillRecoveryHour(copy);
       await vi.waitFor(() => expect(prepareRecovery).toHaveBeenCalled());
       const entryFields = fiscalEntry(copy).shadowRoot!.querySelectorAll("wt-master-key-input");
-      if (source !== "cloud") {
-        expect(entryFields).toHaveLength(0);
-        expect(keyFields(host.shadowRoot!)).toEqual([
-          host.shadowRoot!.querySelector("[data-test=master-key]"),
-        ]);
-      } else expect(entryFields).toHaveLength(1);
-      expect(keyFields(host.shadowRoot!)).toHaveLength(1);
-      for (const [, request] of prepareRecovery.mock.calls)
+      expect(entryFields).toHaveLength(0);
+      expect(keyFields(host.shadowRoot!)).toEqual([
+        host.shadowRoot!.querySelector("[data-test=master-key]"),
+      ]);
+      for (const [preparedSource, request] of prepareRecovery.mock.calls) {
+        if (source === "cloud") expect(preparedSource).toMatchObject({ masterKey: MASTER_KEY });
         expect((request as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(MASTER_KEY);
+      }
     },
   );
   it.each([

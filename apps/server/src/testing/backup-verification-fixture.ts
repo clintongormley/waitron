@@ -12,7 +12,7 @@ import type { BackupQuery } from "@waitron/store";
 import { beginOwnTotpEnrollment, startManagementSession } from "@waitron/identity";
 import { afterEach, beforeEach, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
-import { loadKeyRing } from "@waitron/credentials";
+import { establishNodeSigningKey, loadKeyRing, sealingPublicKey } from "@waitron/credentials";
 import { recordSale } from "@waitron/core";
 import { deployment, nodes, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -42,6 +42,9 @@ import { buildBackupVerificationTarget } from "../backup-verification-target.js"
 import type { BackupVerificationRequest } from "../backup-verification-protocol.js";
 import { mintSelfSignedServerCert } from "../self-signed-cert.js";
 import type { BackupVerificationDeps } from "../backup-verification.js";
+import { mintMasterKey } from "./master-key.js";
+import { HELD_MASTER_KEY } from "./recovery-key.js";
+import { sealNodeState } from "../sealed-state.js";
 
 export const verificationNode = {
   nodeId: nodeId("20000000-0000-4000-8000-000000000002"),
@@ -262,6 +265,8 @@ export function useBackupVerificationFixture() {
     );
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, session.token));
     const env = { WAITRON_CREDENTIALS_KEY: vault };
+    await establishNodeSigningKey(suite.db, suite.node, loadKeyRing(env), verificationNode.nodeId);
+    await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
     await withTransaction(suite.db, (tx) =>
       beginOwnTotpEnrollment(tx, {
         managementSessionId: session.token,
@@ -325,6 +330,7 @@ export function useBackupVerificationFixture() {
         resolvers: {},
         snapshotNode: snapshotNodeDatabase(suite.node, join(root, "node-copy")),
       }),
+      (entries) => sealNodeState(entries, sealingPublicKey(HELD_MASTER_KEY)),
     );
     const target = buildBackupVerificationTarget({
       modules: ALL_MODULES,

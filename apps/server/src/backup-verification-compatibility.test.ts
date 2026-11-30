@@ -13,7 +13,7 @@ import { buildBackupVerificationTarget } from "./backup-verification-target.js";
 import type { BackupVerificationTarget } from "./backup-verification-protocol.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import type { ArchiveEntry } from "./backup-archive.js";
-import { RECOVERY_FILES } from "./state-secrets.js";
+import { SEALED_RECOVERY_ENTRY, TRADING_ENV_ENTRY } from "./archive-entries.js";
 import { checkBackupVerificationCompatibility as check } from "./backup-verification-compatibility.js";
 
 const coreSql = [
@@ -136,7 +136,7 @@ beforeEach(async () => {
     environment: "preproduction",
     modules: { core: 2, extra: 1 },
   };
-  entries = RECOVERY_FILES.map((f) => entry("secrets/" + f));
+  entries = [entry(SEALED_RECOVERY_ENTRY)];
   setEntry(
     "secrets/trading.env",
     "WAITRON_NODE_ID=20000000-0000-4000-8000-000000000002\nWAITRON_ENV=preproduction\n",
@@ -535,21 +535,24 @@ describe("strict backup compatibility", () => {
     },
   );
   it("accepts single normalized safe destinations and refuses colliding aliases", async () => {
-    entries[0] = { ...entries[0]!, name: "secrets/./secrets.env" };
+    entries[1] = { ...entries[1]!, name: "secrets/./trading.env" };
     await expect(run()).resolves.toBe("passed");
-    entries.push(entry("secrets/secrets.env"));
+    entries.push(entry(TRADING_ENV_ENTRY));
     await expect(run()).resolves.toBe("invalid");
   });
   it("does not mutate input archive paths", async () => {
-    entries[0] = { ...entries[0]!, name: "secrets/./secrets.env" };
+    entries[1] = { ...entries[1]!, name: "secrets/./trading.env" };
     const snapshot = entries.map((e) => ({ name: e.name, bytes: [...e.bytes] }));
     await expect(run()).resolves.toBe("passed");
     expect(entries.map((e) => ({ name: e.name, bytes: [...e.bytes] }))).toEqual(snapshot);
   });
-  it.each(RECOVERY_FILES)("requires host recovery entry %s", async (name) => {
-    entries = entries.filter((e) => e.name !== "secrets/" + name);
-    await expect(run()).resolves.toBe("invalid");
-  });
+  it.each([SEALED_RECOVERY_ENTRY, TRADING_ENV_ENTRY])(
+    "requires host recovery entry %s",
+    async (name) => {
+      entries = entries.filter((e) => e.name !== name);
+      await expect(run()).resolves.toBe("invalid");
+    },
+  );
   it("requires declared owner entries for positive schema", async () => {
     modules[1] = {
       ...modules[1]!,
@@ -656,7 +659,6 @@ describe("strict backup compatibility", () => {
     };
     bindTarget();
 
-    setEntry("secrets/backup.env", "");
     await expect(run()).resolves.toBe("passed");
     entries.push(entry(name, "{}"));
     await expect(run()).resolves.toBe("passed");

@@ -12,16 +12,17 @@ import {
   type BackupVerificationContribution,
   type WaitronModule,
 } from "@waitron/module";
+import { masterKeyId, packetMasterKeyId } from "@waitron/credentials";
 import { isAppError } from "@waitron/shared";
 import {
   openBackupQuery,
   withVerificationVenueCopy,
   VerificationVenueCopyCleanupError,
   type BackupQuery,
-  REQUIRED_BACKUP_STATE,
   VENUE_FILE,
 } from "@waitron/store";
 import { placeBackupDatabase } from "./backup-data-placement.js";
+import { SEALED_RECOVERY_ENTRY } from "./archive-entries.js";
 import {
   BackupVerificationArchiveError,
   validateBackupArtifactFile,
@@ -108,6 +109,13 @@ async function emptyOwner(
   }
   return true;
 }
+async function checkSealedRecipient(copy: BackupQuery, packet: Uint8Array): Promise<void> {
+  const recipient = packetMasterKeyId(packet);
+  for await (const { public_key: publicKey } of copy.rows("select public_key from master_keys")) {
+    if (publicKey instanceof Uint8Array && masterKeyId(publicKey).equals(recipient)) return;
+  }
+  refuse("invalid", "sealed_key_mismatch");
+}
 function classify(error: unknown): Verdict {
   if (error instanceof Refusal) return error.verdict;
   if (error instanceof VerificationVenueCopyCleanupError)
@@ -131,6 +139,7 @@ function classify(error: unknown): Verdict {
       [
         "backup.artifact_invalid",
         "backup.archive_invalid",
+        "sealed_packet.malformed",
         "restore.archive_incomplete",
         "restore.unsafe_entry_path",
         "restore.unexpected_entry",
@@ -235,8 +244,11 @@ export async function verifyBackupArtifact(
     if (!integrity(validated.databasePath)) refuse("invalid", "sqlite_integrity");
     const before = await openBackupQuery(validated.databasePath);
     close.push(before.close);
+    const packet = validated.sealedRecovery;
+    if (packet === undefined) refuse("invalid", "archive_invalid");
     const moduleEntries = [
       { name: "node.dump", bytes: validated.nodeDump },
+      { name: SEALED_RECOVERY_ENTRY, bytes: packet },
       ...validated.secretEntries,
     ];
     const openedNode = await openBackupQuery(validated.nodeDump).catch(() => null);
@@ -257,13 +269,7 @@ export async function verifyBackupArtifact(
         compatibility === "invalid" ? "archive_invalid" : "target_incompatible",
       );
     const { node } = await readCopyNode(before.query, validated.secretEntries);
-    for (const entry of validated.secretEntries) {
-      if (
-        entry.bytes.length === 0 &&
-        REQUIRED_BACKUP_STATE.includes(entry.name.slice("secrets/".length))
-      )
-        refuse("unavailable", "secret_unavailable");
-    }
+    await checkSealedRecipient(before.query, packet);
     await boundary();
     const placementPath = join(scratch, "placement.db");
     // Placement moves its input; the query-only original must keep its own path and inode.

@@ -102,7 +102,12 @@ export function dispatchBucketRestoreRequested(
 export type CloudRestoreActionDetail =
   | { action: "start" | "status" | "start-again" }
   | { action: "select"; pointId: string }
-  | ({ action: "restore"; pointId: string; oldBoxGone: boolean } & RecoveryRestoreCredentials);
+  | ({
+      action: "restore";
+      pointId: string;
+      masterKey: string;
+      oldBoxGone: boolean;
+    } & RecoveryRestoreCredentials);
 
 export interface ConfigurationRequestDetail {
   artifact: File;

@@ -501,7 +501,12 @@ describe("SetupApi", () => {
     expect(await api.cloudRecoveryStatus()).toEqual(view);
     expect(await api.startCloudRecoveryAgain()).toEqual(view);
     expect(
-      await api.restoreFromCloud("e8722eb0-3f02-4f35-920b-9b5f6bfb05e8", false, CREDENTIALS),
+      await api.restoreFromCloud(
+        "e8722eb0-3f02-4f35-920b-9b5f6bfb05e8",
+        CREDENTIALS.nodeRecoverySecret,
+        false,
+        CREDENTIALS,
+      ),
     ).toEqual(staged);
     expect(fetchImpl.mock.calls).toEqual([
       [
@@ -531,7 +536,8 @@ describe("SetupApi", () => {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
             pointId: "e8722eb0-3f02-4f35-920b-9b5f6bfb05e8",
-            ...CREDENTIALS,
+            masterKey: CREDENTIALS.nodeRecoverySecret,
+            recoveryOperation: CREDENTIALS.recoveryOperation,
           }),
         },
       ],
@@ -543,11 +549,22 @@ describe("SetupApi", () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(staged, true, 202));
     const api = new SetupApi("", fetchImpl);
     const pointId = "e8722eb0-3f02-4f35-920b-9b5f6bfb05e8";
-    expect(await api.restoreFromCloud(pointId, true, CREDENTIALS)).toEqual(staged);
-    await api.restoreFromCloud(pointId, false, CREDENTIALS);
+    expect(
+      await api.restoreFromCloud(pointId, CREDENTIALS.nodeRecoverySecret, true, CREDENTIALS),
+    ).toEqual(staged);
+    await api.restoreFromCloud(pointId, CREDENTIALS.nodeRecoverySecret, false, CREDENTIALS);
     expect(fetchImpl.mock.calls.map(([, init]) => (init as RequestInit).body)).toEqual([
-      JSON.stringify({ pointId, oldBoxGone: true, ...CREDENTIALS }),
-      JSON.stringify({ pointId, ...CREDENTIALS }),
+      JSON.stringify({
+        pointId,
+        masterKey: CREDENTIALS.nodeRecoverySecret,
+        oldBoxGone: true,
+        recoveryOperation: CREDENTIALS.recoveryOperation,
+      }),
+      JSON.stringify({
+        pointId,
+        masterKey: CREDENTIALS.nodeRecoverySecret,
+        recoveryOperation: CREDENTIALS.recoveryOperation,
+      }),
     ]);
   });
 

@@ -119,8 +119,9 @@ If it finds several copies, choose the folder the old box used and review it aga
 For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page shows in your Waitron Cloud account
 (**Open Waitron Cloud**) and approve the request there. Back on the box, choose **Check approval**.
 The box selects the copy named in Cloud approval or the latest checked copy if approval named
-none. Check the selected copy’s date and time. You can choose a different copy before choosing
-**Review backup**, which fixes your choice. To change it afterward, choose **Close recovery
+none. Check the selected copy’s date and time. Enter that copy’s **Master key** or choose its
+recovery pack. You can choose a different copy before choosing **Review backup**, which fixes
+your choice. To change it afterward, choose **Close recovery
 access** in Waitron Cloud and start a new request. If Waitron Cloud has no checked copy yet,
 choose **Check approval** again when a checked copy is available.
 
@@ -136,7 +137,7 @@ date, node and master key. Check those details before continuing. Keep productio
 preproduction separate. If the manifest is damaged or incomplete, choose another complete backup.
 If the format is unsupported, install a Waitron version that supports it before trying again.
 
-Keep earlier packs: a backup file or bucket copy may need the master key from one of them. For a Cloud copy, get approval in Waitron Cloud.
+Keep earlier recovery packs. You may need one of their master keys to open a backup.
 
 On a test box restored from Waitron Cloud, if **Cloud services** says the saved reconnection
 request cannot be read, choose **Get a fresh reconnection request**, then ask the Cloud owner to
@@ -148,11 +149,9 @@ At the end of Preparation, the **Recovery pack** step shows the master key once.
 **Download**, **Print** or **Copy**, keep the pack or the copied key somewhere other than the box, then choose
 **Continue**. Open **Backups** from the dashboard alert to set up your copies.
 
-For a Cloud copy, below the review, under "Recover this box", choose the recovery pack that holds this backup's
-master key with **Choose the recovery pack PDF**, or scan its master key QR code with **Scan the recovery pack**; or type the master key printed on it in **Master key**. A pack with
-a newer master key does not open an older backup. For a backup file or bucket copy, use the master key you entered above. If the copy inside needs a different master key, a second **Master key** field
-appears there with the date of the key it needs. Tick "The old box has been shut down.", "I am the only
-person recovering this venue." and "These details are correct."
+Recovery uses the master key you entered to review the copy. If the restored venue needs a
+separate master key, **Recover this box** shows the key it needs. Choose its recovery pack PDF,
+scan its QR code or type the key. Tick the confirmations after you have checked each one.
 
 If **Backups** cannot confirm the saved key, keep both the previous key and the key you just
 saved. While changing a key, you can still copy or download both displayed keys after this

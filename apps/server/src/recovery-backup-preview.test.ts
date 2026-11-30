@@ -417,7 +417,10 @@ it("the real setup listener reaches both private download previews without stagi
       ...client.via,
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ pointId: "047bacd4-df70-4881-a835-c6dd75ae7ecf" }),
+      body: JSON.stringify({
+        pointId: "047bacd4-df70-4881-a835-c6dd75ae7ecf",
+        masterKey: TEST_MASTER_KEY,
+      }),
     });
     expect(cloud.status).toBe(500);
     expect((await cloud.json()).error.code).toBe("server.internal");

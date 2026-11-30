@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { loadKeyRing, makeMasterKey, sealNodeSigningKeyTx } from "@waitron/credentials";
+import {
+  loadKeyRing,
+  makeMasterKey,
+  sealingPublicKey,
+  sealNodeSigningKeyTx,
+} from "@waitron/credentials";
 import { CORE_MIGRATIONS, nodes, withNodeTransaction, writeNodeMembership } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
@@ -12,6 +17,7 @@ import { NODE_MIGRATIONS, pinPrimaryKeyTx, setNodeModeTx } from "@waitron/node-d
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { packArchive } from "./backup-archive.js";
+import { sealNodeState } from "./sealed-state.js";
 import { buildManifest } from "./backup-manifest.js";
 import { recoveryArchiveSourceId } from "./recovery-source.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
@@ -113,6 +119,17 @@ async function archive(n = 1, version: 1 | 2 = 2) {
     { name: "db.dump", bytes: await readFile(path) },
     await nodeDumpEntry(suite.node, root),
     { name: "secrets/trading.env", bytes: Buffer.from("WAITRON_NODE_ID=the-old-box\n") },
+    ...(version === 2
+      ? [
+          {
+            name: "sealed.wsp",
+            bytes: sealNodeState(
+              [{ name: "secrets/secrets.env", bytes: Buffer.from("source vault secret") }],
+              sealingPublicKey(masterKey),
+            ),
+          },
+        ]
+      : []),
   ]);
   const bytes =
     version === 2
