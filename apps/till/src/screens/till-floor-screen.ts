@@ -22,6 +22,7 @@ import {
   nothing,
   unsafeCSS,
 } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import { floorMapStyles, floorZoneTabStyles } from "./floor-map-styles.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "../widgets/edge-fade.js";
@@ -2490,7 +2491,13 @@ export class TillFloorScreen extends LitElement {
               ? empty
               : view === "list"
                 ? jobs === null
-                  ? html`<div class="grid">${listed.map((table) => this.#card(table))}</div>`
+                  ? html`<div class="grid">
+                      ${repeat(
+                        listed,
+                        ({ id }) => id,
+                        (table) => this.#card(table),
+                      )}
+                    </div>`
                   : floorJobList(jobs, this.#drawnAt, {
                       open: (table, job) => this.#openTable(table, null, undefined, job),
                       card: (table) => this.#card(table),
@@ -2550,7 +2557,11 @@ export class TillFloorScreen extends LitElement {
     return unplaced.length > 0
       ? html`<div class="tray" aria-label=${t("floor.unplaced")}>
           <span class="tray-label">${t("floor.unplaced")}</span>
-          ${unplaced.map((table) => this.#trayItem(table))}
+          ${repeat(
+            unplaced,
+            ({ id }) => id,
+            (table) => this.#trayItem(table),
+          )}
         </div>`
       : nothing;
   }
@@ -2914,7 +2925,13 @@ export class TillFloorScreen extends LitElement {
             >
               ${t(words.action)}
             </wt-button>`
-          : nothing
+          : html`<button
+              type="button"
+              class="card-open"
+              data-floor-table=${table.id}
+              aria-label=${`${this.#spokenName(table)}, ${t(words.state)}`}
+              @click=${() => this.#openTable(table)}
+            ></button>`
       }
     </div>`;
   }

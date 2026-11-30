@@ -1,4 +1,4 @@
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cropToTables } from "@waitron/ui";
 import type { WtFloorMap } from "@waitron/ui";
@@ -259,6 +259,38 @@ describe("till-floor-screen on the new map", () => {
     const menu = page.getByRole("dialog", { name: "Table 1" });
     await expect.element(menu, { timeout: 2000 }).toBeVisible();
     expect(cleared).not.toHaveBeenCalled();
+  });
+
+  it("returns focus to the same table after the List cards change order", async () => {
+    const first = table();
+    const second = placed("t2");
+    const el = await mount({ tables: [first, second] });
+    const tableButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-table="t1"]')!;
+    tableButton.focus();
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await expect
+      .element(page.getByRole("dialog", { name: "Table 1" }), { timeout: 2000 })
+      .toBeVisible();
+    el.tables = [second, first];
+    await el.updateComplete;
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .poll(() => el.shadowRoot!.activeElement?.getAttribute("data-floor-table"), { timeout: 2000 })
+      .toBe("t1");
+  });
+
+  it("opens the tray table's draft from the menu on narrow Floor", async () => {
+    const el = await mount({
+      tables: [planned("t2"), table({ ...seated, party: guests })],
+      useFloorFooter: true,
+    });
+    const seen = captureOpenTable(el);
+    await holdAndRelease('[data-tray-table="t1"]');
+    const sheet = el.shadowRoot!.querySelector("till-table-details-sheet")!;
+    const menu = sheet.shadowRoot!.querySelector("wt-row-actions")!;
+    await vi.waitFor(() => expect(menu.shadowRoot!.querySelector(":popover-open")).not.toBeNull());
+    await userEvent.click(sheet.shadowRoot!.querySelector<HTMLElement>(".table-menu-primary")!);
+    expect(seen.detail).toEqual({ tableId: "t1", seated: true, draft: true });
   });
 
   it("offers seating from the map and shows that the zone is closed", async () => {

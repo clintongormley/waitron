@@ -118,7 +118,7 @@ function tableCount(
   if (tables.length === 0) return html`<p class="floor-job-count">${label}</p>`;
   return html`<details class="floor-job-tables">
     <summary class="floor-job-count">${label}</summary>
-    <div class="grid">${tables.map(card)}</div>
+    <div class="grid">${repeat(tables, ({ id }) => id, card)}</div>
   </details>`;
 }
 

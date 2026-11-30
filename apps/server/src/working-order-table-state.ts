@@ -355,9 +355,11 @@ async function readTodayTables(tx: Transaction): Promise<Map<string, TableToday>
       name: diningTables.todayName,
       joinName: tableMerges.name,
       needsMoving: needsMoving(diningTables.id).mapWith(Boolean),
-      movedFromSaved: sql`${diningTables.todayX} <> ${floorResetTables.x} or
+      movedFromSaved: sql`not ${floorResetTables.remove} and (
+        ${diningTables.todayX} <> ${floorResetTables.x} or
         ${diningTables.todayY} <> ${floorResetTables.y} or
-        ${diningTables.todayRotation} <> ${floorResetTables.rotation}`.mapWith(Boolean),
+        ${diningTables.todayRotation} <> ${floorResetTables.rotation}
+      )`.mapWith(Boolean),
     })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))

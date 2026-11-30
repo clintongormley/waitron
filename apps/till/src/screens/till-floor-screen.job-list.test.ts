@@ -222,6 +222,45 @@ it("opens a List table menu with Shift+F10 and returns focus on Escape", async (
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(opener);
 });
 
+it.each([true, false])("opens a List order with its row's draft choice (%s)", async (draft) => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [
+      seated(
+        draft ? {} : { signals: [ready] },
+        draft
+          ? {
+              unsentDrafts: [
+                {
+                  billId: "wo-4",
+                  billNumber: 1,
+                  ownerId: "p1",
+                  ownerName: "Ana",
+                  lineCount: 2,
+                  savedAt: new Date(now).toISOString(),
+                },
+              ],
+            }
+          : {},
+      ),
+    ],
+    zones: [zone],
+    useFloorFooter: true,
+    now,
+  });
+  const opened = vi.fn();
+  el.addEventListener("open-table", opened);
+  const row = el.shadowRoot!.querySelector(".floor-job-open")!;
+  row.dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+  );
+  const action = page.getByRole("button", { name: "Open the order", exact: true });
+  await expect.element(action, { timeout: 2000 }).toBeVisible();
+  await action.click();
+  expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
+    draft ? { tableId: "t4", seated: true, draft: true } : { tableId: "t4", seated: true },
+  ]);
+});
+
 it("ticks the minutes of a second job even when collection leads the same table", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(now);

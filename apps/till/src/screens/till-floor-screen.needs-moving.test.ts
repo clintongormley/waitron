@@ -417,6 +417,14 @@ describe("till-floor-screen: a table that needs moving", () => {
     expect(card(el, "t3").querySelector("[data-needs-moving]")).not.toBeNull();
     expect(card(el, "t3").querySelector("[data-mark-moved]")).toBeNull();
     expect(card(el, "t3").querySelector("[data-leave-here]")).toBeNull();
+    const opener = page.getByRole("button", { name: "3, Needs moving", exact: true });
+    await expect.element(opener, { timeout: 2000 }).toBeVisible();
+    (opener.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+    await expect
+      .element(page.getByRole("dialog", { name: "Table 3", exact: true }), { timeout: 2000 })
+      .toBeVisible();
+    expect(page.getByRole("button", { name: "Mark moved" }).query()).toBeNull();
   });
 
   it("closes the question once a read no longer has the table needing moving", async () => {
