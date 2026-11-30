@@ -210,6 +210,22 @@ it.each(linkDestinations)("links blockers to their remedies (%s)", async (destin
     expect(button(dialog).disabled).toBe(true);
     expect(routes?.pathname).toBe("/prep-stations/view/routing/cell/default");
     const link = (destination === "profile" ? devices[0] : routes)!;
+    if (destination === "profile") {
+      let browserCanOpen = false;
+      link.addEventListener(
+        "click",
+        (click) => {
+          browserCanOpen = !click.defaultPrevented;
+          click.preventDefault();
+        },
+        { once: true },
+      );
+      link.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+      );
+      expect(browserCanOpen).toBe(true);
+      expect(screen.shadowRoot!.querySelector("wt-delete-dialog")).toBe(dialog);
+    }
     if (guard) {
       await userEvent.click(link);
       await expect.poll(() => keep.mock.calls.length).toBe(1);
