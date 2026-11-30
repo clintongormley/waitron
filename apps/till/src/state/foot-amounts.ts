@@ -36,16 +36,17 @@ export function savedBillTotal(shown: PartyBill | undefined, openTotal: Decimal)
   return shown === undefined || shown.status === "open" ? openTotal : shown.total;
 }
 
-/** What the bill's unsent dishes add: what `setMenuTotal`, the set-menu bill's whole figure when
- * one is drawn, holds beyond the saved total, otherwise the dishes' own prices. */
+/** What the bill's unsent dishes add: what `quotedTotal`, the box's figure for the bill with them
+ * (its set menus and discounts counted), holds beyond the saved total, otherwise the dishes' own
+ * prices. */
 function unsentAmount(
   shown: PartyBill | undefined,
   openTotal: Decimal,
   unsent: readonly OrderLine[],
-  setMenuTotal: string | undefined,
+  quotedTotal: string | undefined,
 ): Decimal {
-  if (setMenuTotal === undefined) return decimal(panelTotal("0", unsent));
-  return subtractDecimal(decimal(setMenuTotal), decimal(savedBillTotal(shown, openTotal)));
+  if (quotedTotal === undefined) return decimal(panelTotal("0", unsent));
+  return subtractDecimal(decimal(quotedTotal), decimal(savedBillTotal(shown, openTotal)));
 }
 
 /** Pay's amount: everything ordered on the bill, sent or not, less what is already paid. */
@@ -53,11 +54,11 @@ export function footPayAmount(
   shown: PartyBill | undefined,
   openTotal: Decimal,
   unsent: readonly OrderLine[],
-  setMenuTotal?: string,
+  quotedTotal?: string,
 ): string {
   const saved = decimal(savedBillAmount(shown, openTotal));
   return toScale(
-    addDecimal(saved, unsentAmount(shown, openTotal, unsent, setMenuTotal)),
+    addDecimal(saved, unsentAmount(shown, openTotal, unsent, quotedTotal)),
     MONEY_SCALE,
   );
 }

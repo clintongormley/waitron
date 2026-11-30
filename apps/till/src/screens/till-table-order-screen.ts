@@ -1745,7 +1745,10 @@ export class TillTableOrderScreen extends LitElement {
 
   @state() private setMenuBillView = false;
   #setMenuDisplay?: TableSetMenuBill;
-  /** False while set menus could reprice the New order and the box's price for it is not in. */
+  /** The bill's total with its unsent dishes from the set-menu bill or the box's quote; the box
+   * takes a whole-bill discount off unsent dishes too, which their own prices do not show. */
+  #quotedBill?: Pick<TableSetMenuBill, "total" | "savedTotal">;
+  /** False while set menus or discounts could reprice the New order and the box's price is not in. */
   #risePriced = true;
   #savedSetMenuBill?: { bill: PartyBill; lines: readonly TabLine[] };
   readonly #draftPreview = new TableDraftPreview(() => this.requestUpdate());
@@ -1763,8 +1766,9 @@ export class TillTableOrderScreen extends LitElement {
       this.setMenuCopies.length > 0 ||
       (bill?.setMenus?.copies.length ?? 0) > 0 ||
       draft.some(({ setMenuId }) => setMenuId !== undefined);
+    const priced = possible || (bill?.discounts ?? []).length > 0;
     this.#draftPreview.follow(
-      possible && !this.loading
+      priced && !this.loading
         ? draftPreviewAuthority({
             api: this.api,
             bill,
@@ -1781,13 +1785,19 @@ export class TillTableOrderScreen extends LitElement {
     else if (bill.revision === this.revision) this.#savedSetMenuBill = { bill, lines: this.lines };
     const saved = this.#savedSetMenuBill;
     const quote = this.#draftPreview.quote;
-    this.#risePriced = !possible || quote !== undefined;
+    this.#risePriced = !priced || quote !== undefined;
     this.#setMenuDisplay =
-      saved !== undefined && (saved.bill.setMenus !== undefined || quote !== undefined)
+      saved !== undefined &&
+      (saved.bill.setMenus !== undefined || (possible && quote !== undefined))
         ? tableSetMenuBill(saved.bill, saved.lines, draft, quote, kinds, (line) =>
             this.#nameForLine(line),
           )
         : undefined;
+    this.#quotedBill =
+      this.#setMenuDisplay ??
+      (saved === undefined || quote === undefined
+        ? undefined
+        : { total: quote.total, savedTotal: saved.bill.total });
   }
 
   get #showingSetMenuBill(): boolean {
@@ -3239,7 +3249,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#shownBill,
       this.#payStore!.total,
       this.#billDraftLines(draft),
-      this.#setMenuDisplay?.total,
+      this.#quotedBill?.total,
     );
   }
 
@@ -4180,7 +4190,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #menuFoot(store: WorkingOrderStore): TemplateResult {
-    const rise = this.#risePriced ? newOrderRise(store.lines, this.#setMenuDisplay) : decimal("0");
+    const rise = this.#risePriced ? newOrderRise(store.lines, this.#quotedBill) : decimal("0");
     const amount = compareDecimal(rise, decimal("0")) > 0 ? this.#money(rise) : null;
     return menuSheetFoot(newOrderItems(store.lines), amount, () => void this.#showOrder());
   }

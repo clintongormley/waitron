@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
+import type { TillApi } from "../api/client.js";
+import type { DraftPreview } from "../api/drafts-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, partyBillOf } from "../widgets/test-helpers.js";
 import type { RemoveDiscountDetail, TillBillDiscountRow } from "../widgets/bill-discount-row.js";
-import { mount } from "./till-table-order-screen.test-helpers.js";
+import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import { beer, leaveMenuSheet, mount, showView } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
   currentGroup,
@@ -172,4 +175,62 @@ it("a bill with no discounts draws no Discounts heading and nothing under its di
   expect(el.shadowRoot!.querySelector("till-bill-discount-row")).toBeNull();
   expect(sentOrders.shadowRoot!.querySelector("till-bill-discount-row")).toBeNull();
   expect(payAmount(el)).toBe("€45.00");
+});
+
+/** The bill as the box quotes it with one €3.00 Beer added: `total` is the quote's. */
+async function screenWithNewBeer(discounts: PendingDiscountView[], total: string, quoted: string) {
+  const getDraftPreview = vi.fn(async (): Promise<DraftPreview> => ({
+    billId: "wo-4",
+    billRevision: 4,
+    draftId: "draft-1",
+    draftRevision: 2,
+    exact: true,
+    total: quoted,
+    menus: [],
+    copies: [],
+    lines: [],
+  }));
+  const { el } = await mount({
+    lines,
+    revision: 4,
+    party: { ...switcherParty, openingBillId: "wo-4" },
+    bills: [partyBillOf("v1", "wo-4", 1, { revision: 4, total, outstanding: total, discounts })],
+    groups: [orderGroup("g1", 1, "fired")],
+    currentOrders: sent,
+    now,
+    api: { getDraftPreview } as unknown as TillApi,
+    billEdit: { billId: "wo-4", editorVersion: 0, draftId: "draft-1", draftRevision: 2 },
+    routingRevision: 2,
+  });
+  await leaveMenuSheet(el);
+  el.draftStore!.addProduct(beer, "1");
+  await el.updateComplete;
+  return { el, getDraftPreview };
+}
+
+const switcherAmount = (el: HTMLElement) =>
+  el.shadowRoot!.querySelector("[data-bill-switcher] .bill-switcher-amount")!.textContent!.trim();
+const billActionsHeading = (el: HTMLElement) =>
+  el.shadowRoot!.querySelector("[data-table-menu]")!.getAttribute("sheet-heading");
+
+it("counts a whole-bill 10% on a dish not sent yet, as the box will once it is sent, in Pay, the switcher and the ⋮ heading", async () => {
+  const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20");
+
+  await vi.waitFor(() => expect(payAmount(el)).toBe("€43.20"), { timeout: 2000 });
+  expect(getDraftPreview).toHaveBeenCalledWith("v1", "wo-4", expect.anything());
+  expect(switcherAmount(el)).toBe("€43.20");
+  expect(billActionsHeading(el)).toBe("Bill 1 · €43.20");
+  await showView(el, "menu", { scripted: true });
+  expect(
+    el.shadowRoot!.querySelector("[data-menu-foot]")!.textContent!.replace(/\s+/g, " ").trim(),
+  ).toBe("Order 1 new · +€2.70");
+});
+
+it("adds a dish not sent yet at its own price beside a whole-bill fixed amount, as the box quotes it", async () => {
+  const { el, getDraftPreview } = await screenWithNewBeer([tenEuros], "35.00", "38.00");
+
+  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalled(), { timeout: 2000 });
+  await el.updateComplete;
+  expect(payAmount(el)).toBe("€38.00");
+  expect(switcherAmount(el)).toBe("€38.00");
 });

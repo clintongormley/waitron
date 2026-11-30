@@ -102,6 +102,12 @@ describe("Pay's amount in the order foot", () => {
     expect(footPayAmount(shown, decimal("28.00"), [second], "58.00")).toBe("38.00");
   });
 
+  it("takes the box's quote, its whole-bill 10% counted on the unsent beers, less what is paid", () => {
+    // €45.00 sent, 10% off: €40.50; €6.50 of beers added, 10% off the €51.50: €46.35.
+    const shown = bill({ total: "40.50", outstanding: "30.50", hasPayments: true });
+    expect(footPayAmount(shown, decimal("40.50"), [beer], "46.35")).toBe("36.35");
+  });
+
   it("takes the set-menu bill's figure less what a printed bill has received", () => {
     const shown = bill({
       status: "placed",
