@@ -383,6 +383,9 @@ it("A738 Counter keeps service and equipment status above the new basket", async
     "No receipt printer",
   );
   const status = el.shadowRoot!.querySelector<HTMLElement>(".service-period");
-  expect(status?.parentElement?.classList.contains("body")).toBe(true);
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  expect(status!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    basket.getBoundingClientRect().top,
+  );
   expect(el.shadowRoot!.querySelector("[data-service-zone]")?.textContent).toContain("Garden");
 });
