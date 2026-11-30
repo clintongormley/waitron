@@ -170,6 +170,23 @@ describe("A803 portion grouping: bill lines", () => {
     ]);
   });
 
+  it("groups a custom item's portions only within the item as it was rung; a menu dish's across rounds", () => {
+    const cake = (id: string, lineNo: number, portionGroup: string) =>
+      line(id, lineNo, { custom: true, name: "Cake", menuItemId: null, portionGroup });
+    const bill = [
+      cake("k1", 1, "g1"),
+      cake("k2", 2, "g1"),
+      cake("k3", 3, "g2"),
+      line("b1", 4, { portionGroup: "g3" }),
+      line("b2", 5, { portionGroup: "g4" }),
+    ];
+    expect(ids(portionGroups(bill, keyOf(bill), (dish) => dish.lineNo))).toEqual([
+      ["k1", "k2"],
+      ["k3"],
+      ["b1", "b2"],
+    ]);
+  });
+
   it("never groups an extra on its own", () => {
     const lines = [line("b1", 1), cheese("c1", 1)];
     expect(tabLinePortionKey(lines[1]!, lines)).toBeNull();
@@ -230,6 +247,17 @@ describe("A803 portion grouping: sent rows", () => {
 
   it("groups two identical sent portions", () => {
     expect(group([slice(row("b2", 2)), slice(row("b1", 1))])).toEqual([["b1", "b2"]]);
+  });
+
+  it("keeps two sent custom items rung apart as two rows, and one item's portions together", () => {
+    const cake = (id: string, lineNo: number, portionGroup: string) =>
+      line(id, lineNo, { custom: true, name: "Cake", menuItemId: null, portionGroup });
+    const known = [cake("k1", 1, "g1"), cake("k2", 2, "g1"), cake("k3", 3, "g2")];
+    const sent = (id: string, lineNo: number) => slice(row(id, lineNo, { name: "Cake" }));
+    expect(group([sent("k1", 1), sent("k2", 2), sent("k3", 3)], known)).toEqual([
+      ["k1", "k2"],
+      ["k3"],
+    ]);
   });
 
   it.each<[string, Partial<CurrentOrderRow>, Partial<Omit<SentSlice, "row">>]>([

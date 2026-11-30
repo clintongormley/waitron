@@ -594,6 +594,7 @@ const listedCustom = (id: string, lineNo: number, over: Record<string, unknown> 
   menuItemId: null,
   portion: true,
   portionGroup: id,
+  custom: true as const,
   ...over,
 });
 

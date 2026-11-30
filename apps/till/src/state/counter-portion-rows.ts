@@ -27,12 +27,9 @@ export function foldRetrievedPortions(
       const dish = dishOf(line);
       // An unsent dish's station choice lives only on the basket line: the listing reads its
       // station from the kitchen record, which an unsent dish does not have yet.
-      if (dish === undefined || line.setMenuId !== undefined) return null;
-      const key = tabLinePortionKey(dish, listed.lines, line.makeAt ?? null);
-      // Custom items rung apart stay apart: each may take its own takeaway rate.
-      return key === null || line.custom === undefined
-        ? key
-        : JSON.stringify([key, dish.portionGroup ?? dish.id]);
+      return dish === undefined || line.setMenuId !== undefined
+        ? null
+        : tabLinePortionKey(dish, listed.lines, line.makeAt ?? null);
     },
     (line) => dishOf(line)?.lineNo ?? 0,
   );

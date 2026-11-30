@@ -78,7 +78,7 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
   it("keeps two custom items rung apart as two rows, however alike, and folds a menu dish's portions across rounds", () => {
     const cake = (id: string) =>
       basketLine(id, { custom: { name: "Cake", unitPriceGross: "2.00", takeawayRateBp: null } });
-    const hidden = { productId: "hidden", name: "Cake", menuItemId: null };
+    const hidden = { productId: "hidden", name: "Cake", menuItemId: null, custom: true as const };
     const listed = listing([
       stored("k1", 1, { ...hidden, portionGroup: "g1" }),
       stored("k2", 2, { ...hidden, portionGroup: "g1" }),

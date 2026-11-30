@@ -466,6 +466,7 @@ describe("switching a table's bill to takeaway with a custom item whose rate nob
     menuItemId: null,
     portion: true,
     portionGroup,
+    custom: true,
   });
 
   async function tableApp(

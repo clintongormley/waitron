@@ -493,6 +493,8 @@ export interface TabLine {
   portion?: boolean;
   /** Shared by the portions of one dish as it was rung; absent on a line bound to no portion. */
   portionGroup?: string;
+  /** On a custom item's line: items rung apart share its hidden product but stay apart. */
+  custom?: true;
 }
 
 export class KitchenApi extends DeviceSessionApi {
