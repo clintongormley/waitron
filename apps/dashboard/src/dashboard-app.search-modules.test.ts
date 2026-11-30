@@ -605,16 +605,24 @@ it("Painted in opens its painter through the shell and Close returns to Periods"
   }
 });
 it("uses period cards when the dashboard sidebar leaves less than 600 pixels", async () => {
-  const { el } = await mount({ path: "/periods", width: 800 });
-  const toggle = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-toggle]")!;
-  if (toggle.getAttribute("aria-expanded") !== "true") await userEvent.click(toggle);
-  await expect.poll(() => toggle.getAttribute("aria-expanded")).toBe("true");
-  const periods = el.shadowRoot!.querySelector("periods-list")!;
-  await expect.poll(() => periods.getBoundingClientRect().width).toBeLessThan(600);
-  await expect
-    .poll(() => periods.shadowRoot!.querySelector(".phone-period")?.checkVisibility())
-    .toBe(true);
-  expect(periods.scrollWidth).toBe(periods.clientWidth);
+  const key = "waitron-dashboard-sidebar-folded";
+  const previous = localStorage.getItem(key);
+  try {
+    const { el } = await mount({ path: "/periods", width: 800 });
+    const toggle = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-toggle]")!;
+    if (toggle.getAttribute("aria-expanded") !== "true") await userEvent.click(toggle);
+    await expect.poll(() => toggle.getAttribute("aria-expanded")).toBe("true");
+    const periods = el.shadowRoot!.querySelector("periods-list")!;
+    await expect.poll(() => periods.getBoundingClientRect().width).toBeLessThan(600);
+    expect(periods.getBoundingClientRect().width).toBeGreaterThan(300);
+    await expect
+      .poll(() => periods.shadowRoot!.querySelector(".phone-period")?.checkVisibility())
+      .toBe(true);
+    expect(periods.scrollWidth).toBe(periods.clientWidth);
+  } finally {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  }
 });
 
 it("opens the week after Add and can reopen it from Set hours after Cancel", async () => {
