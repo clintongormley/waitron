@@ -46,7 +46,8 @@ Open **Translations** under **Products and menus**, or follow the link on the La
 Choose a missing count to work on names that need a translation. Choose **Edit all** to include
 names that already have text, or to edit a regional version. You can edit regional names for
 products, variants, options, extras, menus, sections, included folders, units, courses and
-cancellation and discount reasons. Edit image names in the main languages.
+cancellation and discount reasons. To change a photo name for a regional version, choose
+**Edit all** for its base language. For example, choose English for English (United Kingdom).
 Missing counts and **Translate all** cover the main languages.
 
 For example, with Spanish as the default and English alongside, a product whose customer-facing name

@@ -88,6 +88,18 @@ export class ContentTranslationsDialog extends LitElement {
         flex: 1;
         min-inline-size: min(100%, 16ch);
       }
+      .filters[data-regional] {
+        align-items: start;
+      }
+      .filters[data-regional] [name="kind"] {
+        flex: 0 1 min(42%, 220px);
+      }
+      .filters[data-regional] [name="search"] {
+        --wt-field-max-width: none;
+      }
+      .filters[data-regional] [name="search"]::part(native) {
+        min-block-size: var(--wt-field-height);
+      }
       .review {
         overflow-wrap: anywhere;
         margin-block: var(--wt-space-3);
@@ -886,7 +898,7 @@ export class ContentTranslationsDialog extends LitElement {
       }
       ${
         reader && config && !closeOnly
-          ? html` <div class="filters">
+          ? html` <div class="filters" ?data-regional=${regionalView && !this.showEveryLanguage}>
                 ${
                   regionalView && !this.showEveryLanguage
                     ? nothing

@@ -714,6 +714,42 @@ it("keeps an inherited regional field empty and names English before the main la
   expect(inherited.placeholder).toBe("Child’s UK name");
 });
 
+it("lets keyboard users read how to edit a regional photo's base name", async () => {
+  setLocale("en-GB");
+  const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
+  const owners = { kind: "image" } as const;
+  const photo = cell({
+    kind: owners.kind,
+    owners,
+    language: "en-GB",
+    eligible: false,
+    unavailableReason: "read_only",
+    effectiveDefaultText: "Main photo name",
+  });
+  const row = { ...item(), kind: owners.kind, owners, cells: [photo], href: "/images" };
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [row],
+      languages: config.languages,
+      anchor: "en-GB",
+      main: "ca",
+      drafts: new TranslationDrafts(config, row.cells),
+    },
+  );
+  await fieldsReady(el);
+  const native = fields(el)[0]!.shadowRoot!.querySelector("input")!;
+  el.shadowRoot!.querySelector("a")!.focus();
+  await userEvent.tab();
+  expect.soft(native.matches(":focus")).toBe(true);
+  expect.soft(native.readOnly).toBe(true);
+  await expect
+    .element(page.elementLocator(native), { timeout: 1000 })
+    .toHaveAccessibleDescription(
+      "This version shares the English photo name. To change it, choose Edit all for English in Translations.",
+    );
+});
+
 it("uses the pack's short name on a translation field", async () => {
   setLocale("es-ES");
   const language = "ca-ES-valencia";

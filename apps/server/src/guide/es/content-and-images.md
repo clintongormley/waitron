@@ -52,8 +52,9 @@ Abre **Traducciones** en **Productos y cartas** o sigue el enlace de la tarjeta 
 Pulsa el número de nombres pendientes para traducirlos. Elige **Editar todo** para incluir nombres
 que ya tienen texto o para editar una variante regional. Puedes editar los nombres regionales de
 productos, variantes, opciones, extras, cartas, secciones, carpetas incluidas, unidades, orden de
-platos y motivos de cancelación y descuento. Edita los nombres de las imágenes en los idiomas
-principales. Los recuentos y **Traducir todo** abarcan los idiomas principales.
+platos y motivos de cancelación y descuento. Para cambiar el nombre de una foto para una variante
+regional, elige **Editar todo** en su idioma base. Por ejemplo, elige inglés para inglés (Reino
+Unido). Los recuentos y **Traducir todo** abarcan los idiomas principales.
 
 Por ejemplo, con el español como predeterminado y el inglés al lado, puedes guardar **Pan de verano**
 en español y dejar el inglés vacío. Si seleccionas inglés en **Vista previa**, verás **Pan de verano**

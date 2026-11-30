@@ -174,6 +174,27 @@ export class ContentTranslationWindow extends LitElement {
         color: var(--wt-color-text-muted);
         overflow-wrap: anywhere;
       }
+      .language:has(.photo-hint) {
+        row-gap: var(--wt-space-1);
+      }
+      wt-input[readonly]::part(field) {
+        background: var(--wt-color-field-fill-disabled);
+      }
+      .photo-hint {
+        margin: 0;
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
+        overflow-wrap: anywhere;
+      }
+      :host([width="desktop"][main]:not([main=""])) .row:has(.photo-hint),
+      :host([width="desktop"][main]:not([main=""])) .row:has(.photo-hint) .fields {
+        align-items: start;
+      }
+      :host([width="desktop"][main]:not([main=""])) .row:has(.photo-hint) .main-reference {
+        display: grid;
+        align-content: center;
+        min-block-size: var(--wt-tap-min);
+      }
     `,
   ];
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
@@ -369,7 +390,7 @@ export class ContentTranslationWindow extends LitElement {
                 html`<div class="language" lang=${language}>
                   ${
                     language === this.main && this.anchor !== this.main
-                      ? html`<div>
+                      ? html`<div class="main-reference">
                           <strong class="main-label"
                             >${fill("translations.main_heading", { language: mainName })}</strong
                           >
@@ -399,6 +420,10 @@ export class ContentTranslationWindow extends LitElement {
                             const secondaryLanguage = this.main && language !== this.main;
                             const base = regionalBases.get(language);
                             const baseName = base && columnName(base, false);
+                            const photoHint =
+                              cell.unavailableReason === "read_only" && baseName
+                                ? fill("translations.image_base_only", { language: baseName })
+                                : "";
                             const placeholder = baseName
                               ? cell.inheritedText?.trim() ||
                                 (base === this.drafts.defaultLanguage
@@ -426,13 +451,15 @@ export class ContentTranslationWindow extends LitElement {
                               <div class="translation-field">
                                 <wt-input
                                   name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
-                                  lang=${language}
+                                  lang=${photoHint ? currentLocale() : language}
                                   ?hide-label=${Boolean(this.main) && this.width === "desktop" && row.kind !== "unit"}
                                   label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
                                   placeholder=${placeholder}
+                                  hint=${photoHint}
                                   .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
                                   .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
-                                  ?disabled=${this.disabled || !cell.eligible || (overflow && !active)}
+                                  ?readonly=${Boolean(photoHint)}
+                                  ?disabled=${this.disabled || (!cell.eligible && !photoHint) || (overflow && !active && !photoHint)}
                                   @focusin=${() => this.#focus(row, cell)}
                                   @focusout=${() => this.#blur()}
                                   @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
@@ -471,7 +498,22 @@ export class ContentTranslationWindow extends LitElement {
                                     : nothing
                                 }
                               </div>
-                              ${!cell.eligible ? html`<p data-unavailable=${key}>${cell.unavailableReason === "read_only" && baseName ? fill("translations.image_base_only", { language: baseName }) : t("translations.unavailable")}</p>` : nothing}`;
+                              ${
+                                photoHint
+                                  ? html`<p
+                                      class="photo-hint"
+                                      data-unavailable=${key}
+                                      lang=${currentLocale()}
+                                      aria-hidden="true"
+                                    >
+                                      ${photoHint}
+                                    </p>`
+                                  : !cell.eligible
+                                    ? html`<p data-unavailable=${key}>
+                                        ${t("translations.unavailable")}
+                                      </p>`
+                                    : nothing
+                              }`;
                           },
                         )
                   }
