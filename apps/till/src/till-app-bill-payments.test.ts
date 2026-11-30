@@ -1105,7 +1105,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       expect(invoiceScreen(el)).toBeNull();
     });
 
-    it("saves a full invoice, then goes back to a simplified one that asks for the guests at Pay", async () => {
+    it("saves a full invoice, then goes back to a simplified one", async () => {
       const setOrderInvoiceChoice = vi.fn();
       const { el, order, open } = await openSimplifiedBill(setOrderInvoiceChoice, async () => ({
         revision: 7 + setOrderInvoiceChoice.mock.calls.length,
@@ -1132,8 +1132,6 @@ describe("till-app: the three ways to pay part of a bill", () => {
         },
       ]);
       expect(order.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
-      await openDialog(el, "rest");
-      expect(dialog(el)!.asksGuests).toBe(true);
     });
   });
 
@@ -2190,30 +2188,6 @@ describe("till-app: a bill payment's refusals and retries", () => {
       ).not.toBeNull();
     },
   );
-
-  it("locks the receipt guest field while reconciling the original final payment", async () => {
-    const { el } = await mountApp({
-      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "30.00")),
-      takeBillPayment: vi.fn(async () => {
-        vi.mocked(api.getTablesState).mockResolvedValue([heldTable({ guestCount: 9 })]);
-        throw new TypeError("Failed to fetch");
-      }),
-    });
-    await openTable(el);
-    await openDialog(el, "contribution");
-    await type(el, "amount", "120");
-    await type(el, "tendered", "150");
-    await press(el, "[data-pay-continue]");
-    const guests = inDialog(el, '[name="guests"]')!;
-    expect(guests.shadowRoot!.querySelector("input")!.disabled).toBe(false);
-    await press(el, "[data-pay-confirm]");
-    await expect
-      .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
-      .toBe(t("bill_pay.unconfirmed"));
-    expect(guests.shadowRoot!.querySelector("input")!.disabled).toBe(true);
-    await expect.poll(() => guests.shadowRoot!.querySelector("input")!.value).toBe("4");
-    expect(sent()[0]).toHaveProperty("guestCount", 4);
-  });
 
   it("keeps the original confirmation visible when Edit is pressed on an unknown payment", async () => {
     const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
@@ -5873,83 +5847,6 @@ describe("till-app: the guests the receipt of a bill paid in parts prints", () =
   const guestsField = (el: TillApp) =>
     inDialog(el, '[name="guests"]') as unknown as { value: string } | null;
 
-  it("sends no guests on the contribution that leaves some owing, and the party's 4 on the one that pays the rest", async () => {
-    const { el } = await mountApp(twoContributions());
-    await openTable(el);
-    await openDialog(el, "contribution");
-
-    await contribute(el, "50");
-    expect(guestsField(el)).toBeNull();
-    await press(el, "[data-pay-confirm]");
-    await choosePayWay(el, "contribution");
-    await contribute(el, "70");
-    expect(guestsField(el)!.value).toBe("4");
-    await press(el, "[data-pay-confirm]");
-
-    expect(sent()).toHaveLength(2);
-    expect(sent()[0]).not.toHaveProperty("guestCount");
-    expect(sent()[1]).toHaveProperty("guestCount", 4);
-  });
-
-  it("sends the count the waiter changed it to on the one that pays the rest", async () => {
-    const { el } = await mountApp(twoContributions());
-    await openTable(el);
-    await openDialog(el, "contribution");
-
-    await contribute(el, "50");
-    await press(el, "[data-pay-confirm]");
-    await choosePayWay(el, "contribution");
-    await contribute(el, "70");
-    await typeGuests(el, "6");
-    await press(el, "[data-pay-confirm]");
-
-    expect(sent()[0]).not.toHaveProperty("guestCount");
-    expect(sent()[1]).toHaveProperty("guestCount", 6);
-  });
-
-  it("keeps the confirmation when the server refuses the count, marks the field until it changes, and takes the corrected count", async () => {
-    const takeBillPayment = vi
-      .fn()
-      .mockRejectedValueOnce({
-        code: "management.request_invalid",
-        status: 400,
-        field: "guestCount",
-      })
-      .mockResolvedValueOnce(
-        takenOf(
-          { applied: "120.00", tendered: "120.00" },
-          { received: "120.00", outstanding: "0.00", status: "settled" },
-          invoiceOf("120.00"),
-        ),
-      );
-    const { el } = await mountApp({
-      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
-      takeBillPayment,
-    });
-    await openTable(el);
-    await openDialog(el, "contribution");
-    await contribute(el, "120");
-    await typeGuests(el, "6");
-    await press(el, "[data-pay-confirm]");
-
-    expect(takeBillPayment).toHaveBeenCalledOnce();
-    expect(inDialog(el, "[data-pay-applied] dd")).not.toBeNull();
-    expect(guestsField(el)!.value).toBe("6");
-    expect(inDialog(el, '[name="guests"]')!.error).toBe(codeMessage("management.request_invalid"));
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("form.fix_fields"));
-    expect(inDialog(el, "[data-pay-confirm]")!.disabled).toBe(false);
-
-    await typeGuests(el, "5");
-    expect(inDialog(el, '[name="guests"]')!.error).toBe("");
-    expect(inDialog(el, "wt-form-actions")!.error).toBe("");
-
-    await press(el, "[data-pay-confirm]");
-    expect(sent()).toHaveLength(2);
-    expect(sent()[0]).toHaveProperty("guestCount", 6);
-    expect(sent()[1]).toHaveProperty("guestCount", 5);
-    expect(sent()[1]!.submissionId).toBe(sent()[0]!.submissionId);
-  });
-
   it("reads the balance again after the count is refused, keeping the confirmation for the server to check", async () => {
     let paidElsewhere = false;
     const takeBillPayment = vi.fn(async () => {
@@ -5974,25 +5871,6 @@ describe("till-app: the guests the receipt of a bill paid in parts prints", () =
     expect(guestsField(el)).toBeNull();
     expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage("management.request_invalid"));
     expect(inDialog(el, "[data-pay-confirm]")!.disabled).toBe(false);
-  });
-
-  it("starts the field empty on a split bill and sends null", async () => {
-    const { el } = await mountApp({
-      ...twoContributions(),
-      getTablesState: vi.fn().mockResolvedValue([heldTable({ billCount: 2 })]),
-    });
-    await openTable(el);
-    await openDialog(el, "contribution");
-
-    await contribute(el, "50");
-    await press(el, "[data-pay-confirm]");
-    await choosePayWay(el, "contribution");
-    await contribute(el, "70");
-    expect(guestsField(el)!.value).toBe("");
-    await press(el, "[data-pay-confirm]");
-
-    expect(sent()[0]).not.toHaveProperty("guestCount");
-    expect(sent()[1]).toHaveProperty("guestCount", null);
   });
 
   it("asks no guests and sends no guestCount key on a bill with a full invoice chosen", async () => {
@@ -7634,30 +7512,6 @@ describe("till-app: a bill payment on the card reader", () => {
         await takenAsANewPayment(el, takeBillPayment);
       },
     );
-
-    it("a resend under the same id with only the guest count corrected, refused reader.not_held, says the server could not check it", async () => {
-      const takeBillPayment = vi
-        .fn()
-        .mockRejectedValueOnce({
-          code: "management.request_invalid",
-          status: 400,
-          field: "guestCount",
-        })
-        .mockRejectedValueOnce({ code: "reader.not_held", status: 409 });
-      const el = await takeOnReader(takeBillPayment, {
-        getBillBalance: vi.fn(async () => balanceOf({ total: "40.00", outstanding: "40.00" })),
-      });
-      expect(inDialog(el, '[name="guests"]')!.error).toBe(
-        codeMessage("management.request_invalid"),
-      );
-
-      await typeGuests(el, "5");
-      await takeBillPaymentFromDialog(el);
-      expect(sent()).toHaveLength(2);
-      expect(sent()[1]!.submissionId).toBe(sent()[0]!.submissionId);
-      expect(sent()[1]).toHaveProperty("guestCount", 5);
-      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.not_checked"));
-    });
 
     it("a locked resend refused reader.not_held says the server could not check it", async () => {
       const { el, takeBillPayment } = await lockedConfirmation();

@@ -462,9 +462,12 @@ around A4 printing).
 
 - **The guests line is read when the receipt is built, not when the sale is recorded (A663 Part
   3a), except on a simplified receipt since Part 3b.** Since Part 3b the count a simplified receipt
-  prints is fixed when the sale is recorded: the number chosen on the payment screen, or the
-  default at that moment, stored once per sale (`sales.receipt_guest_count`, read by `readPrintedGuests`,
-  `apps/server/src/receipt-guests.ts`). Every later copy of that receipt prints the same number;
+  prints is fixed when the sale is recorded and stored once per sale (`sales.receipt_guest_count`,
+  read by `readPrintedGuests`, `apps/server/src/receipt-guests.ts`). A table bill paid through Pay
+  takes the party's count at that moment: Pay no longer asks (owner, 2026-11-30: «we only ask for
+  the number of guests when splitting equally»), and Split equally still asks for its own count, to
+  divide the bill. The Counter and a bill presented without a receipt number still send the number
+  chosen there. Every later copy of that receipt prints the same number;
   the owner, 2026-10-16: «it should remain the same otherwise it isn't a true duplicate». The rule
   below now holds only for a full invoice and for a sale recorded before Part 3b. There, a later
   copy reads the party as it is then: a count changed after payment, or a new bill

@@ -235,7 +235,7 @@ describe("Pay's Full invoice instead at a table", () => {
       }),
       takeBillPayment,
     });
-    await vi.waitFor(() => expect(dialog(el)!.asksGuests).toBe(true));
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     const screen = await openPayInvoice(el);
     expect(screen.backLabel).toBe(t("bill_pay.title"));
     await fill(screen, { ...SPANISH_CUSTOMER, delivery: "a4" });
@@ -250,7 +250,6 @@ describe("Pay's Full invoice instead at a table", () => {
     await vi.waitFor(() =>
       expect(vi.mocked(api.previewBillPayment).mock.calls.length).toBeGreaterThan(quotes),
     );
-    expect(dialog(el)!.asksGuests).toBe(false);
 
     await takeBillPaymentFromDialog(el);
     await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledOnce());
@@ -327,7 +326,6 @@ describe("Pay's Full invoice instead at a table", () => {
       invoiceType: "F2",
       recipient: null,
     });
-    await vi.waitFor(() => expect(dialog(el)!.asksGuests).toBe(true));
 
     await type(el, "tendered", "50");
     await press(el, "[data-pay-continue]");
