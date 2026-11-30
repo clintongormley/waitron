@@ -129,8 +129,8 @@ export interface PartyBill {
   billName: string | null;
   status: "open" | "placed" | "settled" | "abandoned";
   leftUnpaid?: boolean;
-  /** The bill was copied from the old box by an emergency switch or a restore and staff have not
-   * yet answered "Has this table paid?"; absent otherwise. */
+  /** An open or placed bill copied from the old box (an emergency switch or a restore) that can
+   * still be answered "Has this table paid?"; absent on every other bill. */
   fromCopy?: true;
   total: string;
   /**
@@ -815,7 +815,7 @@ async function readFamilyBills(
       billName: identity?.name ?? null,
       status: row.status,
       leftUnpaid: row.leftUnpaid,
-      ...(row.beforeRestore ? { fromCopy: true as const } : {}),
+      ...(row.beforeRestore && owing ? { fromCopy: true as const } : {}),
       total,
       outstanding: overpaid === undefined ? outstanding : ZERO,
       ...(overpaid === undefined ? {} : { overpaid }),

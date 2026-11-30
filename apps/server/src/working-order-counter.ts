@@ -438,8 +438,8 @@ export interface CounterWaitingOrder {
   formerNumbers?: number[];
   /** Only on a settled order closed as a deferred payment. */
   closedDeferred?: true;
-  /** Only on an order copied from the old box by an emergency switch or a restore that staff have
-   * not yet answered "Has this table paid?" for. */
+  /** Only on an open or placed order copied from the old box (an emergency switch or a restore)
+   * that can still be answered "Has this table paid?". */
   fromCopy?: true;
 }
 /**
@@ -568,7 +568,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         movableDishes: movable.get(row.id) ?? [],
         ...optional("formerNumbers", former.get(row.id)),
         ...(deferredIds.has(row.id) ? { closedDeferred: true as const } : {}),
-        ...(row.beforeRestore ? { fromCopy: true as const } : {}),
+        ...(row.beforeRestore && placed ? { fromCopy: true as const } : {}),
       });
     }
     return waiting;

@@ -114,6 +114,7 @@ describe("POST /api/working-orders/:id/copied-bill-answer", () => {
 
   it("lets a signed-in person with no permissions answer paid on the old box", async () => {
     const billId = await markedTab();
+    const before = await bill(billId);
 
     const answered = await post(billId, {
       ...(await bodyFor(billId)),
@@ -122,7 +123,7 @@ describe("POST /api/working-orders/:id/copied-bill-answer", () => {
     });
 
     const after = await bill(billId);
-    expect(answered).toEqual({ status: 200, json: { revision: after.revision } });
+    expect(answered).toEqual({ status: 200, json: { revision: before.revision + 1 } });
     expect(after.status).toBe("abandoned");
     const rows = await inTx(venue, (tx) =>
       tx.select().from(copiedBillAnswers).where(eq(copiedBillAnswers.workingOrderId, billId)),
@@ -131,6 +132,26 @@ describe("POST /api/working-orders/:id/copied-bill-answer", () => {
       { answer: "paid_on_old_box", oldInvoiceNumber: "T1-000415", personId: venue.operatorId },
     ]);
   });
+
+  for (const [name, typed] of [
+    ["empty", ""],
+    ["only spaces", "   "],
+  ] as const)
+    it(`stores no old invoice number when it is ${name}`, async () => {
+      const billId = await markedTab();
+
+      const answered = await post(billId, {
+        ...(await bodyFor(billId)),
+        answer: "paid_on_old_box",
+        oldInvoiceNumber: typed,
+      });
+
+      expect(answered.status).toBe(200);
+      const rows = await inTx(venue, (tx) =>
+        tx.select().from(copiedBillAnswers).where(eq(copiedBillAnswers.workingOrderId, billId)),
+      );
+      expect(rows).toMatchObject([{ answer: "paid_on_old_box", oldInvoiceNumber: null }]);
+    });
 
   it("answers an unmarked bill 409 copied_bill.not_marked", async () => {
     const billId = await tabWith(venue, "Seafood rice");
@@ -235,6 +256,29 @@ describe("fromCopy", () => {
       if (expected) expect(found.fromCopy).toBe(true);
       else expect(found).not.toHaveProperty("fromCopy");
     }
+  });
+
+  it("is gone from the party read once the bill is answered paid on the old box", async () => {
+    const billId = await markedTab();
+    const { partyId } = await bill(billId);
+
+    expect(
+      (
+        await post(billId, {
+          ...(await bodyFor(billId)),
+          answer: "paid_on_old_box",
+          oldInvoiceNumber: null,
+        })
+      ).status,
+    ).toBe(200);
+
+    const read = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
+    const found = (read.json as unknown as Record<string, unknown>[]).find(
+      (row) => row.workingOrderId === billId,
+    )!;
+    expect(found.status).toBe("abandoned");
+    expect((await bill(billId)).beforeRestore).toBe(true);
+    expect(found).not.toHaveProperty("fromCopy");
   });
 
   it("is true on a marked open Counter order and absent on an unmarked one", async () => {

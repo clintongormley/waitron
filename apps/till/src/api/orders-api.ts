@@ -84,8 +84,8 @@ export interface CounterWaitingOrder {
   formerNumbers?: number[];
   /** Only on a settled order closed as a deferred payment. */
   closedDeferred?: true;
-  /** Only on an order copied from the old box by an emergency switch or a restore that staff have
-   * not yet answered "Has this table paid?" for. */
+  /** Only on an open or placed order copied from the old box (an emergency switch or a restore)
+   * that can still be answered "Has this table paid?". */
   fromCopy?: true;
 }
 /**
@@ -163,8 +163,8 @@ export interface HeldOrder {
   invoiceDelivery?: InvoiceDeliveryChoice;
   /** Only on a placed order whose invoice is issued. */
   invoiced?: true;
-  /** Only on an order copied from the old box by an emergency switch or a restore that staff have
-   * not yet answered "Has this table paid?" for. */
+  /** Only on an open or placed order copied from the old box (an emergency switch or a restore)
+   * that can still be answered "Has this table paid?". */
   fromCopy?: true;
   /** The order's own way, whatever its department now says. */
   dining: Dining;

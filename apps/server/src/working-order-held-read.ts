@@ -111,8 +111,8 @@ export interface HeldOrder {
   invoiceDelivery?: BillInvoiceDelivery;
   /** Only on a placed order whose invoice is issued. */
   invoiced?: true;
-  /** Only on an order copied from the old box by an emergency switch or a restore that staff have
-   * not yet answered "Has this table paid?" for. */
+  /** Only on an open or placed order copied from the old box (an emergency switch or a restore)
+   * that can still be answered "Has this table paid?". */
   fromCopy?: true;
   /** The order's own way of selling, whatever its department now says. */
   dining: Dining;
@@ -293,6 +293,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
     const [order] = await tx
       .select({
         id: workingOrders.id,
+        status: workingOrders.status,
         serviceMode: workingOrders.serviceMode,
         orderNumber: workingOrders.orderNumber,
         label: workingOrders.label,
@@ -550,7 +551,9 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
         ? {}
         : { invoiceDelivery: billInvoiceDelivery(order.invoiceDelivery) }),
       ...(order.invoiced ? { invoiced: true as const } : {}),
-      ...(order.beforeRestore ? { fromCopy: true as const } : {}),
+      ...(order.beforeRestore && (order.status === "open" || order.status === "placed")
+        ? { fromCopy: true as const }
+        : {}),
       ...(await readOrderDinings(tx, [order.id])).get(order.id)!,
       ...(order.hasSetMenus ? (await readBillsSetMenus(tx, [id], "published")).get(id)! : {}),
       ...discountNoticesOf(await readBillsDiscountNotices(tx, [id]), id),
