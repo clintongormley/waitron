@@ -281,6 +281,31 @@ it("leaves a tip entered for another card machine out of the opening amount when
   expect(text(root(el).querySelector("[data-quiet-pay-amount]"))).toBe(money("120.00"));
 });
 
+it.each([true, false])(
+  "opens separate-machine entry from the main Card button (handheld: %s)",
+  async (handheld) => {
+    const el = await mount({ quiet: true, way: "whole", handheld, takesManualCard: true });
+    const card = button(el, "[data-quiet-pay-manual]");
+    expect(text(card)).toBe("Card");
+    expect(card.getAttribute("variant")).toBe("primary");
+    expect(card.slot).toBe("");
+    expect(card.nextElementSibling).toBe(button(el, "[data-quiet-pay-cash]"));
+
+    await click(el, "[data-quiet-pay-manual]");
+    expect(field(el, "externalRef")).not.toBeNull();
+  },
+);
+
+it.each([true, false])(
+  "fills Cash when it is the only permitted tender (handheld: %s)",
+  async (handheld) => {
+    const el = await mount({ quiet: true, way: "whole", handheld });
+    const cash = button(el, "[data-quiet-pay-cash]");
+    expect(cash.getAttribute("variant")).toBe("primary");
+    expect(cash.parentElement!.querySelectorAll("wt-button:not([slot])")).toHaveLength(1);
+  },
+);
+
 it("checks the amount again after Remove tip before starting Charge", async () => {
   const el = await mount({
     quiet: true,

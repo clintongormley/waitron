@@ -113,15 +113,16 @@ cierre** si la impresora está apagada. Puedes reimprimir el justificante en
 
 ## Usar otro datáfono {#outside-card}
 
-Cobra primero la tarjeta en el otro datáfono. En **Cobrar**, elige **Otro datáfono**. Si tu local
-tiene SumUp conectado, **Esta cuenta de SumUp** aparece seleccionada. Elige **Cobrado fuera de
+Cobra primero la tarjeta en el otro datáfono. En **Cobrar**, elige **Tarjeta** u **Otro datáfono**,
+según lo que aparezca. Si tu local tiene SumUp conectado, **Esta cuenta de SumUp** aparece
+seleccionada. Elige **Cobrado fuera de
 Waitron** si el datáfono utiliza otra cuenta u otro proveedor. Si no hay una conexión con SumUp,
 Waitron registra el pago como **Cobrado fuera de Waitron**. Puedes indicar el número de operación
 y el nombre del datáfono para identificar el pago más adelante.
 
 Si el local acepta propinas, introduce en **Propina** la que has cobrado en ese datáfono.
-La propina que escribas antes de elegir **Otro datáfono** se conserva; comprueba que el total
-coincide con el del datáfono.
+La propina que escribas antes de abrir el formulario del otro datáfono se conserva. Comprueba que
+el total coincide con el del datáfono.
 
 Registra cada pago cuando lo cobres, mientras Waitron acepte pagos. Si Waitron rechaza un pago,
 sigue las indicaciones antes de volver a registrarlo; no cobres dos veces al cliente. Si no tienes
@@ -345,12 +346,12 @@ o **Cancelar** para salir sin imprimir.
 ## Justificantes de pago {#reader-slips}
 
 Si quien paga quiere justificante, elige **Imprimir justificante de pago** después de cobrar en
-efectivo, con **Otro datáfono** o con lector de tarjetas. Si es un pago parcial, usa el botón en
+efectivo, con otro datáfono o con el lector de tarjetas. Si es un pago parcial, usa el botón en
 **Cobrar** cuando aparezca el pago recibido; tras la parte igual de un comensal, está al pie
 de **Pagado**. Tras el último pago, usa **Documento para el cliente**.
 El botón aparece cuando tu dispositivo tiene impresora de justificantes. Si el lector imprime su
 propio justificante, el lector se encarga de ese pago. El justificante muestra el
-pago y cómo se hizo. Con **Otro datáfono**, incluye el datáfono y el número de operación que indicaste.
+pago y cómo se hizo. Si usaste otro datáfono, incluye el datáfono y el número de operación que indicaste.
 
 Si falla tu solicitud de impresión, puedes pulsar **Imprimir justificante de pago** de nuevo.
 Para sustituir un justificante que ya se imprimió, usa
@@ -1285,8 +1286,8 @@ presentada para su cobro, elige **Cobrar por partes** para ver esas opciones.
 
 Comprueba **A pagar** y responde a las preguntas sobre el ticket. Pulsa **Cobrar** para iniciar el
 pago en el lector conectado o **Efectivo** para indicar cuánto te ha entregado el cliente.
-Pulsa **Otro datáfono** para introducir los datos de un pago realizado aparte. Si la ventana
-pide una forma de pago, elígela, pulsa **Continuar** y comprueba el importe en la confirmación.
+Pulsa **Tarjeta** u **Otro datáfono** para anotar un pago que ya has cobrado en otro datáfono. Si la
+ventana pide una forma de pago, elígela, pulsa **Continuar** y comprueba el importe en la confirmación.
 
 **Una cuenta pagada de más.** Una cuenta puede recibir más de lo que suma, por ejemplo una
 aportación seguida de platos cobrados en una cuenta propia. Entonces indica cuánto de más y no

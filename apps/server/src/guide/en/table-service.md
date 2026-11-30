@@ -108,14 +108,15 @@ to the floor or choose **Clock out** to finish your shift.
 
 ## Use another card machine {#outside-card}
 
-Take the card payment on the separate machine first. In **Pay**, choose **Other card machine**.
+Take the card payment on the separate machine first. In **Pay**, choose **Card** or **Other card
+machine**, whichever appears.
 If your venue has connected SumUp, **This SumUp account** starts selected. Choose **Paid outside
 Waitron** if the machine uses another account or provider. Without a SumUp connection, Waitron
 records the payment as **Paid outside Waitron**. You can also enter the operation number and
 machine name to help match the payment later.
 
 If the venue takes tips, enter the tip taken on that machine in **Tip**. A tip you entered
-before choosing **Other card machine** stays there; check that the total matches the machine.
+before opening the separate card entry stays there. Check that the total matches the machine.
 
 Record each payment as you take it while Waitron accepts payments. If Waitron refuses a payment,
 follow the message before recording it again; do not charge the customer twice. If you have no
@@ -325,12 +326,12 @@ Use **Refresh printers** when none are listed, or **Cancel** to leave without pr
 ## Payment slips {#reader-slips}
 
 If the payer wants a slip, choose **Print payment slip** after you take their payment by cash,
-**Other card machine** or card reader. For a part payment, use the button on Pay when it shows the
+separate card machine or card reader. For a part payment, use the button on Pay when it shows the
 payment was received; after a guest's equal share, it is at the foot of **Paid**. After the
 final payment, use **Customer document**. The button appears
 when your device has a payment slip printer. A reader set to print its own slip handles that payment.
-A slip shows the payment and how it was made. For
-**Other card machine**, it includes the machine and operation number you entered.
+A slip shows the payment and how it was made. For a separate card machine, it includes the machine
+and operation number you entered.
 
 If your print request fails, you can press **Print payment slip** again. To replace a slip that
 already printed, use **Reprint** in
@@ -1204,9 +1205,9 @@ paid with **An amount**, **Split equally** or **Whole bill**, not by item; when 
 presented for collection, choose **Pay in parts** to see those choices.
 
 Check **To pay** and answer any receipt questions on **Pay**. Choose **Charge** to start
-the connected reader or **Cash** to enter what the guest handed over. Choose **Other card machine**
-to enter the details of a payment taken separately. If the window asks for a payment method,
-select it, choose **Continue** and check the amount on the confirmation.
+the connected reader or **Cash** to enter what the guest handed over. Choose **Card** or **Other
+card machine** to record a payment you already took on a separate machine. If the window asks for
+a payment method, select it, choose **Continue** and check the amount on the confirmation.
 
 **A bill paid more than it comes to.** A bill can take more than it comes to, for example a
 contribution followed by dishes paid on a bill of their own. It then says how much more and

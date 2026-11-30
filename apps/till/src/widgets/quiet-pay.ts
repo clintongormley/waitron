@@ -201,6 +201,7 @@ export function quietPay(panel: {
 interface QuietTenderAction {
   run: () => void;
   disabled?: boolean;
+  primary?: boolean;
 }
 
 export function quietTenderActions(
@@ -209,6 +210,17 @@ export function quietTenderActions(
   row: boolean,
   { card, cash, manual }: Partial<Record<"card" | "cash" | "manual", QuietTenderAction>>,
 ): TemplateResult {
+  const manualButton =
+    manual === undefined
+      ? nothing
+      : html`<wt-button
+          data-quiet-pay-manual
+          slot=${manual.primary ? nothing : "link"}
+          variant=${manual.primary ? "primary" : "ghost"}
+          .disabled=${busy || manual.disabled === true}
+          @click=${manual.run}
+          >${t(manual.primary ? "tender.card" : "bill_pay.method_other_terminal")}</wt-button
+        >`;
   return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
     >${
       card === undefined
@@ -222,29 +234,19 @@ export function quietTenderActions(
             >${busy ? nothing : html`<wt-icon name="pay-card"></wt-icon>`}${fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
           >`
     }
+    ${manual?.primary ? manualButton : nothing}
     ${
       cash === undefined
         ? nothing
         : html`<wt-button
             data-quiet-pay-cash
-            variant="secondary"
+            variant=${cash.primary ? "primary" : "secondary"}
             .disabled=${busy || cash.disabled === true}
             @click=${cash.run}
             >${t("tender.cash")}</wt-button
           >`
     }
-    ${
-      manual === undefined
-        ? nothing
-        : html`<wt-button
-            data-quiet-pay-manual
-            slot="link"
-            variant="ghost"
-            .disabled=${busy || manual.disabled === true}
-            @click=${manual.run}
-            >${t("bill_pay.method_other_terminal")}</wt-button
-          >`
-    }</wt-foot-button-bar
+    ${manual?.primary ? nothing : manualButton}</wt-foot-button-bar
   >`;
 }
 

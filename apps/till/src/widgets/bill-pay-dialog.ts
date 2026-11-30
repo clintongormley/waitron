@@ -1265,12 +1265,14 @@ export class TillBillPayDialog extends LitElement {
               cash: !this.takesCash
                 ? undefined
                 : {
+                    primary: !card && !this.takesManualCard,
                     disabled: cashChecked == null || receiptIncomplete,
                     run: () => this.#quietMethod("cash"),
                   },
               manual: !manual
                 ? undefined
                 : {
+                    primary: !card && this.takesManualCard,
                     disabled: !this.#canAsk(),
                     run: () => this.#quietMethod("manual"),
                   },
