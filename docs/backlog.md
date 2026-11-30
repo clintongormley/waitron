@@ -1604,7 +1604,6 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
   at their counts in `KEEPS_NON_ENGLISH`, each with its reason; staffing is next.
 
 
-
 - **Country-pack follow-ons:** the authenticated address relay and its first provider adapter; phone
   normalisation in bookings; a supplier country/identifier scheme before validating purchasing tax
   IDs; the pack's module preset; the refused foral, Canary, Ceuta and Melilla jurisdictions; a
