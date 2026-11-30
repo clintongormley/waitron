@@ -197,10 +197,6 @@ export function setMenuDiscountsUnder(
   )}`;
 }
 
-/**
- * One pending discount: at the bill's foot, or under its dish (`form="dish"`). It shows what the
- * discount takes off now, as the box worked it out, and a Remove that asks nothing.
- */
 @customElement("till-bill-discount-row")
 export class TillBillDiscountRow extends LitElement {
   static override styles = [

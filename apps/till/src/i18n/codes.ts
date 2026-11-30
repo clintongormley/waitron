@@ -15,7 +15,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
   "set_menu.bill_holds_set_menus": {
     en: "This bill holds set menus, which are only for a seated table or a takeaway or delivery order. Keep it as it is, or cancel or move the dishes in its set menus first.",
-    es: "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio. Déjala como está, o anula o mueve antes los platos de sus menús.",
+    es: "Esta cuenta tiene menús, que solo son para una mesa ocupada o un pedido para llevar o a domicilio. Déjala como está, o cancela o mueve antes los platos de sus menús.",
   },
   "set_menu.moves_with_set_menu": {
     en: "{dishName} can only move together with its set menu. Move the set menu as well, or leave it on this bill.",
@@ -31,7 +31,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
   },
   "set_menu.worked_out_by_bill": {
     en: "This is a set menu the bill works out by itself. Cancel or move its dishes instead.",
-    es: "Este es un menú que la cuenta calcula sola. Anula o mueve sus platos.",
+    es: "Este es un menú que la cuenta calcula sola. Cancela o mueve sus platos.",
   },
   "sale.empty_basket": {
     en: "This order has no items. Add an item before continuing.",

@@ -69,7 +69,7 @@ limpios en el aviso. Confirmar retira el aviso; no reescribe la tarjeta original
 alergia sin confirmar sigue disponible después de reiniciar el servidor o cambiar de día de
 servicio.
 
-Una corrección abarca solo la cantidad que queda por servir. El trabajo ya servido o anulado por
+Una corrección abarca solo la cantidad que queda por servir. El trabajo ya servido o cancelado por
 completo no recibe un aviso de alergia nuevo. Si un plato pasa a otra estación, conserva su copia
 original y lleva una corrección cuando las instrucciones actuales son distintas.
 
@@ -149,7 +149,7 @@ partes están listas.
 
 Cuando sirves uno de los dos platos de una línea, el pase muestra el que queda por servir.
 Deshacer restaura la cantidad servida sin reiniciar el tiempo de preparación ni el que lleva listo.
-Una cantidad anulada deja de contar como comida pendiente, aunque se conserve su importe en la
+Una cantidad cancelada deja de contar como comida pendiente, aunque se conserve su importe en la
 cuenta.
 
 Un pedido de mostrador sigue visible después del cobro hasta que lo entregues o cierres. Cuando

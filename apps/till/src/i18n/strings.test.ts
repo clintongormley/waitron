@@ -344,6 +344,9 @@ describe("a discount button's longer name holds the words it shows", () => {
     const pairs = [
       ["discount_check.remove_named", "discount_check.remove"],
       ["discount_check.replace_named", "discount_check.replace"],
+      ["discount_check.keep_named", "discount_check.keep"],
+      ["discount_check.change_amount_named", "discount_check.change_amount"],
+      ["discount_check.remove_whole_named", "discount_check.remove_whole"],
       ["bill_discount.remove_named", "action.remove"],
       ["bill_discount.remove_dish", "action.remove"],
     ] as const satisfies readonly (readonly [StringKey, StringKey])[];
