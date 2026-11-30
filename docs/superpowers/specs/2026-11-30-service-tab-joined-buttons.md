@@ -1,7 +1,12 @@
 # Service tab: joined buttons, and a zone's followed value
 
 Status: approved by the owner, 2026-11-30. "yes" to converting the tab; "b" for the design, chosen
-from mock-ups drawn with the real `wt-segmented-control` (option B below).
+from mock-ups drawn with the real `wt-segmented-control` (option B below). Both answers are in
+Claude session `3c883439-db76-48df-abbf-575aa61d2769`
+(`~/.claude-waitron/projects/-Users-clintongormley-workspace-repos-waitron/3c883439-db76-48df-abbf-575aa61d2769.jsonl`):
+"yes" at 19:10:18 UTC, quoting the question "Should I convert that tab too, which means first
+teaching the joined buttons to show a followed value?", in the `/land-branch` command for #4793; "b"
+at 19:22:53 UTC, the reply to "Which do you want, A or B?".
 
 ## Why
 
