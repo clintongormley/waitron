@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import { currentLocale } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { clockAt, stepSpan } from "../day-paint.js";
@@ -91,7 +92,10 @@ export class AddHours {
     await this.host.updateComplete;
     if (this.#draft !== draft) return;
     const popup = this.#popup!;
-    placePopover(popup, trigger, false, true, { x: trigger.offsetWidth, y: 0 });
+    const headingBottom = this.host.renderRoot
+      .querySelector(`.heading[data-column="${column.key}"]`)
+      ?.getBoundingClientRect().bottom;
+    placePopover(popup, trigger, false, true, { x: trigger.offsetWidth, y: 0 }, headingBottom);
     popup.querySelector<HTMLElement>("wt-combobox")?.focus({ preventScroll: true });
   }
 
@@ -128,7 +132,11 @@ export class AddHours {
   render() {
     const draft = this.#draft;
     if (!draft) return nothing;
-    const heading = t("paint.add_on_day").replace("{day}", draft.column.label);
+    const locale = currentLocale();
+    const day = locale.startsWith("es")
+      ? draft.column.label.toLocaleLowerCase(locale)
+      : draft.column.label;
+    const heading = t("paint.add_on_day").replace("{day}", day);
     const brushes = this.brushes().map((brush) => ({
       value: brush ?? CLOSED_BRUSH,
       label: this.name(brush),

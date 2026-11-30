@@ -516,7 +516,8 @@ test("the selected block's outline reads the focus-ring tokens", async () => {
   expect(style.outlineStyle).toBe("dashed");
   expect(style.outlineWidth).toBe("3px");
   expect(style.outlineColor).toBe("rgb(1, 2, 3)");
-  expect(style.outlineOffset).toBe("5px");
+  expect(style.outlineOffset).toBe("-10px");
+  expect(style.boxShadow).toContain("inset");
 });
 
 test("the menu acts on the block it opened on after the host inserts one before it", async () => {

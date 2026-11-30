@@ -53,6 +53,9 @@ export class PaintGrid extends LitElement {
     paintGridStyles,
     addHoursStyles,
     css`
+      .scroll {
+        scroll-padding-inline: calc(var(--fade-from) + var(--fade-start)) var(--fade-end);
+      }
       .day:focus-visible {
         outline: none;
       }
@@ -89,8 +92,25 @@ export class PaintGrid extends LitElement {
       button.block:focus-visible,
       button.block[aria-expanded="true"] {
         outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
+        outline-offset: calc(-2 * var(--wt-focus-offset));
+        box-shadow: inset 0 0 0 calc(3 * var(--wt-focus-offset)) var(--wt-color-bg);
+        padding-inline: calc(var(--wt-space-1) + 2 * var(--wt-focus-offset));
+        padding-block-start: calc(3 * var(--wt-focus-offset));
         z-index: 2;
+      }
+      button.block:focus-visible::after {
+        content: "";
+        position: absolute;
+        box-sizing: border-box;
+        inset-inline-start: 50%;
+        inset-block-end: 0;
+        translate: -50% 0;
+        inline-size: calc(var(--wt-space-5) - var(--wt-field-line-width-active));
+        block-size: calc(var(--wt-space-2) - var(--wt-field-line-width-active));
+        border: var(--wt-field-line-width) solid var(--wt-color-focus);
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-bg);
+        pointer-events: none;
       }
       .block span {
         font-weight: var(--wt-font-weight-bold);
@@ -302,7 +322,10 @@ export class PaintGrid extends LitElement {
       startsAt === undefined
         ? null
         : (column?.querySelector<HTMLElement>(`button.block[data-starts="${startsAt}"]`) ?? null);
-    (target ?? column)?.focus();
+    const next = target ?? column;
+    next?.focus({ preventScroll: true });
+    this.#fade.refresh();
+    next?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
   #dayBody(key: string): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>(`.day[data-column="${key}"]`);

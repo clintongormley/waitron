@@ -38,7 +38,7 @@ export const paintRowStyles = css`
     color: var(--wt-color-text);
     font: inherit;
     font-weight: var(--wt-font-weight-bold);
-    margin-inline-end: calc(var(--wt-space-1) / 2);
+    margin-inline: calc(var(--wt-space-1) / 4);
   }
 
   .paint {

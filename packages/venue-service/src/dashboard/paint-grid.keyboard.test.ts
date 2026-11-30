@@ -1,12 +1,16 @@
 import { afterEach, expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
+import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, mount } from "@waitron/ui/src/test-helpers.js";
 import type { Paint } from "../paint-model.js";
 import type { PaintColumn } from "./paint-grid.js";
 import "./paint-grid.js";
 import "@waitron/ui/src/components/wt-modal.js";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setLocale("en");
+});
 
 const monday = { key: "mon", label: "Monday" };
 const tuesday = { key: "tue", label: "Tuesday" };
@@ -129,7 +133,7 @@ test("Add shows the To error and disables the action across an off-quarter chang
   await open(el, "mon");
   await pick(el, "from", "06:00");
   await pick(el, "to", "06:15");
-  expect(field(el, "to").error).toMatch(/changeover/i);
+  expect(field(el, "to").error).toBe("Choose an end after From and within this day.");
   expect(action(el, "Add").disabled).toBe(true);
   expect(el.days.get("mon")).toBeUndefined();
   await pick(el, "to", "06:07");
@@ -270,4 +274,60 @@ test("a close notification from the previous Add box leaves the reopened box foc
   await el.updateComplete;
   expect(popup(el)).not.toBeNull();
   expect(el.shadowRoot!.activeElement).toBe(field(el, "period"));
+});
+
+test("the Spanish Add heading names the weekday in lowercase", async () => {
+  setLocale("es");
+  const el = await grid([], [{ key: "tue", label: "Martes" }]);
+  await open(el, "tue");
+  expect(popup(el)?.getAttribute("aria-label")).toBe("Añadir horas el martes");
+});
+
+test("a keyboard-focused block shows its end grip without extending the outline over the next block", async () => {
+  const el = await grid([
+    ["mon", [lunch, { periodId: "dinner", startsAt: "16:00", endsAt: "18:00" }]],
+  ]);
+  day(el, "mon").focus();
+  await userEvent.keyboard("{ArrowDown}");
+  const focused = block(el, "mon", "13:00");
+  expect(el.shadowRoot!.activeElement).toBe(focused);
+  const outline = getComputedStyle(focused);
+  expect(parseFloat(outline.outlineOffset)).toBeLessThan(0);
+  expect(outline.boxShadow).toContain("inset");
+  const grip = getComputedStyle(focused, "::after");
+  expect(grip.content).toBe('""');
+  expect(grip.insetBlockEnd).toBe("0px");
+});
+
+test("the focused block scrolls clear of the right fade on a phone", async () => {
+  const el = await grid([["tue", [lunch]]], [monday, tuesday, { key: "wed", label: "Wednesday" }]);
+  el.style.width = "356px";
+  day(el, "mon").focus();
+  await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+  const chosen = block(el, "tue", "13:00");
+  const scroller = el.shadowRoot!.querySelector(".scroll")!;
+  expect(el.shadowRoot!.activeElement).toBe(chosen);
+
+  expect(chosen.getBoundingClientRect().right).toBeLessThanOrEqual(
+    scroller.getBoundingClientRect().right - 64,
+  );
+});
+
+test("on a phone Add leaves the sticky day headings visible", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const el = await grid([["tue", [lunch]]]);
+    el.style.height = "300px";
+    const scroll = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    scroll.scrollTop = 110;
+    day(el, "tue").focus({ preventScroll: true });
+    await userEvent.keyboard("{Enter}");
+    const heading = el.shadowRoot!.querySelector('.heading[data-column="tue"]')!;
+    expect(popup(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom,
+    );
+  } finally {
+    await page.viewport(...previous);
+  }
 });
