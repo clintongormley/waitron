@@ -10,9 +10,9 @@ export async function refuseUnansweredCopiedBill(
   workingOrderId: string,
 ): Promise<void> {
   const [order] = await tx
-    .select({ beforeRestore: workingOrders.beforeRestore })
+    .select({ beforeRestore: workingOrders.beforeRestore, status: workingOrders.status })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
-  if (order?.beforeRestore === true)
+  if (order?.beforeRestore === true && (order.status === "open" || order.status === "placed"))
     throw new AppError("copied_bill.unanswered", { workingOrderId });
 }

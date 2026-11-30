@@ -1,3 +1,4 @@
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import "./errors.js";
 import { recordVoid, withIssuanceTransaction } from "@waitron/core";
 import {
@@ -198,6 +199,7 @@ export async function cancelPlacedOrder(
     withIssuanceTransaction(deps.db, async (tx) => {
       const authz = { sessionId: operator.sessionId, override: checkedOverride };
       const { partyId, invoice } = await lockPlacedOrder(tx, deps, cfg, id);
+      await refuseUnansweredCopiedBill(tx, id);
       const permission = invoice && (await cancelPermission(tx, id, invoice));
       if (permission !== undefined)
         await authorize(tx, { ...authz, permission }, operator.attempts);

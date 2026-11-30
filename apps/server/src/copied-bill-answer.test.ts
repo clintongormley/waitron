@@ -79,7 +79,9 @@ async function requestFor(billId: string, choice: Choice): Promise<CopiedBillAns
 }
 
 function answer(billId: string, request: CopiedBillAnswer) {
-  return inTx(venue, (tx) => answerCopiedBill(tx, venue.cfg, billId, request, venue.operatorId));
+  return inTx(venue, (tx) =>
+    answerCopiedBill(tx, deps(), venue.cfg, billId, request, venue.operatorId),
+  );
 }
 
 async function ask(billId: string, choice: Choice) {

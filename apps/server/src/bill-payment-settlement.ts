@@ -223,11 +223,15 @@ async function readyToIssue(
     .select({
       status: workingOrders.status,
       partyId: workingOrders.partyId,
+      beforeRestore: workingOrders.beforeRestore,
       ...ORDER_INVOICE_CHOICE,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
   if (order?.status !== "open" && order?.status !== "placed") return notYet;
+  // A copied bill waits for staff's answer (answerCopiedBill issues it), but a card payment
+  // already under way settles it: that money has moved.
+  if (order.beforeRestore && options.moneyMoved !== true) return notYet;
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const received = rows.filter((row) => row.state === "received");
   // The rest's invoice is settled by the payments that paid no advance; each advance's money is on

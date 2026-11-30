@@ -6,6 +6,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { sales, workingOrders } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { completeBillPayment } from "./bill-payment-settlement.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
 import { endMeal } from "./meal-end.js";
 import {
@@ -13,6 +15,8 @@ import {
   inTx,
   send,
   seatedWith,
+  statusOf,
+  strandedPending,
   tartaByReaderBody,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -21,6 +25,7 @@ import {
   refusal,
   type DeferredCloseKit,
 } from "./testing/deferred-close-fixture.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { serve, split } from "./testing/split-after-print-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
@@ -111,6 +116,7 @@ async function answerNormal(billId: string) {
       .where(eq(workingOrders.id, billId));
     await answerCopiedBill(
       tx,
+      deps(),
       venue.cfg,
       billId,
       {
@@ -301,5 +307,139 @@ describe("a marked bill refuses money and invoices until it is answered", () => 
 
     expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
     expect(await salesOf(billId)).toEqual([]);
+  });
+
+  it("a placed Counter order's cancel is refused copied_bill.unanswered with nothing written, and served after a normal answer", async () => {
+    const billId = await t.counterOrder("placed", true);
+    await mark(billId);
+    const cancel = () =>
+      send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/cancel`, {
+        reason: "Wrong order",
+        override: { personId: venue.adminId, pin: "1234" },
+      });
+
+    await refusedWithNothingWritten(billId, cancel);
+
+    await answerNormal(billId);
+    const served = await cancel();
+    expect(served.status, JSON.stringify(served.json)).toBe(200);
+    expect(await statusOf(venue, billId)).toBe("abandoned");
+  });
+
+  it("does not refuse a settled bill that still carries the mark", async () => {
+    const billId = await tab();
+    const paymentId = await strandedPending(venue, billId, 5300);
+    await inTx(venue, (tx) =>
+      completeBillPayment(tx, deps(), venue.cfg, paymentId, new Date(), {
+        attestation: { attestedBy: venue.adminId, note: "Charged" },
+      }),
+    );
+    expect(await statusOf(venue, billId)).toBe("settled");
+
+    await expect(inTx(venue, (tx) => refuseUnansweredCopiedBill(tx, billId))).resolves.toBe(
+      undefined,
+    );
+  });
+});
+
+describe("a marked bill paid off by an edit holds its invoice until it is answered", () => {
+  async function take(billId: string, amount: string): Promise<string> {
+    const paid = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount,
+        method: "cash",
+        tendered: amount,
+        applied: amount,
+        tip: "0.00",
+      },
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    return (paid.json.payment as { id: string }).id;
+  }
+
+  /** The 53.00 bill paid 40.00, then its Tarta paid for on a bill of its own: 35.00 owed, 40.00
+   * paid; then marked. */
+  async function overpaidMarked() {
+    const billId = await tab(false);
+    const paymentId = await take(billId, "40.00");
+    const items = await payForItems(billId);
+    expect(items.status, JSON.stringify(items.json)).toBe(200);
+    await mark(billId);
+    return { billId, paymentId };
+  }
+
+  async function expectHeldThenIssued(billId: string) {
+    expect(await salesOf(billId)).toEqual([]);
+    expect(await statusOf(venue, billId)).toBe("open");
+    await answerNormal(billId);
+    expect(await salesOf(billId)).toHaveLength(1);
+    expect(await statusOf(venue, billId)).toBe("settled");
+  }
+
+  it("cancelling a line", async () => {
+    const billId = await tab(false);
+    await take(billId, "18.00");
+    await mark(billId);
+
+    const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1);
+
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    await expectHeldThenIssued(billId);
+  });
+
+  it("Keep overpaid as tip", async () => {
+    const { billId } = await overpaidMarked();
+
+    const kept = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/overpaid/keep-as-tip`,
+      { submissionId: randomUUID(), overpaid: "5.00" },
+    );
+
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+    await expectHeldThenIssued(billId);
+  });
+
+  it("a refund that leaves the bill exactly paid is served, its invoice held", async () => {
+    const { billId, paymentId } = await overpaidMarked();
+
+    const refunded = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: "Returned",
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+
+    expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+    await expectHeldThenIssued(billId);
+  });
+
+  it("a card payment already under way still settles the marked bill", async () => {
+    const billId = await tab();
+    const paymentId = await strandedPending(venue, billId, 5300);
+
+    await inTx(venue, (tx) =>
+      completeBillPayment(tx, deps(), venue.cfg, paymentId, new Date(), {
+        attestation: { attestedBy: venue.adminId, note: "Charged" },
+      }),
+    );
+
+    expect(await salesOf(billId)).toHaveLength(1);
+    expect(await statusOf(venue, billId)).toBe("settled");
   });
 });
