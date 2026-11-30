@@ -222,7 +222,7 @@ export class AeatCertificateCard extends LitElement {
   }
 
   #action(card: CertificateCardView): TemplateResult | typeof nothing {
-    if (this.readOnly) return nothing;
+    if (this.readOnly || !card.filing) return nothing;
     const stage =
       card.installed === null ? undefined : cardStatus(card.installed, card.timeZone)?.stage;
     const urgent = stage === "urgent" || stage === "expired" || stage === "not-accepted";
@@ -338,17 +338,22 @@ export class AeatCertificateCard extends LitElement {
           }
         </div>
         ${
-          filing
+          state === "loaded"
             ? html`<div class="actions">
-                ${this.#action(card)}<wt-button
-                  data-test="certificate-diagnose"
-                  variant="secondary"
-                  @click=${() => {
-                    this.#diagnosisSource = "installed";
-                    this.diagnosing = true;
-                  }}
-                  >${t("aeat_certificate.diagnosis.title")}</wt-button
-                >
+                ${this.#action(card!)}
+                ${
+                  filing
+                    ? html`<wt-button
+                        data-test="certificate-diagnose"
+                        variant="secondary"
+                        @click=${() => {
+                          this.#diagnosisSource = "installed";
+                          this.diagnosing = true;
+                        }}
+                        >${t("aeat_certificate.diagnosis.title")}</wt-button
+                      >`
+                    : nothing
+                }
               </div>`
             : nothing
         }

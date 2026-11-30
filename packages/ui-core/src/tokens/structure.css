@@ -79,7 +79,6 @@
      dashboard never does, so they stay 0px there. */
   --wt-keyboard-inset: 0px;
   --wt-keyboard-top: 0px;
-  --wt-settings-label-width: 260px;
   /* How wide a field in a wt-modal may grow. Fields read --wt-field-max-width, which is none here and
      which wt-modal sets to --wt-form-max-width on its body. */
   --wt-form-max-width: 36rem;
@@ -128,6 +127,7 @@
   --wt-date-field-max-width: 16rem;
 
   /* Dashboard views. The menu list's is the room its name column leaves for Status. */
+  --wt-settings-label-width: 260px;
   --wt-approvals-queue-basis: 20rem;
   --wt-overview-card-min-width: 14rem;
   --wt-menu-list-status-room: 8.5rem;

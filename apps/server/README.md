@@ -458,7 +458,7 @@ record, so after a write from the command line they go on describing the previou
 the dashboard unless you have no other way in.
 
 On a box that files, you can open **Diagnose connection** from the card or a refused replacement.
-**Read again** checks the certificate file locally. **Run check** sends one read-only query. Both use
+**Read again** checks the chosen certificate file locally. **Run check** sends one read-only query. Both use
 `POST /management-api/fiscal-certificate/diagnose`, mounted only when the seat supplies both
 diagnostic methods and boot supplies its runner. This route requires `system.manage` and filing
 eligibility, checks authority before admission and before releasing evidence, and does not update
