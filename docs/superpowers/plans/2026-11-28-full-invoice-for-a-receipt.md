@@ -6,6 +6,24 @@ Status: written 2026-11-28 for lane A; revised the same day after one fresh-cont
 pull request. Lane A builds it. It replaces lane A's `~/waitron-campaign/till-fiscal-f3-plan.md` from
 F3-1a on; F3-0 (verifactu#158, merged, every case `Correcto`) needs no undoing.
 
+**A1692's answers: a credit AEAT refused as future-dated, replaced by a negative R5 "S" (AEAT's test
+service, 2026-11-30 20:24–20:32 UTC, run
+[46505646480](https://github.com/waitron-io/verifactu/actions/runs/46505646480) on verifactu `main`
+`a128390`, mode `refused-credit-replacement`, exit 0).** Two cases, each its own installation and
+chain, one record per request. (a) A receipt (F2) of €9.00 at 10 % dated today: `Correcto`. Its credit
+(F2, −€9.00) dated tomorrow: `Incorrecto`, `CodigoErrorRegistro` 1112, "El campo
+FechaExpedicionFactura es superior a la fecha actual.", and not found on lookup. An R5 "S" dated today,
+chained after the refused credit, naming its number and date (01-12-2026), with the same figures
+(−€8.18 base, −€0.82 VAT, −€9.00 total) and `BaseRectificada`/`CuotaRectificada` 0.00: `Correcto`.
+Then a full invoice (F1) of €9.00 to the customer dated today: `Correcto`. (b) The same with a receipt
+of €12.00 at 10 % and 21 % dated yesterday, the credit, the R5 "S" and the F1 carrying
+`FechaOperacion` yesterday: the same four answers. Every accepted record was found once on lookup,
+`Correcto`. So AEAT's test service accepts a negative R5 "S" naming a credit it refused and holds no
+record of, and a full invoice after it. **Not shown:** the order Waitron would file in, where the full
+invoice is written with the credit and so comes before the R5 "S" in the chain (the run filed the F1
+after it); and the adviser's view of the R5 "S" as the right document. N10 below is unchanged by this
+run: lane A decides, through the watcher, whether to offer the fix.
+
 **Goal:** staff open a past receipt, press **Make it a full invoice**, type the customer, and Waitron
 issues, in one transaction, a negative receipt that cancels what the receipt still stands at and an
 ordinary full invoice for the same lines naming the customer; the F3 code leaves `main`.
