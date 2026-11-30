@@ -226,6 +226,20 @@ export class TillTicketView extends LitElement {
     this.shadowRoot?.querySelector("till-receipt-full-invoice")?.read();
   }
 
+  /** Where focus goes when Make it a full invoice's details close over this ticket: the line
+   * saying how it went, else the offer, else Back to results. */
+  async focusFullInvoice(): Promise<void> {
+    await this.updateComplete;
+    const root = this.shadowRoot!;
+    const offer = root.querySelector("till-receipt-full-invoice");
+    await offer?.updateComplete;
+    (
+      root.querySelector<HTMLElement>("[data-full-invoice-line]") ??
+      offer?.shadowRoot!.querySelector<HTMLElement>("wt-button") ??
+      root.querySelector<HTMLElement>("[data-back-to-find-bill]")
+    )?.focus();
+  }
+
   #documentChoice(document: "receipt" | "invoice"): void {
     this.printDocument = document;
     this.invoicePrinterOpen = true;
@@ -934,7 +948,7 @@ export class TillTicketView extends LitElement {
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
     const documentPrinter = this.#renderDocumentPrinter();
     return html`
-      ${this.fullInvoiceLine === "" ? nothing : html`<p role="status" data-full-invoice-line>${this.fullInvoiceLine}</p>`}
+      ${this.fullInvoiceLine === "" ? nothing : html`<p class="full-invoice-line" role="status" tabindex="-1" data-full-invoice-line>${this.fullInvoiceLine}</p>`}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
       <section data-outside-payment-facts>
         ${
@@ -981,7 +995,7 @@ export class TillTicketView extends LitElement {
               ${t("document.taken_off_by").replace("{number}", () => r.takenOffBy!.invoiceNumber)}
             </p>`
       }
-      <div class="receipt-actions">
+      <div class="receipt-actions" ?data-beside-print=${documentPrinter !== nothing}>
         ${
           this.historical && this.refundable
             ? html`<wt-button

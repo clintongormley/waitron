@@ -16,6 +16,8 @@ export interface FullInvoiceFlowDeps {
   handheld(): boolean;
   /** Opens a sale's ticket as Find a bill opens a row. */
   openInvoice(saleId: string): Promise<void>;
+  /** Hands focus to the ticket once the details close, as the till's other overlays do. */
+  focusTicket(): void;
   /** The receipt the ticket shows (a new object at each opening), the sign-in and the API. */
   ticket(): Ticket;
 }
@@ -142,9 +144,12 @@ export class FullInvoiceReissueFlow {
     this.#deps.host.requestUpdate();
     await this.#deps.openInvoice(opened);
     const shown = this.#deps.ticket().receipt;
-    if (line === undefined || shown?.saleId !== opened) return;
-    this.#made = { receipt: shown, line };
-    this.#deps.host.requestUpdate();
+    if (shown?.saleId !== opened) return;
+    if (line !== undefined) {
+      this.#made = { receipt: shown, line };
+      this.#deps.host.requestUpdate();
+    }
+    this.#deps.focusTicket();
   }
 
   render() {
@@ -175,6 +180,7 @@ export class FullInvoiceReissueFlow {
       left: () => {
         this.#open = null;
         this.#deps.host.requestUpdate();
+        this.#deps.focusTicket();
       },
     });
   }

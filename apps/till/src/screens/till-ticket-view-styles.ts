@@ -145,7 +145,8 @@ export const tillTicketViewStyles = css`
     margin: 0 auto var(--wt-space-3);
   }
 
-  .taken-off-by {
+  .taken-off-by,
+  .full-invoice-line {
     max-width: var(--wt-till-ticket-column-width);
     margin: 0 auto var(--wt-space-3);
   }
@@ -172,7 +173,8 @@ export const tillTicketViewStyles = css`
     margin: 0;
   }
 
-  section.invoice-printer {
+  section.invoice-printer,
+  .receipt-actions[data-beside-print] {
     max-width: var(--wt-modal-compact-width);
     margin: 0 auto var(--wt-space-3);
   }

@@ -31,6 +31,12 @@ const line = (el: TillApp) =>
     ?.textContent!.replace(/\s+/g, " ")
     .trim();
 
+function deepActive(): Element | null {
+  let focused = document.activeElement;
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+  return focused;
+}
+
 describe("Make it a full invoice's details", () => {
   it("opens over the receipt with its own words and sends receipt paper where nothing else is offered", async () => {
     const makeFullInvoice = vi.fn().mockResolvedValue(made(attempt({})));
@@ -66,6 +72,28 @@ describe("Make it a full invoice's details", () => {
     emit(el.shadowRoot!.querySelector("till-ticket-view")!, "back-to-find-bill");
     await flush(el);
     expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull();
+  });
+
+  it("hands focus to the line on the full invoice it opens, not to a tab", async () => {
+    const makeFullInvoice = vi.fn().mockResolvedValue(made(attempt({})));
+    const { el, form, ticket } = await openDetails({}, makeFullInvoice);
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    await vi.waitFor(() =>
+      expect(deepActive()).toBe(ticket().shadowRoot!.querySelector("[data-full-invoice-line]")),
+    );
+  });
+
+  it("hands focus back to Make it a full invoice when Back closes the details", async () => {
+    const { el, form, ticket } = await openDetails({}, vi.fn());
+    invoiceBack(form).click();
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    const offer = ticket().shadowRoot!.querySelector("till-receipt-full-invoice")!;
+    await vi.waitFor(() =>
+      expect(deepActive()).toBe(
+        offer.shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("button"),
+      ),
+    );
   });
 
   it("sends nothing on a second press while the first is out", async () => {

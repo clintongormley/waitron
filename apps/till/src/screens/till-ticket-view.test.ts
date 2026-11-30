@@ -2592,6 +2592,40 @@ describe("Make it a full invoice on a past receipt", () => {
     );
   });
 
+  it("lines up with Print/Reprint above it", async () => {
+    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
+      result: { ...result, invoiceType: "F2" },
+      historical: true,
+      invoicePrintersEnabled: true,
+      fullInvoiceApi: { previewFullInvoice: vi.fn().mockResolvedValue(preview) },
+      saleId: "sale-1",
+    });
+    await vi.waitFor(() =>
+      expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
+    );
+    const make = offer(el)!.shadowRoot!.querySelector("wt-button")!.getBoundingClientRect();
+    const print = el
+      .shadowRoot!.querySelector("[data-test=document-print-toggle]")!
+      .getBoundingClientRect();
+    expect([make.left, make.right]).toEqual([print.left, print.right]);
+  });
+
+  it("puts the line saying how it went above the paper, inset as the paper is", async () => {
+    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
+      result: {
+        ...result,
+        invoiceType: "F1",
+        receiptPreview: [{ kind: "text", text: "FACTURA", indent: 0 }],
+      },
+      historical: true,
+      fullInvoiceLine: "Full invoice F/1 for Example Guest is printing.",
+    });
+    const line = el.shadowRoot!.querySelector("[data-full-invoice-line]")!.getBoundingClientRect();
+    const paper = el.shadowRoot!.querySelector(".ticket")!.getBoundingClientRect();
+    expect([line.left, line.right]).toEqual([paper.left, paper.right]);
+    expect(line.bottom).toBeLessThan(paper.top);
+  });
+
   it("reads the preview again when the till asks after a refund", async () => {
     const { mounted, previewFullInvoice } = mountPast({ invoiceType: "F2" });
     const { el } = await mounted;

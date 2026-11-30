@@ -1065,6 +1065,10 @@ export class TillApp extends LitElement {
     handheld: () => this.handheldMode,
     openInvoice: (saleId) =>
       this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
+    focusTicket: () =>
+      void this.updateComplete.then(() =>
+        this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
+      ),
     ticket: () => ({
       receipt: this.historicalReceipt,
       session: this.#operatorSession,
