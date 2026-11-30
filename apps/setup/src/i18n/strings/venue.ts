@@ -101,7 +101,7 @@ export const venueEn = {
   "venue.staff_language.gl": "Galician",
   "venue.staff_language.eu": "Basque",
   "venue.staff_language.help":
-    "Your initial menu, courses and other starter names are created in this language. Demo also uses it for the sample dish names staff see. Choose your screen and receipt languages separately.",
+    "Your initial menu, courses and other starter names are created in this language. Demo also uses it for sample dish names on tills and at prep stations. Choose your screen and receipt languages separately.",
   "venue.error.staff_language": "Choose an available working language.",
   "review.staff_language": "Working language",
   "venue.label.address_line1": "Address line 1",
@@ -398,7 +398,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.staff_language.gl": "Gallego",
   "venue.staff_language.eu": "Euskera",
   "venue.staff_language.help":
-    "Los nombres de la carta inicial, los órdenes de plato y los demás elementos iniciales se crean en este idioma. En la demostración también se usa para los nombres de los platos de ejemplo que ve el personal. Elige por separado el idioma de la pantalla y el de los recibos.",
+    "Los nombres de la carta inicial, los órdenes de plato y los demás elementos iniciales se crean en este idioma. En la demostración también se usa para los nombres de los platos de ejemplo en las cajas y en las estaciones de preparación. Elige por separado el idioma de la pantalla y el de los recibos.",
   "venue.error.staff_language": "Elige un idioma de trabajo disponible.",
   "review.staff_language": "Idioma de trabajo",
   "venue.label.address_line1": "Dirección (línea 1)",

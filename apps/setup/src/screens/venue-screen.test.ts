@@ -192,6 +192,20 @@ describe("working language", () => {
     },
   );
 
+  it("submits a Demo working language when the draft carries a Live regional choice", async () => {
+    const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+      draft: { mode: "demo", venue: { ...EXPECTED_VENUE, staffLanguage: "ca-ES-valencia" } },
+    });
+    const events = collect(host);
+    expect(q(el, "[data-test=staffLanguage]")).toHaveProperty("value", "es");
+    q(el, "[data-test=next]")!.click();
+    await el.updateComplete;
+    expect(events[0]).toMatchObject({
+      kind: "patch",
+      detail: { patch: { venue: { staffLanguage: "es" } } },
+    });
+  });
+
   it("localizes search and empty results in the working language picker", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {

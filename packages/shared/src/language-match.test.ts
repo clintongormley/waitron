@@ -91,6 +91,19 @@ const weightedCases: [readonly [string, number][], string][] = [
   ],
 ];
 
+it("applies the wildcard only to languages without an explicit preference", () => {
+  expect(
+    matchLocale(
+      [
+        { range: "*", weight: 1, index: 0 },
+        { range: "en", weight: 0.5, index: 1 },
+      ],
+      locales,
+      "en-GB",
+    ),
+  ).toBe("es-ES");
+});
+
 it.each(weightedCases)("matches weighted ranges %j as %s", (preferences, expected) => {
   expect(
     matchLocale(
