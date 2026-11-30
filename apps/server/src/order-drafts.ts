@@ -39,7 +39,6 @@ import {
   partyZone,
   partyRevisionOfOrder,
   requireBillOfParty,
-  type FamilyBill,
   requireOpenParty,
   runServiceCommand,
 } from "./parties.js";
@@ -1000,7 +999,10 @@ async function captureDraft(
 export async function readUnsentDrafts(
   tx: Transaction,
   partyIds: readonly string[],
-  billsOf: ReadonlyMap<string, readonly FamilyBill[]>,
+  billsOf: ReadonlyMap<
+    string,
+    readonly { workingOrderId: string; status: string; billNumber: number | null }[]
+  >,
 ): Promise<Map<string, UnsentDraft[]>> {
   const unsent = new Map<string, UnsentDraft[]>(partyIds.map((id) => [id, []]));
   const shown = new Map(
