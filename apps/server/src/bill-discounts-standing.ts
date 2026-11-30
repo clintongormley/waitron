@@ -1,4 +1,9 @@
-import type { PendingDiscount, WorkedBill } from "@waitron/adjustments";
+import type {
+  PendingDiscount,
+  PricedRow,
+  WorkedBill,
+  WorkedBillDiscount,
+} from "@waitron/adjustments";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -141,18 +146,55 @@ export async function readHeldTakes(
   };
 }
 
-/** A whole-bill discount as the held discounts' working-out (`workOutHeldBill`) gives it. */
-export interface AskedDiscount {
+/** A line a whole-bill discount moves in the working-out: what it takes off the line, and the
+ * rows it leaves the line at. */
+export interface AskedLine {
+  lineId: string;
+  reduction: Decimal;
+  rows: PricedRow[];
+}
+
+/**
+ * A whole-bill discount as the held discounts' working-out (`workOutHeldBill`) gives it. Its
+ * {@link HeldTakes} figures are the other held discounts', worked out with it among them; its
+ * `offLine` counts it too.
+ */
+export interface AskedDiscount extends HeldTakes {
   /** The bill's shown total now. */
   now: Decimal;
   /** The shown total without the discount it replaces: the bill the discount is given on. */
   standing: Decimal;
   /** The shown total once it is held. */
   after: Decimal;
+  /** What it takes itself, where it stands; less than `standing - after` when a discount worked
+   * out after it takes less because of it. */
+  takes: Decimal;
   /** Whether the bill could not take an amount whole. */
   cutDown: boolean;
-  /** What the held discounts, it among them, take off part of a line, as {@link HeldTakes}. */
-  offLine: HeldTakes["offLine"];
+  lines: AskedLine[];
+}
+
+/** The lines `mine`, one of `worked`'s discounts, moves, each with what it takes off the line as
+ * the discounts worked out before it left the line. */
+function linesMovedBy(bill: HeldBill, worked: WorkedBill, mine: WorkedBillDiscount): AskedLine[] {
+  const left = new Map(bill.input.lines.map((line) => [line.id, line.lineTotal]));
+  for (const discount of worked.discounts) {
+    if (discount === mine) break;
+    for (const { lineId, rows } of discount.lines) {
+      left.set(
+        lineId,
+        rows.reduce((sum, { total }) => sum + total, 0),
+      );
+    }
+  }
+  return mine.lines.map(({ lineId, rows }) => ({
+    lineId,
+    reduction: centsToDecimal(left.get(lineId)! - rows.reduce((sum, { total }) => sum + total, 0)),
+    rows: rows.map(({ quantity, unit }) => ({
+      quantity: thousandthsToDecimal(quantity),
+      unitGross: centsToDecimal(unit),
+    })),
+  }));
 }
 
 /** {@link AskedDiscount} for the whole-bill discount `ask` asks, worked out where it would stand,
@@ -174,12 +216,19 @@ export async function workOutAsked(tx: Transaction, ask: AdjustmentAsk): Promise
   });
   bill.held.set(ASKED, { givenTogether: ASKED, action: ask.action, amount } as PendingDiscount);
   const worked = workOutHeldBill(bill);
+  const mine = worked.discounts.find(({ id }) => id === ASKED)!;
   return {
     now,
     standing: centsToDecimal(lines - standing),
     after: centsToDecimal(lines - worked.takes),
-    cutDown: worked.discounts.find(({ id }) => id === ASKED)!.holds === "cut_down",
+    takes: centsToDecimal(mine.takes),
+    cutDown: mine.holds === "cut_down",
+    all: worked.takes - mine.takes,
+    reason: worked.discounts
+      .filter(({ id }) => id !== ASKED && bill.held.get(id)!.reasonId === ask.reasonId)
+      .reduce((sum, { takes }) => sum + takes, 0),
     offLine: offLineOf(bill, worked),
+    lines: linesMovedBy(bill, worked, mine),
   };
 }
 

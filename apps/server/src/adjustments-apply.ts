@@ -151,7 +151,8 @@ export type CheckedApprover = Override & { attempts: PinAttempts };
 
 /** What an adjustment would do, answered before it is confirmed (plan D4, D15). */
 export interface AdjustmentPreview {
-  /** What the bill actually loses, which can differ from what a discount asked for. */
+  /** What the action takes off, which can differ from what a discount asked for; on the whole
+   * bill, what the discount takes itself, where it stands among the held ones. */
   reduction: string;
   nominalValue: string;
   /** Whose PIN it needs, or null when the operator may apply it alone. */
@@ -196,8 +197,8 @@ export interface Plan {
   released: string[];
   /** On a row, the split one grouped line's second price would record (plan D33). */
   rowSplits: AdjustmentSplit[];
-  /** What the bill loses; on the whole bill, against the bill without the discount it replaces,
-   * held discounts worked out (A1621 PR 7a). */
+  /** What the bill loses; on the whole bill, what the discount takes itself where the held
+   * discounts' working-out puts it, the one it replaces gone. */
   reduction: Decimal;
   nominal: Decimal;
   /** What the subject cost before it: on the whole bill, its shown total without the discount it
@@ -422,21 +423,25 @@ export async function planAdjustment(
   if (ask.lineId === null) {
     if (ask.action === "cancel" || ask.action === "comp") throw invalid("lineId");
     if (ask.quantity !== undefined) throw invalid("quantity");
-    before = sumDecimals(rows.map((row) => lineGross(row, row.quantity)));
-    changes = await spreadOverFiledRows(
+    // Spread over the stored prices only for its refusals: what it takes is the working-out's.
+    await spreadOverFiledRows(
       tx,
       orderId,
       withExactness(
         rows.map((row) => ({ row, quantity: row.quantity, carved: false })),
         exactOnWholeBill(rows),
       ),
-      requestedDiscount(ask, before),
+      requestedDiscount(ask, sumDecimals(rows.map((row) => lineGross(row, row.quantity)))),
       rowSplits,
     );
     nominal = sumDecimals(rows.map((row) => listValue(row, row.quantity)));
     asked = await workOutAsked(tx, ask);
+    changes = asked.lines.flatMap(({ lineId, reduction, rows: priced }) => {
+      const moved = rows.find((one) => one.id === lineId);
+      return moved === undefined ? [] : [{ row: moved, carved: false, rows: priced, reduction }];
+    });
     before = asked.standing;
-    reduction = subtractDecimal(asked.standing, asked.after);
+    reduction = asked.takes;
   } else {
     line = rows.find((row) => row.id === ask.lineId) ?? null;
     if (line === null)

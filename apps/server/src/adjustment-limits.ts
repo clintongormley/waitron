@@ -39,7 +39,8 @@ export async function judgeComp(
     action: CompAction;
     /** Every line of the bill, as {@link readRows} reads it. */
     rows: readonly Row[];
-    /** What this request writes, on the bill's own lines. */
+    /** What this request writes, on the bill's own lines; a whole-bill discount's lines as the
+     * working-out moves them. */
     writes: readonly Change[];
     carve: Carve | null;
     reduction: Decimal;
@@ -49,12 +50,13 @@ export async function judgeComp(
     maxBillComp: Decimal | null;
     note: string | null;
     replaces: string | undefined;
-    /** A whole-bill discount as the held discounts' working-out gives it; null on a line. */
+    /** A whole-bill discount as the held discounts' working-out gives it, `reduction` what it
+     * takes itself; null on a line. */
     asked: AskedDiscount | null;
   },
 ): Promise<AdjustmentVerdict> {
   const { orderId, rows } = ask;
-  const held = await readHeldTakes(tx, orderId, reason.id, ask.replaces);
+  const held = ask.asked ?? (await readHeldTakes(tx, orderId, reason.id, ask.replaces));
   const standingOnBill = addDecimal(
     standingOff(
       await readReasonStanding(tx, {
@@ -77,12 +79,16 @@ export async function judgeComp(
     reduction: ask.reduction,
     actorPermissions: ask.actorPermissions,
     note: ask.note,
-    takesAll: compareDecimal(ask.reduction, ask.before) === 0,
+    takesAll:
+      ask.asked === null
+        ? compareDecimal(ask.reduction, ask.before) === 0
+        : compareDecimal(ask.asked.after, ZERO) === 0,
     standingOnBill,
     dishes: dishPrices(ask.writes, rows, ask.carve, (row, quantity, unit) =>
-      ask.asked === null
-        ? subtractDecimal(lineGross(row, quantity, unit), held.offLine(row.id, quantity))
-        : subtractDecimal(lineGross(row, quantity), ask.asked.offLine(row.id, quantity)),
+      subtractDecimal(
+        ask.asked === null ? lineGross(row, quantity, unit) : lineGross(row, quantity),
+        held.offLine(row.id, quantity),
+      ),
     ),
     billComped,
     billLimit: { maxAmount: ask.maxBillComp },

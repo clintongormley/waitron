@@ -436,3 +436,136 @@ describe("bound portions with a measured extra (plan A1621 PR 7a, Tests)", () =>
     expect(await shown(billId)).toBe("0.00");
   });
 });
+
+describe("a whole-bill discount is judged by what it takes itself, where it stands", () => {
+  const steaks = [{ name: "Steak" }, { name: "Steak" }, { name: "Steak" }, { name: "Steak" }];
+  const limitedTo = (name: string, maxAmount: string) =>
+    inTx(venue, async (tx) => {
+      return (
+        await createAdjustmentReason(tx, {
+          ...REASONS.house,
+          name,
+          names: {},
+          maxAmount: decimal(maxAmount),
+        })
+      ).id;
+    });
+  async function heldAt(billId: string, percentBp: number) {
+    const row = (await held(billId)).find((one) => one.percentBp === percentBp);
+    expect(row).toBeDefined();
+    return row!.id;
+  }
+
+  it("asks for Guest complaint's 50.00 replacing its 1% ahead of Crew meal's 45% on 100.00, as it asks for 50.00 alone", async () => {
+    const complaint = { reasonId: venue.reasonId.complaint };
+    const alone = await bill(steaks);
+    expect((await preview(alone, { ...amount("50.00"), ...complaint })).json).toMatchObject(
+      asksTheReason({ amount: "30.00", percentBp: null }),
+    );
+
+    const billId = await bill(steaks);
+    expect((await give(billId, { ...percent(100), ...complaint })).status).toBe(200);
+    expect(
+      (await give(billId, { ...percent(4500), reasonId: venue.reasonId.staffMeal })).status,
+    ).toBe(200);
+    const replacing = {
+      ...amount("50.00"),
+      ...complaint,
+      replacesDiscountId: await heldAt(billId, 100),
+    };
+    expect((await preview(billId, replacing)).json).toMatchObject({
+      reduction: "50.00",
+      billTotal: { before: "54.45", after: "27.50" },
+      ...asksTheReason({ amount: "30.00", percentBp: null }),
+    });
+    const before = await untouched(billId);
+    expect((await give(billId, replacing)).json).toMatchObject({
+      code: "adjustment.approval_required",
+      params: { approval: "limit" },
+    });
+    expect(await untouched(billId)).toEqual(before);
+  });
+
+  it("asks a 10.00 reason for its 90% replacing House's 1% ahead of House's 90%: it takes 90.00, not the bill's 9.00 drop", async () => {
+    const reasonId = await limitedTo("Ten a bill, ahead", "10.00");
+    const billId = await bill(steaks);
+    expect((await give(billId, percent(100))).status).toBe(200);
+    expect((await give(billId, percent(9000))).status).toBe(200);
+    const replacing = { ...percent(9000), reasonId, replacesDiscountId: await heldAt(billId, 100) };
+
+    expect((await preview(billId, replacing)).json).toMatchObject({
+      reduction: "90.00",
+      billTotal: { before: "9.90", after: "1.00" },
+      ...asksTheReason({ amount: "10.00", percentBp: null }),
+    });
+    const before = await untouched(billId);
+    expect((await give(billId, replacing)).json).toMatchObject({
+      code: "adjustment.approval_required",
+      params: { approval: "limit" },
+    });
+    expect(await untouched(billId)).toEqual(before);
+  });
+
+  it("counts the reason's other held discounts as they take with the new one worked in", async () => {
+    const reasonId = await limitedTo("Forty-eight a bill, behind", "48.00");
+    const billId = await bill(steaks);
+    expect((await give(billId, { ...percent(100), reasonId })).status).toBe(200);
+    expect((await give(billId, { ...percent(4000), reasonId })).status).toBe(200);
+    const one = await heldAt(billId, 100);
+    const replacing = (value: string) => ({ ...amount(value), reasonId, replacesDiscountId: one });
+
+    // 10.00 first leaves 90.00, of which the 40% takes 36.00: 46.00 under the reason, not 50.00.
+    expect((await preview(billId, replacing("10.00"))).json).toMatchObject({
+      reduction: "10.00",
+      needsApproval: null,
+    });
+    // 14.00 first leaves 86.00, of which the 40% takes 34.40: 48.40.
+    expect((await preview(billId, replacing("14.00"))).json).toMatchObject({
+      reduction: "14.00",
+      ...asksTheReason({ amount: "48.00", percentBp: null }),
+    });
+  });
+
+  it("previews 10.00 for a 10.00 replacing 5.00 ahead of 10% on 50.00, as giving it takes", async () => {
+    const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    expect((await give(billId, amount("5.00"))).status).toBe(200);
+    expect((await give(billId, percent(1000))).status).toBe(200);
+    const five = (await held(billId)).find((one) => one.amount === 500)!.id;
+    const replacing = { ...amount("10.00"), replacesDiscountId: five };
+
+    expect((await preview(billId, replacing)).json).toMatchObject({
+      reduction: "10.00",
+      billTotal: { before: "40.50", after: "36.00" },
+    });
+    expect((await give(billId, replacing)).status).toBe(200);
+    expect(await shown(billId)).toBe("36.00");
+  });
+
+  it("previews each dish as the working-out leaves it: a further 10% on 50.00 holding 10% takes 2.25 off each Steak", async () => {
+    const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    expect((await give(billId, percent(1000))).status).toBe(200);
+    const lines = await rowsOf(venue, billId);
+
+    const { json } = await preview(billId, percent(1000));
+    expect(
+      (json as { lines: { lineId: string; reduction: string; rows: unknown[] }[] }).lines,
+    ).toEqual(
+      lines.map(({ id, lineNo }) => ({
+        lineId: id,
+        lineNo,
+        reduction: "2.25",
+        rows: [{ quantity: "1.000", unitGross: "20.25" }],
+      })),
+    );
+  });
+
+  it("lets Crew meal's 10% off the bill through on a bill whose Water is Free under House", async () => {
+    const billId = await bill([{ name: "Steak" }, { name: "Water" }]);
+    const water = (await rowsOf(venue, billId)).find(({ name }) => name === "Water")!;
+    expect((await give(billId, { action: "comp", lineId: water.id })).status).toBe(200);
+
+    expect(
+      (await preview(billId, { ...percent(1000), reasonId: venue.reasonId.staffMeal })).json,
+    ).toMatchObject({ reduction: "2.50", needsApproval: null });
+  });
+});
