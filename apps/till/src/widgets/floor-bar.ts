@@ -25,7 +25,13 @@ import { floorBreakStrip } from "./floor-clock-controls.js";
 
 import "@waitron/ui/src/components/wt-menu-row.js";
 
-type ZoneJob = { kind: MapKind; words: string; pill?: string; warning?: boolean };
+type ZoneJob = {
+  kind: MapKind;
+  words: string;
+  pill?: string;
+  warning?: boolean;
+  cue?: ReturnType<typeof floorJob>;
+};
 type Marks = ReadonlyMap<string, ZoneJob>;
 
 export const floorToastStyles = css`
@@ -297,7 +303,26 @@ export const floorBarStyles = css`
     font-weight: var(--wt-font-weight-normal);
     text-align: start;
   }
-  [data-floor-other-zone] span::before {
+  @media ${unsafeCSS(PHONE_WIDTH)} {
+    [data-counter-controls] [data-floor-other-zone]::part(button) {
+      padding-inline: var(--wt-space-2);
+    }
+    [data-counter-controls] .floor-cue-label {
+      display: flex;
+      align-items: center;
+      min-inline-size: 0;
+      white-space: nowrap;
+    }
+    [data-counter-controls] .floor-cue-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    [data-counter-controls] .floor-cue-time {
+      flex: none;
+      margin-inline-start: var(--wt-space-1);
+    }
+  }
+  [data-floor-other-zone] > span::before {
     content: "";
     display: inline-block;
     inline-size: var(--wt-space-2);
@@ -508,7 +533,7 @@ export function floorControls(
   );
   const marks = zoneTabMarks(context?.tables ?? [], tabs, undefined, now, true);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
-  return html`<div class="floor-controls">
+  return html`<div class="floor-controls" ?data-counter-controls=${floor === undefined}>
     ${
       floor === undefined
         ? floorOtherZone(
@@ -755,7 +780,10 @@ function otherZoneJob(name: string, job: ZoneJob, open: () => void) {
     variant="secondary"
     @click=${open}
   >
-    <span><strong>${name}</strong> · ${job.words}</span>
+    <span class="floor-cue-label">
+      <span class="floor-cue-text"><strong>${name}</strong> · ${job.cue?.text ?? job.words}</span
+      >${job.cue?.time ? html` <span class="floor-cue-time">${job.cue.time}</span>` : nothing}
+    </span>
     <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
   </wt-button>`;
 }
@@ -797,6 +825,7 @@ export function zoneTabMarks(
     marks.set(zoneId, {
       kind,
       icon,
+      cue: job,
       words,
       pill,
       warning: pill !== undefined && readyJobWarns(members, now),

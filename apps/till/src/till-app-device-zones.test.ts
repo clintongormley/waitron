@@ -1995,9 +1995,9 @@ describe("a handheld's zones", () => {
                     byStation: [
                       {
                         stationId: "bar",
-                        stationName: "Bar",
+                        stationName: "Downstairs kitchen",
                         count: 2,
-                        oldestReadyAt: null,
+                        oldestReadyAt: new Date(Date.now() - 9 * 60_000).toISOString(),
                         readyWarningAfterMinutes: 3,
                       },
                     ],
@@ -2069,7 +2069,8 @@ describe("a handheld's zones", () => {
           .toBeVisible();
         const cue = shell(el).shadowRoot!.querySelector<HTMLElement>("[data-floor-other-zone]")!;
         expect(cue.textContent).toContain("Garden");
-        expect(cue.textContent).toContain("Collect from Bar");
+        expect(cue.textContent).toContain("Collect from Downstairs kitchen");
+        expect(cue.getBoundingClientRect().height).toBeLessThan(48);
         if (previous === "all") {
           const counterChooser = await openZoneChooser(el);
           expect(

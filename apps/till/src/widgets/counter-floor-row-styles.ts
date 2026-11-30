@@ -42,6 +42,7 @@ export const counterFloorRowStyles = css`
 
   :host([ready]) .state {
     font-size: var(--wt-font-size-md);
+    white-space: normal;
   }
 
   :host([ready]) .summary {
