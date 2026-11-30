@@ -4265,6 +4265,24 @@ refuse such a certificate?
 
 This records a question; no enquiry has been sent.
 
+### Q68. The duplicate mark on a Basque invoice (added 2026-11-30)
+
+A venue in Spain’s common tax territory prints a duplicate of an invoice in Basque. Waitron’s
+current Basque receipt wording marks the copy `BIKOIZKARIA`. The Basque text of Bizkaia’s own
+invoicing rules uses `kopia` for the mark. For a venue under the national invoicing rules, can
+the copy say `KOPIA` or `BIKOIZKARIA` on its own, or does it also need to say `DUPLICADO`?
+
+> Un local en territorio común imprime un duplicado de una factura en euskera. Waitron lo marca
+> actualmente como `BIKOIZKARIA`. La versión en euskera del reglamento de facturación de Bizkaia
+> usa `kopia`. En territorio común, ¿puede figurar solo `KOPIA` o `BIKOIZKARIA`, o debe figurar
+> también `DUPLICADO`?
+
+| Source | Wording |
+| --- | --- |
+| [National invoicing regulation, art. 14.4](https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696#a14) | deberá hacerse constar la expresión «duplicado» |
+| [Bizkaia Foral Decree 4/2013, art. 14.4, Basque edition](https://www.bizkaia.eus/documents/880307/15187815/eu_4_2013.pdf/63485974-fc70-e212-b775-f3982a3d751b?t=1759216320069#page=14) | «kopia» direla adierazi beharko da |
+| [Waitron’s regional receipt evidence](../superpowers/specs/2026-11-30-c125-regional-languages.md#basque--18-historical-c113-labels) | `BIKOIZKARIA` is the current label. |
+
 ---
 
 ### Sources checked for the 2026-10-04 revision
