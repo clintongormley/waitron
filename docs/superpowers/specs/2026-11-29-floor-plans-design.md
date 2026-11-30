@@ -231,6 +231,11 @@ department's tables." / "Todavía no hay conjuntos. Añade uno para colocar las 
 
 Lists of periods use the dashboard's existing list joiner ("Bar and Lunch", "Bar y Lunch").
 
+**Owner wording decision, 2026-11-30 at 09:13.** In the shipped confirmation, each sentence
+identifies its names as periods. The singular starts "The period \"Bar\"" / "El periodo «Bar»".
+The plural starts "The periods \"Dinner\" and \"Lunch\"" / "Los periodos «Dinner» y «Lunch»".
+This applies to periods that follow the default and periods that keep their chosen sets.
+
 ### 4h. Guide
 
 `apps/server/src/guide/en/table-service.md` and its Spanish twin gain a short section

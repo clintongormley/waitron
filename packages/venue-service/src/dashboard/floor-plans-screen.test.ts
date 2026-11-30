@@ -518,12 +518,12 @@ it("asks before moving followers and saves once on confirmation", async () => {
     .toBeVisible();
   const dialog = defaultDialog(root)!;
   expect([...dialog.querySelectorAll("p")].map(text)).toEqual([
-    "Bar and Lunch follow the default, so from their next service the till puts free tables where Dinner has them.",
-    "Breakfast and Dinner keep the sets chosen for them.",
+    'The periods "Bar" and "Lunch" follow the default, so from their next service the till puts free tables where Dinner has them.',
+    'The periods "Breakfast" and "Dinner" keep the sets chosen for them.',
   ]);
   expect([...dialog.querySelectorAll("p:first-of-type strong")].map(text)).toEqual([
-    "Bar",
-    "Lunch",
+    '"Bar"',
+    '"Lunch"',
   ]);
   await userEvent.click(page.getByRole("button", { name: "Make Dinner the default" }));
   await expect.poll(() => writes.length).toBe(1);
@@ -584,13 +584,15 @@ it.each(["gone", "already default"])(
     await expect
       .element(page.getByRole("dialog", { name: "Make Dinner the default?" }))
       .toBeVisible();
-    expect(defaultDialog(root)!.textContent).toContain("Lunch follows the default");
-    expect(defaultDialog(root)!.textContent).toContain("Dinner keeps the set chosen for it.");
+    expect(defaultDialog(root)!.textContent).toContain('The period "Lunch" follows the default');
+    expect(defaultDialog(root)!.textContent).toContain(
+      'The period "Dinner" keeps the set chosen for it.',
+    );
     model = withoutFollowers();
     screen.api.rereadFloorPlanSets();
     await expect.poll(() => defaultDialog(root)?.querySelectorAll("p").length).toBe(1);
     expect(defaultDialog(root)!.textContent).toContain(
-      "Lunch and Dinner keep the sets chosen for them.",
+      'The periods "Lunch" and "Dinner" keep the sets chosen for them.',
     );
     expect(writes).toEqual([]);
     model = structuredClone(model);
@@ -695,9 +697,9 @@ it("keeps the delete dialog open with the refusal when the delete is refused", a
 it("speaks Spanish in the set menu and fits the confirmation action on a phone", async () => {
   setLocale("es");
   await page.viewport(390, 900);
-  const model = casaMarina();
+  let model = casaMarina();
   model.departments[0]!.sets[1]!.name = "Summer terrace";
-  const { root } = await mountScreen({ model });
+  const { root, screen } = await mountScreen({ page: () => model });
   expect(menuItems(root, "dinner").map((item) => text(item))).toEqual([
     VENUE_SERVICE_STRINGS.es["floor_plans.rename"],
     VENUE_SERVICE_STRINGS.es["floor_plans.copy"],
@@ -710,9 +712,20 @@ it("speaks Spanish in the set menu and fits the confirmation action on a phone",
     "Summer terrace",
   );
   await expect.element(page.getByRole("dialog", { name: heading })).toBeVisible();
-  const [cancel, confirm] = [...defaultDialog(root)!.querySelectorAll("wt-button")];
+  const dialog = defaultDialog(root)!;
+  const [follower, assigned] = [...dialog.querySelectorAll("p")];
+  expect(text(follower!)).toMatch(/^\S+ \S+ «Lunch» /);
+  expect(text(assigned!)).toMatch(/^\S+ \S+ «Dinner» /);
+  const [cancel, confirm] = [...dialog.querySelectorAll("wt-button")];
   expect(text(confirm!)).toBe("Hacer predeterminado");
   expect(confirm!.getBoundingClientRect().height).toBe(cancel!.getBoundingClientRect().height);
+  model = structuredClone(model);
+  const [standard, dinner] = model.departments[0]!.sets;
+  standard!.usedBy.push({ id: "bar", name: "Bar", colour: "blue", followsDefault: true });
+  dinner!.usedBy.push({ id: "island", name: "Island", colour: "blue", followsDefault: false });
+  screen.api.rereadFloorPlanSets();
+  await expect.poll(() => text(follower!)).toMatch(/^\S+ \S+ «Lunch» y «Bar» /);
+  expect(text(assigned!)).toMatch(/^\S+ \S+ «Dinner» e «Island» /);
 });
 
 it("follows the live read while Delete… is open, and closes once the set is gone", async () => {

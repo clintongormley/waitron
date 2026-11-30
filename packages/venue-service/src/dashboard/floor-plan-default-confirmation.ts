@@ -1,12 +1,13 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { conjunctionList } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import { format, formatLocale } from "./hours-view.js";
 import { t } from "./strings.js";
+
+const quotePeriod = (period: string) => format("floor_plans.default_period_name", { period });
 
 @customElement("dashboard-floor-plan-default-confirmation")
 export class FloorPlanDefaultConfirmation extends LitElement {
@@ -28,16 +29,18 @@ export class FloorPlanDefaultConfirmation extends LitElement {
   @property() error = "";
 
   override render() {
-    const locale = formatLocale();
+    const list = new Intl.ListFormat(formatLocale());
     const set = this.setName;
     const followers = this.followers;
     const assigned = this.assigned;
     const followed = t(
       followers.length === 1 ? "floor_plans.default_follower" : "floor_plans.default_followers",
     );
-    const names = new Intl.ListFormat(locale)
+    const names = list
       .formatToParts(followers)
-      .map(({ type, value }) => (type === "element" ? html`<strong>${value}</strong>` : value));
+      .map(({ type, value }) =>
+        type === "element" ? html`<strong>${quotePeriod(value)}</strong>` : value,
+      );
     return html`<wt-modal
       open
       size="compact"
@@ -64,7 +67,12 @@ export class FloorPlanDefaultConfirmation extends LitElement {
                 assigned.length === 1
                   ? "floor_plans.default_assigned_one"
                   : "floor_plans.default_assigned",
-                { periods: conjunctionList(assigned, locale) },
+                {
+                  periods: list
+                    .formatToParts(assigned)
+                    .map(({ type, value }) => (type === "element" ? quotePeriod(value) : value))
+                    .join(""),
+                },
               )}
             </p>`
           : nothing

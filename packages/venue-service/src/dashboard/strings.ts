@@ -995,12 +995,13 @@ const en = {
   "floor_plans.make_default": "Make default…",
   "floor_plans.default_heading": "Make {set} the default?",
   "floor_plans.default_confirm": "Make {set} the default",
+  "floor_plans.default_period_name": '"{period}"',
   "floor_plans.default_follower":
-    "{periods} follows the default, so from its next service the till puts free tables where {set} has them.",
+    "The period {periods} follows the default, so from its next service the till puts free tables where {set} has them.",
   "floor_plans.default_followers":
-    "{periods} follow the default, so from their next service the till puts free tables where {set} has them.",
-  "floor_plans.default_assigned_one": "{periods} keeps the set chosen for it.",
-  "floor_plans.default_assigned": "{periods} keep the sets chosen for them.",
+    "The periods {periods} follow the default, so from their next service the till puts free tables where {set} has them.",
+  "floor_plans.default_assigned_one": "The period {periods} keeps the set chosen for it.",
+  "floor_plans.default_assigned": "The periods {periods} keep the sets chosen for them.",
   "floor_plans.delete": "Delete…",
   "floor_plans.delete_heading": "Delete {set}?",
   "floor_plans.delete_named": "Delete {set}",
@@ -2029,12 +2030,14 @@ const es: Record<keyof typeof en, string> = {
   "floor_plans.make_default": "Hacer predeterminado…",
   "floor_plans.default_heading": "¿Hacer {set} el predeterminado?",
   "floor_plans.default_confirm": "Hacer predeterminado",
+  "floor_plans.default_period_name": "«{period}»",
   "floor_plans.default_follower":
-    "{periods} sigue el predeterminado, así que desde su próximo servicio la caja coloca las mesas libres donde las tiene {set}.",
+    "El periodo {periods} sigue el predeterminado, así que desde su próximo servicio la caja coloca las mesas libres donde las tiene {set}.",
   "floor_plans.default_followers":
-    "{periods} siguen el predeterminado, así que desde su próximo servicio la caja coloca las mesas libres donde las tiene {set}.",
-  "floor_plans.default_assigned_one": "{periods} mantiene el conjunto elegido para él.",
-  "floor_plans.default_assigned": "{periods} mantienen los conjuntos elegidos para ellos.",
+    "Los periodos {periods} siguen el predeterminado, así que desde su próximo servicio la caja coloca las mesas libres donde las tiene {set}.",
+  "floor_plans.default_assigned_one": "El periodo {periods} mantiene el conjunto elegido para él.",
+  "floor_plans.default_assigned":
+    "Los periodos {periods} mantienen los conjuntos elegidos para ellos.",
   "floor_plans.delete": "Eliminar…",
   "floor_plans.delete_heading": "¿Eliminar {set}?",
   "floor_plans.delete_named": "Eliminar {set}",
