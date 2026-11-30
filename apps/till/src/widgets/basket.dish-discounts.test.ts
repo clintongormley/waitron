@@ -234,3 +234,32 @@ it.each([
     expect(rows.map((row) => label(row))).toEqual(["10% · Bacon"]);
   },
 );
+
+const partlyCancelled: StoredLines = {
+  ...stored,
+  lines: listed.map((line) =>
+    line.id === "burger-2" || line.id === "bacon-2"
+      ? { ...line, quantity: "2.000", cancelledQuantity: "1.000" }
+      : line,
+  ),
+};
+
+it.each([
+  ["a Counter order's sent row", {}],
+  ["a Counter order's sent row, read only", { counterTicket: true, readOnly: true }],
+  ["a compact row", { compactRows: true }],
+])(
+  "draws a partly cancelled dish's and extra's discounts once each in %s",
+  async (_case, props) => {
+    const { rows } = await basketWith(
+      [
+        onLine("d-burger", "burger-2"),
+        onLine("d-bacon", "bacon-2", { action: "discount_percent", percentBp: 1000, amount: null }),
+      ],
+      { extras: [baconPick] },
+      { props, lines: partlyCancelled },
+    );
+
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-burger", "d-bacon"]);
+  },
+);

@@ -119,3 +119,29 @@ it("puts a served dish's discount below the opened row's Served, which stays str
     state.getBoundingClientRect().bottom - 0.5,
   );
 });
+
+it("draws a partly cancelled dish's discounts once, under the row of its portions not cancelled, not again under its cancelled-but-charged row", async () => {
+  const split = { ...burger, quantity: "2.000", netAmount: "22.00", cancelledQuantity: "1.000" };
+  const el = await mount(sentCurrent([split]), [
+    onLine("d-burger", "burger"),
+    onLine("d-bacon", "bacon", { action: "discount_amount", percentBp: null, amount: "0.50" }),
+  ]);
+
+  const active = el.shadowRoot!.querySelector('li[data-fired-line="burger"]')!;
+  expect((await rowsIn(active)).map(label)).toEqual(["10%", "Discount €0.50 · Bacon"]);
+  expect((await rowsIn(el.shadowRoot!)).map((row) => row.discount.id)).toEqual([
+    "d-burger",
+    "d-bacon",
+  ]);
+});
+
+it("draws a wholly cancelled but charged dish's discounts once, under its one row", async () => {
+  const gone = { ...burger, cancelledQuantity: "1.000" };
+  const el = await mount(sentCurrent([gone]), [
+    onLine("d-burger", "burger"),
+    onLine("d-bacon", "bacon", { action: "discount_amount", percentBp: null, amount: "0.50" }),
+  ]);
+
+  expect(el.shadowRoot!.querySelectorAll('[data-sent-row="burger"]')).toHaveLength(1);
+  expect((await rowsIn(el.shadowRoot!)).map(label)).toEqual(["10%", "Discount €0.50 · Bacon"]);
+});

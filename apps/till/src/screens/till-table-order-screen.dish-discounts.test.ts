@@ -93,3 +93,34 @@ it("draws a discount on either portion of a row of identical dishes under the di
     .click();
   expect(heard).toEqual([expect.objectContaining({ discountId: "d-bacon" })]);
 });
+
+it("draws a partly cancelled dish's and extra's discounts once each", async () => {
+  const { el } = await mount({
+    lines: lines.map((line) =>
+      line.id === "burger-2" || line.id === "bacon-2"
+        ? { ...line, quantity: "2.000", cancelledQuantity: "1.000" }
+        : line,
+    ),
+    revision: 4,
+    currentOrders: null,
+    bills: [
+      partyBillOf("v1", "wo-4", 1, {
+        revision: 4,
+        total: "20.00",
+        outstanding: "20.00",
+        discounts: [
+          onLine("d-burger", "burger-2"),
+          onLine("d-bacon", "bacon-2", { action: "comp", percentBp: null, takes: "1.50" }),
+        ],
+      }),
+    ],
+  });
+  await el.updateComplete;
+  const fallback = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-fallback]")!;
+
+  expect(
+    [...fallback.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")].map(
+      (row) => row.discount.id,
+    ),
+  ).toEqual(["d-burger", "d-bacon"]);
+});
