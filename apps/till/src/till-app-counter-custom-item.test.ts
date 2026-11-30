@@ -4,6 +4,7 @@ import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillCustomItemDialog } from "./widgets/custom-item-dialog.js";
+import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { TillApi } from "./api/client.js";
 import type { ZoneOffers } from "./api/menu-api.js";
 import type { Station } from "./api/kitchen-api.js";
@@ -82,6 +83,10 @@ const windowOf = (counter: TillCounterScreen) =>
 async function openWindow(el: TillApp, counter: TillCounterScreen): Promise<TillCustomItemDialog> {
   tile(browser(counter))!.click();
   await flush(el);
+  return windowReady(counter);
+}
+
+async function windowReady(counter: TillCounterScreen): Promise<TillCustomItemDialog> {
   const dialog = windowOf(counter)!;
   await dialog.updateComplete;
   await dialog.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
@@ -127,16 +132,79 @@ async function pressAdd(el: TillApp, dialog: TillCustomItemDialog): Promise<void
 
 const cake = { name: "Birthday cake", unitPriceGross: "12.50", takeawayRateBp: null };
 
+const APPROVERS = [
+  { personId: "m-1", displayName: "Marta" },
+  { personId: "m-2", displayName: "Luis" },
+];
+const byMarta = { customItemApproval: { override: { personId: "m-1", pin: "1234" } } };
+
+/** The Counter for a person without the permission, whose approvers are {@link APPROVERS}. */
+function pinApp(options: { api?: Record<string, unknown>; offers?: ZoneOffers } = {}) {
+  return counterApp({
+    ...options,
+    permissions: [],
+    api: {
+      listApprovers: vi.fn().mockResolvedValue(APPROVERS),
+      approveCustomItem: vi.fn().mockResolvedValue(undefined),
+      ...options.api,
+    },
+  });
+}
+
+const approval = (counter: TillCounterScreen) =>
+  counter.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
+    "till-supervisor-override-dialog",
+  );
+
+async function askPin(el: TillApp, counter: TillCounterScreen) {
+  tile(browser(counter))!.click();
+  await flush(el);
+  const dialog = approval(counter);
+  await dialog?.updateComplete;
+  return dialog;
+}
+
+/** Picks the approver in the dialog, as staff do, then sends their PIN. */
+async function enterPin(
+  el: TillApp,
+  dialog: TillSupervisorOverrideDialog,
+  personId = "m-1",
+  pin = "1234",
+): Promise<void> {
+  dialog
+    .shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="approver"]')!
+    .dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: personId }, bubbles: true, composed: true }),
+    );
+  await dialog.updateComplete;
+  emit(dialog, "override-confirm", { personId, pin });
+  await flush(el);
+}
+
+/** A tap, then the PIN: the window it opens. */
+async function approvedWindow(
+  el: TillApp,
+  counter: TillCounterScreen,
+  personId = "m-1",
+  pin = "1234",
+): Promise<TillCustomItemDialog> {
+  await enterPin(el, (await askPin(el, counter))!, personId, pin);
+  return windowReady(counter);
+}
+
 describe("the Counter's custom item tile", () => {
   it("is on the Counter for a person who holds the permission", async () => {
     const { counter } = await counterApp();
     expect(tile(browser(counter()))).not.toBeNull();
   });
 
-  it("is not drawn for a person without the permission", async () => {
-    const { counter } = await counterApp({ permissions: [] });
-    expect(browser(counter())).not.toBeNull();
-    expect(tile(browser(counter()))).toBeNull();
+  it("is drawn for a person without the permission, and a tap asks for a PIN instead of opening the window", async () => {
+    const { el, api, counter } = await pinApp();
+    expect(tile(browser(counter()))).not.toBeNull();
+    const dialog = await askPin(el, counter());
+    expect(windowOf(counter())).toBeNull();
+    expect(api.approveCustomItem).not.toHaveBeenCalled();
+    expect(dialog).not.toBeNull();
   });
 
   it("is not on a table's order screen", async () => {
@@ -483,11 +551,12 @@ async function reopened(
   lines: unknown[],
   listed: unknown[],
   api: Record<string, unknown> = {},
+  open: typeof counterApp = counterApp,
 ): Promise<Awaited<ReturnType<typeof counterApp>> & { update: ReturnType<typeof vi.fn> }> {
   const update = vi.fn(async (_id: string, request: { revision: number }) => ({
     revision: request.revision + 1,
   }));
-  const app = await counterApp({
+  const app = await open({
     api: {
       retrieveWorkingOrder: vi.fn().mockResolvedValue(parked(lines)),
       getTabLines: vi.fn().mockResolvedValue({ revision: 2, lines: listed }),
@@ -525,9 +594,6 @@ describe("reopening a parked order holding a custom item", () => {
     emit(counter(), "park-order", { label: undefined });
     await flush(el);
     expect(update).toHaveBeenCalled();
-    expect(update.mock.calls[0]![1]).toMatchObject({
-      lines: [{ workingOrderLineId: "l1", custom: true, quantity: "2", makeAt: KITCHEN.id }],
-    });
     expect((update.mock.calls[0]![1] as { lines: object[] }).lines).toEqual([
       { workingOrderLineId: "l1", custom: true, quantity: "2", makeAt: KITCHEN.id },
     ]);
@@ -649,5 +715,301 @@ describe("the kitchen question with a custom item in the basket", () => {
       quantity: "1",
       makeAt: OLD_STATION,
     });
+  });
+});
+
+describe("a person without the permission, through a supervisor's PIN", () => {
+  const parkBody = (api: TillApi, call = 0) => vi.mocked(api.parkOrder).mock.calls[call]![0];
+
+  it("a person who holds the permission is never asked and sends no approval", async () => {
+    const listApprovers = vi.fn().mockResolvedValue(APPROVERS);
+    const { el, api, counter } = await counterApp({ api: { listApprovers } });
+    await fillIn(el, await openWindow(el, counter()), { name: "Birthday cake", price: "12.50" });
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(listApprovers).not.toHaveBeenCalled();
+    expect(parkBody(api)).not.toHaveProperty("customItemApproval");
+  });
+
+  it("a tap says why and offers the people who hold the permission", async () => {
+    const { el, api, counter } = await pinApp();
+    const dialog = (await askPin(el, counter()))!;
+    expect(vi.mocked(api.listApprovers).mock.calls[0]![0]).toBe("order.custom_item");
+    expect(dialog.authorizers).toEqual(APPROVERS);
+    expect(dialog.sheet).toEqual({
+      heading: t("override.title"),
+      prompt: t("custom_item.approval_prompt"),
+    });
+  });
+
+  it("a right PIN opens the window, and Park sends the approval with the new line", async () => {
+    const { el, api, counter } = await pinApp();
+    const window = await approvedWindow(el, counter());
+    expect(api.approveCustomItem).toHaveBeenCalledExactlyOnceWith("m-1", "1234");
+    expect(approval(counter())).toBeNull();
+    await fillIn(el, window, { name: "Birthday cake", price: "12.50" });
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(parkBody(api)).toMatchObject({
+      lines: [{ custom: cake, quantity: "1", makeAt: null }],
+      ...byMarta,
+    });
+  });
+
+  it("a cash payment sends it", async () => {
+    const { el, api, counter } = await pinApp();
+    await fillIn(el, await approvedWindow(el, counter()), {
+      name: "Birthday cake",
+      price: "12.50",
+    });
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    await flush(el);
+    expect(vi.mocked(api.recordSale).mock.calls[0]!.at(-1)).toEqual(byMarta.customItemApproval);
+  });
+
+  it("a reader payment sends it", async () => {
+    const pay = vi.fn().mockResolvedValue({ outcome: "declined" });
+    const { el, counter } = await pinApp({
+      api: {
+        pay,
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          takeawayVat: true,
+          takeawayVatRates: RATES,
+          cardProvider: "simulator",
+          capabilities: ["print-receipt", "integrated-card-payment"],
+        }),
+      },
+    });
+    await fillIn(el, await approvedWindow(el, counter()), {
+      name: "Birthday cake",
+      price: "12.50",
+    });
+    emit(counter(), "collect-card", { readerId: "reader-2" });
+    await flush(el);
+    expect(pay.mock.calls[0]![0]).toMatchObject(byMarta);
+  });
+
+  it("a save sends it while a custom line has no id, and not once every custom line has one", async () => {
+    const { el, counter, update } = await reopened(
+      [storedCustom("l1")],
+      [listedCustom("l1", 1)],
+      {},
+      pinApp,
+    );
+    await fillIn(el, await approvedWindow(el, counter()), { name: "Candles", price: "2.00" });
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(update.mock.calls[0]![1]).toMatchObject(byMarta);
+
+    const retrieveWorkingOrder = vi.fn().mockResolvedValue({
+      ...parked([
+        storedCustom("l1"),
+        storedCustom("l2", { name: "Candles", unitPriceGross: "2.00" }),
+      ]),
+      revision: 3,
+    });
+    Object.assign(counter().api, { retrieveWorkingOrder });
+    emit(counter(), "retrieve-order", { id: "wo-1" });
+    await flush(el);
+    expect(counter().store.lines.every((line) => line.workingOrderLineId !== undefined)).toBe(true);
+    expect(counter().store.customItemApproval).toBeUndefined();
+    counter().store.setLineQuantity(0, "2");
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(update.mock.calls[1]![1]).not.toHaveProperty("customItemApproval");
+  });
+
+  it("a stored custom line's change asks for no PIN and sends no approval", async () => {
+    const { el, counter, update } = await reopened(
+      [storedCustom("l1")],
+      [listedCustom("l1", 1)],
+      {},
+      pinApp,
+    );
+    counter().store.setLineQuantity(0, "2");
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(update.mock.calls[0]![1]).not.toHaveProperty("customItemApproval");
+  });
+
+  it("the park asked again after a late dish's question sends it again", async () => {
+    const parkOrder = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "menu_period.ended",
+        status: 409,
+        departmentId: "department-default",
+        menus: [{ menuId: "cat-default", periodName: "Breakfast" }],
+        menuItemIds: ["offer-tostada"],
+        needsManager: false,
+      })
+      .mockResolvedValue({ id: "wo-1", orderNumber: 5 });
+    const { el, counter } = await pinApp({ api: { parkOrder } });
+    await fillIn(el, await approvedWindow(el, counter()), {
+      name: "Birthday cake",
+      price: "12.50",
+    });
+    counter().store.addProduct(
+      {
+        id: "tostada",
+        name: "Tostada",
+        menuItemId: "offer-tostada",
+        menuId: "cat-default",
+        menuVersionId: "v1",
+        pricingUnit: "each",
+        unitPrice: "3.00",
+        category: null,
+        allergens: null,
+      },
+      "1",
+    );
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el, 6);
+    el.shadowRoot!.querySelector("till-late-send-dialog")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!
+      .click();
+    await flush(el, 6);
+    expect(parkOrder).toHaveBeenCalledTimes(2);
+    expect(parkOrder.mock.calls[0]![0]).toMatchObject(byMarta);
+    expect(parkOrder.mock.calls[1]![0]).toMatchObject({
+      lateSend: { menuIds: ["cat-default"] },
+      ...byMarta,
+    });
+  });
+
+  it("a wrong PIN shows the dialog's error and opens nothing", async () => {
+    const { el, counter } = await pinApp({
+      api: { approveCustomItem: vi.fn().mockRejectedValue({ code: "pin.invalid" }) },
+    });
+    const dialog = (await askPin(el, counter()))!;
+    await enterPin(el, dialog);
+    await dialog.updateComplete;
+    expect(approval(counter())).toBe(dialog);
+    expect(text(dialog.shadowRoot!.querySelector(".sheet-actions"))).toContain(t("pin.invalid"));
+    expect(windowOf(counter())).toBeNull();
+    expect(counter().store.customItemApproval).toBeUndefined();
+  });
+
+  it("a throttled PIN shows the dialog's countdown and opens nothing", async () => {
+    const { el, counter } = await pinApp({
+      api: {
+        approveCustomItem: vi
+          .fn()
+          .mockRejectedValue({ code: "pin.throttled", retryAfterSeconds: 30 }),
+      },
+    });
+    const dialog = (await askPin(el, counter()))!;
+    await enterPin(el, dialog);
+    await dialog.updateComplete;
+    expect(text(dialog.shadowRoot!.querySelector(".sheet-actions"))).toContain(
+      t("override.throttled").replace("{n}", "30"),
+    );
+    expect(windowOf(counter())).toBeNull();
+  });
+
+  it("an approvers list that cannot be read says so and opens nothing", async () => {
+    const { el, counter } = await pinApp({
+      api: { listApprovers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) },
+    });
+    await askPin(el, counter());
+    expect(approval(counter())).toBeNull();
+    expect(windowOf(counter())).toBeNull();
+    expect(text(el.shadowRoot!.querySelector(".error"))).toContain(
+      t("custom_item.approvers_failed"),
+    );
+  });
+
+  it("Cancel in the PIN dialog opens nothing", async () => {
+    const { el, api, counter } = await pinApp();
+    emit((await askPin(el, counter()))!, "override-cancel");
+    await flush(el);
+    expect(approval(counter())).toBeNull();
+    expect(windowOf(counter())).toBeNull();
+    expect(api.approveCustomItem).not.toHaveBeenCalled();
+  });
+
+  it("a second tap while one is held asks again", async () => {
+    const { el, api, counter } = await pinApp();
+    await fillIn(el, await approvedWindow(el, counter()), {
+      name: "Birthday cake",
+      price: "12.50",
+    });
+    expect(await askPin(el, counter())).not.toBeNull();
+    expect(windowOf(counter())).toBeNull();
+    await enterPin(el, approval(counter())!, "m-2", "9999");
+    await fillIn(el, await windowReady(counter()), { name: "Candles", price: "2.00" });
+    expect(api.listApprovers).toHaveBeenCalledTimes(2);
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(parkBody(api).customItemApproval).toEqual({
+      override: { personId: "m-2", pin: "9999" },
+    });
+  });
+
+  it("Cancel in the window after the PIN drops it", async () => {
+    const { el, api, counter } = await pinApp();
+    await fillIn(el, await approvedWindow(el, counter()), {
+      name: "Birthday cake",
+      price: "12.50",
+    });
+    const window = await approvedWindow(el, counter(), "m-2", "9999");
+    const cancelled = new Promise((resolve) =>
+      window.addEventListener("custom-item-cancel", resolve, { once: true }),
+    );
+    window.shadowRoot!.querySelector<HTMLElement>("[data-custom-cancel]")!.click();
+    await cancelled;
+    await flush(el);
+    expect(windowOf(counter())).toBeNull();
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(parkBody(api)).toMatchObject(byMarta);
+  });
+
+  it("removing the last unsaved custom line drops it", async () => {
+    const { el, api, counter } = await pinApp();
+    await fillIn(el, await approvedWindow(el, counter()), {
+      name: "Birthday cake",
+      price: "12.50",
+    });
+    await fillIn(el, await approvedWindow(el, counter()), { name: "Candles", price: "2.00" });
+    counter().store.removeLine(0);
+    expect(counter().store.customItemApproval).toEqual(byMarta.customItemApproval.override);
+    counter().store.removeLine(0);
+    expect(counter().store.customItemApproval).toBeUndefined();
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(api.parkOrder).toHaveBeenCalledOnce();
+    expect(parkBody(api)).not.toHaveProperty("customItemApproval");
+  });
+
+  it("a cleared basket drops it", async () => {
+    const { el, counter } = await pinApp();
+    await fillIn(el, await approvedWindow(el, counter()), {
+      name: "Birthday cake",
+      price: "12.50",
+    });
+    expect(counter().store.customItemApproval).toEqual(byMarta.customItemApproval.override);
+    counter().store.clear();
+    expect(counter().store.customItemApproval).toBeUndefined();
+  });
+
+  it("another operator drops it", async () => {
+    const { el, api, counter } = await pinApp();
+    await fillIn(el, await approvedWindow(el, counter()), {
+      name: "Birthday cake",
+      price: "12.50",
+    });
+    const store = counter().store;
+    emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
+    await flush(el);
+    expect(store.customItemApproval).toBeUndefined();
+    emit(lock(el), "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
+    await flush(el);
+    expect(counter().store.lines).toHaveLength(1);
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(parkBody(api)).not.toHaveProperty("customItemApproval");
   });
 });

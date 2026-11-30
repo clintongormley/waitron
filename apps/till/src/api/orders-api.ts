@@ -23,6 +23,7 @@ import type {
   SaleLine,
   KitchenNoteScope,
   GroupCommand,
+  CustomItemApproval,
 } from "./order-types.js";
 import type { TillSaleResult, BillParty } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
@@ -334,6 +335,7 @@ export class OrdersApi extends FloorApi {
       dining: Dining;
       lateSend?: LateSend;
       closedZoneId?: string;
+      customItemApproval?: CustomItemApproval;
     },
   ): Promise<{ revision: number; invoice?: TillSaleResult }> {
     return this.#request<{ revision: number; invoice?: TillSaleResult }>(

@@ -6,7 +6,7 @@ import type { Dining } from "@waitron/shared";
 import { readEventStream } from "./transfer-events.js";
 import { PERSON_HEADER, compareDecimal, decimal } from "@waitron/shared";
 import type { TillRequest, ReadOptions } from "./till-request.js";
-import type { SaleLine, BillEditExpected } from "./order-types.js";
+import type { SaleLine, BillEditExpected, CustomItemApproval } from "./order-types.js";
 import type { StationMoveBody, StationMoveAnswer } from "./kitchen-api.js";
 import type {
   BillPaymentRequest,
@@ -108,6 +108,7 @@ type CounterPaymentBasket = Partial<CounterPaymentEdit> & {
   recipient?: unknown;
   lateSend?: LateSend;
   closedZoneId?: string;
+  customItemApproval?: CustomItemApproval;
 };
 type CounterPaymentRequest = WholeBillTender & {
   kind: "share";
@@ -266,6 +267,7 @@ export class TillApi extends FindBillApi {
     lateSend?: LateSend,
     edit?: CounterPaymentEdit,
     closedZoneId?: string,
+    customItemApproval?: CustomItemApproval,
   ): Promise<TillSaleResult> {
     const basket =
       lines.length === 0 && expectedEdit !== null
@@ -277,6 +279,7 @@ export class TillApi extends FindBillApi {
             kitchenNote,
             lateSend,
             closedZoneId,
+            ...(customItemApproval === undefined ? {} : { customItemApproval }),
             ...edit,
           };
     return this.#collectWholeBill(
@@ -335,6 +338,7 @@ export class TillApi extends FindBillApi {
       kitchenNote?: string | null;
       lateSend?: LateSend;
       closedZoneId?: string;
+      customItemApproval?: CustomItemApproval;
       edit?: CounterPaymentEdit;
     },
     options: { onSubmission?: (id: string) => void } = {},
@@ -348,6 +352,7 @@ export class TillApi extends FindBillApi {
       recipient,
       lateSend,
       closedZoneId,
+      customItemApproval,
       edit,
       tip,
       ...payment
@@ -363,6 +368,7 @@ export class TillApi extends FindBillApi {
             recipient,
             lateSend,
             closedZoneId,
+            ...(customItemApproval === undefined ? {} : { customItemApproval }),
             ...edit,
           };
     return this.#payWholeBill(
@@ -432,6 +438,7 @@ export class TillApi extends FindBillApi {
     kitchenNote?: string | null;
     lateSend?: LateSend;
     closedZoneId?: string;
+    customItemApproval?: CustomItemApproval;
   }): Promise<{
     id: string;
     orderNumber: number;
@@ -443,6 +450,13 @@ export class TillApi extends FindBillApi {
       ...req,
       zoneId: req.zoneId ?? this.#serviceZoneId,
     });
+  }
+
+  /** Checks the PIN of someone who holds `order.custom_item` → `POST /api/custom-item-approval`.
+   * Rejects `pin.invalid`, `pin.throttled` (with `retryAfterSeconds`) or
+   * `authorization.not_permitted`; a later send carrying it checks it again. */
+  async approveCustomItem(personId: string, pin: string): Promise<void> {
+    await this.#request<void>("/api/custom-item-approval", "POST", { personId, pin });
   }
 
   /** Collect the remaining balance of a placed order and return its ticket. */
@@ -497,7 +511,9 @@ export class TillApi extends FindBillApi {
     options: { onSubmission?: (id: string) => void; closeZero?: true } = {},
   ): Promise<WholeBillResult> {
     const person = this.#personSource?.() ?? null;
-    const { lateSend, closedZoneId, ...basketFields } = basket ?? {};
+    const { lateSend, closedZoneId, ...basketFields }: Partial<CounterPaymentBasket> = basket ?? {};
+    // As in the server's fingerprint, the approval does not make two payments different.
+    delete basketFields.customItemApproval;
     const menuIds = JSON.stringify(lateSend?.menuIds);
     const key = JSON.stringify([
       status,

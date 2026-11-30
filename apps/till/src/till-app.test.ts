@@ -112,6 +112,8 @@ import type { ApproverRefusal } from "./widgets/supervisor-override-dialog.js";
 
 // The venue's default menu — every product fixture below is tagged with its id, so the
 // counter grid (which shows only the selected menu's products) renders them under the default selection.
+/** Every name on the menu grid but the Counter's custom item tile, which is no dish. */
+const DISH_NAMES = '.name:not([data-kind="custom_item"] *)';
 const defaultMenu = { id: "cat-default", name: "Carta", isDefault: true };
 
 const coffee: TillProduct = {
@@ -16857,7 +16859,7 @@ describe("till-app", () => {
       [
         ...counterBody(el)!
           .shadowRoot!.querySelector("till-menu-browser")!
-          .shadowRoot!.querySelectorAll(".name"),
+          .shadowRoot!.querySelectorAll(DISH_NAMES),
       ].map((n) => n.textContent);
 
     it("ignores the retired session menu key on login while menu changes stay out of history and leave the basket intact", async () => {
@@ -17355,7 +17357,7 @@ describe("remembered dietary filters", () => {
     [
       ...counterBody(el)!
         .shadowRoot!.querySelector("till-menu-browser")!
-        .shadowRoot!.querySelectorAll(".name"),
+        .shadowRoot!.querySelectorAll(DISH_NAMES),
     ].map((n) => n.textContent);
 
   it.each(["vegetarian", "vegan", "no-meat", "no-fish"])(

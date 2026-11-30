@@ -2245,3 +2245,23 @@ describe("WorkingOrderStore.addCustomItem", () => {
     ]);
   });
 });
+
+describe("WorkingOrderStore.customItemApproval", () => {
+  const cake = { name: "Birthday cake", unitPriceGross: "12.50", takeawayRateBp: null };
+  const marta = { personId: "m-1", pin: "1234" };
+
+  it("is not kept for a basket with no unsaved custom line", () => {
+    const store = new WorkingOrderStore();
+    store.customItemApproval = marta;
+    expect(store.customItemApproval).toBeUndefined();
+  });
+
+  it("goes once the saved copy gives every custom line its id", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, null);
+    store.customItemApproval = marta;
+    expect(store.customItemApproval).toEqual(marta);
+    store.adoptSaved([{ ...store.lines[0]!, custom: true, workingOrderLineId: "l1" }], 2);
+    expect(store.customItemApproval).toBeUndefined();
+  });
+});

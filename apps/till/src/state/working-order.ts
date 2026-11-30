@@ -27,7 +27,7 @@ import type { EndedPeriod } from "./late-send.js";
 import type { HeldExtra } from "../api/orders-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import { menuOfferToTillProduct, type TillProduct, type ZoneDining } from "../api/menu-api.js";
-import type { CustomLine, KitchenNoteSnapshot } from "../api/order-types.js";
+import type { CustomItemApproval, CustomLine, KitchenNoteSnapshot } from "../api/order-types.js";
 import { productUnit } from "../widgets/product-name.js";
 import { lineCourseId, type DraftPlacement, type Place, type placeFor } from "./draft-place.js";
 
@@ -316,6 +316,27 @@ export class WorkingOrderStore {
   canSelectProduct: ((product: TillProduct, setMenuId?: string) => boolean) | undefined;
   /** Whether this till may add custom items or raise one; no menu period applies to them. */
   canAddCustomItem: (() => boolean) | undefined;
+  #customItemApproval: CustomItemApproval["override"] | undefined;
+
+  /** The PIN that let an operator without `order.custom_item` add this basket's unsaved custom
+   * lines. It goes once no custom line is left without an id, whatever took them away. */
+  get customItemApproval(): CustomItemApproval["override"] | undefined {
+    return this.#customItemApproval;
+  }
+
+  set customItemApproval(approval: CustomItemApproval["override"] | undefined) {
+    this.#customItemApproval = approval;
+    this.#dropSpentApproval();
+  }
+
+  #dropSpentApproval(): void {
+    if (
+      !this.#lines.some(
+        (line) => line.custom !== undefined && line.workingOrderLineId === undefined,
+      )
+    )
+      this.#customItemApproval = undefined;
+  }
 
   #refusesSelection(product: TillProduct, setMenuId?: string): boolean {
     if (this.canSelectProduct?.(product, setMenuId) !== false) return false;
@@ -1120,6 +1141,7 @@ export class WorkingOrderStore {
   }
 
   emit(event: WorkingOrderEvent, payload?: unknown): void {
+    if (event === "changed") this.#dropSpentApproval();
     const set = this.#listeners.get(event);
     if (set === undefined) {
       return;

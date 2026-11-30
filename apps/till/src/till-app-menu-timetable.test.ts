@@ -301,11 +301,12 @@ describe("device and zone period memory", () => {
     ...menu,
     service: { ...menu.service, periodName: "Lunch", periodOccurrenceKey: occurrence },
   });
+  /** The menu's own tiles: the Counter's custom item tile is no dish. */
   const names = (el: TillApp) =>
     [
       ...(counter(el)
         .shadowRoot!.querySelector("till-menu-browser")
-        ?.shadowRoot!.querySelectorAll(".name") ?? []),
+        ?.shadowRoot!.querySelectorAll('.name:not([data-kind="custom_item"] *)') ?? []),
     ].map((node) => node.textContent?.trim());
   async function selectZone(el: TillApp, zoneId: string) {
     emit(counter(el), "counter-zone-selected", { zoneId });

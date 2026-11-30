@@ -36,6 +36,12 @@ export interface CustomLine {
   unitPriceGross: string;
   takeawayRateBp: number | null;
 }
+
+/** The PIN of a person holding `order.custom_item`, for a send adding a custom line for an operator
+ * who does not hold it. */
+export interface CustomItemApproval {
+  override: { personId: string; pin: string };
+}
 /** What every group command sends: its submission id, and the party's revision as last read. */
 export interface GroupCommand {
   submissionId: string;

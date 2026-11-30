@@ -631,7 +631,7 @@ import type {
   ZoneDining,
   ZoneOffers,
 } from "./api/menu-api.js";
-import type { GroupCommand, SaleLine } from "./api/order-types.js";
+import type { CustomItemApproval, GroupCommand, SaleLine } from "./api/order-types.js";
 import {
   mergeInvoiceChoice,
   mergeInvoiceNames,
@@ -6475,6 +6475,13 @@ export class TillApp extends LitElement {
       reachedFiscal = true;
       const invoice = this.invoiceChoice?.orderId === id ? this.invoiceChoice.invoice : undefined;
       const language = this.#chosenReceiptLanguage(id);
+      const { customItemApproval } = this.#customItemApproval();
+      const trailing: [closedZoneId?: string, approval?: CustomItemApproval] =
+        customItemApproval !== undefined
+          ? [closedZoneId, customItemApproval]
+          : closedZoneId === undefined
+            ? []
+            : [closedZoneId];
       const result = await this.api.recordSale(
         basket,
         tender,
@@ -6488,7 +6495,7 @@ export class TillApp extends LitElement {
         this.#shownInvoiceOf(id),
         lateSend,
         edit,
-        ...(closedZoneId === undefined ? [] : ([closedZoneId] as const)),
+        ...trailing,
       );
       this.#saleSendEnded(id);
       if (session !== this.#operatorSession) return;
@@ -6711,6 +6718,7 @@ export class TillApp extends LitElement {
               ...(detail.readerId === undefined ? {} : { readerId: detail.readerId }),
               ...(lateSend === undefined ? {} : { lateSend }),
               ...(closedZoneId === undefined ? {} : { closedZoneId }),
+              ...this.#customItemApproval(),
             },
             () => id === this.#store.id,
           ),
@@ -6887,6 +6895,12 @@ export class TillApp extends LitElement {
     const held = this.#basketPaidInPart();
     if (held !== undefined) this.#sayBillPayments(held.outstanding);
     return held !== undefined;
+  }
+
+  /** For a park, save or payment of the basket; see {@link WorkingOrderStore.customItemApproval}. */
+  #customItemApproval(): { customItemApproval?: CustomItemApproval } {
+    const override = this.#store.customItemApproval;
+    return override === undefined ? {} : { customItemApproval: { override } };
   }
 
   /** Never carries a price: the server re-prices. */
@@ -7584,6 +7598,7 @@ export class TillApp extends LitElement {
         dining: this.#store.dining,
         ...(lateSend === undefined ? {} : { lateSend }),
         ...(closedZoneId === undefined ? {} : { closedZoneId }),
+        ...this.#customItemApproval(),
       });
       if (movedOn()) return false;
       this.#store.markSaved(saved.revision);
@@ -7818,6 +7833,7 @@ export class TillApp extends LitElement {
             ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
             ...(lateSend === undefined ? {} : { lateSend }),
             ...(closedZoneId === undefined ? {} : { closedZoneId }),
+            ...this.#customItemApproval(),
           });
           if (!current()) return;
           this.#setSavedCounterFlow(parked?.serviceMode);
@@ -8840,6 +8856,7 @@ export class TillApp extends LitElement {
           ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
           ...(lateSend === undefined ? {} : { lateSend }),
           ...(closedZoneId === undefined ? {} : { closedZoneId }),
+          ...this.#customItemApproval(),
         });
       }
       if (session !== this.#operatorSession) return;
@@ -21107,6 +21124,7 @@ export class TillApp extends LitElement {
     this.#invoiceRecipientAsk = {};
     this.invoiceRecipientReading = false;
     this.settlementDocument = null;
+    this.#store.customItemApproval = undefined;
     this.#operatorSession++;
   }
 
@@ -21650,6 +21668,7 @@ export class TillApp extends LitElement {
           ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
           ...(lateSend === undefined ? {} : { lateSend }),
           ...(closedZoneId === undefined ? {} : { closedZoneId }),
+          ...this.#customItemApproval(),
         });
         if (this.#hasLeftCounterOrder(id, session) || basketVisit !== this.#store.loadGeneration)
           return;
@@ -23599,7 +23618,9 @@ export class TillApp extends LitElement {
         .nutritionLines=${this.counterLines}
         .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}
         .makeAtStations=${this.stations}
-        .customItem=${this.permissions.includes("order.custom_item") && this.#deviceZoneAllows(this.counterServiceZoneId)}
+        .customItem=${this.#deviceZoneAllows(this.counterServiceZoneId)}
+        .customItemAsks=${!this.permissions.includes("order.custom_item")}
+        @custom-item-error=${(event: CustomEvent<StringKey>) => (this.errorKey = event.detail)}
         .takeawayVatRates=${this.takeawayVatRates}
         .orderInFlight=${this.#counterOrderInFlight()}
         .discounts=${this.#counterDiscounts(this.#billDiscounts.counterFor(this.#store.id), this.counterLines?.lines, this.#billDiscounts.removing, true)}
