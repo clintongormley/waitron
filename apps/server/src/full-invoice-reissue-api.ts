@@ -39,7 +39,7 @@ import { pathId } from "./tender-refund-api.js";
 import { STATUS } from "./till-api-errors.js";
 import { recheckFireSession } from "./till-order-commands.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { assertRequestDevice, requireSession } from "./till-session.js";
+import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -105,7 +105,6 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
   app.post("/api/transactions/:saleId/full-invoice", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
-      await assertRequestDevice(deps, c, session);
       const cfg = requestCfg(deps.cfg, session);
       const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
