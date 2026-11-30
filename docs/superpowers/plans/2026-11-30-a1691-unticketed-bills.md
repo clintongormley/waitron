@@ -1,53 +1,48 @@
 # A1691 Keep unticketed bill history out of live kitchen reads
 
-Keep Counter waiting, the pass board and station queues fast as paid bills with no kitchen
-tickets accumulate. Keep `collectedAt` for handover and the existing unpaid-departure stop.
-Counter's handover refuses a bill with no ticket. Finish table also stamps only bills with
-tickets. An empty timestamp therefore leaves those old bills in `working_orders_uncollected_idx`.
-A false handover would affect the served-dish checks for cancellations and credits, order
-counts.
+Keep Counter waiting, the pass board and station queues fast as paid bills with no tickets
+accumulate. Counter handover refuses without a ticket and Finish table stamps only ticketed
+bills. Keep the stamp for handover. Cancellations and credits still use it to identify served
+dishes. Claude reviewed the first plan and proposed the ticket writer. The watcher chose it
+in Lane E questions.md at 09:13 CET, 30 November 2026, subject to checking transfers.
 
 ## Build and check
 
-1. Extend the no-station case in `apps/server/src/counter-handover.test.ts` to check that the
-   paid bill leaves the index while its handover stamp stays empty and `ticket.not_fired`
-   still answers. Cover a newly issued and an already issued bill using the existing cash
-   helpers. In `party-close.test.ts`, check an unticketed paid bill stays eligible while its
-   party is open and leaves on Finish table. Use `onUncollectedBill` to check membership.
-   Run red before the change. Keep the existing ticketed and placed Counter cases.
-2. Add a default-false `closedWithoutKitchenTicket` flag in `packages/db/src/schema/orders.ts`.
-   After either existing settlement update, flag an unticketed bill when it has no open
-   party. Use bill-keyed line and ticket lookups. This covers a departed bill paid later.
-   Flag unticketed table bills in `party-close.ts` when `handOverFinishedBills` runs.
-   Keep an open table's bills eligible so Fire can create a held extra's first ticket.
-   Set the flag for settled demo seed bills and update `seed.madrid-baseline.test.ts`.
-   In `packages/db/triggers/core.sql`, allow the flag's one-way settled change with other
-   protected fields sealed. Keep the handover write separate and preserve the flag in
-   other transitions. `orders.transition.test.ts` covers the flag write, reversal, an
-   attempt combined with a handover stamp or a protected field, and use on unsettled bills.
-3. Add the literal false predicate to the existing index and to its two readers in
-   `kitchen-ticket-state.ts` and the settled branch of `working-order-counter.ts`. Keep
-   the placed branch and its handover behavior. Update the index assertion and control in
-   `history-read-plans.test.ts`. Keep its results checks for all three reads. Run green with
-   the named tests, `split-off-extras.release.test.ts`, `party-bill-actions.test.ts`,
-   `deferred-close.test.ts` and `unpaid-departure-kitchen.test.ts`. Preserve refunds, invoicing
-   and existing handover responses. Review the new permitted database write separately.
+1. Run red in `history-read-plans.test.ts`: an unticketed paid bill must leave the bill IDs
+   visited by the kitchen reads, and the settled Counter candidate must use the tightened
+   index. Use the existing SQL observer for the pass and station and preserve their results.
+   Keep the Counter no-ticket handover refusal and the placed-before-payment case. Extend
+   `party-bill-actions.test.ts` where a paid check gets its first ticket on Fire. Use the
+   split of a sent dish to check the old and new bills, and check last-ticket removal in a
+   DB test that exercises ticket deletion and cascading line removal.
+2. In `packages/db/src/schema/orders.ts` and `packages/db/triggers/core.sql`, add a
+   default-false flag for whether any ticket item belongs to the bill. Ticket insertion adds
+   it, and direct deletion clears it when the bill has no tickets left. A line deletion
+   cascades to the ticket after the parent line is gone, so recalculate using the deleted
+   line's bill ID. A whole transfer changes `working_order_lines.working_order_id` in place
+   (`working-order-transfer.ts`), so credit the destination and check the source for remaining
+   tickets. A partial transfer creates a new ticket through the existing insert path.
+   Preserve the settled-row restrictions and permit only the derived flag by itself. Keep
+   the emergency return's new pending-refund bill unticketed because it copies no lines or
+   tickets. Update the demo seed baseline expectation from the captured ticket and line rows.
+3. Add the literal flag predicate to the partial index and its readers in
+   `kitchen-ticket-state.ts` and `working-order-counter.ts`. Keep placed Counter bills on the
+   status index. Payments and Finish table keep their existing writes. Run the red cases
+   again with the surrounding handover, kitchen release and cancellation tests.
 
 ## Measure and ship
 
-Replay before and after product SQL and binds in `node:26-slim` with 90,000 historical bills,
-10% and 30% unticketed, and live ticketed rows. Keep a placed bill handed over before payment.
-Capture full query plans, median of 15 warm runs per statement and identical live results.
-Record Node, SQLite and STAT4, with no planner statistics. Reuse the A1688 and A1690 replay
-fixtures. Record the three reads' timings with the PR and link them from the existing query
-plans bundle while keeping its open items. [A1690 replay](2026-11-30-a1690-counter-waiting-history.md)
+Measure the exact before and after SQL and binds for Counter waiting, the pass board and
+station queues. Reuse the [A1690 replay](2026-11-30-a1690-counter-waiting-history.md) on
+`node:26-slim` with 90,000 historical bills and 10% and 30% unticketed. Require equal rows,
+the intended indexed paths and a lower median at both shares before calling it faster. Use
+15 warmed executions per statement, without planner statistics. Record the results here and
+link them from the query-plan backlog bundle, keeping its open entries.
 
-Run `pnpm --filter @waitron/server migration-baseline rebuild --set core`. Compare both
-protection lists and account for the flag, predicate and allowed transition. Run the four
-schema guards in CLAUDE.md §3 and the unedited fiscal golden and immutability tests. Open
-the PR with **Needs a venue reset**. List Counter waiting and settlement’s ticket lookup
-under `Sale-path read changed:`.
-The pre-live reset clears existing rows.
+Regenerate the core baseline with `pnpm --filter @waitron/server migration-baseline rebuild
+--set core`. Compare both protection lists and account for the differences. Run the four
+schema guards in CLAUDE.md §3 and the unedited golden write-path and immutability tests.
+Open the PR with **Needs a venue reset**. List Counter waiting under
+`Sale-path read changed:`. Leave old venue rows to the pre-live reset.
 
-The watcher is deciding whether the ticket writer can maintain the index more simply.
-The estimates of 65 product and 55 test lines before review need updating once it chooses.
+Estimate about 90 product lines and 75 test lines, plus generated schema and these notes.
