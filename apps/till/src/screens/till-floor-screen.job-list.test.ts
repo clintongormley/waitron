@@ -4,7 +4,14 @@ import { held, seated, table, zone } from "../../test/party-app-fixture.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import type { TableSignal } from "@waitron/shared";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  loadPhoneFont,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+} from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 
 const now = Date.parse("2026-11-28T12:00:00Z");
@@ -103,6 +110,7 @@ it("uses the approved title and strip sizes, and colours clearing and overdue co
 
 it("keeps the Spanish guest count and bill amount on one line beside Snooze at phone width", async () => {
   const priorLocale = currentLocale();
+  const phoneFont = await loadPhoneFont();
   try {
     setLocale("es-ES");
     await pageAt(390, 844);
@@ -114,6 +122,7 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
       now,
     });
     host.id = "app";
+    host.style.setProperty("--wt-font-family", PHONE_FONT);
     const snooze = page.getByRole("button", { name: /Posponer 5 min/ });
     await expect.element(snooze).toBeVisible();
     expect(snooze.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -127,6 +136,7 @@ it("keeps the Spanish guest count and bill amount on one line beside Snooze at p
     expect(rects.at(-1)!.top).toBeCloseTo(rects[0]!.top, 0);
   } finally {
     cleanupWidgets();
+    document.fonts.delete(phoneFont);
     setLocale(priorLocale);
     await resetPage();
   }
