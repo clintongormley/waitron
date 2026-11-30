@@ -39,6 +39,16 @@ export interface SentSection {
   title: SentSectionTitle;
 }
 
+export function rowAwaitsPayment(row: SentRow): boolean {
+  const dish = row.lead.row;
+  return (
+    row.state === "held" &&
+    (dish.billStatus === "open" || dish.billStatus === "placed") &&
+    dish.sentAt === undefined &&
+    dish.kitchen === null
+  );
+}
+
 const sum = (values: readonly string[]) => sumDecimals(values.map((value) => decimal(value)));
 export const sentPortionId = (slice: SentSlice): string =>
   `${slice.kind === "cancelled_charged"}:${slice.row.lineId}`;

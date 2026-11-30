@@ -476,36 +476,37 @@ export async function releasePaidTableRound(
   const madeHereSink = new Set<string>();
   let bodyError: unknown;
   try {
-    await tx.transaction(async () => {
+    const unrouted = await tx.transaction(async () => {
       try {
         const routing = routingOnce(tx, new Date());
         await lateUnsentDishes(tx, workingOrderId, lines, "mark", routing);
-        await fireLines(
+        return await fireLines(
           tx,
           { ...cfg, madeHereSink },
           workingOrderId,
           lines.map((line) => ({ ...line, release: true })),
-          { routing, paymentRelease: true },
+          { routing, paymentRelease: true, unroutable: "skip" },
         );
       } catch (error) {
         bodyError = error;
         throw error;
       }
     });
+    for (const id of madeHereSink) cfg.madeHereSink?.add(id);
+    return unrouted.length === 0 ? null : { productIds: unrouted.map((line) => line.productId!) };
   } catch (error) {
     if (
       error !== bodyError ||
       !isAppError(error) ||
       diskFullIn(error) ||
-      !["station.no_default", "station.no_replacement", "allergy.unanswered"].includes(error.code)
+      !["station.no_default", "allergy.unanswered"].includes(error.code)
     )
       throw error;
     return {
       productIds: lines.flatMap(({ productId }) => (productId === null ? [] : [productId])),
+      ...(error.code === "allergy.unanswered" ? { allergyUnanswered: true } : {}),
     };
   }
-  for (const id of madeHereSink) cfg.madeHereSink?.add(id);
-  return null;
 }
 
 /** Close a bill whose issued sale owes nothing without taking a tender. */

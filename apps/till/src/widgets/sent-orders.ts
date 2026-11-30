@@ -25,6 +25,7 @@ import {
 import {
   type SentRow,
   type SentSection,
+  rowAwaitsPayment,
   sentPortionId,
   sentSections,
 } from "../state/sent-sections.js";
@@ -121,6 +122,7 @@ export class TillSentOrders extends LitElement {
   /** The bill's pending discounts; one on a dish is drawn under its row. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) tablePayFirst = false;
   @property({ attribute: false }) now?: number;
   #opening = "";
   readonly #open = new OpenSentRow();
@@ -719,7 +721,9 @@ export class TillSentOrders extends LitElement {
   #title(section: SentSection): TemplateResult {
     const names = this.#courseNames(section);
     const { state, firedAt } = section.title;
-    return html`${names === "" ? nothing : `${names}\u00a0· `}${sentStateWords(state, firedAt, this.#heldNow())}`;
+    const waiting =
+      this.tablePayFirst && section.group === null && section.rows.some(rowAwaitsPayment);
+    return html`${names === "" ? nothing : `${names}\u00a0· `}${waiting ? t("table.awaiting_payment") : sentStateWords(state, firedAt, this.#heldNow())}`;
   }
   #heldActions(section: SentSection, expected: HeldOrder, fireInReminder: boolean): TemplateResult {
     const group = section.group!;
@@ -961,8 +965,11 @@ export class TillSentOrders extends LitElement {
     if (!model || model.sections.length === 0) return nothing;
     const expected = this.#heldOrder()!;
     const now = this.#displayNow();
+    const saved =
+      this.tablePayFirst &&
+      model.sections.some(({ group, rows }) => group === null && rows.some(rowAwaitsPayment));
     return html`<section data-sent-panel ?data-course-prices=${this.coursePrices !== undefined}>
-      <h2 class="visually-hidden">${t("table.sent_title")}</h2>
+      <h2 class="visually-hidden">${t(saved ? "table.saved_dishes" : "table.sent_title")}</h2>
       ${repeat(
         model.sections,
         (section) => section.group?.id ?? null,

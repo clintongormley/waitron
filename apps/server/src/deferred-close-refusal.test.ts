@@ -5,6 +5,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import {
+  floorZones,
   invoiceSeries,
   saleSettlements,
   saleVoids,
@@ -23,6 +24,7 @@ import { readDeferredClosure } from "./deferred-close.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { readOrderRevision } from "./working-order-context.js";
+import { insertTabRound, priceTabRound } from "./working-order-open.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import {
   abandonHeldOrder,
@@ -279,6 +281,29 @@ async function payPartAndGiveBack(
 }
 
 describe("closeBillDeferredTx refuses, before writing anything", () => {
+  it("keeps a pay-first table round open when staff try to close it as Pay later", async () => {
+    const { venue } = t;
+    const { partyId, tabId } = await seatedWith(venue);
+    const setPayFirst = (tablePayFirst: boolean) =>
+      inTx(venue, (tx) =>
+        tx.update(floorZones).set({ tablePayFirst }).where(eq(floorZones.id, venue.zoneId)),
+      );
+    await setPayFirst(true);
+    try {
+      await inTx(venue, async (tx) => {
+        const round = await priceTabRound(tx, venue.cfg, tabId, [
+          { menuItemId: venue.offerFor("Steak"), quantity: "1" },
+        ]);
+        await insertTabRound(tx, venue.cfg, round, round.rows);
+      });
+      const request = await t.requestFor(tabId, "25.00", partyId);
+      const declined = await refusedWithNothingWritten(() => t.close(request));
+      expect(declined.code).toBe("bill.pay_before_send");
+    } finally {
+      await setPayFirst(false);
+    }
+  });
+
   it("a stopped disk, whether the route saw it or the state notes it", async () => {
     const billId = await t.counterOrder("placed");
     const request = await counterRequest(billId);

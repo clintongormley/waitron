@@ -2128,6 +2128,7 @@ export class TillTableOrderScreen extends LitElement {
   #canDragDraft(store: WorkingOrderStore): boolean {
     return (
       this.isConnected &&
+      !this.tablePayFirst &&
       store === this.#draftStore &&
       !store.editsLocked &&
       !store.sending &&
@@ -3405,6 +3406,7 @@ export class TillTableOrderScreen extends LitElement {
       }
       ${this.currentOrders === null ? this.#sentFallback() : nothing}
       <till-sent-orders
+        .tablePayFirst=${this.tablePayFirst}
         .allergy=${this.#allergy()?.snapshot ?? null}
         .unprintedLineIds=${this.#unprintedLineIds}
         .lines=${this.lines}
@@ -3465,7 +3467,7 @@ export class TillTableOrderScreen extends LitElement {
     if (groups.length === 0) return nothing;
     // Bill lines lack partial serving quantities, so this fallback offers no actions.
     return html`<section class="sent-fallback" data-sent-fallback>
-      <h2>${t("table.sent_title")}</h2>
+      <h2>${t(this.tablePayFirst ? "table.saved_dishes" : "table.sent_title")}</h2>
       <ul>
         ${groups.map(({ members, extras }) => {
           const { 0: dish, length: count } = members;
@@ -4570,7 +4572,9 @@ export class TillTableOrderScreen extends LitElement {
 
   #draftLayout(store: WorkingOrderStore): LayoutGroup[] {
     return draftLayout({
-      lines: store.lines,
+      lines: this.tablePayFirst
+        ? store.lines.map((line) => ({ ...line, place: { kind: "fire" } }))
+        : store.lines,
       courses: this.courses,
       groups: this.groups,
       locale: currentLocale(),
@@ -4881,7 +4885,7 @@ export class TillTableOrderScreen extends LitElement {
       !store.lines.some((line) => this.#selected.has(line) && this.#draftSendable(line));
     return html`<div class="draft-bar" ?inert=${store.sending}>
       <div class="draft-edits">
-        ${this.#draftMoveButton(store)}${this.#draftRemoveButton(store)}
+        ${this.tablePayFirst ? nothing : this.#draftMoveButton(store)}${this.#draftRemoveButton(store)}
       </div>
       ${
         this.tablePayFirst

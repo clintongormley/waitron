@@ -555,6 +555,13 @@ export const ALERT_MESSAGES: Readonly<
   "route.dish_not_sent": {
     en: "Paid order {orderNumber} has dishes no prep station could take: {dishes}. They were not sent to the station. Tell the staff preparing these dishes directly, and check the Prep stations page: a closed station with no replacement, or no active default station, leaves a dish nowhere to go.",
     es: "El pedido pagado {orderNumber} tiene platos que ninguna estación de preparación podía recibir: {dishes}. No se han enviado a la estación. Avisa directamente al personal que prepara estos platos y revisa la página de Estaciones de preparación: una estación cerrada sin sustituta, o ninguna estación predeterminada activa, deja un plato sin destino.",
+    variants: {
+      allergyUnanswered: {
+        mode: "replace",
+        en: "The dishes on paid order {orderNumber} were held because the table's allergy question was unanswered: {dishes}. Check with the guests about allergies, then tell the prep staff about the dishes and any allergies in person.",
+        es: "Los platos del pedido pagado {orderNumber} quedaron pendientes porque faltaba responder a la pregunta sobre alergias de la mesa: {dishes}. Consulta con los clientes si tienen alergias y avisa en persona al personal de preparación sobre los platos y las alergias.",
+      },
+    },
   },
   "route.released_at_closed_station": {
     en: "Order {orderNumber}: {dishes} went to {station}, which is closed or disabled, and the prep station rules sent them nowhere else. If nobody is making them there, move them to another station from the till (Move to station…), or open {station} for today on the Prep stations page. Dishes left at a closed station later do not add to this alert while it is open, so there may be more.",

@@ -2162,6 +2162,7 @@ declare module "@waitron/shared" {
       workingOrderId: string;
       orderNumber: number;
       orderLabel: string | null;
+      allergyUnanswered?: true;
     };
     /** Raised by the release alert for held work left at a closed station. */
     "route.released_at_closed_station": {

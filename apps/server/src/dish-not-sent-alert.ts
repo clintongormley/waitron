@@ -14,10 +14,11 @@ import type { Logger } from "./logger.js";
 import type { OriginConfig } from "./trading-context.js";
 import "./errors.js";
 
-/** The dishes of a paid order that no prep station could take. */
+/** The dishes of a paid order that could not be sent. */
 export interface DishesNotSent {
   /** In line order; a product may appear more than once. */
   productIds: readonly string[];
+  allergyUnanswered?: true;
 }
 
 /**
@@ -80,6 +81,7 @@ async function recordDishesNotSent(
       workingOrderId,
       orderNumber: order!.orderNumber,
       orderLabel: order!.label,
+      ...(notSent.allergyUnanswered ? { allergyUnanswered: true } : {}),
     }),
     severity: "error",
     detectedAt: now,

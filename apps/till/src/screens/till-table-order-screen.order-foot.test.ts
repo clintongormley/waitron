@@ -101,6 +101,11 @@ describe("the order foot's Send", () => {
     const { el } = await mountFooter({ draftStore, tablePayFirst: true, takesPayment: true });
     expect(foot(el, "send")).toBeNull();
     expect(el.shadowRoot!.querySelector('[data-draft-action="fire-selected"]')).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-draft-move]")).toBeNull();
+    const headings = [...el.shadowRoot!.querySelectorAll("[data-draft-group-name]")];
+    expect(headings.map((heading) => words(heading))).toEqual([
+      expect.stringContaining("New order"),
+    ]);
     expect(words(foot(el, "pay")!)).toContain("Pay and send");
     const round = (await submitted(el, foot(el, "pay")!))!;
     expect(round.detail).toMatchObject({
