@@ -66,6 +66,14 @@ export function formatBusinessDate(day: string, locale: string = currentLocale()
   return `${p.weekday} ${p.day} ${p.month}`;
 }
 
+/** A `YYYY-MM-DD` date as its day, short month and year, "1 Jan 2027", read in UTC like
+ * `formatBusinessDate`. */
+export function formatCalendarDay(day: string, locale: string = currentLocale()): string {
+  return dateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
+    new Date(`${day}T00:00:00.000Z`),
+  );
+}
+
 /** A `YYYY-MM-DD` date as its day and short month, "20 Nov", read in UTC like `formatBusinessDate`. */
 export function formatDayAndMonth(day: string, locale: string = currentLocale()): string {
   return dateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: "short" }).format(

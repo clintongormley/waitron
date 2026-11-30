@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import {
   dateTimeFormat,
   formatBusinessDate,
+  formatCalendarDay,
   formatChangeoverMoment,
   formatDayAndMonth,
   formatDayLength,
@@ -65,6 +66,12 @@ it("formats a date as its day and short month, with no weekday, whatever the bro
   expect(formatDayAndMonth("2026-10-20", "es-ES")).toBe("20 oct");
   expect(formatDayAndMonth("2026-12-31", "en-GB")).toBe("31 Dec");
   expect(formatDayAndMonth("2027-01-01", "en-GB")).toBe("1 Jan");
+});
+
+it("formats a calendar day with its year as the day it names, whatever the browser's zone", () => {
+  expect(formatCalendarDay("2027-01-01", "en-GB")).toBe("1 Jan 2027");
+  expect(formatCalendarDay("2027-01-01", "es-ES")).toBe("1 ene 2027");
+  expect(formatCalendarDay("2026-12-31", "en-GB")).toBe("31 Dec 2026");
 });
 
 it("formats a day's length in whole hours and minutes, leaving out a zero part", () => {
