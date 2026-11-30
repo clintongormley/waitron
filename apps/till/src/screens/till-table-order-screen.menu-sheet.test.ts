@@ -120,6 +120,18 @@ function hitAtPoint(x: number, y: number): Element | null {
   return hit;
 }
 
+/** The elements above `node`, through slots and shadow roots. */
+function* ancestorsOf(node: Element): Generator<Element> {
+  for (let at: Node | null = node.assignedSlot ?? node.parentNode; at !== null;) {
+    if (at instanceof ShadowRoot) at = at.host;
+    else if (!(at instanceof Element)) return;
+    else {
+      yield at;
+      at = at.assignedSlot ?? at.parentNode;
+    }
+  }
+}
+
 /** Whether `inner` is `outer` or inside it, across shadow roots. */
 function covers(outer: Element, inner: Element | null): boolean {
   for (let node: Node | null = inner; node !== null;) {
@@ -1405,6 +1417,70 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(toggles).toEqual([]);
     expect(coverShown(el)).toBe(false);
   });
+
+  // The box where the screen first draws it, and scrolled to 124 from the window's top, where a
+  // two-menu panel leaves 27 under it.
+  for (const boxTop of [null, 124])
+    it(`on a phone on its side with three menus on now, every part of the panel can be reached, the box at ${
+      boxTop ?? "its first place"
+    }`, async () => {
+      await page.viewport(844, 390);
+      const { el, notice } = await inShell(products, 390);
+      notice.remove();
+      el.handheld = true;
+      el.service = {
+        open: true,
+        zoneOpen: true,
+        periodName: "Bar",
+        periodOccurrenceKey: "bar-2026-11-30",
+        nextPeriod: { name: "Lunch", startsAt: "13:00", endsAt: "16:30" },
+        closedZoneName: null,
+        keepOpen: { periodId: "bar", periodName: "Bar", endsAt: "13:00", running: true },
+      };
+      el.menus = [
+        ...el.menus,
+        { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false },
+        {
+          ...el.menus[0]!,
+          id: "menu-staff",
+          name: "Staff meals",
+          isDefault: false,
+          audience: "staff",
+        },
+      ];
+      await el.updateComplete;
+      const switcher = switcherOf(el);
+      if (boxTop !== null) {
+        const scroller = [...ancestorsOf(switcher)].find(
+          (node): node is HTMLElement =>
+            node instanceof HTMLElement && /(auto|scroll)/.test(getComputedStyle(node).overflowY),
+        )!;
+        // Room to scroll the box that far up.
+        scroller.style.paddingBlockEnd = `${innerHeight}px`;
+        scroller.scrollTop += menuBox(switcher).getBoundingClientRect().top - boxTop;
+        await new Promise((done) => requestAnimationFrame(() => done(null)));
+        expect(menuBox(switcher).getBoundingClientRect().top).toBeCloseTo(boxTop, 0);
+      }
+      await openMenuBox(switcher);
+      const panel = panelOf(el);
+      const parts = [
+        switcher.shadowRoot!.querySelector("dl")!,
+        ...switcher.shadowRoot!.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
+      ];
+      expect(parts).toHaveLength(4);
+      const seen = panel.getBoundingClientRect();
+      expect(seen.top).toBeGreaterThanOrEqual(0);
+      expect(seen.bottom).toBeLessThanOrEqual(innerHeight);
+      // Scrolled only inside the panel, each part comes wholly into the panel's view.
+      for (const part of parts) {
+        panel.scrollTop += Math.max(0, part.getBoundingClientRect().bottom - seen.bottom);
+        panel.scrollTop -= Math.max(0, seen.top - part.getBoundingClientRect().top);
+        const box = part.getBoundingClientRect();
+        expect(box.top, part.textContent!).toBeGreaterThanOrEqual(seen.top - 0.5);
+        expect(box.bottom, part.textContent!).toBeLessThanOrEqual(seen.bottom + 0.5);
+      }
+      expect(menuBoxIsOpen(switcher)).toBe(true);
+    });
 
   it("side by side there is no cover when the box opens", async () => {
     await page.viewport(1024, 768);
