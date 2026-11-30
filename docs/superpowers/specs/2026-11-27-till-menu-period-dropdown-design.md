@@ -101,6 +101,12 @@ name); it is kept only as a record of what was turned down.
   left, and the panel drops down over that column only.
 - Dark theme: the same tokens; frame `period-line-dark.png`.
 
+(Dated note, 2026-11-30, A1624-1: as built, the arrow is `wt-icon`'s `dropdown-chevron`, turned up
+when open; the tick is `choice-check` at `lg`; the panel hangs `--wt-space-2` under the box. The
+watcher's clearance of 2026-11-29 names `shots-light/1400x1300-full.png` and
+`shots-dark/1400x1300-full.png` in the same folder as the frames to compare with;
+`period-line-light.png` and `period-line-dark.png` show the turned-down first version.)
+
 ## 5. What has to change
 
 - **The server** sends, beside the running period's name and end it already sends in

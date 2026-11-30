@@ -143,7 +143,7 @@ registerIcons({
   padlock:
     "M4 6V5a4 4 0 0 1 8 0v1h.5A1.5 1.5 0 0 1 14 7.5v5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12.5v-5A1.5 1.5 0 0 1 3.5 6ZM5.5 6h5V5a2.5 2.5 0 0 0-5 0ZM3.5 7.5v5h9v-5Z",
   info: "M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 1.3a5.2 5.2 0 1 1 0 10.4A5.2 5.2 0 0 1 8 2.8ZM7.3 7h1.4v4.5H7.3Zm0-2.5h1.4v1.4H7.3Z",
-  // The till's menu box frame's chevron (2026-11-27 period-line frame, `.mpick svg`), on the 16 grid.
+  // The till's menu box frame's chevron (where it is kept: docs/superpowers/specs/2026-11-27-till-menu-period-dropdown-design.md §4), `.mpick svg`, on the 16 grid.
   "dropdown-chevron":
     "M3.48 6.52L7.48 10.52A0.73 0.73 0 0 0 8.52 10.52L12.52 6.52A0.73 0.73 0 0 0 11.48 5.48L8 8.96L4.52 5.48A0.73 0.73 0 0 0 3.48 6.52Z",
   "chevron-left": "M10.5 2.5L5 8l5.5 5.5 1.1-1.1L7.2 8l4.4-4.4Z",

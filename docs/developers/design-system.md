@@ -620,7 +620,7 @@ refuses the dropped words there; it does not read the guide pages, nor Spanish w
 functions or in components.
 
 **The till's menu head.** Above the tiles the browser draws one block (`[data-menu-head]`): the
-menu picker (`till-menu-switcher`) on its own line when the screen gives it one, then the search
+menu box (`till-menu-switcher`) on its own line whenever a menu can be ordered from, then the search
 with the diet and allergen filter's 44 px outlined icon button beside it, drawing the `menu-filter`
 icon (three lines, each shorter than the one above), then, inside a section
 only, the path (`apps/till/src/widgets/menu-path.ts`). The search is `wt-input variant="outlined"`
@@ -1396,13 +1396,16 @@ guests" or "For staff" when there are two or more; the chosen row's tick is `cho
 On a phone, while the panel is open, `[data-menu-cover]` (`apps/till/src/widgets/menu-cover.ts`), a
 sibling of the sheet rather than its child so the rising sheet's translate cannot move it, dims the
 sheet under `--wt-color-scrim` from 6 px under the box to its foot; a tap on it only closes the
-panel. The till's menu search field fills with `--wt-color-surface`
+panel. Guards: `widgets/menu-switcher.test.ts`, `widgets/menu-switcher.a11y.test.ts`,
+`state/menu-period.test.ts`, and the "menu box's panel and cover in the sheet" cases in
+`screens/till-table-order-screen.menu-sheet.test.ts` and
+`screens/till-table-order-screen.menu-cover.a11y.test.ts`. The till's menu search field fills with `--wt-color-surface`
 rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
 44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
 spans it. Side by side, a table draws no Last added and no bar under the menu; the Counter keeps
 its Last added. Showing Order scrolls the New order's last row clear of the bar stuck at the foot (a handheld's
 dock, otherwise the draft bar), as far as the switch can rise to the top. Side by side, the service
-lines keep `--wt-space-2` above the menu picker. A weighed dish's
+lines keep `--wt-space-2` above the menu box. A weighed dish's
 row sits just above its keypad, so the keypad's top falls between rows. On a phone too short for
 that row and the whole keypad, the keypad is shortened to keep the row whole, and scrolls within
 itself. Only Order draws the Menu / Order switch (`[data-view-switch]`, a group
@@ -2755,7 +2758,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 The `inherit` arrow is built in. Importing `@waitron/ui` also registers the shared icons in
 `packages/ui/src/components/wt-icon.ts`: `MENU_ICONS`, `check`, `home`, `chevron-left`,
-`chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `padlock`, `menu-section` and `menu-filter`. Register other icons in the consuming app using
+`chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `menu-section` and `menu-filter`. Register other icons in the consuming app using
 `registerIcons`; a name an app registers again replaces the shared drawing there, as the
 dashboard's `search`, `undo`, `close` and `pencil` do.
 
@@ -7592,7 +7595,7 @@ Change dish changes its details or increases its count.
 
 On the Counter and the side-by-side table screen, the status row above the menu or selected list
 shows the service, zone and receipt-equipment availability; the narrow table screen's rising menu
-shows only a closed zone or department. Unknown, unconfigured,
+shows only a closed zone; a closed department shows as its menu box's "No menu on". Unknown, unconfigured,
 unavailable and available receipt equipment are separate states; availability does not claim that
 a physical printer is online or healthy. The existing equipment poll supplies changes.
 
