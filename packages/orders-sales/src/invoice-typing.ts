@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
-import { formatInvoiceNumber, replacementOrSelf } from "@waitron/core";
-import { localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
+import { formatInvoiceNumber } from "@waitron/core";
+import { localCalendarDate } from "@waitron/shared";
 import { storedRecipientIdentifier, type InvoiceRecipient } from "./invoice-selection.js";
 
 export type TypedSale = Pick<
@@ -21,7 +21,8 @@ export type TypedSale = Pick<
   | "counterpartyAddress"
 >;
 
-export interface NamedInvoice {
+/** Where an invoice was dated: its number, instant and the offset it was filed at. */
+export interface DatedInvoice {
   invoiceNumber: string;
   issuedAt: string;
   issuedOffsetMinutes?: number;
@@ -30,11 +31,12 @@ export interface NamedInvoice {
 export interface InvoiceTyping {
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
   /** On a corrective invoice (R1, R4, R5), the invoice it corrects; `inFull` when it replaces it whole. */
-  corrects?: NamedInvoice & { inFull?: true };
-  /** On a full invoice a receipt was made into (`sale_reissues`), and on the credit cancelling that
-   * receipt: the receipt's replacement when it has one, else the receipt. */
-  replaces?: NamedInvoice;
-  credits?: NamedInvoice;
+  corrects?: DatedInvoice & { inFull?: true };
+  /** On a full invoice made from a receipt (`sale_reissues`), and on the credit cancelling that
+   * receipt: what stood for the receipt when both were issued, its replacement if one was already
+   * recorded, else the receipt. */
+  replaces?: DatedInvoice;
+  credits?: DatedInvoice;
   /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day: an F1/F2 issued on a later day, or a replacement. */
   saleDay?: string;
   recipient?: InvoiceRecipient;
@@ -74,7 +76,7 @@ function saleDayOf(sale: TypedSale): Pick<InvoiceTyping, "saleDay"> {
     : {};
 }
 
-async function namedInvoice(tx: Transaction, saleId: string): Promise<NamedInvoice> {
+async function namedInvoice(tx: Transaction, saleId: string): Promise<DatedInvoice> {
   const [named] = await tx
     .select({
       code: invoiceSeries.code,
@@ -92,8 +94,29 @@ async function namedInvoice(tx: Transaction, saleId: string): Promise<NamedInvoi
   };
 }
 
-async function standingReceipt(tx: Transaction, receiptId: string): Promise<NamedInvoice> {
-  return namedInvoice(tx, await replacementOrSelf(tx, brandSaleId(receiptId)));
+/**
+ * The receipt's replacement written before its credit, else the receipt: what `recordReissue`
+ * read as the receipt's standing. Ordered by `rowid`, not `issued_at`, which a clock stepped back
+ * can put out of order: `sales` is append-only, so SQLite gives a new row one more than the
+ * table's largest `rowid`, and `VACUUM` and `VACUUM INTO` kept that order when measured
+ * (node:sqlite in `node:26-slim`, Node v26.13.1, 2026-11-30).
+ */
+async function standingAtReissue(
+  tx: Transaction,
+  receiptId: string,
+  creditId: string,
+): Promise<DatedInvoice> {
+  const [replacement] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        eq(sales.correctsSaleId, receiptId),
+        eq(sales.replacesOriginal, true),
+        sql`${sales}.rowid < (select credit.rowid from sales credit where credit.id = ${creditId})`,
+      ),
+    );
+  return namedInvoice(tx, replacement?.id ?? receiptId);
 }
 
 /** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing. */
@@ -103,16 +126,19 @@ async function reissueLinks(
   full: boolean,
 ): Promise<Pick<InvoiceTyping, "replaces" | "credits">> {
   if (sale.creditsSaleId !== null) {
-    return { credits: await standingReceipt(tx, sale.creditsSaleId) };
+    return { credits: await standingAtReissue(tx, sale.creditsSaleId, sale.id) };
   }
   if (!full) return {};
   const [reissue] = await tx
-    .select({ originalSaleId: saleReissues.originalSaleId })
+    .select({
+      originalSaleId: saleReissues.originalSaleId,
+      creditSaleId: saleReissues.creditSaleId,
+    })
     .from(saleReissues)
     .where(eq(saleReissues.invoiceSaleId, sale.id));
   return reissue === undefined
     ? {}
-    : { replaces: await standingReceipt(tx, reissue.originalSaleId) };
+    : { replaces: await standingAtReissue(tx, reissue.originalSaleId, reissue.creditSaleId) };
 }
 
 /**

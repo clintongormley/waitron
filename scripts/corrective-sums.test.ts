@@ -136,6 +136,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason:
       "lists an invoice's corrective full invoices, its replacement left out, to read how the last one went; it sums nothing",
   },
+  {
+    file: "packages/orders-sales/src/invoice-typing.ts",
+    fragment: "eq(sales.correctsSaleId, receiptId),",
+    lines: 1,
+    reason:
+      "finds a receipt's replacement written before its credit, to name it on the credit and the full invoice; it sums nothing",
+  },
 ];
 
 function sourceFilesIn(dir: string): string[] {

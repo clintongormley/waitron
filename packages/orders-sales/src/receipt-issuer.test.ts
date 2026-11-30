@@ -366,6 +366,31 @@ it("names the receipt's replacement, the document standing in its place", async 
   });
 });
 
+// The replacement is dated before the swap, as a clock stepped back would date it, so only the
+// order the rows were written in tells it came after.
+it("keeps naming the receipt once a replacement of it is recorded after the reissue", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { ticket, refund } = await insertSales(tx);
+    const { credit, invoice } = await insertReissue(tx, ticket);
+    await tx.insert(sales).values({
+      ...refund,
+      id: undefined,
+      invoiceNumber: 3,
+      issuedAt: "2026-10-19T08:00:00.000Z",
+      issuedOffsetMinutes: 120,
+      total: 1000,
+      replacesOriginal: true,
+    });
+    const receipt = {
+      invoiceNumber: "T/4",
+      issuedAt: "2026-10-16T23:30:00.000Z",
+      issuedOffsetMinutes: 120,
+    };
+    expect((await readInvoiceTyping(tx, invoice)).replaces).toEqual(receipt);
+    expect((await readInvoiceTyping(tx, credit)).credits).toEqual(receipt);
+  });
+});
+
 it("names no receipt on an ordinary full invoice or ticket", async () => {
   await withTransaction(suite.db, async (tx) => {
     const { invoice, ticket } = await insertSales(tx);

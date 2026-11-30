@@ -30,7 +30,7 @@ import {
   type GroupDiscount,
 } from "./receipt-figures.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
-import { printsAsFullInvoice } from "./invoice-typing.js";
+import { printsAsFullInvoice, type DatedInvoice } from "./invoice-typing.js";
 import {
   groupByParent,
   isCoveredDish,
@@ -156,12 +156,7 @@ export interface ReceiptFigures {
   total: Decimal;
 }
 
-/** Where an invoice was dated: its number, instant and the offset it was filed at. */
-export interface DatedInvoice {
-  invoiceNumber: string;
-  issuedAt: string;
-  issuedOffsetMinutes?: number;
-}
+export type { DatedInvoice };
 
 /** What a receipt says, as raw values; placement words, formats and lays them out. */
 export type ReceiptFacts = ReceiptFigures & {
@@ -189,7 +184,9 @@ export type ReceiptFacts = ReceiptFigures & {
     duplicate: boolean;
   };
   corrects?: DatedInvoice & { inFull: boolean };
-  /** The receipt a full invoice made of it replaces, or that a credit cancels. */
+  /** On a full invoice made from a receipt (`sale_reissues`), and on the credit cancelling that
+   * receipt: what stood for the receipt when both were issued, its replacement if one was already
+   * recorded, else the receipt. */
   replaces?: DatedInvoice;
   credits?: DatedInvoice;
   /** Only on a full invoice. */
