@@ -2,7 +2,9 @@ import { customerMenuStyles, menus, withTransaction, type Transaction } from "@w
 import { seedPhotoMetadata, seedVenue } from "@waitron/db/testing/seed.js";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import { menuFontBytes, menuFontHash, menuFontName } from "../test/customer-menu-font.js";
 import { useMenuDb } from "../test/fixtures.js";
+import { prepareCustomerMenuFont, readCustomerMenuFont } from "./customer-menu-fonts.js";
 import {
   customerMenuAppearanceFor,
   readCustomerMenuStyles,
@@ -173,6 +175,44 @@ describe("writeCustomerMenuStyle", () => {
       House: defaultAppearance,
       Terrace: appearance,
     });
+  });
+
+  it.each([
+    ["headingFontFile", "textFontFile"],
+    ["textFontFile", "headingFontFile"],
+  ] as const)("clearing %s preserves the font still used by %s", async (cleared, retained) => {
+    const f = await fixture();
+    const base64 = menuFontBytes.toString("base64");
+    const upload = (name: string) =>
+      prepareCustomerMenuFont({ name, base64 }, () => {
+        throw new Error("The bundled menu font must be accepted as an upload");
+      })!;
+    const reference = { hash: menuFontHash, name: menuFontName };
+    const saved = await app((tx) =>
+      writeCustomerMenuStyle(tx, f.menuId, f.terraceId, {
+        headingFontFile: upload(menuFontName),
+        textFontFile: upload("The same font.woff2"),
+      }),
+    );
+    const appearance = () => app((tx) => customerMenuAppearanceFor(tx, f.menuId));
+    const bytes = () => app((tx) => readCustomerMenuFont(tx, menuFontHash));
+    const uploadedAppearance = {
+      logoImage: terraceLogo,
+      headingFontFile: reference,
+      textFontFile: reference,
+    };
+    expect(saved.appearance).toEqual(uploadedAppearance);
+    expect(await appearance()).toEqual(uploadedAppearance);
+
+    await app((tx) => writeCustomerMenuStyle(tx, f.menuId, f.terraceId, { [cleared]: null }));
+
+    expect(await appearance()).toEqual({ logoImage: terraceLogo, [retained]: reference });
+    expect(await bytes()).toEqual(new Uint8Array(menuFontBytes));
+
+    await app((tx) => writeCustomerMenuStyle(tx, f.menuId, f.terraceId, { [retained]: null }));
+
+    expect(await appearance()).toEqual({ logoImage: terraceLogo });
+    expect(await bytes()).toBeUndefined();
   });
 
   it.each([undefined, "Copy"])("refuses an unknown style (copy name %s)", async (copyName) => {

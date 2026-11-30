@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { menuFontBytes, menuFontHash, menuFontName } from "../test/customer-menu-font.js";
 import { validateMenuConfiguration } from "./configuration-transfer.js";
 
 /** The root and Home section a save gives every menu (`createMenuShell`). */
@@ -12,6 +14,63 @@ function menuShells(menuIds: readonly string[]): Record<string, unknown>[] {
 function refusal(code: string, name: string) {
   return expect.objectContaining({ code, params: { field: "name", name } });
 }
+
+describe("validateMenuConfiguration: uploaded customer menu fonts", () => {
+  const font = {
+    name: menuFontName,
+    hash: menuFontHash,
+    bytes: `\\x${menuFontBytes.toString("hex")}`,
+  };
+  const nonFont = Buffer.from("bad");
+  const style = {
+    name: "Default",
+    name_key: "default",
+    is_default: 1,
+    appearance: JSON.stringify({ textFont: "system" }),
+    heading_font_hash: menuFontHash,
+    text_font_hash: menuFontHash,
+  };
+  const invalidField = (field: string) =>
+    expect.objectContaining({ code: "setup.request_invalid", params: { field } });
+
+  it("accepts one uploaded font used for both headings and text", () => {
+    expect(() =>
+      validateMenuConfiguration({ media_fonts: [font], customer_menu_styles: [style] }),
+    ).not.toThrow();
+  });
+
+  it.each(["heading_font_hash", "text_font_hash"])(
+    "refuses a style with an unknown font in %s",
+    (field) => {
+      expect(() =>
+        validateMenuConfiguration({
+          media_fonts: [font],
+          customer_menu_styles: [{ ...style, [field]: "a".repeat(64) }],
+        }),
+      ).toThrowError(invalidField(`customer_menu_styles.${field}`));
+    },
+  );
+
+  it.each([
+    ["a second row for the same hash", [font, { ...font, name: "Copy.woff2" }]],
+    ["a filename containing a directory", [{ ...font, name: "nested/menu.woff2" }]],
+    ["trailing junk after valid hex bytes", [{ ...font, bytes: `${font.bytes}zz` }]],
+    [
+      "non-font bytes with their correct hash",
+      [
+        {
+          ...font,
+          hash: createHash("sha256").update(nonFont).digest("hex"),
+          bytes: `\\x${nonFont.toString("hex")}`,
+        },
+      ],
+    ],
+  ])("refuses %s before importing a font", (_description, rows) => {
+    expect(() => validateMenuConfiguration({ media_fonts: rows })).toThrowError(
+      invalidField("media_fonts"),
+    );
+  });
+});
 
 describe("validateMenuConfiguration: category names", () => {
   it("refuses two top-level categories sharing a name, with an explicit or default parent", () => {
