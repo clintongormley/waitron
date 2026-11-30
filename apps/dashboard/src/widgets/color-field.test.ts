@@ -73,11 +73,23 @@ it("reports the chosen palette colour", async () => {
   expect(el.color).toBe("#b12525");
 });
 
+it("chooses black directly from the no-colour state and can clear it again", async () => {
+  const { el } = await mount(null);
+  const black = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-color="#000000"]');
+  expect(black).not.toBeNull();
+  await expect.element(page.elementLocator(black!)).toHaveAccessibleName(t("editor.color_black"));
+  await click(el, "#000000");
+  expect(el.color).toBe("#000000");
+  expect(black!.getAttribute("aria-checked")).toBe("true");
+  expect(noneButton(el).getAttribute("aria-checked")).toBe("false");
+  await click(el, "");
+  expect(el.color).toBeNull();
+  expect(black!.getAttribute("aria-checked")).toBe("false");
+});
+
 it("lays out every palette hue as a column of three tones", async () => {
   const { el } = await mount(null);
-  const swatches = [
-    ...el.shadowRoot!.querySelectorAll<HTMLElement>('.swatches [data-color]:not([data-color=""])'),
-  ];
+  const swatches = [...el.shadowRoot!.querySelectorAll<HTMLElement>(".swatch-group [data-color]")];
   expect(swatches).toHaveLength(24);
 
   const boxes = swatches.slice(0, 4).map((swatch) => swatch.getBoundingClientRect());
@@ -224,6 +236,7 @@ it("choosing an option neither moves nor resizes it", async () => {
 
 it.each([
   ["a palette colour", CATEGORY_PALETTE[0], "light"],
+  ["black", "#000000", "light"],
   ["no colour", null, "light"],
   ["a palette colour", CATEGORY_PALETTE[0], "dark"],
   ["no colour", null, "dark"],

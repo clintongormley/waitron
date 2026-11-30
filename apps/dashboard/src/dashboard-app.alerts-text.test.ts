@@ -69,7 +69,7 @@ async function mountShell(locale: ShellLocale, alerts: AlertView[]) {
 }
 
 it.each(["en-GB", "es-ES"] as const)(
-  "shows every line of a long alert on a phone without panning, left of its action (%s)",
+  "shows the whole alert and its area on a phone without panning (%s)",
   async (locale) => {
     history.replaceState(null, "", "/alerts");
     const { el } = await mountShell(locale, [station, refusals]);
@@ -95,6 +95,15 @@ it.each(["en-GB", "es-ES"] as const)(
       for (const line of lines) {
         expect(line.left, message.textContent!).toBeGreaterThanOrEqual(box.left);
         expect(line.right, message.textContent!).toBeLessThanOrEqual(action.left);
+      }
+      const area = row.children[1]!;
+      const pinnedStart = row.lastElementChild!.getBoundingClientRect().left;
+      range.selectNodeContents(area);
+      const areaLines = [...range.getClientRects()];
+      expect(areaLines.length).toBeGreaterThan(0);
+      for (const line of areaLines) {
+        expect(line.left, area.textContent!).toBeGreaterThanOrEqual(box.left);
+        expect(line.right, area.textContent!).toBeLessThanOrEqual(pinnedStart);
       }
     }
   },

@@ -45,14 +45,21 @@ export class AlertsScreen extends LitElement {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text);
       }
-      /* Reserve room for the pinned actions while long payment references wrap on a phone. */
+      /* Leave the area label visible beside the pinned actions on a phone. */
       wt-data-table::part(alert-message) {
         display: block;
-        max-width: min(60ch, calc(100dvw - 3 * var(--wt-tap-min) - 2 * var(--wt-space-6)));
+        max-width: min(60ch, calc(100dvw - 4 * var(--wt-tap-min) - 3 * var(--wt-space-6)));
       }
       wt-data-table::part(alert-actions) {
         display: flex;
         gap: var(--wt-space-2);
+      }
+      @media (max-width: 440px) {
+        wt-data-table::part(alert-area) {
+          display: block;
+          max-inline-size: 10ch;
+          overflow-wrap: anywhere;
+        }
       }
     `,
   ];
@@ -183,7 +190,7 @@ export class AlertsScreen extends LitElement {
       key: "area",
       label: t("alerts.col_area"),
       choosable: "shown",
-      cell: (a) => areaLabel(a.area),
+      cell: (a) => html`<span part="alert-area">${areaLabel(a.area)}</span>`,
       searchValue: (a) => areaLabel(a.area),
       filter: {
         label: t("alerts.col_area"),
