@@ -1314,7 +1314,7 @@ describe("a custom item's approval at Pay", () => {
       await fillIn(el, await openWindow(el, counter()), { name: "Birthday cake", price: "12.50" });
       emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
       await flush(el, 6);
-      expect(recordSale.mock.calls[0]!).toHaveLength(12);
+      expect(recordSale.mock.calls[0]!).toHaveLength(13);
       await enterPin(el, approval(counter())!, "m-2", "5678");
       await flush(el, 6);
       expect(recordSale).toHaveBeenCalledTimes(2);
