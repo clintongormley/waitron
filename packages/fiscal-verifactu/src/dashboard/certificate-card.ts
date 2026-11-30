@@ -75,7 +75,7 @@ export class AeatCertificateCard extends LitElement {
         background: var(--wt-color-surface);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-lg);
-        padding: var(--wt-space-5);
+        padding: var(--wt-space-4);
         margin: 0;
         min-width: 0;
       }

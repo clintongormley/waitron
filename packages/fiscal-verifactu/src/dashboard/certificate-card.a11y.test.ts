@@ -94,6 +94,12 @@ describe.each(["light", "dark"] as const)("AEAT certificate card accessibility (
   });
 });
 
+test("keeps a 16 px inset inside the card", async () => {
+  const el = await card("light", view(null, { filing: false }));
+  const section = el.shadowRoot!.querySelector("section")!;
+  expect(getComputedStyle(section).padding).toBe("16px");
+});
+
 test.each([
   ["side by side", "1200px", false],
   ["wrapped onto two lines", "300px", true],
