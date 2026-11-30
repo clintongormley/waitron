@@ -51,12 +51,14 @@ change and take the normal branch and CI gates on the current head. Keep main gr
 watcher's clearance and any owner choice against the exact slice before building it.
 
 1. **Receipts.** Use the sourced overrides and settle the duplicate mark with the fiscal reviewer.
-   Land both Valencian label and sample entries with the Spain pack choice and its validation.
+   Land Valencian labels, sample items and the invoice email opening with the Spain pack choice
+   and its validation.
    Ask a language reader for help with unresolved printed copy.
    Pin existing defaults, exact enabled-content lookup, fresh sale language and recorded reprint
    data in the server and till receipt suites. Exercise simplified and full invoices, refund and
    payment slips, and 58 mm print layout. Check the stored amounts and the printed QR legend.
-2. **Locale plumbing and starter content.** Share matching across setup and login. Trace the new
+2. **Locale plumbing and starter content.** Share matching across setup and login. Pass the
+   supported list into the matcher so regional fixtures can run before release. Trace the new
    values through the chooser, person writes and setup/provisioning, with fixtures for rejected
    tags, q=0, ordered ties, exact Valencian, stale responses and existing EN/ES preferences. Keep
    public choices tied to complete surfaces. Add Basque to starter content and review the four
@@ -128,6 +130,11 @@ content rules and display the foreign-language notice where it applies.
   recorded language or a currently offered alternative. The print path applies that override to
   receipt wording and reads names through the recorded name locale. Preserve the sale, queued job
   and fiscal record when changing the fixed wording available to a fresh render.
+- The invoice email opening in `apps/server/src/i18n/invoice-email-message.ts` also matches the
+  exact receipt locale. Give Valencian the reviewed Catalan opening or a Valencian override in
+  the receipt slice. In `apps/server/src/invoice-email.test.ts`, verify the subject, opening and
+  attached document from one Valencian invoice. The broader copy slice covers the separately
+  selected privacy and cloud notices.
 - Use `apps/server/src/receipt-language.test.ts`, `venue-settings-api.test.ts`,
   `receipt-preview-api.test.ts`, `receipt-ticket.test.ts` and
   `apps/till/src/widgets/reprint-language-dialog.test.ts` as regression homes. Cover the stored
