@@ -2,7 +2,7 @@ import { STATION_COLOURS } from "@waitron/shared";
 import { expect, test } from "vitest";
 import { STATION_COLOUR_TOKENS, stationColourStyles } from "./station-colour-styles.js";
 
-test("names a full and pale fills and a dot token for each shared station colour", () => {
+test("names full and pale fills and a dot token for each shared station colour", () => {
   expect(Object.keys(STATION_COLOUR_TOKENS)).toEqual([...STATION_COLOURS]);
   for (const colour of STATION_COLOURS)
     expect(STATION_COLOUR_TOKENS[colour]).toEqual({

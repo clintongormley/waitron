@@ -603,10 +603,17 @@ it("shows no left-out line when every inherited period is kept", async () => {
 
 it("speaks Spanish", async () => {
   setLocale("es");
+  const words = VENUE_SERVICE_STRINGS.es;
+  const place = words["routing.editor_zone"]
+    .replace("{row}", "Cocktails")
+    .replace("{zone}", "Terrace");
+  const reason = words["routing.editor_reason_category_zone"]
+    .replace("{row}", "Drinks")
+    .replace("{zone}", "Terrace");
   const el = await mount({
     inherited: true,
-    place: "Cócteles en Terraza",
-    fallback: { station: "Upstairs", reason: "la estación elegida para Bebidas en Terraza" },
+    place,
+    fallback: { station: "Upstairs", reason },
   });
   expect(one<Combobox>(el, "[name=target]")!.label).toBe(
     VENUE_SERVICE_STRINGS.es["routing.line_station"],
@@ -615,9 +622,9 @@ it("speaks Spanish", async () => {
     VENUE_SERVICE_STRINGS.es["routing.add_line"],
   );
   expect(one(el, "[data-test=route-explanation]")!.textContent!.trim()).toBe(
-    "Cócteles en Terraza van a Upstairs, la estación elegida para Bebidas en Terraza.",
+    `${place} van a Upstairs, ${reason}.`,
   );
-  expect(button(el, "save-cell")!.textContent!.trim()).toBe("Fijar aquí");
+  expect(button(el, "save-cell")!.textContent!.trim()).toBe(words["routing.editor_pin"]);
 });
 
 it("keeps the draft and a refusal when handed a new object for the same cell, and starts afresh for another cell", async () => {
