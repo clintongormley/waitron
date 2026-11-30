@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fd0759a3-23a4-4ac2-aed1-935bb0ef100d",
+  "id": "72258448-9519-47eb-ba32-8d1e0bb69d5a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -7840,6 +7840,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "heading_font_hash": {
+          "name": "heading_font_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "text_font_hash": {
+          "name": "text_font_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "text",
@@ -7875,6 +7889,32 @@
           ],
           "columnsTo": [
             "filename"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "customer_menu_styles_heading_font_hash_media_fonts_hash_fk": {
+          "name": "customer_menu_styles_heading_font_hash_media_fonts_hash_fk",
+          "tableFrom": "customer_menu_styles",
+          "tableTo": "media_fonts",
+          "columnsFrom": [
+            "heading_font_hash"
+          ],
+          "columnsTo": [
+            "hash"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "customer_menu_styles_text_font_hash_media_fonts_hash_fk": {
+          "name": "customer_menu_styles_text_font_hash_media_fonts_hash_fk",
+          "tableFrom": "customer_menu_styles",
+          "tableTo": "media_fonts",
+          "columnsFrom": [
+            "text_font_hash"
+          ],
+          "columnsTo": [
+            "hash"
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
@@ -12227,6 +12267,42 @@
         "media_blobs_hash_ck": {
           "name": "media_blobs_hash_ck",
           "value": "length(\"media_blobs\".\"hash\") = 64 and \"media_blobs\".\"hash\" not glob '*[^0-9a-f]*' and instr(\"media_blobs\".\"hash\", char(0)) = 0"
+        }
+      }
+    },
+    "media_fonts": {
+      "name": "media_fonts",
+      "columns": {
+        "hash": {
+          "name": "hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "blob",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "media_fonts_hash_ck": {
+          "name": "media_fonts_hash_ck",
+          "value": "length(\"media_fonts\".\"hash\") = 64 and \"media_fonts\".\"hash\" not glob '*[^0-9a-f]*' and instr(\"media_fonts\".\"hash\", char(0)) = 0"
         }
       }
     },

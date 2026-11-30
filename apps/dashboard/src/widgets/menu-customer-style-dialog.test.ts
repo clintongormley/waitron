@@ -1,5 +1,6 @@
 import { published } from "@waitron/customer-menu/testing";
 import { registerIcons } from "@waitron/ui";
+import { chooseFiles } from "@waitron/ui/src/test-helpers.js";
 import {
   DEFAULT_CUSTOMER_MENU_PRINT,
   type CustomerMenuAppearance,
@@ -116,6 +117,43 @@ it("keeps capitals and dish lines in the draft and saves the selected settings",
       uppercaseNames: true,
       dishLines: true,
     });
+});
+
+it("previews a real uploaded font, keeps it on a bad replacement and discards it on Cancel", async () => {
+  const url = new URL("../assets/google-sans-medium-latin.woff2", import.meta.url);
+  const file = new File([await (await fetch(url)).arrayBuffer()], "Menu face.woff2", {
+    type: "font/woff2",
+  });
+  const { el, saveCustomerStyle } = await mount({
+    getCustomerStyle: async () => stored({}, []),
+    getCustomerPreview: async () => ({ state: "published", menu: published().menu }),
+  });
+  await openEditor();
+  const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
+    "wt-file-input[name=headingFontFile]",
+  )!;
+  expect(picker).not.toBeNull();
+  chooseFiles(picker, file);
+  await expect.element(saveButton()).toBeEnabled();
+  await expect
+    .poll(() =>
+      [...document.fonts].some(
+        (face) => face.family.startsWith("Waitron-menu-") && face.status === "loaded",
+      ),
+    )
+    .toBe(true);
+  chooseFiles(picker, new File(["invalid"], "Broken.woff2"));
+  await expect.poll(() => picker.error).not.toBe("");
+  expect(picker.files[0]?.name).toBe("Menu face.woff2");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect.element(dialog()).not.toBeInTheDocument();
+  await openEditor();
+  expect(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
+      "wt-file-input[name=headingFontFile]",
+    )!.files,
+  ).toEqual([]);
+  expect(saveCustomerStyle).not.toHaveBeenCalled();
 });
 
 it("previews and saves the selected logo and clears a removed draft logo", async () => {

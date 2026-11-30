@@ -1203,8 +1203,12 @@ CREATE TABLE `customer_menu_styles` (
 	`is_default` integer DEFAULT false NOT NULL,
 	`appearance` text NOT NULL,
 	`logo_image` text,
+	`heading_font_hash` text,
+	`text_font_hash` text,
 	`updated_at` text NOT NULL,
 	FOREIGN KEY (`logo_image`) REFERENCES `media_images`(`filename`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`heading_font_hash`) REFERENCES `media_fonts`(`hash`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`text_font_hash`) REFERENCES `media_fonts`(`hash`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "customer_menu_styles_appearance_ck" CHECK(json_valid("customer_menu_styles"."appearance") and json_type("customer_menu_styles"."appearance") = 'object')
 );
 --> statement-breakpoint
@@ -1850,6 +1854,13 @@ CREATE TABLE `media_blobs` (
 	`bytes` blob NOT NULL,
 	CONSTRAINT "media_blobs_format_ck" CHECK("media_blobs"."format" in ('jpg', 'png', 'webp')),
 	CONSTRAINT "media_blobs_hash_ck" CHECK(length("media_blobs"."hash") = 64 and "media_blobs"."hash" not glob '*[^0-9a-f]*' and instr("media_blobs"."hash", char(0)) = 0)
+);
+--> statement-breakpoint
+CREATE TABLE `media_fonts` (
+	`hash` text PRIMARY KEY NOT NULL,
+	`name` text NOT NULL,
+	`bytes` blob NOT NULL,
+	CONSTRAINT "media_fonts_hash_ck" CHECK(length("media_fonts"."hash") = 64 and "media_fonts"."hash" not glob '*[^0-9a-f]*' and instr("media_fonts"."hash", char(0)) = 0)
 );
 --> statement-breakpoint
 CREATE TABLE `media_images` (

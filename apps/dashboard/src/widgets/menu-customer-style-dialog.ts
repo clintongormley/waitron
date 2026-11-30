@@ -1,7 +1,16 @@
-import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import {
+  menuFontFamily,
+  prepareMenuAppearance,
+  staffMenuFontUrl,
+} from "@waitron/customer-menu/appearance";
+import {
+  CUSTOMER_MENU_FONT_FIELDS,
+  CUSTOMER_MENU_FONT_MAX_BYTES,
+  isCustomerMenuFontFile,
   isStoredColor,
-  type CustomerMenuStyleAppearance,
+  type CustomerMenuFontField,
+  type CustomerMenuFontReference,
+  type CustomerMenuStyleInput,
   type CustomerMenuPrintPreferences,
   type CustomerMenuPhotoSize,
   type CustomerMenuStyle,
@@ -17,6 +26,7 @@ import {
   type DraftScope,
   type LeaveReason,
 } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -47,7 +57,12 @@ const fonts = ["headingFont", "textFont"] as const;
 type Color = (typeof colors)[number];
 type Font = (typeof fonts)[number];
 type DisplayChoice = "uppercaseNames" | "dishLines";
-type Draft = { -readonly [K in keyof CustomerMenuStyleAppearance]: CustomerMenuStyleAppearance[K] };
+type DraftFont = CustomerMenuFontReference & { file?: File; base64?: string };
+type Draft = {
+  -readonly [K in keyof CustomerMenuStyleInput]: K extends CustomerMenuFontField
+    ? DraftFont | null
+    : CustomerMenuStyleInput[K];
+};
 
 @customElement("dashboard-menu-customer-style-dialog")
 export class MenuCustomerStyleDialog extends LitElement {
@@ -168,6 +183,14 @@ export class MenuCustomerStyleDialog extends LitElement {
   @state() private draft: Draft = {};
   @state() private busy = false;
   @state() private refusal?: unknown;
+  @state() private fontErrors: Partial<Record<CustomerMenuFontField, string>> = {};
+  readonly #fontRequests = new Map<CustomerMenuFontField, symbol>();
+  readonly #fontSource = (hash: string) => {
+    const upload = CUSTOMER_MENU_FONT_FIELDS.map((key) => this.draft[key]).find(
+      (font) => font?.hash === hash && font.base64 !== undefined,
+    );
+    return upload ? `data:font/woff2;base64,${upload.base64}` : staffMenuFontUrl(hash);
+  };
   readonly #feedback = new FormFeedback(this);
   #scope?: DraftScope<{ appearance: Draft; name: string }>;
   #previewDraft?: { source: Draft; appearance: Draft };
@@ -189,7 +212,10 @@ export class MenuCustomerStyleDialog extends LitElement {
         (a.appearance.logoImage ?? null) === (b.appearance.logoImage ?? null) &&
         (a.appearance.uppercaseNames ?? false) === (b.appearance.uppercaseNames ?? false) &&
         (a.appearance.dishLines ?? false) === (b.appearance.dishLines ?? false) &&
-        fonts.every((key) => (a.appearance[key] ?? "system") === (b.appearance[key] ?? "system")),
+        fonts.every((key) => (a.appearance[key] ?? "system") === (b.appearance[key] ?? "system")) &&
+        CUSTOMER_MENU_FONT_FIELDS.every(
+          (key) => a.appearance[key]?.hash === b.appearance[key]?.hash,
+        ),
       restore: ({ appearance, name }) => {
         this.draft = appearance;
         if (this.copyName !== null) this.copyName = name;
@@ -199,6 +225,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#fontRequests.clear();
     this.#scope?.dispose();
     super.disconnectedCallback();
   }
@@ -216,6 +243,8 @@ export class MenuCustomerStyleDialog extends LitElement {
   }
 
   #reset(choice: string | null): void {
+    this.#fontRequests.clear();
+    this.fontErrors = {};
     this.choice = choice;
     this.draft = this.#selected?.appearance ?? {};
     this.copyName = null;
@@ -281,7 +310,7 @@ export class MenuCustomerStyleDialog extends LitElement {
   }
 
   async #startCopy(): Promise<void> {
-    if (this.busy || !(await this.#checkColours())) return;
+    if (this.#fontRequests.size || this.busy || !(await this.#checkColours())) return;
     this.refusal = undefined;
     this.#namingWithPaper = this.#showingPaper;
     this.copyName = "";
@@ -394,7 +423,7 @@ export class MenuCustomerStyleDialog extends LitElement {
 
   async #save(): Promise<void> {
     const style = this.#selected;
-    if (this.busy || !style) return;
+    if (this.#fontRequests.size || this.busy || !style) return;
     const name = this.copyName?.trim();
     if (name === undefined) {
       if (saveActionState(this.#scope).unchanged || !(await this.#checkColours())) return;
@@ -403,13 +432,36 @@ export class MenuCustomerStyleDialog extends LitElement {
     this.refusal = undefined;
     let saved: CustomerMenuStyle;
     try {
-      saved = await this.api.saveCustomerStyle(this.menuId, style.id, this.draft, name);
+      const { headingFontFile, textFontFile, ...appearance } = this.draft;
+      const upload = (font: DraftFont | null | undefined) =>
+        font === null
+          ? null
+          : font?.base64 === undefined
+            ? undefined
+            : { name: font.name, base64: font.base64 };
+      const heading = upload(headingFontFile);
+      const text = upload(textFontFile);
+      saved = await this.api.saveCustomerStyle(
+        this.menuId,
+        style.id,
+        {
+          ...appearance,
+          ...(heading !== undefined && { headingFontFile: heading }),
+          ...(text !== undefined && { textFontFile: text }),
+        },
+        name,
+      );
     } catch (error) {
       this.busy = false;
       if (this.isConnected) {
         this.refusal = error;
         this.#feedback.newRefusal();
-        if (fieldOf(error) === "name" || (fieldOf(error) === "logoImage" && name === undefined))
+        const field = fieldOf(error);
+        if (
+          field === "name" ||
+          (name === undefined &&
+            (field === "logoImage" || CUSTOMER_MENU_FONT_FIELDS.some((key) => key === field)))
+        )
           await this.#feedback.focus(this.renderRoot);
       }
       return;
@@ -462,23 +514,79 @@ export class MenuCustomerStyleDialog extends LitElement {
     </div>`;
   }
 
-  #font(key: Font) {
-    return html`<wt-combobox
-      name=${key}
-      label=${t(`customer_menu.style.${key}`)}
-      .value=${this.draft[key] ?? "system"}
-      .options=${[
-        { value: "system", label: t("appearance.typeface.system") },
-        { value: "serif", label: t("appearance.typeface.serif") },
-        { value: "noto-sans", label: "Noto Sans" },
-      ]}
-      search="never"
-      ?disabled=${this.busy}
-      @wt-change=${(event: CustomEvent<{ value: Draft[Font] }>) => {
-        event.stopPropagation();
-        this.#edit(key, event.detail.value);
-      }}
-    ></wt-combobox>`;
+  async #loadFont(key: CustomerMenuFontField, file?: File): Promise<void> {
+    if (!file || this.busy) return;
+    const request = Symbol();
+    this.#fontRequests.set(key, request);
+    this.fontErrors = { ...this.fontErrors, [key]: undefined };
+    this.#feedback.dismiss(key, "_form");
+    try {
+      if (file.size > CUSTOMER_MENU_FONT_MAX_BYTES) throw new Error();
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      if (!isCustomerMenuFontFile(bytes)) throw new Error();
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
+      const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      await new FontFace(menuFontFamily(hash), buffer).load();
+      if (this.#fontRequests.get(key) !== request) return;
+      const base64 = btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ""));
+      this.#edit(key, { hash, name: file.name, file, base64 });
+    } catch {
+      if (this.#fontRequests.get(key) === request)
+        this.fontErrors = { ...this.fontErrors, [key]: t("customer_menu.style.font_invalid") };
+    } finally {
+      if (this.#fontRequests.get(key) === request) this.#fontRequests.delete(key);
+      this.requestUpdate();
+    }
+  }
+
+  #font(key: Font, refusal = "") {
+    const field = `${key}File` as const;
+    const font = this.draft[field];
+    return html`<div>
+      <wt-combobox
+        name=${key}
+        label=${t(`customer_menu.style.${key}`)}
+        .value=${font ? "uploaded" : (this.draft[key] ?? "system")}
+        .options=${[
+          { value: "system", label: t("appearance.typeface.system") },
+          { value: "serif", label: t("appearance.typeface.serif") },
+          { value: "noto-sans", label: "Noto Sans" },
+          ...(font ? [{ value: "uploaded", label: font.name }] : []),
+        ]}
+        search="never"
+        ?disabled=${this.busy}
+        @wt-change=${(event: CustomEvent<{ value: Draft[Font] | "uploaded" }>) => {
+          event.stopPropagation();
+          if (event.detail.value === "uploaded") return;
+          this.#fontRequests.delete(field);
+          this.fontErrors = { ...this.fontErrors, [field]: undefined };
+          if (font) this.#edit(field, null);
+          this.#edit(key, event.detail.value);
+        }}
+      ></wt-combobox>
+      <wt-file-input
+        compact
+        name=${field}
+        label=${t(`customer_menu.style.${key}Upload`)}
+        accept=".woff2,font/woff2"
+        .locale=${currentLocale()}
+        .copy=${{
+          drop: t("customer_menu.style.font_drop"),
+          choose: t(font ? "customer_menu.style.font_replace" : "customer_menu.style.font_choose"),
+          replace: t("customer_menu.style.font_replace"),
+          previewAlt: "",
+        }}
+        .hint=${t("customer_menu.style.font_format")}
+        .error=${this.fontErrors[field] ?? refusal}
+        .files=${font?.file ? [font.file] : []}
+        ?disabled=${this.busy}
+        @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
+          event.stopPropagation();
+          void this.#loadFont(field, event.detail.files[0]);
+        }}
+      ></wt-file-input>
+    </div>`;
   }
 
   #displayChoice(key: DisplayChoice, off: string, on: string) {
@@ -498,7 +606,11 @@ export class MenuCustomerStyleDialog extends LitElement {
     ></wt-segmented-control>`;
   }
 
-  #content(errors: Partial<Record<Color, string>>, logoError: string, paperNaming: boolean) {
+  #content(
+    errors: Partial<Record<Color | CustomerMenuFontField, string>>,
+    logoError: string,
+    paperNaming: boolean,
+  ) {
     const selected = this.#selected;
     if (!selected) {
       return this.styles !== undefined
@@ -579,7 +691,11 @@ export class MenuCustomerStyleDialog extends LitElement {
           ></dashboard-image-upload>
           ${logoError ? html`<p class="error" data-field-error="logoImage">${logoError}</p>` : nothing}
         </fieldset>
-        <div class="fonts">${this.#font("headingFont")} ${this.#font("textFont")}</div>
+        <div class="fonts">
+          ${this.#font("headingFont", errors.headingFontFile)}
+          ${this.#font("textFont", errors.textFontFile)}
+        </div>
+        <p>${t("customer_menu.style.font_license")}</p>
         <p>${t("customer_menu.style.default_colour")}</p>
         ${this.#color("pageColor", page, errors.pageColor ?? "")}
         ${this.#color("textColor", text, errors.textColor ?? "", contrastRatio(text, page) < 4.5 ? t("customer_menu.style.text_contrast") : undefined)}
@@ -596,6 +712,7 @@ export class MenuCustomerStyleDialog extends LitElement {
         .print=${this.print}
         .standaloneSet=${this.standaloneSet}
         .printAppearance=${valid}
+        .fontSource=${this.#fontSource}
         .previewHref=${this.previewHref}
         .openPreview=${this.openPreview}
         .draftAppearance=${prepared}
@@ -650,6 +767,10 @@ export class MenuCustomerStyleDialog extends LitElement {
     const action = saveActionState(this.#scope);
     const refusalField = this.refusal ? fieldOf(this.refusal) : undefined;
     const colorRefusal = colors.find((key) => key === refusalField);
+    const fontField = CUSTOMER_MENU_FONT_FIELDS.find((key) => key === refusalField);
+    const fontError =
+      fontField && this.#feedback.shows(fontField) ? t("customer_menu.style.font_invalid") : "";
+    const fontHidden = this.copyName !== null && !this.#namingWithPaper;
     const errors = Object.fromEntries(
       colors.flatMap((key) =>
         this.#feedback.attempted && this.#invalid(key)
@@ -659,6 +780,7 @@ export class MenuCustomerStyleDialog extends LitElement {
             : [],
       ),
     );
+    if (fontField && fontError && !fontHidden) errors[fontField] = fontError;
     const nameError =
       refusalField === "name" && this.#feedback.shows("name")
         ? codeMessage(codeOf(this.refusal))
@@ -671,13 +793,16 @@ export class MenuCustomerStyleDialog extends LitElement {
     const formError =
       logoError && this.copyName !== null
         ? logoError
-        : this.refusal &&
-            !colorRefusal &&
-            !logoError &&
-            refusalField !== "name" &&
-            this.#feedback.shows("_form")
-          ? this.#formRefusal()
-          : undefined;
+        : fontError && fontHidden
+          ? fontError
+          : this.refusal &&
+              !colorRefusal &&
+              !logoError &&
+              !fontField &&
+              refusalField !== "name" &&
+              this.#feedback.shows("_form")
+            ? this.#formRefusal()
+            : undefined;
     const error = this.#feedback.message(
       { ...errors, name: nameError, logoImage: logoFieldError, _form: formError },
       new Set([
@@ -706,9 +831,11 @@ export class MenuCustomerStyleDialog extends LitElement {
         : use
           ? "customer_menu.style.use"
           : "customer_menu.style.save";
-    const cannotSubmit = naming
-      ? !name || (renaming && this.#selected?.name === name)
-      : !confirming && !use && (action.unchanged || invalid);
+    const cannotSubmit =
+      this.#fontRequests.size > 0 ||
+      (naming
+        ? !name || (renaming && this.#selected?.name === name)
+        : !confirming && !use && (action.unchanged || invalid));
     const variant =
       this.managing === "delete"
         ? "danger"
@@ -746,6 +873,8 @@ export class MenuCustomerStyleDialog extends LitElement {
         if (event.target !== event.currentTarget) return;
         event.stopPropagation();
         this.open = false;
+        this.#fontRequests.clear();
+        this.draft = {};
       }}
     >
       ${

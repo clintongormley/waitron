@@ -6627,7 +6627,9 @@ Phone uses the narrower canvas. The language picker changes the content and
 its price formatting. Search matches displayed dish and set-menu names. Top-level section links
 remain visible while scrolling and underline the current section. The preview and
 `apps/customer-menu` share a renderer that accepts a library logo, page, text and heading colours,
-and separate System, Serif or Noto Sans typefaces for headings and text. The logo replaces the visible
+and separate System, Serif, Noto Sans or uploaded WOFF2 typefaces for headings and text. An
+uploaded face previews in Phone, Computer and Paper. Save applies it to the menus using the style.
+Print measures the final typeface after loading or falling back. The logo replaces the visible
 menu name, which remains the heading's accessible name. **Dish names** changes the display to
 capitals while preserving the published text. **Lines** mixes the menu's text and page colours to
 mark dish boundaries. Choice rows in dish and set-menu details use the same divider colour.

@@ -1,19 +1,22 @@
 import { contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
-import "./customer-menu-page.js";
+import { addMenuFont } from "./customer-menu-page.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 
 export function mountCustomerMenu(doc: Document): void {
   const data = doc.getElementById("customer-menu-data")?.textContent;
   const main = doc.getElementById("customer-menu");
   if (!data || !main) return;
-  const { address, defaultLanguage, photos, menu, photoUrls, logoUrl, appearance } = JSON.parse(
-    data,
-  ) as CustomerMenuSnapshot;
+  const { address, defaultLanguage, photos, menu, photoUrls, logoUrl, fontUrls, appearance } =
+    JSON.parse(data) as CustomerMenuSnapshot;
   doc.documentElement.lang = menu.language;
   doc.title = menu.name;
   const prepared =
     appearance?.scheme === "light" || appearance?.scheme === "dark" ? appearance : undefined;
   doc.documentElement.style.colorScheme = prepared?.scheme ?? "light";
+  for (const hash of prepared?.fontHashes ?? []) {
+    const url = fontUrls?.[hash];
+    if (url) addMenuFont(doc, hash, url);
+  }
 
   const page = doc.createElement("customer-menu-page");
   page.standalone = true;

@@ -4,10 +4,14 @@ import { join } from "node:path";
 import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
 import { getMimeType } from "hono/utils/mime";
-import { isCustomerMenuAddress } from "@waitron/shared";
+import { CUSTOMER_MENU_FONT_HASH, isCustomerMenuAddress } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
 import { startCloudTlsListener } from "./cloud-remote.js";
-import { CUSTOMER_PHOTOS, type createPublicMenuView } from "./customer-menu-public-view.js";
+import {
+  CUSTOMER_FONTS,
+  CUSTOMER_PHOTOS,
+  type createPublicMenuView,
+} from "./customer-menu-public-view.js";
 import { escapeHtml } from "./html-page.js";
 import type { Logger } from "./logger.js";
 
@@ -20,7 +24,7 @@ const MAX_REPLY_BYTES = 2 * 1024 * 1024;
 const MAX_ACTIVE = 8;
 const MAX_PER_SECOND = 120;
 const REQUEST_MS = 4000;
-type PublicView = Pick<ReturnType<typeof createPublicMenuView>, "read" | "readPhoto">;
+type PublicView = Pick<ReturnType<typeof createPublicMenuView>, "read" | "readPhoto" | "readFont">;
 
 export function createCustomerMenuApp(
   root: string,
@@ -48,6 +52,11 @@ export function createCustomerMenuApp(
     if (method !== "GET" && method !== "HEAD") return c.notFound();
     const asset = assets.get(pathname);
     const photo = pathname.startsWith(CUSTOMER_PHOTOS);
+    const fontHash = pathname.slice(CUSTOMER_FONTS.length, -6);
+    const font =
+      pathname.startsWith(CUSTOMER_FONTS) &&
+      pathname.endsWith(".woff2") &&
+      CUSTOMER_MENU_FONT_HASH.test(fontHash);
     const [empty, address, language, extra] = pathname.split("/");
     const page =
       pathname === "/" ||
@@ -56,7 +65,7 @@ export function createCustomerMenuApp(
         address !== undefined &&
         isCustomerMenuAddress(address) &&
         (language === undefined || /^[a-z0-9-]+$/i.test(language)));
-    if (!page && asset === undefined && !photo) return c.notFound();
+    if (!page && asset === undefined && !photo && !font) return c.notFound();
     const query = url.includes("?");
     if (query && !page) return c.notFound();
 
@@ -96,6 +105,10 @@ export function createCustomerMenuApp(
           getMimeType(asset) ?? "application/octet-stream",
           asset.startsWith("assets/") ? LONG_CACHE : SHORT_CACHE,
         );
+      }
+      if (font) {
+        const bytes = await view.readFont(fontHash);
+        return bytes === null ? c.notFound() : reply(bytes, "font/woff2", LONG_CACHE);
       }
       if (photo) {
         const bytes = await view.readPhoto(pathname);

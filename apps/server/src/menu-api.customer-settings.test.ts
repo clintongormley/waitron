@@ -20,9 +20,11 @@ import {
 import { uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { mountMenuApi } from "./menu-api.js";
+import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { systemClock } from "./till-backend.js";
 
@@ -96,6 +98,11 @@ async function fixture(withSet = false) {
   );
   return {
     staffToken: rows.staffSession.token,
+    readFont(hash: string, token = rows.managerSession.token) {
+      return app.request(`/management-api/media/fonts/${hash}.woff2`, {
+        headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
+      });
+    },
     setId: rows.set?.id,
     unpublishedId: rows.unpublished.id,
     send(
@@ -322,6 +329,56 @@ it("saves a library logo, uses a replacement for a style copy, and removes it fr
   ).not.toHaveProperty("logoImage");
   expect(styles.find((style: { id: string }) => style.id === styleId)).toMatchObject({
     appearance,
+  });
+});
+
+it("shares uploaded bytes across styles until the last reference is removed", async () => {
+  const f = await fixture();
+  const { hash, name, bytes } = customerMenuTestFont();
+  const font = { name, base64: bytes.toString("base64") };
+  const save = (body: unknown, method: "PUT" | "POST" = "PUT", token?: string) =>
+    f.send(method, body, token, "customer-style");
+  const denied = await save({ styleId, appearance: { headingFontFile: {} } }, "PUT", f.staffToken);
+  expect(denied.status).toBe(403);
+  const saved = await save({ styleId, appearance: { headingFontFile: font } });
+  expect(saved.status).toBe(200);
+  const reference = { hash, name: font.name };
+  expect(await saved.json()).toMatchObject({ appearance: { headingFontFile: reference } });
+  const copied = await save(
+    { styleId, name: "Garden", appearance: { textFontFile: font, headingFontFile: null } },
+    "POST",
+  );
+  expect(copied.status).toBe(201);
+  const copy = await copied.json();
+  expect(copy.appearance).toEqual({ textFontFile: reference });
+  expect(suite.db.all(sql`select hash from media_fonts`)).toEqual([{ hash }]);
+
+  expect((await f.readFont(hash, f.staffToken)).status).toBe(403);
+  const asset = await f.readFont(hash);
+  expect(asset.headers.get("content-type")).toBe("font/woff2");
+  expect(asset.headers.get("cache-control")).toBe("private, max-age=31536000, immutable");
+  expect(Buffer.from(await asset.arrayBuffer())).toEqual(bytes);
+
+  expect((await save({ styleId, appearance: { headingFontFile: null } })).status).toBe(200);
+  expect((await f.readFont(hash)).status).toBe(200);
+  expect((await save({ styleId: copy.id, appearance: { textFontFile: null } })).status).toBe(200);
+  expect((await f.readFont(hash)).status).toBe(404);
+});
+
+it("refuses an invalid uploaded font at its picker", async () => {
+  const f = await fixture();
+  const refused = await f.send(
+    "PUT",
+    {
+      styleId,
+      appearance: { textFontFile: { name: "Broken.woff2", base64: "YmFk" } },
+    },
+    undefined,
+    "customer-style",
+  );
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({
+    error: { code: "management.request_invalid", params: { field: "textFontFile" } },
   });
 });
 

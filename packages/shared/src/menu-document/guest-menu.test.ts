@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import type { FrozenExtraItem, FrozenOffer, MenuDocument } from "./menu-document-types.js";
-import { isCustomerMenuAddress, publicGuestMenu as prepareGuestMenu } from "./guest-menu.js";
+import {
+  isCustomerMenuAddress,
+  isCustomerMenuFontFile,
+  publicGuestMenu as prepareGuestMenu,
+} from "./guest-menu.js";
 
 const unit = {
   id: "each",
@@ -557,4 +561,49 @@ it.each([
   ["lunch\n", false],
 ])("checks the customer menu address %j", (address, valid) => {
   expect(isCustomerMenuAddress(address)).toBe(valid);
+});
+
+function fontHeader(size = 52, unpacked = 2 * 1024 * 1024): Uint8Array {
+  const bytes = new Uint8Array(size);
+  const header = new DataView(bytes.buffer);
+  header.setUint32(0, 0x774f4632);
+  header.setUint32(4, 0x00010000);
+  header.setUint32(8, size);
+  header.setUint16(12, 1);
+  header.setUint32(16, unpacked);
+  header.setUint32(20, 2);
+  return bytes;
+}
+
+it("accepts WOFF2 TrueType and OpenType headers at the size limits", () => {
+  const trueType = fontHeader(256 * 1024);
+  const openType = fontHeader();
+  new DataView(openType.buffer).setUint32(4, 0x4f54544f);
+  expect(isCustomerMenuFontFile(trueType)).toBe(true);
+  expect(isCustomerMenuFontFile(openType)).toBe(true);
+});
+
+it.each([
+  ["short header", () => new Uint8Array(47)],
+  ["compressed size", () => fontHeader(256 * 1024 + 1)],
+  ["unpacked size", () => fontHeader(52, 2 * 1024 * 1024 + 1)],
+  [
+    "signature",
+    () => {
+      const font = fontHeader();
+      font[0] = 0;
+      return font;
+    },
+  ],
+  [
+    "collection",
+    () => {
+      const font = fontHeader();
+      new DataView(font.buffer).setUint32(4, 0x74746366);
+      return font;
+    },
+  ],
+  ["length", () => fontHeader().subarray(0, 51)],
+] as const)("rejects a WOFF2 header with an invalid %s", (_description, bytes) => {
+  expect(isCustomerMenuFontFile(bytes())).toBe(false);
 });

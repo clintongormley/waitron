@@ -58,6 +58,35 @@ export interface PublicGuestMenu {
 
 export type CustomerMenuFont = "system" | "serif" | "noto-sans";
 
+export const CUSTOMER_MENU_FONT_MAX_BYTES = 256 * 1024;
+export const CUSTOMER_MENU_FONT_HASH = /^[a-f0-9]{64}$/;
+export const CUSTOMER_MENU_FONT_FIELDS = ["headingFontFile", "textFontFile"] as const;
+export type CustomerMenuFontField = (typeof CUSTOMER_MENU_FONT_FIELDS)[number];
+export interface CustomerMenuFontReference {
+  readonly hash: string;
+  readonly name: string;
+}
+export type CustomerMenuFontUpload = { readonly name: string; readonly base64: string };
+
+export function isCustomerMenuFontFile(bytes: Uint8Array): boolean {
+  const headerSize = 48;
+  if (bytes.length <= headerSize || bytes.length > CUSTOMER_MENU_FONT_MAX_BYTES) return false;
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const flavor = header.getUint32(4);
+  const unpacked = header.getUint32(16);
+  const compressed = header.getUint32(20);
+  return (
+    header.getUint32(0) === 0x774f4632 &&
+    (flavor === 0x00010000 || flavor === 0x4f54544f) &&
+    header.getUint32(8) === bytes.length &&
+    header.getUint16(12) > 0 &&
+    unpacked > 0 &&
+    unpacked <= 2 * 1024 * 1024 &&
+    compressed > 0 &&
+    compressed < bytes.length - headerSize
+  );
+}
+
 export interface CustomerMenuAppearance {
   readonly pageColor?: string;
   readonly textColor?: string;
@@ -70,7 +99,10 @@ export interface CustomerMenuAppearance {
 
 export type CustomerMenuStyleAppearance = CustomerMenuAppearance & {
   readonly logoImage?: string | null;
-};
+} & Partial<Record<CustomerMenuFontField, CustomerMenuFontReference | null>>;
+
+export type CustomerMenuStyleInput = Omit<CustomerMenuStyleAppearance, CustomerMenuFontField> &
+  Partial<Record<CustomerMenuFontField, CustomerMenuFontUpload | null>>;
 
 export interface CustomerMenuStyle {
   id: string;

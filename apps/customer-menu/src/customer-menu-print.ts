@@ -14,7 +14,12 @@ import { contrastRatio, type WaitronDefaults } from "@waitron/ui-core/theme";
 import { html, nothing, render } from "lit";
 import { html as staticHtml, literal } from "lit/static-html.js";
 import { allergenLabels, courseLabel, dishPrice, unitRate } from "./customer-menu-dish.js";
-import { prepareMenuAppearance } from "./customer-menu-appearance.js";
+import {
+  menuFontFamily,
+  menuFontSource,
+  prepareMenuAppearance,
+  staffMenuFontUrl,
+} from "./customer-menu-appearance.js";
 
 const paperSize = { a3: [297, 420], a4: [210, 297], a5: [148, 210] } as const;
 const headingsByDepth = [literal`h2`, literal`h3`, literal`h4`, literal`h5`] as const;
@@ -195,6 +200,7 @@ export interface PrintMenuOptions {
   standaloneSet?: boolean;
   appearance?: CustomerMenuStyleAppearance;
   defaultLanguage: string;
+  fontSource?: (hash: string) => string;
   photoSource?: (filename: string, size: "small" | "large" | "logo") => string | undefined;
 }
 
@@ -456,7 +462,7 @@ export async function renderPrintMenu(
 ): Promise<number | null> {
   const { menu, menuId, preferences, standaloneSet } = options;
   const twoColumns = preferences.layout === "two-columns";
-  const { tokens, logoImage, uppercaseNames, dishLines } = printAppearance(options);
+  const { tokens, fontHashes, logoImage, uppercaseNames, dishLines } = printAppearance(options);
   const [short, long] = paperSize[preferences.paper];
   const [width, height] = preferences.orientation === "portrait" ? [short, long] : [long, short];
   const root = doc.createElement("main");
@@ -469,7 +475,12 @@ export async function renderPrintMenu(
     style = doc.createElement("style");
     doc.head.append(style);
   }
-  style.textContent = `@page { size: ${width}mm ${height}mm; margin: 0; } ${printStyles}`;
+  const fontUrl = options.fontSource ?? staffMenuFontUrl;
+  const faces = (fontHashes ?? []).map(
+    (hash) =>
+      `@font-face { font-family: ${menuFontFamily(hash)}; src: ${menuFontSource(fontUrl(hash))}; font-weight: 400; }`,
+  );
+  style.textContent = `@page { size: ${width}mm ${height}mm; margin: 0; } ${printStyles} ${faces.join("\n")}`;
   root.style.setProperty("--paper-width", `${width}mm`);
   root.style.setProperty("--paper-height", `${height}mm`);
   root.style.setProperty("--paper-type", String(Math.min(1.28, Math.max(0.92, width / 210))));

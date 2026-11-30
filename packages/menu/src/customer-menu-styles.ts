@@ -1,13 +1,20 @@
-import { customerMenuStyles, mediaImages, menus, type Transaction } from "@waitron/db";
+import { customerMenuStyles, mediaFonts, mediaImages, menus, type Transaction } from "@waitron/db";
 import {
   AppError,
   isStoredColor,
   type CustomerMenuAppearance,
+  type CustomerMenuFontReference,
   type CustomerMenuStyle,
   type CustomerMenuStyleAppearance,
   type CustomerMenuStyleCommand,
 } from "@waitron/shared";
 import { and, eq, ne, isNull, or } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import {
+  removeUnusedCustomerMenuFonts,
+  saveCustomerMenuFont,
+  type PreparedCustomerMenuFont,
+} from "./customer-menu-fonts.js";
 import { foldName } from "./name-uniqueness.js";
 import { assertMenuWritable } from "./delete.js";
 import "./errors.js";
@@ -45,18 +52,43 @@ const styleColumns = {
   logoImage: customerMenuStyles.logoImage,
 };
 
-function withLogo(
+const headingFont = alias(mediaFonts, "heading_font");
+const textFont = alias(mediaFonts, "text_font");
+const fontColumns = {
+  headingFontHash: customerMenuStyles.headingFontHash,
+  headingFontName: headingFont.name,
+  textFontHash: customerMenuStyles.textFontHash,
+  textFontName: textFont.name,
+};
+
+function fontRef(hash: string | null, name: string | null): CustomerMenuFontReference | null {
+  return hash === null || name === null ? null : { hash, name };
+}
+
+function withResources(
   appearance: CustomerMenuAppearance,
   logoImage: string | null,
+  heading: CustomerMenuFontReference | null,
+  text: CustomerMenuFontReference | null,
 ): CustomerMenuStyleAppearance {
-  return logoImage === null ? appearance : { ...appearance, logoImage };
+  return {
+    ...appearance,
+    ...(logoImage === null ? {} : { logoImage }),
+    ...(heading === null ? {} : { headingFontFile: heading }),
+    ...(text === null ? {} : { textFontFile: text }),
+  };
+}
+
+function selectStyles(tx: Transaction) {
+  return tx
+    .select({ ...styleColumns, ...fontColumns })
+    .from(customerMenuStyles)
+    .leftJoin(headingFont, eq(customerMenuStyles.headingFontHash, headingFont.hash))
+    .leftJoin(textFont, eq(customerMenuStyles.textFontHash, textFont.hash));
 }
 
 export async function requireCustomerMenuStyle(tx: Transaction, styleId: string) {
-  const [style] = await tx
-    .select()
-    .from(customerMenuStyles)
-    .where(eq(customerMenuStyles.id, styleId));
+  const [style] = await selectStyles(tx).where(eq(customerMenuStyles.id, styleId));
   if (!style) throw new AppError("management.request_invalid", { field: "styleId" });
   return style;
 }
@@ -66,10 +98,7 @@ export async function readCustomerMenuStyles(
   menuId: string,
 ): Promise<CustomerMenuStyle[]> {
   await assertMenuWritable(tx, menuId);
-  const styles = await tx
-    .select(styleColumns)
-    .from(customerMenuStyles)
-    .orderBy(customerMenuStyles.nameKey);
+  const styles = await selectStyles(tx).orderBy(customerMenuStyles.nameKey);
   const defaultStyle = styles.find(({ isDefault }) => isDefault);
   if (!defaultStyle) throw new AppError("menu.reset_required", { menuId });
   const users = await activeStyleUsers(tx);
@@ -84,22 +113,33 @@ export async function readCustomerMenuStyles(
     inUse.push({ id, name });
     affected.set(effective, inUse);
   }
-  return styles.map(({ logoImage, ...style }) => ({
-    ...style,
-    appearance: withLogo(style.appearance, logoImage),
-    affectedMenus: affected.get(style.id) ?? [],
-    ...(style.isDefault ? { defaultMenus } : {}),
-  }));
+  return styles.map(
+    ({ logoImage, headingFontHash, headingFontName, textFontHash, textFontName, ...style }) => ({
+      ...style,
+      appearance: withResources(
+        style.appearance,
+        logoImage,
+        fontRef(headingFontHash, headingFontName),
+        fontRef(textFontHash, textFontName),
+      ),
+      affectedMenus: affected.get(style.id) ?? [],
+      ...(style.isDefault ? { defaultMenus } : {}),
+    }),
+  );
 }
 
 export async function writeCustomerMenuStyle(
   tx: Transaction,
   menuId: string,
   styleId: string,
-  input: CustomerMenuStyleAppearance,
+  input: CustomerMenuAppearance & {
+    logoImage?: string | null;
+    headingFontFile?: PreparedCustomerMenuFont | null;
+    textFontFile?: PreparedCustomerMenuFont | null;
+  },
   copyName?: string,
 ): Promise<CustomerMenuStyle> {
-  const { logoImage, ...appearance } = input;
+  const { logoImage, headingFontFile, textFontFile, ...appearance } = input;
   const style =
     copyName === undefined
       ? (await readCustomerMenuStyles(tx, menuId)).find(({ id }) => id === styleId)
@@ -114,20 +154,33 @@ export async function writeCustomerMenuStyle(
       .where(eq(mediaImages.filename, logoImage));
     if (!image) throw new AppError("management.request_invalid", { field: "logoImage" });
   }
+  const source = await requireCustomerMenuStyle(tx, styleId);
+  const heading =
+    headingFontFile === undefined
+      ? fontRef(source.headingFontHash, source.headingFontName)
+      : headingFontFile && (await saveCustomerMenuFont(tx, headingFontFile));
+  const text =
+    textFontFile === undefined
+      ? fontRef(source.textFontHash, source.textFontName)
+      : textFontFile && (await saveCustomerMenuFont(tx, textFontFile));
+  const fields = {
+    appearance,
+    logoImage: logoImage === undefined ? source.logoImage : logoImage,
+    headingFontHash: heading?.hash ?? null,
+    textFontHash: text?.hash ?? null,
+  };
+  const prepared = withResources(appearance, fields.logoImage, heading, text);
   if (style) {
     await tx
       .update(customerMenuStyles)
-      .set({ appearance, logoImage, updatedAt: new Date() })
+      .set({ ...fields, updatedAt: new Date() })
       .where(eq(customerMenuStyles.id, styleId));
-    return {
-      ...style,
-      appearance: withLogo(
-        appearance,
-        logoImage === undefined ? (style.appearance.logoImage ?? null) : logoImage,
-      ),
-    };
+    await removeUnusedCustomerMenuFonts(tx, [
+      source.headingFontHash === fields.headingFontHash ? null : source.headingFontHash,
+      source.textFontHash === fields.textFontHash ? null : source.textFontHash,
+    ]);
+    return { ...style, appearance: prepared };
   }
-  const source = await requireCustomerMenuStyle(tx, styleId);
   const name = copyName?.trim();
   if (!name) throw new AppError("management.request_invalid", { field: "name" });
   const nameKey = foldName(name);
@@ -136,15 +189,19 @@ export async function writeCustomerMenuStyle(
     .values({
       name,
       nameKey,
-      appearance,
-      logoImage: logoImage === undefined ? source.logoImage : logoImage,
+      ...fields,
     })
     .onConflictDoNothing({ target: customerMenuStyles.nameKey })
     .returning(styleColumns);
   if (!created) throw new AppError("customer_menu.style_name_taken", { field: "name" });
   await tx.update(menus).set({ customerMenuStyleId: created.id }).where(eq(menus.id, menuId));
-  const { logoImage: copiedLogo, ...copy } = created;
-  return { ...copy, appearance: withLogo(copy.appearance, copiedLogo), affectedMenus: [] };
+  return {
+    id: created.id,
+    name: created.name,
+    isDefault: created.isDefault,
+    appearance: prepared,
+    affectedMenus: [],
+  };
 }
 
 function activeStyleUsers(tx: Transaction) {
@@ -194,6 +251,7 @@ export async function manageCustomerMenuStyle(
       .set({ customerMenuStyleId: null })
       .where(and(eq(menus.active, false), eq(menus.customerMenuStyleId, styleId)));
     await tx.delete(customerMenuStyles).where(selected);
+    await removeUnusedCustomerMenuFonts(tx, [style.headingFontHash, style.textFontHash]);
   }
   return readCustomerMenuStyles(tx, menuId);
 }
@@ -203,7 +261,11 @@ export async function customerMenuAppearanceFor(
   menuId: string,
 ): Promise<CustomerMenuStyleAppearance | undefined> {
   const [style] = await tx
-    .select({ appearance: customerMenuStyles.appearance, logoImage: customerMenuStyles.logoImage })
+    .select({
+      appearance: customerMenuStyles.appearance,
+      logoImage: customerMenuStyles.logoImage,
+      ...fontColumns,
+    })
     .from(menus)
     .innerJoin(
       customerMenuStyles,
@@ -212,6 +274,16 @@ export async function customerMenuAppearanceFor(
         and(isNull(menus.customerMenuStyleId), eq(customerMenuStyles.isDefault, true)),
       ),
     )
+    .leftJoin(headingFont, eq(customerMenuStyles.headingFontHash, headingFont.hash))
+    .leftJoin(textFont, eq(customerMenuStyles.textFontHash, textFont.hash))
     .where(eq(menus.id, menuId));
-  return style && withLogo(style.appearance, style.logoImage);
+  return (
+    style &&
+    withResources(
+      style.appearance,
+      style.logoImage,
+      fontRef(style.headingFontHash, style.headingFontName),
+      fontRef(style.textFontHash, style.textFontName),
+    )
+  );
 }
