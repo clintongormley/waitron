@@ -595,7 +595,7 @@ describe("scheduleTakeawayVatRates", () => {
     expect(await rowsOf(ids[2]!)).toEqual(await rowsOf(ids[0]!));
   });
 
-  it("changes 600 products in batched statements, with no query per product", async () => {
+  it("changes 600 products reading and deleting in one statement each, with no query per product", async () => {
     await spanishVenue();
     const ids = (
       await suite.db
@@ -620,9 +620,10 @@ describe("scheduleTakeawayVatRates", () => {
         deletes: remove.mock.calls.length,
       };
     });
-    // 600 products in batches of 250; 300 of them hold a row on the day.
-    expect(counts).toEqual({ productReads: 3, rateReads: 1, inserts: 3, deletes: 2 });
-    expect(vi.mocked(batches)).toHaveBeenCalledTimes(3);
+    // The reads and the delete bind their ids as one value; the 600 inserted rows go in batches of
+    // 250, the only statements `batches` splits.
+    expect(counts).toEqual({ productReads: 1, rateReads: 1, inserts: 3, deletes: 1 });
+    expect(vi.mocked(batches)).toHaveBeenCalledTimes(1);
     const stored = await suite.db
       .select({ productId: productTakeawayVatRates.productId, rate: productTakeawayVatRates.rate })
       .from(productTakeawayVatRates)

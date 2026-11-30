@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { vatRatesFor, type AreaVatRates } from "@waitron/country-packs";
 import {
   products,
@@ -23,7 +23,7 @@ import {
   type DatedRate,
   type TakeawayVatChange,
 } from "@waitron/shared";
-import { batches } from "./batches.js";
+import { batches, oneBoundList } from "./batches.js";
 import { readLiveProductRows } from "./required-product-rows.js";
 import { productWithId } from "./variant-fallback.js";
 import "./errors.js";
@@ -268,12 +268,12 @@ export async function scheduleTakeawayVatRates(
     };
   });
   const deleting = writes.filter((write) => write.deletesDay).map((write) => write.productId);
-  for (const batch of batches(deleting))
+  if (deleting.length > 0)
     await tx
       .delete(productTakeawayVatRates)
       .where(
         and(
-          inArray(productTakeawayVatRates.productId, batch),
+          inArray(productTakeawayVatRates.productId, oneBoundList(deleting)),
           eq(productTakeawayVatRates.startsOn, from),
         ),
       );
@@ -430,7 +430,7 @@ export async function readTakeawayVatSchedules(
         eq(productTakeawayVatRates.productId, products.parentId),
       ),
     )
-    .where(inArray(products.id, sql`(select value from json_each(${JSON.stringify(productIds)}))`))
+    .where(inArray(products.id, oneBoundList(productIds)))
     // Nulls sort first, so each list starts with its row from the beginning of time.
     .orderBy(asc(productTakeawayVatRates.startsOn));
   const own = new Map<string, DatedRate[]>();
@@ -462,12 +462,7 @@ export async function readOwnTakeawayVatSchedules(
       rate: productTakeawayVatRates.rate,
     })
     .from(productTakeawayVatRates)
-    .where(
-      inArray(
-        productTakeawayVatRates.productId,
-        sql`(select value from json_each(${JSON.stringify(productIds)}))`,
-      ),
-    )
+    .where(inArray(productTakeawayVatRates.productId, oneBoundList(productIds)))
     .orderBy(asc(productTakeawayVatRates.startsOn));
   for (const row of rows) {
     const list = schedules.get(row.productId) ?? [];
