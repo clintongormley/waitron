@@ -4,7 +4,6 @@ import { invoiceSeries, saleLines, sales, type Transaction } from "@waitron/db";
 import type { VatBreakdownLine } from "@waitron/fiscal";
 import {
   AppError,
-  basisPointsToDecimal,
   centsToDecimal,
   compareDecimal,
   decimal,
@@ -25,6 +24,7 @@ import {
 import { readCorrectionHistorySources } from "./correction-history.js";
 import { replacementOrSelf } from "./correction-target.js";
 import { formatInvoiceNumber, type RecordSaleLine } from "./record-sale.js";
+import { storedLineFacts } from "./sale-line-rows.js";
 import "./errors.js";
 
 type InvoiceLine = typeof saleLines.$inferSelect;
@@ -115,36 +115,14 @@ export async function standingOf(tx: Transaction, standsAs: SaleId): Promise<Rec
         : undefined;
     const part = partLeft.get(row.id);
     return {
+      ...storedLineFacts(row),
       lineNo: row.lineNo,
-      name: row.name,
-      descriptions: row.descriptions,
-      unitName: row.unitName,
-      unitPrecision: row.unitPrecision,
       quantity: thousandthsToDecimal(row.quantity),
-      priceQuantity: thousandthsToDecimal(row.priceQuantity),
-      unitPrice: centsToDecimal(row.unitPrice),
-      vatRate: basisPointsToDecimal(row.vatRate),
       lineTotal: baseLeft.get(line.id)!,
       lineGross: line.gross,
-      optionSnapshots: row.optionSnapshots,
-      variantName: row.variantName,
-      variantDescriptions: row.variantDescriptions,
-      variantKitchenName: row.variantKitchenName,
-      category: row.category,
-      kitchenName: row.kitchenName,
-      productId: row.productId,
-      parentProductId: row.parentProductId,
-      menuId: row.menuId,
-      menuVersionId: row.menuVersionId,
       listGross: centsToDecimal(row.listGross ?? row.lineGross!),
-      listUnitPriceGross:
-        row.listUnitPriceGross === null ? null : centsToDecimal(row.listUnitPriceGross),
-      classification: row.classification,
       parentLineNo: parent?.lineNo ?? null,
       correctsLineId: null,
-      advanceRole: row.advanceRole,
-      deductsSaleId: row.deductsSaleId,
-      setMenuRole: row.setMenuRole,
       setMenuPart: part === undefined ? null : centsToDecimal(part),
     } satisfies Required<RecordSaleLine>;
   });

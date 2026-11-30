@@ -1,9 +1,13 @@
+import type { saleLines } from "@waitron/db";
 import {
+  basisPointsToDecimal,
+  centsToDecimal,
   decimalToCents,
   newRowId,
   stringToBasisPoints,
   stringToCents,
   stringToThousandths,
+  thousandthsToDecimal,
 } from "@waitron/shared";
 import type { RecordSaleLine } from "./record-sale.js";
 
@@ -60,4 +64,34 @@ export function saleLineRows(
     ...(line.setMenuRole == null ? {} : { setMenuRole: line.setMenuRole }),
     ...(line.setMenuPart == null ? {} : { setMenuPart: decimalToCents(line.setMenuPart) }),
   }));
+}
+
+/** What a line made from the stored line `row` repeats of it unchanged; the caller sets its number,
+ * quantity, amounts, parent and what it corrects. */
+export function storedLineFacts(row: typeof saleLines.$inferSelect) {
+  return {
+    name: row.name,
+    descriptions: row.descriptions,
+    unitName: row.unitName,
+    unitPrecision: row.unitPrecision,
+    priceQuantity: thousandthsToDecimal(row.priceQuantity),
+    unitPrice: centsToDecimal(row.unitPrice),
+    vatRate: basisPointsToDecimal(row.vatRate),
+    optionSnapshots: row.optionSnapshots,
+    variantName: row.variantName,
+    variantDescriptions: row.variantDescriptions,
+    variantKitchenName: row.variantKitchenName,
+    category: row.category,
+    kitchenName: row.kitchenName,
+    productId: row.productId,
+    parentProductId: row.parentProductId,
+    menuId: row.menuId,
+    menuVersionId: row.menuVersionId,
+    listUnitPriceGross:
+      row.listUnitPriceGross === null ? null : centsToDecimal(row.listUnitPriceGross),
+    classification: row.classification,
+    advanceRole: row.advanceRole,
+    deductsSaleId: row.deductsSaleId,
+    setMenuRole: row.setMenuRole,
+  } satisfies Partial<RecordSaleLine>;
 }

@@ -34,6 +34,7 @@ import {
 } from "./correction-target.js";
 import { deductionsTaken, type TakenCents } from "./deductions-taken.js";
 import type { RecordSaleLine } from "./record-sale.js";
+import { storedLineFacts } from "./sale-line-rows.js";
 import "./errors.js";
 
 type InvoiceLine = typeof saleLines.$inferSelect;
@@ -486,36 +487,14 @@ export function correctionLinesFor(
         ? line.setMenuPart - (partsTaken.get(line.id) ?? 0)
         : 0;
     return {
+      ...storedLineFacts(line),
       lineNo: index + 1,
-      name: line.name,
-      descriptions: line.descriptions,
-      unitName: line.unitName,
-      unitPrecision: line.unitPrecision,
       quantity: thousandthsToDecimal(-line.quantity),
-      priceQuantity: thousandthsToDecimal(line.priceQuantity),
-      unitPrice: centsToDecimal(line.unitPrice),
-      vatRate: basisPointsToDecimal(line.vatRate),
       lineTotal: centsToDecimal(-decimalToCents(allocation.base)),
       lineGross: centsToDecimal(-taken),
-      optionSnapshots: line.optionSnapshots,
-      variantName: line.variantName,
-      variantDescriptions: line.variantDescriptions,
-      variantKitchenName: line.variantKitchenName,
-      category: line.category,
-      kitchenName: line.kitchenName,
-      productId: line.productId,
-      parentProductId: line.parentProductId,
-      menuId: line.menuId,
-      menuVersionId: line.menuVersionId,
       listGross: null,
-      listUnitPriceGross:
-        line.listUnitPriceGross === null ? null : centsToDecimal(line.listUnitPriceGross),
-      classification: line.classification,
       parentLineNo: line.parentLineId === null ? null : (lineNoOf.get(line.parentLineId) ?? null),
       correctsLineId: line.id,
-      advanceRole: line.advanceRole,
-      deductsSaleId: line.deductsSaleId,
-      setMenuRole: line.setMenuRole,
       setMenuPart: partLeft > 0 ? centsToDecimal(-Math.min(taken, partLeft)) : null,
     } satisfies Required<RecordSaleLine>;
   });
