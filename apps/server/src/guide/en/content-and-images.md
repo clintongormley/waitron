@@ -185,7 +185,7 @@ can prepare a different copy, which is stored as a new photo. If an original fil
 entry whose picture you replaced, and no current photo uses that file, Waitron asks you to edit
 that entry or choose another file.
 
-Open the photograph's **⋮** menu and choose **Edit** to name it in your main languages, frame
+Open the photograph's **⋮** menu and choose **Edit** to change a base-language name, frame
 the picture or replace it. To add or change a regional name you see in the library, choose
 **Edit all** for that version in **Translations**. You can also open **Edit** from the full-size
 photo. The editor shows its original dimensions, file name if recorded, upload date and links to
