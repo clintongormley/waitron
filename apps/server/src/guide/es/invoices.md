@@ -17,7 +17,8 @@ La lista se abre con el mes actual. Para encontrar una factura, cambia **Emitida
 - **Operación desde** y **Operación hasta**
 
 Elige el número de una factura para verla en PDF y, desde ahí, imprimirla o guardarla. Una factura
-anulada sigue en la lista, marcada con el día en que se anuló. Si la lista termina con
+anulada sigue en la lista, marcada con el día en que se anuló. Una factura emitida a partir de un
+ticket muestra el número de ese ticket. Si la lista termina con
 **Mostrar más facturas**, elígelo para ver el resto.
 
 Para entregar un mes entero, elige **Descargar** junto a las fechas: el servidor prepara un

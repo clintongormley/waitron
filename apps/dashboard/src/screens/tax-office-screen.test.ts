@@ -43,6 +43,7 @@ function invoice(over: Partial<TaxOfficeInvoiceDto> = {}): TaxOfficeInvoiceDto {
     vat: [{ rate: "10.00", base: "10.00", tax: "1.00" }],
     total: "11.00",
     corrects: [],
+    reissueOf: null,
     cancelledAt: null,
     ...over,
   };
@@ -991,6 +992,29 @@ it("names the invoice a corrective corrects, and an operation date that differs"
   const text = await tableText(el);
   expect(text).toContain(en["tax_office.corrects"].replace("{numbers}", "A/3"));
   expect(text).toContain(en["tax_office.operation_on"].replace("{date}", "1 Nov 2026"));
+});
+
+const madeFromReceipt = () => page([invoice({ kind: "F1", reissueOf: "A/123" })]);
+
+it("names the receipt a credit or full invoice was made from", async () => {
+  const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(madeFromReceipt()) });
+  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  expect(await tableText(el)).toContain("Made from receipt A/123");
+});
+
+it("names the receipt it was made from in Spanish", async () => {
+  setLocale("es-ES");
+  const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(madeFromReceipt()) });
+  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  expect(await tableText(el)).toContain("Emitida a partir del ticket A/123");
+});
+
+it("draws no receipt line for an invoice not made from a receipt", async () => {
+  const el = await mount({ listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([invoice()])) });
+  await vi.waitFor(() => expect(table(el).rows).toHaveLength(1));
+  const text = await tableText(el);
+  expect(text).not.toContain("Made from receipt");
+  expect(text).not.toContain("A/123");
 });
 
 it("draws no operation line for an invoice whose operation was on its issue day", async () => {

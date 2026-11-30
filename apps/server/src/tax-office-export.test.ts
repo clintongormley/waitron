@@ -411,7 +411,7 @@ describe("the month's export", () => {
     expect(ofTwoRates.some((line) => line.includes('"21","12,10","2,54"'))).toBe(true);
     // Seven invoices less the one of February, plus one extra row for the second rate.
     expect(lines).toHaveLength(1 + 6 + 1);
-    expect(lines.filter((line) => /"\d{4}-\d{2}-\d{2}"$/.test(line))).toHaveLength(1);
+    expect(lines.filter((line) => /"\d{4}-\d{2}-\d{2}",""$/.test(line))).toHaveLength(1);
   });
 
   it("writes the header and the amounts in the person's language", async () => {
@@ -1063,7 +1063,7 @@ describe("the month's CSV and README", () => {
       .decode(renderTaxOfficeCsv([row], "en", "Europe/Madrid"))
       .split("\r\n");
     expect(line).toBe(
-      '"A/1","F2","2026-01-12","12:00:00","2026-01-11","","","","","","3.00","A/0 B/0",""',
+      '"A/1","F2","2026-01-12","12:00:00","2026-01-11","","","","","","3.00","A/0 B/0","",""',
     );
   });
 
@@ -1071,8 +1071,8 @@ describe("the month's CSV and README", () => {
     const voided = { ...row, cancelledAt: "2026-01-31T23:30:00.000Z" };
     const lineIn = (timeZone: string) =>
       new TextDecoder().decode(renderTaxOfficeCsv([voided], "en", timeZone)).split("\r\n")[1];
-    expect(lineIn("Europe/Madrid")).toMatch(/,"2026-02-01"$/);
-    expect(lineIn("UTC")).toMatch(/,"2026-01-31"$/);
+    expect(lineIn("Europe/Madrid")).toMatch(/,"2026-02-01",""$/);
+    expect(lineIn("UTC")).toMatch(/,"2026-01-31",""$/);
   });
 
   it.each(["=1", "+1", "-60", "@SUM(1)", "\ttext", "\rtext", "  =1", " \ttext", "\n@SUM(1)"])(
@@ -1108,6 +1108,25 @@ describe("the month's CSV and README", () => {
         .split("\r\n")[1];
     expect(line("en")).toContain('"5.5","-2.84","-0.16","-3.00"');
     expect(line("es")).toContain('"5,5","-2,84","-0,16","-3,00"');
+  });
+
+  it("ends the header with the receipt a row was made from, in both languages", () => {
+    const header = (language: "en" | "es") =>
+      new TextDecoder()
+        .decode(renderTaxOfficeCsv([], language, "Europe/Madrid"))
+        .replace(/^\uFEFF/, "")
+        .split("\r\n")[0];
+    expect(header("en")).toMatch(/,"Cancelled on","Made from receipt"$/);
+    expect(header("es")).toMatch(/,"Anulada el","Emitida a partir del ticket"$/);
+  });
+
+  it("writes the receipt a credit or full invoice was made from in the last cell", () => {
+    const line = (reissueOf: string | null) =>
+      new TextDecoder()
+        .decode(renderTaxOfficeCsv([{ ...row, reissueOf }], "en", "Europe/Madrid"))
+        .split("\r\n")[1];
+    expect(line("A/123")).toMatch(/,"A\/0 B\/0","","A\/123"$/);
+    expect(line(null)).toMatch(/,"A\/0 B\/0","",""$/);
   });
 
   it("leaves the venue's name out of the README when there is none", () => {

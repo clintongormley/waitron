@@ -336,6 +336,8 @@ export interface TaxOfficeInvoiceDto {
   vat: { rate: string; base: string; tax: string }[];
   total: string;
   corrects: string[];
+  /** The receipt's number, on a receipt's credit and on the full invoice made from it. */
+  reissueOf: string | null;
   cancelledAt: string | null;
 }
 

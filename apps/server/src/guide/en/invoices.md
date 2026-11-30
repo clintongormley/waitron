@@ -18,7 +18,8 @@ narrow the list by:
 - **Operation from** and **Operation to**
 
 Choose an invoice's number to see it as a PDF, then print or save it from there. A cancelled
-invoice stays in the list, marked with the day it was cancelled. If the list ends with
+invoice stays in the list, marked with the day it was cancelled. An invoice made from a receipt
+shows that receipt's number. If the list ends with
 **Show more invoices**, choose it to see the rest.
 
 To hand over a whole month, choose **Download** beside the dates: the box prepares one file

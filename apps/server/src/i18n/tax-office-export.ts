@@ -15,6 +15,7 @@ export const TAX_OFFICE_EXPORT_WORDS = {
       total: "Invoice total (EUR)",
       corrects: "Corrects or replaces",
       cancelledOn: "Cancelled on",
+      reissueOf: "Made from receipt",
     },
     readme: (args: { venue: string | null; month: string; timeZone: string; date: string }) =>
       [
@@ -47,6 +48,7 @@ export const TAX_OFFICE_EXPORT_WORDS = {
       total: "Total de la factura (EUR)",
       corrects: "Rectifica o sustituye",
       cancelledOn: "Anulada el",
+      reissueOf: "Emitida a partir del ticket",
     },
     readme: (args: { venue: string | null; month: string; timeZone: string; date: string }) =>
       [

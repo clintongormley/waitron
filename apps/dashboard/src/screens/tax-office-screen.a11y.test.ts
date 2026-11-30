@@ -30,6 +30,7 @@ const rows: TaxOfficeInvoiceDto[] = [
     ],
     total: "34.10",
     corrects: [],
+    reissueOf: null,
     cancelledAt: null,
   },
   {
@@ -44,6 +45,7 @@ const rows: TaxOfficeInvoiceDto[] = [
     vat: [{ rate: "10.00", base: "-10.00", tax: "-1.00" }],
     total: "-11.00",
     corrects: ["A/3"],
+    reissueOf: null,
     cancelledAt: "2026-11-06T09:00:00.000Z",
   },
 ];
