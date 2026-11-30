@@ -4,7 +4,12 @@ import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { type WtTextarea, currentContentLanguages, setContentLanguages } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  choiceSelected,
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+} from "./test-helpers.js";
 import { allergenName } from "../i18n/allergen-names.js";
 import { TillBasket } from "./basket.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
@@ -1094,22 +1099,22 @@ const sizes: NonNullable<TillProduct["variants"]> = [
 const sizedCoffee: TillProduct = { ...coffee, variants: sizes };
 
 async function reopenedPicker(el: TillBasket) {
-  el.shadowRoot!.querySelector<HTMLElement>(".edit-modifiers")!.click();
+  el.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!.click();
   await el.updateComplete;
   const picker = el.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker")!;
   await picker.updateComplete;
   return picker;
 }
-const variantRadio = (picker: TillModifierPicker, id: string) =>
-  picker.shadowRoot!.querySelector<HTMLInputElement>(`[name="product-variant"][value="${id}"]`)!;
+const variantTile = (picker: TillModifierPicker, id: string) =>
+  picker.shadowRoot!.querySelector<HTMLElement>(`#variant-${id}`)!;
 
-it("offers Edit on a line whose only question was its variant, reopened on that variant", async () => {
+it("opens the details of a line whose only question was its variant on that variant", async () => {
   const store = new WorkingOrderStore();
   store.addProduct(productAsVariant(sizedCoffee, sizes[1]!), "1");
-  const { el } = await mountWidget<TillBasket>("till-basket", { store });
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
   const picker = await reopenedPicker(el);
-  expect(variantRadio(picker, "v-large").checked).toBe(true);
-  expect(variantRadio(picker, "v-small").checked).toBe(false);
+  expect(choiceSelected(variantTile(picker, "v-large"))).toBe(true);
+  expect(choiceSelected(variantTile(picker, "v-small"))).toBe(false);
 });
 
 it("saves a variant changed on a reopened line into the line, its price and its name", async () => {
@@ -1119,10 +1124,10 @@ it("saves a variant changed on a reopened line into the line, its price and its 
     "1",
     answered("label-fino", "Fino"),
   );
-  const { el } = await mountWidget<TillBasket>("till-basket", { store });
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
   const picker = await reopenedPicker(el);
-  expect(variantRadio(picker, "v-small").checked).toBe(true);
-  variantRadio(picker, "v-large").click();
+  expect(choiceSelected(variantTile(picker, "v-small"))).toBe(true);
+  variantTile(picker, "v-large").click();
   await picker.updateComplete;
   picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
   await el.updateComplete;
@@ -1141,31 +1146,17 @@ it("keeps the picker open on its changed variant when the new price passes the l
   store.addProduct(productAsVariant(sizedCoffee, sizes[0]!), "1");
   const refusals: unknown[] = [];
   store.on("refused", (value) => refusals.push(value));
-  const { el } = await mountWidget<TillBasket>("till-basket", { store });
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
   const picker = await reopenedPicker(el);
-  variantRadio(picker, "v-large").click();
+  variantTile(picker, "v-large").click();
   await picker.updateComplete;
   picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
   await el.updateComplete;
   await picker.updateComplete;
   expect(refusals).toEqual([{ code: "sale.total_exceeds_simplified_limit", limit: "2.00" }]);
   expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBe(picker);
-  expect(variantRadio(picker, "v-large").checked).toBe(true);
+  expect(choiceSelected(variantTile(picker, "v-large"))).toBe(true);
   expect(store.lines[0]!.product.variantId).toBe("v-small");
-});
-
-it("offers no Edit on a weighed line whose dish offers only extras", async () => {
-  // The server refuses extras on a dish not sold in whole portions (`extras.unsupported_product`).
-  const store = new WorkingOrderStore();
-  const product: TillProduct = {
-    ...ham,
-    offeredModifiers: [
-      offeredExtras("list-extras", "Extras", [offeredItem("p-cheese", "Queso", "1.00")]),
-    ],
-  };
-  store.addProduct(product, "0.250");
-  const { el } = await mountWidget<TillBasket>("till-basket", { store });
-  expect(el.shadowRoot!.querySelector(".edit-modifiers")).toBeNull();
 });
 
 it("reopens a weighed line's picker on its options list without its extras list", async () => {
@@ -1178,10 +1169,8 @@ it("reopens a weighed line's picker on its options list without its extras list"
     ],
   };
   store.addProduct(product, "0.250", answered("label-fino", "Fino"));
-  const { el } = await mountWidget<TillBasket>("till-basket", { store });
-  const choices = el.shadowRoot!.querySelector<HTMLElement>(".edit-modifiers")!;
-  expect(choices.textContent?.trim()).toBe("Choices");
-  choices.click();
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+  el.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!.click();
   await el.updateComplete;
   const picker =
     el.shadowRoot!.querySelector<import("./modifier-picker.js").TillModifierPicker>(
@@ -1189,8 +1178,7 @@ it("reopens a weighed line's picker on its options list without its extras list"
     )!;
   await picker.updateComplete;
   expect(picker.shadowRoot!.querySelector("#label-list-cut-label-fino")).not.toBeNull();
-  expect(picker.shadowRoot!.querySelector('[name="extras-list-extras"]')).toBeNull();
-  expect(picker.shadowRoot!.querySelector('[data-test^="pick-list-extras-"]')).toBeNull();
+  expect(picker.shadowRoot!.querySelector('[id^="pick-list-extras-"]')).toBeNull();
 });
 
 it("reopens the picker on one line's answer and changes only that line", async () => {
@@ -1198,8 +1186,8 @@ it("reopens the picker on one line's answer and changes only that line", async (
   const product: TillProduct = { ...coffee, offeredModifiers: [cutList] };
   for (let index = 0; index < 2; index++)
     store.addProduct(product, "1", answered("label-fino", "Fino"));
-  const { el } = await mountWidget<TillBasket>("till-basket", { store });
-  el.shadowRoot!.querySelector<HTMLElement>(".edit-modifiers")!.click();
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+  el.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!.click();
   await el.updateComplete;
   const picker =
     el.shadowRoot!.querySelector<import("./modifier-picker.js").TillModifierPicker>(
@@ -1207,9 +1195,9 @@ it("reopens the picker on one line's answer and changes only that line", async (
     )!;
   await picker.updateComplete;
   // The reopened answer is "Fino"; switch this line alone to "Grueso".
-  const chosen = picker.shadowRoot!.querySelector<HTMLInputElement>("#label-list-cut-label-fino")!;
-  expect(chosen.checked).toBe(true);
-  picker.shadowRoot!.querySelector<HTMLInputElement>("#label-list-cut-label-grueso")!.click();
+  const chosen = picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cut-label-fino")!;
+  expect(choiceSelected(chosen)).toBe(true);
+  picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cut-label-grueso")!.click();
   await picker.updateComplete;
   picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
   await el.updateComplete;
@@ -1230,8 +1218,8 @@ it("hands the open picker ONE seed object, not a fresh one per basket render", a
   const store = new WorkingOrderStore();
   const product: TillProduct = { ...coffee, offeredModifiers: [cutList] };
   store.addProduct(product, "1", answered("label-fino", "Fino"));
-  const { el } = await mountWidget<TillBasket>("till-basket", { store });
-  el.shadowRoot!.querySelector<HTMLElement>(".edit-modifiers")!.click();
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+  el.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!.click();
   await el.updateComplete;
   const picker =
     el.shadowRoot!.querySelector<import("./modifier-picker.js").TillModifierPicker>(

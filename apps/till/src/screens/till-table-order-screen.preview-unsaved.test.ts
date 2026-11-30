@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
-import type { WtTextarea } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import type { WtInput } from "@waitron/ui";
+import { cleanupWidgets, lineNoteBox, mountWidget, pickerCancel } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
@@ -86,20 +86,13 @@ class LineLeaveApp extends LitElement {
 customElements.define("line-leave-test-app", LineLeaveApp);
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
+const noteField = '[data-test="line-note"]';
 function unload() {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
-async function openDraftLine(...args: Parameters<typeof openRawDraftLine>) {
-  const picker = await openRawDraftLine(...args);
-  const addNote = picker.shadowRoot!.querySelector<HTMLElement>(".add-note");
-  if (addNote) {
-    await userEvent.click(addNote);
-    await picker.updateComplete;
-  }
-  return picker;
-}
+const openDraftLine = openRawDraftLine;
 async function mount() {
   const { el: app, host } = await mountWidget<LineLeaveApp>("line-leave-test-app", {});
   host.style.width = "1280px";
@@ -107,20 +100,20 @@ async function mount() {
   await resized(screen);
   await tap(screen, "Beer");
   const picker = await openDraftLine(screen, 0);
-  const dialog = picker.shadowRoot!.querySelector("wt-modal")!;
+  const dialog = picker.shadowRoot!.querySelector("wt-dialog")!;
   await dialog.updateComplete;
   return { app, screen, picker, dialog };
 }
 async function note(picker: TillModifierPicker, value: string) {
-  const field = picker.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!;
+  const field = picker.shadowRoot!.querySelector<WtInput>(noteField)!;
   await field.updateComplete;
-  await userEvent.fill(field.shadowRoot!.querySelector("textarea")!, value);
+  await userEvent.fill(lineNoteBox(picker), value);
   await picker.updateComplete;
 }
 const chosen = (picker: TillModifierPicker) =>
-  picker.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!.value;
+  picker.shadowRoot!.querySelector<WtInput>(noteField)!.value;
 async function close(picker: TillModifierPicker) {
-  await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+  await userEvent.click(pickerCancel(picker));
 }
 async function question(app: LineLeaveApp) {
   await app.updateComplete;
@@ -206,7 +199,7 @@ for (const route of ["Close", "Escape"]) {
     expect(chosen(reopened)).toBe("");
   });
 }
-it("an untouched line window closes without warning, retaining its draft", async () => {
+it("an untouched row's panel closes without warning, retaining its draft", async () => {
   const { app, picker } = await mount();
   expect(unload()).toBe(false);
   await close(picker);
@@ -240,7 +233,7 @@ it("Save releases protection before direct Send and preserves the exact current-
   expect(picker.isConnected).toBe(false);
   expect((await question(app)).open).toBe(false);
 });
-it("a disconnected line window aborts the question and retains its opening baseline on reconnect", async () => {
+it("a disconnected row's panel aborts the question and retains its opening baseline on reconnect", async () => {
   const { app, screen, picker } = await mount();
   await note(picker, "No ice");
   await close(picker);
@@ -260,11 +253,11 @@ it("a disconnected line window aborts the question and retains its opening basel
   expect((await question(app)).open).toBe(true);
   expect(app.submissions).toEqual([]);
 });
-it("a child close report cannot dismiss an edited line window", async () => {
+it("a child close report cannot dismiss an edited row's panel", async () => {
   const { picker, dialog } = await mount();
   await note(picker, "No ice");
   picker
-    .shadowRoot!.querySelector("wt-textarea")!
+    .shadowRoot!.querySelector(noteField)!
     .dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
   await picker.updateComplete;
   expect(dialog.open).toBe(true);
@@ -306,10 +299,10 @@ it("removing another retained draft line does not silently clear a staged note's
   expect((await question(app)).open).toBe(true);
   expect(app.submissions).toEqual([]);
 });
-it("Save aborts an old question and detached choice events cannot change the next line window", async () => {
+it("Save aborts an old question and detached choice events cannot change the next row's panel", async () => {
   const { app, screen, picker } = await mount();
   await note(picker, "No ice");
-  const oldField = picker.shadowRoot!.querySelector("wt-textarea")!;
+  const oldField = picker.shadowRoot!.querySelector(noteField)!;
   await close(picker);
   const q = await question(app);
   expect(q.open).toBe(true);
@@ -320,22 +313,22 @@ it("Save aborts an old question and detached choice events cannot change the nex
   oldDiscard.click();
   oldField.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "stale" } }));
   await reopened.updateComplete;
-  expect(reopened.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+  expect(reopened.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
   expect(chosen(reopened)).toBe("No ice");
   expect(unload()).toBe(false);
   expect(app.submissions).toHaveLength(0);
   expect(app.store.lines[0]!.note).toBe("No ice");
 });
-it("an asynchronous clean Close cannot close a replacement line window", async () => {
+it("an asynchronous clean Close cannot close a replacement row's panel", async () => {
   const { screen, picker } = await mount();
-  picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+  pickerCancel(picker).click();
   await expect.poll(() => picker.isConnected).toBe(false);
   const reopened = await openDraftLine(screen, 0);
   picker.dispatchEvent(
     new CustomEvent("wt-modifier-cancel", { detail: {}, bubbles: true, composed: true }),
   );
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  expect(reopened.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
+  expect(reopened.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
   expect(chosen(reopened)).toBe("");
 });
 it("an enclosing leave asks about this child and resets only its staged note", async () => {

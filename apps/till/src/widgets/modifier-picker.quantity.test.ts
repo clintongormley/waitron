@@ -1,10 +1,16 @@
 import { afterEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
-import type { WtInput, WtButton } from "@waitron/ui";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { page, userEvent } from "vitest/browser";
+import type { WtInput, WtButton, WtStepper } from "@waitron/ui";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { TillModifierPicker, ModifierConfirmDetail } from "./modifier-picker.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  quantityButton,
+  recordedGroups,
+  stepPortionsTo,
+} from "./test-helpers.js";
 import "./modifier-picker.js";
 
 const product: TillProduct = {
@@ -28,10 +34,7 @@ it("A738 a retained Save cannot confirm after the picker becomes read-only", asy
   el.addEventListener("wt-modifier-confirm", (e) =>
     sent.push((e as CustomEvent<ModifierConfirmDetail>).detail),
   );
-  el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "3" } }),
-  );
-  await el.updateComplete;
+  await stepPortionsTo(el, 3);
   const save = el.shadowRoot!.querySelector<WtButton>(".confirm")!;
   expect(save.disabled).toBe(false);
   el.readOnly = true;
@@ -41,23 +44,24 @@ it("A738 a retained Save cannot confirm after the picker becomes read-only", asy
 });
 
 it.each([
-  ["en-GB", "0.350"],
-  ["es-ES", "0,350"],
-])(
-  "shows a sent weighed line's quantity with the %s till's decimal mark",
-  async (locale, shown) => {
+  ["en-GB", "each", "2", "2"],
+  ["es-ES", "each", "2", "2"],
+  ["en-GB", "weight", "0.350", "0.350 kg"],
+  ["es-ES", "weight", "0.350", "0,350 kg"],
+] as const)(
+  "names a sent row's quantity in %s, sold by %s, with a weighed amount's unit",
+  async (locale, pricingUnit, quantity, shown) => {
     const prior = currentLocale();
     setLocale(locale);
     try {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
-        product,
-        quantity: "0.350",
+        product: { ...product, pricingUnit },
+        quantity,
         lineDetails: true,
         readOnly: true,
         initialSelections: {},
       });
-      const paragraphs = [...el.shadowRoot!.querySelectorAll("p")].map((p) => p.textContent);
-      expect(paragraphs).toContain(shown);
+      expect(recordedGroups(el)[0]).toEqual([t("table.split_quantity"), shown]);
     } finally {
       setLocale(prior);
     }
@@ -71,14 +75,11 @@ it("A738 reconnecting keeps a quantity draft and its unsaved baseline", async ()
     lineDetails: true,
     initialSelections: {},
   });
-  el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "3" } }),
-  );
-  await el.updateComplete;
+  await stepPortionsTo(el, 3);
   el.remove();
   host.appendChild(el);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector<WtInput>('[name="quantity"]')!.value).toBe("3");
+  expect(el.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper")!.value).toBe(3);
   expect(el.shadowRoot!.querySelector<WtButton>(".confirm")!.disabled).toBe(false);
   const sent: ModifierConfirmDetail[] = [];
   el.addEventListener("wt-modifier-confirm", (e) =>
@@ -93,7 +94,7 @@ it.each(["0", "-1", "2.5", "abc", "1.2.3", ""])(
   async (value) => {
     const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
       product,
-      quantity: "2",
+      quantity: "1.5",
       lineDetails: true,
       initialSelections: {},
     });
@@ -145,8 +146,75 @@ it("A738 a decimal quantity changes Save and running price without rounding", as
     );
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
     expect(sent[0]?.quantity).toBe("2.375");
-    expect(el.shadowRoot!.querySelector(".running-amount")!.textContent).toContain("11,88");
+    expect(el.shadowRoot!.querySelector(".confirm")!.textContent).toContain("11,88");
   } finally {
     setLocale(prior);
   }
 });
+
+it("starts a read-only row's first heading, its quantity's, one --wt-space-3 below the top bar", async () => {
+  const size = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(390, 844);
+  try {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product,
+      quantity: "1",
+      lineDetails: true,
+      readOnly: true,
+      initialSelections: {},
+      nutrition: { allergens: { milk: {} }, dietaryDeclarations: [] },
+    });
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const bar = root.querySelector("wt-top-bar")!.getBoundingClientRect();
+    const heading = root.querySelector(".choice-heading-name")!;
+    expect(heading.textContent!.trim()).toBe(t("table.split_quantity"));
+    const first = heading.getBoundingClientRect();
+    const probe = document.createElement("div");
+    probe.style.blockSize = "var(--wt-space-3)";
+    root.append(probe);
+    const gap = probe.getBoundingClientRect().height;
+    probe.remove();
+    expect(gap).toBeGreaterThan(0);
+    expect(root.querySelector('[data-test="line-note"]')).toBeNull();
+    expect(first.top - bar.bottom).toBeCloseTo(gap, 0);
+  } finally {
+    await page.viewport(size.width, size.height);
+  }
+});
+
+it.each([
+  ["an opened row", { quantity: "2", lineDetails: true, initialSelections: {} }, 3],
+  ["a new dish", { quantity: "1" }, 2],
+] as const)(
+  "on %s, the portion stepper refuses steps while the picker is busy, so the count shown is the count saved",
+  async (_, props, stepped) => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product,
+      ...props,
+    });
+    const stepper = el.shadowRoot!.querySelector<WtStepper>(".dish-options-foot wt-stepper")!;
+    await userEvent.click(quantityButton(stepper, 1));
+    await el.updateComplete;
+    expect(stepper.value).toBe(stepped);
+    el.disabled = true;
+    await el.updateComplete;
+    await stepper.updateComplete;
+    expect
+      .soft([quantityButton(stepper, -1).disabled, quantityButton(stepper, 1).disabled])
+      .toEqual([true, true]);
+    // A disabled button would hold userEvent until it timed out, so only an enabled one is pressed.
+    if (!quantityButton(stepper, 1).disabled) await userEvent.click(quantityButton(stepper, 1));
+    el.disabled = false;
+    await el.updateComplete;
+    const sent: ModifierConfirmDetail[] = [];
+    el.addEventListener("wt-modifier-confirm", (e) =>
+      sent.push((e as CustomEvent<ModifierConfirmDetail>).detail),
+    );
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
+    expect({ shown: stepper.value, saved: sent[0]?.quantity }).toEqual({
+      shown: stepped,
+      saved: String(stepped),
+    });
+  },
+);

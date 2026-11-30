@@ -1,5 +1,7 @@
 import { sentMenuDishes, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
 import { billDiscountsViews, discountFoot, discountsUnder } from "../widgets/bill-discount-row.js";
+import { flagChoiceStyles, renderFlagChoice } from "../widgets/flag-choice.js";
+import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { tableOrderLoading, tableOrderLoadingStyles } from "./table-order-loading.js";
 import { TableDraftPreview, draftPreviewAuthority } from "../state/table-draft-preview.js";
@@ -719,6 +721,8 @@ export class TillTableOrderScreen extends LitElement {
     ...tableOrderLoadingStyles,
     guestsStepperStyles,
     formMessageStyles,
+    flagChoiceStyles,
+    dishDetailsWindowStyles,
     floorChipStyles,
     draftSlotStyles,
     css`
@@ -1159,24 +1163,13 @@ export class TillTableOrderScreen extends LitElement {
         display: flex;
         flex-direction: column;
         align-items: stretch;
-        gap: var(--wt-space-2);
-        padding-bottom: var(--wt-space-2);
+        gap: var(--wt-space-3);
         min-width: 0;
         max-width: 100%;
       }
 
       [data-flag-warning] {
         color: var(--wt-color-warning);
-      }
-
-      .flag-choice {
-        display: flex;
-        gap: var(--wt-space-2);
-      }
-
-      .flag-kept {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
 
       .draft-head {
@@ -4719,7 +4712,7 @@ export class TillTableOrderScreen extends LitElement {
     const tools = [
       ...(isFlagged ? [this.#flagChoice(store, line, index)] : []),
       this.#draftRoutingWarning(store, line, index, true),
-    ];
+    ].filter((tool) => tool !== nothing);
     const mark = this.#draftAllergyMark(line);
     const guest = this.#draftAllergyGuest(line);
     const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
@@ -4823,32 +4816,15 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #flagChoice(store: WorkingOrderStore, line: OrderLine, index: number): TemplateResult {
-    if (this.#kept.has(line.draftLineId ?? line))
-      return html`<span class="flag-kept" data-flag-kept tabindex="-1"
-        >${t("table.flag_kept")}</span
-      >`;
-    const name = shownName(line.product);
-    const busy = !this.#canEditDraftLine(store, line);
-    return html`<span class="flag-choice" role="group" aria-label=${name}>
-      <wt-button
-        variant="secondary"
-        data-flag-remove=${index}
-        aria-label=${`${t("action.remove")} · ${name}`}
-        ?disabled=${busy}
-        @click=${() => void this.#removeFlagged(store, line)}
-      >
-        ${t("action.remove")}
-      </wt-button>
-      <wt-button
-        variant="secondary"
-        data-flag-keep=${index}
-        aria-label=${`${t("table.flag_keep")} · ${name}`}
-        ?disabled=${busy}
-        @click=${() => void this.#keepFlagged(store, line)}
-      >
-        ${t("table.flag_keep")}
-      </wt-button>
-    </span>`;
+    return renderFlagChoice({
+      line,
+      index,
+      name: shownName(line.product),
+      kept: this.#kept.has(line.draftLineId ?? line),
+      busy: !this.#canEditDraftLine(store, line),
+      onRemove: () => void this.#removeFlagged(store, line),
+      onKeep: () => void this.#keepFlagged(store, line),
+    });
   }
 
   #canEditDraftLine(store: WorkingOrderStore, line: OrderLine): boolean {
@@ -4872,7 +4848,7 @@ export class TillTableOrderScreen extends LitElement {
     this.renderRoot.querySelector<HTMLElement>("#draft-title")?.focus();
   }
 
-  /** The replaced choice keeps focus inside the line window. */
+  /** The replaced choice keeps focus inside the row's panel. */
   async #keepFlagged(store: WorkingOrderStore, line: OrderLine): Promise<void> {
     if (!this.#canEditDraftLine(store, line)) return;
     this.#kept.set(line.draftLineId ?? line, this.#flagKey(line));

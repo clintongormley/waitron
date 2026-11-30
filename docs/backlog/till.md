@@ -347,10 +347,11 @@ the rule, and whether a number pad or a choice picker counts as a form under it 
 below the total and Add disabled while the weight is invalid, before any press, with no message;
 the dish options picker (`apps/till/src/widgets/modifier-picker.ts`) keeps Add or Save disabled
 until its required choices are made, and shows changed or unavailable choices as `role="alert"`
-paragraphs rather than beside a field. Adding a dish opens the full-screen options panel
-(`apps/till/src/widgets/dish-options-panel.ts`): it draws no line under an unmet group, Add stays
-greyed until every group's rule is met, and each group's rule (“Choose one”, “Choose at least 2”)
-is in its heading and in its accessible name. The supervisor override dialog
+paragraphs rather than beside a field. Adding a dish and opening an unsent row draw the full-screen
+options panel (`apps/till/src/widgets/dish-options-panel.ts`), and a sent dish's change window the
+same groups: none draws a line under an unmet group, Add or Change dish stays greyed until every group's
+rule is met, Save stays disabled until then but is drawn `primary` once something has changed, and each group's rule (“Choose one”, “Choose at least 2”) is in its heading and in its
+accessible name. The supervisor override dialog
 (`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorize disabled while the PIN is
 empty, before any press. In the Refund sheet, the approver picker is marked as required.
 
@@ -1051,7 +1052,7 @@ Park keeps the existing optional name and order number. A blank submission sends
 not mint a timestamp name. Park, Parked orders and Send are Counter display copy. Course/group
 Held, Fire and the table's Send controls retain their own meanings.
 
-Use the existing modifiers window for line details. Sent extras and notes remain read-only; moving
+Use the existing modifiers window for line details. (2026-11-29, TILL-REDESIGN-ORDER-MENU 11b: line details now open the full-screen dish options panel, redesign §4 and §14.4 “Options”.) Sent extras and notes remain read-only; moving
 a sent unpaid Counter dish uses its separate current movement facts. A739 owns the payment-window
 redesign. Sent-dish removal uses Cancel item. The custom item's permission and identity are decided:
 see [its entry](#custom-item-on-the-counter-a738-residual).
@@ -1244,7 +1245,7 @@ Spanish rows at 390 and 1280 px, unit names containing punctuation, unnamed unit
 trailing zeros. Its native selected Fire checks still emit `0.375` when Spanish shows `0,375`;
 names and notes keep their punctuation. These component checks do not exercise server persistence.
 
-Choosing Keep in an unavailable dish's line window survives a refresh of that saved line in the
+Choosing Keep in an unavailable dish's panel survives a refresh of that saved line in the
 open screen. The warning stays and the dish still cannot be sent. A different draft, bill, store
 or editor, a different warning, a removed line or a cleared warning ends that choice.
 `apps/till/src/screens/till-table-order-screen.keep.test.ts` checks the saved-line refresh in both
@@ -1793,13 +1794,13 @@ Find a bill, Allergens and Equipment always show. "Refresh menus" re-sends the z
 (`apps/till/src/screens/till-counter-screen.ts`), while `MenuStatePoll` already checks every 15 s
 (`apps/till/src/state/menu-state-poll.ts`). A line's Note opens an inline field that closes only
 when Note is pressed again (`apps/till/src/widgets/basket.ts`). "Make at…" picks the preparation
-station and shows only with two or more stations. "Modifiers" under a line is the button that opens
-the modifier picker (`apps/till/src/widgets/modifier-picker.ts`), not a heading. After every sale
+station and shows only with two or more stations. "Modifiers" under a line was the button that opened
+the modifier picker (`apps/till/src/widgets/modifier-picker.ts`), not a heading (2026-11-29, TILL-REDESIGN-ORDER-MENU 11b: removed; a row's Options opens the full-screen panel). After every sale
 the till shows the receipt on screen (`#showTicket`, `apps/till/src/till-app.ts`), which pushes New
 order off a short screen.
 
 2026-11-29, A1649. The information button beside a line opens its details. A screen reader calls
-the button **Choices** followed by the dish name (`apps/till/src/widgets/basket.ts`).
+the button **Options** followed by the dish name (`apps/till/src/widgets/basket.ts`).
 
 ### Custom item on the Counter (A738 residual)
 
@@ -1850,7 +1851,7 @@ Board 1 is the target; board 2 the windows.
   it (nothing scrolls today). The order sits on white with a heavier divider so it reads apart from
   the menu. A dashed "+ Custom item" tile sits in the menu grid.
 - **The line window** (board 2a) opens from ⓘ, a long press on the line, or a double click with a
-  mouse. It is **today's modifiers window, reused** (owner), with the line's quantity, its extras
+  mouse. It is **today's modifiers window, reused** (owner; 2026-11-29, TILL-REDESIGN-ORDER-MENU 11b: replaced by the full-screen dish options panel, redesign §4 and §14.4), with the line's quantity, its extras
   lists (choose-one as radio buttons, choose-several with − n + per item inside the item's and the
   list's limits, as the picker does now), plus two sections added: the dish's allergens and diets,
   and its note or "+ Add a note". A sent line shows its extras and note read-only. Tapping a note

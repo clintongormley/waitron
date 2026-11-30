@@ -1,18 +1,26 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController, type WtDialog, type WtRowActions, type WtTextarea } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
+import type { OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import {
+  choiceSelected,
+  cleanupWidgets,
+  extraCount,
+  extraStepButton,
+  mountWidget,
+} from "../widgets/test-helpers.js";
 import {
   burger,
   flan,
+  ham,
   menuOf,
   mount,
   products,
@@ -586,7 +594,7 @@ it("sends a changed answer, and leaves the answers out when only the note change
   const seen = changes(el);
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
   await picker.updateComplete;
-  picker.shadowRoot!.querySelector<HTMLInputElement>("#label-list-cooked-label-medium")!.click();
+  picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cooked-label-medium")!.click();
   await picker.updateComplete;
   await el.updateComplete;
   await pressChange(el);
@@ -774,9 +782,7 @@ it("sends a dish's extras when they change, and its whole set with any other cha
   const seen = changes(el);
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
   await picker.updateComplete;
-  picker
-    .shadowRoot!.querySelector<HTMLElement>('[data-test="pick-list-extras-p-bacon-inc"]')!
-    .click();
+  extraStepButton(picker, "pick-list-extras-p-bacon").click();
   await picker.updateComplete;
   await el.updateComplete;
   await pressChange(el);
@@ -790,6 +796,196 @@ it("sends a dish's extras when they change, and its whole set with any other cha
   await pressChange(noteOnly);
   expect(sent[0]!.patch).toEqual({ note: "warm, no salt", portionLineNos: [], extras: [] });
 });
+
+/** The fields' tile, or counted row, of the given id. */
+function tile(el: TillTableOrderScreen, id: string): HTMLElement {
+  return q<TillModifierPicker>(el, "till-modifier-picker")!.shadowRoot!.querySelector<HTMLElement>(
+    `#${id}`,
+  )!;
+}
+
+it("shows the dish's choices as tiles, chosen as the sent dish holds them", async () => {
+  const withExtras = { ...burger, offeredModifiers: [doneness, extrasList] };
+  const el = await openRow({
+    lines: [burgerLine({ optionSnapshots: [rare] }), bacon],
+    products: [flan, withExtras],
+  });
+  const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+  await picker.updateComplete;
+  const root = picker.shadowRoot!;
+  expect(root.querySelector("input")).toBeNull();
+  expect(
+    [...root.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label")),
+  ).toEqual([`Doneness, ${t("modifier.rule_one")}`, `Extras, ${t("modifier.rule_optional")}`]);
+  const [rareTile, mediumTile] = [
+    tile(el, "label-list-cooked-label-rare"),
+    tile(el, "label-list-cooked-label-medium"),
+  ];
+  expect([rareTile.localName, mediumTile.localName]).toEqual(["wt-choice-tile", "wt-choice-tile"]);
+  expect([choiceSelected(rareTile), choiceSelected(mediumTile)]).toEqual([true, false]);
+  expect(tile(el, "pick-list-extras-p-bacon").querySelector("wt-stepper")).not.toBeNull();
+  expect(extraCount(picker, "pick-list-extras-p-bacon")).toBe(1);
+});
+
+it("sends a tile's change in the dish's patch, and keeps the minimum and Void below the count", async () => {
+  const withExtras = { ...burger, offeredModifiers: [doneness, extrasList] };
+  const lines = [burgerLine({ optionSnapshots: [rare] })];
+  const el = await openRow({ lines, products: [flan, withExtras], revision: 9, billEdit });
+  const seen = changes(el);
+  const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+  await picker.updateComplete;
+  await userEvent.click(tile(el, "label-list-cooked-label-medium"));
+  await userEvent.click(extraStepButton(picker, "pick-list-extras-p-bacon"));
+  await picker.updateComplete;
+  await el.updateComplete;
+  expect(choiceSelected(tile(el, "label-list-cooked-label-medium"))).toBe(true);
+  await setQuantity(el, "1");
+  await pressChange(el);
+  expect(seen).toEqual([]);
+  expect(quantityField(el)).toEqual({ error: t("table.change_dish_lower"), voidShown: true });
+  await setQuantity(el, "2");
+  await pressChange(el);
+  const baconPick = [{ listId: "list-extras", picks: [{ productId: "p-bacon", quantity: 1 }] }];
+  expect(seen.map((change) => change.patch)).toEqual([
+    {
+      note: "warm",
+      portionLineNos: [],
+      options: [{ listId: "list-cooked", labelId: "label-medium" }],
+      extras: baconPick,
+    },
+  ]);
+});
+
+it("keeps a weighed dish's amount read-only beside its tiles, with no minimum", async () => {
+  const orders: CurrentOrders = structuredClone(current());
+  Object.assign(orders.groups[2]!.rows[0]!, { quantity: "0.350", unitPrecision: 3, extras: [] });
+  const el = await openRow({
+    currentOrders: orders,
+    lines: [
+      line({
+        productId: "jamon",
+        menuItemId: "offer-jamon",
+        quantity: "0.350",
+        unitPrecision: 3,
+        optionSnapshots: [rare],
+      }),
+    ],
+    products: [flan, { ...ham, offeredModifiers: [doneness] }],
+    revision: 9,
+    billEdit,
+  });
+  const seen = changes(el);
+  const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+  await picker.updateComplete;
+  expect(picker.quantityReadOnly).toBe(true);
+  expect(picker.minQuantity).toBeUndefined();
+  expect(picker.shadowRoot!.querySelector('[name="quantity"]')).toBeNull();
+  expect(tile(el, "label-list-cooked-label-medium").localName).toBe("wt-choice-tile");
+  await userEvent.click(tile(el, "label-list-cooked-label-medium"));
+  await picker.updateComplete;
+  await el.updateComplete;
+  await pressChange(el);
+  expect(seen.map((change) => change.patch)).toEqual([
+    {
+      note: "warm",
+      portionLineNos: [],
+      options: [{ listId: "list-cooked", labelId: "label-medium" }],
+    },
+  ]);
+});
+
+/** The words under `root` that wrap onto more than one line. */
+function splitWords(root: Node): string[] {
+  const split: string[] = [];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    for (const word of node.textContent!.matchAll(/\S+/g)) {
+      const range = document.createRange();
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      if (range.getClientRects().length > 1) split.push(word[0]);
+    }
+  }
+  return split;
+}
+
+const options = doneness as OfferedOptionsList;
+const wordyDoneness: OfferedOptionsList = {
+  ...options,
+  labels: [
+    ...options.labels,
+    { ...options.labels[0]!, id: "label-medium-rare", name: "Medium rare" },
+  ],
+};
+const side = (extrasList as OfferedExtrasList).items[0]!;
+const sides: OfferedExtrasList = {
+  ...(extrasList as OfferedExtrasList),
+  id: "list-sides",
+  name: "Side",
+  maxPicks: 2,
+  items: [
+    { ...side, productId: "p-leeks", name: "Roast leeks", price: "1.50", maxQuantity: 1 },
+    { ...side, productId: "p-salad", name: "Side salad", price: "0.00", maxQuantity: 1 },
+  ],
+};
+
+it.each(["en", "es-ES"])(
+  "in %s, draws the window 12 px in from each side of a phone and its tiles two across with an 8 px gap, a name breaking only at its spaces, with a group's gap above the note",
+  async (locale) => {
+    setLocale(locale);
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(390, 844);
+    try {
+      const el = await openRow({
+        lines: [burgerLine({ optionSnapshots: [rare], note: null })],
+        products: [flan, { ...burger, offeredModifiers: [wordyDoneness, sides] }],
+      });
+      el.style.width = "390px";
+      await resized(el);
+      const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
+      await picker.updateComplete;
+      const window = q<WtDialog>(el, "[data-sent-line-dialog]")!
+        .shadowRoot!.querySelector("dialog")!
+        .getBoundingClientRect();
+      expect(window.width).toBeCloseTo(366, 0);
+      expect(window.left).toBeCloseTo(12, 0);
+      const root = picker.shadowRoot!;
+      const fields = root.querySelector(".inline-fields")!.getBoundingClientRect();
+      const tiles = [...root.querySelectorAll<HTMLElement>(".choice-tiles wt-choice-tile")];
+      expect(tiles.map((each) => each.id)).toEqual([
+        "label-list-cooked-label-rare",
+        "label-list-cooked-label-medium",
+        "label-list-cooked-label-medium-rare",
+        "pick-list-sides-p-leeks",
+        "pick-list-sides-p-salad",
+      ]);
+      const boxes = tiles.map((each) => each.getBoundingClientRect());
+      for (const [start, end] of [
+        [boxes[0]!, boxes[1]!],
+        [boxes[3]!, boxes[4]!],
+      ] as const) {
+        expect(start.top).toBeCloseTo(end.top, 0);
+        expect(Math.abs(start.left - fields.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(end.right - fields.right)).toBeLessThanOrEqual(1);
+        expect(end.left - start.right).toBeCloseTo(8, 0);
+      }
+      for (const each of tiles) {
+        const label = each.shadowRoot!.querySelector('[part="label"]')!;
+        expect(splitWords(label)).toEqual([]);
+        expect(getComputedStyle(label).overflowWrap).toBe("break-word");
+      }
+      const addNote = root.querySelector(".add-note")!.getBoundingClientRect();
+      const lastTiles = [...root.querySelectorAll(".choice-tiles")].at(-1)!.getBoundingClientRect();
+      const groupGap = parseFloat(
+        getComputedStyle(root.querySelector(".choice-heading")!).paddingTop,
+      );
+      expect(groupGap).toBeGreaterThan(0);
+      expect(addNote.top - lastTiles.bottom).toBeCloseTo(groupGap, 0);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
 
 /** The open window's title count ("×2"), or null when it shows none. */
 function titleCount(el: TillTableOrderScreen): string | null {
@@ -829,14 +1025,12 @@ it("keeps the count and Total while only the note or an answer changes, and hide
   expect(shown[1]).not.toBeNull();
   await editNote(el, "warm, no salt");
   const picker = q<TillModifierPicker>(el, "till-modifier-picker")!;
-  picker.shadowRoot!.querySelector<HTMLInputElement>("#label-list-cooked-label-medium")!.click();
+  picker.shadowRoot!.querySelector<HTMLElement>("#label-list-cooked-label-medium")!.click();
   await picker.updateComplete;
   await el.updateComplete;
   expect(q(el, "[data-sent-change]")!.hasAttribute("disabled")).toBe(false);
   expect([titleCount(el), windowTotal(el)]).toEqual(shown);
-  picker
-    .shadowRoot!.querySelector<HTMLElement>('[data-test="pick-list-extras-p-bacon-inc"]')!
-    .click();
+  extraStepButton(picker, "pick-list-extras-p-bacon").click();
   await picker.updateComplete;
   await el.updateComplete;
   expect([titleCount(el), windowTotal(el)]).toEqual([null, null]);

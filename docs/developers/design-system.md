@@ -1434,10 +1434,41 @@ case opens a real table.
 
 **Dish options (till).** Adding a dish with choices opens `till-modifier-picker` as a full-screen
 panel drawn by `renderDishOptionsPanel` (`apps/till/src/widgets/dish-options-panel.ts`), its groups
-by `apps/till/src/widgets/dish-choice-groups.ts`. Editing an unsent row still opens the line window.
+by `apps/till/src/widgets/dish-choice-groups.ts`. Opening a row from the basket (Options, Note,
+holding it, Last added) draws the same panel with the row's answers picked: the note field is always
+shown, and under it the row's amount field (for a dish not sold in whole units, by weight, by
+measure or in a unit counted in fractions, labelled “Amount”, its unit inside the field; for a dish
+sold in whole units whose row count is not whole, “Quantity”), course (labelled “Course”), and flag, routing and station
+tools, one `--wt-space-3` gap apart; boxed fields and buttons line up with the note, 12 px in, and a
+line of text there starts 16 px in, where the headings' text does. Last come the dish's declarations
+(`widgets/dish-options-recorded.ts`): “Contains” as a group heading over one line of the tiles'
+allergen pills, then “Dietary” the same way; a dish nobody has reviewed shows only “Allergens not yet
+reviewed”, with no heading. A flagged row's Remove and Keep sit under one
+line: ⚠, the badge the order row shows, then, for a sold-out dish, “Bravas sold out after it was
+added.”, and “Remove takes it off this order; Keep leaves it on until it can be sent.”; Remove's text
+is `--wt-color-danger`. The foot's stepper never tops out below the row's
+own count, and its button reads “Save · €21.50” (plain “Save” at zero, while the amount cannot be
+read, or on a row the box prices wholly or partly inside a set menu), disabled until something
+changes. On that set-menu row the subtitle is what the row adds to the bill, as the order row shows
+it (“+€5.00”, or “€23.00” for a row with one portion in a set menu and one charged on its own), or
+nothing when it adds nothing. A row that can no longer change (sent, or read-only) shows
+what it holds under × alone, with no note field, no tiles and no foot: “Quantity” as a group heading
+(12 px under the top bar) over its count (a weighed amount with its unit), then each answered group
+in the menu's order, its heading (the list's name as recorded with the answer, when it was) over
+the chosen answers as plain text where a tile's name starts (a
+single pick without “×1”), then the note under “Note”, line by line as it was typed, then the
+declarations. Saving with a field to correct shows “Correct the highlighted fields to continue.” 8 px above the foot. A sent dish's change
+window holds the picker `inline`: the same groups, flush with its count field, two tiles across with
+an 8 px gap, with no top bar or foot. On a phone that window is the screen width less 12 px each side
+(366 at 390), in every language, and at most `--wt-modal-compact-width` elsewhere
+(`widgets/dish-details-window-styles.ts`, through `--wt-dialog-max-width` and the window's `body` part).
 The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. Its `wt-top-bar` sets
 `close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
-menu price as the subtitle; a set menu's dish shows the folder's price instead (“Included” or
+menu price as the subtitle; an opened row is headed by the size now picked, named as the order row
+writes it (“Staff soup (Cup)”, then “Staff soup (Bowl)” once Bowl is tapped), over the price of one
+portion of that size, or, for a dish not sold by the unit, over the row's amount as saved and then
+the price per unit (“0.350 kg · €16.50/kg”); on a row the box prices inside a set menu only the name
+follows: the line under it stays what the row added when the panel opened, until Save; a set menu's dish shows the folder's price instead (“Included” or
 “+€5.00”). The groups follow one under another. Each is a `role="group"` named “Doneness, Choose
 one”, headed by its name (`lg`, bold) at the start and its rule (`sm`, muted) at the end, from
 `choiceRule` (`apps/till/src/state/choice-rule.ts`): Choose one for an options list, the sizes or an
@@ -1474,8 +1505,9 @@ tiles, which the shared tile dims, except a list allowing one extra, whose tiles
 because a tap moves the pick. Guards, under `apps/till/src/`: `widgets/dish-options.look.test.ts`
 (sizes, wrapping only at spaces and the price at the tile's end, at 390 × 844 in English and
 Spanish), `widgets/dish-options.a11y.test.ts` (axe, both themes, four states),
-`widgets/dish-choice-groups.test.ts`, `widgets/modifier-picker.panel.test.ts` and
-`state/choice-rule.test.ts`.
+`widgets/dish-choice-groups.test.ts`, `widgets/modifier-picker.panel.test.ts`,
+`state/choice-rule.test.ts`, and for an opened row `widgets/basket.line-details.test.ts`,
+`widgets/modifier-picker.quantity.test.ts` and `screens/till-table-order-screen.unavailable.test.ts`.
 
 **Table screen: table actions, bill switcher and bill actions.** Tap the table name in the
 order header to open its bottom sheet at every width. The status pin opens table details.
@@ -7534,16 +7566,16 @@ on the Counter, and in the foot of the rising menu (`[data-menu-sheet]`), above 
 table screen. The strip must leave the final product row uncovered; a side-by-side table screen draws none. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
 quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
-the line. Its label and name open the matching line window, and a
+the line. Its label and name open the line's full-screen dish options panel, and a
 held press does the same. On a narrow table screen, opening it shows Order.
 
 An unsent Counter row shows the name and nutrition marks, quantity steps, amount, information and
 removal actions. Extras and a note sit on their own indented lines. Amounts share a right edge;
 a note has no invented quantity or charge. Information, a held press, a mouse double click or the
-note opens the same existing modifiers window. Quantity, variant, extras and note are staged there together.
-An unchanged Save stays quiet and disabled; Cancel, Escape and leaving retain the shared draft
+note opens the same full-screen dish options panel. Quantity, variant, extras and note are staged there together.
+An unchanged Save stays quiet and disabled; the ×, Escape and leaving keep the shared draft
 protection. Sent lines are read-only. A sent, unpaid Counter dish can offer Move to station in that
-window using its separately checked movement facts. Table draft, group, course and sending controls
+panel using its separately checked movement facts. Table draft, group, course and sending controls
 keep their own placement and permissions. A sent dish leaves its bill through Cancel item;
 Change dish changes its details or increases its count.
 

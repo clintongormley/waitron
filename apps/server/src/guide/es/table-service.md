@@ -608,7 +608,7 @@ En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plat
 
 En una mesa, toca un plato de **Nuevo pedido** para abrirlo en su sitio, con su descripción, sus
 alérgenos y sus etiquetas dietéticas: − y + cambian cuántos,
-**Opciones** abre sus detalles y **Nota** los abre en su nota. Con 1, − es una papelera que quita el
+**Opciones** abre la pantalla del plato con lo que se eligió, y **Nota** la abre en su nota. Con 1, − es una papelera que quita el
 plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene − ni +: usa
 **Opciones**. Para quitar platos, marca sus
 casillas y toca **Quitar** en la barra bajo el pedido.

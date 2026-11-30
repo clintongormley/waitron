@@ -27,10 +27,14 @@ import {
   UNDECLARED_DIET,
 } from "@waitron/shared";
 import {
+  choiceSelected,
   cleanupWidgets,
   expectNoA11yViolations,
+  extraCount,
+  extraStepButton,
   mountWidget,
   pageAt,
+  pickerCancel,
   resetPage,
   servedMenus,
 } from "../widgets/test-helpers.js";
@@ -321,9 +325,7 @@ async function saveDraftLine(el: TillTableOrderScreen): Promise<void> {
     if (form === null) continue;
     const save = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!;
     await save.updateComplete;
-    await userEvent.click(
-      save.disabled ? form.shadowRoot!.querySelector<HTMLElement>(".cancel")! : save,
-    );
+    await userEvent.click(save.disabled ? pickerCancel(form) : save);
     await basket.updateComplete;
   }
   await el.updateComplete;
@@ -909,7 +911,7 @@ describe("till-table-order-screen", () => {
     expect(optionValues).toEqual(["", "entrantes", "postres"]);
   });
 
-  it("picks a draft line's course from the line window, named for the line", async () => {
+  it("picks a draft line's course from the row's panel, labelled Course", async () => {
     const { el } = await mount({ courses });
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
@@ -917,7 +919,7 @@ describe("till-table-order-screen", () => {
     expect(picker).not.toBeNull();
     expect(picker!.name).toBe("course");
     expect(picker!.hideLabel).toBe(false);
-    expect(picker!.label).toBe(`${t("table.course_label")} · Café`);
+    expect(picker!.label).toBe(t("table.course_label"));
     expect(picker!.getAttribute("search")).toBe("auto");
     expect(picker!.searchPlaceholder).toBe(t("form.combobox_search"));
     expect(picker!.noResultsLabel).toBe(t("form.combobox_no_results"));
@@ -952,7 +954,7 @@ describe("till-table-order-screen", () => {
     }
   });
 
-  it("keeps a draft line's course box within its line window when the chosen course has a long name", async () => {
+  it("keeps a draft line's course box within the row's panel when the chosen course has a long name", async () => {
     await page.viewport(1024, 768);
     try {
       const long = {
@@ -974,7 +976,7 @@ describe("till-table-order-screen", () => {
         .shadowRoot!.querySelector<HTMLElement>("[part=field]")!
         .getBoundingClientRect();
       const line = (picker.getRootNode() as ShadowRoot)
-        .querySelector("wt-modal")!
+        .querySelector("wt-dialog")!
         .shadowRoot!.querySelector("dialog")!
         .getBoundingClientRect();
       expect(box.left).toBeGreaterThanOrEqual(line.left - 0.5);
@@ -1073,14 +1075,12 @@ describe("till-table-order-screen", () => {
     ]);
   });
 
-  it("forwards a per-line note saved in the line window on submission (parity)", async () => {
+  it("forwards a per-line note saved in the row's panel on submission (parity)", async () => {
     const { el } = await mount();
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
 
     const form = await openDraftLine(el, 0);
-    form.shadowRoot!.querySelector<HTMLElement>(".add-note")!.click();
-    await form.updateComplete;
     const note = form.shadowRoot!.querySelector('[data-test="line-note"]')!;
     note.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "table 4 — no ice" } }));
     await form.updateComplete;
@@ -2475,7 +2475,7 @@ describe("till-table-order-screen", () => {
     expect(picker).not.toBeNull();
     expect(picker.name).toBe("course");
     expect(picker.hideLabel).toBe(false);
-    expect(picker.label).toBe(`${t("table.course_label")} · Café`);
+    expect(picker.label).toBe(t("table.course_label"));
     expect(picker.getAttribute("search")).toBe("auto");
     expect(picker.searchPlaceholder).toBe(t("form.combobox_search"));
     expect(picker.noResultsLabel).toBe(t("form.combobox_no_results"));
@@ -2510,7 +2510,7 @@ describe("till-table-order-screen", () => {
     const closed = new Promise<void>((resolve) =>
       form.addEventListener("wt-modifier-cancel", () => resolve(), { once: true }),
     );
-    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+    await userEvent.click(pickerCancel(form));
     await closed;
     expect((await coursePicker(el, 0))!.value).toBe("postres");
   });
@@ -2546,7 +2546,7 @@ describe("till-table-order-screen", () => {
     expect(captured).toEqual([]);
   });
 
-  it("clears a fresh course override in the saved draft only after confirming the line window", async () => {
+  it("clears a fresh course override in the saved draft only after confirming the row's panel", async () => {
     const { el, draft, form, picker } = await freshCourse();
     await chooseOption(picker, "");
     expect(draft.lines[0]!.courseId).toBe("postres");
@@ -2980,7 +2980,7 @@ describe("till-table-order-screen", () => {
     const noteBox = (picker: TillModifierPicker) =>
       picker
         .shadowRoot!.querySelector('[data-test="line-note"]')!
-        .shadowRoot!.querySelector("textarea")!;
+        .shadowRoot!.querySelector<HTMLInputElement>("textarea, input")!;
     async function typeNote(picker: TillModifierPicker, text: string): Promise<void> {
       await userEvent.fill(noteBox(picker), text);
       await picker.updateComplete;
@@ -2995,7 +2995,8 @@ describe("till-table-order-screen", () => {
       const variant = parent.variants?.find((candidate) => candidate.id === line.productId);
       const product = {
         ...parent,
-        ...(variant === undefined ? {} : { variantId: variant.id, variantName: variant.name }),
+        // The line's staff name already names its variant, as `lateExtrasDish` builds it.
+        ...(variant === undefined ? {} : { variantId: variant.id }),
         name: line.name!,
         unitPrice: line.unitPriceGross,
         variants: [],
@@ -3030,12 +3031,9 @@ describe("till-table-order-screen", () => {
       savedBefore.set(el, structuredClone(toDraftLineInput(draft)));
       await el.updateComplete;
       const picker = await openDraftLine(el, 0);
-      const addNote = picker.shadowRoot!.querySelector<HTMLElement>(".add-note");
-      if (addNote !== null) {
-        addNote.click();
-        await picker.updateComplete;
-      }
-      await picker.shadowRoot!.querySelector("wt-textarea")?.updateComplete;
+      await picker.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean> }>(
+        '[data-test="line-note"]',
+      )?.updateComplete;
       return picker;
     }
     const saved = (el: TillTableOrderScreen) => {
@@ -3130,9 +3128,7 @@ describe("till-table-order-screen", () => {
     it("opens the note editor on a dish with no choices; saving updates the fresh New order", async () => {
       const { el } = await mountLines([burgerLine], { revision: 7 });
       const picker = await openChange(el, 5);
-      expect(
-        picker.shadowRoot!.querySelector<HTMLElement & { heading: string }>("wt-modal")!.heading,
-      ).toBe("Burger");
+      expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Burger");
       expect(noteBox(picker).value).toBe("");
       const seen = captureChange(el);
 
@@ -3262,13 +3258,10 @@ describe("till-table-order-screen", () => {
 
       expect(noteBox(picker).value).toBe("sin sal");
       expect(
-        picker.shadowRoot!.querySelector<HTMLInputElement>("#label-list-cooked-label-rare")!
-          .checked,
+        choiceSelected(picker.shadowRoot!.querySelector("#label-list-cooked-label-rare")!),
       ).toBe(true);
       const count = (productId: string) =>
-        picker
-          .shadowRoot!.querySelector(`[data-test="pick-list-extras-${productId}-count"]`)!
-          .textContent!.trim();
+        String(extraCount(picker, `pick-list-extras-${productId}`));
       expect(count("p-cheese")).toBe("2");
       expect(count("p-bacon")).toBe("0");
 
@@ -3305,11 +3298,7 @@ describe("till-table-order-screen", () => {
         revision: 3,
       });
       const picker = await openChange(el, 5);
-      expect(
-        picker
-          .shadowRoot!.querySelector('[data-test="pick-list-extras-p-cheese-count"]')!
-          .textContent!.trim(),
-      ).toBe("3");
+      expect(extraCount(picker, "pick-list-extras-p-cheese")).toBe(3);
       const seen = captureChange(el);
       await typeNote(picker, "sin sal");
       picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
@@ -3460,9 +3449,7 @@ describe("till-table-order-screen", () => {
       const dish: TillProduct = { ...burger, offeredModifiers: [extrasList] };
       const { el } = await mount({ products: [dish], lines: [burgerLine, cheeseChild] });
       const picker = await openChange(el, 5);
-      picker
-        .shadowRoot!.querySelector<HTMLElement>('[data-test="pick-list-extras-p-cheese-dec"]')!
-        .click();
+      extraStepButton(picker, "pick-list-extras-p-cheese", -1).click();
       await picker.updateComplete;
       picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
       expect(savedChanges(el)).toEqual({ note: null, extras: [] });
@@ -3517,11 +3504,9 @@ describe("till-table-order-screen", () => {
       };
       const { el } = await mount({ products: [withVariants], lines: [variantLine], revision: 1 });
       const picker = await openChange(el, 5);
-      expect(
-        picker.shadowRoot!.querySelector<HTMLElement & { heading: string }>("wt-modal")!.heading,
-      ).toBe("Grande");
+      expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Grande");
       // A change cannot move a line to another variant, so no variant has to be chosen to save.
-      expect(picker.shadowRoot!.querySelector('input[name="product-variant"]')).toBeNull();
+      expect(picker.shadowRoot!.querySelector('[id^="variant-"]')).toBeNull();
       const seen = captureChange(el);
       await typeNote(picker, "sin pepinillo");
       picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
@@ -3539,7 +3524,7 @@ describe("till-table-order-screen", () => {
       const before = saved(el);
       const seen = captureChange(el);
       await typeNote(picker, "unconfirmed note");
-      picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!.click();
+      pickerCancel(picker).click();
       await el.updateComplete;
       expect(seen.event).toBeUndefined();
       await vi.waitFor(() => expect(editor(el)).toBeNull());

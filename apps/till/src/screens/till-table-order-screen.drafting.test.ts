@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtInput, WtTextarea } from "@waitron/ui";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import type { WtTextarea } from "@waitron/ui";
+import { cleanupWidgets, stepPortionsTo } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -198,8 +198,9 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
+    expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Juice");
     const amount = picker.shadowRoot!.querySelector("wt-price-input")!;
-    expect(amount?.label).toBe("Juice");
+    expect(amount.label).toBe(t("line.amount"));
     await amount.updateComplete;
     expect(amount.shadowRoot!.querySelector('[part="unit"]')?.textContent).toBe("ml");
     const field = amount.shadowRoot!.querySelector("input")!;
@@ -251,10 +252,7 @@ describe("till-table-order-screen: one view of the draft", () => {
     expect(first.querySelector('[data-line-detail="0"]')).not.toBeNull();
 
     const picker = await openDraftLine(el, 0);
-    const quantity = picker.shadowRoot!.querySelector<WtInput>('[name="quantity"]')!;
-    await quantity.updateComplete;
-    await userEvent.fill(quantity.shadowRoot!.querySelector("input")!, "3");
-    await picker.updateComplete;
+    await stepPortionsTo(picker, 3);
     await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
     await el.updateComplete;
     expect(rows(el)).toEqual(["Beer ×3", "Flan ×1"]);
@@ -333,10 +331,10 @@ describe("till-table-order-screen: a note being written while other lines move",
     for (const basket of el.shadowRoot!.querySelectorAll("till-basket")) {
       const picker = basket.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker");
       if (picker === null) continue;
-      const dialog = picker.shadowRoot!.querySelector("wt-modal");
+      const dialog = picker.shadowRoot!.querySelector("wt-dialog");
       const editor = picker.shadowRoot!.querySelector<WtTextarea>('[data-test="line-note"]');
       if (!dialog?.open || editor === null) continue;
-      return { dish: dialog.heading, note: editor.value };
+      return { dish: dialog.querySelector("wt-top-bar")!.heading, note: editor.value };
     }
     return null;
   }
@@ -366,7 +364,7 @@ describe("till-table-order-screen: a note being written while other lines move",
     expect(openNote(el)).toEqual({ dish: "Cola", note: "no ice" });
   });
 
-  it("keeps the line window open when the section above it empties", async () => {
+  it("keeps the row's panel open when the section above it empties", async () => {
     const { el } = await mount({ products: byCourse, menus: menuOf(byCourse), courses });
     await tap(el, "Flan");
     await tap(el, "Cola");

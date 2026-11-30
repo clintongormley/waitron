@@ -1,12 +1,19 @@
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtButton, WtInput, WtTextarea } from "@waitron/ui";
+import type { WtButton } from "@waitron/ui";
 import type { OfferedModifier } from "../api/client.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "./basket.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  extraCount,
+  extraStepButton,
+  lineNoteBox,
+  mountWidget,
+  stepPortionsTo,
+} from "./test-helpers.js";
 import "./basket.js";
 
 function extraList(id: string, price: string): OfferedModifier {
@@ -106,21 +113,9 @@ function summary(store: WorkingOrderStore) {
   };
 }
 async function edit(picker: TillModifierPicker) {
-  await userEvent.fill(
-    picker
-      .shadowRoot!.querySelector<WtInput>('[name="quantity"]')!
-      .shadowRoot!.querySelector("input")!,
-    "3",
-  );
-  await userEvent.click(
-    picker.shadowRoot!.querySelector<WtButton>('[data-test="pick-sides-cheese-inc"]')!,
-  );
-  await userEvent.fill(
-    picker
-      .shadowRoot!.querySelector<WtTextarea>("wt-textarea")!
-      .shadowRoot!.querySelector("textarea")!,
-    "No onion",
-  );
+  await stepPortionsTo(picker, 3);
+  await userEvent.click(extraStepButton(picker, "pick-sides-cheese"));
+  await userEvent.fill(lineNoteBox(picker), "No onion");
   await picker.updateComplete;
 }
 
@@ -152,23 +147,19 @@ it("A738 a required extra and both maxima constrain the combined line draft", as
   const { store, picker } = await opening();
   const before = summary(store);
   await edit(picker);
-  const up = picker.shadowRoot!.querySelector<WtButton>('[data-test="pick-sides-cheese-inc"]')!;
+  const up = extraStepButton(picker, "pick-sides-cheese") as HTMLButtonElement;
   expect(up.disabled).toBe(true);
   up.click();
   await picker.updateComplete;
-  expect(
-    picker.shadowRoot!.querySelector('[data-test="pick-sides-cheese-count"]')!.textContent?.trim(),
-  ).toBe("2");
-  const down = picker.shadowRoot!.querySelector<WtButton>('[data-test="pick-garnish-cheese-dec"]')!;
+  expect(extraCount(picker, "pick-sides-cheese")).toBe(2);
+  const down = extraStepButton(picker, "pick-garnish-cheese", -1);
   await userEvent.click(down);
   await picker.updateComplete;
   const save = picker.shadowRoot!.querySelector<WtButton>(".confirm")!;
   expect(save.disabled).toBe(true);
   save.click();
   expect(summary(store)).toEqual(before);
-  await userEvent.click(
-    picker.shadowRoot!.querySelector<WtButton>('[data-test="pick-garnish-cheese-inc"]')!,
-  );
+  await userEvent.click(extraStepButton(picker, "pick-garnish-cheese"));
   await picker.updateComplete;
   expect(save.disabled).toBe(false);
 });

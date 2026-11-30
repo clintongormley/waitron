@@ -788,8 +788,8 @@ variants were sent in). The first available one is chosen to start with, except 
 not yet stored on an order, which starts on its own variant even when that is no longer available and
 saves only once an available one is chosen; an unavailable one stays listed, drawn disabled; each
 shows its name and full price only (`till-modifier-picker`, `apps/till/src/widgets/modifier-picker.ts`), on a tile
-while the dish is being added (`renderVariantChoices`, `apps/till/src/widgets/dish-choice-groups.ts`). A line of a held order, read back from the server, carries no list of
-variants, so its window offers no variant choice and saves a note or answer change on its own
+(`renderVariantChoices`, `apps/till/src/widgets/dish-choice-groups.ts`), whether the dish is being added or its row opened. A line of a held order, read back from the server, carries no list of
+variants, so its screen offers no variant choice and saves a note or answer change on its own
 variant, even one sold out since ("reopens with no variant choice and saves a changed note, keeping
 the variant" in `apps/till/src/till-app.test.ts`). A product none of whose variants is
 available on that menu keeps its button, greyed (`hasSomethingToSell`). An extras list does not offer a product
@@ -842,7 +842,7 @@ its list has since been deleted. The till refuses raising its line's count befor
 with `extras.invalid`, worded by `held.extra_blocks_raise` (`setLineQuantity`,
 `apps/till/src/state/working-order.ts`), and never adds a tap to that line; the server refuses a
 raise that reaches it anyway with the same code, because it prices a raised line afresh. Editing
-its own line through the line's window takes it off. On a dish taken off the menu, the edit that
+its own line through its row's dish options panel takes it off. On a dish taken off the menu, the edit that
 answers a missing required choice keeps the extra. A pick whose stored line names no list or
 product cannot be sent, so an edit takes that one off.
 

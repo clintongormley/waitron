@@ -48,9 +48,11 @@ it("keeps the browser menu on a basket line without hold for details", async () 
   expect(touchContextMenu(el.shadowRoot!.querySelector<HTMLElement>(".name")!)).toBe(false);
 });
 
-it("lets the browser offer Paste in the basket's quantity field", async () => {
-  const { el, line } = await opening();
-  el.openLineDetails(line);
+it("lets the browser offer Paste in the basket's amount field", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct({ ...dish, id: "ham", pricingUnit: "weight" }, "0.250");
+  const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+  el.openLineDetails(store.lines[0]!);
   await el.updateComplete;
   const picker = el.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker")!;
   await picker.updateComplete;
@@ -58,7 +60,7 @@ it("lets the browser offer Paste in the basket's quantity field", async () => {
   expect(touchContextMenu(quantity.shadowRoot!.querySelector("input")!)).toBe(false);
 });
 
-it("A738 a held line opens one window without changing quantity or removing the dish", async () => {
+it("A738 a held line opens one panel without changing quantity or removing the dish", async () => {
   const { el, store, line } = await opening();
   await hold(el, ".name");
   const picker = el.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker");

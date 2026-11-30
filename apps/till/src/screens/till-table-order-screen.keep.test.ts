@@ -4,7 +4,7 @@ import { setLocale, t } from "../i18n/t.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { OrderLine } from "../state/working-order.js";
 import { DraftStore } from "../state/draft-sync.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pickerCancel } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import {
   beer,
@@ -54,7 +54,7 @@ async function chooseKeep(el: TillTableOrderScreen) {
   const closed = new Promise<void>((resolve) =>
     picker.addEventListener("wt-modifier-cancel", () => resolve(), { once: true }),
   );
-  await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+  await userEvent.click(pickerCancel(picker));
   await closed;
   await el.updateComplete;
 }

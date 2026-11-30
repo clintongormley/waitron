@@ -52,7 +52,9 @@ export interface TableSetMenuBill {
   draft: ReadonlyMap<OrderLine, CoursePrice>;
 }
 
-export type CoursePrice = { amount: Decimal; covered: boolean };
+/** `covered`: every portion sits in a set menu. `partly`: some do and the rest are charged on their
+ * own, so `amount` is the box's figure for the whole row. */
+export type CoursePrice = { amount: Decimal; covered: boolean; partly?: true };
 
 type Member = TillZoneMenu["structure"]["members"][number];
 
@@ -190,9 +192,13 @@ export function tableSetMenuBill(
     scope: string,
   ) {
     const prior = draftPrices.get(line);
+    const inMenu = placeOf(place) !== undefined;
+    const covered = inMenu && (prior?.covered ?? true);
+    const partly = !covered && (inMenu || prior?.covered === true || prior?.partly === true);
     draftPrices.set(line, {
       amount: prior === undefined ? amount : addDecimal(prior.amount, amount),
-      covered: placeOf(place) !== undefined && (prior?.covered ?? true),
+      covered,
+      ...(partly && { partly }),
     });
     addDish(
       {

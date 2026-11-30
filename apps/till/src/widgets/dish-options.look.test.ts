@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cheese, offeredExtra, sauce, sirloin } from "../../test/dish-options.js";
+import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
 import {
   cleanupWidgets,
@@ -393,4 +394,175 @@ describe("the design review's measurements", () => {
     expect(box(bar).bottom - add.bottom).toBeCloseTo(22, 0);
     expect(getComputedStyle(bar).boxShadow).toMatch(/ 0px -4px 12px 0px$/);
   });
+});
+
+describe("a sent row's read-only panel", () => {
+  const readOnly = {
+    product: sirloin,
+    quantity: "1",
+    lineDetails: true,
+    withNote: true,
+    readOnly: true,
+    initialSelections: {
+      extras: [
+        { listId: "cheese", productId: "cheddar", name: "Cheddar", price: "1.00", quantity: 2 },
+        { listId: "side", productId: "chips", name: "Chips", price: "0.00", quantity: 1 },
+      ],
+      options: [{ listId: "doneness", labelId: "medium" }],
+      note: "No salt",
+    },
+    nutrition: { allergens: { milk: {}, eggs: {} }, dietaryDeclarations: [] },
+  };
+  const headings = (root: ShadowRoot) =>
+    [...root.querySelectorAll(".dish-options-body .choice-heading-name")].map((name) =>
+      name.textContent!.trim(),
+    );
+
+  it("heads the quantity, each answered group in the menu's order, the note and Contains, each over its answers as text", async () => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", readOnly);
+    const root = el.shadowRoot!;
+    expect(headings(root)).toEqual(["Quantity", "Doneness", "Side", "Cheese", "Note", "Contains"]);
+    expect(
+      [...root.querySelectorAll(".recorded-value")].map((value) => value.textContent!.trim()),
+    ).toEqual(["1", "Medium", "Chips", "Cheddar ×2", "No salt"]);
+    expect(root.querySelector("wt-choice-tile")).toBeNull();
+    expect(
+      [...root.querySelectorAll("[data-line-nutrition] .allergen-chip")].map((chip) =>
+        chip.textContent!.trim(),
+      ),
+    ).toEqual(["Eggs", "Milk"]);
+  });
+
+  it("sets its headings where the panel's do, its answers where a tile's name starts, and its first heading 12 px under the top bar", async () => {
+    const editable = await mount();
+    const tile = editable.shadowRoot!.querySelector("wt-choice-tile")!;
+    const tileText = textRects(part(tile, "label"))[0]!.left;
+    const panelHeading = box(editable.shadowRoot!.querySelector(".choice-heading-name")!).left;
+    cleanupWidgets();
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", readOnly);
+    const root = el.shadowRoot!;
+    for (const name of root.querySelectorAll(".dish-options-body .choice-heading-name"))
+      expect.soft(box(name).left).toBeCloseTo(panelHeading, 0);
+    for (const value of root.querySelectorAll(".recorded-value"))
+      expect.soft(textRects(value)[0]!.left).toBeCloseTo(tileText, 0);
+    const answer = textRects(root.querySelector(".recorded-value")!)[0]!.left;
+    expect(box(root.querySelector("[data-line-nutrition] .allergen-chip")!).left).toBeCloseTo(
+      answer,
+      0,
+    );
+    const bar = box(root.querySelector("wt-top-bar")!);
+    const first = box(root.querySelector(".choice-heading-name")!);
+    expect(first.top - bar.bottom).toBeCloseTo(12, 0);
+  });
+});
+
+describe("Contains in the panel", () => {
+  const opened = (nutrition: LineNutrition) => ({
+    product: { ...sirloin, offeredModifiers: [sauce] },
+    quantity: "1",
+    lineDetails: true,
+    withNote: true,
+    initialSelections: {},
+    nutrition,
+  });
+
+  it("heads Contains as a group is headed, at the groups' inset, over the allergens as one line of the tiles' pills", async () => {
+    const { el } = await mountWidget<TillModifierPicker>(
+      "till-modifier-picker",
+      opened({ allergens: { milk: {}, eggs: {}, fish: {} }, dietaryDeclarations: [] }),
+    );
+    const root = el.shadowRoot!;
+    const group = box(root.querySelector(".choice-heading-name")!).left;
+    const contains = root.querySelector("[data-line-nutrition] .choice-heading-name")!;
+    expect(contains.textContent!.trim()).toBe("Contains");
+    expect(box(contains).left).toBeCloseTo(group, 0);
+    const chips = [...root.querySelectorAll("[data-line-nutrition] .allergen-chip")];
+    expect(chips).toHaveLength(3);
+    expect(new Set(chips.map((chip) => Math.round(box(chip).top))).size).toBe(1);
+    const tileChip = root.querySelector("wt-choice-tile .allergen-chip")!;
+    expect(getComputedStyle(chips[0]!).borderRadius).toBe(getComputedStyle(tileChip).borderRadius);
+    expect(box(chips[0]!).height).toBeCloseTo(box(tileChip).height, 0);
+    expect(box(chips[0]!).left).toBeCloseTo(group, 0);
+  });
+
+  it("in a sent row's read-only panel, sets the not-reviewed line where the answers above it start", async () => {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      ...opened({ allergens: null, dietaryDeclarations: [] }),
+      readOnly: true,
+    });
+    const root = el.shadowRoot!;
+    const line = [...root.querySelectorAll("[data-line-nutrition] p")].find(
+      (p) => p.textContent!.trim() === "Allergens not yet reviewed",
+    )!;
+    expect(textRects(line)[0]!.left).toBeCloseTo(
+      textRects(root.querySelector(".recorded-value")!)[0]!.left,
+      0,
+    );
+  });
+
+  it("drops the heading for a dish whose allergens are not reviewed, saying so on its own line at the groups' inset", async () => {
+    const { el } = await mountWidget<TillModifierPicker>(
+      "till-modifier-picker",
+      opened({ allergens: null, dietaryDeclarations: [] }),
+    );
+    const root = el.shadowRoot!;
+    const section = root.querySelector("[data-line-nutrition]")!;
+    expect(section.textContent).not.toContain("Contains");
+    const line = [...section.querySelectorAll("p")].find(
+      (p) => p.textContent!.trim() === "Allergens not yet reviewed",
+    )!;
+    expect(line).toBeDefined();
+    expect(textRects(line)[0]!.left).toBeCloseTo(
+      box(root.querySelector(".choice-heading-name")!).left,
+      0,
+    );
+  });
+});
+
+it("keeps the line asking to correct the fields 8 px clear of the foot", async () => {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product: { ...sirloin, offeredModifiers: [sauce] },
+    quantity: "1.5",
+    lineDetails: true,
+    withNote: true,
+    initialSelections: {},
+  });
+  el.shadowRoot!.querySelector('[name="quantity"]')!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "0" } }),
+  );
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+  await el.updateComplete;
+  const message = el.shadowRoot!.querySelector(".dish-options-error .form-message")!;
+  expect(message.textContent!.trim()).toBe(t("form.fix_fields"));
+  const foot = el.shadowRoot!.querySelector(".dish-options-foot")!;
+  const bar = foot.shadowRoot!.querySelector('[part="footer"]')!;
+  expect(box(bar).top - box(message).bottom).toBeCloseTo(8, 0);
+});
+
+it("starts the text under the note where the headings' text starts, and keeps boxed fields at the note's edge", async () => {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product: { ...sirloin, offeredModifiers: [sauce] },
+    quantity: "1.5",
+    lineDetails: true,
+    withNote: true,
+    initialCourse: "",
+    courseChoices: [{ value: "mains", label: "Mains" }],
+    retainedExtras: [
+      { listId: "gone", productId: "bacon", name: "Bacon", price: "1.00", quantity: 1 },
+    ],
+    initialSelections: {
+      extras: [{ listId: "old", productId: "olive", name: "Olive", price: "0.50", quantity: 1 }],
+    },
+  });
+  const root = el.shadowRoot!;
+  const heading = box(root.querySelector(".choice-heading-name")!).left;
+  const note = box(root.querySelector('[data-test="line-note"]')!).left;
+  expect(heading - note).toBeGreaterThan(0);
+  const refusal = root.querySelector(".dish-options-details .refusal")!;
+  const kept = root.querySelector(".dish-options-details .retained-extras dt")!;
+  expect(textRects(refusal)[0]!.left).toBeCloseTo(heading, 0);
+  expect(textRects(kept)[0]!.left).toBeCloseTo(heading, 0);
+  for (const field of root.querySelectorAll('[name="quantity"], [name="course"]'))
+    expect(box(field).left).toBeCloseTo(note, 0);
 });

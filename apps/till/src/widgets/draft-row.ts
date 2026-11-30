@@ -50,6 +50,19 @@ const BLOCKED_WORDS: Record<BlockReason, StringKey> = {
   extras_limit: "basket.blocked.extra",
 };
 
+export const notOfferedBadgeStyles = css`
+  .not-offered {
+    display: inline-block;
+    overflow-wrap: normal;
+    padding: 0 var(--wt-space-2);
+    border-radius: var(--wt-radius-sm);
+    background: var(--wt-color-warning);
+    color: var(--wt-color-on-warning);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+  }
+`;
+
 /** A line a menu change stops being paid until it is removed or replaced (D9). */
 function blockedMarker(reason: BlockReason) {
   return html` <span class="not-offered">${t(BLOCKED_WORDS[reason])}</span>`;

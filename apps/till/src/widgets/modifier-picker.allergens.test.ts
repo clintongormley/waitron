@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "./test-helpers.js";
+import {
+  choiceSelected,
+  cleanupWidgets,
+  mountWidget,
+  expectNoA11yViolations,
+} from "./test-helpers.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { EMPTY_MENU_FILTERS } from "../menu-filter.js";
 import type { OfferedExtraItem } from "../api/client.js";
@@ -222,10 +227,11 @@ it("leaves saved selections unchanged even when a host supplies exclusions", asy
     },
   });
   expect(el.shadowRoot!.querySelector(".allergen-removal")).toBeNull();
-  expect(el.shadowRoot!.textContent).toContain("Walnuts");
-  expect(
-    el.shadowRoot!.querySelector<HTMLInputElement>('input[id="pick-toppings-Walnuts"]')?.checked,
-  ).toBe(true);
+  const walnuts = el.shadowRoot!.querySelector<HTMLElement & { label: string }>(
+    "wt-choice-tile#pick-toppings-Walnuts",
+  )!;
+  expect(walnuts.label).toBe("Walnuts");
+  expect(choiceSelected(walnuts)).toBe(true);
 });
 
 it.each([false, true])(

@@ -33,6 +33,7 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   draftServer,
+  expectButtonsNamed,
   mountWidget,
   pageAt,
   resetPage,
@@ -7998,7 +7999,12 @@ describe("till-app", () => {
     expect(counter.store.lines[0]!.product.offeredModifiers).toEqual([]);
     const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
     expect(basket.shadowRoot!.textContent).toContain("Café");
-    expect(basket.shadowRoot!.querySelector(".edit-modifiers")).toBeNull();
+    expectButtonsNamed(basket.shadowRoot!.querySelector(".entry")!, [
+      `${t("basket.decrease")} Café`,
+      `${t("basket.increase")} Café`,
+      `${t("line.options.button")} · Café`,
+      `${t("action.remove")} Café`,
+    ]);
   });
 
   it("shows the saved unit of a reopened measured line", async () => {
@@ -8501,15 +8507,14 @@ describe("till-app", () => {
     await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!);
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
-    const displayedTotal = picker.shadowRoot!.querySelector(".running")!;
-    const breakdown = displayedTotal.previousElementSibling;
+    const breakdown = picker.shadowRoot!.querySelector(".retained-extras");
     expect.soft(breakdown?.textContent?.replace(/\s+/g, " ").trim()).toBe("Leche extra 3,00 €");
     expect.soft(breakdown?.querySelector("button, input")).toBeNull();
     expect
-      .soft(picker.shadowRoot!.querySelector(".running-amount")!.textContent)
-      .toBe(formatMoney("6.00", currentLocale()));
+      .soft(picker.shadowRoot!.querySelector(".confirm")!.textContent!.trim())
+      .toBe(fill(t("modifier.save_amount"), { amount: formatMoney("6.00", currentLocale()) }));
     await userEvent.click(
-      picker.shadowRoot!.querySelector<HTMLInputElement>('input[name="options-list-punto"]')!,
+      picker.shadowRoot!.querySelector<HTMLElement>("#label-list-punto-label-rare")!,
     );
     await userEvent.click(picker.shadowRoot!.querySelector<HTMLButtonElement>(".confirm")!);
     await flush(el);
@@ -8761,7 +8766,10 @@ describe("till-app", () => {
       await flush(el);
       const kept = offered!.length > 1 ? [frozenMilk] : [];
       const picked = offered!.length > 1 ? [{ listId: "list-leche", labelId: "label-avena" }] : [];
-      counter.store.setLineModifiers(0, {
+      const [answered] = counter.store.lines;
+      counter.store.setLineDetails(0, {
+        quantity: answered!.quantity,
+        note: answered!.note ?? "",
         selection: {
           options: [{ listId: "list-punto", labelId: "label-rare" }, ...picked],
           optionSnapshots: [frozenRare, ...kept],
@@ -8846,7 +8854,7 @@ describe("till-app", () => {
       const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
       await picker.updateComplete;
       await userEvent.click(
-        picker.shadowRoot!.querySelector<HTMLInputElement>(`input[name="options-${list.id}"]`)!,
+        picker.shadowRoot!.querySelector<HTMLElement>(`[id^="label-${list.id}-"]`)!,
       );
       await userEvent.click(picker.shadowRoot!.querySelector<HTMLButtonElement>(".confirm")!);
       await flush(el);
@@ -25946,15 +25954,19 @@ describe("basket protection lifetimes", () => {
       2,
     );
     expect(unloadCancelled()).toBe(false);
-    c.store.setLineModifiers(0, {
+    c.store.setLineDetails(0, {
+      quantity: "2.000",
+      note: "",
       selection: { extras: [...extras].reverse(), options: [...options].reverse() },
     });
     expect(unloadCancelled()).toBe(false);
-    c.store.setLineModifiers(0, {
+    c.store.setLineDetails(0, {
+      quantity: "2.000",
+      note: "",
       selection: { extras: [{ ...extras[0]!, listId: "another-list" }, extras[1]!], options },
     });
     expect(unloadCancelled()).toBe(true);
-    c.store.setLineModifiers(0, { selection: { extras, options } });
+    c.store.setLineDetails(0, { quantity: "2.000", note: "", selection: { extras, options } });
     expect(unloadCancelled()).toBe(false);
     c.store.setLineExtras(0, { note: "No sugar" });
     expect(unloadCancelled()).toBe(true);
@@ -29303,9 +29315,9 @@ describe("a held counter line whose variant has sold out since it was held", () 
     await flush(el);
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
-    expect(picker.shadowRoot!.querySelectorAll('input[name="product-variant"]')).toHaveLength(0);
+    expect(picker.shadowRoot!.querySelectorAll('[id^="variant-"]')).toHaveLength(0);
     picker
-      .shadowRoot!.querySelector("wt-textarea")!
+      .shadowRoot!.querySelector('[data-test="line-note"]')!
       .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "No milk" } }));
     await picker.updateComplete;
     const save = picker.shadowRoot!.querySelector<HTMLButtonElement>(".confirm")!;

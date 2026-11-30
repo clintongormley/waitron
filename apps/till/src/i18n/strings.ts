@@ -857,10 +857,6 @@ export const en = {
   "basket.increase": "Increase",
   "basket.decrease": "Decrease",
   "basket.not_offered": "Not offered now",
-  // The modifier picker's per-option −/+ stepper, combined with the option name at render.
-  "modifier.increase": "Increase",
-  "modifier.decrease": "Decrease",
-  "modifier.edit": "Choices",
   "modifier.save": "Save",
   "modifier.variant": "Variant",
   "modifier.no_compatible_size":
@@ -869,9 +865,7 @@ export const en = {
   "modifier.remove_extras_continue": "Remove extras and continue",
   "modifier.remove_extras_dont_add": "Don't add {dish}",
   "modifier.selection_changed":
-    "A selected extra is no longer available. Cancel and reopen the product to choose again.",
-  "modifier.selected_total": "Selected",
-  "modifier.minimum_picks": "Choose at least {count}.",
+    "A selected extra is no longer available. Close this and open the dish again to choose again.",
   "modifier.unavailable_choices": "No available choices. This product cannot be added.",
   // A group's rule, at the end of its heading on the dish options screen.
   "modifier.rule_one": "Choose one",
@@ -882,6 +876,7 @@ export const en = {
   "modifier.rule_at_least": "Choose at least {n}",
   "modifier.rule_between": "Choose {min} to {max}",
   "modifier.add_amount": "Add · {amount}",
+  "modifier.save_amount": "Save · {amount}",
   // Theme choice. light/dark/device also name the icon-only buttons in the person's menu.
   "theme.label": "Theme",
   "theme.light": "Light",
@@ -1872,6 +1867,7 @@ export const en = {
     "The bills' invoice details have changed. Check them and move the dishes again.",
   "table.split_quantity": "Quantity",
   "line.quantity_invalid": "Enter a positive quantity that fits this dish’s unit.",
+  "line.amount": "Amount",
   "table.split_quantity_whole_error": "Choose a whole quantity from 1 up to the amount ordered",
   "table.move_dish_gone": "A dish you picked is no longer on this bill, so nothing moved.",
   "table.move_bill_gone": "That bill is no longer open, so nothing moved.",
@@ -1961,6 +1957,8 @@ export const en = {
   "table.last_added": "Last added",
   "table.flag_keep": "Keep",
   "table.flag_kept": "Stays in the order until it can be sent",
+  "table.flag_sold_out": "{dish} sold out after it was added.",
+  "table.flag_choices": "Remove takes it off this order; Keep leaves it on until it can be sent.",
   // `{name}` is substituted at the call site; `t()` does not interpolate.
   "table.others_draft": "{name} has an unsent order",
   "table.others_draft_unnamed": "An unsent order",
@@ -3688,9 +3686,6 @@ export const es: Record<StringKey, string> = {
   "basket.increase": "Aumentar",
   "basket.decrease": "Disminuir",
   "basket.not_offered": "No se ofrece ahora",
-  "modifier.increase": "Aumentar",
-  "modifier.decrease": "Disminuir",
-  "modifier.edit": "Personalizar",
   "modifier.save": "Guardar",
   "modifier.variant": "Variante",
   "modifier.no_compatible_size":
@@ -3700,9 +3695,7 @@ export const es: Record<StringKey, string> = {
   "modifier.remove_extras_continue": "Quitar extras y continuar",
   "modifier.remove_extras_dont_add": "No añadir {dish}",
   "modifier.selection_changed":
-    "Un extra seleccionado ya no está disponible. Cancela y vuelve a abrir el producto para elegir de nuevo.",
-  "modifier.selected_total": "Seleccionados",
-  "modifier.minimum_picks": "Elige al menos {count}.",
+    "Un extra seleccionado ya no está disponible. Ciérralo y vuelve a abrir el plato para elegir de nuevo.",
   "modifier.unavailable_choices": "No hay opciones disponibles. No se puede añadir este producto.",
   "modifier.rule_one": "Elige uno",
   "modifier.rule_optional": "Opcional",
@@ -3712,6 +3705,7 @@ export const es: Record<StringKey, string> = {
   "modifier.rule_at_least": "Elige al menos {n}",
   "modifier.rule_between": "Elige de {min} a {max}",
   "modifier.add_amount": "Añadir · {amount}",
+  "modifier.save_amount": "Guardar · {amount}",
   "theme.label": "Tema",
   "theme.light": "Claro",
   "theme.dark": "Oscuro",
@@ -4675,6 +4669,7 @@ export const es: Record<StringKey, string> = {
     "Los datos de factura de las cuentas han cambiado. Revísalos y vuelve a mover los platos.",
   "table.split_quantity": "Cantidad",
   "line.quantity_invalid": "Introduce una cantidad positiva válida para la unidad de este plato.",
+  "line.amount": "Cantidad",
   "table.split_quantity_whole_error": "Elige una cantidad entera entre 1 y la cantidad pedida",
   "table.move_dish_gone":
     "Un plato que has elegido ya no está en esta cuenta, así que no se ha movido nada.",
@@ -4766,6 +4761,9 @@ export const es: Record<StringKey, string> = {
   "table.last_added": "Lo último añadido",
   "table.flag_keep": "Dejar",
   "table.flag_kept": "Se queda en el pedido hasta que se pueda enviar",
+  "table.flag_sold_out": "{dish} se agotó después de añadirlo.",
+  "table.flag_choices":
+    "Quitar lo saca de este pedido; Dejar lo mantiene hasta que se pueda enviar.",
   "table.others_draft": "{name} tiene un pedido sin enviar",
   "table.others_draft_unnamed": "Un pedido sin enviar",
   "table.draft_taken_by": "Tomado por {name}",

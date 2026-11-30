@@ -2,18 +2,10 @@ import { ContentLanguageController } from "@waitron/ui";
 import { LitElement, css, html, nothing } from "lit";
 import { html as staticHtml, literal } from "lit/static-html.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { trackDialog } from "./track-dialog.js";
-import {
-  baseStyles,
-  draftScopeFor,
-  FormFeedback,
-  formatDecimalInput,
-  saveActionState,
-} from "@waitron/ui";
+import { baseStyles, draftScopeFor, FormFeedback, saveActionState } from "@waitron/ui";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-price-input.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
 import type {
   ComboboxOption,
   DraftScope,
@@ -22,7 +14,7 @@ import type {
   WtDialog,
 } from "@waitron/ui";
 import type { OptionSelection, OptionSnapshot } from "@waitron/shared";
-import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   extraGross,
@@ -38,23 +30,24 @@ import {
   productName,
   productTilePrice,
   productUnit,
+  rowUnitPrice,
   soldByTheUnit,
   unitName,
 } from "./product-name.js";
-import { lineNutrition } from "./line-nutrition.js";
-import { extraNutrition } from "./diet-badges.js";
-import { optionAnswers } from "./option-snapshot.js";
+import { renderPanelNutrition, renderRecordedGroups } from "./dish-options-recorded.js";
 import { allowsAllergenChoice, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
+import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import { coursePriceText } from "./set-menu-presentation.js";
 import { lineExtrasEditorStyles, renderLineExtrasEditor } from "./line-extras-editor.js";
 import {
-  extraChoiceName,
   renderExtraChoices,
   renderOptionChoices,
   renderVariantChoices,
 } from "./dish-choice-groups.js";
 import {
   dishOptionsPanelStyles,
+  noteOnOneLine,
   renderDishOptionsPanel,
   renderPortionStepper,
   setMenuDishSubtitle,
@@ -87,9 +80,9 @@ export interface ModifierChangeDetail extends Pick<ModifierConfirmDetail, "quant
   /** The draft differs from what it opened with, or from what it last confirmed; always true for a
    * picker opened with no `initialSelections`, as a new dish may be added unchanged. */
   changed: boolean;
-  /** The windowed Save would be enabled now. */
+  /** Whether {@link confirm} would save now. */
   savable: boolean;
-  /** The windowed footer would show `form.fix_fields` now. */
+  /** Whether the host should show `form.fix_fields` now. */
   fixFields: boolean;
 }
 
@@ -162,22 +155,14 @@ export class TillModifierPicker extends LitElement {
       .min-quantity-action {
         margin-block: calc(-1 * var(--wt-space-2)) var(--wt-space-3);
       }
-      .group {
-        margin: 0 0 var(--wt-space-4);
+      /* In a host's window the groups line up with its other fields. */
+      .inline-fields .choice-heading,
+      .inline-fields .choice-tiles {
+        padding-inline: 0;
       }
-
-      .group-name {
-        margin: 0 0 var(--wt-space-2);
-        font-weight: var(--wt-font-weight-bold);
+      .inline-fields .choice-group:last-of-type:not(:last-child) {
+        margin-block-end: var(--wt-space-4);
       }
-
-      .selected-total,
-      .minimum-picks {
-        margin: 0 0 var(--wt-space-2);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-
       /* A refusal is the reason Add is shut, so it has to be what the operator's eye lands on: the
          emphasis the basket gives .allergen-pending, in the danger colour because this one stops the
          dish being added rather than cautioning about it. */
@@ -185,72 +170,6 @@ export class TillModifierPicker extends LitElement {
         margin: 0 0 var(--wt-space-3);
         color: var(--wt-color-danger);
         font-weight: var(--wt-font-weight-bold);
-      }
-
-      .option {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        min-height: var(--wt-tap-min);
-        padding: var(--wt-space-1) 0;
-        cursor: pointer;
-      }
-
-      .extras-choices {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) max-content max-content;
-        column-gap: var(--wt-space-2);
-      }
-
-      .extras-choices .option {
-        display: grid;
-        grid-column: 1 / -1;
-        grid-template-columns: subgrid;
-      }
-
-      .extras-choices .option-label {
-        grid-column: 1;
-        grid-row: 1;
-        overflow-wrap: anywhere;
-      }
-
-      .extras-choices .option-delta {
-        grid-column: 2;
-        grid-row: 1;
-        text-align: end;
-      }
-
-      .extras-choices input,
-      .extras-choices .stepper {
-        grid-column: 3;
-        grid-row: 1;
-        justify-self: center;
-      }
-
-      .option input:disabled {
-        cursor: not-allowed;
-      }
-
-      /* An unavailable variant stays listed so the operator sees it is sold out, not missing. */
-      .option:has(input[name="product-variant"]:disabled) .option-name {
-        color: var(--wt-color-text-muted);
-      }
-
-      /* A stepper row is a plain container, not a single-control label, so it is not pointer-cued. */
-      .stepper-option {
-        cursor: default;
-      }
-
-      .option-name {
-        flex: 1;
-      }
-
-      .option-label {
-        display: flex;
-        flex: 1;
-        flex-direction: column;
-        gap: var(--wt-space-1);
-        min-width: 0;
       }
 
       .extra-nutrition,
@@ -273,33 +192,6 @@ export class TillModifierPicker extends LitElement {
         border-radius: var(--wt-radius-full);
       }
 
-      .option-delta {
-        color: var(--wt-color-text-muted);
-        font-variant-numeric: tabular-nums;
-      }
-
-      .stepper {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-      }
-
-      .stepper-count {
-        min-width: var(--wt-space-5);
-        text-align: center;
-        font-variant-numeric: tabular-nums;
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .running {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        padding-top: var(--wt-space-3);
-        border-top: 1px solid var(--wt-color-border);
-      }
-
       .retained-extras {
         margin: 0 0 var(--wt-space-2);
       }
@@ -316,26 +208,14 @@ export class TillModifierPicker extends LitElement {
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
       }
-
-      .running-label {
-        color: var(--wt-color-text-muted);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .running-amount {
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
-        font-variant-numeric: tabular-nums;
-      }
     `,
   ];
 
   @property({ attribute: false }) product!: TillProduct;
 
-  /** How many of the dish the line holds — the count the running price multiplies every pick by. */
+  /** How many of the dish the line holds when the picker opens; the quantity field and stepper start from it. */
   @property() quantity = "1";
 
-  @property({ type: Boolean }) showTotal = true;
   @property({ attribute: false }) retainedExtras: OrderLine["notOfferedExtras"];
 
   /** The answers a line already carries, when the dialog was opened to EDIT one. Present also when
@@ -369,12 +249,15 @@ export class TillModifierPicker extends LitElement {
    * change is measured from: a change the server refused, put back as it was left. */
   @property({ attribute: false }) restoredSelection?: ModifierConfirmDetail;
   @property({ attribute: false }) draftParent?: object;
-  /** Draws only the fields, for a host window to hold: no window, actions, variants, course or
-   * total. The host saves through {@link confirm}, guards leaving through {@link requestLeave} and
+  /** Draws only the fields, for a host window to hold: no panel, top bar, foot, variants or course.
+   * The host saves through {@link confirm}, guards leaving through {@link requestLeave} and
    * follows `wt-modifier-change`. */
   @property({ type: Boolean }) inline = false;
   /** A set menu's dish: added one at a time, under the folder's price. */
   @property({ type: Boolean }) setMenuDish = false;
+  /** What an opened row adds to the bill when the box prices any of it inside a set menu; Save then
+   * shows no amount, since the box, not this panel, prices the change. */
+  @property({ attribute: false }) setMenuRowPrice?: CoursePrice;
   #reported?: ModifierChangeDetail;
   @state() private courseId = "";
   @state() private editedQuantity = "1";
@@ -658,7 +541,7 @@ export class TillModifierPicker extends LitElement {
 
   /**
    * Whether Add may be enabled. Takes the stale picks and the per-list counts rather than deriving
-   * them, so one render computes each once and shares it with {@link #renderExtras}.
+   * them, so one render computes each once and shares it with the groups it draws.
    */
   #satisfied(stale: readonly SelectedExtra[], totals: ReadonlyMap<string, number>): boolean {
     if (
@@ -740,33 +623,23 @@ export class TillModifierPicker extends LitElement {
     };
   }
 
-  #renderTotal() {
+  #renderRetainedExtras() {
     const invalidQuantity = this.lineDetails && this.#quantityInvalid();
     const previewLine = this.#previewLine();
     const locale = currentLocale();
-    return html`
-      ${
-        this.retainedExtras?.length
-          ? html`<dl class="retained-extras">
-              ${this.retainedExtras.map(
-                (extra) =>
-                  html`<div>
-                    <dt>${extra.name}</dt>
-                    <dd>
-                      ${invalidQuantity ? "—" : formatMoney(extraGross(previewLine, extra), locale)}
-                    </dd>
-                  </div>`,
-              )}
-            </dl>`
-          : nothing
-      }
-      <div class="running">
-        <span class="running-label">${t("label.total")}</span>
-        <span class="running-amount"
-          >${invalidQuantity ? "—" : formatMoney(lineGross(previewLine), locale)}</span
-        >
-      </div>
-    `;
+    return this.retainedExtras?.length
+      ? html`<dl class="retained-extras">
+          ${this.retainedExtras.map(
+            (extra) =>
+              html`<div>
+                <dt>${extra.name}</dt>
+                <dd>
+                  ${invalidQuantity ? "—" : formatMoney(extraGross(previewLine, extra), locale)}
+                </dd>
+              </div>`,
+          )}
+        </dl>`
+      : nothing;
   }
 
   #setCount(listId: string, productId: string, quantity: number): void {
@@ -852,7 +725,7 @@ export class TillModifierPicker extends LitElement {
     return detail;
   }
 
-  /** Saves as the windowed Save does: the same checks, the same cancelable `wt-modifier-confirm`. */
+  /** Saves as the panel's Save does: the same checks, the same cancelable `wt-modifier-confirm`. */
   confirm(): void {
     this.#confirm();
   }
@@ -902,7 +775,7 @@ export class TillModifierPicker extends LitElement {
     event.stopPropagation();
     if (!this.isConnected || !this.active) return;
     if (this.#leave) {
-      void this.shadowRoot!.querySelector<WtDialog>("wt-modal, wt-dialog")!.requestClose(reason);
+      void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose(reason);
       return;
     }
     this.#reportCancel();
@@ -937,7 +810,9 @@ export class TillModifierPicker extends LitElement {
     const connection = this.#connection;
     this.noteExpanded = true;
     await this.updateComplete;
-    const field = this.shadowRoot!.querySelector("wt-textarea");
+    const field = this.shadowRoot!.querySelector<
+      HTMLElement & { updateComplete: Promise<boolean> }
+    >('[data-test="line-note"]');
     await field?.updateComplete;
     if (
       connection === this.#connection &&
@@ -949,93 +824,170 @@ export class TillModifierPicker extends LitElement {
       field?.focus();
   }
 
-  /** Adding a dish draws the full-screen panel; editing a line or the inline fields keep theirs. */
-  get #inPanel(): boolean {
+  get #adding(): boolean {
     return this.initialSelections === undefined && !this.inline && !this.lineDetails;
   }
 
   #renderPanel() {
-    const { totals, satisfied } = this.#checks;
-    const amount = lineGross(this.#previewLine());
+    const { stale, totals, saveAction, satisfied } = this.#checks;
     const variants = this.#variants;
+    const adding = this.#adding;
+    const amount = !adding && this.#quantityInvalid() ? null : lineGross(this.#previewLine());
+    const quantityRefused = this.feedback.attempted && !adding && this.#quantityInvalid();
+    const addDisabled =
+      this.disabled || !satisfied || (!adding && (saveAction.unchanged || quantityRefused));
+    const [plain, withAmount] = adding
+      ? (["action.add", "modifier.add_amount"] as const)
+      : (["modifier.save", "modifier.save_amount"] as const);
+    const price = adding ? productTilePrice(this.product) : rowUnitPrice(this.#selectedProduct);
     return renderDishOptionsPanel({
       open: this.active,
-      heading: productName(this.product),
+      heading: adding ? productName(this.product) : lineProductName(this.#selectedProduct),
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)
-        : soldByTheUnit(this.product)
-          ? productTilePrice(this.product)
-          : `${quantityLabel(this.#previewLine())} · ${productTilePrice(this.product)}`,
+        : this.setMenuRowPrice !== undefined
+          ? Number(this.setMenuRowPrice.amount) === 0
+            ? ""
+            : coursePriceText(this.setMenuRowPrice)
+          : soldByTheUnit(this.product)
+            ? price
+            : `${quantityLabel({ ...this.#previewLine(), quantity: this.quantity })} · ${price}`,
       beforeClose: this.#leave ? this.#beforeClose : undefined,
       onBack: (event) => this.#cancel(event, "navigation"),
       onClosed: (event) => this.#closed(event),
-      choices: html`${
-        (this.product.variants?.length ?? 0) > 0 && variants.length === 0
-          ? html`<p class="refusal" role="alert">${t("modifier.no_compatible_size")}</p>`
-          : nothing
-      }
-      ${
-        variants.length === 0
-          ? nothing
-          : renderVariantChoices({
-              variants,
-              selectedId: this.variantId,
-              onPick: (variantId) => {
-                if (!this.isConnected || !this.active) return;
-                if (!variants.some((variant) => variant.id === variantId && variant.available))
-                  return;
-                this.variantId = variantId;
-                this.#scope?.changed();
-              },
-            })
-      }
-      ${this.#renderAllergenRemoval()}
-      ${this.#offered.map((entry) =>
-        entry.kind === "options"
-          ? renderOptionChoices({
-              list: entry,
-              selectedId: this.answers[entry.id],
-              onPick: (labelId) => {
-                if (!this.isConnected || !this.active) return;
-                this.answers = { ...this.answers, [entry.id]: labelId };
-                this.#scope?.changed();
-              },
-            })
-          : renderExtraChoices({
-              list: entry,
-              countOf: (productId) => this.#countOf(entry.id, productId),
-              atListMax: entry.maxPicks !== null && (totals.get(entry.id) ?? 0) >= entry.maxPicks,
-              onToggle: (productId, picked) => this.#toggle(entry, productId, picked),
-              onCount: (productId, count) => {
-                const item = entry.items.find((candidate) => candidate.productId === productId);
-                if (item) this.#step(entry, item, count - this.#countOf(entry.id, productId));
-              },
-            }),
-      )}`,
-      note: this.note,
+      inert: !adding && this.disabled,
+      choices: this.readOnly
+        ? renderRecordedGroups(this.product, this.quantity, this.initialSelections)
+        : html`${
+            (this.product.variants?.length ?? 0) > 0 && variants.length === 0
+              ? html`<p class="refusal" role="alert">${t("modifier.no_compatible_size")}</p>`
+              : nothing
+          }
+          ${
+            variants.length === 0
+              ? nothing
+              : renderVariantChoices({
+                  variants,
+                  selectedId: this.variantId,
+                  onPick: (variantId) => {
+                    if (!this.isConnected || !this.active) return;
+                    if (!variants.some((variant) => variant.id === variantId && variant.available))
+                      return;
+                    this.variantId = variantId;
+                    this.#scope?.changed();
+                  },
+                })
+          }
+          ${this.#renderAllergenRemoval()} ${this.#renderGroups(totals)}`,
+      note: this.readOnly || (!adding && !this.withNote) ? undefined : this.note,
       onNoteChange: (note) => {
         if (!this.isConnected || !this.active) return;
-        this.note = note;
+        const saved = this.initialSelections?.note ?? "";
+        this.note = note.trim() === noteOnOneLine(saved) ? saved : note;
         this.#scope?.changed();
       },
+      afterNote:
+        adding || this.readOnly
+          ? undefined
+          : html`${this.#editsQuantity && !this.#stepsPortions ? this.#renderQuantityField() : nothing}
+              ${this.#renderCourse()}<slot name="line-details"></slot>${this.#renderStale(stale)}
+              ${this.#renderRetainedExtras()}`,
+      facts: adding
+        ? undefined
+        : renderPanelNutrition(this.nutrition, this.recordedWhenSent, {
+            recorded: this.readOnly,
+          }),
       beforeAdd: this.#stepsPortions
         ? renderPortionStepper({
             value: Number(this.editedQuantity),
             label: productName(this.product),
+            ...(adding ? {} : { max: Math.max(PORTIONS_AT_ONCE, Number(this.quantity)) }),
+            disabled: this.disabled,
             onChange: (value) => {
-              if (!this.isConnected || !this.active) return;
+              if (!this.isConnected || !this.active || this.disabled) return;
               this.editedQuantity = String(value);
               this.#scope?.changed();
             },
           })
         : nothing,
-      addLabel:
-        compareDecimal(amount, decimal("0")) === 0
-          ? t("action.add")
-          : fill(t("modifier.add_amount"), { amount: formatMoney(amount, currentLocale()) }),
-      addDisabled: this.disabled || !satisfied,
+      addLabel: this.readOnly
+        ? undefined
+        : amount === null ||
+            this.setMenuRowPrice !== undefined ||
+            compareDecimal(amount, decimal("0")) === 0
+          ? t(plain)
+          : fill(t(withAmount), { amount: formatMoney(amount, currentLocale()) }),
+      addDisabled,
+      addVariant: !adding ? saveAction.variant : addDisabled ? "secondary" : "primary",
+      footError: quantityRefused ? t("form.fix_fields") : "",
       onAdd: (event) => this.#confirm(event),
     });
+  }
+
+  #renderQuantityField() {
+    const measured = !soldByTheUnit(this.product);
+    const quantityField = measured ? literal`wt-price-input` : literal`wt-input`;
+    return html`${staticHtml`<${quantityField}
+                        name="quantity"
+                        label=${!measured ? t("table.split_quantity") : this.inline ? lineProductName(this.product) : t("line.amount")}
+                        unit=${measured ? unitName(this.product) : nothing}
+                        ?fixed-unit=${measured}
+                        ?align-amount-end=${measured}
+                        required
+                        decimal-locale=${currentLocale()}
+                        .value=${this.editedQuantity}
+                        .error=${!this.feedback.attempted || !this.#quantityInvalid() ? "" : this.#quantityBelowMinimum() ? this.minQuantityMessage : t("line.quantity_invalid")}
+                        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                          event.stopPropagation();
+                          if (!this.isConnected || !this.active || this.disabled || this.readOnly)
+                            return;
+                          this.editedQuantity = event.detail.value;
+                          this.#scope?.changed();
+                        }}
+                      ></${quantityField}>`}${
+      this.feedback.attempted && this.#quantityBelowMinimum()
+        ? html`<div class="min-quantity-action">
+            <slot name="min-quantity-action"></slot>
+          </div>`
+        : nothing
+    }`;
+  }
+
+  #renderCourse() {
+    return !this.#hasCourse
+      ? nothing
+      : html`<wt-combobox
+          ?preserve-order=${true /* Preserve configured course position. */}
+          name="course"
+          label=${t("table.course_label")}
+          placeholder=${this.#courseName(this.courseId)}
+          inherited-suffix=${t("inherit.suffix")}
+          search="auto"
+          searchPlaceholder=${t("form.combobox_search")}
+          noResultsLabel=${t("form.combobox_no_results")}
+          .options=${this.#courseOptions()}
+          .value=${this.courseId}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            if (
+              !this.isConnected ||
+              !this.active ||
+              this.disabled ||
+              (event.detail.value !== "" &&
+                !this.courseChoices.some((choice) => choice.value === event.detail.value))
+            )
+              return;
+            this.courseId = event.detail.value;
+            this.#scope?.changed();
+          }}
+        ></wt-combobox>`;
+  }
+
+  #renderStale(stale: readonly SelectedExtra[]) {
+    return stale.map(
+      (extra) =>
+        html`<p class="refusal" role="alert">${extra.name}: ${t("modifier.selection_changed")}</p>`,
+    );
   }
 
   /** A list allowing one extra moves its pick, and a required one keeps it, as a radio does; a
@@ -1054,202 +1006,60 @@ export class TillModifierPicker extends LitElement {
     this.#step(list, item, 1);
   }
 
+  #renderGroups(totals: ReadonlyMap<string, number>) {
+    return this.#offered.map((entry) =>
+      entry.kind === "options"
+        ? renderOptionChoices({
+            list: entry,
+            selectedId: this.answers[entry.id],
+            onPick: (labelId) => {
+              if (!this.isConnected || !this.active) return;
+              this.answers = { ...this.answers, [entry.id]: labelId };
+              this.#scope?.changed();
+            },
+          })
+        : renderExtraChoices({
+            list: entry,
+            countOf: (productId) => this.#countOf(entry.id, productId),
+            atListMax: entry.maxPicks !== null && (totals.get(entry.id) ?? 0) >= entry.maxPicks,
+            onToggle: (productId, picked) => this.#toggle(entry, productId, picked),
+            onCount: (productId, count) => {
+              const item = entry.items.find((candidate) => candidate.productId === productId);
+              if (item) this.#step(entry, item, count - this.#countOf(entry.id, productId));
+            },
+          }),
+    );
+  }
+
   override render() {
-    if (this.#inPanel) return this.#renderPanel();
-    const { stale, totals, saveAction, satisfied } = this.#checks;
-    const measured = !soldByTheUnit(this.product);
-    const quantityField = measured ? literal`wt-price-input` : literal`wt-input`;
-    const fields = html`<div ?inert=${this.disabled}>
-      ${this.inline ? nothing : html`<slot name="line-details"></slot>${lineNutrition(this.nutrition, this.recordedWhenSent)}`}
+    if (!this.inline) return this.#renderPanel();
+    const { stale, totals } = this.#checks;
+    return html`<div class="inline-fields" ?inert=${this.disabled}>
+      ${this.#editsQuantity ? this.#renderQuantityField() : nothing} ${this.#renderGroups(totals)}
+      ${this.#renderStale(stale)}
       ${
-        this.readOnly
-          ? html`
-              <p>${formatDecimalInput(this.quantity, currentLocale())}</p>
-              ${(this.initialSelections?.extras ?? []).map((extra) => html`<p>${extra.name} ×${extra.quantity}</p>`)}
-              ${
-                this.initialSelections?.optionSnapshots !== undefined
-                  ? optionAnswers(this.initialSelections.optionSnapshots, {
-                      reads: "staff",
-                    }).map((answer) => html`<p>${answer}</p>`)
-                  : (this.initialSelections?.options ?? []).map(
-                      (answer) =>
-                        html`<p>
-                          ${this.product.offeredModifiers?.flatMap((list) => (list.kind === "options" && list.id === answer.listId ? list.labels.filter((label) => label.id === answer.labelId).map((label) => label.name) : []))}
-                        </p>`,
-                    )
-              }
-              ${this.initialSelections?.note ? html`<p>${t("line.note.label")}: ${this.initialSelections.note}</p>` : nothing}
-            `
-          : html`
-              ${
-                this.#editsQuantity
-                  ? html`${staticHtml`<${quantityField}
-                        name="quantity"
-                        label=${measured ? lineProductName(this.product) : t("table.split_quantity")}
-                        unit=${measured ? unitName(this.product) : nothing}
-                        ?fixed-unit=${measured}
-                        ?align-amount-end=${measured}
-                        required
-                        decimal-locale=${currentLocale()}
-                        .value=${this.editedQuantity}
-                        .error=${!this.feedback.attempted || !this.#quantityInvalid() ? "" : this.#quantityBelowMinimum() ? this.minQuantityMessage : t("line.quantity_invalid")}
-                        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                          event.stopPropagation();
-                          if (!this.isConnected || !this.active || this.disabled || this.readOnly)
-                            return;
-                          this.editedQuantity = event.detail.value;
-                          this.#scope?.changed();
-                        }}
-                      ></${quantityField}>`}${
-                      this.feedback.attempted && this.#quantityBelowMinimum()
-                        ? html`<div class="min-quantity-action">
-                            <slot name="min-quantity-action"></slot>
-                          </div>`
-                        : nothing
-                    }`
-                  : nothing
-              }
-              ${
-                !this.#hasCourse
-                  ? nothing
-                  : html`<wt-combobox
-                      ?preserve-order=${true /* Preserve configured course position. */}
-                      name="course"
-                      label=${`${t("table.course_label")} · ${productName(this.product)}`}
-                      placeholder=${this.#courseName(this.courseId)}
-                      inherited-suffix=${t("inherit.suffix")}
-                      search="auto"
-                      searchPlaceholder=${t("form.combobox_search")}
-                      noResultsLabel=${t("form.combobox_no_results")}
-                      .options=${this.#courseOptions()}
-                      .value=${this.courseId}
-                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                        event.stopPropagation();
-                        if (
-                          !this.isConnected ||
-                          !this.active ||
-                          this.disabled ||
-                          (event.detail.value !== "" &&
-                            !this.courseChoices.some(
-                              (choice) => choice.value === event.detail.value,
-                            ))
-                        )
-                          return;
-                        this.courseId = event.detail.value;
-                        this.#scope?.changed();
-                      }}
-                    ></wt-combobox>`
-              }
-              ${
-                !this.inline &&
-                (this.product.variants?.length ?? 0) > 0 &&
-                this.#variants.length === 0
-                  ? html`<p class="refusal" role="alert">${t("modifier.no_compatible_size")}</p>`
-                  : nothing
-              }
-              ${
-                this.#variants.length === 0
-                  ? nothing
-                  : html`<fieldset class="group">
-                      <legend class="group-name">${t("modifier.variant")} *</legend>
-                      ${this.#variants.map(
-                        (variant) =>
-                          html`<label class="option">
-                            <input
-                              type="radio"
-                              name="product-variant"
-                              value=${variant.id}
-                              .checked=${this.variantId === variant.id}
-                              ?disabled=${!variant.available}
-                              @change=${(event: Event) => {
-                                event.stopPropagation();
-                                if (!this.isConnected || !this.active) return;
-                                this.variantId = variant.id;
-                                this.#scope?.changed();
-                              }}
-                            />
-                            <span class="option-name">${variant.name}</span>
-                            <span class="option-delta"
-                              >${formatMoney(variant.unitPrice, currentLocale())}</span
-                            >
-                          </label>`,
-                      )}
-                    </fieldset>`
-              }
-              ${this.#renderAllergenRemoval()}
-              ${this.#offered.map((entry) =>
-                entry.kind === "extras"
-                  ? this.#renderExtras(entry, totals.get(entry.id) ?? 0)
-                  : this.#renderOptions(entry),
-              )}
-              ${stale.map(
-                (extra) =>
-                  html`<p class="refusal" role="alert">
-                    ${extra.name}: ${t("modifier.selection_changed")}
-                  </p>`,
-              )}
-              ${
-                this.initialSelections !== undefined && !this.withNote
-                  ? nothing
-                  : this.lineDetails && this.note === "" && !this.noteExpanded
-                    ? html`<wt-button
-                        class="add-note"
-                        variant="secondary"
-                        @click=${(event: Event) => {
-                          event.stopPropagation();
-                          void this.#openNote();
-                        }}
-                        >${t("line.note.add")}</wt-button
-                      >`
-                    : renderLineExtrasEditor({
-                        note: this.note,
-                        onNoteChange: (note) => {
-                          if (!this.isConnected || !this.active) return;
-                          this.note = note;
-                          this.#scope?.changed();
-                        },
-                      })
-              }
-              ${this.showTotal && !this.inline ? this.#renderTotal() : nothing}
-            `
+        this.initialSelections !== undefined && !this.withNote
+          ? nothing
+          : this.lineDetails && this.note === "" && !this.noteExpanded
+            ? html`<wt-button
+                class="add-note"
+                variant="secondary"
+                @click=${(event: Event) => {
+                  event.stopPropagation();
+                  void this.#openNote();
+                }}
+                >${t("line.note.add")}</wt-button
+              >`
+            : renderLineExtrasEditor({
+                note: this.note,
+                onNoteChange: (note) => {
+                  if (!this.isConnected || !this.active) return;
+                  this.note = note;
+                  this.#scope?.changed();
+                },
+              })
       }
     </div>`;
-    if (this.inline) return fields;
-    return html`<wt-modal
-      ${trackDialog()}
-      size="standard"
-      .open=${this.active}
-      .beforeClose=${this.#leave ? this.#beforeClose : undefined}
-      .heading=${productName(this.product)}
-      @wt-close=${(event: Event) => this.#closed(event)}
-    >
-      ${fields}
-      <wt-form-actions
-        slot="footer"
-        .error=${!this.readOnly && this.feedback.attempted && this.lineDetails && this.#quantityInvalid() ? t("form.fix_fields") : ""}
-      >
-        <wt-button
-          slot="cancel"
-          class="cancel"
-          variant="secondary"
-          @click=${(event: Event) => this.#cancel(event)}
-        >
-          ${t(this.lineDetails ? "table.submitted_close" : "action.cancel")}
-        </wt-button>
-        ${
-          this.readOnly
-            ? nothing
-            : html`<wt-button
-                class="confirm"
-                variant=${this.initialSelections === undefined && !satisfied ? "secondary" : saveAction.variant}
-                ?disabled=${this.disabled || saveAction.unchanged || !satisfied || (this.feedback.attempted && this.lineDetails && this.#quantityInvalid())}
-                @click=${(e: Event) => this.#confirm(e)}
-              >
-                ${t(this.initialSelections === undefined ? "action.add" : "modifier.save")}
-              </wt-button>`
-        }
-      </wt-form-actions>
-    </wt-modal>`;
   }
 
   /** The allergen filter took pre-picked extras out: Add stays shut until this is answered, so the
@@ -1294,9 +1104,17 @@ export class TillModifierPicker extends LitElement {
     );
   }
 
-  /** A weighed dish was weighed before it opened; a set menu's dish is added one at a time. */
+  /** A weighed dish was weighed before it opened; a set menu's dish is added one at a time; a
+   * row whose count is not whole keeps the field that can show it. */
   get #stepsPortions(): boolean {
-    return this.#inPanel && !this.setMenuDish && soldByTheUnit(this.product);
+    if (this.inline || this.setMenuDish || !soldByTheUnit(this.product)) return false;
+    return (
+      this.#adding ||
+      (this.initialSelections !== undefined &&
+        !this.readOnly &&
+        !this.quantityReadOnly &&
+        Number.isInteger(Number(this.quantity)))
+    );
   }
 
   #quantityInvalid(): boolean {
@@ -1326,132 +1144,6 @@ export class TillModifierPicker extends LitElement {
     } catch {
       return false;
     }
-  }
-
-  #renderExtras(list: OfferedExtrasList, total: number) {
-    const atListMax = list.maxPicks !== null && total >= list.maxPicks;
-    const unmetMinimum = list.minPicks >= 1 && total < list.minPicks;
-    const hintId = `minimum-${list.id}`;
-    return html`
-      <fieldset class="group" aria-describedby=${unmetMinimum ? hintId : nothing}>
-        <legend class="group-name">${list.name}${list.minPicks >= 1 ? " *" : ""}</legend>
-        <p class="selected-total">
-          ${t("modifier.selected_total")}:
-          ${total}${list.maxPicks === null ? "" : ` / ${list.maxPicks}`}
-        </p>
-        ${unmetMinimum ? html`<p class="minimum-picks" id=${hintId}>${t("modifier.minimum_picks").replace("{count}", String(list.minPicks))}</p>` : nothing}
-        <div class="extras-choices">
-          ${list.items.map((item) =>
-            item.maxQuantity === null || item.maxQuantity > 1
-              ? this.#renderStepper(list, item, atListMax)
-              : this.#renderPick(list, item, atListMax),
-          )}
-        </div>
-      </fieldset>
-    `;
-  }
-
-  /** A free pick shows no price at all — "0,00" beside a bread roll reads as a charge. */
-  #priceOf(item: OfferedExtraItem) {
-    return Number(item.price) !== 0 ? formatMoney(item.price, currentLocale()) : nothing;
-  }
-
-  /** Allergens only: the owner asked for declared-allergen labels, so no diet badge is drawn. */
-  #extraLabel(list: OfferedExtrasList, item: OfferedExtraItem) {
-    const test = `pick-${list.id}-${item.productId}`;
-    return html`<span class="option-label">
-      <span class="option-name">${extraChoiceName(item)}</span>
-      ${extraNutrition({ addAllergens: item.addAllergens }, `${test}-allergens`, `${test}-diet`)}
-    </span>`;
-  }
-
-  #renderPick(list: OfferedExtrasList, item: OfferedExtraItem, atListMax: boolean) {
-    const checked = this.#countOf(list.id, item.productId) >= 1;
-    return html`
-      <label class="option">
-        <input
-          id="pick-${list.id}-${item.productId}"
-          type="checkbox"
-          name=${`extras-${list.id}`}
-          .checked=${checked}
-          ?disabled=${!checked && atListMax}
-          @change=${(e: Event) => {
-            e.stopPropagation();
-            this.#setCount(list.id, item.productId, (e.target as HTMLInputElement).checked ? 1 : 0);
-          }}
-        />
-        ${this.#extraLabel(list, item)}
-        <span class="option-delta">${this.#priceOf(item)}</span>
-      </label>
-    `;
-  }
-
-  #renderStepper(list: OfferedExtrasList, item: OfferedExtraItem, atListMax: boolean) {
-    const count = this.#countOf(list.id, item.productId);
-    const test = `pick-${list.id}-${item.productId}`;
-    return html`
-      <div class="option stepper-option">
-        ${this.#extraLabel(list, item)}
-        <span class="option-delta">${this.#priceOf(item)}</span>
-        <span class="stepper">
-          <wt-button
-            class="step"
-            size=${this.lineDetails ? "md" : "sm"}
-            data-test="${test}-dec"
-            aria-label=${`${t("modifier.decrease")} ${item.name}`}
-            ?disabled=${count <= 0}
-            @click=${() => this.#step(list, item, -1)}
-          >
-            −
-          </wt-button>
-          <span class="stepper-count" data-test="${test}-count">${count}</span>
-          <wt-button
-            class="step"
-            size=${this.lineDetails ? "md" : "sm"}
-            data-test="${test}-inc"
-            aria-label=${`${t("modifier.increase")} ${item.name}`}
-            ?disabled=${(item.maxQuantity !== null && count >= item.maxQuantity) || atListMax}
-            @click=${() => this.#step(list, item, 1)}
-          >
-            +
-          </wt-button>
-        </span>
-      </div>
-    `;
-  }
-
-  #renderOptions(list: OfferedOptionsList) {
-    return html`
-      <fieldset class="group">
-        <legend class="group-name">${list.name} *</legend>
-        ${list.labels.map(
-          (label) => html`
-            <label class="option">
-              <input
-                id="label-${list.id}-${label.id}"
-                type="radio"
-                name=${`options-${list.id}`}
-                .checked=${this.answers[list.id] === label.id}
-                @change=${(event: Event) => {
-                  event.stopPropagation();
-                  if (!this.isConnected || !this.active) return;
-                  this.answers = { ...this.answers, [list.id]: label.id };
-                  this.#scope?.changed();
-                }}
-              />
-              <span class="option-name">${label.name}</span>
-            </label>
-          `,
-        )}
-        ${
-          list.labels.length === 0
-            ? html`<p class="refusal" role="alert">
-                ${list.name}: ${t("modifier.unavailable_choices")}
-              </p>`
-            : nothing
-        }
-      </fieldset>
-    `;
   }
 }
 

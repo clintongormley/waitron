@@ -10,20 +10,21 @@ import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.te
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
-import { leaveCoordinatorFor, type WtCombobox } from "@waitron/ui";
+import { leaveCoordinatorFor, type WtCombobox, type WtInput } from "@waitron/ui";
 import type { TillDeadEndsSection } from "./widgets/dead-ends-section.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { commands, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
-  expectNoA11yViolations,
   draftServer,
+  expectNoA11yViolations,
   floorPartyBills,
+  lineNoteBox,
   mountWidget,
   notingPersonRefusals,
   partyBillOf,
-  type DraftServer,
   pickerCancel,
+  type DraftServer,
 } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -1397,12 +1398,8 @@ describe("till-app: a table's draft is kept on the server", () => {
     await tap(el, "Beer");
     const store = draft(el);
     const picker = await openDraftLine(order, 0);
-    picker.shadowRoot!.querySelector<HTMLElement>(".add-note")!.click();
-    await picker.updateComplete;
-    await picker.shadowRoot!.querySelector("wt-textarea")!.updateComplete;
-    const note = picker
-      .shadowRoot!.querySelector("wt-textarea")!
-      .shadowRoot!.querySelector("textarea")!;
+    await picker.shadowRoot!.querySelector<WtInput>('[data-test="line-note"]')!.updateComplete;
+    const note = lineNoteBox(picker);
     await userEvent.fill(note, "No onions");
     await picker.updateComplete;
     const bar = shell(el) as import("./widgets/till-shell.js").TillShell;

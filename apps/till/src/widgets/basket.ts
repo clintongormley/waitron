@@ -22,7 +22,7 @@ import { setMenuTag, setMenuTagStyles } from "./set-menu-presentation.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { dishGross, extraGross, needsModifierPicker, quantityLabel } from "../state/order-line.js";
+import { dishGross, extraGross, quantityLabel } from "../state/order-line.js";
 import { asServedAllergens, asServedDiet } from "../state/as-served.js";
 import { dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { lineExtrasEditorStyles, renderLineExtrasEditor } from "./line-extras-editor.js";
@@ -39,6 +39,7 @@ import {
   draftRowStyles,
   draftRowTap,
   lineMarks,
+  notOfferedBadgeStyles,
   notOfferedMarker,
   pickQuantityBadge,
 } from "./draft-row.js";
@@ -95,6 +96,7 @@ export class TillBasket extends LitElement {
     dietBadgeStyles,
     lineExtrasEditorStyles,
     priceWasStyles,
+    notOfferedBadgeStyles,
     css`
       :host {
         display: block;
@@ -103,6 +105,12 @@ export class TillBasket extends LitElement {
 
       :host([line-details]) wt-button::part(button) {
         min-height: var(--wt-tap-min);
+      }
+
+      .line-tools:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-3);
       }
 
       .entry {
@@ -372,17 +380,6 @@ export class TillBasket extends LitElement {
         font-variant-numeric: tabular-nums;
       }
 
-      .not-offered {
-        display: inline-block;
-        overflow-wrap: normal;
-        padding: 0 var(--wt-space-2);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-warning);
-        color: var(--wt-color-on-warning);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
       .period-ended {
         display: inline-block;
         overflow-wrap: normal;
@@ -483,6 +480,9 @@ export class TillBasket extends LitElement {
    * {@link #modifierSelection} in step with it. */
   @state() private modifierLine: OrderLine | null = null;
 
+  /** Whether the host has put tools in the open row's `detail-N` slot. */
+  @state() private lineToolsSlotted = false;
+
   /**
    * Built once when the picker opens, not per render: Lit's default `hasChanged` is an identity check,
    * so a fresh literal in `render()` would re-render the dialog on every basket render.
@@ -545,6 +545,24 @@ export class TillBasket extends LitElement {
       : null;
   }
 
+  /** The row's tools under its course, left out of the panel's layout when there are none. */
+  #lineTools(line: OrderLine) {
+    const station = this.#lineStationAction(line);
+    return html`<div
+      slot="line-details"
+      class="line-tools"
+      ?hidden=${!this.lineToolsSlotted && station === nothing}
+    >
+      <slot
+        name=${`detail-${this.store.lines.indexOf(line)}`}
+        @slotchange=${(event: Event) => {
+          this.lineToolsSlotted = (event.target as HTMLSlotElement).assignedElements().length > 0;
+        }}
+      ></slot>
+      ${station}
+    </div>`;
+  }
+
   #lineStationAction(line: OrderLine) {
     const move = this.#lineStationMove(line);
     if (move === null) return nothing;
@@ -565,11 +583,9 @@ export class TillBasket extends LitElement {
   }
 
   #openModifierPicker(line: OrderLine): void {
-    if (this.store.sending || (!this.lineDetails && this.store.editsLocked) || this.orderInFlight)
-      return;
+    if (!this.lineDetails || this.store.sending || this.orderInFlight) return;
     this.#modifierCourse =
-      this.lineDetails &&
-      (this.courses.length > 0 || (line.course !== undefined && line.course.id === line.courseId))
+      this.courses.length > 0 || (line.course !== undefined && line.course.id === line.courseId)
         ? (line.courseId ?? "")
         : undefined;
     this.modifierLine = line;
@@ -578,12 +594,13 @@ export class TillBasket extends LitElement {
       extras: line.extras ?? [],
       options: line.options ?? [],
       optionSnapshots: line.optionSnapshots,
-      ...(this.lineDetails ? { note: line.note ?? "" } : {}),
+      note: line.note ?? "",
     };
   }
 
   #closeModifierPicker(): void {
     this.modifierLine = null;
+    this.lineToolsSlotted = false;
     this.#modifierSelection = null;
     this.#modifierProduct = undefined;
     this.#modifierCourse = undefined;
@@ -610,38 +627,29 @@ export class TillBasket extends LitElement {
       return false;
     const index = this.store.lines.indexOf(line);
     if (index < 0) return false;
-    const courseChanged =
-      this.lineDetails && detail.courseId !== undefined && detail.courseId !== this.#modifierCourse;
+    const courseChanged = detail.courseId !== undefined && detail.courseId !== this.#modifierCourse;
     if (
       courseChanged &&
       detail.courseId !== "" &&
       !this.courses.some((course) => course.id === detail.courseId)
     )
       return false;
-    const finish = (selection: LineSelection) => {
-      if (!this.lineDetails) {
-        const applied = this.store.setLineModifiers(index, { selection, product: detail.product });
-        if (applied) this.#closeModifierPicker();
-        return applied;
-      }
-      const applied = this.store.setLineDetails(index, {
-        quantity: detail.quantity ?? line.quantity,
-        note: detail.note ?? "",
-        selection,
-        product: detail.product,
-        ...(courseChanged
-          ? {
-              course: {
-                id: detail.courseId || undefined,
-                value: this.courses.find((course) => course.id === detail.courseId),
-              },
-            }
-          : {}),
-      });
-      if (applied) this.#closeModifierPicker();
-      return applied;
-    };
-    return finish(detail);
+    const applied = this.store.setLineDetails(index, {
+      quantity: detail.quantity ?? line.quantity,
+      note: detail.note ?? "",
+      selection: detail,
+      product: detail.product,
+      ...(courseChanged
+        ? {
+            course: {
+              id: detail.courseId || undefined,
+              value: this.courses.find((course) => course.id === detail.courseId),
+            },
+          }
+        : {}),
+    });
+    if (applied) this.#closeModifierPicker();
+    return applied;
   }
 
   constructor() {
@@ -951,7 +959,7 @@ export class TillBasket extends LitElement {
                           variant="ghost"
                           size="md"
                           data-line-detail=${index}
-                          aria-label=${`${t("modifier.edit")} · ${this.#lineName(line)}`}
+                          aria-label=${`${t("line.options.button")} · ${this.#lineName(line)}`}
                           ?disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
                           @click=${() => this.openLineDetails(line)}
                           ><span aria-hidden="true">ⓘ</span></wt-button
@@ -1015,17 +1023,6 @@ export class TillBasket extends LitElement {
                   // Each row's actions sit straight under it, so a dish's are not read as its extra's.
                   adjustable !== null && listed !== undefined
                     ? this.#lineActions(line, index, listed, sent, adjustable)
-                    : nothing
-                }
-                ${
-                  !this.lineDetails && needsModifierPicker(line.product)
-                    ? html`<wt-button
-                        class="edit-modifiers"
-                        size="sm"
-                        variant="ghost"
-                        @click=${() => this.#openModifierPicker(line)}
-                        >${t("modifier.edit")}</wt-button
-                      >`
                     : nothing
                 }
                 ${this.#extrasRow(line, index)} ${this.#extrasEditor(line)}
@@ -1098,30 +1095,28 @@ export class TillBasket extends LitElement {
           ? html`<till-modifier-picker
               .draftParent=${this.draftParent}
               .product=${this.#modifierProduct}
-              .lineDetails=${this.lineDetails}
-              .withNote=${this.lineDetails}
+              .lineDetails=${true}
+              .withNote=${true}
               .focusNote=${this.#modifierNote}
-              .readOnly=${this.lineDetails && this.#lineReadOnly(this.modifierLine)}
+              .readOnly=${this.#lineReadOnly(this.modifierLine)}
+              .setMenuRowPrice=${this.#setMenuRowPrice(this.modifierLine)}
               .recordedWhenSent=${recordedLine !== undefined}
               .nutrition=${
-                this.lineDetails
-                  ? recordedLine === undefined
-                    ? {
-                        allergens: this.modifierLine.product.allergens,
-                        dietaryDeclarations: nutritionDietLabels(
-                          asServedDiet(this.modifierLine),
-                          this.modifierLine.product.dietaryDeclarations,
-                        ),
-                      }
-                    : (recordedLine.nutrition ?? null)
-                  : null
+                recordedLine === undefined
+                  ? {
+                      allergens: this.modifierLine.product.allergens,
+                      dietaryDeclarations: nutritionDietLabels(
+                        asServedDiet(this.modifierLine),
+                        this.modifierLine.product.dietaryDeclarations,
+                      ),
+                    }
+                  : (recordedLine.nutrition ?? null)
               }
               .initialCourse=${this.#modifierCourse}
               .courseSnapshot=${this.modifierLine.course}
               .courseChoices=${this.courses.map((course) => ({ value: course.id, label: course.name }))}
               .disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
               .quantity=${this.modifierLine.quantity}
-              .showTotal=${true}
               .retainedExtras=${extrasKeptForWithdrawnChoice(this.modifierLine)}
               .initialSelections=${this.#modifierSelection}
               .stagedRemoval=${this.#modifierRemoval}
@@ -1133,15 +1128,16 @@ export class TillBasket extends LitElement {
                 event.stopPropagation();
                 this.#closeModifierPicker();
               }}
-              ><div slot="line-details">
-                <slot name=${`detail-${this.store.lines.indexOf(this.modifierLine)}`}></slot>
-                ${this.#lineStationAction(this.modifierLine)}
-              </div>
-              ></till-modifier-picker
+              >${this.#lineTools(this.modifierLine)} ></till-modifier-picker
             >`
           : nothing
       }
     `;
+  }
+
+  #setMenuRowPrice(line: OrderLine): CoursePrice | undefined {
+    const price = this.coursePrices?.get(line);
+    return price?.covered || price?.partly ? price : undefined;
   }
 
   #toggleEditor(line: OrderLine): void {
@@ -1212,7 +1208,7 @@ export class TillBasket extends LitElement {
             data-edit-amount
             variant="ghost"
             size="sm"
-            aria-label=${`${amount} · ${t("modifier.edit")} · ${this.#lineName(line)}`}
+            aria-label=${`${amount} · ${t("line.options.button")} · ${this.#lineName(line)}`}
             ?disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
             @click=${() => this.openLineDetails(line)}
             >${amount}</wt-button

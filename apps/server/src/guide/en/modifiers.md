@@ -141,6 +141,12 @@ met. Before it, − and + set how many of the dish to add at once, and the amoun
 a weighed dish and a dish in a set menu have no count. The × at the top asks before it drops
 choices you made.
 
+To change a dish not yet sent, open its row and choose **Options**, or **Note** to start at its
+note. At the Counter, tap **ⓘ** beside the dish. The same screen opens with the dish's choices made, and **Save** shows what the dish now comes
+to, such as **Save · €23.50**. On a dish that counts in a set menu, the top shows what it adds to
+the bill and **Save** shows no amount. **Save** stays greyed until you change something. While a sent dish can
+still be changed, its **Dish details** shows its lists with the same buttons.
+
 The operator reads the staff name throughout. The till is a staff screen: the diner's wording is
 what the receipt prints, and the station's is what the ticket prints.
 

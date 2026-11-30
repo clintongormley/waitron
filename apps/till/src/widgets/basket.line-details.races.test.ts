@@ -1,12 +1,12 @@
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtButton, WtCombobox, WtInput, WtTextarea } from "@waitron/ui";
+import type { WtButton, WtCombobox, WtInput } from "@waitron/ui";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { TillBasket } from "./basket.js";
 import type { TillModifierPicker } from "./modifier-picker.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, lineNoteBox, mountWidget, stepPortionsTo } from "./test-helpers.js";
 
 afterEach(cleanupWidgets);
 it("A738 a course removed before Save leaves every combined edit uncommitted", async () => {
@@ -40,12 +40,10 @@ it("A738 a course removed before Save leaves every combined edit uncommitted", a
   field.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: course.id }, bubbles: true, composed: true }),
   );
-  const quantity = picker.shadowRoot!.querySelector<WtInput>('[name="quantity"]')!;
-  await quantity.updateComplete;
-  await userEvent.fill(quantity.shadowRoot!.querySelector("input")!, "3");
-  const note = picker.shadowRoot!.querySelector<WtTextarea>("wt-textarea")!;
+  await stepPortionsTo(picker, 3);
+  const note = picker.shadowRoot!.querySelector<WtInput>('[data-test="line-note"]')!;
   await note.updateComplete;
-  await userEvent.fill(note.shadowRoot!.querySelector("textarea")!, "New note");
+  await userEvent.fill(lineNoteBox(picker), "New note");
   await picker.updateComplete;
   const save = picker.shadowRoot!.querySelector<WtButton>(".confirm")!;
   expect(save.disabled).toBe(false);

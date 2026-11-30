@@ -5,7 +5,7 @@ import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillDeadEndsSection } from "../widgets/dead-ends-section.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, pickerCancel } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
   beer,
@@ -75,7 +75,7 @@ function save(picker: TillModifierPicker) {
   return picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".confirm")!;
 }
 
-it("A738 a mouse double click on a row opens and closes it in place, opening no line window and changing neither its quantity nor its selection", async () => {
+it("A738 a mouse double click on a row opens and closes it in place, opening no panel and changing neither its quantity nor its selection", async () => {
   const { el } = await holding();
   const control = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
   await userEvent.dblClick(draftRow(el, 0)!);
@@ -101,8 +101,8 @@ it("opens an unsent dish's existing editor with a staged Course and Close, witho
   let sends = 0;
   el.addEventListener("submit-draft", () => sends++);
   const picker = await open(el);
-  expect(picker.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Beer");
-  expect(picker.shadowRoot!.querySelector(".cancel")!.textContent!.trim()).toBe(
+  expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Beer");
+  expect(picker.shadowRoot!.querySelector("wt-top-bar")!.closeLabel).toBe(
     t("table.submitted_close"),
   );
   expect(save(picker).disabled).toBe(true);
@@ -126,7 +126,7 @@ it("closing an unsaved course leaves the dish and its arrangement unchanged", as
   const { el } = await holding();
   const picker = await open(el);
   await course(picker, "dessert");
-  await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".cancel")!);
+  await userEvent.click(pickerCancel(picker));
   await el.updateComplete;
   expect(store(el).lines[0]!.courseId).toBeUndefined();
   expect(store(el).lines[0]!.place).toEqual({ kind: "fire" });
@@ -150,7 +150,7 @@ it("a retained line editor cannot write after bill takeover", async () => {
   expect(store(el).lines[0]!.place).toEqual({ kind: "fire" });
 });
 
-it("keeps an unavailable reason and symbol in the row and moves Keep/Remove into its line window", async () => {
+it("keeps an unavailable reason and symbol in the row and moves Keep/Remove into the row's panel", async () => {
   const { el } = await holding();
   store(el).lines[0]!.unavailableOnServer = true;
   store(el).emit("changed");
@@ -173,7 +173,7 @@ it("keeps an unavailable reason and symbol in the row and moves Keep/Remove into
   expect(picker.shadowRoot!.querySelector("[data-more]")).toBeNull();
 });
 
-it("keeps a routing reason on the row and resolves it through its line window", async () => {
+it("keeps a routing reason on the row and resolves it through the row's panel", async () => {
   const { el } = await holding();
   const checked = new Promise<{
     sent: readonly import("../state/working-order.js").OrderLine[];
@@ -251,7 +251,7 @@ it.each(["sending", "locked", "group-command", "departed"] as const)(
 );
 
 it.each(["group-command", "departed", "other-bill"] as const)(
-  "A738 a retained line window refuses edits after %s",
+  "A738 a retained row's panel refuses edits after %s",
   async (state) => {
     const { el } = await holding();
     el.stations = ["bar", "kitchen"].map((id) => ({
@@ -303,3 +303,50 @@ it("shows a retained course without offering that retired course for a new choic
   expect(field.options.map((option) => option.value)).toEqual(["", "mains", "dessert"]);
   expect(field.shadowRoot!.querySelector("button .value")!.textContent).toBe("Recorded course");
 });
+
+/** The space between each pair of drawn sections under the note, top to bottom. */
+function sectionGaps(picker: TillModifierPicker, sections: Element[]): number[] {
+  const note = picker.shadowRoot!.querySelector('[data-test="line-note"]')!;
+  const boxes = [note, ...sections].map((each) => each.getBoundingClientRect());
+  return boxes.slice(1).map((box, index) => box.top - boxes[index]!.bottom);
+}
+
+/** `--wt-space-3` in pixels, as the picker resolves it. */
+function spaceThree(picker: TillModifierPicker, token = "--wt-space-3"): number {
+  const probe = document.createElement("div");
+  probe.style.blockSize = `var(${token})`;
+  picker.shadowRoot!.append(probe);
+  const size = probe.getBoundingClientRect().height;
+  probe.remove();
+  return size;
+}
+
+it.each([false, true])(
+  "separates the sections under a row's note by one gap at 390, and starts the declarations a group's gap below them, with tools %s",
+  async (withTools) => {
+    const { el } = await holding();
+    if (withTools) {
+      store(el).lines[0]!.unavailableOnServer = true;
+      store(el).emit("changed");
+    }
+    const picker = await open(el);
+    await page.viewport(390, 844);
+    await resized(el);
+    const root = picker.shadowRoot!;
+    const courseField = root.querySelector('[name="course"]')!;
+    const facts = root.querySelector("[data-line-nutrition] > :first-child")!;
+    const tools = withTools ? el.shadowRoot!.querySelector("[data-draft-line-details]")! : null;
+    if (tools !== null)
+      expect(tools.querySelector("[data-flag-remove]")!.checkVisibility()).toBe(true);
+    const gap = spaceThree(picker);
+    expect(gap).toBeGreaterThan(0);
+    const sections = [courseField, ...(tools === null ? [] : [tools])];
+    const gaps = sectionGaps(picker, sections);
+    for (const each of gaps) expect(each).toBeCloseTo(gap, 0);
+    const groupGap = spaceThree(picker, "--wt-space-4");
+    expect(groupGap).toBeGreaterThan(gap);
+    const factsTop =
+      facts.getBoundingClientRect().top + parseFloat(getComputedStyle(facts).paddingTop);
+    expect(factsTop - sections.at(-1)!.getBoundingClientRect().bottom).toBeCloseTo(groupGap, 0);
+  },
+);

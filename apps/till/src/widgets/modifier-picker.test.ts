@@ -8,6 +8,8 @@ import {
   choiceSelected,
   cleanupWidgets,
   extraCount,
+  lineNoteBox,
+  stepPortionsTo,
   measured,
   mountWidget,
   pickerCancel,
@@ -225,14 +227,13 @@ function addButton(picker: TillModifierPicker): HTMLElement & { disabled: boolea
 
 type Choice = HTMLElement & { disabled: boolean };
 
-/** An extras item's tile (or the line window's checkbox), or null when it is drawn as a counted
- * row with a stepper instead. */
+/** An extras item's tile, or null when it is drawn as a counted row with a stepper instead. */
 function pickBox(picker: TillModifierPicker, listId: string, productId: string): Choice | null {
   const choice = picker.shadowRoot!.querySelector<Choice>(`#pick-${listId}-${productId}`);
-  return choice?.matches("wt-choice-tile, input") ? choice : null;
+  return choice?.matches("wt-choice-tile") ? choice : null;
 }
 
-/** A label's tile (or the line window's radio) inside an options list. */
+/** A label's tile inside an options list. */
 function labelRadio(picker: TillModifierPicker, listId: string, labelId: string): Choice {
   return picker.shadowRoot!.querySelector<Choice>(`#label-${listId}-${labelId}`)!;
 }
@@ -243,12 +244,8 @@ function stepButton(
   productId: string,
   step: -1 | 1,
 ): Choice | null {
-  const row = `pick-${listId}-${productId}`;
-  const stepper = picker.shadowRoot!.querySelector(`#${row} wt-stepper`);
-  if (stepper) return quantityButton(stepper, step);
-  return picker.shadowRoot!.querySelector<Choice>(
-    `[data-test="${row}-${step === 1 ? "inc" : "dec"}"]`,
-  );
+  const stepper = picker.shadowRoot!.querySelector(`#pick-${listId}-${productId} wt-stepper`);
+  return stepper ? quantityButton(stepper, step) : null;
 }
 
 const incButton = (picker: TillModifierPicker, listId: string, productId: string) =>
@@ -293,12 +290,23 @@ function shownText(picker: TillModifierPicker): string {
 const portionShown = (picker: TillModifierPicker) =>
   picker.shadowRoot!.querySelector(".counted-choice-label .choice-portion")!.textContent!.trim();
 
-/** The line window, where the radio, tick-box and column renderers stay until 11b. */
-async function lineWindow(product: TillProduct) {
+/** An unsent row opened with no choices made. */
+async function openedRow(product: TillProduct) {
   const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
     product,
     initialSelections: {},
     lineDetails: true,
+  });
+  return el;
+}
+
+/** The fields a sent dish's change window holds. */
+async function inlineFields(product: TillProduct) {
+  const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+    product,
+    initialSelections: {},
+    lineDetails: true,
+    inline: true,
   });
   return el;
 }
@@ -453,14 +461,16 @@ describe("till-modifier-picker", () => {
     expect(pickerOf(el)).toBeNull();
   });
 
-  it("names each extras checkbox group by KIND and list, as the options radios already were", async () => {
-    // These names are NOT semantic: a list id is a generated uuid, so a kind in front of one is still
-    // a generated widget id, which docs/developers/conventions-ui.md refuses. Open in `docs/backlog.md`.
-    // Burger draws one extras checkbox (its second item is a stepper, which has no input) and one
-    // radio per options label.
-    const picker = await lineWindow(burger);
-    const names = [...picker.shadowRoot!.querySelectorAll("input")].map((input) => input.name);
-    expect(names).toEqual(["extras-list-extras", "options-list-cooked", "options-list-cooked"]);
+  it("draws the inline fields' choices as tiles, each group named by its heading and rule", async () => {
+    const picker = await inlineFields(burger);
+    const root = picker.shadowRoot!;
+    expect(root.querySelectorAll("input")).toHaveLength(0);
+    expect(
+      [...root.querySelectorAll('[role="group"]')].map((group) => group.getAttribute("aria-label")),
+    ).toEqual(["Extras, Choose up to 2", "Cooking, Choose one"]);
+    expect(pickBox(picker, "list-extras", "p-bacon")!.localName).toBe("wt-choice-tile");
+    expect(labelRadio(picker, "list-cooked", "label-rare").localName).toBe("wt-choice-tile");
+    expect(incButton(picker, "list-extras", "p-cheese")).not.toBeNull();
   });
 
   it("draws the dish's lists in the order they are offered, by their STAFF names", async () => {
@@ -483,7 +493,7 @@ describe("till-modifier-picker", () => {
     expect(shownText(picker)).toContain(formatMoney("1.00", currentLocale()));
   });
 
-  it("gives a once-only item a checkbox and a repeatable item a stepper", async () => {
+  it("gives a once-only item a tile and a repeatable item a stepper", async () => {
     const { picker } = await openPicker(burger, "Burger", new WorkingOrderStore());
     expect(pickBox(picker, "list-extras", "p-bacon")!.localName).toBe("wt-choice-tile");
     expect(incButton(picker, "list-extras", "p-bacon")).toBeNull();
@@ -542,23 +552,40 @@ describe("till-modifier-picker", () => {
   );
 
   it.each([390, 1024])(
-    "aligns mixed extras names and prices in shared columns at %i",
+    "draws the inline fields' tiles two to a row with an 8 px gap, each row as wide as their count field, at %i",
     async (width) => {
       await page.viewport(width, 768);
-      const picker = await lineWindow(burger);
+      const picker = await inlineFields(burger);
       await measured();
-      const rows = [
-        ...picker.shadowRoot!.querySelectorAll<HTMLElement>("fieldset:first-of-type .option"),
-      ];
-      expect(rows).toHaveLength(2);
-      const names = rows.map((row) => row.querySelector(".option-name")!.getBoundingClientRect());
-      const prices = rows.map((row) => row.querySelector(".option-delta")!.getBoundingClientRect());
-      expect(Math.abs(names[0]!.left - names[1]!.left)).toBeLessThanOrEqual(1);
-      expect(Math.abs(prices[0]!.right - prices[1]!.right)).toBeLessThanOrEqual(1);
-      const group = picker.shadowRoot!.querySelector("fieldset")!.getBoundingClientRect();
-      for (const row of rows) {
-        expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(group.right);
-        expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+      const root = picker.shadowRoot!;
+      const field = root.querySelector('[name="quantity"]')!.getBoundingClientRect();
+      const choices = [...root.querySelectorAll<HTMLElement>(".choice-tiles > *")];
+      expect(choices.map((choice) => choice.id)).toEqual([
+        "pick-list-extras-p-bacon",
+        "pick-list-extras-p-cheese",
+        "label-list-cooked-label-rare",
+        "label-list-cooked-label-medium",
+      ]);
+      expect(pickBox(picker, "list-extras", "p-bacon")).toBe(choices[0]);
+      const rows = new Map<number, DOMRect[]>();
+      for (const choice of choices) {
+        const box = choice.getBoundingClientRect();
+        rows.set(Math.round(box.top), [...(rows.get(Math.round(box.top)) ?? []), box]);
+        expect(choice.scrollWidth).toBeLessThanOrEqual(choice.clientWidth);
+        if (choice.localName !== "wt-choice-tile")
+          expect(Math.abs(box.right - field.right)).toBeLessThanOrEqual(1);
+      }
+      expect(choices[3]!.getBoundingClientRect().top).toBeCloseTo(
+        choices[2]!.getBoundingClientRect().top,
+        0,
+      );
+      for (const row of rows.values()) {
+        expect(row.length).toBeLessThanOrEqual(2);
+        expect(Math.abs(row[0]!.left - field.left)).toBeLessThanOrEqual(1);
+        if (row.length === 2) {
+          expect(Math.abs(row[1]!.right - field.right)).toBeLessThanOrEqual(1);
+          expect(row[1]!.left - row[0]!.right).toBeCloseTo(8, 0);
+        }
       }
     },
   );
@@ -918,9 +945,7 @@ describe("till-modifier-picker", () => {
     };
 
     const radios = (picker: TillModifierPicker) => [
-      ...picker.shadowRoot!.querySelectorAll<Choice>(
-        'input[name="product-variant"], wt-choice-tile[id^="variant-"]',
-      ),
+      ...picker.shadowRoot!.querySelectorAll<Choice>('wt-choice-tile[id^="variant-"]'),
     ];
     const tiles = (picker: TillModifierPicker) =>
       radios(picker) as (Choice & { label: string; hint: string })[];
@@ -1073,7 +1098,7 @@ describe("till-modifier-picker", () => {
       expect(counter.marginTop).toBe("0px");
     });
 
-    it("mutes an unavailable variant's name", async () => {
+    it("fades an unavailable variant's tile", async () => {
       const wineVariant = (id: string, available: boolean) => ({
         ...sellingValuesOf(coffee),
         id,
@@ -1081,26 +1106,32 @@ describe("till-modifier-picker", () => {
         unitPrice: "4.00",
         available,
       });
-      const winePicker = await lineWindow({
+      const winePicker = await openedRow({
         ...coffee,
         name: "Vino",
         variants: [wineVariant("Sold out", false), wineVariant("Open", true)],
       });
       const [soldOut, open] = [
-        ...winePicker.shadowRoot!.querySelectorAll<HTMLElement>("fieldset .option-name"),
-      ].map((name) => getComputedStyle(name).color);
-      expect(soldOut).not.toBe(open);
+        ...winePicker.shadowRoot!.querySelectorAll<Choice>('[id^="variant-"]'),
+      ];
+      expect([soldOut!.disabled, open!.disabled]).toEqual([true, false]);
+      const faded = (tile: Element) =>
+        getComputedStyle(tile.shadowRoot!.querySelector("button")!).opacity;
+      expect(faded(soldOut!)).not.toBe(faded(open!));
     });
 
-    it("leaves the name of an extra shut off at its list's maximum unmuted", async () => {
-      const picker = await lineWindow(sandwich);
+    it("moves a one-pick list's choice in the inline fields rather than shutting the others off", async () => {
+      const picker = await inlineFields(sandwich);
       pickBox(picker, "list-bread", "p-white")!.click();
       await picker.updateComplete;
-      const rye = pickBox(picker, "list-bread", "p-rye")!;
-      expect(rye.disabled).toBe(true);
-      const nameColour = (input: Element) =>
-        getComputedStyle(input.closest(".option")!.querySelector(".option-name")!).color;
-      expect(nameColour(rye)).toBe(nameColour(pickBox(picker, "list-bread", "p-white")!));
+      const [white, rye] = [
+        pickBox(picker, "list-bread", "p-white")!,
+        pickBox(picker, "list-bread", "p-rye")!,
+      ];
+      expect(rye.disabled).toBe(false);
+      rye.click();
+      await picker.updateComplete;
+      expect([choiceSelected(white), choiceSelected(rye)]).toEqual([false, true]);
     });
 
     it("marks an options list with nothing to choose as a refusal, not as prose", async () => {
@@ -1108,19 +1139,17 @@ describe("till-modifier-picker", () => {
         ...burger,
         offeredModifiers: [extrasList, { ...cookedList, defaultLabelId: null, labels: [] }],
       };
-      const picker = await lineWindow(empty);
-      expect(addButton(picker).disabled).toBe(true);
-      const alert = styleOf(picker, '[role="alert"]');
-      const name = styleOf(picker, ".option-name");
-      expect(alert.color).not.toBe(name.color);
-      expect(Number(alert.fontWeight)).toBeGreaterThan(Number(name.fontWeight));
+      const reads = (picker: TillModifierPicker) => {
+        const refusal = styleOf(picker, '[role="alert"]');
+        const rule = styleOf(picker, ".choice-heading-rule");
+        expect(refusal.color).not.toBe(rule.color);
+        expect(Number(refusal.fontWeight)).toBeGreaterThan(Number(rule.fontWeight));
+      };
+      reads(await inlineFields(empty));
       cleanupWidgets();
       const { picker: panel } = await openPicker(empty, "Burger", new WorkingOrderStore());
       expect(addButton(panel).disabled).toBe(true);
-      const refusal = styleOf(panel, '[role="alert"]');
-      const rule = styleOf(panel, ".choice-heading-rule");
-      expect(refusal.color).not.toBe(rule.color);
-      expect(Number(refusal.fontWeight)).toBeGreaterThan(Number(rule.fontWeight));
+      reads(panel);
     });
 
     it("marks a pick the dish no longer offers as a refusal, not as prose", async () => {
@@ -1135,9 +1164,9 @@ describe("till-modifier-picker", () => {
       });
       expect(addButton(el).disabled).toBe(true);
       const alert = styleOf(el, '[role="alert"]');
-      const name = styleOf(el, ".option-name");
-      expect(alert.color).not.toBe(name.color);
-      expect(Number(alert.fontWeight)).toBeGreaterThan(Number(name.fontWeight));
+      const rule = styleOf(el, ".choice-heading-rule");
+      expect(alert.color).not.toBe(rule.color);
+      expect(Number(alert.fontWeight)).toBeGreaterThan(Number(rule.fontWeight));
     });
   });
 
@@ -1315,20 +1344,22 @@ describe("till-modifier-picker", () => {
       return seen;
     }
     async function makeEdits(picker: TillModifierPicker) {
-      picker
-        .shadowRoot!.querySelector('[name="quantity"]')!
-        .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "3" } }));
+      if (picker.inline)
+        picker
+          .shadowRoot!.querySelector('[name="quantity"]')!
+          .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "3" } }));
+      else await stepPortionsTo(picker, 3);
       incButton(picker, "list-extras", "p-cheese")!.click();
       labelRadio(picker, "list-cooked", "label-rare").click();
       const field = picker.shadowRoot!.querySelector<WtTextarea>('[data-test="line-note"]')!;
       await field.updateComplete;
-      const box = field.shadowRoot!.querySelector("textarea")!;
+      const box = lineNoteBox(picker);
       box.value = "sin sal, bien hecha";
       box.dispatchEvent(new Event("input"));
       await picker.updateComplete;
     }
 
-    it("draws only its fields: no window, no actions, no variants, course or total", async () => {
+    it("draws only its fields: no panel, no actions, no variants or course", async () => {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         ...edited,
         product: {
@@ -1348,13 +1379,11 @@ describe("till-modifier-picker", () => {
         inline: true,
       });
       const root = el.shadowRoot!;
-      expect(root.querySelector("wt-modal")).toBeNull();
       expect(root.querySelector("wt-dialog")).toBeNull();
       expect(root.querySelector(".confirm")).toBeNull();
       expect(root.querySelector(".cancel")).toBeNull();
-      expect(root.querySelector('[name="product-variant"]')).toBeNull();
+      expect(root.querySelector('[id^="variant-"]')).toBeNull();
       expect(root.querySelector('wt-combobox[name="course"]')).toBeNull();
-      expect(root.querySelector(".running")).toBeNull();
       expect(root.querySelector('wt-input[name="quantity"]')).not.toBeNull();
       expect(labelRadio(el, "list-cooked", "label-rare")).not.toBeNull();
       expect(stepCount(el, "list-extras", "p-cheese")).toBe("1");
@@ -1453,17 +1482,17 @@ describe("till-modifier-picker", () => {
       expect(seen.at(-1)).toMatchObject({ changed: true, savable: true });
     });
 
-    it("confirms with the detail the windowed Save gives for the same edits", async () => {
-      const windowed = (
+    it("confirms with the detail the panel's Save gives for the same edits", async () => {
+      const panelPicker = (
         await mountWidget<TillModifierPicker>("till-modifier-picker", { ...edited })
       ).el;
-      await makeEdits(windowed);
-      let fromWindow: ModifierConfirmDetail | undefined;
-      windowed.addEventListener(
+      await makeEdits(panelPicker);
+      let fromPanel: ModifierConfirmDetail | undefined;
+      panelPicker.addEventListener(
         "wt-modifier-confirm",
-        (e) => (fromWindow = (e as CustomEvent<ModifierConfirmDetail>).detail),
+        (e) => (fromPanel = (e as CustomEvent<ModifierConfirmDetail>).detail),
       );
-      addButton(windowed).click();
+      addButton(panelPicker).click();
       cleanupWidgets();
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         ...edited,
@@ -1478,11 +1507,11 @@ describe("till-modifier-picker", () => {
       );
       el.confirm();
       await el.updateComplete;
-      expect(fromWindow).toMatchObject({ quantity: "3", note: "sin sal, bien hecha" });
-      expect(fromInline).toEqual(fromWindow);
+      expect(fromPanel).toMatchObject({ quantity: "3", note: "sin sal, bien hecha" });
+      expect(fromInline).toEqual(fromPanel);
       expect({ quantity: seen.at(-2)!.quantity, extras: seen.at(-2)!.extras }).toEqual({
-        quantity: fromWindow!.quantity,
-        extras: fromWindow!.extras,
+        quantity: fromPanel!.quantity,
+        extras: fromPanel!.extras,
       });
       expect(seen.at(-1), "a saved draft is the new baseline").toMatchObject({
         changed: false,
@@ -1535,7 +1564,7 @@ describe("till-modifier-picker", () => {
       await page.viewport(width, 844);
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         product: burger,
-        quantity: "2",
+        quantity: "1.5",
         lineDetails: true,
         initialSelections: { options: [{ listId: "list-cooked", labelId: "label-medium" }] },
       });
@@ -1549,10 +1578,9 @@ describe("till-modifier-picker", () => {
       await expect.poll(() => field.error).toBe(t("line.quantity_invalid"));
       await expect.poll(() => el.shadowRoot!.activeElement).toBe(field);
       const message = page.getByText(t("form.fix_fields"), { exact: true }).element();
-      const cancel = el.shadowRoot!.querySelector<HTMLElement>(".cancel")!;
       await expect
         .poll(() => message.getBoundingClientRect().bottom)
-        .toBeLessThanOrEqual(cancel.getBoundingClientRect().top);
+        .toBeLessThanOrEqual(addButton(el).getBoundingClientRect().top);
     },
   );
 
@@ -1573,8 +1601,7 @@ describe("till-modifier-picker", () => {
     for (const product of [litre, { ...resume, offeredModifiers: burger.offeredModifiers }]) {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", { product });
       expect(labelRadio(el, "list-cooked", "label-rare")).not.toBeNull();
-      expect(el.shadowRoot!.querySelector('[name="extras-list-extras"]')).toBeNull();
-      expect(el.shadowRoot!.querySelector('[data-test^="pick-list-extras-"]')).toBeNull();
+      expect(el.shadowRoot!.querySelector('[id^="pick-list-extras-"]')).toBeNull();
       cleanupWidgets();
     }
   });

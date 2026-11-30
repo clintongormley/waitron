@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { DEFAULT_HOME_ORDER, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
-import { LeaveController, type WtChoiceTile, type WtStepper } from "@waitron/ui";
+import { LeaveController, WtDialog, type WtChoiceTile, type WtStepper } from "@waitron/ui";
 import type { OfferedModifier } from "../api/client.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -179,7 +179,10 @@ async function question(host: PanelHost) {
 describe("the dish options panel while adding", () => {
   it("draws a full-screen window with the dish's name, its tile price and a close at the start", async () => {
     const { picker, dialog } = await mount();
-    expect(picker.shadowRoot!.querySelector("wt-modal")).toBeNull();
+    const openWindows = [...picker.shadowRoot!.querySelectorAll("*")].filter(
+      (node) => node instanceof WtDialog && node.open,
+    );
+    expect(openWindows).toEqual([dialog]);
     expect(dialog.fullScreen).toBe(true);
     const bar = dialog.querySelector("wt-top-bar")!;
     expect(bar.heading).toBe("Sirloin");
@@ -355,9 +358,6 @@ describe("the dish options panel while adding", () => {
     const group = picker.shadowRoot!.querySelector<HTMLElement>('[role="group"]')!;
     const before = group.textContent!.replace(/\s+/g, " ").trim();
     expect(picker.shadowRoot!.querySelector(".minimum-picks")).toBeNull();
-    expect(picker.shadowRoot!.textContent).not.toContain(
-      t("modifier.minimum_picks").replace("{count}", "1"),
-    );
     await tap(picker, "pick-bread-rye");
     expect(add(picker).disabled).toBe(false);
     expect(group.textContent!.replace(/\s+/g, " ").trim()).toBe(before);
@@ -407,6 +407,40 @@ describe("the dish options panel while adding", () => {
     expect(picker.shadowRoot!.querySelector(".selected-total")).toBeNull();
     expect(picker.shadowRoot!.querySelector(".running")).toBeNull();
     expect(picker.shadowRoot!.textContent).not.toContain("*");
+  });
+
+  it("heads a sized dish being added with its own name and its sizes' price range", async () => {
+    const { dialog } = await mount({
+      ...sirloin,
+      variants: [
+        {
+          id: "250",
+          name: "250 g",
+          customerName: null,
+          kitchenName: null,
+          unitPrice: "20.00",
+          available: true,
+          category: null,
+          allergens: null,
+        },
+        {
+          id: "400",
+          name: "400 g",
+          customerName: null,
+          kitchenName: null,
+          unitPrice: "28.00",
+          available: true,
+          category: null,
+          allergens: null,
+        },
+      ],
+    });
+    const bar = dialog.querySelector("wt-top-bar")!;
+    const locale = currentLocale();
+    expect([bar.heading, bar.subtitle]).toEqual([
+      "Sirloin",
+      `${formatMoney("20.00", locale)}–${formatMoney("28.00", locale)}`,
+    ]);
   });
 
   it("shows a size's full price as its hint, a paid extra as +price, and a free extra with none", async () => {

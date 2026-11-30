@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page } from "vitest/browser";
 import type { WtButton, WtCombobox } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -89,14 +89,12 @@ describe.each(["en", "es"] as const)("retained routing warning %s", (locale) => 
       expect(window.innerWidth).toBe(width);
       expect(warning.checkVisibility()).toBe(true);
       const picker = await openDraftLine(el, 0);
-      await userEvent.click(picker.shadowRoot!.querySelector<HTMLElement>(".add-note")!);
-      await picker.updateComplete;
       const detail = pane.querySelector<TillDeadEndsSection>(
         "[data-draft-routing-detail] till-dead-ends-section",
       )!;
       await detail.updateComplete;
       expect(detail.shadowRoot!.querySelector(".reason")!.textContent).toContain("Bar");
-      const note = picker.shadowRoot!.querySelector("wt-textarea")!;
+      const note = picker.shadowRoot!.querySelector('[data-test="line-note"]')!;
       expect(detail.getBoundingClientRect().width).toBeGreaterThanOrEqual(
         note.getBoundingClientRect().width - 1,
       );
