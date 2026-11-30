@@ -585,7 +585,7 @@ export async function readOriginalReceiptPrint(
   return (await readOriginalReceiptPrints(tx, [saleId])).get(saleId)!;
 }
 
-/** {@link readOriginalReceiptPrint} for several sales in one query. */
+/** {@link readOriginalReceiptPrint} for several sales. */
 export async function readOriginalReceiptPrints(
   tx: Transaction,
   saleIds: readonly string[],
@@ -786,7 +786,6 @@ export async function enqueueOriginalReceipt(
     personId?: string | null;
     requestKey?: string;
     language?: string;
-    /** `printers` names the printer a person chose, rather than the receipt role. */
     printerChosen?: boolean;
   } = {},
 ): Promise<"exists" | "not_queued" | { jobId: string; receiptCopy: boolean }> {
