@@ -205,11 +205,8 @@ export class OpeningHoursMonthView extends LitElement {
         background: var(--wt-color-bg);
         color: var(--wt-color-text-muted);
       }
-      td[data-outside] .day:not(:has(input:checked)) .track {
+      td[data-outside] .day:not(:has(input:checked)) .track:not(.empty-track) {
         opacity: 0.4;
-      }
-      td[data-outside] .empty-track {
-        opacity: 1;
       }
       td[data-closed] .day {
         background: var(--wt-color-day-closed);
