@@ -805,7 +805,7 @@ export class TillTicketView extends LitElement {
       : nothing;
   }
 
-  protected renderOriginalDelivery(includeRetry = false) {
+  protected renderOriginalDelivery({ includeRetry = false, showPrintReprint = false } = {}) {
     const attempt = this.deliveries?.current;
     const notQueued = this.originalReceiptPrint?.status === "not_queued";
     const failedReceipt = this.originalReceiptPrint?.status === "failed";
@@ -870,7 +870,7 @@ export class TillTicketView extends LitElement {
                     failedButSuperseded))
                   ? nothing
                   : html`<p>
-                      ${this.originalReceiptReadFailed ? t(this.#rereadsByItself ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? t("invoice.print_failed_deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
+                      ${this.originalReceiptReadFailed ? t(this.#rereadsByItself ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? t(showPrintReprint ? "invoice.print_failed_deleted_choose" : "invoice.print_failed_deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
                     </p>`
               }
               ${this.renderDelivery()}
@@ -920,6 +920,7 @@ export class TillTicketView extends LitElement {
         attempt.medium !== "receipt" &&
         (attempt.status === "queued" || attempt.status === "sending"));
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
+    const documentPrinter = this.#renderDocumentPrinter();
     return html`
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
       <section data-outside-payment-facts>
@@ -949,7 +950,7 @@ export class TillTicketView extends LitElement {
             </section>`
           : nothing
       }
-      ${this.renderOriginalDelivery()}
+      ${this.renderOriginalDelivery({ showPrintReprint: documentPrinter !== nothing })}
       ${
         this.emailOpen && this.canPrintReceipt
           ? html`<till-invoice-email-dialog
@@ -959,7 +960,7 @@ export class TillTicketView extends LitElement {
             ></till-invoice-email-dialog>`
           : nothing
       }
-      ${this.#renderDocumentPrinter()}
+      ${documentPrinter}
       ${
         r.takenOffBy === undefined
           ? nothing

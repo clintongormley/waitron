@@ -293,6 +293,18 @@ describe("till-ticket-view", () => {
         expect(el.shadowRoot!.querySelector("[data-test=reprint]")).toBeNull();
       }
       expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
+      if (invoiceType === "F2") {
+        el.canPrintReceipt = false;
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")).toBeNull();
+        expect(
+          el.shadowRoot!.querySelector("[data-test=original-delivery] p")?.textContent?.trim(),
+        ).toBe(
+          locale === "en-GB"
+            ? "The printer was deleted. Waitron won't retry the original there."
+            : "Se eliminó la impresora. Waitron no reintentará el original en ella.",
+        );
+      }
     },
   );
 

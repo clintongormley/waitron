@@ -707,6 +707,8 @@ export const en = {
   "invoice.print_done": "Printing completed. Hand the original to the customer.",
   "invoice.print_failed": "Printing failed. Retry the original.",
   "invoice.print_failed_deleted":
+    "The printer was deleted. Waitron won't retry the original there.",
+  "invoice.print_failed_deleted_choose":
     "The printer was deleted. Waitron won't retry the original there. Use “Print/Reprint” to choose another printer.",
   "invoice.print_failed_check": "Printing failed. Check before printing again.",
   "invoice.print_failed_withdrawn":
@@ -3566,6 +3568,8 @@ export const es: Record<StringKey, string> = {
   "invoice.print_done": "Impresión completada. Entrega el original al cliente.",
   "invoice.print_failed": "La impresión falló. Reintenta el original.",
   "invoice.print_failed_deleted":
+    "Se eliminó la impresora. Waitron no reintentará el original en ella.",
+  "invoice.print_failed_deleted_choose":
     "Se eliminó la impresora. Waitron no reintentará el original en ella. Usa «Imprimir/Reimprimir» para elegir otra impresora.",
   "invoice.print_failed_check": "La impresión falló. Compruébalo antes de volver a imprimir.",
   "invoice.print_failed_withdrawn":
