@@ -431,7 +431,7 @@ export class TillCounterScreen extends LitElement {
             stacked
             .store=${this.store}
             .readKitchenNoteInset=${() =>
-              matchMedia(PHONE_WIDTH).matches
+              this.clientWidth < 720
                 ? 0
                 : (this.renderRoot.querySelector(".basket-cell")?.getBoundingClientRect().left ??
                   0)}

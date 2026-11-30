@@ -13,9 +13,8 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
   setLocale("en");
   await page.viewport(1024, 768);
   try {
-    const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
-      store: new WorkingOrderStore(),
-    });
+    const store = new WorkingOrderStore();
+    const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", { store });
     const grid = el;
     await grid.updateComplete;
     const basket = grid.shadowRoot!.querySelector("till-basket")!;
@@ -23,20 +22,41 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     expect(basket.shadowRoot!.textContent).toContain("Basket is empty");
     const menu = basket.shadowRoot!.querySelector("wt-row-actions");
     expect(menu?.label).toBe("Bill actions");
+    const trigger = menu!.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    expect(trigger.getBoundingClientRect()).toMatchObject({ width: 44, height: 44 });
+    expect(getComputedStyle(trigger).borderInlineStartWidth).toBe("1px");
     await userEvent.click(menu!);
+    const sheet = menu!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    const pane = grid.shadowRoot!.querySelector(".basket-cell")!;
+    expect(sheet.querySelector("h2")?.textContent).toBe("Bill");
+    await vi.waitFor(() =>
+      expect(sheet.getBoundingClientRect().left).toBeCloseTo(pane.getBoundingClientRect().left, 0),
+    );
     const note = basket.shadowRoot!.querySelector<HTMLButtonElement>(
       '[data-action="kitchen-note"]',
     )!;
-    expect(note.querySelector("wt-menu-row")?.label).toBe("Note for the kitchen");
+    const row = note.querySelector("wt-menu-row")!;
+    expect(row.label).toBe("Note for the kitchen");
+    expect(note.getBoundingClientRect().height).toBe(52);
+    expect(getComputedStyle(row.shadowRoot!.querySelector(".row")!).paddingInlineStart).toBe(
+      "20px",
+    );
+    store.sending = true;
+    await basket.updateComplete;
+    expect(note.disabled).toBe(true);
+    store.sending = false;
+    await basket.updateComplete;
     await userEvent.click(note);
+    expect(menu!.shadowRoot!.querySelector("[popover]")?.matches(":popover-open")).toBe(false);
     const editor = basket.shadowRoot!.querySelector("till-order-kitchen-note")!;
     const dialog = editor.shadowRoot!.querySelector("wt-dialog");
     expect(dialog?.fullScreen).toBe(true);
     expect(dialog?.querySelector("wt-top-bar")?.heading).toBe("Note for the kitchen");
     expect(editor.shadowRoot!.querySelector("[data-edit]")).toBeNull();
     const panel = dialog!.shadowRoot!.querySelector("dialog")!;
-    const pane = grid.shadowRoot!.querySelector(".basket-cell")!;
     expect(panel.getBoundingClientRect().left).toBeCloseTo(pane.getBoundingClientRect().left, 0);
+    await page.viewport(700, 844);
+    await vi.waitFor(() => expect(panel.getBoundingClientRect().left).toBe(0));
     await page.viewport(390, 844);
     await vi.waitFor(() => expect(panel.getBoundingClientRect().left).toBe(0));
   } finally {

@@ -1587,6 +1587,11 @@ describe("note failure recovery and callback boundaries", () => {
     );
     const field = h.shadowRoot!.querySelector("wt-textarea")!;
     expect(field.shadowRoot!.querySelector("textarea")?.value).toBe("Fresh local instruction");
+    await userEvent.click(h.shadowRoot!.querySelector<HTMLElement>("[data-clear]")!);
+    expect(basket(el).store.kitchenNote).toBe("Fresh local instruction");
+    await userEvent.click(h.shadowRoot!.querySelector<HTMLElement>("[data-save]")!);
+    await flush(el);
+    expect(basket(el).store.kitchenNote).toBeNull();
   });
   it("saves an unseated table instruction through its editor", async () => {
     const { el } = await mountedTable({ seatTable: vi.fn() }, null);

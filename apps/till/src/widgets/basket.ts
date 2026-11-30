@@ -667,7 +667,7 @@ export class TillBasket extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    window.addEventListener("resize", this.#resizeKitchenNote);
+    window.addEventListener("resize", this.#placeKitchenNote);
     this.addEventListener("pointerdown", this.#clearPress, true);
     this.#gestures = new Gestures(this, {
       longPress: () => {
@@ -680,7 +680,7 @@ export class TillBasket extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    window.removeEventListener("resize", this.#resizeKitchenNote);
+    window.removeEventListener("resize", this.#placeKitchenNote);
     this.removeEventListener("pointerdown", this.#clearPress, true);
     this.#gestures?.disconnect();
     this.#gestures = undefined;
@@ -850,18 +850,23 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) hideKitchenNote = false;
   @property({ attribute: false }) readKitchenNoteInset?: () => number;
 
-  readonly #resizeKitchenNote = () => {
+  readonly #placeKitchenNote = () => {
+    const inset = this.readKitchenNoteInset?.() ?? 0;
+    this.renderRoot
+      .querySelector("wt-row-actions")
+      ?.style.setProperty("--wt-bill-note-inset", `${inset}px`);
     const editor = this.renderRoot.querySelector("till-order-kitchen-note");
-    if (editor?.editorOpen) editor.panelInset = this.readKitchenNoteInset?.() ?? 0;
+    if (editor?.editorOpen) editor.panelInset = inset;
   };
 
   #kitchenNote() {
     if (this.hideKitchenNote) return nothing;
     const store = this.store;
     const busy = store.sending || store.editsLocked || this.orderInFlight;
+    const label = store.label || t("floor.unsent_bill_unnumbered");
     const editor = html`<till-order-kitchen-note
       .hideHeading=${true}
-      .billLabel=${store.label || t("floor.unsent_bill_unnumbered")}
+      .billLabel=${label}
       .readPanelInset=${this.readKitchenNoteInset}
       .focusMenu=${() => this.renderRoot.querySelector("wt-row-actions")?.focus()}
       .scopeKey=${store.kitchenNoteScopeKey}
@@ -877,7 +882,7 @@ export class TillBasket extends LitElement {
           store.kitchenNote = detail.note;
       }}
     ></till-order-kitchen-note>`;
-    const menu = billNoteMenu(store.kitchenNote, busy, () =>
+    const menu = billNoteMenu(label, store.kitchenNote, busy, this.#placeKitchenNote, () =>
       this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
     );
     return html`${menu}${editor}`;

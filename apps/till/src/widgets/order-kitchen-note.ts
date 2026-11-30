@@ -429,7 +429,7 @@ export class TillOrderKitchenNote extends LitElement {
                 .subtitle=${
                   allBills
                     ? t("kitchen_note.table_scope").replace("{table}", () => this.tableLabel)
-                    : panelLabel
+                    : this.tableLabel
                 }
                 .backLabel=${panelLabel}
                 .backDisabled=${saving}
