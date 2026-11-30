@@ -63,15 +63,6 @@ export const giveBackStyles = css`
     flex: none;
     accent-color: var(--wt-color-primary);
   }
-  .summary {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-2);
-    padding: var(--wt-space-3) var(--wt-space-4);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-lg);
-    background: var(--wt-color-surface);
-  }
   .error {
     color: var(--wt-color-danger);
     font-size: var(--wt-font-size-sm);

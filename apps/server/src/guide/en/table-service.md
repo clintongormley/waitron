@@ -468,14 +468,12 @@ With **Dishes** or **An amount**, when the chosen payment also holds extra paid 
 
 Choose a **Reason**. A reason that needs a note, such as **Other**, asks you to type one.
 
-Under **How to refund**, choose cash or a card; each shows how much it can take. The window then
-says what happens: in cash the cash drawer opens and you give the money to the customer, and a card
-is refunded through the card reader. If the chosen payment cannot take it all, the window says how
-much stays under way for the other payments.
-
+Under **How to refund**, choose cash or a card. Each shows how much you can refund.
 Choose **Refund** with the amount. If **Supervisor approval required** appears, hand the phone
 to a supervisor or manager. They choose their name under **Who approves**, enter their PIN and
 choose **Authorize**.
+
+If you refund in cash, hand the money to the customer when the drawer opens.
 
 For a card keyed on a separate card terminal, the window asks you to refund it on that terminal
 first. Do so, tick **I have refunded … on the separate card terminal**, then choose **Record the

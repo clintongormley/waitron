@@ -131,7 +131,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations with the summary and the PIN line shown", async () => {
+  it("has no violations on the checked refund form", async () => {
     const api = fakeGiveBackApi();
     api.previewGiveBack.mockResolvedValue({
       parts: [{ kind: "correction", amount: "7.00", way: "card-1", lineIds: [] }],
@@ -141,11 +141,22 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     });
     const { el, host } = await mount(api);
     await choose(el, "goodwill");
+    el.shadowRoot!.querySelector("wt-combobox[name=reason]")!.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "complaint" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
     const field = el
       .shadowRoot!.querySelector("wt-price-input[name=amount]")!
       .shadowRoot!.querySelector("input")!;
     await userEvent.fill(page.elementLocator(field), "10");
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-pin]")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
+      ).toBe("primary"),
+    );
     await expectNoA11yViolations(host);
   });
 
@@ -171,7 +182,11 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
       .shadowRoot!.querySelector("wt-price-input[name=amount]")!
       .shadowRoot!.querySelector("input")!;
     await userEvent.fill(page.elementLocator(field), "5");
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-summary]")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
+      ).toBe("primary"),
+    );
     el.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-terminal]")).not.toBeNull());
     await expectNoA11yViolations(host);

@@ -242,7 +242,11 @@ it("Done after the money went back closes without asking", async () => {
     }),
   );
   await form.updateComplete;
-  await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[data-summary]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(
+      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
+    ).toBe("primary"),
+  );
   form.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
   await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[data-outcome]")).not.toBeNull());
   expect(unload()).toBe(false);
@@ -404,7 +408,7 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
       "Corrective invoice: printed on A4 · Office",
     );
     expect(app.closes).toBe(0);
-    expect(form.shadowRoot!.querySelector("[data-summary]")).not.toBeNull();
+    expect(form.shadowRoot!.querySelector("wt-button[data-submit]")).not.toBeNull();
   });
 
   it("closes without asking once the way is changed back", async () => {
@@ -438,7 +442,11 @@ it("Escape and Cancel cannot close the window while Give back is sending, and th
     }),
   );
   await form.updateComplete;
-  await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[data-summary]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(
+      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
+    ).toBe("primary"),
+  );
   form.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
   await vi.waitFor(() => expect(app.api.giveBack).toHaveBeenCalledOnce());
 

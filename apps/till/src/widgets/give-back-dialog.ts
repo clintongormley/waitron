@@ -94,7 +94,6 @@ import {
   sendRefusalOf,
   signInEnded,
   stillStarting,
-  summaryOf,
   terminalStep,
   waitReasonText,
   waitsForCard,
@@ -808,11 +807,7 @@ export class TillGiveBackDialog extends LitElement {
         onChoose: (way) => this.#chooseWay(way),
         reasonText: this.#waitText,
       })}
-      ${
-        answer === null
-          ? nothing
-          : summaryOf(answer, way!, moneyPlus(typedMoney(this.draft.amount)!, this.#extra()))
-      }${correctiveLine(
+      ${correctiveLine(
         answer?.corrective,
         this.draft.corrective,
         this.#corrective,

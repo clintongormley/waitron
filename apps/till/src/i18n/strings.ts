@@ -194,12 +194,6 @@ export const en = {
   "give_back.how": "How to refund",
   "give_back.way_cash": "Cash · up to {amount}",
   "give_back.way_card": "Card {card} · up to {amount}",
-  "give_back.summary_cash": "{amount} is refunded in cash. The cash drawer opens: hand it over.",
-  "give_back.summary_card": "{amount} is refunded to card {card} by the card reader.",
-  "give_back.summary_terminal":
-    "{amount} is refunded to card {card} on the separate card terminal.",
-  "give_back.summary_rest":
-    "{amount} cannot be refunded this way: it stays under way for other payments.",
   "give_back.corrective_printed_a4": "Corrective invoice: printed on A4 · {printer}",
   "give_back.corrective_printed_receipt": "Corrective invoice: printed on the receipt printer",
   "give_back.corrective_printed_receipt_on":
@@ -214,8 +208,6 @@ export const en = {
   "give_back.corrective_email_unavailable": "Email cannot be sent now. Choose a printer.",
   "give_back.corrective_invalid":
     "This way cannot be used for the corrective invoice. Choose another.",
-  "give_back.pin":
-    "If you cannot give refunds yourself, a supervisor or manager approves it with their PIN next.",
   "give_back.submit": "Refund {amount}",
   "give_back.submit_any": "Refund",
   "give_back.preview_failed":
@@ -3065,12 +3057,6 @@ export const es: Record<StringKey, string> = {
   "give_back.how": "Cómo se devuelve",
   "give_back.way_cash": "Efectivo · hasta {amount}",
   "give_back.way_card": "Tarjeta {card} · hasta {amount}",
-  "give_back.summary_cash":
-    "Se devuelven {amount} en efectivo. Se abre el cajón: dáselo al cliente.",
-  "give_back.summary_card": "Se devuelven {amount} a la tarjeta {card} por el lector de tarjetas.",
-  "give_back.summary_terminal": "Se devuelven {amount} a la tarjeta {card} en el datáfono aparte.",
-  "give_back.summary_rest":
-    "{amount} no se pueden devolver así: quedan en curso para los demás pagos.",
   "give_back.corrective_printed_a4": "Factura rectificativa: se imprime en A4 · {printer}",
   "give_back.corrective_printed_receipt":
     "Factura rectificativa: se imprime en la impresora de tickets",
@@ -3087,8 +3073,6 @@ export const es: Record<StringKey, string> = {
     "Ahora no se puede enviar por correo. Elige una impresora.",
   "give_back.corrective_invalid":
     "No se puede usar esta forma para la factura rectificativa. Elige otra.",
-  "give_back.pin":
-    "Si tú no puedes devolver dinero, a continuación lo aprueba un responsable o encargado con su PIN.",
   "give_back.submit": "Devolver {amount}",
   "give_back.submit_any": "Devolver",
   "give_back.preview_failed":

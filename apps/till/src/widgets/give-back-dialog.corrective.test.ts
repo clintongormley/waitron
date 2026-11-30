@@ -78,7 +78,7 @@ const asked = (api: ReturnType<typeof fakeGiveBackApi>) =>
 /** What a press sends when staff keep {@link A4}'s way. */
 const KEPT_OFFICE = { medium: "print", printerId: "office", byDefault: true };
 
-/** Opens the goodwill form for €5.00 with a reason, and waits for the preview's summary. */
+/** Opens the goodwill form for €5.00 with a reason, and waits for Refund to be ready. */
 async function mount(api = answering(A4)) {
   const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
     api,
@@ -105,7 +105,11 @@ async function mount(api = answering(A4)) {
         composed: true,
       }),
     );
-  await vi.waitFor(() => expect(root(el).querySelector("[data-summary]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(
+      root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
+    ).toBe("primary"),
+  );
   await el.updateComplete;
   return { el, api };
 }
@@ -540,7 +544,9 @@ describe("the sheet", () => {
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(sheet(el)).toBeNull());
     await vi.waitFor(() => expect(changeFocused(el)).toBe(true));
-    expect(root(el).querySelector("[data-summary]")).not.toBeNull();
+    expect(
+      root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
+    ).toBe("primary");
   });
 
   it("draws Done quiet and disabled until the way changes, and again once it is changed back", async () => {

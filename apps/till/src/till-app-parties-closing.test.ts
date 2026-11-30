@@ -2046,7 +2046,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         );
         await giving(el)!.updateComplete;
       }
-      await expect.poll(() => inForm(el, "[data-summary]")).not.toBeNull();
+      await expect
+        .poll(() => inForm<HTMLElementTagNameMap["wt-button"]>(el, "[data-submit]")?.variant)
+        .toBe("primary");
       await userEvent.click(page.elementLocator(inForm(el, "[data-submit]")!));
       await flush(el, 8);
     }
@@ -2262,7 +2264,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         await openReceipt(el, "sale-wo-4");
         await opened(el);
         expect(amountOf(el)).toBe("5.50");
-        expect(inForm(el, "[data-pin]")).toBeNull();
         await giveBack(el);
         await backToList(el);
         await openReceipt(el, "sale-wo-check");
@@ -2314,7 +2315,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         await giving(el)!.updateComplete;
         emit(inForm(el, "wt-combobox[name=reason]")!, "wt-change", { value: "r-cancel" });
         await giving(el)!.updateComplete;
-        await expect.poll(() => inForm(el, "[data-pin]")).not.toBeNull();
         await userEvent.click(page.elementLocator(inForm(el, "[data-submit]")!));
         await flush(el, 8);
         await expect.poll(() => prompt(el)).not.toBeNull();

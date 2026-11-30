@@ -491,14 +491,12 @@ Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado d
 
 Elige un **Motivo**. Un motivo que necesita una nota, como **Otro motivo**, te pide que la escribas.
 
-En **Cómo se devuelve**, elige efectivo o una tarjeta; cada uno muestra cuánto admite. La ventana
-dice entonces qué pasa: en efectivo se abre el cajón y entregas el dinero al cliente, y a una
-tarjeta se devuelve por el lector de tarjetas. Si el pago elegido no admite todo, la ventana dice
-cuánto queda en curso para los demás pagos.
-
+En **Cómo se devuelve**, elige efectivo o una tarjeta. Cada opción muestra cuánto puedes devolver.
 Elige **Devolver** con el importe. Si aparece **Hace falta la aprobación de un responsable**,
 pásale el teléfono a un responsable o encargado. Esa persona elige su nombre en **Quién
 aprueba**, introduce su PIN y pulsa **Autorizar**.
+
+Si haces la devolución en efectivo, entrega el dinero al cliente cuando se abra el cajón.
 
 En una tarjeta tecleada en un datáfono aparte, la ventana te pide que la devuelvas antes en ese
 datáfono. Hazlo, marca **He devuelto … en el datáfono aparte** y elige **Registrar la
