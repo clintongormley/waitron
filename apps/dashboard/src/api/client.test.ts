@@ -812,11 +812,23 @@ describe("DashboardApi", () => {
     );
   });
 
-  it("schedules a takeaway VAT change, naming the rate seen only when given one", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
+  it("schedules a takeaway VAT change, naming the rate seen only when given one, and answers one product's rates", async () => {
+    const rates = {
+      takeawayVatRate: "10.00",
+      takeawayVatRateWas: "10.00",
+      takeawayVatChanges: [{ from: "2026-04-01", rate: "4.00" }],
+    };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(rates))
+      .mockResolvedValueOnce(emptyResponse());
     const api = new DashboardApi("", fetchImpl);
-    await api.scheduleTakeawayVatRate(["p1"], "4.00", "2026-04-01", null);
-    await api.scheduleTakeawayVatRate(["p1", "p2"], "21.00", "2026-05-01");
+    await expect(api.scheduleTakeawayVatRate(["p1"], "4.00", "2026-04-01", null)).resolves.toEqual(
+      rates,
+    );
+    await expect(
+      api.scheduleTakeawayVatRate(["p1", "p2"], "21.00", "2026-05-01"),
+    ).resolves.toBeUndefined();
     expect(fetchImpl.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
       [
         "/management-api/products/takeaway-vat",

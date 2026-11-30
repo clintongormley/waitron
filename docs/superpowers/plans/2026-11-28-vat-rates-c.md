@@ -524,7 +524,8 @@ Review: FULL (fiscal), two Codex angles. PR body: D6, D7, D8.
 
 **Files:** `apps/server/src/menu-products-routes.ts` (in `mountMenuProductAvailabilityRoutes`, beside
 the availability route at `:87-104` and checking ids the same way: `PUT /management-api/products/takeaway-vat`
-`{ productIds, rate, from, seen? }` → 204, `seen` accepted with one product id only;
+`{ productIds, rate, from, seen? }` → 204, `seen` accepted with one product id only (review fix,
+2026-11-30: a request naming one product id answers 200 with the DELETE's three fields instead);
 `DELETE /management-api/products/:id/takeaway-vat-changes/:from?rate=` → the product's
 `{ takeawayVatRate, takeawayVatRateWas, takeawayVatChanges }`; both take `today` from
 `takeawayVatDay`, so both refuse `clock.unconfirmed` while the time waits, D14), `menu-api-errors.ts`,

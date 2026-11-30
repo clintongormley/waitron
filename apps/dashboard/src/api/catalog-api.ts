@@ -208,13 +208,21 @@ export class CatalogApi extends MenuApi {
       available,
     });
   }
-  /** `seen`, sent for one product only, is the rate the editor listed on `from`, or null for none. */
+  /** `seen`, sent for one product only, is the rate the editor listed on `from`, or null for none.
+   * A call naming one product answers its rates; one naming several answers nothing. */
+  scheduleTakeawayVatRate(
+    productIds: [string],
+    rate: string,
+    from: string,
+    seen?: string | null,
+  ): Promise<ProductTakeawayVatRates>;
+  scheduleTakeawayVatRate(productIds: string[], rate: string, from: string): Promise<void>;
   scheduleTakeawayVatRate(
     productIds: string[],
     rate: string,
     from: string,
     seen?: string | null,
-  ): Promise<void> {
+  ): Promise<ProductTakeawayVatRates | void> {
     return this.#request("/management-api/products/takeaway-vat", "PUT", {
       productIds,
       rate,

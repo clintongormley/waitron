@@ -7582,23 +7582,27 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     expect((await rowsOf(second)).at(-1)).toEqual([later, 400]);
     const editor = await send(app, "GET", `/management-api/products/${first}/editor`);
     expect(await editor.json()).toMatchObject({
+      takeawayVatRate: "10.00",
       takeawayVatChanges: [{ from: later, rate: "4.00" }],
     });
 
     const replaced = await send(app, "PUT", schedulePath, {
       body: { productIds: [first], rate: "21.00", from: later, seen: "4.00" },
     });
-    expect(replaced.status).toBe(204);
+    expect(replaced.status).toBe(200);
+    expect(await replaced.json()).toEqual({
+      takeawayVatRate: "10.00",
+      takeawayVatRateWas: "10.00",
+      takeawayVatChanges: [{ from: later, rate: "21.00" }],
+    });
 
     const removed = await send(app, "DELETE", removePath(first, later, "21.00"));
     expect(removed.status).toBe(200);
-    const answer = (await removed.json()) as Record<string, unknown>;
-    expect(answer).toEqual({
-      takeawayVatRate: expect.any(String),
-      takeawayVatRateWas: expect.any(String),
+    expect(await removed.json()).toEqual({
+      takeawayVatRate: "10.00",
+      takeawayVatRateWas: "10.00",
       takeawayVatChanges: [],
     });
-    expect(answer.takeawayVatRate).toBe(answer.takeawayVatRateWas);
     expect(await rowsOf(first)).toEqual(before);
   });
 
@@ -7611,7 +7615,7 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
           body: { productIds: [id], rate: "4.00", from: later },
         })
       ).status,
-    ).toBe(204);
+    ).toBe(200);
     const rows = await rowsOf(id);
     const stale = await send(app, "PUT", schedulePath, {
       body: { productIds: [id], rate: "21.00", from: later, seen: null },
@@ -7645,7 +7649,7 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
           body: { productIds: [id], rate: "4.00", from: later },
         })
       ).status,
-    ).toBe(204);
+    ).toBe(200);
     const rows = await rowsOf(id);
     for (const [cookie, status, code] of [
       [null, 401, "management_session.required"],
@@ -7695,7 +7699,7 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
       const app = mountOn();
       const id = await createNamedProductVia(app, `Malformed seen ${crypto.randomUUID()}`);
       const body = { productIds: [id], rate: "4.00", from: later };
-      expect((await send(app, "PUT", schedulePath, { body })).status).toBe(204);
+      expect((await send(app, "PUT", schedulePath, { body })).status).toBe(200);
       const rows = await rowsOf(id);
       const refused = await send(app, "PUT", schedulePath, {
         body: { ...body, rate: "21.00", seen },
@@ -7712,7 +7716,7 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     const app = mountOn();
     const id = await createNamedProductVia(app, `Exact rate ${crypto.randomUUID()}`);
     const body = { productIds: [id], rate: "4.00", from: later };
-    expect((await send(app, "PUT", schedulePath, { body })).status).toBe(204);
+    expect((await send(app, "PUT", schedulePath, { body })).status).toBe(200);
     const rows = await rowsOf(id);
     expect(rows.at(-1)).toEqual([later, 400]);
 
@@ -7740,7 +7744,7 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     const replaced = await send(app, "PUT", schedulePath, {
       body: { ...body, rate: "21.00", seen: "4" },
     });
-    expect(replaced.status).toBe(204);
+    expect(replaced.status).toBe(200);
     expect((await rowsOf(id)).at(-1)).toEqual([later, 2100]);
     const removed = await send(app, "DELETE", removePath(id, later, "21.0"));
     expect(removed.status).toBe(200);
@@ -7761,7 +7765,7 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
           body: { productIds: [id], rate: "4.00", from: later },
         })
       ).status,
-    ).toBe(204);
+    ).toBe(200);
     const rows = await rowsOf(id);
     for (const rate of ["abc", ""]) {
       for (const target of [id, productId]) {
@@ -7804,7 +7808,7 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
           body: { productIds: [id], rate: "4.00", from: later },
         })
       ).status,
-    ).toBe(204);
+    ).toBe(200);
     const rows = await rowsOf(id);
     const waiting = mountOn(true);
     const scheduled = await send(waiting, "PUT", schedulePath, {
