@@ -70,10 +70,11 @@ function aboveZero(owed: Decimal): Decimal[] {
   return compareDecimal(owed, decimal("0")) > 0 ? [owed] : [];
 }
 
-/** What each of the table's bills still owes that the floor's `party.outstanding` sums (open or
- * placed, not left unpaid), each at least zero: the shown bill at `shownOwes` (Pay's amount), a bill
- * not yet in `bills` included, and every other bill at its corrected balance where its invoice was
- * corrected. */
+/** What each of the table's bills still owes (open or placed, not left unpaid), each at least zero:
+ * the shown bill at `shownOwes` (Pay's amount), a bill not yet in `bills` included, and every other
+ * bill at its corrected balance where its invoice was corrected, plus what its saved unsent dishes
+ * add as the box quotes them. The shown bill's unsent dishes come from Pay's amount, since this
+ * device's copy may be newer than the box's. */
 function billsOwed(
   bills: readonly PartyBill[],
   shownBillId: string | undefined,
@@ -81,7 +82,9 @@ function billsOwed(
 ): Decimal[] {
   const shown = bills.find((bill) => bill.workingOrderId === shownBillId);
   const others = bills.flatMap((bill) =>
-    bill === shown || !counted(bill) ? [] : aboveZero(decimal(stillOwed(bill))),
+    bill === shown || !counted(bill)
+      ? []
+      : aboveZero(addDecimal(decimal(stillOwed(bill)), decimal(bill.unsentAmount ?? "0"))),
   );
   if (shown !== undefined && !counted(shown)) return others;
   return [...aboveZero(decimal(shownOwes)), ...others];

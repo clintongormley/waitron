@@ -57,7 +57,8 @@ The Served message, Undo and the other bottom messages sit above the foot and ne
      and never the local recovery copy (`retainedDraft`, `panel-total.test.ts:79`), as `#totals`
      does today (`:3292–3296`). Counting both would count the same dishes twice. Unsent dishes on
      another bill of the table are not visible to the screen and are not counted; the guide says
-     "this bill's unsent dishes".
+     "this bill's unsent dishes". (Superseded 2026-11-30 by A1685: the table's bill list now carries
+     each other bill's saved unsent dishes as `unsentAmount`, and Still to pay counts them.)
    - What Pay charges is unchanged: the sheet charges the box's figure, and unsent dishes still make
      Pay quiet (`#payQuiet`, `:5169`).
 3. **The screen** (`till-table-order-screen.ts`). `#orderDock` (`:3243`) becomes the dock at every

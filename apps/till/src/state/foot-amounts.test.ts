@@ -245,4 +245,18 @@ describe("Still to pay at this table", () => {
     const left = bill({ ...second, leftUnpaid: true });
     expect(stillToPayShows([first, left], "wo-1", "10.00")).toBe(false);
   });
+  it("counts what another bill's saved unsent dishes add", () => {
+    const unsent = bill({ ...second, unsentAmount: "5.00" });
+    expect(tableStillToPay([first, unsent], "wo-1", "10.00")).toBe("20.00");
+    const over = bill({ ...second, outstanding: "0.00", overpaid: "2.00", unsentAmount: "5.00" });
+    expect(tableStillToPay([first, over], "wo-1", "10.00")).toBe("15.00");
+  });
+
+  it("shows for a second bill holding only saved unsent dishes", () => {
+    const empty = bill({ ...second, total: "0.00", outstanding: "0.00" });
+    expect(stillToPayShows([first, empty], "wo-1", "10.00")).toBe(false);
+    expect(stillToPayShows([first, { ...empty, unsentAmount: "5.00" }], "wo-1", "10.00")).toBe(
+      true,
+    );
+  });
 });
