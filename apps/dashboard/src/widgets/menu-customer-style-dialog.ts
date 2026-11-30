@@ -138,6 +138,10 @@ export class MenuCustomerStyleDialog extends LitElement {
         display: grid;
         gap: var(--wt-space-3);
       }
+      .fonts wt-combobox::part(value) {
+        text-wrap: wrap;
+        overflow-wrap: anywhere;
+      }
       .preview {
         min-inline-size: 0;
         container: online-editor / inline-size;
@@ -520,11 +524,21 @@ export class MenuCustomerStyleDialog extends LitElement {
     this.#fontRequests.set(key, request);
     this.fontErrors = { ...this.fontErrors, [key]: undefined };
     this.#feedback.dismiss(key, "_form");
+    const refuse = (reason: "too_large" | "invalid" | "unreadable") => {
+      if (this.#fontRequests.get(key) === request)
+        this.fontErrors = { ...this.fontErrors, [key]: t(`customer_menu.style.font_${reason}`) };
+    };
     try {
-      if (file.size > CUSTOMER_MENU_FONT_MAX_BYTES) throw new Error();
+      if (file.size > CUSTOMER_MENU_FONT_MAX_BYTES) {
+        refuse("too_large");
+        return;
+      }
       const buffer = await file.arrayBuffer();
       const bytes = new Uint8Array(buffer);
-      if (!isCustomerMenuFontFile(bytes)) throw new Error();
+      if (!isCustomerMenuFontFile(bytes)) {
+        refuse("invalid");
+        return;
+      }
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
       const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
       await new FontFace(menuFontFamily(hash), buffer).load();
@@ -532,8 +546,7 @@ export class MenuCustomerStyleDialog extends LitElement {
       const base64 = btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ""));
       this.#edit(key, { hash, name: file.name, file, base64 });
     } catch {
-      if (this.#fontRequests.get(key) === request)
-        this.fontErrors = { ...this.fontErrors, [key]: t("customer_menu.style.font_invalid") };
+      refuse("unreadable");
     } finally {
       if (this.#fontRequests.get(key) === request) this.#fontRequests.delete(key);
       this.requestUpdate();

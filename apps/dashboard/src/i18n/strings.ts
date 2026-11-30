@@ -4213,7 +4213,12 @@ export const en = {
   "customer_menu.style.font_replace": "Choose another file",
   "customer_menu.style.font_license":
     "Check that your font licence allows online use, PDF embedding and configuration export.",
-  "customer_menu.style.font_invalid": "Choose a single WOFF2 font up to 256 KiB.",
+  "customer_menu.style.font_invalid":
+    "This file must contain a single WOFF2 font. Your current font stays in use.",
+  "customer_menu.style.font_too_large":
+    "This file exceeds 256 KiB. Your current font stays in use.",
+  "customer_menu.style.font_unreadable":
+    "The browser couldn’t read this font file. Your current font stays in use.",
   "customer_menu.style.uppercaseNames": "Dish names",
   "customer_menu.style.plain": "Plain",
   "customer_menu.style.capitals": "CAPITALS",
@@ -9422,8 +9427,8 @@ export const es: Record<StringKey, string> = {
   "customer_menu.style.load_error": "No se ha podido cargar el estilo de la carta para clientes.",
   "customer_menu.style.headingFont": "Letra de los títulos",
   "customer_menu.style.textFont": "Letra del texto",
-  "customer_menu.style.headingFontUpload": "Subir una letra para los títulos",
-  "customer_menu.style.textFontUpload": "Subir una letra para el texto",
+  "customer_menu.style.headingFontUpload": "Subir fuente de títulos",
+  "customer_menu.style.textFontUpload": "Subir fuente de texto",
   "customer_menu.style.font_format": "WOFF2, hasta 256 KiB",
   "customer_menu.style.font_drop": "Suelta un archivo aquí o",
   "customer_menu.style.font_choose": "Elige un archivo",
@@ -9431,7 +9436,11 @@ export const es: Record<StringKey, string> = {
   "customer_menu.style.font_license":
     "Comprueba que la licencia de la letra permite usarla en línea, incrustarla en PDF y exportarla con la configuración.",
   "customer_menu.style.font_invalid":
-    "Elige un archivo WOFF2 de hasta 256 KiB que contenga una sola letra.",
+    "El archivo debe contener una sola fuente WOFF2. Se mantiene la fuente actual.",
+  "customer_menu.style.font_too_large":
+    "El archivo supera los 256 KiB. Se mantiene la fuente actual.",
+  "customer_menu.style.font_unreadable":
+    "El navegador no ha podido leer el archivo de fuente. Se mantiene la fuente actual.",
   "customer_menu.style.uppercaseNames": "Nombres de los platos",
   "customer_menu.style.plain": "Normal",
   "customer_menu.style.capitals": "MAYÚSCULAS",

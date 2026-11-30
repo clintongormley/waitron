@@ -12,6 +12,7 @@ import { page, userEvent } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { codeMessage } from "../i18n/codes.js";
+import { setLocale } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import type { MenuCustomerStyleDialog } from "./menu-customer-style-dialog.js";
 import { cleanupWidgets, dialogMessageOf, mountWidget } from "./test-helpers.js";
@@ -143,7 +144,9 @@ it("previews a real uploaded font, keeps it on a bad replacement and discards it
     )
     .toBe(true);
   chooseFiles(picker, new File(["invalid"], "Broken.woff2"));
-  await expect.poll(() => picker.error).not.toBe("");
+  await expect
+    .element(page.getByText(/single WOFF2 font.*current font stays in use/i))
+    .toBeVisible();
   expect(picker.files[0]?.name).toBe("Menu face.woff2");
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect.element(dialog()).not.toBeInTheDocument();
@@ -154,6 +157,68 @@ it("previews a real uploaded font, keeps it on a bad replacement and discards it
     )!.files,
   ).toEqual([]);
   expect(saveCustomerStyle).not.toHaveBeenCalled();
+});
+
+it.each([1280, 1440])(
+  "shows the complete Spanish font label and filename at %i px",
+  async (width) => {
+    setLocale("es");
+    await page.viewport(width, 900);
+    const name = "NotoSansMono-Regular-Latin-Menu.woff2";
+    const { el } = await mount({
+      getCustomerStyle: async () => stored({ headingFontFile: { hash: "ab".repeat(32), name } }),
+    });
+    await page.getByRole("button", { name: "Cambiar…", exact: true }).click();
+    await expect
+      .element(page.getByRole("dialog", { name: "Estilo de la carta para clientes" }))
+      .toBeVisible();
+    await document.fonts.ready;
+    const upload = el.shadowRoot!.querySelector("wt-file-input[name=headingFontFile]")!;
+    const combo = el.shadowRoot!.querySelector("wt-combobox[name=headingFont]")!;
+    const label = upload.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+    const value = combo.shadowRoot!.querySelector<HTMLElement>("[part=value]")!;
+    expect.soft(label.scrollWidth, label.textContent).toBeLessThanOrEqual(label.clientWidth);
+    expect(value.textContent?.trim()).toBe(name);
+    expect(value.scrollWidth, name).toBeLessThanOrEqual(value.clientWidth);
+  },
+);
+
+it("explains a refused font above the size limit and keeps the saved Spanish selection", async () => {
+  setLocale("es");
+  const name = "Menu headings.woff2";
+  const { el } = await mount({
+    getCustomerStyle: async () => stored({ headingFontFile: { hash: "ab".repeat(32), name } }),
+  });
+  await page.getByRole("button", { name: "Cambiar…", exact: true }).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
+    "wt-file-input[name=headingFontFile]",
+  )!;
+  chooseFiles(picker, new File([new Uint8Array(256 * 1024 + 1)], "Large.woff2"));
+  await expect
+    .poll(() => picker.error, { timeout: 1000 })
+    .toMatch(/supera los 256 KiB.*fuente actual/i);
+  const font = el.shadowRoot!.querySelector("wt-combobox[name=headingFont]")!;
+  expect(font.shadowRoot!.querySelector("[part=value]")?.textContent?.trim()).toBe(name);
+  await expect
+    .element(page.getByRole("button", { name: "Guardar estilo", exact: true }))
+    .toBeDisabled();
+});
+
+it("explains when a WOFF2 file passes the metadata checks but cannot be loaded", async () => {
+  const url = new URL("../assets/google-sans-medium-latin.woff2", import.meta.url);
+  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  bytes.fill(0, 48);
+  const { el } = await mount();
+  await openEditor();
+  const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
+    "wt-file-input[name=headingFontFile]",
+  )!;
+  chooseFiles(picker, new File([bytes], "Unreadable.woff2"));
+  await expect
+    .poll(() => picker.error, { timeout: 1000 })
+    .toMatch(/couldn’t read.*current font stays in use/i);
+  await expect.element(saveButton()).toBeDisabled();
 });
 
 it("previews and saves the selected logo and clears a removed draft logo", async () => {

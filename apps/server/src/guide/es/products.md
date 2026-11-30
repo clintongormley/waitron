@@ -469,7 +469,8 @@ Elige **Papel** en la ventana de estilo para comprobar cómo queda con los ajust
 En **Logotipo**, pulsa **Añadir un logotipo** para mostrar una imagen de la biblioteca en lugar
 del nombre de la carta. En **Nombres de los platos** y **Líneas** puedes probar las mayúsculas
 y las líneas entre platos.
-Elige una letra incluida o sube un archivo WOFF2 de hasta 256 KiB para los títulos, el texto o ambos.
+Elige una letra incluida o usa **Subir fuente de títulos** o **Subir fuente de texto**. Puedes
+elegir un archivo WOFF2 de hasta 256 KiB en cada control.
 Comprueba que su licencia permite usarla en línea, incrustarla en PDF y exportarla con la configuración.
 Pruébala en **Móvil**, **Ordenador** y **Papel**. Elige una letra incluida para volver a usarla.
 Antes de pulsar **Guardar estilo**, comprueba qué otras cartas
