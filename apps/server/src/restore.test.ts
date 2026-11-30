@@ -1,3 +1,5 @@
+import { packSealedArchive } from "./testing/master-key-archive.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { seedFixtureSif as registerSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
@@ -213,11 +215,10 @@ function buildArtifact(
     all.push({ name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) });
   }
   all.push(...entries);
-  const packed = packArchive(all);
-  const key = packed.toString("base64");
+  const key = packArchive(all).toString("base64");
   let encrypted = encryptedByContent.get(key);
   if (encrypted === undefined) {
-    encrypted = encryptArtifact(packed, KEY);
+    encrypted = encryptArtifact(packSealedArchive(all), KEY);
     encryptedByContent.set(key, encrypted);
   }
   return Buffer.from(encrypted);
@@ -320,6 +321,7 @@ function makeRestoreDeps(overrides: Partial<RestoreDeps> = {}): RestoreDeps {
   return {
     artifact: buildArtifact(FULL_ENTRIES),
     recoveryKey: KEY,
+    masterKey: HELD_MASTER_KEY_TEXT,
     venueDir,
     stateDir,
     stagingDir,
@@ -421,7 +423,7 @@ setInterval(() => db, 1000);`;
   it("stages compressed uploads and removes encrypted input independently of the validated copy", async () => {
     const bytes = encryptArtifact(
       gzipSync(
-        packArchive([
+        packSealedArchive([
           { name: "manifest.json", bytes: Buffer.from(JSON.stringify(MANIFEST)) },
           ...FULL_ENTRIES,
         ]),
@@ -817,8 +819,11 @@ describe("validateArtifact / writeValidated", () => {
     const validated = await validateArtifact(deps());
     expect(await readFile(validated.databasePath)).toEqual(VENUE_BYTES);
     expect(validated.secretEntries.map((e) => e.name)).toEqual([
-      "secrets/secrets.env",
       "secrets/trading.env",
+      "secrets/secrets.env",
+      "secrets/tls/ca.crt",
+      "secrets/tls/ca.key",
+      "secrets/tls/server.pem",
     ]);
 
     await writeValidated(validated, deps());
@@ -1105,8 +1110,11 @@ describe("restore hooks (identity phase)", () => {
     });
     const validated = await validateArtifact(deps);
     expect(validated.secretEntries.map((entry) => entry.name)).toEqual([
-      "secrets/secrets.env",
       "secrets/trading.env",
+      "secrets/secrets.env",
+      "secrets/tls/ca.crt",
+      "secrets/tls/ca.key",
+      "secrets/tls/server.pem",
     ]);
     await writeValidated(validated, deps);
     const written = parseEnvFile(await readFile(join(stateDir, "trading.env"), "utf8"));

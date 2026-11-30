@@ -23,7 +23,8 @@ import { applyMigrations } from "@waitron/migrations";
 import { NODE_MIGRATIONS } from "@waitron/node-db";
 import { fakeModule } from "@waitron/module/src/testing/fake-module.js";
 import { encryptArtifact } from "./artifact-cipher.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 import { previewRecoveryArchive, previewRecoveryStream } from "./recovery-backup-preview.js";
 import { migrationsRootWith } from "./testing/migrations-ahead.js";
 
@@ -73,7 +74,7 @@ it("previews a backup with an older venue schema by migrating only its private s
     await suite.db.archiveTo(source);
     const sourceBytes = await readFile(source);
     const artifact = encryptArtifact(
-      packArchive([
+      packSealedArchive([
         {
           name: "manifest.json",
           bytes: Buffer.from(
@@ -103,6 +104,7 @@ it("previews a backup with an older venue schema by migrating only its private s
     const preview = await previewRecoveryArchive({
       artifact,
       recoveryKey: "archive-encryption-key",
+      masterKey: HELD_MASTER_KEY_TEXT,
       environment: "preproduction",
       stateDir: scratch,
       stagingDir: scratch,

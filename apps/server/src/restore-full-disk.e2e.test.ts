@@ -13,12 +13,14 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { takeDriveFile } from "./drive-backup-files.js";
-import { type ArchiveEntry, packArchive } from "./backup-archive.js";
+import type { ArchiveEntry } from "./backup-archive.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import { formatEnvFile } from "./env-file.js";
 import { ALL_MODULES } from "./modules.js";
 import { restoreFromArtifact, validateArtifact, validateArtifactFile } from "./restore.js";
 import { REQUIRE_FULL_DISK, openSmallDisk, type SmallDisk } from "./testing/full-disk.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 
 const KIB = 1024;
 const MIB = 1024 * KIB;
@@ -62,7 +64,7 @@ function artifact(databaseFiller: number, extraSecrets: ArchiveEntry[] = []): Ui
     { name: "secrets/trading.env", bytes: Buffer.from(ARCHIVE_IDENTITY) },
     ...extraSecrets,
   ];
-  return encryptArtifact(packArchive(entries), KEY);
+  return encryptArtifact(packSealedArchive(entries), KEY);
 }
 
 let opened: ReturnType<typeof openSmallDisk> | undefined;
@@ -112,6 +114,7 @@ async function restore(box: Box, bytes: Uint8Array): Promise<unknown> {
     await restoreFromArtifact({
       artifact: bytes,
       recoveryKey: KEY,
+      masterKey: HELD_MASTER_KEY_TEXT,
       venueDir: box.venueDir,
       stateDir: box.stateDir,
       stagingDir: stagingDir!,
@@ -206,6 +209,7 @@ for (const kind of ["buffer", "file"]) {
       ...box,
       stagingDir,
       recoveryKey: KEY,
+      masterKey: HELD_MASTER_KEY_TEXT,
       migrationsRoot: null,
       modules: ALL_MODULES,
       environment: "preproduction" as const,

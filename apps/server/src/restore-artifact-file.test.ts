@@ -1,3 +1,4 @@
+import { packSealedArchive } from "./testing/master-key-archive.js";
 import { gunzipSync } from "node:zlib";
 import {
   HELD_BACKUP_FRAME,
@@ -114,11 +115,12 @@ async function fixture() {
     modules: ALL_MODULES,
     environment: "preproduction" as const,
     recoveryKey: "key",
+    masterKey: HELD_MASTER_KEY_TEXT,
     artifactPath: join(root, "input.enc"),
     log: vi.fn(),
   };
 }
-async function artifact(f: Awaited<ReturnType<typeof fixture>>) {
+async function artifact(f: Awaited<ReturnType<typeof fixture>>, sealed = true) {
   const database = join(f.root, "source.db");
   await suite.db.archiveTo(database);
   const manifest = await buildManifest({
@@ -145,7 +147,10 @@ async function artifact(f: Awaited<ReturnType<typeof fixture>>) {
       ),
     },
   ];
-  const bytes = encryptArtifact(packArchive(entries), f.recoveryKey);
+  const bytes = encryptArtifact(
+    sealed ? packSealedArchive(entries) : packArchive(entries),
+    f.recoveryKey,
+  );
   await writeFile(f.artifactPath, bytes);
   return bytes;
 }
@@ -172,7 +177,7 @@ it("validates one protected database, owns cleanup and retains the encrypted sou
 it("validates a version 2 file sealed under backup key N, opened with that key's text", async () => {
   const f = await fixture();
   const raw = decryptArtifact(await artifact(f), f.recoveryKey);
-  const masterKey = Buffer.from("000102030405060708090a0b0c0d0e0f", "hex");
+  const masterKey = HELD_MASTER_KEY;
   const key = backupKey(masterKey, 2);
   const sealed = encryptArtifactUnderBackupKey(raw, {
     backupKey: key,
@@ -330,6 +335,7 @@ it("CLI forwards an archive path through real file validation and preserves refu
         WAITRON_STATE_DIR: f.stateDir,
         WAITRON_VENUE_DIR: f.venueDir,
         WAITRON_BACKUP_RECOVERY_KEY: "key",
+        WAITRON_MASTER_KEY: f.masterKey,
       },
       out: (line) => out.push(line),
       restore,
@@ -350,11 +356,21 @@ it("CLI forwards an archive path through real file validation and preserves refu
 it("default staged archive keeps its payload on a real busy lock, then restores from the file on retry", async () => {
   const f = await fixture();
   const input = await artifact(f);
-  await stageRestoreRequest(f.stateDir, {
-    artifact: input,
-    recoveryKey: "key",
-    environment: "preproduction",
-  });
+  await stageRestoreRequest(
+    f.stateDir,
+    {
+      artifact: input,
+      recoveryKey: "key",
+      masterKey: f.masterKey,
+      environment: f.environment,
+    },
+    (candidate, authority) =>
+      validateArchiveForStaging(
+        candidate,
+        { ...f, oldBoxGone: true, now: () => new Date() },
+        authority,
+      ),
+  );
   const staged = join(f.stateDir, "flows/restore/artifact");
   guard.forbidden.add(staged);
   const before = await stat(staged);
@@ -386,9 +402,29 @@ it("default staged archive keeps its payload on a real busy lock, then restores 
   );
 });
 
+it("refuses a managed Cloud copy without its sealed recovery packet", async () => {
+  const f = await fixture();
+  await expect(
+    validateArchiveForStaging(
+      {
+        artifact: await artifact(f, false),
+        recoveryKey: f.recoveryKey,
+        masterKey: HELD_MASTER_KEY_TEXT,
+        environment: f.environment,
+        managedCloud: { requestId: ids.node, pointId: ids.node },
+      },
+      { ...f, oldBoxGone: true, now: () => new Date() },
+      undefined,
+    ),
+  ).rejects.toMatchObject({
+    code: "restore.archive_incomplete",
+    params: { missing: "sealed.wsp" },
+  });
+});
+
 it("opens a sealed Cloud archive before staging and places its certificate after restart", async () => {
   const f = await fixture();
-  const entries = unpackArchive(decryptArtifact(await artifact(f), f.recoveryKey));
+  const entries = unpackArchive(decryptArtifact(await artifact(f, false), f.recoveryKey));
   const privateEntries = entries.filter(({ name }) => name === "secrets/secrets.env");
   const tls = mintSelfSignedServerCert({
     hostnames: ["localhost"],
@@ -447,7 +483,7 @@ it("opens a sealed Cloud archive before staging and places its certificate after
 
 it("refuses a local archive when its packet names a different key from the outer frame", async () => {
   const f = await fixture();
-  const entries = unpackArchive(decryptArtifact(await artifact(f), f.recoveryKey));
+  const entries = unpackArchive(decryptArtifact(await artifact(f, false), f.recoveryKey));
   const input = encryptArtifactUnderBackupKey(
     packArchive([
       ...entries.filter(({ name }) => name !== "secrets/secrets.env"),
@@ -507,11 +543,21 @@ it("derives once for preview and staging and once after a fresh-process restart"
       const copy = await validateArtifactFile(f);
       await copy.discard();
     }
-    await stageRestoreRequest(f.stateDir, {
-      artifact: input,
-      recoveryKey: f.recoveryKey,
-      environment: "preproduction",
-    });
+    await stageRestoreRequest(
+      f.stateDir,
+      {
+        artifact: input,
+        recoveryKey: f.recoveryKey,
+        masterKey: f.masterKey,
+        environment: f.environment,
+      },
+      (candidate, authority) =>
+        validateArchiveForStaging(
+          candidate,
+          { ...f, oldBoxGone: true, now: () => new Date() },
+          authority,
+        ),
+    );
     expect(derive).toHaveBeenCalledTimes(1);
     const script = `
       import crypto from "node:crypto";

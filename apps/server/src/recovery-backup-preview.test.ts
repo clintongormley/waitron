@@ -31,11 +31,9 @@ import {
 import { NODE_MIGRATIONS } from "@waitron/node-db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { fakeModule } from "@waitron/module/src/testing/fake-module.js";
-import { encryptArtifact } from "./artifact-cipher.js";
-import { packArchive } from "./backup-archive.js";
+import { decryptArtifact, encryptArtifact } from "./artifact-cipher.js";
+import type { ArchiveEntry } from "./backup-archive.js";
 import * as previewModule from "./recovery-backup-preview.js";
-import { decryptArtifact } from "./artifact-cipher.js";
-import { unpackArchive } from "./backup-archive.js";
 import { sealNodeState, writeSealedStateRow } from "./sealed-state.js";
 import { generateNodeKeyPair } from "@waitron/membership";
 import { signPointer, writePointer } from "@waitron/stream";
@@ -43,7 +41,7 @@ import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js
 import { copyFile } from "node:fs/promises";
 import { mintMasterKey } from "./testing/master-key.js";
 import { heldBackupKey } from "./testing/backup-key.js";
-import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { previewRecoveryArchive } from "./recovery-backup-preview.js";
 import { validateArtifact } from "./restore.js";
 import type { StartedServer } from "./boot.js";
@@ -64,6 +62,7 @@ const NODE = "d0000000-0000-4000-8000-000000000001";
 const LOCATION = "d0000000-0000-4000-8000-000000000002";
 let scratch: string;
 let artifact: Uint8Array;
+let selectedEntries: ArchiveEntry[];
 let oldName: string | null;
 let oldMasterKey: string;
 const occupied: Server[] = [];
@@ -103,42 +102,42 @@ beforeEach(async () => {
   const old = await mintMasterKey(suite.db);
   oldName = old.name;
   oldMasterKey = old.secret;
-  artifact = await packSelected();
-});
 
-async function packSelected(): Promise<Uint8Array> {
   const database = join(scratch, "selected.db");
   await rm(database, { force: true });
   await suite.db.archiveTo(database);
-  return encryptArtifact(
-    packArchive([
-      {
-        name: "manifest.json",
-        bytes: Buffer.from(
-          JSON.stringify({
-            manifestVersion: 1,
-            createdAt: "2026-10-01T08:00:00.000Z",
-            environment: "preproduction",
-            modules: { core: 0 },
-          }),
-        ),
-      },
-      { name: "db.dump", bytes: await readFile(database) },
-      await nodeDumpEntry(suite.node, scratch),
-      {
-        name: "secrets/trading.env",
-        bytes: Buffer.from(`WAITRON_NODE_ID=${NODE}\n`),
-      },
-      { name: "secrets/node-key.enc", bytes: Buffer.from("sealed") },
-      { name: "secrets/cluster-id", bytes: Buffer.from("cluster") },
-      {
-        name: "secrets/credentials.key",
-        bytes: Buffer.from(Buffer.alloc(32, 7).toString("base64")),
-      },
-    ]),
+  selectedEntries = [
+    {
+      name: "manifest.json",
+      bytes: Buffer.from(
+        JSON.stringify({
+          manifestVersion: 1,
+          createdAt: "2026-10-01T08:00:00.000Z",
+          environment: "preproduction",
+          modules: { core: 0 },
+        }),
+      ),
+    },
+    await nodeDumpEntry(suite.node, scratch),
+    {
+      name: "secrets/trading.env",
+      bytes: Buffer.from(`WAITRON_NODE_ID=${NODE}\n`),
+    },
+    { name: "secrets/node-key.enc", bytes: Buffer.from("sealed") },
+    { name: "secrets/cluster-id", bytes: Buffer.from("cluster") },
+    {
+      name: "secrets/credentials.key",
+      bytes: Buffer.from(Buffer.alloc(32, 7).toString("base64")),
+    },
+  ];
+  artifact = encryptArtifact(
+    packSealedArchive(
+      [...selectedEntries, { name: "db.dump", bytes: await readFile(database) }],
+      decodeMasterKeyCode(oldMasterKey),
+    ),
     "archive-key-separate",
   );
-}
+});
 afterEach(async () => {
   await Promise.all(
     occupied.splice(0).map(
@@ -155,6 +154,7 @@ function args(key = "archive-key-separate") {
   return {
     artifact,
     recoveryKey: key,
+    masterKey: oldMasterKey,
     environment: "preproduction" as const,
     stateDir: scratch,
     stagingDir: scratch,
@@ -294,13 +294,10 @@ it("reviews the downloaded bucket key before explicitly staging its selected byt
     ),
     null,
   );
-  const entries = unpackArchive(decryptArtifact(artifact, "archive-key-separate")).filter(
-    (entry) => entry.name !== "db.dump",
-  );
   await writeSealedStateRow(
     suite.db,
     NODE,
-    sealNodeState(entries, TEST_SEALING_KEY),
+    sealNodeState(selectedEntries, TEST_SEALING_KEY),
     new Date("2026-10-01T08:00:00.000Z"),
   );
   const database = join(scratch, "bucket-copy.db");
@@ -337,7 +334,7 @@ it("reviews the downloaded bucket key before explicitly staging its selected byt
   expect([...afterOpen.subarray(18, 20)]).toEqual([2, 2]);
   expect(result).toHaveProperty(
     "activationSourceId",
-    await recoveryStreamSourceId(preparedDatabase, entries),
+    await recoveryStreamSourceId(preparedDatabase, selectedEntries),
   );
   expect(result).toMatchObject({
     sourceId: expect.stringMatching(/^stream:[a-f0-9]{64}$/),
@@ -355,7 +352,7 @@ it("reviews the downloaded bucket key before explicitly staging its selected byt
       action: "restore",
       eventId: "bucket-event",
       targetNodeId: NODE,
-      sourceId: await recoveryStreamSourceId(preparedDatabase, entries),
+      sourceId: await recoveryStreamSourceId(preparedDatabase, selectedEntries),
     },
     input: { allocation: "opaque", approval: "opaque" },
   };

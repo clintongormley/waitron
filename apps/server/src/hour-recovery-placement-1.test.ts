@@ -13,6 +13,7 @@ import {
   root,
   key,
   archiveHost,
+  stageHourFixture,
   archiveCommand,
   bucketCommand,
   agreeInternet,
@@ -44,7 +45,7 @@ import {
 import { buildManifest } from "./backup-manifest.js";
 import { writeStreamRestore } from "./restore-stream.js";
 import { runRestore } from "./restore-command.js";
-import { runStagedRestore, stageRestoreRequest } from "./restore-request.js";
+import { runStagedRestore } from "./restore-request.js";
 import { deferFirstStart } from "./rebuild-first-start.js";
 import { eq, sql } from "drizzle-orm";
 import { execFile } from "node:child_process";
@@ -95,7 +96,7 @@ describe("selected-hour admission before archive placement", () => {
       "original destination identity",
     );
     expect(output).toContain(
-      `restore failed: promotion.break_glass_invalid — wrong master key; use the one dated ${key.name}`,
+      "restore failed: promotion.break_glass_invalid — use the selected backup's master key",
     );
   });
 
@@ -699,7 +700,7 @@ describe("selected-hour admission before archive placement", () => {
     const history = await recoveryInvoices();
     const f = await archiveHost("archive", "master-key");
     const app = restoreApp({
-      stageRestore: (request) => stageRestoreRequest(f.roots.stateDir, request),
+      stageRestore: (request) => stageHourFixture(f.roots.stateDir, request),
     });
     const context = {
       selectedSourceId: f.options.selected.sourceId,
@@ -746,7 +747,7 @@ describe("selected-hour admission before archive placement", () => {
   ])("refuses malformed HTTP archive recovery context %j before staging", async (context) => {
     const f = await archiveHost("archive", "master-key");
     const app = restoreApp({
-      stageRestore: (request) => stageRestoreRequest(f.roots.stateDir, request),
+      stageRestore: (request) => stageHourFixture(f.roots.stateDir, request),
     });
     const response = await app.request("https://box.test/setup-api/restore", {
       method: "POST",
@@ -877,7 +878,7 @@ describe("selected-hour admission before archive placement", () => {
           soleRecovery: true,
         },
       };
-      await stageRestoreRequest(
+      await stageHourFixture(
         f.roots.stateDir,
         kind === "archive"
           ? { ...credentials, artifact: f.restore.artifact, recoveryKey: "archive password" }

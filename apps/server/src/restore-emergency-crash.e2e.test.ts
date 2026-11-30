@@ -173,8 +173,9 @@ import nativeFs from "node:fs/promises";
 import { join } from "node:path";
 import { syncBuiltinESMExports } from "node:module";
 import { writeSync } from "node:fs";
-import { runStagedRestore, stageRestoreRequest } from ${JSON.stringify(resolve("src/restore-request.ts"))};
+import { runStagedRestore, stageRestoreRequest, validateArchiveForStaging } from ${JSON.stringify(resolve("src/restore-request.ts"))};
 import { endRestoreFlow } from ${JSON.stringify(resolve("src/restore-flow.ts"))};
+import { ALL_MODULES } from ${JSON.stringify(resolve("src/modules.ts"))};
 import { lockRestoreTarget } from ${JSON.stringify(resolve("src/restore.ts"))};
 const [stateDir, venueDir, migrationsRoot, phase, nodeRecoverySecret] = process.argv.slice(2);
 const wait = async () => { console.log("RECOVERY_CRASH_GATE"); await new Promise(() => { setInterval(() => {}, 1000); }); };
@@ -212,7 +213,11 @@ if (phase === "after-publish" || phase === "staging-artifact") {
   const artifact = await nativeFs.readFile(join(stateDir, "flows/restore/artifact"));
   const recoveryKey = await nativeFs.readFile(join(stateDir, "flows/restore/key"), "utf8");
   const hold = await lockRestoreTarget(venueDir);
-  try { if (phase === "staging-artifact") await endRestoreFlow(stateDir); await stageRestoreRequest(stateDir, { ...record.request, artifact, recoveryKey, nodeRecoverySecret }); } finally { hold.release(); }
+  try {
+    if (phase === "staging-artifact") await endRestoreFlow(stateDir);
+    await stageRestoreRequest(stateDir, { ...record.request, artifact, recoveryKey, masterKey: nodeRecoverySecret, nodeRecoverySecret },
+      (request, authority) => validateArchiveForStaging(request, { stateDir, migrationsRoot, modules: ALL_MODULES, oldBoxGone: true, now: () => new Date() }, authority));
+  } finally { hold.release(); }
 }
 await runStagedRestore({ stateDir, venueDir, migrationsRoot, timeServiceSynchronised: async () => true, log: (_level, event, fields) => {
   if (phase === "before-commit" && event === "restore.hook.done" && fields?.module === "fiscal-verifactu") { writeSync(1,"RECOVERY_CRASH_GATE\\n"); process.kill(process.pid,"SIGSTOP"); }

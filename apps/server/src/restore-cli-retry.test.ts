@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { migrationOptionsFor, manifestSets } from "@waitron/migrations";
 import { invoiceSeries, withTransaction, stampDeployment } from "@waitron/db";
-import { nodeId } from "@waitron/shared";
+import { decodeMasterKeyCode, nodeId } from "@waitron/shared";
 import { seedNamedFixtureSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
 import { allocationFixture } from "@waitron/fiscal-verifactu/test/allocation-fixture.js";
 import { seedTradingVenue, TILL_ENV, copyMigrationsRoot } from "./testing/boot-harness.js";
 import { ALL_MODULES } from "./modules.js";
 import { buildManifest } from "./backup-manifest.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { createRecoveryRestoreRunner } from "./recovery-module-operation.js";
@@ -50,33 +50,36 @@ it("runs the command-line restore again over a pending first start", async () =>
   await writeFile(
     artifact,
     encryptArtifact(
-      packArchive([
-        {
-          name: "manifest.json",
-          bytes: Buffer.from(
-            JSON.stringify(
-              await buildManifest({
-                db: suite.db,
-                node: suite.node,
-                modules: ALL_MODULES,
-                environment: "preproduction",
-                now: new Date(),
-              }),
+      packSealedArchive(
+        [
+          {
+            name: "manifest.json",
+            bytes: Buffer.from(
+              JSON.stringify(
+                await buildManifest({
+                  db: suite.db,
+                  node: suite.node,
+                  modules: ALL_MODULES,
+                  environment: "preproduction",
+                  now: new Date(),
+                }),
+              ),
             ),
-          ),
-        },
-        { name: "db.dump", bytes: await readFile(source) },
-        { name: "node.dump", bytes: await readFile(sourceNode) },
-        { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${node.nodeId}\n`) },
-        {
-          name: "secrets/secrets.env",
-          bytes: Buffer.from(
-            "WAITRON_CREDENTIALS_KEY=" +
-              Buffer.alloc(32, 5).toString("base64") +
-              "\nWAITRON_CREDENTIALS_KEY_VERSION=1\n",
-          ),
-        },
-      ]),
+          },
+          { name: "db.dump", bytes: await readFile(source) },
+          { name: "node.dump", bytes: await readFile(sourceNode) },
+          { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${node.nodeId}\n`) },
+          {
+            name: "secrets/secrets.env",
+            bytes: Buffer.from(
+              "WAITRON_CREDENTIALS_KEY=" +
+                Buffer.alloc(32, 5).toString("base64") +
+                "\nWAITRON_CREDENTIALS_KEY_VERSION=1\n",
+            ),
+          },
+        ],
+        decodeMasterKeyCode(secret),
+      ),
       key,
     ),
   );
@@ -110,6 +113,7 @@ it("runs the command-line restore again over a pending first start", async () =>
         WAITRON_VENUE_DIR: venueDir,
         WAITRON_MIGRATIONS_DIR: migrations,
         WAITRON_BACKUP_RECOVERY_KEY: key,
+        WAITRON_MASTER_KEY: secret,
       },
       withModuleOperations: createRecoveryRestoreRunner(
         modules,

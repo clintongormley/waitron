@@ -1,3 +1,4 @@
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { allocationRows } from "@waitron/fiscal-verifactu/test/allocation-rows.js";
 import { advanceSeriesTo, seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { seedModuleSettings } from "../../test/module-settings.js";
@@ -25,7 +26,8 @@ import { seedTaxpayers, TAXPAYER_A } from "@waitron/fiscal-verifactu/test/fixtur
 import { mintMasterKey } from "./master-key.js";
 import { ALL_MODULES } from "../modules.js";
 import { buildManifest } from "../backup-manifest.js";
-import { packArchive } from "../backup-archive.js";
+import { packSealedArchive, stageArchiveFixture } from "./master-key-archive.js";
+import { decodeMasterKeyCode } from "@waitron/shared";
 import { previewRecoveryArchive } from "../recovery-backup-preview.js";
 import { recoveryStreamSourceId } from "../recovery-source.js";
 import { createSelectedRecoveryPreparation } from "../recovery-preparation.js";
@@ -90,6 +92,11 @@ export async function stagedHourRestore(
     await seedTaxpayers(db);
     await stampDeployment(db, "preproduction");
     const key = await mintMasterKey(db);
+    await seedPersons(db, {
+      displayName: "Backup administrator",
+      role: "admin",
+      passwordHash: "fixture-admin-hash",
+    });
     const node = { nodeId: TAXPAYER_A.nodeId };
     const initial: OperationBinding = {
       module: "fiscal-verifactu",
@@ -175,7 +182,10 @@ export async function stagedHourRestore(
     ];
     await db.archiveTo(databasePath);
     const artifact = sealFixtureArtifact(
-      packArchive([...entries, { name: "db.dump", bytes: await readFile(databasePath) }]),
+      packSealedArchive(
+        [...entries, { name: "db.dump", bytes: await readFile(databasePath) }],
+        decodeMasterKeyCode(key.secret),
+      ),
       encryptionKey,
     );
     const restore = {
@@ -186,6 +196,7 @@ export async function stagedHourRestore(
       environment: "preproduction" as const,
       artifact,
       recoveryKey: encryptionKey,
+      masterKey: key.secret,
       log: () => {},
     };
     const preview = await previewRecoveryArchive(restore);
@@ -230,13 +241,22 @@ export async function stagedHourRestore(
         soleRecovery: true,
       },
     };
-    if (seams.interactive !== true)
-      await stageRestoreRequest(
-        roots.stateDir,
-        kind === "archive"
-          ? { ...common, artifact, recoveryKey: encryptionKey }
-          : { ...common, kind: "stream", databasePath, entries },
-      );
+    if (seams.interactive !== true) {
+      if (kind === "archive")
+        await stageArchiveFixture(roots.stateDir, {
+          ...common,
+          artifact,
+          recoveryKey: encryptionKey,
+          masterKey: key.secret,
+        });
+      else
+        await stageRestoreRequest(roots.stateDir, {
+          ...common,
+          kind: "stream",
+          databasePath,
+          entries,
+        });
+    }
     const nextEvent = async () => {
       const next = createSelectedRecoveryPreparation({
         ...options,

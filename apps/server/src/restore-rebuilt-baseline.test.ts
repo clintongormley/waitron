@@ -14,7 +14,6 @@ import {
 import { seedBusinessDay, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { encryptArtifact } from "./artifact-cipher.js";
-import { packArchive } from "./backup-archive.js";
 import { buildManifest } from "./backup-manifest.js";
 import { ALL_MODULES } from "./modules.js";
 import { previewRecoveryArchive } from "./recovery-backup-preview.js";
@@ -27,7 +26,9 @@ import {
   validateArchiveForStaging,
 } from "./restore-request.js";
 import { mintMasterKey } from "./testing/master-key.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 
 const RECOVERY_KEY = "rebuilt-baseline-recovery-key";
 const NODE_ID = "a1b20000-0000-4000-8000-000000000001";
@@ -115,7 +116,7 @@ async function venueFolder(root: string | null, legalName: string): Promise<stri
   return directory;
 }
 
-async function archiveOf(source: string): Promise<string> {
+async function archiveOf(source: string, masterKey?: Uint8Array): Promise<string> {
   const store = await openVenueDatabase(source);
   try {
     const database = join(source, "copy.db");
@@ -131,18 +132,21 @@ async function archiveOf(source: string): Promise<string> {
     await writeFile(
       path,
       encryptArtifact(
-        packArchive([
-          { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-          { name: "db.dump", bytes: await readFile(database) },
-          await nodeDumpEntry(store.node, source),
-          { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${NODE_ID}\n`) },
-          {
-            name: "secrets/secrets.env",
-            bytes: Buffer.from(
-              `WAITRON_CREDENTIALS_KEY=${VAULT_KEY}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
-            ),
-          },
-        ]),
+        packSealedArchive(
+          [
+            { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+            { name: "db.dump", bytes: await readFile(database) },
+            await nodeDumpEntry(store.node, source),
+            { name: "secrets/trading.env", bytes: Buffer.from(`WAITRON_NODE_ID=${NODE_ID}\n`) },
+            {
+              name: "secrets/secrets.env",
+              bytes: Buffer.from(
+                `WAITRON_CREDENTIALS_KEY=${VAULT_KEY}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
+              ),
+            },
+          ],
+          masterKey,
+        ),
         RECOVERY_KEY,
       ),
     );
@@ -157,7 +161,12 @@ type Outcome = { refusal: string } | "restored";
 /** The two ways an operator restores an archive file with no recovery operation. */
 const ENTRIES: Record<
   string,
-  (artifactPath: string, stateDir: string, venueDir: string) => Promise<Outcome>
+  (
+    artifactPath: string,
+    stateDir: string,
+    venueDir: string,
+    stagedWithMigrations: string | null,
+  ) => Promise<Outcome>
 > = {
   "the command line": async (artifactPath, stateDir, venueDir) => {
     const out: string[] = [];
@@ -167,18 +176,40 @@ const ENTRIES: Record<
         WAITRON_STATE_DIR: stateDir,
         WAITRON_VENUE_DIR: venueDir,
         WAITRON_BACKUP_RECOVERY_KEY: RECOVERY_KEY,
+        WAITRON_MASTER_KEY: HELD_MASTER_KEY_TEXT,
       },
       out: (line) => out.push(line),
       restore: (request) => restoreFromArtifactFile({ ...request, migrationsRoot: null }),
     });
     return code === 0 ? "restored" : { refusal: out.at(-1)! };
   },
-  "the setup page's restore, run at the next start": async (artifactPath, stateDir, venueDir) => {
-    await stageRestoreRequest(stateDir, {
-      artifact: await readFile(artifactPath),
-      recoveryKey: RECOVERY_KEY,
-      environment: "preproduction",
-    });
+  "the setup page's restore, run at the next start": async (
+    artifactPath,
+    stateDir,
+    venueDir,
+    stagedWithMigrations,
+  ) => {
+    await stageRestoreRequest(
+      stateDir,
+      {
+        artifact: await readFile(artifactPath),
+        recoveryKey: RECOVERY_KEY,
+        masterKey: HELD_MASTER_KEY_TEXT,
+        environment: "preproduction",
+      },
+      (candidate, authority) =>
+        validateArchiveForStaging(
+          candidate,
+          {
+            stateDir,
+            migrationsRoot: stagedWithMigrations,
+            modules: ALL_MODULES,
+            oldBoxGone: true,
+            now: () => new Date(),
+          },
+          authority,
+        ),
+    );
     try {
       await runStagedRestore({ stateDir, venueDir, migrationsRoot: null, log: () => {} });
       return "restored";
@@ -188,7 +219,11 @@ const ENTRIES: Record<
   },
 };
 
-async function restoreOver(entry: string | (typeof ENTRIES)[string], artifactPath: string) {
+async function restoreOver(
+  entry: string | (typeof ENTRIES)[string],
+  artifactPath: string,
+  stagedWithMigrations: string | null = null,
+) {
   const stateDir = await mkdtemp(join(scratch, "state-"));
   const venueDir = join(stateDir, "venue");
   await cp(await venueFolder(null, "Current destination"), venueDir, { recursive: true });
@@ -197,6 +232,7 @@ async function restoreOver(entry: string | (typeof ENTRIES)[string], artifactPat
     artifactPath,
     stateDir,
     venueDir,
+    stagedWithMigrations,
   );
   const store = await openVenueDatabase(venueDir);
   let legalNames: string[];
@@ -222,6 +258,7 @@ describe.each(Object.keys(ENTRIES))("an archive restored through %s", (entry) =>
       const result = await restoreOver(
         entry,
         await archiveOf(await venueFolder(root(), "Other version")),
+        root(),
       );
       expect(result.legalNames).toEqual(["Current destination"]);
       expect(result.outcome).toEqual({
@@ -274,7 +311,7 @@ it.each([
             WAITRON_VENUE_DIR: venueDir,
             WAITRON_BACKUP_RECOVERY_KEY: RECOVERY_KEY,
             WAITRON_RECOVERY_OPERATION_FILE: operationPath,
-            WAITRON_MASTER_KEY: "rebuilt-baseline-node-key",
+            WAITRON_MASTER_KEY: HELD_MASTER_KEY_TEXT,
             WAITRON_MIGRATIONS_DIR: shippedRoot,
           },
           out: (line) => out.push(line),
@@ -297,7 +334,12 @@ it.each([
 );
 
 describe("the setup page staging an archive file", () => {
-  async function stage(artifactPath: string, typed?: string, into?: string) {
+  async function stage(
+    artifactPath: string,
+    typed?: string,
+    into?: string,
+    masterKey = HELD_MASTER_KEY_TEXT,
+  ) {
     const stateDir = into ?? (await mkdtemp(join(scratch, "state-")));
     const keyed =
       typed === undefined
@@ -324,6 +366,7 @@ describe("the setup page staging an archive file", () => {
         kind: "archive-file",
         artifactPath,
         recoveryKey: RECOVERY_KEY,
+        masterKey,
         environment: "preproduction",
         ...keyed,
       },
@@ -388,7 +431,7 @@ describe("the setup page staging an archive file", () => {
     }
     const stateDir = await mkdtemp(join(scratch, "state-"));
     const typed = encodeMasterKeyCode(currentKey);
-    expect(await stage(await archiveOf(venue), typed, stateDir)).toEqual({
+    expect(await stage(await archiveOf(venue, currentKey), typed, stateDir, typed)).toEqual({
       staged: "staged",
       recorded: true,
     });
@@ -418,6 +461,7 @@ describe("the setup page staging an archive file", () => {
           kind: "archive-file",
           artifactPath,
           recoveryKey: RECOVERY_KEY,
+          masterKey: HELD_MASTER_KEY_TEXT,
           environment: "preproduction",
           nodeRecoverySecret: typed,
         },
@@ -453,6 +497,7 @@ describe("the review of an archive file", () => {
     const reviewed = await previewRecoveryArchive({
       artifactPath,
       recoveryKey: RECOVERY_KEY,
+      masterKey: HELD_MASTER_KEY_TEXT,
       environment: "preproduction",
       stateDir,
       stagingDir,

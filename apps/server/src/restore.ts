@@ -391,6 +391,17 @@ async function validateEntryMetadata(
   await mkdir(deps.stagingDir, { recursive: true, mode: 0o700 });
   await mkdir(deps.stateDir, { recursive: true, mode: 0o700 });
 
+  await checkArchiveDestinations(entries, deps);
+
+  if (!deps.skipSecrets) readArtifactIdentity(secretEntries);
+
+  return { manifest, dumpEntry, nodeDump: nodeEntry.bytes, secretEntries, sealedRecovery };
+}
+
+async function checkArchiveDestinations(
+  entries: readonly ArchiveEntry[],
+  deps: Pick<EntryValidationDeps, "stateDir" | "stagingDir">,
+): Promise<void> {
   // Guard each entry against the same destination and stripped name used by its writer.
   const destinations = new Set<string>();
   for (const entry of entries) {
@@ -408,10 +419,6 @@ async function validateEntryMetadata(
     destinations.add(location);
     entry.name = posix.normalize(entry.name);
   }
-
-  if (!deps.skipSecrets) readArtifactIdentity(secretEntries);
-
-  return { manifest, dumpEntry, nodeDump: nodeEntry.bytes, secretEntries, sealedRecovery };
 }
 
 /**
@@ -921,11 +928,13 @@ export async function validateArtifactFile(
       entries,
       deps,
     );
-    if (sealedRecovery !== undefined) {
-      const plain = secretEntries.find(({ name }) => SEALED_NAMES.has(name));
-      if (plain !== undefined) throw new AppError("restore.unexpected_entry", { name: plain.name });
-    }
+    if (sealedRecovery === undefined)
+      throw new AppError("restore.archive_incomplete", { missing: SEALED_RECOVERY_ENTRY });
+    const plain = secretEntries.find(({ name }) => SEALED_NAMES.has(name));
+    if (plain !== undefined) throw new AppError("restore.unexpected_entry", { name: plain.name });
     const openedRecovery = openArchiveRecovery(sealedRecovery, outerMasterKeyId, sourceId, deps);
+    if (openedRecovery !== undefined)
+      await checkArchiveDestinations([...openedRecovery.entries, ...secretEntries], deps);
     await writeStagedNodeCopy(join(scratch, VENUE_FILE), nodeDump);
     return {
       manifest,

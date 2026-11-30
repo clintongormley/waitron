@@ -22,14 +22,13 @@ export const SEALED_NAMES = new Set([
 ]);
 
 export function openArchiveRecovery(
-  packet: Uint8Array | undefined,
+  packet: Uint8Array,
   outerMasterKeyId: Buffer | undefined,
   sourceId: string,
   deps: Pick<ValidationFileDeps, "masterKey" | "openedRecovery" | "skipSecrets">,
 ): OpenedArchiveRecovery | undefined {
   if (deps.openedRecovery !== undefined && deps.openedRecovery.sourceId !== sourceId)
     throw new AppError("backup.artifact_invalid", { reason: "staged_source_changed" });
-  if (packet === undefined) return undefined;
   let recipient: Buffer;
   try {
     recipient = packetMasterKeyId(packet);

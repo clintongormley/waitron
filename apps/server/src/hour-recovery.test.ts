@@ -21,7 +21,8 @@ import { signPointer, writePointer } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
 import { ALL_MODULES } from "./modules.js";
 import { buildManifest } from "./backup-manifest.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { previewRecoveryArchive, previewRecoveryStream } from "./recovery-backup-preview.js";
 import { mintMasterKey } from "./testing/master-key.js";
@@ -88,7 +89,7 @@ async function archive(
   const database = join(scratch, "selected.db");
   await suite.db.archiveTo(database);
   const artifact = encryptArtifact(
-    packArchive([...entries, { name: "db.dump", bytes: await readFile(database) }]),
+    packSealedArchive([...entries, { name: "db.dump", bytes: await readFile(database) }]),
     archiveKey,
   );
   return { manifest, entries, database, artifact };
@@ -102,6 +103,7 @@ const expectedSelection = {
 function previewDeps() {
   return {
     recoveryKey: archiveKey,
+    masterKey: HELD_MASTER_KEY_TEXT,
     stateDir: scratch,
     stagingDir: scratch,
     modules,
@@ -129,7 +131,8 @@ it("derives archive recovery geography and filing selection from the selected da
   expect(preview).toHaveProperty("fiscalSelection", expectedSelection);
   expect(preview.sourceId).toBe(createHash("sha256").update(f.artifact).digest("hex"));
   expect(await readFile(f.database)).toEqual(original);
-  expect(await readdir(scratch)).toEqual(["selected.db"]);
+  expect((await readdir(scratch)).sort()).toEqual(["selected.db", "tls"]);
+  expect(await readdir(join(scratch, "tls"))).toEqual([]);
 });
 
 it("derives the bucket selection from the sealed point rather than the replacement box", async () => {
@@ -245,7 +248,7 @@ it("uses the recorded non-filing module for a supported non-fiscal territory", a
 it("does not infer recorded filing authority from migrations applied only while previewing", async () => {
   const f = await archive();
   const artifact = encryptArtifact(
-    packArchive([
+    packSealedArchive([
       ...f.entries.filter((entry) => entry.name !== "manifest.json"),
       {
         name: "manifest.json",
@@ -348,7 +351,7 @@ async function hourEvidenceArchive(value: unknown = publicHourEvidence) {
     { name: hourEvidenceName, bytes: Buffer.from(JSON.stringify(value)) },
   ];
   const artifact = encryptArtifact(
-    packArchive([...entries, { name: "db.dump", bytes: await readFile(f.database) }]),
+    packSealedArchive([...entries, { name: "db.dump", bytes: await readFile(f.database) }]),
     archiveKey,
   );
   return { ...f, entries, artifact };

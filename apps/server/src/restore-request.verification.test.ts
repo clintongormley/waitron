@@ -1,3 +1,4 @@
+import { mintMasterKey } from "./testing/master-key.js";
 import { authorityKey, makeMasterKey } from "@waitron/credentials";
 import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -15,7 +16,8 @@ import { orderedMigrationSets } from "@waitron/module";
 import { createRecoveryRestoreRunner } from "./recovery-module-operation.js";
 import { ALL_MODULES } from "./modules.js";
 import { buildManifest } from "./backup-manifest.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive, stageArchiveFixture } from "./testing/master-key-archive.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 import { decryptArtifact, encryptArtifactAsync } from "./artifact-cipher.js";
 import {
   backupVerificationTargetDigests,
@@ -432,6 +434,12 @@ describe("comparison immediately before real archive placement", () => {
     });
     await seedBusinessDay(suite.db, {});
     await suite.db.insert(nodes).values({ id: nodeId, name: "Test node" });
+    await mintMasterKey(suite.db, { bytes: decodeMasterKeyCode(DISPOSABLE_KEY) });
+    await seedPersons(suite.db, {
+      displayName: "Backup administrator",
+      role: "admin",
+      passwordHash: "fixture-admin-hash",
+    });
     const sourceDir = await mkdtemp(join(tmpdir(), "qualified-source-"));
     roots.push(sourceDir);
     const archivePath = join(sourceDir, "snapshot.db");
@@ -444,7 +452,7 @@ describe("comparison immediately before real archive placement", () => {
       now: new Date(),
     });
     const bytes = await encryptArtifactAsync(
-      packArchive([
+      packSealedArchive([
         { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
         { name: "db.dump", bytes: await readFile(archivePath) },
         await nodeDumpEntry(suite.node, sourceDir),
@@ -462,6 +470,7 @@ describe("comparison immediately before real archive placement", () => {
       ...f.deps,
       artifactPath,
       recoveryKey: "test-key",
+      masterKey: HELD_MASTER_KEY_TEXT,
       environment: "preproduction",
       modules: ALL_MODULES,
       stagingDir: join(f.root, "validation"),
@@ -575,7 +584,7 @@ describe("comparison immediately before real archive placement", () => {
   });
   it("a late target refusal restores the pending marker and keeps its node key for retry", async () => {
     const f = await realFixture();
-    await stageRestoreRequest(f.stateDir, {
+    await stageArchiveFixture(f.stateDir, {
       ...f.request,
       recoveryOperation: {
         binding: {

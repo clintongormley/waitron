@@ -1,4 +1,6 @@
 import { readVenue } from "@waitron/db";
+import { hashPassword } from "@waitron/identity";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -26,13 +28,17 @@ import { recoveryArchiveSourceId, recoveryStreamSourceId } from "./recovery-sour
 import { authorityKey } from "@waitron/credentials";
 import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { encryptArtifact } from "./artifact-cipher.js";
-import { packArchive } from "./backup-archive.js";
+import { packSealedArchive, stageArchiveFixture } from "./testing/master-key-archive.js";
 import { runEntry } from "./node-entry.js";
 import { FRESH } from "./recovery-state.js";
 import { runRestore } from "./restore-command.js";
 import { restoreFromArtifactFile, type RestoreOperationRunner } from "./restore.js";
 import { writeStreamRestore } from "./restore-stream.js";
-import { runStagedRestore, stageRestoreRequest } from "./restore-request.js";
+import {
+  runStagedRestore,
+  stageRestoreRequest,
+  validateArchiveForStaging,
+} from "./restore-request.js";
 import * as operations from "./recovery-module-operation.js";
 const modules = vi.hoisted(() => [] as WaitronModule[]);
 vi.mock("./modules.js", () => ({ ALL_MODULES: modules }));
@@ -105,6 +111,11 @@ beforeEach(async () => {
     { nodeId: NODE, code: "A", purpose: "standard" },
     { nodeId: NODE, code: "FF", purpose: "full" },
   ]);
+  await seedPersons(suite.db, {
+    displayName: "Backup administrator",
+    role: "admin",
+    passwordHash: hashPassword("fixture-restore-password"),
+  });
   nodeKey = (await mintMasterKey(suite.db)).secret;
   root = await mkdtemp(join(tmpdir(), "restore-public-input-"));
   stateDir = join(root, "state");
@@ -118,12 +129,21 @@ beforeEach(async () => {
   await writeFile(
     archivePath,
     encryptArtifact(
-      packArchive([
-        { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-        { name: "db.dump", bytes: await readFile(databasePath) },
-        nodeCopy,
-        ...secretEntries,
-      ]),
+      packSealedArchive(
+        [
+          { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+          { name: "db.dump", bytes: await readFile(databasePath) },
+          nodeCopy,
+          ...secretEntries,
+          {
+            name: "secrets/secrets.env",
+            bytes: Buffer.from(
+              `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 7).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
+            ),
+          },
+        ],
+        decodeMasterKeyCode(nodeKey),
+      ),
       kit.recoveryKey,
     ),
   );
@@ -170,6 +190,14 @@ function target() {
     migrate: async () => {},
   };
 }
+async function archiveCandidate() {
+  return {
+    artifact: await readFile(archivePath),
+    recoveryKey: kit.recoveryKey,
+    masterKey: nodeKey,
+    environment: "preproduction" as const,
+  };
+}
 async function restored() {
   const opened = await openVenueDatabase(join(root, "venue"));
   try {
@@ -191,6 +219,7 @@ it("constructs a detached restore runner and authenticates only against the plac
     ...target(),
     artifactPath: archivePath,
     recoveryKey: kit.recoveryKey,
+    masterKey: nodeKey,
     withModuleOperations: runner,
   });
   await restored();
@@ -281,27 +310,24 @@ it.each(["archive", "stream"] as const)(
   "carries public operation input through a staged %s restart without storing the node key",
   async (kind) => {
     const submitted = structuredClone(request);
-    await stageRestoreRequest(
-      stateDir,
-      kind === "stream"
-        ? {
-            kind: "stream",
-            databasePath,
-            entries: [
-              { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-              nodeCopy,
-              ...secretEntries,
-            ],
-            environment: "preproduction",
-            recoveryOperation: submitted,
-          }
-        : {
-            artifact: await readFile(archivePath),
-            recoveryKey: kit.recoveryKey,
-            environment: "preproduction",
-            recoveryOperation: submitted,
-          },
-    );
+    if (kind === "stream")
+      await stageRestoreRequest(stateDir, {
+        kind: "stream",
+        databasePath,
+        entries: [
+          { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+          nodeCopy,
+          ...secretEntries,
+        ],
+        environment: "preproduction",
+        recoveryOperation: submitted,
+      });
+    else
+      await stageArchiveFixture(
+        stateDir,
+        { ...(await archiveCandidate()), recoveryOperation: submitted },
+        modules,
+      );
     submitted.binding.eventId = "changed";
     submitted.input.signed = "changed";
     const marker = JSON.parse(await readFile(join(stateDir, "flows/restore/record.json"), "utf8"));
@@ -336,12 +362,14 @@ it.each(["archive", "stream"] as const)(
 it.each(["marker", "file"])(
   "reconstructs the staged runner from %s input and the entry process key before starting the server",
   async (source) => {
-    await stageRestoreRequest(stateDir, {
-      artifact: await readFile(archivePath),
-      recoveryKey: kit.recoveryKey,
-      environment: "preproduction",
-      ...(source === "marker" ? { recoveryOperation: request } : {}),
-    });
+    await stageArchiveFixture(
+      stateDir,
+      {
+        ...(await archiveCandidate()),
+        ...(source === "marker" ? { recoveryOperation: request } : {}),
+      },
+      modules,
+    );
     let started = false;
     const entry = runEntry({
       args: [],
@@ -425,11 +453,7 @@ it("refuses a malformed operation before constructing a runner", () => {
 it.each(["invalid", "wrong-action"])(
   "preserves the previous staged request when new operation input is %s",
   async (kind) => {
-    await stageRestoreRequest(stateDir, {
-      artifact: await readFile(archivePath),
-      recoveryKey: kit.recoveryKey,
-      environment: "preproduction",
-    });
+    await stageArchiveFixture(stateDir, await archiveCandidate(), modules);
     const previous = await readFile(join(stateDir, "flows/restore/record.json"));
     const recoveryOperation =
       kind === "invalid"
@@ -464,29 +488,25 @@ it.each(["archive", "stream"] as const)(
             ...secretEntries,
           ])
         : recoveryArchiveSourceId(await readFile(archivePath));
-    await stageRestoreRequest(
-      stateDir,
-      kind === "stream"
-        ? {
-            kind: "stream",
-            databasePath,
-            entries: [
-              { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-              nodeCopy,
-              ...secretEntries,
-            ],
-            environment: "preproduction",
-            recoveryOperation: request,
-            nodeRecoverySecret: nodeKey,
-          }
-        : {
-            artifact: await readFile(archivePath),
-            recoveryKey: kit.recoveryKey,
-            environment: "preproduction",
-            recoveryOperation: request,
-            nodeRecoverySecret: nodeKey,
-          },
-    );
+    const credential = { recoveryOperation: request, nodeRecoverySecret: nodeKey };
+    if (kind === "stream")
+      await stageRestoreRequest(stateDir, {
+        kind: "stream",
+        databasePath,
+        entries: [
+          { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
+          nodeCopy,
+          ...secretEntries,
+        ],
+        environment: "preproduction",
+        ...credential,
+      });
+    else
+      await stageArchiveFixture(
+        stateDir,
+        { ...(await archiveCandidate()), ...credential },
+        modules,
+      );
     const replacementKey = (await mintMasterKey(suite.db)).secret;
     const log = vi.fn();
     await expect(
@@ -523,13 +543,21 @@ it.each(["wrong", "outside-refusal"])(
   "refuses a browser-staged key on %s without publishing a trading identity",
   async (mode) => {
     request.binding.sourceId = recoveryArchiveSourceId(await readFile(archivePath));
-    await stageRestoreRequest(stateDir, {
-      artifact: await readFile(archivePath),
-      recoveryKey: kit.recoveryKey,
-      environment: "preproduction",
-      recoveryOperation: request,
-      nodeRecoverySecret: mode === "wrong" ? WRONG_MASTER_KEY : nodeKey,
-    });
+    await stageRestoreRequest(
+      stateDir,
+      {
+        ...(await archiveCandidate()),
+        recoveryOperation: request,
+        nodeRecoverySecret: mode === "wrong" ? WRONG_MASTER_KEY : nodeKey,
+      },
+      (candidate, authority) =>
+        validateArchiveForStaging(
+          candidate,
+          { ...target(), oldBoxGone: true, now: () => new Date() },
+          // Leave the wrong node key for the restart to check.
+          mode === "wrong" ? undefined : authority,
+        ),
+    );
     const stagedRequest = await readFile(join(stateDir, "flows/restore/record.json"));
     if (mode === "outside-refusal")
       modules[0] = {

@@ -9,6 +9,7 @@ import {
   root,
   key,
   archiveHost,
+  stageHourFixture,
   archiveCommand,
   agreeInternet,
   recordedRecoveryRows,
@@ -48,7 +49,7 @@ import { packArchive, unpackArchive } from "./backup-archive.js";
 import { decryptArtifact, encryptArtifact } from "./artifact-cipher.js";
 import { writeStreamRestore } from "./restore-stream.js";
 import { runRestore } from "./restore-command.js";
-import { runStagedRestore, stageRestoreRequest } from "./restore-request.js";
+import { runStagedRestore } from "./restore-request.js";
 import { eq } from "drizzle-orm";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -120,7 +121,7 @@ describe("selected-hour admission before archive placement", () => {
     async (kind, refusal) => {
       const f = await archiveHost(kind);
       const recoveryOperation = { binding: f.options.binding, input: f.outcome.input };
-      await stageRestoreRequest(
+      await stageHourFixture(
         f.roots.stateDir,
         kind === "archive"
           ? {
@@ -171,7 +172,7 @@ describe("selected-hour admission before archive placement", () => {
         recoveryOperation: { binding: f.options.binding, input: f.outcome.input },
         nodeRecoverySecret: WRONG_MASTER_KEY,
       };
-      await stageRestoreRequest(
+      await stageHourFixture(
         f.roots.stateDir,
         kind === "archive"
           ? { ...credentials, artifact: f.restore.artifact, recoveryKey: "archive password" }
