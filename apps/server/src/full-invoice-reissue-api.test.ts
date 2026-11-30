@@ -558,6 +558,30 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     ]);
   });
 
+  it("emails the full invoice alone, printing neither document", async () => {
+    // The address invoices are emailed from; the departments' other receipt settings stay.
+    venue.db.run(sql`update departments
+      set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'facturas@example.test')`);
+    const mailing = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    const { saleId } = await receipt();
+    const answer = await write(
+      saleId,
+      request({ medium: "email", recipient: "ana@example.com" }),
+      adminCookie,
+      mailing,
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(answer.json).toMatchObject({ delivery: { medium: "email", designation: "original" } });
+    expect(
+      venue.db.all(
+        sql`select sale_id as saleId, medium, recipient from invoice_deliveries
+            where sale_id in (${invoiceSaleId}, ${creditSaleId})`,
+      ),
+    ).toEqual([{ saleId: invoiceSaleId, medium: "email", recipient: "ana@example.com" }]);
+    expect(jobsFor(invoiceSaleId!, creditSaleId!)).toEqual([]);
+  });
+
   it("files both documents but prints nothing on a till whose profile may not print receipts", async () => {
     await mayPrintReceipts(false);
     onTestFinished(() => mayPrintReceipts(true));
