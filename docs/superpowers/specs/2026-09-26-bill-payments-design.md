@@ -943,6 +943,7 @@ its code.
 15. **Refund retries:** the same refund `submission_id` twice → one refund row, one drawer job.
 16. **No provider row** (§5.4): a pending bill payment with no `payments` row is failed by the loop;
     one whose row is `failed` stays pending.
+    _(2026-11-30, A1660 piece 1: not on a bill marked `before_restore`; see §5.4.)_
 
 **Card refunds (§6b)**, each with a stub provider that records every call and its idempotency key:
 
