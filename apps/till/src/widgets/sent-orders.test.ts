@@ -921,7 +921,7 @@ it("uses only the supplied reminder to show due/snooze/fire above the affected c
   expect(reminder.previousElementSibling).toBe(find(el, '[data-sent-section="starters"]'));
   expect(reminder.nextElementSibling).toBe(find(el, '[data-sent-section="g"]'));
   expect(root(el).querySelector('[data-group-fire="g"]')).toBeNull();
-  expect(find(el, "[data-held-later]").textContent?.trim()).toBe("Held · fire later");
+  expect(find(el, "[data-held-later]").textContent?.trim()).toBe("held · fire later");
   const snoozes = collect(el, "snooze-group");
   const fires = collect(el, "fire-group");
   await click(el, "[data-reminder-snooze]");

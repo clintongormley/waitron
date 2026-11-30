@@ -64,7 +64,7 @@ it("places this bill's sent rows before its New order on the table screen", asyn
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).not.toBe(0);
   expect(inside(el, '[data-sent-section="g3"] [data-held-later]').textContent?.trim()).toBe(
-    "Held · fire later",
+    "held · fire later",
   );
   expect(panel(el).billId).toBe("wo-4");
   expect(inside(el, '[data-held-line="l-flan"]').textContent).toContain("Cream ×2");
