@@ -22,6 +22,7 @@ import {
   OPEN_MARGIN,
   openRowBox,
   rowMore,
+  rowNote,
   rowTextStyles,
 } from "./row-text.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
@@ -174,7 +175,6 @@ export function draftRow(view: DraftRowView): TemplateResult {
     ...(line.optionSnapshots ?? []).map(
       (snapshot) => html`<span>${Object.values(snapshot.labelName)[0] ?? ""}</span>`,
     ),
-    ...(line.note === undefined ? [] : [html`<span>${line.note}</span>`]),
   ];
   const ended = line.blocked === undefined && line.endedPeriod !== undefined;
   return html`<slot name=${`before-${index}`}></slot>
@@ -202,7 +202,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
             ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
               >${name}</span
             >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line)}</span
-          >${rowMore(more)}</span
+          >${rowMore(more)}${rowNote(line.note)}</span
         >
         <span
           class="row-price"

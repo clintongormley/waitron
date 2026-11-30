@@ -102,7 +102,7 @@ describe("till-table-order-screen: other people's drafts", () => {
     expect(heading(panel!)).toBe("Alex has an unsent order");
     expect(lineTexts(panel!)).toEqual([
       "Beer ×2",
-      `Burger ×1 Doneness: Rare Bacon ×2 ${t("line.note.label")}: no onion`,
+      `Burger ×1 Doneness: Rare Bacon ×2 ${t("line.note.kitchen")}: no onion`,
     ]);
     expect(shown(takeOverButton(panel!))).toBe(true);
     expect(takeOverButton(panel!).textContent!.trim()).toBe(t("table.take_over"));

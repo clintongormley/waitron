@@ -209,7 +209,7 @@ export class TillLastAdded extends LitElement {
           <span class="last-added-name">${name}${icons}${quantity}</span>
           ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<span class="modifier-answer">${answer}</span>`)}
           ${(line.extras ?? []).map((extra) => html`<span class="modifier-answer">${extra.name || t("basket.not_offered")}${extra.quantity > 1 ? ` ×${extra.quantity}` : ""}</span>`)}
-          ${line.note === undefined ? nothing : html`<span class="line-note">${t("line.note.label")}: ${line.note}</span>`}
+          ${line.note === undefined ? nothing : html`<span class="line-note">${t("line.note.kitchen")}: ${line.note}</span>`}
         </button>
       </div>
       ${

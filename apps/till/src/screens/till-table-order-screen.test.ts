@@ -37,6 +37,7 @@ import {
   pickerCancel,
   resetPage,
   servedMenus,
+  tokenColour,
 } from "../widgets/test-helpers.js";
 import {
   draftRow,
@@ -1080,6 +1081,29 @@ describe("till-table-order-screen", () => {
         options: [{ listId: "list-cooked", labelId: "label-medium" }],
       },
     ]);
+  });
+
+  it("shows a new dish's note below its extras", async () => {
+    const { el } = await mount();
+    grid(el).store.addProduct(coffee, "1", {
+      extras: [{ listId: "milk", productId: "oat", name: "Oat milk", price: "0.50", quantity: 1 }],
+      note: "Extra hot",
+    });
+    await el.updateComplete;
+    await leaveMenuSheet(el);
+    const row = draftRow(el, 0)!;
+    expect(row.checkVisibility()).toBe(true);
+    const extras = row.querySelector(".row-more")!;
+    const note = row.querySelector(".row-note");
+    expect(extras.textContent?.trim()).toBe("Oat milk");
+    await expect
+      .element(page.elementLocator(row), { timeout: 2000 })
+      .toHaveAccessibleName(/Note for the kitchen: Extra hot/);
+    expect(note?.textContent?.trim()).toBe("Note for the kitchen: Extra hot");
+    expect(getComputedStyle(note!).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text"));
+    expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      extras.getBoundingClientRect().bottom,
+    );
   });
 
   it("forwards a per-line note saved in the row's panel on submission (parity)", async () => {
@@ -2365,6 +2389,41 @@ describe("till-table-order-screen", () => {
         );
         expect(state(panel, "l-beer")).toBe(t("table.row_ready_ago").replace("{n}", "6"));
       });
+
+      it.each([false, true])(
+        "shows a sent dish's note below its extras and status (ready: %s)",
+        async (ready) => {
+          const { panel } = await mountProgress(
+            {
+              extras: [
+                {
+                  lineId: "l-lemon",
+                  name: "Lemon",
+                  quantity: "1",
+                  netAmount: "0.50",
+                  unitPriceGross: "0.50",
+                  priceQuantity: "1",
+                },
+              ],
+              note: "On the side",
+              readyAt: ready ? "2026-09-27T10:17:00.000Z" : null,
+            },
+            { now: minutesLater(20) },
+          );
+          const row = panel.shadowRoot!.querySelector('[data-fired-line="l-beer"]')!;
+          const details = row.querySelector(".row-more")!;
+          const note = row.querySelector(".row-note");
+          const readyText = t("table.row_ready_ago").replace("{n}", "3");
+          expect(words(details)).toBe(ready ? `Lemon · ${readyText}` : "Lemon");
+          expect(note?.textContent?.trim()).toBe(`${t("line.note.kitchen")}: On the side`);
+          expect(getComputedStyle(note!).color).toBe(
+            tokenColour(panel.shadowRoot!, "--wt-color-text-muted"),
+          );
+          expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+            details.getBoundingClientRect().bottom,
+          );
+        },
+      );
 
       it("keeps the dish ready in its window and retains its ready age", async () => {
         const { el, panel } = await mountProgress(

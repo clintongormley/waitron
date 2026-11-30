@@ -1203,14 +1203,15 @@ export class TillBasket extends LitElement {
                     ? html`<wt-button
                         data-remove-note
                         variant="ghost"
-                        aria-label=${`${t("action.remove")} ${t("line.note.label")}`}
+                        aria-label=${`${t("action.remove")} ${t("line.note.kitchen")}`}
                         @click=${() => this.#stageRemoval(line, "note")}
                         >×</wt-button
                       >`
                     : nothing
                 } `
             : html`<span class="line-extras-note"
-                ><span class="line-extras-label">${t("line.note.label")}:</span> ${line.note}</span
+                ><span class="line-extras-label">${t("line.note.kitchen")}:</span>
+                ${line.note}</span
               >`
         }
       </div>

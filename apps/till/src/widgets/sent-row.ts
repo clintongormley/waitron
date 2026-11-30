@@ -5,7 +5,7 @@ import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { quantityText } from "./dish-format.js";
-import { rowMore, rowTextStyles } from "./row-text.js";
+import { rowMore, rowNote, rowTextStyles } from "./row-text.js";
 import "./fired-ago.js";
 
 export interface SentRowView {
@@ -84,14 +84,11 @@ export function sentRowStateWords(
   >`;
 }
 
-function dishWords(dish: CurrentOrderRow) {
-  return [
-    ...dish.extras.map((extra) => {
-      const amount = quantityText(extra.quantity);
-      return amount === quantityText("1") ? extra.name : `${extra.name} ×${amount}`;
-    }),
-    ...(dish.note === null ? [] : [`${t("line.note.label")}: ${dish.note}`]),
-  ];
+function extraWords(dish: CurrentOrderRow) {
+  return dish.extras.map((extra) => {
+    const amount = quantityText(extra.quantity);
+    return amount === quantityText("1") ? extra.name : `${extra.name} ×${amount}`;
+  });
 }
 
 /** The quantity and text cells both kinds of sent row draw. */
@@ -107,7 +104,7 @@ function cells(
         ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
           >${dish.name}</span
         >${marks}</span
-      >${rowMore(more)}</span
+      >${rowMore(more)}${rowNote(dish.note)}</span
     >`;
 }
 
@@ -127,7 +124,7 @@ export function sentRow(view: SentRowView): TemplateResult {
       : undefined;
   const contents = html`${cells(dish, row.quantity, view.marks, [
       ...view.options,
-      ...dishWords(dish),
+      ...extraWords(dish),
       ...(state === undefined ? [] : [state]),
       ...(served === undefined ? [] : [served]),
     ])}<span class="row-price" ?data-in-menu=${view.inMenu}>${view.price}</span>`;
@@ -163,7 +160,7 @@ export function sentCompanion(
 ): TemplateResult {
   return html`<li class="sent-row companion" data-companion=${dish.lineId}>
     <div class="sent-row-open">
-      ${cells(dish, dish.quantity, marks, [...dishWords(dish), bill])}
+      ${cells(dish, dish.quantity, marks, [...extraWords(dish), bill])}
     </div>
   </li>`;
 }

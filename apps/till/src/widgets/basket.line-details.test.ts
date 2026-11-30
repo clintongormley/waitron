@@ -153,7 +153,7 @@ it("A738 extra and note removal stage the same panel without changing the line",
     `${t("line.options.button")} · Staff soup`,
     `${t("action.remove")} Staff soup`,
     "No salt",
-    `${t("action.remove")} ${t("line.note.label")}`,
+    `${t("action.remove")} ${t("line.note.kitchen")}`,
     `${t("action.remove")} Staff cheese`,
   ]);
   expect(el.shadowRoot!.querySelector(".note-toggle")).toBeNull();
