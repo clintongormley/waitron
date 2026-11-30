@@ -34,6 +34,7 @@ import {
   calendarViewPath,
   hoursPath,
   openingHoursPath,
+  openingHoursPathFields,
   closeLinkedPainter,
   keepPainterOrigin,
   seasonPainterPath,
@@ -234,24 +235,7 @@ export class OpeningHoursScreen extends LitElement {
   private readonly url = new UrlStateController(this, () => this.followUrl(), {
     basePath: "",
     primary: "dashboard",
-    children: {
-      "opening-hours": {
-        view: "view",
-        season: "season",
-        department: "department",
-        station: "station",
-        show: "show",
-        zone: "zone",
-        paint: "paint",
-        "special-day": "special-day",
-        date: "date",
-        to: "to",
-        dates: "dates",
-        year: "year",
-        month: "month",
-        week: "week",
-      },
-    },
+    children: { "opening-hours": openingHoursPathFields },
   });
   private followUrl() {
     const current = new URL(navigationGuardFor(window)?.href ?? location.href);
