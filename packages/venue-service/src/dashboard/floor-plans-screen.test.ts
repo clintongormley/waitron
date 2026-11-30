@@ -714,8 +714,8 @@ it("speaks Spanish in the set menu and fits the confirmation action on a phone",
   await expect.element(page.getByRole("dialog", { name: heading })).toBeVisible();
   const dialog = defaultDialog(root)!;
   const [follower, assigned] = [...dialog.querySelectorAll("p")];
-  expect(text(follower!)).toMatch(/^\S+ \S+ «Lunch» /);
-  expect(text(assigned!)).toMatch(/^\S+ \S+ «Dinner» /);
+  expect(text(follower!)).toMatch(/^El \S+ «Lunch» /);
+  expect(text(assigned!)).toMatch(/^El \S+ «Dinner» /);
   const [cancel, confirm] = [...dialog.querySelectorAll("wt-button")];
   expect(text(confirm!)).toBe("Hacer predeterminado");
   expect(confirm!.getBoundingClientRect().height).toBe(cancel!.getBoundingClientRect().height);
@@ -724,8 +724,8 @@ it("speaks Spanish in the set menu and fits the confirmation action on a phone",
   standard!.usedBy.push({ id: "bar", name: "Bar", colour: "blue", followsDefault: true });
   dinner!.usedBy.push({ id: "island", name: "Island", colour: "blue", followsDefault: false });
   screen.api.rereadFloorPlanSets();
-  await expect.poll(() => text(follower!)).toMatch(/^\S+ \S+ «Lunch» y «Bar» /);
-  expect(text(assigned!)).toMatch(/^\S+ \S+ «Dinner» e «Island» /);
+  await expect.poll(() => text(follower!)).toMatch(/^Los \S+ «Lunch» y «Bar» /);
+  expect(text(assigned!)).toMatch(/^Los \S+ «Dinner» e «Island» /);
 });
 
 it("follows the live read while Delete… is open, and closes once the set is gone", async () => {
