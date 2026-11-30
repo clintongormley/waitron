@@ -9,9 +9,20 @@ import { clockAt } from "../day-paint.js";
 import type { LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
+import {
+  calendarDateControl,
+  calendarTickStyles,
+  type CalendarTicks,
+} from "./calendar-selection.js";
+import { DayPicker } from "./day-picking.js";
 import { stationIcon } from "./station-icon.js";
 import { calendarShowStyles, showPicker, type CalendarShow } from "./calendar-show.js";
-import { formatDayHeading, formatDayTitleParts, formatWeekTitleParts } from "./hours-view.js";
+import {
+  formatDayHeading,
+  formatDayTitleParts,
+  formatLongDate,
+  formatWeekTitleParts,
+} from "./hours-view.js";
 import {
   chosenDepartment,
   dayNameLines,
@@ -120,6 +131,7 @@ export class OpeningHoursWeekView extends LitElement {
   static override styles = [
     calendarShowStyles,
     baseStyles,
+    calendarTickStyles,
     periodColourStyles,
     dayNameWordStyles,
     fixedTitleStyles,
@@ -228,6 +240,15 @@ export class OpeningHoursWeekView extends LitElement {
         font: inherit;
         font-weight: var(--wt-font-weight-bold);
         cursor: pointer;
+      }
+      .week-tick {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        padding-inline: var(--wt-space-1);
+        border-radius: var(--wt-radius-sm);
+        touch-action: manipulation;
+        user-select: none;
       }
       .day-name:focus-visible {
         outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
@@ -379,6 +400,12 @@ export class OpeningHoursWeekView extends LitElement {
   @property({ attribute: false }) civilToday: LocalDate = "";
   @property({ attribute: false }) mark?: NowMark;
   @property({ type: Boolean }) readOnly = false;
+  @property({ attribute: false }) selection?: CalendarTicks;
+  #dayPicker = new DayPicker(this, {
+    button: (date) => this.renderRoot.querySelector(`label[data-date="${date}"] input`),
+    canPick: () => !!this.selection && !this.narrow,
+    ranged: (run) => this.selection?.add(run),
+  });
 
   /** Whether the Week's own width is below `PHONE_WIDTH`. */
   @state() narrow = false;
@@ -392,6 +419,7 @@ export class OpeningHoursWeekView extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("narrow")) this.#swipe.stop();
+    if (changed.has("date")) this.#dayPicker.forgetFocus();
   }
 
   #resizes = new ResizeObserver(([entry]) => {
@@ -480,6 +508,7 @@ export class OpeningHoursWeekView extends LitElement {
         ${fixedTitle(html`<h2 data-test="week" aria-live="polite">${heading}</h2>`, titleCandidates())}
         ${this.#step(7, "next-week", "week.next", "›")} ${this.#todayButton()}
         ${drawn ? this.#show(drawn) : nothing}
+        <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
       ${drawn ? this.#body(drawn, (body) => this.#week(body)) : nothing}`;
@@ -522,18 +551,30 @@ export class OpeningHoursWeekView extends LitElement {
     return html`<div class="head" data-calendar-toolbar>
         ${this.#step(-1, "previous-day", "week.previous_day", "‹")}
         ${fixedTitle(
-          html`<h2 class="day-title" data-test="week" aria-live="polite">${this.#dayTitle()}</h2>`,
+          html`<h2 class="day-title" data-test="week" aria-live="polite">
+            ${this.#dayTitle(day)}
+          </h2>`,
           dayTitleCandidates(),
         )}
         ${this.#step(1, "next-day", "week.next_day", "›")} ${this.#todayButton()}
         ${drawn ? this.#show(drawn) : nothing}
+        <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
       ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}`;
   }
 
-  #dayTitle() {
+  #dayTitle(day: Day | undefined) {
     const date = this.date;
+    if (this.selection)
+      return this.#tick(
+        date,
+        formatDayTitleParts(date)
+          .map(({ text }) => text)
+          .join(""),
+        true,
+        day,
+      );
     return formatDayTitleParts(date).map((part) => {
       if (part.day)
         return html`<button
@@ -638,6 +679,7 @@ export class OpeningHoursWeekView extends LitElement {
   });
 
   #openBarDay(date: LocalDate, event: MouseEvent, stationRow: boolean): void {
+    if (this.selection) return;
     const pointer = stationRow && event.detail > 0;
     const anchor = pointer
       ? ((event.currentTarget as HTMLElement).closest<HTMLElement>(".row") ??
@@ -732,25 +774,57 @@ export class OpeningHoursWeekView extends LitElement {
       : nothing;
   }
 
+  #tick(date: LocalDate, body: string, stop: boolean, day?: Day) {
+    return calendarDateControl(this.selection, this.#dayPicker, {
+      date,
+      body,
+      stop,
+      week: true,
+      name: [
+        formatLongDate(date),
+        date === this.civilToday && t("hours.today"),
+        ...(day ? dayNameLines(day).map(({ name }) => name) : []),
+        day?.closedAllDay && t("hours.closed"),
+      ]
+        .filter(Boolean)
+        .join(", "),
+    });
+  }
+
   #weekDay(day: Day, rows: WeekRow[], orders: boolean, names: MonthNames, longest: number) {
+    const on = this.selection ? this.#dayPicker.handlers : undefined;
     return html`<section
       data-date=${day.date}
       aria-current=${day.date === this.civilToday ? "date" : nothing}
     >
-      <h3>
-        <button
-          type="button"
-          class="day-name"
-          data-test="day-name"
-          data-date=${day.date}
-          @click=${() =>
-            this.#emit<CalendarDayOpen>("calendar-day-open", {
-              date: day.date,
-              returnTo: () => this.#dayButton(day.date),
-            })}
-        >
-          ${formatDayHeading(day.date)}
-        </button>
+      <h3
+        @pointerdown=${on?.pointerdown}
+        @click=${on?.click}
+        @keydown=${on?.keydown}
+        @contextmenu=${on?.contextmenu}
+      >
+        ${
+          this.selection
+            ? this.#tick(
+                day.date,
+                formatDayHeading(day.date),
+                day.date === (this.#dayPicker.focusDate ?? this.date),
+                day,
+              )
+            : html`<button
+                type="button"
+                class="day-name"
+                data-test="day-name"
+                data-date=${day.date}
+                @click=${() =>
+                  this.#emit<CalendarDayOpen>("calendar-day-open", {
+                    date: day.date,
+                    returnTo: () => this.#dayButton(day.date),
+                  })}
+              >
+                ${formatDayHeading(day.date)}
+              </button>`
+        }
         ${this.#todayPill(day.date)}
         ${dayNameLines(day).map(
           (line) =>

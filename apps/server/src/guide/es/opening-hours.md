@@ -42,7 +42,11 @@ Si una estación recibe pedidos después de que termine un periodo, su fila mues
 
 ## Selecciona varios días {#select-days}
 
-En Año o Mes, selecciona un tramo con Mayús+clic y añade fechas sueltas con Cmd+clic (Ctrl+clic en Windows). En el móvil, mantén pulsada una fecha y arrastra para seleccionar un tramo. Mientras aparezca la barra de selección, toca fechas para añadirlas o quitarlas y elige **Crear un día especial**.
+Elige **Seleccionar días** en Año, Mes o Semana. Marca las fechas una a una o arrastra para marcar un tramo. En el móvil, mantén pulsado antes de arrastrar en Año o Mes. En Semana en el móvil, desliza el día para pasar al siguiente. La selección se mantiene al cambiar de vista, mes o año.
+
+Elige **Crear un día especial** para abrir un solo editor con la selección. **Borrar selección** quita todas las marcas para que puedas empezar de nuevo. Pulsa **Listo** o vuelve a pulsar **Seleccionando días** para salir y descartar la selección.
+
+En Año y Mes puedes seguir usando Mayús+clic para marcar un tramo o Cmd+clic (Ctrl+clic en Windows) para marcar fechas sueltas con el modo desactivado.
 
 Cuando las fechas empiezan su jornada a horas distintas, guíate por la escala horaria de cada fecha al pintar. Con **Cada año**, usa la escala común. Si al cambiar **Cada año** se indica un departamento o una zona y una fecha, borra o vuelve a pintar su horario en esa fecha antes de intentarlo otra vez. Si **Copiar a…** rechaza una fecha, píntala por separado.
 

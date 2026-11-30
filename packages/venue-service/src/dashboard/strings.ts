@@ -11,6 +11,14 @@ export const CHANGES_LABELS = {
 const en = {
   "calendar.selection": "Selected days",
   "calendar.selection_count": "{count} days selected",
+  "calendar.selection_count_one": "1 day selected",
+  "calendar.select_days": "Select days",
+  "calendar.selecting_days": "✓ Selecting days",
+  "calendar.selection_hint":
+    "Click days to tick them, or drag across several. The ticks stay while you move between Year, Month and Week.",
+  "calendar.selection_done": "Done",
+  "calendar.selection_read_error": "Could not check the selected date. Try again.",
+  "calendar.selection_limit": "Choose {limit} dates or fewer to make one special day.",
   "calendar.clear_selection": "Clear",
   "venue.delete_zone_heading": "Delete zone",
   "venue.delete_mark_deleted": "deleted",
@@ -1088,6 +1096,15 @@ const en = {
 const es: Record<keyof typeof en, string> = {
   "calendar.selection": "Días seleccionados",
   "calendar.selection_count": "{count} días seleccionados",
+  "calendar.selection_count_one": "1 día seleccionado",
+  "calendar.select_days": "Seleccionar días",
+  "calendar.selecting_days": "✓ Seleccionando días",
+  "calendar.selection_hint":
+    "Marca días con un clic o arrastra para marcar varios. La selección se mantiene al cambiar entre Año, Mes y Semana.",
+  "calendar.selection_done": "Listo",
+  "calendar.selection_read_error":
+    "No se pudo comprobar la fecha seleccionada. Vuelve a intentarlo.",
+  "calendar.selection_limit": "Elige como máximo {limit} fechas para crear un día especial.",
   "calendar.clear_selection": "Borrar selección",
   "venue.delete_item_tables_one": "Elimina 1 mesa.",
   "venue.delete_item_tables": "Elimina {count} mesas.",

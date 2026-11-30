@@ -56,6 +56,12 @@ import {
 } from "./calendar-navigation.js";
 import { segmentedStyles } from "./segmented-styles.js";
 import { CalendarNow, calendarNowStyles } from "./calendar-now.js";
+import {
+  CalendarSelectMode,
+  calendarSelectModeStyles,
+  calendarSelectionStyles,
+  tickedSpecialDay,
+} from "./calendar-selection.js";
 import { byStart, lastDayIn, seasonOn } from "../season-rules.js";
 import "./season-chips.js";
 import "./special-day-painter.js";
@@ -124,6 +130,8 @@ export class OpeningHoursScreen extends LitElement {
     pageTitleStyles,
     segmentedStyles,
     calendarNowStyles,
+    calendarSelectionStyles,
+    calendarSelectModeStyles,
     dayBoxActionStyles,
     css`
       :host {
@@ -189,6 +197,7 @@ export class OpeningHoursScreen extends LitElement {
   @state() private monthReadError = "";
   private readonly monthWatch = new MonthWatch();
   private readonly now = new CalendarNow(this);
+  private readonly selection = new CalendarSelectMode(this);
   /** The address's station, or "" for none. */
   @state() private stationId = "";
   @state() private show: CalendarShow = "";
@@ -221,7 +230,7 @@ export class OpeningHoursScreen extends LitElement {
   @state() private readError = "";
   @state() private seasonDialog?: SeasonDialog;
   @state() private seasonActionError = "";
-  @state() private specialReadError = "";
+  @state() private failedSelection?: readonly LocalDate[];
   private detach?: () => void;
   private generation = {};
   /** Set while the address is the season painter's; the view underneath stays as it was. */
@@ -364,7 +373,6 @@ export class OpeningHoursScreen extends LitElement {
     this.painter = undefined;
     this.special = undefined;
     this.baseHref = href;
-    if (shown !== this.view) this.specialReadError = "";
     this.view = shown;
     this.departmentId = named.departmentId;
     this.stationId = this.url.read("station") ?? "";
@@ -1060,7 +1068,6 @@ export class OpeningHoursScreen extends LitElement {
   /** Opens the special-day painter over the current view; `holidays` are the ones the view sent. */
   private async openSpecialPainter(address: SpecialAddress, holidays: readonly HolidayFact[] = []) {
     if (!this.isConnected || this.readOnly || this.overlaid()) return;
-    this.specialReadError = "";
     this.sentHolidays = address.date ? { date: address.date, holidays } : undefined;
     await this.writeAddress(this.withCalendarOrigin(this.specialUrl(address)));
     this.markPushedPainter(false);
@@ -1209,6 +1216,7 @@ export class OpeningHoursScreen extends LitElement {
       @special-day-saved=${(event: CustomEvent<{ detail: SpecialDayDetail; clean: boolean }>) => {
         event.stopPropagation();
         if (!this.currentPainter(event)) return;
+        this.selection.clear();
         if (event.detail.clean) this.closePainter();
         else if (this.special?.specialDayId === null)
           this.replaceAddress(
@@ -1250,16 +1258,18 @@ export class OpeningHoursScreen extends LitElement {
     const stationsOnly = group === "stations" || !!this.shownStation();
     const today = this.civilToday();
     return html`<div slot="calendar-header">
-      ${this.now.render(model, department, stationsOnly)}
-      <season-chips
-        .seasons=${this.seasonChips()}
-        .currentSeason=${today ? (seasonOn(model.seasons, today)?.id ?? "") : ""}
-        .readOnly=${this.readOnly}
-        @season-week-open=${this.openSeasonWeek}
-        @season-edit=${this.openSeasonDialog}
-        @season-delete=${this.openSeasonDialog}
-      ></season-chips>
-    </div>`;
+        ${this.now.render(model, department, stationsOnly)}
+        <season-chips
+          .seasons=${this.seasonChips()}
+          .currentSeason=${today ? (seasonOn(model.seasons, today)?.id ?? "") : ""}
+          .readOnly=${this.readOnly}
+          @season-week-open=${this.openSeasonWeek}
+          @season-edit=${this.openSeasonDialog}
+          @season-delete=${this.openSeasonDialog}
+        ></season-chips>
+        ${this.selection.hint()}
+      </div>
+      ${this.readOnly ? nothing : this.selection.toggle(() => this.dropDayBox())}`;
   }
   private openSeasonWeek(event: CustomEvent<{ seasonId: string }>) {
     event.stopPropagation();
@@ -1292,6 +1302,17 @@ export class OpeningHoursScreen extends LitElement {
       "edit" in dialog ? dialog.edit : deleted ? "" : dialog.delete.id,
     );
   }
+  private openTicks = async (dates: readonly LocalDate[]) => {
+    const current = () => this.selection.ticks?.dates === dates && !this.moduleView;
+    this.failedSelection = undefined;
+    const failed = () => {
+      if (current()) this.failedSelection = dates;
+    };
+    const args = [this.api, dates[0]!, this.monthModel, this.yearModel] as const;
+    const id = dates.length === 1 ? await tickedSpecialDay(...args).catch(failed) : null;
+    const address = { specialDayId: id ?? null, date: null, dates: id ? undefined : dates };
+    if (id !== undefined && current()) await this.openSpecialPainter(address);
+  };
   private openDays(event: CustomEvent<CalendarDaysOpen>) {
     event.stopPropagation();
     const { date, dates } = event.detail;
@@ -1599,6 +1620,7 @@ export class OpeningHoursScreen extends LitElement {
         .station=${this.stationShow()}
         .show=${this.shownGroup()}
         .readOnly=${this.readOnly}
+        .selection=${this.readOnly ? undefined : this.selection.ticks}
         @calendar-day-open=${this.openDayBox}
         @calendar-days-open=${this.openDays}
         @month-today=${this.jumpToToday}
@@ -1639,6 +1661,7 @@ export class OpeningHoursScreen extends LitElement {
         .station=${this.stationShow()}
         .show=${this.shownGroup()}
         .readOnly=${this.readOnly}
+        .selection=${this.readOnly ? undefined : this.selection.ticks}
         @calendar-day-open=${this.openDayBox}
         @week-today=${this.jumpToToday}
         @week-change=${(event: CustomEvent<{ date: string }>) => {
@@ -1670,6 +1693,7 @@ export class OpeningHoursScreen extends LitElement {
                   .scrollOnEntry=${true}
                   .scrollMonth=${yearScrollMonth(this.shownYear(), this.pickedDate, this.requestedMonth)}
                   .readOnly=${this.readOnly}
+                  .selection=${this.readOnly ? undefined : this.selection.ticks}
                   @calendar-day-open=${this.openDayBox}
                   @calendar-days-open=${this.openDays}
                   @year-change=${(event: CustomEvent<{ year: number }>) => {
@@ -1696,8 +1720,8 @@ export class OpeningHoursScreen extends LitElement {
                 ? this.month()
                 : nothing
     }
+    ${this.readOnly || this.moduleView ? nothing : this.selection.bar(this.openTicks, this.failedSelection)}
     ${this.dayBoxTemplate()}
-    ${this.specialReadError ? html`<p role="alert" data-test="special-read-error">${this.specialReadError}</p>` : nothing}
     ${this.seasonActionError ? html`<p role="alert">${this.seasonActionError}</p>` : nothing}
     ${this.seasonPainter()} ${this.specialPainter()}
     ${seasonDialogTemplate(this.seasonDialog, this.model, this.api, this.closeSeasonDialog)}`;

@@ -16,9 +16,21 @@ import {
   monthNames,
   type MonthNames,
 } from "./opening-hours-day.js";
-import { dateAroundDay, format, formatMonthName, formatWeekday } from "./hours-view.js";
+import {
+  dateAroundDay,
+  format,
+  formatLongDate,
+  formatMonthName,
+  formatWeekday,
+} from "./hours-view.js";
 import { DayPicker, type DayPoint } from "./day-picking.js";
-import { calendarSelection, calendarSelectionStyles } from "./calendar-selection.js";
+import {
+  calendarSelection,
+  calendarSelectionStyles,
+  calendarDateControl,
+  calendarTickStyles,
+  type CalendarTicks,
+} from "./calendar-selection.js";
 import { periodColourStyles } from "./period-colour-styles.js";
 import { dayNameWords, dayNameWordStyles } from "./day-name-words.js";
 import { fixedTitle, fixedTitleStyles } from "./fixed-title.js";
@@ -69,6 +81,7 @@ export class OpeningHoursMonthView extends LitElement {
   static override styles = [
     calendarShowStyles,
     calendarSelectionStyles,
+    calendarTickStyles,
     baseStyles,
     seasonTintStyles,
     fixedTitleStyles,
@@ -186,17 +199,14 @@ export class OpeningHoursMonthView extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
       td[data-tint] .day {
-        border-block-start-color: var(--season-tint-line);
+        border-block-start-color: var(--calendar-tick-outline, var(--season-tint-line));
       }
-      td[data-outside] .day {
+      td[data-outside] .day:not(:has(input:checked)) {
         background: var(--wt-color-bg);
         color: var(--wt-color-text-muted);
       }
-      td[data-outside] .track {
+      td[data-outside] .day:not(:has(input:checked)) .track:not(.empty-track) {
         opacity: 0.4;
-      }
-      td[data-outside] .empty-track {
-        opacity: 1;
       }
       td[data-closed] .day {
         background: var(--wt-color-day-closed);
@@ -207,6 +217,9 @@ export class OpeningHoursMonthView extends LitElement {
         align-items: baseline;
         gap: var(--wt-space-1);
         min-width: 0;
+      }
+      .calendar-tick .top {
+        padding-inline-end: var(--wt-space-5);
       }
       .date {
         font-weight: var(--wt-font-weight-bold);
@@ -310,6 +323,7 @@ export class OpeningHoursMonthView extends LitElement {
   @property({ attribute: false }) civilToday?: LocalDate;
   @property({ attribute: false }) mark?: NowMark;
   @property({ type: Boolean }) readOnly = false;
+  @property({ attribute: false }) selection?: CalendarTicks;
   /** The prep stations Show offers. */
   @property({ attribute: false }) stations: readonly ShowStation[] = [];
   /** The station Show shows, drawn in place of `model`'s departments; its rows read as orders. */
@@ -317,8 +331,9 @@ export class OpeningHoursMonthView extends LitElement {
   @property() show: CalendarShow = "";
   #dayPicker = new DayPicker(this, {
     button: (date) => this.#dayButton(date),
-    canPick: () => !this.readOnly && !this.station,
+    canPick: () => !this.readOnly && (!this.station || !!this.selection),
     multiple: true,
+    ranged: (run) => this.selection?.add(run),
     choose: (date, _trigger, point) =>
       this.#emit<CalendarDayOpen>("calendar-day-open", {
         date,
@@ -330,6 +345,7 @@ export class OpeningHoursMonthView extends LitElement {
   });
 
   protected override willUpdate(changes: PropertyValues<this>): void {
+    if (changes.has("selection")) this.#dayPicker.clear();
     if (!changes.has("model")) return;
     const before = changes.get("model") as OpeningHoursMonth | undefined;
     if (before?.month !== this.model?.month) this.#dayPicker.clear();
@@ -340,7 +356,7 @@ export class OpeningHoursMonthView extends LitElement {
   }
 
   #dayButton(date: LocalDate): HTMLElement | null {
-    return this.renderRoot.querySelector<HTMLElement>(`td[data-date="${date}"] button`);
+    return this.renderRoot.querySelector<HTMLElement>(`td[data-date="${date}"] :is(button, input)`);
   }
 
   #rows(day: Day, chosen: string, names: MonthNames): Row[] {
@@ -480,15 +496,22 @@ export class OpeningHoursMonthView extends LitElement {
       ?data-closed=${day.closedAllDay}
     >
       ${day.specialDay ? html`<span class="special-run" data-test="special-run" aria-hidden="true" ?data-joins-previous=${index % 7 !== 0 && joins(model.days[index - 1])} ?data-joins-next=${index % 7 !== 6 && joins(model.days[index + 1])}></span>` : nothing}
-      <button
-        type="button"
-        class="day"
-        tabindex=${day.date === stop ? 0 : -1}
-        aria-pressed=${this.#dayPicker.isPicked(day.date) ? "true" : "false"}
-        aria-current=${isToday ? "date" : nothing}
-      >
-        ${body}
-      </button>
+      ${calendarDateControl(this.selection, this.#dayPicker, {
+        date: day.date,
+        body,
+        stop: day.date === stop,
+        today: isToday,
+        name: this.selection
+          ? [
+              formatLongDate(day.date),
+              isToday && t("hours.today"),
+              ...lines.map((line) => line.name),
+              unseen,
+            ]
+              .filter(Boolean)
+              .join(", ")
+          : "",
+      })}
     </td>`;
   }
 
@@ -530,11 +553,12 @@ export class OpeningHoursMonthView extends LitElement {
           >${t("hours.today")}</wt-button
         >
         ${model ? this.#tools(model, chosen, names) : nothing}
+        <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
       ${model ? this.#body(model, chosen, names) : nothing}
       ${
-        model && !this.readOnly && !this.station
+        model && !this.readOnly && !this.selection && !this.station
           ? calendarSelection({
               dates: this.#dayPicker.dates,
               clear: () => {

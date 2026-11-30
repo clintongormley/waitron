@@ -35,7 +35,7 @@ contrast, italics and target sizes. The owner added their own points while choos
   drop-down; the day pop-up lists every zone and station at equal weight, so "Terrace 09:00–23:00"
   hides among identical lines; station hours come from Periods' Last orders, which the Calendar
   explains in one jargon sentence.
-- **Selecting several days is hidden**: Year only, by Shift-click, Cmd-click or press-and-hold; a
+- **Selecting several days is hidden**: Year and Month, by Shift-click, Cmd-click or press-and-hold; a
   plain click opens the pop-up instead (`day-picking.ts`).
 - **Painting needs a pointer.** A day column is `tabindex="-1"` and starts painting only on
   `pointerdown`; a focused block answers Delete only (`paint-grid.ts`).
@@ -290,7 +290,8 @@ addresses expire with this move, under the before-go-live compatibility rule.
 ### 4.12 Select days (`m1`)
 
 - A secondary button **"Select days"** in the toolbar of Year, Month and Week. When on, it reads
-  "✓ Selecting days" with a 2px teal border, primary text and the pale primary wash.
+  "✓ Selecting days" with a 2px teal border, primary text and the pale primary wash. Pressing
+  it again leaves the mode and discards the ticks.
 - While on: every day shows an 18px tick box in its top-right corner (1.5px line border, white;
   ticked: teal fill, white tick) — on the Year inside the square, on the Month in the square, on the
   Week beside the day heading. A click or tap ticks or unticks (no pop-up); a drag ticks a run. A
@@ -302,7 +303,8 @@ addresses expire with this move, under the before-go-live compatibility rule.
   today's `calendarSelection` summary), then **Clear**, **Done** (leaves the mode, keeping nothing),
   and primary **Make a special day**, which opens one special day over all the ticked dates (the
   existing `dates` address).
-- Without the mode, Shift-click, Cmd/Ctrl-click and press-and-hold keep working on all three views.
+- Without the mode, Year and Month keep Shift-click, Cmd/Ctrl-click and press-and-hold.
+  In Week the date heading opens the day pop-up. Swiping still changes dates on phone Week.
 
 ### 4.13 Sizes and phone
 

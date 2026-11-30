@@ -28,7 +28,7 @@ export interface DayPickerOptions {
   /** The long press, in milliseconds. Default 500. */
   holdMs?: number;
   /** A click, a tap, Space. */
-  choose(date: LocalDate, trigger: HTMLElement, point?: DayPoint): void;
+  choose?(date: LocalDate, trigger: HTMLElement, point?: DayPoint): void;
   /** The run changed. The picker asks the host to redraw either way. */
   picked?(run: DayRun | null): void;
   /** A double-click, a long press, Enter. */
@@ -57,6 +57,9 @@ interface Gesture {
   stopScroll: (event: TouchEvent) => void;
 }
 
+const tickBox = (target: HTMLElement): boolean =>
+  target instanceof HTMLInputElement && target.type === "checkbox";
+
 const POINTER_EVENTS = ["pointermove", "pointerup", "pointercancel"] as const;
 
 const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
@@ -64,7 +67,7 @@ const ARROWS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 
 const span = (a: LocalDate, b: LocalDate): DayRun =>
   a <= b ? { from: a, to: b } : { from: b, to: a };
 
-const datesIn = (run: DayRun): LocalDate[] =>
+export const datesIn = (run: DayRun): LocalDate[] =>
   Array.from({ length: daysBetween(run.from, run.to) + 1 }, (_, index) => addDays(run.from, index));
 
 export class DayPicker implements ReactiveController {
@@ -202,27 +205,25 @@ export class DayPicker implements ReactiveController {
     if (this.#run !== null) this.#options.ranged?.(this.#run);
   }
 
-  /** The day an event came from: the nearest element on its path carrying `data-date`. */
-  #dayOf(event: Event): { date: LocalDate; button: HTMLElement } | null {
-    const cell = event
-      .composedPath()
-      .find((node): node is HTMLElement => node instanceof HTMLElement && "date" in node.dataset);
-    const date = cell?.dataset.date;
-    if (date === undefined) return null;
-    const button = this.#options.button(date);
-    return button === null ? null : { date, button };
-  }
-
-  /** The day whose button is painted under the point; null between buttons. A captured pointer's
-   *  events all name the grid, so the point, not the target, says where it is. */
-  #dateAt(x: number, y: number): LocalDate | null {
-    const path = pointerElementsAt(x, y);
+  /** A tick uses its whole label. A legacy click may reach its cell. */
+  #dayIn(path: readonly EventTarget[], hitTest = false) {
     const date = path.find(
       (node): node is HTMLElement => node instanceof HTMLElement && "date" in node.dataset,
     )?.dataset.date;
     if (date === undefined) return null;
     const button = this.#options.button(date);
-    return button !== null && path.includes(button) ? date : null;
+    if (button === null) return null;
+    const target = tickBox(button) ? button.closest("label") : hitTest ? button : null;
+    return !target || path.includes(target) ? { date, button } : null;
+  }
+
+  #dayOf(event: Event) {
+    return this.#dayIn(event.composedPath());
+  }
+
+  /** A captured drag's events all target the same grid. */
+  #dateAt(x: number, y: number): LocalDate | null {
+    return this.#dayIn(pointerElementsAt(x, y), true)?.date ?? null;
   }
 
   /** The run `open` receives: the picked run when the date is inside it, else that one day. */
@@ -284,7 +285,8 @@ export class DayPicker implements ReactiveController {
     }
     gesture.held = true;
     gesture.timer = undefined;
-    if (!this.isPicked(gesture.date)) this.#pick(gesture.date, gesture.date);
+    if (!tickBox(gesture.trigger) && !this.isPicked(gesture.date))
+      this.#pick(gesture.date, gesture.date);
   }
 
   #pointer = (event: PointerEvent): void => {
@@ -317,7 +319,7 @@ export class DayPicker implements ReactiveController {
   #release(gesture: Gesture): void {
     if (gesture.held) {
       this.#swallowClick = gesture.pointerId;
-      if (!gesture.movedSinceHold)
+      if (!gesture.movedSinceHold && !tickBox(gesture.trigger))
         this.#open(gesture.date, gesture.before.run, gesture.trigger, gesture.before.dates);
     } else if (gesture.dragging) {
       this.#swallowClick = gesture.pointerId;
@@ -355,7 +357,7 @@ export class DayPicker implements ReactiveController {
       return;
     }
     const day = this.#dayOf(event);
-    if (day === null || event.detail > 1) return;
+    if (day === null || tickBox(day.button) || event.detail > 1) return;
     const { date, button: trigger } = day;
     this.#focus = date;
     this.#runBeforeClick = this.#run;
@@ -382,7 +384,7 @@ export class DayPicker implements ReactiveController {
     }
     this.#pick(date, date);
     const rect = trigger.getBoundingClientRect();
-    this.#options.choose(
+    this.#options.choose?.(
       date,
       trigger,
       event.detail > 0 ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : undefined,
@@ -395,7 +397,7 @@ export class DayPicker implements ReactiveController {
       return;
     }
     const day = this.#dayOf(event);
-    if (day === null || !this.#options.canPick()) return;
+    if (day === null || tickBox(day.button) || !this.#options.canPick()) return;
     this.#open(day.date, this.#runBeforeClick, day.button, this.#datesBeforeClick);
   }
 
@@ -404,6 +406,7 @@ export class DayPicker implements ReactiveController {
     const day = this.#dayOf(event);
     if (day === null) return;
     const { date } = day;
+    const nativeTick = tickBox(day.button);
     const step = ARROWS[event.key];
     if (step !== undefined) {
       event.preventDefault();
@@ -412,14 +415,14 @@ export class DayPicker implements ReactiveController {
       if (button === null) return;
       this.#focus = next;
       button.focus();
-      if (event.shiftKey && this.#options.canPick()) {
+      if (!nativeTick && event.shiftKey && this.#options.canPick()) {
         this.#pick(this.#anchor ?? date, next, true);
         this.#ranged();
-      } else this.#pick(next, next);
+      } else if (!nativeTick) this.#pick(next, next);
       this.#host.requestUpdate();
       return;
     }
-    if (event.key === "Enter" && this.#options.canPick() && this.#options.open) {
+    if (event.key === "Enter" && !nativeTick && this.#options.canPick() && this.#options.open) {
       event.preventDefault();
       this.#open(date, this.#run, day.button, this.#dates);
     }

@@ -14,7 +14,8 @@ class DayPickingHost extends LitElement {
       user-select: none;
       border-spacing: 4px;
     }
-    button {
+    button,
+    label {
       inline-size: 48px;
       block-size: 48px;
       touch-action: manipulation;
@@ -31,12 +32,14 @@ class DayPickingHost extends LitElement {
   allowPicking = true;
   dragOnTouch = false;
   multiple = false;
+  checkboxes = false;
+  ticks = new Set<LocalDate>();
   picker!: DayPicker;
 
   start() {
     const options: DayPickerOptions = {
       button: (date) =>
-        this.renderRoot.querySelector<HTMLElement>(`td[data-date="${date}"] > button`),
+        this.renderRoot.querySelector<HTMLElement>(`td[data-date="${date}"] :is(button, input)`),
       canPick: () => this.allowPicking,
       dragOnTouch: this.dragOnTouch,
       multiple: this.multiple,
@@ -53,7 +56,10 @@ class DayPickingHost extends LitElement {
         this.opened.push([date, run]);
         this.openedDates.push(dates);
       },
-      ranged: (run) => this.ranged.push(run),
+      ranged: (run) => {
+        this.ranged.push(run);
+        if (this.checkboxes) for (const date of days(run.from, run.to)) this.ticks.add(date);
+      },
     };
     this.picker = new DayPicker(this, options);
   }
@@ -85,13 +91,27 @@ class DayPickingHost extends LitElement {
             ${week.map(
               (date) =>
                 html`<td data-date=${date}>
-                  <button
-                    type="button"
-                    aria-pressed=${this.picker.isPicked(date) ? "true" : "false"}
-                    tabindex=${date === (this.picker.focusDate ?? "2026-10-01") ? 0 : -1}
-                  >
-                    ${Number(date.slice(8))}
-                  </button>
+                  ${
+                    this.checkboxes
+                      ? html`<label id=${"label-" + date}>
+                          ${date.slice(8)}
+                          <input
+                            type="checkbox"
+                            tabindex=${date === (this.picker.focusDate ?? day(1)) ? 0 : -1}
+                            @change=${(event: Event) => {
+                              if ((event.target as HTMLInputElement).checked) this.ticks.add(date);
+                              else this.ticks.delete(date);
+                            }}
+                          />
+                        </label>`
+                      : html`<button
+                          type="button"
+                          aria-pressed=${this.picker.isPicked(date) ? "true" : "false"}
+                          tabindex=${date === (this.picker.focusDate ?? "2026-10-01") ? 0 : -1}
+                        >
+                          ${Number(date.slice(8))}
+                        </button>`
+                  }
                 </td>`,
             )}
           </tr>`,
@@ -111,6 +131,7 @@ async function mount(
     dragOnTouch?: boolean;
     inScrollBox?: boolean;
     multiple?: boolean;
+    checkboxes?: boolean;
   } = {},
 ) {
   page = document.createElement("div");
@@ -120,6 +141,7 @@ async function mount(
   host.allowPicking = options.canPick ?? true;
   host.dragOnTouch = options.dragOnTouch ?? false;
   host.multiple = options.multiple ?? false;
+  host.checkboxes = options.checkboxes ?? false;
   host.start();
   if (options.inScrollBox) {
     const shell = document.createElement("div");
@@ -181,6 +203,34 @@ const focusedDate = (host: DayPickingHost) =>
   (host.renderRoot as ShadowRoot).activeElement?.closest("td")?.dataset.date;
 
 describe("DayPicker", () => {
+  it("adds a drag across date labels once and keeps the other ticks", async () => {
+    const host = await mount({ checkboxes: true });
+    const label = (n: number) => "#label-" + day(n);
+    await userEvent.click(host.renderRoot.querySelector<HTMLElement>(label(27))!);
+    await commands.mouseDrag([label(20), label(23)].map((id) => "day-picking-host " + id));
+    expect(host.ranged).toEqual([run(20, 23)]);
+    expect([...host.ticks].sort()).toEqual([...days(day(20), day(23)), day(27)]);
+    expect(host.chosen).toEqual([]);
+  });
+
+  it("uses native Space and arrows to tick and focus dates without opening a day", async () => {
+    const host = await mount({ checkboxes: true });
+    const input = host.renderRoot.querySelector<HTMLInputElement>("#label-" + day(20) + " input")!;
+    input.focus();
+    await userEvent.keyboard(" [ArrowRight][Enter]");
+    expect(focusedDate(host)).toBe(day(21));
+    expect([...host.ticks]).toEqual([day(20)]);
+    expect(host.opened).toEqual([]);
+    expect(host.chosen).toEqual([]);
+  });
+
+  it("a held checkbox label without a drag does not open the day or change its tick", async () => {
+    const host = await mount({ checkboxes: true });
+    await commands.touchGesture({ at: "day-picking-host #label-" + day(20), holdMs: 400 });
+    expect([...host.ticks]).toEqual([]);
+    expect(host.opened).toEqual([]);
+  });
+
   it("touch taps toggle selected dates and a held picked date opens the remaining selection", async () => {
     const host = await mount({ multiple: true });
     await commands.mouseDrag([sel(20), sel(23)]);

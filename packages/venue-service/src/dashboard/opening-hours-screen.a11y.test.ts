@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, onTestFinished, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
 import { registerCatalogue, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
@@ -146,11 +146,42 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
     expect(screen.shadowRoot!.querySelector("[data-test=calendar-switch]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
+  test("shows the focus ring when tabbing to Select days", async () => {
+    setLocale("en");
+    history.replaceState(null, "", "/opening-hours/view/year");
+    const wrapper = await mountThemed("<div></div>", theme);
+    const screen = document.createElement("dashboard-opening-hours-screen") as OpeningHoursScreen;
+    screen.api = new OpeningHoursApi(request("ready"));
+    wrapper.appendChild(screen);
+    await expect
+      .poll(() => screen.shadowRoot!.querySelector("opening-hours-year")?.model)
+      .toBeDefined();
+    const year = screen.shadowRoot!.querySelector("opening-hours-year")!;
+    await year.updateComplete;
+    const today = year.shadowRoot!.querySelector<HTMLElement>("[data-test=year-today]")!;
+    const toggle = screen.shadowRoot!.querySelector("[data-test=select-days]")!;
+    today.focus();
+    await userEvent.tab();
+    expect(screen.shadowRoot!.activeElement).toBe(toggle);
+    const style = getComputedStyle(toggle);
+    expect(style.outlineStyle).toBe("solid");
+    expect(style.outlineWidth).toBe("2px");
+    expect(style.outlineOffset).toBe("2px");
+    expect(style.outlineColor).toBe(theme === "light" ? "rgb(0, 115, 146)" : "rgb(113, 207, 235)");
+  });
   test.each([
-    ["the Year's head", "/opening-hours/view/year", "opening-hours-year"],
-    ["the Month's toolbar", "/opening-hours/view/month/month/2026-12", "opening-hours-month"],
-    ["the Week toolbar", "/opening-hours/view/week/week/2026-12-02", "opening-hours-week"],
-  ] as const)("%s", async (_state, path, view) => {
+    ["the Year's head", "/opening-hours/view/year", "opening-hours-year", false],
+    [
+      "the Month's toolbar",
+      "/opening-hours/view/month/month/2026-12",
+      "opening-hours-month",
+      false,
+    ],
+    ["the Week toolbar", "/opening-hours/view/week/week/2026-12-02", "opening-hours-week", false],
+    ["the Year selection", "/opening-hours/view/year", "opening-hours-year", true],
+    ["the Month selection", "/opening-hours/view/month/month/2026-12", "opening-hours-month", true],
+    ["the Week selection", "/opening-hours/view/week/week/2026-12-02", "opening-hours-week", true],
+  ] as const)("%s", async (_state, path, view, selecting) => {
     setLocale("en");
     history.replaceState(null, "", path);
     const wrapper = await mountThemed("<div></div>", theme);
@@ -171,6 +202,24 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
     expect(
       screen.shadowRoot!.querySelector("[data-test=view-switch] input:checked"),
     ).not.toBeNull();
+    if (selecting) {
+      const toggle = screen.shadowRoot!.querySelector<HTMLElement>("[data-test=select-days]")!;
+      expect(toggle.assignedSlot?.parentElement?.hasAttribute("data-calendar-toolbar")).toBe(true);
+      await userEvent.click(toggle);
+      const date = screen
+        .shadowRoot!.querySelector(view)!
+        .shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox][tabindex='0']")!;
+      expect(date.getAttribute("aria-label")).toContain(String(date.value.slice(0, 4)));
+      await userEvent.click(date);
+      expect(date.checked).toBe(true);
+      if (view === "opening-hours-month") {
+        const tile = date.closest("label")!;
+        expect(getComputedStyle(tile.querySelector(".track")!).opacity).toBe("1");
+        expect(getComputedStyle(tile).borderTopColor).not.toBe("transparent");
+        expect(getComputedStyle(tile).boxShadow).toContain(getComputedStyle(tile).borderTopColor);
+      }
+      expect(screen.shadowRoot!.querySelector("[data-test=selection-bar]")).not.toBeNull();
+    }
     await expectNoA11yViolations(host);
   });
   test.each([

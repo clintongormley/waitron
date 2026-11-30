@@ -147,6 +147,14 @@ export class OpeningHoursApi {
       recovered,
     );
   }
+  readMonth(month: string): Promise<OpeningHoursMonth> {
+    return this.request<OpeningHoursMonth>(
+      `${BASE}/opening-hours/month?${new URLSearchParams({ month })}`,
+      "GET",
+      undefined,
+      { passive: true },
+    );
+  }
   /** `month` is `YYYY-MM`; on the year's dependencies and the zones a department serves. */
   watchMonth(
     month: string,
@@ -157,13 +165,7 @@ export class OpeningHoursApi {
     return this.#watches.watch(
       `venue-service:opening-hours-month:${month}`,
       QUERY_DEPENDENCIES["opening-hours-month"],
-      () =>
-        this.request<OpeningHoursMonth>(
-          `${BASE}/opening-hours/month?${new URLSearchParams({ month })}`,
-          "GET",
-          undefined,
-          { passive: true },
-        ),
+      () => this.readMonth(month),
       apply,
       failed,
       recovered,
