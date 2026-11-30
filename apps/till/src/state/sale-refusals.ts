@@ -111,6 +111,7 @@ export function saleRefusalOf(
       | "sale.disk_full"
       | "sale.disk_full_manual_card"
       | "sale.chain_handed_over_manual_card"
+      | "sale.invoice_changed_manual_card"
       | "sale.charged_disk_full"
       | "sale.charged_clock_unusable"
       | "sale.charged_clock_unconfirmed"
@@ -135,8 +136,9 @@ export function saleRefusalOf(
       return tender.manualCard ? "tender.tip_not_recorded" : undefined;
     case "sale.full_invoice_unavailable":
     case "fiscal.fingerprint_mismatch":
-    case "invoice.choice_changed":
       return { code: refusal.code };
+    case "invoice.choice_changed":
+      return tender.manualCard ? "sale.invoice_changed_manual_card" : { code: refusal.code };
     case "handover.stepping_down":
     case "fiscal.chain_handed_over":
       return tender.manualCard ? "sale.chain_handed_over_manual_card" : { code: refusal.code };

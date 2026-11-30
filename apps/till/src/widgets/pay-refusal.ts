@@ -92,6 +92,9 @@ export function refusalText(
     case "fiscal.chain_handed_over":
       if (refusal.manualCard) return t("sale.chain_handed_over_manual_card");
       break;
+    case "invoice.choice_changed":
+      if (refusal.manualCard) return t("sale.invoice_changed_manual_card");
+      break;
   }
   if (refusal.code === "clock.unusable") {
     const reading = clockReadingOf(refusal);

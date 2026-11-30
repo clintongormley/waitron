@@ -2045,6 +2045,8 @@ export const en = {
     "Card charged, but the sale is not recorded: the box is out of space. Do not charge again; tell a manager.",
   "sale.chain_handed_over_manual_card":
     "This box is no longer the main box, so it cannot record this payment. If you already charged a card on the terminal, refund it there. Wait for the till to move to the main box, then try again.",
+  "sale.invoice_changed_manual_card":
+    "This bill's invoice changed on another device, so this card payment was not recorded. Check its invoice, then record the payment again. Do not charge the card again.",
   "sale.clock_unusable":
     "Payment not recorded: the box's clock is wrong (it reads {date}). It can be checked in the dashboard, under Box status. If you already charged a card on the terminal, refund it there.",
   "sale.clock_unusable_check":
@@ -2494,7 +2496,7 @@ export const en = {
   "bill_pay.late_not_charged": "The earlier card of {amount} was not charged: it is still owed.",
   "bill_pay.read_failed": "The bill's payments could not be read again. Close and reopen this.",
   "bill_pay.invoice_unanswered":
-    "The box did not answer, so Pay read the bill again. Check the invoice line before you take payment.",
+    "The box did not answer. Check the invoice line before you take payment.",
   "bill_pay.paid": "Paid",
   "bill_pay.paid_part": "{paid} of {quantity} paid",
   "bill_pay.payments": "Payments on this bill",
@@ -4839,6 +4841,8 @@ export const es: Record<StringKey, string> = {
     "Cobrado con tarjeta, pero la venta no se ha registrado: el servidor no tiene espacio. No vuelvas a cobrar; avisa al encargado.",
   "sale.chain_handed_over_manual_card":
     "Este servidor ya no es el servidor principal, así que no puede registrar este pago. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí. Espera a que la caja pase al servidor principal y vuelve a intentarlo.",
+  "sale.invoice_changed_manual_card":
+    "La factura de esta cuenta ha cambiado en otro dispositivo, así que este pago con tarjeta no se ha registrado. Revisa su factura y vuelve a registrar el pago. No vuelvas a cobrar la tarjeta.",
   "sale.clock_unusable":
     "Pago no registrado: la hora del servidor es incorrecta (marca {date}). Se puede comprobar en el panel, en Estado del servidor. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
   "sale.clock_unusable_check":
@@ -5288,7 +5292,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.read_failed":
     "No se pudieron volver a cargar los pagos de la cuenta. Cierra y vuelve a abrir.",
   "bill_pay.invoice_unanswered":
-    "El servidor no respondió, así que Cobrar ha vuelto a cargar la cuenta. Comprueba la línea de factura antes de cobrar.",
+    "El servidor no respondió. Comprueba la línea de factura antes de cobrar.",
   "bill_pay.paid": "Pagado",
   "bill_pay.paid_part": "{paid} de {quantity} pagados",
   "bill_pay.payments": "Pagos de esta cuenta",

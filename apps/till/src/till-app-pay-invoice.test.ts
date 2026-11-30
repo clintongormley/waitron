@@ -16,6 +16,7 @@ import {
   openTable,
   press,
   readyBillCharge,
+  choosePayMethod,
   resetBillPayDrafts,
   roleOf,
   shell,
@@ -1067,6 +1068,121 @@ describe.each(["en", "es"] as const)(
       expect(bills.refuse.mock.calls[0]![5]).toEqual({ taxId: recipient.taxId });
       await expect.poll(() => refusalText(presented()!.refusal!)).toBe(words);
       await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
+    });
+
+    it("Pay after no answer and then the refusal sends a new payment naming the receipt", async () => {
+      const bills = turnedIntoReceipt();
+      const takeBillPayment = vi
+        .fn<(...sent: unknown[]) => Promise<unknown>>()
+        .mockRejectedValueOnce(lostReply())
+        .mockImplementationOnce(bills.refuse)
+        .mockResolvedValue(
+          takenOf({ applied: "120.00" }, { status: "settled", received: "120.00" }),
+        );
+      const { el } = await openTablePay({
+        ...options,
+        ...tillIn(),
+        previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+        getPartyBills: bills.getPartyBills,
+        takeBillPayment,
+      });
+      await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+      await type(el, "tendered", "120");
+      await press(el, "[data-pay-continue]");
+      emit(dialog(el)!, "bill-pay-confirm", { guestCount: 4 });
+      await expect.poll(() => payMessage(el)).toBe(words);
+      expect(takeBillPayment).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() => expect(dialog(el)!.invoice).toBeNull());
+      await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
+      await press(el, "[data-pay-continue]");
+      emit(dialog(el)!, "bill-pay-confirm", { guestCount: 4 });
+      await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledTimes(3));
+      const [first, resent, fresh] = takeBillPayment.mock.calls.map(
+        (call) => call[1] as { submissionId: string; shownInvoice: unknown },
+      );
+      expect(resent!.submissionId).toBe(first!.submissionId);
+      expect(resent!.shownInvoice).toEqual({ taxId: recipient.taxId });
+      expect(fresh!.submissionId).not.toBe(first!.submissionId);
+      expect(fresh!.shownInvoice).toBeNull();
+    });
+
+    it("the table's own whole-bill payment after no answer and then the refusal sends a new payment naming the receipt", async () => {
+      const bills = turnedIntoReceipt();
+      const recordSale = vi
+        .fn<(...sent: unknown[]) => Promise<unknown>>()
+        .mockRejectedValueOnce(lostReply())
+        .mockImplementationOnce(bills.refuse)
+        .mockResolvedValue(invoiceOf("120.00"));
+      const api = stubApi({ ...tillIn(), getPartyBills: bills.getPartyBills, recordSale });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      const order = await openTable(el);
+      const payTab = () =>
+        emit(order, "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+      payTab();
+      await vi.waitFor(() => expect(recordSale).toHaveBeenCalledOnce());
+      await expect.poll(() => appError(el)).not.toBe("");
+      payTab();
+      await vi.waitFor(() => expect(recordSale).toHaveBeenCalledTimes(2));
+      expect(recordSale.mock.calls[1]![10]).toEqual({ taxId: recipient.taxId });
+      await expect.poll(() => appError(el)).toContain(words);
+      await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
+      payTab();
+      await vi.waitFor(() => expect(recordSale).toHaveBeenCalledTimes(3));
+      expect(recordSale.mock.calls[2]![10]).toBeNull();
+    });
+
+    it("Pay on another card machine says the card payment was not recorded", async () => {
+      const bills = turnedIntoReceipt();
+      const { el } = await openTablePay({
+        ...options,
+        ...tillIn({
+          capabilities: ["print-receipt"],
+          cardProvider: "stripe_terminal",
+          activeReaders: [],
+        }),
+        previewBillPayment: vi.fn().mockResolvedValue({
+          kind: "allocated",
+          applied: "120.00",
+          tip: "0.00",
+          charged: "120.00",
+          change: null,
+        }),
+        getPartyBills: bills.getPartyBills,
+        takeBillPayment: bills.refuse,
+      });
+      await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
+      await choosePayMethod(el, "manual");
+      await takeBillPaymentFromDialog(el);
+      await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
+      await expect.poll(() => payMessage(el)).toBe(t("sale.invoice_changed_manual_card"));
+      expect(t("sale.invoice_changed_manual_card")).not.toBe(words);
+    });
+
+    it("the table's own payment on another card machine says the card payment was not recorded", async () => {
+      const bills = turnedIntoReceipt();
+      const api = stubApi({
+        ...tillIn(),
+        getPartyBills: bills.getPartyBills,
+        recordSale: bills.refuse,
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      const order = await openTable(el);
+      emit(order, "pay-tab", { method: "card", amount: "120.00", guestCount: 4 });
+      await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
+      await expect.poll(() => appError(el)).toContain(t("sale.invoice_changed_manual_card"));
+    });
+
+    it("the Counter's payment on another card machine says the card payment was not recorded", async () => {
+      const recordSale = vi.fn().mockRejectedValue({ ...CHANGED, workingOrderId: "wo-1" });
+      const { el } = await retrievedCounterOrder(null, {
+        ...tillIn(),
+        ...counterPayApi(),
+        recordSale,
+      });
+      const screen = el.shadowRoot!.querySelector("till-counter-screen")!;
+      emit(screen, "confirm-payment", { method: "card", amount: "30.00" });
+      await vi.waitFor(() => expect(recordSale).toHaveBeenCalledOnce());
+      await expect.poll(() => appError(el)).toContain(t("sale.invoice_changed_manual_card"));
     });
 
     it("the table's own whole-bill payment says so, reads the bill again, and then pays a receipt", async () => {

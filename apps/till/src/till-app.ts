@@ -341,7 +341,7 @@ import type {
 } from "./widgets/invoice-details-screen.js";
 import type { PayInvoice } from "./widgets/pay-invoice-line.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
-import { heldInvoiceOf, invoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
+import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
@@ -6711,7 +6711,9 @@ export class TillApp extends LitElement {
       } else if (isVersionRefusal(error)) refreshed = await this.#refreshBasket();
       else if (unknown) this.errorKey = "sale.unconfirmed";
       else if (this.#dropChangedChoice(id, error)) {
-        this.errorKey = { code: "invoice.choice_changed" };
+        this.errorKey = saleRefusalOf(error, { manualCard: tender.method === "card" }) ?? {
+          code: "invoice.choice_changed",
+        };
         await this.#reloadCounterOrder(id, session);
       } else
         this.errorKey =
@@ -8786,7 +8788,7 @@ export class TillApp extends LitElement {
       )
         this.#unansweredWholePayments.delete(key);
       if (!current()) return;
-      if (invoiceChanged(error)) void this.#rereadFoundInvoice(workingOrderId);
+      if (isInvoiceChanged(error)) void this.#rereadFoundInvoice(workingOrderId);
       this.findBillError = unknownAfterRefusalBeforeRoute(error, unanswered !== undefined)
         ? "sale.unconfirmed"
         : (saleRefusalOf(error, { manualCard: (payment?.tender ?? tender).method === "card" }) ??
@@ -11320,7 +11322,7 @@ export class TillApp extends LitElement {
   /** Drops this till's Counter choice for `billId` once the box says the bill holds another, so the
    * order read next is what Pay draws and sends. */
   #dropChangedChoice(billId: string, error: unknown): boolean {
-    if (!invoiceChanged(error)) return false;
+    if (!isInvoiceChanged(error)) return false;
     this.#dropCounterChoice(billId);
     return true;
   }
@@ -11383,7 +11385,6 @@ export class TillApp extends LitElement {
     void payInvoice.focusPayInvoice(this, () => session === this.#operatorSession);
   }
 
-  /** Counter Pay saves at once: a bill payment carries no invoice choice. */
   async #saveCounterPayInvoice(detail: InvoiceRecipientDetail, form: TillInvoiceDetailsScreen) {
     const id = this.#store.id;
     const session = this.#operatorSession;
@@ -21285,7 +21286,7 @@ export class TillApp extends LitElement {
         id !== this.activeTabId
       )
         return false;
-      paidMeanwhile = isPaymentsReceived(error) || invoiceChanged(error);
+      paidMeanwhile = isPaymentsReceived(error) || isInvoiceChanged(error);
       if (refused?.(error, unanswered !== undefined) !== true)
         this.errorKey = wholeTabErrorOf(
           error,
@@ -21542,6 +21543,7 @@ export class TillApp extends LitElement {
                 : wholeTabErrorOf(error, { manualCard: false }),
           ),
         );
+      if (isInvoiceChanged(error)) await this.#loadPartyBills();
     } finally {
       this.submitting = false;
       this.sendingTender = null;

@@ -96,6 +96,38 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
     );
   });
 
+  it("draws the bill's own invoice line once the items picked are the whole bill", async () => {
+    const dish = (lineNo: number) => ({
+      lineNo,
+      lineId: `line-${lineNo}`,
+      name: `Dish ${lineNo}`,
+      quantity: "1",
+      total: "60.00",
+      unitTotal: null,
+    });
+    const el = await mount({
+      ...surface,
+      invoiceChoiceOffered: true,
+      invoice: office,
+      way: "items",
+      lines: [dish(1), dish(2)],
+    });
+    const pickLine = async (lineNo: number) => {
+      el.shadowRoot!.querySelector<HTMLInputElement>(
+        `input[name="line"][value="${lineNo}"]`,
+      )!.click();
+      await el.updateComplete;
+    };
+    const ownReceipt = () => el.shadowRoot!.querySelector("[data-pay-items-receipt]");
+    expect(ownReceipt()).not.toBeNull();
+    await pickLine(1);
+    expect(ownReceipt()).not.toBeNull();
+    expect(choice(el)).toBeNull();
+    await pickLine(2);
+    expect(ownReceipt()).toBeNull();
+    expect(choice(el)!.invoice).toEqual(office);
+  });
+
   it("draws neither with full invoices off", async () => {
     const el = await mount({ ...surface, invoice: office });
     expect(choice(el)).toBeNull();

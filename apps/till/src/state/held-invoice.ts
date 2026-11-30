@@ -44,6 +44,6 @@ export function shownInvoiceOf(held: HeldInvoice | null): InvoiceIdentity | null
 }
 
 /** The box's refusal of a payment or print whose `shownInvoice` the bill no longer holds. */
-export function invoiceChanged(error: unknown): boolean {
+export function isInvoiceChanged(error: unknown): boolean {
   return (error as { code?: unknown } | null | undefined)?.code === "invoice.choice_changed";
 }

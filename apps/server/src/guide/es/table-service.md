@@ -1202,6 +1202,7 @@ para que el responsable pueda recuperar el pago una vez reparado el fallo.
 Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En una mesa, envía o quita
 primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
 Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).
+Los artículos cobrados aparte con **Artículos** llevan un ticket propio, no una factura completa.
 
 **Elige qué paga este comensal.** Elige **Toda la cuenta** para cobrar todo lo que
 queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artículos** para platos

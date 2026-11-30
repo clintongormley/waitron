@@ -447,6 +447,7 @@ describe("the submission id of a confirmation", () => {
     "draft.taken_over",
     "bill.unsent_dishes",
     "bill.allocation_changed",
+    "invoice.choice_changed",
   ])(
     "uses a fresh explicit payment after an initial %s refusal or a confirmed refusal of its unknown retry",
     (code) => {

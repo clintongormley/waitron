@@ -1128,6 +1128,7 @@ manager can recover the payment after the fault is fixed.
 To collect a bill, open **Pay** at the Counter or on the table's bill. On a table, send or remove
 any unsent items first. **To pay** shows the amount at the top of the Pay screen.
 For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
+Items paid on their own with **Items** get a receipt of their own, not a full invoice.
 
 **Choose what this guest pays.** Choose **Whole bill** to pay everything still due.
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for

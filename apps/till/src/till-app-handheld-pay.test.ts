@@ -873,6 +873,35 @@ describe("a presented bill on a handheld", () => {
     });
   });
 
+  it("a reader refused for a changed invoice reads the bill again before the next payment", async () => {
+    const receipt = { ...placedBill, invoiceType: "F2" };
+    const fullInvoice = {
+      ...placedBill,
+      invoiceType: "F1",
+      recipient: { taxId: "B12345674", legalName: "Example Trading SL" },
+    };
+    const getPartyBills = vi.fn().mockResolvedValue([fullInvoice]);
+    let answerRead: (bills: unknown[]) => void = () => {};
+    const pay = vi.fn().mockImplementation(async (request) => {
+      if (request.shownInvoice !== null) {
+        getPartyBills.mockImplementation(() => new Promise((resolve) => (answerRead = resolve)));
+        throw { code: "invoice.choice_changed" };
+      }
+      return { outcome: "captured", ticket: ticket() };
+    });
+    const { el } = await openPresented({ getPartyBills, pay });
+    await payFromSheet(el, { method: "card", readerId: "r2" });
+    expect(pay.mock.calls[0]![0].shownInvoice).toEqual({ taxId: "B12345674" });
+    expect(await sheetMessage(el)).toBe(codeMessage("invoice.choice_changed"));
+    expect(presented(el)!.busy).toBe(true);
+    answerRead([receipt]);
+    await flush(el);
+    expect(presented(el)!.busy).toBe(false);
+    await payFromSheet(el, { method: "card", readerId: "r2", guestCount: 2 });
+    expect(pay.mock.calls[1]![0].shownInvoice).toBeNull();
+    expect(presented(el)).toBeNull();
+  });
+
   it("another card machine with no operation number sends none", async () => {
     const { el } = await openPresented();
     await payFromSheet(el, { method: "manual" });

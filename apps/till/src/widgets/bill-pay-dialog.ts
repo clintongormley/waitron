@@ -2261,9 +2261,10 @@ export class TillBillPayDialog extends LitElement {
     });
   }
 
-  /** Pay for items puts the items on a bill of their own, which always gets a receipt. */
+  /** Pay for items puts the items on a bill of their own, which always gets a receipt; every item
+   * picked is the whole bill, paid with the bill's own invoice. */
   #invoiceLine() {
-    if (this.chosenWay !== "items")
+    if (this.chosenWay !== "items" || this.#choice().kind === "whole")
       return renderPayInvoiceLine(this.invoiceChoiceOffered, this.busy, this.invoice);
     if (!this.invoiceChoiceOffered) return nothing;
     return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>`;
@@ -2354,10 +2355,7 @@ export class TillBillPayDialog extends LitElement {
         data-pay-confirm
         .loading=${this.busy}
         .disabled=${
-          this.busy ||
-          unanswered ||
-          stepErrors.size > 0 ||
-          this.#heldForEquipment(onReader)
+          this.busy || unanswered || stepErrors.size > 0 || this.#heldForEquipment(onReader)
         }
         @click=${() => void this.#take(asked, preview, cash)}
       >

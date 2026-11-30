@@ -194,7 +194,8 @@ export function paymentNotRecorded(error: unknown): boolean {
     code === "draft.taken_over" ||
     code === "bill.unsent_dishes" ||
     code === "bill.allocation_changed" ||
-    code === "party.out_of_date"
+    code === "party.out_of_date" ||
+    code === "invoice.choice_changed"
   );
 }
 
