@@ -78,12 +78,7 @@ export const colorFieldStyles = css`
     cursor: pointer;
   }
   .swatch:not(.none) {
-    padding: calc(var(--wt-space-1) - 2px);
-    border: 2px solid transparent;
     border-radius: calc(var(--wt-radius-md) + 2px);
-  }
-  .swatch:not(.none).on {
-    padding: var(--wt-space-1);
   }
   .swatch:not(.none) > .chip {
     display: block;
@@ -92,10 +87,6 @@ export const colorFieldStyles = css`
     border: 0;
     border-radius: calc((var(--wt-radius-sm) + var(--wt-radius-md)) / 2);
     forced-color-adjust: none;
-  }
-  .swatch.on:not(.none),
-  .swatch.none.on {
-    border-color: var(--wt-color-text);
   }
   .swatch > .icon-tooltip {
     position: absolute;
@@ -135,6 +126,9 @@ export const colorFieldStyles = css`
     color: var(--wt-color-text);
     font-size: var(--wt-font-size-sm);
     text-align: start;
+  }
+  .swatch.on {
+    border: 2px solid var(--wt-color-text);
   }
   .swatch.none > :not(.chip) {
     grid-column: 1 / -1;
@@ -366,17 +360,21 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
         </div>
       </div>
     </div>
-    ${code ? html`<div class="custom-row">${custom}${codeInput(code, busy)}</div>` : custom}
+    ${code ? html`<div class="custom-row">${custom}${codeInput(code, busy, "#")}</div>` : custom}
     <span class="field-error" id=${errorId}>${error || nothing}</span>
   </fieldset>`;
 }
 
-function codeInput(code: NonNullable<ColorFieldOptions["code"]>, busy: boolean): TemplateResult {
+function codeInput(
+  code: NonNullable<ColorFieldOptions["code"]>,
+  busy: boolean,
+  placeholder = "",
+): TemplateResult {
   return html`<wt-input
     name=${code.name}
     label=${code.label}
     hide-label
-    placeholder="#"
+    .placeholder=${placeholder}
     .value=${code.value}
     .error=${code.error}
     .disabled=${busy}

@@ -122,7 +122,9 @@ it("lays out every palette hue as a column of three tones", async () => {
 
 it("paints an unframed 36 px colour with the picker’s rounded corners", async () => {
   const { el } = await mount(null);
-  const chip = el.shadowRoot!.querySelector('[data-color="#b12525"] .chip')!;
+  const swatch = el.shadowRoot!.querySelector('[data-color="#b12525"]')!;
+  const chip = swatch.querySelector(".chip")!;
+  expect(getComputedStyle(swatch).borderTopWidth).toBe("0px");
   const style = getComputedStyle(chip);
   expect([style.borderTopWidth, style.borderTopLeftRadius]).toEqual(["0px", "6px"]);
   expect(chip.getBoundingClientRect().width).toBe(36);
@@ -556,6 +558,13 @@ describe("colourValueField", () => {
     expect(field.error).toBe("Bad code");
     expect(input.disabled).toBe(false);
     expect(field.disabled).toBe(false);
+  });
+
+  it("keeps the empty compact colour code clear of the palette hint", async () => {
+    const { el } = await mountValue(options({ code: "" }));
+    const field = codeField(el);
+    await field.updateComplete;
+    expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe("");
   });
 
   it("reports a pick once and a typed code, and keeps both events inside", async () => {
