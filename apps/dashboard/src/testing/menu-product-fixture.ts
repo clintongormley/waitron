@@ -43,6 +43,7 @@ export const menuProductEditorValue: ProductEditorValue = {
   parentId: null,
   inherited: null,
   takeawayVatRateWas: menuProduct.takeawayVatRate,
+  takeawayVatChanges: [],
   allergens: {},
   variants: [],
 };

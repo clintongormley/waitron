@@ -198,6 +198,13 @@ declare module "@waitron/shared" {
       field: "takeawayVatRate";
       rate: string | null;
     };
+    /** A scheduled takeaway rate change from `from` is not the one the request named: it has
+     * started (`started`), or the day holds another rate or none (`changed`). */
+    "product.takeaway_vat_change_gone": {
+      productId: string;
+      from: string;
+      reason: "started" | "changed";
+    };
     "product.on_live_menu": {
       products: { id: string; name: string }[];
       menus: { id: string; name: string }[];

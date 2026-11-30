@@ -23,6 +23,7 @@ import {
   readTakeawayVatRows,
   readVenueVatRates,
   setTakeawayVatRateFromRows,
+  takeawayVatChangesAfter,
   takeawayVatRatesToday,
   venueDateAt,
 } from "./takeaway-vat-rates.js";
@@ -91,19 +92,26 @@ async function readInherited(
   };
 }
 
-/** Today's takeaway rate of the product's own rows, and of its parent's when it has one. A variant
- * without rows of its own is absent. */
+/** Today's takeaway rate of the product's own rows, and of its parent's when it has one (a variant
+ * without rows of its own is absent), and the product's own changes scheduled after today. */
 async function takeawayRatesOf(
   tx: Transaction,
   productId: string,
   parentId: string | null,
   at: Date | undefined,
-): Promise<Map<string, string>> {
+): Promise<{ rates: Map<string, string>; changes: { from: string; rate: string }[] }> {
   const topLevel = parentId ?? productId;
   const own = await readOwnTakeawayVatSchedules(tx, [...new Set([productId, topLevel])]);
+  const ownRows = own.get(productId) ?? [];
   // An empty list makes `takeawayVatRatesToday` refuse a product with no parent and no rows.
   if (!own.has(topLevel)) own.set(topLevel, []);
-  return takeawayVatRatesToday(own, () => (at === undefined ? noInstant() : venueDateAt(tx, at)));
+  let day: Promise<string> | undefined;
+  const today = () => (day ??= at === undefined ? noInstant() : venueDateAt(tx, at));
+  const rates = await takeawayVatRatesToday(own, today);
+  const changes = ownRows.some((row) => row.from !== null)
+    ? takeawayVatChangesAfter(ownRows, await today())
+    : [];
+  return { rates, changes };
 }
 
 function noInstant(): Promise<string> {
@@ -120,13 +128,19 @@ export async function readProductEditor(
   at?: Date,
 ): Promise<ProductEditorValue> {
   const { stored: row } = await readStored(tx, productId);
-  const rates = await takeawayRatesOf(tx, row.id, row.parentId, at);
+  const { rates, changes: takeawayVatChanges } = await takeawayRatesOf(
+    tx,
+    row.id,
+    row.parentId,
+    at,
+  );
   if (row.parentId !== null) {
     const takeawayVatRate = rates.get(row.id) ?? null;
     return {
       ...row,
       takeawayVatRate,
       takeawayVatRateWas: takeawayVatRate,
+      takeawayVatChanges,
       primaryCategoryId: null,
       unitId: null,
       color: null,
@@ -139,6 +153,7 @@ export async function readProductEditor(
     ...row,
     takeawayVatRate: rates.get(row.id)!,
     takeawayVatRateWas: rates.get(row.id)!,
+    takeawayVatChanges,
     inherited: null,
     // `readProductModifiers` keys its map by the LOWER-CASED product id, so an upper-cased
     // `productId` argument would find nothing.

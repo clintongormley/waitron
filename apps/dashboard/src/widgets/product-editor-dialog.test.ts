@@ -41,6 +41,7 @@ const product: ProductEditorValue = {
   ordering: "public",
   takeawayVatRate: "10.00",
   takeawayVatRateWas: "10.00",
+  takeawayVatChanges: [],
   variants: [],
   primaryCategoryId: null,
   color: null,

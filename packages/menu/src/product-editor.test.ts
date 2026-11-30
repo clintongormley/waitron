@@ -22,7 +22,7 @@ import { createCategory } from "./categories.js";
 import { createExtraList } from "./extras.js";
 import { createOptionList } from "./options.js";
 import { setProductVariants } from "./variants.js";
-import { readTakeawayVatSchedules } from "./takeaway-vat-rates.js";
+import { readTakeawayVatSchedules, venueDateAt } from "./takeaway-vat-rates.js";
 import { customItemProduct } from "./custom-item-products.js";
 import {
   countingReadsOf,
@@ -195,6 +195,7 @@ it("saves and reads the canonical editor shape with independent content and vari
     variants: input.variants.map((v, i) => ({ ...v, id: saved.variants[i]!.id, active: true })),
     courseId: null,
     takeawayVatRateWas: "21.00",
+    takeawayVatChanges: [],
   });
   expect(await withTransaction(fx.db, (tx) => readProductEditor(tx, saved.id))).toEqual(saved);
   const updated = await withTransaction(fx.db, (tx) =>
@@ -652,6 +653,25 @@ describe("a product's and a variant's takeaway VAT rate", () => {
     await expect(withTransaction(fx.db, (tx) => readProductEditor(tx, saved.id))).rejects.toThrow(
       "readProductEditor was given no instant",
     );
+  });
+
+  it("lists the scheduled changes, its own rows after today, and none for a variant following it", async () => {
+    await seedBusinessDay(fx.db);
+    const saved = await saveNew({ ...input, takeawayVatRate: "10.00" });
+    const at = new Date();
+    const today = await withTransaction(fx.db, (tx) => venueDateAt(tx, at));
+    await fx.db.insert(productTakeawayVatRates).values([
+      { productId: saved.id, startsOn: today, rate: 400 },
+      { productId: saved.id, startsOn: "2999-01-01", rate: 2100 },
+    ]);
+    const opened = await withTransaction(fx.db, (tx) => readProductEditor(tx, saved.id, at));
+    expect(opened.takeawayVatRate).toBe("4.00");
+    expect(opened.takeawayVatChanges).toEqual([{ from: "2999-01-01", rate: "21.00" }]);
+    const variant = await withTransaction(fx.db, (tx) =>
+      readProductEditor(tx, saved.variants[0]!.id, at),
+    );
+    expect(variant.takeawayVatRate).toBeNull();
+    expect(variant.takeawayVatChanges).toEqual([]);
   });
 
   describe("a product stored at a rate the area no longer offers", () => {
@@ -1157,6 +1177,7 @@ describe("a variant's own page", () => {
       unitPrice: "2.00",
       takeawayVatRate: null,
       takeawayVatRateWas: null,
+      takeawayVatChanges: [],
       primaryCategoryId: null,
       color: null,
       allergens: null,

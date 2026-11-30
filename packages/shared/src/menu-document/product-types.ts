@@ -236,4 +236,7 @@ export type ProductEditorValue = Omit<ProductEditorInput, "variants" | "parentId
   courseId: string | null;
   /** `takeawayVatRate` as read, for the save body to send back. */
   takeawayVatRateWas: string | null;
+  /** The product's own takeaway rate changes that start after today, oldest first; empty for a
+   * variant following its product. */
+  takeawayVatChanges: { from: string; rate: string }[];
 };
