@@ -5146,6 +5146,14 @@ business day runs"). Inside each card a row puts its label
 beside its value, with a 260px label column on wide screens and a stacked label and value on a phone
 (`settingsRows`), as the owner's approved mock-ups drew.
 
+In the Venue card, a changed name, postcode or city shows a warning beside its field. Province and
+time zone changes ask for acknowledgement and then focus Save. The clock preview shows local
+times, with UTC transition details in a closed disclosure. A locked row carries its reason as a
+description. If sales lock both province and time zone, both rows point to the reason under time zone.
+If a new business-day start clashes with opening hours, the dialog explains why Save is disabled
+above its buttons and shows up to five distinct clashes. The opening-hours link asks before
+leaving a changed start.
+
 Printer details open in a modal over the tab they were opened from (A405). Each fact is one row,
 in groups under Status, Connection, Paper and drawer, and Used by (`settingsRows`); Used by shows
 only outside Edit. The view footer reads Close and Delete at the start,

@@ -158,7 +158,6 @@ it("offers a suggestion while you type Street and saves a manually edited street
   await userEvent.click(option()!);
   await expect.poll(() => street.value).toBe("Calle Mayor 2");
   await userEvent.fill(input, "Calle Mayor 5");
-  await click(el, "[data-test=acknowledge]");
   input.focus();
   await userEvent.keyboard("{Enter}");
   expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
@@ -174,9 +173,7 @@ it("fills the street, postcode and city from a chosen address, and Save sends th
   expect(field(el, "addressLine1").value).toBe("Calle Mayor 2");
   expect(field(el, "postalCode").value).toBe("28013");
   expect(field(el, "city").value).toBe("Madrid");
-  // A changed postcode asks for the same review a typed one does.
-  expect(q(el, "[data-test=warnings]")).not.toBeNull();
-  await click(el, "[data-test=acknowledge]");
+  expect(field(el, "postalCode").shadowRoot!.querySelector("[data-hint]")).not.toBeNull();
   await click(el, "[data-test=save]");
   expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
     changes: { addressLine1: "Calle Mayor 2", postalCode: "28013" },
@@ -406,7 +403,6 @@ it("drops a chosen address still on its way when a save begins, even if the save
   const el = await editing(api, resolving);
   await startChoosing(el);
   await typeInto(el, "venueName", "New House");
-  await click(el, "[data-test=acknowledge]");
   await click(el, "[data-test=save]");
   expect(lookup(el)!.disabled).toBe(true);
   fail(new Error("offline"));

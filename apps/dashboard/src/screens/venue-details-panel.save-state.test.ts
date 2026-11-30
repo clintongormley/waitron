@@ -131,15 +131,23 @@ it("wakes Save after an edit and quiets it when the stored value is restored", a
   expect(await state(el)).toEqual(quiet);
 });
 
-it("a change that needs acknowledging is drawn primary and disabled until acknowledged", async () => {
-  const { el } = await mountOpen();
-  await type(el, "venueName", "Renamed");
+it("a changed province still needs acknowledgement before it can be saved", async () => {
+  const model = filled();
+  model.provinces.push({ code: "45", name: "Toledo" });
+  const { el, api } = await mountOpen(model);
+  await userEvent.click(page.getByRole("combobox", { name: /Province/ }));
+  await userEvent.click(page.getByRole("option", { name: "Toledo" }));
   expect(await state(el)).toEqual(blocked);
   await press(el, "[data-test=acknowledge]");
   expect(await state(el)).toEqual(ready);
+  await press(el, "[data-test=save]");
+  expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
+    changes: { province: "Toledo" },
+    expected: model.details,
+  });
 });
 
-it("marks a malformed changed postcode on Save and lets a corrected postcode be acknowledged and saved", async () => {
+it("marks a malformed changed postcode on Save and lets a corrected postcode be saved", async () => {
   const { el, api } = await mountOpen();
   const postcode = q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=postalCode]")!;
   const messages = q<HTMLElementTagNameMap["wt-form-actions"]>(el, "form wt-form-actions")!;
@@ -156,7 +164,9 @@ it("marks a malformed changed postcode on Save and lets a corrected postcode be 
   await type(el, "postalCode", "28002");
   expect(postcode.error).toBe("");
   expect(messages.error).toBe("");
-  await press(el, "[data-test=acknowledge]");
+  const input = postcode.shadowRoot!.querySelector("input")!;
+  const hint = postcode.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!)!;
+  expect(hint.textContent).toBe("Use a postcode in the saved province.");
   expect(await state(el)).toEqual(ready);
   await press(el, "[data-test=save]");
   expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
@@ -172,7 +182,6 @@ it("shows the server's postcode refusal beneath the field without disabling a re
     params: { field: "postalCode", reason: "postcode" },
   });
   await type(el, "postalCode", "08001");
-  await press(el, "[data-test=acknowledge]");
   await press(el, "[data-test=save]");
   expect(q<HTMLElementTagNameMap["wt-input"]>(el, "wt-input[name=postalCode]")!.error).toBe(
     t("venue_details.postcode_invalid"),
@@ -186,7 +195,6 @@ it("saves an alphanumeric postcode for a country pack without a format check", a
   model.issuer.country = "GB";
   const { el, api } = await mountOpen(model);
   await type(el, "postalCode", "SW1A 1AA");
-  await press(el, "[data-test=acknowledge]");
   await press(el, "[data-test=save]");
   expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
     changes: { postalCode: "SW1A 1AA" },

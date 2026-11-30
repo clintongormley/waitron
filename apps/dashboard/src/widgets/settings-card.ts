@@ -97,6 +97,7 @@ export interface SettingsRow {
   label: string;
   value: TemplateResult | TemplateResult[] | string;
   dataTest: string;
+  describedBy?: string;
 }
 
 export function settingsRows(rows: readonly SettingsRow[]): TemplateResult {
@@ -104,7 +105,9 @@ export function settingsRows(rows: readonly SettingsRow[]): TemplateResult {
     ${rows.map(
       (row) =>
         html`<dt>${row.label}</dt>
-          <dd data-test=${row.dataTest}>${row.value}</dd>`,
+          <dd data-test=${row.dataTest} aria-describedby=${row.describedBy ?? nothing}>
+            ${row.value}
+          </dd>`,
     )}
   </dl>`;
 }

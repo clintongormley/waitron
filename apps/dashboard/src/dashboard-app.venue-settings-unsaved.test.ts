@@ -10,7 +10,7 @@ import {
 import { DASHBOARD_ICONS } from "./icons.js";
 import { createRequest, LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "./api/client.js";
-import type { VenueDefaults } from "./api/venue-api.js";
+import type { BusinessDayStartPreview, VenueDefaults } from "./api/venue-api.js";
 import { venueDetailsFixture } from "./testing/venue-details-fixture.js";
 import { DashboardApp } from "./dashboard-app.js";
 import { setLocale, t } from "./i18n/t.js";
@@ -34,6 +34,9 @@ afterEach(() => {
   setLocale("en-GB");
 });
 async function venueServiceReads(path: string) {
+  if (path.startsWith("/management-api/venue-service/opening-hours/year?")) {
+    return new Promise<Response>(() => {});
+  }
   const model = venueServiceModel();
   const answers: Record<string, unknown> = {
     "/management-api/venue-service": model,
@@ -314,6 +317,46 @@ it("ignores a repeated tab target and another leave target while deciding and ch
   await choose(app, "discard");
   await expect.poll(() => selected(app)).toBe("languages");
   expect(location.pathname).toBe("/venue-settings/view/languages");
+});
+
+it("asks before leaving the business-day draft through its opening-hours link", async () => {
+  const preview: BusinessDayStartPreview = {
+    revision: 0,
+    previousDay: {
+      businessDay: "2026-10-06",
+      dayCutover: "06:00",
+      startAt: "2026-10-06T04:00:00.000Z",
+      endAt: "2026-10-07T01:00:00.000Z",
+    },
+    effectiveDay: {
+      businessDay: "2026-10-07",
+      dayCutover: "03:00",
+      startAt: "2026-10-07T01:00:00.000Z",
+      endAt: "2026-10-08T01:00:00.000Z",
+    },
+    conflicts: [{ departmentId: "restaurant", weekday: 1, rangeIndex: 0, reason: "range" }],
+    conflictCount: 1,
+    unlistedCount: 0,
+    backupDeadlines: { archive: null, cloud: null },
+  };
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
+    previewBusinessDayStart: async () => preview,
+  });
+  const day = detailsPanel(app).shadowRoot!.querySelector("dashboard-business-day-start-editor")!;
+  await expect.poll(() => day.shadowRoot?.querySelector("[data-test=change]")).toBeTruthy();
+  await userEvent.click(page.elementLocator(day.shadowRoot!.querySelector("[data-test=change]")!));
+  const field = day.shadowRoot!.querySelector<WtInput>("wt-input[name=dayCutover]")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(page.elementLocator(input), "03:00");
+  const link = page.elementLocator(day).getByRole("link", { name: "Review opening hours" });
+  await userEvent.click(link);
+  await choose(app, "keep");
+  expect(location.pathname).toBe("/venue-settings/view/venue");
+  expect(input.value).toBe("03:00");
+  await userEvent.click(link);
+  await choose(app, "discard");
+  await expect.poll(() => location.pathname).toMatch(/^\/opening-hours(?:\/|$)/);
 });
 
 it("a reverted Venue details draft lets the real container tab switch without warning", async () => {

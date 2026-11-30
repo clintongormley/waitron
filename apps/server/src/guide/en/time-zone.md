@@ -6,7 +6,7 @@ Set the time zone before you start taking orders.
 
 Open **Venue settings → Venue** and choose **Edit**. If **Time zone** is editable, pick your zone from the list. For a Spanish venue, choose **Mainland Spain** or **Canary Islands**.
 
-Check the proposed local time and business date, then choose **I have reviewed these changes** and **Save**.
+In the preview, check the local time and business date under **After saving**. Then choose **I have reviewed these changes** and **Save**.
 
 ## When trading is stopped {#stopped}
 

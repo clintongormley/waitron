@@ -1440,7 +1440,8 @@ export const en = {
   "nav.group.reports": "Sales and tax",
   "venue_details.address_notice":
     "Receipts printed from now on, including copies of earlier sales, use the new address.",
-  "venue_details.locked": "locked",
+  "venue_details.province_zone_sales":
+    "Province and time zone are locked because the venue has recorded sales.",
   "business_day.title": "Business-day start",
   "business_day.starts_at": "Starts at",
   "business_day.starts_at_help":
@@ -1455,6 +1456,7 @@ export const en = {
   "business_day.history": "Earlier reports keep their days.",
   "business_day.conflicts": "Opening hours that clash with the new start:",
   "business_day.conflicts_more": "and {count} more",
+  "business_day.conflicts_block_save": "Change these opening hours first, then save.",
   "business_day.conflict_range": "Crosses the new start",
   "business_day.conflict_overlap": "Invalid or overlapping range",
   "business_day.conflict_endpoint": "Moves to another day",
@@ -1540,32 +1542,30 @@ export const en = {
   "venue_details.time_zone_current": "{zone} (current)",
   "venue_details.review": "Review these changes before saving.",
   "venue_details.acknowledge": "I have reviewed these changes",
-  "venue_details.name_warning":
-    "Departments, saved order names and past receipts keep the names recorded there. This changes the venue’s display name.",
+  "venue_details.name_warning": "Past receipts, saved orders and departments keep the old name.",
   "venue_details.postcode_invalid": "Check the postcode for this address.",
-  "venue_details.postcode_warning":
-    "The postcode must belong to the saved province. A different fiscal or language context requires separate setup.",
-  "venue_details.city_warning":
-    "Review public holidays in Hours after changing the city. Choosing an area there replaces your previous choice.",
-  "venue_details.current_clock": "Saved clock",
-  "venue_details.proposed_clock": "Proposed clock",
-  "venue_details.local_time": "Local civil date and time",
+  "venue_details.postcode_warning": "Use a postcode in the saved province.",
+  "venue_details.city_warning": "Review public holidays in Calendar after changing the city.",
+  "venue_details.current_clock": "Now",
+  "venue_details.proposed_clock": "After saving",
+  "venue_details.local_time": "Local date and time",
   "venue_details.business_day": "Business day",
-  "venue_details.transitions": "Next clock changes within 400 days",
-  "venue_details.clock_change": "Clock change instant (UTC)",
-  "venue_details.resolved_cutover": "Resolved business-day start (local time and UTC instant)",
+  "venue_details.transitions": "Next clock changes (within 400 days)",
+  "venue_details.clock_change": "Clock change",
+  "venue_details.resolved_cutover": "Business day starts",
   "venue_details.no_transitions": "No clock change found within 400 days.",
   "venue_details.clock_unavailable": "The saved clock cannot be previewed.",
-  "venue_details.preview_at": "Preview instant (UTC):",
+  "venue_details.preview_at": "Preview time:",
+  "venue_details.times_in_utc": "Times in UTC",
   "venue_details.cutover_mapping":
-    "The preview uses the reporting clock resolver. A business-day start during a clock change can resolve to a different local time or the later repeated time; review the resolved boundaries above.",
+    "If the business day starts during a clock change, it can start at a different time that night. Check the times above.",
   "venue_details.archive_deadline": "Scheduled archive backup (UTC)",
   "venue_details.cloud_deadline": "Scheduled cloud snapshot (UTC)",
   "venue_details.no_deadline": "No deadline is scheduled.",
   "venue_details.preview_loading": "Loading the clock preview…",
   "venue_details.retry_preview": "Retry clock preview",
   "venue_details.clock_warning":
-    "Department and station opening hours, special dates and booking times keep their wall-clock values. Manual day overrides keep their dates. The next backup time already scheduled stays fixed; later cycles and account email times use the new clock. Stored working-time offsets and historical reporting days are not rewritten.",
+    "Opening hours, special dates, bookings and day overrides keep their times and dates. Past reports and recorded working hours do not change. The next backup keeps its time; later backups and account emails follow the new clock.",
   "venue_details.geography_context":
     "This geography cannot be changed here. A different fiscal or language context requires separate setup or a venue reset.",
   "venue_details.sales": "Locked: the venue has recorded sales.",
@@ -6584,7 +6584,8 @@ export const es: Record<StringKey, string> = {
   "nav.no_matches": "Ninguna página coincide.",
   "venue_details.address_notice":
     "Los recibos que se impriman a partir de ahora, incluidas las copias de ventas anteriores, usan la nueva dirección.",
-  "venue_details.locked": "bloqueado",
+  "venue_details.province_zone_sales":
+    "La provincia y la zona horaria están bloqueadas porque el local tiene ventas registradas.",
   "business_day.title": "Inicio del día de trabajo",
   "business_day.starts_at": "Empieza a las",
   "business_day.starts_at_help":
@@ -6599,6 +6600,7 @@ export const es: Record<StringKey, string> = {
   "business_day.history": "Los informes anteriores conservan sus días.",
   "business_day.conflicts": "Horarios que chocan con el nuevo inicio:",
   "business_day.conflicts_more": "y {count} más",
+  "business_day.conflicts_block_save": "Cambia primero estos horarios y luego guarda.",
   "business_day.conflict_range": "Cruza el nuevo inicio",
   "business_day.conflict_overlap": "Tramo inválido o solapado",
   "business_day.conflict_endpoint": "Pasa a otro día",
@@ -6687,32 +6689,30 @@ export const es: Record<StringKey, string> = {
   "venue_details.review": "Revisa estos cambios antes de guardar.",
   "venue_details.acknowledge": "He revisado estos cambios",
   "venue_details.name_warning":
-    "Los departamentos, los nombres guardados de pedidos y los recibos anteriores conservan los nombres registrados. Esto cambia el nombre visible del local.",
+    "Los recibos anteriores, los pedidos guardados y los departamentos conservan el nombre anterior.",
   "venue_details.postcode_invalid": "Revisa el código postal de esta dirección.",
-  "venue_details.postcode_warning":
-    "El código postal debe pertenecer a la provincia guardada. Otro contexto fiscal o lingüístico requiere una configuración aparte.",
-  "venue_details.city_warning":
-    "Revisa los festivos en Horarios después de cambiar la ciudad. Si eliges una zona, se sustituye la elección anterior.",
-  "venue_details.current_clock": "Reloj guardado",
-  "venue_details.proposed_clock": "Reloj propuesto",
-  "venue_details.local_time": "Fecha civil y hora local",
+  "venue_details.postcode_warning": "Usa un código postal de la provincia guardada.",
+  "venue_details.city_warning": "Revisa los festivos en Calendario después de cambiar la ciudad.",
+  "venue_details.current_clock": "Ahora",
+  "venue_details.proposed_clock": "Después de guardar",
+  "venue_details.local_time": "Fecha y hora local",
   "venue_details.business_day": "Día de negocio",
-  "venue_details.transitions": "Próximos cambios de hora en 400 días",
-  "venue_details.clock_change": "Instante del cambio de hora (UTC)",
-  "venue_details.resolved_cutover":
-    "Inicio del día de negocio resuelto (hora local e instante UTC)",
+  "venue_details.transitions": "Próximos cambios de hora (en 400 días)",
+  "venue_details.clock_change": "Cambio de hora",
+  "venue_details.resolved_cutover": "El día de trabajo empieza",
   "venue_details.no_transitions": "No se ha encontrado un cambio de hora en 400 días.",
   "venue_details.clock_unavailable": "No se puede mostrar la vista previa del reloj guardado.",
-  "venue_details.preview_at": "Instante de la vista previa (UTC):",
+  "venue_details.preview_at": "Hora de la vista previa:",
+  "venue_details.times_in_utc": "Horas en UTC",
   "venue_details.cutover_mapping":
-    "La vista previa usa el cálculo horario de los informes. Un inicio del día de negocio durante un cambio de hora puede resultar en una hora local distinta o en la segunda hora repetida; revisa los límites calculados arriba.",
+    "Si el día de trabajo empieza durante un cambio de hora, puede empezar a otra hora esa noche. Revisa las horas indicadas arriba.",
   "venue_details.archive_deadline": "Copia de archivo programada (UTC)",
   "venue_details.cloud_deadline": "Copia en la nube programada (UTC)",
   "venue_details.no_deadline": "No hay un instante programado.",
   "venue_details.preview_loading": "Cargando la vista previa del reloj…",
   "venue_details.retry_preview": "Reintentar la vista previa del reloj",
   "venue_details.clock_warning":
-    "Los horarios de apertura de departamentos y estaciones, las fechas especiales y las horas de las reservas conservan sus horas locales. Las excepciones manuales por día conservan sus fechas. La próxima copia de seguridad ya programada no cambia; los ciclos posteriores y las horas de los correos de cuenta usan el nuevo reloj. No se reescriben los desfases de jornada guardados ni los días históricos de los informes.",
+    "Los horarios de apertura, las fechas especiales, las reservas y los cambios de día conservan sus horas y fechas. Los informes anteriores y las horas de trabajo registradas no cambian. La próxima copia de seguridad conserva su hora. Las siguientes copias y los correos de cuenta siguen la nueva hora.",
   "venue_details.geography_context":
     "Esta ubicación no se puede cambiar aquí. Otro contexto fiscal o lingüístico requiere una configuración aparte o reiniciar el local.",
   "venue_details.sales": "Bloqueado: el local tiene ventas registradas.",
