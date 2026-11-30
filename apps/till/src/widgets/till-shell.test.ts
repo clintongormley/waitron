@@ -1075,7 +1075,9 @@ describe("a handheld's More", () => {
       expect(name.querySelector('[data-test="theme-choices"]')).not.toBeNull();
       expect(contents(name)).toEqual(["Start break", "Clock out", "My hours", "theme", "vibrate"]);
       expect(moreItems(el)).toEqual([
+        "wt-count-badge",
         "find-bill",
+        "wt-button", // Transfers
         "schedule",
         "profile",
         "wt-language-chooser",
@@ -2110,7 +2112,7 @@ describe("till-shell above phone width", () => {
     ["en-GB", "Transfers", "Department transfers"],
     ["es-ES", "Traspasos", "Traspasos entre departamentos"],
   ] as const)(
-    "names the bar's transfers button with the short name in %s, keeping the dialog's full title",
+    "names the till's Transfers entry in More with the short name in %s, keeping the dialog's full title",
     async (locale, short, title) => {
       await withLocale(locale, () =>
         atViewport(ROOMY_WIDTH, async () => {
@@ -2122,7 +2124,7 @@ describe("till-shell above phone width", () => {
           });
           await settle(el);
           const button = el.shadowRoot!.querySelector<HTMLElement>(
-            "header .till-strip [data-open-transfers]",
+            'header [data-test="more-menu"] [data-open-transfers]',
           )!;
           expect(button.textContent!.trim()).toBe(short);
           expect(t("department_transfer.short")).toBe(short);
@@ -2330,7 +2332,7 @@ describe("till-shell above phone width", () => {
     ...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="status"]'),
   ];
 
-  it("keeps the visible count as the status while the transfers are on the bar", async () => {
+  it("badges a till's closed More and updates one persistent status when requests change", async () => {
     await withLocale("en-GB", () =>
       atViewport(ROOMY_WIDTH, async () => {
         const { el } = await mountWidget<TillShell>("till-shell", {
@@ -2338,18 +2340,30 @@ describe("till-shell above phone width", () => {
           formFactor: "till",
           activeScreen: "floor",
           showCounter: false,
+          transferCount: undefined,
         });
         await settle(el);
-        const [status, ...rest] = statuses(el);
-        expect(rest).toEqual([]);
-        expect(status!.getAttribute("data-test")).toBe("department-transfers");
-        expect(status!.parentElement).toBe(
-          el.shadowRoot!.querySelector("header .till-strip [data-open-transfers]"),
-        );
-        expect(status!.getBoundingClientRect().width).toBeGreaterThan(1);
-        expect(status!.getAttribute("aria-label")).toBe(
-          t("department_transfer.open").replace("{count}", "2"),
-        );
+        const menu = menuOf(el)!;
+        const [status] = statuses(el);
+        expect(statuses(el)).toEqual([status]);
+        expect(menu.contains(status!)).toBe(false);
+        expect(status!.checkVisibility()).toBe(true);
+        expect(status!.textContent).toBe("");
+
+        for (const [count, label] of [
+          [2, "More, 2 transfers pending"],
+          [1, "More, 1 transfer pending"],
+          [0, "More"],
+        ] as const) {
+          el.transferCount = count;
+          await settle(el);
+          const badge = menu.querySelector('wt-count-badge[slot="badge"]');
+          expect(triggerOf(el).getAttribute("aria-label")).toBe(label);
+          expect(triggerOf(el).getAttribute("aria-expanded")).toBe("false");
+          expect(badge?.shadowRoot?.textContent?.trim()).toBe(count ? String(count) : undefined);
+          expect(statuses(el)).toEqual([status]);
+          expect(status!.textContent).toBe(`Transfers (${count} pending)`);
+        }
       }),
     );
   });

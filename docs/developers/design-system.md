@@ -3175,7 +3175,7 @@ to the owner in the backlog. Help goes off whenever the till shows its lock scre
 `till-app.ts`): logging out, the idle sign-out, a move to another server and boot all pass through
 it, and a new person signs in only from there, so the next person starts with help off; a profile
 switch and a change of tab keep it as it was. With help on, these menu options carry a badge through
-`wt-menu-row`: Profile (either More), Settings (a till's More), Pass, Transfers, Zones on this
+`wt-menu-row`: Profile and Transfers (either More), Settings (a till's More), Pass, Zones on this
 device and Equipment (a handheld's More) and Fix my hours (the person menu, or a handheld's More
 while the name is in it). A button on the bar carries none, because a till's tab strip scrolls and
 would cut off a badge hung over its corner. `till-shell`'s `:host` sets the till's badge to a 32 px
@@ -6824,8 +6824,8 @@ D5–D6.) A theme pick applies at once and never asks about unsaved work, unlike
 the till. The dashboard banner's lockup (`wt-waitron-lockup`) follows the choice through the theme's
 tokens.
 
-A till keeps Counter, Floor, Transfers and Pass on a horizontally scrollable strip, subject to
-the device and person's permissions. Transfers shows its pending count. Help, the operator and More
+A till keeps Counter, Floor and Pass on a horizontally scrollable strip, subject to
+the device and person's permissions. More shows the pending transfer count. Help, the operator and More
 stay reachable while the strip scrolls. Strip controls draw keyboard outlines inside their edges.
 While a venue logo is in use and has loaded, it is drawn first in the bar (`wt-venue-logo`,
 `size="bar"`, alt the legal name, no fallback) while every strip control fits beside it; otherwise
@@ -6837,7 +6837,7 @@ address changes while it shows (a new logo, or Light/Dark switching on a theme w
 the new image is 0 px wide until it loads, so the logo leaves the row and the strip shifts back, then
 forward once it loads. Cases: `apps/till/src/widgets/till-shell.counter-logo.test.ts`.
 
-On a till, More permanently holds Find a bill, My schedule, Profile when there is a profile choice,
+On a till, More holds Find a bill followed by Transfers where available, then My schedule, Profile when there is a profile choice,
 Language, Settings, About Waitron and Log out, then, while a venue logo is in use and has not failed, a rule and
 `wt-powered-by` with `login.powered_by` (A1096), last even when Testing shows. Settings holds Equipment and Zones on this device. The Stations entry appears
 only under Testing on Demo or Preparation installs with the existing station permission. Live tills

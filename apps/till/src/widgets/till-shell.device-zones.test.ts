@@ -57,7 +57,7 @@ it("opens the counter's checked zone list and emits one selection under a real c
   expect(menu!.textContent).toContain("Counter: Shop");
 });
 
-it("fades the Counter shortcuts only where more buttons can be scrolled into view", async () => {
+it("keeps Pass visible without a scroll hint when Transfers moves to More", async () => {
   const { innerWidth: width, innerHeight: height } = window;
   await page.viewport(320, 844);
   try {
@@ -71,19 +71,13 @@ it("fades the Counter shortcuts only where more buttons can be scrolled into vie
     });
     el.style.width = "180px";
     const strip = el.shadowRoot!.querySelector<HTMLElement>(".counter-shortcuts")!;
-    const fadeWidth = (edge: "start" | "end") =>
-      parseFloat(getComputedStyle(strip).getPropertyValue(`--fade-${edge}`));
-    expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
-    await vi.waitFor(() => expect(getComputedStyle(strip).maskImage).not.toBe("none"));
-    expect(fadeWidth("start")).toBe(0);
-    expect(fadeWidth("end")).toBeGreaterThan(0);
-    strip.scrollLeft = strip.scrollWidth;
-    await vi.waitFor(() => expect(fadeWidth("end")).toBe(0));
-    expect(fadeWidth("start")).toBeGreaterThan(0);
-
-    el.style.removeProperty("width");
-    await page.viewport(1180, 844);
-    await vi.waitFor(() => expect(getComputedStyle(strip).maskImage).toBe("none"));
+    const pass = strip.querySelector("wt-button.expo")!;
+    expect(pass).not.toBeNull();
+    expect(pass.getBoundingClientRect().right).toBeLessThanOrEqual(
+      strip.getBoundingClientRect().right + 0.5,
+    );
+    expect(strip.scrollWidth).toBe(strip.clientWidth);
+    expect(getComputedStyle(strip).maskImage).toBe("none");
   } finally {
     await page.viewport(width, height);
   }

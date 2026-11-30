@@ -13,7 +13,7 @@ it.each([
   [390, "es-ES"],
   [1280, "es-ES"],
 ] as const)(
-  "A738 keeps Transfers, Pass, Help and More in reach on the bar at %i in %s",
+  "keeps Pass, Help and More in reach at %i in %s, with Transfers in More",
   async (width, locale) => {
     const before = { width: innerWidth, height: innerHeight, locale: currentLocale() };
     await page.viewport(width, 844);
@@ -30,14 +30,18 @@ it.each([
       });
       const root = el.shadowRoot!;
       expect(root.querySelector("[data-counter-orders]")).toBeNull();
-      expect(root.querySelector(".till-strip [data-open-transfers]")).not.toBeNull();
+      expect(root.querySelector(".till-strip [data-open-transfers]")).toBeNull();
       expect(root.querySelector(".till-strip .expo")).not.toBeNull();
       expect(root.querySelector(".session > .operator-menu")?.textContent).toContain(
         "Alex Morgan Smith Jones",
       );
       const more = root.querySelector<WtRowActions>('[data-test="more-menu"]')!;
       expect(more).not.toBeNull();
-      expect(more.querySelector(".find-bill")).not.toBeNull();
+      const transfers = more.querySelector("[data-open-transfers]");
+      expect(transfers).not.toBeNull();
+      expect(transfers!.closest("wt-menu-row")!.previousElementSibling).toBe(
+        more.querySelector(".find-bill"),
+      );
       expect(more.querySelector(".schedule")).not.toBeNull();
       expect(more.querySelector(".profile")).not.toBeNull();
       expect(more.querySelector("wt-language-chooser")).not.toBeNull();
@@ -82,7 +86,7 @@ it.each([
   [390, 844, "en-GB"],
   [700, 390, "es-ES"],
 ] as const)(
-  "keeps the entire Transfers button inside the counter bar at %i × %i",
+  "keeps More inside the counter bar at %i × %i with long zone names",
   async (width, height, locale) => {
     const before = { width: innerWidth, height: innerHeight, locale: currentLocale() };
     await page.viewport(width, height);
@@ -103,14 +107,12 @@ it.each([
       });
       el.style.setProperty("--wt-page-padding", "24px");
       el.style.width = "calc(100% - 48px)";
-      const strip = el.shadowRoot!.querySelector<HTMLElement>(".counter-shortcuts")!;
-      const transfer = strip.querySelector("wt-button")!;
-      await transfer.updateComplete;
+      const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
+      await more.updateComplete;
       await vi.waitFor(() => {
-        const button = transfer.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-        const shown = transfer.closest(".till-strip")!.getBoundingClientRect();
-        expect(button.left).toBeGreaterThanOrEqual(shown.left);
-        expect(button.right).toBeLessThanOrEqual(shown.right + 0.5);
+        const button = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+        expect(button.left).toBeGreaterThanOrEqual(0);
+        expect(button.right).toBeLessThanOrEqual(innerWidth);
         const head = el.shadowRoot!.querySelector("header")!;
         const session = head.querySelector(".session")!;
         const right =
@@ -170,25 +172,26 @@ it("A738 Language choices remain reachable inside More and emit one selection", 
   expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
 });
 
-it("A738 Transfers keeps a compact visible count and announces the pending total", async () => {
-  const previous = currentLocale();
-  setLocale("en-GB");
-  try {
-    const { el } = await mountWidget<TillShell>("till-shell", {
-      transferAvailable: true,
-      transferCount: 12,
-    });
-    const button = el.shadowRoot!.querySelector<HTMLElement>("[data-open-transfers]")!;
-    expect(button.textContent!.replace(/\s+/g, " ").trim()).toBe("Transfers 12");
-    const status = button.querySelector<HTMLElement>('[role="status"]')!;
-    await expect.element(status).toHaveAccessibleName("Transfers (12 pending)");
-    const calls: unknown[] = [];
-    el.addEventListener("open-transfers", (event) => calls.push((event as CustomEvent).detail));
-    await userEvent.click(button);
-    expect(calls).toEqual([null]);
-  } finally {
-    setLocale(previous);
-  }
+it("opens Transfers from More with the keyboard", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    transferAvailable: true,
+    affordances: ["find-bill"],
+  });
+  const calls: unknown[] = [];
+  el.addEventListener("open-transfers", (event) => calls.push((event as CustomEvent).detail));
+  const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
+  await more.updateComplete;
+  const trigger = more.shadowRoot!.querySelector("button")!;
+  trigger.focus();
+  await userEvent.keyboard("{Enter}");
+  const transfer = more.querySelector("[data-open-transfers]");
+  expect(transfer).not.toBeNull();
+  await userEvent.tab();
+  await userEvent.tab();
+  expect(transfer!.shadowRoot!.activeElement).toBe(transfer!.shadowRoot!.querySelector("button"));
+  await userEvent.keyboard("{Enter}");
+  expect(calls).toEqual([null]);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
 });
 
 it.each([390, 1280])(
