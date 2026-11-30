@@ -189,7 +189,7 @@ export const tablePartyMenuStyles = css`
     align-items: center;
     gap: var(--wt-space-1);
     min-inline-size: 0;
-    padding: var(--wt-space-1) var(--wt-space-2);
+    padding: var(--wt-space-1);
     border-radius: var(--wt-radius-md);
   }
   .party-menu-name {

@@ -6,6 +6,7 @@ import type { CurrentOrders } from "./api/kitchen-api.js";
 import type { TillProduct } from "./api/menu-api.js";
 import type { TillApp } from "./till-app.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
+import { scrollAreaOf } from "./widgets/row-text.js";
 import { setLocale, t } from "./i18n/t.js";
 import {
   orderBackButton,
@@ -231,6 +232,7 @@ describe("the table order top bar", () => {
         const header = bar.getBoundingClientRect();
         const pane = root.querySelector("[data-draft-pane]")!.getBoundingClientRect();
         expect(header.height).toBeCloseTo(56, 0);
+        if (width === 390) expect(header.top).toBeCloseTo(0, 0);
         expect(header.left).toBeCloseTo(width === 390 ? 0 : pane.left, 0);
         expect(header.right).toBeCloseTo(width, 0);
 
@@ -349,6 +351,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await resized(order);
     await expect.poll(() => order.allergyView?.snapshot.answer).toBe("none");
     const scroller = order.assignedSlot!.parentElement!;
+    await scrollSettled(scroller);
     scroller.scrollTop = 0;
     await resized(order);
     expect(scroller.scrollTop).toBe(0);
@@ -367,6 +370,26 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await expect
       .poll(() => el.shadowRoot!.querySelector("till-party-allergy-dialog")?.mode)
       .toBe("edit");
+  });
+
+  it("opens sideways with the bill picker, its menu and allergy Change in reach", async () => {
+    const { el, host, root } = await sideways("en", false);
+    asPage(host, el);
+    const order = tableOrder(el)!;
+    await resized(order);
+    await expect.poll(() => order.allergyView?.snapshot.answer).toBe("none");
+    const scroller = order.assignedSlot!.parentElement!;
+    await scrollSettled(scroller);
+    const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
+    const bill = root.querySelector(".head-bill-controls")!;
+    expect(bill.textContent).toContain("1 of 2");
+    expect(bill.textContent).toContain("€14.00");
+    for (const control of [...bill.children, change]) {
+      const box = control.getBoundingClientRect();
+      expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), control)).toBe(
+        true,
+      );
+    }
   });
 
   /** The height of the order's area between the top bar and the dock, narrow. */
@@ -636,6 +659,31 @@ describe("the order's dock reaches the window's edges", () => {
     await resized(order);
     expect(orderRows(order)).toHaveLength(12);
     expect(orderBackIsReachable(order)).toBe(true);
+  });
+
+  it("keeps the menu search available while staff read the end of a long till order", async () => {
+    await page.viewport(1280, 800);
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "till" }),
+      readCurrentOrders: vi.fn(async () => sentRows(30)),
+    });
+    asPage(host, el);
+    const order = await openPartyTable(el);
+    await resized(order);
+    const rows = orderRows(order);
+    expect(rows).toHaveLength(30);
+    const scroller = scrollAreaOf(rows[0]!) as HTMLElement;
+    scroller.scrollTop = scroller.scrollHeight;
+    await resized(order);
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+
+    const search = order
+      .shadowRoot!.querySelector("till-menu-browser")!
+      .shadowRoot!.querySelector('wt-input[name="menu-search"]')!;
+    const box = search.getBoundingClientRect();
+    expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), search)).toBe(
+      true,
+    );
   });
 
   it("keeps a sent dish's name below Back when opening its long note", async () => {

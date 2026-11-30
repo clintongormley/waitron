@@ -72,6 +72,10 @@ export class TillTableStatus extends LitElement {
         inset-block-start: calc(100% + var(--wt-space-2));
         z-index: 1;
       }
+
+      .flash-notice::part(toast) {
+        border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
+      }
     `,
   ];
 

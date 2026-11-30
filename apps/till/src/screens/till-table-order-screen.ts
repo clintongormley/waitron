@@ -79,7 +79,7 @@ import {
   render,
   unsafeCSS,
 } from "lit";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { tableActionPanel, tableActionPanelStyles, tableActionStep } from "./table-action-panel.js";
@@ -4191,8 +4191,10 @@ export class TillTableOrderScreen extends LitElement {
     this.view = "order";
     scroller.scrollTop = 0;
     await this.updateComplete;
-    clearOrderTopOfDock(this, this.renderRoot);
-    revealLastNewRow(this, this.renderRoot);
+    if (!this.#shortWideHandheld()) {
+      clearOrderTopOfDock(this, this.renderRoot);
+      revealLastNewRow(this, this.renderRoot);
+    }
     this.#keepFocus(focused, "#draft-title");
   }
 
@@ -4205,11 +4207,20 @@ export class TillTableOrderScreen extends LitElement {
 
   #clearTopDue = false;
 
+  /** Before the width observer runs, scrolling to the dishes can hide the bill and allergy controls. */
+  #shortWideHandheld(): boolean {
+    return (
+      this.embedded &&
+      matchMedia(LANDSCAPE_PHONE).matches &&
+      this.getBoundingClientRect().width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH
+    );
+  }
+
   /** The sent rows draw after the screen does, and only then have their height. */
   async #clearOrderTopOnceDrawn(): Promise<void> {
     await this.renderRoot.querySelector<LitElement>("till-sent-orders")?.updateComplete;
     // A bill this device cannot order on has no Order view to open, only Pay at its foot.
-    if (this.view === "order" && this.#draftStore !== null)
+    if (this.view === "order" && this.#draftStore !== null && !this.#shortWideHandheld())
       clearOrderTopOfDock(this, this.renderRoot);
   }
 

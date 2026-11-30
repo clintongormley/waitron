@@ -207,6 +207,10 @@ describe("Table and bill actions", () => {
       expect(trigger.getBoundingClientRect().height).toBeLessThan(56);
       expect(bounds).toBeDefined();
       expect(icon.right).toBeLessThanOrEqual(bounds!.right);
+      const middle = (box: DOMRect) => box.left + box.width / 2;
+      const subtitle = bar!.shadowRoot!.querySelector("[part=subtitle]")!.getBoundingClientRect();
+      expect(middle(bounds!)).toBeCloseTo(middle(bar!.getBoundingClientRect()), 0);
+      expect(middle(subtitle)).toBeCloseTo(middle(bounds!), 0);
     } finally {
       await page.viewport(...before);
     }
@@ -428,6 +432,8 @@ describe("Table and bill actions", () => {
     const controls = actions.querySelector(".head-bill-controls")!;
     const top = controls.getBoundingClientRect().top;
     const noticeTop = notice.getBoundingClientRect().top;
+    const border = getComputedStyle(notice.shadowRoot!.querySelector('[part="toast"]')!);
+    expect(border.borderInlineStartColor).toBe(border.borderInlineEndColor);
 
     await userEvent.click(notice.shadowRoot!.querySelector("button")!);
     await notice.updateComplete;
