@@ -1081,8 +1081,11 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
     expect(divider(dividing.el)).toBe("Full menu");
   });
 
-  it("puts each grip and Remove at the top corners of its tile", async () => {
-    const { el } = await mount({ shortcuts: LIST });
+  it.each(["light", "dark"])("puts grip and Remove at tile corners in %s", async (theme) => {
+    const document = lunch();
+    document.offers["mi-lemonade"]!.color = "#f5d76e";
+    const { el, host } = await mount({ document, shortcuts: LIST });
+    host.setAttribute("data-theme", theme);
     for (const cell of cells(el).filter((each) => each.classList.contains("shortcut"))) {
       const face = cell.firstElementChild!.getBoundingClientRect();
       const grip = cell.querySelector(".grip")!.getBoundingClientRect();
@@ -1102,6 +1105,10 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
         );
         expect(gripStyle.color).toBe(ink);
         expect(removeStyle.color).toBe(ink);
+        for (const icon of cell.querySelectorAll<WtIcon>(".controls wt-icon")) {
+          await icon.updateComplete;
+          expect.soft(getComputedStyle(icon.shadowRoot!.querySelector("path")!).fill).toBe(ink);
+        }
       }
     }
     const editing = getComputedStyle(root(el).querySelector('[data-region="shortcuts"] .grid')!);

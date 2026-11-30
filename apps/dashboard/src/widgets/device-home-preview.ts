@@ -185,6 +185,10 @@ export class DeviceHomePreview extends LitElement {
         pointer-events: auto;
       }
 
+      .shortcut:has(> .tile[data-painted]) .controls {
+        --wt-action-native-icon-color: var(--tile-ink);
+      }
+
       .shortcut:has(> .tile[data-painted]) .grip,
       .shortcut:has(> .tile[data-painted]) .controls wt-button::part(button) {
         color: var(--tile-ink);
