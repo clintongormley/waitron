@@ -438,6 +438,9 @@ export interface CounterWaitingOrder {
   formerNumbers?: number[];
   /** Only on a settled order closed as a deferred payment. */
   closedDeferred?: true;
+  /** Only on an order copied from the old box by an emergency switch or a restore that staff have
+   * not yet answered "Has this table paid?" for. */
+  fromCopy?: true;
 }
 /**
  * The venue's counter orders (no party) that are `placed`, or `settled` with a kitchen ticket and no
@@ -465,6 +468,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         openedAt: workingOrders.openedAt,
         settledAt: workingOrders.settledAt,
         collectedAt: workingOrders.collectedAt,
+        beforeRestore: workingOrders.beforeRestore,
         readyAt: sql<
           string | null
         >`max(case when ${ticketItems.state} = 'ready' then ${ticketItems.readyAt} end)`,
@@ -564,6 +568,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         movableDishes: movable.get(row.id) ?? [],
         ...optional("formerNumbers", former.get(row.id)),
         ...(deferredIds.has(row.id) ? { closedDeferred: true as const } : {}),
+        ...(row.beforeRestore ? { fromCopy: true as const } : {}),
       });
     }
     return waiting;

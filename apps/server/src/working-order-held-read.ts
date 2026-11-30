@@ -111,6 +111,9 @@ export interface HeldOrder {
   invoiceDelivery?: BillInvoiceDelivery;
   /** Only on a placed order whose invoice is issued. */
   invoiced?: true;
+  /** Only on an order copied from the old box by an emergency switch or a restore that staff have
+   * not yet answered "Has this table paid?" for. */
+  fromCopy?: true;
   /** The order's own way of selling, whatever its department now says. */
   dining: Dining;
   diningChoice: DiningChoice;
@@ -305,6 +308,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
         address: workingOrders.recipientAddress,
         countryCode: workingOrders.recipientCountryCode,
         partyId: workingOrders.partyId,
+        beforeRestore: workingOrders.beforeRestore,
         hasSetMenus: exists(
           tx
             .select({ id: billSetMenuCopies.workingOrderId })
@@ -546,6 +550,7 @@ async function readBasketOrder(deps: WorkingOrderDeps, id: string, which: SQL): 
         ? {}
         : { invoiceDelivery: billInvoiceDelivery(order.invoiceDelivery) }),
       ...(order.invoiced ? { invoiced: true as const } : {}),
+      ...(order.beforeRestore ? { fromCopy: true as const } : {}),
       ...(await readOrderDinings(tx, [order.id])).get(order.id)!,
       ...(order.hasSetMenus ? (await readBillsSetMenus(tx, [id], "published")).get(id)! : {}),
       ...discountNoticesOf(await readBillsDiscountNotices(tx, [id]), id),

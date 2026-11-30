@@ -356,6 +356,21 @@ describe("answerCopiedBill", () => {
       expect(error.params).toEqual({ workingOrderId: billId, revision: request.expectedRevision });
     });
 
+    it("a stale bill editor", async () => {
+      const billId = await copiedBill();
+      const request = await requestFor(billId, { answer: "normal" });
+
+      const error = await refusedWithNothingWritten(() =>
+        answer(billId, {
+          ...request,
+          expectedEdit: { ...request.expectedEdit!, editorVersion: 99 },
+        }),
+      );
+
+      expect(error.code).toBe("draft.out_of_date");
+      expect(error.params).toMatchObject({ billId });
+    });
+
     it("a stale revision after another answer cleared the mark", async () => {
       const billId = await copiedBill();
       const first = await requestFor(billId, { answer: "normal" });
