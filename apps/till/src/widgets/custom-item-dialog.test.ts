@@ -358,13 +358,14 @@ describe("till-custom-item-dialog errors", () => {
 describe("till-custom-item-dialog refusal", () => {
   it("shows the parent's refusal until a field changes, then tells the parent once", async () => {
     const { el } = await mountDialog({ refusal: "Too much" });
-    let edits = 0;
-    el.addEventListener("custom-item-edit", () => edits++);
+    const edits: Event[] = [];
+    el.parentElement!.addEventListener("custom-item-edit", (event) => edits.push(event));
     expect(bottom(el)).toBe("Too much");
     await pressPad(el, "5");
     expect(bottom(el)).toBe("");
     await typeName(el, "Birthday cake");
-    expect(edits).toBe(1);
+    expect(edits).toHaveLength(1);
+    expect([edits[0]!.bubbles, edits[0]!.composed]).toEqual([true, true]);
   });
 });
 

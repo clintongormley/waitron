@@ -4019,10 +4019,11 @@ describe("the custom item tile", () => {
     expect(tile.querySelector(".name")!.textContent!.trim()).toBe("Custom item");
     expect(tile.querySelector('wt-icon[name="plus"]')).not.toBeNull();
     expect(getComputedStyle(tile.shadowRoot!.querySelector("button")!).borderStyle).toBe("dashed");
-    let asked = 0;
-    el.addEventListener("custom-item-open", () => asked++);
+    const asked: Event[] = [];
+    el.parentElement!.addEventListener("custom-item-open", (event) => asked.push(event));
     await tap(el, tile);
-    expect(asked).toBe(1);
+    expect(asked).toHaveLength(1);
+    expect([asked[0]!.bubbles, asked[0]!.composed]).toEqual([true, true]);
     expect(store.lines).toEqual([]);
   });
 });

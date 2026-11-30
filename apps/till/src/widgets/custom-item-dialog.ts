@@ -195,7 +195,7 @@ export class TillCustomItemDialog extends LitElement {
     if (this.refusal === "") return;
     // Told, the parent clears its own copy, so the same refusal shows again on the next Add.
     this.refusal = "";
-    this.dispatchEvent(new CustomEvent("custom-item-edit"));
+    this.dispatchEvent(new CustomEvent("custom-item-edit", { bubbles: true, composed: true }));
   }
 
   #onNameKey(event: KeyboardEvent): void {
