@@ -325,3 +325,33 @@ it("reads the bills again after leaving a bill whose dishes changed to the same 
   expect(order.orderId).toBe("wo-check");
   expect(stillToPay(order)).toBe(formatMoney("49.00", "en"));
 });
+
+it("reads the bills again after leaving a bill emptied by an edit not yet saved", async () => {
+  const stream = liveReadFixture();
+  const { held, read } = heldReads(() => boxBills());
+  const { el } = await mountApp({
+    readLiveEvents: stream.read,
+    getTablesState: tables(),
+    getPartyBills: read,
+  });
+  const order = await openTable(el);
+  stream.event("ready");
+  await flush(el);
+  await addDish(el);
+  await vi.waitFor(() => expect(server.drafts.some(({ billId }) => billId === "wo-4")).toBe(true));
+  held.hold = true;
+  const reads = read.mock.calls.length;
+  stream.event("change", '[{"type":"order_drafts"}]');
+  await flush(el);
+  expect(read.mock.calls.length).toBe(reads + 1);
+  draft(el).removeLine(0);
+  expect(draft(el).lines.length).toBe(0);
+
+  emit(order, "switch-bill", { workingOrderId: "wo-check" });
+  await flush(el);
+  held.release();
+  await flush(el);
+
+  expect(order.orderId).toBe("wo-check");
+  expect(stillToPay(order)).toBe(formatMoney("44.00", "en"));
+});
