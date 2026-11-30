@@ -857,7 +857,6 @@ export class TillTableOrderScreen extends LitElement {
         min-width: 0;
       }
 
-      /* Words first, so the problem never rests on the warning colour. */
       .bill-gone {
         margin: 0;
         padding: var(--wt-space-2) var(--wt-space-3);
@@ -865,11 +864,33 @@ export class TillTableOrderScreen extends LitElement {
       .print-problem {
         display: flex;
         align-items: center;
-        gap: var(--wt-space-3);
+        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
         padding: var(--wt-space-2) var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-tab-warning-tint);
-        color: var(--wt-color-text);
+        padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+        min-height: calc(var(--wt-tap-min) + 2 * var(--wt-space-2));
+        border-bottom: 1px solid var(--wt-color-border);
+        background: var(--wt-color-notice-warning-tint);
+        color: var(--wt-color-notice-text);
+      }
+
+      .menu-sheet-notices .print-problem {
+        border: none;
+        border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
+      }
+
+      .print-problem[data-print-problem-sent] {
+        background: var(--wt-color-notice-info-tint);
+      }
+
+      .print-problem svg {
+        flex: none;
+        width: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+        height: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+        color: var(--wt-color-warning);
+      }
+
+      .print-problem[data-print-problem-sent] svg {
+        color: var(--wt-color-notice-info-mark);
       }
 
       .print-problem-text {
@@ -883,13 +904,15 @@ export class TillTableOrderScreen extends LitElement {
         flex: none;
       }
 
-      .print-problem-title,
-      .print-problem-line {
+      .print-problem-title {
         display: block;
+        font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
+        font-weight: var(--wt-font-weight-bold);
       }
 
-      .print-problem-title {
-        font-weight: var(--wt-font-weight-bold);
+      .print-problem-line {
+        color: var(--wt-color-notice-hint);
+        font-size: var(--wt-font-size-sm);
       }
 
       .layout {
@@ -1294,9 +1317,6 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) currentOrdersUnread = false;
   /** The party's kitchen tickets that have not printed; they never hold up ordering. */
   @property({ attribute: false }) printProblems: PrintProblem[] = [];
-  /** The bills whose kitchen tickets were sent to print again since the table was opened: their
-   * problems say so and offer no second Reprint. */
-  @property({ attribute: false }) reprintSent: string[] = [];
   /** Injectable clock for a fired group's age; unset reads the ticking clock. */
   @property({ attribute: false }) now?: number;
   @property({ type: Number }) serviceVisit = 0;
@@ -3105,7 +3125,8 @@ export class TillTableOrderScreen extends LitElement {
             ${diningControl(diningShown(this.dining, this.diningChoice, this.diningStart), this)}
             ${this.#floorBackButton()}
           </div>
-          ${sheetUp ? nothing : this.#notices()} ${this.#allergyHeading()}
+          ${sheetUp ? nothing : this.#notices(!this.wide || draft === null)}
+          ${this.#allergyHeading()}
         </div>
         <div class="layout">
           ${
@@ -3177,8 +3198,8 @@ export class TillTableOrderScreen extends LitElement {
         aria-labelledby="draft-title"
         ?hidden=${separate && !onOrder}
       >
-        ${this.#kitchenNoteEditor(draft)} ${this.#setMenuViewSwitch()}
-        ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
+        ${separate ? nothing : this.#printProblem()} ${this.#kitchenNoteEditor(draft)}
+        ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
           <div class="draft-head">
@@ -4394,8 +4415,8 @@ export class TillTableOrderScreen extends LitElement {
 
   /** Notices that can arrive while Menu is up: drawn in the menu sheet's header then, since the
    * sheet covers the screen's head. */
-  #notices(): TemplateResult | typeof nothing {
-    const problem = this.#printProblem();
+  #notices(includePrint = true): TemplateResult | typeof nothing {
+    const problem = includePrint ? this.#printProblem() : nothing;
     if (this.billGone === null && problem === nothing) return nothing;
     return html`${
       this.billGone === null
@@ -4407,41 +4428,53 @@ export class TillTableOrderScreen extends LitElement {
 
   #printProblem(): TemplateResult | typeof nothing {
     if (this.printProblems.length === 0) return nothing;
-    const sent = this.printProblems.filter((problem) =>
-      this.reprintSent.includes(problem.workingOrderId),
+    const waiting = this.printProblems.filter((problem) => !problem.reprinting);
+    const oldest = waiting.reduce<string | undefined>(
+      (since, problem) => (since === undefined || problem.since < since ? problem.since : since),
+      undefined,
     );
-    const waiting = this.printProblems.filter((problem) => !sent.includes(problem));
-    const stations = (problems: PrintProblem[]) =>
-      [...new Set(problems.map((problem) => problem.stationName))].join(", ");
-    const bills = [...new Set(waiting.map((problem) => problem.workingOrderId))];
-    return html`<div class="print-problem" role="status" data-print-problem>
-      <p class="print-problem-text">
-        <span class="print-problem-title">${t("table.print_problem")}</span>
-        ${
-          waiting.length === 0
-            ? nothing
-            : html`<span class="print-problem-line">
-                ${t("table.print_problem_detail").replace("{stations}", () => stations(waiting))}
-              </span>`
-        }
-        ${
-          sent.length === 0
-            ? nothing
-            : html`<span class="print-problem-line" data-print-problem-sent>
-                ${t("table.print_problem_sent").replace("{stations}", () => stations(sent))}
-              </span>`
-        }
+    return html`<div
+      class="print-problem"
+      data-print-problem
+      ?data-print-problem-sent=${oldest === undefined}
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M6 9V3h12v6M6 18H4.5A1.5 1.5 0 0 1 3 16.5v-6A1.5 1.5 0 0 1 4.5 9h15a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H18M6 14h12v7H6z"
+        />
+      </svg>
+      <p class="print-problem-text" role="status">
+        <span class="print-problem-title"
+          >${t(oldest === undefined ? "table.print_problem_sent" : "table.print_problem")}</span
+        >
+        <span class="print-problem-line"
+          >${
+            oldest === undefined
+              ? t("table.print_problem_sent_hint")
+              : fill(t("table.print_problem_since"), { time: clockTime(Date.parse(oldest)) })
+          }</span
+        >
       </p>
       ${
-        waiting.length === 0
+        oldest === undefined
           ? nothing
           : html`<wt-button
               variant="secondary"
               data-print-problem-reprint
-              @click=${() => this.#dispatch("reprint-kitchen-tickets", { workingOrderIds: bills })}
-            >
-              ${t("table.print_problem_reprint")}
-            </wt-button>`
+              @click=${() =>
+                this.#dispatch("reprint-kitchen-tickets", {
+                  workingOrderIds: [...new Set(waiting.map((problem) => problem.workingOrderId))],
+                })}
+              >${t("table.print_problem_reprint")}</wt-button
+            >`
       }
     </div>`;
   }

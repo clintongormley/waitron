@@ -1,3 +1,8 @@
+import {
+  TablePrintStatus,
+  emptyPrintStatus,
+  noticesWithTablePrint,
+} from "./state/table-print-status.js";
 import type { TableWarningSnooze } from "./widgets/step-chip.js";
 import type { PaymentSlipAction } from "./widgets/pay-equipment.js";
 import { outsideCardValues } from "./widgets/outside-card.js";
@@ -607,6 +612,7 @@ import type {
   CurrentOrders,
   OrderGroup,
   PrintProblem,
+  PrintProblemRead,
   Station,
   TabLine,
 } from "./api/kitchen-api.js";
@@ -1851,6 +1857,7 @@ export class TillApp extends LitElement {
     this.#live = undefined;
     this.#billDraftLive?.stop();
     this.#tableOrderLive?.stop();
+    this.#tablePrint.stop();
     this.#deliveryLive?.stop();
     this.#makeNowLive?.stop();
     this.removeEventListener("hold-reload", this.#onHoldReload);
@@ -2550,12 +2557,8 @@ export class TillApp extends LitElement {
   readonly #leftBillDrafts = new WeakMap<DraftSync, boolean>();
   /** The bill chosen last in the switcher while the draft's save before showing it is out. */
   #switchTo: string | undefined;
-  /** Numbers each read of the party's groups as it starts; {@link #printProblemsShown} is the number
-   * of the read whose printing problems are on screen, and {@link #groupsShown} the one whose groups
-   * and current orders are, so an answer from a read that started before it is dropped and a read
-   * that ends without an answer drops nothing. */
+  /** Group and printing answers each keep their own sequence, so an older read cannot replace either. */
   #groupsRead = 0;
-  #printProblemsShown = 0;
   #groupsShown = 0;
   /** Identifies the latest {@link #rereadAmounts} or {@link #readSettlementBills}, so once a
    * newer one has started, an older one works out no "Still to pay" from its bills and says nothing. */
@@ -2817,10 +2820,10 @@ export class TillApp extends LitElement {
    * the read failed. */
   @state() private currentOrders: CurrentOrders | null = null;
   @state() private currentOrdersUnread = false;
-  /** The bills whose kitchen tickets Reprint sent again since the table was opened. The server
-   * reports a problem until the reprint prints, so the next opening of the table is the read that
-   * shows a problem still there. */
-  @state() private reprintSent: string[] = [];
+  readonly #tablePrint = new TablePrintStatus(
+    (problems) => (this.printProblems = problems),
+    () => this.#rereadOpenTableOrder(false, true),
+  );
   #reprinting = false;
   /** Every bill of the party at {@link activeTableId}, read when the table opens and after it changes. */
   @state() private partyBills: PartyBill[] = [];
@@ -3786,7 +3789,7 @@ export class TillApp extends LitElement {
       this.#groupsReadFor = view.partyId;
       this.currentOrdersUnread = false;
     }
-    this.#showPrintProblems(groupsRead, groups.printProblems);
+    this.#tablePrint.show(groupsRead, groups);
   }
 
   async #confirmTableAllergy(
@@ -4382,6 +4385,7 @@ export class TillApp extends LitElement {
               if (this.#live === live) await this.#rereadOpenTableOrder();
             },
           });
+          this.#tablePrint.watch(live);
           this.#deliveryLive = queuedLiveRefresh(live, {
             types: TILL_LIVE_TYPES.deliveries!,
             run: async () => {
@@ -12582,7 +12586,6 @@ export class TillApp extends LitElement {
       this.changeRefusal = null;
       this.splitRefusal = null;
       this.billGone = null;
-      this.reprintSent = [];
       if (guestCount === undefined) {
         this.orderParty = newestOpeningParty(table, this.#openingFloor(fromBar));
         this.activeTabId = billId ?? this.orderParty?.openingBillId ?? undefined;
@@ -12739,7 +12742,7 @@ export class TillApp extends LitElement {
     if (this.activeTabId === undefined) {
       this.tabLines = [];
       this.#showGroups(groupsRead, [], null);
-      this.#showPrintProblems(groupsRead, []);
+      this.#tablePrint.show(groupsRead, emptyPrintStatus);
       this.currentOrdersUnread = false;
       this.#groupsUnread = false;
       this.#groupsReadFor = partyId;
@@ -12772,20 +12775,15 @@ export class TillApp extends LitElement {
   #applyTabGroups(
     read: number,
     partyId: string | null,
-    { groups, printProblems }: { groups: OrderGroup[] | null; printProblems: PrintProblem[] },
+    answer: { groups: OrderGroup[] | null } & PrintProblemRead,
     orders: CurrentOrders | null,
   ): void {
-    this.#showPrintProblems(read, printProblems);
+    const { groups } = answer;
+    this.#tablePrint.show(read, answer);
     if (!this.#showGroups(read, groups ?? [], orders)) return;
     this.#groupsUnread = groups === null;
     this.#groupsReadFor = partyId;
     this.currentOrdersUnread = partyId !== null && orders === null;
-  }
-
-  #showPrintProblems(read: number, problems: PrintProblem[]): void {
-    if (read <= this.#printProblemsShown) return;
-    this.#printProblemsShown = read;
-    this.printProblems = problems;
   }
 
   #showGroups(read: number, groups: OrderGroup[], orders: CurrentOrders | null): boolean {
@@ -12817,19 +12815,14 @@ export class TillApp extends LitElement {
     if (this.#reprinting) return;
     this.#reprinting = true;
     const { workingOrderIds } = (event as CustomEvent<{ workingOrderIds: string[] }>).detail;
-    const sent: string[] = [];
     this.errorKey = undefined;
     try {
-      for (const workingOrderId of workingOrderIds) {
-        await this.api.reprintOrder(workingOrderId);
-        sent.push(workingOrderId);
-      }
+      for (const workingOrderId of workingOrderIds) await this.api.reprintOrder(workingOrderId);
     } catch (error) {
       this.errorKey = { code: (error as { code?: string }).code ?? "server.internal" };
     } finally {
       this.#reprinting = false;
     }
-    this.reprintSent = [...new Set([...this.reprintSent, ...sent])];
     await this.#loadTabLines();
   }
 
@@ -12837,18 +12830,17 @@ export class TillApp extends LitElement {
    * read answers null groups and no printing problem. */
   async #readGroups(
     splitRead = false,
-  ): Promise<{ groups: OrderGroup[] | null; printProblems: PrintProblem[] }> {
+  ): Promise<{ groups: OrderGroup[] | null } & PrintProblemRead> {
     const party = this.orderParty;
-    if (party === null) return { groups: [], printProblems: [] };
+    if (party === null) return { groups: [], ...emptyPrintStatus };
     try {
-      const { groups, printProblems } = await this.#splitRefusalRead(
+      return await this.#splitRefusalRead(
         () => this.api.listGroups(party.id),
         undefined,
         splitRead,
       );
-      return { groups, printProblems };
     } catch {
-      return { groups: null, printProblems: [] };
+      return { groups: null, ...emptyPrintStatus };
     }
   }
 
@@ -13276,14 +13268,14 @@ export class TillApp extends LitElement {
     }, 15_000);
   }
 
-  async #rereadOpenTableOrder(timed = false): Promise<void> {
+  async #rereadOpenTableOrder(timed = false, printOnly = false): Promise<void> {
     const partyId = this.orderParty?.id;
     const billId = this.activeTabId;
     if (
       partyId === undefined ||
       billId === undefined ||
       !this.isConnected ||
-      !this.#tableMenuActive() ||
+      !(printOnly ? this.#orderScreenShown() : this.#tableMenuActive()) ||
       this.operatorName === "" ||
       document.hidden ||
       (timed &&
@@ -13296,6 +13288,14 @@ export class TillApp extends LitElement {
     const current = () =>
       this.isConnected && !this.#hasLeftOrder(billId, visit) && !this.#hasLeftParty(partyId, sent);
     const read = ++this.#groupsRead;
+    if (printOnly) {
+      const answer = await this.#readGroups();
+      if (current()) {
+        if (answer.groups === null) this.#tablePrint.missed(read);
+        else this.#tablePrint.show(read, answer);
+      }
+      return;
+    }
     const floor = timed ? undefined : this.#pollFloor();
     const paying = this.billPaying?.surface === "table" && this.billPaying.billId === billId;
     const lines = paying ? undefined : this.#refreshTableLines(current);
@@ -14043,7 +14043,7 @@ export class TillApp extends LitElement {
       if (party.revision < this.orderParty!.revision) return true;
       this.#applyTables(tablesRead, tables);
       this.orderParty = party;
-      this.#showPrintProblems(groupsRead, groups.printProblems);
+      this.#tablePrint.show(groupsRead, groups);
       if (this.#showGroups(groupsRead, groups.groups, orders)) {
         this.#groupsUnread = false;
         this.#groupsReadFor = partyId;
@@ -20610,14 +20610,12 @@ export class TillApp extends LitElement {
     this.#tabLinesLoad = ++this.#tabLinesRead;
     this.#tabLinesCurrent = this.#tabLinesLoad;
     this.#partyBillsRead++;
-    this.#printProblemsShown = ++this.#groupsRead;
-    this.#groupsShown = this.#printProblemsShown;
+    this.#groupsShown = ++this.#groupsRead;
+    this.#tablePrint.show(this.#groupsShown, emptyPrintStatus);
     this.tabLines = [];
     this.tabGroups = [];
-    this.printProblems = [];
     this.currentOrders = null;
     this.currentOrdersUnread = false;
-    this.reprintSent = [];
     this.#groupsUnread = false;
     this.partyBills = [];
   }
@@ -23751,7 +23749,6 @@ export class TillApp extends LitElement {
       .currentOrders=${this.currentOrders}
       .currentOrdersUnread=${this.currentOrdersUnread}
       .printProblems=${this.printProblems}
-      .reprintSent=${this.reprintSent}
       .revision=${this.tabRevision}
       .products=${this.tableProducts}
       .menus=${this.tableMenus}
@@ -23988,7 +23985,6 @@ export class TillApp extends LitElement {
           .currentOrders=${this.currentOrders}
           .currentOrdersUnread=${this.currentOrdersUnread}
           .printProblems=${this.printProblems}
-          .reprintSent=${this.reprintSent}
           .revision=${this.tabRevision}
           .products=${this.tableProducts}
           .menus=${this.tableMenus}
@@ -24295,9 +24291,13 @@ export class TillApp extends LitElement {
   }
 
   #renderNoticeStrip(wordsOnly = false) {
+    const notices =
+      !wordsOnly && this.#tableMenuActive()
+        ? noticesWithTablePrint(this.staffNotices, this.printProblems)
+        : this.staffNotices;
     return html`<till-notice-strip
         slot="notices"
-        .notices=${this.staffNotices}
+        .notices=${notices}
         .checkTimeOffered=${this.checkTimeOffered}
         .canOpenDrawer=${this.#mayOpenDrawer}
         .drawerBusy=${this.drawerOpening}

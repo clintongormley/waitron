@@ -1059,6 +1059,7 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
       workingOrderId: "wo-4",
       stationId: "st-1",
       stationName: "Cocina",
+      printerIds: ["p-kitchen"],
       since: "2026-09-27T10:00:00Z",
     },
   ];
@@ -1117,9 +1118,9 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
       const look = getComputedStyle(notice);
       const probe = document.createElement("span");
       el.shadowRoot!.append(probe);
-      probe.style.color = "var(--wt-color-tab-warning-tint)";
+      probe.style.color = "var(--wt-color-notice-warning-tint)";
       const tint = getComputedStyle(probe).color;
-      probe.style.color = "var(--wt-color-text)";
+      probe.style.color = "var(--wt-color-notice-text)";
       const text = getComputedStyle(probe).color;
       probe.remove();
       expect([look.backgroundColor, look.color]).toEqual([tint, text]);
@@ -1144,19 +1145,30 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     expect(shown(back[0]!)).toBe(true);
   });
 
-  it("a kitchen printing problem goes back to the screen's head when the screen widens", async () => {
+  it("a kitchen printing problem moves to the order column when the screen widens", async () => {
     const { el, host } = await inShell();
     el.printProblems = problems;
     await el.updateComplete;
     expect(sheet(el)!.contains(el.shadowRoot!.querySelector("[data-print-problem]"))).toBe(true);
 
+    await page.viewport(DRAFT_SIDE_BY_SIDE_MIN_WIDTH, 844);
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px`;
     await resized(el);
     await resized(el);
     expect(sheet(el)).toBeNull();
     const notices = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-print-problem]");
     expect(notices).toHaveLength(1);
-    expect(notices[0]!.closest("[data-browsing]")).toBeNull();
+    const row = notices[0]!;
+    const pane = row.closest<HTMLElement>("[data-draft-pane]")!;
+    const rowBox = row.getBoundingClientRect();
+    const paneBox = pane.getBoundingClientRect();
+    expect(rowBox.left).toBeCloseTo(
+      paneBox.left + parseFloat(getComputedStyle(pane).borderLeftWidth),
+    );
+    expect(rowBox.right).toBeCloseTo(paneBox.right);
+    expect(
+      parseFloat(getComputedStyle(row).marginBottom) + parseFloat(getComputedStyle(pane).rowGap),
+    ).toBe(0);
     expect(shown(notices[0]!)).toBe(true);
   });
 });

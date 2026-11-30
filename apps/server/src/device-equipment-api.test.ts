@@ -1944,7 +1944,7 @@ describe("GET /api/device/equipment's notices", () => {
           key: `printer.jobs_waiting:${id}`,
           code: "printer.jobs_waiting",
           severity: "warning",
-          params: { printer: "Kitchen", since },
+          params: { printerId: id, printer: "Kitchen", since },
         });
       }
     });
@@ -1961,7 +1961,7 @@ describe("GET /api/device/equipment's notices", () => {
             key: `printer.ticket_failed:${id}`,
             code: "printer.ticket_failed",
             severity: "warning",
-            params: { printer: "Kitchen" },
+            params: { printerId: id, printer: "Kitchen" },
           },
         ]);
       }

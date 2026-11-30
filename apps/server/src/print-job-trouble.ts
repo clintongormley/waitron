@@ -20,7 +20,7 @@ export const JOBS_WAITING_MS = 2 * 60 * 1000;
 export const UNPRINTED_STATUSES = ["queued", "printing", "failed"] as const;
 
 /** Failed with no delivery attempts left: nothing prints it unless it is sent again. */
-const givenUpJob = and(
+export const givenUpJob = and(
   eq(printJobs.status, "failed"),
   gte(printJobs.attempts, MAX_DELIVERY_ATTEMPTS),
 )!;

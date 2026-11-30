@@ -136,6 +136,9 @@ imprima una reimpresión (una comanda desde la mesa, un ticket desde su venta) o
 10 minutos aproximadamente durante un día después de la venta, así que para imprimirlo ya, abre su
 venta y pulsa **Reintentar original** en lugar de imprimir una copia.
 
+Si tienes abierto el pedido de una mesa o su carta, **Comanda de cocina sin imprimir** sustituye
+al aviso de esa impresora. Desde ahí puedes [reimprimir la comanda](table-service.md#kitchen-ticket-reprint).
+
 **El servidor necesita atención · Consulta Estado del servidor en el panel** es un aviso para el que este dispositivo no tiene
 texto, quizá de una versión más reciente del servidor.
 

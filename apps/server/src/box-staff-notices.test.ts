@@ -294,7 +294,7 @@ describe("printer notices", () => {
     key: `printer.jobs_waiting:${id}`,
     code: "printer.jobs_waiting",
     severity: "warning",
-    params: { printer, since },
+    params: { printerId: id, printer, since },
   });
 
   it("a stuck kitchen printer shows on any device, without reading the device's printers", async () => {
@@ -319,7 +319,7 @@ describe("printer notices", () => {
         key: "printer.ticket_failed:k",
         code: "printer.ticket_failed",
         severity: "warning",
-        params: { printer: "Kitchen" },
+        params: { printerId: "k", printer: "Kitchen" },
       },
     ]);
   });
@@ -349,7 +349,7 @@ describe("printer notices", () => {
         key: "printer.ticket_failed:p2",
         code: "printer.ticket_failed",
         severity: "warning",
-        params: { printer: "Terrace" },
+        params: { printerId: "p2", printer: "Terrace" },
       },
     ]);
     expect(documentPrinters).toHaveBeenCalledWith(CTX.tx, "d1");

@@ -709,7 +709,7 @@ describe("the till's Spanish uses one word per thing (design §7.18)", () => {
     "station.whole_ticket",
     "station.printer_down",
     "move_station.refused.ticket.made_here",
-    "table.print_problem_detail",
+    "table.print_problem",
     "table.print_problem_sent",
     "help:help.kitchen.card",
   ]);

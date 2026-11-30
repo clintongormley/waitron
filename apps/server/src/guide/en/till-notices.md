@@ -125,6 +125,9 @@ table, a receipt from its sale) or a resend from **Printers** has printed. An or
 not print is also tried again by itself about every 10 minutes for a day after the sale, so to print
 it now, open its sale and press **Retry original** rather than printing a copy.
 
+If you’re in a table order or its menu, **Kitchen ticket not printed** takes the place of the notice
+about that printer. [Reprint the kitchen ticket](table-service.md#kitchen-ticket-reprint) from there.
+
 **The box needs attention · See Box status in the dashboard** is a notice this till has no words for, perhaps from
 a newer version of Waitron on the box.
 

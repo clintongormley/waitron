@@ -221,13 +221,17 @@ export function printerStaffNoticeSource(deps: {
                 key: `printer.ticket_failed:${r.id}`,
                 code: "printer.ticket_failed",
                 severity: "warning",
-                params: { printer: r.name },
+                params: { printerId: r.id, printer: r.name },
               }
             : {
                 key: `printer.jobs_waiting:${r.id}`,
                 code: "printer.jobs_waiting",
                 severity: "warning",
-                params: { printer: r.name, since: new Date(r.stuckSince).toISOString() },
+                params: {
+                  printerId: r.id,
+                  printer: r.name,
+                  since: new Date(r.stuckSince).toISOString(),
+                },
               },
         );
     },

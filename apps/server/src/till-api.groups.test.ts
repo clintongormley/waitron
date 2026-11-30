@@ -893,6 +893,7 @@ describe("GET /api/parties/:id/groups", () => {
         },
       ],
       printProblems: [],
+      nextPrintCheckInMs: null,
     });
   });
 

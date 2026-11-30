@@ -1,3 +1,4 @@
+import { clockTime } from "../i18n/t.js";
 import { deriveOptionSelections } from "../state/held-options.js";
 import {
   current,
@@ -5733,29 +5734,34 @@ describe("till-table-order-screen — printing problems", () => {
       workingOrderId: "wo-4",
       stationId: "st-1",
       stationName: "Cocina",
+      printerIds: ["p-kitchen"],
       since: "2026-09-27T10:00:00Z",
     },
     {
       workingOrderId: "wo-4",
       stationId: "st-2",
       stationName: "Barra",
+      printerIds: ["p-bar"],
       since: "2026-09-27T10:01:00Z",
     },
     {
       workingOrderId: "wo-check",
       stationId: "st-1",
       stationName: "Cocina",
+      printerIds: ["p-kitchen"],
       since: "2026-09-27T10:02:00Z",
     },
   ];
   const notice = (el: TillTableOrderScreen) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-print-problem]");
 
-  it("shows the problem and where, without opening the drawer", async () => {
+  it("shows when the oldest failed ticket was queued", async () => {
     const { el } = await mount({ orderId: "wo-4", printProblems: problems });
     const text = notice(el)!.textContent!.replace(/\s+/g, " ");
     expect(text).toContain(t("table.print_problem"));
-    expect(text).toContain(t("table.print_problem_detail").replace("{stations}", "Cocina, Barra"));
+    expect(text).toContain(
+      t("table.print_problem_since").replace("{time}", clockTime(Date.parse(problems[0]!.since))),
+    );
   });
 
   it("shows nothing while every ticket printed", async () => {
@@ -5779,24 +5785,26 @@ describe("till-table-order-screen — printing problems", () => {
   it("a bill whose tickets were sent to print again says so and offers no Reprint", async () => {
     const { el } = await mount({
       orderId: "wo-4",
-      printProblems: problems,
-      reprintSent: ["wo-4", "wo-check"],
+      printProblems: problems.map((problem) => ({ ...problem, reprinting: true })),
     });
     const text = notice(el)!.textContent!.replace(/\s+/g, " ");
-    expect(text).toContain(t("table.print_problem_sent").replace("{stations}", "Cocina, Barra"));
-    expect(text).not.toContain(t("table.print_problem_detail").replace("{stations}", ""));
+    expect(text).toContain(t("table.print_problem_sent"));
+    expect(text).toContain(t("table.print_problem_sent_hint"));
     expect(notice(el)!.querySelector("[data-print-problem-reprint]")).toBeNull();
   });
 
   it("Reprint asks only for the bills not sent to print again", async () => {
     const { el } = await mount({
       orderId: "wo-4",
-      printProblems: problems,
-      reprintSent: ["wo-4"],
+      printProblems: problems.map((problem) =>
+        problem.workingOrderId === "wo-4" ? { ...problem, reprinting: true } : problem,
+      ),
     });
     const text = notice(el)!.textContent!.replace(/\s+/g, " ");
-    expect(text).toContain(t("table.print_problem_detail").replace("{stations}", "Cocina"));
-    expect(text).toContain(t("table.print_problem_sent").replace("{stations}", "Cocina, Barra"));
+    expect(text).toContain(
+      t("table.print_problem_since").replace("{time}", clockTime(Date.parse(problems[2]!.since))),
+    );
+    expect(text).not.toContain(t("table.print_problem_sent"));
     const events: CustomEvent[] = [];
     el.addEventListener("reprint-kitchen-tickets", (e) => events.push(e as CustomEvent));
     notice(el)!.querySelector<HTMLElement>("[data-print-problem-reprint]")!.click();
