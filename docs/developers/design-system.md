@@ -1360,9 +1360,9 @@ then the sentence a quiet Pay shows, then the foot
 (the amount tabular at medium weight, 8 px (`--wt-space-2`) after the word as the frames draw it;
 always outlined; absent where the bill is not paid on
 the sheet; while set menus or discounts could reprice the unsent dishes and the box has not
-priced them (as the menu's Order button leaves out its rise), Pay shows its word alone, keeping
-the amount's room, and the bill switcher, the ⋮ heading, To pay and Still to pay at this table
-show no amount; a refused price read is asked once more 3 seconds later, or once a read still out
+priced them (as the menu's Order button leaves out its rise), Pay shows its word alone and the
+bill switcher its bill's name alone, each keeping the amount's room, and the ⋮ heading, To pay and
+Still to pay at this table show no amount; a refused price read is asked once more 3 seconds later, or once a read still out
 then is refused, and again when Pay is pressed while no amount is in and none is being asked; Pay
 still opens as it would), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
 and reading "Send" with nothing to send. As the frames draw it, the foot pads 10 12 22 and its

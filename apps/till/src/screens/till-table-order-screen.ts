@@ -6800,6 +6800,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #billControls(): TemplateResult | typeof nothing {
     if (this.party === null) return nothing;
+    const owes = this.#payEstimate(this.#draftStore);
     return html`<div class="head-bill-controls">
       ${billSwitcher({
         party: this.party,
@@ -6807,7 +6808,8 @@ export class TillTableOrderScreen extends LitElement {
         bills: this.bills,
         billId: this.orderId,
         personId: this.personId,
-        shownOwes: this.#payAmount(this.#draftStore),
+        shownOwes: this.#payQuoteOut(this.#draftStore) ? null : owes,
+        heldOwes: owes,
         newBillBusy: this.newBillBusy,
         onSwitch: (workingOrderId) =>
           this.#leavingActions(() => this.#dispatch("switch-bill", { workingOrderId })),

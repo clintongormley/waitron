@@ -96,6 +96,9 @@ export interface BillSwitcherOptions {
    * amount; other bills show what the box says they owe, as the till does not know their unsent
    * dishes' prices. */
   shownOwes?: string | null;
+  /** While `shownOwes` is `null`, the till's own figure for the bill on screen, drawn unseen so the
+   * drop-down keeps the width it will have once Pay shows its amount. */
+  heldOwes?: string;
   /** + New bill is out, so it is drawn quiet and a tap on it does nothing. */
   newBillBusy: boolean;
   onSwitch(workingOrderId: string): void;
@@ -116,6 +119,10 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
   const owedBy = (bill: PartyBill) =>
     owes(bill, bill.workingOrderId === billId ? options.shownOwes : undefined);
   const amount = shown === undefined ? undefined : owedBy(shown);
+  const held =
+    shown === undefined || amount !== undefined || options.heldOwes === undefined
+      ? undefined
+      : owes(shown, options.heldOwes);
   const position =
     shown !== undefined && bills.length > 1
       ? fill(t("table.bill_position"), { position: String(index + 1), count: String(bills.length) })
@@ -144,6 +151,11 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
       <span class="bill-switcher-closed">
         <span class="bill-switcher-caption">
           <span class="bill-switcher-name">${name}</span>
+          ${
+            held === undefined
+              ? nothing
+              : html`<span class="bill-switcher-amount-held" aria-hidden="true">${held}</span>`
+          }
           ${
             amount === undefined
               ? nothing
@@ -406,10 +418,14 @@ export const billControlStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
   .bill-switcher-amount,
+  .bill-switcher-amount-held,
   .bill-switcher-position {
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
     white-space: nowrap;
+  }
+  .bill-switcher-amount-held {
+    visibility: hidden;
   }
   .bill-switcher-position {
     margin-inline-start: auto;
