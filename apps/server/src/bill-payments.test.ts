@@ -85,6 +85,7 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 import { createTable } from "./testing/live-table.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { readDeviceProfileId } from "./document-printer-offers.js";
 import { decodeTicket, opensDrawer } from "./testing/decode-ticket.js";
 import { descendingIds, mockRowIdOrder } from "./testing/descending-ids.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -242,19 +243,24 @@ const inTx = <T>(fn: (tx: Transaction) => Promise<T>): Promise<T> => withTransac
 
 /** Makes `pagePrinterId` the only invoice printer on the till's profile, as its default. */
 async function tillInvoicePrinter(tx: Transaction, pagePrinterId: string): Promise<void> {
-  const [device] = await tx
-    .select({ profileId: devices.deviceProfileId })
-    .from(devices)
-    .where(eq(devices.id, venue.cfg.origin.deviceId));
-  await tx
-    .update(deviceProfiles)
-    .set({ printerLists: sql`json_remove(${deviceProfiles.printerLists}, '$.invoice')` })
-    .where(eq(deviceProfiles.id, device!.profileId));
+  await unlistInvoicePrinters(tx);
   await listInvoicePrinter(tx, {
-    profileId: device!.profileId,
+    profileId: await tillProfileId(tx),
     pagePrinterId,
     isDefault: true,
   });
+}
+
+async function tillProfileId(tx: Transaction): Promise<string> {
+  return (await readDeviceProfileId(tx, venue.cfg.origin.deviceId))!;
+}
+
+/** Empties the till profile's invoice printer list. */
+async function unlistInvoicePrinters(tx: Transaction): Promise<void> {
+  await tx
+    .update(deviceProfiles)
+    .set({ printerLists: sql`json_remove(${deviceProfiles.printerLists}, '$.invoice')` })
+    .where(eq(deviceProfiles.id, await tillProfileId(tx)));
 }
 const fiscal = () => ({ db: suite.db, backend, clock });
 
@@ -2912,12 +2918,8 @@ describe("the invoice at full payment", () => {
         await insertA4Printer(tx, { id: office, name: "Office", host: office });
         await insertA4Printer(tx, { id: backOffice, name: "Back office", host: backOffice });
         await tillInvoicePrinter(tx, office);
-        const [device] = await tx
-          .select({ profileId: devices.deviceProfileId })
-          .from(devices)
-          .where(eq(devices.id, venue.cfg.origin.deviceId));
         await listInvoicePrinter(tx, {
-          profileId: device!.profileId,
+          profileId: await tillProfileId(tx),
           pagePrinterId: backOffice,
           isDefault: false,
         });
@@ -2968,14 +2970,7 @@ describe("the invoice at full payment", () => {
       const office = randomUUID();
       await inTx(async (tx) => {
         await insertA4Printer(tx, { id: office, name: "Office", host: office });
-        const [device] = await tx
-          .select({ profileId: devices.deviceProfileId })
-          .from(devices)
-          .where(eq(devices.id, venue.cfg.origin.deviceId));
-        await tx
-          .update(deviceProfiles)
-          .set({ printerLists: sql`json_remove(${deviceProfiles.printerLists}, '$.invoice')` })
-          .where(eq(deviceProfiles.id, device!.profileId));
+        await unlistInvoicePrinters(tx);
         await tx
           .update(devices)
           .set({ invoicePrinterId: office })

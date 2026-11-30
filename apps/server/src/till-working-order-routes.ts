@@ -27,7 +27,6 @@ import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
 import { requireDining, switchOrderDining } from "./order-dining.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import { resolveInvoicePrinter } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
 import { parseSetMenuWireLines, type SetMenuWireFields } from "./set-menu-wire-lines.js";
 import { resolveHttpOrderZone, named } from "./till-order-zones.js";
@@ -372,8 +371,8 @@ export function mountTillWorkingOrderRoutes(
           named({ orderId }, saved === undefined && zoneId !== undefined && { zoneId }),
         );
         const origin = requestCfg(deps.cfg, session).origin;
-        const printer = await resolveInvoicePrinter(tx, origin);
         const printers = await readInvoicePrinterChoices(tx, origin);
+        const own = printers.find((printer) => printer.own === "invoice");
         const transport = await readEmailTransport(tx);
         const emailAvailable = await canEmailInvoice(
           tx,
@@ -384,7 +383,7 @@ export function mountTillWorkingOrderRoutes(
         );
         return {
           // Only A4 printers are offered at payment; a receipt invoice printer is reached from the sale.
-          invoicePrinter: printer?.kind === "a4" ? { id: printer.id, name: printer.name } : null,
+          invoicePrinter: own === undefined ? null : { id: own.id, name: own.name },
           printers,
           emailAvailable,
           emailNeedsReceiptContact: transport && !emailAvailable,
