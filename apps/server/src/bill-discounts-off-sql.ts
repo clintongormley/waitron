@@ -59,13 +59,14 @@ function scopeOf(scope: PendingScope | undefined): SQL {
  * (`storedOrderFigures`) takes off.
  */
 export async function readPendingOff(tx: Transaction, scope?: PendingScope): Promise<PendingOff> {
+  // Starting from discounts bounds both joins to the bills and lines they name.
   const { rows } = await tx.execute<{ bill: string }>(sql`
     select distinct wo.id as bill
     from (select working_order_id as bill from bill_discounts where working_order_id is not null
           union
           select l.working_order_id from bill_discounts d
-          join working_order_lines l on l.id = d.line_id) held
-    join working_orders wo on wo.id = held.bill
+          cross join working_order_lines l on l.id = d.line_id) held
+    cross join working_orders wo on wo.id = held.bill
     where wo.status in ('open', 'placed')
       and not exists (select 1 from sales s where s.working_order_id = wo.id)
       and ${scopeOf(scope)}

@@ -1,7 +1,8 @@
+import { DatabaseSync } from "node:sqlite";
 import { withTransaction } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { jsonFile } from "@waitron/module";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { useMenuDb } from "../test/fixtures.js";
 import { menusFixture, offerOf } from "../test/menus-fixture.js";
 import { patchLiveMenu, previewMenu, publishMenu } from "./menu-publication.js";
@@ -50,7 +51,25 @@ it("shows each person's editions and cancellations, including the original autho
 
   const menu = { menuId: lunch, menuName: "Today’s lunch" };
   const file = "menu-publications.json";
-  expect(await download(publisher)).toEqual([
+  const plans: string[] = [];
+  const prepare = DatabaseSync.prototype.prepare;
+  const observe = vi.spyOn(DatabaseSync.prototype, "prepare").mockImplementation(function (
+    this: DatabaseSync,
+    statement,
+  ) {
+    if (statement.startsWith("select ") && statement.includes('"menu_versions"."created_by" = ?')) {
+      const plan = prepare.call(this, `explain query plan ${statement}`).all(publisher);
+      plans.push(...plan.map(({ detail }) => String(detail)));
+    }
+    return prepare.call(this, statement);
+  });
+  let publications: Awaited<ReturnType<typeof download>>;
+  try {
+    publications = await download(publisher);
+  } finally {
+    observe.mockRestore();
+  }
+  expect(publications).toEqual([
     jsonFile(file, {
       entries: [
         { ...menu, edition: 1, action: "created", at: "2026-10-07T08:00:00.000Z" },
@@ -59,6 +78,7 @@ it("shows each person's editions and cancellations, including the original autho
       ],
     }),
   ]);
+  expect(plans.join("\n")).toContain("USING COVERING INDEX menu_versions_created_by_idx");
   expect(await download(editor)).toEqual([
     jsonFile(file, {
       entries: [

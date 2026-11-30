@@ -32,6 +32,8 @@ export const menuVersions = table(
       name: "menu_versions_created_by_fk",
     }).onDelete("restrict"),
     uniqueIndex("menu_versions_menu_number_uq").on(t.menuId, t.number),
+    // The staff export reads these fields under the write lock and can skip the menu document.
+    index("menu_versions_created_by_idx").on(t.createdBy, t.createdAt, t.menuId, t.number),
     // A release names a version of its own menu.
     unique("menu_versions_id_menu_key").on(t.id, t.menuId),
     check("menu_versions_number_ck", sql`${t.number} >= 1`),

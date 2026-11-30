@@ -654,20 +654,9 @@ the day figures from recorded transactions. No removal was missed. `recovery_pac
   reports the box down within 35 seconds and starts its fallback reads. The earlier test froze the
   server process and left the socket silent.
   [Till connection plan, Task 4](https://github.com/clintongormley/waitron/blob/0a049fa0ff84a09bb0eb863af66338c63ebeb087/docs/superpowers/plans/2026-11-08-a1308-jr13-till-connection.md#task-4-measure-14-first-half--a-box-that-goes-silent)
-
-## Bundle: Query plans and indexes, measured on a year of data
-
-2 entries, size M. The [A1691 replay](../superpowers/plans/2026-11-30-a1691-unticketed-bills.md#one-year-replay) records Counter waiting, pass board and station queue timings.
-
-- **Measure Find a bill and table warnings (A1370 follow-up).** Replay `find-bill-bills` and
-  `table-warnings` with a year of history using the box image's SQLite.
-- **Shorten the first write-lock turn of the staff data download.** On the box image, the first
-  held turn of a warm staff ZIP request took a median of 26.5 ms at 1,601 menu editions and
-  12,000 bookings, and 113.8 ms at 8,005 editions and 60,000 bookings. Menu editions were 160 kB.
-  A trial menu author index reduced the medians to 3.5 and 7.9 ms with the same menu file in the ZIP.
-  Physical box and cold-storage timings remain open.
-  [A1690 measurements](../superpowers/plans/2026-11-30-a1690-counter-waiting-history.md)
-  [Earlier Mac measurement](https://github.com/clintongormley/waitron/pull/4058)
+- Measure the staff data download's first write-lock turn on a physical box and with cold
+  storage.
+  [Replay setup and targets](../superpowers/plans/2026-11-30-a1698-year-query-plans.md)
 
 
 ## Bundle: Printer, reader and device delete wording

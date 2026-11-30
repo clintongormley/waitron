@@ -1,6 +1,6 @@
 # A1688 year-volume query plans
 
-Keep the pass board and its coverage warning responsive as collected kitchen tickets accumulate. The [query plans bundle](../../backlog/architecture.md#bundle-query-plans-and-indexes-measured-on-a-year-of-data) also asks for dish and menu measurements. A760 part 3 is on main ([#2539](https://github.com/clintongormley/waitron/pull/2539)). The pass can use the indexes already on the box and land without a venue reset.
+Keep the pass board and its coverage warning responsive as collected kitchen tickets accumulate. The [query plans bundle](https://github.com/clintongormley/waitron/blob/82e128129b890a4ebbbf1ca7f1b9fd1fb34a8e57/docs/backlog/architecture.md#bundle-query-plans-and-indexes-measured-on-a-year-of-data) also asks for dish and menu measurements. A760 part 3 is on main ([#2539](https://github.com/clintongormley/waitron/pull/2539)). The pass can use the indexes already on the box and land without a venue reset.
 
 ## What the box SQLite measured
 
