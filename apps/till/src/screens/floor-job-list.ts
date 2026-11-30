@@ -60,13 +60,19 @@ function row(
   </li>`;
 }
 
+function tableJobName(table: TableState, name: string): string {
+  return table.party?.name == null && /^\d+$/.test(name)
+    ? fill(t("floor.table_title"), { table: name })
+    : name;
+}
+
 function tableDetails(table: TableState, name: string, kind: string): TemplateResult {
   const { party } = table;
   const guests =
     party?.guestCount == null
       ? nothing
       : ` · ${countText(party.guestCount, "floor.job_guests", "floor.job_guest")}`;
-  return html`<strong>${name}</strong>${guests}${
+  return html`<strong>${tableJobName(table, name)}</strong>${guests}${
       party === null ? nothing : ` · ${formatMoney(party.outstanding, currentLocale())}`
     }${
       kind === "not-sent"
@@ -100,8 +106,14 @@ export function floorJobList(
     jobs.other.length === 0 &&
     actions.counters.length === 0 &&
     collectedName === undefined;
-  return html`<div class="floor-jobs" data-floor-job-list ?data-floor-calm=${calm}>
-    ${calm ? html`<h2>${t("floor.job_nothing_to_do")}</h2>` : nothing}
+  const seated = countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one");
+  const free = countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one");
+  if (calm)
+    return html`<div class="floor-jobs" data-floor-job-list data-floor-calm>
+      <h2>${t("floor.job_nothing_to_do")}</h2>
+      <p>${seated}. ${free}.</p>
+    </div>`;
+  return html`<div class="floor-jobs" data-floor-job-list>
     <div class="floor-job-undo">
       <span role="status"
         >${collectedName === undefined ? nothing : fill(t("floor.job_collected_table"), { table: collectedName })}</span
@@ -143,7 +155,7 @@ export function floorJobList(
                       return row(
                         table,
                         "ready",
-                        name,
+                        tableJobName(table, name),
                         detail,
                         minutes === undefined
                           ? undefined
@@ -228,19 +240,13 @@ export function floorJobList(
             </ul>
           `
     }
-    <div class="floor-job-counts">
-      ${tableCount(jobs.calm, countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one"), actions.card)}
-      ${tableCount(jobs.free, countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one"), actions.card)}
-    </div>
+    ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
 
 export const floorJobListStyles = css`
   .screen[data-floor-footer]:has(> .floor-jobs) {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-  }
-  .floor-job-counts {
-    display: contents;
   }
   .floor-jobs[data-floor-calm] {
     display: flex;
@@ -253,21 +259,10 @@ export const floorJobListStyles = css`
     margin: 0;
     font-size: var(--wt-font-size-xl);
   }
-  [data-floor-calm] .floor-job-counts {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    column-gap: var(--wt-space-2);
-  }
-  [data-floor-calm] .floor-job-counts:has(details[open]) {
-    display: block;
-  }
-  [data-floor-calm] .floor-job-count {
-    justify-content: center;
-    gap: var(--wt-space-1);
-    border: 0;
-    background: transparent;
-    padding: 0 var(--wt-space-1);
+  [data-floor-calm] p {
+    margin: var(--wt-space-3) var(--wt-space-4) 0;
+    color: var(--wt-color-text-muted);
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
   .floor-jobs ul {
     list-style: none;

@@ -758,6 +758,8 @@ it.each([
         const lastRow = menu.querySelector<HTMLElement>(
           selector === ".floor-menu" ? ".logout" : "[data-open-device-zones]",
         )!;
+        if (selector === ".floor-menu")
+          expect(menu.querySelector('section[aria-label="Your time"]')).toBeNull();
         expect(lastRow.getBoundingClientRect().width).toBe(width);
         expect([
           selector,

@@ -44,7 +44,7 @@ export function counterReadyZones(
 }
 
 export function watchCounterOrders(live: TillLiveConnection | undefined, run: () => void) {
-  const watch = liveGate(live, {
+  return liveGate(live, {
     types: [
       "working_orders",
       "working_order_lines",
@@ -59,6 +59,4 @@ export function watchCounterOrders(live: TillLiveConnection | undefined, run: ()
     quietWhileConnected: true,
     run,
   });
-  if (!live?.up) run();
-  return watch;
 }

@@ -36,7 +36,8 @@ it("keeps opening the table and collecting its dishes on separate keyboard targe
   const opened = vi.fn();
   el.addEventListener("open-table", opened);
   await expect.element(page.getByText("2 Lager")).toBeVisible();
-  const row = page.getByRole("button", { name: /4.*2 Lager/ });
+  const row = page.getByRole("button", { name: /Table 4.*2 Lager/ });
+  expect(row.query()).not.toBeNull();
   (row.element() as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
   expect(opened).toHaveBeenCalledOnce();
@@ -61,6 +62,7 @@ it("ticks the minutes of a second job even when collection leads the same table"
     });
     const pay = () => page.getByRole("button", { name: /wants to pay/i }).element();
     expect((await pay()).textContent).toContain("1 min");
+    expect((await pay()).querySelector("strong")?.textContent).toBe("Table 4");
     await vi.advanceTimersByTimeAsync(11_000);
     await el.updateComplete;
     expect((await pay()).textContent).toContain("2 min");

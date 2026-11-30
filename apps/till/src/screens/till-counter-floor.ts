@@ -76,6 +76,7 @@ export class TillCounterFloor extends LitElement {
     this.#watch?.stop();
     const run = () => this.refresh?.();
     this.#watch = watchCounterOrders(this.live, run);
+    if (!this.live?.up) run();
   }
 
   #rows(orders: CounterWaitingOrder[], ready = false) {
