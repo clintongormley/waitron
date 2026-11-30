@@ -7,10 +7,7 @@ import { sales } from "./sales.js";
 
 export const copiedBillAnswer = enumType(["normal", "paid_on_old_box"]);
 
-/**
- * A copied bill's answer to "Has this table paid?". A `normal` answer is what lets
- * `working_orders_enforce_transition` clear a printed bill's `before_restore` mark.
- */
+/** A copied bill's answer to "Has this table paid?". */
 export const copiedBillAnswers = table(
   "copied_bill_answers",
   {

@@ -219,6 +219,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "advance.taken_off_final_invoice": 409,
   "advance.correction_open": 409,
   "bill.unsent_dishes": 409,
+  "copied_bill.not_marked": 409,
   "bill.tip_not_allowed": 422,
   "bill.allocation_changed": 409,
   "bill.received_exceeds_total": 409,
