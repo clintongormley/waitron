@@ -708,14 +708,7 @@ export class TillMenuBrowser extends LitElement {
       index,
     );
     if (this.#heldMenuFolders().length > 0) members.push(this.#setMenuTile(undefined, true));
-    if (this.customItem)
-      members.push(
-        customItemTile(() =>
-          this.dispatchEvent(
-            new CustomEvent("custom-item-open", { bubbles: true, composed: true }),
-          ),
-        ),
-      );
+    if (this.customItem) members.push(customItemTile(this));
     return menuHome(
       menu.home.order,
       { shortcuts: t("menu.shortcuts"), menu: t("menu.full") },
