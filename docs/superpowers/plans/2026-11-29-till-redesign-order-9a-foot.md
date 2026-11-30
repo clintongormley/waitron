@@ -58,7 +58,7 @@ The Served message, Undo and the other bottom messages sit above the foot and ne
      does today (`:3292–3296`). Counting both would count the same dishes twice. Unsent dishes on
      another bill of the table are not visible to the screen and are not counted; the guide says
      "this bill's unsent dishes". (Superseded 2026-11-30 by A1685: the table's bill list now carries
-     each other bill's saved unsent dishes as `unsentAmount`, and Still to pay counts them.)
+     each bill's saved unsent dishes as `unsentAmount`, and Still to pay counts the other bills'.)
    - What Pay charges is unchanged: the sheet charges the box's figure, and unsent dishes still make
      Pay quiet (`#payQuiet`, `:5169`).
 3. **The screen** (`till-table-order-screen.ts`). `#orderDock` (`:3243`) becomes the dock at every
@@ -194,4 +194,4 @@ owner's OK; then land.
 5. **Build before or after 10b (#4631, waiting for the owner's pictures).** Default: start on main
    now, and rebase onto 10b if it lands first; whichever lands second removes the switch for good.
 
-2026-11-30, as built: Still to pay adds up each bill's own balance (the bill on screen at Pay's amount), the Menu/Order switch is gone (watcher, 2026-11-29 15:00), and the bill switcher and the ⋮ heading show Pay's figure (watcher, 2026-11-30 01:00). On a bill holding a discount, Pay, the switcher, the ⋮ heading, Still to pay and the menu's Order amount take the box's quote of the bill with its unsent dishes (Codex review, 2026-11-30).
+2026-11-30, as built: Still to pay adds up each bill's own balance (the bill on screen at Pay's amount; since A1685 on 2026-11-30, each other bill with its saved unsent dishes), the Menu/Order switch is gone (watcher, 2026-11-29 15:00), and the bill switcher and the ⋮ heading show Pay's figure (watcher, 2026-11-30 01:00). On a bill holding a discount, Pay, the switcher, the ⋮ heading, Still to pay and the menu's Order amount take the box's quote of the bill with its unsent dishes (Codex review, 2026-11-30).
