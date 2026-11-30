@@ -325,6 +325,10 @@ export const en = {
   "full_invoice.make": "Make it a full invoice",
   "full_invoice.make_hint": "for a company",
   "full_invoice.show": "Open the full invoice",
+  "full_invoice.made_printing": "Full invoice {number} for {name} is printing.",
+  "full_invoice.made_held": "Full invoice {number} for {name} is waiting at {printer}.",
+  "full_invoice.made_emailing": "Full invoice {number} for {name} is being emailed to {address}.",
+  "full_invoice.made": "Full invoice {number} for {name} is made. Print or email it from here.",
   "invoice_correction.split": "VAT {rate}%: base {base}, VAT {tax}",
 
   "kitchen_note.changed": "Station note changed",
@@ -3249,6 +3253,12 @@ export const es: Record<StringKey, string> = {
   "full_invoice.make": "Pasar a factura completa",
   "full_invoice.make_hint": "para una empresa",
   "full_invoice.show": "Abrir la factura completa",
+  "full_invoice.made_printing": "La factura completa {number} para {name} se está imprimiendo.",
+  "full_invoice.made_held": "La factura completa {number} para {name} espera en {printer}.",
+  "full_invoice.made_emailing":
+    "La factura completa {number} para {name} se está enviando por correo a {address}.",
+  "full_invoice.made":
+    "La factura completa {number} para {name} está hecha. Imprímela o envíala por correo desde aquí.",
   "invoice_correction.split": "IVA {rate} %: base {base}, IVA {tax}",
 
   "kitchen_note.changed": "Nota para la estación cambiada",

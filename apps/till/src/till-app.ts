@@ -366,6 +366,7 @@ import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-in
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
+import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
 import type { DeadEndsDecision } from "./widgets/dead-ends-dialog.js";
@@ -1056,6 +1057,15 @@ export class TillApp extends LitElement {
   @property({ attribute: false }) api: TillApi = new TillApi();
   readonly #lookupInvoiceAddress: TillApi["addressLookup"] = (operation, signal) =>
     this.api.addressLookup(operation, signal);
+  readonly #fullInvoice = new FullInvoiceReissueFlow({
+    host: this,
+    api: () => this.api,
+    readOptions: (orderId) => this.#readInvoiceDeliveryOptions(orderId),
+    lookupAddress: this.#lookupInvoiceAddress,
+    handheld: () => this.handheldMode,
+    openInvoice: (saleId) =>
+      this.#openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null }),
+  });
 
   @property({ attribute: false }) router?: ServerRouter;
 
@@ -23999,6 +24009,8 @@ export class TillApp extends LitElement {
           @give-back-open=${() => this.#openGiveBack()}
           .fullInvoiceApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
+          .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt?.saleId)}
+          @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void this.#fullInvoice.start(event.detail.saleId, this.result?.invoiceNumber ?? "", this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.workingOrderId : null)}
           @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
           .historical=${this.historicalReceipt !== null}
           .receiptCopiesOnly=${this.#ticketDeliveryTarget()?.transaction === true}
@@ -24824,7 +24836,7 @@ export class TillApp extends LitElement {
         ${this.makingAt === null ? nothing : this.#renderMakeAtDialog(this.makingAt)}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
-        ${this.#renderInvoiceDetails()}
+        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()}
         ${
           this.deadEndsQuestion === null
             ? nothing

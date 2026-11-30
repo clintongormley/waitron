@@ -182,6 +182,8 @@ export class TillTicketView extends LitElement {
   /** With `saleId`, offers a past receipt's Make it a full invoice. */
   @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
   @property() saleId = "";
+  /** How a full invoice just made from a receipt went, shown above it. */
+  @property() fullInvoiceLine = "";
   /** True only while the issuance-time original action remains available on this completion screen. */
   @property({ type: Boolean }) originalReceiptAvailable = false;
   @property({ attribute: false }) originalReceiptPrint?: OriginalReceiptPrint;
@@ -932,6 +934,7 @@ export class TillTicketView extends LitElement {
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
     const documentPrinter = this.#renderDocumentPrinter();
     return html`
+      ${this.fullInvoiceLine === "" ? nothing : html`<p role="status" data-full-invoice-line>${this.fullInvoiceLine}</p>`}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
       <section data-outside-payment-facts>
         ${

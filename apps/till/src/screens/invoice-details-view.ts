@@ -26,7 +26,8 @@ type Inputs = Pick<
   | "handheld"
 >;
 
-export interface InvoiceDetailsView extends Inputs {
+export interface InvoiceDetailsView
+  extends Inputs, Partial<Pick<TillInvoiceDetailsScreen, "saveLabel">> {
   simplified(screen: TillInvoiceDetailsScreen): void;
   edited(field: string): void;
   confirmed(detail: InvoiceRecipientDetail, screen: TillInvoiceDetailsScreen): void;
@@ -49,6 +50,7 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
     .refusal=${view.refusal}
     .refusalField=${view.refusalField}
     .offerSimplified=${view.offerSimplified}
+    .saveLabel=${view.saveLabel ?? ""}
     .handheld=${view.handheld}
     @invoice-recipient-simplified=${(event: Event) => view.simplified(screen(event))}
     @invoice-recipient-edit=${(event: CustomEvent<{ field: string }>) =>
