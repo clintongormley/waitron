@@ -2315,6 +2315,7 @@ CREATE TABLE `menu_versions` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `menu_versions_menu_number_uq` ON `menu_versions` (`menu_id`,`number`);--> statement-breakpoint
+CREATE INDEX `menu_versions_created_by_idx` ON `menu_versions` (`created_by`,`created_at`,`menu_id`,`number`);--> statement-breakpoint
 CREATE UNIQUE INDEX `menu_versions_id_menu_key` ON `menu_versions` (`id`,`menu_id`);--> statement-breakpoint
 CREATE TABLE `content_suggestion_jobs` (
 	`id` text PRIMARY KEY NOT NULL,

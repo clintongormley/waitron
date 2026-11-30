@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "567a6a7b-af42-43fe-bd6b-65522fd8f8ee",
+  "id": "ccbdb539-68ad-4f85-a7e1-edd9c8df647c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -15207,6 +15207,16 @@
             "number"
           ],
           "isUnique": true
+        },
+        "menu_versions_created_by_idx": {
+          "name": "menu_versions_created_by_idx",
+          "columns": [
+            "created_by",
+            "created_at",
+            "menu_id",
+            "number"
+          ],
+          "isUnique": false
         },
         "menu_versions_id_menu_key": {
           "name": "menu_versions_id_menu_key",
