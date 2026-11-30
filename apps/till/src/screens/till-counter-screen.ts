@@ -689,6 +689,7 @@ export class TillCounterScreen extends LitElement {
   #portionControls(line: OrderLine, index: number, sentIds: ReadonlySet<string>) {
     if (
       this.stage === "collect" ||
+      line.custom !== undefined ||
       line.setMenuId !== undefined ||
       (line.workingOrderLineId !== undefined && sentIds.has(line.workingOrderLineId))
     )

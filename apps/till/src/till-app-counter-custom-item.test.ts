@@ -718,6 +718,9 @@ describe("reopening a parked order holding a custom item", () => {
       ["Birthday cake", "1", undefined],
     ]);
 
+    const basket = counter().shadowRoot!.querySelector("till-basket")!;
+    await basket.updateComplete;
+    expect(basket.querySelector("[data-split-draft-line]")).toBeNull();
     counter().store.setLineQuantity(0, "2");
     emit(counter(), "park-order", { label: undefined });
     await flush(el);
