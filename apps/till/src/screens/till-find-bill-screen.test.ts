@@ -10,7 +10,7 @@ import {
   textRects,
   tokenColour,
 } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import {
   billOptions,
   billRow,
@@ -954,6 +954,40 @@ it.each([
   await el.updateComplete;
   expect(words(row(el, "k").querySelector("[data-tag]"))).toBe(credit);
 });
+it.each(["en-GB", "es-ES"] as const)(
+  "in %s, shows no payment on a receipt's credit, the receipt's card on its full invoice, and Unpaid on a sale paid by nothing",
+  async (language) => {
+    const { el } = await mount(
+      answering([
+        transactionRow({
+          transactionId: "credit",
+          type: "receipt-credit",
+          customerName: null,
+          methods: [],
+          amount: "-9.00",
+        }),
+        transactionRow({
+          transactionId: "invoice",
+          type: "full-invoice",
+          tableName: null,
+          customerName: "Acme SL",
+          methods: [{ method: "card", last4: "4242" }],
+          amount: "9.00",
+        }),
+        transactionRow({ transactionId: "unpaid", type: "sale", customerName: null, methods: [] }),
+      ]),
+    );
+    setLocale(language);
+    await ready(el);
+    await el.updateComplete;
+    const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
+    expect(detail("credit")).toBe("Alex");
+    expect(detail("invoice")).toBe(
+      `${fill(t("find_page.card_digits", language), { last4: "4242" })} · Alex`,
+    );
+    expect(detail("unpaid")).toBe(`${t("find_page.unpaid", language)} · Alex`);
+  },
+);
 it("sets the amount alone on a lifted background when the row matched by its amount", async () => {
   const source = answering([
     transactionRow({ transactionId: "amount", amountMatch: "amount", amount: "80.52" }),

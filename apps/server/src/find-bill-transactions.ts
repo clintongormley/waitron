@@ -103,7 +103,9 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
       (select group_concat(o.order_number || ' ' || coalesce(o.label,'') || ' ' || coalesce(o.party_name,'') || ' ' || coalesce(o.table_names,''), ' ')
         from order_labels o where o.sale_id = s.id) as order_search,
       (select json_group_array(json_object('method',m.method,'last4',m.last4)) from
-        (select method,last4 from tender_methods where sale_id = s.id order by method,last4) m) as methods,
+        (select method,last4 from tender_methods where sale_id = coalesce(
+          (select r.original_sale_id from sale_reissues r where r.invoice_sale_id = s.id), s.id)
+          order by method,last4) m) as methods,
       (select group_concat(m.last4,' ') from tender_methods m where m.sale_id = s.id) as card_search,
       (s.corrects_sale_id is not null or s.counterparty_tax_id is not null
         or s.credits_sale_id is not null

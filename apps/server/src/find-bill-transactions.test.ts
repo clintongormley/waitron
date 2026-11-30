@@ -969,6 +969,27 @@ describe("Find a bill after a receipt is made a full invoice", () => {
     ]);
   });
 
+  it("gives the full invoice the receipt's way of paying and the credit none, and leaves an unpaid full invoice with none", async () => {
+    const billId = await parked(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, billId);
+    const unpaid = await invoice(
+      {
+        workingOrderId: await parked(venue, "Tarta"),
+        counterpartyTaxId: "B12345674",
+        counterpartyLegalName: "Cliente SL",
+      },
+      false,
+    );
+    const rows = (await list()).rows;
+    const methodsOf = (saleId: string) =>
+      rows.find((r) => r.transactionId === `sale:${saleId}`)?.methods;
+    const card = [{ method: "card", last4: RECEIPT_CARD_LAST4 }];
+    expect(methodsOf(swap.receipt.saleId)).toEqual(card);
+    expect(methodsOf(swap.fullInvoice.saleId)).toEqual(card);
+    expect(methodsOf(swap.credit.saleId)).toEqual([]);
+    expect(methodsOf(unpaid)).toEqual([]);
+  });
+
   it("attaches a refund of the receipt to the receipt, never to its credit", async () => {
     const billId = await parked(venue, "Small beer");
     const swap = await seedReissuedReceipt(venue, billId, { refundBeer: true });

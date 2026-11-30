@@ -52,7 +52,9 @@ function ways(row: TransactionRow): string {
         : label(`${prefix}${way.method}`);
     })
     .join(", ");
-  return [paid || label("unpaid"), row.staff?.name].filter(Boolean).join(" · ");
+  // A receipt's credit takes no money: the receipt keeps its payments.
+  const unpaid = row.type === "receipt-credit" ? null : label("unpaid");
+  return [paid || unpaid, row.staff?.name].filter(Boolean).join(" · ");
 }
 
 function detail(row: TransactionRow, shownPlace: string): string {
