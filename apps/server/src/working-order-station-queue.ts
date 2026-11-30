@@ -36,7 +36,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { readFormerNumbers } from "./former-numbers.js";
 import { type KitchenPhase, kitchenPhase } from "./kitchen-phase.js";
 import { stationOrdersWithPrintProblem } from "./kitchen-ticket-problems.js";
-import { kitchenWork, firedQuantity } from "./kitchen-ticket-state.js";
+import { kitchenWork, firedQuantity, onUncollectedBill } from "./kitchen-ticket-state.js";
 import { publishedLineColumns } from "./line-nutrition.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readGroupNumberLabels } from "./order-group-records.js";
@@ -394,12 +394,8 @@ export async function listStationQueue(
 /** The ticket items {@link listStationQueues} lists, at `stationIds`. */
 function onStationQueues(stationIds: readonly string[]): SQL | undefined {
   return and(
-    // Read tickets by bill; a station's index range includes its collected history. Never narrower
-    // than kitchenWork()'s bill tests.
-    inArray(
-      workingOrderLines.workingOrderId,
-      sql`(select ${workingOrders.id} from ${workingOrders} where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> ${"abandoned"})`,
-    ),
+    onUncollectedBill(),
+    // A station's index range includes its collected history.
     inArray(sql`+${ticketItems.stationId}`, [...stationIds]),
     kitchenWork(),
   );

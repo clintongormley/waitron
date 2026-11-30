@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, gte, inArray, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import {
   kitchenStations,
   orderGroups,
@@ -22,7 +22,7 @@ import {
   type PassTarget,
 } from "./pass-card.js";
 import { readPassRows } from "./working-order-pass.js";
-import { liveKitchenDish } from "./kitchen-ticket-state.js";
+import { liveKitchenDish, onUncollectedBill } from "./kitchen-ticket-state.js";
 
 /** null: every station (zone). */
 export interface PassScope {
@@ -169,18 +169,24 @@ async function scopedItems(
     return { items: [], zones: none };
   const candidates = await tx
     .select({
-      id: ticketItems.id,
+      id: sql`${ticketItems.id}`.mapWith(ticketItems.id),
       orderId: workingOrders.id,
       groupId: workingOrderLines.groupId,
       partyId: workingOrders.partyId,
       deliveryTableId: workingOrders.deliveryTableId,
-      stationId: ticketItems.stationId,
+      stationId: sql`${ticketItems.stationId}`.mapWith(ticketItems.stationId),
     })
-    .from(ticketItems)
+    // A station's index range includes its collected history.
+    .from(
+      scope.stationIds === null
+        ? ticketItems
+        : sql`${ticketItems} indexed by ticket_items_working_order_line_id_key`,
+    )
     .innerJoin(workingOrderLines, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
     .innerJoin(workingOrders, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .where(
       and(
+        onUncollectedBill(),
         liveKitchenDish(),
         scope.stationIds === null
           ? undefined
@@ -223,6 +229,7 @@ export async function firedPassDishes(
     .innerJoin(workingOrders, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .where(
       and(
+        onUncollectedBill(),
         liveKitchenDish(),
         or(
           gte(ticketItems.firedAt, firedSince),

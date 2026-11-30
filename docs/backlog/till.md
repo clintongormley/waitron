@@ -499,18 +499,6 @@ element with a cursor rule of its own keeps it unless that rule reads `--reorder
 [Decision](till.md#decisions-and-deliberate-limits)
 
 
-## Index the dishes not yet fired, so the pass's reads stop scanning every ticket item ever kept (left open by A773-2 PR C's review).
-
-The coverage warning's read of dishes waiting for the pass
-(`readPassCoverage`, `apps/server/src/pass-coverage.ts`) begins `SCAN ticket_items` in
-`explain query plan`, measured on a freshly migrated database: no index on `ticket_items` leads on
-`fired_at` or `requested_at`, so each refresh reads the venue's whole ticket history. The review
-measured the same plan for the pass board's own card read (`scopedItems`,
-`apps/server/src/pass-board.ts`), which predates PR C (its `ticket_items` read blames to
-073d37ae9b, 2026-10-09). A partial index on unfired items could serve both and the Fire's card
-read. This needs a migration.
-
-
 ## A1101. Use short table names on printed kitchen tickets
 
 Use the same table names as the kitchen boards on printed tickets and move slips. See the separate
