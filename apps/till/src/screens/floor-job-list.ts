@@ -2,6 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { formatMoney } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
+import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
@@ -11,8 +12,14 @@ import {
   type FloorOrderOpen,
 } from "../state/floor-job-actions.js";
 import { collectedMinutes, type floorJobs } from "../state/floor-jobs.js";
-import { tableWarning, type StationReady, type TableWarning } from "../state/table-signals.js";
+import {
+  readyByStation,
+  tableWarning,
+  type StationReady,
+  type TableWarning,
+} from "../state/table-signals.js";
 import { quantityText } from "../widgets/dish-format.js";
+import { orderLabel } from "../widgets/order-label.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 
 interface ListActions {
@@ -21,6 +28,8 @@ interface ListActions {
   allZones: boolean;
   counters: readonly CounterReadyZone[];
   openCounter: (zoneId: string) => void;
+  transfers: readonly DepartmentTransfer[];
+  zoneId?: string;
   collect?: FloorJobActions;
   canFire: boolean;
   canPay: boolean;
@@ -123,6 +132,7 @@ export function floorJobList(
     jobs.stations.length === 0 &&
     jobs.other.length === 0 &&
     actions.counters.length === 0 &&
+    actions.transfers.length === 0 &&
     collectedName === undefined;
   const seated = countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one");
   const free = countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one");
@@ -218,6 +228,7 @@ export function floorJobList(
               )}
             </ul>`
     }
+    ${transferJobs(actions.transfers, actions.zoneId)}
     ${
       jobs.other.length === 0
         ? nothing
@@ -272,10 +283,58 @@ export function floorJobList(
   </div>`;
 }
 
-export function floorStationRow(
-  station: StationReady,
-  open?: (id: string) => void,
-): TemplateResult {
+export function transferJobs(rows: readonly DepartmentTransfer[], zoneId?: string) {
+  if (rows.length === 0) return nothing;
+  return html`<ul class="transfer-jobs" aria-label=${t("department_transfer.incoming")}>
+    ${repeat(
+      rows,
+      ({ id }) => id,
+      ({ id, summary }) => {
+        const label =
+          summary &&
+          orderLabel({
+            label: summary.tabLabel,
+            tableLabel: summary.tableLabel,
+            counter: summary.counter,
+          });
+        return html`<li class="floor-job" data-transfer-job=${id}>
+          <button
+            class="floor-job-open"
+            type="button"
+            @click=${(event: Event) => {
+              event.currentTarget!.dispatchEvent(
+                new CustomEvent("open-transfers", {
+                  detail: { requestId: id, zoneId },
+                  bubbles: true,
+                  composed: true,
+                }),
+              );
+            }}
+          >
+            <span>
+              <span class="floor-job-title">${t("department_transfer.incoming_notice")}</span>
+              ${summary === undefined ? nothing : html`<span class="floor-job-detail">${label ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })} · ${summary.sourceDepartmentName}</span>`}
+            </span>
+            <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
+          </button>
+        </li>`;
+      },
+    )}
+  </ul>`;
+}
+
+export function floorStationSummary(tables: TableState[], open?: (id: string) => void) {
+  const stations = readyByStation(tables);
+  if (stations.length === 0) return nothing;
+  return html`<section class="stations" data-station-summary aria-labelledby="stations-title">
+    <h2 id="stations-title">${t("floor.ready_title")}</h2>
+    <ul>
+      ${stations.map((station) => floorStationRow(station, open))}
+    </ul>
+  </section>`;
+}
+
+function floorStationRow(station: StationReady, open?: (id: string) => void): TemplateResult {
   const tables = station.parties
     .map(({ name, count }) => fill(t("floor.station_table"), { table: name, n: String(count) }))
     .join(", ");
@@ -318,7 +377,8 @@ export const floorJobListStyles = css`
     color: var(--wt-color-text-muted);
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
-  .floor-jobs ul {
+  .floor-jobs ul,
+  .transfer-jobs {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -410,6 +470,13 @@ export const floorJobListStyles = css`
   .floor-job-tables summary:focus-visible {
     outline: 1px solid var(--wt-color-focus);
     outline-offset: -1px;
+  }
+  [data-transfer-job] > button {
+    display: flex;
+    grid-column: 1 / -1;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-2);
   }
   .floor-job-title {
     display: block;

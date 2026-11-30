@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { mountWidget, cleanupWidgets } from "./test-helpers.js";
 import { TillApi } from "../api/client.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
@@ -51,6 +52,59 @@ const zones = [
 afterEach(cleanupWidgets);
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+
+it.each([
+  ["terrace", "terrace"],
+  ["deli-counter", ""],
+])(
+  "opens the targeted request, pre-fills only an eligible zone (%s), and clears when closed",
+  async (zoneId, expectedZone) => {
+    const other = { ...request, id: "incoming-2", tabId: "tab-2" };
+    const api = new TillApi("", async (url) => {
+      if (String(url).endsWith("/tables/state")) return json([]);
+      return json(
+        String(url).endsWith(`/department-transfers/${other.id}`)
+          ? { ...detail, request: other, tab: { ...detail.tab, id: other.tabId, label: "Dinner" } }
+          : detail,
+      );
+    });
+    const { el } = await mountWidget<TillDepartmentTransfers>("till-department-transfers", {
+      api,
+      serviceZones: zones,
+      open: true,
+      snapshot: {
+        incoming: [request, other],
+        receivingAllowed: true,
+        sent: [],
+        notifications: [],
+        error: undefined,
+      },
+      ...{ entry: { requestId: other.id, zoneId } },
+    });
+    const root = el.shadowRoot!;
+    const heading = await vi.waitFor(() => {
+      const heading = root.querySelector("[data-current-tab]");
+      expect(heading?.textContent ?? "").toContain("Dinner");
+      return heading!;
+    });
+    expect(heading.compareDocumentPosition(root.querySelector("[data-incoming]")!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    click(el, "[data-accept]");
+    await el.updateComplete;
+    expect(root.querySelector<HTMLElement & { value: string }>("[name=zoneId]")?.value).toBe(
+      expectedZone,
+    );
+    const closed = new Promise<void>((resolve) =>
+      el.addEventListener("close-transfers", () => resolve(), { once: true }),
+    );
+    await userEvent.click(root.querySelector("[data-close-transfers]")!);
+    await closed;
+    await el.updateComplete;
+    expect(root.querySelector("[data-current-tab]")).toBeNull();
+    expect(root.querySelector("[name=zoneId]")).toBeNull();
+  },
+);
 async function mount(
   refusal?: string,
   tables: TableState[] = [],

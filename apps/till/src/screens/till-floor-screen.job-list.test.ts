@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { held, seated, table, zone } from "../../test/party-app-fixture.js";
 import { noOrderWarning } from "../../test/table-warning.js";
+import { pendingTransfer } from "../../test/department-transfer.js";
 import type { TableSignal } from "@waitron/shared";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import {
@@ -31,6 +32,65 @@ const ready: TableSignal = {
     },
   ],
 };
+
+it("shows the incoming transfer on the phone Map and once after collection in All zones", async () => {
+  await pageAt(390, 844);
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    zones: [
+      { ...zone, hasPlan: true },
+      { ...zone, id: "z2", name: "Terrace" },
+    ],
+    tables: [
+      seated({
+        signals: [ready],
+        today: {
+          placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+          seats: 4,
+          fixed: false,
+          takenOff: false,
+          joinId: null,
+          joinSeats: null,
+          zoneRevision: 0,
+        },
+      }),
+    ],
+    tablesAnswered: true,
+    handheld: true,
+    useFloorFooter: true,
+    now,
+  });
+  Object.assign(el, { incomingTransfers: [pendingTransfer] });
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const job = page.getByRole("button", { name: "Incoming tab transfer" });
+  await expect.element(job, { timeout: 2000 }).toBeVisible();
+  expect(job.element().compareDocumentPosition(root.querySelector("[data-floor-map]")!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  el.allZones = true;
+  await el.updateComplete;
+  await expect.element(job, { timeout: 2000 }).toBeVisible();
+  expect(job.all()).toHaveLength(1);
+  expect(root.querySelector('[data-job="ready"]')!.compareDocumentPosition(job.element())).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});
+
+it("does not show a calm All zones list when a transfer is the only job", async () => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    zones: [zone],
+    tables: [table()],
+    tablesAnswered: true,
+    allZones: true,
+    useFloorFooter: true,
+  });
+  Object.assign(el, { incomingTransfers: [pendingTransfer] });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-floor-calm]")).toBeNull();
+  await expect
+    .element(page.getByRole("button", { name: "Incoming tab transfer" }), { timeout: 2000 })
+    .toBeVisible();
+});
 
 it("keeps opening the table and collecting its dishes on separate keyboard targets", async () => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });

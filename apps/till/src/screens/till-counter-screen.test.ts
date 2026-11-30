@@ -21,6 +21,7 @@ import {
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { ServiceZoneSummary, TillProduct, TillZoneMenu } from "../api/menu-api.js";
+import { pendingTransfer } from "../../test/department-transfer.js";
 
 const coffee: TillProduct = {
   id: "p1",
@@ -104,6 +105,36 @@ const waitingOrder = {
   serviceMode: null,
   movableDishes: [],
 };
+
+it("shows the bill and source of an incoming transfer between ready handovers and New order", async () => {
+  const { el } = await mount({
+    counterFloor: true,
+    selectedServiceZoneId: "zone-counter",
+    counterWaiting: [waitingOrder],
+  });
+  Object.assign(el, {
+    incomingTransfers: [
+      {
+        ...pendingTransfer,
+        summary: {
+          orderNumber: 12,
+          tabLabel: "Lunch",
+          sourceDepartmentName: "Deli",
+          destinationDepartmentName: "Restaurant",
+        },
+      },
+    ],
+  });
+  await el.updateComplete;
+  const job = page.getByRole("button", { name: /Incoming tab transfer.*Lunch.*Deli/ });
+  await expect.element(job, { timeout: 2000 }).toBeVisible();
+  expect(waitingList(el).compareDocumentPosition(job.element())).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  expect(job.element().compareDocumentPosition(floor(el).querySelector(".new-order")!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});
 
 async function mountZones(serviceZones: ServiceZoneSummary[], selectedCounterZoneId: string) {
   return mountWidget<TillShell>("till-shell", {

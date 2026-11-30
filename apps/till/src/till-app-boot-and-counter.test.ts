@@ -5258,6 +5258,7 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp(desk.calls);
     await signIn(el);
     expect(pendingCount(el)).toBeNull();
+    expect(await counterTransferRows(el)).toHaveLength(0);
     expect(desk.signals.at(-1)?.aborted).toBe(false);
     expect(desk.calls.listDepartmentSentTransfers).toHaveBeenCalled();
   });
@@ -5268,7 +5269,77 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp(desk.calls);
     await signIn(el);
     expect(pendingCount(el)).toBeNull();
+    expect(await counterTransferRows(el)).toHaveLength(0);
     expect(desk.signals.at(-1)?.aborted).toBe(false);
+  });
+
+  async function counterTransferRows(el: TillApp) {
+    emit(shell(el)!, "screen-select", { screen: "counter", counterFloor: true });
+    const queue = await vi.waitFor(() => {
+      const mounted = counter(el)?.shadowRoot?.querySelector("till-counter-floor");
+      expect(mounted).not.toBeNull();
+      expect(mounted).toBeDefined();
+      return mounted!;
+    });
+    await queue.updateComplete;
+    return [...queue.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-transfer-job] button")];
+  }
+
+  it("opens the transfer tapped in Counter and removes only that request after acceptance", async () => {
+    const desk = transfers();
+    const second = { ...request, id: "request-2", tabId: "tab-2" };
+    const zones: ServiceZoneSummary[] = [
+      { ...zone("zone-counter", "prepay"), departmentId: "restaurant" },
+    ];
+    const menu = {
+      ...zoneOffers({ menus: [defaultMenu], products: [coffee] }, "zone-counter"),
+      zones,
+    };
+    let requests = [request, second];
+    const accept = vi.fn(async (id: string) => {
+      requests = requests.filter((row) => row.id !== id);
+      return { ...second, status: "accepted" };
+    });
+    const read = vi.fn(async (id: string) => ({
+      ...currentDetail,
+      request: id === second.id ? second : request,
+    }));
+    const { el } = await mountApp({
+      ...desk.calls,
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(menu)),
+      listDefaultZoneOffers: vi.fn().mockResolvedValue(menu),
+      listIncomingDepartmentTransfers: vi.fn(async () => ({
+        receiving: true,
+        count: requests.length,
+        requests,
+      })),
+      getDepartmentTransfer: read,
+      acceptDepartmentTransfer: accept,
+    });
+    await signIn(el);
+    const rows = await counterTransferRows(el);
+    expect(rows).toHaveLength(2);
+    await userEvent.click(rows[1]!);
+    await vi.waitFor(() =>
+      expect(transferRoot(el)?.querySelector("[data-current-tab]")).not.toBeNull(),
+    );
+    expect(read).toHaveBeenCalledExactlyOnceWith(second.id, { signal: expect.any(AbortSignal) });
+    transferRoot(el)!.querySelector<HTMLElement>("[data-accept]")!.click();
+    await vi.waitFor(() =>
+      expect(
+        transferRoot(el)?.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
+          ?.disabled,
+      ).toBe(false),
+    );
+    transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
+    await vi.waitFor(() =>
+      expect(transferRoot(el)?.querySelector("[data-incoming=request-2]")).toBeNull(),
+    );
+    const [remaining] = await counterTransferRows(el);
+    expect(remaining?.closest("[data-transfer-job]")?.getAttribute("data-transfer-job")).toBe(
+      request.id,
+    );
+    expect(remaining?.closest("ul")?.querySelectorAll("[data-transfer-job]")).toHaveLength(1);
   });
 
   it("clears a delayed old-session answer before a new operator signs in", async () => {

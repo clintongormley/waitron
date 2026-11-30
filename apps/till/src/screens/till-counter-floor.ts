@@ -2,10 +2,12 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
 import type { TillLiveConnection } from "../api/live-connection.js";
+import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import { t } from "../i18n/t.js";
 import { readyToHandOver, watchCounterOrders } from "../state/counter-ready.js";
+import { floorJobListStyles, transferJobs } from "./floor-job-list.js";
 import "../widgets/counter-waiting.js";
 import "../widgets/held-orders.js";
 
@@ -13,6 +15,7 @@ import "../widgets/held-orders.js";
 export class TillCounterFloor extends LitElement {
   static override styles = [
     baseStyles,
+    floorJobListStyles,
     css`
       :host {
         display: block;
@@ -50,6 +53,7 @@ export class TillCounterFloor extends LitElement {
   @property({ attribute: false }) refresh?: () => void;
   @property({ type: String }) zoneId = "";
   @property({ attribute: false }) waiting: CounterWaitingOrder[] = [];
+  @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) parked: HeldOrderSummary[] = [];
   @property({ type: Boolean }) ordersAnswered = false;
   @property({ attribute: false }) tables: TableState[] = [];
@@ -105,6 +109,7 @@ export class TillCounterFloor extends LitElement {
           : html`<h2>${t("counter.floor_ready")}</h2>
               ${this.#rows(ready, true)}`
       }
+      ${transferJobs(this.incomingTransfers, this.zoneId)}
       <div class="new-order">
         <wt-button
           variant="primary"
