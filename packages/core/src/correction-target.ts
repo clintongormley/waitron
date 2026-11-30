@@ -37,7 +37,10 @@ export async function replacementOrSelf(tx: Transaction, saleId: SaleId): Promis
 
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */
 export interface EarlierCorrections {
-  corrections: Pick<typeof sales.$inferSelect, "id" | "total" | "vatBreakdown">[];
+  corrections: Pick<
+    typeof sales.$inferSelect,
+    "id" | "total" | "vatBreakdown" | "restatesSaleId"
+  >[];
   lines: Pick<
     typeof saleLines.$inferSelect,
     "saleId" | "correctsLineId" | "vatRate" | "lineTotal" | "lineGross" | "setMenuPart"
@@ -65,7 +68,12 @@ export async function earlierCorrectionsOf(
       : null;
   const ofTarget = correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`);
   const corrections = await tx
-    .select({ id: sales.id, total: sales.total, vatBreakdown: sales.vatBreakdown })
+    .select({
+      id: sales.id,
+      total: sales.total,
+      vatBreakdown: sales.vatBreakdown,
+      restatesSaleId: sales.restatesSaleId,
+    })
     .from(sales)
     .where(ofTarget);
   const lines = await tx
