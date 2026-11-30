@@ -80,6 +80,53 @@ it("ticks the minutes of a second job even when collection leads the same table"
   }
 });
 
+it("shows the dishes the Fire job will release instead of the party totals", async () => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [
+      seated(
+        {},
+        {
+          reminder: {
+            groupId: "mains",
+            courseName: "Mains",
+            dueAt: new Date(now - 60_000).toISOString(),
+          },
+          reminderDishCount: 4,
+        },
+      ),
+    ],
+    zones: [zone],
+    useFloorFooter: true,
+    canChangeToday: true,
+    now,
+  });
+  const detail = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-detail')!;
+  expect(detail.textContent?.trim()).toBe("Table 4 · 4 dishes held");
+});
+
+it("keeps opening the table and opening Pay on separate keyboard targets", async () => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [
+      seated({ signals: [{ kind: "bill_requested", requestedAt: new Date(now).toISOString() }] }),
+    ],
+    zones: [zone],
+    useFloorFooter: true,
+    canPayFloorJobs: true,
+    now,
+  });
+  const opened = vi.fn();
+  el.addEventListener("open-table", opened);
+  const row = page.getByRole("button", { name: /wants to pay/i });
+  (row.element() as HTMLElement).focus();
+  await userEvent.keyboard("{Enter}");
+  await userEvent.tab();
+  await userEvent.keyboard(" ");
+  expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
+    { tableId: "t4", seated: true },
+    { tableId: "t4", seated: true, floorAction: { kind: "pay", partyId: "v1", billId: "wo-4" } },
+  ]);
+});
+
 it("uses the approved title and strip sizes, and colours clearing and overdue collection as warnings", async () => {
   const clearing = table({
     id: "t6",

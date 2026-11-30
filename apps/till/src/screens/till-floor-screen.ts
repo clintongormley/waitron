@@ -140,7 +140,6 @@ import {
   type TableWarning,
   type ReadyBarTable,
   type ReadyTable,
-  type StationReady,
 } from "../state/table-signals.js";
 import { chipState, signalChipStyles } from "../widgets/signal-chips.js";
 import {
@@ -157,9 +156,13 @@ import {
 } from "../state/table-precedence.js";
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 
-import { floorJobList, floorJobListStyles } from "./floor-job-list.js";
+import { floorJobList, floorJobListStyles, floorStationRow } from "./floor-job-list.js";
 import { floorJobs } from "../state/floor-jobs.js";
-import { FloorJobActions, type FloorServeSettled } from "../state/floor-job-actions.js";
+import {
+  FloorJobActions,
+  type FloorOrderOpen,
+  type FloorServeSettled,
+} from "../state/floor-job-actions.js";
 
 import {
   WAITING,
@@ -841,6 +844,10 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) canSnoozeWarnings = false;
   @property({ attribute: false }) canCollectFloorJobs = false;
   @property({ attribute: false }) floorServeSettled?: FloorServeSettled;
+  @property({ attribute: false }) canPayFloorJobs = false;
+  @property({ attribute: false }) hasSavedFloorDraft?: (
+    party: NonNullable<TableState["party"]>,
+  ) => boolean;
   readonly #jobActions = new FloorJobActions(this, (cause) => {
     this.refusal = cause === null ? null : this.#refusalText((cause ?? {}) as Refused);
   });
@@ -1130,15 +1137,11 @@ export class TillFloorScreen extends LitElement {
     this.#reminderTimer = setTimeout(() => this.requestUpdate(), delayUntil(next));
   }
 
-  /**
-   * A seated table resumes; a table needing clearing offers Mark cleared, and one needing moving
-   * Leave it here and Mark moved; a free one, on a device that takes orders, asks for guests, headed
-   * and seated beside the other tables `seat` names when a drop gives them.
-   */
   #openTable(
     table: TableState,
     seat: { heading: string; named: boolean; withTableIds: string[] } | null = null,
     seatingRefusal?: string,
+    job?: FloorOrderOpen,
   ): void {
     if (!this.tables.some((current) => current.id === table.id)) return;
     if (needsClearing(table)) {
@@ -1168,7 +1171,7 @@ export class TillFloorScreen extends LitElement {
       this.seating = seat === null ? { table, ...this.#seatHeading(table) } : { table, ...seat };
       return;
     }
-    this.#emit("open-table", { tableId: table.id, seated: true });
+    this.#emit("open-table", { tableId: table.id, seated: true, ...job });
   }
 
   #onSeatConfirm(event: Event, seating: NonNullable<TillFloorScreen["seating"]>): void {
@@ -1368,7 +1371,8 @@ export class TillFloorScreen extends LitElement {
     event.stopPropagation();
     const { tableId } = (event as CustomEvent<{ tableId: string }>).detail;
     const found = this.tables.find((table) => table.id === tableId);
-    if (found !== undefined) this.#openTable(found);
+    if (found !== undefined)
+      this.#openTable(found, null, undefined, this.useFloorFooter ? { draft: true } : undefined);
   }
 
   #previewDrop(api: TillApi, action: DropAction): PendingDrop {
@@ -2350,6 +2354,18 @@ export class TillFloorScreen extends LitElement {
     return this.shadowRoot?.querySelector("till-floor-zone-menu")?.planRows(true) ?? nothing;
   }
 
+  coversDraft(tableId: string): boolean {
+    const table = this.#zone?.listed.find(({ id }) => id === tableId);
+    return (
+      !this.floorReadFailed &&
+      this.firstRead === undefined &&
+      table?.party != null &&
+      !needsMovingToday(table) &&
+      !needsClearing(table) &&
+      this.hasSavedFloorDraft?.(table.party) === true
+    );
+  }
+
   focusZoneToolbar(): void {
     (
       this.shadowRoot!.querySelector<HTMLElement>('[data-zone][variant="primary"]') ??
@@ -2481,13 +2497,15 @@ export class TillFloorScreen extends LitElement {
                 ? jobs === null
                   ? html`<div class="grid">${listed.map((table) => this.#card(table))}</div>`
                   : floorJobList(jobs, this.#drawnAt, {
-                      open: (table) => this.#openTable(table),
+                      open: (table, job) => this.#openTable(table, null, undefined, job),
                       card: (table) => this.#card(table),
                       allZones: this.#showAllZones,
                       counters: this.#showAllZones ? this.counterReady : [],
                       openCounter: (zoneId) =>
                         this.#emit("counter-zone-selected", { zoneId, counterFloor: true }),
                       collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
+                      canFire: this.canChangeToday,
+                      canPay: this.canPayFloorJobs,
                       clear: (table) => this.#markCleared(table),
                       move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,
                       moving: (table) => this.sendingToday.has(table.id),
@@ -2543,7 +2561,7 @@ export class TillFloorScreen extends LitElement {
     return html`<button
       class="tray-item"
       data-tray-table=${table.id}
-      @click=${() => this.#openTable(table)}
+      @click=${() => this.#openTable(table, null, undefined, this.useFloorFooter ? { draft: true } : undefined)}
     >
       <wt-table-token
         .table=${this.#toFloorTable(table)}
@@ -3060,7 +3078,14 @@ export class TillFloorScreen extends LitElement {
     return html`<section class="stations" data-station-summary aria-labelledby="stations-title">
       <h2 id="stations-title">${t("floor.ready_title")}</h2>
       <ul>
-        ${stations.map((station) => this.#stationRow(station))}
+        ${stations.map((station) =>
+          floorStationRow(
+            station,
+            this.canOpenStation && !this.useFloorFooter
+              ? (stationId) => this.#emit("show-station", { stationId })
+              : undefined,
+          ),
+        )}
       </ul>
     </section>`;
   }
@@ -3153,29 +3178,6 @@ export class TillFloorScreen extends LitElement {
   #openReady(entry: ReadyTable): void {
     const table = this.tables.find((candidate) => candidate.id === entry.tableId);
     if (table !== undefined) this.#openTable(table);
-  }
-
-  #stationRow(station: StationReady): TemplateResult {
-    const tables = station.parties
-      .map(({ name, count }) => fill(t("floor.station_table"), { table: name, n: String(count) }))
-      .join(", ");
-    return html`<li class="station-ready" data-station-ready=${station.stationId}>
-      <span class="station-tables" data-station-tables
-        >${fill(t("floor.station_tables"), { station: station.stationName, tables })}</span
-      >
-      ${
-        this.canOpenStation && !this.useFloorFooter
-          ? html`<wt-button
-              size="sm"
-              variant="secondary"
-              data-open-station=${station.stationId}
-              @click=${() => this.#emit("show-station", { stationId: station.stationId })}
-            >
-              ${t("floor.open_station").replace("{station}", () => station.stationName)}
-            </wt-button>`
-          : nothing
-      }
-    </li>`;
   }
 
   #partyName(table: TableState): TemplateResult | typeof nothing {

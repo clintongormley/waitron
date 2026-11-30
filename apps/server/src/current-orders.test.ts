@@ -580,6 +580,21 @@ describe("releaseReminder (pure; D11)", () => {
 });
 
 describe("the reminder on the floor and in Current orders (D11)", () => {
+  it("counts only the dishes Fire would release from the Floor", async () => {
+    const v = await setupVenue();
+    const s = await seated(v);
+    const starters = await group(v, s.partyId, "fire", [line(v, "croquetas")]);
+    await at(T(5), () => serveGroup(v, s.partyId, starters.id));
+    const mains = await group(v, s.partyId, "hold", [line(v, "steak", "4")]);
+    await group(v, s.partyId, "hold", [line(v, "flan", "2")]);
+
+    const rows = await inTx((tx) => listTablesWithState(tx));
+    expect(rows.find((row) => row.id === s.tableId)!.party).toMatchObject({
+      reminder: { groupId: mains.id, dueAt: T(15) },
+      reminderDishCount: 4,
+    });
+  });
+
   it("uses stored reminders for table-held Fire-now courses and skips Off per group", async () => {
     const v = await setupVenue();
     const s = await servedUpToGroupTwo(v);

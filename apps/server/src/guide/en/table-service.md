@@ -589,27 +589,10 @@ is paid.
 
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
-On a busy shift it is easy to start an order at one table, get called to another, and forget the
-dishes you never sent. So on a phone or tablet the bar at the top shows a button
-such as **✎ T4**, by the table's short name, for each table where you have dishes not yet sent;
-however many of your bills there hold unsent dishes, a table gets one button. Tap a button to go
-back to that table. The table you are at is highlighted. Once nothing of yours is unsent there, for
-example after you send everything, its button stays highlighted without the ✎ until you leave, and
-then goes, while a table you leave with dishes still unsent keeps its ✎ button. If someone else takes over your bill, it stops counting as yours: at once at the
-table you are at, and at any other table when the Floor next updates its tables. When there are
-more buttons than fit, slide them sideways. A faded edge shows where there are more. On a wide
-handheld floor, **Floor** is first. With a keyboard, use Left and Right to switch between **Floor**
-and the table buttons. Home opens **Floor** and End opens the last table. On a narrow floor, use Tab
-to reach a table shortcut and Enter to open it.
-
-Choose **Floor** after a table to open that table's zone, if this device shows it. On a narrow
-floor, tap the zone name at the bottom and look for the check beside your current zone. Tap another
-zone to switch, or use Up and Down and press Enter. Open **More** (☰) from the same bar for your clock actions, changes to today's floor,
-bills and cash, hours and schedule, Help and settings. Choose **Start break** below your name.
-Use **End break** above the bottom bar when you're ready to return. Choose **Clock out**, review
-your day and confirm to clock out and log out.
-On a wide handheld floor, open **More** at the top for **Equipment**, **Language** and
-**Theme** under **Settings**.
+On a narrow Floor, tap a table on **Map** or its **Not sent** row in **List** to reopen your
+unsent dishes. Look for **✎** at the top when the room is off screen, when the dishes are saved
+only on this device or when Floor could not refresh. Your open order also has a shortcut. On a
+wide handheld Floor, use **✎** to return to any table where you have unsent dishes.
 
 ## Open the Floor or menu when the box is slow {#floor-first-read}
 
@@ -1011,7 +994,10 @@ On a narrow screen, open **List** to see the room's jobs. **To collect** groups 
 station and puts the longest wait first. When you've served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
-Use **Other jobs** for the rest. Tap a count with an arrow to find a seated or free table.
+In **Other jobs**, check the course and dish count on the row, then tap **Fire** to send those
+dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment for the first bill
+still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
+free table.
 
 If you cover several rooms, choose **All zones** in the zone menu to see their jobs together.
 Tap a table to open it, then return to **Floor** to pick up the same list. On a till that serves
@@ -1023,6 +1009,13 @@ next time, and switching one zone leaves the others as they were. A zone you hav
 opens as a map when it has tables placed on its plan, and as a list when it has none. If the tables are
 too close together to tap on the map, switch that zone to **List**. When the map shows **Drag to see
 more tables**, drag the map to bring the rest into view.
+On a narrow Floor, tap the zone name at the bottom and look for the check beside your current zone. Tap another
+zone to switch, or use Up and Down and press Enter. Open **More** (☰) from the same bar for your clock actions, changes to today's floor,
+bills and cash, hours and schedule, Help and settings. Choose **Start break** below your name.
+Use **End break** above the bottom bar when you're ready to return. Choose **Clock out**, review
+your day and confirm to clock out and log out.
+On a wide handheld floor, open **More** at the top for **Equipment**, **Language** and
+**Theme** under **Settings**.
 
 ## Serve a closed zone {#closed-zone}
 

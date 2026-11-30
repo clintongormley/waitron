@@ -1,17 +1,23 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { TableSignal } from "@waitron/shared";
+import { balanceOf } from "../test/bill-pay-app.js";
 import {
   api,
+  checkBill,
+  flush,
   held,
   mountApp,
   seated,
   shell,
+  tabBill,
+  table7,
   tableOrder,
   till,
   toFloor,
 } from "../test/party-app-fixture.js";
 import type { TillApi } from "./api/client.js";
+import type { OrderGroup } from "./api/kitchen-api.js";
 import type { CapabilityFlag } from "./layout.js";
 import { pageAt, resetPage } from "./widgets/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -36,6 +42,7 @@ afterEach(resetPage);
 async function phone(
   overrides: Record<string, unknown>,
   capabilities: CapabilityFlag[] = ["take-orders", "hand-over-orders"],
+  permissions = ["payment.take"],
 ) {
   await pageAt(390, 844);
   const formFactor = "phone-portrait";
@@ -45,12 +52,129 @@ async function phone(
     getTablesState: vi.fn(async () => [seated({ signals: [ready] })]),
     ...overrides,
   });
-  await toFloor(el);
+  await toFloor(el, permissions);
   return el;
 }
 
 const collect = () => page.getByRole("button", { name: "Collected · Table 4", exact: true });
 const undo = () => page.getByRole("button", { name: "Undo · Table 4", exact: true });
+
+const reminder = { groupId: "mains", dueAt: "2026-11-01T12:00:00Z", courseName: "Mains" };
+const mains: OrderGroup = {
+  id: "mains",
+  position: 2,
+  displayNumber: 2,
+  numberPartyId: "v1",
+  state: "held",
+  firedAt: null,
+  remindAt: reminder.dueAt,
+  lineIds: ["line-1"],
+  courseIds: ["main"],
+  summary: "Vino ×1",
+};
+
+it.each([true, false])(
+  "Fire sends only the due course if it is still held (%s)",
+  async (heldMains) => {
+    let fired = false;
+    const getTablesState = vi.fn(async () => [seated({}, { reminder: fired ? null : reminder })]);
+    const listGroups = vi.fn(async () => ({
+      revision: 3,
+      groups: [{ ...mains, id: "desserts" }, ...(heldMains ? [mains] : [])],
+      printProblems: [],
+    }));
+    const fireGroup = vi.fn<TillApi["fireGroup"]>(async () => {
+      fired = true;
+      return { revision: 4 };
+    });
+    const el = await phone({ getTablesState, listGroups, fireGroup });
+    const fire = page.getByRole("button", { name: "Fire · Table 4", exact: true });
+    await page.getByRole("button", { name: "Comedor", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+    await expect.element(fire).toBeVisible();
+    (fire.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+    if (heldMains) {
+      await vi.waitFor(() =>
+        expect(fireGroup).toHaveBeenCalledExactlyOnceWith(
+          "v1",
+          "mains",
+          expect.objectContaining({ expectedPartyRevision: 3 }),
+          { signal: expect.any(AbortSignal) },
+        ),
+      );
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull(),
+      );
+      await expect.element(fire).not.toBeInTheDocument();
+      await expect
+        .element(page.getByRole("button", { name: "All zones", exact: true }))
+        .toBeVisible();
+    } else {
+      await vi.waitFor(() => expect(listGroups).toHaveBeenCalled());
+      await flush(el);
+      expect(fireGroup).not.toHaveBeenCalled();
+      expect(tableOrder(el)?.loading).toBe(false);
+    }
+  },
+);
+
+it.each(["owing", "missing", "merged"])(
+  "Pay opens Bill 2 only while it owes (%s)",
+  async (state) => {
+    const el = await phone(
+      {
+        getTablesState: vi.fn(async () => [
+          seated(
+            {
+              signals: [{ kind: "bill_requested", requestedAt: "2026-11-01T12:00:00Z" }],
+            },
+            { openingBillId: "wo-check", billCount: 2 },
+          ),
+        ]),
+        getPartyBills: vi.fn(async () => {
+          if (state === "owing")
+            return [{ ...tabBill, status: "settled", outstanding: "0.00" }, checkBill];
+          if (state === "merged")
+            return [tabBill, { ...checkBill, status: "abandoned", billNumber: null }];
+          return [tabBill];
+        }),
+        getBillBalance: vi.fn(async (workingOrderId: string) =>
+          balanceOf({ workingOrderId, total: "30.00", outstanding: "30.00" }),
+        ),
+      },
+      ["take-orders", "take-cash"],
+    );
+    await page.getByRole("button", { name: "Pay · Table 4", exact: true }).click();
+    const pay = () => el.shadowRoot!.querySelector("till-bill-pay-dialog");
+    if (state === "owing") {
+      await vi.waitFor(() => expect(pay()?.balance?.workingOrderId).toBe("wo-check"));
+      expect(tableOrder(el)?.orderId).toBe("wo-check");
+    } else {
+      await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-4"));
+      await flush(el);
+      expect(pay()).toBeNull();
+    }
+  },
+);
+
+it("shows the Fire and Pay jobs without offering unavailable actions", async () => {
+  const requested = { kind: "bill_requested", requestedAt: reminder.dueAt } as const;
+  await phone(
+    {
+      getTablesState: vi.fn(async () => [
+        seated({}, { reminder }),
+        { ...table7, signals: [requested] },
+      ]),
+    },
+    ["hand-over-orders", "take-cash"],
+    [],
+  );
+  await expect.element(page.getByRole("button", { name: /fire the mains/i })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /wants to pay/i })).toBeVisible();
+  expect(page.getByRole("button", { name: "Fire · Table 4", exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Pay · Table 7", exact: true }).query()).toBeNull();
+});
 
 it("collects the table across stations and restores both rows with one Undo", async () => {
   let revision = 3;
