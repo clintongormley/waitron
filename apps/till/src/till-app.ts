@@ -23997,7 +23997,7 @@ export class TillApp extends LitElement {
         return html`<till-ticket-view
           .refundable=${this.giveBackOffered}
           @give-back-open=${() => this.#openGiveBack()}
-          .fullInvoiceApi=${this.api}
+          .fullInvoiceApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
           @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
           .historical=${this.historicalReceipt !== null}

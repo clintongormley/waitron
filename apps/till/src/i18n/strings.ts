@@ -166,9 +166,6 @@ export const en = {
   "give_back.approval_title": "Supervisor approval required",
   "give_back.approval_prompt": "Refunds need a supervisor or manager. Hand them the phone.",
   "give_back.title": "Refund",
-  "full_invoice.make": "Make it a full invoice",
-  "full_invoice.make_hint": "for a company",
-  "full_invoice.show": "Open the full invoice",
   "give_back.loading": "Reading the receipt…",
   "give_back.read_failed": "The receipt could not be read. Nothing has changed.",
   "give_back.what_for": "What is the refund for?",
@@ -325,6 +322,9 @@ export const en = {
     "The box's answer did not arrive. Press again: the same request is sent, so nothing happens twice.",
   "give_back.uw_unknown_end":
     "The box's answer did not arrive. Press Check again to see whether it was done before pressing anything else.",
+  "full_invoice.make": "Make it a full invoice",
+  "full_invoice.make_hint": "for a company",
+  "full_invoice.show": "Open the full invoice",
   "invoice_correction.split": "VAT {rate}%: base {base}, VAT {tax}",
 
   "kitchen_note.changed": "Station note changed",
@@ -3084,9 +3084,6 @@ export const es: Record<StringKey, string> = {
   "give_back.approval_prompt":
     "Un responsable o encargado debe aprobar la devolución. Pásale el teléfono.",
   "give_back.title": "Devolución",
-  "full_invoice.make": "Pasar a factura completa",
-  "full_invoice.make_hint": "para una empresa",
-  "full_invoice.show": "Abrir la factura completa",
   "give_back.loading": "Leyendo el ticket…",
   "give_back.read_failed": "No se pudo cargar el ticket. No ha cambiado nada.",
   "give_back.what_for": "¿Qué se devuelve?",
@@ -3249,6 +3246,9 @@ export const es: Record<StringKey, string> = {
     "No ha llegado la respuesta del servidor. Vuelve a pulsar: se envía la misma petición, así que nada ocurre dos veces.",
   "give_back.uw_unknown_end":
     "No ha llegado la respuesta del servidor. Pulsa Comprobar de nuevo para ver si se hizo antes de pulsar nada más.",
+  "full_invoice.make": "Pasar a factura completa",
+  "full_invoice.make_hint": "para una empresa",
+  "full_invoice.show": "Abrir la factura completa",
   "invoice_correction.split": "IVA {rate} %: base {base}, IVA {tax}",
 
   "kitchen_note.changed": "Nota para la estación cambiada",

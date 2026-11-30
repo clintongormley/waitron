@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillReceiptFullInvoice } from "./till-receipt-full-invoice.js";
@@ -58,7 +59,7 @@ describe("till-receipt-full-invoice", () => {
     setLocale("es");
     const { el } = await mount(vi.fn().mockResolvedValue(preview));
     await settle(el);
-    expect(text(el)).toBe("Pasar a factura completa para una empresa");
+    expect(text(el)).toBe(`${es["full_invoice.make"]} ${es["full_invoice.make_hint"]}`);
   });
 
   it("draws nothing while it reads", async () => {
@@ -134,6 +135,27 @@ describe("till-receipt-full-invoice", () => {
     expect(root(el).querySelector("[data-full-invoice-refused]")!.textContent!.trim()).toBe(
       codeMessage("sale.reissue_not_admitted", "en-GB", { reason: "voided" }),
     );
+  });
+
+  it("keeps the newer sale's answer when the earlier sale's refusal arrives late", async () => {
+    const first = deferred<unknown>();
+    const second = deferred<unknown>();
+    const read = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const { el } = await mount(read, "sale-1");
+    el.saleId = "sale-2";
+    await el.updateComplete;
+    second.resolve(preview);
+    await settle(el);
+    expect(root(el).querySelector("[data-full-invoice-make]")).not.toBeNull();
+    first.reject({
+      code: "sale.reissue_not_admitted",
+      reason: "already_reissued",
+      invoiceSaleId: "invoice-9",
+      status: 409,
+    });
+    await settle(el);
+    expect(root(el).querySelector("[data-full-invoice-make]")).not.toBeNull();
+    expect(root(el).querySelector("[data-full-invoice-show]")).toBeNull();
   });
 
   it("reads again when asked, drawing the new answer in place of the old", async () => {

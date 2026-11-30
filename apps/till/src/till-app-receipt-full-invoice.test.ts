@@ -10,6 +10,7 @@ import {
   resetBillPayDrafts,
   shell,
   stubApi,
+  till,
 } from "../test/bill-pay-app.js";
 import { transactionRow } from "../test/find-bill-fixtures.js";
 
@@ -33,8 +34,14 @@ const cash = {
   manual: false,
 };
 
-async function openReceipt(previewFullInvoice: ReturnType<typeof vi.fn>) {
+const takesOrders = [...till.capabilities, "take-orders" as const];
+
+async function openReceipt(
+  previewFullInvoice: ReturnType<typeof vi.fn>,
+  capabilities: typeof till.capabilities = takesOrders,
+) {
   const api = stubApi({
+    getTill: vi.fn().mockResolvedValue({ ...till, capabilities }),
     getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("120.00"), invoiceType: "F2" }),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
     getRefundableTenders: vi.fn().mockResolvedValue([cash]),
@@ -50,7 +57,6 @@ async function openReceipt(previewFullInvoice: ReturnType<typeof vi.fn>) {
   await flush(el);
   const ticket = el.shadowRoot!.querySelector("till-ticket-view")!;
   const offer = () => ticket.shadowRoot!.querySelector("till-receipt-full-invoice");
-  await vi.waitFor(() => expect(previewFullInvoice).toHaveBeenCalledWith("receipt-1"));
   return { api, el, ticket, offer };
 }
 
@@ -65,11 +71,24 @@ it("opens the full invoice a past receipt became, with no working order", async 
   await vi.waitFor(() =>
     expect(offer()!.shadowRoot!.querySelector("[data-full-invoice-show]")).not.toBeNull(),
   );
+  expect(api.getReceiptPrintStatus).toHaveBeenCalledExactlyOnceWith("wo-4");
   offer()!.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-show]")!.click();
   await flush(el);
   await vi.waitFor(() =>
     expect(api.getTransactionReceipt).toHaveBeenLastCalledWith("invoice-9", expect.anything()),
   );
+  await flush(el);
+  expect(el.shadowRoot!.querySelector("till-ticket-view")!.saleId).toBe("invoice-9");
+  expect(api.getReceiptPrintStatus).toHaveBeenCalledOnce();
+});
+
+it("asks nothing where this device or person may not take orders", async () => {
+  const previewFullInvoice = vi.fn();
+  const { el, ticket, offer } = await openReceipt(previewFullInvoice, till.capabilities);
+  await flush(el);
+  await ticket.updateComplete;
+  expect(previewFullInvoice).not.toHaveBeenCalled();
+  expect(offer()?.shadowRoot!.querySelector("wt-button") ?? null).toBeNull();
 });
 
 it("reads the preview again after Refund closes", async () => {
@@ -80,6 +99,7 @@ it("reads the preview again after Refund closes", async () => {
     operationDay: "2026-10-15",
   });
   const { el, ticket } = await openReceipt(previewFullInvoice);
+  await vi.waitFor(() => expect(previewFullInvoice).toHaveBeenCalledWith("receipt-1"));
   await vi.waitFor(() =>
     expect(ticket.shadowRoot!.querySelector("[data-give-back]")).not.toBeNull(),
   );
