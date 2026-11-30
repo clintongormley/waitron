@@ -210,3 +210,97 @@ test("a field removed while its list is open keeps no room below it", async () =
   el.remove();
   expect(el.style.marginBlockEnd).toBe("");
 });
+
+test("closing the list gives back the host's own inline margin", async () => {
+  const { el, body, trigger } = await inPanel({
+    height: innerHeight,
+    before: innerHeight,
+    after: 0,
+  });
+  el.style.marginBlockEnd = "12px";
+  await open(trigger);
+  expect(body.scrollTop).toBeGreaterThan(0);
+  await userEvent.keyboard("{Escape}");
+  expect(el.style.marginBlockEnd).toBe("12px");
+});
+
+test("removing an open field gives back the host's own inline margin", async () => {
+  const { el, trigger } = await inPanel({ height: innerHeight, before: innerHeight, after: 0 });
+  el.style.marginBlockEnd = "12px";
+  await open(trigger);
+  el.remove();
+  expect(el.style.marginBlockEnd).toBe("12px");
+});
+
+test("without open-below the host's inline margin survives opening and closing", async () => {
+  const { el, trigger } = await inPanel({
+    height: innerHeight,
+    before: innerHeight,
+    after: 0,
+    attributes: "",
+  });
+  el.style.marginBlockEnd = "12px";
+  await open(trigger);
+  await userEvent.keyboard("{Escape}");
+  expect(el.style.marginBlockEnd).toBe("12px");
+});
+
+test("a field whose form ends well above the foot bar of a tall panel shows every row inside the panel", async () => {
+  // The body is 480 px tall; its content ends about 170 px above the foot bar.
+  const { el, body, trigger, popup } = await inPanel({
+    height: 600,
+    before: 250,
+    after: 0,
+    rows: 5,
+  });
+  const gap = body.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+  expect(gap).toBeGreaterThan(150);
+  await open(trigger);
+  const listbox = el.shadowRoot!.querySelector<HTMLElement>(".list")!;
+  expect(listbox.scrollHeight - listbox.clientHeight).toBeLessThanOrEqual(1);
+  expect(popup.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    body.getBoundingClientRect().bottom,
+  );
+});
+
+test("a field slotted through two shadow roots finds the panel's body as its scrolling box", async () => {
+  const height = innerHeight - 400;
+  const panel = await mount(`<wt-full-screen-panel>
+      <div slot="header" style="height: ${HEADER}px"></div>
+      <div class="inner">
+        <div style="height: ${height - HEADER - FOOTER - 120}px"></div>
+        <wt-combobox label="Printer" search="never" open-below></wt-combobox>
+        <div style="height: 40px"></div>
+      </div>
+      <div slot="footer" style="height: ${FOOTER}px"></div>
+    </wt-full-screen-panel>`);
+  host.style.cssText = `position: fixed; inset: 0 auto auto 0; width: 360px; height: ${height}px`;
+  panel.querySelector(".inner")!.attachShadow({ mode: "open" }).innerHTML =
+    `<div><slot></slot></div>`;
+  await (panel as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+  const el = panel.querySelector<WtCombobox>("wt-combobox")!;
+  el.options = options(2);
+  await el.updateComplete;
+  const body = panel.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  const { trigger, popup } = parts(el);
+  await open(trigger);
+  const list = popup.getBoundingClientRect();
+  expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+  expect(list.bottom).toBeLessThanOrEqual(body.getBoundingClientRect().bottom);
+});
+
+test("a scrolling box's top border is not room the field scrolls into", async () => {
+  const box = await mount(
+    `<div style="overflow-y: scroll; height: 200px; border-top: 20px solid; box-sizing: border-box"><div style="height: 150px"></div><wt-combobox label="Printer" search="never" open-below></wt-combobox><div style="height: 40px"></div></div>`,
+  );
+  host.style.cssText = `position: fixed; inset: 0 auto auto 0; width: 360px`;
+  const el = box.querySelector<WtCombobox>("wt-combobox")!;
+  el.options = options(20);
+  await el.updateComplete;
+  const { trigger } = parts(el);
+  await open(trigger);
+  expect(box.scrollTop).toBeGreaterThan(0);
+  expect(trigger.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    box.getBoundingClientRect().top + 20 - 1,
+  );
+});

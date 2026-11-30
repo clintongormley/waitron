@@ -456,8 +456,9 @@ export class WtCombobox extends LitElement {
   /** Puts `label` first in the trigger's name without drawing it, and makes the field compact. */
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
   @property({ type: Boolean, attribute: "label-above" }) labelAbove = false;
-  /** Always opens the list below the field, scrolling the nearest scrolling box to make room and
-   * keeping the list inside that box rather than the window. */
+  /** Always opens the list below the field, scrolling the nearest ancestor whose `overflow-y` is
+   * `auto` or `scroll` (never the page) to make room, and ending the list inside both that box and
+   * the window, whichever ends higher. */
   @property({ type: Boolean, attribute: "open-below" }) openBelow = false;
   /** "boxed" draws a bordered box on the surface instead of the filled field (design-system.md →
    * Forms). */
@@ -938,13 +939,23 @@ export class WtCombobox extends LitElement {
       if (scroll > room()) {
         // Margin first fills any empty space below the content, which is less than the box is
         // tall, so a margin that much larger overflows; then trim what it overshoots.
-        const generous = (parseFloat(this.style.marginBlockEnd) || 0) + scroll + box.clientHeight;
+        this.ownMargin ??= this.style.marginBlockEnd;
+        const generous = (parseFloat(this.ownMargin) || 0) + scroll + box.clientHeight;
         this.style.marginBlockEnd = `${generous}px`;
         this.style.marginBlockEnd = `${Math.max(0, generous - (room() - scroll))}px`;
       }
       box.scrollTop += scroll;
     }
     return bottom - this.trigger.getBoundingClientRect().bottom - 8;
+  }
+
+  /** The host's own inline `margin-block-end`, held while `makeRoomBelow` has replaced it. */
+  private ownMargin: string | null = null;
+
+  private restoreOwnMargin(): void {
+    if (this.ownMargin === null) return;
+    this.style.marginBlockEnd = this.ownMargin;
+    this.ownMargin = null;
   }
 
   private scrollingBox(): HTMLElement | null {
@@ -1039,7 +1050,7 @@ export class WtCombobox extends LitElement {
 
   override disconnectedCallback(): void {
     this.expanded = false;
-    this.style.marginBlockEnd = "";
+    this.restoreOwnMargin();
     window.removeEventListener("resize", this.onWindowResize);
     super.disconnectedCallback();
   }
@@ -1047,7 +1058,7 @@ export class WtCombobox extends LitElement {
   private onToggle(event: ToggleEvent): void {
     this.expanded = event.newState === "open";
     if (this.expanded) return;
-    this.style.marginBlockEnd = "";
+    this.restoreOwnMargin();
     window.removeEventListener("resize", this.onWindowResize);
   }
 
