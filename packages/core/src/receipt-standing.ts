@@ -132,11 +132,9 @@ export async function standingOf(tx: Transaction, standsAs: SaleId): Promise<Rec
     if ("surchargeRate" in group || "surcharge" in group) unusable();
     const rate = decimalToBasisPoints(decimal(group.rate));
     const sum = split.get(rate) ?? { rate: group.rate, base: 0, tax: 0 };
-    split.set(rate, {
-      rate: sum.rate,
-      base: sum.base + decimalToCents(decimal(group.base)),
-      tax: sum.tax + decimalToCents(decimal(group.tax)),
-    });
+    sum.base += decimalToCents(decimal(group.base));
+    sum.tax += decimalToCents(decimal(group.tax));
+    split.set(rate, sum);
   }
 
   return {
@@ -153,8 +151,7 @@ export async function standingOf(tx: Transaction, standsAs: SaleId): Promise<Rec
           group.tax !== 0 ||
           lines.some((line) => decimalToBasisPoints(decimal(line.vatRate)) === rate),
       )
-      .map(([, group]) => group)
-      .map((group) => ({
+      .map(([, group]) => ({
         rate: decimal(group.rate),
         base: centsToDecimal(group.base),
         tax: centsToDecimal(group.tax),
