@@ -1,14 +1,8 @@
 import type { LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import type { ServiceRange } from "../service-day.js";
-import type { DayBoxRow } from "./calendar-day-box.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
-import {
-  joinPlacedRanges,
-  placeOnDay,
-  zoneOwnHours,
-  type ZoneOwnHours,
-} from "../zone-own-hours.js";
+import { joinPlacedRanges, placeOnDay, zoneOwnHours, type Placed } from "../zone-own-hours.js";
 import { FIRST_MONTH, LAST_MONTH, mondayOf } from "./calendar-grid.js";
 import { format } from "./hours-view.js";
 import { chosenDepartment, type MonthNames } from "./opening-hours-day.js";
@@ -46,17 +40,11 @@ export function weekDays(model: OpeningHoursMonth, date: LocalDate): Day[] | und
   return daysAt(model, weekDates(date));
 }
 
-export interface WeekBlock {
+export interface WeekBlock extends Placed {
   periodId: string;
-  /** Minutes after the day's changeover, as `placeOnDay` gives. */
-  start: number;
-  end: number;
   startsAt: string;
   endsAt: string;
-  /** The words inside the block; "" when faded. */
   text: string;
-  /** A zone piece that only follows its department. */
-  faded: boolean;
 }
 
 export interface WeekRow {
@@ -64,8 +52,8 @@ export interface WeekRow {
   key: string;
   name: string;
   zone: boolean;
-  strong: boolean;
   blocks: WeekBlock[];
+  closures?: Placed[];
   /** The words inside an empty track: "Closed all day" or "". */
   empty: string;
   /** Period detail for the phone layout and spoken row. */
@@ -84,13 +72,10 @@ function departmentBlocks(
       periodId: range.periodId,
       ...place(range),
       text,
-      faded: false,
     };
   });
 }
 
-/** `chosen` "" (or an id the day's read lacks): one row per department. A department id: it,
- *  then its zones. */
 export function weekRows(day: Day, chosen: string, names: MonthNames): WeekRow[] {
   const one = chosenDepartment(day, chosen);
   const place = placeOnDay(day);
@@ -102,43 +87,38 @@ export function weekRows(day: Day, chosen: string, names: MonthNames): WeekRow[]
         key: read.departmentId,
         name,
         zone: false,
-        strong: true,
         blocks: departmentBlocks(read, place, names),
         empty: !read.ranges.length && day.closedAllDay ? t("week.closed_all_day") : "",
-        words: detailedDepartmentRow(read, names).text,
+        words: read.ranges.length
+          ? read.ranges.map((range) => serviceRangeText(range, names)).join(" · ")
+          : t("hours.closed"),
       };
-      if (!one) return [department];
-      const zones = read.zones.map((zone): WeekRow => {
-        const zoneName = names.name(zone.zoneId);
-        const own = zoneOwnHours(read.ranges, zone.closed, day);
-        const open = own.ranges.map((piece): WeekBlock => {
-          const text = serviceRangeText(piece, names);
-          const faded = read.ranges.some(
-            (range) =>
-              range.periodId === piece.periodId &&
-              range.startsAt === piece.startsAt &&
-              range.endsAt === piece.endsAt,
-          );
-          return {
-            periodId: piece.periodId,
-            start: piece.start,
-            end: piece.end,
-            startsAt: piece.startsAt,
-            endsAt: piece.endsAt,
-            text: faded ? "" : text,
-            faded,
-          };
-        });
-
-        return {
-          key: zone.zoneId,
-          name: zoneName,
-          zone: true,
-          strong: own.closed.length > 0,
-          blocks: open.sort((a, b) => a.start - b.start),
-          empty: "",
-          words: detailedZoneRow(own, zoneName, name, names).text,
-        };
+      const zones = read.zones.flatMap((zone): WeekRow[] => {
+        const { ranges, closed } = zoneOwnHours(read.ranges, zone.closed, day);
+        if (!closed.length) return [];
+        const closures = joinPlacedRanges(closed);
+        const blocks = ranges
+          .map((piece) => ({ ...piece, text: "" }))
+          .sort((a, b) => a.start - b.start);
+        const words = ranges.length
+          ? [
+              ...ranges.map((range) => serviceRangeText(range, names)),
+              ...closures.map(({ startsAt, endsAt }) =>
+                format("day.closed_range", { start: startsAt, end: endsAt }),
+              ),
+            ].join(" · ")
+          : t("hours.closed");
+        return [
+          {
+            key: zone.zoneId,
+            name: names.name(zone.zoneId),
+            zone: true,
+            blocks,
+            closures,
+            empty: "",
+            words,
+          },
+        ];
       });
       return [department, ...zones];
     });
@@ -149,47 +129,17 @@ export function weekStationRows(day: Day, names: MonthNames): WeekRow[] {
     const blocks = placedStationRanges(day, ranges, departmentId).map((range) => ({
       ...range,
       text: format("day.open_range", { start: range.startsAt, end: range.endsAt }),
-      faded: false,
     }));
     return {
       key: departmentId,
       name: names.name(departmentId),
       station: true,
       zone: false,
-      strong: true,
       blocks,
       empty: t("month.no_orders"),
       words: blocks.length ? blocks.map((block) => block.text).join(" · ") : t("month.no_orders"),
     };
   });
-}
-
-function detailedDepartmentRow(read: Day["departments"][number], names: MonthNames): DayBoxRow {
-  return {
-    name: names.name(read.departmentId),
-    text: read.ranges.length
-      ? read.ranges.map((range) => serviceRangeText(range, names)).join(" · ")
-      : t("hours.closed"),
-    strong: true,
-  };
-}
-
-function detailedZoneRow(
-  own: ZoneOwnHours,
-  name: string,
-  department: string,
-  names: MonthNames,
-): DayBoxRow {
-  if (!own.closed.length) return { name, text: format("day.as_department", { name: department }) };
-  const text = own.ranges.length
-    ? [
-        ...own.ranges.map((range) => serviceRangeText(range, names)),
-        ...joinPlacedRanges(own.closed).map(({ startsAt, endsAt }) =>
-          format("day.closed_range", { start: startsAt, end: endsAt }),
-        ),
-      ].join(" · ")
-    : t("hours.closed");
-  return { name, text, strong: true };
 }
 
 function serviceRangeText(range: ServiceRange, names: MonthNames): string {

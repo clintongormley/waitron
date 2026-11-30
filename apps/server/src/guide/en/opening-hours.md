@@ -8,7 +8,7 @@ Use **Year**, **Month** or **Week** to change the level of detail. Choose **Toda
 
 Month shows each department's periods in their own colours. Open a date to check each department's hours and find zones that open later or close earlier.
 
-For the period detail, choose **Open this week** in the pop-up. In Week, click a day's heading or any of its bars to open that day's hours. A gap in a zone's bars means it is closed then.
+For the period detail, choose **Open this week** in the pop-up. In Week, look under the department for zones with different hours. Stripes mark when the zone is closed while the department is open. Select the day's heading or a coloured bar to open its hours.
 
 To change the usual timetable, choose the season’s edit action, such as **Edit Autumn's standard week**. For an exception, choose **Make a special day** or edit the named special day.
 

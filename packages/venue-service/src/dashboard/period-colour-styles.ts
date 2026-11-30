@@ -36,11 +36,10 @@ export const periodColourStyles = css`
   )}
 `;
 
-/** Closed time in a painter. */
 export const closedHatch = css`repeating-linear-gradient(
   135deg,
   var(--wt-color-surface),
   var(--wt-color-surface) var(--wt-space-1),
-  var(--wt-color-border) var(--wt-space-1),
-  var(--wt-color-border) var(--wt-space-2)
+  var(--closed-hatch-stripe, var(--wt-color-border)) var(--wt-space-1),
+  var(--closed-hatch-stripe, var(--wt-color-border)) var(--wt-space-2)
 )`;

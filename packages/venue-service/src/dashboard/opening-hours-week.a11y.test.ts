@@ -62,8 +62,8 @@ const states: Record<
 > = {
   "All departments": { props: { date: "2026-12-02" }, shown: [".block"] },
   "a department and its zones with a closure": {
-    props: { date: "2026-12-02", departmentId: "rest" },
-    shown: [".block[data-faded]", '.row[data-row="terrace"] .spoken'],
+    props: { date: "2026-12-01", departmentId: "rest" },
+    shown: [".closure", '.row[data-row="terrace"] .spoken'],
   },
   "a day closed all day": { props: { date: "2026-12-25" }, shown: [".name.holiday", ".track"] },
   "a week across two years, with its four links": {
@@ -108,6 +108,22 @@ describe.each(["light", "dark"] as const)("Opening hours week accessibility (%s)
     ).toBeGreaterThanOrEqual(1.4);
   });
 
+  test.each([390, 1280])(
+    "distinguishes the closure stripes from the track and surface at %s px",
+    async (width) => {
+      await page.viewport(width, 800);
+      const el = await mountWeek(theme, { date: "2026-12-01" });
+      const hatch = el.shadowRoot!.querySelector(".closure")!;
+      const track = hatch.closest(".track")!;
+      const gradient = getComputedStyle(hatch).backgroundImage;
+      const [surface, , stripe] = gradient.match(/rgba?\([^)]+\)/g)!;
+      expect(contrastRatio(stripe!, surface!)).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(stripe!, getComputedStyle(track).backgroundColor),
+      ).toBeGreaterThanOrEqual(3);
+    },
+  );
+
   test.each([390, 1280])("one row per station at %s pixels", async (width) => {
     await page.viewport(width, 800);
     const el = await mountWeek(theme, {
@@ -149,13 +165,9 @@ const phoneStates: Record<
   "a day on a phone with a closed zone": {
     props: { date: "2026-12-01", departmentId: "rest" },
     shown: [
-      '[data-test="day-card"] .block[data-faded]',
+      '[data-test="day-card"] .closure',
       '[data-test="day-card"] .row[data-row="terrace"] .words',
     ],
-  },
-  "a day on a phone with a zone that follows its department": {
-    props: { date: "2026-12-02", departmentId: "rest" },
-    shown: ['[data-test="day-card"] .row-name:not(.strong) + .words'],
   },
   "a day on a phone, Spanish": {
     props: { date: "2026-12-01" },

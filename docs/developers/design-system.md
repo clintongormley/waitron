@@ -6126,7 +6126,7 @@ Opening hours' Year.
   or out-of-range date shows the week holding the venue's today, and the address is left as
   written. An old `/view/week` bookmark opens the Week, not the season painter. Each day sits under
   its name, with its special day's and public holiday's names, and has one row per active
-  department, or, with one department picked in Show, a row for it and one per zone. ‹ › step a
+  department shown by Show. A thinner row beneath it shows each zone with different hours on that date. ‹ › step a
   week. In the title ("28 Dec 2026 – 3 Jan 2027") each month name opens that Month and each year
   that Year, keeping the department, or in the Month the station; the title keeps one width, as wide as the longest title of a
   week starting in 2026 in any interface language (`fixed-title.ts`). Time runs left to right from
@@ -6135,9 +6135,10 @@ Opening hours' Year.
   week whose days have different changeovers is labelled by Monday's; where the track is too narrow
   for that it is labelled every four, six, eight, twelve or twenty-four hours, and the label before
   the last is left out when the last, kept inside the track, would come within `--wt-space-2` of it. A department's blocks carry
-  their period's colour, name and times; a zone's piece that only follows its department is faded
-  and unlabelled, and a piece of its own is labelled. Zone closures leave gaps, with their joined
-  times kept in the phone and spoken words. A row with no hours is an empty track in
+  their period's colour, name and times. Zone rows use an indented name and unlabelled blocks in
+  the department's period colours. Stripes mark when the zone closes during the department's hours.
+  The stripes are passive. The phone and spoken row text describe the zone's hours. A department
+  row with no hours is an empty track in
   `--wt-color-track`; only a day closed all day writes "Closed all day", in its departments'
   tracks. Screen readers read each row's whole text. A day's name or bar opens the day box; station rows also open it from closed stretches. Focus returns to the date heading when it closes; bars show no hover or click tip. Nothing is painted in the Week. When the
   Week itself is narrower than 560 px (`PHONE_WIDTH`) it draws the `week` date alone: its special
