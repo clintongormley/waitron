@@ -5,7 +5,7 @@ tickets accumulate. Keep `collectedAt` for handover and the existing unpaid-depa
 Counter's handover refuses a bill with no ticket. Finish table also stamps only bills with
 tickets. An empty timestamp therefore leaves those old bills in `working_orders_uncollected_idx`.
 A false handover would affect the served-dish checks for cancellations and credits, order
-counts and overdue reporting.
+counts.
 
 ## Build and check
 
@@ -16,14 +16,15 @@ counts and overdue reporting.
    party is open and leaves on Finish table. Use `onUncollectedBill` to check membership.
    Run red before the change. Keep the existing ticketed and placed Counter cases.
 2. Add a default-false `closedWithoutKitchenTicket` flag in `packages/db/src/schema/orders.ts`.
-   In `till-sale.ts`, share the settlement update with `bill-payment-settlement.ts`. Set the
-   flag for a counter bill when no ticket exists after payment dispatch, using a bill-keyed
-   line-to-ticket lookup. Set it on the same update in the demo seed, whose historical bills
-   have no tickets. In `party-close.ts`, have `handOverFinishedBills` set the flag for settled
-   unticketed bills as their party closes. Keep the existing stamp for ticketed bills. Reuse
-   the settled handover branch in `packages/db/triggers/core.sql` to allow the flag's one-way
-   change with the other protected fields sealed. A paid table may still release a held
-   No preparation line that gives an extra its first ticket. Its open party keeps it eligible.
+   After either existing settlement update, flag an unticketed bill when it has no open
+   party. Use bill-keyed line and ticket lookups. This covers a departed bill paid later.
+   Flag unticketed table bills in `party-close.ts` when `handOverFinishedBills` runs.
+   Keep an open table's bills eligible so Fire can create a held extra's first ticket.
+   Set the flag for settled demo seed bills and update `seed.madrid-baseline.test.ts`.
+   In `packages/db/triggers/core.sql`, allow the flag's one-way settled change with other
+   protected fields sealed. Keep the handover write separate and preserve the flag in
+   other transitions. `orders.transition.test.ts` covers the flag write, reversal, an
+   attempt combined with a handover stamp or a protected field, and use on unsettled bills.
 3. Add the literal false predicate to the existing index and to its two readers in
    `kitchen-ticket-state.ts` and the settled branch of `working-order-counter.ts`. Keep
    the placed branch and its handover behavior. Update the index assertion and control in
@@ -44,7 +45,9 @@ plans bundle while keeping its open items. [A1690 replay](2026-11-30-a1690-count
 Run `pnpm --filter @waitron/server migration-baseline rebuild --set core`. Compare both
 protection lists and account for the flag, predicate and allowed transition. Run the four
 schema guards in CLAUDE.md §3 and the unedited fiscal golden and immutability tests. Open
-the PR with **Needs a venue reset** and list any sale-path read under `Sale-path read changed:`.
+the PR with **Needs a venue reset**. List Counter waiting and settlement’s ticket lookup
+under `Sale-path read changed:`.
 The pre-live reset clears existing rows.
 
-About 65 product and 55 test lines, plus the regenerated starting migration.
+The watcher is deciding whether the ticket writer can maintain the index more simply.
+The estimates of 65 product and 55 test lines before review need updating once it chooses.
