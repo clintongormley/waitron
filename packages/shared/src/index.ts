@@ -240,6 +240,7 @@ export {
   businessDayBounds,
   cutoverForBusinessDay,
   splitBusinessDayChanges,
+  addDay,
   type BusinessDayClock,
   type BusinessDayBounds,
   type CutoverChange,

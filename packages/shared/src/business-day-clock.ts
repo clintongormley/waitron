@@ -74,7 +74,10 @@ function boundaryAt(clock: BusinessDayClock, day: string): string {
   return new Date(wall - offsetMinutes(guess, clock.timeZone) * 60_000).toISOString();
 }
 
-function addDay(day: string, delta: number): string {
+/** The calendar day `delta` whole days from `day`; a day that is not on the calendar is refused as
+ * `business_day.clock_invalid` (`invalid_date`) rather than rolled over. */
+export function addDay(day: string, delta: number): string {
+  validateDay(day);
   const value = new Date(`${day}T00:00:00.000Z`);
   value.setUTCDate(value.getUTCDate() + delta);
   const result = value.toISOString().slice(0, 10);

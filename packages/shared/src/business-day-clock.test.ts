@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { AppError } from "./errors.js";
 import {
+  addDay,
   businessDayAt,
   businessDayBoundaryAt,
   businessDayBounds,
@@ -13,6 +14,26 @@ const madrid = (dayCutover = "05:00"): BusinessDayClock => ({
   timeZone: "Europe/Madrid",
   dayCutover,
   cutoverChanges: [],
+});
+
+describe("addDay", () => {
+  it("moves a calendar day by whole days across a month, a year and a leap day", () => {
+    expect(addDay("2026-11-30", 1)).toBe("2026-12-01");
+    expect(addDay("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDay("2028-02-28", 1)).toBe("2028-02-29");
+    expect(addDay("2028-03-01", -1)).toBe("2028-02-29");
+    expect(addDay("2026-03-01", -1)).toBe("2026-02-28");
+  });
+
+  it("refuses a day that is not on the calendar rather than rolling it over", () => {
+    for (const day of ["2026-02-30", "2026-13-01", "not-a-day"])
+      expect(() => addDay(day, 1)).toThrow(
+        expect.objectContaining({
+          code: "business_day.clock_invalid",
+          params: { reason: "invalid_date" },
+        }),
+      );
+  });
 });
 
 describe("clock input refusal", () => {
