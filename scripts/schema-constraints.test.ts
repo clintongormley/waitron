@@ -805,6 +805,7 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "sales_locale_member_ck",
   "sales_total_ck",
   "sales_credit_ck",
+  "sales_replaces_original_flag_ck",
   "sales_source_ck",
   "sales_source_device_ck",
   "reconciliation_runs_attempts_ck",

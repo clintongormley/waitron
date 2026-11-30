@@ -1548,6 +1548,7 @@ CREATE TABLE `sales` (
 	FOREIGN KEY (`operator_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`receipt_department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "sales_replaces_original_ck" CHECK("sales"."replaces_original" = 0 or "sales"."corrects_sale_id" is not null),
+	CONSTRAINT "sales_replaces_original_flag_ck" CHECK("sales"."replaces_original" in (0, 1)),
 	CONSTRAINT "sales_credit_ck" CHECK("sales"."credits_sale_id" is null or ("sales"."corrects_sale_id" is null and "sales"."replaces_original" = 0
         and "sales"."counterparty_tax_id" is null and "sales"."total" < 0)),
 	CONSTRAINT "sales_supply_day_ck" CHECK("sales"."supply_day" is null or "sales"."replaces_original" = 1 or "sales"."corrects_sale_id" is null

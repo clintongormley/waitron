@@ -1,6 +1,6 @@
 import { checkFailed, refusalOn, triggerRaised } from "../constraint-target.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../client.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
@@ -899,6 +899,51 @@ describe("sales — a replacement corrective", () => {
     );
     expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
     expect(engineErrorMessage(error)).toMatch(/sales_replaces_original_ck/);
+  });
+
+  /** One raw row, because the column's TypeScript type admits only true and false. */
+  function flaggedRow(
+    id: string,
+    invoiceNumber: number,
+    correctsSaleId: string,
+    flag: number,
+  ): SQL {
+    return sql`(${id}, 'device', ${deviceA}, ${nodeA}, ${seriesA}, ${invoiceNumber}, ${AT}, 120, 100,
+      '[]', 'es', '["es","ca"]', 'verifactu', 'recorded', ${correctsSaleId}, ${flag})`;
+  }
+
+  function insertFlagged(...rows: SQL[]) {
+    return withTransaction(suite.db, async (tx) =>
+      tx.run(
+        sql`insert into sales (id, source, device_id, node_id, series_id, invoice_number, issued_at,
+               issued_offset_minutes, total, vat_breakdown, locale, invoice_locales,
+               fiscal_backend, fiscal_state, corrects_sale_id, replaces_original)
+             values ${sql.join(rows, sql`, `)}`,
+      ),
+    );
+  }
+
+  const FIRST = "11111111-1111-4111-8111-111111111111";
+  const SECOND = "22222222-2222-4222-8222-222222222222";
+
+  function storedIds(): string[] {
+    return suite.db
+      .all<{ id: string }>(sql`select id from sales where id in (${FIRST}, ${SECOND})`)
+      .map((row) => row.id);
+  }
+
+  it("refuses a replacement flag other than 0 or 1, so no corrective can follow such a row", async () => {
+    const error = await captureError(() => insertFlagged(flaggedRow(FIRST, 2, originalSaleId, 2)));
+    expect(checkFailed(error, "sales_replaces_original_flag_ck")).toBe(true);
+    expect(storedIds()).toEqual([]);
+  });
+
+  it("refuses, in one statement, a corrective and then the row it corrects flagged 2", async () => {
+    const error = await captureError(() =>
+      insertFlagged(flaggedRow(FIRST, 2, SECOND, 0), flaggedRow(SECOND, 3, originalSaleId, 2)),
+    );
+    expect(checkFailed(error, "sales_replaces_original_flag_ck")).toBe(true);
+    expect(storedIds()).toEqual([]);
   });
 
   it("refuses a second replacement of one invoice, and accepts other correctives beside one", async () => {

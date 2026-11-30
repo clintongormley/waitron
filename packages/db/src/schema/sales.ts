@@ -160,6 +160,8 @@ export const sales = table(
       "sales_replaces_original_ck",
       sql`${t.replacesOriginal} = 0 or ${t.correctsSaleId} is not null`,
     ),
+    // Triggers and readers split correctives on `= 0` and `= 1`; any other value would be neither.
+    check("sales_replaces_original_flag_ck", sql`${t.replacesOriginal} in (0, 1)`),
     foreignKey({
       columns: [t.creditsSaleId],
       foreignColumns: [t.id],
