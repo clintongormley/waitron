@@ -322,7 +322,7 @@ describe("the counter's payment, refused because it changes the price of a dish 
   const pay = (el: TillApp) =>
     emit(counter(el), "confirm-payment", { method: "cash", amount: "20" });
   const answersSent = (recordSale: ReturnType<typeof vi.fn>) =>
-    recordSale.mock.calls.map((call) => call[12]?.changedDishDiscounts);
+    recordSale.mock.calls.map((call) => call[11]?.changedDishDiscounts);
 
   it("asks, saying nothing was paid", async () => {
     const el = await editedCounter({ recordSale: vi.fn().mockRejectedValue(changed) });
