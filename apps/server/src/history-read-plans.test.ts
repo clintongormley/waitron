@@ -30,6 +30,7 @@ import { listOrderGroups, readHeldCounts, readReleaseReminders } from "./order-g
 import { startGroup } from "./order-group-records.js";
 import { firedPassDishes, readScopedPassBoard } from "./pass-board.js";
 import { readPassCoverage } from "./pass-coverage.js";
+import { listCounterWaiting } from "./working-order-counter.js";
 import { listStationQueues, stationHasWork } from "./working-order-station-queue.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -184,6 +185,35 @@ function expectLiveTicketLookup(details: string[]) {
 }
 
 describe("current service reads with collected history", () => {
+  it("reads Counter waiting without scanning historical bill lines", async () => {
+    const { venue } = await fixture();
+    const counterId = await withTransaction(suite.db, async (tx) => {
+      const id = await fireNewOrder(tx, venue.cfg, [
+        { productId: venue.products.burger, quantity: "1" },
+      ]);
+      await tx
+        .update(workingOrders)
+        .set({ status: "settled", settledAt: "2025-01-01T12:00:00.000Z" })
+        .where(eq(workingOrders.id, id));
+      return id;
+    });
+    const read = () => listCounterWaiting({ db: suite.db });
+    const before = await read();
+    expect(before.map((row) => row.id)).toEqual([counterId]);
+    await withTransaction(suite.db, (tx) => history(tx, counterId));
+    const after = await capture(read);
+    expect(after.result).toEqual(before);
+    const discovery = after.plans.find(({ sql }) =>
+      sql.includes('max(case when "ticket_items"."state"'),
+    )!;
+    const plan = discovery.details.join("\n");
+    expect(plan).not.toMatch(/SCAN working_order_lines\b/);
+    expect(plan).not.toMatch(
+      /SCAN working_orders\b(?! USING INDEX working_orders_uncollected_idx)/,
+    );
+    expectLiveTicketLookup(discovery.details);
+  });
+
   it("finds uncollected, non-abandoned bills through their own index", () => {
     const plan = suite.db.all<{ detail: string }>(sql`
       explain query plan select id from working_orders
