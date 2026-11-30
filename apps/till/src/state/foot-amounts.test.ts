@@ -4,6 +4,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { OrderLine } from "./working-order.js";
 import { openBillTotal } from "./bill-total.js";
 import {
+  afterLeaving,
   footPayAmount,
   stillToPayShows,
   tableStillToPay,
@@ -292,5 +293,36 @@ describe("Still to pay at this table", () => {
     expect(withLeftUnsent(listed, undefined, "3.00")).toBe(listed);
     const none = [first, second];
     expect(withLeftUnsent(none, "wo-1", "0.00")).toBe(none);
+  });
+
+  it("reads the bills again after leaving a bill with unsent dishes, even at an unchanged figure", () => {
+    const listed = [{ ...first, unsentAmount: "5.00" }, second];
+    expect(afterLeaving(listed, { id: "wo-1", unsent: true }, "5.00")).toEqual({
+      bills: listed,
+      reread: true,
+    });
+    expect(afterLeaving(listed, { id: "wo-1", unsent: true }, undefined).reread).toBe(true);
+  });
+
+  it("reads the bills again after leaving a bill whose figure changed", () => {
+    const left = afterLeaving(
+      [{ ...first, unsentAmount: "5.00" }, second],
+      { id: "wo-1", unsent: false },
+      "0.00",
+    );
+    expect(left).toEqual({ bills: [first, second], reread: true });
+  });
+
+  it("reads nothing after a bill with nothing unsent, at a table of one bill, or with no bill left", () => {
+    const listed = [{ ...first, unsentAmount: "5.00" }, second];
+    expect(afterLeaving(listed, { id: "wo-1", unsent: false }, undefined)).toEqual({
+      bills: listed,
+      reread: false,
+    });
+    expect(afterLeaving([first], { id: "wo-1", unsent: true }, "6.50")).toEqual({
+      bills: [{ ...first, unsentAmount: "6.50" }],
+      reread: false,
+    });
+    expect(afterLeaving(listed, undefined, "0.00")).toEqual({ bills: listed, reread: false });
   });
 });

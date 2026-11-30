@@ -34,7 +34,7 @@ import {
 import type { BillUnsent, Tender } from "./api/payments-api.js";
 import type { BillEditExpected, BillEditState } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
-import { withLeftUnsent } from "./state/foot-amounts.js";
+import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
 import { refusedSplitSide, selectedBills } from "./state/split-selection.js";
 import type { CounterError } from "./state/counter-error.js";
 import {
@@ -20705,22 +20705,21 @@ export class TillApp extends LitElement {
 
   /** Saves the draft of the bill on screen, then shows the bill chosen last, unless the waiter left
    * the table or the bill on screen changed while the save was out. True when it showed a bill, whose
-   * lines and balance the caller reads. The bill left keeps Pay's unsent figure in Still to pay; at
-   * a table of several bills, a figure the list lacked is read again, superseding older reads. */
+   * lines and balance the caller reads. */
   async #switchToBill(workingOrderId: string): Promise<boolean> {
     this.#switchTo = workingOrderId;
-    const left = this.activeTabId;
+    const left = this.#billLeaving();
     if (!(await this.#flushBeforeSwitch())) return false;
     const chosen = this.#switchTo;
     this.#switchTo = undefined;
     if (chosen === undefined) return false;
-    const screen = this.renderRoot.querySelector("till-table-order-screen");
-    const bills = withLeftUnsent(this.partyBills, left, screen?.unsentAdds());
-    this.#showBill(chosen);
-    if (bills === this.partyBills) return true;
-    this.partyBills = bills;
-    if (bills.length > 1) void this.#rereadBillsOnTimer();
+    this.#showBill(chosen, left);
     return true;
+  }
+
+  #billLeaving(): LeftBill {
+    const sync = this.#draftSync;
+    return { id: this.activeTabId, unsent: !!sync?.ownEditWaiting || !!sync?.store.lines.length };
   }
 
   async #flushBeforeSwitch(): Promise<boolean> {
@@ -20733,12 +20732,17 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** The floor read carries the bill just left's unsent dishes into the switcher's marks. */
-  #showBill(workingOrderId: string): void {
+  /** The floor read carries the bill just left's unsent dishes into the switcher's marks; `left`,
+   * taken before its save, keeps them in the table's Still to pay ({@link afterLeaving}). */
+  #showBill(workingOrderId: string, left?: LeftBill): void {
+    const adds = left && this.renderRoot.querySelector("till-table-order-screen")?.unsentAdds();
+    const { bills, reread } = afterLeaving(this.partyBills, left, adds);
+    this.partyBills = bills;
     this.errorKey = undefined;
     this.finishRefused = false;
     this.billGone = null;
     this.#chooseBill(workingOrderId);
+    if (reread) void this.#rereadBillsOnTimer();
     void this.#refreshFloor();
   }
 
@@ -21634,8 +21638,9 @@ export class TillApp extends LitElement {
         return;
       }
       this.#requestLeave(async () => {
+        const left = this.#billLeaving();
         if (!(await this.#flushBeforeSwitch())) return;
-        this.#showBill(billId);
+        this.#showBill(billId, left);
         await this.#loadTabLines();
         if (this.activeTabId === billId) await this.#openRefund(excess);
       });

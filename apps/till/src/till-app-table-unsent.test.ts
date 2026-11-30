@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, type PendingDiscountView } from "@waitron/shared";
 import type { PartyBill } from "./api/floor-api.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
@@ -7,6 +7,7 @@ import {
   addDish,
   api,
   draft,
+  emit,
   flush,
   mountApp,
   openTable,
@@ -18,6 +19,7 @@ import {
 import { liveReadFixture } from "../test/live-connection.js";
 import { checkBill, tabBill } from "../test/party-app-fixture.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 
 const locale = currentLocale();
@@ -179,4 +181,147 @@ it("stops counting a dish removed from a bill once staff switch away from it", a
 
   expect(order.orderId).toBe("wo-check");
   expect(stillToPay(order)).toBe(formatMoney("44.00", "en"));
+});
+
+it("keeps counting the bill left's unsent dishes when Refund moves the screen to another bill", async () => {
+  const { el } = await mountApp({
+    readLiveEvents: liveReadFixture().read,
+    getTablesState: tables(),
+    getPartyBills: vi.fn(async () => boxBills()),
+  });
+  const order = await openTable(el);
+  await addDish(el);
+  expect(stillToPay(order)).toBe(formatMoney("49.00", "en"));
+
+  emit(order, "refund-excess", { excess: "5.00", billId: "wo-check", bill: "Bill 2" });
+  await flush(el);
+  await flush(el);
+
+  expect(order.orderId).toBe("wo-check");
+  expect(api.saveDraft).toHaveBeenCalled();
+  expect(stillToPay(order)).toBe(formatMoney("49.00", "en"));
+});
+
+/** A bills read that waits for `release` when `hold` is set as it is asked. */
+function heldReads(bills: () => PartyBill[]) {
+  const held = { hold: false, release: () => {} };
+  const read = vi.fn(async () => {
+    const answer = bills();
+    if (held.hold) {
+      held.hold = false;
+      await new Promise<void>((resolve) => (held.release = resolve));
+    }
+    return answer;
+  });
+  return { held, read };
+}
+
+it("keeps the box's discounted figure for the bill left while its own price is still to come", async () => {
+  const tenPercent: PendingDiscountView = {
+    id: "d-10",
+    target: { kind: "bill" },
+    action: "discount_percent",
+    percentBp: 1000,
+    amount: null,
+    takes: "1.40",
+    holds: "yes",
+    origin: "given",
+    reasonName: "Regular",
+  };
+  const discounted = { ...tabBill, discounts: [tenPercent] };
+  const stream = liveReadFixture();
+  const { held, read } = heldReads(() => {
+    const saved = server.drafts.some(({ billId, lines }) => billId === "wo-4" && lines.length > 0);
+    return [saved ? { ...discounted, unsentAmount: "4.50" } : discounted, checkBill];
+  });
+  const { el } = await mountApp({
+    readLiveEvents: stream.read,
+    getTablesState: tables(),
+    getPartyBills: read,
+    getDraftPreview: vi.fn(() => new Promise(() => {})),
+  });
+  const order = await openTable(el);
+  stream.event("ready");
+  await flush(el);
+  await addDish(el);
+  await vi.waitFor(() => expect(server.drafts.some(({ billId }) => billId === "wo-4")).toBe(true));
+  stream.event("change", '[{"type":"order_drafts"}]');
+  await flush(el);
+  await expect(read.mock.results.at(-1)!.value).resolves.toContainEqual({
+    ...discounted,
+    unsentAmount: "4.50",
+  });
+  held.hold = true;
+
+  await switchToBill(order, "wo-check");
+  await flush(el);
+
+  expect(order.orderId).toBe("wo-check");
+  expect(stillToPay(order)).toBe(formatMoney("48.50", "en"));
+  held.release();
+  await flush(el);
+  expect(stillToPay(order)).toBe(formatMoney("48.50", "en"));
+});
+
+it("keeps the box's figure for a bill left before its unsent dishes were read", async () => {
+  const { held, read } = heldReads(() => [{ ...tabBill, unsentAmount: "5.00" }, checkBill]);
+  const { el } = await mountApp({
+    readLiveEvents: liveReadFixture().read,
+    getTablesState: tables(),
+    getPartyBills: read,
+    listDrafts: vi.fn().mockRejectedValue(new Error("offline")),
+  });
+  const order = await openTable(el);
+  expect(order.orderId).toBe("wo-4");
+  held.hold = true;
+
+  await switchToBill(order, "wo-check");
+  await flush(el);
+
+  expect(order.orderId).toBe("wo-check");
+  expect(stillToPay(order)).toBe(formatMoney("49.00", "en"));
+  held.release();
+  await flush(el);
+  expect(stillToPay(order)).toBe(formatMoney("49.00", "en"));
+});
+
+it("reads the bills again after leaving a bill whose dishes changed to the same price, setting aside an older read", async () => {
+  const stream = liveReadFixture();
+  const { held, read } = heldReads(() => boxBills());
+  const { el } = await mountApp({
+    readLiveEvents: stream.read,
+    getTablesState: tables(),
+    getPartyBills: read,
+  });
+  const order = await openTable(el);
+  stream.event("ready");
+  await flush(el);
+  await addDish(el);
+  await vi.waitFor(() => expect(server.drafts.some(({ billId }) => billId === "wo-4")).toBe(true));
+  stream.event("change", '[{"type":"order_drafts"}]');
+  await flush(el);
+  await expect(read.mock.results.at(-1)!.value).resolves.toContainEqual({
+    ...tabBill,
+    unsentAmount: "5.00",
+  });
+
+  draft(el).removeLine(0);
+  await vi.waitFor(() => expect(server.drafts.some(({ billId }) => billId === "wo-4")).toBe(false));
+  held.hold = true;
+  const reads = read.mock.calls.length;
+  stream.event("change", '[{"type":"order_drafts"}]');
+  await flush(el);
+  expect(read.mock.calls.length).toBe(reads + 1);
+  await showView(order, "menu", { ifShown: true });
+  await addDish(el);
+  expect(stillToPay(order)).toBe(formatMoney("49.00", "en"));
+
+  await switchToBill(order, "wo-check");
+  await flush(el);
+  expect(stillToPay(order)).toBe(formatMoney("49.00", "en"));
+  held.release();
+  await flush(el);
+
+  expect(order.orderId).toBe("wo-check");
+  expect(stillToPay(order)).toBe(formatMoney("49.00", "en"));
 });

@@ -74,6 +74,23 @@ export function withLeftUnsent(
   return bills.map((each) => (each === bill ? { ...bill, unsentAmount } : each));
 }
 
+/** The bill on screen as staff leave it, taken before its draft is saved: whether it held unsent
+ * dishes or an edit still to save. */
+export type LeftBill = { id: string | undefined; unsent: boolean };
+
+/** {@link withLeftUnsent} for the bill `left`, and whether to read the bills again: at a table of
+ * several bills, after one that held unsent dishes or an edit, or whose figure changed, since a read
+ * sent before its save could otherwise land last with the figure the save replaced. */
+export function afterLeaving(
+  bills: PartyBill[],
+  left: LeftBill | undefined,
+  adds: string | undefined,
+): { bills: PartyBill[]; reread: boolean } {
+  if (left === undefined) return { bills, reread: false };
+  const kept = withLeftUnsent(bills, left.id, adds);
+  return { bills: kept, reread: kept.length > 1 && (left.unsent || kept !== bills) };
+}
+
 /** Pay's amount: everything ordered on the bill, sent or not, less what is already paid. */
 export function footPayAmount(
   shown: PartyBill | undefined,

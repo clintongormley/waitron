@@ -3266,12 +3266,15 @@ export class TillTableOrderScreen extends LitElement {
     return this.#payQuoteOut(draft) ? null : this.#payEstimate(draft);
   }
 
-  /** What the unsent dishes of the bill on screen add, as Pay counts them. */
-  unsentAdds(): string {
+  /** What the unsent dishes of the bill on screen add, as Pay counts them; undefined while Pay could
+   * not say, with the draft unread or the box's price still to come. */
+  unsentAdds(): string | undefined {
+    const draft = this.#draftStore;
+    if (draft === null || this.#payQuoteOut(draft)) return undefined;
     return unsentAdds(
       this.#shownBill,
       this.#payStore!.total,
-      this.#billDraftLines(this.#draftStore),
+      this.#billDraftLines(draft),
       this.#quotedBill?.total,
     );
   }
