@@ -99,6 +99,14 @@ const written = () =>
            (select count(*) from working_orders) as bills,
            (select count(*) from sale_voids) as voids`)[0];
 
+/** How many refunds, corrections, sales and fiscal records there are: what a Give back adds to. */
+const givenBackCounts = () =>
+  venue.db.all(sql`
+    select (select count(*) from refunds) as refunds,
+           (select count(*) from invoice_corrections) as corrections,
+           (select count(*) from sales) as sales,
+           (select count(*) from verifactu_records) as records`)[0];
+
 /** The sale's lines as stored: line number, quantity in thousandths, and gross in cents. */
 function linesOf(saleId: string) {
   return venue.db.all<{ lineNo: number; quantity: number; gross: number }>(sql`
@@ -162,8 +170,8 @@ describe("a refund after the swap", () => {
 });
 
 describe("the credit", () => {
-  it("refuses Give back on FS/140, its read and its preview, with reason credit", async () => {
-    const { creditSaleId } = await swapped({ cash: "9.00" });
+  it("refuses Give back on FS/140, its read, its preview and its press, with reason credit, writing nothing", async () => {
+    const { saleId, creditSaleId } = await swapped({ cash: "9.00" });
     const refused = {
       status: 409,
       json: { code: "sale.correction_not_admitted", params: { reason: "credit" } },
@@ -178,6 +186,12 @@ describe("the credit", () => {
         ask("goodwill", "1.00"),
       ),
     ).toEqual(refused);
+
+    // FS/140's preview is refused, so the press carries the parts the receipt's preview answers.
+    const body = await giveBody(saleId, ask("goodwill", "1.00"));
+    const before = givenBackCounts();
+    expect(await give(creditSaleId, body)).toEqual(refused);
+    expect(givenBackCounts()).toEqual(before);
   });
 });
 
