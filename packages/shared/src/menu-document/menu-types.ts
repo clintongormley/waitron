@@ -133,8 +133,7 @@ export interface AccessibleMenu {
 /**
  * `addAllergens` and `suitableFor` take the vocabulary of a CHILD line rather than of a product,
  * because that is what a pick becomes: the product's effective `allergens`, and its effective
- * `dietaryDeclarations` expanded the way a dish's own row is expanded. Shown BESIDE the dish's own
- * declarations, never folded into them.
+ * `dietaryDeclarations` expanded the way a dish's own row is expanded.
  */
 export interface OfferedExtraItem {
   productId: string;
