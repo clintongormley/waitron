@@ -223,7 +223,7 @@ async function admittedHistory(
     requireSupportedCorrection(stored.sale.counterpartyTaxId, saleId);
   }
   await refuseMovedFigures(tx, backend, [stored.sale, ...stored.corrections]);
-  return { admission, full, ...(await readHistory(tx, saleId, stored)) };
+  return { admission, full, ...(await readCorrectionHistorySources(tx, saleId, stored)) };
 }
 
 /**
@@ -238,16 +238,7 @@ export async function readCorrectionAmountHistory(
   tx: Transaction,
   saleId: SaleId,
 ): Promise<CorrectionAmountHistory> {
-  return (await readHistory(tx, saleId)).history;
-}
-
-/**
- * {@link readCorrectionAmountHistory}'s history, refused as it is, with what it was read from: the
- * invoice's stored lines, its and its earlier corrections' stored figures, and, by invoice line,
- * the cents those corrections took off a divided set menu's part.
- */
-export async function readCorrectionHistorySources(tx: Transaction, saleId: SaleId) {
-  return readHistory(tx, saleId);
+  return (await readCorrectionHistorySources(tx, saleId)).history;
 }
 
 type StoredFigures = Pick<typeof sales.$inferSelect, "id" | "total" | "vatBreakdown">;
@@ -314,7 +305,13 @@ async function refuseMovedFigures(
   }
 }
 
-async function readHistory(
+/**
+ * {@link readCorrectionAmountHistory}'s history, refused as it is, with what it was read from: the
+ * invoice's stored lines, its and its earlier corrections' stored figures, and, by invoice line,
+ * the cents those corrections took off a divided set menu's part. `stored`, when given, is what
+ * `readStored` read of `saleId` in this transaction.
+ */
+export async function readCorrectionHistorySources(
   tx: Transaction,
   saleId: SaleId,
   stored?: Awaited<ReturnType<typeof readStored>>,
