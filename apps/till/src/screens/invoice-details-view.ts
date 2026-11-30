@@ -61,6 +61,11 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
   ></till-invoice-details-screen>`;
 }
 
+const REASONED = new Set<string | undefined>([
+  "sale.reissue_not_admitted",
+  "fiscal.credit_not_admitted",
+]);
+
 /** What a refused save says, and the field it is shown under ("" for the message above the foot). */
 export function invoiceRefusalOf(error: unknown): {
   code?: string;
@@ -72,9 +77,14 @@ export function invoiceRefusalOf(error: unknown): {
     return { code, message: t("invoice.delivery_printer_changed"), field: "printer" };
   if (code === "management.request_invalid" && field === "delivery.recipient")
     return { code, message: t("invoice.email_invalid"), field: "email" };
+  const { reason } = (error ?? {}) as { reason?: unknown };
   return {
     code,
-    message: codeMessage(code ?? "server.internal"),
+    message: codeMessage(
+      code ?? "server.internal",
+      undefined,
+      REASONED.has(code) ? { reason } : {},
+    ),
     field:
       code === "invoice.recipient_invalid" &&
       field !== undefined &&

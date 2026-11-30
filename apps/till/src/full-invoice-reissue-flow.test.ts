@@ -1,26 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TillApp } from "./till-app.js";
-import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import type { TillApp } from "./till-app.js";
+import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, fill as fillText, setLocale } from "./i18n/t.js";
 import { en, es } from "./i18n/strings.js";
-import {
-  emit,
-  flush,
-  invoiceOf,
-  openTable,
-  resetBillPayDrafts,
-  shell,
-  stubApi,
-  till,
-} from "../test/bill-pay-app.js";
+import { codeMessage } from "./i18n/codes.js";
+import { emit, flush, resetBillPayDrafts } from "../test/bill-pay-app.js";
 import {
   OFFICE,
   SPANISH_CUSTOMER,
   fill,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
-import { invoiceScreen } from "../test/invoice-screen.js";
-import { transactionRow } from "../test/find-bill-fixtures.js";
+import { invoiceBack, invoiceMessage, invoiceScreen } from "../test/invoice-screen.js";
+import { attempt, made, openDetails, recipient } from "../test/full-invoice-app.js";
 
 const originalLocale = currentLocale();
 beforeEach(() => {
@@ -31,82 +23,6 @@ afterEach(() => {
   cleanupWidgets();
   setLocale(originalLocale);
 });
-
-const preview = { number: "T-0007", total: "120.00", lines: [], operationDay: "2026-10-15" };
-const recipient = {
-  taxId: "12345678Z",
-  legalName: "Example Guest",
-  address: "1 Main Street, 28013 Madrid, Madrid",
-  countryCode: "ES",
-};
-const attempt = (over: Record<string, unknown>) => ({
-  id: "delivery-1",
-  medium: "receipt",
-  designation: "original",
-  status: "queued",
-  failureCode: null,
-  requestedAt: "2026-11-30T10:00:00.000Z",
-  at: null,
-  personId: "p1",
-  printerHold: null,
-  lateSuccess: false,
-  ...over,
-});
-const made = (delivery: unknown) => ({
-  invoiceSaleId: "invoice-9",
-  invoiceNumber: "FF-0012",
-  creditSaleId: "credit-3",
-  creditNumber: "T-0008",
-  delivery,
-});
-
-async function openDetails(
-  options: Record<string, unknown>,
-  makeFullInvoice: ReturnType<typeof vi.fn>,
-) {
-  const receipt = { ...invoiceOf("120.00"), invoiceNumber: "T-0007", invoiceType: "F2" as const };
-  const api = stubApi({
-    getTill: vi
-      .fn()
-      .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
-    getTransactionReceipt: vi
-      .fn()
-      .mockImplementation(async (saleId: string) =>
-        saleId === "receipt-1"
-          ? receipt
-          : { ...invoiceOf("120.00"), invoiceNumber: "FF-0012", invoiceType: "F1" },
-      ),
-    getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
-    getRefundableTenders: vi.fn().mockResolvedValue([]),
-    previewFullInvoice: vi.fn().mockResolvedValue(preview),
-    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-      printers: [],
-      emailAvailable: false,
-      emailNeedsReceiptContact: false,
-      ...options,
-    }),
-    makeFullInvoice,
-  });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
-  await openTable(el);
-  emit(shell(el), "find-bill");
-  await flush(el);
-  emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", {
-    row: transactionRow({ saleId: "receipt-1", workingOrderId: "wo-4" }),
-  });
-  await flush(el);
-  const ticket = () => el.shadowRoot!.querySelector("till-ticket-view")!;
-  const offer = () => ticket().shadowRoot!.querySelector("till-receipt-full-invoice")!;
-  await vi.waitFor(() =>
-    expect(offer().shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
-  );
-  offer().shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-make]")!.click();
-  await flush(el);
-  await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
-  const form = invoiceScreen(el)!;
-  await form.updateComplete;
-  return { api, el, form, ticket };
-}
 
 const line = (el: TillApp) =>
   el
@@ -247,4 +163,128 @@ describe("Make it a full invoice's details", () => {
       await vi.waitFor(() => expect(line(el)).toBe(spanish));
     });
   }
+});
+
+const typedName = (form: Element) =>
+  form.shadowRoot!.querySelector<HTMLElement & { value: string }>("wt-input[name=legalName]")!
+    .value;
+
+describe("Make it a full invoice refused or not answered", () => {
+  it("opens the full invoice another press made, with no line", async () => {
+    const makeFullInvoice = vi.fn().mockRejectedValue({
+      code: "sale.reissue_not_admitted",
+      status: 409,
+      saleId: "receipt-1",
+      reason: "already_reissued",
+      invoiceSaleId: "invoice-7",
+    });
+    const { api, el, form, ticket } = await openDetails({}, makeFullInvoice);
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    await vi.waitFor(() => expect(ticket().saleId).toBe("invoice-7"));
+    expect(api.getTransactionReceipt).toHaveBeenLastCalledWith("invoice-7", expect.anything());
+    await flush(el);
+    expect(invoiceScreen(el)).toBeNull();
+    expect(line(el) ?? "").toBe("");
+  });
+
+  for (const [code, reason] of [
+    ["sale.reissue_not_admitted", "unpaid"],
+    ["fiscal.credit_not_admitted", "unsupported"],
+  ] as const) {
+    it(`keeps the details and says why for ${code} ${reason}`, async () => {
+      const makeFullInvoice = vi.fn().mockRejectedValue({ code, status: 409, reason });
+      const { el, form, ticket } = await openDetails({}, makeFullInvoice);
+      await fill(form, SPANISH_CUSTOMER);
+      await useFullInvoice(el, form);
+      await flush(el);
+      expect(invoiceScreen(el)).toBe(form);
+      expect(typedName(form)).toBe("Example Guest");
+      const words = codeMessage(code, "en", { reason });
+      expect(words).not.toBe(codeMessage(code, "en"));
+      expect(invoiceMessage(form)).toBe(words);
+      expect(ticket().saleId).toBe("receipt-1");
+    });
+  }
+
+  it("puts a refused field's words under that field", async () => {
+    const makeFullInvoice = vi
+      .fn()
+      .mockRejectedValue({ code: "invoice.recipient_invalid", status: 400, field: "address" });
+    const { el, form } = await openDetails({}, makeFullInvoice);
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    await flush(el);
+    expect(
+      form.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+        "wt-address-lookup[name=address]",
+      )!.error,
+    ).toBe(codeMessage("invoice.recipient_invalid"));
+    expect(typedName(form)).toBe("Example Guest");
+    await fill(form, { address: "2 Main Street" });
+    expect(
+      form.shadowRoot!.querySelector<HTMLElement & { error: string }>(
+        "wt-address-lookup[name=address]",
+      )!.error,
+    ).toBe("");
+  });
+
+  for (const locale of ["en", "es-ES"] as const) {
+    it(`keeps the details and says the box did not answer (${locale})`, async () => {
+      const makeFullInvoice = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+      const { el, form, ticket } = await openDetails({}, makeFullInvoice);
+      setLocale(locale);
+      await fill(form, SPANISH_CUSTOMER);
+      await useFullInvoice(el, form);
+      await flush(el);
+      expect(invoiceScreen(el)).toBe(form);
+      expect(typedName(form)).toBe("Example Guest");
+      const table = locale === "en" ? en : es;
+      expect(invoiceMessage(form)).toBe(table["full_invoice.no_answer"]);
+      expect(en["full_invoice.no_answer"]).toBe(
+        "The box did not answer. Press Make it a full invoice again: if it was made, the till opens it.",
+      );
+      expect(ticket().saleId).toBe("receipt-1");
+    });
+  }
+
+  it("opens nothing when the answer arrives after Back", async () => {
+    let answer!: (value: unknown) => void;
+    const makeFullInvoice = vi.fn().mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { api, el, form, ticket } = await openDetails({}, makeFullInvoice);
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    invoiceBack(form).click();
+    await flush(el);
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await vi.waitFor(() => expect(question.open).toBe(true));
+    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    answer(made(attempt({})));
+    await makeFullInvoice.mock.results[0]!.value;
+    await flush(el);
+    await flush(el);
+    expect(ticket().saleId).toBe("receipt-1");
+    expect(api.getTransactionReceipt).not.toHaveBeenCalledWith("invoice-9", expect.anything());
+    expect(line(el) ?? "").toBe("");
+  });
+});
+
+it("a second press after no answer opens the full invoice the first one made", async () => {
+  const makeFullInvoice = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockRejectedValueOnce({
+      code: "sale.reissue_not_admitted",
+      status: 409,
+      reason: "already_reissued",
+      invoiceSaleId: "invoice-9",
+    });
+  const { el, form, ticket } = await openDetails({}, makeFullInvoice);
+  await fill(form, SPANISH_CUSTOMER);
+  await useFullInvoice(el, form);
+  await vi.waitFor(() => expect(invoiceMessage(form)).toBe(en["full_invoice.no_answer"]));
+  await useFullInvoice(el, form);
+  await vi.waitFor(() => expect(ticket().saleId).toBe("invoice-9"));
+  expect(makeFullInvoice).toHaveBeenCalledTimes(2);
 });

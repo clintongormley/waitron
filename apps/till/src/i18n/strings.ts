@@ -329,6 +329,8 @@ export const en = {
   "full_invoice.made_held": "Full invoice {number} for {name} is waiting at {printer}.",
   "full_invoice.made_emailing": "Full invoice {number} for {name} is being emailed to {address}.",
   "full_invoice.made": "Full invoice {number} for {name} is made. Print or email it from here.",
+  "full_invoice.no_answer":
+    "The box did not answer. Press Make it a full invoice again: if it was made, the till opens it.",
   "invoice_correction.split": "VAT {rate}%: base {base}, VAT {tax}",
 
   "kitchen_note.changed": "Station note changed",
@@ -3259,6 +3261,8 @@ export const es: Record<StringKey, string> = {
     "La factura completa {number} para {name} se está enviando por correo a {address}.",
   "full_invoice.made":
     "La factura completa {number} para {name} está hecha. Imprímela o envíala por correo desde aquí.",
+  "full_invoice.no_answer":
+    "El servidor no ha respondido. Vuelve a pulsar Pasar a factura completa: si ya se hizo, el till la abre.",
   "invoice_correction.split": "IVA {rate} %: base {base}, IVA {tax}",
 
   "kitchen_note.changed": "Nota para la estación cambiada",

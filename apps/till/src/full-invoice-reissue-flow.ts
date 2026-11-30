@@ -2,7 +2,8 @@ import { nothing, type ReactiveControllerHost } from "lit";
 import type { TillApi } from "./api/client.js";
 import type { FullInvoiceMade } from "./api/full-invoice-reissue-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "./api/invoice-delivery-api.js";
-import { renderInvoiceDetails } from "./screens/invoice-details-view.js";
+import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
+import { definitelyRefused } from "./state/write-answer.js";
 import { fill, t } from "./i18n/t.js";
 import type { InvoiceRecipientDetail } from "./widgets/invoice-details-screen.js";
 
@@ -21,6 +22,17 @@ interface Open {
   saleId: string;
   billName: string;
   options: InvoiceDeliveryOptions | null;
+  refusal: { message: string; field: string };
+}
+
+/** The full invoice an earlier press made, named by the refusal of this one. */
+function madeEarlier(error: unknown): string | undefined {
+  const { code, reason, invoiceSaleId } = (error ?? {}) as Record<string, unknown>;
+  return code === "sale.reissue_not_admitted" &&
+    reason === "already_reissued" &&
+    typeof invoiceSaleId === "string"
+    ? invoiceSaleId
+    : undefined;
 }
 
 /** How the answer says the full invoice went; the answer names neither the A4 printer nor the
@@ -60,7 +72,7 @@ export class FullInvoiceReissueFlow {
 
   async start(saleId: string, billName: string, workingOrderId: string | null): Promise<void> {
     const options = workingOrderId === null ? null : await this.#deps.readOptions(workingOrderId);
-    this.#open = { saleId, billName, options };
+    this.#open = { saleId, billName, options, refusal: { message: "", field: "" } };
     this.#deps.host.requestUpdate();
   }
 
@@ -73,20 +85,36 @@ export class FullInvoiceReissueFlow {
     if (this.#writing) return;
     this.#writing = true;
     const delivery: InvoiceDeliveryChoice = detail.delivery ?? { medium: "receipt" };
-    const made = await this.#deps
-      .api()
-      .makeFullInvoice(open.saleId, { recipient: detail.recipient, delivery })
-      .catch(() => null);
-    this.#writing = false;
-    if (made === null) return;
+    let opened: string;
+    try {
+      const made = await this.#deps
+        .api()
+        .makeFullInvoice(open.saleId, { recipient: detail.recipient, delivery });
+      if (this.#open !== open) return;
+      opened = made.invoiceSaleId;
+      this.#made = {
+        saleId: opened,
+        line: madeLine(made, detail.recipient.legalName, delivery, open.options),
+      };
+    } catch (error) {
+      if (this.#open !== open) return;
+      const earlier = madeEarlier(error);
+      if (earlier === undefined) {
+        open.refusal = definitelyRefused(error)
+          ? invoiceRefusalOf(error)
+          : { message: t("full_invoice.no_answer"), field: "" };
+        this.#deps.host.requestUpdate();
+        return;
+      }
+      opened = earlier;
+      this.#made = null;
+    } finally {
+      this.#writing = false;
+    }
     complete();
     this.#open = null;
-    this.#made = {
-      saleId: made.invoiceSaleId,
-      line: madeLine(made, detail.recipient.legalName, delivery, open.options),
-    };
     this.#deps.host.requestUpdate();
-    await this.#deps.openInvoice(made.invoiceSaleId);
+    await this.#deps.openInvoice(opened);
   }
 
   render() {
@@ -102,13 +130,17 @@ export class FullInvoiceReissueFlow {
       savedRecipient: undefined,
       rememberedAddress: undefined,
       lookupAddress: this.#deps.lookupAddress,
-      refusal: "",
-      refusalField: "",
+      refusal: open.refusal.message,
+      refusalField: open.refusal.field,
       offerSimplified: false,
       handheld: this.#deps.handheld(),
       saveLabel: t("full_invoice.make"),
       simplified: () => undefined,
-      edited: () => undefined,
+      edited: (field) => {
+        if (field !== open.refusal.field) return;
+        open.refusal = { message: "", field: "" };
+        this.#deps.host.requestUpdate();
+      },
       confirmed: (detail, screen) => void this.#confirm(open, detail, screen.writeCompletion()),
       left: () => {
         this.#open = null;
