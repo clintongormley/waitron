@@ -368,7 +368,7 @@ describe("toWireCustomLine", () => {
       makeAt: "kitchen",
       note: "No candles",
     };
-    expect(toWireCustomLine(line)).toEqual({
+    expect(toWireCustomLine(line, "takeaway")).toEqual({
       custom,
       quantity: "2",
       makeAt: "kitchen",
@@ -377,7 +377,7 @@ describe("toWireCustomLine", () => {
   });
 
   it("sends Nowhere as null", () => {
-    expect(toWireCustomLine({ product, quantity: "1", custom })).toEqual({
+    expect(toWireCustomLine({ product, quantity: "1", custom }, "takeaway")).toEqual({
       custom,
       quantity: "1",
       makeAt: null,
@@ -387,7 +387,7 @@ describe("toWireCustomLine", () => {
   it("sends a stored line by its id alone, never echoing its name or price", () => {
     for (const stored of [custom, true as const]) {
       const line: OrderLine = { product, quantity: "1", custom: stored, workingOrderLineId: "l-1" };
-      expect(toWireCustomLine(line)).toEqual({
+      expect(toWireCustomLine(line, "takeaway")).toEqual({
         workingOrderLineId: "l-1",
         custom: true,
         quantity: "1",
@@ -396,8 +396,17 @@ describe("toWireCustomLine", () => {
     }
   });
 
+  it("eaten here, sends no rate, whatever the line remembers from a takeaway basket", () => {
+    expect(toWireCustomLine({ product, quantity: "1", custom }, "eat_in")).toEqual({
+      custom: { ...custom, takeawayRateBp: null },
+      quantity: "1",
+      makeAt: null,
+    });
+    expect(custom.takeawayRateBp).toBe(1000);
+  });
+
   it("refuses a stored line that has lost its id: the server takes no such line", () => {
-    expect(() => toWireCustomLine({ product, quantity: "1", custom: true })).toThrow(
+    expect(() => toWireCustomLine({ product, quantity: "1", custom: true }, "eat_in")).toThrow(
       /stored custom line/,
     );
   });

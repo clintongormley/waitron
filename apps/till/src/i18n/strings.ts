@@ -2876,6 +2876,9 @@ export const en = {
     "The approval for the item that is not on the menu was refused. Someone who can add such items must enter their PIN.",
   "custom_item.approval_off_screen":
     "The approval for the item that is not on the menu was refused. Go back to Counter and pay again.",
+  "custom_item.rates_title": "Takeaway VAT",
+  "custom_item.rates_prompt":
+    "This order is takeaway. Choose the VAT for each item that is not on the menu.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -5752,6 +5755,9 @@ export const es: Record<StringKey, string> = {
     "Se rechazó la aprobación del artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
   "custom_item.approval_off_screen":
     "Se rechazó la aprobación del artículo que no está en la carta. Vuelve a Mostrador y cobra de nuevo.",
+  "custom_item.rates_title": "IVA para llevar",
+  "custom_item.rates_prompt":
+    "Este pedido es para llevar. Elige el IVA de cada artículo que no está en la carta.",
 };
 
 // `en` is its own catalogue, so an explicit English request resolves directly rather than through

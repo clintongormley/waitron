@@ -37,6 +37,12 @@ export interface CustomLine {
   takeawayRateBp: number | null;
 }
 
+/** The takeaway rate staff chose for a stored custom line, sent with a switch to takeaway. */
+export interface CustomItemRate {
+  lineId: string;
+  takeawayRateBp: number;
+}
+
 /** The PIN of a person holding `order.custom_item`, for a send adding a custom line for an operator
  * who does not hold it. */
 export interface CustomItemApproval {

@@ -674,6 +674,14 @@ export class WorkingOrderStore {
     return true;
   }
 
+  /** Gives unsaved custom lines the takeaway rate staff chose; a line no longer here is skipped. */
+  rateCustomLines(rates: ReadonlyMap<OrderLine, number>): void {
+    for (const [line, takeawayRateBp] of rates)
+      if (this.#lines.includes(line) && typeof line.custom === "object")
+        line.custom = { ...line.custom, takeawayRateBp };
+    if (rates.size > 0) this.emit("changed");
+  }
+
   #refusesRaise(line: OrderLine, product: TillProduct, setMenuId?: string): boolean {
     return line.custom === undefined
       ? this.#refusesSelection(product, setMenuId)

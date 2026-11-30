@@ -77,6 +77,8 @@ import {
   type LateSendAsked,
 } from "./state/late-send.js";
 import { asksCustomItemPin, isCustomItemRefusal } from "./state/custom-item-refusal.js";
+import * as customRates from "./state/custom-item-rates.js";
+import { CustomItemRatesAsk } from "./widgets/custom-item-rates-dialog.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
 import {
@@ -2842,6 +2844,11 @@ export class TillApp extends LitElement {
   @state() private cardProvider: TillInfo["cardProvider"] = "none";
   @state() private tipsEnabled = false;
   @state() private takeawayVatRates: string[] = [];
+  #rates = new CustomItemRatesAsk(
+    this,
+    () => this.takeawayVatRates,
+    () => this.#operatorSession,
+  );
   @state() private sumUpConnected = false;
 
   @state() private activeReaders: TillActiveReader[] = [];
@@ -6444,6 +6451,7 @@ export class TillApp extends LitElement {
         HTMLElementTagNameMap["till-tender-pay"] | undefined);
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onConfirmPayment(event, false, confirmed ?? lateSend, form, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
     this.submitting = true;
@@ -6668,6 +6676,7 @@ export class TillApp extends LitElement {
     }
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onCollectCard(event, confirmed ?? lateSend, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
     this.submitting = true;
@@ -6921,7 +6930,7 @@ export class TillApp extends LitElement {
   /** Never carries a price: the server re-prices. */
   #currentSaleLines(): SaleLine[] {
     return this.#store.lines.map((line) => {
-      if (line.custom !== undefined) return toWireCustomLine(line);
+      if (line.custom !== undefined) return toWireCustomLine(line, this.#store.dining);
       const saleLine: SaleLine = {
         ...toWireProductIdentity(line.product),
         quantity: line.quantity,
@@ -7069,7 +7078,8 @@ export class TillApp extends LitElement {
     event.preventDefault();
     const asks = asksCustomItemPin(this.#store, this.permissions);
     void (asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true))
-      .then((approved) => approved && this.#askCounterDeadEnds("pay"))
+      .then((approved) => approved && customRates.basketRatesChosen(this.#store, this.#rates.ask))
+      .then((rated) => rated && this.#askCounterDeadEnds("pay"))
       .then(resolve);
   }
 
@@ -7804,6 +7814,7 @@ export class TillApp extends LitElement {
     if (this.placing) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onPlaceOrder(false, false, false, confirmed, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
     this.placing = true;
@@ -8492,13 +8503,17 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     this.#diningSwitching = true;
     try {
-      const { revision } = await this.api.switchDining(
-        id,
-        dining,
-        store.revision,
-        this.#counterExpectedEdit(id),
+      const edit = this.#counterExpectedEdit(id);
+      const switched = await customRates.switchAskingRates(
+        (...rates) => this.api.switchDining(id, dining, store.revision, edit, ...rates),
+        (lineIds) => customRates.basketRateQuestion(lineIds, store.lines, t("custom_item.title")),
+        this.#rates.ask,
+        current,
+        store,
       );
       if (!current()) return;
+      if (switched === undefined) return this.#redrawDining();
+      const { revision } = switched;
       store.adoptSwitchedDining(dining, revision);
       if (dining === "takeaway" && !store.dirty) await this.#reloadCounterOrder(id, session);
     } catch (error) {
@@ -8540,7 +8555,12 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     this.#diningSwitching = true;
     try {
-      await this.api.switchDining(billId, dining, bill.revision, expectedEdit);
+      await customRates.switchAskingRates(
+        (...rates) => this.api.switchDining(billId, dining, bill.revision, expectedEdit, ...rates),
+        (lineIds) => customRates.tableRateQuestion(lineIds, this.tabLines, t("custom_item.title")),
+        this.#rates.ask,
+        live,
+      );
     } catch (error) {
       if (!live()) return;
       const refused = asRefusal(error);
@@ -8838,6 +8858,7 @@ export class TillApp extends LitElement {
     if (this.parking) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onParkOrder(event, false, confirmed, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (
       this.counterService?.zoneOpen !== false &&
       this.#askLateSendAtCounter(lateSend, retry, "save")
@@ -21698,6 +21719,7 @@ export class TillApp extends LitElement {
     if (this.#askInvoiceRecipientForLargeBill()) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onCounterBillPay(event, false, confirmed ?? lateSend, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
     this.#counterSends++;
@@ -24913,7 +24935,8 @@ export class TillApp extends LitElement {
         ${this.movingStation === null ? nothing : this.#renderMoveStationDialog(this.movingStation)}
         ${this.makingAt === null ? nothing : this.#renderMakeAtDialog(this.makingAt)}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
-        ${this.#renderMergeInvoiceQuestion()} ${this.#renderInvoiceDetails()}
+        ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
+        ${this.#renderInvoiceDetails()}
         ${
           this.deadEndsQuestion === null
             ? nothing

@@ -1,6 +1,7 @@
 import {
   MONEY_SCALE,
   type Decimal,
+  type Dining,
   type ExtraSelection,
   addDecimal,
   decimal,
@@ -119,14 +120,18 @@ export function toWireLineExtras(line: { note?: string }): { note?: string } {
 }
 
 /** A custom line as the server takes it. A stored one sends `custom: true` and its id, since the
- * server refuses its name or price sent again; it has no shape without its id. */
-export function toWireCustomLine(line: OrderLine): SaleLine {
+ * server refuses its name or price sent again; it has no shape without its id. Eaten here, a new one
+ * sends no takeaway rate, whatever it remembers from a takeaway basket. */
+export function toWireCustomLine(line: OrderLine, dining: Dining): SaleLine {
   const { custom, workingOrderLineId } = line;
   if (custom === undefined) throw new Error("toWireCustomLine: not a custom line");
   const rest = { quantity: line.quantity, makeAt: line.makeAt ?? null, ...toWireLineExtras(line) };
   if (workingOrderLineId !== undefined) return { workingOrderLineId, custom: true, ...rest };
   if (custom === true) throw new Error("toWireCustomLine: a stored custom line without its id");
-  return { custom: { ...custom }, ...rest };
+  return {
+    custom: { ...custom, ...(dining === "eat_in" ? { takeawayRateBp: null } : {}) },
+    ...rest,
+  };
 }
 
 /** Serialize the selected menu identity; the server refuses a line that names no menu item. */

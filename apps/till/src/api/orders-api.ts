@@ -24,6 +24,7 @@ import type {
   KitchenNoteScope,
   GroupCommand,
   CustomItemApproval,
+  CustomItemRate,
 } from "./order-types.js";
 import type { TillSaleResult, BillParty } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
@@ -346,17 +347,20 @@ export class OrdersApi extends FloorApi {
   }
   /** Switch a saved order between eaten here and takeaway → `PUT /api/working-orders/:id/dining`.
    * Rejects, among others, `order.dining_fixed`, `order.dining_locked`
-   * and `working_order.out_of_date`. */
+   * and `working_order.out_of_date`; to takeaway, `order.custom_item_rate_required` naming each stored
+   * custom line that needs `customItemRates`. */
   switchDining(
     orderId: string,
     dining: Dining,
     revision: number,
     expectedEdit: BillEditExpected | null,
+    customItemRates?: CustomItemRate[],
   ): Promise<{ revision: number }> {
     return this.#request<{ revision: number }>(`/api/working-orders/${orderId}/dining`, "PUT", {
       dining,
       revision,
       expectedEdit,
+      ...(customItemRates === undefined ? {} : { customItemRates }),
     });
   }
   setWorkingOrderLabel(

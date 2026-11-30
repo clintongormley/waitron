@@ -7185,6 +7185,19 @@ describe("the way an order sells on every sale, pay, park and round body (A1522)
       expectedEdit,
     });
   });
+
+  it("switchDining sends the takeaway rates chosen for custom lines when given", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ revision: 4 }));
+    const customItemRates = [{ lineId: "l-1", takeawayRateBp: 2100 }];
+    await new TillApi("", fetchStub).switchDining("wo-1", "takeaway", 3, null, customItemRates);
+    const [, init] = fetchStub.mock.calls[0]! as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      dining: "takeaway",
+      revision: 3,
+      expectedEdit: null,
+      customItemRates,
+    });
+  });
 });
 
 describe("TillApi: collecting a whole bill whose balance has moved on", () => {

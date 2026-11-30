@@ -51,6 +51,12 @@ interface Draft {
 
 const EMPTY: Draft = { name: "", price: "", rate: "", makeAt: NOWHERE };
 
+/** The area's takeaway rates as bare percentages, highest first. */
+export const takeawayRateOptions = (rates: readonly string[]) =>
+  [...rates]
+    .sort((a, b) => stringToBasisPoints(b) - stringToBasisPoints(a))
+    .map((rate) => ({ value: rate, label: percentText(stringToBasisPoints(rate)) }));
+
 const collapse = (name: string): string => name.replace(/ {2,}/g, " ").trim();
 /** `"12."`, mid-entry on the pad, is 12. */
 const priceText = (price: string): string => price.replace(/\.$/, "").replace(/^0+(?=\d)/, "");
@@ -234,14 +240,13 @@ export class TillCustomItemDialog extends LitElement {
 
   #rateField() {
     if (!this.takeaway) return nothing;
-    const rates = [...this.rates].sort((a, b) => stringToBasisPoints(b) - stringToBasisPoints(a));
     return html`<wt-combobox
       name="takeawayRate"
       label=${t("custom_item.rate")}
       search="never"
       preserve-order
       required
-      .options=${rates.map((rate) => ({ value: rate, label: percentText(stringToBasisPoints(rate)) }))}
+      .options=${takeawayRateOptions(this.rates)}
       .value=${this.#rateValue()}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();

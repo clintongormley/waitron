@@ -1172,6 +1172,25 @@ describe("a custom item's approval at Pay", () => {
       expect(counter().store.customItemApproval).toEqual(byLuis.customItemApproval.override);
     });
 
+    it("asks a takeaway basket's rate only after a right PIN", async () => {
+      const { el, counter } = await approvalGone();
+      emit(counter(), "dining-change", { dining: "takeaway" });
+      await flush(el);
+      const answers: boolean[] = [];
+      emit(tender(counter()), "check-before-tender", {
+        resolve: (proceed: boolean) => answers.push(proceed),
+      });
+      await flush(el);
+      const rates = () => el.shadowRoot!.querySelector("till-custom-item-rates-dialog");
+      expect(approval(counter())).not.toBeNull();
+      expect(rates()).toBeNull();
+      await enterPin(el, approval(counter())!, "m-2", "5678");
+      expect(approval(counter())).toBeNull();
+      expect(rates()).not.toBeNull();
+      expect(noDeadEnds).not.toHaveBeenCalled();
+      expect(answers).toEqual([]);
+    });
+
     it("the Counter's Pay asks for the PIN before the payment window saves anything; a right PIN saves it with the approval", async () => {
       const { el, api, counter } = await approvalGone();
       await press(el, counter(), "[data-counter-pay]");
