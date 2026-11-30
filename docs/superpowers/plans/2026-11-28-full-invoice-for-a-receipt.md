@@ -955,6 +955,13 @@ the owner before landing); the receipt, A4 and email layouts that print `correct
 where `readTenderBlock` and `readReceiptPayments` read only the sale's own payments and a swap's full
 invoice has none: both read the receipt's for it, settled when the receipt is.
 
+As built (2026-11-30, PR 5b): the two labels follow `replacesInvoiceInFull`, not the template
+above: the heading on its own, then the number and the date and time (receipt paper: a line of
+their own; A4: "heading · number · date"); the owner decides the shape in the PR. Both documents
+name the replacement only when it was recorded before the credit (by `rowid`), so a replacement
+recorded later leaves copies unchanged. The full invoice also lists refunds of the receipt's
+correctives filed before it.
+
 - [ ] **Step 1: Failing tests:** `invoice-typing.test.ts` (F1 with `replaces`, F2 with `credits`,
   each naming the replacement when one exists); the receipt issuer prints both lines and the sale's
   day on 58 mm, 80 mm and A4, English and Spanish; FF/12's paper shows the receipt's card payment and
