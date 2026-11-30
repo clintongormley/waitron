@@ -731,6 +731,7 @@ export const en = {
   "invoice.print_failed_deleted_choose":
     "The printer was deleted. Waitron won't retry the original there. Open “Print/Reprint” to see the available print options.",
   "invoice.print_failed_check": "Printing failed. Check before printing again.",
+  "invoice.printer_fallback": "{chosen} was not available, so the invoice went to {printer}.",
   "invoice.print_failed_withdrawn":
     "Printing failed on a printer this device does not print invoices on.",
   "invoice.print_auto_retry": "Printing failed. Automatic retry is pending.",
@@ -3673,6 +3674,8 @@ export const es: Record<StringKey, string> = {
   "invoice.print_failed_deleted_choose":
     "Se eliminó la impresora. Waitron no reintentará el original en ella. Abre «Imprimir/Reimprimir» para ver las opciones de impresión.",
   "invoice.print_failed_check": "La impresión falló. Compruébalo antes de volver a imprimir.",
+  "invoice.printer_fallback":
+    "{chosen} no estaba disponible, así que la factura se envió a {printer}.",
   "invoice.print_failed_withdrawn":
     "La impresión falló en una impresora en la que este dispositivo no imprime facturas.",
   "invoice.print_auto_retry": "La impresión falló. Hay un reintento automático pendiente.",

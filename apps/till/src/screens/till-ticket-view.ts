@@ -1,4 +1,5 @@
 import { outsideCardSummary } from "../widgets/outside-card.js";
+import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { inheritEquipmentOption } from "../widgets/equipment-labels.js";
 import { equipmentTakeover } from "../widgets/equipment-dialog.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
@@ -909,6 +910,11 @@ export class TillTicketView extends LitElement {
                   : html`<p>
                       ${this.originalReceiptReadFailed ? t(this.#rereadsByItself ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? t(showPrintReprint ? "invoice.print_failed_deleted_choose" : "invoice.print_failed_deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
                     </p>`
+              }
+              ${
+                this.originalReceiptPrint?.status === "not_queued"
+                  ? nothing
+                  : invoiceFallbackNote(this.originalReceiptPrint?.fallback)
               }
               ${this.renderDelivery()}
               ${

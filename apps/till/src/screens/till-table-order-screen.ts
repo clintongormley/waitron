@@ -51,7 +51,8 @@ import "../widgets/order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
 import { servicePeriod, servicePeriodStyles, zoneClosed } from "../widgets/service-period.js";
 import type { MenuState, TillApi } from "../api/client.js";
-import type { MealEndUnservedDish } from "../api/floor-api.js";
+import type { EndedMeal, MealEndUnservedDish } from "../api/floor-api.js";
+import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import {
   rowActionTail,
@@ -539,7 +540,7 @@ function namesCustomer(bill: PartyBill): boolean {
 
 /** Print the bill's answer for one bill: printed, or refused for the dishes not yet served. */
 export type MealEndShown =
-  | { workingOrderId: string; printed: true }
+  | { workingOrderId: string; printed: true; fallback?: EndedMeal["fallback"] }
   | { workingOrderId: string; pressNumber: number; unserved: MealEndUnservedDish[] };
 
 export interface MealEndDeclinedDetail {
@@ -1030,7 +1031,8 @@ export class TillTableOrderScreen extends LitElement {
         scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
       }
 
-      .bill-printed {
+      .bill-printed,
+      .bill-printed + p {
         margin: var(--wt-space-2) 0 0;
       }
 
@@ -5416,7 +5418,8 @@ export class TillTableOrderScreen extends LitElement {
     const shown = this.mealEnd;
     if (shown === null) return nothing;
     if ("printed" in shown)
-      return html`<p class="bill-printed" role="status" data-bill-printed>${t("bill.issued")}</p>`;
+      return html`<p class="bill-printed" role="status" data-bill-printed>${t("bill.issued")}</p>
+        ${invoiceFallbackNote(shown.fallback)}`;
     return nothing;
   }
 

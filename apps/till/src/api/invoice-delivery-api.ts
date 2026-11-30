@@ -2,6 +2,9 @@ import { FullInvoiceReissueApi } from "./full-invoice-reissue-api.js";
 import type { TillSaleResult, TransactionReceipt } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
+/** The receipt printer chosen for a full invoice, gone, and the one the invoice went to instead. */
+export type InvoiceFallback = { chosen: string; printer: string };
+
 export type OriginalReceiptPrint =
   | { status: "not_queued" }
   | {
@@ -17,6 +20,7 @@ export type OriginalReceiptPrint =
        * not this till's invoice printer: the till may not send it there again.
        */
       printerWithdrawn?: true;
+      fallback?: InvoiceFallback;
       handover?: { personId: string; confirmedAt: string };
     };
 /**

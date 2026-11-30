@@ -24,7 +24,11 @@ import type {
   FinishTableCollect,
   FinishTableAnswer,
 } from "./finish-table-types.js";
-import { type InvoiceDeliveryChoice, InvoiceDeliveryApi } from "./invoice-delivery-api.js";
+import {
+  type InvoiceDeliveryChoice,
+  type InvoiceFallback,
+  InvoiceDeliveryApi,
+} from "./invoice-delivery-api.js";
 import type { ReleaseReminder } from "./kitchen-api.js";
 import type { ServiceZoneSummary, DiningChoice } from "./menu-api.js";
 import type { BillEditExpected, KitchenNoteSnapshot } from "./order-types.js";
@@ -62,6 +66,7 @@ export interface EndedMeal {
   invoiceNumber: string;
   total: string;
   owed: string;
+  fallback?: InvoiceFallback;
 }
 /** One active floor-plan zone from `GET /api/zones`. */
 export interface FloorZone {
