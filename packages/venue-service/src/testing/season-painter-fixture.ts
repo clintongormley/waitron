@@ -93,7 +93,7 @@ export function painterApi(
   return new OpeningHoursApi((async (url, method, body) => {
     if (method === "GET" && floorPlans && url.endsWith("/floor-plan-sets/period-choices"))
       return floorPlans();
-    if (method === "GET") return url.includes("/menu-periods/painted-in") ? [] : painterModel();
+    if (method === "GET") return painterModel();
     const write = { url, method, body };
     writes.push(write);
     return answer(write);

@@ -918,6 +918,7 @@ const en = {
     "A period is one service, such as Lunch. Set its menus here. Set when it runs by painting it on the Calendar’s week for each season.",
   "period.floor_plan": "Floor plan",
   "period.last_orders": "Last orders",
+  "period.last_orders_help_label": "Help with last orders",
   "period.last_orders_help":
     "When each prep station stops taking new orders in this period. Only stations that this period's menus send dishes to are listed.",
   "period.last_orders_summary_zero": "Every station takes orders until the period ends",
@@ -2049,6 +2050,7 @@ const es: Record<keyof typeof en, string> = {
     "Un periodo es un servicio, como la comida. Elige sus cartas aquí. Pinta su horario en la semana de cada temporada del Calendario.",
   "period.floor_plan": "Plano de sala",
   "period.last_orders": "Últimos pedidos",
+  "period.last_orders_help_label": "Ayuda con los últimos pedidos",
   "period.last_orders_help":
     "Cuándo deja de aceptar pedidos cada estación de preparación en este periodo. Solo aparecen las estaciones a las que las cartas de este periodo envían platos.",
   "period.last_orders_summary_zero":

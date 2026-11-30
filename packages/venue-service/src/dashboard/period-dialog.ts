@@ -141,7 +141,7 @@ export class PeriodDialog extends LitElement {
         grid-area: 1 / 1;
       }
       .name-row wt-colour-chooser::part(error) {
-        grid-area: 2 / 1 / 3 / -1;
+        grid-area: 2 / 1;
         inline-size: 100cqi;
       }
       .name-row wt-input {
@@ -156,6 +156,11 @@ export class PeriodDialog extends LitElement {
       wt-help-tooltip[data-help-on] {
         inset-block-start: calc(var(--wt-tap-min) / 2);
         inset-inline-end: calc(var(--wt-help-badge-target) / 2);
+      }
+      wt-disclosure::part(summary) {
+        padding-block-start: var(--wt-space-4);
+        font-size: var(--wt-font-size-md);
+        text-wrap: pretty;
       }
       .summary-value {
         color: var(--wt-color-text);
@@ -174,6 +179,9 @@ export class PeriodDialog extends LitElement {
         padding-block: var(--wt-space-2);
         font-size: var(--wt-font-size-md);
         overflow-wrap: anywhere;
+      }
+      .station-row:first-child {
+        padding-block-start: var(--wt-space-5);
       }
       .station-row + .station-row {
         border-block-start: 1px solid var(--wt-color-border);
@@ -337,7 +345,6 @@ export class PeriodDialog extends LitElement {
         if (this.lastOrderRead !== read) return;
         this.lastOrderChoices = undefined;
         this.lastOrderReadFailed = true;
-        this.lastOrdersOpen = true;
       },
     );
   }
@@ -589,7 +596,7 @@ export class PeriodDialog extends LitElement {
     >`;
   }
   private lastOrdersSection(current: () => boolean) {
-    if (!this.draft.menuId) return nothing;
+    if (!this.draft.menuId || this.lastOrderChoices?.length === 0) return nothing;
     const choices = this.lastOrderChoices?.length ? this.lastOrderChoices : [];
     const rows = choices.map((choice) => {
       const key = targetKey(choice);
@@ -618,7 +625,7 @@ export class PeriodDialog extends LitElement {
       <wt-help-tooltip
         slot="help"
         mode="help-mode"
-        aria-label=${t("period.last_orders")}
+        aria-label=${t("period.last_orders_help_label")}
         guide-href=${guideHref("periods")}
         guide-label=${t("period.guide")}
         >${t("period.last_orders_help")}</wt-help-tooltip

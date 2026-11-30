@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, setHelpMode } from "@waitron/ui";
 import { CALENDAR_COLOURS } from "../hours-types.js";
 import type { PeriodDialog } from "./period-dialog.js";
 import "./period-dialog.js";
@@ -1122,6 +1122,13 @@ it("shows saved choices, saves a changed offset and keeps Save quiet until the d
   const fold = lastOrders(el);
   expect(fold?.heading).toBe("Last orders");
   expect(fold!.open).toBe(false);
+  setHelpMode(true);
+  onTestFinished(() => setHelpMode(false));
+  const help = fold!.querySelector("wt-help-tooltip")!;
+  await help.updateComplete;
+  await expect
+    .element(page.elementLocator(help.shadowRoot!.querySelector("button")!))
+    .toHaveAccessibleName("Help with last orders");
   expect(field(el, "lastOrders.bar").value).toBe("60");
   expect(field(el, "lastOrders.noPreparation").value).toBe("0");
   expect(save(el).disabled).toBe(true);
@@ -1180,14 +1187,21 @@ function foldButton(el: PeriodDialog) {
 it.each([true, false])(
   "opens Last orders after the first menu is chosen (page: %s)",
   async (isPage) => {
+    let answer!: LastOrderRead[1];
     const el = await mount(false, (dialog) => {
       dialog.page = isPage;
       dialog.departmentId = "restaurant";
-      dialog.watchLastOrderChoices = () => () => {};
+      dialog.watchLastOrderChoices = (_draft, apply) => {
+        answer = apply;
+        return () => {};
+      };
     });
     expect(lastOrders(el)).toBeNull();
     await change(el, "menuId", { value: "lunch" });
     expect(lastOrders(el)?.open).toBe(true);
+    answer([]);
+    await el.updateComplete;
+    expect(lastOrders(el)).toBeNull();
   },
 );
 

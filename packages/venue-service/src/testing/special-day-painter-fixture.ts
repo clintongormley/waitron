@@ -103,7 +103,6 @@ export function specialDayApi(writes: Write[] = [], answers: SpecialDayAnswers =
   return new OpeningHoursApi(
     (async (url, method, body) => {
       if (method === "GET") {
-        if (url.includes("/menu-periods/painted-in")) return [];
         if (answers.floorPlans && url.endsWith("/floor-plan-sets/period-choices"))
           return answers.floorPlans();
         if (/\/special-days$/.test(url)) {
