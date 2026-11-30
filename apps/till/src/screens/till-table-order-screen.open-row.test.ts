@@ -427,7 +427,11 @@ it("dragging a row to another group opens nothing", async () => {
   vi.useFakeTimers();
   pointer(row(el, 0), "pointerdown", at);
   await vi.advanceTimersByTimeAsync(500);
-  const to = point(el.shadowRoot!.querySelector<HTMLElement>('[data-draft-group="new:1"] h3')!);
+  const to = point(
+    el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-draft-group="new:1"] [data-draft-group-name]',
+    )!,
+  );
   pointer(window, "pointermove", to);
   await el.updateComplete;
   pointer(window, "pointerup", to);

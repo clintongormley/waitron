@@ -1042,7 +1042,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       "Mains",
     );
     expect(order.querySelector('[data-draft-group="fire"]')?.getAttribute("aria-label")).toBe(
-      "Fire now · Mains",
+      "Mains",
     );
   });
 
