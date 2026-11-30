@@ -501,3 +501,38 @@ it.each([
     expect.soft(root.querySelector("[data-draft-new-course]") !== null).toBe(drawn);
   },
 );
+
+it.each([
+  ["en", "Remove", "2 Beer removed", "Undo"],
+  ["es", "Quitar", "Quitado: 2 Beer", "Deshacer"],
+] as const)(
+  "in %s a dragged row turns the foot into a red Remove area, solid while over it, and a drop there removes it and offers Undo",
+  async (locale, remove, removed, undo) => {
+    setLocale(locale);
+    const { el, draft } = await open();
+    const dock = q(el, "[data-order-dock]");
+    expect(dock.querySelector('[data-foot="send"]')).not.toBeNull();
+    await take(el, 0, point(q(el, '[data-draft-select="2"]')));
+    expect(dock.querySelector('[data-foot="send"]')).toBeNull();
+    expect(dock.querySelector(".draft-bar")).toBeNull();
+    const bin = dock.querySelector<HTMLElement>("till-drag-bin")!;
+    expect(bin.shadowRoot!.textContent!.trim()).toBe(remove);
+    expect(bin.shadowRoot!.querySelector('wt-icon[name="menu-delete"]')).not.toBeNull();
+    expect(getComputedStyle(bin).borderTopStyle).toBe("dashed");
+    const lift = q(el, "[data-draft-lift]");
+    expect(lift.hasAttribute("over")).toBe(false);
+    const at = point(bin);
+    pointer(window, "pointermove", at);
+    expect(bin.hasAttribute("hot")).toBe(true);
+    expect(getComputedStyle(bin).borderTopStyle).toBe("solid");
+    expect(lift.hasAttribute("over")).toBe(true);
+    expect(getComputedStyle(lift).opacity).toBe("0.92");
+    await release(el, at);
+    expect(draft.lines.map((line) => line.product.name)).toEqual(["Flan", "Pie", "Cake"]);
+    expect(dock.querySelector("till-drag-bin")).toBeNull();
+    expect(dock.querySelector('[data-foot="send"]')).not.toBeNull();
+    const bar = dock.querySelector<HTMLElement>("[data-undo-bar]")!;
+    expect(bar.getAttribute("message")).toBe(removed);
+    expect(bar.querySelector("[data-undo]")!.textContent).toBe(undo);
+  },
+);

@@ -139,6 +139,7 @@ import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag, placeInGap } from "./draft-drag.js";
 import { draftNewCourse, draftNewCourseStyles } from "./draft-lift.js";
 import "../widgets/last-added.js";
+import "../widgets/drag-bin.js";
 import "../widgets/menu-browser.js";
 import "../widgets/tender-pay.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -2037,6 +2038,7 @@ export class TillTableOrderScreen extends LitElement {
     groups: () => this.#draftDragGroups(),
     heldGroup: (id) => this.groups.some((group) => group.id === id && group.state === "held"),
     closeOpenRow: () => this.#openRow.close(),
+    remove: (store, lines) => void this.#removeDraftLines(store, lines),
   });
 
   #draftArrangementScope(): string {
@@ -3037,7 +3039,8 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   /** At the order's foot, held at the window's foot while the order shows: the draft bar while the
-   * New order has a dish, the sentence a quiet Pay shows, and the foot. The set-menu Bill view hides
+   * New order has a dish, the sentence a quiet Pay shows, and the foot, which give way to the bin
+   * while a new dish is dragged. The set-menu Bill view hides
    * the rows the draft bar acts on, so it has no bar. */
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const pays = this.#footPays();
@@ -3054,8 +3057,12 @@ export class TillTableOrderScreen extends LitElement {
       ?hidden=${!this.wide && draft !== null && this.view !== "order"}
       ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
-      ${undoBar(this.#undo, () => void this.#undoRemoval())} ${bar} ${this.#payUnsent()}
-      ${this.#foot(draft, pays, barDue && bar === nothing)}
+      ${undoBar(this.#undo, () => void this.#undoRemoval())}
+      ${
+        this.#drag.dragging
+          ? html`<till-drag-bin></till-drag-bin>`
+          : html`${bar} ${this.#payUnsent()} ${this.#foot(draft, pays, barDue && bar === nothing)}`
+      }
     </div>`;
   }
 

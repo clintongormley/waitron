@@ -251,6 +251,47 @@ describe("the table order top bar", () => {
   );
 });
 
+it("A1211 at 390x844 with the draft bar, the Undo bar and the Served message up, Undo takes its taps and the message sits above it", async () => {
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  await page.viewport(390, 844);
+  try {
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      readCurrentOrders: vi.fn(async () => structuredClone(orders)),
+      markServed: vi.fn().mockResolvedValue({ revision: 4 }),
+    });
+    asPage(host, el);
+    const order = await openPartyTable(el);
+    const store = order.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!.store;
+    store.addProduct(dish, "1");
+    store.addProduct({ ...dish, id: "pie", menuItemId: "pie", name: "Pie" }, "1");
+    await flush(el);
+    order.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!.click();
+    await flush(el);
+    order.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!.click();
+    await flush(el);
+    emit(order, "serve-lines", { items: [{ lineId: "line-1", quantity: "1" }] });
+    await expect.poll(() => toast(el, "served").open).toBe(true);
+    await flush(el);
+
+    const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
+    expect(dock.querySelector(".draft-bar")).not.toBeNull();
+    const undo = dock.querySelector<HTMLElement>("[data-undo]")!;
+    const box = undo.getBoundingClientRect();
+    expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), undo)).toBe(true);
+    await expect
+      .poll(
+        () =>
+          toastBox(el, "served").bottom <=
+          dock.querySelector("[data-undo-bar]")!.getBoundingClientRect().top,
+      )
+      .toBe(true);
+  } finally {
+    await page.viewport(oldWidth, oldHeight);
+  }
+});
+
 const sentRows = (count: number): CurrentOrders => ({
   ...orders,
   groups: [

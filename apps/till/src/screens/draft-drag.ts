@@ -24,6 +24,8 @@ export interface DraftDragScreen {
   groups(): string;
   heldGroup(id: string): boolean;
   closeOpenRow(): void;
+  /** Removes the dishes dropped on the bin. */
+  remove(store: WorkingOrderStore, lines: readonly OrderLine[]): void;
 }
 
 export interface DraftPress {
@@ -42,6 +44,7 @@ export interface DraftPress {
 
 type DropTarget =
   | { kind: "end"; box: Element }
+  | { kind: "bin"; bin: Element }
   | { kind: "group"; group: LayoutGroup; heading: Element | null }
   | { kind: "held"; id: string; heading: Element | null };
 
@@ -248,16 +251,20 @@ export class DraftDrag implements ReactiveController {
 
   /** Lights the course the row would join, or + New course, not where it cannot go. */
   #light(target: DropTarget | undefined): void {
+    this.#lift.over(target?.kind === "bin");
     const lit =
       target?.kind === "end"
         ? target.box
-        : target?.kind === "held" || (target?.kind === "group" && !target.group.invalidTarget)
-          ? target.heading
-          : undefined;
+        : target?.kind === "bin"
+          ? target.bin
+          : target?.kind === "held" || (target?.kind === "group" && !target.group.invalidTarget)
+            ? target.heading
+            : undefined;
     if (lit === this.#dropping) return;
     this.#dropping?.removeAttribute("dropping");
+    this.#dropping?.removeAttribute("hot");
     this.#dropping = lit ?? undefined;
-    this.#dropping?.setAttribute("dropping", "");
+    this.#dropping?.setAttribute(target?.kind === "bin" ? "hot" : "dropping", "");
   }
 
   /** Where a drop at this point would move the rows; their own course is nowhere, and so is
@@ -289,6 +296,8 @@ export class DraftDrag implements ReactiveController {
     if (!path.includes(this.#host)) return undefined;
     const end = path.find((node) => node.hasAttribute("data-draft-new-course"));
     if (end !== undefined) return { kind: "end", box: end };
+    const bin = path.find((node) => node.localName === "till-drag-bin");
+    if (bin !== undefined) return { kind: "bin", bin };
     const section = path.find((node) => node.hasAttribute("data-draft-group")) as
       HTMLElement | undefined;
     if (section !== undefined) {
@@ -344,7 +353,9 @@ export class DraftDrag implements ReactiveController {
     }
     const target = this.#target({ x, y });
     const indexes = press.chosen.map((line) => press.store.lines.indexOf(line));
-    if (target?.kind === "end") {
+    if (target?.kind === "bin") {
+      this.#screen.remove(press.store, press.chosen);
+    } else if (target?.kind === "end") {
       const layout = this.#screen.layout(press.store);
       placeInGap(press.store, layout, layout.length, indexes);
     } else if (target?.kind === "group" && !target.group.invalidTarget) {

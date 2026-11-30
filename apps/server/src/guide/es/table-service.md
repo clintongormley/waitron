@@ -662,7 +662,8 @@ alérgenos y sus etiquetas dietéticas: − y + cambian cuántos,
 **Opciones** abre la pantalla del plato con lo que se eligió, y **Nota** la abre en su nota. Con 1, − es una papelera que quita el
 plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene − ni +: usa
 **Opciones**. Para quitar platos, marca sus
-casillas y toca **Quitar** en la barra bajo el pedido.
+casillas y toca **Quitar** en la barra bajo el pedido, o arrastra un plato a la zona roja **Quitar**
+del pie. Toca **Deshacer** antes de 5 segundos para recuperarlo.
 
 Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
 Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones del plato.

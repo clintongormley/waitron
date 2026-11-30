@@ -8,6 +8,9 @@ const LIFT_STYLES = css`
     z-index: 3;
     pointer-events: none;
   }
+  :host([over]) {
+    opacity: 0.92;
+  }
   .order-lines {
     display: grid;
   }
@@ -19,6 +22,9 @@ const LIFT_STYLES = css`
     outline-offset: 0;
     box-shadow: var(--wt-shadow-2);
     rotate: -1.5deg;
+  }
+  :host([over]) .order-lines > .entry.draft-row {
+    outline-color: var(--wt-color-danger);
   }
   .draft-row-grip {
     --wt-action-native-icon-color: var(--wt-color-text-muted);
@@ -85,6 +91,11 @@ export class DraftLift {
     if (element === undefined) return;
     element.style.left = `${at.x - element.offsetWidth / 2}px`;
     element.style.top = `${at.y + this.#below}px`;
+  }
+
+  /** Marks the copy as over the bin. */
+  over(over: boolean): void {
+    this.#element?.toggleAttribute("over", over);
   }
 
   hide(): void {
