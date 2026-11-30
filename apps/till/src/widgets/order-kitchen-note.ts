@@ -202,10 +202,7 @@ export class TillOrderKitchenNote extends LitElement {
   }
 
   override updated(): void {
-    this.toggleAttribute(
-      "data-empty-table-note",
-      (this.tableLabel !== "" || this.billLabel !== "") && this.note === null,
-    );
+    this.toggleAttribute("data-empty-table-note", this.tableLabel !== "" && this.note === null);
     this.toggleAttribute("data-order-panel", this.tableLabel !== "" && this.editing);
     if (this.#focusHeading) {
       this.#focusHeading = false;
