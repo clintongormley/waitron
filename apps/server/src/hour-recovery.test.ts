@@ -131,8 +131,7 @@ it("derives archive recovery geography and filing selection from the selected da
   expect(preview).toHaveProperty("fiscalSelection", expectedSelection);
   expect(preview.sourceId).toBe(createHash("sha256").update(f.artifact).digest("hex"));
   expect(await readFile(f.database)).toEqual(original);
-  expect((await readdir(scratch)).sort()).toEqual(["selected.db", "tls"]);
-  expect(await readdir(join(scratch, "tls"))).toEqual([]);
+  expect(await readdir(scratch)).toEqual(["selected.db"]);
 });
 
 it("derives the bucket selection from the sealed point rather than the replacement box", async () => {

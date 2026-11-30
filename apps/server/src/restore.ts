@@ -14,18 +14,8 @@ import {
 import { assertVenueFirstSetupAllowed, isFirstSetupHostPath } from "@waitron/provisioning";
 import { lstatSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import {
-  access,
-  copyFile,
-  lstat,
-  mkdir,
-  mkdtemp,
-  realpath,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { basename, dirname, join, posix } from "node:path";
+import { access, copyFile, lstat, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join, posix } from "node:path";
 import { eq } from "drizzle-orm";
 import { AppError, isAppError, nodeId as brandNodeId, readVariable } from "@waitron/shared";
 import {
@@ -409,10 +399,9 @@ async function checkArchiveDestinations(
     const root = prefix === SECRETS_PREFIX ? deps.stateDir : deps.stagingDir;
     const target = await assertSafeEntryName(entry.name.slice(prefix.length), root);
     // Two names for one file would share one staged and one set-aside copy, and the second publish
-    // would set the first one's new file aside over the box's old one. Resolved through links (the
-    // guard has made the parent), and the name in lower case because a case-insensitive filesystem
-    // treats `server.pem` and `SERVER.PEM` as one file.
-    const location = join(await realpath(dirname(target)), basename(target)).toLowerCase();
+    // would set the first one's new file aside over the box's old one. A case-insensitive
+    // filesystem treats `server.pem` and `SERVER.PEM` as one file.
+    const location = target.toLowerCase();
     if (destinations.has(location)) {
       throw new AppError("restore.unsafe_entry_path", { name: entry.name });
     }

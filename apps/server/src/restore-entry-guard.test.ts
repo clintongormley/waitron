@@ -1,5 +1,5 @@
 import { mkdtempSync } from "node:fs";
-import { mkdir, readdir, symlink } from "node:fs/promises";
+import { mkdir, readdir, realpath, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -59,16 +59,18 @@ describe("assertSafeEntryName", () => {
   });
 
   it("passes a normal source entry and returns a path under the root", async () => {
-    const dest = mkdtempSync(join(tmpdir(), "restore-guard-ok-source-"));
+    const dest = await realpath(mkdtempSync(join(tmpdir(), "restore-guard-ok-source-")));
     const target = await assertSafeEntryName("documents/abc123.bin", dest);
     expect(target.startsWith(dest + sep)).toBe(true);
     expect(target).toBe(join(dest, "documents", "abc123.bin"));
+    expect(await readdir(dest)).toEqual([]);
   });
 
   it("passes a normal secrets entry and returns a path under the root", async () => {
-    const dest = mkdtempSync(join(tmpdir(), "restore-guard-ok-secrets-"));
+    const dest = await realpath(mkdtempSync(join(tmpdir(), "restore-guard-ok-secrets-")));
     const target = await assertSafeEntryName("secrets/tls/ca.crt", dest);
     expect(target.startsWith(dest + sep)).toBe(true);
     expect(target).toBe(join(dest, "secrets", "tls", "ca.crt"));
+    expect(await readdir(dest)).toEqual([]);
   });
 });
