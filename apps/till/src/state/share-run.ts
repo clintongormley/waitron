@@ -104,8 +104,8 @@ export class ShareRun {
     if (taken.pending !== undefined) this.#cards.set(taken, entry);
   }
 
-  /** A card the run counted while in progress was charged, the device's receipt printer by then
-   * `printer`, as the box chooses the printer only once the card goes through. */
+  /** A card the run counted while in progress was charged. `printer` is the device's receipt printer
+   * when the till learns of it, as the box chooses the printer only once the card goes through. */
   received(taken: ShareTaken, printer: PayPrinter | null): void {
     const entry = this.#cards.get(taken);
     if (entry === undefined) return;

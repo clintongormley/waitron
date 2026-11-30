@@ -634,8 +634,8 @@ export class TillBillPayDialog extends LitElement {
     this.#accept(null);
   }
 
-  /** Whether the sheet still shows the payment last taken as it was answered: neither Take the
-   * next nor Paid's Next pressed, and nothing changed in the form since. */
+  /** Whether the sheet still shows the payment last taken as it was answered: nothing has moved on
+   * from it (`#takeNext`), and nothing changed in the form since. */
   get showsTaken(): boolean {
     return (
       this.taken !== null &&
