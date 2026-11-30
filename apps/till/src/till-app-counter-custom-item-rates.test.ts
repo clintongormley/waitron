@@ -305,13 +305,13 @@ const RATE_REQUIRED = {
   lineIds: [L1],
 };
 
-async function savedApp(switchDining: ReturnType<typeof vi.fn>) {
+async function savedApp(switchDining: ReturnType<typeof vi.fn>, lines: unknown[] = [storedCake]) {
   const updateWorkingOrder = vi.fn(async (_id: string, request: { revision: number }) => ({
     revision: request.revision + 1,
   }));
   const app = await counterApp({
     api: {
-      retrieveWorkingOrder: vi.fn().mockResolvedValue(saved([storedCake])),
+      retrieveWorkingOrder: vi.fn().mockResolvedValue(saved(lines)),
       getTabLines: vi.fn().mockResolvedValue({ revision: 2, lines: [] }),
       updateWorkingOrder,
       switchDining,
@@ -347,6 +347,25 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
     expect(counter().store.dining).toBe("takeaway");
     expect(counter().store.revision).toBe(3);
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+  });
+
+  it("asks two cakes rung apart one rate each, numbered, and switches with both", async () => {
+    const switchDining = vi
+      .fn()
+      .mockRejectedValueOnce({ ...RATE_REQUIRED, lineIds: [L1, L2] })
+      .mockResolvedValueOnce({ revision: 3 });
+    const { el, counter } = await savedApp(switchDining, [
+      storedCake,
+      { ...storedCake, workingOrderLineId: L2 },
+    ]);
+    emit(counter(), "dining-change", { dining: "takeaway" });
+    const dialog = await ratesReady(el);
+    expect(askedNames(dialog)).toEqual(["Birthday cake (1)", "Birthday cake (2)"]);
+    await chooseRates(el, dialog, ["21.00", "10.00"]);
+    expect(switchDining.mock.calls[1]![4]).toEqual([
+      { lineId: L1, takeawayRateBp: 2100 },
+      { lineId: L2, takeawayRateBp: 1000 },
+    ]);
   });
 
   it("gives every portion of one row the same rate", async () => {

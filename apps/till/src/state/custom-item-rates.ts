@@ -34,8 +34,8 @@ export function rateRefusalLineIds(error: unknown): string[] | undefined {
 }
 
 /** Items for a Counter basket: each stored line the refusal names, under the basket line that holds
- * it (every portion of a row shares one rate), then each unsaved line with no rate. A named line the
- * basket does not hold is asked under the generic name. */
+ * it (every portion of a row shares one rate), then each unsaved line with no rate; items that share
+ * a name are numbered. A named line the basket does not hold is asked under the generic name. */
 export function basketRateQuestion(
   lineIds: readonly string[],
   lines: readonly OrderLine[],
@@ -62,6 +62,20 @@ export function basketRateQuestion(
     const key = `new:${lines.indexOf(line)}`;
     question.items.push({ key, name: line.product.name, price: line.product.unitPrice });
     question.unsaved[key] = line;
+  }
+  return numberAlike(question);
+}
+
+/** Numbers, in order, the items that share a name, so staff can tell them apart. */
+function numberAlike(question: RateQuestion): RateQuestion {
+  const named = new Map<string, number>();
+  for (const { name } of question.items) named.set(name, (named.get(name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  for (const item of question.items) {
+    if (named.get(item.name)! < 2) continue;
+    const n = (seen.get(item.name) ?? 0) + 1;
+    seen.set(item.name, n);
+    item.name = `${item.name} (${n})`;
   }
   return question;
 }
@@ -91,16 +105,7 @@ export function tableRateQuestion(
     }
     question.lineIds[key]!.push(id);
   }
-  const named = new Map<string, number>();
-  for (const { name } of question.items) named.set(name, (named.get(name) ?? 0) + 1);
-  const seen = new Map<string, number>();
-  for (const item of question.items) {
-    if (named.get(item.name)! < 2) continue;
-    const n = (seen.get(item.name) ?? 0) + 1;
-    seen.set(item.name, n);
-    item.name = `${item.name} (${n})`;
-  }
-  return question;
+  return numberAlike(question);
 }
 
 /**

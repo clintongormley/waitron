@@ -108,6 +108,21 @@ describe("a comped portion", () => {
     expect(Object.values(question.lineIds)).toEqual([["a", "b"]]);
   });
 
+  it("in the basket, numbers items that share a name, stored or unsaved", () => {
+    const row = (name: string, id?: string): OrderLine => ({
+      ...unsaved(name),
+      ...(id === undefined ? {} : { workingOrderLineId: id }),
+    });
+    const lines = [row("Cake", "a"), row("Cake", "b"), row("Pie", "c"), row("Cake")];
+    const question = basketRateQuestion(["a", "b", "c"], lines, "Custom item");
+    expect(question.items.map(({ name }) => name)).toEqual([
+      "Cake (1)",
+      "Cake (2)",
+      "Pie",
+      "Cake (3)",
+    ]);
+  });
+
   it("in the basket, is asked by its own price", () => {
     const question = basketRateQuestion([], [unsaved("Cake")], "Custom item");
     expect(question.items).toEqual([{ key: "new:0", name: "Cake", price: "5.00" }]);

@@ -522,6 +522,7 @@ const listedCustom = (id: string, lineNo: number, over: Record<string, unknown> 
   listId: null,
   menuItemId: null,
   portion: true,
+  portionGroup: id,
   ...over,
 });
 
@@ -611,7 +612,8 @@ describe("reopening a parked order holding a custom item", () => {
     ]);
   });
 
-  it("folds three portions of one custom item into one row, but never two different custom items", async () => {
+  it("folds three portions of one custom item into one row, but never two different custom items, even alike", async () => {
+    const oneCake = { portionGroup: "cake" };
     const { el, counter, update } = await reopened(
       [
         storedCustom("l1"),
@@ -619,13 +621,15 @@ describe("reopening a parked order holding a custom item", () => {
         storedCustom("l3"),
         storedCustom("l4", { name: "Bottle of white wine" }),
         storedCustom("l5", { unitPriceGross: "9.00" }),
+        storedCustom("l6"),
       ],
       [
-        listedCustom("l1", 1),
-        listedCustom("l2", 2),
-        listedCustom("l3", 3),
+        listedCustom("l1", 1, oneCake),
+        listedCustom("l2", 2, oneCake),
+        listedCustom("l3", 3, oneCake),
         listedCustom("l4", 4, { name: "Bottle of white wine" }),
         listedCustom("l5", 5, { unitPriceGross: "9.00" }),
+        listedCustom("l6", 6),
       ],
     );
     expect(
@@ -633,6 +637,7 @@ describe("reopening a parked order holding a custom item", () => {
     ).toEqual([
       ["Birthday cake", "3", ["l1", "l2", "l3"]],
       ["Bottle of white wine", "1", undefined],
+      ["Birthday cake", "1", undefined],
       ["Birthday cake", "1", undefined],
     ]);
 
@@ -644,6 +649,7 @@ describe("reopening a parked order holding a custom item", () => {
       { workingOrderLineId: "l2", custom: true, quantity: "1", makeAt: KITCHEN.id },
       { workingOrderLineId: "l4", custom: true, quantity: "1", makeAt: KITCHEN.id },
       { workingOrderLineId: "l5", custom: true, quantity: "1", makeAt: KITCHEN.id },
+      { workingOrderLineId: "l6", custom: true, quantity: "1", makeAt: KITCHEN.id },
     ]);
   });
 });
