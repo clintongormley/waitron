@@ -153,8 +153,15 @@ it("refuses to save while the venue's day is unknown, rather than taking the bro
   save().click();
   expect(saved).not.toHaveBeenCalled();
   expect(bottom()).toBe(
-    "The venue's date is not known, so no change can be scheduled. Check the time zone in Venue details.",
+    "The venue's date is not known, so no change can be scheduled. Check the time zone on the Venue tab in Venue settings.",
   );
+});
+
+it("names the Venue settings tab in Spanish when the venue's day is unknown", async () => {
+  const { el, bottom } = await fixture({ earliest: null });
+  setLocale("es-ES");
+  await el.updateComplete;
+  expect(bottom()).toContain(`${es["venue_settings.card.venue"]} de ${es["venue_settings.title"]}`);
 });
 
 it("fills From with the earliest day when it arrives after opening and From is untouched", async () => {
