@@ -1,6 +1,6 @@
 import { afterEach, expect, it, describe } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
 import type { Station } from "../api/kitchen-api.js";
@@ -127,15 +127,14 @@ async function shownShare(target: HTMLElement): Promise<number> {
 function sellingControls(el: HTMLElement): Record<string, [HTMLElement, HTMLElement]> {
   const card = (tag: string) => el.shadowRoot!.querySelector<HTMLElement>(tag)!;
   const basket = card("till-basket");
-  const total = card("till-total");
   const tender = card("till-tender-pay");
   const controls: Record<string, [HTMLElement, HTMLElement]> = {};
-  for (const line of basket.shadowRoot!.querySelectorAll<HTMLElement>(".line")) {
-    const name = line.querySelector(".name")!.textContent!.trim();
-    controls[`${name} price`] = [line.querySelector<HTMLElement>(".line-total")!, basket];
-    controls[`${name} remove`] = [line.querySelector<HTMLElement>(".remove")!, basket];
+  for (const line of basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]")) {
+    const name = line.querySelector(".row-name")!.textContent!.trim();
+    controls[`${name} price`] = [line.querySelector<HTMLElement>(".row-price")!, basket];
+    controls[`${name} row`] = [line, basket];
   }
-  controls.total = [inShadow(total, ".amount"), total];
+  controls.total = [inShadow(tender, ".foot-amount"), tender];
   controls["pay button"] = [inShadow(tender, "[data-counter-pay]"), tender];
   controls["hold button"] = [inShadow(tender, ".hold"), tender];
   return controls;
@@ -158,9 +157,9 @@ async function placement(el: HTMLElement): Promise<Record<string, string>> {
 const allWhole = Object.fromEntries(
   [
     "Café solo price",
-    "Café solo remove",
+    "Café solo row",
     "Croquetas price",
-    "Croquetas remove",
+    "Croquetas row",
     "total",
     "pay button",
     "hold button",
@@ -239,18 +238,13 @@ it.each([100, 130])("at 1024 × 768 and %i%, every selling control is whole", as
 });
 
 it.each([100, 130])(
-  "on a 390 px phone at %i%, the basket sits under the menu with every selling control whole",
+  "on a 390 px phone at %i%, the order has room for every selling control",
   async (scale) => {
     const el = await mountCounter(390, 844, "15", scale);
     await document.fonts.ready;
     expectDrawnAt(el, scale);
-    const browser = box(el, "till-menu-browser");
-    const basket = box(el, "till-basket");
-    expect({ left: basket.left, width: basket.width }).toEqual({
-      left: browser.left,
-      width: browser.width,
-    });
-    expect(basket.top).toBeGreaterThanOrEqual(browser.bottom);
+    expect(box(el, "till-basket").width).toBeGreaterThan(300);
+    expect(box(el, "till-menu-browser").width).toBe(0);
     expect(await placement(el)).toEqual(allWhole);
   },
 );
@@ -311,7 +305,7 @@ function drawnNames(el: HTMLElement): DrawnName[] {
   const browser = el.shadowRoot!.querySelector("till-menu-browser")!.shadowRoot!;
   const basket = el.shadowRoot!.querySelector("till-basket")!.shadowRoot!;
   const tiles = [...browser.querySelectorAll<HTMLElement>('[data-kind="product"] .name')];
-  const lines = [...basket.querySelectorAll<HTMLElement>(".line .product-name")];
+  const lines = [...basket.querySelectorAll<HTMLElement>(".row-name .product-name")];
   return [
     ...tiles.map((text) => ({
       name: `tile ${text.textContent!.trim()}`,
@@ -321,7 +315,7 @@ function drawnNames(el: HTMLElement): DrawnName[] {
     })),
     ...lines.map((text) => ({
       name: `bill ${text.textContent!.trim()}`,
-      box: text.closest<HTMLElement>(".name")!,
+      box: text.closest<HTMLElement>(".row-text")!,
       text,
       tile: false,
     })),
@@ -395,16 +389,86 @@ it("the same names under English stay inside their boxes too, no tile breaking a
   expect(brokenWords(names).filter((word) => word.startsWith("tile "))).toEqual([]);
 });
 
-it("on a 390 px phone, puts the basket under the menu at its width, with each line's price and remove button, the total and the pay buttons whole", async () => {
-  const el = await mountCounter(390, 844);
-  const browser = box(el, "till-menu-browser");
-  const basket = box(el, "till-basket");
-  expect({ left: basket.left, width: basket.width }).toEqual({
-    left: browser.left,
-    width: browser.width,
+it("opens Menu on a phone and returns to the same Counter order after adding a dish", async () => {
+  const el = (await mountCounter(390, 844, "2")) as TillCounterScreen;
+  const root = el.shadowRoot!;
+  const pay = root.querySelector("till-tender-pay")!;
+  await pay.updateComplete;
+  const menu = pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]');
+  expect(menu).not.toBeNull();
+  await userEvent.click(menu!);
+  const sheet = root.querySelector<HTMLElement>("[data-menu-sheet]")!;
+  expect(sheet).toBeVisible();
+  const browser = root.querySelector("till-menu-browser")!;
+  await browser.updateComplete;
+  await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-menu-foot]")!);
+  expect(sheet).not.toBeVisible();
+  expect(root.querySelector("till-basket")).toBeVisible();
+  expect(el.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
+    ["Café solo", "2"],
+    ["Croquetas", "2"],
+  ]);
+});
+
+it("enters a weighed dish in Menu and can remove it from the ticket", async () => {
+  const el = (await mountCounter(390, 844, "2")) as TillCounterScreen;
+  el.products = [{ ...coffee, pricingUnit: "weight" }, croquettesDish];
+  await el.updateComplete;
+  const pay = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await pay.updateComplete;
+  await userEvent.click(pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!);
+  const browser = el.shadowRoot!.querySelector("till-menu-browser")!;
+  await browser.updateComplete;
+  await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
+  const entry = browser.shadowRoot!.querySelector("till-tender-pay[weighonly]");
+  const amount = entry?.shadowRoot?.querySelector("wt-price-input");
+  expect(amount).toBeVisible();
+  expect(pay.shadowRoot!.querySelector("wt-price-input")).toBeNull();
+  await userEvent.fill(amount!.shadowRoot!.querySelector("input")!, "0.350");
+  await userEvent.click(inShadow(entry, ".add"));
+  await userEvent.click(inShadow(el, "[data-menu-foot]"));
+  expect(el.store.lines[2]!.quantity).toBe("0.350");
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  await userEvent.click(inShadow(basket, '[data-draft-row="2"]'));
+  await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-remove]")!);
+  expect(el.store.lineCount).toBe(2);
+});
+
+it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till", async () => {
+  const screen = (await mountCounter(844, 390, "2")) as TillCounterScreen;
+  screen.counterFloor = true;
+  screen.service = { ...screen.service!, periodName: "Lunch" };
+  const { host, el: shell } = await mountWidget<TillShell>("till-shell", {
+    formFactor: "till",
+    activeScreen: "counter",
+    operatorName: "Alex",
   });
-  expect(basket.top).toBeGreaterThanOrEqual(browser.bottom);
-  expect(await placement(el)).toEqual(allWhole);
+  host.style.height = "100%";
+  shell.style.height = "100%";
+  shell.append(screen);
+  await screen.updateComplete;
+  const basket = screen.shadowRoot!.querySelector("till-basket")!;
+  const scroller = basket.parentElement!;
+  const row = inShadow(basket, '[data-draft-row="0"]');
+  await userEvent.click(row);
+  await document.fonts.ready;
+  const options = basket.querySelector<HTMLElement>("[data-draft-open-options]")!;
+  await expect
+    .poll(() => {
+      const area = scroller.getBoundingClientRect();
+      return Math.max(
+        area.top - row.getBoundingClientRect().top,
+        options.getBoundingClientRect().bottom - area.bottom,
+      );
+    })
+    .toBeLessThanOrEqual(1);
+  expect(
+    inShadow(
+      screen.shadowRoot!.querySelector("till-tender-pay"),
+      '[data-foot="pay"]',
+    ).getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(390);
 });
 
 it("on a 1280 px till, keeps the basket beside the menu, with the total and the pay buttons whole", async () => {
@@ -420,16 +484,16 @@ it("on a 1280 px till, keeps the basket beside the menu, with the total and the 
   );
 });
 
-it("stacks the basket when a till narrows to a phone's width while open", async () => {
+it("keeps the ticket usable when a till narrows to a phone's width while open", async () => {
   const el = await mountCounter(1280, 800);
   await page.viewport(390, 844);
   await (el as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  expect(box(el, "till-basket").left).toBe(box(el, "till-menu-browser").left);
+  await expect.poll(() => box(el, "till-menu-browser").width).toBe(0);
   expect(await placement(el)).toEqual(allWhole);
 });
 
 it.each([390, 720, 1024, 1280, 1920])(
-  "keeps a three-digit line's remove control inside its basket at %i px",
+  "keeps a three-digit line and its price inside its basket at %i px",
   async (width) => {
     const el = await mountCounter(width, 800);
     const store = (el as HTMLElement & { store: WorkingOrderStore }).store;
@@ -444,8 +508,10 @@ it.each([390, 720, 1024, 1280, 1920])(
     )!;
     await basket.updateComplete;
     const edge = basket.getBoundingClientRect();
-    for (const remove of basket.shadowRoot!.querySelectorAll<HTMLElement>(".remove")) {
-      const rect = remove.getBoundingClientRect();
+    const prices = basket.shadowRoot!.querySelectorAll<HTMLElement>(".row-price");
+    expect(prices).toHaveLength(5);
+    for (const price of prices) {
+      const rect = price.getBoundingClientRect();
       expect(rect.left).toBeGreaterThanOrEqual(edge.left);
       expect(rect.right).toBeLessThanOrEqual(edge.right);
     }
@@ -534,8 +600,10 @@ describe.each(["light", "dark"] as const)("sale rail in %s theme", (theme) => {
         expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
         scroller.scrollTop = scroller.scrollHeight;
         expect(scroller.scrollTop).toBeGreaterThan(0);
-        const lastRemove = [...basket.shadowRoot!.querySelectorAll<HTMLElement>(".remove")].at(-1)!;
-        expect(lastRemove.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        const lastRow = [
+          ...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]"),
+        ].at(-1)!;
+        expect(lastRow.getBoundingClientRect().bottom).toBeLessThanOrEqual(
           scroller.getBoundingClientRect().bottom,
         );
         await expectNoA11yViolations(host);
@@ -587,8 +655,8 @@ it("keeps the basket and payment controls usable after opening New order with ma
   expect(basket.parentElement!.scrollHeight).toBeGreaterThan(basket.parentElement!.clientHeight);
   basket.parentElement!.scrollTop = basket.parentElement!.scrollHeight;
   expect(basket.parentElement!.scrollTop).toBeGreaterThan(0);
-  const lastRemove = [...basket.shadowRoot!.querySelectorAll<HTMLElement>(".remove")].at(-1)!;
-  expect(lastRemove.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+  const lastRow = [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]")].at(-1)!;
+  expect(lastRow.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     basket.parentElement!.getBoundingClientRect().bottom,
   );
   expect(basket.parentElement!.clientHeight).toBeGreaterThanOrEqual(44);

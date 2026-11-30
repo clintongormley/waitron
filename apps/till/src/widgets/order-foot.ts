@@ -12,6 +12,10 @@ export interface OrderFoot {
    * figure has as many digits as the till's. */
   readonly payAmountPending?: boolean;
   readonly payDisabled?: boolean;
+  readonly payPrimary?: boolean;
+  readonly payLoading?: boolean;
+  readonly counter?: boolean;
+  readonly extraAction?: TemplateResult | typeof nothing;
   /** The dishes Send will send; with none it reads "Send", quiet and disabled; `null` draws no
    * Send. */
   readonly sendCount: number | null;
@@ -74,7 +78,12 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     () => {
       if (!busy && !off) action();
     };
-  return html`<wt-foot-button-bar class="foot-bar" data-order-foot-bar layout="row">
+  return html`<wt-foot-button-bar
+    class="foot-bar"
+    data-order-foot-bar
+    ?data-counter-order-foot=${foot.counter}
+    layout="row"
+  >
     ${
       foot.menu
         ? html`<wt-button
@@ -92,7 +101,9 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
         : html`<wt-button
             data-foot="pay"
             data-pay-sheet
-            variant="secondary"
+            ?data-counter-pay=${foot.counter}
+            variant=${foot.payPrimary && (!payOff || foot.payLoading) ? "primary" : "secondary"}
+            .loading=${foot.payLoading === true}
             .disabled=${busy || payOff}
             @click=${run(() => foot.onPay?.(), payOff)}
             ><span class="pay-label"

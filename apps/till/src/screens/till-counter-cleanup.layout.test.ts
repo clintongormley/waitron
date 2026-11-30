@@ -6,7 +6,12 @@ import type { TillProduct } from "../api/menu-api.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { LitElement } from "lit";
-import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  servedMenus,
+  showCounterMenu,
+} from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
 
 const originalLocale = currentLocale();
@@ -38,6 +43,7 @@ it("A738 Counter last-added opens the same line without changing its quantity", 
       [{ id: "mi-soup", menuId: "lunch", productId: "soup" }],
     ),
   });
+  await showCounterMenu(el);
   const strip = el.shadowRoot!.querySelector<LitElement>("till-last-added");
   expect(strip, "Counter must allocate a shared last-added strip").not.toBeNull();
   await strip!.updateComplete;

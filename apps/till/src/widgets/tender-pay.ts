@@ -1,3 +1,5 @@
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { orderFootStyles, renderOrderFoot } from "./order-foot.js";
 import { readerStopControl, readerStopPending, type ReaderStopControl } from "./card-waiting.js";
 import {
   outsideCardFields,
@@ -7,7 +9,7 @@ import {
 } from "./outside-card.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   FormFeedback,
@@ -148,6 +150,10 @@ type CardDraft = {
 
 type View = "idle" | "paying" | "weighing" | "holding" | "card" | "collecting" | "card_outcome";
 
+export function opensCounterPay(paymentWindow: boolean, total: string): boolean {
+  return paymentWindow && compareDecimal(decimal(total), decimal("0")) > 0;
+}
+
 /**
  * The pay flow and unit-quantity entry. It coordinates only through the store and never
  * references a sibling widget.
@@ -155,6 +161,7 @@ type View = "idle" | "paying" | "weighing" | "holding" | "card" | "collecting" |
 @customElement("till-tender-pay")
 export class TillTenderPay extends LitElement {
   static override styles = [
+    orderFootStyles,
     baseStyles,
     outsideCardStyles,
     segmentedOptionStyles,
@@ -210,6 +217,15 @@ export class TillTenderPay extends LitElement {
 
       .change .amount {
         font-size: var(--wt-font-size-lg);
+      }
+
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        .actions:has(+ [data-counter-order-foot]) {
+          margin-block-start: 0;
+        }
+        [data-counter-order-foot] {
+          --wt-foot-padding-bottom: var(--wt-space-1);
+        }
       }
 
       .actions {
@@ -307,6 +323,13 @@ export class TillTenderPay extends LitElement {
   /** Only amount entry, for a screen that takes payment elsewhere. */
   @property({ type: Boolean }) weighOnly = false;
   @property({ type: Boolean }) paymentWindow = false;
+  @property({ attribute: false }) counterFoot?: {
+    amount: string | null;
+    sendCount: number | null;
+    compact: boolean;
+    busy: boolean;
+    openMenu?: () => void;
+  };
   /** Ignored when {@link mode} is `"prepay"`, which has no separate collect stage. */
   @property() stage: "order" | "collect" = "order";
   @property() cardProvider: CardProvider = "none";
@@ -547,6 +570,7 @@ export class TillTenderPay extends LitElement {
   #onProductSelected(product: TillProduct): void {
     const canOpen = () =>
       this.isConnected &&
+      this.counterFoot?.openMenu === undefined &&
       !this.#quantityBlocked() &&
       this.view !== "card_outcome" &&
       this.view !== "collecting";
@@ -1057,13 +1081,44 @@ export class TillTenderPay extends LitElement {
   }
 
   #opensPaymentWindow(): boolean {
-    return (
-      this.hasSetMenus || (this.paymentWindow && compareDecimal(this.store.total, decimal("0")) > 0)
-    );
+    if (this.counterFoot) return this.counterFoot.amount !== null;
+    return this.hasSetMenus || opensCounterPay(this.paymentWindow, this.store.total);
+  }
+
+  #openPaymentWindow(): void {
+    this.#checkBeforeTender(() => {
+      this.dispatchEvent(
+        new CustomEvent("counter-bill-pay", { detail: {}, bubbles: true, composed: true }),
+      );
+    });
+  }
+
+  #renderCounterFoot(extraAction?: TemplateResult | typeof nothing) {
+    const foot = this.counterFoot;
+    if (foot === undefined) return nothing;
+    const empty = this.store.lineCount === 0;
+    const pay = this.payOffered ? foot.amount : null;
+    if (pay === null && !foot.openMenu && foot.sendCount === null) return nothing;
+    return renderOrderFoot({
+      counter: true,
+      extraAction,
+      menu: foot.openMenu !== undefined,
+      payAmount: pay,
+      payPrimary: !foot.sendCount && !this.held,
+      payLoading: this.busy && this.sendingTender === "pay",
+      payDisabled: empty || this.busy,
+      sendDisabled: this.busy,
+      sendCount: foot.sendCount,
+      busy: foot.busy,
+      onPay: () => this.#openPaymentWindow(),
+      onSend: () => this.#place(),
+      onMenu: () => foot.openMenu?.(),
+    });
   }
 
   #renderTenderButtons(disabled: boolean) {
-    if (!this.payOffered) return nothing;
+    if (!this.payOffered || (this.counterFoot && this.store.lineCount === 0)) return nothing;
+    if (this.#opensPaymentWindow() && this.counterFoot) return nothing;
     if (this.#opensPaymentWindow())
       return html`<wt-button
         data-counter-pay
@@ -1071,12 +1126,7 @@ export class TillTenderPay extends LitElement {
         .loading=${this.busy && this.sendingTender === "pay"}
         size="md"
         ?disabled=${disabled}
-        @click=${() =>
-          this.#checkBeforeTender(() => {
-            this.dispatchEvent(
-              new CustomEvent("counter-bill-pay", { detail: {}, bubbles: true, composed: true }),
-            );
-          })}
+        @click=${() => this.#openPaymentWindow()}
         >${t("action.pay")}</wt-button
       >`;
     if (!this.takesCash)
@@ -1148,18 +1198,24 @@ export class TillTenderPay extends LitElement {
       <div class="actions">
         ${this.#renderTenderButtons(disabled)} ${this.#renderReceiptLanguageButton(disabled)}
       </div>
+      ${this.#renderCounterFoot()}
     `;
   }
 
   /** `withPlace`: a zone that sends to the kitchen without payment can still send it unpaid. */
   #renderIdlePay(disabled: boolean, withPlace: boolean) {
+    if (this.counterFoot && this.store.lineCount === 0) return this.#renderCounterFoot();
+    const parkInFoot =
+      this.counterFoot?.compact &&
+      ((this.payOffered && this.counterFoot.amount !== null) ||
+        this.counterFoot.sendCount !== null);
     return html`
       ${this.#opensPaymentWindow() ? nothing : html`${this.#renderCardExtras()}`}
       ${this.#renderFormMessage()}
       <div class="actions idle-actions">
         ${this.#renderTenderButtons(disabled)}
         ${
-          withPlace
+          withPlace && !this.counterFoot
             ? html`<wt-button
                 class="place"
                 variant="secondary"
@@ -1171,25 +1227,27 @@ export class TillTenderPay extends LitElement {
               </wt-button>`
             : nothing
         }
-        ${this.#renderInvoiceButton(disabled)}
-        ${
-          this.parks
-            ? html`<span class="help-anchor"
-                ><wt-button
-                  class="hold"
-                  variant="secondary"
-                  size="md"
-                  ?disabled=${this.#parkDisabled}
-                  @click=${() => this.#startHolding()}
-                >
-                  ${t("action.hold")} </wt-button
-                >${helpBadge("help.counter.park", t("action.hold"))}</span
-              >`
-            : nothing
-        }
+        ${this.#renderInvoiceButton(disabled)} ${parkInFoot ? nothing : this.#renderPark()}
         ${this.#renderReceiptLanguageButton(disabled)}
       </div>
+      ${this.#renderCounterFoot(parkInFoot ? this.#renderPark() : nothing)}
     `;
+  }
+
+  #renderPark() {
+    return this.parks
+      ? html`<span class="help-anchor"
+          ><wt-button
+            class="hold"
+            variant="secondary"
+            size="md"
+            ?disabled=${this.#parkDisabled}
+            @click=${() => this.#startHolding()}
+          >
+            ${t("action.hold")} </wt-button
+          >${helpBadge("help.counter.park", t("action.hold"))}</span
+        >`
+      : nothing;
   }
 
   #renderReaderControl() {

@@ -168,7 +168,17 @@ export class OpenDraftRow implements ReactiveController {
                   (event.currentTarget as WtStepper).value = Number(line.quantity);
                 }}
               ></wt-stepper>`
-            : nothing
+            : remove?.allowed
+              ? html`<wt-button
+                  variant="secondary"
+                  icon="menu-delete"
+                  data-draft-open-remove
+                  aria-label=${fill(t("action.remove_named"), { label: name })}
+                  @click=${() => {
+                    if (live()) remove.run();
+                  }}
+                ></wt-button>`
+              : nothing
         }
         <button
           type="button"

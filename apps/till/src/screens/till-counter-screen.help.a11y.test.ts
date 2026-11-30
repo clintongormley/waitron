@@ -74,6 +74,10 @@ describe.each(["light", "dark"] as const)("Counter's help badges a11y (%s theme)
       await expectNoA11yViolations(host);
 
       floor.shadowRoot!.querySelector<HTMLElement>(".new-order wt-button")!.click();
+      el.store.addProduct(
+        { id: "coffee", name: "Coffee", unitPrice: "1.50", category: null, allergens: null },
+        "1",
+      );
       await el.updateComplete;
       const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
       await tender.updateComplete;

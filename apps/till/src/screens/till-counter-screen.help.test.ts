@@ -33,9 +33,11 @@ afterEach(() => {
   setLocale(locale);
 });
 
-const mount = (over: Partial<TillCounterScreen> = {}) =>
-  mountWidget<TillCounterScreen>("till-counter-screen", {
-    store: new WorkingOrderStore(),
+const mount = (over: Partial<TillCounterScreen> = {}) => {
+  const store = new WorkingOrderStore();
+  store.addProduct(coffee, "1");
+  return mountWidget<TillCounterScreen>("till-counter-screen", {
+    store,
     products: [coffee],
     menus: servedMenus(
       [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
@@ -43,6 +45,7 @@ const mount = (over: Partial<TillCounterScreen> = {}) =>
     ),
     ...over,
   });
+};
 
 type Lit = HTMLElement & { updateComplete: Promise<unknown> };
 const tender = (el: TillCounterScreen) => el.shadowRoot!.querySelector<Lit>("till-tender-pay")!;
@@ -143,7 +146,7 @@ describe("Counter's help badges", () => {
   );
 
   it("the Park badge opens its box while Park is disabled", async () => {
-    const { el } = await mount();
+    const { el } = await mount({ busy: true });
     const owner = tender(el);
     const park = owner.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(".hold")!;
     expect(park.disabled).toBe(true);
@@ -180,7 +183,7 @@ describe("Counter's help badges", () => {
 
   it("with no waiting orders there is no Waiting heading and so no badge", async () => {
     setHelpMode(true);
-    const { el } = await mount({ counterFloor: true });
+    const { el } = await mount({ counterFloor: true, store: new WorkingOrderStore() });
     const floor = el.shadowRoot!.querySelector("till-counter-floor")!.shadowRoot!;
     expect(floor.querySelector("till-counter-waiting")).toBeNull();
     expect(floor.querySelector("h2")).toBeNull();

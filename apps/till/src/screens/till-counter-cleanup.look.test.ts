@@ -8,6 +8,7 @@ import {
   mountWidget,
   servedMenus,
   expectNoA11yViolations,
+  showCounterMenu,
 } from "../widgets/test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
 import { TillShell } from "../widgets/till-shell.js";
@@ -241,6 +242,14 @@ for (const kind of ["counter", "table"] as const)
               ],
             });
           await screen.updateComplete;
+          const narrowCounter = screen instanceof TillCounterScreen && width === 390;
+          const closeCounterMenu = async () => {
+            if (narrowCounter)
+              await userEvent.click(
+                screen.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]")!,
+              );
+          };
+          if (narrowCounter) await showCounterMenu(screen);
           const strip = screen.shadowRoot!.querySelector<LitElement>("till-last-added");
           // A table side by side has no Last added: the order beside the menu shows the new line.
           if (kind === "table" && width === 1280) expect(strip).toBeNull();
@@ -305,6 +314,7 @@ for (const kind of ["counter", "table"] as const)
             path: `__screenshots__/a738-last-added/${kind}-${locale}-${theme}-${width}.png`,
             element: host,
           });
+          await closeCounterMenu();
           for (const basket of screen.shadowRoot!.querySelectorAll("till-basket")) {
             await tapButtons(basket.shadowRoot!);
           }
@@ -324,6 +334,7 @@ for (const kind of ["counter", "table"] as const)
             .poll(() => more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open"))
             .toBe(false);
 
+          if (narrowCounter) await showCounterMenu(screen);
           const filter =
             screen.shadowRoot!.querySelector<HTMLElementTagNameMap["till-diet-filter"]>(
               "till-diet-filter",
@@ -376,6 +387,7 @@ for (const kind of ["counter", "table"] as const)
           await lineClosed;
 
           if (screen instanceof TillCounterScreen) {
+            await closeCounterMenu();
             const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
             await tender.updateComplete;
             await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(".hold")!);

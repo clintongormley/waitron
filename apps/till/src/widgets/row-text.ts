@@ -40,6 +40,10 @@ export const rowTextStyles = css`
     font-size: var(--wt-font-size-lg);
     font-weight: var(--wt-font-weight-medium);
   }
+  .sent-row .row-qty,
+  .sent-row .row-name {
+    font-weight: var(--wt-font-weight-normal);
+  }
   .row-more {
     display: block;
     font-size: var(--wt-font-size-sm);

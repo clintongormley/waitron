@@ -166,14 +166,19 @@ function copyLine(line: OrderLine): OrderLine {
 
 /** For {@link WorkingOrderStore.addMerging}. `added`'s key is taken once, and only once a kept line
  * has a key to compare it with. */
-function mergeTarget(lines: readonly OrderLine[], added: OrderLine): OrderLine | undefined {
+function mergeTarget(
+  lines: readonly OrderLine[],
+  added: OrderLine,
+  canMerge?: (line: OrderLine) => boolean,
+): OrderLine | undefined {
   if (added.product.menuItemId === undefined) return undefined;
   let addedKey: string | null | undefined;
   return lines.find((kept) => {
     if (
       kept.notOffered !== undefined ||
       kept.blocked !== undefined ||
-      kept.notOfferedExtras !== undefined
+      kept.notOfferedExtras !== undefined ||
+      canMerge?.(kept) === false
     )
       return false;
     const keptKey = orderLineMergeKey(kept);
@@ -645,13 +650,19 @@ export class WorkingOrderStore {
    * not offered or blocked, or holding a not-offered pick, takes nothing: a fresh tap starts a line
    * of its own beside it.
    */
-  addMerging(product: TillProduct, quantity: string, selection?: LineSelection): void {
+  addMerging(
+    product: TillProduct,
+    quantity: string,
+    selection?: LineSelection,
+    canMerge?: (line: OrderLine) => boolean,
+  ): void {
     if (this.#refusesEdits) return;
     if (this.#refusesSelection(product, selection?.setMenu?.id)) return;
     const line = newLine(product, quantity, selection);
     const placement = this.placer?.(product.courseId ?? null);
     if (placement !== undefined) line.place = { ...placement.place };
-    const into = placement?.shift === undefined ? mergeTarget(this.#lines, line) : undefined;
+    const into =
+      placement?.shift === undefined ? mergeTarget(this.#lines, line, canMerge) : undefined;
     const merged =
       into === undefined
         ? undefined

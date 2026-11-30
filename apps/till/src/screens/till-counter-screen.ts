@@ -21,6 +21,9 @@ import { currentLocale, overLimitText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
+import { storedListing } from "../state/adjust-target.js";
+import { menuSheetFoot, tableMenuSheet, tableMenuSheetStyles } from "./table-menu-sheet.js";
 import {
   type MenuFilters,
   EMPTY_MENU_FILTERS,
@@ -36,15 +39,16 @@ import {
   type OwnSetMenuOffers,
 } from "../state/set-menus.js";
 import { lineGross } from "../state/order-line.js";
-import { memoNewOrderByProduct } from "../state/new-order-count.js";
+import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { draftSetMenuUnitPrice } from "../state/draft-layout.js";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
 import "../widgets/menu-browser.js";
 import "../widgets/basket.js";
+import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import "../widgets/last-added.js";
 import "../widgets/total.js";
-import "../widgets/tender-pay.js";
+import { opensCounterPay } from "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import "../widgets/diet-filter.js";
 import "../widgets/custom-item-dialog.js";
@@ -92,6 +96,8 @@ export class TillCounterScreen extends LitElement {
     servicePeriodStyles,
     floorChipStyles,
     billMoneyNoticeStyles,
+    draftSlotStyles,
+    tableMenuSheetStyles,
     css`
       :host {
         display: block;
@@ -103,6 +109,10 @@ export class TillCounterScreen extends LitElement {
         flex-direction: column;
         height: 100%;
         min-height: 0;
+      }
+
+      .order-head .service-period {
+        margin: var(--wt-space-4) var(--wt-space-4) 0;
       }
 
       .body.grid-body {
@@ -151,11 +161,15 @@ export class TillCounterScreen extends LitElement {
         min-height: 0;
       }
       .basket-cell {
+        overscroll-behavior: contain;
         background: var(--wt-color-surface);
         border-inline-start: var(--wt-space-1) solid var(--wt-color-border);
         grid-column: 2;
         grid-row: 1;
         overflow: auto;
+      }
+      till-basket::part(sent-entry) {
+        color: var(--wt-color-text-muted);
       }
       .total-cell {
         grid-column: 2;
@@ -186,30 +200,58 @@ export class TillCounterScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        :host,
-        .screen {
-          height: auto;
+      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+        .order-head {
+          display: flex;
+          align-items: center;
+          gap: var(--wt-space-2);
         }
+        .order-head .service-period {
+          margin: 0;
+        }
+        .order-head .service-period p {
+          margin-block: 0;
+        }
+        .body.grid-body {
+          padding-block: var(--wt-space-2);
+        }
+        .sale-grid {
+          grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
+          column-gap: var(--wt-space-2);
+          row-gap: 0;
+        }
+      }
 
+      @media ${unsafeCSS(PHONE_WIDTH)} {
         .body.grid-body {
           padding-inline: 0;
         }
         .sale-grid {
           display: flex;
           flex-direction: column;
+        }
+        .menu-column {
+          display: contents;
+        }
+        .menu-column .menu-cell {
           flex: none;
-        }
-        .menu-cell,
-        .basket-cell {
           overflow: visible;
-        }
-        .menu-cell {
           padding-block-start: 0;
         }
+        .menu-sheet,
+        .menu-sheet-scrim {
+          position: fixed;
+        }
+        .menu-sheet::part(body) {
+          padding-block-start: calc(var(--wt-help-badge-target) / 2);
+        }
         .basket-cell {
+          flex: 1;
           border-inline-start: 0;
           border-block-start: var(--wt-space-1) solid var(--wt-color-border);
+        }
+        .payment-cell {
+          background: var(--wt-color-surface);
         }
       }
     `,
@@ -268,6 +310,10 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) refreshFloorOrders?: () => void;
   @state() private floorBasket = false;
+  @state() private menuOpen = false;
+  @state() private weighing = false;
+  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
   @property({ attribute: false }) counterWaiting: CounterWaitingOrder[] = [];
   @property({ type: Boolean }) ordersAnswered = false;
@@ -328,6 +374,12 @@ export class TillCounterScreen extends LitElement {
   readonly #unfilteredSearchProducts = memoVisibleProducts();
 
   readonly #inOrder = memoNewOrderByProduct();
+  readonly #openRow = new OpenDraftRow(
+    this,
+    () => this.stage === "collect" || this.busy || this.orderInFlight,
+    () => this.store,
+    () => this.renderRoot.querySelector(".basket-cell") ?? this,
+  );
 
   #pickFilters(filters: MenuFilters): void {
     this.selectedFilters = filters;
@@ -367,10 +419,16 @@ export class TillCounterScreen extends LitElement {
       .servedProducts=${this.#searchProducts(served, "", this.selectedFilters)}
       .unfilteredServedProducts=${this.#unfilteredSearchProducts(served, "", EMPTY_MENU_FILTERS)}
       .store=${this.store}
+      .locked=${this.stage === "collect"}
+      .weighs=${this.#phone.matches && this.stage === "order"}
       .inOrder=${this.#inOrder(this.store.lines)}
       countWords="items"
       .customItem=${this.#takesCustomItems()}
       @custom-item-open=${() => this.#onCustomItemTap()}
+      mergeUnitDishes
+      @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
+        this.weighing = event.detail.weighing;
+      }}
     >
       ${hasMenuBox ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
       ${
@@ -417,6 +475,8 @@ export class TillCounterScreen extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("counterFloor") || changed.has("selectedServiceZoneId"))
       this.floorBasket = false;
+    if (changed.has("counterFloor") || changed.has("selectedServiceZoneId") || changed.has("stage"))
+      this.menuOpen = false;
     if (!this.#takesCustomItems()) {
       if (this.customItemOpen) this.#closeCustomItem();
       if (this.customItemApprovers !== undefined) this.#closeCustomItemPin();
@@ -600,24 +660,77 @@ export class TillCounterScreen extends LitElement {
     </section>`;
   }
 
+  async #showMenu(open: boolean): Promise<void> {
+    this.menuOpen = open;
+    await this.updateComplete;
+    if (open) this.renderRoot.querySelector<HTMLElement>("[data-menu-sheet]")?.focus();
+    else
+      this.renderRoot
+        .querySelector("till-tender-pay")
+        ?.shadowRoot?.querySelector<HTMLElement>('[data-foot="menu"]')
+        ?.focus();
+  }
+
+  #lastAdded() {
+    return this.store.lastAdded === undefined
+      ? nothing
+      : html`<till-last-added
+          .store=${this.store}
+          .disabled=${this.busy || this.orderInFlight}
+          .readOnly=${this.stage === "collect"}
+          @open-line-details=${(event: CustomEvent<{ line: import("../state/working-order.js").OrderLine }>) => this.shadowRoot!.querySelector("till-basket")?.openLineDetails(event.detail.line)}
+        ></till-last-added>`;
+  }
+
   #gridBody(): TemplateResult {
     const { hasSetMenus, placedPrice, ungroupedPrice, total } = this.#setMenuPrices();
     const notCheapest =
       this.setMenuBill === undefined ? undefined : notCheapestText(this.setMenuBill);
     const balance = this.overpaidBalance;
     const overpaid = balance != null && overpaidOf(balance) !== null ? balance : null;
+    const payOffered = overpaid === null && balance !== undefined;
+    const paymentWindow = this.stage === "order" || this.paymentWindow;
+    const paymentTotal = total ?? this.store.total;
+    const payAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
+    const hasPayWindow = opensCounterPay(paymentWindow, paymentTotal);
+    const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
+    const sentIds = new Set(
+      listing?.lines
+        .filter((line) => line.sentAt !== null || line.firedAt !== null)
+        .map((line) => line.id),
+    );
+    const draftItems = newOrderItems(
+      this.store.lines.filter(
+        (line) => line.workingOrderLineId === undefined || !sentIds.has(line.workingOrderLineId),
+      ),
+    );
+    const sendCount =
+      this.stage === "order" && this.orderFlow === "ticket_then_pay" ? draftItems : null;
+    const narrow = this.#phone.matches;
+    const menuUp = narrow && this.menuOpen && this.stage === "order";
+    const showTotal = this.store.lineCount !== 0 && !(payOffered && hasPayWindow);
     return html`<div class="body grid-body">
-      ${servicePeriod(this.service, this.departmentName, this.zoneName, this.receiptEquipment)}
       <div class="sale-grid">
         <div class="menu-column">
           <div class="menu-cell">
-            ${this.service === null || this.#menusOn() ? nothing : menuSwitcher(this.menus, "", this.service, false)}
-            ${this.service?.open === true && !this.menus.some((menu) => menu.orderable) ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>` : nothing}
-            ${this.#menu()}
+            ${tableMenuSheet({
+              wide: !narrow,
+              hidden: narrow && !menuUp,
+              embedded: false,
+              header: nothing,
+              body: html`${this.service === null || this.#menusOn() ? nothing : menuSwitcher(this.menus, "", this.service, false)}
+              ${this.service?.open === true && !this.menus.some((menu) => menu.orderable) ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>` : nothing}
+              ${this.#menu()}`,
+              footer: narrow
+                ? html`${this.#lastAdded()}
+                  ${menuSheetFoot(draftItems, null, () => void this.#showMenu(false))}`
+                : nothing,
+              footerHidden: this.weighing,
+            })}
           </div>
-          ${this.store.lastAdded === undefined ? nothing : html`<till-last-added .store=${this.store} .disabled=${this.busy || this.orderInFlight} .readOnly=${this.stage === "collect"} @open-line-details=${(event: CustomEvent<{ line: import("../state/working-order.js").OrderLine }>) => this.shadowRoot!.querySelector("till-basket")?.openLineDetails(event.detail.line)}></till-last-added>`}
+          ${narrow ? nothing : this.#lastAdded()}
         </div>
-        <div class="basket-cell">
+        <div class="basket-cell" ?inert=${menuUp}>
           ${diningControl(
             this.#diningShown(),
             this,
@@ -625,6 +738,7 @@ export class TillCounterScreen extends LitElement {
           )}
           <till-basket
             stacked
+            counterTicket
             .store=${this.store}
             .readBillNoteMenuInset=${() =>
               this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
@@ -634,6 +748,8 @@ export class TillCounterScreen extends LitElement {
             .placedPrice=${placedPrice}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}
+            .compactRows=${this.stage === "order"}
+            .openedLine=${this.#openRow.line(this.store)}
             .revealAdded=${true}
             .allowPickRemoval=${true}
             .draftParent=${this}
@@ -644,13 +760,20 @@ export class TillCounterScreen extends LitElement {
             .makeAtStations=${this.makeAtStations}
             .orderInFlight=${this.orderInFlight}
             .discounts=${this.discounts}
-          ></till-basket>
+          >
+            ${this.store.lines.map((line, index) =>
+              this.#openRow.controls(this.store, line, index, {
+                allowed: true,
+                run: () => this.store.removeLine(this.store.lines.indexOf(line)),
+              }),
+            )}
+          </till-basket>
         </div>
-        <div class="total-cell">
-          <till-total .store=${this.store} .previewTotal=${total}></till-total>
+        <div class="total-cell" ?hidden=${!showTotal && notCheapest === undefined} ?inert=${menuUp}>
+          ${showTotal ? html`<till-total .store=${this.store} .previewTotal=${total}></till-total>` : nothing}
           ${notCheapest === undefined ? nothing : html`<p class="not-cheapest" data-not-cheapest>${notCheapest}</p>`}
         </div>
-        <div class="payment-cell">
+        <div class="payment-cell" ?inert=${menuUp}>
           ${
             overpaid !== null
               ? overpaidNotice({
@@ -664,9 +787,17 @@ export class TillCounterScreen extends LitElement {
                 ? nothing
                 : this.#takeRest(this.payRest)
           }<till-tender-pay
-            .payOffered=${overpaid === null && balance !== undefined}
+            .payOffered=${payOffered}
             .filters=${this.selectedFilters}
-            .paymentWindow=${this.stage === "order" || this.paymentWindow}
+            .paymentWindow=${paymentWindow}
+            .counterFoot=${{
+              amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
+              sendCount,
+              compact: !narrow && this.#landscape.matches,
+              busy: this.busy || this.orderInFlight,
+              openMenu:
+                narrow && this.stage === "order" ? () => void this.#showMenu(true) : undefined,
+            }}
             .store=${this.store}
             .products=${this.products}
             .hasSetMenus=${hasSetMenus}
@@ -722,10 +853,10 @@ export class TillCounterScreen extends LitElement {
       ></till-counter-floor>`;
     }
     return html`<div class="screen">
-      ${
-        this.counterFloor
-          ? html`<div>
-              <wt-button
+      <div class="order-head" ?inert=${this.#phone.matches && this.menuOpen}>
+        ${
+          this.counterFloor
+            ? html`<wt-button
                 variant="secondary"
                 .disabled=${this.orderInFlight}
                 @click=${() =>
@@ -735,10 +866,11 @@ export class TillCounterScreen extends LitElement {
                     },
                   })}
                 >${t("counter.floor_back")}</wt-button
-              >
-            </div>`
-          : nothing
-      }
+              >`
+            : nothing
+        }
+        ${servicePeriod(this.service, this.departmentName, this.zoneName, this.receiptEquipment)}
+      </div>
       ${this.#gridBody()} ${this.#customItemWindow()} ${this.#customItemPinDialog()}
     </div>`;
   }

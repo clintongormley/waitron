@@ -641,9 +641,9 @@ liberas.
 
 Cada plato al peso va en su propia línea y pasa entero a otra cuenta. Para una medida como un
 zumo vendido por ml, toca el plato, escribe la cantidad en su campo o usa el teclado de la caja
-y elige **Añadir**. Por ejemplo, 250 ml van en una sola línea. Antes de enviar, toca la cantidad
-en el mostrador para editarla, o en una mesa toca su fila y elige **Opciones**. Una vez enviado,
-**Servir** en su fila abierta sirve toda la cantidad.
+y elige **Añadir**. Por ejemplo, 250 ml van en una sola línea. Antes de enviar, toca su fila y
+elige **Opciones** para editar la cantidad. En una mesa, **Servir** en la fila del plato enviado
+sirve toda la cantidad.
 
 En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plato cada vez.
 
@@ -657,8 +657,11 @@ casillas y toca **Quitar** en la barra bajo el pedido.
 Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
 Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones del plato.
 
-En el mostrador, un pedido que aparcas y vuelves a abrir muestra sus 2 × Hamburguesa como una sola
-fila mientras no se haya pagado nada de él.
+En **Mostrador**, añadir el mismo plato con las mismas opciones aumenta la cantidad de su fila.
+Toca la fila para cambiar la cantidad o abrir **Opciones** o **Nota**. Elige **Cobrar** cuando el
+cliente vaya a pagar, o **Enviar** para empezar a preparar el pedido si el mostrador lo permite.
+Abre el pedido enviado desde **En espera** cuando el cliente venga a pagar. En una pantalla
+estrecha, **Carta** abre los platos y **Pedido** vuelve a la cuenta.
 
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 

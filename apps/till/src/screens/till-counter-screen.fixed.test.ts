@@ -56,15 +56,16 @@ function mount(over: Partial<TillCounterScreen> = {}) {
   });
 }
 
-it("renders menu, basket, total and payment without an authored layout", async () => {
+it("draws the basket total on the prepay foot with no Send", async () => {
   const { el } = await mount();
   expect(el.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("till-basket")).not.toBeNull();
-  const total = el.shadowRoot!.querySelector("till-total");
-  expect(total).not.toBeNull();
-  await total!.updateComplete;
-  expect(total!.shadowRoot!.textContent).toContain("7,80");
-  expect(el.shadowRoot!.querySelector("till-tender-pay")).not.toBeNull();
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  const pay = tender.shadowRoot!.querySelector('[data-foot="pay"]');
+  expect(pay?.textContent).toContain("7,80");
+  expect(pay?.getAttribute("variant")).toBe("primary");
+  expect(tender.shadowRoot!.querySelector('[data-foot="send"]')).toBeNull();
   expect(el.shadowRoot!.querySelector("till-card-grid")).toBeNull();
 });
 
