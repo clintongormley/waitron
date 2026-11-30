@@ -556,6 +556,29 @@ describe("venue-routing-grid", () => {
     );
   });
 
+  it("explains that clearing leaves the till to ask when there is no replacement", async () => {
+    const { el } = await mount(
+      routing({
+        defaultStationId: null,
+        cells: [
+          { row: { kind: "category", categoryId: "food" }, zoneId: null, target: station("old") },
+          {
+            row: { kind: "product", productId: "burger" },
+            zoneId: "inside",
+            target: station("bar"),
+          },
+        ],
+      }),
+    );
+    const editor = await openEditor(el, combo(el, "p:burger", "inside")!);
+    expect(
+      editor.shadowRoot!.querySelector('[data-test="route-explanation"]')?.textContent,
+    ).toContain("Without this choice the till will ask where to send its dishes.");
+    expect(editor.shadowRoot!.querySelector('[data-test="clear-cell"]')?.textContent?.trim()).toBe(
+      "Clear this route",
+    );
+  });
+
   it("a saved disabled station is drawn with its Spanish disabled wording", async () => {
     setLocale("es");
     const { el } = await mount();
@@ -1130,9 +1153,14 @@ describe("venue-routing-grid", () => {
 
   it("fades the right edge while there are more zones to scroll to", async () => {
     await page.viewport(390, 800);
-    const { el } = await mount();
+    const { el } = await mount(routing(), { model: null });
+    el.model = routing();
+    await el.updateComplete;
     const scroll = root(el).querySelector<HTMLElement>(".scroll")!;
     await vi.waitFor(() => expect(getComputedStyle(scroll).maskImage).toContain("linear-gradient"));
+    scroll.focus();
+    expect(scroll.matches(":focus-visible")).toBe(true);
+    expect(parseFloat(getComputedStyle(scroll).outlineOffset)).toBeLessThan(0);
     scroll.scrollLeft = scroll.scrollWidth;
     await vi.waitFor(() => expect(getComputedStyle(scroll).maskImage).toBe("none"));
   });

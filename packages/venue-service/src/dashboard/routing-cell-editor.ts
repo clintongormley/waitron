@@ -31,7 +31,7 @@ export interface RoutingCellEditorCell {
   /** Where an inherited choice comes from; absent for a stored cell. */
   inherited?: boolean;
   place?: string;
-  fallback?: { station: string; reason: string };
+  fallback?: { station: string; reason: string } | { station: null };
   disabledNotice?: string;
 }
 
@@ -564,10 +564,17 @@ export class RoutingCellEditor extends LitElement {
       </p>`;
     const { place, fallback } = cell;
     if (place === undefined || fallback === undefined) return nothing;
-    const ending = format(this.inherited ? "routing.editor_following" : "routing.editor_set", {
-      fallback: fallback.station,
-      reason: fallback.reason,
-    });
+    if (this.inherited && fallback.station === null)
+      return html`<p class="note" data-test="route-explanation">
+        ${t("prep.no_replacement_ask")}
+      </p>`;
+    const ending =
+      fallback.station === null
+        ? t("routing.editor_clear_ask")
+        : format(this.inherited ? "routing.editor_following" : "routing.editor_set", {
+            fallback: fallback.station,
+            reason: fallback.reason,
+          });
     return html`<p class="note" data-test="route-explanation">
       ${format("routing.editor_to", { place })}<strong>${station}</strong>${ending}
     </p>`;
@@ -590,6 +597,7 @@ export class RoutingCellEditor extends LitElement {
     const current = () =>
       generation === this.generation && this.isConnected && this.open && !this.busy;
     const canClear = !this.inherited && !this.defaultRoute;
+    const fallbackStation = this.cell.fallback?.station;
     const repeated = this.repeatedNames();
     return keyed(
       generation,
@@ -735,7 +743,11 @@ export class RoutingCellEditor extends LitElement {
                           new CustomEvent("routing-cell-clear", { bubbles: true, composed: true }),
                         );
                     }}
-                    >${format("routing.editor_revert", { station: this.cell.fallback?.station ?? t("routing.no_station") })}</wt-button
+                    >${
+                      fallbackStation == null
+                        ? t("routing.editor_clear")
+                        : format("routing.editor_revert", { station: fallbackStation })
+                    }</wt-button
                   >
                 </div>`
               : nothing

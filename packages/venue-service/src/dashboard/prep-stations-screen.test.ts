@@ -6317,12 +6317,15 @@ it("Routes repairs a missing default using active stations only, and respects re
   const editor = await openDefaultEditor(el);
   const field = editor.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="target"]')!;
   expect(field.required).toBe(true);
+  expect(
+    editor.shadowRoot!.querySelector('[data-test="route-explanation"]')?.textContent?.trim(),
+  ).toBe("No default prep station is active.");
   expect(editor.shadowRoot!.querySelector('[data-test="add-line"]')).toBeNull();
   expect(editor.shadowRoot!.querySelector('[data-test="clear-cell"]')).toBeNull();
   expect(field.value).toBe("");
   expect(field.options.map(({ value }) => value)).toEqual(["station:bar"]);
   expect(q(el, '[data-test="default-repair"]')!.textContent).toContain(
-    "No default prep station is active",
+    "Choose one so dishes with no route have a station to go to.",
   );
   await saveDefault(el, "bar");
   expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("bar");

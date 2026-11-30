@@ -170,6 +170,10 @@ export class RoutingGrid extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
       }
+      .scroll:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: calc(var(--wt-focus-offset) * -1);
+      }
       :host([data-overflow="end"]) .scroll,
       :host([data-overflow="both"]) .scroll {
         mask-image: linear-gradient(
@@ -881,14 +885,19 @@ export class RoutingGrid extends LitElement {
     const target = own?.target ?? selected.target;
     const disabled = this.#disabledStationId(target);
     const disabledFallback = this.#disabledStationId(selected.target);
+    const receiver =
+      disabledFallback === undefined ? selected.target : this.#replacementFor(disabledFallback);
     const fallback =
-      disabledFallback === undefined
-        ? { station: this.#targetText(selected.target), reason: this.#source(address, selected) }
+      receiver === null
+        ? { station: null }
         : {
-            station: this.#targetText(this.#replacementFor(disabledFallback)),
-            reason: format("routing.editor_reason_disabled", {
-              station: this.#station(disabledFallback)?.name ?? disabledFallback,
-            }),
+            station: this.#targetText(receiver),
+            reason:
+              disabledFallback === undefined
+                ? this.#source(address, selected)
+                : format("routing.editor_reason_disabled", {
+                    station: this.#station(disabledFallback)?.name ?? disabledFallback,
+                  }),
           };
 
     return {
