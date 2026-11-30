@@ -36,7 +36,7 @@ describe("basketLinesOf: a stored custom line", () => {
           workingOrderLineId: "l2",
           custom: true,
           productId: "hidden",
-          name: "Bottle of Albariño",
+          name: "Bottle of white wine",
           unitPriceGross: "12.50",
           quantity: "1.000",
           makeAt: "kitchen",
@@ -65,7 +65,7 @@ describe("basketLinesOf: a stored custom line", () => {
       {
         product: {
           id: "l2",
-          name: "Bottle of Albariño",
+          name: "Bottle of white wine",
           pricingUnit: "each",
           unitPrice: "12.50",
           category: null,

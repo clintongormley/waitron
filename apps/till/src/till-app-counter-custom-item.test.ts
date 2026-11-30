@@ -539,14 +539,14 @@ describe("reopening a parked order holding a custom item", () => {
         storedCustom("l1"),
         storedCustom("l2"),
         storedCustom("l3"),
-        storedCustom("l4", { name: "Bottle of Albariño" }),
+        storedCustom("l4", { name: "Bottle of white wine" }),
         storedCustom("l5", { unitPriceGross: "9.00" }),
       ],
       [
         listedCustom("l1", 1),
         listedCustom("l2", 2),
         listedCustom("l3", 3),
-        listedCustom("l4", 4, { name: "Bottle of Albariño" }),
+        listedCustom("l4", 4, { name: "Bottle of white wine" }),
         listedCustom("l5", 5, { unitPriceGross: "9.00" }),
       ],
     );
@@ -554,7 +554,7 @@ describe("reopening a parked order holding a custom item", () => {
       counter().store.lines.map((line) => [line.product.name, line.quantity, line.portionLineIds]),
     ).toEqual([
       ["Birthday cake", "3", ["l1", "l2", "l3"]],
-      ["Bottle of Albariño", "1", undefined],
+      ["Bottle of white wine", "1", undefined],
       ["Birthday cake", "1", undefined],
     ]);
 
