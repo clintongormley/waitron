@@ -19,14 +19,13 @@ export interface LayoutGroup {
   groupId: string | null;
   displayNumber: number | null;
   invalidTarget: boolean;
-  sections: { course: TillCourse | null; heading: boolean; indexes: number[] }[];
+  sections: { course: TillCourse | null; indexes: number[] }[];
 }
 interface LayoutInput {
   lines: readonly OrderLine[];
   courses: readonly TillCourse[];
   groups: readonly LayoutHeldGroup[];
   locale: string;
-  nextDisplayNumber: number;
 }
 export interface SubmitGroup {
   release: GroupRelease;
@@ -75,13 +74,7 @@ function placedGroups(
   });
 }
 
-export function draftLayout({
-  lines,
-  courses,
-  groups,
-  locale,
-  nextDisplayNumber,
-}: LayoutInput): LayoutGroup[] {
+export function draftLayout({ lines, courses, groups, locale }: LayoutInput): LayoutGroup[] {
   const ordered = placedGroups(lines, groups);
   const known = new Map(courses.map((course) => [course.id, course]));
   const courseIdOf = (line: OrderLine) => line.courseId ?? line.product.courseId ?? null;
@@ -90,8 +83,6 @@ export function draftLayout({
       known.set(line.course.id, line.course);
   }
   const collator = new Intl.Collator(locale);
-  let nextNewNumber =
-    nextDisplayNumber + (ordered.some((group) => group.place.kind === "fire") ? 1 : 0);
   return ordered.map(({ key, place, indexes }) => {
     const byCourse = new Map<string | null, number[]>();
     for (const index of indexes) {
@@ -104,7 +95,6 @@ export function draftLayout({
     const sections = [...byCourse]
       .map(([id, indexes]) => ({
         course: id === null ? null : known.get(id)!,
-        heading: byCourse.size > 1,
         indexes: [...indexes].sort(
           (a, b) =>
             collator.compare(
@@ -131,12 +121,7 @@ export function draftLayout({
       kind: place.kind,
       slot: place.kind === "new" ? place.slot : null,
       groupId: place.kind === "join" ? place.groupId : null,
-      displayNumber:
-        place.kind === "new"
-          ? nextNewNumber++
-          : place.kind === "join"
-            ? (target?.displayNumber ?? null)
-            : null,
+      displayNumber: place.kind === "join" ? (target?.displayNumber ?? null) : null,
       invalidTarget: targetId !== undefined && target?.state !== "held",
       sections,
     };

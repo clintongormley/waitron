@@ -4494,7 +4494,6 @@ export class TillTableOrderScreen extends LitElement {
       courses: this.courses,
       groups: this.groups,
       locale: currentLocale(),
-      nextDisplayNumber: Math.max(0, ...this.groups.map((group) => group.displayNumber)) + 1,
     });
   }
 

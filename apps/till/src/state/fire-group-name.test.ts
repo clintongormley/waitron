@@ -40,7 +40,6 @@ function names(lines: OrderLine[], held: Held[] = [], tillCourses = courses) {
       displayNumber: group.displayNumber,
     })),
     locale: currentLocale(),
-    nextDisplayNumber: 9,
   });
   return fireGroupNames(groups, lines, held);
 }

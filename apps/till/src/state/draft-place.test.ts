@@ -70,7 +70,6 @@ describe("placeFor: the first order", () => {
         courses,
         groups: [],
         locale: "en",
-        nextDisplayNumber: 1,
       }).map((group) => ({
         kind: group.kind,
         indexes: group.sections.flatMap((section) => section.indexes),

@@ -702,9 +702,8 @@ describe("rebuildReturned: a line kept while its dish was not offered", () => {
         courses: [],
         groups: [],
         locale: "en",
-        nextDisplayNumber: 1,
       })[0]!.sections,
-    ).toEqual([{ course, heading: false, indexes: [0] }]);
+    ).toEqual([{ course, indexes: [0] }]);
     expect(toDraftLineInput(rebuilt)).toEqual({ ...input, id: "dl-1" });
     expect(missing.course).toEqual(course);
     expect(missing.notOffered).toBe(true);
@@ -746,9 +745,8 @@ describe("rebuildReturned: a line kept while its dish was not offered", () => {
         courses: [],
         groups: [],
         locale: "en",
-        nextDisplayNumber: 1,
       })[0]!.sections,
-    ).toEqual([{ course: null, heading: false, indexes: [0] }]);
+    ).toEqual([{ course: null, indexes: [0] }]);
   });
 
   it("marks the line as holding no earlier price when the offer is back under another version", () => {
