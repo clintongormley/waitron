@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { billOf, resetBillPayDrafts } from "../test/bill-pay-app.js";
+import { userEvent } from "vitest/browser";
+import { billOf, emit, flush, invoiceOf, resetBillPayDrafts } from "../test/bill-pay-app.js";
 import {
   OFFICE,
   SPANISH_CUSTOMER,
@@ -19,6 +20,8 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { TillApi } from "./api/client.js";
+import type { TillApp } from "./till-app.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import "./till-app.js";
 import { setLocale } from "./i18n/t.js";
 
@@ -380,6 +383,16 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
   });
 });
 
+/** A real tap on the Counter panel's control matching `selector`. */
+async function tenderTap(el: TillApp, selector: string): Promise<void> {
+  const tender = el
+    .shadowRoot!.querySelector("till-counter-screen")!
+    .shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  await userEvent.click(tender.shadowRoot!.querySelector<HTMLElement>(selector)!);
+  await tender.updateComplete;
+}
+
 describe("the Counter's choice", () => {
   it("is saved after the walk-up basket when Pay is tapped", async () => {
     const parkOrder = vi.fn(async (request: { id: string }) => ({
@@ -440,6 +453,124 @@ describe("the Counter's choice", () => {
     ]);
     expect(api.recordSale).not.toHaveBeenCalled();
   });
+
+  it("is dropped once the walk-up basket comes to nothing, so Cash pays with a receipt", async () => {
+    const { el, api, form } = await openCounterSaleInvoice({
+      recordSale: vi.fn().mockResolvedValue(invoiceOf("0.00")),
+    });
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+    counter.store.addProduct({ ...meal, id: "water", name: "Water", unitPrice: "0.00" }, "1");
+    counter.store.removeLine(0);
+    await tenderTap(el, ".pay");
+    await tenderTap(el, ".confirm");
+
+    await vi.waitFor(() => expect(api.recordSale).toHaveBeenCalledOnce());
+    expect(vi.mocked(api.recordSale).mock.calls[0]![4]).toBeUndefined();
+    expect(vi.mocked(api.recordSale).mock.calls[0]![9]).toBeNull();
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+  });
+
+  it("is dropped once the walk-up basket comes to nothing, so the card reader pays with a receipt", async () => {
+    const { el, api, form } = await openCounterSaleInvoice();
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+    counter.store.addProduct({ ...meal, id: "water", name: "Water", unitPrice: "0.00" }, "1");
+    counter.store.removeLine(0);
+    emit(counter, "collect-card", {});
+    await flush(el);
+
+    await vi.waitFor(() => expect(api.pay).toHaveBeenCalledOnce());
+    const request = vi.mocked(api.pay).mock.calls[0]![0];
+    expect(request).not.toHaveProperty("invoiceType");
+    expect(request).not.toHaveProperty("recipient");
+    expect(request.shownInvoice).toBeNull();
+  });
+
+  it.each(["cash", "card"] as const)(
+    "saved by Pay, is put back to a receipt before %s pays a basket that came to nothing",
+    async (way) => {
+      const parkOrder = vi.fn(async (request: { id: string }) => ({
+        id: request.id,
+        orderNumber: 7,
+      }));
+      const retrieveWorkingOrder = vi.fn(async (orderId: string) => ({
+        zoneId: null,
+        id: orderId,
+        orderNumber: 7,
+        revision: 0,
+        label: null,
+        expectedEdit: null,
+        kitchenNote: {
+          scope: { workingOrderId: orderId },
+          note: null,
+          revision: 0,
+          ownerRevision: 0,
+        },
+        lines: [
+          {
+            workingOrderLineId: "dish-1",
+            menuItemId: "offer-meal",
+            quantity: "1.000",
+            product: meal,
+          },
+        ],
+      }));
+      const { el, api, form, id } = await openCounterSaleInvoice({
+        ...options({ printers: [OFFICE] }),
+        parkOrder,
+        retrieveWorkingOrder,
+        recordSale: vi.fn().mockResolvedValue(invoiceOf("0.00")),
+        setOrderInvoiceChoice: vi
+          .fn()
+          .mockResolvedValueOnce({ revision: 1 })
+          .mockResolvedValueOnce({ revision: 2 }),
+      });
+      await fill(form, SPANISH_CUSTOMER);
+      await useFullInvoice(el, form);
+      await tapCounterPay(el);
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull(),
+      );
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull(),
+      );
+      const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+      counter.store.addProduct({ ...meal, id: "water", name: "Water", unitPrice: "0.00" }, "1");
+      counter.store.removeLine(0);
+      if (way === "cash") {
+        await tenderTap(el, ".pay");
+        await tenderTap(el, ".confirm");
+      } else {
+        emit(counter, "collect-card", {});
+        await flush(el);
+      }
+
+      const payment = way === "cash" ? vi.mocked(api.recordSale).mock : vi.mocked(api.pay).mock;
+      await vi.waitFor(() => expect(payment.calls).toHaveLength(1));
+      const choices = vi.mocked(api.setOrderInvoiceChoice).mock;
+      expect(choices.calls.map((call) => call[1].invoiceType)).toEqual(["F1", "F2"]);
+      expect(choices.calls[1]).toEqual([
+        id,
+        expect.objectContaining({ revision: 1, recipient: null }),
+      ]);
+      expect(choices.invocationCallOrder[1]).toBeLessThan(payment.invocationCallOrder[0]!);
+      if (way === "cash") {
+        const sale = vi.mocked(api.recordSale).mock.calls[0]!;
+        expect(sale[4]).toBeUndefined();
+        expect(sale[9]).toBeNull();
+        expect(sale[11]).toMatchObject({ revision: 2 });
+      } else {
+        const request = vi.mocked(api.pay).mock.calls[0]![0];
+        expect(request).not.toHaveProperty("invoiceType");
+        expect(request.shownInvoice).toBeNull();
+        expect(request.edit).toMatchObject({ revision: 2 });
+      }
+    },
+  );
 
   it("is saved when Pay opens on a retrieved order", async () => {
     const expectedEdit = { billId: "wo-1", editorVersion: 2, draftId: null, draftRevision: null };
