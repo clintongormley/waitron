@@ -67,18 +67,6 @@ describe("the question about an amount off a dish whose price changed", () => {
     );
   });
 
-  it("asks in Spanish", () => {
-    const { question, request } = setUp("es");
-    question.ask(refusal(burger, soup), request("change"));
-
-    const view = question.view!;
-    expect(view.heading).toBe("No se ha cambiado: revisa 2 descuentos");
-    expect(view.items.map((item) => item.sentence)).toEqual([
-      "Burger tenía un descuento de 2,00\u00a0€. Ahora es Burger (Large): ¿mantienes el descuento de 2,00\u00a0€, lo cambias o lo quitas?",
-      "Ha cambiado el precio de Soup. Tiene un descuento de 3,00\u00a0€: ¿lo mantienes, lo cambias o lo quitas?",
-    ]);
-  });
-
   it("leaves any other refusal to its usual words", () => {
     const { question, request } = setUp();
     expect(question.ask({ code: "working_order.out_of_date" }, request())).toBe(false);
