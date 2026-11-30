@@ -274,6 +274,7 @@ describe("till-ticket-view", () => {
         historical: invoiceType !== "F1",
         historicalDelivery: invoiceType !== "F1",
         invoicePrintersEnabled: true,
+        receiptCopiesOnly: invoiceType === "R1",
         originalReceiptPrint: {
           status: "failed",
           jobId: "original",
@@ -284,7 +285,11 @@ describe("till-ticket-view", () => {
       });
       const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!.textContent!;
       expect(status).toContain(message);
-      expect(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")).not.toBeNull();
+      const printLabel = el
+        .shadowRoot!.querySelector("[data-test=document-print-toggle]")!
+        .textContent!.trim();
+      expect(printLabel).not.toBe("");
+      expect(status).toContain(printLabel);
       expect(status).not.toContain(autoRetry);
       for (const name of ["print-receipt", "retry-receipt"]) {
         expect(el.shadowRoot!.querySelector(`[data-test=${name}]`)).toBeNull();
@@ -293,8 +298,9 @@ describe("till-ticket-view", () => {
         expect(el.shadowRoot!.querySelector("[data-test=reprint]")).toBeNull();
       }
       expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
-      if (invoiceType === "F2") {
-        el.canPrintReceipt = false;
+      if (invoiceType !== "F2") return;
+      for (const availability of ["canPrintReceipt", "invoicePrintersEnabled"] as const) {
+        el[availability] = false;
         await el.updateComplete;
         expect(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")).toBeNull();
         expect(
@@ -304,6 +310,7 @@ describe("till-ticket-view", () => {
             ? "The printer was deleted. Waitron won't retry the original there."
             : "Se eliminó la impresora. Waitron no reintentará el original en ella.",
         );
+        el[availability] = true;
       }
     },
   );

@@ -148,26 +148,37 @@ it.each([
   expect(el.shadowRoot!.querySelector('[data-test="refresh-receipt"]')).toBeNull();
 });
 
-it("explains a deleted printer using the settlement dialog's available actions", async () => {
-  const { el } = await mountWidget<TillSettlementDocumentDialog>(
-    "till-settlement-document-dialog",
-    {
-      result: { ...invoiceOf("30.00"), invoiceType: "F1" },
-      invoicePrintersEnabled: true,
-      originalReceiptPrint: {
-        status: "failed",
-        jobId: "original",
-        canRetry: false,
-        failureCode: "printer.deleted",
+it.each([
+  ["en-GB", "The printer was deleted. Waitron won't retry the original there.", "Print/Reprint"],
+  [
+    "es-ES",
+    "Se eliminó la impresora. Waitron no reintentará el original en ella.",
+    "Imprimir/Reimprimir",
+  ],
+] as const)(
+  "explains a deleted printer without pointing to Print/Reprint in the %s settlement dialog",
+  async (locale, message, printLabel) => {
+    setLocale(locale);
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("30.00"), invoiceType: "F1" },
+        invoicePrintersEnabled: true,
+        originalReceiptPrint: {
+          status: "failed",
+          jobId: "original",
+          canRetry: false,
+          failureCode: "printer.deleted",
+        },
       },
-    },
-  );
-  const root = el.shadowRoot!;
-  expect(root.querySelector("[data-test=document-print-toggle]")).toBeNull();
-  const status = root.querySelector("[data-test=original-delivery]")!.textContent!;
-  expect(status).toContain("The printer was deleted. Waitron won't retry the original there.");
-  expect(status).not.toContain("Print/Reprint");
-});
+    );
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-test=document-print-toggle]")).toBeNull();
+    const status = root.querySelector("[data-test=original-delivery]")!.textContent!;
+    expect(status).toContain(message);
+    expect(status).not.toContain(printLabel);
+  },
+);
 
 it("keeps the final cash change beside the document choice", async () => {
   const { el } = await mountWidget<TillSettlementDocumentDialog>(
