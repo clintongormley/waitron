@@ -122,6 +122,16 @@ function passkey(row: BackupRow): BackupModuleStatus {
   return "passed";
 }
 
+function knownIds(value: BackupValue | undefined, known: ReadonlySet<string>): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const ids: unknown = JSON.parse(value);
+    return Array.isArray(ids) && ids.every((id) => typeof id === "string" && known.has(id));
+  } catch {
+    return false;
+  }
+}
+
 async function checkIdentity(query: BackupQuery) {
   const tables = new Set<string>();
   for await (const row of query.rows("select name from sqlite_schema where type='table'"))
@@ -140,6 +150,14 @@ async function checkIdentity(query: BackupQuery) {
     }
   }
   const staffRoles = new Set<string>();
+  const departments = new Set<string>();
+  const stations = new Set<string>();
+  if (tables.has("departments"))
+    for await (const row of query.rows("select id from departments"))
+      departments.add(String(row.id));
+  if (tables.has("kitchen_stations"))
+    for await (const row of query.rows("select id from kitchen_stations"))
+      stations.add(String(row.id));
   if (tables.has("staff_roles")) {
     for await (const row of query.rows("select * from staff_roles")) staffRoles.add(String(row.id));
   }
@@ -160,7 +178,11 @@ async function checkIdentity(query: BackupQuery) {
             row.name.trim().length === 0 ||
             typeof row.colour !== "string" ||
             !(CALENDAR_COLOURS as readonly string[]).includes(row.colour) ||
-            typeof row.position !== "bigint" ||
+            (!(row.works_in_department_ids === null && row.works_in_station_ids === null) &&
+              !(
+                knownIds(row.works_in_department_ids, departments) &&
+                knownIds(row.works_in_station_ids, stations)
+              )) ||
             (row.hidden_at !== null && typeof row.hidden_at !== "string")
           )
             data = merge(data, "invalid");

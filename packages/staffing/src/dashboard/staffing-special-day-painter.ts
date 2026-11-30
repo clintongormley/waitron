@@ -201,6 +201,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
       .seasonBlocks=${new Map(area.dates.map(({ dateId, seasonBlocks }) => [dateId, seasonBlocks]))}
       .guides=${this.guides(read.guides[shown], columns)}
       .guideKind=${area.area.kind}
+      .area=${area.area}
       .guideDepartmentIds=${read.areas.filter(({ area }) => area.kind === "department").map(({ area }) => area.id)}
       .staffRoles=${this.staffRoles}
       .chosen=${chosen}
@@ -222,8 +223,9 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
   override render() {
     const read = this.read;
     const shown = read ? this.areaShown(read) : "";
-    const chosen = this.chosenRole();
     const shownArea = read?.areas.find(({ area }) => areaKey(area) === shown);
+    const roles = this.rolesIn(shownArea?.area);
+    const chosen = this.chosenRole(roles);
     const paintable = !!read?.areas.length && !!read.dates.length;
     return html`<painter-frame
         .open=${true}
@@ -250,7 +252,8 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
           paintable && !this.readOnly
             ? paintRow({
                 guideText: guideText(shownArea!),
-                staffRoles: this.staffRoles,
+                staffRoles: roles,
+                noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
                 headcount: () => this.headcount,
                 rolesError: this.rolesError,
@@ -269,7 +272,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
         ${this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
         ${this.content(read, shown, chosen)}
       </painter-frame>
-      ${this.roleDialog()}`;
+      ${this.roleDialog(shownArea?.area)}`;
   }
 }
 

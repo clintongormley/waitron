@@ -163,6 +163,15 @@ tax number, so this search does not find bookings. Waitron keeps no list of thes
 note the request and your answer in the venue's own records. For the one-month answer time and the
 venue's other duties, see [Data protection](data-protection.md#who-does-what).
 
+## Choose where a staff role works {#staff-role-areas}
+
+In **Staff roles**, add a role or open **Edit** from its row menu. For **Works in**, choose
+**Everywhere** or **Only in these places**, then pick the departments and prep stations that use
+the role. In Calendar, those are the places where you can paint staffing for it.
+
+To take a place off a role, first remove that role's paint from the place in the season or special
+day where you painted it. Then return to **Staff roles** and save the shorter list.
+
 ## Delete a staff role {#delete-staff-role}
 
 In the staff roles list, choose **Delete** from the role's row menu. Check how many people

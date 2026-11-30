@@ -132,12 +132,18 @@ export function rotaWeek(week = "2026-11-30"): RotaWeek {
       { area: { kind: "department", id: "restaurant" }, name: "Restaurant", active: true },
     ],
     staffRoles: [
-      { id: "head", name: "Head chef", colour: "purple", position: 0, holderIds: ["ana", "marc"] },
+      {
+        id: "head",
+        name: "Head chef",
+        colour: "purple",
+        worksIn: null,
+        holderIds: ["ana", "marc"],
+      },
       {
         id: "sous",
         name: "Sous chef",
         colour: "green",
-        position: 1,
+        worksIn: null,
         holderIds: ["marc", "laia", "joan"],
       },
     ],

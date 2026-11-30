@@ -3,6 +3,7 @@ import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import {
   deviceProfileAdmissionRoles,
   activityLog,
+  kitchenStations,
   personStaffRoles,
   staffRoles,
 } from "@waitron/db";
@@ -14,6 +15,8 @@ import { CORE_MIGRATIONS, withTransaction, type Transaction } from "@waitron/db"
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { WORKFORCE_MIGRATIONS, shifts, staffingBlocks, staffingDays } from "@waitron/workforce";
 import { createLabelComparator } from "@waitron/shared";
+import { specialDayDates, specialDays } from "@waitron/venue-service";
+import { saveSeasonStaffing, saveSpecialDayStaffing } from "./paint.js";
 import { seedVenueWithStaff } from "../test/seed.js";
 import {
   createStaffRole,
@@ -21,7 +24,6 @@ import {
   profilesLeftEmptyBy,
   listStaffRoles,
   listStaffRolesWithHolderNames,
-  reorderStaffRoles,
   setStaffRoleHolders,
   setPersonStaffRoles,
   staffRolesNamed,
@@ -257,7 +259,7 @@ describe("staff roles", () => {
     ).rejects.toMatchObject({ code: "person.not_found" });
   });
 
-  it("creates and lists in position order with each role's holders", async () => {
+  it("creates and lists roles with each role's holders", async () => {
     const v = await seedVenueWithStaff(suite.db);
     const chef = await inTx((tx) =>
       createStaffRole(tx, { name: "Head chef", colour: "purple" }, { personId: null }),
@@ -269,10 +271,10 @@ describe("staff roles", () => {
       id: chef.id,
       name: "Head chef",
       colour: "purple",
-      position: 0,
+      worksIn: null,
       holderIds: [],
     });
-    expect(sous).toMatchObject({ name: "Sous chef", position: 1 });
+    expect(sous).toMatchObject({ name: "Sous chef", worksIn: null });
     const held = await inTx((tx) =>
       setStaffRoleHolders(tx, sous.id, [v.ana, v.marc], { personId: null }),
     );
@@ -280,6 +282,71 @@ describe("staff roles", () => {
     const listed = await inTx((tx) => listStaffRoles(tx));
     expect(listed.map((r) => r.name)).toEqual(["Head chef", "Sous chef"]);
     expect(listed).toEqual([{ ...chef }, { ...sous, holderIds: [v.ana, v.marc].sort() }]);
+  });
+
+  it("lists roles by name even when they were created in reverse order", async () => {
+    await seedVenueWithStaff(suite.db);
+    await inTx(async (tx) => {
+      for (const name of ["Waiter", "cook"])
+        await createStaffRole(tx, { name, colour: "grey" }, { personId: null });
+    });
+    expect((await inTx(listStaffRoles)).map((role) => role.name)).toEqual(["cook", "Waiter"]);
+    expect((await inTx(listStaffRolesWithHolderNames)).map((role) => role.name)).toEqual([
+      "cook",
+      "Waiter",
+    ]);
+  });
+
+  it("keeps a role available where it is painted until both season and special-day paint are cleared", async () => {
+    const v = await seedVenueWithStaff(suite.db);
+    const actor = { personId: null };
+    const role = await inTx((tx) => createStaffRole(tx, { name: "Cook", colour: "blue" }, actor));
+    await paintBlock(v, role.id);
+    const station = { kind: "station" as const, id: v.stationId };
+    const { specialDayId, dateId } = await inTx(async (tx) => {
+      await tx
+        .update(kitchenStations)
+        .set({ name: "Dining room" })
+        .where(eq(kitchenStations.id, v.stationId));
+      const [day] = await tx.insert(specialDays).values({ name: "Fiesta" }).returning();
+      const [date] = await tx
+        .insert(specialDayDates)
+        .values({ specialDayId: day!.id, date: "2026-08-15" })
+        .returning();
+      await saveSpecialDayStaffing(tx, day!.id, [
+        {
+          area: station,
+          dateId: date!.id,
+          blocks: [{ staffRoleId: role.id, headcount: 1, startsAt: "12:00", endsAt: "16:00" }],
+        },
+      ]);
+      return { specialDayId: day!.id, dateId: date!.id };
+    });
+    const input = { name: "Cook", colour: "blue" as const, worksIn: [] };
+    const narrow = () => inTx((tx) => updateStaffRole(tx, role.id, input, actor));
+    await expect(narrow()).rejects.toMatchObject({
+      code: "staff_role.areas_in_use",
+      params: {
+        role: "Cook",
+        places: [
+          { areaLabel: "Dining room", kind: "department" },
+          { areaLabel: "Dining room", kind: "station" },
+        ],
+      },
+    });
+    await inTx((tx) =>
+      saveSeasonStaffing(tx, v.seasonId, [
+        { area: { kind: "department", id: v.departmentId }, weekday: 1, blocks: [] },
+      ]),
+    );
+    await expect(narrow()).rejects.toMatchObject({
+      code: "staff_role.areas_in_use",
+      params: { role: "Cook", places: [{ areaLabel: "Dining room", kind: "station" }] },
+    });
+    await inTx((tx) =>
+      saveSpecialDayStaffing(tx, specialDayId, [{ area: station, dateId, blocks: null }]),
+    );
+    await expect(narrow()).resolves.toMatchObject({ worksIn: [] });
   });
 
   it("lists the venue's roles", async () => {
@@ -373,7 +440,7 @@ describe("staff roles", () => {
     expect(same).toMatchObject({
       name: "Waiter",
       colour: "amber",
-      position: 0,
+      worksIn: null,
       holderIds: [v.ana],
     });
     const renamed = await inTx((tx) =>
@@ -523,50 +590,14 @@ describe("staff roles", () => {
     const replacement = await inTx((tx) =>
       createStaffRole(tx, { name: "Waiter", colour: "red" }, { personId: null }),
     );
-    await inTx((tx) => reorderStaffRoles(tx, [replacement.id]));
     expect((await inTx(listStaffRoles)).map((r) => r.id)).toEqual([replacement.id]);
     for (const write of [
       (tx: Transaction) => setStaffRoleHolders(tx, role.id, [v.ana], { personId: null }),
       (tx: Transaction) =>
         updateStaffRole(tx, role.id, { name: "Other", colour: "blue" }, { personId: null }),
-      (tx: Transaction) => reorderStaffRoles(tx, [role.id]),
       (tx: Transaction) => deleteStaffRole(tx, role.id, { personId: null }),
     ])
       await expect(inTx<unknown>(write)).rejects.toMatchObject({ code: "staff_role.not_found" });
-  });
-
-  it("reorders by the given ids and refuses a list that is not exactly the venue's roles", async () => {
-    await seedVenueWithStaff(suite.db);
-    const make = (name: string) =>
-      inTx((tx) => createStaffRole(tx, { name, colour: "grey" }, { personId: null }));
-    const a = await make("A");
-    const b = await make("B");
-    const c = await make("C");
-    const unknown = randomUUID();
-    await inTx((tx) => reorderStaffRoles(tx, [c.id, a.id, b.id]));
-    const listed = await inTx((tx) => listStaffRoles(tx));
-    expect(listed.map((r) => [r.name, r.position])).toEqual([
-      ["C", 0],
-      ["A", 1],
-      ["B", 2],
-    ]);
-    await inTx((tx) => reorderStaffRoles(tx, [c.id, b.id, a.id]));
-    expect((await inTx((tx) => listStaffRoles(tx))).map((r) => r.name)).toEqual(["C", "B", "A"]);
-    await expect(inTx((tx) => reorderStaffRoles(tx, [c.id, a.id, unknown]))).rejects.toMatchObject({
-      code: "staff_role.not_found",
-      params: { staffRoleId: unknown },
-    });
-    for (const ids of [
-      [c.id, a.id],
-      [c.id, a.id, a.id],
-      [c.id, a.id, b.id, b.id],
-    ])
-      await expect(inTx((tx) => reorderStaffRoles(tx, ids))).rejects.toMatchObject({
-        code: "staffing.invalid",
-        params: { field: "staffRoleIds" },
-      });
-    // A new role still goes last after a reorder.
-    expect(await make("E")).toMatchObject({ position: 3 });
   });
 
   it("names every holder of each role in label order", async () => {
@@ -618,10 +649,10 @@ describe("staff roles", () => {
     expect(twinB < twinC && twinC < twinA).toBe(true);
     const waiterNames = ["ana", "pau", "Pau", "Pau"];
     expect(listed).toEqual([
-      { ...plain[0]!, holderNames: sousNames },
-      { ...plain[1]!, holderNames: [] },
+      { ...plain[0]!, holderNames: [] },
+      { ...plain[1]!, holderNames: sousNames },
       { ...plain[2]!, holderNames: waiterNames },
     ]);
-    expect(plain.map((r) => r.id)).toEqual([sous.id, head.id, waiter.id]);
+    expect(plain.map((r) => r.id)).toEqual([head.id, sous.id, waiter.id]);
   });
 });

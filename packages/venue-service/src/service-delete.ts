@@ -5,6 +5,8 @@ import {
   departmentTransferRequests,
   floorZones,
   menuPeriods,
+  removeIdFromJson,
+  staffRoles,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -274,8 +276,10 @@ async function remove(
   await clearServiceDeleteSettings(tx, zoneIds, departmentId);
   if (zoneIds.length > 0)
     await tx.update(floorZones).set({ active: false }).where(inArray(floorZones.id, zoneIds));
-  if (departmentId !== null)
+  if (departmentId !== null) {
+    await removeIdFromJson(tx, staffRoles.worksInDepartmentIds, departmentId);
     await tx.update(departments).set({ active: false }).where(eq(departments.id, departmentId));
+  }
   return impact;
 }
 

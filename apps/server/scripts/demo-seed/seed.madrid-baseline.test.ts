@@ -2651,6 +2651,18 @@ for (const locale of ["en", "es"] as const) {
       expected[phase] = madridWithDroppedColumns(expected[phase], {
         departments: ["release_reminder_minutes"],
       });
+      expected[phase] = madridWithDroppedColumns(expected[phase], { staff_roles: ["position"] });
+      const roleTable = expected[phase].tables.staff_roles!;
+      roleTable.columns.splice(
+        roleTable.columns.findIndex(({ name }) => name === "hidden_at"),
+        0,
+        { name: "works_in_department_ids", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "works_in_station_ids", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(roleTable.rows)) {
+        row.works_in_department_ids = null;
+        row.works_in_station_ids = null;
+      }
       const admissions = expected[phase].tables.device_profile_admission_roles!;
       admissions.columns = [
         { name: "device_profile_id", type: "TEXT", notnull: 1, dflt_value: null, pk: 1 },
@@ -2693,7 +2705,17 @@ for (const locale of ["en", "es"] as const) {
           names
             .map((name) => {
               const id = roleId(name);
-              return [id, { id, name, colour: "grey", position: 0, hidden_at: null }];
+              return [
+                id,
+                {
+                  id,
+                  name,
+                  colour: "grey",
+                  works_in_department_ids: null,
+                  works_in_station_ids: null,
+                  hidden_at: null,
+                },
+              ];
             })
             .sort(([a], [b]) => String(a).localeCompare(String(b))),
         );

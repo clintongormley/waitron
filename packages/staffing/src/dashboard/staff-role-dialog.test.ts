@@ -15,7 +15,7 @@ const waiter: StaffRole = {
   id: "role-1",
   name: "Waiter",
   colour: "green",
-  position: 0,
+  worksIn: null,
   holderIds: ["p-held"],
 };
 
@@ -198,7 +198,11 @@ describe("staff-role dialog", () => {
     const close = closed();
     await press();
     await close;
-    expect(api.createStaffRole).toHaveBeenCalledWith({ name: "Runner", colour: "blue" });
+    expect(api.createStaffRole).toHaveBeenCalledWith({
+      name: "Runner",
+      colour: "blue",
+      worksIn: null,
+    });
     expect(api.setHolders).toHaveBeenCalledWith("role-new", ["p-ana", "p-marc"]);
     expect(api.createStaffRole.mock.invocationCallOrder[0]!).toBeLessThan(
       api.setHolders.mock.invocationCallOrder[0]!,
@@ -256,6 +260,7 @@ describe("staff-role dialog", () => {
     expect(api.updateStaffRole).toHaveBeenCalledWith("role-1", {
       name: "Waiter",
       colour: "purple",
+      worksIn: null,
     });
     expect(api.setHolders).not.toHaveBeenCalled();
   });
@@ -387,7 +392,7 @@ describe("staff-role dialog", () => {
     const api = await mount(waiter);
     api.updateStaffRole.mockRejectedValueOnce({
       code: "staffing.invalid",
-      params: { field: "position" },
+      params: { field: "other" },
     });
     await typeName("Head waiter");
     await press();
@@ -480,6 +485,7 @@ describe("staff-role dialog", () => {
     expect(api.updateStaffRole).toHaveBeenCalledWith("role-runner", {
       name: "Cook",
       colour: "blue",
+      worksIn: null,
     });
   });
 
@@ -513,13 +519,18 @@ describe("staff-role dialog", () => {
       await close;
       if (expected === "createStaffRole") {
         expect(api.createStaffRole).toHaveBeenCalledTimes(2);
-        expect(api.createStaffRole).toHaveBeenLastCalledWith({ name: "Cook", colour: "blue" });
+        expect(api.createStaffRole).toHaveBeenLastCalledWith({
+          name: "Cook",
+          colour: "blue",
+          worksIn: null,
+        });
         expect(api.updateStaffRole).not.toHaveBeenCalled();
       } else {
         expect(api.createStaffRole).toHaveBeenCalledTimes(1);
         expect(api.updateStaffRole).toHaveBeenCalledWith("role-1", {
           name: "Cook",
           colour: "green",
+          worksIn: null,
         });
       }
     },
@@ -773,7 +784,11 @@ describe("staff-role dialog", () => {
     const close = closed();
     await userEvent.click(save());
     await close;
-    expect(api.createStaffRole).toHaveBeenCalledWith({ name: "Host", colour: "green" });
+    expect(api.createStaffRole).toHaveBeenCalledWith({
+      name: "Host",
+      colour: "green",
+      worksIn: null,
+    });
   });
 
   it("names a used tile by its colour and the role using it, in English and Spanish", async () => {

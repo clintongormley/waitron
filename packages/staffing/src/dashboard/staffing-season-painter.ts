@@ -255,13 +255,15 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     if (!read.areas.length)
       return html`<p class="message" data-test="no-areas">${t("staffing.painter.no_areas")}</p>`;
     const columns = this.columns();
+    const area = read.areas.find(({ area }) => areaKey(area) === shown)!.area;
     const invalid = this.invalidColumns(read, shown);
     return html`<staffing-grid
       .target=${`${this.seasonId}/${shown}`}
       .columns=${columns}
       .days=${this.draft.get(shown) ?? NOTHING_BY_KEY}
       .guides=${this.guides(read.guides[shown], columns)}
-      .guideKind=${read.areas.find(({ area }) => areaKey(area) === shown)!.area.kind}
+      .guideKind=${area.kind}
+      .area=${area}
       .guideDepartmentIds=${read.areas.filter(({ area }) => area.kind === "department").map(({ area }) => area.id)}
       .staffRoles=${this.staffRoles}
       .chosen=${chosen}
@@ -284,8 +286,9 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
       ? tf("staffing.painter.fix_blocks", { areas: conjunctionList(invalidAreas, currentLocale()) })
       : "";
     const shown = read ? this.areaShown(read) : "";
-    const chosen = this.chosenRole();
     const shownArea = read?.areas.find(({ area }) => areaKey(area) === shown);
+    const roles = this.rolesIn(shownArea?.area);
+    const chosen = this.chosenRole(roles);
     const season = read?.seasons.find(({ id }) => id === this.seasonId);
     return html`<painter-frame
         .open=${true}
@@ -332,7 +335,8 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
           read?.areas.length && !this.readOnly
             ? paintRow({
                 guideText: guideText(shownArea!),
-                staffRoles: this.staffRoles,
+                staffRoles: roles,
+                noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
                 headcount: () => this.headcount,
                 rolesError: this.rolesError,
@@ -352,7 +356,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         ${read?.cutoverChanges.length ? html`<p slot="row" class="covers" data-test="cutover-changes">${read.cutoverChanges.map((change) => tf("staffing.painter.start_changes", { date: formatDate(change.effectiveBusinessDay), time: change.dayCutover })).join(" ")}</p>` : nothing}
         ${this.content(read, shown, chosen)}
       </painter-frame>
-      ${this.roleDialog()}`;
+      ${this.roleDialog(shownArea?.area)}`;
   }
 }
 

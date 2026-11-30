@@ -46,7 +46,7 @@ function withOther(): RotaWeek {
     id: "waiter",
     name: "Waiter",
     colour: "blue",
-    position: 2,
+    worksIn: null,
     holderIds: [],
   });
   const restaurant = read.areas[1]!.area;

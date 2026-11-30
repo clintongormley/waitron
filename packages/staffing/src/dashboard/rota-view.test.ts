@@ -60,7 +60,7 @@ async function everyone(el: View) {
 }
 
 describe("the Rota by area", () => {
-  it("draws staff roles in position order and every slot state, overflow, closed days and week hours", async () => {
+  it("draws staff roles by name and every slot state, overflow, closed days and week hours", async () => {
     const el = await mount();
     const r = area(el).shadowRoot!;
     expect([...r.querySelectorAll("th[scope=row]")].map((n) => n.textContent!.trim())).toEqual([
@@ -116,7 +116,7 @@ describe("the Rota by area", () => {
           id: "pastry",
           name: "Pastry chef",
           colour: "blue",
-          position: 2,
+          worksIn: null,
           holderIds: ["ibra"],
         });
         if (!unlinked) {

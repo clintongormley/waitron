@@ -1,3 +1,4 @@
+import { compareNamedLabels } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -291,6 +292,7 @@ export class ShiftEditDialog extends LitElement {
         .map((a) => ({ value: areaKey(a.area), label: a.name })),
       staffRoleId: this.week.staffRoles
         .filter((r) => !r.hidden || (this.shiftId && r.id === this.baseline.staffRoleId))
+        .sort(compareNamedLabels)
         .map((r) => ({ value: r.id, label: r.name, disabled: r.hidden === true })),
     };
     return keyed(
@@ -311,7 +313,6 @@ export class ShiftEditDialog extends LitElement {
           @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-test=save]"))}
         >
           <div class="form">
-            <!-- Staff roles keep their configured position. -->
             ${(["personId", "area", "staffRoleId"] as const).map(
               (f) =>
                 html`<wt-combobox

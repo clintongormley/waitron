@@ -2,7 +2,7 @@ import { staffRoles } from "@waitron/db";
 import { and, asc, eq, gte, lte, inArray, or, isNull, isNotNull } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError, cutoverForBusinessDay } from "@waitron/shared";
+import { AppError, compareNamedLabels, cutoverForBusinessDay } from "@waitron/shared";
 import {
   addDays,
   isLocalDate,
@@ -13,7 +13,12 @@ import {
   resolveDepartmentsDays,
 } from "@waitron/venue-service";
 import { WorkforceBackend, absences, employments, shifts, shiftSwaps } from "@waitron/workforce";
-import { listStaffingAreas, resolveStaffing } from "./paint.js";
+import {
+  listStaffingAreas,
+  resolveStaffing,
+  staffRoleAreaColumns,
+  staffRoleAreas,
+} from "./paint.js";
 import { parseArea } from "./paint-rules.js";
 import { mondayOf, readRotaRows } from "./rota-data.js";
 import {
@@ -61,11 +66,19 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
         id: staffRoles.id,
         name: staffRoles.name,
         colour: staffRoles.colour,
-        position: staffRoles.position,
+        ...staffRoleAreaColumns,
       })
       .from(staffRoles)
       .where(and(isNotNull(staffRoles.hiddenAt), inArray(staffRoles.id, usedRoleIds)));
-    roles.push(...hidden.map((r) => ({ ...r, holderIds: [], hidden: true as const })));
+    roles.push(
+      ...hidden.map(({ worksInDepartmentIds, worksInStationIds, ...role }) => ({
+        ...role,
+        worksIn: staffRoleAreas({ worksInDepartmentIds, worksInStationIds }),
+        holderIds: [],
+        hidden: true as const,
+      })),
+    );
+    roles.sort(compareNamedLabels);
   }
 
   const people = await tx

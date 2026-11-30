@@ -369,6 +369,28 @@ it("draws a department's opening hours behind its weekdays, and sending hours be
   expect(grid(painter).guides.get("0")).toEqual([]);
 });
 
+it("offers only roles that work in the shown area and changes an ineligible selected chip", async () => {
+  const { painter } = await mount({
+    staffRoles: async () => [
+      { ...STAFF_ROLES[0]!, worksIn: [{ kind: "station" as const, id: "st-kitchen" }] },
+      { ...STAFF_ROLES[1]!, worksIn: null },
+    ],
+  });
+  const chips = () =>
+    [...root(painter).querySelectorAll<HTMLElement>("[data-test^=staff-role-]")].map((chip) =>
+      chip.textContent!.trim(),
+    );
+  expect(chips()).toEqual(["Sous chef"]);
+  expect(grid(painter).chosen).toBe("sc");
+  await pick(painter, "station:st-kitchen");
+  expect(chips()).toEqual(["Head chef", "Sous chef"]);
+  byTest(painter, "staff-role-hc")!.click();
+  await settle(painter);
+  expect(grid(painter).chosen).toBe("hc");
+  await pick(painter, "department:dep-restaurant");
+  expect(grid(painter).chosen).toBe("sc");
+});
+
 it("offers the staff roles as chips, the first chosen, with + New staff role and How many", async () => {
   const { painter } = await mount();
   const chips = [...root(painter).querySelectorAll<HTMLElement>("[data-test^=staff-role-]")];
@@ -412,7 +434,7 @@ it("+ New staff role opens the staff role dialog beside the frame, and a saved o
     id: "dw",
     name: "Dishwasher",
     colour: "amber" as const,
-    position: 2,
+    worksIn: null,
     holderIds: [],
   };
   dialog.dispatchEvent(
@@ -425,6 +447,36 @@ it("+ New staff role opens the staff role dialog beside the frame, and a saved o
   expect(dialog.open).toBe(false);
   expect(grid(painter).chosen).toBe("dw");
   expect(byTest(painter, "staff-role-dw")!.getAttribute("aria-pressed")).toBe("true");
+});
+
+it("explains why the shown place has no paint tool when every role works elsewhere", async () => {
+  const { painter } = await mount({
+    staffRoles: async () => STAFF_ROLES.map((role) => ({ ...role, worksIn: [] })),
+  });
+  expect(grid(painter).chosen).toBeUndefined();
+  expect(byTest(painter, "hint")?.textContent?.trim()).toBe("No staff roles work here.");
+});
+
+it("adds a role for other places without promising to paint it here or changing the tool", async () => {
+  const { painter } = await mount();
+  byTest(painter, "staff-role-sc")!.click();
+  byTest(painter, "new-staff-role")!.click();
+  await settle(painter);
+  const dialog = root(painter).querySelector("staff-role-dialog")!;
+  const mode = dialog.shadowRoot!.querySelector("wt-segmented-control[name=worksIn]")!;
+  const save = dialog.shadowRoot!.querySelector("[data-test=save-staff-role]")!;
+  expect(save.textContent?.trim()).toBe("Add and paint with it");
+  mode.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "restricted" } }));
+  await dialog.updateComplete;
+  expect(save.textContent?.trim()).toBe("Add staff role");
+  dialog.dispatchEvent(
+    new CustomEvent("staff-role-saved", {
+      detail: { id: "dw", name: "Dishwasher", colour: "amber", worksIn: [], holderIds: [] },
+    }),
+  );
+  await settle(painter);
+  expect(grid(painter).chosen).toBe("sc");
+  expect(byTest(painter, "staff-role-dw")).toBeNull();
 });
 
 it("says why the staff roles could not be read", async () => {

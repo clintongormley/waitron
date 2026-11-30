@@ -9,10 +9,12 @@ import {
 import { and, asc, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError, createLabelComparator } from "@waitron/shared";
+import { AppError, compareNamedLabels, createLabelComparator } from "@waitron/shared";
 import { CALENDAR_COLOURS } from "@waitron/venue-service/hours-types";
-import { shifts, staffingBlocks } from "@waitron/workforce";
+import { shifts, staffingBlocks, staffingDays } from "@waitron/workforce";
 import type { CalendarColour, ListedStaffRole, StaffRole } from "./staffing-types.js";
+import { areaOfRow, listStaffingAreas, staffRoleAreaColumns, staffRoleAreas } from "./paint.js";
+import { areaKey, roleWorksIn, type AreaRef } from "./slots.js";
 import "./errors.js";
 
 type Actor = { personId: string | null };
@@ -20,12 +22,13 @@ type Actor = { personId: string | null };
 export interface StaffRoleInput {
   name: string;
   colour: CalendarColour;
+  worksIn?: readonly AreaRef[] | null;
 }
 
 const invalid = (field: string) => new AppError("staffing.invalid", { field });
 const notFound = (staffRoleId: string) => new AppError("staff_role.not_found", { staffRoleId });
 
-function staffRoleValues(input: StaffRoleInput): StaffRoleInput {
+function staffRoleValues(input: StaffRoleInput) {
   const name = input.name.trim();
   if (name === "") throw invalid("name");
   if (!(CALENDAR_COLOURS as readonly string[]).includes(input.colour)) throw invalid("colour");
@@ -70,11 +73,10 @@ function staffRoleRows(tx: Transaction, scope: SQL | undefined) {
       id: staffRoles.id,
       name: staffRoles.name,
       colour: staffRoles.colour,
-      position: staffRoles.position,
+      ...staffRoleAreaColumns,
     })
     .from(staffRoles)
-    .where(scope)
-    .orderBy(asc(staffRoles.position), asc(staffRoles.name));
+    .where(scope);
 }
 
 function byStaffRole<Row extends { staffRoleId: string }>(
@@ -89,13 +91,22 @@ function byStaffRole<Row extends { staffRoleId: string }>(
   return grouped;
 }
 
+async function namedStaffRoleRows(tx: Transaction, scope: SQL | undefined) {
+  return (await staffRoleRows(tx, scope))
+    .sort(compareNamedLabels)
+    .map(({ worksInDepartmentIds, worksInStationIds, ...role }) => ({
+      ...role,
+      worksIn: staffRoleAreas({ worksInDepartmentIds, worksInStationIds }),
+    }));
+}
+
 /** Every query is narrowed to `only` when it is given, so a write's answer reads one staff role. */
 async function readStaffRoles(tx: Transaction, only: string | null): Promise<StaffRole[]> {
   const scope = and(
     isNull(staffRoles.hiddenAt),
     only === null ? undefined : eq(staffRoles.id, only),
   );
-  const rows = await staffRoleRows(tx, scope);
+  const rows = await namedStaffRoleRows(tx, scope);
   const holders = byStaffRole(
     await tx
       .select({ staffRoleId: personStaffRoles.staffRoleId, personId: personStaffRoles.personId })
@@ -110,14 +121,13 @@ async function readStaffRoles(tx: Transaction, only: string | null): Promise<Sta
   }));
 }
 
-/** The staff roles in position order, with who holds each. */
 export function listStaffRoles(tx: Transaction): Promise<StaffRole[]> {
   return readStaffRoles(tx, null);
 }
 
 /** The staff roles as `listStaffRoles` gives them, each with its holders' names. */
 export async function listStaffRolesWithHolderNames(tx: Transaction): Promise<ListedStaffRole[]> {
-  const rows = await staffRoleRows(tx, isNull(staffRoles.hiddenAt));
+  const rows = await namedStaffRoleRows(tx, isNull(staffRoles.hiddenAt));
   const holders = byStaffRole(
     await tx
       .select({
@@ -164,7 +174,46 @@ export async function createStarterStaffRole(tx: Transaction, name: string): Pro
   return row!.id;
 }
 
-/** Adds a staff role after the last one. */
+async function staffRoleScope(
+  tx: Transaction,
+  worksIn: readonly AreaRef[] | null,
+  role?: StaffRole,
+) {
+  if (worksIn === null) return { worksInDepartmentIds: null, worksInStationIds: null };
+  const areas = await listStaffingAreas(tx);
+  const known = new Set(areas.map(({ area }) => areaKey(area)));
+  if (worksIn.some((area) => !known.has(areaKey(area)))) throw invalid("worksIn");
+  if (role !== undefined) {
+    const painted = await tx
+      .selectDistinct({
+        departmentId: staffingDays.departmentId,
+        stationId: staffingDays.stationId,
+      })
+      .from(staffingBlocks)
+      .innerJoin(staffingDays, eq(staffingDays.id, staffingBlocks.dayId))
+      .where(eq(staffingBlocks.staffRoleId, role.id));
+    const excluded = new Set(
+      painted
+        .map(areaOfRow)
+        .filter((area) => !roleWorksIn(worksIn, area))
+        .map(areaKey),
+    );
+    const places = areas
+      .filter(({ area }) => excluded.has(areaKey(area)))
+      .map(({ name, area }) => ({ areaLabel: name, kind: area.kind }));
+    if (places.length > 0)
+      throw new AppError("staff_role.areas_in_use", { role: role.name, places });
+  }
+  return {
+    worksInDepartmentIds: [
+      ...new Set(worksIn.filter((area) => area.kind === "department").map(({ id }) => id)),
+    ],
+    worksInStationIds: [
+      ...new Set(worksIn.filter((area) => area.kind === "station").map(({ id }) => id)),
+    ],
+  };
+}
+
 export async function createStaffRole(
   tx: Transaction,
   input: StaffRoleInput,
@@ -172,12 +221,10 @@ export async function createStaffRole(
 ): Promise<StaffRole> {
   const values = staffRoleValues(input);
   await assertNameFree(tx, values.name, null);
-  const [next] = await tx
-    .select({ position: sql<number>`coalesce(max(${staffRoles.position}) + 1, 0)`.mapWith(Number) })
-    .from(staffRoles);
+  const scope = await staffRoleScope(tx, input.worksIn ?? null);
   const [row] = await tx
     .insert(staffRoles)
-    .values({ ...values, position: next!.position })
+    .values({ ...values, ...scope })
     .returning({ id: staffRoles.id });
   await recordActivity(tx, {
     kind: "job_role.created",
@@ -198,7 +245,12 @@ export async function updateStaffRole(
   await assertStaffRoleExists(tx, staffRoleId);
   await assertNameFree(tx, values.name, staffRoleId);
   const previous = await readStaffRole(tx, staffRoleId);
-  await tx.update(staffRoles).set(values).where(eq(staffRoles.id, staffRoleId));
+  const scope =
+    input.worksIn === undefined ? {} : await staffRoleScope(tx, input.worksIn, previous);
+  await tx
+    .update(staffRoles)
+    .set({ ...values, ...scope })
+    .where(eq(staffRoles.id, staffRoleId));
   if (previous.name !== values.name)
     await recordActivity(tx, {
       kind: "job_role.renamed",
@@ -256,26 +308,6 @@ export async function setStaffRoleHolders(
     );
   }
   return readStaffRole(tx, staffRoleId);
-}
-
-/** Puts the roles in the order given; the list must name each of them exactly once. */
-export async function reorderStaffRoles(
-  tx: Transaction,
-  staffRoleIds: readonly string[],
-): Promise<void> {
-  const rows = await tx
-    .select({ id: staffRoles.id, position: staffRoles.position })
-    .from(staffRoles)
-    .where(isNull(staffRoles.hiddenAt));
-  const current = new Map(rows.map((row) => [row.id, row.position]));
-  const unknown = staffRoleIds.find((id) => !current.has(id));
-  if (unknown !== undefined) throw notFound(unknown);
-  if (new Set(staffRoleIds).size !== staffRoleIds.length || staffRoleIds.length !== rows.length)
-    throw invalid("staffRoleIds");
-  for (const [position, staffRoleId] of staffRoleIds.entries()) {
-    if (current.get(staffRoleId) === position) continue;
-    await tx.update(staffRoles).set({ position }).where(eq(staffRoles.id, staffRoleId));
-  }
 }
 
 export async function deleteStaffRole(

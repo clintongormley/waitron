@@ -32,12 +32,13 @@ describe("the staffing tables in workforce's set", () => {
     );
   });
 
-  it("creates staff_roles with a name, a colour and a position", async () => {
+  it("creates staff_roles with a name, a colour and nullable place lists", async () => {
     expect(await columnsOf("staff_roles")).toEqual({
       id: { notNull: 1, pk: 1 },
       name: { notNull: 1, pk: 0 },
       colour: { notNull: 1, pk: 0 },
-      position: { notNull: 1, pk: 0 },
+      works_in_department_ids: { notNull: 0, pk: 0 },
+      works_in_station_ids: { notNull: 0, pk: 0 },
       hidden_at: { notNull: 0, pk: 0 },
     });
   });

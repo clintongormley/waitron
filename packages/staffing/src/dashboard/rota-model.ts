@@ -1,3 +1,4 @@
+import { compareNamedLabels } from "@waitron/shared";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import { areaKey, type AreaDayMatch, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek, StaffRole } from "../staffing-types.js";
@@ -23,7 +24,7 @@ export function matchesFor(read: RotaWeek, show: Show, businessDay?: string): Ar
 }
 
 /** The staff roles an area draws a row for: those with a slot, or a shift of the week's own days,
- *  in that area — in position order. */
+ *  in that area, by role name. */
 export function rolesShown(read: RotaWeek, show: Show & { kind: "area" }): StaffRole[] {
   const days = new Set(read.days.map((d) => d.businessDay));
   const used = new Set([
@@ -32,7 +33,7 @@ export function rolesShown(read: RotaWeek, show: Show & { kind: "area" }): Staff
       .filter((s) => s.area && areaKey(s.area) === show.key && days.has(s.businessDay))
       .map((s) => s.staffRoleId),
   ]);
-  return read.staffRoles.filter((r) => used.has(r.id)).sort((a, b) => a.position - b.position);
+  return read.staffRoles.filter((r) => used.has(r.id)).sort(compareNamedLabels);
 }
 
 type Counts = { unfilled: number; partly: number; over: number };
@@ -62,12 +63,13 @@ export function isClosed(read: RotaWeek, show: Show, businessDay: string): boole
   );
 }
 
-/** Everyone's rows: by the lowest position among a person's staff roles, then name, then id; a
- *  person with no staff role after those with one. */
+/** Everyone groups people by their first role by name, with people without roles last. */
 export function peopleInOrder(read: RotaWeek): RotaWeek["people"] {
-  const position = new Map(read.staffRoles.map((r) => [r.id, r.position]));
+  const roleOrder = new Map(
+    [...read.staffRoles].sort(compareNamedLabels).map(({ id }, index) => [id, index]),
+  );
   const lowest = (p: RotaWeek["people"][number]) =>
-    Math.min(Infinity, ...p.staffRoleIds.map((id) => position.get(id) ?? Infinity));
+    Math.min(Infinity, ...p.staffRoleIds.map((id) => roleOrder.get(id) ?? Infinity));
   return [...read.people].sort(
     (a, b) =>
       lowest(a) - lowest(b) ||
@@ -95,8 +97,11 @@ export function attentionTargets(
     return read.days
       .filter((d) => dayCounts(read, show, d.businessDay).unfilled > 0)
       .map((d) => ({ businessDay: d.businessDay, header: true }));
-  const rolePosition = (id: string | null) =>
-    read.staffRoles.find((r) => r.id === id)?.position ?? Number.MAX_SAFE_INTEGER;
+  const roles = show.kind === "area" ? rolesShown(read, show) : [];
+  const rolePosition = (id: string | null) => {
+    const index = roles.findIndex((role) => role.id === id);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
   const people = peopleInOrder(read);
   const personRow = (shiftId: string) => {
     const personId = read.shifts.find((s) => s.shiftId === shiftId)?.personId;

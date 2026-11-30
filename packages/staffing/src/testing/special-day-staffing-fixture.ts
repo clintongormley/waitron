@@ -61,6 +61,7 @@ export function specialDayApi(options: SpecialDayApiOptions = {}) {
     if (path.split("?")[0] === "/management-api/staffing/staff-roles")
       return { staffRoles: await staffRoles() };
     if (path === "/management-api/staff") return [];
+    if (path === "/management-api/staffing/areas") return { areas: specialDayStaffing().areas };
     const specialDayId = decodeURIComponent(/\/staffing\/special-days\/(.+)$/.exec(path)![1]!);
     if (method === "GET") return read(specialDayId);
     return save(specialDayId, (body as { edits: SpecialDayStaffingEdit[] }).edits);

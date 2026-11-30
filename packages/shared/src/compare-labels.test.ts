@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { compareLabels, createLabelComparator } from "./compare-labels.js";
+import { compareLabels, compareNamedLabels, createLabelComparator } from "./compare-labels.js";
 
 it.each([",", "."])("orders decimal weights by value with a %s separator", (separator) => {
   const names = [`0${separator}5 kg`, `1${separator}2 kg`, `0${separator}25 kg`];
@@ -37,6 +37,15 @@ it("keeps integer names in number order and text insensitive to case and accents
   expect(compareLabels("", "")).toBe(0);
   expect(compareLabels("", "Table 2")).toBeLessThan(0);
   expect(compareLabels("Table 2", "")).toBeGreaterThan(0);
+});
+
+it("sorts named rows by label and breaks equivalent labels by id", () => {
+  const rows = [
+    { id: "c", name: "Team 10" },
+    { id: "b", name: "Team 2" },
+    { id: "a", name: "team 2" },
+  ];
+  expect(rows.sort(compareNamedLabels).map(({ id }) => id)).toEqual(["a", "b", "c"]);
 });
 
 it("preserves punctuation order when one name's text run is a prefix of another", () => {

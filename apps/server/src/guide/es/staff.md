@@ -176,6 +176,15 @@ Waitron no guarda una lista de estas solicitudes, así que anota la solicitud y 
 registros del local. El plazo de un mes para responder y las demás obligaciones del local están en
 [Protección de datos](data-protection.md#who-does-what).
 
+## Elegir dónde trabaja un rol de personal {#staff-role-areas}
+
+En **Roles de personal**, añade un rol o elige **Editar** en el menú de su fila. En **Trabaja en**,
+elige **En todas partes** o **Solo en estos sitios** y selecciona los departamentos y puestos de
+preparación donde se usa el rol. En el Calendario podrás pintar personal para ese rol en esos sitios.
+
+Para quitar un sitio, primero borra los bloques de ese rol en el sitio, en la temporada o el día
+especial donde los pintaste. Después vuelve a **Roles de personal** y guarda la lista más corta.
+
 ## Eliminar un rol de personal {#delete-staff-role}
 
 En la lista de roles de personal, elige **Eliminar** en el menú del rol. Comprueba cuántas

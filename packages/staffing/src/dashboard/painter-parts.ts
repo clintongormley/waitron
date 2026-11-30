@@ -171,6 +171,7 @@ export interface PaintRowOptions {
   guideText: string;
   staffRoles: readonly StaffRole[];
   chosen: string | undefined;
+  noRolesHere: boolean;
   /** Read when How many changes or is left, so its handlers never see a stale number. */
   headcount: () => number;
   rolesError: string | undefined;
@@ -216,7 +217,13 @@ export function paintRow(options: PaintRowOptions) {
           );
         }}
       ></wt-number-stepper>
-      <span class="hint" data-test="hint">${catalogueText("painter.hint").split(" · ")[0]}</span>
+      <span class="hint" data-test="hint"
+        >${
+          options.noRolesHere
+            ? t("staffing.painter.no_eligible_roles")
+            : catalogueText("painter.hint").split(" · ")[0]
+        }</span
+      >
       <span class="hint" data-test="guide-hint">${options.guideText}</span>
       ${
         rolesError
@@ -232,6 +239,7 @@ export function staffRoleDialog(
   api: StaffingApi,
   open: boolean,
   staffRoles: readonly StaffRole[],
+  paintArea: AreaRef | undefined,
   saved: (staffRole: StaffRole) => void,
   close: () => void,
 ) {
@@ -239,6 +247,7 @@ export function staffRoleDialog(
     .api=${api}
     .open=${open}
     .staffRoles=${staffRoles}
+    .paintArea=${paintArea}
     .createLabel=${catalogueText("painter.add_and_paint")}
     @staff-role-saved=${(event: CustomEvent<StaffRole>) => {
       event.stopPropagation();

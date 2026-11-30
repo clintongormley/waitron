@@ -59,7 +59,7 @@ describe("rota-day in an area", () => {
       id: "dish",
       name: "Dishwasher",
       colour: "orange",
-      position: 2,
+      worksIn: null,
       holderIds: [],
     });
     const { root } = await mount(kitchen, "2026-12-01", { week });

@@ -124,7 +124,9 @@ export function mountProfileApp(options: Parameters<typeof mountDeviceApp>[0] = 
       const profile = profiles.find((row) => path === `/management-api/device-profiles/${row.id}`);
       const answers: Record<string, unknown> = {
         "/management-api/staffing/staff-roles": {
-          staffRoles: [{ id: "waiter", name: "Waiter", colour: "grey", position: 0 }],
+          staffRoles: [
+            { id: "waiter", name: "Waiter", colour: "grey", worksIn: null, holderIds: [] },
+          ],
         },
         "/management-api/venue-service/departments-and-zones": {
           departments: [{ id: "bar", name: "Bar", active: true }],

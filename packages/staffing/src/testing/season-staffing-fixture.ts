@@ -11,8 +11,8 @@ import { StaffingApi } from "../dashboard/client.js";
 import { bar, kitchen, restaurant } from "./staffing-month-fixture.js";
 
 export const STAFF_ROLES: ListedStaffRole[] = [
-  { id: "hc", name: "Head chef", colour: "purple", position: 0, holderIds: [], holderNames: [] },
-  { id: "sc", name: "Sous chef", colour: "green", position: 1, holderIds: [], holderNames: [] },
+  { id: "hc", name: "Head chef", colour: "purple", worksIn: null, holderIds: [], holderNames: [] },
+  { id: "sc", name: "Sous chef", colour: "green", worksIn: null, holderIds: [], holderNames: [] },
 ];
 export const headChef: StaffingBlock = {
   staffRoleId: "hc",
@@ -96,6 +96,7 @@ export function seasonApi(options: SeasonApiOptions = {}) {
     if (path.split("?")[0] === "/management-api/staffing/staff-roles")
       return { staffRoles: await staffRoles() };
     if (path === "/management-api/staff") return [];
+    if (path === "/management-api/staffing/areas") return { areas: seasonStaffing("winter").areas };
     const seasonId = decodeURIComponent(
       /\/staffing\/seasons\/(.+)$/.exec(path.split("?")[0]!)![1]!,
     );

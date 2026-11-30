@@ -9,6 +9,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   refunds,
+  staffRoles,
   billPayments,
   devices,
   kitchenStations,
@@ -476,6 +477,29 @@ describe("permanent station deletion", () => {
         params: { stationId: id },
       });
     await inTx(v, (tx) => createStation(tx, { name: "Delete me" }));
+  });
+  it("removes only the deleted prep station from restricted staff roles", async () => {
+    const { v, id: deleted } = await fixture();
+    const kept = await inTx(v, (tx) => createStation(tx, { name: "Keep me" }));
+    const [role] = await inTx(v, (tx) =>
+      tx
+        .insert(staffRoles)
+        .values({
+          name: "Station role",
+          worksInDepartmentIds: [],
+          worksInStationIds: [deleted, kept.id],
+        })
+        .returning({ id: staffRoles.id }),
+    );
+    await inTx(v, (tx) => deleteStation(tx, deleted));
+    expect(
+      await inTx(v, (tx) =>
+        tx
+          .select({ stations: staffRoles.worksInStationIds })
+          .from(staffRoles)
+          .where(eq(staffRoles.id, role!.id)),
+      ),
+    ).toEqual([{ stations: [kept.id] }]);
   });
   it("removes module settings without changing other stations or dates", async () => {
     const { v, id } = await fixture();

@@ -14,7 +14,7 @@ const waiter: StaffRole = {
   id: "11111111-1111-4111-8111-111111111111",
   name: "Waiter",
   colour: "blue",
-  position: 0,
+  worksIn: null,
   holderIds: [],
 };
 const BASE = "/management-api/staffing/staff-roles";
@@ -100,26 +100,27 @@ describe("StaffingApi", () => {
   it("creates and updates a staff role with its name and colour", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(waiter, 201));
     const client = api(fetchImpl);
-    expect(await client.createStaffRole({ name: "Waiter", colour: "blue" })).toEqual(waiter);
+    expect(await client.createStaffRole({ name: "Waiter", colour: "blue", worksIn: null })).toEqual(
+      waiter,
+    );
     expect(sent(fetchImpl)).toMatchObject({
       path: BASE,
       method: "POST",
-      body: { name: "Waiter", colour: "blue" },
+      body: { name: "Waiter", colour: "blue", worksIn: null },
     });
-    await client.updateStaffRole(waiter.id, { name: "Runner", colour: "red" });
+    await client.updateStaffRole(waiter.id, { name: "Runner", colour: "red", worksIn: null });
     expect(sent(fetchImpl, 1)).toMatchObject({
       path: `${BASE}/${waiter.id}`,
       method: "PUT",
-      body: { name: "Runner", colour: "red" },
+      body: { name: "Runner", colour: "red", worksIn: null },
     });
   });
 
-  it("sets who holds a staff role, reorders and deletes, answering what the delete did", async () => {
+  it("sets who holds a staff role and deletes, answering what the delete did", async () => {
     const impact = { outcome: "deleted", removedFrom: 1 };
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse({ ...waiter, holderIds: ["p1"] }))
-      .mockResolvedValueOnce(emptyResponse())
       .mockResolvedValueOnce(jsonResponse(impact));
     const client = api(fetchImpl);
     expect(await client.setHolders(waiter.id, ["p1"])).toMatchObject({ holderIds: ["p1"] });
@@ -128,14 +129,8 @@ describe("StaffingApi", () => {
       method: "PUT",
       body: { personIds: ["p1"] },
     });
-    expect(await client.reorder(["b", "a"])).toBeUndefined();
-    expect(sent(fetchImpl, 1)).toMatchObject({
-      path: `${BASE}/order`,
-      method: "PUT",
-      body: { staffRoleIds: ["b", "a"] },
-    });
     expect(await client.deleteStaffRole(waiter.id)).toEqual(impact);
-    expect(sent(fetchImpl, 2)).toMatchObject({ path: `${BASE}/${waiter.id}`, method: "DELETE" });
+    expect(sent(fetchImpl, 1)).toMatchObject({ path: `${BASE}/${waiter.id}`, method: "DELETE" });
   });
 
   it("reads a season's and a special day's staffing with passive reads, and saves each with a PUT of its edits", async () => {

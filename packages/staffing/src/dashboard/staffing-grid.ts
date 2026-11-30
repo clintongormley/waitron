@@ -1,3 +1,4 @@
+import { compareNamedLabels } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -35,7 +36,13 @@ import {
   sameBlock,
   sameBlocks,
 } from "../block-model.js";
-import { blockFitsDay, blockSpan, type StaffingBlock } from "../slots.js";
+import {
+  blockFitsDay,
+  blockSpan,
+  roleWorksIn,
+  type AreaRef,
+  type StaffingBlock,
+} from "../slots.js";
 import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import { showHeadcount } from "./headcount-control.js";
 import { roleInitials } from "./role-initials.js";
@@ -260,6 +267,7 @@ export class StaffingGrid extends LitElement {
   @property() guideKind: "department" | "station" = "department";
   @property({ attribute: false }) guideDepartmentIds: readonly string[] = [];
   @property({ attribute: false }) staffRoles: readonly StaffRole[] = [];
+  @property({ attribute: false }) area?: AreaRef;
   /** The staff role a drag adds; with none, a drag adds nothing. */
   @property({ attribute: false }) chosen: string | undefined = undefined;
   /** How many people a drag's block needs, passed on as given: the grid does not bound it. */
@@ -418,6 +426,13 @@ export class StaffingGrid extends LitElement {
   #role(staffRoleId: string): StaffRole | undefined {
     return this.staffRoles.find(({ id }) => id === staffRoleId);
   }
+  #canPaintRole(role: StaffRole): boolean {
+    return this.area === undefined || roleWorksIn(role.worksIn, this.area);
+  }
+  #eligibleRole(staffRoleId: string): StaffRole | undefined {
+    const role = this.#role(staffRoleId);
+    return role && this.#canPaintRole(role) ? role : undefined;
+  }
   #formatBlock(block: StaffingBlock) {
     return formatStaffingBlock(block, this.#role(block.staffRoleId)?.name);
   }
@@ -493,7 +508,7 @@ export class StaffingGrid extends LitElement {
     }
     this.selected = { key, index, block };
     this.draft = {
-      staffRoleId: this.#role(block.staffRoleId) === undefined ? "" : block.staffRoleId,
+      staffRoleId: this.#eligibleRole(block.staffRoleId) === undefined ? "" : block.staffRoleId,
       headcount: block.headcount,
     };
     await this.updateComplete;
@@ -568,7 +583,7 @@ export class StaffingGrid extends LitElement {
         return (
           selected !== null &&
           draft !== null &&
-          this.#role(draft.staffRoleId) !== undefined &&
+          this.#eligibleRole(draft.staffRoleId) !== undefined &&
           !sameBlock({ ...selected.block, ...draft }, selected.block)
         );
       },
@@ -773,14 +788,17 @@ export class StaffingGrid extends LitElement {
           ? nothing
           : html`<div class="fields">
                 <wt-combobox
-                  ?preserve-order=${true /* Preserve configured staff-role position. */}
+                  preserve-order
                   name="staff-role"
                   label=${t("staffing.grid.staff_role")}
                   required
                   searchPlaceholder=${t("staffing.role.search")}
                   noResultsLabel=${t("staffing.role.no_results")}
                   .value=${draft.staffRoleId}
-                  .options=${this.staffRoles.map((role) => ({ value: role.id, label: role.name }))}
+                  .options=${this.staffRoles
+                    .filter((role) => this.#canPaintRole(role))
+                    .sort(compareNamedLabels)
+                    .map((role) => ({ value: role.id, label: role.name }))}
                   @wt-change=${(event: CustomEvent<{ value: string }>) => {
                     event.stopPropagation();
                     this.#setRole(event.detail.value);

@@ -9,7 +9,13 @@ import { syncBuiltinESMExports } from "node:module";
 import { isoCBOR } from "@simplewebauthn/server/helpers";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CORE_CLASSIFICATION, CORE_MIGRATIONS, devices } from "@waitron/db";
+import {
+  CORE_CLASSIFICATION,
+  CORE_MIGRATIONS,
+  departments,
+  devices,
+  kitchenStations,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openBackupQuery } from "@waitron/store";
 import {
@@ -110,9 +116,10 @@ beforeEach(async () => {
         jobRoles: [],
       },
     ]);
-    suite.db.run(
-      sql`insert into staff_roles (id, name, colour, position) values ('job', 'Cook', 'blue', 2)`,
-    );
+    suite.db.run(sql`
+      insert into staff_roles (id, name, colour, works_in_department_ids, works_in_station_ids)
+      values ('job', 'Cook', 'blue', '[]', '[]')
+    `);
     suite.db.run(
       sql`insert into person_staff_roles (person_id, staff_role_id) values (${person}, 'job')`,
     );
@@ -483,7 +490,10 @@ it("accepts an absent predecessor only with an empty migrated owner", async () =
 it.each([
   "update staff_roles set name=''",
   "update staff_roles set colour='unknown'",
-  "update staff_roles set position=1.5",
+  "update staff_roles set works_in_station_ids=null",
+  "update staff_roles set works_in_department_ids='unreadable', works_in_station_ids='[]'",
+  "update staff_roles set works_in_department_ids='[1]', works_in_station_ids='[]'",
+  "update staff_roles set works_in_station_ids='[\"missing\"]', works_in_department_ids='[]'",
   "update staff_roles set hidden_at=x'00'",
   "update person_staff_roles set person_id='missing'",
   "update person_staff_roles set staff_role_id='missing'",
@@ -501,7 +511,14 @@ it.each([
   expect(await run()).toEqual(verdict("invalid"));
 });
 
-it("preserves captured job-role memberships", async () => {
+it("preserves captured job-role memberships and place scopes", async () => {
+  for (const { db } of [original, restored]) {
+    await db.insert(departments).values({ id: "dining", name: "Dining", tradingName: "Dining" });
+    await db.insert(kitchenStations).values({ id: "grill", name: "Grill" });
+  }
+  damage(`update staff_roles
+    set works_in_department_ids='["dining"]', works_in_station_ids='["grill"]'
+    where id='job'`);
   expect(await run()).toEqual(passed);
   damage("delete from person_staff_roles", "after");
   expect((await run()).checks).toContainEqual({ code: "data", status: "invalid" });

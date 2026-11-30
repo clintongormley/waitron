@@ -18,7 +18,7 @@ import {
   weekdayOf,
 } from "@waitron/venue-service";
 import { staffingBlocks, staffingDays } from "@waitron/workforce";
-import { areaKey, blockSpan, type AreaRef, type StaffingBlock } from "./slots.js";
+import { areaKey, blockSpan, roleWorksIn, type AreaRef, type StaffingBlock } from "./slots.js";
 import type {
   SeasonStaffing,
   SeasonStaffingEdit,
@@ -66,10 +66,28 @@ export async function listStaffingAreas(tx: Transaction): Promise<StaffingArea[]
 const idsOf = (areas: readonly StaffingArea[], kind: AreaRef["kind"]) =>
   areas.filter((a) => a.area.kind === kind).map((a) => a.area.id);
 
-function areaOfRow(row: { departmentId: string | null; stationId: string | null }): AreaRef {
+export function areaOfRow(row: { departmentId: string | null; stationId: string | null }): AreaRef {
   return row.departmentId === null
     ? { kind: "station", id: row.stationId! }
     : { kind: "department", id: row.departmentId };
+}
+
+export type StaffRoleAreaColumns = {
+  worksInDepartmentIds: string[] | null;
+  worksInStationIds: string[] | null;
+};
+
+export const staffRoleAreaColumns = {
+  worksInDepartmentIds: staffRoles.worksInDepartmentIds,
+  worksInStationIds: staffRoles.worksInStationIds,
+};
+
+export function staffRoleAreas(row: StaffRoleAreaColumns): AreaRef[] | null {
+  if (row.worksInDepartmentIds === null) return null;
+  return [
+    ...row.worksInDepartmentIds.map((id) => ({ kind: "department" as const, id })),
+    ...row.worksInStationIds!.map((id) => ({ kind: "station" as const, id })),
+  ];
 }
 
 /** Painted days of the given areas matching `days`, keyed areaKey → day key; an empty row reads []. */
@@ -225,13 +243,21 @@ async function assertEditTargets(
   ];
   if (wanted.length === 0) return;
   const found = await tx
-    .select({ id: staffRoles.id })
+    .select({ id: staffRoles.id, ...staffRoleAreaColumns })
     .from(staffRoles)
     .where(and(inArray(staffRoles.id, wanted), isNull(staffRoles.hiddenAt)));
-  const known = new Set(found.map((row) => row.id));
+  const known = new Map(found.map((row) => [row.id, staffRoleAreas(row)]));
   const missingRole = wanted.find((id) => !known.has(id));
   if (missingRole !== undefined)
     throw new AppError("staff_role.not_found", { staffRoleId: missingRole });
+  edits.forEach(({ area, blocks }, index) => {
+    blocks?.forEach(({ staffRoleId }, blockIndex) => {
+      if (!roleWorksIn(known.get(staffRoleId)!, area))
+        throw new AppError("staffing.invalid", {
+          field: `edits.${index}.blocks.${blockIndex}.staffRoleId`,
+        });
+    });
+  });
 }
 
 const areaColumns = (area: AreaRef) =>

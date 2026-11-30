@@ -40,11 +40,11 @@ describe.each(["light", "dark"] as const)("staffing grid (%s)", (theme) => {
       { key: "mon", label: "Monday" },
       { key: "tue", label: "Tuesday" },
     ];
-    el.staffRoles = CALENDAR_COLOURS.map((colour, position) => ({
+    el.staffRoles = CALENDAR_COLOURS.map((colour) => ({
       id: colour,
       name: `Role ${colour}`,
       colour,
-      position,
+      worksIn: null,
       holderIds: [],
     }));
     el.cutover = "06:00";
