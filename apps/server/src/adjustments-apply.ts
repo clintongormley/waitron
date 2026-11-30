@@ -88,6 +88,7 @@ import {
 } from "./working-order-removal.js";
 import { bumpRevision, refusePaymentInFlight } from "./working-order-edit-state.js";
 import { billTotalOf } from "./adjustment-bill-total.js";
+import { discountableRevision, giveBillDiscount } from "./bill-discounts-give.js";
 import {
   endReplacedOnSetMenu,
   setMenuDishes,
@@ -98,7 +99,6 @@ import { discountsCancelledBy, endDiscountsCancelledBy } from "./set-menu-discou
 import { requireNoticedLineTaken, requireOpenNotice } from "./discount-notices.js";
 import { atReleasedPrices, regroupAdjusted, releaseDishes } from "./set-menu-dish-release.js";
 import {
-  assertTabOpen,
   readLockedLines,
   refuseOrderOverSimplifiedLimit,
   totalBeforeEdit,
@@ -132,6 +132,8 @@ export interface AdjustmentAsk {
   operatorId: string;
   /** The ended comp or discount, its notice open on this bill, that this one gives again. */
   reapplies?: string;
+  /** The held discount this one replaces, deleted as this one is given (plan A1621 D22). */
+  replacesDiscountId?: string;
 }
 
 export interface AdjustmentArgs extends AdjustmentAsk {
@@ -392,7 +394,7 @@ export async function planAdjustment(
 ): Promise<Plan> {
   const { orderId } = ask;
   // An open bill, a table's or a counter order.
-  const revision = await assertTabOpen(tx, orderId);
+  const revision = await discountableRevision(tx, ask);
   if (revision !== ask.expectedRevision) {
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
@@ -863,6 +865,9 @@ export async function applyAdjustment(
       const plan = await planAdjustment(tx, args, venueLocale);
       requireNoticedLineTaken(noticed, plan.writes);
       const approved = await approvedBy(tx, plan.approval, approver);
+      if (args.lineId === null) {
+        return giveBillDiscount(tx, args, plan, approved, attendance, complete);
+      }
       const activity =
         attendance === undefined
           ? undefined

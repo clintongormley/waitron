@@ -68,6 +68,11 @@ function parseAsk(
   const reapplies =
     body.reapplies === undefined ? undefined : requireBodyUuid(body.reapplies, "reapplies");
   if (reapplies !== undefined && action === "cancel") throw invalid("reapplies");
+  const replaces =
+    body.replacesDiscountId === undefined
+      ? undefined
+      : requireBodyUuid(body.replacesDiscountId, "replacesDiscountId").toLowerCase();
+  if (replaces !== undefined && action === "cancel") throw invalid("replacesDiscountId");
   if (
     note !== undefined &&
     note !== null &&
@@ -89,6 +94,7 @@ function parseAsk(
     note: typeof note === "string" ? note : null,
     operatorId,
     ...(reapplies === undefined ? {} : { reapplies: reapplies.toLowerCase() }),
+    ...(replaces === undefined ? {} : { replacesDiscountId: replaces }),
   };
 }
 
