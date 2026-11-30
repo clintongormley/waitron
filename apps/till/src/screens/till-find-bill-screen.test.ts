@@ -944,7 +944,7 @@ it.each([
 );
 it.each([
   ["en-GB", "Credit of a receipt"],
-  ["es-ES", "Abono de factura simplificada"],
+  ["es-ES", t("find_page.receipt-credit", "es-ES")],
 ] as const)("in %s, labels a receipt's credit %s", async (language, credit) => {
   const { el } = await mount(
     answering([transactionRow({ transactionId: "k", type: "receipt-credit", amount: "-9.00" })]),

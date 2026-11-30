@@ -27,6 +27,7 @@ import {
 } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 import { inTx, type BillVenue } from "./bill-venue.js";
+import { CUSTOMER_TAX_ID } from "./full-invoice-give-back.js";
 
 export interface IssuedDocument {
   saleId: SaleId;
@@ -43,7 +44,7 @@ export interface ReissuedReceipt {
 }
 
 export const REISSUE_CUSTOMER = {
-  taxId: "B12345674",
+  taxId: CUSTOMER_TAX_ID,
   legalName: "Acme SL",
   countryCode: "ES",
   address: "Calle Mayor 2, 28013 Madrid",
