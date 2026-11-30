@@ -73,8 +73,8 @@ and enter a name in the main language. The editor shows your main-language names
 language you chose. Turn on **Show every language** to work on
 several languages together, and use **Jump to language** to bring another one into view.
 
-When a blank field shows a name in grey, leave it blank to use that name. Type it if you want
-to save it as a translation for that language. Clear a field to remove its saved translation.
+If a field is blank when you open the editor and shows a name in grey, leave it blank to use that
+name. Type the name to save it as a translation for that language. Clear a field to remove its saved translation.
 **Next** and **Previous** change pages while
 retaining your edits. **Show only edited** brings them together when you need to check them.
 

@@ -80,8 +80,8 @@ El editor muestra los nombres del idioma principal junto a los del idioma que el
 **Mostrar todos los idiomas** si quieres trabajar en varios a la vez. Usa **Ir al idioma** para
 traer otro idioma a la vista.
 
-Si el campo vacío muestra un nombre en gris, déjalo vacío para usar ese nombre. Escríbelo
-si quieres guardarlo como traducción en ese idioma. Vacía un campo para eliminar su traducción
+Si un campo está vacío al abrir el editor y muestra un nombre en gris, déjalo vacío para usar ese
+nombre. Escríbelo para guardarlo como traducción en ese idioma. Vacía un campo para eliminar su traducción
 guardada. **Siguiente** y **Anterior** cambian de
 página conservando tus cambios. **Ver solo los editados** los reúne para que puedas revisarlos.
 

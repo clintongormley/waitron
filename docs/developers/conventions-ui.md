@@ -1099,6 +1099,14 @@ views (below).
 The shared package also runs `packages/ui-core/src/no-hardcoded-chrome.test.ts` and
 `packages/ui-core/src/tap-target-and-focus.test.ts` directly over its own controls.
 
+## Inherited value wording
+
+The wording guard checks the English and Spanish phrases listed in the
+[inheritance design](../superpowers/specs/2026-11-24-inherited-values-design.md). It checks string
+literals in app and package translation files and code and alert tables. Text built with interpolation
+or joined from several literals can escape the check. The exceptions name the file, key, language
+and exact wording.
+
 ## No hardcoded chrome
 
 Every colour, spacing, radius, and font value in a `packages/ui/src/components/*.ts` component's

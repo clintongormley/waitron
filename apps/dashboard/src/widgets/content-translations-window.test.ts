@@ -672,6 +672,47 @@ describe("bounded translation field view", () => {
   });
 });
 
+it("keeps the language prompt plain while comparing two languages", async () => {
+  setLocale("en-GB");
+  const config = { defaultLanguage: "en", languages: ["en", "es"] };
+  const row = {
+    ...item(),
+    cells: [cell({ language: "en", text: "Main name" }), cell()],
+  };
+  const drafts = new TranslationDrafts(config, row.cells);
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [row],
+      languages: config.languages,
+      anchor: "es",
+      main: "en",
+      width: "phone",
+      drafts,
+    },
+  );
+  await fieldsReady(el);
+  const root = field(el).shadowRoot!;
+  const native = root.querySelector("input")!;
+  expect(native.placeholder).toBe("Blank: shows in English");
+  expect(native).not.toHaveAccessibleDescription();
+  expect(root.querySelector('wt-icon[name="inherit"]')).toBeNull();
+});
+
+it("keeps a cleared translation separate from the inherited name", async () => {
+  const row = { ...item(), cells: [cell({ text: "Saved name", effectiveText: "Saved name" })] };
+  const { el, drafts } = await mount([row]);
+  const root = field(el).shadowRoot!;
+  const native = root.querySelector("input")!;
+  expect(native).toHaveValue("Saved name");
+  await userEvent.fill(native, "");
+  await fieldsReady(el);
+  expect(native).toHaveValue("");
+  expect(native).not.toHaveAccessibleDescription();
+  expect(root.querySelector('wt-icon[name="inherit"]')).toBeNull();
+  expect(drafts.submission().edits.map(({ text }) => text)).toEqual([null]);
+});
+
 it("keeps an inherited regional field empty and names English before the main language", async () => {
   setLocale("en-GB");
   const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
