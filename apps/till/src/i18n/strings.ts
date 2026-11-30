@@ -2855,6 +2855,16 @@ export const en = {
   "staff_notice.hide_label": "Hide the other notices",
   "about.title": "About Waitron",
   "about.title_version": "About Waitron · {version}",
+  "custom_item.title": "Custom item",
+  "custom_item.name": "Name",
+  "custom_item.name_required": "Enter a name",
+  "custom_item.name_too_long": "Use 60 characters or fewer",
+  "custom_item.name_invalid": "Remove the tabs and line breaks from the name",
+  "custom_item.price": "Price",
+  "custom_item.price_invalid": "Enter a price above zero, with up to two decimals",
+  "custom_item.send_to": "Send to",
+  "custom_item.nowhere": "Nowhere",
+  "custom_item.rate": "Takeaway VAT",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -5708,6 +5718,16 @@ export const es: Record<StringKey, string> = {
   "staff_notice.hide_label": "Ocultar los demás avisos",
   "about.title": "Acerca de Waitron",
   "about.title_version": "Acerca de Waitron · {version}",
+  "custom_item.title": "Artículo libre",
+  "custom_item.name": "Nombre",
+  "custom_item.name_required": "Escribe un nombre",
+  "custom_item.name_too_long": "Usa 60 caracteres como máximo",
+  "custom_item.name_invalid": "Quita los tabuladores y saltos de línea del nombre",
+  "custom_item.price": "Precio",
+  "custom_item.price_invalid": "Introduce un precio mayor que cero, con dos decimales como máximo",
+  "custom_item.send_to": "Enviar a",
+  "custom_item.nowhere": "A ningún sitio",
+  "custom_item.rate": "IVA para llevar",
 };
 
 // `en` is its own catalogue, so an explicit English request resolves directly rather than through

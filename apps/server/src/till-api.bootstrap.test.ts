@@ -104,6 +104,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
       simplifiedInvoiceLimit: null,
       fullInvoices: true,
       takeawayVat: true,
+      takeawayVatRates: ["0.00", "4.00", "10.00", "21.00"],
       themeHash: "e5b913bdac6111b271019fdd50363b9b68977f24809cb00fb7a0cb54c2e72146",
     });
     // Nothing sensitive: no pin, certificate, connection string or AEAT verification url reaches the

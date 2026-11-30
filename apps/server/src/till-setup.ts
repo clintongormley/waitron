@@ -2,7 +2,14 @@ import { venueCredentials } from "@waitron/credentials";
 import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { tillProviderForReader, type TillReaderProvider } from "@waitron/shared";
-import { kitchenCourses, readSettings, readTaxpayer, type Transaction } from "@waitron/db";
+import { vatRatesFor } from "@waitron/country-packs";
+import {
+  kitchenCourses,
+  readSettings,
+  readTaxpayer,
+  readVenueSettings,
+  type Transaction,
+} from "@waitron/db";
 import { getDeviceProfile } from "@waitron/layouts";
 import type { CapabilityFlag, NavigationScreen } from "@waitron/layouts";
 import { cardReaders, readPaymentsSettings, resolveDeviceReaderId } from "@waitron/payments";
@@ -113,6 +120,14 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     deps.paymentsEnabled !== false &&
     (await readSettings(tx, MODULES_SETTINGS)).doc.modules.payments !== false &&
     paymentSettings.providers.sumup !== false;
+  const takeawayVat = await VENUE_SERVICE.venueChargesTakeawayVat(tx);
+  // Not `readVenueVatRates`: it refuses an area without rates, which would stop the till starting.
+  const takeawayVatRates = takeawayVat
+    ? [
+        ...(vatRatesFor(taxpayer.country, (await readVenueSettings(tx)).doc.fiscalTerritory)
+          ?.pickable ?? []),
+      ]
+    : [];
   return {
     locale: deps.venueLocale,
     clockingAvailable: deps.workforceEnabled === true,
@@ -140,7 +155,8 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     // So the basket refuses an order over it as it is entered, not at the pay step.
     simplifiedInvoiceLimit: deps.cfg.simplifiedInvoiceLimit,
     fullInvoices: true as const,
-    takeawayVat: await VENUE_SERVICE.venueChargesTakeawayVat(tx),
+    takeawayVat,
+    takeawayVatRates,
   };
 }
 

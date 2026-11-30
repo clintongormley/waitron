@@ -60,7 +60,7 @@ export const money = (amount: string) => formatMoney(decimal(amount), currentLoc
 
 const percentFormats = new Map<string, Intl.NumberFormat>();
 
-function percentText(percentBp: number): string {
+export function percentText(percentBp: number): string {
   const locale = currentLocale();
   let format = percentFormats.get(locale);
   if (format === undefined) {
