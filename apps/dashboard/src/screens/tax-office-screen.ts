@@ -526,6 +526,12 @@ export class TaxOfficeScreen extends LitElement {
                     })}</span
                   >`
             }${
+              invoice.reissueOf === null
+                ? nothing
+                : html`<span part="mark refs"
+                    >${fill("tax_office.reissue_of", { number: invoice.reissueOf })}</span
+                  >`
+            }${
               invoice.cancelledAt === null
                 ? nothing
                 : html`<span part="cancelled">${t("tax_office.cancelled")}</span

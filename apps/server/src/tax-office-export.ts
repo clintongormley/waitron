@@ -73,6 +73,7 @@ export function renderTaxOfficeCsv(
       w.total,
       w.corrects,
       w.cancelledOn,
+      w.reissueOf,
     ]
       .map(csvCell)
       .join(","),
@@ -95,6 +96,7 @@ export function renderTaxOfficeCsv(
           amountCell(row.total, language),
           csvCell(row.corrects.join(" ")),
           csvCell(row.cancelledAt === null ? "" : civilDateOf(new Date(row.cancelledAt), timeZone)),
+          csvCell(row.reissueOf ?? ""),
         ].join(","),
       );
     }

@@ -209,6 +209,7 @@ describe("the tax office's invoice list", () => {
       vat: [{ rate: "21.00", base: "10.00", tax: "2.10" }],
       total: "12.10",
       corrects: [],
+      reissueOf: null,
       cancelledAt: null,
     });
     expect(byNumber.get("A/6")).toMatchObject({

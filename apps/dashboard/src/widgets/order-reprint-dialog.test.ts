@@ -656,6 +656,7 @@ describe("printing a full invoice", () => {
     reprints: [],
     invoicePdfDownloads: [],
     discounts: [],
+    reissue: null,
     deliveries: {
       current: null,
       originalCompleted: designation === "duplicate",

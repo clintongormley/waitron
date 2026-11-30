@@ -6,7 +6,13 @@ export type FindBillSort = { key: string; direction: "ascending" | "descending" 
 export type FindBillQuery = { q: string; page: number; staffId?: string };
 export type BillState = "unpaid" | "held" | "part-paid" | "paid-not-handed-over";
 export type TransactionType =
-  "sale" | "full-invoice" | "correction" | "full-correction" | "replacement" | "refund";
+  | "sale"
+  | "full-invoice"
+  | "correction"
+  | "full-correction"
+  | "replacement"
+  | "receipt-credit"
+  | "refund";
 export type TenderMethod = "cash" | "card" | "voucher" | "deferred" | "other";
 /** `owed` and `counter` together ask for the bills either one names. */
 export type BillsQuery = FindBillQuery & {
@@ -14,7 +20,7 @@ export type BillsQuery = FindBillQuery & {
   owed?: true;
   counter?: true;
 };
-/** `corrective` asks for every `correction`, `full-correction` and `replacement`. */
+/** `corrective` asks for every `correction`, `full-correction`, `replacement` and `receipt-credit`. */
 export type TransactionKind = TransactionType | "corrective";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;

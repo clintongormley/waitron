@@ -24,8 +24,10 @@ export async function readSimulatedCardPayment(
     with recursive originals(id) as (
       select ${saleId}
       union
-      select s.corrects_sale_id from ${sales} s
-        join originals o on s.id = o.id where s.corrects_sale_id is not null
+      select coalesce(s.corrects_sale_id, s.credits_sale_id, ri.original_sale_id) from ${sales} s
+        join originals o on s.id = o.id
+        left join sale_reissues ri indexed by sale_reissues_invoice_key on ri.invoice_sale_id = s.id
+        where coalesce(s.corrects_sale_id, s.credits_sale_id, ri.original_sale_id) is not null
     )
     select distinct p.provider from ${payments} p join originals o on p.sale_id = o.id
     where p.state in ('captured', 'refunded', 'partially_refunded')

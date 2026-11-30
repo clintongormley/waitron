@@ -27,6 +27,7 @@ import {
   seedPurchaseInvoice,
   seedTender,
   seedBillPayment,
+  seedBeerAndChipsReceipt,
   seedBillRefund,
   seedOpenOrder,
   type SeededVenue,
@@ -1167,6 +1168,35 @@ describe("accountant period selection", () => {
       (await list(from, to)).invoices.map((row) => row.id);
     expect(await ids("2026-01-01", "2026-03-31")).toEqual([later]);
     expect(await ids("2026-04-01", "2026-06-30")).toEqual([sameDay]);
+  });
+
+  it("lists a receipt made a full invoice in the next quarter, its credit and its full invoice under the receipt's day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-09-30", {
+      refundBeerOn: "2026-10-01",
+    });
+    const { creditId, invoiceId } = await receipt.swap("2026-10-02");
+
+    // The credit and the full invoice share one instant, so their order follows their random ids.
+    const q3 = [...(await list("2026-07-01", "2026-09-30")).invoices].sort((left, right) =>
+      left.invoiceNumber.localeCompare(right.invoiceNumber),
+    );
+    expect(
+      q3.map((row) => [row.id, row.invoiceNumber, row.invoiceType, row.issueDate, row.saleDate]),
+    ).toEqual([
+      [receipt.receiptId, "A/123", "F2", "2026-09-30", undefined],
+      [creditId, "A/140", "F2", "2026-10-02", "2026-09-30"],
+      [invoiceId, "FF/12", "F1", "2026-10-02", "2026-09-30"],
+    ]);
+    expect(q3.map((row) => row.total)).toEqual(["9.00", "-6.00", "6.00"]);
+    expect(sumDecimals(q3.map((row) => row.total))).toBe("9.00");
+    expect(new Set((await list("2026-09-30", "2026-09-30")).invoices.map((row) => row.id))).toEqual(
+      new Set(q3.map((row) => row.id)),
+    );
+
+    const q4 = (await list("2026-10-01", "2026-12-31")).invoices;
+    expect(q4.map((row) => [row.invoiceNumber, row.invoiceType])).toEqual([
+      ["A/124", "corrective"],
+    ]);
   });
 
   it("puts every row in its sale's period, and over both quarters matches the returns and the corrections", async () => {

@@ -8,6 +8,7 @@ import {
   liveBackupQuery,
   POST_SETTLEMENT_REFUSAL,
   refusalOn,
+  saleReissues,
   triggerRaised,
   UNIQUE_VIOLATION,
   type Transaction,
@@ -34,6 +35,7 @@ export interface ReturnedOriginals {
   orders: ReturnRow[];
   settlements: ReturnRow[];
   voids: ReturnRow[];
+  reissues: ReturnRow[];
 }
 
 function refundStaffIds(refund: ReturnRow) {
@@ -117,6 +119,8 @@ export async function readReturnedOriginals(
     select sale_id from verifactu_records where ${chosen.where}
     union select s.corrects_sale_id from sales s join parents p on p.id = s.id
       where s.corrects_sale_id is not null
+    union select s.credits_sale_id from sales s join parents p on p.id = s.id
+      where s.credits_sale_id is not null
   ) select id from parents)`;
   const refunds = tx.all<ReturnRow>(sql`select * from refunds
     where sale_id in ${saleIds} and state <> 'failed' order by id`);
@@ -168,6 +172,10 @@ export async function readReturnedOriginals(
     select id, name as departmentName from departments
     where id in (select value from json_each(${JSON.stringify([...departmentIds(sales)])}))
     order by id`);
+  // The swap files the credit just before the full invoice, on one chain, so a return holding the
+  // full invoice's record holds the credit's too, or the receiver already does.
+  const reissues = tx.all<ReturnRow>(sql`select * from sale_reissues
+    where invoice_sale_id in ${saleIds} order by id`);
   return {
     records,
     sales,
@@ -181,6 +189,7 @@ export async function readReturnedOriginals(
     orders,
     settlements,
     voids,
+    reissues,
   };
 }
 
@@ -229,6 +238,7 @@ export async function inspectReturnedPayments(
       ["payments", returned.captures],
       ["sale_settlements", returned.settlements],
       ["sale_voids", returned.voids],
+      ["sale_reissues", returned.reissues],
     ] as const
   ).flatMap(([table, rows]) =>
     rows.filter((row) => !matches(table, row)).map((row) => ({ table, id: row.id! })),
@@ -397,11 +407,12 @@ export async function receiveReturnedOriginals(
   const needed = new Set(allowed.map((row) => row.sale_id));
   function includeParent(id: ReturnRow[string]) {
     const sale = returned.sales.find((row) => row.id === id);
-    const parent = sale?.corrects_sale_id;
-    if (parent && !needed.has(parent)) {
-      needed.add(parent);
-      includeParent(parent);
-    }
+    const parents = [sale?.corrects_sale_id, sale?.credits_sale_id];
+    for (const parent of parents)
+      if (parent && !needed.has(parent)) {
+        needed.add(parent);
+        includeParent(parent);
+      }
   }
   for (const id of needed) includeParent(id);
   for (const device of returned.devices) {
@@ -610,6 +621,43 @@ export async function receiveReturnedOriginals(
     }
     if (conflict) saleRowsDiffer = true;
   }
+  for (const row of returned.reissues) {
+    if (!needed.has(row.invoice_sale_id)) continue;
+    const own = held(tx, "sale_reissues", row.id);
+    let conflict = own !== undefined && canonicalize(own) !== canonicalize(row);
+    if (!own) {
+      const { id, original_sale_id, credit_sale_id, invoice_sale_id, created_at } = row;
+      if (
+        typeof id !== "string" ||
+        typeof original_sale_id !== "string" ||
+        typeof credit_sale_id !== "string" ||
+        typeof invoice_sale_id !== "string" ||
+        typeof created_at !== "string"
+      )
+        throw new AppError("fiscal.return_invalid", { reason: "malformed batch" });
+      try {
+        await inSavepoint(async (reissueTx) => {
+          await reissueTx.insert(saleReissues).values({
+            id,
+            originalSaleId: original_sale_id,
+            creditSaleId: credit_sale_id,
+            invoiceSaleId: invoice_sale_id,
+            createdAt: created_at,
+          });
+        });
+      } catch (error) {
+        // Each of the three sales is its own unique key; SQLite names whichever index it checked first.
+        if (
+          !["original_sale_id", "credit_sale_id", "invoice_sale_id"].some((column) =>
+            refusalOn(error, UNIQUE_VIOLATION, { table: "sale_reissues", columns: [column] }),
+          )
+        )
+          throw error;
+        conflict = true;
+      }
+    }
+    if (conflict) saleRowsDiffer = true;
+  }
   if (inserted && (await checkFiscalChains(liveBackupQuery(tx))) !== "ok")
     throw new AppError("fiscal.return_invalid", { reason: "chain verification failed" });
   let missing = saleRowsDiffer && !others;
@@ -621,6 +669,7 @@ export async function receiveReturnedOriginals(
     ["payments", returned.captures],
     ["sale_settlements", returned.settlements],
     ["sale_voids", returned.voids],
+    ["sale_reissues", returned.reissues],
   ] as const) {
     if (others && table !== "verifactu_records") continue;
     for (const row of rows) {
@@ -653,8 +702,8 @@ function orderedSales(sales: ReturnRow[]): ReturnRow[] {
   const ordered: ReturnRow[] = [];
   function visit(sale: ReturnRow) {
     remaining.delete(sale.id);
-    const parent = remaining.get(sale.corrects_sale_id);
-    if (parent) visit(parent);
+    for (const parent of [sale.corrects_sale_id, sale.credits_sale_id])
+      if (remaining.has(parent)) visit(remaining.get(parent)!);
     ordered.push(sale);
   }
   for (const sale of [...sales].sort(
@@ -710,6 +759,7 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
     orders: [],
     settlements: [],
     voids: [],
+    reissues: [],
   });
   const sales = new Map(snapshot.sales.map((row) => [row.id, row]));
   const devices = new Map(snapshot.devices.map((row) => [row.id, row]));
@@ -728,6 +778,7 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
   const refunds = indexed(snapshot.refunds, "sale_id");
   const settlements = indexed(snapshot.settlements, "sale_id");
   const voids = indexed(snapshot.voids, "sale_id");
+  const reissues = indexed(snapshot.reissues, "invoice_sale_id");
   const deliveries = indexed(snapshot.deliveries, "registro_id");
   const batches: ReturnedOriginals[] = [];
   const sent = new Set<ReturnRow[string]>();
@@ -737,6 +788,7 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
     for (const id of ids) {
       const sale = sales.get(id);
       if (sale?.corrects_sale_id) ids.add(sale.corrects_sale_id);
+      if (sale?.credits_sale_id) ids.add(sale.credits_sale_id);
     }
     const unit = empty();
     unit.records = [record];
@@ -752,6 +804,7 @@ export function makeReturnedBatches(snapshot: ReturnedOriginals): ReturnedOrigin
     );
     unit.settlements = [...newIds].flatMap((id) => settlements.get(id) ?? []);
     unit.voids = [...newIds].flatMap((id) => voids.get(id) ?? []);
+    unit.reissues = [...newIds].flatMap((id) => reissues.get(id) ?? []);
     const deviceIds = new Set([
       record.device_id,
       ...unit.sales.map((row) => row.device_id),
@@ -818,6 +871,7 @@ export function readReturnedBatch(raw: CanonicalValue): ReturnedOriginals {
     "orders",
     "settlements",
     "voids",
+    "reissues",
   ];
   if (
     Object.keys(data).some((key) => !keys.includes(key)) ||

@@ -170,12 +170,14 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
          cast(s.total as text), '0', ${CORRECTIONS}, s.operator_id, op.display_name,
          case when sv.id is not null then 'voided' when ss.id is not null then 'paid' else 'waiting_for_payment' end,
          null, null, null, null
-  from sales s
+  from sales s indexed by sales_working_order_id_key
   join invoice_series sr on sr.id = s.series_id
   left join sale_settlements ss on ss.sale_id = s.id
   left join sale_voids sv on sv.sale_id = s.id
   left join persons op on op.id = s.operator_id
-  where s.working_order_id is null and s.corrects_sale_id is null`;
+  where s.working_order_id is null and s.corrects_sale_id is null and s.credits_sale_id is null
+    and not exists (select 1 from sale_reissues ri indexed by sale_reissues_invoice_key
+      where ri.invoice_sale_id = s.id)`;
 }
 
 interface RawRow extends Record<string, unknown> {

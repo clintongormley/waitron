@@ -1,10 +1,11 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { lookUpInvoices } from "./invoice-lookup-api.js";
 import { describe, expect, it } from "vitest";
 import { invoiceSeries, sales, printJobs, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { provisionBillVenue, seatedWith, send, type BillVenue } from "./testing/bill-venue.js";
+import { REISSUE_CUSTOMER, seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -136,5 +137,19 @@ describe("full invoice number lookup", () => {
     const before = await snapshot();
     for (const q of ["12", "LOOKUP-A/12", "catering calle"]) await lookup(q);
     expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe("invoice lookup after a receipt is made a full invoice", () => {
+  it("never lists the full invoice, which carries no bill", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, party.tabId);
+    const [invoice] = await suite.db
+      .select({ name: sales.counterpartyLegalName, bill: sales.workingOrderId })
+      .from(sales)
+      .where(eq(sales.id, swap.fullInvoice.saleId));
+    expect(invoice).toEqual({ name: REISSUE_CUSTOMER.legalName, bill: null });
+    expect(await lookup(swap.fullInvoice.number)).toEqual([]);
+    expect(await lookup(REISSUE_CUSTOMER.legalName)).toEqual([]);
   });
 });

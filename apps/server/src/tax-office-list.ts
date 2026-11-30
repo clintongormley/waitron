@@ -45,6 +45,8 @@ export interface TaxOfficeInvoice {
   total: Decimal;
   /** The corrected invoice of a corrective. */
   corrects: string[];
+  /** On a receipt's credit and its full invoice, the receipt made a full invoice. */
+  reissueOf: string | null;
   cancelledAt: string | null;
 }
 
@@ -126,12 +128,16 @@ export function taxOfficeInvoicesSql(filter: TaxOfficeFilter): SQL {
       s.counterparty_legal_name as customer_name, s.counterparty_tax_id as customer_tax_id,
       s.vat_breakdown as vat_breakdown, cast(s.total as text) as total, ${KIND} as kind,
       cs.code as corrected_series, c.invoice_number as corrected_number,
+      rs.code as reissued_series, r.invoice_number as reissued_number,
       sv.voided_at as cancelled_at
     from sales s
     join invoice_series sr on sr.id = s.series_id
     left join sale_voids sv on sv.sale_id = s.id
     left join sales c on c.id = s.corrects_sale_id
     left join invoice_series cs on cs.id = c.series_id
+    left join sale_reissues ri on ri.invoice_sale_id = s.id
+    left join sales r on r.id = coalesce(s.credits_sale_id, ri.original_sale_id)
+    left join invoice_series rs on rs.id = r.series_id
     where ${sql.join(filterClauses(filter), sql` and `)}
     order by s.issued_at desc, s.id desc
     limit ${filter.limit + 1}`;
@@ -152,6 +158,8 @@ interface RawRow extends Record<string, unknown> {
   kind: TaxOfficeKind;
   corrected_series: string | null;
   corrected_number: number | null;
+  reissued_series: string | null;
+  reissued_number: number | null;
   cancelled_at: string | null;
 }
 
@@ -177,6 +185,10 @@ function toInvoice(row: RawRow): TaxOfficeInvoice {
       row.corrected_series !== null && row.corrected_number !== null
         ? [formatInvoiceNumber(row.corrected_series, row.corrected_number)]
         : [],
+    reissueOf:
+      row.reissued_series !== null && row.reissued_number !== null
+        ? formatInvoiceNumber(row.reissued_series, row.reissued_number)
+        : null,
     cancelledAt: row.cancelled_at,
   };
 }

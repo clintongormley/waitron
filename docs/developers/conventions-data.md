@@ -1129,7 +1129,9 @@ and so is outside the guard (plan D16 of `docs/superpowers/plans/2026-11-22-vat-
 guard, the trigger `working_orders_abandoned_clears_bill_discounts` (`packages/db/triggers/core.sql`)
 deletes an abandoned bill's rows, and its foreign keys delete a deleted line's rows and empty
 `set_menu_line_id` and `shared_from`. `sale_reissues` is written only in
-`packages/core/src/record-reissue.ts` (`recordReissue`).
+`packages/core/src/record-reissue.ts` (`recordReissue`, the swap) and
+`packages/fiscal-verifactu/src/handover-return.ts` (`receiveReturnedOriginals`, which copies a
+returned row).
 
 The guard reads `scripts/write-path-tables.json` and pins its table set independently. It reads
 TEXT, judges a FILE rather than a call chain, and walks `<member>/src` under `apps` and `packages`

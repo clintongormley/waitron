@@ -35,6 +35,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { cashPayment } from "./testing/bill-venue.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedReturnedCardSale } from "./testing/returned-sale.js";
+import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import {
   RECIPIENT,
   refusal,
@@ -314,6 +315,16 @@ describe("closeBillDeferredTx refuses, before writing anything", () => {
     const error = await refusedWithNothingWritten(() =>
       t.close({ ...request, expectedRevision: request.expectedRevision + 1 }),
     );
+
+    expect(error).toMatchObject(ineligible(billId, "final_without_deferral"));
+  });
+
+  it("a bill whose receipt was made a full invoice, which only a paid receipt can be", async () => {
+    const billId = await t.counterOrder("open");
+    const request = await counterRequest(billId);
+    await seedReissuedReceipt(t.venue, billId);
+
+    const error = await refusedWithNothingWritten(() => t.close(request));
 
     expect(error).toMatchObject(ineligible(billId, "final_without_deferral"));
   });

@@ -12,7 +12,10 @@ import {
 } from "@waitron/db/testing/seed.js";
 import { departments } from "@waitron/venue-service";
 import { PAYMENTS_MIGRATIONS, payments } from "@waitron/payments";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readReceiptPresentation } from "./receipt-presentation.js";
+import { provisionBillVenue, seatedWith, type BillVenue } from "./testing/bill-venue.js";
+import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import * as venueAddressReads from "./venue-address.js";
 import { uploadImage, saveImage, readPresentations } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
@@ -476,6 +479,30 @@ describe("receipt charge wording", () => {
       settledAt: "2026-11-17T17:36:29.000Z",
     });
     expect((await f.read("es-ES", true)).simulatedCardPayment).toBe(false);
+  });
+});
+
+describe("receipt charge wording after a receipt is made a full invoice", () => {
+  let venue: BillVenue;
+  const whole = useVenueDb({
+    migrations: migrationOptionsFor(manifestSets(), null),
+    timeoutMs: 60_000,
+    setup: async (db) => {
+      venue = await provisionBillVenue(db);
+    },
+  });
+
+  it("reads the receipt's practice card payment for its credit and its full invoice", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, party.tabId, { cardProvider: "simulator" });
+    for (const document of [swap.receipt, swap.credit, swap.fullInvoice]) {
+      const read = (practice: boolean) =>
+        withTransaction(whole.db, (tx) =>
+          readReceiptPresentation(tx, document.saleId, "es-ES", practice),
+        );
+      expect((await read(true)).simulatedCardPayment, document.number).toBe(true);
+      expect((await read(false)).simulatedCardPayment, document.number).toBe(false);
+    }
   });
 });
 

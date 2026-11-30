@@ -10,6 +10,7 @@ import {
   sales,
   invoiceSeries,
   correctivesOf,
+  saleReissues,
   tenders,
   billPayments,
   refunds as refundRows,
@@ -74,6 +75,12 @@ export interface OrderInvoice {
   rungBy: string | null;
 }
 
+/** The swap that made a paid receipt a full invoice: the full invoice and the receipt's credit. */
+export interface OrderReissue {
+  invoice: { number: string; customer: string };
+  credit: { number: string };
+}
+
 export interface OrderTender {
   method: string;
   amount: Decimal;
@@ -135,6 +142,8 @@ export interface OrderDetail {
   /** An open bill's pending discounts, which its lines' totals do not yet take off. */
   discounts: PendingDiscountView[];
   invoices: OrderInvoice[];
+  /** Null unless the bill's receipt was made a full invoice. */
+  reissue: OrderReissue | null;
   tenders: OrderTender[];
   payments: OrderBillPayment[];
   party: OrderParty | null;
@@ -175,6 +184,7 @@ export async function readOrderDetail(
     lines: row.kind === "bill" ? await readBillLines(tx, id) : await readSaleLines(tx, id),
     discounts: row.kind === "bill" ? off.discountsOf(id) : [],
     invoices: row.saleId === null ? [] : await readInvoices(tx, row.saleId),
+    reissue: row.saleId === null ? null : await readReissue(tx, row.saleId),
     tenders: row.saleId === null ? [] : await readTenders(tx, row.saleId),
     payments: row.kind === "bill" ? await readBillPayments(tx, id) : [],
     party: row.partyId === null ? null : await readParty(tx, row.partyId, row.tables),
@@ -488,6 +498,34 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
       rungBy: invoice.rungBy,
     })),
   ];
+}
+
+async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissue | null> {
+  const [link] = await tx
+    .select({ creditId: saleReissues.creditSaleId, invoiceId: saleReissues.invoiceSaleId })
+    .from(saleReissues)
+    .where(eq(saleReissues.originalSaleId, saleId));
+  if (link === undefined) return null;
+  const documents = await tx
+    .select({
+      id: sales.id,
+      number: sales.invoiceNumber,
+      code: invoiceSeries.code,
+      customer: sales.counterpartyLegalName,
+    })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(inArray(sales.id, [link.creditId, link.invoiceId]));
+  const credit = documents.find((document) => document.id === link.creditId)!;
+  const invoice = documents.find((document) => document.id === link.invoiceId)!;
+  return {
+    // recordReissue files the full invoice through checkedCounterparty, which refuses a blank name.
+    invoice: {
+      number: formatInvoiceNumber(invoice.code, invoice.number),
+      customer: invoice.customer!,
+    },
+    credit: { number: formatInvoiceNumber(credit.code, credit.number) },
+  };
 }
 
 async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender[]> {

@@ -14,6 +14,7 @@ import {
   diningTables,
   type Database,
   sales,
+  saleReissues,
   saleSettlements,
   saleVoids,
   tenders,
@@ -262,6 +263,183 @@ it.each([false, true])(
     expect(await withTransaction(receiver.db, listFilingCases)).toEqual(cases);
   },
 );
+
+const REISSUED_AT = "2026-07-20T19:20:30+02:00";
+
+/**
+ * The receipt `receiptId` made a full invoice on the box `on`: its credit (numbered `first`) and
+ * the full invoice (`first + 1`), each filed there, and their row. The credit's id is given, and
+ * sorts before any random id, so a receipt issued in the same second is not ahead of it by chance.
+ */
+async function reissue(receiptId: ReturnType<typeof saleId>, on: SeededNode, first: number) {
+  const [identity] = suite.db.all<{ nif: string; numero_instalacion: string }>(
+    sql`select nif, numero_instalacion from verifactu_identities where id = ${on.sifId}`,
+  );
+  const sale = async (invoiceNumber: number, values: Partial<typeof sales.$inferInsert>) => {
+    const [row] = await suite.db
+      .insert(sales)
+      .values({
+        source: "device",
+        deviceId: on.deviceId,
+        nodeId: on.nodeId,
+        seriesId: on.seriesId,
+        invoiceNumber,
+        issuedAt: REISSUED_AT,
+        issuedOffsetMinutes: 120,
+        total: 0,
+        vatBreakdown: [],
+        locale: "es",
+        invoiceLocales: ["es"],
+        fiscalBackend: "verifactu",
+        fiscalState: "recorded",
+        ...values,
+      })
+      .returning({ id: sales.id });
+    return saleId(row!.id);
+  };
+  const creditId = await sale(first, {
+    id: "00000000-0000-4000-8000-000000000001",
+    total: -600,
+    creditsSaleId: receiptId,
+  });
+  const invoiceId = await sale(first + 1, {
+    total: 600,
+    counterpartyTaxId: "89890001K",
+    counterpartyLegalName: "Customer",
+    counterpartyCountryCode: "ES",
+    counterpartyAddress: "Calle Mayor 2, 28013 Madrid",
+  });
+  await withTransaction(suite.db, async (tx) => {
+    for (const [id, invoice] of [
+      [creditId, first],
+      [invoiceId, first + 1],
+    ] as const) {
+      const pending = altaFor(on, id, invoice, invoice + 1);
+      pending.input.IDEmisorFactura = identity!.nif;
+      pending.input.SistemaInformatico.NumeroInstalacion = identity!.numero_instalacion;
+      pending.input.NumSerieFactura = `${on.nodeId}/${invoice}`;
+      await appendToChain(tx, on.nodeId, pending);
+    }
+    await tx.insert(saleReissues).values({
+      id: "returned-reissue",
+      originalSaleId: receiptId,
+      creditSaleId: creditId,
+      invoiceSaleId: invoiceId,
+      createdAt: REISSUED_AT,
+    });
+  });
+  await checkFixture();
+  const row = {
+    id: "returned-reissue",
+    original_sale_id: receiptId,
+    credit_sale_id: creditId,
+    invoice_sale_id: invoiceId,
+    created_at: REISSUED_AT,
+  };
+  return { creditId, invoiceId, row };
+}
+
+const receiveAt = new Date("2026-07-20T17:22:00.000Z");
+const receive = (returned: ReturnedOriginals) =>
+  withTransaction(receiver.db, (tx) =>
+    receiveReturnedOriginals(tx, String(returned.records[0]!.node_id), returned, receiveAt),
+  );
+
+it("returns a receipt made a full invoice with its credit, its full invoice and their row", async () => {
+  const source = await original("Source", 1, copyBase);
+  const { invoiceId, row } = await reissue(source.saleId, source, 2);
+
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  expect(returned.reissues).toEqual([row]);
+  const onlyInvoice = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, [{ nodeId: source.nodeId, sifId: source.sifId, after: 2 }]),
+  );
+  expect(onlyInvoice.records.map((record) => record.sale_id)).toEqual([invoiceId]);
+  expect(onlyInvoice.sales.map((sale) => sale.id)).toEqual([invoiceId]);
+  expect(onlyInvoice.reissues).toEqual([row]);
+  const batches = makeReturnedBatches(returned);
+  expect(batches.flatMap((batch) => batch.reissues)).toEqual([row]);
+  expect(
+    batches.map((batch) => readReturnedBatch(JSON.parse(JSON.stringify(batch)) as CanonicalValue)),
+  ).toEqual(batches);
+
+  expect(await receive(returned)).toEqual({ complete: true });
+  expect(receiver.db.all<ReturnRow>(sql`select * from sale_reissues`)).toEqual([row]);
+  expect(await receive(returned)).toEqual({ complete: true });
+  expect(receiver.db.all<ReturnRow>(sql`select * from sale_reissues`)).toEqual([row]);
+
+  const anotherId = structuredClone(returned);
+  anotherId.reissues[0]!.id = "conflicting-reissue";
+  expect(await receive(anotherId)).toEqual({ complete: false });
+  const sameIdChanged = structuredClone(returned);
+  sameIdChanged.reissues[0]!.created_at = "2026-07-20T19:21:00+02:00";
+  expect(await receive(sameIdChanged)).toEqual({ complete: false });
+  expect(receiver.db.all<ReturnRow>(sql`select * from sale_reissues`)).toEqual([row]);
+  expect(await withTransaction(receiver.db, listFilingCases)).toEqual([]);
+});
+
+it("refuses a returned reissue row whose ids or time are not text, writing no row", async () => {
+  const source = await original("Source", 1, copyBase);
+  await reissue(source.saleId, source, 2);
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  for (const [key, value] of [
+    ["id", 7],
+    ["original_sale_id", null],
+    ["credit_sale_id", null],
+    ["created_at", null],
+  ] as const) {
+    const batch = structuredClone(returned);
+    batch.reissues[0]![key] = value;
+    await expect(receive(batch)).rejects.toMatchObject({ code: "fiscal.return_invalid" });
+    expect(receiver.db.all<ReturnRow>(sql`select * from sale_reissues`)).toEqual([]);
+  }
+});
+
+it("returns a full invoice made on this box from a receipt another box sold, to a box without the receipt", async () => {
+  const parent = await original("Parent", 1);
+  const source = await seedNode(suite.db, "Source");
+  await copyBase();
+  const { creditId, invoiceId, row } = await reissue(parent.saleId, source, 1);
+  const all = [parent.saleId, creditId, invoiceId].sort();
+
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  expect(returned.records.map((record) => record.sale_id)).toEqual([creditId, invoiceId]);
+  // The batches a return too large for one would send: the credit's alone, then the invoice's.
+  const [creditUnit, ...afterCredit] = makeReturnedBatches({
+    ...returned,
+    records: returned.records.filter((record) => record.sale_id === creditId),
+  });
+  expect(afterCredit).toEqual([]);
+  expect(creditUnit!.sales.map((sale) => sale.id).sort()).toEqual([parent.saleId, creditId].sort());
+  expect(creditUnit!.reissues).toEqual([]);
+  const batches = makeReturnedBatches(returned);
+  expect(batches.flatMap((batch) => batch.sales.map((sale) => sale.id)).sort()).toEqual(all);
+  expect(batches.flatMap((batch) => batch.reissues)).toEqual([row]);
+
+  expect(held(receiver.db, parent.saleId)).toBe(false);
+  expect(await receive(creditUnit!)).toEqual({ complete: true });
+  expect(held(receiver.db, parent.saleId)).toBe(true);
+  const answers = [];
+  for (const batch of batches) answers.push(await receive(batch));
+  expect(answers.at(-1)).toEqual({ complete: true });
+  expect(
+    receiver.db
+      .all<{ id: string }>(sql`select id from sales order by id`)
+      .map((sale) => sale.id)
+      .sort(),
+  ).toEqual(all);
+  expect(receiver.db.all<ReturnRow>(sql`select * from sale_reissues`)).toEqual([row]);
+});
+
+function held(db: Database, id: string) {
+  return db.all(sql`select 1 from sales where id = ${id}`).length === 1;
+}
 
 it("includes a corrective sale's parent from another node and its payment facts", async () => {
   const parent = await original("Parent", 1);

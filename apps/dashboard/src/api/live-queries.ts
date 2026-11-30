@@ -166,6 +166,7 @@ export const QUERY_DEPENDENCIES = {
   getSalesOverview: [
     "sales",
     "sale_voids",
+    "sale_reissues",
     "sale_lines",
     "tenders",
     "refunds",
@@ -193,6 +194,7 @@ export const QUERY_DEPENDENCIES = {
     "table_merges",
   ],
   getDailyClose: [
+    "sale_reissues",
     "sale_lines",
     "settings.business_day",
     "settings.venue",
@@ -207,6 +209,7 @@ export const QUERY_DEPENDENCIES = {
     "day_cutover_changes",
   ],
   getSalesPeriod: [
+    "sale_reissues",
     "settings.business_day",
     "settings.venue",
     "sales",
@@ -226,6 +229,7 @@ export const QUERY_DEPENDENCIES = {
     "invoice_series",
     "sale_settlements",
     "sale_voids",
+    "sale_reissues",
     "unpaid_departures",
     "parties",
     "party_tables",
@@ -246,6 +250,7 @@ export const QUERY_DEPENDENCIES = {
     "invoice_series",
     "sale_settlements",
     "sale_voids",
+    "sale_reissues",
     "tenders",
     "unpaid_departures",
     "parties",
@@ -269,6 +274,7 @@ export const QUERY_DEPENDENCIES = {
     "sales",
     "sale_lines",
     "sale_voids",
+    "sale_reissues",
     "settings.business_day",
     "settings.venue",
     ...CURRENT_CLASSIFICATION_READS,

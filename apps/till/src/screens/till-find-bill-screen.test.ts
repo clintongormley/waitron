@@ -942,6 +942,55 @@ it.each([
     expect([tag("c"), tag("r"), tag("f")]).toEqual([correction, replacement, invoice]);
   },
 );
+it.each([
+  ["en-GB", "Credit of a receipt"],
+  ["es-ES", t("find_page.receipt-credit", "es-ES")],
+] as const)("in %s, labels a receipt's credit %s", async (language, credit) => {
+  const { el } = await mount(
+    answering([transactionRow({ transactionId: "k", type: "receipt-credit", amount: "-9.00" })]),
+  );
+  setLocale(language);
+  await ready(el);
+  await el.updateComplete;
+  expect(words(row(el, "k").querySelector("[data-tag]"))).toBe(credit);
+});
+it.each(["en-GB", "es-ES"] as const)(
+  "in %s, shows no payment on a receipt's credit, the receipt's card icon and the customer on its full invoice, and Unpaid on a sale paid by nothing",
+  async (language) => {
+    const { el } = await mount(
+      answering([
+        transactionRow({
+          transactionId: "credit",
+          type: "receipt-credit",
+          customerName: null,
+          methods: [],
+          amount: "-9.00",
+        }),
+        transactionRow({
+          transactionId: "invoice",
+          type: "full-invoice",
+          tableName: null,
+          orderNumber: 1,
+          zoneName: "Mostrador",
+          customerName: "Acme SL",
+          methods: [{ method: "card", last4: "4242" }],
+          amount: "9.00",
+        }),
+        transactionRow({ transactionId: "unpaid", type: "sale", customerName: null, methods: [] }),
+      ]),
+    );
+    setLocale(language);
+    await ready(el);
+    await el.updateComplete;
+    const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
+    expect(detail("credit")).toBe("Alex");
+    expect(row(el, "invoice").querySelector("[data-way] wt-icon")!.getAttribute("name")).toBe(
+      "card",
+    );
+    expect(detail("invoice")).toBe("Acme SL");
+    expect(detail("unpaid")).toBe(`${t("find_page.unpaid", language)} · Alex`);
+  },
+);
 it("sets the amount alone on a lifted background when the row matched by its amount", async () => {
   const source = answering([
     transactionRow({ transactionId: "amount", amountMatch: "amount", amount: "80.52" }),
