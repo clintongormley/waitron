@@ -864,6 +864,11 @@ passed while proving nothing.
   with the request's generation, or an old read blocks the reopened dialog.
 - **A browser test using fake timers must advance an awaited animation frame or restore real timers
   first**, or it stalls on its own paused `requestAnimationFrame`.
+- **A test that pins `Date` while it waits on real I/O and asserts an exact time pins it with
+  `vi.setSystemTime` alone, never under `vi.useFakeTimers`: there `expect.poll` moves the pinned
+  instant on by its interval (50 ms by default) after each failed attempt, and `vi.waitFor` at every
+  check, the first included.** Cost: a CI shard read a backup deadline 50 ms late. Nothing guards it.
+  [Receipt](docs/developers/testing-guide.md#poll-real-io-without-advancing-a-frozen-date).
 - **For a dialog's `wt-close` effects, wait for that event or the screen's resulting close event.**
   Neither `vi.waitFor`'s second nor `open=false` proves it. Nothing guards it.
 - **Observe navigation with spies on `history.pushState`/`replaceState`, never `history.length`.**
