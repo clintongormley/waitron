@@ -1,5 +1,5 @@
 import { ticketState, ticketItems, workingOrderLines, workingOrders } from "@waitron/db";
-import { sql, type SQL, gt, and, eq, ne, isNull, or } from "drizzle-orm";
+import { sql, type SQL, gt, and, eq, inArray, ne, isNull, or } from "drizzle-orm";
 
 /** `queued → preparing → ready`. */
 export type TicketState = (typeof ticketState.enumValues)[number];
@@ -31,6 +31,14 @@ export function kitchenWork(): SQL | undefined {
     ne(workingOrders.status, "abandoned"),
     isNull(workingOrders.collectedAt),
     leftToServe(),
+  );
+}
+
+/** Bounds ticket lookups by bill. Keep the subquery at least as inclusive as kitchenWork's bill tests. */
+export function onUncollectedBill(): SQL {
+  return inArray(
+    workingOrderLines.workingOrderId,
+    sql`(select ${workingOrders.id} from ${workingOrders} where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> ${"abandoned"})`,
   );
 }
 

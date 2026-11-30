@@ -657,17 +657,19 @@ the day figures from recorded transactions. No removal was missed. `recovery_pac
 
 ## Bundle: Query plans and indexes, measured on a year of data
 
-3 entries, size M.
+2 entries, size M.
 
-- **Index the dishes not yet fired, so the pass's reads stop scanning every ticket item ever kept
-  (left open by A773-2 PR C's review).** This needs a migration.
-  [Detail](till.md#index-the-dishes-not-yet-fired-so-the-passs-reads-stop-scanning-every-ticket-item-ever-kept-left-open-by-a773-2-pr-cs-review)
-- **Measure the remaining top-level-dish reads (A1370 follow-up).** Check `parent_line_id is null`
-  reads across the server and venue-service, including `listOrderGroups`, `working-order`,
-  `move-bill`, `finish-party-service` and `party-allergy`. Measure their plans with history.
-- **Measure the `menu_versions.created_by` read when indexing menu publication history.** The staff
-  data download filters by this field. On a development Mac its first write-lock turn took a
-  median 25 ms with one seeded year and 216 ms with five years. [#4058](https://github.com/clintongormley/waitron/pull/4058)
+- **Measure the remaining top-level-dish reads (A1370 follow-up).** Replay the reads in
+  `order-group-transfer`, `order-group-release`, `order-group-edits`, `meal-end`,
+  `dish-discount-ending`, `working-order-counter` and `order-group-records` with a year of history.
+  On the box's SQLite, A1688 found that `listOrderGroups` uses the party and group indexes,
+  `working-order` uses bill or line lookups, `move-bill` and `finish-party-service` use bill lookups,
+  and `party-allergy` uses a line lookup. Each took under 0.03 ms in the statement replay.
+- **Measure the staff data download's first write-lock turn on the box.** With 160 kB menu editions,
+  the `menu_versions.created_by` statement took 12.6 ms at 1,605 editions and 52.4 ms at 8,009 editions
+  on the box's SQLite. The same statement with a trial author index took under 0.01 ms at either size.
+  The full write-lock turn is unmeasured on the box. On a development Mac it took a median 25 ms
+  with one seeded year and 216 ms with five years. [#4058](https://github.com/clintongormley/waitron/pull/4058)
 
 
 ## Bundle: Printer, reader and device delete wording

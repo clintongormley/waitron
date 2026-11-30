@@ -19,10 +19,17 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { OPERATOR } from "./testing/party-venue.js";
+import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
-import { setupSplitExtrasVenue, useSplitExtrasDb } from "./testing/split-extras-venue.js";
-import { readHeldCounts, readReleaseReminders } from "./order-group-reads.js";
+import {
+  fireNewOrder,
+  setupSplitExtrasVenue,
+  useSplitExtrasDb,
+} from "./testing/split-extras-venue.js";
+import { listOrderGroups, readHeldCounts, readReleaseReminders } from "./order-group-reads.js";
 import { startGroup } from "./order-group-records.js";
+import { firedPassDishes, readScopedPassBoard } from "./pass-board.js";
+import { readPassCoverage } from "./pass-coverage.js";
 import { listStationQueues, stationHasWork } from "./working-order-station-queue.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -169,6 +176,13 @@ async function fixture() {
   return { venue, heldId: placed.groups[1]!.id };
 }
 
+function expectLiveTicketLookup(details: string[]) {
+  const plan = details.join("\n");
+  expect(plan).toContain("working_orders_uncollected_idx");
+  expect(plan).toMatch(/SEARCH working_order_lines .*\(working_order_id=\?\)/);
+  expect(plan).toMatch(/SEARCH ticket_items .*\(working_order_line_id=\?\)/);
+}
+
 describe("current service reads with collected history", () => {
   it("finds uncollected, non-abandoned bills through their own index", () => {
     const plan = suite.db.all<{ detail: string }>(sql`
@@ -190,6 +204,7 @@ describe("current service reads with collected history", () => {
       const read = async () => ({
         held: await readHeldCounts(tx, [venue.party.partyId]),
         reminders: await readReleaseReminders(tx, [venue.party.partyId]),
+        groups: await listOrderGroups(tx, venue.party.partyId),
       });
       const before = await read();
       expect(before.held).toEqual(new Map([[venue.party.partyId, 1]]));
@@ -204,11 +219,83 @@ describe("current service reads with collected history", () => {
           plan.sql.includes('from "working_order_lines"') &&
           plan.sql.includes('"parent_line_id" is null'),
       );
-      expect(dishes).toHaveLength(2);
+      expect(dishes).toHaveLength(3);
       for (const plan of dishes) {
         expect.soft(plan.details.join("\n")).not.toContain("working_order_lines_parent_idx");
         expect(plan.details.join("\n")).not.toMatch(/SCAN working_order_lines/);
       }
+    });
+  });
+
+  it.each(["all stations", "selected stations"])(
+    "finds pass board dishes through live bills for %s",
+    async (scope) => {
+      const { venue } = await fixture();
+      await withTransaction(suite.db, async (tx) => {
+        await history(tx, venue.party.tabId);
+        const counterId = await fireNewOrder(tx, venue.cfg, [
+          { productId: venue.products.burger, quantity: "1" },
+        ]);
+        const readyAt = new Date().toISOString();
+        const [line] = await tx
+          .select({ id: workingOrderLines.id })
+          .from(workingOrderLines)
+          .where(eq(workingOrderLines.workingOrderId, counterId));
+        await tx
+          .update(ticketItems)
+          .set({ state: "ready", readyAt })
+          .where(eq(ticketItems.workingOrderLineId, line!.id));
+        await tx
+          .update(workingOrders)
+          .set({ status: "settled", settledAt: readyAt })
+          .where(eq(workingOrders.id, counterId));
+        const stationIds =
+          scope === "all stations" ? null : [venue.stations.grill, venue.stations.fryer];
+        const { plans, result } = await capture(() =>
+          readScopedPassBoard(tx, { stationIds, zoneIds: null }),
+        );
+        expect(result.ready.map((card) => card.key)).toEqual([`bill:${counterId}`]);
+        const discovery = plans.find(
+          ({ sql }) =>
+            sql.includes('from "ticket_items"') && !sql.includes('join "kitchen_stations"'),
+        )!;
+        expectLiveTicketLookup(discovery.details);
+        const cards = plans.find(({ sql }) => sql.includes('left join "order_groups"'))!;
+        expect(cards.details.join("\n")).toContain("MULTI-INDEX OR");
+        expect(cards.details.join("\n")).not.toMatch(/SCAN (?:ticket_items|working_order_lines)\b/);
+      });
+    },
+  );
+
+  it("finds requested dishes for pass coverage through live bills", async () => {
+    const { venue } = await fixture();
+    await withTransaction(suite.db, async (tx) => {
+      await history(tx, venue.party.tabId);
+      await setStationsWaitForPass(tx, true, [venue.stations.grill]);
+      await placeGroups(tx, venue.cfg, venue.party.partyId, {
+        operatorId: OPERATOR,
+        groups: [
+          {
+            release: "fire",
+            lines: [{ menuItemId: venue.tables.offerFor(venue.products.burger), quantity: "1" }],
+          },
+        ],
+      });
+      await setStationsWaitForPass(tx, false, [venue.stations.grill]);
+      const { plans, result } = await capture(() => readPassCoverage(tx));
+      expect(result.map(({ stationId, zoneId }) => [stationId, zoneId])).toEqual([
+        [venue.stations.grill, venue.party.zoneId],
+      ]);
+      expectLiveTicketLookup(plans.find(({ sql }) => sql.includes('from "ticket_items"'))!.details);
+    });
+  });
+
+  it("finds recently fired dishes for the station-output warning through live bills", async () => {
+    const { venue } = await fixture();
+    await withTransaction(suite.db, async (tx) => {
+      await history(tx, venue.party.tabId);
+      const { plans } = await capture(() => firedPassDishes(tx, "2025-01-01T00:00:00.000Z", false));
+      expectLiveTicketLookup(plans.find(({ sql }) => sql.includes('from "ticket_items"'))!.details);
     });
   });
 

@@ -17,7 +17,7 @@ import { passScopeOf, passSees, rowsWatchZones, type PassScope } from "./pass-bo
 import { requestedItem } from "./kitchen-phase.js";
 import { passReleaseRefusal } from "./pass-release.js";
 import { byText } from "./text-order.js";
-import { liveKitchenDish } from "./kitchen-ticket-state.js";
+import { liveKitchenDish, onUncollectedBill } from "./kitchen-ticket-state.js";
 
 /** A waiting station and zone with no pass covering that pair. */
 export interface PassCoverageGap {
@@ -51,7 +51,7 @@ export async function readPassCoverage(tx: Transaction): Promise<PassCoverageGap
     .innerJoin(workingOrderLines, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
     .innerJoin(workingOrders, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .innerJoin(kitchenStations, eq(ticketItems.stationId, kitchenStations.id))
-    .where(and(liveKitchenDish(), requestedItem()));
+    .where(and(onUncollectedBill(), liveKitchenDish(), requestedItem()));
   if (stations.length === 0 && dishes.length === 0) return [];
   const allZones = await tx
     .select({ id: floorZones.id, name: floorZones.name, active: floorZones.active })
