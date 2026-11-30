@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import type { WtInput } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -45,6 +46,9 @@ describe.each(["light", "dark"] as const)("Change takeaway VAT (%s)", (theme) =>
       }),
     );
     await el.updateComplete;
+    root.querySelector<HTMLElement>("[data-test=takeaway-vat-save]")!.click();
+    await el.updateComplete;
+    expect(root.querySelector<WtInput>("wt-input[name=takeawayVatFrom]")!.error).not.toBe("");
     await expectNoA11yViolations(host);
     el.busy = true;
     await el.updateComplete;

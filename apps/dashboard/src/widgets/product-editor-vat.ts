@@ -199,6 +199,8 @@ export class TakeawayVatSchedule {
     const dialog = event.currentTarget as TakeawayVatChangeDialog;
     const seen = this.#rates?.takeawayVatChanges.find(({ from }) => from === sent.from);
     let written = false;
+    // Set at once, not at the editor's next render, so a second press in the dialog sends nothing.
+    dialog.busy = true;
     // The schedule route answers nothing, so the editor's read gives the rates it now holds; a
     // failed read after the write is a load failure, shown under the list, and the dialog closes.
     const read = await this.#run(
@@ -209,6 +211,7 @@ export class TakeawayVatSchedule {
         return api.getProductEditor(id);
       },
     );
+    dialog.busy = this.#busy;
     if (read || written) dialog.closeSaved(sent);
   }
 

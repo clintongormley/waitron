@@ -5,6 +5,7 @@ import {
   baseStyles,
   bottomMessage,
   draftScopeFor,
+  FormFeedback,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -38,6 +39,8 @@ const REFUSAL_FIELDS: Readonly<Record<string, Field>> = {
   from: "from",
   takeawayVatFrom: "from",
 };
+
+const ALL_CLEARED: ReadonlySet<Field | "bottom"> = new Set(["rate", "from", "bottom"]);
 
 const calendarDay = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/u.test(value) &&
@@ -81,16 +84,18 @@ export class TakeawayVatChangeDialog extends LitElement {
    * venue's day is unknown, when the dialog saves nothing rather than take the browser's day. */
   @property({ attribute: false }) earliest: string | null = null;
   @property() note = "";
-  /** The error the host's request was refused with; null clears it. */
+  /** The error the host's request was refused with; null clears it. The host sets `busy` in its
+   * `save` listener, before the request, so a second press sends nothing. */
   @property({ attribute: false }) refusal: unknown = null;
 
   @state() private draft: TakeawayVatChange = { rate: "", from: "" };
-  @state() private fieldRefusals: Partial<Record<Field, string>> = {};
-  @state() private bottomRefusal = "";
-  /** Set by Save until the host answers by changing `busy` or `refusal`, or closes the dialog. */
-  @state() private sent = false;
+  /** The parts of `refusal` no longer shown: the field it names once edited, the bottom message
+   * once anything is edited, and both once the dialog closes. A new `refusal` shows again. */
+  @state() private refusalCleared: ReadonlySet<Field | "bottom"> = new Set();
+  #fromTouched = false;
   #scope?: DraftScope<TakeawayVatChange>;
   #leave?: LeaveCoordinator;
+  readonly #feedback = new FormFeedback(this);
 
   override disconnectedCallback(): void {
     this.#release();
@@ -98,8 +103,7 @@ export class TakeawayVatChangeDialog extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("refusal")) this.#takeRefusal();
-    if (changed.has("refusal") || changed.has("busy")) this.sent = false;
+    if (changed.has("refusal")) this.refusalCleared = new Set();
     if (!this.open) {
       this.#release();
       return;
@@ -114,13 +118,17 @@ export class TakeawayVatChangeDialog extends LitElement {
         equal: (a, b) => a.rate === b.rate && a.from === b.from,
         restore: (draft) => {
           this.draft = { ...draft };
-          this.fieldRefusals = {};
-          this.bottomRefusal = "";
+          this.refusalCleared = ALL_CLEARED;
+          this.#feedback.reset();
         },
       });
       this.#leave = coordinator;
       this.#scope = scope;
       scope.commit(initial);
+    } else if (changed.has("earliest") && this.earliest && !this.#fromTouched) {
+      this.#scope?.commit({ rate: "", from: this.earliest });
+      this.draft = { ...this.draft, from: this.earliest };
+      this.#scope?.changed();
     }
   }
 
@@ -131,68 +139,80 @@ export class TakeawayVatChangeDialog extends LitElement {
   }
 
   #release(): void {
-    this.sent = false;
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
-  }
-
-  #takeRefusal(): void {
-    this.fieldRefusals = {};
-    this.bottomRefusal = "";
-    if (this.refusal === null || this.refusal === undefined) return;
-    const words = codeMessage(codeOf(this.refusal), currentLocale(), paramsOf(this.refusal));
-    const named = paramsOf(this.refusal)?.field;
-    const field = typeof named === "string" ? REFUSAL_FIELDS[named] : undefined;
-    if (field) this.fieldRefusals = { [field]: words };
-    else this.bottomRefusal = words;
+    this.#fromTouched = false;
+    if (this.refusalCleared !== ALL_CLEARED) this.refusalCleared = ALL_CLEARED;
+    this.#feedback.reset();
   }
 
   #dialog(): WtDialog | null {
     return this.renderRoot.querySelector<WtDialog>("wt-dialog");
   }
 
-  #ownErrors(): Partial<Record<Field, string>> {
-    const { from } = this.draft;
-    if (this.earliest && calendarDay(from) && from < this.earliest)
-      return {
-        from: fill("takeaway_vat_change.too_early", {
-          day: dateTimeFormat(currentLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(
-            new Date(`${this.earliest}T00:00:00Z`),
-          ),
-        }),
-      };
-    return {};
+  #fromWords(): string {
+    if (!this.earliest) return t("takeaway_vat_change.day_required");
+    return fill("takeaway_vat_change.too_early", {
+      day: dateTimeFormat(currentLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(
+        new Date(`${this.earliest}T00:00:00Z`),
+      ),
+    });
   }
 
-  #savable(): boolean {
+  /** A partial or impossible native date reaches the dialog as an empty value. */
+  #ownErrors(): Partial<Record<Field, string>> {
+    const errors: Partial<Record<Field, string>> = {};
+    if (!this.rates.includes(this.draft.rate)) errors.rate = t("takeaway_vat_change.rate_required");
+    if (!calendarDay(this.draft.from)) errors.from = t("takeaway_vat_change.day_required");
+    else if (this.earliest && this.draft.from < this.earliest) errors.from = this.#fromWords();
+    return errors;
+  }
+
+  /** The refusal still shown: under the field it names, in that field's own sentence, or as the
+   * bottom message in its code's words. */
+  #refusalShown(): { field?: Field; words: string } | null {
+    const refusal = this.refusal;
+    if (refusal === null || refusal === undefined) return null;
+    const named = paramsOf(refusal)?.field;
+    const field = typeof named === "string" ? REFUSAL_FIELDS[named] : undefined;
+    if (field)
+      return this.refusalCleared.has(field)
+        ? null
+        : {
+            field,
+            words: field === "from" ? this.#fromWords() : t("takeaway_vat_change.rate_required"),
+          };
+    if (this.refusalCleared.has("bottom")) return null;
+    return { words: codeMessage(codeOf(refusal), currentLocale(), paramsOf(refusal)) };
+  }
+
+  #disabled(): boolean {
     return (
-      !this.busy &&
-      !this.sent &&
-      this.earliest !== null &&
-      this.rates.includes(this.draft.rate) &&
-      calendarDay(this.draft.from) &&
-      Object.keys(this.#ownErrors()).length === 0 &&
-      !saveActionState(this.#scope).unchanged
+      this.busy ||
+      this.earliest === null ||
+      saveActionState(this.#scope).unchanged ||
+      (this.#feedback.attempted && Object.keys(this.#ownErrors()).length > 0)
     );
   }
 
   #change(event: CustomEvent<{ value: string }>, field: Field): void {
     event.stopPropagation();
     if (this.busy) return;
+    if (field === "from") this.#fromTouched = true;
     this.draft = { ...this.draft, [field]: event.detail.value };
-    const rest = { ...this.fieldRefusals };
-    delete rest[field];
-    this.fieldRefusals = rest;
-    this.bottomRefusal = "";
+    this.refusalCleared = new Set([...this.refusalCleared, field, "bottom"]);
     this.#scope?.changed();
   }
 
   #save(): void {
-    if (!this.open || !this.#savable()) return;
-    this.fieldRefusals = {};
-    this.bottomRefusal = "";
-    this.sent = true;
+    if (!this.open || this.#disabled()) return;
+    this.#feedback.press();
+    if (Object.keys(this.#ownErrors()).length) {
+      void this.#feedback.focus(this.shadowRoot!);
+      return;
+    }
+    this.refusalCleared = ALL_CLEARED;
     this.dispatchEvent(
       new CustomEvent<TakeawayVatChange>("save", {
         detail: { ...this.draft },
@@ -215,13 +235,18 @@ export class TakeawayVatChangeDialog extends LitElement {
   }
 
   override render() {
-    const errors = { ...this.#ownErrors(), ...this.fieldRefusals };
+    const refusal = this.#refusalShown();
+    const errors: Partial<Record<Field, string>> = {
+      ...(this.#feedback.attempted ? this.#ownErrors() : {}),
+      ...(refusal?.field ? { [refusal.field]: refusal.words } : {}),
+    };
     const bottom = bottomMessage(
-      this.bottomRefusal,
+      refusal && !refusal.field ? refusal.words : "",
       this.open && this.earliest === null ? t("takeaway_vat_change.day_unknown") : "",
       Object.keys(errors).length ? t("form.fix_fields") : "",
     );
-    const savable = this.#savable();
+    const disabled = this.#disabled();
+    const action = saveActionState(this.#scope);
     return html`<wt-dialog
       heading=${t("takeaway_vat_change.heading")}
       .open=${this.open}
@@ -281,9 +306,9 @@ export class TakeawayVatChangeDialog extends LitElement {
         >
         <wt-button
           data-test="takeaway-vat-save"
-          variant=${savable ? "primary" : "secondary"}
+          variant=${disabled ? "secondary" : action.variant}
           ?loading=${this.busy}
-          ?disabled=${!savable}
+          ?disabled=${disabled}
           @click=${() => this.#save()}
           >${t("action.save")}</wt-button
         >

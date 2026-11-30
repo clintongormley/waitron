@@ -3004,6 +3004,8 @@ export const en = {
   "takeaway_vat_change.count_one": "1 product",
   "takeaway_vat_change.count": "{count} products",
   "takeaway_vat_change.too_early": "Choose {day} or a later day.",
+  "takeaway_vat_change.day_required": "Choose a day.",
+  "takeaway_vat_change.rate_required": "Choose a rate.",
   "takeaway_vat_change.day_unknown":
     "The venue's date is not known, so no change can be scheduled. Reload the dashboard to confirm the venue's time zone.",
   "editor.rate_percent": "{rate}%",
@@ -8192,11 +8194,13 @@ export const es: Record<StringKey, string> = {
   "editor.takeaway_vat_remove": "Quitar",
   "editor.takeaway_vat_change_from": "Cambiar desde…",
   "takeaway_vat_change.heading": "Cambiar el IVA para llevar",
-  "takeaway_vat_change.rate": "Tipo",
+  "takeaway_vat_change.rate": "Tipo de IVA",
   "takeaway_vat_change.from": "Desde",
   "takeaway_vat_change.count_one": "1 producto",
   "takeaway_vat_change.count": "{count} productos",
   "takeaway_vat_change.too_early": "Elige el {day} o un día posterior.",
+  "takeaway_vat_change.day_required": "Elige un día.",
+  "takeaway_vat_change.rate_required": "Elige un tipo de IVA.",
   "takeaway_vat_change.day_unknown":
     "No se sabe la fecha del local, así que no se puede programar ningún cambio. Vuelve a cargar el panel para confirmar la zona horaria del local.",
   "editor.rate_percent": "{rate} %",

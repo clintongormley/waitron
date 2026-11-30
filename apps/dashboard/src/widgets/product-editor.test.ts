@@ -7505,6 +7505,37 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(listed(el)).toEqual(["10% from 1 Jan 2999"]);
   });
 
+  it("marks the dialog busy as soon as it saves, so a second press sends nothing", async () => {
+    let answer!: () => void;
+    const api = fakeApi({
+      scheduleTakeawayVatRate: vi.fn(
+        () => new Promise<undefined>((resolve) => (answer = () => resolve(undefined))),
+      ),
+      getProductEditor: vi.fn().mockResolvedValue({ ...scheduled() }),
+    });
+    const { el } = await mountScheduled(scheduled([]), api);
+    changeFrom(el)!.click();
+    await el.updateComplete;
+    const dialog = changeDialog(el);
+    await dialog.updateComplete;
+    await chooseOption(
+      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        "wt-combobox[name=takeawayVatRate]",
+      )!,
+      "21.00",
+    );
+    await dialog.updateComplete;
+    const dialogSave = dialog.shadowRoot!.querySelector<HTMLElement>(
+      "[data-test=takeaway-vat-save]",
+    )!;
+    dialogSave.click();
+    expect(dialog.busy).toBe(true);
+    dialogSave.click();
+    answer();
+    await settled(el);
+    expect(api.scheduleTakeawayVatRate).toHaveBeenCalledOnce();
+  });
+
   it("answers a request that throws, so the dialog's Save works again", async () => {
     const api = fakeApi({
       scheduleTakeawayVatRate: vi

@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtButton, WtCombobox, WtFormActions, WtInput } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { codeMessage } from "../i18n/codes.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TakeawayVatChangeDialog } from "./takeaway-vat-change-dialog.js";
@@ -46,7 +48,9 @@ async function setFrom(el: TakeawayVatChangeDialog, input: WtInput, value: strin
   await el.updateComplete;
 }
 
-it("marks both fields required, starts From at the earliest day and keeps Save quiet until a rate is chosen", async () => {
+const FIX = "Correct the highlighted fields to continue.";
+
+it("marks both fields required, starts From at the earliest day and keeps Save quiet until the draft changes", async () => {
   const { el, rate, from, save } = await fixture();
   expect(rate().required).toBe(true);
   expect(from().required).toBe(true);
@@ -59,38 +63,76 @@ it("marks both fields required, starts From at the earliest day and keeps Save q
   await el.updateComplete;
   expect(save().disabled).toBe(false);
   expect(save().variant).toBe("primary");
-  await setFrom(el, from(), "");
-  expect(save().disabled).toBe(true);
-  expect(save().variant).toBe("secondary");
 });
 
-it("refuses a day before the earliest under From and keeps Save disabled", async () => {
-  const { el, rate, from, save, saved } = await fixture();
+it("says nothing about errors until Save is pressed, then marks each failing field and holds Save", async () => {
+  const { el, rate, from, save, saved, bottom } = await fixture();
+  await setFrom(el, from(), "");
+  expect(save().disabled).toBe(false);
+  expect(from().error).toBe("");
+  expect(rate().error).toBe("");
+  expect(bottom()).toBe("");
+  await userEvent.click(save());
+  await el.updateComplete;
+  expect(saved).not.toHaveBeenCalled();
+  expect(from().error).toBe("Choose a day.");
+  expect(rate().error).toBe("Choose a rate.");
+  expect(bottom()).toBe(FIX);
+  expect(save().disabled).toBe(true);
+  await chooseOption(rate(), "21");
+  await el.updateComplete;
+  expect(rate().error).toBe("");
+  expect(save().disabled).toBe(true);
+  await setFrom(el, from(), "2027-02-01");
+  expect(from().error).toBe("");
+  expect(bottom()).toBe("");
+  expect(save().disabled).toBe(false);
+});
+
+it("refuses a day before the earliest under From once Save is pressed, and holds Save", async () => {
+  const { el, rate, from, save, saved, bottom } = await fixture();
   await chooseOption(rate(), "21");
   await setFrom(el, from(), "2026-12-31");
-  expect(from().error).toBe("Choose 1 Jan 2027 or a later day.");
-  expect(save().disabled).toBe(true);
-  save().click();
+  expect(from().error).toBe("");
+  await userEvent.click(save());
+  await el.updateComplete;
   expect(saved).not.toHaveBeenCalled();
+  expect(from().error).toBe("Choose 1 Jan 2027 or a later day.");
+  expect(bottom()).toBe(FIX);
+  expect(save().disabled).toBe(true);
   await setFrom(el, from(), "2027-01-01");
   expect(from().error).toBe("");
   expect(save().disabled).toBe(false);
 });
 
-it("sends one save with the rate and the day, then waits for its host", async () => {
+it("gives a partial date typed in the real date field the words for a missing day", async () => {
   const { el, rate, from, save, saved } = await fixture();
+  await chooseOption(rate(), "21");
+  const native = from().shadowRoot!.querySelector("input")!;
+  await userEvent.clear(native);
+  await userEvent.type(native, "12");
+  await el.updateComplete;
+  expect(native.validity.badInput || native.value === "").toBe(true);
+  await userEvent.click(save());
+  await el.updateComplete;
+  expect(saved).not.toHaveBeenCalled();
+  expect(from().error).toBe("Choose a day.");
+});
+
+it("sends one save with the rate and the day, and sends nothing while its host is busy", async () => {
+  const { el, rate, from, save, saved } = await fixture();
+  el.addEventListener("save", () => {
+    el.busy = true;
+  });
   await chooseOption(rate(), "10");
   await setFrom(el, from(), "2027-03-01");
   await userEvent.click(save());
   save().click();
   expect(saved.mock.calls).toEqual([[{ rate: "10", from: "2027-03-01" }]]);
-  el.busy = true;
   await el.updateComplete;
   expect(save().loading).toBe(true);
   expect(rate().disabled).toBe(true);
   expect(from().disabled).toBe(true);
-  save().click();
-  expect(saved).toHaveBeenCalledTimes(1);
   el.busy = false;
   el.refusal = { code: "clock.unconfirmed" };
   await el.updateComplete;
@@ -112,63 +154,129 @@ it("refuses to save while the venue's day is unknown, rather than taking the bro
   );
 });
 
+it("fills From with the earliest day when it arrives after opening and From is untouched", async () => {
+  const { el, rate, from, save } = await fixture({ earliest: null });
+  el.earliest = "2027-01-01";
+  await el.updateComplete;
+  expect(from().value).toBe("2027-01-01");
+  expect(save().disabled).toBe(true);
+  await chooseOption(rate(), "21");
+  await el.updateComplete;
+  expect(save().disabled).toBe(false);
+});
+
+it("leaves a From the person typed when the earliest day changes", async () => {
+  const { el, from } = await fixture();
+  await setFrom(el, from(), "2027-05-01");
+  el.earliest = "2027-01-02";
+  await el.updateComplete;
+  expect(from().value).toBe("2027-05-01");
+});
+
 it.each([
   [{ code: "product.invalid", params: { field: "takeawayVatFrom" } }, "from"],
   [{ code: "management.request_invalid", params: { field: "from" } }, "from"],
   [{ code: "product.invalid", params: { field: "takeawayVatRate" } }, "rate"],
   [{ code: "management.request_invalid", params: { field: "rate" } }, "rate"],
-] as const)("puts a refusal naming a field under that field (%s)", async (error, field) => {
-  const { el, rate, from, bottom } = await fixture();
-  await chooseOption(rate(), "21");
-  el.refusal = error;
+] as const)(
+  "puts a refusal naming a field under that field in its own words (%o)",
+  async (error, field) => {
+    const { el, rate, from, bottom, save } = await fixture();
+    await chooseOption(rate(), "21");
+    el.refusal = error;
+    await el.updateComplete;
+    const shown = field === "from" ? from() : rate();
+    const other = field === "from" ? rate() : from();
+    expect(shown.error).toBe(
+      field === "from" ? "Choose 1 Jan 2027 or a later day." : "Choose a rate.",
+    );
+    expect(other.error).toBe("");
+    expect(bottom()).toBe(FIX);
+    expect(save().disabled).toBe(false);
+    setLocale("es-ES");
+    await el.updateComplete;
+    expect(shown.error).toBe(
+      field === "from"
+        ? es["takeaway_vat_change.too_early"].replace(
+            "{day}",
+            new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeZone: "UTC" }).format(
+              new Date("2027-01-01T00:00:00Z"),
+            ),
+          )
+        : es["takeaway_vat_change.rate_required"],
+    );
+    setLocale("en-GB");
+    if (field === "from") await setFrom(el, from(), "2027-02-01");
+    else await chooseOption(rate(), "10");
+    await el.updateComplete;
+    expect(shown.error).toBe("");
+    expect(bottom()).toBe("");
+  },
+);
+
+it("words a From refusal as a missing day when there is no earliest day", async () => {
+  const { el, from } = await fixture({ earliest: null });
+  el.refusal = { code: "product.invalid", params: { field: "takeawayVatFrom" } };
   await el.updateComplete;
-  const shown = field === "from" ? from() : rate();
-  const other = field === "from" ? rate() : from();
-  expect(shown.error).not.toBe("");
-  expect(other.error).toBe("");
-  expect(bottom()).toBe("Correct the highlighted fields to continue.");
-  if (field === "from") await setFrom(el, from(), "2027-02-01");
-  else await chooseOption(rate(), "10");
-  await el.updateComplete;
-  expect(shown.error).toBe("");
-  expect(bottom()).toBe("");
+  expect(from().error).toBe("Choose a day.");
 });
 
 it.each([
   [
     { code: "product.takeaway_vat_change_gone", params: { reason: "changed" } },
-    "en-GB",
     "Someone else changed or removed the change for that day meanwhile. The product's rates are shown again.",
   ],
   [
     { code: "product.takeaway_vat_change_gone", params: { reason: "started" } },
-    "en-GB",
     "That change has already started, so it can no longer be changed or removed.",
   ],
   [
-    { code: "product.takeaway_vat_change_gone", params: { reason: "changed" } },
-    "es-ES",
-    "Otra persona ha cambiado o quitado el cambio de ese día mientras tanto. Se vuelven a mostrar los tipos de IVA del producto.",
-  ],
-  [
-    { code: "product.takeaway_vat_change_gone", params: { reason: "started" } },
-    "es-ES",
-    "Ese cambio ya ha empezado, así que ya no se puede cambiar ni quitar.",
-  ],
-  [
     { code: "clock.unconfirmed" },
-    "en-GB",
     "Not recorded: the box is waiting for its time to be confirmed. Confirm it on the Box status page, or with “Check the time” on a till.",
   ],
-] as const)("shows %s's own words as the one bottom message (%s)", async (error, locale, words) => {
-  const { el, rate, from, bottom } = await fixture();
-  setLocale(locale);
-  await chooseOption(rate(), "21");
-  el.refusal = error;
+] as const)(
+  "shows %o's own words as the one bottom message, in English and Spanish",
+  async (error, words) => {
+    const { el, rate, from, bottom } = await fixture();
+    await chooseOption(rate(), "21");
+    el.refusal = error;
+    await el.updateComplete;
+    expect(bottom()).toBe(words);
+    expect(rate().error).toBe("");
+    expect(from().error).toBe("");
+    setLocale("es-ES");
+    await el.updateComplete;
+    const spanish = codeMessage(error.code, "es-ES", "params" in error ? error.params : undefined);
+    expect(spanish).not.toBe(codeMessage("server.internal", "es-ES"));
+    expect(spanish).not.toBe(words);
+    expect(bottom()).toBe(spanish);
+  },
+);
+
+it("starts again with no messages when its host closes and reopens it", async () => {
+  const { el, rate, from, save, bottom } = await fixture();
+  await setFrom(el, from(), "");
+  await userEvent.click(save());
+  el.refusal = { code: "clock.unconfirmed" };
   await el.updateComplete;
-  expect(bottom()).toBe(words);
+  expect(bottom()).not.toBe("");
+  el.open = false;
+  await el.updateComplete;
+  el.open = true;
+  await el.updateComplete;
+  expect(bottom()).toBe("");
   expect(rate().error).toBe("");
   expect(from().error).toBe("");
+  expect(from().value).toBe("2027-01-01");
+  el.refusal = { code: "product.invalid", params: { field: "takeawayVatFrom" } };
+  await el.updateComplete;
+  expect(from().error).not.toBe("");
+  el.open = false;
+  await el.updateComplete;
+  el.open = true;
+  await el.updateComplete;
+  expect(from().error).toBe("");
+  expect(bottom()).toBe("");
 });
 
 it("names the products and shows the host's note", async () => {

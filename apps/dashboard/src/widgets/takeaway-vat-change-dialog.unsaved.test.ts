@@ -16,7 +16,7 @@ class TakeawayVatLeaveApp extends LitElement {
         .open=${true}
         productName="Paella"
         .rates=${["10", "21"]}
-        earliest="2027-01-01"
+        .earliest=${"2027-01-01"}
         @close=${this.closed}
       ></dashboard-takeaway-vat-change-dialog>
       ${this.leave.render({ heading: t("unsaved.heading"), message: t("unsaved.message"), keepLabel: t("unsaved.keep"), discardLabel: t("unsaved.discard") })}`;
@@ -50,6 +50,11 @@ async function warning(app: TakeawayVatLeaveApp) {
 
 it("opens clean, and choosing a rate then putting it back leaves it clean", async () => {
   const { app, form, rate } = await fixture();
+  expect(
+    form.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+      "wt-input[name=takeawayVatFrom]",
+    )!.value,
+  ).toBe("2027-01-01");
   expect(app.leave.coordinator.isDirty()).toBe(false);
   await chooseOption(rate, "21");
   await form.updateComplete;
