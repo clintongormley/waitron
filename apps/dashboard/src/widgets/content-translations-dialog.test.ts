@@ -752,7 +752,7 @@ describe("staged translation dialog", () => {
     );
   });
 
-  it("shows the kinds offered by the server and links course and set-menu rows to their screens", async () => {
+  it("shows the kinds offered by the server and links their rows to the owning screens", async () => {
     setLocale("en-GB");
     const course = target("first", { kind: "course", name: "First course" });
     const set = target("root", {
@@ -760,52 +760,37 @@ describe("staged translation dialog", () => {
       name: "Lunch special",
       parent: { id: "lunch", name: "Lunch special", kind: "set_menu" },
     });
-    const read = vi.fn(async (query: TranslationQuery) => ({
-      ...result("kind" in query && query.kind === "course" ? [course] : [course, set]),
-      kinds: ["course", "set_menu"] as const,
-    }));
-    const { el } = await mount([], { getContentTranslationTargets: read });
-    const filter = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!;
-    expect(filter.options.slice(1)).toEqual([
-      { value: "course", label: "Course" },
-      { value: "set_menu", label: "Set menu" },
-    ]);
-    for (const [name, href] of [
-      ["First course", "/courses"],
-      ["Lunch special", "/set-menus/menu/lunch"],
-    ]) {
-      const link = windowFor(el)!.shadowRoot!.querySelector(`a[href="${href}"]`);
-      expect(link?.getAttribute("aria-label")).toBe(`Open ${name}`);
-    }
-    await select(el, "kind", "course");
-    expect(windowFor(el)?.rows.map(({ id }) => id)).toEqual(["first"]);
-  });
-
-  it("labels module kinds and opens the owning screens from the rows", async () => {
-    setLocale("en-GB");
     const image = target("photo", { kind: "image", name: "Dessert", href: "/images" });
     const reason = target("breakage", {
       kind: "adjustment_reason",
       name: "Broken plate",
       href: "/adjustment-reasons",
     });
-    const read = async () => ({
-      ...result([image, reason]),
-      kinds: ["image", "adjustment_reason"] as const,
-    });
+    const read = vi.fn(async (query: TranslationQuery) => ({
+      ...result(
+        "kind" in query && query.kind === "course" ? [course] : [course, set, image, reason],
+      ),
+      kinds: ["course", "set_menu", "image", "adjustment_reason"] as const,
+    }));
     const { el } = await mount([], { getContentTranslationTargets: read });
     const filter = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!;
     expect(filter.options.slice(1)).toEqual([
+      { value: "course", label: "Course" },
+      { value: "set_menu", label: "Set menu" },
       { value: "image", label: "Image" },
       { value: "adjustment_reason", label: "Reason" },
     ]);
-    const rows = windowFor(el)!.shadowRoot!;
-    expect(rows.querySelector('a[href="/images"]')?.getAttribute("aria-label")).toBe(
-      "Open Dessert",
-    );
-    expect(rows.querySelector('a[href="/adjustment-reasons"]')?.getAttribute("aria-label")).toBe(
-      "Open Broken plate",
-    );
+    for (const [name, href] of [
+      ["First course", "/courses"],
+      ["Lunch special", "/set-menus/menu/lunch"],
+      ["Dessert", "/images"],
+      ["Broken plate", "/adjustment-reasons"],
+    ]) {
+      const link = windowFor(el)!.shadowRoot!.querySelector(`a[href="${href}"]`);
+      expect(link?.getAttribute("aria-label")).toBe(`Open ${name}`);
+    }
+    await select(el, "kind", "course");
+    expect(windowFor(el)?.rows.map(({ id }) => id)).toEqual(["first"]);
   });
 
   it.each([

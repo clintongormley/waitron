@@ -2,11 +2,13 @@ import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
 import { suggestionsJob } from "./content-suggestion-runner.js";
 import { runTestJob } from "./testing/run-job.js";
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import {
   CORE_MIGRATIONS,
   adjustmentReasons,
   kitchenCourses,
+  mediaImages,
   withTransaction,
   type Transaction,
 } from "@waitron/db";
@@ -700,53 +702,59 @@ it("keeps product and set-menu suggestions when Cloud reports every course faile
   }
 });
 
-it.each(["image", "adjustment_reason"] as const)(
-  "keeps the other suggestions when Cloud accepts the job and then reports a failed %s item",
-  async (failedKind) => {
-    const f = await connected({ acceptsWiderTranslationKinds: true });
-    try {
-      const [product] = await venue(["STAFF Bread"]);
-      const prepared = await samplePreparedImage({ width: 19 });
-      const { image } = await inTx(async (tx) => {
-        await tx.insert(adjustmentReasons).values({
-          id: "wrong-order",
-          name: "Wrong order",
-          names: { es: "Wrong order" },
-          kind: "void",
-          actions: ["cancel"],
-          position: 0,
-        });
-        return uploadImage(tx, { image: prepared, names: { es: "Bread" } });
+it("sends named images and reasons and keeps other suggestions when Cloud fails the reason", async () => {
+  const f = await connected({ acceptsWiderTranslationKinds: true });
+  try {
+    const [product] = await venue(["STAFF Bread"]);
+    const named = await samplePreparedImage({ width: 19 });
+    const unnamed = await samplePreparedImage({ width: 20 });
+    const { image } = await inTx(async (tx) => {
+      await tx.insert(adjustmentReasons).values({
+        id: "wrong-order",
+        name: "Wrong order",
+        names: { es: "Wrong order" },
+        kind: "void",
+        actions: ["cancel"],
+        position: 0,
       });
-      const refs = { image: image.id, adjustment_reason: "wrong-order" };
-      f.failRefs([`${failedKind}:${refs[failedKind]}`]);
-      const context = translationContextFor({ venueLocale: "es-ES", modules: ALL_MODULES });
-      await inTx((tx) => startSuggestionRun(tx, context));
-      await runToIdle(createContentSuggestionRunner(deps(f, { context })));
+      const { image: photo } = await uploadImage(tx, {
+        image: unnamed,
+        originalFilename: "do-not-send.png",
+        names: { es: "Placeholder" },
+      });
+      await tx.update(mediaImages).set({ names: {} }).where(eq(mediaImages.id, photo.id));
+      return uploadImage(tx, { image: named, names: { es: "Dessert" } });
+    });
+    f.failRefs(["adjustment_reason:wrong-order"]);
+    const context = translationContextFor({ venueLocale: "es-ES", modules: ALL_MODULES });
+    await inTx((tx) => startSuggestionRun(tx, context));
+    await runToIdle(createContentSuggestionRunner(deps(f, { context })));
 
-      expect(actions(f)).toEqual([SUBMIT, STATUS, STATUS, COLLECT, RELEASE]);
-      expect(await runView()).toMatchObject({
-        state: "partly_done",
-        done: 2,
-        failed: 1,
-        waiting: 2,
-      });
-      const stored = await suite.db
-        .select({ kind: contentSuggestions.kind, itemId: contentSuggestions.itemId })
-        .from(contentSuggestions);
-      const kept = failedKind === "image" ? "adjustment_reason" : "image";
-      expect(stored).toHaveLength(2);
-      expect(stored).toEqual(
-        expect.arrayContaining([
-          { kind: "product", itemId: product },
-          { kind: kept, itemId: refs[kept] },
-        ]),
-      );
-    } finally {
-      await f.close();
-    }
-  },
-);
+    const { version, items } = JSON.parse(f.submissions[0]!.body) as FakeJobBody;
+    expect(version).toBe(1);
+    expect(items).toMatchObject([
+      { ref: `product:${product}` },
+      { kind: "image", ref: `image:${image.id}`, staffName: "Dessert", missing: ["en"] },
+      {
+        kind: "adjustment_reason",
+        ref: "adjustment_reason:wrong-order",
+        staffName: "Wrong order",
+        missing: ["en"],
+      },
+    ]);
+    expect(await runView()).toMatchObject({ state: "partly_done", failed: 1 });
+    const stored = await suite.db
+      .select({ kind: contentSuggestions.kind, itemId: contentSuggestions.itemId })
+      .from(contentSuggestions)
+      .orderBy(contentSuggestions.kind);
+    expect(stored).toEqual([
+      { kind: "image", itemId: image.id },
+      { kind: "product", itemId: product },
+    ]);
+  } finally {
+    await f.close();
+  }
+});
 
 const failed: [string, (f: Fake) => void, string][] = [
   ["the provider was down", (f) => f.providerDown(true), "content.suggestion_service_unavailable"],

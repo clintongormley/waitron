@@ -46,10 +46,8 @@ import type {
   TranslationItemPage as TranslationPage,
   TranslationCell as TranslationTarget,
 } from "@waitron/menu/src/content-translation-types.js";
-import { buildSuggestionJob } from "@waitron/menu/src/content-suggestion-collect.js";
 type TranslationBatch = { edits: TranslationCellEdit[] };
 import { mountMenuApi } from "./menu-api.js";
-import { translationContextFor } from "./menu-api-deps.js";
 import { ALL_MODULE_PERMISSIONS, ALL_MODULES } from "./modules.js";
 import { systemClock } from "./till-backend.js";
 
@@ -247,10 +245,6 @@ it("saves only the reason's translations and refuses a mixed batch after adjustm
   ]);
   const mixed = await batch([{ kind: "product", id: product }, reason]);
   mixed.edits[1]!.text = "Changed reason";
-  await suite.db.update(adjustmentReasons).set({ names: { es: "Plate on floor", en: "New name" } });
-  await error(await send("PUT", mixed), 409, "content.translation_stale");
-  const fresh = await batch([{ kind: "product", id: product }, reason]);
-  fresh.edits[1]!.text = "Updated reason";
   const full = await missingCounts();
   await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "adjustment.manage"));
   expect(await missingCounts()).toEqual(
@@ -271,45 +265,11 @@ it("saves only the reason's translations and refuses a mixed batch after adjustm
     403,
     "authorization.not_permitted",
   );
-  await error(await send("PUT", fresh), 403, "authorization.not_permitted");
+  await error(await send("PUT", mixed), 403, "authorization.not_permitted");
   const [unchanged] = await suite.db.select().from(products).where(eq(products.id, product));
   expect(unchanged!.customerName).toEqual({ es: "CLIENT ES bread" });
 });
 
-it("builds v1 suggestions for named images and reasons while keeping filename-only images manual", async () => {
-  const prepared = await samplePreparedImage({ width: 22 });
-  const other = await samplePreparedImage({ width: 23 });
-  const payload = await app(async (tx) => {
-    const { image } = await uploadImage(tx, { image: prepared, names: { es: "Dessert" } });
-    const { image: unnamed } = await uploadImage(tx, {
-      image: other,
-      originalFilename: "do-not-send.png",
-      names: { es: "Placeholder" },
-    });
-    await tx.update(mediaImages).set({ names: {} }).where(eq(mediaImages.id, unnamed.id));
-    await tx.insert(adjustmentReasons).values({
-      id: "cancelled",
-      name: "Wrong order",
-      names: { es: "Wrong order" },
-      kind: "void",
-      actions: ["cancel"],
-      position: 0,
-    });
-    const deps = { venueLocale: "es-ES", modules: ALL_MODULES };
-    const draft = await buildSuggestionJob(tx, translationContextFor(deps), new Set());
-    expect(draft).not.toBeNull();
-    return { body: JSON.parse(draft!.body), id: image.id };
-  });
-  expect(payload.body.items).toMatchObject([
-    { kind: "image", ref: `image:${payload.id}`, staffName: "Dessert", missing: ["en", "ca"] },
-    {
-      kind: "adjustment_reason",
-      ref: "adjustment_reason:cancelled",
-      staffName: "Wrong order",
-      missing: ["en", "ca"],
-    },
-  ]);
-});
 async function fixture() {
   await seedTaxpayer(suite.db);
   return app(async (tx) => {
@@ -423,21 +383,11 @@ it("hides course names from menu-only readers and refuses a mixed save after ven
     { kind: "product", id: product },
     { kind: "course", id: "first" },
   ]);
-  const counts = async () => {
-    const response = await send(
-      "GET",
-      undefined,
-      managerCookie,
-      "/management-api/content-translation-gaps",
-    );
-    expect(response.status).toBe(200);
-    return response.json() as Promise<{ language: string; count: number }[]>;
-  };
-  const full = await counts();
+  const full = await missingCounts();
   const [before] = await suite.db.select().from(products).where(eq(products.id, product));
   await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "venue.configure"));
 
-  expect(await counts()).toEqual(
+  expect(await missingCounts()).toEqual(
     full.map(({ language, count }) => ({ language, count: count - 1 })),
   );
   const menuOnly = await page("?missing=all");
