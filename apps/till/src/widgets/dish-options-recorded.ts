@@ -4,7 +4,7 @@ import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { allergenLabel } from "../i18n/allergen-names.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { offeredListsOf, quantityLabel } from "../state/order-line.js";
 import type { LineSelection } from "../state/working-order.js";
 import { dietLabel } from "./nutrition-icons.js";
@@ -130,7 +130,10 @@ export function renderRecordedGroups(
 export function renderPanelNutrition(
   nutrition: LineNutrition | null | undefined,
   recordedWhenSent: boolean,
-  { recorded = false }: { recorded?: boolean } = {},
+  {
+    recorded = false,
+    unreviewedExtras = [],
+  }: { recorded?: boolean; unreviewedExtras?: readonly string[] } = {},
 ) {
   const facts = recorded ? "dish-facts recorded" : "dish-facts";
   if (nutrition == null)
@@ -160,6 +163,16 @@ export function renderPanelNutrition(
                     .sort()
                     .map((code) => allergenLabel(code, allergens[code]!, locale)),
                 )
+          }${
+            unreviewedExtras.length === 0
+              ? nothing
+              : html`<p class="dish-facts-text" data-extras-not-reviewed>
+                  ${fill(t("allergens.extras_not_reviewed"), {
+                    extras: new Intl.ListFormat(locale, { type: "conjunction" }).format(
+                      unreviewedExtras,
+                    ),
+                  })}
+                </p>`
           }`
     }
     ${labels.length === 0 ? nothing : html`${heading(t("product_info.dietary"))}${chips(labels.map(dietLabel))}`}

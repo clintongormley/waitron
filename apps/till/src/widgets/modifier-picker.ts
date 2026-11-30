@@ -574,9 +574,13 @@ export class TillModifierPicker extends LitElement {
     });
   }
 
-  #nutritionWithExtras(stale: readonly SelectedExtra[]): LineNutrition | null {
+  #nutritionWithExtras(stale: readonly SelectedExtra[]): {
+    nutrition: LineNutrition | null;
+    unreviewedExtras: string[];
+  } {
     const { nutrition, extraAllergens } = this;
-    if (nutrition?.allergens == null || extraAllergens === undefined) return nutrition;
+    if (nutrition?.allergens == null || extraAllergens === undefined)
+      return { nutrition, unreviewedExtras: [] };
     const picked = [
       ...this.#selectedExtras(),
       ...stale.filter((extra) => this.#countOf(extra.listId, extra.productId) > 0),
@@ -584,12 +588,16 @@ export class TillModifierPicker extends LitElement {
         listId === null || productId === null ? [] : [{ ...rest, listId, productId }],
       ),
     ];
+    const own = picked.map((extra) => ({ name: extra.name, allergens: extraAllergens(extra) }));
     return {
-      ...nutrition,
-      allergens: allergensWithExtras(
-        nutrition.allergens,
-        picked.map((extra) => ({ allergens: extraAllergens(extra) ?? null })),
-      ),
+      nutrition: {
+        ...nutrition,
+        allergens: allergensWithExtras(
+          nutrition.allergens,
+          own.map(({ allergens }) => ({ allergens: allergens ?? null })),
+        ),
+      },
+      unreviewedExtras: own.flatMap(({ name, allergens }) => (allergens === null ? [name] : [])),
     };
   }
 
@@ -920,9 +928,13 @@ export class TillModifierPicker extends LitElement {
               ${this.#renderRetainedExtras()}`,
       facts: adding
         ? undefined
-        : renderPanelNutrition(this.#nutritionWithExtras(stale), this.recordedWhenSent, {
-            recorded: this.readOnly,
-          }),
+        : (() => {
+            const { nutrition, unreviewedExtras } = this.#nutritionWithExtras(stale);
+            return renderPanelNutrition(nutrition, this.recordedWhenSent, {
+              recorded: this.readOnly,
+              unreviewedExtras,
+            });
+          })(),
       beforeAdd: this.#stepsPortions
         ? renderPortionStepper({
             value: Number(this.editedQuantity),

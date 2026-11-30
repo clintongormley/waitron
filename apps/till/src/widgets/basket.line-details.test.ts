@@ -1102,6 +1102,43 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
     expect(store.lines[0]!.extras).toEqual([{ ...bread, quantity: 2 }]);
   });
 
+  it("names the picked extras whose allergens nobody has reviewed, following picks", async () => {
+    const store = new WorkingOrderStore();
+    const unreviewed = {
+      ...breads,
+      items: breads.items.map((item) => ({ ...item, addAllergens: null })),
+    };
+    store.addProduct({ ...dish, allergens: { fish: {} }, offeredModifiers: [unreviewed] }, "1", {
+      extras: [{ ...bread, quantity: 1 }],
+    });
+    const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+    el.openLineDetails(store.lines[0]!);
+    await el.updateComplete;
+    const picker = pickerOf(el)!;
+    await picker.updateComplete;
+    const pending = () =>
+      [
+        ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] [data-extras-not-reviewed]"),
+      ].map((line) => line.textContent!.trim());
+    expect(contains(picker)).toEqual(["Fish"]);
+    expect(pending()).toEqual(["Not yet reviewed: Bread"]);
+    await userEvent.click(extraStepButton(picker, "pick-breads-butter"));
+    await picker.updateComplete;
+    expect(pending()).toEqual(["Not yet reviewed: Bread and Butter"]);
+    setLocale("es");
+    picker.requestUpdate();
+    await picker.updateComplete;
+    expect(pending()).toEqual([
+      fill(t("allergens.extras_not_reviewed", "es"), { extras: "Bread y Butter" }),
+    ]);
+    setLocale("en");
+    await userEvent.click(extraStepButton(picker, "pick-breads-bread", -1));
+    await userEvent.click(extraStepButton(picker, "pick-breads-butter", -1));
+    await picker.updateComplete;
+    expect(pending()).toEqual([]);
+    expect(contains(picker)).toEqual(["Fish"]);
+  });
+
   it("keeps a dish whose allergens are not reviewed as not reviewed, whatever its extras carry", async () => {
     const { picker } = await openUnsent(null);
     const section = picker.shadowRoot!.querySelector("[data-line-nutrition]")!;
