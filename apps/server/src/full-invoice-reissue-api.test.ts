@@ -612,7 +612,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     });
     // The address invoices are emailed from; the departments' other receipt settings stay.
     venue.db.run(sql`update departments
-      set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'facturas@example.test')`);
+      set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'invoices@example.test')`);
     const mailing = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
     const { saleId } = await receipt();
     const answer = await write(
