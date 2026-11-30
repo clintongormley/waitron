@@ -601,6 +601,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Dock Pay in the wide order column once PR 12 supplies the wide order shell. PR 14a supplies the
   shared inset. Table and Counter Pay already show the checked amount and receipt questions,
   start the reader from **Charge**, and open cash entry from **Cash**.
+  Refund on a phone separates the details from the choice of payment. The result shows what went
+  back and returns to the receipt or Find a bill. Find a bill’s waiting strip still needs card
+  refunds that have no open correction (PAY-3).
   [Spec](superpowers/specs/2026-11-26-till-handheld-redesign-design.md)
   · [Build plan](superpowers/plans/2026-11-26-till-handheld-redesign-pass-1.md).
   Pass 3's third part (27 November; §7.14): the working-time record stores daily approvals and

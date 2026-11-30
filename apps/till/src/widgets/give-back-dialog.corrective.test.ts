@@ -16,6 +16,8 @@ import {
   SCOPE,
   completedFor,
   fakeGiveBackApi,
+  openRefundMethod,
+  refundBackButton,
   previewFor,
   refundsOn,
   sentCorrective,
@@ -105,6 +107,7 @@ async function mount(api = answering(A4)) {
         composed: true,
       }),
     );
+  await openRefundMethod(el);
   await vi.waitFor(() =>
     expect(
       root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
@@ -703,8 +706,11 @@ describe("a chosen printer a later preview no longer offers", () => {
       ...previewFor(request),
       corrective: { ...A4, printers: [PRINTERS[0]!] },
     }));
+    refundBackButton(el).click();
+    await el.updateComplete;
     const amount = root(el).querySelector("wt-price-input[name=amount]")!;
     await userEvent.fill(page.elementLocator(amount.shadowRoot!.querySelector("input")!), "4");
+    await openRefundMethod(el);
     await vi.waitFor(() =>
       expect(api.previewGiveBack).toHaveBeenLastCalledWith(
         "sale-1",
@@ -734,8 +740,11 @@ describe("a chosen printer a later preview no longer offers", () => {
       ...previewFor(request),
       corrective: { ...A4, emailAvailable: false },
     }));
+    refundBackButton(el).click();
+    await el.updateComplete;
     const amount = root(el).querySelector("wt-price-input[name=amount]")!;
     await userEvent.fill(page.elementLocator(amount.shadowRoot!.querySelector("input")!), "4");
+    await openRefundMethod(el);
     await vi.waitFor(() =>
       expect(lineError(el)).toBe("Email cannot be sent now. Choose a printer."),
     );
@@ -753,8 +762,11 @@ describe("a chosen printer a later preview no longer offers", () => {
       ...previewFor(request),
       corrective: { ...A4, printers: [PRINTERS[0]!] },
     }));
+    refundBackButton(el).click();
+    await el.updateComplete;
     const amount = root(el).querySelector("wt-price-input[name=amount]")!;
     await userEvent.fill(page.elementLocator(amount.shadowRoot!.querySelector("input")!), "4");
+    await openRefundMethod(el);
     await vi.waitFor(() => expect(lineError(el)).not.toBe(""));
     await openSheet(el);
     expect(inSheet<HTMLElement & { value: string }>(el, "wt-combobox[name=delivery]")!.value).toBe(
@@ -824,6 +836,7 @@ describe("the end screen", () => {
     ["on the receipt printer", { medium: "receipt" as const, id: null }],
   ])("says it is printing %s, for whom and its own amount", async (_case, delivery) => {
     const el = await ended(filed(delivery));
+    expect(outcome(el)).toContain("Corrective invoice R/7");
     expect(outcome(el)).toContain("A corrective invoice for Acme SL (−€4.50) is printing.");
   });
 

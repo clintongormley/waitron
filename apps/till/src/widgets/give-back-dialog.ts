@@ -1,5 +1,4 @@
 import { LitElement, html, nothing } from "lit";
-import { live } from "lit/directives/live.js";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import {
@@ -12,13 +11,10 @@ import {
   type LeaveReason,
   type WtDialog,
 } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-choice-row.js";
-import "@waitron/ui/src/components/wt-price-input.js";
-import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { giveBackDialogStyles } from "./give-back-styles.js";
-import { helpAnchorStyles, helpBadge } from "./help-badge.js";
+import { helpAnchorStyles } from "./help-badge.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -35,8 +31,15 @@ import type {
   GiveBackWaitReason,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { reasonPicker } from "./reason-picker.js";
-import { choiceRow, dishLines, focusFirstControl, wayLines } from "./give-back-lines.js";
+import { choiceRow, focusFirstControl, wayLines } from "./give-back-lines.js";
+import {
+  refundDetails,
+  refundDetailsActions,
+  refundMethodActions,
+  refundPanel,
+  refundPanelHeadings,
+  refundTip,
+} from "./give-back-form.js";
 import {
   AMOUNT_REFUSALS,
   PURPOSES,
@@ -91,6 +94,7 @@ import {
   refusalWords,
   resendRefused,
   restOutcome,
+  resultHeading,
   sendRefusalOf,
   signInEnded,
   stillStarting,
@@ -106,6 +110,7 @@ type Refusal = ReturnType<typeof refusalOf>;
 export type GiveBackApi = GiveBackUnderWayApi &
   Pick<TillApi, "readGiveBack" | "previewGiveBack" | "listAdjustmentReasons" | "listApprovers">;
 export type { GiveBackAsk, GiveBackFill };
+export type GiveBackCloseDetail = { destination: "find-bill" };
 
 @customElement("till-give-back-dialog")
 export class TillGiveBackDialog extends LitElement {
@@ -128,6 +133,7 @@ export class TillGiveBackDialog extends LitElement {
   @state() private reasons: AdjustmentReason[] | null = null;
   @state() private reasonsLoading = false;
   @state() private purpose: GiveBackPurpose | null = null;
+  @state() private choosingWay = false;
   @state() private draft: Draft = blank();
   /** Once the amount is typed, ticking a dish or choosing a payment leaves it alone. */
   @state() private amountTyped = false;
@@ -142,15 +148,14 @@ export class TillGiveBackDialog extends LitElement {
   @state() private underWayBusy = false;
   @state() private underWayHeld = false;
   @state() private sendRefusal: Refusal | null = null;
-  /** What the last Check again on the choices found. */
   @state() private pendingStatus = "";
   @state() private approvers: StaffMember[] | null = null;
   @state() private pinError: ApproverRefusal | null = null;
-  /** The press waiting for an approver, from the read of who may approve. */
   @state() private approval?: Sending;
   #previewRequest = 0;
   #lastStep = "";
   #lastHeld = false;
+  #closeDestination?: GiveBackCloseDetail;
   #filled = false;
   /** The dishes the window opened ticked; the cancel's ids go only with exactly these. */
   #filledLines: string[] = [];
@@ -160,8 +165,7 @@ export class TillGiveBackDialog extends LitElement {
   readonly #beforeClose = async (reason: LeaveReason) =>
     !this.#writing() &&
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
-  /** Whether the window is still on the page and not closed: once it is not, it sends no further
-   * write. A write already sent still reaches its outcome. */
+  /** A send already in flight still reaches its outcome after the window closes. */
   #open(): boolean {
     return this.isConnected && this.active;
   }
@@ -220,7 +224,8 @@ export class TillGiveBackDialog extends LitElement {
       );
     }
     const step =
-      this.step?.kind === "lost" ? "lost" : this.view === null ? "" : (this.purpose ?? "choice");
+      this.step?.kind ??
+      (this.view === null ? "" : this.choosingWay ? "way" : (this.purpose ?? "choice"));
     if (step === this.#lastStep) return;
     this.#lastStep = step;
     void focusFirstControl(this.shadowRoot!);
@@ -246,7 +251,6 @@ export class TillGiveBackDialog extends LitElement {
   #money(value: string): string {
     return formatMoney(value, currentLocale());
   }
-  /** The payments this purpose can give back from: those holding money, or for the extra, an extra. */
   #offered(purpose: GiveBackPurpose): GiveBackWay[] {
     return this.view!.ways.filter((way) =>
       positive(purpose === "extra" ? way.extraLeft : way.moneyLeft),
@@ -293,6 +297,7 @@ export class TillGiveBackDialog extends LitElement {
   #choose(purpose: GiveBackPurpose, filled: Partial<Draft> = {}): void {
     const way = this.#offered(purpose).find(usable);
     this.purpose = purpose;
+    this.choosingWay = false;
     this.pendingStatus = "";
     this.amountTyped = false;
     this.#feedback.reset();
@@ -306,7 +311,6 @@ export class TillGiveBackDialog extends LitElement {
     this.#scope?.commit(this.draft);
     void this.#preview();
   }
-  /** Back leaves the form, so staged input asks first, as closing does. */
   #back(): void {
     if (!this.#scope!.isDirty()) {
       this.#toChoice();
@@ -320,6 +324,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #toChoice(): void {
     this.purpose = null;
+    this.choosingWay = false;
     this.draft = blank();
     this.preview = null;
     this.#previewRequest++;
@@ -365,7 +370,6 @@ export class TillGiveBackDialog extends LitElement {
       errors.set("note", t("bill_refund.reason_long"));
     return errors;
   }
-  /** Whether everything Give back needs chosen is chosen: a payment, and for A dish, a dish. */
   #chosen(): boolean {
     return (
       this.#way() !== undefined && (this.purpose !== "dishes" || this.draft.lineIds.length > 0)
@@ -665,12 +669,13 @@ export class TillGiveBackDialog extends LitElement {
     this.active = false;
     this.#scope?.dispose();
     this.#scope = undefined;
-    this.dispatchEvent(new CustomEvent("give-back-close", { bubbles: true, composed: true }));
-  }
-  #cancelButton() {
-    return html`<wt-button slot="cancel" variant="secondary" data-close @click=${this.#close}
-      >${t("action.cancel")}</wt-button
-    >`;
+    this.dispatchEvent(
+      new CustomEvent("give-back-close", {
+        detail: this.#closeDestination,
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
   #choiceRow(purpose: GiveBackPurpose) {
     const hint =
@@ -687,16 +692,9 @@ export class TillGiveBackDialog extends LitElement {
   }
   #choices(view: GiveBackView) {
     const shown = PURPOSES.filter((purpose) => purpose !== "extra" || positive(this.#extraPaid()));
-    const apart = shown.some((purpose) => !view.choices[purpose].available);
     const waits = view.ways.some((way) => way.pending);
     return html`<p class="heading" data-what-for>${t("give_back.what_for")}</p>
-      ${
-        apart
-          ? html`<div class="apart">
-              ${shown.map((purpose) => html`<div>${this.#choiceRow(purpose)}</div>`)}
-            </div>`
-          : html`<div>${shown.map((purpose) => this.#choiceRow(purpose))}</div>`
-      }
+      <div>${shown.map((purpose) => this.#choiceRow(purpose))}</div>
       ${this.pendingStatus ? html`<p data-pending-status role="status">${this.pendingStatus}</p>` : nothing}
       <wt-form-actions
         .error=${this.sendRefusal === null ? "" : this.#sendRefusalText(this.sendRefusal)}
@@ -706,7 +704,7 @@ export class TillGiveBackDialog extends LitElement {
               .map((purpose) => view.choices[purpose].reason)
               .find((r) => recoveryText(r ?? null)) ??
             null,
-        )}${this.#cancelButton()}${
+        )}${
           waits
             ? html`<wt-button
                 variant="primary"
@@ -720,93 +718,84 @@ export class TillGiveBackDialog extends LitElement {
         }</wt-form-actions
       >`;
   }
-  #form(view: GiveBackView, purpose: GiveBackPurpose) {
-    const own = this.#feedback.attempted ? this.#errors() : new Map<Field, string>();
-    const errors = new Map(own);
-    const refusal = this.#refusal();
-    const sent = this.sendRefusal;
-    const onAmount = (shown: Refusal | null) => shown !== null && AMOUNT_REFUSALS.has(shown.code);
-    const answer = this.#answer();
-    const onCorrective = correctiveError(answer?.corrective, this.draft.corrective, sent);
-    if (onAmount(sent)) errors.set("amount", this.#sendRefusalText(sent!));
-    else if (onAmount(refusal))
-      errors.set("amount", this.#refusalText(refusal!, "give_back.preview_failed"));
-    const way = this.#way();
-    const amount = typedMoney(this.draft.amount);
-    const total =
-      amount !== null && !this.#errors().has("amount") ? moneyPlus(amount, this.#extra()) : null;
-    return html`<p class="heading" data-purpose>${t(`give_back.${purpose}`)}</p>
-      ${
-        purpose === "dishes"
-          ? dishLines(view, {
-              namesLocale: this.namesLocale,
-              ticked: this.draft.lineIds,
-              portionCounts: this.draft.portionCounts,
-              allocation: answer?.parts.find((part) => part.kind === "correction")?.allocation,
-              onTick: (line, checked) =>
-                this.#set(tickDish(view.lines, this.draft, line, checked, this.amountTyped)),
-              onPortions: (line, count) => this.#pickPortions(line, count),
-              reasonText: this.#waitText,
-            })
-          : nothing
-      }
-      <wt-price-input
-        name="amount"
-        fixed-unit
-        .locale=${currentLocale()}
-        .label=${t(purpose === "extra" ? "give_back.extra_amount" : "give_back.amount")}
-        .required=${true}
-        .value=${live(this.draft.amount)}
-        .error=${errors.get("amount") ?? ""}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          this.amountTyped = true;
-          this.#set({ amount: event.detail.value });
-        }}
-      ></wt-price-input>
-      ${
-        purpose === "dishes"
-          ? html`<p class="muted" data-amount-change>${t("give_back.amount_change")}</p>`
-          : html`<p class="muted" data-up-to>
-              ${t("give_back.up_to").replace("{amount}", () => this.#money(this.#limit().amount))}
-            </p>`
-      }
-      ${
-        purpose !== "extra" && way !== undefined && positive(way.extraLeft)
-          ? html`<wt-switch
-              name="extra"
-              .label=${t("give_back.extra_too").replace("{amount}", () =>
-                this.#money(way.extraLeft),
-              )}
-              .checked=${this.draft.extraOn}
-              @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-                event.stopPropagation();
-                this.#set({ extraOn: event.detail.checked });
-              }}
-            ></wt-switch>`
-          : nothing
-      }
-      ${reasonPicker({
-        every: true,
+  #next(): void {
+    if (this.purpose === "dishes" && this.draft.lineIds.length === 0) return;
+    this.#feedback.press();
+    this.choosingWay = this.#errors().size === 0;
+    if (!this.choosingWay) void this.#feedback.focus(this.shadowRoot!);
+  }
+  #details(view: GiveBackView, purpose: GiveBackPurpose) {
+    const own = this.#errors();
+    const errors = new Map<Field, string>(this.#feedback.attempted ? own : []);
+    const shown = this.sendRefusal ?? this.#refusal();
+    if (this.#amountRefusal(shown))
+      errors.set("amount", this.#refusalText(shown!, "give_back.preview_failed"));
+    return {
+      body: refundDetails({
+        purpose,
+        view,
+        draft: this.draft,
+        namesLocale: this.namesLocale,
+        allocation: this.#answer()?.parts.find((part) => part.kind === "correction")?.allocation,
+        limit: this.#money(this.#limit().amount),
         reasons: this.reasons,
         reasonsLoading: this.reasonsLoading,
-        reasonId: this.draft.reasonId,
-        note: this.draft.note,
-        disabled: false,
-        reasonError: errors.get("reason") ?? "",
-        noteError: errors.get("note") ?? "",
+        errors,
+        onTick: (line, checked) =>
+          this.#set(tickDish(view.lines, this.draft, line, checked, this.amountTyped)),
+        onPortions: (line, count) => this.#pickPortions(line, count),
+        reasonText: this.#waitText,
+        onAmount: (amount) => {
+          this.amountTyped = true;
+          this.#set({ amount });
+        },
         onReason: (reasonId) => this.#set({ reasonId, note: "" }),
         onNote: (note) => this.#set({ note }),
-        onRetry: () => {
-          void this.#loadReasons();
-        },
-      })}
-      ${wayLines(this.#offered(purpose), {
+        onRetry: () => void this.#loadReasons(),
+      }),
+      footer: refundDetailsActions(
+        errors.size > 0 ? t("form.fix_fields") : "",
+        own.size === 0,
+        (this.#feedback.attempted && own.size > 0) ||
+          (purpose === "dishes" && this.draft.lineIds.length === 0),
+        () => this.#next(),
+      ),
+    };
+  }
+  #amountRefusal(refusal: Refusal | null): boolean {
+    return (
+      refusal !== null &&
+      (AMOUNT_REFUSALS.has(refusal.code) ||
+        (refusal.code === "management.request_invalid" && refusal.field === "amount"))
+    );
+  }
+  #method(purpose: GiveBackPurpose) {
+    const answer = this.#answer();
+    const refusal = this.#refusal();
+    const sent = this.sendRefusal;
+    const amount = typedMoney(this.draft.amount);
+    const total = amount === null ? null : moneyPlus(amount, this.#extra());
+    const ownAmountError = this.#errors().get("amount");
+    const invalidAmount = ownAmountError !== undefined || this.#amountRefusal(refusal);
+    const onCorrective = correctiveError(answer?.corrective, this.draft.corrective, sent);
+    const message =
+      sent !== null && onCorrective === ""
+        ? this.#sendRefusalText(sent)
+        : refusal !== null
+          ? this.#refusalText(refusal, "give_back.preview_failed")
+          : this.changedWhileChecking
+            ? t("give_back.changed_while_checking")
+            : onCorrective === ""
+              ? ""
+              : t("form.fix_fields");
+    return {
+      body: html`${wayLines(this.#offered(purpose), {
         purpose,
         chosen: this.draft.way,
         onChoose: (way) => this.#chooseWay(way),
         reasonText: this.#waitText,
       })}
+      ${refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
       ${correctiveLine(
         answer?.corrective,
         this.draft.corrective,
@@ -814,83 +803,76 @@ export class TillGiveBackDialog extends LitElement {
         onCorrective,
         (delivery) =>
           this.#set({ corrective: chosenDelivery(answer?.corrective, delivery) ?? null }),
-      )}
-      <wt-form-actions
-        .error=${[
-          errors.size > 0 || onCorrective !== "" ? t("form.fix_fields") : "",
-          sent !== null
-            ? onAmount(sent) || onCorrective !== ""
-              ? ""
-              : this.#sendRefusalText(sent)
-            : refusal !== null && !onAmount(refusal)
-              ? this.#refusalText(refusal, "give_back.preview_failed")
-              : this.changedWhileChecking
-                ? t("give_back.changed_while_checking")
-                : "",
+      )}`,
+      footer: refundMethodActions(
+        [
+          ownAmountError ?? message,
+          invalidAmount || this.#amountRefusal(sent) ? t("give_back.change_amount") : "",
         ]
           .filter(Boolean)
-          .join(" ")}
-        >${recoveryLinkOf(sent ?? refusal)}<wt-button
-          slot="cancel"
-          variant="secondary"
-          data-back
-          @click=${() => this.#back()}
-          >${t("action.back")}</wt-button
-        >
-        <wt-button
-          .variant=${answer !== null && own.size === 0 && this.draft.reasonId !== "" ? "primary" : "secondary"}
-          data-submit
-          .loading=${this.confirming || this.sending}
-          .disabled=${this.confirming || this.sending || !this.#chosen() || own.size > 0}
-          @click=${() => void this.#confirm()}
-          >${
-            total === null
-              ? t("give_back.submit_any")
-              : t("give_back.submit").replace("{amount}", () => this.#money(total))
-          }</wt-button
-        >
-      </wt-form-actions>`;
+          .join(" "),
+        recoveryLinkOf(sent ?? refusal),
+        total === null ? null : this.#money(total),
+        answer !== null,
+        this.confirming || this.sending,
+        !this.#chosen() || invalidAmount,
+        () => void this.#confirm(),
+      ),
+    };
+  }
+  #backToDetails(): void {
+    if (!this.confirming && !this.sending) this.choosingWay = false;
   }
   #stepBody(step: Step) {
     if (step.kind === "lost")
-      return lostStep(step, this.sending, {
-        close: this.#close,
-        resend: () =>
-          void this.#send(
-            this.#pressing(
-              (override) => this.session.resend(this.saleId, override, step.ids),
-              step.way,
-              step.needs,
-              [],
+      return {
+        body: lostStep(step, this.sending, {
+          close: this.#close,
+          resend: () =>
+            void this.#send(
+              this.#pressing(
+                (override) => this.session.resend(this.saleId, override, step.ids),
+                step.way,
+                step.needs,
+                [],
+              ),
             ),
-          ),
-      });
+        }),
+      };
     if (step.kind === "terminal")
-      return terminalStep(
-        step.ask,
-        { ...step, sending: this.sending },
-        {
-          confirm: (confirmed) => {
-            this.step = { ...step, confirmed };
+      return {
+        body: terminalStep(
+          step.ask,
+          { ...step, sending: this.sending },
+          {
+            confirm: (confirmed) => {
+              this.step = { ...step, confirmed };
+            },
+            back: () => {
+              this.step = null;
+            },
+            record: () => void this.#record(step),
           },
-          back: () => {
-            this.step = null;
-          },
-          record: () => void this.#record(step),
-        },
-      );
+        ),
+      };
     const way = this.view?.ways.find((row) => row.way === step.way);
     const underWay = this.#underWayOf(step);
     return doneStep(
       step,
       way,
       this.sending,
-      { close: this.#close, checkAgain: () => void this.#checkAgain(step) },
+      {
+        close: this.#close,
+        findBill: () => {
+          this.#closeDestination = { destination: "find-bill" };
+          this.refundDialog?.closeAfter("saved");
+        },
+        checkAgain: () => void this.#checkAgain(step),
+      },
       underWay === null ? undefined : this.#underWay(underWay),
       this.fullInvoice,
     );
   }
-  /** The correction a give-back left open, unless a card refund it waits for comes first. */
   #underWayOf(step: Step | null): InvoiceCorrectionView | null {
     if (step === null) return this.view?.underWay ?? null;
     return step.kind === "done" && !waitsForCard(step.outcome) ? step.outcome.underWay : null;
@@ -918,17 +900,14 @@ export class TillGiveBackDialog extends LitElement {
     ></till-give-back-under-way>`;
   }
   #body() {
-    // A saved step needs no read: the read only names the card it went back to.
-    if (this.step !== null) return this.#stepBody(this.step);
     const underWay = this.#underWayOf(null);
     if (underWay !== null) return this.#underWay(underWay);
-    if (this.view !== null)
-      return this.purpose === null ? this.#choices(this.view) : this.#form(this.view, this.purpose);
+    if (this.view !== null) return this.#choices(this.view);
     if (this.loadRefusal === null)
       return html`<p class="muted" data-loading role="status">${t("give_back.loading")}</p>`;
     return html`<wt-form-actions
       .error=${this.#refusalText(this.loadRefusal, "give_back.read_failed")}
-      >${recoveryLinkOf(this.loadRefusal)}${this.#cancelButton()}${
+      >${recoveryLinkOf(this.loadRefusal)}${
         this.loadRefusal.code === "network"
           ? html`<wt-button variant="primary" data-reload @click=${() => void this.#load()}
               >${t("find_page.retry")}</wt-button
@@ -938,26 +917,51 @@ export class TillGiveBackDialog extends LitElement {
     >`;
   }
   override render() {
+    const purpose = this.step === null && this.#underWayOf(null) === null ? this.purpose : null;
+    const form =
+      this.step !== null
+        ? this.#stepBody(this.step)
+        : purpose && this.view
+          ? this.choosingWay
+            ? this.#method(purpose)
+            : this.#details(this.view, purpose)
+          : null;
+    const underWay = this.#underWayOf(this.step) !== null;
+    const { heading, backLabel } = refundPanelHeadings(
+      purpose,
+      this.choosingWay,
+      underWay,
+      this.invoiceNumber,
+      this.step?.kind === "done" && !underWay ? resultHeading(this.step.outcome) : undefined,
+    );
     return html`<wt-dialog
         ${trackDialog()}
+        full-screen
         .open=${this.active}
-        .heading=${t(this.#underWayOf(this.step) === null ? "give_back.title" : "give_back.under_way")}
+        aria-label=${heading}
         .dismissible=${!this.#writing()}
         .beforeClose=${this.#scope ? this.#beforeClose : undefined}
         @wt-close=${(event: Event) => this.#closed(event)}
       >
-        <div
-          class="body"
-          @keydown=${(event: KeyboardEvent) =>
-            submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-submit]"))}
-        >
-          <p class="muted help-anchor">
-            ${this.invoiceNumber}${helpBadge("help.give_money_back", t("give_back.title"), {
-              guide: "table-service.give-money-back",
-            })}
-          </p>
-          ${this.#body()}
-        </div> </wt-dialog
+        ${refundPanel(
+          heading,
+          this.invoiceNumber,
+          backLabel,
+          form?.body ?? this.#body(),
+          form?.footer,
+          this.#writing() || this.confirming,
+          () => {
+            if (this.step !== null || this.purpose === null)
+              void this.refundDialog?.requestClose("navigation");
+            else if (this.choosingWay) this.#backToDetails();
+            else this.#back();
+          },
+          (event) =>
+            submitOnEnter(
+              event,
+              this.shadowRoot!.querySelector<HTMLElement>("[data-next], [data-submit]"),
+            ),
+        )} </wt-dialog
       >${
         this.approvers === null
           ? nothing

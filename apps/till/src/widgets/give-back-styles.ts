@@ -31,38 +31,6 @@ export const giveBackStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .apart {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-2);
-  }
-  .unavailable {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
-    min-height: var(--wt-tap-min);
-    padding: var(--wt-space-3) var(--wt-space-4);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-lg);
-    background: var(--wt-color-surface);
-    color: var(--wt-color-text-muted);
-  }
-  .unavailable .title {
-    font-weight: var(--wt-font-weight-bold);
-  }
-  .unavailable .hint {
-    font-size: var(--wt-font-size-sm);
-  }
-  .option {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-    min-height: var(--wt-tap-min);
-  }
-  .option input {
-    flex: none;
-    accent-color: var(--wt-color-primary);
-  }
   .error {
     color: var(--wt-color-danger);
     font-size: var(--wt-font-size-sm);
@@ -86,6 +54,46 @@ export const giveBackStyles = css`
 export const giveBackDialogStyles = css`
   ${giveBackStyles}
 
+  .body {
+    max-inline-size: var(--wt-dialog-max-width);
+    margin-inline: auto;
+    padding: var(--wt-space-4);
+  }
+
+  wt-foot-button-bar {
+    --wt-foot-padding-inline: max(var(--wt-space-4), calc((100% - var(--wt-dialog-max-width)) / 2));
+  }
+
+  wt-choice-tile {
+    display: block;
+    margin-block-end: var(--wt-space-2);
+  }
+
+  [data-outcome] {
+    text-align: center;
+  }
+
+  wt-amount-block::part(amount) {
+    font-size: calc((var(--wt-font-size-payment-amount) + var(--wt-font-size-lg)) / 2);
+  }
+
+  .refund-tick {
+    display: grid;
+    place-items: center;
+    inline-size: calc(var(--wt-tap-min) + var(--wt-space-5));
+    block-size: calc(var(--wt-tap-min) + var(--wt-space-5));
+    margin-inline: auto;
+    border-radius: var(--wt-radius-full);
+    background: var(--wt-color-success);
+    color: var(--wt-color-on-success);
+  }
+
+  .refund-tick wt-icon {
+    color: inherit;
+    inline-size: var(--wt-space-5);
+    block-size: var(--wt-space-5);
+  }
+
   .lines > wt-dish-pick-row::part(portion) {
     box-sizing: content-box;
     min-block-size: var(--wt-tap-min);
@@ -97,7 +105,7 @@ export const giveBackDialogStyles = css`
 
   @media (width <= 480px) {
     .body {
-      inline-size: calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5));
+      max-inline-size: none;
     }
 
     wt-dish-pick-row::part(portion) {
