@@ -3,7 +3,7 @@ import type { InvoiceFallback } from "../api/invoice-delivery-api.js";
 import { fill, t } from "../i18n/t.js";
 
 /** Said only when the receipt printer chosen for a full invoice was gone and it printed elsewhere;
- * `announce` makes it a status of its own, for a screen where it appears beside one. */
+ * `announce` gives it `role="status"`. */
 export function invoiceFallbackNote(fallback: InvoiceFallback | undefined, announce = false) {
   return fallback === undefined
     ? nothing
