@@ -1,13 +1,72 @@
 # A1625 slice 7 · Calendar layout and editors
 
-Staff can read the Calendar marks and Month on a phone, save or cancel from the editor footer, and edit crowded staffing days. One PR reuses the Calendar and painters. Scope is A1625 slice 7 in `~/waitron-campaign-i/queue.md` and the [Calendar design](../specs/2026-11-29-calendar-redesign-design.md), §§4.2, 4.11, 4.13–4.15, 6, 8–9. Lane I works inline after Claude review and watcher clearance. Run each focused check red before its fix and green after.
+[Calendar design](../specs/2026-11-29-calendar-redesign-design.md), §§4.2, 4.11, 4.13–4.15, 6, 8–9.
+Proposed order after Claude’s plan review, subject to the watcher’s clearance. Each part can ship on
+its own. Start each change with the named check failing, then implement and run it again.
 
-**Already on main.** Slices 1–6 shipped the Year key, period colours, solid purple lines, Team › Rota, navigation and Now, editor zone rows, the grouped day pop-up, striped Week zone rows, Select days and keyboard painting. The guides already cover these workflows, including the four setup steps in `staff.md#rota`. Month and Week already omit the old last-orders sentence. Keep the day pop-up’s Periods link and A1711’s Works in filters and name order across the staff role table, chips, pickers and rota. Exclude booking counts, existing role recolouring, dependencies, migrations, fiscal or till work, and last-orders rules.
+## 7a · Staffing paint and role colours
 
-**Calendar.** In `packages/venue-service/src/dashboard/`, share a token-styled `calendar-key.ts` and help-mode `wt-help-tooltip` in `opening-hours-{year,month,week}.ts`. Localize it in `strings.ts` and link to Calendar through `help-guide.ts`. Month and Week keys show red holiday text, a purple special-day mark, Closed and Today. Week adds the existing `closedHatch` for striped zone closures. On desktop Mondays show department names, with aligned bar slots across the week even when closed. Give holiday and special-day names one line with an ellipsis and full names in the existing pop-up. Below about 600 px, show one row per in-month date, a season-tinted date tag, stacked bars, a localized Top bar / Bottom bar order cue reflecting Show, and today’s outline and label under the date number. Reuse day opening and selection controls. Size Year squares, month links and `season-chips.ts` targets with `--wt-tap-min` (44 px). Fit three months when four cannot fit, then fewer as needed. `opening-hours-{year,month,week}.test.ts` and `calendar-day-names.test.ts` cover marks, geometry, long names and phone picking. Use the three view axe suites for the keys and phone Month.
+Staff can pick a brush without moving the chip row, use block menus without covering the resize
+edges, and read every role on a crowded day. Reserve the bold width in `paint-row.ts`. Opt the
+block menus in `paint-grid.ts` and `staffing-grid.ts` into top-aligned side placement in
+`paint-grid-parts.ts` (`placePopover`). Try the end side, then start. On a narrow screen keep the
+menu on screen using the existing fallback when neither side fits. Suppress the open block’s hover
+title. Other popovers keep their placement. Keep guide bands and hide covered labels between blocks.
+Move staffing grid styles into `staffing-grid-styles.ts` to stay under 1,000 lines. Group `laneLayout`
+in `packages/staffing/src/block-model.ts` per role ordered by `compareNamedLabels`. Keep the old
+within-role overlap math, sum the role widths and allow grid-local scroll only above the available
+width, at `--wt-tap-min` per lane. Add **Add staff role** to the staffing painter strings. Use
+`firstUnusedCalendarColour` in `staff-roles.ts` for starter Team and call `createStarterStaffRole`
+from `apps/server/scripts/demo-seed/seed-staff.ts` for the demo. Existing colours, Works in and name
+ordering stay as saved. Use `paint-grid{,-parts}.test.ts`, `staffing-grid.test.ts`, `block-model.test.ts`,
+both staffing painter suites, `venue-apply.test.ts`, `configuration-transfer.job-roles.test.ts` and
+`seed-staff.test.ts` to check side placement and fallback, stable chips, grouped overlaps and width,
+localized button behavior and saved colours. Run the existing paint and staffing axe suites.
+Estimate 190–240 product lines and 160–210 test lines, plus about 170 style lines moved.
 
-**Hours editors.** In the same folder, put both editors’ existing Cancel and Save in a sticky phone footer in `painter-frame.ts`. On every width show change coverage above Save from `season-painter.ts` (effective dates and selected place) or `special-day-painter.ts` (count and localized draft dates). Keep one localized error line above the actions. Fold Name, Dates and Every year into one editable phone `wt-disclosure`, opening it for fields that need attention. Use house-styled 44 px checkboxes for Closed and Close the whole venue. Pass holiday names, season tints and civil Today to `add-dates-calendar.ts` from the existing month watch and calendar helpers. Keep solid purple marks and `23:00–00:00` / `20:00–00:30`. Localize Add period and Add staff role in the venue-service and staffing dashboard `strings.ts` files. Keep `draftScopeFor`, `FormFeedback` and `saveActionState`. Require an actual edit, nonblank Name and valid dates in both button and handler. The holiday name suggestion stays, with Save quiet until an edit. Keep field errors and request retries. Cancel discards and the close cross keeps its confirmation. `special-day-painter{,.save,.unsaved}.test.ts` owns those paths, `painter-frame.test.ts` the phone actions, and `add-dates-calendar.test.ts` the marks. Cover footer, disclosure and picker states in their axe suites.
+## 7b · Keys and readable desktop Calendar
 
-**Paint and seed.** In the venue-service dashboard, reserve bold-name width in `paint-row.ts`. Extend `placePopover` in `paint-grid-parts.ts` for `paint-grid.ts` and `packages/staffing/src/dashboard/staffing-grid.ts`. Open block menus top-aligned beside the block, at the end side if it fits and otherwise the start. Keep resize edges clear and hide the open block’s hover title. Hide covered guide labels between staffing blocks and retain the accessible guide description. Reuse `laneLayout` in `packages/staffing/src/block-model.ts` per role in name order. Put overlaps within a role side by side, give each day at least its lane count times 44 px, share spare width and scroll within the grid only when needed. `paint-grid.test.ts`, staffing’s `staffing-grid.test.ts` and `block-model.test.ts` own side placement, chip stability, label visibility, role order, overlap and fit. Run the existing paint and staffing painter axe suites for open menus. Reuse `firstUnusedCalendarColour` in `packages/staffing/src/staff-roles.ts` and call `createStarterStaffRole` from `apps/server/scripts/demo-seed/seed-staff.ts`. The list, chips and blocks already read saved colours. Check Team and demo palette order in `packages/provisioning/src/venue-apply.test.ts` and `apps/server/scripts/demo-seed/seed-staff.test.ts`. Run `packages/provisioning/src/configuration-transfer.job-roles.test.ts` for the shared Team fallback.
+Share samples and the help-mode bubble in `calendar-key.ts` and the Year, Month and Week views.
+Month and Week show their own red holiday text, purple special-day mark, Closed and Today. Week
+uses `closedHatch` for striped zone closures. Add bilingual key wording in `strings.ts` and a
+`help-guide.ts` link to a new marks section in `opening-hours.md`. In `opening-hours-month.ts` show
+names on Mondays only, keep aligned bar slots on closed days, and ellipsize day names with the
+full names in the pop-up. Use `--wt-tap-min` for Year days, month links and `season-chips.ts` targets.
+Fit three months when four cannot fit, then fewer as needed. Verify marks, geometry and long
+names with `opening-hours-{year,month,week}.test.ts`, `calendar-day-names.test.ts` and the view axe
+suites. Compare desktop Month beside d1 and the keys beside q3 and s4. Estimate 160–220 product
+lines and 110–160 test lines.
 
-Update `apps/server/src/guide/{en,es}/opening-hours.md` and `staff.md` where the new controls change what staff do. Keep the anchors and Rota steps. Coordinate season and period copy with A1669 and update the changed layout notes in `docs/developers/design-system.md`. Run `scripts/guide-links.test.ts` and `apps/server/src/guide-content.test.ts`. Remove A1625 from `docs/backlog.md` when complete. Run axe in both themes. Compare desktop and 390 px screens in light and dark beside d1, q3, s4 and the crowded staffing frame. Check that sideways scrolling stays inside strips and grids. Keep captures outside the repo for Lane P’s finish review, then the owner’s visual approval before landing. Estimate 500–650 product lines and 350–450 test lines, plus short guide edits.
+## 7c · Phone Month
+
+In `opening-hours-month.ts`, show an in-month day per row below about 600 px. Use a season-tinted
+date tag, Today label and outline, stacked bars and one localized row-order line reflecting Show,
+including station rows. Fold the station Rows cue into that line. Keep the date controls, real
+Select days checkboxes, Now mark and purple special-day marks without bridging stacked rows.
+Make Up and Down move a day on the phone and keep the desktop seven-day movement. Extend
+`day-picking.ts` only for the Month’s layout and leave other callers’ movement intact. Use the Month
+browser and axe files to check dates, selection, arrow keys and no page-wide scroll at 390 px.
+Compare beside d1. Estimate 160–220 product lines and 110–170 test lines.
+
+## 7d · Opening hours editors
+
+Move the existing actions to a sticky phone footer in `painter-frame.ts`, keeping one error line
+above them. Move and reword the coverage line in `season-painter.ts` and add a localized date count
+and list for special days. Put the special-day Name, Dates and Every year fields behind a phone
+`wt-disclosure` in `special-day-details.ts`, with their draft and request handling in
+`special-day-painter.ts` and the panel open for any field needing attention. Use Select days’ checkbox
+styling for the 44 px Closed and Close the whole venue targets. Feed `add-dates-calendar.ts` the saved
+month’s holiday, tint and Today marks using existing calendar helpers. Rename **Add period** in
+`strings.ts`. Keep `savableAtOpen` for a new day prefilled from a holiday. An invalid or unchanged
+draft stays quiet, with field feedback and retries as today. Cancel discards and the close cross
+keeps its confirmation. Keep midnight wording and solid marks. Exercise these behaviors in
+`special-day-painter{,.save,.unsaved}.test.ts`, `season-painter.test.ts`, `painter-frame.test.ts`,
+`add-dates-calendar.test.ts` and their axe suites. Estimate 240–320 product lines and 160–220 test
+lines, plus about 110 lines moved out of the special-day painter.
+
+For each PR, update both language guides and any affected design-system notes, retaining the
+anchors and Rota steps. Run the guide link and content tests. Check A1669’s changes to shared
+Calendar files and keep both behaviors. Screens go to Lane P and then the owner, with desktop and
+390 px comparisons in light and dark. Keep captures out of git. Record remaining parts in the
+backlog after each PR and remove A1625 after the last. Station last-orders rules, booking counts,
+migrations, fiscal code and the till are outside this work.
