@@ -1360,8 +1360,8 @@ it.each([
     "kind",
     "type",
     "corrective",
-    ["Any kind", "Sale", "Full invoice", "Corrective receipt or invoice", "Refund"],
-    "Corrective receipt or invoice",
+    ["Any kind", "Sale", "Full invoice", "Corrective or credit", "Refund"],
+    "Corrective or credit",
   ],
 ])(
   "the %s chip's choice reads the list again once with it",
