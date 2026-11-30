@@ -330,6 +330,18 @@ export const floorBarStyles = css`
   }
 `;
 
+export function transferMoreLabel(count: number | undefined): string {
+  return count !== undefined && count > 0
+    ? countText(count, "shell.more_transfers", "shell.more_transfers_one")
+    : t("shell.more");
+}
+
+export function transferMoreBadge(count: number | undefined): TemplateResult | typeof nothing {
+  return count !== undefined && count > 0
+    ? html`<wt-count-badge slot="badge" tone="warning" .count=${count}></wt-count-badge>`
+    : nothing;
+}
+
 export function floorMoreSheet(
   count: number | undefined,
   onBreak: boolean,
@@ -343,12 +355,11 @@ export function floorMoreSheet(
     bottom-sheet
     sheet-variant="menu"
     focus-sheet
-    label=${pending ? countText(count, "shell.more_transfers", "shell.more_transfers_one") : t("shell.more")}
+    label=${transferMoreLabel(count)}
   >
     <wt-icon slot="trigger" aria-hidden="true" name="hamburger"></wt-icon>
     ${onBreak ? html`<span slot="trigger" data-break-dot ?data-has-count=${pending} aria-hidden="true"></span>` : nothing}
-    ${pending ? html`<wt-count-badge slot="badge" tone="warning" .count=${count}></wt-count-badge>` : nothing}
-    ${contents}
+    ${transferMoreBadge(count)} ${contents}
   </wt-row-actions>`;
 }
 

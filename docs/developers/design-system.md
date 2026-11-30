@@ -6951,7 +6951,7 @@ restarts. A display choice grants no permission. On a narrow till, the floor's z
 the selected counter zones by name beneath the table zones. A counter row opens Counter. The till header outside the narrow floor gives
 Counter one tab for one counter zone or a checked list for several. At phone width on Counter, the
 Counter and Floor tabs share their own row when Counter has several zones or Pass is present.
-Otherwise, the tabs and account controls share one row. Long counter names end in an ellipsis.
+With one Counter zone and no Pass, the tabs and account controls share a row when they fit. Long counter names end in an ellipsis.
 The till's floor map and table list show the selected table zones. A handheld's Floor contains
 every selected zone, counter zones included. A handheld opens on its
 "Opens first" zone only once a choice is saved (the zones read's `saved`); before that it opens

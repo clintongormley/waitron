@@ -53,6 +53,19 @@ export const counterHeaderStyles = css`
     order: -1;
   }
 
+  .head[data-inline-counter] {
+    flex-wrap: wrap;
+  }
+
+  .head[data-inline-counter] .till-strip {
+    flex-basis: max-content;
+    max-inline-size: 100%;
+  }
+
+  .head[data-inline-counter] .session {
+    margin-inline-start: auto;
+  }
+
   .head[data-inline-counter] .till-strip > .tabs {
     flex: 1 1 auto;
     gap: var(--wt-space-1);
@@ -84,5 +97,23 @@ export const counterHeaderStyles = css`
   :is([data-narrow-counter], [data-inline-counter]) [data-counter-zones] > [slot="trigger"] > span {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  [data-till-menu] > wt-count-badge {
+    inset-block-start: calc(-1 * var(--wt-space-1));
+    inset-inline-end: calc(-1 * var(--wt-space-1));
+  }
+
+  [data-till-menu] > wt-count-badge::part(badge) {
+    min-width: var(--wt-space-4);
+    line-height: var(--wt-space-4);
+  }
+
+  .transfer-menu-value {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wt-space-1);
+    margin-inline-start: auto;
+    color: var(--wt-color-text-muted);
   }
 `;

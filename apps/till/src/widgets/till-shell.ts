@@ -23,7 +23,7 @@ import {
   type WtRowActions,
 } from "@waitron/ui";
 // `baseStyles` pulls `@waitron/ui`'s module graph, which registers `wt-button` as a side effect.
-import { countText, currentLocale, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import {
   floorBarStyles,
@@ -35,6 +35,8 @@ import {
   floorMoreSheet,
   measureFloorControls,
   restoreFloorZoneFocus,
+  transferMoreBadge,
+  transferMoreLabel,
   type FloorKitchenRow,
 } from "./floor-bar.js";
 import { floorClockStyles, floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
@@ -410,24 +412,6 @@ export class TillShell extends LitElement {
 
       .powered-by {
         padding: var(--wt-space-2) var(--wt-space-4);
-      }
-
-      [data-till-menu] > wt-count-badge {
-        inset-block-start: calc(-1 * var(--wt-space-1));
-        inset-inline-end: calc(-1 * var(--wt-space-1));
-      }
-
-      [data-till-menu] > wt-count-badge::part(badge) {
-        min-width: var(--wt-space-4);
-        line-height: var(--wt-space-4);
-      }
-
-      .transfer-menu-value {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        margin-inline-start: auto;
-        color: var(--wt-color-text-muted);
       }
 
       /* A max-height set through ::part outranks the one wt-row-actions sets on its own popup, so
@@ -1141,20 +1125,6 @@ export class TillShell extends LitElement {
     >`;
   }
 
-  #moreLabel(): string {
-    const count = this.transferCount ?? 0;
-    return count > 0
-      ? countText(count, "shell.more_transfers", "shell.more_transfers_one")
-      : t("shell.more");
-  }
-
-  #moreBadge(): TemplateResult | typeof nothing {
-    const count = this.transferCount ?? 0;
-    return count > 0
-      ? html`<wt-count-badge slot="badge" tone="warning" .count=${count}></wt-count-badge>`
-      : nothing;
-  }
-
   #transferButton(menu: "floor" | "handheld" | "till"): TemplateResult | typeof nothing {
     if (!this.transferAvailable) return nothing;
     const label = t("department_transfer.short");
@@ -1384,9 +1354,9 @@ export class TillShell extends LitElement {
       align="end"
       data-test="more-menu"
       .iconSize=${"lg"}
-      label=${this.#moreLabel()}
+      label=${transferMoreLabel(this.transferCount)}
     >
-      ${this.#moreBadge()}
+      ${transferMoreBadge(this.transferCount)}
       ${
         nameInMore
           ? html`${this.#operatorName()}${this.#operatorActions(false)}
@@ -1501,9 +1471,9 @@ export class TillShell extends LitElement {
       data-test="more-menu"
       data-till-menu
       .iconSize=${"lg"}
-      label=${this.#moreLabel()}
+      label=${transferMoreLabel(this.transferCount)}
     >
-      ${this.#moreBadge()}${waiterFloatMenu(this.waiterFloat)}${this.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
+      ${transferMoreBadge(this.transferCount)}${waiterFloatMenu(this.waiterFloat)}${this.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
       ${this.#transferButton("till")}
       ${this.affordances.includes("schedule") ? action("schedule", "show-schedule", t("schedule.open")) : nothing}
       ${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"))}
