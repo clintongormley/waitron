@@ -209,7 +209,8 @@ export interface CashUp {
 
 export interface CloseCounts {
   /** Ordinary altas issued in the business day (corrects_sale_id NULL), excl. a receipt's credit
-   * and its full invoice (`sale_reissues`), and sales voided in the same business day. */
+   * (`credits_sale_id` set) and its full invoice (named by `sale_reissues`), and sales voided in
+   * the same business day. */
   sales: number;
   /** Rectificativas issued in the business day (corrects_sale_id set), excl. replacements and those
    * voided in the same business day. */
