@@ -1700,6 +1700,37 @@ describe("a custom item's approval at Pay", () => {
       },
     );
 
+    it.each(unanswered)(
+      "a saved order's new custom item paid on a reader that %s: the payment is sent again as it went, and a decline frees the basket",
+      async (_, payOf) => {
+        const pay = payOf().mockResolvedValue({ outcome: "declined" });
+        const { el, counter, update } = await reopened(
+          [storedCustom("l1")],
+          [listedCustom("l1", 1)],
+          { pay, getTill: readerTill },
+        );
+        await fillIn(el, await openWindow(el, counter()), { name: "Candles", price: "2.00" });
+        expect(counter().store.dirty).toBe(true);
+        const candles = storedCustom("l2", { name: "Candles", unitPriceGross: "2.00" });
+        vi.mocked(counter().api.retrieveWorkingOrder).mockResolvedValue({
+          ...parked([storedCustom("l1"), candles]),
+          revision: 3,
+        } as never);
+        vi.mocked(counter().api.getTabLines).mockResolvedValue({
+          revision: 3,
+          lines: [listedCustom("l1", 1), listedCustom("l2", 2, { name: "Candles" })],
+        });
+        await collect(el, counter());
+        expect(counter().store.editsLocked).toBe(true);
+        await collect(el, counter());
+        expect(pay).toHaveBeenCalledTimes(2);
+        expect(pay.mock.calls[1]![0]).toEqual(pay.mock.calls[0]![0]);
+        expect(counter().store.lines.map((line) => line.workingOrderLineId)).toEqual(["l1", "l2"]);
+        expect(counter().store.editsLocked).toBe(false);
+        expect(update).not.toHaveBeenCalled();
+      },
+    );
+
     it("Place reads the parked order so its line has an id, then places; after the place call is refused, a changed basket saves the line by its id", async () => {
       const placeOrder = vi
         .fn()

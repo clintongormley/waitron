@@ -6797,7 +6797,7 @@ export class TillApp extends LitElement {
           };
         }
         // A timeout's resend is matched on the basket it sent, so its lines keep no ids until then.
-        if (out.outcome === "timeout") this.#holdForCardAnswer(id, session, basketVisit);
+        if (out.outcome === "timeout") this.#holdForCardAnswer(id, session, basketVisit, payload);
         else if (this.#store.persisted) await this.#readCustomLineIds(id, session);
       }
     } catch (error) {
@@ -6858,7 +6858,7 @@ export class TillApp extends LitElement {
                     : counterError(error, "sale.error"));
       if (reachedFiscal && isNetworkFailure(error) && !this.#store.persisted)
         await this.#adoptCreatedCounterNote(id, basketVisit, session, "reader-unconfirmed");
-      if (unknown) this.#holdForCardAnswer(id, session, basketVisit);
+      if (unknown) this.#holdForCardAnswer(id, session, basketVisit, payload);
       else this.#heldForCardAnswer = undefined;
       paidMeanwhile = isPaymentsReceived(error);
     } finally {
@@ -7106,21 +7106,23 @@ export class TillApp extends LitElement {
   }
 
   /** A basket held while a reader payment of it has no answer, whose retry alone goes on as sent. */
-  #heldForCardAnswer?: { id: string; visit: number };
+  #heldForCardAnswer?: { id: string; visit: number; payload: string };
 
   /** While a reader payment of the basket has no answer its lines keep no ids, so a custom line
    * holds the basket until it is loaded again or cleared; that payment's retry still goes. */
-  #holdForCardAnswer(id: string, session: number, visit: number): void {
+  #holdForCardAnswer(id: string, session: number, visit: number, payload: string): void {
     if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
     if (!this.#store.persisted || !this.#store.holdsNewCustomLine) return;
     this.#store.holdEditsUntilLoad();
-    this.#heldForCardAnswer = { id, visit };
+    this.#heldForCardAnswer = { id, visit, payload };
   }
 
   #retriesUnansweredCard(): boolean {
     const held = this.#heldForCardAnswer;
     return (
-      held?.id === this.#store.id && held.visit === this.#store.loadGeneration && !this.#store.dirty
+      held?.id === this.#store.id &&
+      held.visit === this.#store.loadGeneration &&
+      held.payload === this.#basketPayload()
     );
   }
 
