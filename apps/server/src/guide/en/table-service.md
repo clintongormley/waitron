@@ -210,7 +210,8 @@ Under **Send the invoice**, choose **Print it** or **Email it**; when email isn'
 **Printer** shows. **Printer** lists your device's A4 printers by name. For a new full invoice,
 it starts on your device's A4 invoice printer if it has one; choose another A4 printer, or
 **Receipt printer** if you need the invoice on receipt paper. **Email it** asks for the customer's
-email.
+email. If another till or phone takes the payment, the invoice prints on that device's invoice
+printer, which its **Pay** screen names; choose **Change** there to pick another.
 
 An A4 printer or an email sends the original by itself once the invoice is issued. With **Receipt
 printer**, the invoice prints when you choose **Print the bill**; otherwise it prints when you

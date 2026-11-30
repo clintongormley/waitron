@@ -418,6 +418,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         if (open === undefined) throw new AppError("session.required", {});
         await selectDeviceEquipment(tx, { deviceId: device.deviceId, ...choice });
         return {
+          deviceId: device.deviceId,
           ...(await readDeviceEquipment(tx, device.deviceId)),
           ...(await deviceDrawer(tx, device.deviceId)),
         };

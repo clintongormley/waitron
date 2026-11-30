@@ -20005,7 +20005,7 @@ export class TillApp extends LitElement {
       return;
     const held = this.#holdRefusal(workingOrderId);
     if (
-      !printBillOffered(bill, {
+      !printBillOffered(bill, this.deviceEquipment, {
         dishes: this.tabLines.length,
         paymentUnanswered: this.#unansweredWholePayments.has(workingOrderId) || held !== null,
         printsReceipts: this.#mayPrintReceipt,
@@ -23754,7 +23754,7 @@ export class TillApp extends LitElement {
       .menus=${this.tableMenus}
       .service=${this.tableService}
       .departmentName=${this.tableDepartmentName}
-      .receiptEquipment=${this.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved}
+      .deviceEquipment=${this.deviceEquipment}
       .zoneName=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.name ?? ""}
       .selectedMenuId=${this.tableSelectedMenuId}
       .menuSelectionRequired=${true}

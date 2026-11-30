@@ -9,6 +9,7 @@ import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.j
 import type { PayInvoice, PayInvoiceDelivery } from "../widgets/pay-invoice-line.js";
 import type { storedInvoiceOf } from "./bill-state.js";
 import { heldInvoiceOf, type HeldInvoice } from "./held-invoice.js";
+import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import type { PayingOrder } from "./table-pay-quote.js";
 
 /** A full invoice as Pay's line reads it: the customer's name and how it is sent. */
@@ -28,14 +29,18 @@ function printerName(equipment: DeviceEquipment | null, id: string): string | nu
 }
 
 /** Receipt paper is named after the device's receipt printer; with none, no delivery is shown,
- * since "Printed on A4" would be wrong for it. */
+ * since "Printed on A4" would be wrong for it. A choice another device saved is named after this
+ * device's own invoice printer, else its receipt printer. */
 function deliveryOf(
   delivery: InvoiceDeliveryChoice | undefined,
   equipment: DeviceEquipment | null,
 ): PayInvoiceDelivery {
   if (delivery === undefined) return null;
   if (delivery.medium === "email") return { by: "email", address: delivery.recipient };
-  if (delivery.medium === "a4")
+  const elsewhere = savedElsewhere(delivery, equipment?.deviceId);
+  const own = elsewhere ? ownInvoicePrinter(equipment) : null;
+  if (own !== null) return { by: "print", printer: own.name };
+  if (delivery.medium === "a4" && !elsewhere)
     return { by: "print", printer: printerName(equipment, delivery.pagePrinterId) };
   const receipt = equipment?.roles.find((role) => role.role === "receipt")?.resolved?.name;
   return receipt === undefined ? null : { by: "print", printer: receipt };

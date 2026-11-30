@@ -10,6 +10,8 @@ import {
 } from "@waitron/shared";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
+import type { DeviceEquipment } from "../api/device-session-api.js";
+import { ownInvoicePrinter, savedElsewhere } from "./invoice-printer-here.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, type RefundAsk } from "./bill-payment.js";
 import { paymentsHoldMoney } from "./deferred-close.js";
@@ -61,10 +63,19 @@ export function finishBlocker(
   return undefined;
 }
 
-/** As the server's `needsPaper`: only a full invoice going to A4 or by email prints no receipt. */
-function needsReceiptPaper(bill: Pick<PartyBill, "invoiceType" | "invoiceDelivery">): boolean {
-  const medium = bill.invoiceDelivery?.medium;
-  return bill.invoiceType !== "F1" || (medium !== "a4" && medium !== "email");
+/** As Print the bill decides on the server: only a full invoice going to A4 or by email prints no
+ * receipt, and a printed choice another device saved goes to A4 only on this device's own A4
+ * invoice printer. */
+function needsReceiptPaper(
+  bill: Pick<PartyBill, "invoiceType" | "invoiceDelivery">,
+  equipment: DeviceEquipment | null,
+): boolean {
+  const delivery = bill.invoiceDelivery;
+  if (bill.invoiceType !== "F1" || delivery === undefined) return true;
+  if (delivery.medium === "email") return false;
+  if (savedElsewhere(delivery, equipment?.deviceId))
+    return ownInvoicePrinter(equipment)?.kind !== "a4";
+  return delivery.medium !== "a4";
 }
 
 /**
@@ -80,6 +91,7 @@ export function printBillOffered(
     PartyBill,
     "status" | "invoiceNumber" | "leftUnpaid" | "total" | "invoiceType" | "invoiceDelivery"
   >,
+  equipment: DeviceEquipment | null,
   seen: {
     dishes: number | undefined;
     paymentUnanswered: boolean;
@@ -88,7 +100,7 @@ export function printBillOffered(
   },
 ): boolean {
   if (!seen.takesPayment || seen.paymentUnanswered) return false;
-  if (!seen.printsReceipts && needsReceiptPaper(bill)) return false;
+  if (!seen.printsReceipts && needsReceiptPaper(bill, equipment)) return false;
   if (bill.invoiceNumber !== undefined || bill.leftUnpaid === true || !owing(bill)) return false;
   return seen.dishes === undefined
     ? bill.status === "placed" || compareDecimal(decimal(bill.total), decimal("0")) !== 0

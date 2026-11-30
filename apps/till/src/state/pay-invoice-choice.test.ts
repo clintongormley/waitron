@@ -56,4 +56,42 @@ describe("Pay's saved full invoice line", () => {
   it("is absent with no full invoice saved", () => {
     expect(payInvoiceOf(null, equipment, balanceOf(), null)).toBeNull();
   });
+
+  describe("saved on another device", () => {
+    const bar = equipmentItem("p-bar", "Bar", { kind: "receipt" });
+    const counter = equipmentItem("p-counter", "Counter", { kind: "receipt" });
+    const elsewhere = {
+      ...guest,
+      delivery: { medium: "a4", pagePrinterId: "pp-up", deviceId: "phone" },
+    } as const;
+    const here = (invoice: typeof office | null) => ({
+      deviceId: "till",
+      roles: [
+        roleOf("invoice", invoice, [office, upstairs, bar]),
+        roleOf("receipt", counter, [counter]),
+      ],
+    });
+
+    it.each([
+      ["an A4 invoice printer", office, "Office"],
+      ["a receipt invoice printer", bar, "Bar"],
+      ["no invoice printer, by its receipt printer", null, "Counter"],
+    ] as const)("names this device's printer: %s", (_name, invoice, printer) => {
+      expect(payInvoiceOf(elsewhere, here(invoice), balanceOf(), null)?.delivery).toEqual({
+        by: "print",
+        printer,
+      });
+    });
+
+    it("names the saved printer when this device saved it", () => {
+      expect(
+        payInvoiceOf(
+          { ...elsewhere, delivery: { ...elsewhere.delivery, deviceId: "till" } },
+          here(office),
+          balanceOf(),
+          null,
+        )?.delivery,
+      ).toEqual({ by: "print", printer: "Upstairs" });
+    });
+  });
 });
