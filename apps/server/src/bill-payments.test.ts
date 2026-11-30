@@ -85,6 +85,7 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 import { createTable } from "./testing/live-table.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { readDeviceProfileId } from "./document-printer-offers.js";
 import { decodeTicket, opensDrawer } from "./testing/decode-ticket.js";
 import { descendingIds, mockRowIdOrder } from "./testing/descending-ids.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -242,19 +243,24 @@ const inTx = <T>(fn: (tx: Transaction) => Promise<T>): Promise<T> => withTransac
 
 /** Makes `pagePrinterId` the only invoice printer on the till's profile, as its default. */
 async function tillInvoicePrinter(tx: Transaction, pagePrinterId: string): Promise<void> {
-  const [device] = await tx
-    .select({ profileId: devices.deviceProfileId })
-    .from(devices)
-    .where(eq(devices.id, venue.cfg.origin.deviceId));
-  await tx
-    .update(deviceProfiles)
-    .set({ printerLists: sql`json_remove(${deviceProfiles.printerLists}, '$.invoice')` })
-    .where(eq(deviceProfiles.id, device!.profileId));
+  await unlistInvoicePrinters(tx);
   await listInvoicePrinter(tx, {
-    profileId: device!.profileId,
+    profileId: await tillProfileId(tx),
     pagePrinterId,
     isDefault: true,
   });
+}
+
+async function tillProfileId(tx: Transaction): Promise<string> {
+  return (await readDeviceProfileId(tx, venue.cfg.origin.deviceId))!;
+}
+
+/** Empties the till profile's invoice printer list. */
+async function unlistInvoicePrinters(tx: Transaction): Promise<void> {
+  await tx
+    .update(deviceProfiles)
+    .set({ printerLists: sql`json_remove(${deviceProfiles.printerLists}, '$.invoice')` })
+    .where(eq(deviceProfiles.id, await tillProfileId(tx)));
 }
 const fiscal = () => ({ db: suite.db, backend, clock });
 
@@ -2889,6 +2895,107 @@ describe("the invoice at full payment", () => {
       });
     },
   );
+
+  describe("an A4 printer the device's profile lists that is not its own invoice printer", () => {
+    const fullInvoice = (pagePrinterId: string) => ({
+      revision: 0,
+      invoiceType: "F1" as const,
+      recipient: {
+        taxId: "B12345674",
+        legalName: "Cliente SL",
+        address: "2 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
+      },
+      delivery: { medium: "a4", pagePrinterId },
+    });
+    const context = { personId: OPERATOR, emailAvailable: false };
+
+    it("stages the full invoice on it and prints the paid bill's original there", async () => {
+      const billId = await tabWith("Beer");
+      const office = randomUUID();
+      const backOffice = randomUUID();
+      await inTx(async (tx) => {
+        await insertA4Printer(tx, { id: office, name: "Office", host: office });
+        await insertA4Printer(tx, { id: backOffice, name: "Back office", host: backOffice });
+        await tillInvoicePrinter(tx, office);
+        await listInvoicePrinter(tx, {
+          profileId: await tillProfileId(tx),
+          pagePrinterId: backOffice,
+          isDefault: false,
+        });
+      });
+      expect(
+        await setOrderInvoiceChoice(
+          suite.db,
+          backend,
+          venue.cfg,
+          billId,
+          fullInvoice(backOffice),
+          context,
+        ),
+      ).toBe(1);
+      const paymentId = await insertPayment(billId, { applied: 300 });
+      await inTx((tx) =>
+        completeBillPayment(
+          tx,
+          { ...fiscal(), admission: testTradingAdmission() },
+          venue.cfg,
+          paymentId,
+          new Date(),
+        ),
+      );
+      const [sale] = await inTx((tx) =>
+        tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
+      );
+      const rows = await inTx((tx) =>
+        tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, sale!.id)),
+      );
+      expect(rows).toEqual([
+        expect.objectContaining({
+          medium: "a4",
+          status: "queued",
+          designation: "original",
+          printerId: backOffice,
+        }),
+      ]);
+      expect(
+        await inTx((tx) => tx.select().from(printJobs).where(eq(printJobs.saleId, sale!.id))),
+      ).toEqual([
+        expect.objectContaining({ id: rows[0]!.printJobId, kind: "a4", printerId: backOffice }),
+      ]);
+    });
+
+    it("still stages on the device's own A4 invoice printer when its profile does not list it", async () => {
+      const billId = await tabWith("Beer");
+      const office = randomUUID();
+      await inTx(async (tx) => {
+        await insertA4Printer(tx, { id: office, name: "Office", host: office });
+        await unlistInvoicePrinters(tx);
+        await tx
+          .update(devices)
+          .set({ invoicePrinterId: office })
+          .where(eq(devices.id, venue.cfg.origin.deviceId));
+      });
+      expect(
+        await setOrderInvoiceChoice(
+          suite.db,
+          backend,
+          venue.cfg,
+          billId,
+          fullInvoice(office),
+          context,
+        ),
+      ).toBe(1);
+      const [saved] = await inTx((tx) =>
+        tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+      );
+      expect(saved!.invoiceDelivery).toEqual({
+        medium: "a4",
+        pagePrinterId: office,
+        personId: OPERATOR,
+      });
+    });
+  });
 
   it("files a saved full-invoice choice through the full series when its bill is paid", async () => {
     const billId = await tabWith("Beer");

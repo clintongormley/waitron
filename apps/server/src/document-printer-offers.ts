@@ -3,6 +3,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { devices, invoiceSeries, printers, sales } from "@waitron/db";
 import { persons, tillSessions, resolveManagementSession, holds } from "@waitron/identity";
 import { readPrinterEquipment } from "@waitron/layouts";
+import type { PrinterEquipment } from "@waitron/layouts";
 import { formatInvoiceNumber } from "@waitron/core";
 import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { AppError } from "@waitron/shared";
@@ -13,6 +14,7 @@ import { readVisibleOrder } from "./orders-detail.js";
 import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import { expireInvoiceDeliveryClaims } from "./invoice-delivery.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
+import { ownInvoicePrinter } from "./receipt-print.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -20,6 +22,7 @@ import type {
   DeliveryContext,
   DocumentChoice,
   DocumentOffers,
+  Origin,
   RoutingOrigin,
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
@@ -209,33 +212,85 @@ export async function readOfferedPrinters(
   printers: DocumentOffers["printers"];
   role: { chosenId: string | null; defaultId: string | null } | null;
 }> {
-  // Both kinds can deliver a document. The device's profile narrows the list below.
-  let offered: DocumentOffers["printers"] = await tx
-    .select({ id: printers.id, name: printers.name, kind: printers.kind })
-    .from(printers)
-    .where(eq(printers.active, true));
-  let role: { chosenId: string | null; defaultId: string | null } | null = null;
-  if (device !== null) {
-    const { deviceId } = device;
-    const equipment = await readPrinterEquipment(tx, [deviceId], { lists: true });
-    const roleName = document === "invoice" ? "invoice" : "receipt";
-    role = equipment.roles.get(deviceId)!.find((candidate) => candidate.role === roleName)!;
-    const allowed = new Set(
-      equipment.listed
-        .filter(
-          (printer) =>
-            printer.profileId === device.profileId && printer.role === roleName && printer.active,
-        )
-        .map((printer) => printer.id),
-    );
-    offered = offered.filter((printer) => {
-      if (!allowed.has(printer.id)) return false;
-      const info = equipment.printers.get(printer.id)!;
-      return roleName === "invoice" || !info.portable || info.holderDeviceId === deviceId;
-    });
+  if (device === null) {
+    // Both kinds can deliver a document.
+    const offered: DocumentOffers["printers"] = await tx
+      .select({ id: printers.id, name: printers.name, kind: printers.kind })
+      .from(printers)
+      .where(eq(printers.active, true));
+    return { printers: offered.sort(byName), role: null };
   }
-  offered.sort((a, b) =>
-    a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  const roleName = document === "invoice" ? "invoice" : "receipt";
+  const equipment = await readPrinterEquipment(tx, [device.deviceId], { lists: true });
+  const role = equipment.roles.get(device.deviceId)!.find((state) => state.role === roleName)!;
+  return {
+    printers: offeredOn(equipment, device.deviceId, device.profileId, roleName),
+    role,
+  };
+}
+
+/** The active printers `profileId` lists for `roleName`, by name, as `deviceId` may use them; for
+ * receipts, a portable printer is offered only to the device holding it. */
+function offeredOn(
+  equipment: PrinterEquipment,
+  deviceId: string,
+  profileId: string,
+  roleName: "invoice" | "receipt",
+): DocumentOffers["printers"] {
+  const offered = new Map<string, DocumentOffers["printers"][number]>();
+  for (const listed of equipment.listed) {
+    if (listed.profileId !== profileId || listed.role !== roleName || !listed.active) continue;
+    const info = equipment.printers.get(listed.id)!;
+    if (roleName === "receipt" && info.portable && info.holderDeviceId !== deviceId) continue;
+    offered.set(info.id, { id: info.id, name: info.name, kind: info.kind });
+  }
+  return [...offered.values()].sort(byName);
+}
+
+function byName(a: { id: string; name: string }, b: { id: string; name: string }): number {
+  return a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** The device's profile, for {@link readOfferedPrinters}; undefined for an unknown device. */
+export async function readDeviceProfileId(
+  tx: Transaction,
+  deviceId: string,
+): Promise<string | undefined> {
+  const [device] = await tx
+    .select({ profileId: devices.deviceProfileId })
+    .from(devices)
+    .where(eq(devices.id, deviceId));
+  return device?.profileId;
+}
+
+export type InvoicePrinterChoice = DocumentOffers["printers"][number] & {
+  own: "invoice" | "receipt" | null;
+};
+
+/** The A4 printers a full invoice staged on `origin`'s device may go to, by name: those its profile
+ * lists for invoices, and its own invoice printer even when the profile does not list it. */
+export async function readInvoicePrinterChoices(
+  tx: Transaction,
+  origin: Origin,
+): Promise<InvoicePrinterChoice[]> {
+  if (origin.source !== "device") return [];
+  const { deviceId } = origin;
+  const equipment = await readPrinterEquipment(tx, [deviceId], { lists: true });
+  const device = equipment.devices.find((candidate) => candidate.id === deviceId);
+  if (device === undefined) return [];
+  const choices = offeredOn(equipment, deviceId, device.profileId, "invoice").filter(
+    (printer) => printer.kind === "a4",
   );
-  return { printers: offered, role };
+  const printer = ownInvoicePrinter(equipment, deviceId);
+  const own = printer?.kind === "a4" ? printer : undefined;
+  if (own !== undefined && !choices.some((choice) => choice.id === own.id)) {
+    choices.push({ id: own.id, name: own.name, kind: own.kind });
+    choices.sort(byName);
+  }
+  return choices.map(({ id, name, kind }) => ({
+    id,
+    name,
+    kind,
+    own: id === own?.id ? "invoice" : null,
+  }));
 }

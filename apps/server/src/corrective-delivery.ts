@@ -2,7 +2,6 @@ import "./errors.js";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
 import {
-  devices,
   invoiceCorrections,
   invoiceDeliveries,
   invoiceSeries,
@@ -22,7 +21,7 @@ import {
   type DocumentOffers,
 } from "@waitron/shared";
 import type { DeviceBinding } from "./device-session.js";
-import { readOfferedPrinters } from "./document-printer-offers.js";
+import { readDeviceProfileId, readOfferedPrinters } from "./document-printer-offers.js";
 import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import {
   readInvoiceDeliveries,
@@ -183,14 +182,11 @@ export async function storedCorrectiveDelivery(
 
 /** The printer `printerId` as `cfg`'s device is offered it for full invoices now, if it is. */
 async function offeredInvoicePrinter(tx: Transaction, cfg: DeviceRequestConfig, printerId: string) {
-  const [device] = await tx
-    .select({ profileId: devices.deviceProfileId })
-    .from(devices)
-    .where(eq(devices.id, cfg.origin.deviceId));
-  if (device === undefined) return undefined;
+  const profileId = await readDeviceProfileId(tx, cfg.origin.deviceId);
+  if (profileId === undefined) return undefined;
   const offered = await readOfferedPrinters(
     tx,
-    { deviceId: cfg.origin.deviceId, profileId: device.profileId },
+    { deviceId: cfg.origin.deviceId, profileId },
     "invoice",
   );
   return offered.printers.find((printer) => printer.id === printerId);

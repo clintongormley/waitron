@@ -189,7 +189,6 @@ export function mountTillSaleReceiptRoutes(
     return sale.id;
   }
 
-  /** The one printer the till may print a full invoice on: its own invoice printer. */
   async function tillInvoicePrinters(
     tx: Transaction,
     session: { deviceId: string },
