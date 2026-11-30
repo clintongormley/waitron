@@ -71,7 +71,7 @@ Elige **Menú** para el nombre de un menú, **Orden de plato** para el nombre de
 orden del servicio, **Imagen** para la biblioteca de imágenes o **Motivo** para Cancelaciones y
 descuentos. Para editar el orden de platos necesitas permiso para configurar el local. Para
 editar los motivos necesitas permiso para gestionar cancelaciones y descuentos. Busca las
-imágenes sin nombre por su archivo y escribe un nombre en el idioma principal al guardar.
+imágenes sin nombre por el nombre de su archivo y escribe un nombre en el idioma principal.
 El editor muestra los nombres del idioma principal junto a los del idioma que elegiste. Activa
 **Mostrar todos los idiomas** si quieres trabajar en varios a la vez. Usa **Ir al idioma** para
 traer otro idioma a la vista.

@@ -808,6 +808,50 @@ describe("staged translation dialog", () => {
     );
   });
 
+  it.each([
+    ["en", "File: pastry.jpg", "Enter a name"],
+    ["es", "No name · pastry.jpg", "Add a main-language name too"],
+  ])(
+    "identifies an unnamed image and explains its blank %s field",
+    async (language, label, hint) => {
+      setLocale("en-GB");
+      const owners = { kind: "image" } as const;
+      const image = target("unnamed", {
+        kind: "image",
+        owners,
+        name: "pastry.jpg",
+        href: "/images",
+        cells: config.languages.map((code) =>
+          cell("unnamed", code, { kind: "image", owners, staffText: "pastry.jpg" }),
+        ),
+      });
+      const api = {
+        getContentSuggestions: async () => suggestions(),
+        getContentTranslationTargets: async () => result([image]),
+      } as unknown as DashboardApi;
+      const { el } = await mountWidget<ContentTranslationsDialog>(
+        "dashboard-content-translations-dialog",
+        {
+          open: true,
+          languageView: true,
+          api,
+          config,
+          language,
+        },
+      );
+      await vi.waitFor(() => expect(field(el, "unnamed", language, "image")).not.toBeNull());
+      const input = field(el, "unnamed", language, "image").shadowRoot!.querySelector("input")!;
+      expect(input.value).toBe("");
+      expect(input.placeholder).toBe(hint);
+      const row = windowFor(el)!.shadowRoot!.querySelector("[data-translation-row]")!;
+      expect(
+        [...row.querySelectorAll("div")].some(
+          (node) => node.checkVisibility() && node.textContent?.trim() === label,
+        ),
+      ).toBe(true);
+    },
+  );
+
   it("filters kind, Missing in and context before paging without losing hidden edits; Show staged reveals them", async () => {
     const label = target("label", {
       kind: "option_label",

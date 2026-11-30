@@ -166,6 +166,10 @@ export class ContentTranslationWindow extends LitElement {
         gap: var(--wt-space-3);
         min-inline-size: 0;
       }
+      .image-file {
+        color: var(--wt-color-text-muted);
+        overflow-wrap: anywhere;
+      }
     `,
   ];
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
@@ -362,11 +366,14 @@ export class ContentTranslationWindow extends LitElement {
                           >
                           ${row.cells
                             .filter((cell) => cell.language === language)
-                            .map(
-                              (cell) =>
-                                html`<div>
-                                  ${cell.effectiveText ?? cell.effectiveDefaultText ?? cell.staffText}
-                                </div>`,
+                            .map((cell) =>
+                              cell.kind === "image" && cell.effectiveDefaultText === null
+                                ? html`<div class="image-file" lang=${currentLocale()}>
+                                    ${fill("translations.unnamed_image", { name: row.name })}
+                                  </div>`
+                                : html`<div>
+                                    ${cell.effectiveText ?? cell.effectiveDefaultText ?? cell.staffText}
+                                  </div>`,
                             )}
                         </div>`
                       : repeat(
@@ -378,20 +385,32 @@ export class ContentTranslationWindow extends LitElement {
                               (error) => translationCellKey(error.cell) === key,
                             )?.message;
                             const active = this.drafts.origin(cell) !== null;
-                            return html`<div class="translation-field">
+                            const unnamedImage =
+                              cell.kind === "image" && cell.effectiveDefaultText === null;
+                            const secondaryLanguage = this.main && language !== this.main;
+                            const placeholder = secondaryLanguage
+                              ? unnamedImage
+                                ? t("translations.add_main_image_name")
+                                : fill("translations.blank", { language: mainName })
+                              : cell.effectiveText?.trim() ||
+                                cell.effectiveDefaultText?.trim() ||
+                                (unnamedImage
+                                  ? t("translations.enter_image_name")
+                                  : (cell.staffText ?? ""));
+                            return html`${
+                                unnamedImage && language === this.main
+                                  ? html`<div class="image-file" lang=${currentLocale()}>
+                                      ${fill("translations.image_file", { name: row.name })}
+                                    </div>`
+                                  : nothing
+                              }
+                              <div class="translation-field">
                                 <wt-input
                                   name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
                                   lang=${language}
                                   ?hide-label=${Boolean(this.main) && this.width === "desktop" && row.kind !== "unit"}
                                   label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
-                                  placeholder=${
-                                    this.main && language !== this.main
-                                      ? fill("translations.blank", { language: mainName })
-                                      : cell.effectiveText?.trim() ||
-                                        cell.effectiveDefaultText?.trim() ||
-                                        cell.staffText ||
-                                        ""
-                                  }
+                                  placeholder=${placeholder}
                                   .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
                                   .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
                                   ?disabled=${this.disabled || !cell.eligible || (overflow && !active)}
