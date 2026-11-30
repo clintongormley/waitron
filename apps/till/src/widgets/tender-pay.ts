@@ -1160,14 +1160,14 @@ export class TillTenderPay extends LitElement {
     `;
   }
 
-  #renderInvoiceButton() {
+  #renderInvoiceButton(disabled: boolean) {
     if (!this.fullInvoices || !this.invoices) return nothing;
     if (this.store.lineCount > 0 && compareDecimal(this.store.total, decimal("0")) <= 0)
       return nothing;
     return html`<wt-button
       data-full-invoice
       variant="secondary"
-      ?disabled=${this.busy}
+      ?disabled=${disabled}
       @click=${(event: Event) => {
         event.stopPropagation();
         this.dispatchEvent(new CustomEvent("choose-invoice", { bubbles: true, composed: true }));
@@ -1238,7 +1238,7 @@ export class TillTenderPay extends LitElement {
               </wt-button>`
             : nothing
         }
-        ${this.#renderInvoiceButton()} ${parkInFoot ? nothing : this.#renderPark()}
+        ${this.#renderInvoiceButton(disabled)} ${parkInFoot ? nothing : this.#renderPark()}
         ${this.#renderReceiptLanguageButton(disabled)}
       </div>
       ${this.#renderCounterFoot(parkInFoot ? this.#renderPark() : nothing)}

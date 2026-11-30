@@ -403,7 +403,7 @@ describe("till-tender-pay", () => {
       expect(paid).toHaveBeenCalledOnce();
     });
 
-    it("disables the language button but not Full invoice while the basket is empty", async () => {
+    it("disables the language button with Full invoice while the basket is empty", async () => {
       const store = new WorkingOrderStore();
       const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
         store,
@@ -413,7 +413,7 @@ describe("till-tender-pay", () => {
       });
 
       expect(languageButton(el)!.hasAttribute("disabled")).toBe(true);
-      expect(query(el, "[data-full-invoice]")!.hasAttribute("disabled")).toBe(false);
+      expect(query(el, "[data-full-invoice]")!.hasAttribute("disabled")).toBe(true);
     });
   });
 
