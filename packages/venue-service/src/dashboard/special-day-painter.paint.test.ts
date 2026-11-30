@@ -601,26 +601,29 @@ describe("the department and zone picker", () => {
     );
   });
 
-  it("keeps the paint brushes visible when a phone scrolls down to the grid", async () => {
-    const old = [window.innerWidth, window.innerHeight];
-    try {
-      await page.viewport(390, 844);
-      const { painter } = await mount();
-      painter.otherView = { label: "Staffing", open: () => {} };
-      await pick(painter, "zone:z2");
-      const scroller = painter.shadowRoot!.querySelector<HTMLElement>(".body")!;
-      scroller.scrollTop = scroller.scrollHeight;
-      expect(scroller.scrollTop).toBeGreaterThan(0);
-      const visible = scroller.getBoundingClientRect();
-      for (const key of ["paint-open", "paint-closed"]) {
-        const button = chip(painter, key).getBoundingClientRect();
-        expect(button.top).toBeGreaterThanOrEqual(visible.top);
-        expect(button.bottom).toBeLessThanOrEqual(visible.bottom);
+  it.each([844, 667])(
+    "keeps the paint brushes visible when a %ipx phone scrolls down to the grid",
+    async (height) => {
+      const old = [window.innerWidth, window.innerHeight];
+      try {
+        await page.viewport(390, height);
+        const { painter } = await mount();
+        painter.otherView = { label: "Staffing", open: () => {} };
+        await pick(painter, "zone:z2");
+        const scroller = painter.shadowRoot!.querySelector<HTMLElement>(".body")!;
+        scroller.scrollTop = scroller.scrollHeight;
+        expect(scroller.scrollTop).toBeGreaterThan(0);
+        const visible = scroller.getBoundingClientRect();
+        for (const key of ["paint-open", "paint-closed"]) {
+          const button = chip(painter, key).getBoundingClientRect();
+          expect(button.top).toBeGreaterThanOrEqual(visible.top);
+          expect(button.bottom).toBeLessThanOrEqual(visible.bottom);
+        }
+      } finally {
+        await page.viewport(old[0]!, old[1]!);
       }
-    } finally {
-      await page.viewport(old[0]!, old[1]!);
-    }
-  });
+    },
+  );
 
   it("compares the Terrace caption with the department’s own painted hours", async () => {
     const { painter } = await mount({

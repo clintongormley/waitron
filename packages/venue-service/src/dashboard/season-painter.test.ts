@@ -1109,6 +1109,25 @@ it("on a phone reveals the chosen zone and signals more zones at the edge", asyn
     await expect.poll(visible).toBe(true);
     expect(strip.scrollLeft).toBeGreaterThan(0);
     expect(getComputedStyle(strip).maskImage).not.toBe("none");
+    const next = chip(painter, "zone-z4")!.getBoundingClientRect();
+    expect(strip.getBoundingClientRect().right - next.left).toBeGreaterThanOrEqual(28);
+  } finally {
+    await page.viewport(old[0]!, old[1]!);
+  }
+});
+
+it("keeps a manually scrolled zone row in place when paint changes a caption", async () => {
+  const old = [window.innerWidth, window.innerHeight];
+  try {
+    await page.viewport(390, 844);
+    const { painter } = await mount({ model: busyRestaurant(), zoneId: "z3" });
+    const zone = chip(painter, "zone-z3")!;
+    const strip = zone.parentElement!;
+    await expect.poll(() => strip.scrollLeft).toBeGreaterThan(0);
+    strip.scrollLeft = 0;
+    await drag(painter, "1", 9 * 60, 10 * 60);
+    expect(zone.textContent).toContain("closes 15:00");
+    expect(strip.scrollLeft).toBe(0);
   } finally {
     await page.viewport(old[0]!, old[1]!);
   }

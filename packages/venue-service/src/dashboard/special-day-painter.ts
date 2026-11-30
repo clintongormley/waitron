@@ -299,6 +299,7 @@ export class SpecialDayPainter extends LitElement {
       }
       @media (width < 720px) {
         .body {
+          container-type: size;
           overflow-y: auto;
         }
         .edit-layout {
@@ -311,7 +312,7 @@ export class SpecialDayPainter extends LitElement {
         }
         .dates {
           flex: none;
-          block-size: calc(var(--wt-space-6) * 16);
+          block-size: min(100cqb, var(--wt-space-6) * 16);
         }
       }
       p {

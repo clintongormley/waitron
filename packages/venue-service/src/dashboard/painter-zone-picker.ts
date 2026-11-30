@@ -45,22 +45,33 @@ function markOwnerOverflow(strip: HTMLElement) {
 
 export function watchPainterZoneStrips(host: LitElement) {
   const observed = new Set<HTMLElement>();
-  const last = new WeakMap<HTMLElement, { button: HTMLElement; left: number; width: number }>();
+  const last = new WeakMap<
+    HTMLElement,
+    { button: HTMLElement; left: number; width: number; scroll: number }
+  >();
   function update(strip: HTMLElement, resized = false) {
     if (!strip.clientWidth) return;
     const button = strip.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (button) {
       const { offsetLeft: left, offsetWidth: width } = button;
       const before = last.get(strip);
-      if (resized || before?.button !== button || before.left !== left || before.width !== width) {
+      const selectionChanged = before?.button !== button;
+      const leftWhereShown = before?.scroll === strip.scrollLeft;
+      if (
+        selectionChanged ||
+        (leftWhereShown && (resized || before.left !== left || before.width !== width))
+      ) {
         const bounds = strip.getBoundingClientRect();
         const picked = button.getBoundingClientRect();
-        const padding = Number.parseFloat(getComputedStyle(strip).scrollPaddingRight);
+        const padding = Math.min(
+          Number.parseFloat(getComputedStyle(strip).scrollPaddingRight),
+          Math.max(0, (bounds.width - picked.width) / 2),
+        );
         if (picked.left < bounds.left + padding)
           strip.scrollLeft += picked.left - bounds.left - padding;
         else if (picked.right > bounds.right - padding)
           strip.scrollLeft += picked.right - bounds.right + padding;
-        last.set(strip, { button, left, width });
+        last.set(strip, { button, left, width, scroll: strip.scrollLeft });
       }
     } else last.delete(strip);
     markOwnerOverflow(strip);
@@ -112,14 +123,14 @@ export const painterZonePickerStyles = css`
     display: flex;
     gap: var(--wt-space-2);
     overflow-x: auto;
-    scroll-padding-inline: var(--wt-space-3);
+    scroll-padding-inline: calc(var(--wt-space-6) + var(--wt-space-2));
     padding: var(--wt-field-line-width-active) var(--wt-space-1);
   }
   .owner-strip[data-more-before] {
-    --owner-fade-before: var(--wt-space-3);
+    --owner-fade-before: var(--wt-space-4);
   }
   .owner-strip[data-more-after] {
-    --owner-fade-after: var(--wt-space-3);
+    --owner-fade-after: var(--wt-space-4);
   }
   .owner-strip:is([data-more-before], [data-more-after]) {
     mask-image: linear-gradient(
@@ -141,7 +152,7 @@ export const painterZonePickerStyles = css`
     --wt-segmented-selected-ink: var(--wt-color-text);
   }
   .zone-choice {
-    max-inline-size: 100%;
+    max-inline-size: calc(100% - var(--wt-space-6));
     overflow-wrap: anywhere;
     display: grid;
     align-content: center;
