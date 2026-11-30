@@ -170,6 +170,7 @@ export class TillCounterScreen extends LitElement {
         text-align: start;
       }
       .counter-heading {
+        font-size: clamp(var(--wt-font-size-sm), 3.5cqi, var(--wt-font-size-lg));
         white-space: normal;
         overflow-wrap: anywhere;
       }
@@ -215,12 +216,6 @@ export class TillCounterScreen extends LitElement {
       .pay-rest p {
         margin: 0;
         font-weight: var(--wt-font-weight-bold);
-      }
-
-      @media (width <= 900px) {
-        .counter-heading {
-          font-size: var(--wt-font-size-md);
-        }
       }
 
       @media (orientation: portrait) {

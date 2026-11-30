@@ -433,8 +433,9 @@ describe("A768 the till follows the venue's setup revision", () => {
     counter.store.addProduct(counter.products[0]!, "1");
     await flush(el);
     const send = () =>
-      counter.shadowRoot!.querySelector("till-tender-pay")?.shadowRoot?.querySelector(".place") ??
-      null;
+      counter
+        .shadowRoot!.querySelector("till-tender-pay")
+        ?.shadowRoot?.querySelector('[data-foot="send"]') ?? null;
     return { el, counter, send };
   }
 

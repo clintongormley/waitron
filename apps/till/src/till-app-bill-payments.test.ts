@@ -4991,7 +4991,7 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(
       grid(el).shadowRoot!.querySelector<HTMLElement & { busy: boolean }>("till-tender-pay")!.busy,
     ).toBe(false);
-    expect(text(payRest(el))).toBe(t("action.pay"));
+    expect(text(payRest(el))).toBe(`${t("action.pay")} ${money("70.00")}`);
     const listReads = vi.mocked(api.listWorkingOrders).mock.calls.length;
 
     payRest(el)!.click();

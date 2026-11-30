@@ -1,6 +1,7 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { billNoteMenuStyles } from "./bill-note-menu.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { dietBadgeStyles } from "./diet-badges.js";
 import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
@@ -31,6 +32,12 @@ export const basketStyles = [
       position: sticky;
       inset-block-start: 0;
       z-index: 1;
+    }
+
+    @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+      wt-top-bar::part(back-label) {
+        font-size: var(--wt-font-size-sm);
+      }
     }
 
     .counter-sent-heading {

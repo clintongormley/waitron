@@ -194,7 +194,7 @@ it.each(["es", "en"])("one long word in a 70 px box under lang=%s", async (lang)
 
 /** A product name's computed size on Waitron's look at each text size, on a phone and from 720 px. */
 const NAME_SIZE: Record<number, string> = { 100: "14px", 130: "18px" };
-const PHONE_NAME_SIZE: Record<number, string> = { 100: "13px", 130: "17px" };
+const PHONE_NAME_SIZE: Record<number, string> = { 100: "12px", 130: "16px" };
 
 /** Fails unless the counter's product names are drawn at `scale`%, so a sheet that stopped reaching
  * the widgets cannot let a 130% case pass as its 100% twin. */
@@ -420,14 +420,15 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   ]);
 });
 
-it.each([390, 800])(
-  "draws the whole name of a counted Spanish dish on a %i px Counter",
-  async (width) => {
-    const screen = (await mountCounter(
-      width,
-      width === 390 ? 844 : 1280,
-      "2",
-    )) as TillCounterScreen;
+const countedDishSizes = [
+  [390, 844],
+  [800, 1280],
+  [844, 390],
+];
+it.each(countedDishSizes)(
+  "draws the whole name of a counted Spanish dish on a %i × %i Counter",
+  async (width, height) => {
+    const screen = (await mountCounter(width, height, "2")) as TillCounterScreen;
     setLocale("es-ES");
     const hamburger = product("burger", "Hamburguesa", "13.50");
     screen.products = [coffee, hamburger, croquettesDish];
@@ -491,7 +492,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   const screen = (await mountCounter(844, 390, "2")) as TillCounterScreen;
   setLocale("es-ES");
   screen.counterFloor = true;
-  screen.zoneName = "Downstairs bar";
+  screen.zoneName = "Bar de abajo";
   screen.orderFlow = "ticket_then_pay";
   screen.service = { ...screen.service!, periodName: "Lunch" };
   const { host, el: shell } = await mountWidget<TillShell>("till-shell", {
@@ -507,11 +508,19 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
   expect(top).toBeVisible();
   const back = top.shadowRoot!.querySelector(".back wt-button")!;
-  expect(back.querySelector(".back-label")?.textContent).toBe("Mostrador");
+  const backLabel = back.querySelector<HTMLElement>(".back-label")!;
+  expect(backLabel.textContent).toBe("Mostrador");
+  await document.fonts.ready;
+  expect(backLabel.scrollWidth).toBeLessThanOrEqual(backLabel.clientWidth + 1);
   expect(back).toHaveAttribute("aria-label", "Volver al mostrador");
   expect(top.querySelector(".bill-actions")).toBeVisible();
   const zone = screen.shadowRoot!.querySelector("[data-service-zone]")!;
-  expect(zone.textContent).toContain("Downstairs bar");
+  expect(zone.textContent).toBe("Bar de abajo");
+  const titleStart = [...zone.parentElement!.childNodes].find((node) =>
+    node.textContent?.includes("Mostrador"),
+  )!;
+  expect(textRects(titleStart)[0]?.top).toBe(textRects(zone)[0]?.top);
+  expect(textRects(zone)).toHaveLength(1);
   const scroller = basket.parentElement!;
   for (let index = 0; index < 5; index++) screen.store.addProduct(croquettesDish, "1");
   await basket.updateComplete;

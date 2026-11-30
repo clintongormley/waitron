@@ -68,18 +68,20 @@ export const orderFootStyles = css`
   }
 
   @media ${unsafeCSS(LANDSCAPE_PHONE)}, (orientation: portrait) and (width <= 900px) {
+    [data-counter-order-foot] {
+      --wt-foot-action-font-size: var(--wt-font-size-md);
+    }
     [data-counter-order-foot] wt-button {
-      --wt-action-padding: 0 var(--wt-space-2);
+      --wt-action-padding: 0 var(--wt-space-1);
+    }
+    [data-counter-order-foot] .pay-label {
+      column-gap: var(--wt-space-1);
     }
   }
 
   @media (width <= 440px) {
     [data-counter-order-foot] {
       --wt-foot-padding-inline: var(--wt-space-2);
-      --wt-foot-action-font-size: var(--wt-font-size-md);
-    }
-    [data-counter-order-foot] .pay-label {
-      column-gap: var(--wt-space-1);
     }
   }
 

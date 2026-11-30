@@ -34,11 +34,12 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   draftServer,
-  expectButtonsNamed,
   mountWidget,
   pageAt,
+  quantityButton,
   resetPage,
   servedMenus,
+  showCounterMenu,
   startCounterBasket,
   type DraftServer,
 } from "./widgets/test-helpers.js";
@@ -708,6 +709,15 @@ const tableOrder = (el: TillApp) =>
 const counterBody = (el: TillApp) => counter(el);
 const tenderPay = (el: TillApp) =>
   counterBody(el)!.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
+
+async function openCounterLine(counter: TillCounterScreen, index = 0) {
+  const basket = counter.shadowRoot!.querySelector("till-basket")!;
+  await userEvent.click(
+    basket.shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`)!,
+  );
+  await counter.updateComplete;
+  return basket.querySelector<HTMLElement>(`[data-draft-open="${index}"]`)!;
+}
 
 function emit(source: Element, type: string, detail?: unknown): void {
   if (
@@ -5167,7 +5177,11 @@ describe("till-app", () => {
         language: "es-ES",
       });
       expect(c.store.id).not.toBe(held);
+      c.store.addProduct(coffee, "1");
+      await flush(el);
       expect(languageButton(el)!.textContent!.trim()).toBe("Ticket: Catalán");
+      c.store.removeLine(0);
+      await flush(el);
 
       emit(c, "retrieve-order", { id: held });
       await flush(el);
@@ -8018,12 +8032,12 @@ describe("till-app", () => {
     expect(counter.store.lines[0]!.product.offeredModifiers).toEqual([]);
     const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
     expect(basket.shadowRoot!.textContent).toContain("Café");
-    expectButtonsNamed(basket.shadowRoot!.querySelector(".entry")!, [
-      `${t("basket.decrease")} Café`,
-      `${t("basket.increase")} Café`,
-      `${t("line.options.button")} · Café`,
-      `${t("action.remove")} Café`,
-    ]);
+    const opened = await openCounterLine(counter);
+    expect(opened.querySelector("wt-stepper")).not.toBeNull();
+    await userEvent.click(opened.querySelector<HTMLElement>("[data-draft-open-options]")!);
+    await flush(el);
+    const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
+    expect(picker.product.offeredModifiers).toEqual([]);
   });
 
   it("shows the saved unit of a reopened measured line", async () => {
@@ -8038,10 +8052,11 @@ describe("till-app", () => {
     emit(counter, "retrieve-order", { id: "wo-vino" });
     await flush(el);
     const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
-    expect(basket.shadowRoot!.querySelector("[data-edit-amount]")?.textContent?.trim()).toBe(
+    expect(basket.shadowRoot!.querySelector("[data-draft-row] .row-qty")?.textContent?.trim()).toBe(
       "250 ml",
     );
-    expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
+    const opened = await openCounterLine(counter);
+    expect(opened.querySelector("wt-stepper")).toBeNull();
   });
 
   it("a held pick on a dish now sold in a measure is marked not offered", async () => {
@@ -8093,7 +8108,7 @@ describe("till-app", () => {
   const basketText = (el: TillApp) =>
     counterBody(el)!.shadowRoot!.querySelector("till-basket")!.shadowRoot!.textContent!;
   const totalText = (el: TillApp) =>
-    counterBody(el)!.shadowRoot!.querySelector("till-total")!.shadowRoot!.textContent!;
+    tenderPay(el).shadowRoot!.querySelector("[data-counter-pay] .foot-amount")!.textContent!;
 
   it("shows a retrieved pick no list offers any more, marked, and counts it in the total", async () => {
     const { el } = await mountApp({
@@ -8523,7 +8538,8 @@ describe("till-app", () => {
 
     expect.soft(el.shadowRoot!.textContent).toContain(t("held.options_changed"));
     const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
-    await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!);
+    const opened = await openCounterLine(counter);
+    await userEvent.click(opened.querySelector<HTMLElement>("[data-draft-open-options]")!);
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
     const breakdown = picker.shadowRoot!.querySelector(".retained-extras");
@@ -8866,9 +8882,8 @@ describe("till-app", () => {
 
       expect(el.shadowRoot!.textContent).toContain(t("held.options_changed"));
       const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!;
-      await userEvent.click(
-        basket.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!,
-      );
+      const opened = await openCounterLine(counter);
+      await userEvent.click(opened.querySelector<HTMLElement>("[data-draft-open-options]")!);
       await flush(el);
       const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
       await picker.updateComplete;
@@ -9747,7 +9762,9 @@ describe("till-app", () => {
 
     expect(c.store.lines).toEqual([{ product: storedProduct, quantity: "1", notOffered: true }]);
     const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!.shadowRoot!;
-    expect(basket.querySelector(".line")!.textContent).toContain(t("basket.not_offered"));
+    expect(basket.querySelector("[data-draft-row]")!.textContent).toContain(
+      t("basket.not_offered"),
+    );
     expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -9760,7 +9777,9 @@ describe("till-app", () => {
     expect(c.store.lines).toHaveLength(1);
     expect(c.store.lines[0]!.notOffered).toBeUndefined();
     const basket = counterBody(el)!.shadowRoot!.querySelector("till-basket")!.shadowRoot!;
-    expect(basket.querySelector(".line")!.textContent).not.toContain(t("basket.not_offered"));
+    expect(basket.querySelector("[data-draft-row]")!.textContent).not.toContain(
+      t("basket.not_offered"),
+    );
   });
 
   it("retrieve-order refuses an order whose own area's offer cannot be read, rather than judging it by the counter's", async () => {
@@ -15416,8 +15435,8 @@ describe("till-app", () => {
       const c = counter(el)!;
       expect(c.shadowRoot!.querySelector("till-card-grid")).toBeNull();
       expect(c.shadowRoot!.querySelector("till-basket")).not.toBeNull();
-      expect(c.shadowRoot!.querySelector("till-total")).not.toBeNull();
-      expect(c.shadowRoot!.querySelector("till-tender-pay")).not.toBeNull();
+      expect(tenderPay(el).shadowRoot!.querySelector('[data-foot="menu"]')).not.toBeNull();
+      expect(tenderPay(el).shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
     });
   });
 
@@ -16813,6 +16832,9 @@ describe("till-app", () => {
   });
 
   describe("multi-menu switcher", () => {
+    beforeEach(async () => page.viewport(1280, 900));
+    afterEach(resetPage);
+
     const foodMenu = { id: "cat-food", name: "Comida", isDefault: true };
     const drinksMenu = { id: "cat-drinks", name: "Bebidas", isDefault: false };
     const sandwich: TillProduct = {
@@ -17262,8 +17284,8 @@ it("keeps More reachable above the scrolling counter and its language group insi
     const language = shell(el)!.shadowRoot!.querySelector("wt-language-chooser")!;
     expect(language.getAttribute("layout")).toBe("group");
     expect(language.shadowRoot!.querySelectorAll("button")).toHaveLength(2);
-    const hold = tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".hold")!;
-    expect(hold.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    const foot = tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".foot-bar")!;
+    expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       body.getBoundingClientRect().bottom,
     );
   } finally {
@@ -17503,6 +17525,7 @@ describe("remembered dietary filters", () => {
     }));
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
+    await showCounterMenu(c);
     await pick(c, "vegan");
     await pick(c, "no-fish");
     const widget = filter(c);
@@ -23583,8 +23606,22 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     el.shadowRoot!.querySelector<HTMLElement & { open: boolean; message: string }>(
       "wt-toast[data-equipment-toast]",
     )!;
-  const readerName = (el: TillApp) =>
-    tenderPay(el).shadowRoot!.querySelector(".reader-name")?.textContent?.trim();
+  const payDeviceSheet = (el: TillApp) =>
+    el
+      .shadowRoot!.querySelector("till-bill-pay-dialog")!
+      .shadowRoot!.querySelector("till-device-sheet")!;
+  const readerAtPay = (el: TillApp) =>
+    payDeviceSheet(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      '[data-device-sheet-row="card_terminal"] wt-combobox',
+    )!;
+  async function openCounterPay(el: TillApp): Promise<void> {
+    counter(el)!.store.addProduct(coffee, "2");
+    await flush(el);
+    await userEvent.click(
+      tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!,
+    );
+    await flush(el);
+  }
 
   /** One poll tick: only `setInterval` is faked, so every other wait in the app keeps real time. */
   async function poll(el: TillApp): Promise<void> {
@@ -23873,7 +23910,8 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     });
     const c = await toCounter(el);
     await flush(el);
-    expect(readerName(el)).toBe(R1.name);
+    expect(tenderPay(el).defaultReaderId).toBe(R1.id);
+    expect(tenderPay(el).activeReaders.map((reader) => reader.name)).toEqual([R1.name]);
     const identityReads = getDeviceIdentity.mock.calls.length;
 
     await openEquipmentFromSettings(el);
@@ -23890,9 +23928,8 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     await flush(el);
 
     expect(tenderPay(el).cardProvider).toBe("stripe_terminal");
-    expect(tenderPay(el).activeReaders.map((reader) => reader.id)).toEqual([R2.id]);
+    expect(tenderPay(el).activeReaders.map(({ id, name }) => ({ id, name }))).toEqual([R2]);
     expect(tenderPay(el).defaultReaderId).toBe(R2.id);
-    expect(readerName(el)).toBe(R2.name);
     c.store.addProduct(coffee, "2");
     await el.updateComplete;
     emit(c, "collect-card", {});
@@ -24001,8 +24038,14 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       getDeviceEquipment,
     });
     await toCounter(el);
+    await openCounterPay(el);
+    const sheet = payDeviceSheet(el);
+    await userEvent.click(sheet.shadowRoot!.querySelector<HTMLElement>("wt-row-actions")!);
     await flush(el);
-    expect(readerName(el)).toBe(R1.name);
+    expect(readerAtPay(el).value).toBe(R1.id);
+    expect(readerAtPay(el).shadowRoot!.querySelector('[part="value"]')!.textContent!.trim()).toBe(
+      R1.name,
+    );
 
     const changed = equipmentOn("held", R2);
     const reader = changed.roles.find((role) => role.role === "card_terminal")!;
@@ -24010,7 +24053,10 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     getDeviceEquipment.mockResolvedValue(changed);
     await poll(el);
 
-    expect(readerName(el)).toBe(R2.name);
+    expect(readerAtPay(el).value).toBe(R2.id);
+    expect(readerAtPay(el).shadowRoot!.querySelector('[part="value"]')!.textContent!.trim()).toBe(
+      R2.name,
+    );
     expect(tenderPay(el).defaultReaderId).toBe(R2.id);
   });
 
@@ -24095,7 +24141,6 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     expect(tenderPay(el).activeReaders).toEqual([]);
     expect(tenderPay(el).defaultReaderId).toBeUndefined();
     expect(tenderPay(el).cardProvider).toBe("none");
-    expect(readerName(el)).toBeUndefined();
     expect(toast(el).message).toBe(
       t("equipment.taken_person")
         .replace("{item}", R1.name)
@@ -29389,7 +29434,8 @@ describe("a held counter line whose variant has sold out since it was held", () 
     const { el, counter, basket } = await retrieveDoble();
     expect(counter.store.lines[0]!.product.variants).toBeUndefined();
 
-    await userEvent.click(basket.shadowRoot!.querySelector<HTMLElement>('[data-line-detail="0"]')!);
+    const opened = await openCounterLine(counter);
+    await userEvent.click(opened.querySelector<HTMLElement>("[data-draft-open-note]")!);
     await flush(el);
     const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await picker.updateComplete;
@@ -29421,16 +29467,15 @@ describe("a held counter line whose variant has sold out since it was held", () 
   });
 
   it("sends a raise to the server, and words the server's refusal", async () => {
-    const { el, counter, basket } = await retrieveDoble({
+    const { el, counter } = await retrieveDoble({
       updateWorkingOrder: vi.fn().mockRejectedValue({
         code: "product.variant_unavailable",
         status: 409,
         variantId: "cafe-doble",
       }),
     });
-    const raise = basket.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-      ".step-inc",
-    )!;
+    const opened = await openCounterLine(counter);
+    const raise = quantityButton(opened.querySelector("wt-stepper")!);
     expect(raise.disabled).toBe(false);
     await userEvent.click(raise);
     await flush(el);
