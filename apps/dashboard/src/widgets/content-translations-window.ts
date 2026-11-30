@@ -372,7 +372,7 @@ export class ContentTranslationWindow extends LitElement {
                     language === this.main && this.anchor !== this.main
                       ? html`<div class="main-reference">
                           <strong class="main-label"
-                            >${fill("translations.main_heading", { language: mainName })}</strong
+                            >${fill("translations.main_heading", { language: columnName(language) })}</strong
                           >
                           ${row.cells
                             .filter((cell) => cell.language === language)

@@ -766,7 +766,9 @@ describe("input boundaries", () => {
     const input = { image: photo, names: { en: "Dish" } };
     for (const names of [null, [], { zz: "unknown" }, { "en-GB": "A", "en-gb": "B" }, { en: 42 }]) {
       await expect(
-        withTransaction(suite.db, (tx) => uploadImage(tx, { ...input, names } as typeof input, {})),
+        withTransaction(suite.db, (tx) =>
+          uploadImage(tx, { ...input, names } as unknown as typeof input, {}),
+        ),
       ).rejects.toThrow();
     }
   });

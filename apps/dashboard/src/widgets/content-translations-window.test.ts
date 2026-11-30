@@ -6,7 +6,7 @@ import type {
 } from "@waitron/menu/src/content-translation-types.js";
 import { TranslationDrafts } from "./content-translations-model.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale } from "../i18n/t.js";
 import { languageWindow, ContentTranslationWindow } from "./content-translations-window.js";
 
 const languages = [
@@ -767,6 +767,27 @@ it("keeps an inherited regional field empty and names English before the main la
   expect(root.host).toHaveAttribute("hide-label");
   expect(root.querySelector('wt-icon[name="inherit"]')?.checkVisibility() ?? false).toBe(false);
   expect(drafts.submission()).toEqual({ edits: [] });
+});
+
+it("capitalizes a main language that starts a Spanish phone label", async () => {
+  setLocale("es-ES");
+  const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
+  const row = { ...item(), cells: [cell({ language: "ca" }), cell({ language: "en-GB" })] };
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [row],
+      languages: config.languages,
+      anchor: "en-GB",
+      main: "ca",
+      width: "phone",
+      drafts: new TranslationDrafts(config, row.cells),
+    },
+  );
+  const name = new Intl.DisplayNames("es-ES", { type: "language" }).of("ca")!;
+  expect(el.shadowRoot!.querySelector(".main-label")?.textContent?.trim()).toBe(
+    fill("translations.main_heading", { language: "C" + name.slice(1) }),
+  );
 });
 
 it.each([
