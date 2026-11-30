@@ -1,3 +1,4 @@
+import { compareNamedLabels } from "@waitron/shared";
 import { dateFormat } from "@waitron/venue-service/dashboard/hours-view";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LitElement, css, html, nothing } from "lit";
@@ -91,7 +92,7 @@ export class RotaDay extends LitElement {
           match?.slots.some((s) => s.slot.staffRoleId === r.id) ||
           shifts.some((s) => s.staffRoleId === r.id),
       )
-      .sort((a, b) => a.position - b.position);
+      .sort(compareNamedLabels);
     return html`${groups.map(
       (role) =>
         html`<section data-role=${role.id}>

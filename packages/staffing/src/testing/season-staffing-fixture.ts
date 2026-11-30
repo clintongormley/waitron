@@ -11,8 +11,8 @@ import { StaffingApi } from "../dashboard/client.js";
 import { bar, kitchen, restaurant } from "./staffing-month-fixture.js";
 
 export const STAFF_ROLES: ListedStaffRole[] = [
-  { id: "hc", name: "Head chef", colour: "purple", position: 0, holderIds: [], holderNames: [] },
-  { id: "sc", name: "Sous chef", colour: "green", position: 1, holderIds: [], holderNames: [] },
+  { id: "hc", name: "Head chef", colour: "purple", worksIn: null, holderIds: [], holderNames: [] },
+  { id: "sc", name: "Sous chef", colour: "green", worksIn: null, holderIds: [], holderNames: [] },
 ];
 export const headChef: StaffingBlock = {
   staffRoleId: "hc",

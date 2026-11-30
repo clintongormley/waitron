@@ -1,3 +1,4 @@
+import { compareNamedLabels } from "@waitron/shared";
 import { LitElement, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import {
@@ -13,7 +14,7 @@ import {
   type LeaveCoordinator,
 } from "@waitron/ui";
 import { painterViewSwitch } from "@waitron/venue-service/dashboard/painter-parts";
-import { areaKey, type AreaRef } from "../slots.js";
+import { areaKey, roleWorksIn, type AreaRef } from "../slots.js";
 import type { StaffRole } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import { columnErrorsKeeper, guidesKeeper, staffRoleDialog } from "./painter-parts.js";
@@ -119,7 +120,7 @@ export abstract class StaffingPainterBase<
         .watchStaffRoles(
           this.#roles,
           (staffRoles) => {
-            this.staffRoles = staffRoles;
+            this.staffRoles = [...staffRoles].sort(compareNamedLabels);
             this.rolesError = undefined;
           },
           "painter-staff-roles",
@@ -224,10 +225,14 @@ export abstract class StaffingPainterBase<
     this.load(true);
   }
 
-  protected chosenRole(): string | undefined {
-    return this.staffRoles.some(({ id }) => id === this.chosen)
-      ? this.chosen
-      : this.staffRoles[0]?.id;
+  protected rolesIn(area: AreaRef | undefined): StaffRole[] {
+    return area === undefined
+      ? []
+      : this.staffRoles.filter((role) => roleWorksIn(role.worksIn, area));
+  }
+
+  protected chosenRole(roles: readonly StaffRole[]): string | undefined {
+    return roles.some(({ id }) => id === this.chosen) ? this.chosen : roles[0]?.id;
   }
 
   protected roleDialog() {
@@ -239,7 +244,7 @@ export abstract class StaffingPainterBase<
           this.staffRoles,
           (saved) => {
             if (!this.staffRoles.some(({ id }) => id === saved.id))
-              this.staffRoles = [...this.staffRoles, saved];
+              this.staffRoles = [...this.staffRoles, saved].sort(compareNamedLabels);
             this.chosen = saved.id;
           },
           () => {

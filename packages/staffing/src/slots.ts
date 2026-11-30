@@ -72,6 +72,12 @@ export function blockFitsDay(block: StaffingBlock, cutover: string): boolean {
 
 export const areaKey = (area: AreaRef): string => `${area.kind}:${area.id}`;
 
+export function roleWorksIn(worksIn: readonly AreaRef[] | null, area: AreaRef): boolean {
+  return (
+    worksIn === null || worksIn.some((place) => place.kind === area.kind && place.id === area.id)
+  );
+}
+
 export function slotsForDay(
   businessDay: string,
   area: AreaRef,

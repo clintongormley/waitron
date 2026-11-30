@@ -482,7 +482,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 68,
+  version: 69,
   contentLanguages: null,
   holidayArea: null,
   settings: {},
@@ -2621,9 +2621,9 @@ it("transfers staff roles, who holds them and a painted season week under new id
     const waiter = randomUUID();
     const runner = randomUUID();
     await tx.execute(sql`
-      insert into staff_roles (id, name, colour, position)
-      values (${waiter}, 'Waiter', 'blue', 0),
-             (${runner}, 'Runner', 'green', 1)`);
+      insert into staff_roles (id, name, colour)
+      values (${waiter}, 'Waiter', 'blue'),
+             (${runner}, 'Runner', 'green')`);
     await tx.execute(sql`
       insert into person_staff_roles (person_id, staff_role_id) values (${holder!.id}, ${waiter})`);
     const days: string[] = [];
@@ -2677,27 +2677,25 @@ it("transfers staff roles, who holds them and a painted season week under new id
   ]);
   expect(await targetSuite.db.select().from(outgoingMail)).toEqual([]);
   const roles = await targetSuite.db.execute(sql`
-    select r.name, r.colour, r.position, r.hidden_at, p.display_name as holder
+    select r.name, r.colour, r.hidden_at, p.display_name as holder
     from staff_roles r
     left join person_staff_roles h on h.staff_role_id = r.id
     left join persons p on p.id = h.person_id
-    order by r.position, r.name`);
+    order by r.name`);
   expect(roles.rows).toEqual([
     {
       name: STARTER_JOB_ROLE_NAMES.Team.es,
       colour: "grey",
-      position: 0,
       holder: "Admin",
       hidden_at: null,
     },
+    { name: "Runner", colour: "green", holder: null, hidden_at: null },
     {
       name: "Waiter",
       colour: "blue",
-      position: 0,
       holder: "Holder",
       hidden_at: null,
     },
-    { name: "Runner", colour: "green", position: 1, holder: null, hidden_at: null },
   ]);
   const week = await targetSuite.db.execute(sql`
     select d.id as day_id, d.department_id, d.season_id, h.person_id, b.staff_role_id,
@@ -2761,8 +2759,8 @@ it("transfers a station's painted season day and a special day's painted date un
     const dateDay = randomUUID();
     // Raw: apps/server does not depend on @waitron/staffing.
     await tx.execute(sql`
-      insert into staff_roles (id, name, colour, position)
-      values (${cook}, 'Cook', 'red', 0)`);
+      insert into staff_roles (id, name, colour, works_in_department_ids, works_in_station_ids)
+      values (${cook}, 'Cook', 'red', ${JSON.stringify([department.id])}, ${JSON.stringify([station!.id])})`);
     await tx.execute(sql`
       insert into special_days (id, name) values (${specialDay}, 'Feast day')`);
     await tx.execute(sql`
@@ -2847,6 +2845,14 @@ it("transfers a station's painted season day and a special day's painted date un
       headcount: 4,
       starts_at: "19:00",
       ends_at: "23:45",
+    },
+  ]);
+  const scoped = await targetSuite.db.execute(sql`
+    select works_in_department_ids, works_in_station_ids from staff_roles where name = 'Cook'`);
+  expect(scoped.rows).toEqual([
+    {
+      works_in_department_ids: JSON.stringify([days.rows[1]!.department_id]),
+      works_in_station_ids: JSON.stringify([days.rows[0]!.station_id]),
     },
   ]);
   for (const row of days.rows)
@@ -6493,7 +6499,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(68);
+  expect(exported.version).toBe(69);
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
   expect(exported.tables.kitchen_stations!.length).toBeGreaterThan(0);
   for (const station of exported.tables.kitchen_stations!)

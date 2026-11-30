@@ -1,3 +1,4 @@
+import { staffRoles } from "@waitron/db";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -680,11 +681,32 @@ describe("service deletion", () => {
     await run((tx) =>
       tx.update(floorZones).set({ active: false }).where(eq(floorZones.id, f.beta)),
     );
+    const [role] = await run((tx) =>
+      tx
+        .insert(staffRoles)
+        .values({
+          name: "Dining role",
+          worksInDepartmentIds: [f.dining],
+          worksInStationIds: [],
+        })
+        .returning({ id: staffRoles.id }),
+    );
     const before = await run((tx) =>
       serviceDelete.readDepartmentDeleteImpact(tx, noFloor, f.dining, NOW),
     );
     const done = await run((tx) => serviceDelete.deleteDepartment(tx, noFloor, f.dining, NOW));
     expect(done).toEqual(before);
+    expect(
+      await run((tx) =>
+        tx
+          .select({
+            departments: staffRoles.worksInDepartmentIds,
+            stations: staffRoles.worksInStationIds,
+          })
+          .from(staffRoles)
+          .where(eq(staffRoles.id, role!.id)),
+      ),
+    ).toEqual([{ departments: [], stations: [] }]);
     expect(
       await run((tx) =>
         tx

@@ -19,7 +19,13 @@ export const IDENTITY_CONFIGURATION_TRANSFER = {
     },
     { name: "roles" },
     { name: "person_roles" },
-    { name: "staff_roles" },
+    {
+      name: "staff_roles",
+      jsonReferences: [
+        { column: "works_in_department_ids", paths: [["*"]] },
+        { column: "works_in_station_ids", paths: [["*"]] },
+      ],
+    },
     { name: "person_staff_roles" },
     { name: "device_profile_admission_roles" },
   ],

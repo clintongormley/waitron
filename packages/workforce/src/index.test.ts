@@ -267,7 +267,7 @@ describe("staffing's tables' constraint declarations (forces the lazy extraConfi
     expect(names(staffRoles)).toEqual({
       foreignKeys: [],
       primaryKeys: [],
-      checks: ["staff_roles_colour_ck", "staff_roles_name_ck"],
+      checks: ["staff_roles_colour_ck", "staff_roles_name_ck", "staff_roles_works_in_ck"],
       indexes: ["staff_roles_name_key"],
     });
     expect(names(personStaffRoles)).toEqual({

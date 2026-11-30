@@ -206,7 +206,7 @@ describe("the staff-role routes", () => {
       id: staffRole.id,
       name: "Waiter",
       colour: "green",
-      position: 0,
+      worksIn: null,
       holderIds: [],
     });
     await answers(await r.send("GET", "", r.supervisor), 200, {
@@ -246,37 +246,34 @@ describe("the staff-role routes", () => {
     await answers(await r.send("GET", "", r.manager), 200, { staffRoles: [] });
   });
 
-  it("reorders at /order rather than treating it as a role id", async () => {
+  it("saves a restricted role through the route and validates the place references", async () => {
     const r = await routed();
-    const a = await r.create("A");
-    const b = await r.create("B");
-    const response = await r.send("PUT", "/order", r.manager, { staffRoleIds: [b.id, a.id] });
-    expect(response.status).toBe(204);
-    const listed = (await (await r.send("GET", "", r.manager)).json()) as {
-      staffRoles: StaffRole[];
-    };
-    expect(listed.staffRoles.map(({ name }) => name)).toEqual(["B", "A"]);
-    const stranger = randomUUID();
-    await answers(
-      await r.send("PUT", "/order", r.manager, { staffRoleIds: [b.id, stranger] }),
-      400,
-      refusal("staff_role.not_found", { staffRoleId: stranger }),
-    );
-    await answers(
-      await r.send("PUT", "/order", r.manager, { staffRoleIds: [b.id] }),
-      400,
-      refusal("staffing.invalid", { field: "staffRoleIds" }),
-    );
-    await answers(
-      await r.send("PUT", "/order", r.manager, { staffRoleIds: [b.id, 7] }),
-      400,
-      refusal("management.request_invalid", { field: "staffRoleIds" }),
-    );
-    await answers(
-      await r.send("PUT", "/order", r.manager, { staffRoleIds: "x" }),
-      400,
-      refusal("management.request_invalid", { field: "staffRoleIds" }),
-    );
+    const worksIn: AreaRef[] = [
+      { kind: "department", id: r.departmentId },
+      { kind: "station", id: r.stationId },
+    ];
+    const input = { name: "Cook", colour: "blue", worksIn };
+    const made = await r.send("POST", "", r.manager, input);
+    expect(made.status).toBe(201);
+    const role = (await made.json()) as StaffRole;
+    expect(role).toMatchObject(input);
+    await answers(await r.send("GET", "?holderNames=false", r.manager), 200, {
+      staffRoles: [role],
+    });
+    for (const [invalidScope, field] of [
+      ["everywhere", "worksIn"],
+      [[{ kind: "zone", id: r.departmentId }], "worksIn.0.kind"],
+      [[{ kind: "station", id: r.departmentId }], "worksIn"],
+    ] as const)
+      await answers(
+        await r.send("PUT", `/${role.id}`, r.manager, { ...input, worksIn: invalidScope }),
+        400,
+        refusal("staffing.invalid", { field }),
+      );
+    await answers(await r.send("PUT", `/${role.id}`, r.manager, { ...input, worksIn: null }), 200, {
+      ...role,
+      worksIn: null,
+    });
   });
 
   it("answers the domain refusals with their statuses", async () => {
@@ -375,17 +372,11 @@ describe("the staff-role routes", () => {
       400,
       refusal("management.request_invalid", { field: "personIds" }),
     );
-    await answers(
-      await r.send("PUT", "/order", r.manager, { staffRoleIds: [staffRole.id], more: true }),
-      400,
-      refusal("management.request_invalid", { field: "more" }),
-    );
   });
 
   it.each([
     ["POST", ""],
     ["PUT", "/role"],
-    ["PUT", "/order"],
     ["PUT", "/role/holders"],
   ] as const)(
     "refuses non-object bodies at %s %s without changing roles",
@@ -440,16 +431,12 @@ describe("the staff-role routes", () => {
     await notPermitted(
       await r.send("PUT", `/${staffRole.id}/holders`, r.supervisor, { personIds: [] }),
     );
-    await notPermitted(
-      await r.send("PUT", "/order", r.supervisor, { staffRoleIds: [staffRole.id] }),
-    );
     await notPermitted(await r.send("DELETE", `/${staffRole.id}`, r.supervisor));
     // The body's fields are checked only once the caller is authorised, so a bad one is a 403.
     await notPermitted(await r.send("POST", "", r.supervisor, { name: 5, extra: true }));
     await notPermitted(
       await r.send("PUT", `/${staffRole.id}/holders`, r.supervisor, { personIds: "x" }),
     );
-    await notPermitted(await r.send("PUT", "/order", r.supervisor, { staffRoleIds: ["nope"] }));
     await answers(await r.send("GET", "", ""), 401);
   });
   it("accepts an upper-case spelling of a staff role id and a person id", async () => {
@@ -468,10 +455,6 @@ describe("the staff-role routes", () => {
       colour: "red",
       holderIds: [r.ana],
     });
-    const reordered = await r.send("PUT", "/order", r.manager, {
-      staffRoleIds: [b.id.toUpperCase(), upper],
-    });
-    expect(reordered.status).toBe(204);
     await answers(await r.send("DELETE", `/${b.id.toUpperCase()}`, r.manager), 200, {
       outcome: "deleted",
       removedFrom: 0,
@@ -482,7 +465,6 @@ describe("the staff-role routes", () => {
           ...a,
           name: "A2",
           colour: "red",
-          position: 1,
           holderIds: [r.ana],
           holderNames: [await displayNameOf(r.ana)],
         },

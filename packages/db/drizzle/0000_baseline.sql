@@ -2089,10 +2089,17 @@ CREATE TABLE `staff_roles` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
 	`colour` text DEFAULT 'grey' NOT NULL,
-	`position` integer DEFAULT 0 NOT NULL,
+	`works_in_department_ids` text,
+	`works_in_station_ids` text,
 	`hidden_at` text,
 	CONSTRAINT "staff_roles_name_ck" CHECK(trim("staff_roles"."name") <> ''),
-	CONSTRAINT "staff_roles_colour_ck" CHECK("staff_roles"."colour" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey'))
+	CONSTRAINT "staff_roles_colour_ck" CHECK("staff_roles"."colour" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')),
+	CONSTRAINT "staff_roles_works_in_ck" CHECK(case
+        when "staff_roles"."works_in_department_ids" is null then "staff_roles"."works_in_station_ids" is null
+        when "staff_roles"."works_in_station_ids" is null then 0
+        else json_valid("staff_roles"."works_in_department_ids") and json_type("staff_roles"."works_in_department_ids") = 'array'
+          and json_valid("staff_roles"."works_in_station_ids") and json_type("staff_roles"."works_in_station_ids") = 'array'
+        end)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `staff_roles_name_key` ON `staff_roles` (`name`) WHERE "staff_roles"."hidden_at" is null;--> statement-breakpoint

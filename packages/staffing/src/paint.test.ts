@@ -35,6 +35,7 @@ import {
   saveSpecialDayStaffing,
 } from "./paint.js";
 import type { AreaRef, StaffingBlock } from "./slots.js";
+import { updateStaffRole } from "./staff-roles.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS],
@@ -64,7 +65,7 @@ async function venue() {
       .returning({ id: staffRoles.id });
     const [cook] = await tx
       .insert(staffRoles)
-      .values({ name: "Cook", position: 1 })
+      .values({ name: "Cook" })
       .returning({ id: staffRoles.id });
     const [pass] = await tx
       .insert(kitchenStations)
@@ -235,6 +236,25 @@ describe("season staffing", () => {
         tx.select().from(staffingBlocks).where(eq(staffingBlocks.dayId, painted!.id)),
       ),
     ).toEqual([]);
+  });
+
+  it("refuses stale season and special-day saves for places outside a role's scope", async () => {
+    const v = await venue();
+    const input = { name: "Waiter", colour: "grey" as const, worksIn: [dept(v)] };
+    await inTx((tx) => updateStaffRole(tx, v.waiter, input, { personId: null }));
+    const blocks = [block(v.waiter)];
+    await inTx((tx) => saveSeasonStaffing(tx, v.seasonId, [{ area: dept(v), weekday: 1, blocks }]));
+    for (const save of [
+      (tx: Transaction) =>
+        saveSeasonStaffing(tx, v.seasonId, [{ area: grill(v), weekday: 1, blocks }]),
+      (tx: Transaction) =>
+        saveSpecialDayStaffing(tx, v.specialDayId, [{ area: grill(v), dateId: v.aug15, blocks }]),
+    ]) {
+      await expect(inTx(save)).rejects.toMatchObject({
+        code: "staffing.invalid",
+        params: { field: "edits.0.blocks.0.staffRoleId" },
+      });
+    }
   });
 
   it("refuses a hidden role when painting", async () => {

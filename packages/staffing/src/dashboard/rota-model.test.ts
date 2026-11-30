@@ -343,7 +343,7 @@ describe("the staff role rows an area draws", () => {
       id: "pastry",
       name: "Pastry chef",
       colour: "blue",
-      position: 2,
+      worksIn: null,
       holderIds: [],
     });
     for (const day of read.days)
@@ -378,15 +378,19 @@ describe("the staff role rows an area draws", () => {
 });
 
 describe("the people Everyone draws, in order", () => {
-  it("orders by lowest staff-role position, then name, with no-role people last", () => {
-    expect(peopleInOrder(rotaWeek()).map((p) => p.personId)).toEqual([
-      "ana",
-      "marc",
+  it("groups people by their first role by name, then their own name, with no-role people last", () => {
+    const read = rotaWeek();
+    read.staffRoles.find(({ id }) => id === "head")!.name = "Waiter";
+    read.staffRoles.find(({ id }) => id === "sous")!.name = "Baker";
+    expect(peopleInOrder(read).map((p) => p.personId)).toEqual([
       "joan",
       "laia",
+      "marc",
+      "ana",
       "ibra",
     ]);
   });
+
   it("breaks a tie on name by person id, and orders no-role people the same way", () => {
     const read = rotaWeek();
     const ana = read.people[0]!;
@@ -424,7 +428,7 @@ describe("the people Everyone draws, in order", () => {
       .map((p) => (p.personId === "laia" ? { ...p, name: "Zoe", staffRoleIds: ["retired"] } : p));
     expect(peopleInOrder(read).map((p) => p.personId)).toEqual(["ibra", "laia"]);
   });
-  it("takes a person's lowest staff-role position, not their first listed", () => {
+  it("uses alphabetical role order when a person's role ids arrive in reverse order", () => {
     const read = rotaWeek();
     read.people = read.people.filter((p) => p.personId === "marc" || p.personId === "laia");
     expect(peopleInOrder(read).map((p) => p.personId)).toEqual(["marc", "laia"]);

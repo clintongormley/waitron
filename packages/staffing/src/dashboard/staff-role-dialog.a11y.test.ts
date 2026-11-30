@@ -15,7 +15,7 @@ const waiter: StaffRole = {
   id: "role-1",
   name: "Waiter",
   colour: "green",
-  position: 0,
+  worksIn: null,
   holderIds: ["p-ana"],
 };
 const people = [

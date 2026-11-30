@@ -71,7 +71,7 @@ for (const assigned of [true, false]) {
             .returning();
           const staffRoleId = crypto.randomUUID();
           await tx.execute(
-            sql`insert into staff_roles (id, name, colour, position) values (${staffRoleId}, 'Sous chef', 'green', 0)`,
+            sql`insert into staff_roles (id, name, colour) values (${staffRoleId}, 'Sous chef', 'green')`,
           );
           await tx.execute(
             sql`update shifts set department_id=${department!.id}, staff_role_id=${staffRoleId} where id=${shift!.id}`,

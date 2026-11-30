@@ -40,9 +40,7 @@ const STAFF_EMAIL = "clerk@x.com";
 
 async function visibleJobs(): Promise<string[]> {
   return suite.db
-    .all<{ id: string }>(
-      sql`select id from staff_roles where hidden_at is null order by position, name`,
-    )
+    .all<{ id: string }>(sql`select id from staff_roles where hidden_at is null order by name`)
     .map((row) => row.id);
 }
 
@@ -2083,10 +2081,10 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     const jobs = await suite.db
       .insert(staffRoles)
       .values([
-        { name: "Waiter", position: 1 },
-        { name: "Chef", position: 2 },
-        { name: "Service lead", position: 3 },
-        { name: "Manager on duty", position: 4 },
+        { name: "Waiter" },
+        { name: "Chef" },
+        { name: "Service lead" },
+        { name: "Manager on duty" },
       ])
       .returning();
     [waiter, chef, supervisorJob, managerJob] = jobs.map((role) => role.id) as [
@@ -2211,7 +2209,7 @@ describe("Management API — who and where a device profile serves (W97)", () =>
       departmentId: ordering.departmentId,
       allowedZoneIds: [place.terrace],
       startingZoneId: place.terrace,
-      admittedStaffRoleIds: [waiter, chef],
+      admittedStaffRoleIds: [chef, waiter],
     };
     expect(created.body).toEqual(expected);
     expect(await read(id)).toEqual(expected);
@@ -2247,7 +2245,7 @@ describe("Management API — who and where a device profile serves (W97)", () =>
       departmentId: place.deli,
       allowedZoneIds: null,
       startingZoneId: place.deliCounter,
-      admittedStaffRoleIds: [supervisorJob, managerJob],
+      admittedStaffRoleIds: [managerJob, supervisorJob],
     };
     expect(await read(id)).toMatchObject(after);
 

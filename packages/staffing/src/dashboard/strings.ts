@@ -167,9 +167,14 @@ const en = {
   "staffing.role.actions": "Actions for {name}",
   "staffing.role.edit": "Edit",
   "staffing.role.edit_dialog": "Edit…",
-  "staffing.role.move_up": "Move up",
-  "staffing.role.move_down": "Move down",
-  "staffing.role.move_error": "Could not move the staff role: {reason}",
+  "staffing.role.works_in": "Works in",
+  "staffing.role.everywhere": "Everywhere",
+  "staffing.role.restricted": "Only in these places",
+  "staffing.role.places": "Places",
+  "staffing.role.areas_in_use":
+    "{role} still has staffing painted in {places}. Remove it there first, then take those places off.",
+  "staffing.role.areas_invalid": "Choose departments or prep stations that are still available.",
+  "staffing.role.areas_error": "Could not load places: {reason}",
   "staffing.role.delete": "Delete",
   "staffing.role.delete_dialog": "Delete…",
   "staffing.role.delete_question_one":
@@ -423,9 +428,15 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.actions": "Acciones de {name}",
   "staffing.role.edit": "Editar",
   "staffing.role.edit_dialog": "Editar…",
-  "staffing.role.move_up": "Subir",
-  "staffing.role.move_down": "Bajar",
-  "staffing.role.move_error": "No se pudo mover el rol de personal: {reason}",
+  "staffing.role.works_in": "Trabaja en",
+  "staffing.role.everywhere": "En todas partes",
+  "staffing.role.restricted": "Solo en estos sitios",
+  "staffing.role.places": "Sitios",
+  "staffing.role.areas_in_use":
+    "{role} todavía tiene personal pintado en {places}. Quítalo allí primero y luego quita esos sitios.",
+  "staffing.role.areas_invalid":
+    "Elige departamentos o puestos de preparación que sigan disponibles.",
+  "staffing.role.areas_error": "No se pudieron cargar los sitios: {reason}",
   "staffing.role.delete": "Eliminar",
   "staffing.role.delete_dialog": "Eliminar…",
   "staffing.role.delete_question_one":

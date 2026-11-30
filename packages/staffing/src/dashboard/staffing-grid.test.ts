@@ -25,9 +25,9 @@ afterEach(() => {
 });
 
 const staffRoles: StaffRole[] = [
-  { id: "hc", name: "Head chef", colour: "purple", position: 0, holderIds: [] },
-  { id: "sc", name: "Sous chef", colour: "green", position: 1, holderIds: [] },
-  { id: "dw", name: "Dishwasher", colour: "amber", position: 2, holderIds: [] },
+  { id: "hc", name: "Head chef", colour: "purple", worksIn: null, holderIds: [] },
+  { id: "sc", name: "Sous chef", colour: "green", worksIn: null, holderIds: [] },
+  { id: "dw", name: "Dishwasher", colour: "amber", worksIn: null, holderIds: [] },
 ];
 const headChef: StaffingBlock = {
   staffRoleId: "hc",
@@ -698,9 +698,9 @@ test("clicking a block opens its staff role, How many and Delete; a staff role c
   expect(block(el, "mon", 1).getAttribute("aria-expanded")).toBe("true");
   expect(roleField(el).value).toBe("sc");
   expect(roleField(el).options.map(({ value, label }) => [value, label])).toEqual([
+    ["dw", "Dishwasher"],
     ["hc", "Head chef"],
     ["sc", "Sous chef"],
-    ["dw", "Dishwasher"],
   ]);
   expect(stepper(el).label).toBe("How many");
   expect(stepper(el).name).toBe("headcount");
@@ -745,7 +745,7 @@ test("clicking a block opens a wide editor: Staff role and How many on one row, 
     expect(field.label).toBe("Staff role");
     expect(field.value).toBe("sc");
     expect(field.required).toBe(true);
-    expect(field.options.map(({ value }) => value)).toEqual(["hc", "sc", "dw"]);
+    expect(field.options.map(({ value }) => value)).toEqual(["dw", "hc", "sc"]);
     expect(stepper(el).value).toBe("2");
     expect(stepper(el).min).toBe(1);
     expect(stepper(el).max).toBe(50);
@@ -850,6 +850,20 @@ for (const how of ["Cancel", "Escape", "a click outside"] as const)
     expect(roleField(el).value).toBe("sc");
     expect(save(el).disabled).toBe(true);
   });
+
+test("the block picker excludes ineligible roles without losing their labels on existing blocks", async () => {
+  const el = await grid({ mon: [sous] });
+  el.area = { kind: "department", id: "dining" };
+  el.staffRoles = staffRoles.map((role) => ({
+    ...role,
+    worksIn: role.id === "sc" ? [{ kind: "station", id: "grill" }] : null,
+  }));
+  await el.updateComplete;
+  expect(block(el, "mon").getAttribute("aria-label")).toContain("Sous chef");
+  await userEvent.click(block(el, "mon"));
+  await el.updateComplete;
+  expect(roleField(el).options.map(({ value }) => value)).toEqual(["dw", "hc"]);
+});
 
 test("opening the role list and choosing from it with clicks keeps the editor open", async () => {
   const el = await grid({ mon: [sous] });

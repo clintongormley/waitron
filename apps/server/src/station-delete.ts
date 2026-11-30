@@ -20,6 +20,7 @@ import {
   printers,
   products,
   removeIdFromJson,
+  staffRoles,
   stationPrinterPairs,
   ticketItems,
   workingOrderLines,
@@ -225,6 +226,7 @@ export async function deleteStation(
   }
   await tx.update(kitchenStations).set({ printerIds: [] }).where(eq(kitchenStations.id, id));
   await removeIdFromJson(tx, devices.madeHereStationIds, id);
+  await removeIdFromJson(tx, staffRoles.worksInStationIds, id);
   await tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, id));
   return impact;
 }

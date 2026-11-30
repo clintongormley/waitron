@@ -19,7 +19,7 @@ const staffRoles: Role[] = (["red", "amber", "grey", "blue", "green", "purple"] 
     id: `role-${colour}`,
     name: `Role ${position + 1}`,
     colour,
-    position,
+    worksIn: null,
     holderIds: position === 0 ? [] : ["p-ana"],
     blockCount: position,
     shiftCount: position === 1 ? 2 : 0,
@@ -27,11 +27,11 @@ const staffRoles: Role[] = (["red", "amber", "grey", "blue", "green", "purple"] 
 );
 
 /** What the list read answers for `role`: it does not say what uses it. */
-const listed = ({ id, name, colour, position, holderIds }: Role): ListedStaffRole => ({
+const listed = ({ id, name, colour, worksIn, holderIds }: Role): ListedStaffRole => ({
   id,
   name,
   colour,
-  position,
+  worksIn,
   holderIds,
   holderNames: holderIds.map(() => "Ana"),
 });
@@ -108,11 +108,13 @@ const states: Record<string, () => Promise<void>> = {
     );
     liveData.clear();
   },
-  "a refused move": async () => {
+  "a role deleted elsewhere": async () => {
     const el = await screen(async () => ({ staffRoles: staffRoleList }), {
-      write: refuse("staffing.invalid"),
+      write: refuse("staff_role.not_found"),
     });
-    await press(el, "move-down-role-red");
+    await press(el, "delete-role-grey");
+    deleteDialog(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
+    await settled(el);
     expect(el.shadowRoot!.querySelector("[data-test=action-alert]")).not.toBeNull();
   },
   "the delete question": async () => {

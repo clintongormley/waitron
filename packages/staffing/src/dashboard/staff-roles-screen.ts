@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
-import type { DeleteImpact } from "@waitron/shared";
+import { compareNamedLabels, type DeleteImpact } from "@waitron/shared";
 import { rowActionTail, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -36,7 +36,6 @@ type Deletion = {
   busy: boolean;
 };
 
-/** Lists the venue's staff roles in their order, and adds, edits, moves and deletes them. */
 @customElement("dashboard-staff-roles-screen")
 export class StaffRolesScreen extends LitElement {
   static override styles = [
@@ -89,9 +88,8 @@ export class StaffRolesScreen extends LitElement {
   @property({ type: Boolean }) canOpenAccessRoles = false;
   @state() private staffRoles?: ListedStaffRole[];
   @state() private loadError?: string;
-  /** A refused move; kept apart from `loadError`, so a read's recovery does not clear it. */
+  /** A role that vanished during deletion is reported even after the list refreshes. */
   @state() private actionError?: string;
-  @state() private busy = false;
   /** The dialog's subject while it is open: `null` for a new staff role. */
   @state() private editing?: StaffRole | null;
   @state() private deleting?: Deletion;
@@ -116,14 +114,13 @@ export class StaffRolesScreen extends LitElement {
   override disconnectedCallback(): void {
     this.editing = undefined;
     this.#closeDelete();
-    this.busy = false;
     super.disconnectedCallback();
   }
 
   async #load(): Promise<void> {
     try {
       await this.api.watchStaffRoles(this.#queries, (staffRoles) => {
-        this.staffRoles = [...staffRoles].sort((a, b) => a.position - b.position);
+        this.staffRoles = [...staffRoles].sort(compareNamedLabels);
         this.loadError = undefined;
       });
     } catch {
@@ -134,23 +131,6 @@ export class StaffRolesScreen extends LitElement {
   /** With no live updates nothing else reports a write, so the list is read again. */
   async #afterWrite(): Promise<void> {
     if (this.api.liveData === undefined) await this.#load();
-  }
-
-  async #move(staffRole: StaffRole, step: -1 | 1): Promise<void> {
-    if (this.busy) return;
-    const ids = this.staffRoles!.map((listed) => listed.id);
-    const from = ids.indexOf(staffRole.id);
-    [ids[from], ids[from + step]] = [ids[from + step]!, ids[from]!];
-    this.busy = true;
-    this.actionError = undefined;
-    try {
-      await this.api.reorder(ids);
-    } catch (error) {
-      this.actionError = tf("staffing.role.move_error", { reason: codeMessage(codeOf(error)) });
-    } finally {
-      this.busy = false;
-    }
-    await this.#afterWrite();
   }
 
   #openDelete(staffRole: StaffRole): void {
@@ -233,14 +213,12 @@ export class StaffRolesScreen extends LitElement {
     await this.#afterWrite();
   }
 
-  #rowMenu(staffRole: StaffRole, index: number) {
-    const last = this.staffRoles!.length - 1;
+  #rowMenu(staffRole: StaffRole) {
     const item = (test: string, icon: string, label: string, run: () => void) =>
       html`<wt-button
         icon=${`menu-${icon}`}
         variant=${test === "delete" ? "danger" : "secondary"}
         data-test=${`${test}-${staffRole.id}`}
-        ?disabled=${this.busy}
         @click=${run}
         >${label}</wt-button
       >`;
@@ -249,21 +227,6 @@ export class StaffRolesScreen extends LitElement {
         this.actionError = undefined;
         this.editing = staffRole;
       })}
-      ${
-        index > 0
-          ? item("move-up", "up", t("staffing.role.move_up"), () => void this.#move(staffRole, -1))
-          : nothing
-      }
-      ${
-        index < last
-          ? item(
-              "move-down",
-              "down",
-              t("staffing.role.move_down"),
-              () => void this.#move(staffRole, 1),
-            )
-          : nothing
-      }
       ${rowActionTail(true, [item("delete", "delete", t("staffing.role.delete_dialog"), () => this.#openDelete(staffRole))])}
     </wt-row-actions>`;
   }
@@ -292,7 +255,7 @@ export class StaffRolesScreen extends LitElement {
         key: "actions",
         label: t("staffing.role.column.actions"),
         pinned: "end",
-        cell: (staffRole) => this.#rowMenu(staffRole, this.staffRoles!.indexOf(staffRole)),
+        cell: (staffRole) => this.#rowMenu(staffRole),
       },
     ];
   }
@@ -336,7 +299,6 @@ export class StaffRolesScreen extends LitElement {
             ? nothing
             : html`<wt-button
                 data-test="new-staff-role"
-                ?disabled=${this.busy}
                 @click=${() => {
                   this.actionError = undefined;
                   this.editing = null;

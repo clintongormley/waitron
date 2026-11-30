@@ -253,6 +253,28 @@ it("draws no hours behind a date the read gives no guide for", async () => {
   expect(grid(painter).guides.get("eve")).toEqual([]);
 });
 
+it("offers only roles that work in the shown area and changes an ineligible selected chip", async () => {
+  const { painter } = await mount({
+    staffRoles: async () => [
+      { ...STAFF_ROLES[0]!, worksIn: [{ kind: "station" as const, id: "st-kitchen" }] },
+      { ...STAFF_ROLES[1]!, worksIn: null },
+    ],
+  });
+  const chips = () =>
+    [...root(painter).querySelectorAll<HTMLElement>("[data-test^=staff-role-]")].map((chip) =>
+      chip.textContent!.trim(),
+    );
+  expect(chips()).toEqual(["Sous chef"]);
+  expect(grid(painter).chosen).toBe("sc");
+  await pick(painter, "station:st-kitchen");
+  expect(chips()).toEqual(["Head chef", "Sous chef"]);
+  byTest(painter, "staff-role-hc")!.click();
+  await settle(painter);
+  expect(grid(painter).chosen).toBe("hc");
+  await pick(painter, "department:dep-restaurant");
+  expect(grid(painter).chosen).toBe("sc");
+});
+
 it("offers the staff roles as chips, the first chosen, with + New staff role and How many", async () => {
   const { painter } = await mount();
   const chips = [...root(painter).querySelectorAll<HTMLElement>("[data-test^=staff-role-]")];
@@ -288,7 +310,7 @@ it("+ New staff role opens the staff role dialog beside the frame, and a saved o
     id: "dw",
     name: "Dishwasher",
     colour: "amber" as const,
-    position: 2,
+    worksIn: null,
     holderIds: [],
   };
   dialog.dispatchEvent(

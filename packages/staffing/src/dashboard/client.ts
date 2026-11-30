@@ -33,6 +33,7 @@ export type {
 export interface StaffRoleInput {
   name: string;
   colour: CalendarColour;
+  worksIn: StaffRole["worksIn"];
 }
 
 /** The part of `GET /management-api/staff`'s answer the staff-role dialog shows. */
@@ -224,9 +225,15 @@ export class StaffingApi {
     return this.request(`${path(staffRoleId)}/holders`, "PUT", { personIds });
   }
 
-  /** `staffRoleIds` is every staff role, once each, in the new order. */
-  reorder(staffRoleIds: readonly string[]): Promise<void> {
-    return this.request(`${BASE}/order`, "PUT", { staffRoleIds });
+  async listAreas(): Promise<StaffingArea[]> {
+    return (
+      await this.request<{ areas: StaffingArea[] }>(
+        "/management-api/staffing/areas",
+        "GET",
+        undefined,
+        { passive: true },
+      )
+    ).areas;
   }
 
   async profilesLeftEmptyBy(staffRoleId: string): Promise<{ id: string; name: string }[]> {

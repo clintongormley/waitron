@@ -40,7 +40,6 @@ import {
   listStaffRolesWithHolderNames,
   profilesLeftEmptyBy,
   setPersonStaffRoles,
-  reorderStaffRoles,
   setStaffRoleHolders,
   updateStaffRole,
   type StaffRoleInput,
@@ -60,6 +59,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "staffing.invalid": 400,
   "staff_role.not_found": 404,
   "staff_role.name_taken": 409,
+  "staff_role.areas_in_use": 409,
   "person.job_roles_changed": 409,
   "person.not_found": 404,
   "season.not_found": 404,
@@ -71,11 +71,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "special_day.not_found": 404,
 };
 const run = createErrorBoundary(STATUS, "staffing.failed");
-// An id in a request body that names no row is a bad request, not a missing page.
-const runReorder = createErrorBoundary(
-  { ...STATUS, "staff_role.not_found": 400 },
-  "staffing.failed",
-);
 const runPaintSave = createErrorBoundary(
   { ...STATUS, "staff_role.not_found": 400, "staffing_area.not_found": 400 },
   "staffing.failed",
@@ -93,10 +88,16 @@ function onlyKeys(
 
 /** The colour is checked against the palette by the domain, which refuses it as `staffing.invalid`. */
 function staffRoleInput(body: unknown): StaffRoleInput {
-  onlyKeys(body, ["name", "colour"]);
+  onlyKeys(body, ["name", "colour", "worksIn"]);
+  const { worksIn } = body;
+  if (worksIn !== undefined && worksIn !== null && !Array.isArray(worksIn))
+    throw new AppError("staffing.invalid", { field: "worksIn" });
   return {
     name: requireString(body.name, "name"),
     colour: requireString(body.colour, "colour") as StaffRoleInput["colour"],
+    worksIn: Array.isArray(worksIn)
+      ? worksIn.map((area: unknown, index) => parseArea(area, `worksIn.${index}`))
+      : worksIn,
   };
 }
 
@@ -332,16 +333,6 @@ export const STAFFING_ROUTES: ModuleRoutes = {
           createStaffRole(tx, staffRoleInput(body), actor),
         );
         return c.json(staffRole, 201);
-      }),
-    );
-
-    // Mounted before `/:staffRoleId` so that `order` never reaches the update handler.
-    app.put(`${BASE}/order`, (c) =>
-      runReorder(c, log, async () => {
-        const sessionId = requireManagementSession(c);
-        const body = await readRawJsonBody<unknown>(c);
-        await gated(sessionId, (tx) => reorderStaffRoles(tx, uuidList(body, "staffRoleIds")));
-        return c.body(null, 204);
       }),
     );
 

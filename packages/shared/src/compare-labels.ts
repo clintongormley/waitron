@@ -49,6 +49,13 @@ export function compareLabels(a: string, b: string, language?: string): number {
   return compareKeys(labelKey(a), labelKey(b), collatorFor(language));
 }
 
+export function compareNamedLabels(
+  a: { name: string; id: string },
+  b: { name: string; id: string },
+): number {
+  return compareLabels(a.name, b.name) || a.id.localeCompare(b.id);
+}
+
 /** Keep the name cache within one sort so changed lists do not retain old keys. */
 export function createLabelComparator(language?: string): (a: string, b: string) => number {
   const collator = collatorFor(language);

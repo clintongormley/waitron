@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b8dc92fe-0670-48b5-baab-67ff690ee0a7",
+  "id": "d83ec048-4e53-4250-a55d-2cc0f8149e1b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -13678,13 +13678,19 @@
           "autoincrement": false,
           "default": "'grey'"
         },
-        "position": {
-          "name": "position",
-          "type": "integer",
+        "works_in_department_ids": {
+          "name": "works_in_department_ids",
+          "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
+          "notNull": false,
+          "autoincrement": false
+        },
+        "works_in_station_ids": {
+          "name": "works_in_station_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "hidden_at": {
           "name": "hidden_at",
@@ -13715,6 +13721,10 @@
         "staff_roles_colour_ck": {
           "name": "staff_roles_colour_ck",
           "value": "\"staff_roles\".\"colour\" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')"
+        },
+        "staff_roles_works_in_ck": {
+          "name": "staff_roles_works_in_ck",
+          "value": "case\n        when \"staff_roles\".\"works_in_department_ids\" is null then \"staff_roles\".\"works_in_station_ids\" is null\n        when \"staff_roles\".\"works_in_station_ids\" is null then 0\n        else json_valid(\"staff_roles\".\"works_in_department_ids\") and json_type(\"staff_roles\".\"works_in_department_ids\") = 'array'\n          and json_valid(\"staff_roles\".\"works_in_station_ids\") and json_type(\"staff_roles\".\"works_in_station_ids\") = 'array'\n        end"
         }
       }
     },

@@ -41,7 +41,7 @@ const waiter: Role = {
   id: "role-w",
   name: "Waiter",
   colour: "green",
-  position: 0,
+  worksIn: null,
   holderIds: ["p-ana", "p-marc"],
   blockCount: 0,
   shiftCount: 0,
@@ -50,7 +50,7 @@ const cook: Role = {
   id: "role-c",
   name: "Cook",
   colour: "red",
-  position: 1,
+  worksIn: null,
   holderIds: ["p-ana"],
   blockCount: 1,
   shiftCount: 2,
@@ -59,7 +59,7 @@ const runner: Role = {
   id: "role-r",
   name: "Runner",
   colour: "purple",
-  position: 2,
+  worksIn: null,
   holderIds: [],
   blockCount: 3,
   shiftCount: 0,
@@ -69,13 +69,13 @@ const holderNameOf: Record<string, string> = { "p-ana": "Ana", "p-marc": "Marc" 
 
 /** What the list read answers for `role`: it does not say what uses it. */
 const listed = (
-  { id, name, colour, position, holderIds }: Role,
+  { id, name, colour, worksIn, holderIds }: Role,
   nameOf: (personId: string) => string = (personId) => holderNameOf[personId] ?? personId,
 ): ListedStaffRole => ({
   id,
   name,
   colour,
-  position,
+  worksIn,
   holderIds,
   holderNames: holderIds.map(nameOf),
 });
@@ -92,7 +92,6 @@ function fakeRequest(roles: () => Role[], routes: Routes = {}) {
     if (method === "GET" && path === BASE)
       return { staffRoles: roles().map((role) => listed(role)) };
     if (method === "GET" && path === "/management-api/staff") return people;
-    if (method === "PUT" && path === `${BASE}/order`) return undefined;
     if (method === "DELETE")
       return {
         outcome: "deleted",
@@ -155,13 +154,50 @@ const cells = (id: string) =>
   [...row(id).querySelectorAll("td")].map((cell) => cell.textContent!.trim());
 const menuItem = (test: string) =>
   table()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test="${test}"]`);
+it("saves Works in and shows a painted-place refusal beside that choice", async () => {
+  const request = await mount(
+    fakeRequest(() => [cook], {
+      "GET /management-api/staffing/areas": () => ({
+        areas: [{ area: { kind: "station", id: "grill" }, name: "Grill" }],
+      }),
+      [`PUT ${BASE}/role-c`]: () => {
+        throw {
+          code: "staff_role.areas_in_use",
+          params: { role: "Cook", places: ["Dining", "Bar"] },
+        };
+      },
+    }),
+  );
+  await choose("edit-role-c");
+  const mode = dialog().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+    "wt-segmented-control[name=worksIn]",
+  )!;
+  await userEvent.click(
+    mode.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[role="radio"]')[1]!,
+  );
+  await dialog().updateComplete;
+  const places = dialog().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+    "wt-combobox[name=places]",
+  )!;
+  await chooseOptions(places, ["station:grill"]);
+  dialog().shadowRoot!.querySelector<HTMLElement>("[data-test=save-staff-role]")!.click();
+  await vi.waitFor(() =>
+    expect(mode.error).toBe(
+      "Cook still has staffing painted in Dining and Bar. Remove it there first, then take those places off.",
+    ),
+  );
+  expect(request).toHaveBeenCalledWith(`${BASE}/role-c`, "PUT", {
+    name: "Cook",
+    colour: "red",
+    worksIn: [{ kind: "station", id: "grill" }],
+  });
+});
+
 it("puts Delete under the divider after the ordinary role actions", async () => {
   await mount(fakeRequest(() => [waiter, cook, runner]));
   const menu = menuItem("delete-role-c")!.closest("wt-row-actions")!;
   expect(Array.from(menu.children, (item) => item.getAttribute("icon") ?? item.localName)).toEqual([
     "menu-edit",
-    "menu-up",
-    "menu-down",
     "hr",
     "menu-delete",
   ]);
@@ -205,7 +241,7 @@ async function confirmAndClose() {
 }
 
 describe("the staff roles page", () => {
-  it("lists each staff role's swatch and name, and who holds it, in position order", async () => {
+  it("lists each staff role's swatch and name, and who holds it, by name", async () => {
     await mount(fakeRequest(() => [runner, waiter, cook]));
     const title = el.shadowRoot!.querySelector("h1");
     expect(title).not.toBeNull();
@@ -219,7 +255,7 @@ describe("the staff roles page", () => {
     };
     expect(getComputedStyle(title!).fontSize).toBe(size("--wt-font-size-xl"));
     expect(title!.textContent).toBe("Staff roles");
-    expect(rowKeys()).toEqual(["role-w", "role-c", "role-r"]);
+    expect(rowKeys()).toEqual(["role-c", "role-r", "role-w"]);
     expect(
       (table()!.columns as readonly DataTableColumn<StaffRole>[]).map((column) => column.key),
     ).toEqual(["name", "people", "actions"]);
@@ -377,9 +413,9 @@ describe("the staff roles page", () => {
       fakeRequest(() => roles),
       { liveData },
     );
-    roles = [waiter, { ...cook, position: 1 }];
+    roles = [waiter, cook];
     liveData.invalidate([{ type: "person_staff_roles" }]);
-    await vi.waitFor(() => expect(rowKeys()).toEqual(["role-w", "role-c"]));
+    await vi.waitFor(() => expect(rowKeys()).toEqual(["role-c", "role-w"]));
     liveData.clear();
   });
 
@@ -406,7 +442,9 @@ describe("the staff roles page", () => {
     await mount(fakeRequest(() => roles));
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=new-staff-role]")!);
     await settle();
-    expect(dialog().staffRoles).toEqual(roles.map((role) => listed(role)));
+    expect(dialog().staffRoles).toEqual(
+      [roles[1]!, roles[2]!, roles[0]!].map((role) => listed(role)),
+    );
     const colour = dialog().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-colour-chooser"]>(
       "wt-colour-chooser[name=colour]",
     )!;
@@ -416,7 +454,7 @@ describe("the staff roles page", () => {
   it("hands an edited staff role's dialog every staff role, its own included", async () => {
     await mount(fakeRequest(() => [waiter, cook, runner]));
     await choose("edit-role-c");
-    expect(dialog().staffRoles).toEqual([waiter, cook, runner].map((role) => listed(role)));
+    expect(dialog().staffRoles).toEqual([cook, runner, waiter].map((role) => listed(role)));
   });
 
   it("does not read the list again when the dialog is cancelled", async () => {
@@ -495,72 +533,11 @@ describe("the staff roles page", () => {
       request.mock.calls.filter(([path, method]) => path === BASE && (method ?? "GET") === "GET")
         .length;
     const before = reads();
-    await choose("move-down-role-w");
     await choose("delete-role-w");
     await confirmAndClose();
     expect(request).toHaveBeenCalledWith(`${BASE}/role-w`, "DELETE");
     expect(reads()).toBe(before);
     liveData.clear();
-  });
-
-  it("moves a staff role up or down with reorder, offering only the moves it can make", async () => {
-    const request = await mount(fakeRequest(() => [waiter, cook, runner]));
-    expect(menuItem("move-up-role-w")).toBeNull();
-    expect(menuItem("move-down-role-r")).toBeNull();
-    expect(menuItem("move-down-role-w")!.textContent!.trim()).toBe("Move down");
-    await choose("move-down-role-w");
-    expect(request).toHaveBeenCalledWith(`${BASE}/order`, "PUT", {
-      staffRoleIds: ["role-c", "role-w", "role-r"],
-    });
-    await choose("move-up-role-r");
-    expect(request).toHaveBeenLastCalledWith(BASE, "GET", undefined, { passive: true });
-    expect(request).toHaveBeenCalledWith(`${BASE}/order`, "PUT", {
-      staffRoleIds: ["role-w", "role-r", "role-c"],
-    });
-  });
-
-  it("says when a move is refused, and a read's recovery does not clear it", async () => {
-    const liveData = new LiveData();
-    await mount(
-      fakeRequest(() => [waiter, cook], {
-        [`PUT ${BASE}/order`]: () => {
-          throw { code: "staffing.invalid" };
-        },
-      }),
-      { liveData },
-    );
-    await choose("move-down-role-w");
-    const message = `Could not move the staff role: ${codeMessage("staffing.invalid")}`;
-    expect(alertText("action-alert")).toBe(message);
-    liveData.invalidate([{ type: "staff_roles" }]);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    await settle();
-    expect(alertText("action-alert")).toBe(message);
-    await choose("edit-role-c");
-    expect(alertText("action-alert")).toBe("");
-    liveData.clear();
-  });
-
-  it.each([
-    ["Add staff role", "new"],
-    ["Delete", "delete"],
-  ] as const)("clears a move's refusal when %s starts another action", async (_, action) => {
-    await mount(
-      fakeRequest(() => [waiter, cook], {
-        [`PUT ${BASE}/order`]: () => {
-          throw { code: "staffing.invalid" };
-        },
-      }),
-    );
-    await choose("move-down-role-w");
-    expect(alertText("action-alert")).not.toBe("");
-    if (action === "new")
-      await userEvent.click(
-        el.shadowRoot!.querySelector<HTMLElement>("[data-test=new-staff-role]")!,
-      );
-    else await choose("delete-role-w");
-    await settle();
-    expect(alertText("action-alert")).toBe("");
   });
 
   it.each(["en", "es"] as const)(
@@ -656,21 +633,6 @@ describe("the staff roles page", () => {
     );
     inDialog("[data-test=delete-cancel]").click();
     await vi.waitFor(() => expect(deleteDialog()).toBeNull());
-  });
-
-  it("sends one reorder for a move pressed twice before it answers", async () => {
-    let answer!: () => void;
-    const request = await mount(
-      fakeRequest(() => [waiter, cook], {
-        [`PUT ${BASE}/order`]: () => new Promise<void>((resolve) => (answer = resolve)),
-      }),
-    );
-    menuItem("move-down-role-w")!.click();
-    await settle();
-    menuItem("move-down-role-w")!.click();
-    answer();
-    await settle();
-    expect(request.mock.calls.filter(([path]) => path === `${BASE}/order`)).toHaveLength(1);
   });
 
   it("sends one delete for a confirmation pressed again before it answers", async () => {
@@ -802,8 +764,8 @@ describe("the staff roles page", () => {
     expect(
       request.mock.calls.filter(([, method]) => method === "POST").map(([, , body]) => body),
     ).toEqual([
-      { name: "Runner", colour: "blue" },
-      { name: "Cook", colour: "blue" },
+      { name: "Runner", colour: "blue", worksIn: null },
+      { name: "Cook", colour: "blue", worksIn: null },
     ]);
     expect(request.mock.calls.filter(([, method]) => method === "PUT")).toEqual([]);
   });

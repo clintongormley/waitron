@@ -10,7 +10,7 @@ const waiter: StaffRole = {
   id: "role-1",
   name: "Waiter",
   colour: "green",
-  position: 0,
+  worksIn: null,
   holderIds: [],
 };
 let el: StaffRoleDialog;

@@ -261,6 +261,7 @@ it.each(GUIDE_LANGUAGES)(
       "own-data",
       "person-data",
       "invoice-customer-data",
+      "staff-role-areas",
       "delete-staff-role",
       "job-roles",
       "device-profiles",

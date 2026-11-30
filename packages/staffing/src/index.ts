@@ -25,7 +25,6 @@ export {
   createStarterStaffRole,
   deleteStaffRole,
   listStaffRoles,
-  reorderStaffRoles,
   setStaffRoleHolders,
   setPersonStaffRoles,
   updateStaffRole,

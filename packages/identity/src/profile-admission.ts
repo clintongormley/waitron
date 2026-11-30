@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { deviceProfileAdmissionRoles, persons, personStaffRoles, staffRoles } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { AppError, compareNamedLabels } from "@waitron/shared";
 import "./errors.js";
 import type { StaffListEntry } from "./staff.js";
 
@@ -82,7 +82,8 @@ export async function readProfileAdmissions(
   const rows = await tx
     .select({
       profileId: deviceProfileAdmissionRoles.deviceProfileId,
-      staffRoleId: deviceProfileAdmissionRoles.staffRoleId,
+      id: staffRoles.id,
+      name: staffRoles.name,
     })
     .from(deviceProfileAdmissionRoles)
     .innerJoin(staffRoles, eq(staffRoles.id, deviceProfileAdmissionRoles.staffRoleId))
@@ -91,13 +92,11 @@ export async function readProfileAdmissions(
         inArray(deviceProfileAdmissionRoles.deviceProfileId, [...profileIds]),
         isNull(staffRoles.hiddenAt),
       ),
-    )
-    .orderBy(asc(staffRoles.position), asc(staffRoles.name));
+    );
+  rows.sort(compareNamedLabels);
   return profileIds.map((profileId) => ({
     profileId,
-    admittedStaffRoleIds: rows
-      .filter((row) => row.profileId === profileId)
-      .map((row) => row.staffRoleId),
+    admittedStaffRoleIds: rows.filter((row) => row.profileId === profileId).map((row) => row.id),
   }));
 }
 

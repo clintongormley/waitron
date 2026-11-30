@@ -14,7 +14,7 @@ export interface StaffRole {
   id: string;
   name: string;
   colour: CalendarColour;
-  position: number;
+  worksIn: AreaRef[] | null;
   holderIds: string[];
   hidden?: true;
 }
