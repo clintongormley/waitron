@@ -105,7 +105,8 @@ type ChunkRefusal = { url: string; outcome: string };
 const refuseChunk = (chunk: RegExp): BrowserCommand<[refuse: boolean], ChunkRefusal[]> => {
   let refused: ChunkRefusal[] = [];
   return async (context, refuse) => {
-    const { page } = context as unknown as {
+    const { page, frame } = context as unknown as {
+      frame(): Promise<{ evaluate(run: () => void): Promise<void> }>;
       page: {
         route: (
           pattern: RegExp,
@@ -118,6 +119,7 @@ const refuseChunk = (chunk: RegExp): BrowserCommand<[refuse: boolean], ChunkRefu
       };
     };
     if (refuse) {
+      const iframe = await frame();
       refused = [];
       await page.route(chunk, async (route) => {
         const refusal = { url: route.request().url(), outcome: "pending" };
@@ -127,6 +129,8 @@ const refuseChunk = (chunk: RegExp): BrowserCommand<[refuse: boolean], ChunkRefu
           (error: unknown) => (error instanceof Error ? error.message : String(error)),
         );
       });
+      // Chromium can acknowledge the route before the test frame applies the loader update.
+      await iframe.evaluate(() => undefined);
     } else await page.unroute(chunk);
     return refused;
   };
