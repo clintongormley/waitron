@@ -80,6 +80,30 @@ it("ticks the minutes of a second job even when collection leads the same table"
   }
 });
 
+it("shows the dishes the Fire job will release instead of the party totals", async () => {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [
+      seated(
+        {},
+        {
+          reminder: {
+            groupId: "mains",
+            courseName: "Mains",
+            dueAt: new Date(now - 60_000).toISOString(),
+          },
+          reminderDishCount: 4,
+        },
+      ),
+    ],
+    zones: [zone],
+    useFloorFooter: true,
+    canChangeToday: true,
+    now,
+  });
+  const detail = el.shadowRoot!.querySelector('[data-job="fire"] .floor-job-detail')!;
+  expect(detail.textContent?.trim()).toBe("Table 4 · 4 dishes held");
+});
+
 it("keeps opening the table and opening Pay on separate keyboard targets", async () => {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     tables: [

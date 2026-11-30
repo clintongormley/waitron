@@ -190,8 +190,9 @@ export interface ReleaseReminder {
   /** Null while earlier active dishes remain unserved, or when no completion dates it. */
   dueAt: string | null;
 }
-interface ReleaseReminderWithNaturalDue extends ReleaseReminder {
+interface ReleaseReminderRead extends ReleaseReminder {
   naturalDueAt?: string;
+  dishCount?: number;
 }
 interface ReminderTiming {
   warnMinutes: number | null;
@@ -204,7 +205,7 @@ export function releaseReminder(
   lines: readonly { groupId: string | null; servedAt: string | null; fullyCancelled?: true }[],
   timingFor: (groupId: string) => ReminderTiming,
   includeNaturalDue = false,
-): ReleaseReminderWithNaturalDue | null {
+): ReleaseReminderRead | null {
   const waiting = groups.findIndex((group) => {
     if (group.state !== "held" || timingFor(group.id).warnMinutes === null) return false;
     const own = lines.filter((line) => line.groupId === group.id);
@@ -268,11 +269,15 @@ function groupReminderTiming(
 export async function readReleaseReminders(
   tx: Transaction,
   partyIds: readonly string[],
-  includeNaturalDue = false,
-): Promise<Map<string, ReleaseReminderWithNaturalDue | null>> {
-  const reminders = new Map<string, ReleaseReminderWithNaturalDue | null>(
-    partyIds.map((id) => [id, null]),
-  );
+  {
+    includeNaturalDue,
+    includeDishCount,
+  }: {
+    includeNaturalDue?: boolean;
+    includeDishCount?: boolean;
+  } = {},
+): Promise<Map<string, ReleaseReminderRead | null>> {
+  const reminders = new Map<string, ReleaseReminderRead | null>(partyIds.map((id) => [id, null]));
   if (partyIds.length === 0) return reminders;
   const groups = await tx
     .select({
@@ -298,6 +303,7 @@ export async function readReleaseReminders(
       groupId: workingOrderLines.groupId,
       courseId: workingOrderLines.courseId,
       quantity: workingOrderLines.quantity,
+      countAsPortions: workingOrderLines.countAsPortions,
       servedQuantity: workingOrderLines.servedQuantity,
       servedAt: workingOrderLines.servedAt,
       cancelledQuantity: sql<number>`coalesce(${lineServiceCancellations.quantity}, 0)`,
@@ -324,21 +330,23 @@ export async function readReleaseReminders(
     const active = new Set(lines.map((line) => line.groupId));
     const own = groups.filter((group) => group.partyId === partyId && active.has(group.id));
     const ids = new Set(own.map((group) => group.id));
-    reminders.set(
-      partyId,
-      releaseReminder(
-        own.map((group) => ({ ...group, state: group.state as "held" | "fired" })),
-        lines
-          .filter((line) => ids.has(line.groupId!))
-          .map((line) => ({
-            groupId: line.groupId,
-            servedAt: serviceCompletedAt(line),
-            ...(line.cancelledQuantity >= line.quantity ? { fullyCancelled: true as const } : {}),
-          })),
-        timingFor,
-        includeNaturalDue,
-      ),
+    const partyLines = lines.filter((line) => ids.has(line.groupId!));
+    const reminder = releaseReminder(
+      own.map((group) => ({ ...group, state: group.state as "held" | "fired" })),
+      partyLines.map((line) => ({
+        groupId: line.groupId,
+        servedAt: serviceCompletedAt(line),
+        ...(line.cancelledQuantity >= line.quantity ? { fullyCancelled: true as const } : {}),
+      })),
+      timingFor,
+      includeNaturalDue,
     );
+    if (reminder && includeDishCount) {
+      reminder.dishCount = partyLines
+        .filter((line) => line.groupId === reminder.groupId)
+        .reduce((count, line) => count + heldDishPortions(line), 0);
+    }
+    reminders.set(partyId, reminder);
   }
   return reminders;
 }
@@ -375,13 +383,22 @@ export async function readHeldCounts(
       ),
     );
   for (const line of lines) {
-    const { active } = serviceQuantities(line.quantity, 0, line.cancelledQuantity);
-    if (active <= 0) continue;
-    const items = !line.countAsPortions || active % 1000 !== 0 ? 1 : active / 1000;
-    counts.set(line.partyId, (counts.get(line.partyId) ?? 0) + items);
+    const count = heldDishPortions(line);
+    if (count > 0) counts.set(line.partyId, (counts.get(line.partyId) ?? 0) + count);
   }
   return counts;
 }
+
+function heldDishPortions(line: {
+  quantity: number;
+  cancelledQuantity: number;
+  countAsPortions: boolean;
+}): number {
+  const { active } = serviceQuantities(line.quantity, 0, line.cancelledQuantity);
+  if (active <= 0) return 0;
+  return !line.countAsPortions || active % 1000 !== 0 ? 1 : active / 1000;
+}
+
 /** What the kitchen has recorded for a dish row: nothing is inferred, so a station that never
  * records progress leaves `queued` with its fired time. */
 export interface CurrentOrderKitchen {

@@ -98,7 +98,7 @@ export async function readTableWarnings(
       ? await readReleaseReminders(
           tx,
           quiet.map(({ party_id }) => party_id),
-          true,
+          { includeNaturalDue: true },
         )
       : undefined;
   for (const { party_id, no_order_due_ms } of rows) {

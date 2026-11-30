@@ -594,7 +594,6 @@ unsent dishes. Look for **✎** at the top when the room is off screen, when the
 only on this device or when Floor could not refresh. Your open order also has a shortcut. On a
 wide handheld Floor, use **✎** to return to any table where you have unsent dishes.
 
-
 ## Open the Floor or menu when the box is slow {#floor-first-read}
 
 If the Floor or menu says **Still waiting for the box…**, give it a moment to load. If it says
@@ -995,9 +994,10 @@ On a narrow screen, open **List** to see the room's jobs. **To collect** groups 
 station and puts the longest wait first. When you've served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
-In **Other jobs**, tap **Fire** to send the course that's due. Answer the allergy prompt if one
-appears. Tap **Pay** to open payment for the first bill still owing. Tap the rest of a row to
-open the table, or a count with an arrow to find a seated or free table.
+In **Other jobs**, check the course and dish count on the row, then tap **Fire** to send those
+dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment for the first bill
+still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
+free table.
 
 If you cover several rooms, choose **All zones** in the zone menu to see their jobs together.
 Tap a table to open it, then return to **Floor** to pick up the same list. On a till that serves

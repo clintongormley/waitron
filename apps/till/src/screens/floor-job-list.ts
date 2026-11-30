@@ -78,6 +78,14 @@ function tableJobName(table: TableState, name: string): string {
 
 function tableDetails(table: TableState, name: string, kind: string): TemplateResult {
   const { party } = table;
+  if (kind === "fire") {
+    const count = party?.reminderDishCount;
+    return html`<strong>${name}</strong>${
+        count === undefined
+          ? nothing
+          : ` · ${countText(count, "floor.job_fire_dishes", "floor.job_fire_dish")}`
+      }`;
+  }
   const guests =
     party?.guestCount == null
       ? nothing

@@ -629,7 +629,6 @@ si los platos solo están guardados en este dispositivo o si Sala no se pudo act
 pedido abierto también tiene un acceso directo. En una pantalla de mano ancha, usa **✎** para
 volver a cualquier mesa donde tengas platos sin enviar.
 
-
 ## Abrir el plano o la carta cuando el servidor tarda {#floor-first-read}
 
 Si ves **Esperando al servidor…** en el plano o la carta, espera un momento a que se cargue.
@@ -1057,8 +1056,9 @@ En una pantalla estrecha, abre **Lista** para ver las tareas de la zona. **Para 
 mesas por estación de preparación y muestra primero la que más lleva esperando. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
 marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
-**Deshacer**. En **Otras tareas**, toca **Marchar** para enviar el pase pendiente. Responde al
-aviso de alergias si aparece. Toca **Cobrar** para abrir el cobro de la primera cuenta pendiente.
+**Deshacer**. En **Otras tareas**, comprueba el pase y el número de platos en la fila y toca
+**Marchar** para enviarlos. Responde al aviso de alergias si aparece. Toca **Cobrar** para abrir
+el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.
 
