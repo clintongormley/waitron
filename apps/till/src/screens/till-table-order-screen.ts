@@ -28,16 +28,13 @@ import {
   carryBrowsingScroll,
   clearOrderTopOfDock,
   menuAbove,
+  menuBody,
+  menuPlace,
+  noteWideMenu,
   revealLastNewRow,
-  sheetBody,
 } from "./table-view-scroll.js";
 import type { PartyAllergyRead } from "@waitron/module";
-import {
-  allergyGuestId,
-  allergyGuestWho,
-  allergyMark,
-  allergyMarkStyles,
-} from "../widgets/party-allergy-mark.js";
+import { allergyGuestWho, allergyMark, allergyMarkStyles } from "../widgets/party-allergy-mark.js";
 import { allergenLabel } from "../i18n/allergen-names.js";
 import { DraftStore, type RetainedDraftCandidate } from "../state/draft-sync.js";
 import { groupNumberText } from "../widgets/group-name.js";
@@ -75,6 +72,7 @@ import {
   css,
   html,
   nothing,
+  render,
   unsafeCSS,
 } from "lit";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
@@ -197,6 +195,13 @@ import {
 } from "../state/foot-amounts.js";
 import { lineTotal, priceWasStyles } from "../widgets/price-was.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
+import {
+  DraftBarFocus,
+  OrderOpensOnNewest,
+  orderColumnStyles,
+  ShortWindow,
+  TickedRowKept,
+} from "./order-columns.js";
 import "../widgets/party-name-dialog.js";
 import "../widgets/party-guests-dialog.js";
 import "../widgets/table-status.js";
@@ -254,7 +259,6 @@ import {
   sentPortionsApart,
   sentSliceNotPrinted,
   sentRowPortionKey,
-  tabLinePortionKey,
 } from "../state/portion-groups.js";
 import { formsOneSentRow } from "../state/sent-sections.js";
 import {
@@ -299,6 +303,13 @@ import {
   billSwitcher,
 } from "./table-bill-controls.js";
 import { dockSize } from "./table-order-footer-size.js";
+import {
+  type DishSources,
+  type SplitInputs,
+  fallbackPortionKeys,
+  sameSources,
+  sameSplitInputs,
+} from "./table-order-sources.js";
 import { orderFootStyles, renderOrderFoot } from "../widgets/order-foot.js";
 import { tablePartyMenu, tablePartyMenuStyles, type TablePartyAction } from "./table-party-menu.js";
 import {
@@ -454,53 +465,7 @@ function sameActionDraft(a: ActionDraft, b: ActionDraft): boolean {
   );
 }
 
-/** What Split a table's rows are made from. */
-interface SplitInputs {
-  read: SplitSources;
-  bills: readonly PartyBill[];
-  drafts: readonly PartyDraft[];
-  personId: string;
-  allergy: PartyAllergyRead["snapshot"] | null;
-}
-
-function sameSplitInputs(a: SplitInputs, b: SplitInputs): boolean {
-  return (
-    a.read === b.read &&
-    a.bills === b.bills &&
-    a.drafts === b.drafts &&
-    a.personId === b.personId &&
-    a.allergy === b.allergy
-  );
-}
-
 const NO_SPLIT_PICKS: SplitPicks = { whole: new Set(), picks: new Map() };
-
-/** What the list of the bill's dishes and rows in Move dishes are grouped from. */
-interface DishSources {
-  lines: readonly TabLine[];
-  balance: BillBalance | null;
-  allergy: PartyAllergyRead["snapshot"] | null;
-  setMenus?: BillSetMenuState;
-}
-
-function sameSources(a: DishSources, b: DishSources): boolean {
-  return (
-    a.lines === b.lines &&
-    a.balance === b.balance &&
-    a.allergy === b.allergy &&
-    a.setMenus === b.setMenus
-  );
-}
-
-/** The key that groups a bill's dishes as the screen lists them. Portions also differ by the
- * allergy mark the list prints of each. */
-function fallbackPortionKeys({
-  lines,
-  allergy,
-}: Pick<DishSources, "lines" | "allergy">): (dish: TabLine) => string | null {
-  return (dish) =>
-    tabLinePortionKey(dish, lines, allergyGuestId(allergy, { kind: "working", id: dish.id }));
-}
 
 /** `fire-group`: a held group the waiter confirmed firing. */
 export interface FireGroupDetail {
@@ -666,6 +631,10 @@ export class TillTableOrderScreen extends LitElement {
     return this.allergyView?.partyId === this.party?.id ? this.allergyView : null;
   }
 
+  #allergyRecorded(): boolean {
+    return this.#allergy()?.snapshot.answer === "allergies";
+  }
+
   #allergyHeading(): TemplateResult | typeof nothing {
     const view = this.#allergy();
     if (!view || view.snapshot.answer === null) return nothing;
@@ -809,7 +778,8 @@ export class TillTableOrderScreen extends LitElement {
         height: 0;
       }
 
-      .screen-head {
+      .screen-head,
+      .allergy-line {
         display: contents;
       }
 
@@ -1262,6 +1232,7 @@ export class TillTableOrderScreen extends LitElement {
       }
     `,
     segmentedOptionStyles,
+    orderColumnStyles,
   ];
 
   /** The APP owns and reloads them. */
@@ -1445,7 +1416,7 @@ export class TillTableOrderScreen extends LitElement {
       .querySelector<TillModifierPicker>("[data-sent-change-fields]")
       ?.requestLeave(reason) ?? Promise.resolve(true);
   /** The screen is at least {@link DRAFT_SIDE_BY_SIDE_MIN_WIDTH} wide. */
-  @state() private wide = false;
+  @property({ type: Boolean, reflect: true }) wide = false;
   get orderPaneInset(): number {
     const pane = this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null;
     return Math.max(0, pane?.getBoundingClientRect().left ?? 0);
@@ -1457,6 +1428,7 @@ export class TillTableOrderScreen extends LitElement {
   #sizedDock?: HTMLElement;
   #sizedDockHolder?: HTMLElement;
   #sizedDockShown = false;
+  #sizedDockWide = false;
   /** While Order shows, how far the menu's top sat above the top of what scrolled it. */
   #browsingAbove?: number;
   /** Where the dock's last height went, told 0 once the screen has left it. */
@@ -2014,9 +1986,7 @@ export class TillTableOrderScreen extends LitElement {
   #measure(width: number): void {
     const wide = width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH;
     const crossed = wide !== this.wide;
-    const above = crossed
-      ? menuAbove(this.renderRoot, sheetBody(this.renderRoot) ?? scrollAreaOf(this))
-      : undefined;
+    const above = crossed ? menuPlace(this.renderRoot, scrollAreaOf(this), this.wide) : undefined;
     const carried =
       crossed && this.view === "menu" ? { above, from: scrollAreaOf(this) } : undefined;
     this.wide = wide;
@@ -2028,6 +1998,7 @@ export class TillTableOrderScreen extends LitElement {
     void this.updateComplete.then(() => {
       if (carried !== undefined && this.view === "menu")
         carryBrowsingScroll(this, this.renderRoot, carried);
+      if (this.wide) noteWideMenu(this.renderRoot);
       this.#placeOrderPanels();
       this.#dispatch("order-pane-resized", {});
       void this.#revealOpenRowAgain();
@@ -2043,7 +2014,7 @@ export class TillTableOrderScreen extends LitElement {
         node instanceof LitElement ? [node.updateComplete] : [],
       ),
     );
-    if (dock?.isConnected) dockSize(dock, dock.getBoundingClientRect().height);
+    if (dock?.isConnected) dockSize(dock, dock.getBoundingClientRect().height, this.wide);
     await this.#openRow.reveal();
     await this.renderRoot.querySelector("till-sent-orders")?.revealOpen();
   }
@@ -2055,7 +2026,7 @@ export class TillTableOrderScreen extends LitElement {
     this,
     () => this.groupCommandBusy,
     () => this.#draftStore,
-    () => scrollAreaOf(this),
+    () => (this.wide && this.renderRoot.querySelector("[data-draft-pane]")) || scrollAreaOf(this),
   );
   #draftEpoch = 0;
   @state() private draftDragging = false;
@@ -2429,7 +2400,12 @@ export class TillTableOrderScreen extends LitElement {
     super();
     new ContentLanguageController(this);
     new MenuCover(this);
+    new DraftBarFocus(this);
+    new TickedRowKept(this);
   }
+
+  readonly #opening = new OrderOpensOnNewest(this, () => this.#draftStore);
+  readonly #short = new ShortWindow(this);
 
   #kitchenNoteVisit = 0;
 
@@ -2512,6 +2488,7 @@ export class TillTableOrderScreen extends LitElement {
     }
     // A bill switch is left on Menu: the app moves `orderId` before it reads the new bill's lines.
     const opened = this.hasUpdated ? changed.get("loading") === true : true;
+    if (opened && !this.loading) this.#opening.opened();
     if (opened && !this.loading && !this.wide) {
       this.view = this.lines.length > 0 ? "order" : "menu";
       this.#clearTopDue = this.view === "order";
@@ -2713,18 +2690,25 @@ export class TillTableOrderScreen extends LitElement {
   #stepFocus?: "step" | "menu";
 
   /** Copies the dock's height to `--order-dock-size` on the dock's parent, so the order's lines and
-   * the action panel are scrolled clear of it. Measured at once when the dock is drawn or shown,
+   * the action panel are scrolled clear of it (0 side by side, `dockSize`). Measured at once when
+   * the dock is drawn or shown, or the order moves beside the menu or back,
    * because the basket reveals a line in the next frame, before a ResizeObserver would report; the
    * observer follows later changes, and a basket about to reveal an added dish asks for a fresh
    * measure (`reveal-added`), since that add may have just drawn the draft bar. */
   #sizeOrderDock(): void {
     const dock = this.renderRoot.querySelector<HTMLElement>("[data-order-dock]") ?? undefined;
     const shown = this.wide || this.view === "order";
-    if (dock === this.#sizedDock && shown === this.#sizedDockShown) return;
+    if (
+      dock === this.#sizedDock &&
+      shown === this.#sizedDockShown &&
+      this.wide === this.#sizedDockWide
+    )
+      return;
     this.#sizedDockShown = shown;
+    this.#sizedDockWide = this.wide;
     this.#dockSizing ??= new ResizeObserver((entries) => {
       const entry = entries.at(-1)!;
-      dockSize(entry.target as HTMLElement, entry.borderBoxSize[0]!.blockSize);
+      dockSize(entry.target as HTMLElement, entry.borderBoxSize[0]!.blockSize, this.wide);
     });
     if (dock !== this.#sizedDock) {
       if (this.#sizedDock !== undefined) this.#dockSizing.unobserve(this.#sizedDock);
@@ -2734,13 +2718,13 @@ export class TillTableOrderScreen extends LitElement {
       if (dock !== undefined) this.#dockSizing.observe(dock);
       else this.#dispatch("order-dock-resized", 0);
     }
-    if (dock !== undefined) dockSize(dock, dock.getBoundingClientRect().height);
+    if (dock !== undefined) dockSize(dock, dock.getBoundingClientRect().height, this.wide);
   }
 
   readonly #sizeDockBeforeReveal = (): void => {
     const dock = this.#sizedDock;
     if (dock?.isConnected && this.#sizedDockShown)
-      dockSize(dock, dock.getBoundingClientRect().height);
+      dockSize(dock, dock.getBoundingClientRect().height, this.wide);
   };
 
   #lineGross(line: TabLine): Decimal {
@@ -3094,30 +3078,14 @@ export class TillTableOrderScreen extends LitElement {
   #orderScreen(): TemplateResult {
     const draft = this.#draftStore;
     const sheetUp = draft !== null && !this.wide && this.view === "menu";
+    const columns = this.wide && draft !== null;
     return html`
       <section
-        class="screen"
+        class=${this.wide && draft !== null ? "screen columns" : "screen"}
         data-order-id=${this.orderId ?? nothing}
         aria-label=${t("table.title")}
       >
-        <div class="screen-head" ?inert=${sheetUp}>
-          ${
-            this.embedded
-              ? nothing
-              : html`<header class="head">
-                  <h1 class="title">${t("table.title")}</h1>
-                </header>`
-          }
-          ${this.#partyMenu()}
-          <div class="head-actions">
-            <till-table-status .tables=${this.tables} .party=${this.party}></till-table-status>
-            ${this.#billControls()}
-            ${diningControl(diningShown(this.dining, this.diningChoice, this.diningStart), this)}
-            ${this.#floorBackButton()}
-          </div>
-          ${sheetUp ? nothing : this.#notices(!this.wide || draft === null)}
-          ${this.#allergyHeading()}
-        </div>
+        ${columns && this.#short.matches ? nothing : this.#head(sheetUp, columns)}
         <div class="layout">
           ${
             draft === null
@@ -3138,6 +3106,33 @@ export class TillTableOrderScreen extends LitElement {
     `;
   }
 
+  /** One element wherever it is drawn: above the order, or side by side in a window under 500 px
+   * tall inside the order's pane, where it scrolls with the rows. */
+  readonly #headBox = Object.assign(document.createElement("div"), { className: "screen-head" });
+
+  #head(sheetUp: boolean, columns: boolean): HTMLElement {
+    this.#headBox.inert = sheetUp;
+    render(
+      html`${
+          this.embedded
+            ? nothing
+            : html`<header class="head">
+                <h1 class="title">${t("table.title")}</h1>
+              </header>`
+        }
+        ${this.#partyMenu()}
+        <div class="head-actions">
+          <till-table-status .tables=${this.tables} .party=${this.party}></till-table-status>
+          ${this.#billControls()} ${columns ? nothing : this.#headControls()}
+        </div>
+        ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
+        ${columns && !this.#allergyRecorded() ? nothing : this.#allergyLine()}`,
+      this.#headBox,
+      { host: this },
+    );
+    return this.#headBox;
+  }
+
   #loadingScreen(): TemplateResult {
     return tableOrderLoading({
       table: this.openingTable,
@@ -3154,6 +3149,30 @@ export class TillTableOrderScreen extends LitElement {
 
   repositionMenus(): void {
     for (const menu of this.renderRoot.querySelectorAll("wt-row-actions")) menu.reposition();
+  }
+
+  #headControls(): TemplateResult {
+    // No space between the two: an empty order lead must match `:empty`.
+    return html`${diningControl(diningShown(this.dining, this.diningChoice, this.diningStart), this)}${this.#floorBackButton()}`;
+  }
+
+  /** Side by side only the name, the bill, a kitchen printing problem and a recorded allergy stay
+   * at the order column's top (watcher, 2026-11-30); the rest of the head leads the rows and
+   * scrolls with them. */
+  #scrollingHead(): TemplateResult {
+    return html`<div class="order-lead">${this.#headControls()}</div>
+      ${this.#notices(false)} ${this.#allergyRecorded() ? nothing : this.#allergyLine()}`;
+  }
+
+  /** One element wherever it is drawn, so a Change that opened the allergy editor is still there to
+   * take focus back after the window crosses 768 px. */
+  readonly #allergyBox = Object.assign(document.createElement("div"), {
+    className: "allergy-line",
+  });
+
+  #allergyLine(): HTMLElement {
+    render(this.#allergyHeading(), this.#allergyBox);
+    return this.#allergyBox;
   }
 
   #floorBackButton(): TemplateResult | typeof nothing {
@@ -3188,7 +3207,8 @@ export class TillTableOrderScreen extends LitElement {
         aria-labelledby="draft-title"
         ?hidden=${separate && !onOrder}
       >
-        ${separate ? nothing : this.#printProblem()} ${this.#kitchenNoteEditor(draft)}
+        ${separate || !this.#short.matches ? nothing : this.#head(false, true)}
+        ${separate ? nothing : this.#scrollingHead()} ${this.#kitchenNoteEditor(draft)}
         ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
           ${this.#sentOrders()}
@@ -3217,17 +3237,18 @@ export class TillTableOrderScreen extends LitElement {
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const pays = this.#footPays();
     if (draft === null && !pays) return nothing;
+    const barDue = draft !== null && !this.#showingSetMenuBill && draft.lineCount > 0;
     const bar =
-      draft !== null && !this.#showingSetMenuBill && draft.lineCount > 0
+      barDue && (!this.wide || draft.lines.some((line) => this.#selected.has(line)))
         ? this.#draftBar(draft)
         : nothing;
     return html`<div
-      class=${this.wide && draft !== null ? "order-dock beside" : "order-dock"}
+      class="order-dock"
       data-order-dock
       ?hidden=${!this.wide && draft !== null && this.view !== "order"}
       ?inert=${!this.wide && draft !== null && this.view !== "order"}
     >
-      ${bar} ${this.#payUnsent()} ${this.#foot(draft, pays)}
+      ${bar} ${this.#payUnsent()} ${this.#foot(draft, pays, barDue && bar === nothing)}
     </div>`;
   }
 
@@ -3244,8 +3265,10 @@ export class TillTableOrderScreen extends LitElement {
     return this.#discountsView(this.#shownBill?.discounts, this.lines, this.discountRemoving);
   }
 
-  #foot(store: WorkingOrderStore | null, pays: boolean): TemplateResult {
+  /** `sendHelp` while the bar that carries Send's help is not drawn (side by side, nothing ticked). */
+  #foot(store: WorkingOrderStore | null, pays: boolean, sendHelp: boolean): TemplateResult {
     return renderOrderFoot({
+      help: sendHelp ? this.#sendHelp() : undefined,
       menu: store !== null && !this.wide,
       payAmount: pays ? this.#payEstimate(store) : null,
       payAmountPending: this.#payQuoteOut(store),
@@ -4331,7 +4354,7 @@ export class TillTableOrderScreen extends LitElement {
     if (this.view === "order") return;
     const scroller = scrollAreaOf(this);
     this.#browsingAbove =
-      above ?? menuAbove(this.renderRoot, sheetBody(this.renderRoot) ?? scroller);
+      above ?? menuAbove(this.renderRoot, menuBody(this.renderRoot) ?? scroller);
     const focused = (this.renderRoot as ShadowRoot).activeElement;
     this.view = "order";
     scroller.scrollTop = 0;
@@ -4812,11 +4835,15 @@ export class TillTableOrderScreen extends LitElement {
           @click=${() => this.#submitArrangement(store, true)}
           >${t("table.group_fire")}</wt-button
         >
-        ${helpBadge("help.order.send", t("table.draft_actions"), {
-          guide: "kitchen-service.after-period",
-        })}
+        ${this.#sendHelp()}
       </div>
     </div>`;
+  }
+
+  #sendHelp(): TemplateResult {
+    return helpBadge("help.order.send", t("table.draft_actions"), {
+      guide: "kitchen-service.after-period",
+    });
   }
 
   #draftMoveButton(store: WorkingOrderStore): TemplateResult {

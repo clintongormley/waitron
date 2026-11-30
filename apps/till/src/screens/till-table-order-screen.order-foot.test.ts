@@ -16,12 +16,14 @@ import {
   flan,
   menuOf,
   mount,
+  orderScroller,
   resized,
   scrollSettled,
   showView,
   shownView,
   tap,
   viewToggles,
+  tickedForBarWhenWide,
 } from "./till-table-order-screen.test-helpers.js";
 import {
   footerBill,
@@ -130,6 +132,7 @@ describe("the order foot's Send", () => {
     // The count is 0; the widget's own tests prove 0 draws a quiet, disabled Send.
     expect(words(send)).toBe("Send");
     expect(await submitted(el, send)).toBeUndefined();
+    await tickedForBarWhenWide(el);
     const bar = el.shadowRoot!.querySelector(".draft-bar")!;
     expect(bar.querySelector('[data-draft-action="send-all"]')).toBeNull();
     expect(bar.querySelector('[data-draft-action="fire-selected"]')).not.toBeNull();
@@ -316,7 +319,7 @@ describe("the order foot's Menu", () => {
   });
 });
 
-describe("the draft bar shows only while the New order has a dish", () => {
+describe("the draft bar shows only while the New order has a dish, and side by side only once one is ticked", () => {
   it.each([
     [390, 844, true],
     [390, 844, false],
@@ -331,6 +334,9 @@ describe("the draft bar shows only while the New order has a dish", () => {
 
     el.draftStore!.addProduct(beer, "1");
     await drawn(el);
+    expect(el.wide).toBe(width >= 768);
+    expect(root.querySelector("[data-order-dock] .draft-bar") === null).toBe(el.wide);
+    await tickedForBarWhenWide(el);
     expect(root.querySelector("[data-order-dock] .draft-bar")).not.toBeNull();
   });
 });
@@ -339,9 +345,13 @@ describe("the dock stays at the window's bottom", () => {
   const one = [{ product: beer, quantity: "1" }];
   const long = dishes.map((product) => ({ product, quantity: "1", noMerge: true as const }));
 
+  /** Scrolled to the order's top and its end, the dock's bottom is the window's. Side by side the
+   * order scrolls in its own pane and the window does not scroll. */
   async function expectDockAtBottom(el: TillTableOrderScreen, host: HTMLElement): Promise<void> {
-    for (const top of [0, host.scrollHeight - host.clientHeight]) {
-      host.scrollTop = top;
+    const scroller = orderScroller(el, host);
+    if (el.wide) expect(host.scrollHeight).toBeLessThanOrEqual(host.clientHeight + 1);
+    for (const top of [0, scroller.scrollHeight - scroller.clientHeight]) {
+      scroller.scrollTop = top;
       await resized(el);
       expect(
         Math.abs(dockOf(el).getBoundingClientRect().bottom - areaBottom(host)),
@@ -364,12 +374,15 @@ describe("the dock stays at the window's bottom", () => {
       menus: menuOf([beer]),
       canSettle: false,
     });
-    expect(short.host.scrollHeight <= short.host.clientHeight + 1).toBe(fits);
+    expect(short.el.wide).toBe(width >= 720);
+    const shortScroller = orderScroller(short.el, short.host);
+    expect(shortScroller.scrollHeight <= shortScroller.clientHeight + 1).toBe(fits);
     await expectDockAtBottom(short.el, short.host);
     cleanupWidgets();
 
     const { el, host } = await inWindow(width, height, long);
-    expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
+    const scroller = orderScroller(el, host);
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
     await expectDockAtBottom(el, host);
   });
 
@@ -392,7 +405,10 @@ describe("the dock stays at the window's bottom", () => {
   ])(
     "at %i × %i an opened row scrolls clear of the dock, by the dock alone",
     async (width, height) => {
-      const { el, host } = await inWindow(width, height, long);
+      const { el, host: area } = await inWindow(width, height, long);
+      expect(el.wide).toBe(width >= 720);
+      // Side by side the order scrolls in its own pane, whose bottom is the dock's top.
+      const host = orderScroller(el, area);
       host.scrollTop = 0;
       await resized(el);
       const dockTop = () => dockOf(el).getBoundingClientRect().top;

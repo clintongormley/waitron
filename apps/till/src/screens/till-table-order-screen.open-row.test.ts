@@ -19,6 +19,7 @@ import {
   scrollSettled,
   showView,
   shownView,
+  tickedForBarWhenWide,
 } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -177,7 +178,9 @@ describe("the bin in −'s place at a count of 1", () => {
     expect(draft.lines.map((line) => line.product.id)).toEqual(["beer"]);
     expect(draft.dirty).toBe(true);
     expect(controls(el, 1)).toBeNull();
-    expect(remove().hasAttribute("disabled")).toBe(true);
+    // Side by side the bar leaves with the last ticked row.
+    if (el.wide) expect(el.shadowRoot!.querySelector("[data-draft-remove]")).toBeNull();
+    else expect(remove().hasAttribute("disabled")).toBe(true);
     expect(el.shadowRoot!.activeElement?.id).toBe("draft-title");
   });
 
@@ -521,8 +524,16 @@ describe("opening a row near the window's foot", () => {
 
   const barTop = (el: TillTableOrderScreen) =>
     el.shadowRoot!.querySelector(".draft-bar")!.getBoundingClientRect().top;
+  const orderPane = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+  /** What the order scrolls in: side by side its own pane, narrow the host. */
+  const orderScroller = (el: TillTableOrderScreen, host: HTMLElement) =>
+    el.wide ? orderPane(el) : host;
+  /** Where what the order shows ends: side by side the pane's bottom, narrow the bar's top. */
+  const orderFoot = (el: TillTableOrderScreen) =>
+    el.wide ? orderPane(el).getBoundingClientRect().bottom : barTop(el);
 
-  /** The box's foot stops --wt-space-2 above the bar's top, within a pixel's rounding. */
+  /** The box's foot stops --wt-space-2 above `top`, within a pixel's rounding. */
   function expectGapAboveBar(el: TillTableOrderScreen, box: DOMRect, top: number) {
     const gap = Number.parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
     expect(gap).toBeGreaterThan(0);
@@ -530,15 +541,17 @@ describe("opening a row near the window's foot", () => {
     expect(top - box.bottom).toBeLessThanOrEqual(gap + 1.5);
   }
 
-  /** Scrolls the list so the row's line ends just above the bar, as the last one showing. */
+  /** Scrolls the list so the row's line ends just above the order's foot, as the last one
+   * showing. */
   async function lastShowing(el: TillTableOrderScreen, host: HTMLElement, index: number) {
+    const scroller = orderScroller(el, host);
     // The bar's top moved after a first scroll here, so a second pass measures it again.
     for (let pass = 0; pass < 2; pass++) {
-      host.scrollTop += row(el, index).getBoundingClientRect().bottom - barTop(el) + 1;
-      await scrollSettled(host);
+      scroller.scrollTop += row(el, index).getBoundingClientRect().bottom - orderFoot(el) + 1;
+      await scrollSettled(scroller);
     }
-    expect(row(el, index).getBoundingClientRect().bottom).toBeLessThanOrEqual(barTop(el));
-    expect(row(el, index + 1).getBoundingClientRect().top).toBeGreaterThan(barTop(el) - 2);
+    expect(row(el, index).getBoundingClientRect().bottom).toBeLessThanOrEqual(orderFoot(el));
+    expect(row(el, index + 1).getBoundingClientRect().top).toBeGreaterThan(orderFoot(el) - 2);
   }
 
   it.each([
@@ -546,35 +559,52 @@ describe("opening a row near the window's foot", () => {
     [390, 700],
     [844, 390],
   ])(
-    "at %i × %i the opened box's foot, Note included, stops a space above the bar",
+    "at %i × %i the opened box's foot, Note included, stops a space above the bar, or side by side the order's bottom",
     async (width, height) => {
       const { el, host } = await inWindow(width, height);
+      expect(el.wide).toBe(width >= 720);
+      const scroller = orderScroller(el, host);
       const index = 8;
       await lastShowing(el, host, index);
-      const before = host.scrollTop;
+      const before = scroller.scrollTop;
       await tapRow(el, index);
-      await scrollSettled(host);
+      await scrollSettled(scroller);
       const box = row(el, index).closest(".entry")!.getBoundingClientRect();
-      const top = barTop(el);
-      expect(host.scrollTop).toBeGreaterThan(before);
+      const top = orderFoot(el);
+      expect(scroller.scrollTop).toBeGreaterThan(before);
       expectGapAboveBar(el, box, top);
       expect(note(el, index).getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
     },
   );
 
-  it("where the box is taller than the list shows, its foot wins over its line", async () => {
-    setLocale("es");
-    const { el, host } = await inWindow(844, 240);
-    await lastShowing(el, host, 8);
-    await tapRow(el, 8);
-    await scrollSettled(host);
-    const box = row(el, 8).closest(".entry")!.getBoundingClientRect();
-    const top = barTop(el);
-    expect(box.height).toBeGreaterThan(top - host.getBoundingClientRect().top);
-    expect(box.top).toBeLessThan(host.getBoundingClientRect().top);
-    expectGapAboveBar(el, box, top);
-    expect(note(el, 8).getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
-  });
+  // Side by side at 844 × 320 the order's pane holds a whole row, but not an opened box.
+  it.each([
+    [700, 240],
+    [844, 320],
+  ])(
+    "at %i × %i, where the box is taller than the list shows, its foot wins over its line",
+    async (width, height) => {
+      setLocale("es");
+      const { el, host } = await inWindow(width, height);
+      expect(el.wide).toBe(width >= 720);
+      const scroller = orderScroller(el, host);
+      // Side by side the draft bar, which this case's sizes allow for, comes with a ticked row.
+      await tickedForBarWhenWide(el);
+      if (el.wide)
+        expect(orderPane(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(
+          row(el, 9).closest(".entry")!.getBoundingClientRect().height,
+        );
+      await lastShowing(el, host, 8);
+      await tapRow(el, 8);
+      await scrollSettled(scroller);
+      const box = row(el, 8).closest(".entry")!.getBoundingClientRect();
+      const top = orderFoot(el);
+      expect(box.height).toBeGreaterThan(top - scroller.getBoundingClientRect().top);
+      expect(box.top).toBeLessThan(scroller.getBoundingClientRect().top);
+      expectGapAboveBar(el, box, top);
+      expect(note(el, 8).getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
+    },
+  );
 
   it.each([
     [390, 844, 844, 390],
@@ -606,15 +636,19 @@ describe("opening a row near the window's foot", () => {
       await showView(el, "order", { ifShown: true, scripted: true });
       await settled(el);
       await resized(el);
-      const docked = el.shadowRoot!.querySelector(".draft-bar")!.closest("[data-order-dock]");
+      const docked = el.shadowRoot!.querySelector("[data-order-dock]");
       expect(docked).not.toBeNull();
-      host.scrollTop = 0;
-      await scrollSettled(host);
+      // Side by side the draft bar comes only with a ticked row.
+      expect(docked!.querySelector(".draft-bar") === null).toBe(el.wide);
+      const scroller = orderScroller(el, host);
+      expect(scroller === host).toBe(toWidth < 720);
+      scroller.scrollTop = 0;
+      await scrollSettled(scroller);
       await lastShowing(el, host, 8);
       await tapRow(el, 8);
-      await scrollSettled(host);
+      await scrollSettled(scroller);
       const box = row(el, 8).closest(".entry")!.getBoundingClientRect();
-      const top = barTop(el);
+      const top = orderFoot(el);
       expectGapAboveBar(el, box, top);
     },
   );
@@ -650,10 +684,12 @@ describe("opening a row near the window's foot", () => {
     await resized(el);
     await settled(el);
     await resized(el);
-    await scrollSettled(host);
+    // Sideways the screen is side by side, and the order scrolls in its own pane.
+    expect(el.wide).toBe(true);
+    await scrollSettled(orderScroller(el, host));
     expect(controls(el, 8)).not.toBeNull();
     const box = row(el, 8).closest(".entry")!.getBoundingClientRect();
-    const top = barTop(el);
+    const top = orderFoot(el);
     expectGapAboveBar(el, box, top);
     expect(note(el, 8).getBoundingClientRect().bottom).toBeLessThanOrEqual(top);
   });

@@ -16,6 +16,7 @@ import {
   menuOf,
   mount,
   menuSheetBody,
+  wideMenuBody,
   resized,
   rows,
   shown,
@@ -35,7 +36,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     el.shadowRoot!.querySelector<HTMLElement>("[data-browsing]");
   /** How far the menu's top sits above the top of what scrolls it: the sheet's body, or the host. */
   const menuAbove = (el: TillTableOrderScreen, host: HTMLElement) => {
-    const scroller = menuSheetBody(el) ?? host;
+    const scroller = menuSheetBody(el) ?? wideMenuBody(el) ?? host;
     return (
       scroller.getBoundingClientRect().top +
       scroller.clientTop -
@@ -239,10 +240,11 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     host.style.width = "1280px";
     await resized(el);
     await resized(el);
-    // Side by side the screen's head sits above the menu, and the wider menu is shorter, so the
-    // page holds at the most it can scroll.
-    expect(host.scrollTop).toBeGreaterThan(0);
-    expect(host.scrollTop).toBe(host.scrollHeight - host.clientHeight);
+    // Side by side the menu's column scrolls it, and the wider menu is shorter, so the column
+    // holds at the most it can scroll.
+    const column = wideMenuBody(el)!;
+    expect(column.scrollTop).toBeGreaterThan(0);
+    expect(column.scrollTop).toBe(column.scrollHeight - column.clientHeight);
     const above = menuAbove(el, host);
 
     expect(shown(browsing(el))).toBe(true);

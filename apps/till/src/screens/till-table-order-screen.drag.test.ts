@@ -6,7 +6,14 @@ import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, touchContextMenu } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
-import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  flan,
+  mount,
+  orderPane,
+  resized,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
@@ -208,16 +215,24 @@ it("a drop on another mounted table cannot move this bill's draft", async () => 
   expect(other.draft.lines[0]!.place).toEqual({ kind: "fire" });
 });
 
+/** Side by side, the order's own pane, 220 px tall so the order scrolls in it. */
+function shortOrderScroller(el: TillTableOrderScreen): HTMLElement {
+  expect(el.wide).toBe(true);
+  const pane = orderPane(el);
+  pane.style.height = "220px";
+  expect(pane.scrollHeight).toBeGreaterThan(pane.clientHeight);
+  return pane;
+}
+
 it("a short swipe scrolls the nearest draft ancestor without selecting, opening or moving", async () => {
-  const { el, host, draft } = await open();
-  host.style.height = "220px";
-  host.style.overflowY = "auto";
+  const { el, draft } = await open();
+  const scroller = shortOrderScroller(el);
   const target = lead(el, 0);
   const at = point(target);
   pointer(target, "pointerdown", at);
   pointer(window, "pointermove", { x: at.x, y: at.y - 60 });
   pointer(window, "pointerup", { x: at.x, y: at.y - 60 });
-  expect(host.scrollTop).toBeGreaterThan(0);
+  expect(scroller.scrollTop).toBeGreaterThan(0);
   expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
   target.click();
   await el.updateComplete;
@@ -229,9 +244,8 @@ it("a short swipe scrolls the nearest draft ancestor without selecting, opening 
 it.each(["busy", "sending", "locked"] as const)(
   "a short swipe still scrolls when the draft is %s",
   async (blocked) => {
-    const { el, host, draft } = await open();
-    host.style.height = "220px";
-    host.style.overflowY = "auto";
+    const { el, draft } = await open();
+    const scroller = shortOrderScroller(el);
     const control = lead(el, 0);
     const at = point(control);
     if (blocked === "busy") el.busy = true;
@@ -240,7 +254,7 @@ it.each(["busy", "sending", "locked"] as const)(
     pointer(control, "pointerdown", at);
     pointer(window, "pointermove", { x: at.x, y: at.y - 60 });
     pointer(window, "pointerup", { x: at.x, y: at.y - 60 });
-    expect(host.scrollTop).toBeGreaterThan(0);
+    expect(scroller.scrollTop).toBeGreaterThan(0);
     expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
   },
 );

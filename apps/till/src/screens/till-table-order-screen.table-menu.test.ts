@@ -7,7 +7,12 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { beer, leaveMenuSheet, menuOf } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  inWideShell,
+  leaveMenuSheet,
+  menuOf,
+} from "./till-table-order-screen.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 
 const line: TabLine = {
@@ -73,31 +78,31 @@ async function mountScreen(
     lines?: TabLine[];
     takesPayment?: boolean;
     activeTableId?: string;
+    /** In the real till shell at 1280 × 900, under its header as a till opens a table. */
+    inShell?: boolean;
   } = {},
 ) {
   const party = over.party === undefined ? twoTables : over.party;
   const orderId = "orderId" in over ? over.orderId : "wo-2";
   const shownBills = over.bills ?? bills;
-  const { el } = await mountWidget<TillTableOrderScreen>(
-    "till-table-order-screen",
-    {
-      products: [],
-      lines: over.lines ?? [line],
-      revision: shownBills.find((bill) => bill.workingOrderId === orderId)?.revision ?? 0,
-      orderId,
-      activeTableId: over.activeTableId,
-      party,
-      bills: shownBills,
-      fullInvoices: over.fullInvoices ?? true,
-      tables:
-        party === null ? [] : party.tableIds.map((id) => table(id, party, over.requested ?? false)),
-      busy: over.busy ?? false,
-      billPrintPending: over.billPrintPending ?? false,
-      groupCommandBusy: over.groupCommandBusy ?? false,
-      ...(over.takesPayment === undefined ? {} : { takesPayment: over.takesPayment }),
-    },
-    "light",
-  );
+  const props = {
+    products: [],
+    lines: over.lines ?? [line],
+    revision: shownBills.find((bill) => bill.workingOrderId === orderId)?.revision ?? 0,
+    orderId,
+    activeTableId: over.activeTableId,
+    party,
+    bills: shownBills,
+    fullInvoices: over.fullInvoices ?? true,
+    tables:
+      party === null ? [] : party.tableIds.map((id) => table(id, party, over.requested ?? false)),
+    busy: over.busy ?? false,
+    billPrintPending: over.billPrintPending ?? false,
+    groupCommandBusy: over.groupCommandBusy ?? false,
+    ...(over.takesPayment === undefined ? {} : { takesPayment: over.takesPayment }),
+  };
+  if (over.inShell === true) return (await inWideShell(1280, 900, props)).el;
+  const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", props, "light");
   return el;
 }
 
@@ -349,7 +354,9 @@ describe("Table and bill actions", () => {
   });
 
   it("reopens at the saved bill-request state when a toggle was refused", async () => {
-    const el = await mountScreen({ requested: true });
+    // A bill requested shows the status pin's notice over the window's top, where the shell draws
+    // its header; mounted bare and side by side, nothing else would be there but the table's name.
+    const el = await mountScreen({ requested: true, inShell: true });
     const events = capture(el, "request-bill");
     const sheet = el.shadowRoot!.querySelector<HTMLElement>("[data-party-menu]")!;
     expect(sheet).not.toBeNull();
@@ -371,7 +378,7 @@ describe("Table and bill actions", () => {
   it.each([false, true])(
     "toggles saved state %s when the Bill requested label is tapped",
     async (requested) => {
-      const el = await mountScreen({ requested });
+      const el = await mountScreen({ requested, inShell: true });
       const events = capture(el, "request-bill");
       const sheet = partyMenu(el);
       await userEvent.click(sheet.shadowRoot!.querySelector("button")!);

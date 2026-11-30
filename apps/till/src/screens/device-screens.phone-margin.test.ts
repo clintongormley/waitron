@@ -61,7 +61,19 @@ const TILL_SPACING = { left: 40, width: 1200 };
 /** A screen drawn as one card: the page's 24px, then the card's 1px border and 16px padding. */
 const CARD_SPACING = { left: 41, width: 1198 };
 
-const screens: [string, () => Promise<HTMLElement>, string, { left: number; width: number }][] = [
+/** The table order side by side: the menu column keeps the till's spacing, less the 420px order
+ * column beside it. */
+const MENU_COLUMN_SPACING = { left: 40, width: 1200 - 420 };
+
+/** Each screen, the box whose content is measured, its 1280px spacing, and the box measured at
+ * 1280px when it is not the same one. */
+const screens: [
+  string,
+  () => Promise<HTMLElement>,
+  string,
+  { left: number; width: number },
+  string?,
+][] = [
   [
     "floor",
     async () =>
@@ -78,7 +90,8 @@ const screens: [string, () => Promise<HTMLElement>, string, { left: number; widt
     "table order",
     async () => (await mountTableOrder({ embedded: true })).el,
     ".screen",
-    TILL_SPACING,
+    MENU_COLUMN_SPACING,
+    ".columns .browsing",
   ],
   [
     "expo",
@@ -120,7 +133,7 @@ describe("device screens at phone width", () => {
     expect(pageStyleText).toContain(`@media ${PHONE_WIDTH}`);
   });
 
-  for (const [name, mount, selector, wide] of screens) {
+  for (const [name, mount, selector, wide, wideSelector = selector] of screens) {
     it(`the ${name} screen's content starts 8px from the edge of a 411px phone`, async () => {
       await onPage(411);
       const el = await mount();
@@ -130,7 +143,7 @@ describe("device screens at phone width", () => {
     it(`the ${name} screen keeps its 1280px till spacing`, async () => {
       await onPage(1280);
       const el = await mount();
-      expect(contentBox(el, selector)).toEqual(wide);
+      expect(contentBox(el, wideSelector)).toEqual(wide);
     });
   }
 

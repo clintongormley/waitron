@@ -725,7 +725,16 @@ describe("the closed switcher fills its row up to ⋮, as frame af draws it", ()
       const picker = switcher(el)!;
       const chip = box(picker.shadowRoot!.querySelector('[part="trigger"]')!);
       const menu = box(root.querySelector("[data-table-menu]")!);
-      const row = box(root.querySelector(".head-actions")!);
+      // Side by side the bill has the head's second line to itself (frame m), so
+      // its row is the head's width inside its border and padding.
+      const head = root.querySelector<HTMLElement>(".screen-head")!;
+      const spacing = getComputedStyle(head);
+      const row = el.wide
+        ? {
+            left: box(head).left + head.clientLeft + parseFloat(spacing.paddingLeft),
+            right: box(head).right - parseFloat(spacing.paddingRight),
+          }
+        : box(root.querySelector(".head-actions")!);
       const chevron = box(picker.querySelector('[slot="trigger"] .dropdown-box-chevron')!);
       const position = picker.querySelector<HTMLElement>(".bill-switcher-position")!;
 

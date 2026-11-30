@@ -9,21 +9,11 @@ export const orderLayoutStyles = css`
     gap: var(--wt-space-4);
   }
 
-  .ordering.side-by-side {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-
   .browsing {
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-3);
     min-width: 0;
-  }
-
-  /* .order-dock.beside's width copies these 3 and 2 shares. */
-  .side-by-side .browsing {
-    flex: 3 1 0;
   }
 
   .draft-pane {
@@ -33,47 +23,8 @@ export const orderLayoutStyles = css`
     min-width: 0;
   }
 
-  .side-by-side .draft-pane {
-    flex: 2 1 0;
-    padding-inline-start: var(--wt-space-4);
-    border-inline-start: var(--wt-space-1) solid var(--wt-color-border);
-    background: var(--wt-color-surface);
-  }
-
-  /* Sent rows sit on the page colour (spec §14.4), out to the column's edge, while the new
-       dishes keep the column's surface. */
-  .side-by-side .draft-pane till-sent-orders {
-    margin-inline-start: calc(-1 * var(--wt-space-4));
-    padding-inline-start: var(--wt-space-4);
-    background: var(--wt-color-bg);
-  }
-
-  .side-by-side .draft-pane > .print-problem,
-  .side-by-side .draft-pane till-sent-orders::part(held-reminder) {
-    margin-inline-start: calc(-1 * var(--wt-space-4));
-    margin-inline-end: calc(-1 * var(--order-end-reach));
-  }
-
-  .side-by-side .draft-pane > .print-problem {
-    margin-block-end: calc(-1 * var(--wt-space-3));
-  }
-
-  /* The order column, its sent rows and its dock run on to the window's end; what they hold stays
-     where the screen's padding puts it. */
-  .side-by-side .draft-pane,
-  .side-by-side .draft-pane till-sent-orders {
-    margin-inline-end: calc(-1 * var(--order-end-reach));
-    padding-inline-end: var(--order-end-reach);
-  }
-
   .screen {
     --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
-  }
-
-  /* Down through the screen's gap above the dock, so no band of the page shows between them. */
-  .side-by-side .draft-pane {
-    align-self: stretch;
-    margin-block-end: calc(-1 * var(--wt-space-4));
   }
 
   .layout > .ordering {
@@ -100,6 +51,7 @@ export const orderLayoutStyles = css`
   .order-dock .draft-bar {
     flex-direction: row;
     flex-wrap: nowrap;
+    padding-inline: var(--order-end-reach);
   }
 
   .order-dock .draft-edits {
@@ -107,16 +59,8 @@ export const orderLayoutStyles = css`
   }
 
   /* What the dock holds above the foot stays where the screen's padding puts it. */
-  .order-dock:not(.beside) .draft-bar {
-    padding-inline: var(--order-end-reach);
-  }
-
-  .order-dock:not(.beside) .pay-unsent {
+  .order-dock .pay-unsent {
     margin-inline: var(--order-end-reach);
-  }
-
-  .order-dock.beside .pay-unsent {
-    margin-inline-end: var(--order-end-reach);
   }
 
   /* The dialogs after the order draw nothing while closed, so they take no gap under the dock. */
@@ -126,29 +70,6 @@ export const orderLayoutStyles = css`
 
   .screen:has(.order-dock:not([hidden])) {
     padding-block-end: 0;
-  }
-
-  /* Under the order column, carrying its divider on down: as wide as the pane, whose border and
-     padding come before its 2 of the 5 shares of what the gap and they leave. */
-  .order-dock.beside {
-    align-self: flex-end;
-    margin-inline-start: 0;
-    width: calc(
-      var(--wt-space-1) + var(--wt-space-4) + (100% - 2 * var(--wt-space-4) - var(--wt-space-1)) *
-        2 / 5 + var(--order-end-reach)
-    );
-    border-inline-start: var(--wt-space-1) solid var(--wt-color-border);
-    background: var(--wt-color-surface);
-  }
-
-  .order-dock.beside .draft-bar {
-    padding-inline: var(--wt-space-4) var(--order-end-reach);
-    background: var(--wt-color-surface);
-  }
-
-  .order-dock.beside .draft-bar wt-button::part(button) {
-    height: 100%;
-    padding-inline: var(--wt-space-3);
   }
 
   .order-dock[hidden],

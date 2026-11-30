@@ -1344,7 +1344,7 @@ floor the shell measures the toolbar for its sheets and the app's toasts
 
 On the Order screen the New order's button bar (Move to… and Remove, then Fire; `.draft-bar`,
 `apps/till/src/screens/till-table-order-screen.ts`) is drawn in the order's dock, above the foot
-(below); the dock, not the bar, is sticky. While a round is being sent the order's wrapper,
+(below); narrow, the dock, not the bar, is sticky; side by side it is the order column's foot. While a round is being sent the order's wrapper,
 `[data-round-controls]`, stays `inert` and the fade is drawn on each of its parts, since a
 `display: contents` element paints nothing; the bar is made `inert` itself and its buttons faded.
 The screen's `:host` is `isolation: isolate`, as the Floor's is, so the dock's `z-index: 1` never
@@ -1359,7 +1359,8 @@ Fire group only, and the "newly added line" cases cover a line added after the b
 line revealed as the screen first draws.
 
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
-one box, `[data-order-dock]`: the draft bar while the New order has a dish, at every width (never on
+one box, `[data-order-dock]`: the draft bar while the New order has a dish, or side by side only
+while a new row is ticked (never on
 the set-menu Bill view; at every width the bar is one row of normal-size buttons, 44 px tall, so
 the dock leaves the order its room),
 then the sentence a quiet Pay shows, then the foot
@@ -1376,10 +1377,10 @@ moving Send with it), the bill switcher its bill's name alone, and the ⋮ headi
 Still to pay at this table show no amount; a refused price read is asked once more 3 seconds later, or once a read still out
 then is refused, and again when Pay is pressed while no amount is in and none is being asked; Pay
 still opens as it would), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
-and reading "Send" with nothing to send. As the frames draw it, the foot pads 10 12 22 and its
+and reading "Send" with nothing to send. Narrow, as the frames draw it, the foot pads 10 12 22 and its
 buttons' text is `(--wt-font-size-md + --wt-font-size-lg) / 2` (16 px), Menu padded 14 each side; the
 three stay on one row (`--wt-foot-actions-wrap: nowrap`), and a font or translation too wide for it
-breaks Pay's or Send's label between its words inside the button. The box is `position: sticky` with `bottom: 0` and
+breaks Pay's or Send's label between its words inside the button. Narrow, the box is `position: sticky` with `bottom: 0` and
 `margin-block-start: auto`, so it sits at the window's foot under a short order too
 (`apps/till/src/screens/table-order-layout.ts`). It runs to the window's bottom and, narrow, to both
 sides: the shell's box holding the screen (`main.body`, or the drill box on a till) reaches over the
@@ -1388,16 +1389,14 @@ sets `--wt-screen-edge`, which the screen pads itself back by; the dock reaches 
 and the screen's own inline padding (`--order-end-reach`), and its draft bar and quiet sentence stay
 inside them. Narrow, it is a child of the screen, not of the
 order pane, since a sticky box cannot rise above its parent's top, and it is hidden on Menu. Side by
-side (`.beside`), it sits under the order column, and the column, its sent rows and the dock run on
-to the window's end, their contents where they were; the column also reaches down through the
-screen's gap to the dock, so no band of the page shows between them. The rest of the pay section (bill choices, the
+side it is the order column's foot, under the order pane (next paragraph). The rest of the pay section (bill choices, the
 part-payment amounts, Still to pay at this table while a second bill owes) stays in the flow above
 it. A device that cannot take payment draws no Pay and no pay section; it shows Pay's amount
 read-only as a "To pay" row of its own (`[data-order-amount]`) just above Still to pay at this
 table. The screen measures the box into `--order-dock-size`, which the basket's lines and the action
-panel keep clear (`scroll-margin-block-end`), measuring it again just before the basket scrolls a
-dish just added into view, because that add may have just drawn the draft bar (`reveal-added`),
-and also reports it to the app as
+panel keep clear (`scroll-margin-block-end`; 0 side by side, where the dock is not over the order),
+measuring it again just before the basket scrolls a dish just added into view, because that add may
+have just drawn the draft bar (`reveal-added`), and also reports it to the app as
 `order-dock-resized` (0 when the box goes or the screen leaves). The app writes that into its own
 `--wt-order-dock-height`, kept apart from the floor's `--wt-floor-controls-height`, and the bottom
 messages (`.submitted-toast`: Served, Undo and the rest) sit `--wt-space-2` above the larger of the
@@ -1414,19 +1413,88 @@ column's content does; the "on a phone held upright" cases check the foot's one 
 390 × 844 with Pay at 59.00 and three dishes to send, that Pay's word and amount stand 8 px apart,
 and that Move to…, Remove and Fire share one row at the normal button size, in English and Spanish
 in `PHONE_FONT`, and in Spanish with the buttons' letters spaced 0.15 em wider; the "on a handheld turned sideways" cases
-check the bar's one row and the room above the dock at 844 × 390, with and without a new dish, in
-English and Spanish in `PHONE_FONT`, and the one row again in Spanish with the buttons' letters
-spaced 0.2 em wider, where a label breaks inside its button; the "last dish scrolls clear" cases
-check that an order of one dish can be scrolled until its row stands whole between the top bar and
-the dock, at 844 × 390 with one unsent dish and with one sent dish in English and Spanish, and with
-one unsent dish at 390 × 844, 800 × 1280 and 1280 × 800; the "dish just added" cases check that,
+check the bar's one row at 844 × 390 and, with the order at its top, that the column's head is the
+order pane's first part, that a closed sent row's height fits between the head's bottom and the dock,
+and that the pane is at least 150 px tall, room for an opened sent dish once the head has scrolled
+away, with and without a new dish, in English and Spanish in
+`PHONE_FONT`, the room above the dock on a narrow 700 × 390 screen, and the one row again in
+Spanish with the buttons' letters spaced 0.4 em wider, where a label breaks inside its button; the
+"last dish scrolls clear" cases check that an order of one dish can be scrolled until its row
+stands whole above the dock, below the top bar or, side by side, the pane's top, at 844 × 390 with
+one unsent dish and with one sent dish in English and Spanish, and with one unsent dish at
+390 × 844, 800 × 1280 and 1280 × 800; the "dish just added" cases check that,
 with no scrolling, the row of a dish just added ends at or above the dock's top, on an empty table
 at 844 × 390 and 390 × 844 in English and Spanish, in Spanish with sixteen sent dishes above and
-the order scrolled to its top (where the dish's entry must also reach to within a pixel of the
-dock's top, so the list moved no further than it needed to), and in English after a first new dish
+the order scrolled to its top (where the dish's entry must also end within a pixel of the dock's
+top at 390 × 844, and `--wt-space-2` above it at 844 × 390, where the order scrolls in its own
+column, so the list moved no further than it needed to), and in English after a first new dish
 has brought the draft bar up, and a set-menu dish added at 844 × 390 in
 `apps/till/src/till-app-set-menus.test.ts`; each adds from a task of its own, as a tap does (at
 390 × 844 an empty table's row fits without the scroll).
+
+**The table order side by side (till redesign 12a).** From 720 px of the screen's own width (a
+768 px window, less the page's 24 px padding each side) the table screen is two columns
+(`.screen.columns`, `apps/till/src/screens/order-columns.ts`): the menu, taking the rest, and the
+order column, 420 px wide, or 400 px when the window is upright (`--order-column-width`). The order
+column holds, from the top, its head (under 500 px tall, the first part of the order pane; below), the order pane and the dock. The head is frame m's two
+lines, the table's name with the status pin at its end, then the bill box filling its line up to ⋮,
+and under them a recorded allergy (no "Table order" title). Everything else the narrow head holds
+leads the order pane, above the sent rows and the New order, and scrolls with them: first a
+kitchen printing problem (`[data-print-problem]`), a band across the column flush with what
+follows it, then the dining choice, a till's Back to floor, the bill notice (`[data-bill-gone]`)
+and the "No allergies" line (watcher, 2026-11-30
+12:57). A till keeps Back to floor because it is not the header's Floor: a table opened from
+Counter goes back to Counter. The allergy line is one element moved between the head and the pane,
+so a Change that opened the allergy editor can take focus back after the window crosses 768 px.
+The menu's body and the order pane each scroll on their own, and the screen itself does not
+scroll, so the foot, and above 500 px tall the head, stay where they are. On a till the column meets the window's right and bottom edges; on a
+handheld it reaches out through the page's padding as the embedded menu sheet does. The foot's
+buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` under them, where narrow they are
+52. An opened or newly added row stops `--wt-space-2` above the pane's bottom. The draft bar
+(Move to…, Remove, Fire) is drawn in the dock only while at least one new row is ticked, as frames
+m and s draw no bar and spec §4 brings those actions in with a selection (watcher, 2026-11-30
+12:57); with none ticked the pane reaches down to the foot. A ticked row any part of which showed
+in the pane, and which the arriving bar would cover, is brought back `--wt-space-2` above it
+(`TickedRowKept`). With help on, a dish in the New order and nothing ticked, the badge Fire carries when the bar is drawn
+hangs on the top trailing corner of the foot's Send instead, inside the column's end; a tick moves
+it to Fire. When the bar goes while one of its
+buttons has focus, focus goes to the New order's heading (`DraftBarFocus`). A table opened side by
+side shows the row of the dish added last, as an add leaves it, `--wt-space-2` above the dock
+(`OrderOpensOnNewest`; once, at opening, and not after the order was scrolled): the line the store
+last added or grew, or, when the store holds no such line, the order's last line. The New order draws its
+rows by course and then by name, so that row need not be its last. With no new row it opens at the
+order's top. While the table's first read is out, the loading screen draws the order column at
+the same `--order-column-width`, with the same 1 px divider, so the column's edge stays put when
+the order arrives. In a window under
+500 px tall (a phone on its side) the head is drawn inside the order pane as its first part, so it
+is in the same scroll area as the rows and scrolls away with them however the scroll starts, while
+the dock with Pay and Send stays at the foot and the menu stays put (watcher, 2026-11-30). The head
+is one element wherever it is drawn; moving it closes a `wt-row-actions` menu open in it and drops
+focus inside it,
+and `ShortWindow` in `order-columns.ts`, which follows the window's height, reopens that menu and
+puts the focus back. `.layout` and
+`.ordering` draw no box of their own, so the menu and the order stay the same elements when the
+width crosses. Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
+the real `till-shell` on a till and on a tablet in landscape, and checks the column's width and
+edges at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the head staying in place with the
+order scrolled, the head's two lines at 1280 × 800 in English and Spanish (at most 125 px, against
+frame m's about 122), what stays and what scrolls with the rows, the gap under an opened last row at 1280 × 800 and 844 × 390 and under an added
+dish at 1280 × 800 and 800 × 1280 (and at 844 × 390, with a row ticked and without), the draft bar
+absent with no row ticked and brought in and taken away by a tick at 1280 × 800 and 844 × 390,
+the newest row ticked at opening, and a row the pane's foot clips by 4 px ticked with a real click,
+kept above the arriving bar, focus kept when the bar goes, the newest of three new rows under three sent ones shown at opening
+at 1280 × 800 and 844 × 390, and, under fourteen sent rows at the same two sizes, the line the
+store grew last shown at opening though it is neither the order's last line nor its last row, and
+the order's last line shown at opening, though the New order draws it first, when the store holds
+no line it added, an order of sent rows alone opening at its top, the loading
+screen's order column's width, divider and far edge at 1280 × 800 and 800 × 1280 and its left
+edge matching the loaded column's, the foot's button
+heights at 1280 × 800 and 390 × 844, a tap on Pay and Send at 1280 × 800, 800 × 1280 and
+844 × 390, a real mouse wheel over the head at 844 × 390 moving the rows and the head together, and
+focus on the table's name kept as the window's height crosses 500 px; the table menu kept open as a
+390 × 844 window turns to 844 × 390 is checked in `till-table-order-screen.table-menu.test.ts`, and
+the badge on Send with nothing ticked, moving to Fire with a tick, at 1280 px with the screen mounted
+alone, in `till-table-order-screen.help.test.ts`.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
@@ -1442,8 +1510,9 @@ hanging into the margin; Last added's strip and the foot's bar run edge to edge.
 the top bar and the sheet, a strip of the order behind shows under `--wt-color-scrim`
 (`[data-menu-sheet-scrim]`). While the sheet is up it draws the printing problem and the bill
 notice (`[data-print-problem]`, `[data-bill-gone]`) in its header, in place of the covered screen
-head. The printing problem is one row at every width, on `--wt-color-tab-warning-tint` in
-`--wt-color-text`: its words wrap within their own column and **Reprint** stays at the row's end. The header draws no open period, zone or receipt printer line (side by side keeps them); only
+head. The printing problem is one row at every width, on `--wt-color-notice-warning-tint` in
+`--wt-color-notice-text` (`--wt-color-notice-info-tint` once every ticket has been sent to print
+again), rounded in the menu sheet's header and elsewhere a band with a bottom border: its words wrap within their own column and **Reprint** stays at the row's end. The header draws no open period, zone or receipt printer line (side by side keeps them); only
 a closed zone (`[data-zone-closed]`) shows there, muted at `--wt-font-size-sm`, because it stops
 ordering and the sheet shows it nowhere else. A closed department shows as the menu box's "No menu
 on" and its panel's Now "Closed". The menu box (`till-menu-switcher`) is a `wt-row-actions` with
@@ -3191,7 +3260,8 @@ may be changed), whose box links to the Table service guide's Take the order sec
 banner; the Needs moving window when it offers Leave it here; and, on a handheld, the Ready bar,
 whose box links to the Table service guide's Ready bar section. Order: the Fire group,
 whose box links to the Station service guide's section on a dish sent after its period ended; the
-group is drawn only as wide as its buttons so the badge sits on Fire's corner. Counter's payment buttons carry none yet. At phone width the Floor's toolbar and banner keep
+group is drawn only as wide as its buttons so the badge sits on Fire's corner; side by side, while
+the New order has a dish but none is ticked, and so no bar is drawn, the same badge hangs on the foot's Send. Counter's payment buttons carry none yet. At phone width the Floor's toolbar and banner keep
 room on their trailing side for half the badge, whether help is on or off, so a badge stays inside
 the window and turning help on moves nothing; the layout banner is only as wide as its words and
 Update layout, so while they fit on one line its badge hangs on that button's corner. On a till wider than a phone, Counter's
@@ -7086,9 +7156,9 @@ block: a `ghost` `wt-button`, `md` and bold, in `--wt-color-primary-text` when i
 spills into the heading's padding, so it adds nothing to the heading's height (a fired heading on one line is about 44 px), its word level with
 the title's first line (and with **Fire**'s on a held heading), or on a line of its own, where its tap area spills into the gap above and stays clear of the title. **Fire** is outlined
 (`secondary`). The time in a title ("Fired 12 min ago") is never broken at its spaces; it is broken inside a word only when the title's column beside the actions is narrower than the whole phrase. The sent rows
-and their headings sit on the page colour, with `--wt-space-3` below the last row; beside the menu,
-the order layout (`apps/till/src/screens/table-order-layout.ts`) paints `till-sent-orders`
-`--wt-color-bg` out to the order column's edge, and the draft bar reaches the same edge, while the
+and their headings sit on the page colour, with `--wt-space-3` below the last row; side by side,
+`apps/till/src/screens/order-columns.ts` paints `till-sent-orders`
+`--wt-color-bg` out to the order column's edges, and the draft bar reaches the same edge, while the
 new dishes keep the column's `--wt-color-surface`. A row is quiet (`apps/till/src/widgets/sent-row.ts`): normal-weight muted text, the quantity
 in its own column, the name, and the price at the right, the quantity and price on the name's first line (not centred on a two-line row). Its muted second line holds the
 dish's extras and note, and the row's state only when that differs from its heading's ("Held",

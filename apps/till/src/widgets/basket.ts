@@ -45,6 +45,7 @@ import {
   pickQuantityBadge,
 } from "./draft-row.js";
 import { draftLinePrice } from "../state/draft-layout.js";
+import { revealAddedRow } from "./row-text.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
 import { lineTotal } from "./price-was.js";
 import {
@@ -493,14 +494,13 @@ export class TillBasket extends LitElement {
     const line = store.lastAdded;
     if (line === undefined) return;
     const generation = store.loadGeneration;
+    const current = () =>
+      this.isConnected &&
+      this.store === store &&
+      store.loadGeneration === generation &&
+      store.lastAdded === line;
     requestAnimationFrame(() => {
-      if (
-        !this.isConnected ||
-        this.store !== store ||
-        store.loadGeneration !== generation ||
-        store.lastAdded !== line
-      )
-        return;
+      if (!current()) return;
       const index = store.lines.indexOf(line);
       const row = this.renderRoot
         .querySelector<HTMLElement>(`[data-line-detail="${index}"]`)
@@ -508,11 +508,7 @@ export class TillBasket extends LitElement {
       if (!row?.checkVisibility()) return;
       // The screen measures its draft bar now: a ResizeObserver would report it after this scroll.
       this.dispatchEvent(new Event("reveal-added"));
-      row.scrollIntoView({
-        block: "nearest",
-        inline: "nearest",
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-      });
+      revealAddedRow(row, current);
     });
   }
 

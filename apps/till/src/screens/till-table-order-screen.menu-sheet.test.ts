@@ -47,6 +47,7 @@ import {
   mount,
   products,
   menuSheetBody,
+  wideMenuBody,
   resized,
   rows,
   shown,
@@ -980,22 +981,22 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
       (found) => found.querySelector(".name")?.textContent === name,
     )!;
-  /** What scrolls the menu: the sheet's body narrow, the host side by side. */
-  const scroller = (el: TillTableOrderScreen, host: HTMLElement) => menuSheetBody(el) ?? host;
+  /** What scrolls the menu: the sheet's body narrow, the menu column's body side by side. */
+  const scroller = (el: TillTableOrderScreen) => menuSheetBody(el) ?? wideMenuBody(el)!;
   const areaTop = (box: HTMLElement) => box.getBoundingClientRect().top + box.clientTop;
 
   /** Scrolls the menu so Tapa 0, the first tile, sits `below` px under the top of what is visible.
    * The tiles reflow into more columns side by side, so only the first row keeps its place in the
    * menu at both widths. */
-  function scrollToFirst(el: TillTableOrderScreen, host: HTMLElement, below = 0): void {
-    const box = scroller(el, host);
+  function scrollToFirst(el: TillTableOrderScreen, below = 0): void {
+    const box = scroller(el);
     box.scrollTop += tile(el, "Tapa 0").getBoundingClientRect().top - areaTop(box) - below;
   }
 
   /** Expects Tapa 0 to be the first tile whose top is inside what is visible, `below` px under it,
    * within `slack` px. */
-  function firstAt(el: TillTableOrderScreen, host: HTMLElement, below = 0, slack = 2): void {
-    const top = areaTop(scroller(el, host));
+  function firstAt(el: TillTableOrderScreen, below = 0, slack = 2): void {
+    const top = areaTop(scroller(el));
     const first = [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
       (found) => found.getBoundingClientRect().top >= top - 2,
     )!;
@@ -1016,17 +1017,17 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
 
   it("keeps the menu's open section and its place in the menu, both ways", async () => {
     const { el, host } = await longMenu();
-    scrollToFirst(el, host, 40);
+    scrollToFirst(el, 40);
     expect(menuSheetBody(el)!.scrollTop).toBeGreaterThan(0);
     await widthTo(el, host, 1280);
     expect(menuSheetBody(el)).toBeNull();
-    firstAt(el, host, 40);
+    firstAt(el, 40);
 
-    scrollToFirst(el, host);
+    scrollToFirst(el);
     await widthTo(el, host, 390);
     expect(browser(el).shadowRoot!.querySelector('[data-region="section"]')).not.toBeNull();
     expect(host.scrollTop).toBe(0);
-    firstAt(el, host, 0, rowHeight(el));
+    firstAt(el, 0, rowHeight(el));
   });
 
   it("shows the screen's head side by side when the menu was not scrolled into", async () => {
@@ -1034,22 +1035,23 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     expect(menuSheetBody(el)!.scrollTop).toBe(0);
     await widthTo(el, host, 1280);
     expect(host.scrollTop).toBe(0);
+    expect(wideMenuBody(el)!.scrollTop).toBe(0);
   });
 
   it("keeps its place in the menu when it widens on Order and narrows back", async () => {
     const { el, host } = await longMenu();
-    scrollToFirst(el, host, 40);
+    scrollToFirst(el, 40);
     await showView(el, "order", { scripted: true });
     await resized(el);
     await widthTo(el, host, 1280);
-    firstAt(el, host, 40);
+    firstAt(el, 40);
 
-    scrollToFirst(el, host);
+    scrollToFirst(el);
     await widthTo(el, host, 390);
     expect(shownView(el)).toBe("order");
     await showView(el, "menu", { scripted: true });
     await resized(el);
-    firstAt(el, host, 0, rowHeight(el));
+    firstAt(el, 0, rowHeight(el));
   });
 });
 
@@ -1160,16 +1162,16 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     const notices = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-print-problem]");
     expect(notices).toHaveLength(1);
     const row = notices[0]!;
-    const pane = row.closest<HTMLElement>("[data-draft-pane]")!;
+    const head = row.closest<HTMLElement>(".screen-head")!;
     const rowBox = row.getBoundingClientRect();
-    const paneBox = pane.getBoundingClientRect();
+    const headBox = head.getBoundingClientRect();
     expect(rowBox.left).toBeCloseTo(
-      paneBox.left + parseFloat(getComputedStyle(pane).borderLeftWidth),
+      headBox.left + parseFloat(getComputedStyle(head).borderLeftWidth),
     );
-    expect(rowBox.right).toBeCloseTo(paneBox.right);
-    expect(
-      parseFloat(getComputedStyle(row).marginBottom) + parseFloat(getComputedStyle(pane).rowGap),
-    ).toBe(0);
+    expect(rowBox.right).toBeCloseTo(headBox.right);
+    expect(rowBox.bottom).toBeCloseTo(
+      headBox.bottom - parseFloat(getComputedStyle(head).borderBottomWidth),
+    );
     expect(shown(notices[0]!)).toBe(true);
   });
 });
@@ -1451,10 +1453,11 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(coverShown(el)).toBe(false);
   });
 
-  /** An 844 × 390 phone on its side, Now and Next and three menus on now. */
-  async function onItsSide(offered = products, lateName = "Late") {
-    await page.viewport(844, 390);
-    const { el, notice } = await inShell(offered, 390);
+  /** An 844 × 390 phone on its side, Now and Next and three menus on now; the menu has a column of
+   * its own beside the order there (till redesign 12a). */
+  async function onItsSide(offered = products, lateName = "Late", height = 390) {
+    await page.viewport(844, height);
+    const { el, notice } = await inShell(offered, height);
     notice.remove();
     el.handheld = true;
     el.service = {
@@ -1578,11 +1581,13 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
   /** Lets a scroll's event, which comes with the next frame, arrive. */
   const nextFrame = () => new Promise((done) => requestAnimationFrame(() => done(null)));
 
+  // The box first sits 208 above the window's foot in the menu's own column, not within 100 of it
+  // as under 9a's screen head, but still short of Now, Next, two menus and half the third.
   it("on a phone on its side, a box too low for Now, Next and two menus scrolls up and opens its panel under it", async () => {
     const { el, switcher, scroller } = await onItsSide();
+    expect(sheet(el)).toBeNull();
     scroller.style.paddingBlockEnd = `${innerHeight}px`;
     const start = menuBox(switcher).getBoundingClientRect();
-    expect(innerHeight - start.bottom).toBeLessThan(100);
     await openMenuBox(switcher);
     await nextFrame();
     await nextFrame();
@@ -1599,6 +1604,10 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(panel.scrollTop).toBe(0);
     const [period, first, second] = partsOf(switcher);
     for (const part of [period!, first!, second!]) expectInView(part, seen);
+    const third = menuBoxRows(switcher)[2]!.getBoundingClientRect();
+    expect(innerHeight - 8 - (start.bottom + token(el, "--wt-space-2"))).toBeLessThan(
+      third.top + third.height / 2 - seen.top,
+    );
   });
 
   /** The panel's visible foot: the bottom of what its border and height cap let show. */
@@ -1638,10 +1647,12 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     );
   });
 
-  it("on a phone on its side, the first opening measures a menu name wrapped at the box's width", async () => {
-    const long =
-      "Late night bar snacks, small plates and sharing boards for the terrace and the bar counter";
-    const { el, switcher, scroller } = await onItsSide(products, long);
+  const long =
+    "Late night bar snacks, small plates and sharing boards for the terrace and the bar counter";
+
+  it("at 844 × 420, the first opening measures a menu name wrapped at the box's width", async () => {
+    const { el, switcher, scroller } = await onItsSide(products, long, 420);
+    expect(sheet(el)).toBeNull();
     await openMenuBox(switcher);
     const panel = menuBoxPanel(switcher);
     const [first, second, third] = menuBoxRows(switcher);
@@ -1662,9 +1673,44 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(second!.getBoundingClientRect().bottom).toBeLessThanOrEqual(shownBottom(switcher) + 0.5);
   });
 
-  it("on a phone on its side, a box the sheet cannot scroll up still opens its panel under it, inside the window", async () => {
+  // In the menu's own column the box rises no higher than 8 under the column's top, which at 390
+  // tall leaves less room than the wrapped name needs, so the check is that the box rises from a
+  // place where the name on one line would have fitted.
+  it("on a phone on its side, the first opening measures a menu name wrapped at the box's width", async () => {
+    const { el, switcher, scroller } = await onItsSide(products, long);
+    expect(sheet(el)).toBeNull();
+    await openMenuBox(switcher);
+    const panel = menuBoxPanel(switcher);
+    const [first, second, third] = menuBoxRows(switcher);
+    const lineOf = (row: HTMLElement) =>
+      row.querySelector("[data-menu-row-name]")!.getBoundingClientRect().height;
+    expect(lineOf(second!), "the long name wraps at the box's width").toBeGreaterThan(
+      lineOf(first!) * 1.5,
+    );
+    const border = panel.offsetHeight - panel.clientHeight;
+    const third_ = third!.getBoundingClientRect();
+    const needed =
+      third_.top + third_.height / 2 - panel.getBoundingClientRect().top - panel.clientTop + border;
+    const unwrapped =
+      needed - (second!.getBoundingClientRect().height - first!.getBoundingClientRect().height);
+    menuBox(switcher).hide();
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    // As on the first opening after the box is drawn, the panel has no width of its own yet.
+    panel.style.removeProperty("width");
+    await openWithRoom(el, switcher, scroller, unwrapped + 2);
+    expect(menuBox(switcher).getBoundingClientRect().top).toBeCloseTo(
+      scroller.getBoundingClientRect().top + token(el, "--wt-space-2"),
+      0,
+    );
+  });
+
+  // The menu column's scroll is set by the screen's `::part(body)` rule, which a plain inline
+  // style does not override.
+  it("on a phone on its side, a box whose menu cannot scroll up still opens its panel under it, inside the window", async () => {
     const { el, switcher, scroller } = await onItsSide();
-    scroller.style.overflowY = "hidden";
+    expect(sheet(el)).toBeNull();
+    scroller.style.setProperty("overflow-y", "hidden", "important");
+    expect(getComputedStyle(scroller).overflowY).toBe("hidden");
     const start = menuBox(switcher).getBoundingClientRect();
     await openMenuBox(switcher);
     await nextFrame();

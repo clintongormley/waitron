@@ -113,6 +113,36 @@ export function scrollAreaOf(element: Element): Element {
   return scroller ?? document.scrollingElement ?? document.documentElement;
 }
 
+/** Scrolls `row` into view, and once more when that scroll ends if the row still scrolls in the
+ * same area, unless a person touches or scrolls the area first or 1.5 s pass. What sits above a
+ * dish just added can still change during the scroll (the box's price of the New order brings back
+ * the set-menu switch), and Chromium can then end a smooth scroll where it first aimed although
+ * scroll anchoring moved the row, leaving it under the dock. Revealing a row already shown moves
+ * nothing. */
+export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
+  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+  const reveal = () => row.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+  const area = scrollAreaOf(row);
+  const target = area === document.scrollingElement ? document : area;
+  const touches = ["wheel", "touchstart", "pointerdown", "keydown"];
+  const listen = (on: boolean) => {
+    const change = on ? "addEventListener" : "removeEventListener";
+    target[change]("scrollend", settle);
+    for (const kind of touches) target[change](kind, stop, { passive: true });
+  };
+  function stop() {
+    clearTimeout(timer);
+    listen(false);
+  }
+  function settle() {
+    stop();
+    if (current() && scrollAreaOf(row) === area) reveal();
+  }
+  const timer = setTimeout(stop, 1500);
+  listen(true);
+  reveal();
+}
+
 /** Where what `scroller` shows starts, in the viewport. */
 export function areaTop(scroller: Element): number {
   return scroller === document.scrollingElement

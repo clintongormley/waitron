@@ -6,27 +6,60 @@ export function sheetBody(root: ParentNode): HTMLElement | undefined {
   return sheet?.shadowRoot?.querySelector<HTMLElement>(".body") ?? undefined;
 }
 
+/** What scrolls the menu on its own: the narrow sheet's body while it is up, or the menu column's
+ * body side by side. */
+export function menuBody(root: ParentNode): HTMLElement | undefined {
+  const body = root
+    .querySelector("[data-browsing]:not([hidden])")
+    ?.shadowRoot?.querySelector<HTMLElement>(".body");
+  if (body === null || body === undefined) return undefined;
+  const { overflowY } = getComputedStyle(body);
+  return overflowY === "auto" || overflowY === "scroll" ? body : undefined;
+}
+
 /** How far the menu's top sits above the top of what `scroller` shows. */
 export function menuAbove(root: ParentNode, scroller: Element): number | undefined {
   const menu = root.querySelector("till-menu-browser");
   return menu === null ? undefined : areaTop(scroller) - menu.getBoundingClientRect().top;
 }
 
-/** Narrow, the sheet's body scrolls the menu; side by side, the page does, with the screen's head
- * above the menu. Puts the menu's top `above` over the top of what now scrolls it, or the scroll
- * at its start when the menu's top was below it. Returns whether the sheet scrolls it. */
+/** Side by side, how far the menu's top lies below the start of its column's scrolled content, as
+ * last laid out side by side. A narrowing screen is measured while its columns are still drawn at
+ * the narrow width, the menu's column squeezed to nothing; that column keeps its scroll
+ * (`overflow-anchor: none`), so the menu's place is that scroll less this. */
+const menuOffsets = new WeakMap<Element, number>();
+
+export function noteWideMenu(root: ParentNode): void {
+  const body = menuBody(root);
+  const menu = root.querySelector("till-menu-browser");
+  if (body !== undefined && menu !== null)
+    menuOffsets.set(body, menu.getBoundingClientRect().top - areaTop(body) + body.scrollTop);
+}
+
+/** How far the menu's top sits above the top of what scrolls it, just before the width crosses:
+ * side by side, by the layout `noteWideMenu` last saw; otherwise as drawn, in `outer` when no menu
+ * body scrolls it. */
+export function menuPlace(root: ParentNode, outer: Element, wide: boolean): number | undefined {
+  const body = menuBody(root);
+  const offset = wide && body !== undefined ? menuOffsets.get(body) : undefined;
+  if (offset !== undefined) return body!.scrollTop - offset;
+  return menuAbove(root, body ?? outer);
+}
+
+/** Puts the menu's top `above` over the top of what now scrolls it, or the scroll at its start
+ * when the menu's top was below it. Returns whether the narrow sheet scrolls it. */
 export function carryBrowsingScroll(
   screen: Element,
   root: ParentNode,
   { above, from }: { above?: number; from: Element },
 ): boolean {
-  const body = sheetBody(root);
-  if (body !== undefined) from.scrollTop = 0;
+  const body = menuBody(root);
+  if (body !== undefined && body !== from) from.scrollTop = 0;
   const scroller = body ?? scrollAreaOf(screen);
   const now = menuAbove(root, scroller);
   if (above !== undefined && now !== undefined)
     scroller.scrollTop = above <= 0 ? 0 : Math.max(0, scroller.scrollTop + above - now);
-  return body !== undefined;
+  return sheetBody(root) !== undefined;
 }
 
 /** The first element inside `parent` that draws something with height, looking inside one that
