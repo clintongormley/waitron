@@ -4627,7 +4627,8 @@ Two notes on the primitives this pattern uses, both in the table above:
   field left 72px after padding.
 
 Inside Allergens and diet, `dashboard-product-nutrition-picker` draws the choices directly, with no
-second summary. Native button chips expose their pressed state and support Enter and Space.
+second summary. Its **Allergens** and **Dietary** headings use the Field label role, quieter than the
+group's own label. Native button chips expose their pressed state and support Enter and Space.
 An attempted Save with Gluten or Nuts selected without a kind marks each missing kind group,
 opens the section and focuses the first group. Save waits until those local errors are fixed;
 a request refusal alone leaves retry available.

@@ -34,7 +34,9 @@ export class ProductNutritionPicker extends LitElement {
         min-width: 0;
       }
       .heading {
-        font-weight: var(--wt-font-weight-bold);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-normal);
       }
       .choices {
         display: flex;
