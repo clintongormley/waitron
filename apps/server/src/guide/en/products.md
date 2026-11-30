@@ -169,16 +169,18 @@ and **Coffee**, in that order. Their names follow the starter language. Assign t
 your products, or edit the list to suit your service.
 
 Use the **Course** field under **Prep station**, in **Details**, to choose the course for new dishes. It saves
-with the product. At a table, arrange dishes in **New order**: they can go in **Fire now**, a new
-held group or an existing held group. You can change an unsent dish's course before sending it.
+with the product. At a table, **New order** shows the dishes under course headings, each saying
+whether it **sends now** or is **held · fire later**. Tick dishes and use **Move to…** to put them
+in another course, or **+ New course** to hold them in a new course at the end. You can change an
+unsent dish's course before sending it.
 Use groups to choose which dishes you fire together, rather than treating each course as one
 fixed section for the whole table.
 
 On **Courses**, use **When ordered at a table** to set the same timing across the venue.
 Choose **Fire now** to send a course straight to its station. Choose a **Hold** option to make it
 wait behind an earlier course in the first order. For example, Mains on its own fires now, and
-Mains ordered with Drinks waits while the drinks go to the bar. You can move Mains into
-**Fire now** before sending. On later orders, check the proposed group before sending.
+Mains ordered with Drinks waits while the drinks go to the bar. Before sending, you can use
+**Move to…** to put Mains in the course that sends now. On later orders, check the proposed group before sending.
 To add a course, choose **Add course**, enter its name and choose its timing.
 Press Enter in the name field or leave the row to save. Open the row’s ⋮ menu to rename or delete a
 course. Choose **Customer-facing names** in the same menu to name the course in each language.

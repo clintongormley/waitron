@@ -685,10 +685,13 @@ En **Carta**, un número sobre un plato indica cuántos hay de él en tu **Nuevo
 nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
-cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. En el primer pedido,
-los Platos principales solos se marchan enseguida. Si pides también Bebidas, los principales
-configurados para esperar quedan en espera. Muévelos a **Marchar ya** para que se preparen con las
-bebidas. Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**. En una
+cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cada título de orden de
+plato en **Nuevo pedido** lleva una etiqueta: **sale ya** va a cocina al enviar y **En espera**
+espera hasta que lo marches. En el primer pedido, los Platos principales solos salen ya. Si pides
+también Bebidas, los principales configurados para esperar quedan en espera. Para que se preparen
+con las bebidas, marca sus platos, pulsa **Mover a…** y elige el orden de plato que sale ya.
+**+ Nuevo orden del plato** deja los platos marcados en espera en un orden de plato nuevo al final.
+Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**. En una
 pantalla de 720 px de ancho o más, como la de una tableta, la carta y el pedido aparecen uno junto
 al otro.
 
