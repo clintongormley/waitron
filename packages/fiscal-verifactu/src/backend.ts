@@ -1,4 +1,6 @@
 import { correctionAdmissionFor } from "./correction-admission.js";
+import { creditAdmissionFor, recordCredit } from "./credit-record.js";
+import { refuseMalformedOperationDate } from "./operation-date.js";
 import { correctionRecordType } from "./correction-record-type.js";
 import { hasReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
 import { filedFiguresFor } from "./filed-figures.js";
@@ -17,6 +19,7 @@ import type {
   ClockStepRecorded,
   ClockStepRequest,
   CorrectionAdmission,
+  CreditAdmission,
   Counterparty,
   FiscalBackend,
   FiledFigures,
@@ -463,6 +466,18 @@ export class VerifactuBackend implements FiscalBackend {
     return correctionAdmissionFor(tx, saleId);
   }
 
+  creditAdmissionFor(tx: Transaction, saleId: SaleId): Promise<CreditAdmission> {
+    return creditAdmissionFor(tx, saleId);
+  }
+
+  recordCredit(
+    tx: Transaction,
+    sale: SaleForFiscalRecord,
+    credit: { creditedSaleId: SaleId; operationDate?: string },
+  ): Promise<FiscalRecordRef> {
+    return recordCredit(tx, sale, credit, (t, s, filing) => this.recordSale(t, s, filing));
+  }
+
   hasReturnedInvoices(tx: Transaction) {
     return hasReturnedInvoices(tx);
   }
@@ -569,12 +584,7 @@ export class VerifactuBackend implements FiscalBackend {
     correction: { correctsSaleId: SaleId; replaces?: true; operationDate?: string },
   ): Promise<FiscalRecordRef> {
     const { operationDate } = correction;
-    if (operationDate !== undefined && !isCalendarDate(operationDate)) {
-      throw new AppError("fiscal.record_invalid", {
-        fields: ["FechaOperacion"],
-        codes: ["FECHA_FORMAT"],
-      });
-    }
+    refuseMalformedOperationDate(operationDate);
     const chart = await this.admitIssuance(tx, sale.nodeId);
     const { rows } = await tx.execute<Record<string, unknown>>(sql`
       select id, id_emisor_factura, num_serie_factura, fecha_expedicion_factura, tipo_factura,

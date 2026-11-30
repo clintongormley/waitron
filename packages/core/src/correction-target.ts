@@ -6,10 +6,9 @@ import type { SaleId } from "@waitron/shared";
 
 /**
  * The invoice a correction of `saleId` is filed against. A receipt made a full invoice
- * (`sale_reissues`), or that receipt's replacement, answers the full invoice, since that is what
- * AEAT now holds for the sale. That invoice, or any other sale, then answers its replacement when
- * it has one, since that is the invoice AEAT holds in its place, else itself. A sale has at most
- * one replacement (`sale.replacement_not_first`). A credit answers itself; correcting it is refused
+ * (`sale_reissues`), or that receipt's replacement, answers the full invoice. That invoice, or any
+ * other sale, then answers its replacement when it has one, else itself. A sale has at most one
+ * replacement (`sale.replacement_not_first`). A credit answers itself; correcting it is refused
  * by `refuseCreditCorrection`.
  */
 export async function correctionTargetFor(tx: Transaction, saleId: SaleId): Promise<SaleId> {

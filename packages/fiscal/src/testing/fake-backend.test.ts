@@ -364,6 +364,50 @@ describe("correctionAdmissionFor", () => {
   });
 });
 
+describe("creditAdmissionFor", () => {
+  it("admits by default, and answers what the test sets", async () => {
+    const sale = saleOn(NODE_A, 1).saleId;
+    const contract: FiscalBackend = backend;
+    const ask = () => suite.db.transaction((tx) => contract.creditAdmissionFor?.(tx, sale));
+    expect(await ask()).toStrictEqual({
+      eligible: true,
+      original: { number: "T1-1", issuedAt: "2027-03-14" },
+    });
+    backend.setCreditAdmission({ eligible: false, reason: "voided" });
+    expect(await ask()).toStrictEqual({ eligible: false, reason: "voided" });
+  });
+});
+
+describe("recordCredit", () => {
+  it("stores the credit as its recordSale stores a sale, on the caller's transaction", async () => {
+    const original = saleOn(NODE_A, 1);
+    const credit = {
+      ...saleOn(NODE_A, 2),
+      total: decimal("-12.10"),
+      vatBreakdown: [{ rate: decimal("21.00"), base: decimal("-10.00"), tax: decimal("-2.10") }],
+    };
+    const contract: FiscalBackend = backend;
+    await suite.db.transaction(async (tx) => {
+      await backend.registerNode(tx, NODE_A);
+      await backend.recordSale(tx, original);
+    });
+
+    const ref = await suite.db.transaction((tx) =>
+      contract.recordCredit!(tx, credit, { creditedSaleId: original.saleId })!,
+    );
+
+    expect(ref).toMatchObject({ backend: "fake", state: "pending", issuedAt: credit.issuedAt });
+    expect(
+      (await backend.recordsFor(NODE_A)).map((r) => [r.saleId, r.kind, r.sequence, r.total]),
+    ).toEqual([
+      [original.saleId, "sale", 1, "12.10"],
+      [credit.saleId, "sale", 2, "-12.10"],
+    ]);
+    const filed = await suite.db.transaction((tx) => backend.filedReceiptFor(tx, credit.saleId));
+    expect(filed?.vatBreakdown).toEqual(credit.vatBreakdown);
+  });
+});
+
 describe("filedFiguresFor", () => {
   it("answers each filed sale's and correction's figures as both versions, or what the test sets", async () => {
     const sold = saleOn(NODE_A, 1);

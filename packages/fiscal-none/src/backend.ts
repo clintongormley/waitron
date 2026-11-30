@@ -1,5 +1,6 @@
 import type {
   CorrectionAdmission,
+  CreditAdmission,
   FiscalBackend,
   FiledReceipt,
   FiscalRecordRef,
@@ -75,6 +76,14 @@ export class NoneBackend implements FiscalBackend {
 
   correctionAdmissionFor(): Promise<CorrectionAdmission> {
     return Promise.resolve({ eligible: false, reason: "unsupported" });
+  }
+
+  creditAdmissionFor(): Promise<CreditAdmission> {
+    return Promise.resolve({ eligible: false, reason: "unsupported" });
+  }
+
+  recordCredit(_tx: Transaction, sale: SaleForFiscalRecord): Promise<FiscalRecordRef> {
+    return Promise.resolve(this.recordedRef(sale));
   }
 
   filedReceiptFor(): Promise<FiledReceipt | undefined> {

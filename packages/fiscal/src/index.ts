@@ -48,6 +48,7 @@ export type {
   NotedIdentityChange,
   SecondClock,
   CorrectionAdmission,
+  CreditAdmission,
   Counterparty,
   DrainResult,
   FiscalBackend,

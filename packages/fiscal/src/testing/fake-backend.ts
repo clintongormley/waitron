@@ -4,6 +4,7 @@ import type { Decimal, NodeId, SaleId } from "@waitron/shared";
 import type { Database, Transaction } from "@waitron/db";
 import type {
   CorrectionAdmission,
+  CreditAdmission,
   FiledFigures,
   FiscalBackend,
   FiledReceipt,
@@ -58,6 +59,10 @@ export class FakeFiscalBackend implements FiscalBackend {
   private readonly filedFigures = new Map<SaleId, FiledFigures>();
   private readonly injectedIssues = new Map<string, IntegrityIssue[]>();
   private admission: CorrectionAdmission = {
+    eligible: true,
+    original: { number: "T1-1", issuedAt: "2027-03-14" },
+  };
+  private creditAdmission: CreditAdmission = {
     eligible: true,
     original: { number: "T1-1", issuedAt: "2027-03-14" },
   };
@@ -254,6 +259,15 @@ export class FakeFiscalBackend implements FiscalBackend {
     return Promise.resolve(this.admission);
   }
 
+  creditAdmissionFor(): Promise<CreditAdmission> {
+    return Promise.resolve(this.creditAdmission);
+  }
+
+  /** Stored as `recordSale` stores a sale: a credit is a receipt of its own. */
+  recordCredit(tx: Transaction, sale: SaleForFiscalRecord): Promise<FiscalRecordRef> {
+    return this.recordSale(tx, sale);
+  }
+
   /**
    * Each filed sale's or correction's total and split, as both versions, unless a test set it.
    */
@@ -307,6 +321,11 @@ export class FakeFiscalBackend implements FiscalBackend {
   /** What `correctionAdmissionFor` answers for every sale from now on. */
   setCorrectionAdmission(admission: CorrectionAdmission): void {
     this.admission = admission;
+  }
+
+  /** What `creditAdmissionFor` answers for every sale from now on. */
+  setCreditAdmission(admission: CreditAdmission): void {
+    this.creditAdmission = admission;
   }
 
   /** What `filedFiguresFor` answers for `saleId` from now on, while it has a filed record. */

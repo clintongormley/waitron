@@ -60,6 +60,18 @@ export type CorrectionAdmission =
       fullInvoice?: true;
     };
 
+/**
+ * Whether a regime's filing of a receipt allows a credit of it, a negative receipt cancelling it
+ * that cites no invoice; read-only. The tax authority's answer to the receipt never refuses one
+ * (owner, 2026-11-29).
+ */
+export type CreditAdmission =
+  | { eligible: true; original: { number: string; issuedAt: string } }
+  | {
+      eligible: false;
+      reason: "unsupported" | "missing" | "voided" | "not_simplified" | "filing_versions_unusable";
+    };
+
 /** The total and VAT split of one filed version of an invoice. */
 export interface FiledVersionFigures {
   total: Decimal;
@@ -473,6 +485,24 @@ export interface FiscalBackend {
     saleId: SaleId,
     issuingNodeId: NodeId,
   ): Promise<CorrectionAdmission>;
+
+  /**
+   * Whether `saleId` may be credited. The caller passes the receipt, or its replacement when it has
+   * one, whatever the authority has answered about either.
+   */
+  creditAdmissionFor?(tx: Transaction, saleId: SaleId): Promise<CreditAdmission>;
+
+  /**
+   * Records a credit: `sale` is the credit's own negative receipt, naming no customer, and
+   * `credit.creditedSaleId` the sale `creditAdmissionFor` judges. `operationDate` (`YYYY-MM-DD`)
+   * is filed only when earlier than the credit's issue day, as `recordSale` files it; a regime may
+   * refuse one that is not a calendar day.
+   */
+  recordCredit?(
+    tx: Transaction,
+    sale: SaleForFiscalRecord,
+    credit: { creditedSaleId: SaleId; operationDate?: string },
+  ): Promise<FiscalRecordRef>;
 
   /** The filed figures of each sale in `saleIds`; a sale with nothing filed is absent. Reads only. */
   filedFiguresFor?(

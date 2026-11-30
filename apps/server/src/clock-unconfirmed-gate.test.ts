@@ -211,6 +211,14 @@ const writers: Record<string, () => Promise<Write>> = {
         seat.recordCorrection(tx, input, { correctsSaleId: original.saleId }),
       );
   },
+  recordCredit: async () => {
+    const original = await recordedOriginal();
+    const input = await saleInput({ total: "-12.10" });
+    return (seat) =>
+      withTransaction(venue.db, (tx) =>
+        seat.recordCredit!(tx, input, { creditedSaleId: original.saleId }),
+      );
+  },
 };
 
 describe.each(Object.keys(writers))("the seat's %s behind the start clock gate", (name) => {
