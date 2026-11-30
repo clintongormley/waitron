@@ -423,7 +423,7 @@ describe("computeDailyClose", () => {
     expect(await run(input())).toEqual(receiptDay);
     expect(await run(input({ businessDay: "2026-08-05" }))).toEqual(swapDay);
 
-    await receipt.refundOneChips("2026-08-06");
+    await receipt.refundChips("2026-08-06", "3.00");
     const refundDay = await run(input({ businessDay: "2026-08-06" }));
     expect(refundDay.vat).toMatchObject({ grossTotal: "-3.00", baseTotal: "-2.73" });
     expect(refundDay.counts).toEqual({ sales: 0, corrections: 1, voids: 0 });

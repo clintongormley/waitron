@@ -950,7 +950,7 @@ describe("computeCategorySales: a receipt made a full invoice", () => {
     expect(await day("2026-08-04")).toEqual(receiptDay);
     expect(await day("2026-08-05")).toEqual(swapDay);
 
-    await receipt.refundOneChips("2026-08-06");
+    await receipt.refundChips("2026-08-06", "3.00");
     expect(await day("2026-08-06")).toMatchObject({ gross: "-3.00", net: "-2.73" });
   });
 });

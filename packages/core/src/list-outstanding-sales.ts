@@ -50,11 +50,11 @@ export async function listOutstandingSales(tx: Transaction): Promise<Outstanding
         as correction_total
     from sales s
     where s.corrects_sale_id is null
+      and not exists (select 1 from sale_settlements ss where ss.sale_id = s.id)
+      and not exists (select 1 from sale_voids sv where sv.sale_id = s.id)
       and s.credits_sale_id is null
       and not exists (select 1 from sale_reissues ri indexed by sale_reissues_invoice_key
         where ri.invoice_sale_id = s.id)
-      and not exists (select 1 from sale_settlements ss where ss.sale_id = s.id)
-      and not exists (select 1 from sale_voids sv where sv.sale_id = s.id)
     order by s.issued_at, s.invoice_number
   `);
 

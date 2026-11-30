@@ -394,7 +394,7 @@ describe("computeVatSummary", () => {
     expect(await run({ businessDay: "2026-08-05" })).toEqual(swapDay);
     expect(swapDay.byRate).toEqual([]);
 
-    await receipt.refundOneChips("2026-08-06");
+    await receipt.refundChips("2026-08-06", "3.00");
     expect(await run({ businessDay: "2026-08-06" })).toEqual({
       byRate: [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],
       baseTotal: "-2.73",

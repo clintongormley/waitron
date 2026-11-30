@@ -255,11 +255,16 @@ export async function seedSale(
   return saleId;
 }
 
-/** A full-invoice series on `nodeId`, for a receipt's full invoice. */
-export async function seedFullSeries(db: Database, nodeId: NodeId, code = "FF"): Promise<SeriesId> {
+/** A full-invoice series on `nodeId`, for a receipt's full invoice, or for a refund of one. */
+export async function seedFullSeries(
+  db: Database,
+  nodeId: NodeId,
+  code = "FF",
+  purpose: "full" | "full_corrective" = "full",
+): Promise<SeriesId> {
   const [series] = await db
     .insert(invoiceSeries)
-    .values({ nodeId, code, purpose: "full" })
+    .values({ nodeId, code, purpose })
     .returning({ id: invoiceSeries.id });
   return brandSeriesId(series!.id);
 }
@@ -270,6 +275,7 @@ type ReissueLine = Parameters<typeof seedSale>[2]["lines"][number];
  * A receipt made a full invoice, as rows: a credit on the receipt's series cancelling `lines`, a
  * full invoice to Acme SL for the same lines on `fullSeriesId`, both issued at `issuedAt` and dated
  * `supplyDay`, and the `sale_reissues` row, which `sale_reissues_check_pair` vets.
+ * `invoiceLineIds` are the full invoice's line ids, in `lines` order.
  */
 export async function seedReissue(
   db: Database,
@@ -287,7 +293,7 @@ export async function seedReissue(
     total: string;
     lines: ReissueLine[];
   },
-): Promise<{ creditId: SaleId; invoiceId: SaleId }> {
+): Promise<{ creditId: SaleId; invoiceId: SaleId; invoiceLineIds: string[] }> {
   const negate = (amount: string): string =>
     amount.startsWith("-") ? amount.slice(1) : `-${amount}`;
   const creditId = await seedSale(db, venue, {
@@ -303,6 +309,7 @@ export async function seedReissue(
     creditsSaleId: opts.receiptId,
     ...(opts.creditUndated ? {} : { supplyDay: opts.supplyDay }),
   });
+  const invoiceLineIds = opts.lines.map(() => randomUUID());
   const invoiceId = await seedSale(
     db,
     { ...venue, seriesId: opts.fullSeriesId },
@@ -310,7 +317,7 @@ export async function seedReissue(
       invoiceNumber: opts.invoiceNumber,
       issuedAt: opts.issuedAt,
       total: opts.total,
-      lines: opts.lines,
+      lines: opts.lines.map((line, i) => ({ ...line, id: invoiceLineIds[i] })),
       counterpartyTaxId: "B12345678",
       counterpartyLegalName: "Acme SL",
       supplyDay: opts.supplyDay,
@@ -319,7 +326,7 @@ export async function seedReissue(
   await db
     .insert(saleReissues)
     .values({ originalSaleId: opts.receiptId, creditSaleId: creditId, invoiceSaleId: invoiceId });
-  return { creditId, invoiceId };
+  return { creditId, invoiceId, invoiceLineIds };
 }
 
 /** An instant at `time` UTC on `day`: with the default offset 0 its filed date is `day`. */
@@ -343,8 +350,12 @@ export interface BeerAndChipsReceipt {
     day: string,
     opts?: { creditUndated?: true },
   ): Promise<{ creditId: SaleId; invoiceId: SaleId }>;
-  /** Refunds one chips off FF/12 at 10:00 UTC on `day`: an R1 of -3.00 (-2.73 / -0.27). */
-  refundOneChips(day: string): Promise<SaleId>;
+  /**
+   * Gives `gross` back off FF/12's chips line at 10:00 UTC on `day`, as the correction writer
+   * stores it: an R1 on its own series whose line names the chips line and carries that line's
+   * whole quantity (-2.000) with the money taken. "3.00" is -2.73 / -0.27; "6.00" is -5.45 / -0.55.
+   */
+  refundChips(day: string, gross: "3.00" | "6.00"): Promise<SaleId>;
 }
 
 /**
@@ -395,7 +406,8 @@ export async function seedBeerAndChipsReceipt(
     standing.lines.push(CHIPS);
   }
   const fullSeriesId = await seedFullSeries(db, venue.nodeId);
-  let invoiceId: SaleId | undefined;
+  const refundSeriesId = await seedFullSeries(db, venue.nodeId, "RF", "full_corrective");
+  let swapped: { invoiceId: SaleId; chipsLineId: string } | undefined;
   return {
     receiptId,
     async swap(day, swapOpts = {}) {
@@ -409,26 +421,30 @@ export async function seedBeerAndChipsReceipt(
         ...swapOpts,
         ...standing,
       });
-      invoiceId = pair.invoiceId;
+      swapped = {
+        invoiceId: pair.invoiceId,
+        chipsLineId: pair.invoiceLineIds[standing.lines.indexOf(CHIPS)]!,
+      };
       return pair;
     },
-    refundOneChips(day) {
-      if (invoiceId === undefined) throw new Error("fixture: refund before the swap");
+    refundChips(day, gross) {
+      if (swapped === undefined) throw new Error("fixture: refund before the swap");
       return seedSale(
         db,
-        { ...venue, seriesId: fullSeriesId },
+        { ...venue, seriesId: refundSeriesId },
         {
-          invoiceNumber: 13,
+          invoiceNumber: 1,
           issuedAt: at(day),
-          total: "-3.00",
-          correctsSaleId: invoiceId,
+          total: `-${gross}`,
+          correctsSaleId: swapped.invoiceId,
           lines: [
             {
               name: "Chips",
               vatRate: "10.00",
-              quantity: "-1.000",
-              lineTotal: "-2.73",
-              lineGross: "-3.00",
+              quantity: "-2.000",
+              lineTotal: gross === "3.00" ? "-2.73" : "-5.45",
+              lineGross: `-${gross}`,
+              correctsLineId: swapped.chipsLineId,
             },
           ],
         },

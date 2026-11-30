@@ -1199,7 +1199,7 @@ describe("computeTopSellers", () => {
   it("returns [] for an empty range", async () => {
     expect(await run()).toEqual([]);
   });
-  it("leaves a receipt's credit and full invoice out, and takes a refunded chips off the refund's day", async () => {
+  it("leaves a receipt's credit and full invoice out", async () => {
     const receipt = await seedBeerAndChipsReceipt(suite.db, venue, DAY, { refundBeerOn: DAY });
     const receiptDay = await run();
     await receipt.swap("2026-08-05");
@@ -1209,10 +1209,58 @@ describe("computeTopSellers", () => {
       { name: "Beer", quantity: "0.000", total: "0.00", variants: [] },
     ]);
     expect(await run({ fromBusinessDay: "2026-08-05", toBusinessDay: "2026-08-05" })).toEqual([]);
-
-    await receipt.refundOneChips("2026-08-06");
-    expect(await run({ fromBusinessDay: "2026-08-06", toBusinessDay: "2026-08-06" })).toEqual([
-      { name: "Chips", quantity: "-1.000", total: "-2.73", variants: [] },
-    ]);
   });
+
+  it.each([
+    { gross: "3.00", net: "2.73", returned: { quantity: "0.000", total: "-2.73" } },
+    { gross: "6.00", net: "5.45", returned: { quantity: "-2.000", total: "-5.45" } },
+  ] as const)(
+    "counts a $gross refund of the full invoice's chips line on its day as it counts the same refund of an ordinary sale",
+    async ({ gross, net, returned }) => {
+      const receipt = await seedBeerAndChipsReceipt(suite.db, venue, DAY, { refundBeerOn: DAY });
+      await receipt.swap("2026-08-05");
+      await receipt.refundChips("2026-08-06", gross);
+
+      const chipsLine = randomUUID();
+      const ordinary = await seedSale(suite.db, venue, {
+        invoiceNumber: 300,
+        issuedAt: new Date("2026-08-10T10:00:00Z").toISOString(),
+        total: "6.00",
+        lines: [
+          {
+            id: chipsLine,
+            name: "Chips",
+            vatRate: "10.00",
+            quantity: "2.000",
+            lineTotal: "5.45",
+            lineGross: "6.00",
+          },
+        ],
+      });
+      await seedSale(suite.db, venue, {
+        invoiceNumber: 301,
+        issuedAt: new Date("2026-08-11T10:00:00Z").toISOString(),
+        total: `-${gross}`,
+        correctsSaleId: ordinary,
+        lines: [
+          {
+            name: "Chips",
+            vatRate: "10.00",
+            quantity: "-2.000",
+            lineTotal: `-${net}`,
+            lineGross: `-${gross}`,
+            correctsLineId: chipsLine,
+          },
+        ],
+      });
+
+      const expected = [{ name: "Chips", ...returned, variants: [] }];
+      expect(await run({ fromBusinessDay: "2026-08-06", toBusinessDay: "2026-08-06" })).toEqual(
+        expected,
+      );
+      expect(await run({ fromBusinessDay: "2026-08-11", toBusinessDay: "2026-08-11" })).toEqual(
+        expected,
+      );
+    },
+  );
 });
