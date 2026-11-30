@@ -423,7 +423,7 @@ describe("a refund after the swap", () => {
 
     expect(putRightFor(await filingCase(ff12Record))).toEqual({
       kind: "none",
-      why: "full-invoice",
+      why: "reissued",
     });
 
     const chipsBack = await giveBack(fs123, "3.00", CHIPS_BACK);

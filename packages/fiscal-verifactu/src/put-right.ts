@@ -5,13 +5,17 @@ import type { FilingCaseView } from "./filing-overview-types.js";
 export type PutRight =
   | { kind: "record-correction" }
   | { kind: "replacement-invoice" }
-  | { kind: "none"; why: "full-invoice" | "not-yet" | "voided" | "set-aside" | "credit" };
+  | {
+      kind: "none";
+      why: "full-invoice" | "not-yet" | "voided" | "set-aside" | "credit" | "reissued";
+    };
 
 /** The parts of a case `putRightFor` reads. */
 export interface PutRightCase {
   cause: FilingCaseView["cause"];
   cancelledNeverHeld?: boolean;
   receiptCredit: boolean;
+  madeFromReceipt: string | null;
   evidence: Pick<FilingCaseView["evidence"], "codigo" | "mensaje">;
   record: Pick<FilingCaseView["record"], "tipoRegistro" | "tipoFactura">;
   submission: Pick<
@@ -21,6 +25,7 @@ export interface PutRightCase {
 }
 
 const NOT_YET: PutRight = { kind: "none", why: "not-yet" };
+const REISSUED: PutRight = { kind: "none", why: "reissued" };
 
 /**
  * Whether a full invoice (F1) AEAT refused for a future date can be replaced with an R4 "S". The
@@ -54,14 +59,15 @@ export function putRightFor(
     view.record.tipoRegistro !== "alta"
   )
     return NOT_YET;
+  const none = view.madeFromReceipt === null ? NOT_YET : REISSUED;
   if (code === 1112) {
     if (view.receiptCredit) return { kind: "none", why: "credit" };
     if (view.record.tipoFactura === "F2") return { kind: "replacement-invoice" };
     if (fullInvoiceReplacement)
-      return view.record.tipoFactura === "F1" ? { kind: "replacement-invoice" } : NOT_YET;
+      return view.record.tipoFactura === "F1" ? { kind: "replacement-invoice" } : none;
     if (view.record.tipoFactura === "F1" || view.record.tipoFactura === "F3")
-      return { kind: "none", why: "full-invoice" };
-    return NOT_YET;
+      return view.madeFromReceipt === null ? { kind: "none", why: "full-invoice" } : REISSUED;
+    return none;
   }
   if (code === 1100) {
     // A description fix is refused again when AEAT objected to some other field.
@@ -69,7 +75,7 @@ export function putRightFor(
     if (message.toLowerCase().includes("descripcionoperacion"))
       return { kind: "record-correction" };
   }
-  return NOT_YET;
+  return none;
 }
 
 /* `@waitron/verifactu`'s `validate` refuses these in `DescripcionOperacion` (`DESCRIPCION_LENGTH`,

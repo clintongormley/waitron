@@ -997,18 +997,10 @@ export class FiscalFilingScreen extends LitElement {
     const fix = this.#fix!;
     if (fix.kind === "none")
       return html`<p class="put-right-none" data-test="put-right-none">
-        ${
-          found.madeFromReceipt !== null &&
-          (fix.why === "full-invoice" ||
-            (fix.why === "not-yet" &&
-              found.cause === "fiscal.registro_rechazado" &&
-              found.submission?.estado === "rechazado"))
-            ? t("fiscal_filing.put_right.none.reissued", {
-                invoice: found.record.numSerieFactura,
-                receipt: found.madeFromReceipt,
-              })
-            : t(`fiscal_filing.put_right.none.${fix.why}`)
-        }
+        ${t(`fiscal_filing.put_right.none.${fix.why}`, {
+          invoice: found.record.numSerieFactura,
+          receipt: found.madeFromReceipt ?? "",
+        })}
       </p>`;
     if (fix.kind === "replacement-invoice") return this.#replacement(found, problem);
     const said = aeatWords(found.submission?.mensajeError ?? found.evidence.mensaje);
