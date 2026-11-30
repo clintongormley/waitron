@@ -8735,6 +8735,7 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
       expect(order.printProblems).toEqual([]);
       await vi.advanceTimersByTimeAsync(15_000);
       await flush(el);
+      expect(listGroups).toHaveBeenCalledTimes(reads + 2);
       expect(order.printProblems).toEqual(problems);
       listGroups.mockResolvedValue({ ...groupsWith([]), nextPrintCheckInMs: null });
       stream.event("change", JSON.stringify([{ type: "print_jobs" }]));
