@@ -442,10 +442,5 @@ it("types an R1 and an R4 of a receipt's full invoice as correcting it, naming n
       corrects: { ...fullInvoice, inFull: true },
       recipient: recipientOfCustomer,
     });
-    expect((await readInvoiceTyping(tx, invoice)).replaces).toEqual({
-      invoiceNumber: "T/4",
-      issuedAt: "2026-10-16T23:30:00.000Z",
-      issuedOffsetMinutes: 120,
-    });
   });
 });

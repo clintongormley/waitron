@@ -1,8 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { sales, taxpayer } from "@waitron/db";
+import { taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
@@ -89,6 +88,16 @@ it("the credit cancelling a receipt prints no payment, nothing owed and no price
   expect(emailed.deferredPayment).toBeUndefined();
 });
 
+/** Takes the payment `body` on the bill `billId` on the first till. */
+function pay(billId: string, body: Record<string, string>) {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    tip: "0.00",
+    ...body,
+  });
+}
+
 /** A bill of Seafood rice and two Steaks (85.00) paid 25.00 by hand-keyed card, then 60.00 cash
  * from 65.00. */
 async function paidByCardAndCash(): Promise<string> {
@@ -100,14 +109,7 @@ async function paidByCardAndCash(): Promise<string> {
     ];
     return (await openPartyTab(tx, venue.cfg, { tableId: table.id, lines })).tabId;
   });
-  const pay = (body: Record<string, string>) =>
-    send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      tip: "0.00",
-      ...body,
-    });
-  const card = await pay({
+  const card = await pay(billId, {
     method: "card",
     entry: "manual",
     externalRef: "OP-12",
@@ -115,12 +117,14 @@ async function paidByCardAndCash(): Promise<string> {
     applied: "25.00",
   });
   expect(card.status, JSON.stringify(card)).toBe(200);
-  const cash = await pay({ method: "cash", amount: "60.00", tendered: "65.00", applied: "60.00" });
+  const cash = await pay(billId, {
+    method: "cash",
+    amount: "60.00",
+    tendered: "65.00",
+    applied: "60.00",
+  });
   expect(cash.status, JSON.stringify(cash)).toBe(200);
-  const [sale] = await inTx(venue, (tx) =>
-    tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
-  );
-  return sale!.id;
+  return giveBack.saleOf(venue, billId);
 }
 
 it("a full invoice made from a receipt paid by card and cash prints both payments", async () => {
@@ -149,26 +153,19 @@ it("the credit of a receipt that printed a price each prints none", async () => 
 });
 
 it("a full invoice made from a receipt with a refunded payment prints the refund and owes nothing", async () => {
-  const billId = await inTx(venue, async (tx) => {
-    const table = await createTable(tx, { label: `M-${randomUUID()}`, zoneId: venue.zoneId });
-    const lines = [{ menuItemId: venue.offerFor("Seafood rice"), quantity: "1" }];
-    return (await openPartyTab(tx, venue.cfg, { tableId: table.id, lines })).tabId;
+  const billId = await tabWith(venue, "Seafood rice");
+  const cash = await pay(billId, {
+    method: "cash",
+    amount: "25.00",
+    tendered: "25.00",
+    applied: "25.00",
   });
-  const path = `/api/working-orders/${billId}/payments`;
-  const pay = (body: Record<string, string>) =>
-    send(venue.app, venue.cookie, "POST", path, {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      tip: "0.00",
-      ...body,
-    });
-  const cash = await pay({ method: "cash", amount: "25.00", tendered: "25.00", applied: "25.00" });
   expect(cash.status, JSON.stringify(cash)).toBe(200);
   const refund = await send(
     venue.app,
     venue.cookie,
     "POST",
-    `${path}/${(cash.json.payment as { id: string }).id}/refunds`,
+    `/api/working-orders/${billId}/payments/${(cash.json.payment as { id: string }).id}/refunds`,
     {
       submissionId: randomUUID(),
       appliedAmount: "5.00",
@@ -178,7 +175,7 @@ it("a full invoice made from a receipt with a refunded payment prints the refund
     },
   );
   expect(refund.status, JSON.stringify(refund)).toBe(200);
-  const card = await pay({
+  const card = await pay(billId, {
     method: "card",
     entry: "manual",
     externalRef: "OP-12",
@@ -186,17 +183,15 @@ it("a full invoice made from a receipt with a refunded payment prints the refund
     applied: "15.00",
   });
   expect(card.status, JSON.stringify(card)).toBe(200);
-  const [sale] = await inTx(venue, (tx) =>
-    tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
-  );
-  const receipt = paymentsOf(await paper(sale!.id));
+  const receiptId = await giveBack.saleOf(venue, billId);
+  const receipt = paymentsOf(await paper(receiptId));
   expect(receipt.payments).toMatchObject([
     { method: "cash", amount: "20.00", refunds: [{ amount: "5.00", tip: "0.00" }] },
     { method: "card", amount: "15.00", refunds: [] },
   ]);
   expect(receipt.owed).toBeUndefined();
 
-  const { invoiceSaleId } = await reissue(venue, brandSaleId(sale!.id));
+  const { invoiceSaleId } = await reissue(venue, brandSaleId(receiptId));
   expect(paymentsOf(await paper(invoiceSaleId))).toEqual(receipt);
   expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(receipt);
 });
