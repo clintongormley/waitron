@@ -4,8 +4,9 @@ import {
   readPendingDiscounts,
   setDiscountTotal,
 } from "@waitron/adjustments";
-import { billDiscounts, workingOrderLines, type Transaction } from "@waitron/db";
+import { billDiscounts, recordActivity, workingOrderLines, type Transaction } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
+import { staffPresentationName } from "@waitron/menu";
 import {
   AppError,
   centsToDecimal,
@@ -18,6 +19,8 @@ import { eq, inArray, or, type SQL } from "drizzle-orm";
 import { invalid, MONEY } from "./bill-allocation.js";
 import { perDishExtraPicks } from "./order-line-quantities.js";
 import "./errors.js";
+
+type DishName = { name: string; variantName: string | null };
 
 /** A save's answer for a held amount off a dish whose price it changes, naming the discount by its
  * first row; an edit's new total is in whole cents. */
@@ -283,6 +286,7 @@ export async function carryChangedDishDiscounts(
     let lowers = false;
     const removed: string[] = [];
     const edits: { rows: { id: string; amount: number }[]; cents: number }[] = [];
+    const gone: { discountId: string; from: DishName; total: number; left: number | null }[] = [];
     let tooMuch: AppError | undefined;
     for (const [givenTogether, { from, to, moves: groupMoves }] of asked) {
       const rows = rowsOf.get(givenTogether)!;
@@ -293,6 +297,7 @@ export async function carryChangedDishDiscounts(
       } else if (answer.choice === "remove") {
         lowers = true;
         removed.push(...rows.map(({ id }) => id));
+        gone.push({ discountId: rows[0]!.id, from, total, left: null });
       } else {
         moves.push(...groupMoves);
         if (answer.choice === "keep") continue;
@@ -304,6 +309,9 @@ export async function carryChangedDishDiscounts(
           });
         }
         edits.push({ rows, cents: answer.cents });
+        if (answer.cents < total) {
+          gone.push({ discountId: rows[0]!.id, from, total, left: answer.cents });
+        }
       }
     }
     if (unanswered.length > 0) {
@@ -321,6 +329,21 @@ export async function carryChangedDishDiscounts(
     if (tooMuch !== undefined) throw tooMuch;
     for (const { rows, cents } of edits) await setDiscountTotal(tx, rows, cents);
     await deletePendingDiscounts(tx, removed);
+    for (const { discountId, from, total, left } of gone) {
+      await recordActivity(tx, {
+        kind: "discount.removed",
+        subjectId: orderId,
+        personId: operatorId!,
+        data: {
+          discountId,
+          on: { kind: "dish", targetName: staffPresentationName(from) },
+          action: "discount_amount",
+          percentBp: null,
+          amount: centsToDecimal(total),
+          left: left === null ? null : centsToDecimal(left),
+        },
+      });
+    }
   }
   await moveHeldDiscounts(tx, moves);
 }

@@ -924,9 +924,21 @@ declare module "@waitron/shared" {
     /**
      * A write would leave the bill's total below the money it has received or reserved; on a bill
      * already below it, an edit of its lines is refused only for taking the total further below.
-     * `excess` is by how much; refunding that first lets the write through.
+     * `excess` is by how much; refunding that first lets the write through. `discounts`, present
+     * when the bill holds any, names each held discount, as `adjustment.no_longer_applies` does,
+     * so removing one can let it through instead.
      */
-    "bill.received_exceeds_total": { workingOrderId: string; excess: string };
+    "bill.received_exceeds_total": {
+      workingOrderId: string;
+      excess: string;
+      discounts?: {
+        discountId: string;
+        on: { kind: "dish" | "extra" | "set_menu" | "bill"; targetName: string | null };
+        action: "comp" | "discount_percent" | "discount_amount";
+        percentBp: number | null;
+        amount: string | null;
+      }[];
+    };
     /**
      * Paying for chosen items, or seating a counter order whose dishes then make a set menu, would
      * leave the bill coming to less than the payments on account it took with their own receipts;

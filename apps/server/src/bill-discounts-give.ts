@@ -41,17 +41,23 @@ export async function discountableRevision(tx: Transaction, ask: AdjustmentAsk):
   if (ask.replacesDiscountId === undefined) return assertTabOpen(tx, ask.orderId);
   // Until a dish's or a set menu's discount is held too (7b-7d), only one on the bill replaces.
   if (ask.lineId !== null) throw invalid("replacesDiscountId");
+  return heldDiscountBillRevision(tx, ask.orderId);
+}
+
+/** The revision of `orderId` while it is a bill whose held discounts may change without writing
+ * its lines: open, or placed with no sale (plan A1621 D23 point 2); else `tab.not_open`. */
+export async function heldDiscountBillRevision(tx: Transaction, orderId: string): Promise<number> {
   const [order] = await tx
     .select({ status: workingOrders.status, revision: workingOrders.revision })
     .from(workingOrders)
-    .where(eq(workingOrders.id, ask.orderId));
+    .where(eq(workingOrders.id, orderId));
   const [sale] = await tx
     .select({ id: sales.id })
     .from(sales)
-    .where(eq(sales.workingOrderId, ask.orderId))
+    .where(eq(sales.workingOrderId, orderId))
     .limit(1);
   if (order === undefined || (order.status !== "open" && order.status !== "placed") || sale) {
-    throw new AppError("tab.not_open", { tabId: ask.orderId });
+    throw new AppError("tab.not_open", { tabId: orderId });
   }
   return order.revision;
 }
@@ -124,7 +130,7 @@ export async function giveBillDiscount(
   if (worked.holds === "cut_down") throw refuseExceeding();
   if (worked.takes === 0)
     throw new AppError("adjustment.no_reduction", { workingOrderId: orderId });
-  await assertBillInvariant(tx, [orderId]);
+  await assertBillInvariant(tx, [orderId], { unlisted: discountId });
   await tx
     .update(workingOrders)
     .set({ revision: sql`${workingOrders.revision} + 1` })

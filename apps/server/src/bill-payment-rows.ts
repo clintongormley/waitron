@@ -24,8 +24,8 @@ import {
   owedOf,
 } from "./bill-payment-money.js";
 import type { IssuedSale } from "./sale-due.js";
-import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
-import type { BillDiscounts } from "./bill-discounts-read.js";
+import { namedHeld, refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
+import { readHeldBillDiscounts, type BillDiscounts } from "./bill-discounts-read.js";
 import { storedOrderFigures } from "./stored-order-lines.js";
 import { readOutstandingSaleForOrder } from "./till-sale.js";
 import "./errors.js";
@@ -170,15 +170,33 @@ export const HOLDING_STATES: readonly PaymentRow["state"][] = ["pending", "recei
 export async function assertBillInvariant(
   tx: Transaction,
   workingOrderIds: readonly string[],
+  /** A held discount the write being checked adds, which the refusal does not name. */
+  { unlisted }: { unlisted?: string } = {},
 ): Promise<void> {
   for (const [workingOrderId, excess] of await billExcesses(tx, workingOrderIds)) {
-    refuseExcess(workingOrderId, excess, undefined);
+    await refuseExcess(tx, workingOrderId, excess, undefined, unlisted);
   }
 }
-function refuseExcess(workingOrderId: string, excess: Decimal, allowed: Decimal | undefined) {
-  if (compareDecimal(excess, allowed ?? ZERO) > 0) {
-    throw new AppError("bill.received_exceeds_total", { workingOrderId, excess: money(excess) });
-  }
+/** Refuses an `excess` past `allowed`, naming the discounts the bill holds, so that removing one
+ * can let the write through (plan A1621 D12). */
+async function refuseExcess(
+  tx: Transaction,
+  workingOrderId: string,
+  excess: Decimal,
+  allowed: Decimal | undefined,
+  unlisted?: string,
+): Promise<void> {
+  if (compareDecimal(excess, allowed ?? ZERO) <= 0) return;
+  const { bill, worked } = await readHeldBillDiscounts(tx, workingOrderId);
+  const discounts =
+    bill === undefined
+      ? []
+      : namedHeld(bill, worked).filter(({ discountId }) => discountId !== unlisted);
+  throw new AppError("bill.received_exceeds_total", {
+    workingOrderId,
+    excess: money(excess),
+    ...(discounts.length === 0 ? {} : { discounts }),
+  });
 }
 /**
  * {@link assertBillInvariant} for one bill as an edit not yet written would leave it, `pricedMeal`
@@ -191,7 +209,7 @@ export async function assertBillInvariantAt(
 ): Promise<void> {
   const { held, advances } = await readHeld(tx, [workingOrderId]);
   const { excess } = await excessOf(tx, workingOrderId, held, advances, pricedMeal);
-  if (excess !== undefined) refuseExcess(workingOrderId, excess, undefined);
+  if (excess !== undefined) await refuseExcess(tx, workingOrderId, excess, undefined);
 }
 /** By how much the bill, holding these of its payments, has received and reserved more than its
  * total now, or at `pricedMeal` (undefined when it is not overpaid), and that total (undefined
@@ -249,7 +267,7 @@ export async function readBillExcess(tx: Transaction, workingOrderId: string): P
 export async function assertLinesKeptExcess(tx: Transaction, before: BillExcess): Promise<void> {
   const { workingOrderId, held, advances } = before;
   const { excess } = await excessOf(tx, workingOrderId, held, advances);
-  if (excess !== undefined) refuseExcess(workingOrderId, excess, before.excess);
+  if (excess !== undefined) await refuseExcess(tx, workingOrderId, excess, before.excess);
 }
 export function receivedHoldsMoney({ row, netApplied, netTip }: PaymentMoney): boolean {
   return row.state === "received" && compareDecimal(addDecimal(netApplied, netTip), ZERO) > 0;

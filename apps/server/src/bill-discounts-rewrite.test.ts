@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeAll, expect, it, vi } from "vitest";
 import {
+  activityLog,
   adjustments,
   billDiscounts,
   billPayments,
@@ -366,6 +367,56 @@ it("removes a Burger's 2.00 off when the save changing it to a Half burger says 
   expect((await dishLineOf(billId)).id).not.toBe(dishId);
   expect(await heldOn(billId)).toEqual([]);
   expect(await takesOn(billId)).toBe(0);
+});
+
+/** Each `discount.removed` entry on `billId`. */
+const removedEntries = (billId: string) =>
+  inTx(venue, (tx) =>
+    tx
+      .select({ personId: activityLog.personId, data: activityLog.data })
+      .from(activityLog)
+      .where(and(eq(activityLog.kind, "discount.removed"), eq(activityLog.subjectId, billId))),
+  );
+
+it("records discount.removed when the save changing a Burger with 2.00 off says remove, and when it lowers it to 1.50, but not for keep", async () => {
+  const removed = await twoOffBurger();
+  const lowered = await twoOffBurger();
+  const kept = await twoOffBurger();
+
+  await saveAs(removed.billId, removed.dishId, burger.half, {
+    changedDishDiscounts: [{ discountId: removed.twoOff, choice: "remove" }],
+  });
+  await saveAs(lowered.billId, lowered.dishId, burger.half, {
+    changedDishDiscounts: [{ discountId: lowered.twoOff, choice: "edit", cents: 150 }],
+  });
+  await saveAs(kept.billId, kept.dishId, burger.half, {
+    changedDishDiscounts: [{ discountId: kept.twoOff, choice: "keep" }],
+  });
+
+  const entry = (discountId: string, left: string | null) => ({
+    personId: venue.staffId,
+    data: {
+      discountId,
+      on: { kind: "dish", targetName: "Smash burger (Large burger)" },
+      action: "discount_amount",
+      percentBp: null,
+      amount: "2.00",
+      left,
+    },
+  });
+  expect(await removedEntries(removed.billId)).toEqual([entry(removed.twoOff, null)]);
+  expect(await removedEntries(lowered.billId)).toEqual([entry(lowered.twoOff, "1.50")]);
+  expect(await removedEntries(kept.billId)).toEqual([]);
+});
+
+it("records no discount.removed for an edit that keeps a changed Burger's 2.00 off at 2.00", async () => {
+  const { billId, dishId, twoOff } = await twoOffBurger();
+
+  await saveAs(billId, dishId, burger.half, {
+    changedDishDiscounts: [{ discountId: twoOff, choice: "edit", cents: 200 }],
+  });
+
+  expect(await removedEntries(billId)).toEqual([]);
 });
 
 it("takes 1.50 off the Half burger a Burger with 2.00 off is changed to when the save edits it to 1.50", async () => {

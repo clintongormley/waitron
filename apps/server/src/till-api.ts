@@ -11,6 +11,7 @@ import { madeHereAnswer } from "./made-here.js";
 import { ensureToday } from "./floor-today-store.js";
 import { mountBillPaymentsApi } from "./bill-payments-api.js";
 import { mountAdjustmentsApi } from "./adjustments-api.js";
+import { mountBillDiscountsApi } from "./bill-discounts-api.js";
 import { mountLineCancelApi } from "./line-cancel-api.js";
 import { mountDepartmentTransferApi } from "./department-transfer-api.js";
 import { mountFloorTodayApi } from "./floor-today-api.js";
@@ -133,6 +134,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   };
   mountBillPaymentsApi(app, deps, log, run, pinThrottle);
   mountAdjustmentsApi(app, deps, log, run, pinThrottle);
+  mountBillDiscountsApi(app, deps, log, run);
   mountLineCancelApi(app, deps, log, run, pinThrottle);
   mountUnpaidDepartureApi(app, deps, log, run, pinThrottle);
   mountMealEndApi(app, deps, log, run);
