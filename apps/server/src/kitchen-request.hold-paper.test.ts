@@ -153,7 +153,7 @@ async function firedFromHold(
 }
 
 const cancelledBurger = [
-  "*** HOLD CANCELLED ***",
+  "*** HOLD LIFTED ***",
   "Grill",
   "Split extras",
   "Order 1",
@@ -466,7 +466,7 @@ describe("A773 hold paper: extras off and moves", () => {
         "",
       ];
       const fryer = [
-        "*** HOLD CANCELLED ***",
+        "*** HOLD LIFTED ***",
         "Fryer",
         "Split extras",
         "Order 1",
@@ -747,7 +747,7 @@ describe("A773 hold paper: edits", () => {
       const after = await slips(tx, venue);
       const added = (name: string) => after[name]!.slice(before[name]!.length);
       const cut = [
-        "*** HOLD CANCELLED ***",
+        "*** HOLD LIFTED ***",
         "Grill",
         "Split extras",
         "Order 1",
@@ -1342,7 +1342,7 @@ describe("A773 hold paper: cancels of a whole dish, and released work", () => {
       const added = (name: string) => after[name]!.slice(before[name]!.length);
       const grill = [...cancelledBurger.slice(0, -1), "  > with CHIPS from Fryer", ""];
       const fryer = [
-        "*** HOLD CANCELLED ***",
+        "*** HOLD LIFTED ***",
         "Fryer",
         "Split extras",
         "Order 1",
@@ -1471,7 +1471,7 @@ describe("A773 hold paper: cancels of a whole dish, and released work", () => {
   }
 
   for (const writer of ["the cancel that removes the charge"] as const)
-    it(`${writer} of a released burger with chips in a fired group whose HOLD printed prints its slip and no HOLD CANCELLED`, async () => {
+    it(`${writer} of a released burger with chips in a fired group whose HOLD printed prints its slip and no HOLD LIFTED`, async () => {
       const venue = await fresh();
       await withTransaction(db, async (tx) => {
         const line = await releasedFromHold(tx, venue);
@@ -1482,7 +1482,7 @@ describe("A773 hold paper: cancels of a whole dish, and released work", () => {
 
         const after = await slips(tx, venue);
         const added = (name: string) => after[name]!.slice(before[name]!.length);
-        const word = "*** VOID ***";
+        const word = "*** CANCELLED ***";
         const head = ["Split extras", "Order 1", LATER_CLOCK];
         const grill = [word, "Grill", ...head, "1 x BURG", "  > with CHIPS from Fryer", ""];
         const fryer = [

@@ -530,7 +530,7 @@ describe("A803 portion grouping", () => {
   });
 
   it.each(["combined", "separate"] as const)(
-    "A803 portion grouping: a held round of 12 oysters changed or cancelled prints one HOLD CHANGED / HOLD CANCELLED slip of 12 per station (%s)",
+    "A803 portion grouping: a held round of 12 oysters changed or cancelled prints one HOLD CHANGED / HOLD LIFTED slip of 12 per station (%s)",
     async (grouping) => {
       const { cfg } = await setupVenue();
       const printed = await asApp(async (tx) => {

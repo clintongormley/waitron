@@ -5,29 +5,29 @@ With the payment simulator, the counter payment controls and bill-payment window
 blocked so you can practise recovery. In the dashboard's **Payments**, a manager chooses
 **Check with provider** and confirms. This ends the practice attempt without recording a charge.
 
-## Give a comp or discount {#comps-and-discounts}
+## Apply a discount {#comps-and-discounts}
 
 To adjust the whole table bill, choose **Comp the bill** from **⋮** beside the bill switcher.
 Choose **Review comp** to see the amount before you apply it. Use the back arrow to change the
 amount or reason.
 
-Choose a reason in **Comp…** when you make an item free or take money off. With **Apply comps**, you can
-apply it up to the reason's limits and the bill's comp limit. If you need approval, choose someone
-with **Approve comps** and ask them to enter their PIN. They approve past those limits and can
-apply their own comps without a second person's PIN. By default, all staff can apply within the
-limits; supervisors, managers and administrators can approve.
+Choose a reason in **Comp…** when you make an item free or take money off. With **Apply discounts**,
+you can apply it within the reason's limits and the bill's discount limit. If you need approval,
+choose someone with **Approve discounts** and ask them to enter their PIN. They can also apply their
+own discounts past those limits. By default, all staff can apply discounts within the limits, and
+supervisors, managers and administrators can approve them.
 
-When a comp brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.
+When a discount brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.
 
-If you change the extras of a dish you comped or discounted, or its variant in a parked order, the
-comp or discount comes off that dish.
+If you change the extras of a discounted dish or its variant in a parked order, the discount comes
+off that dish.
 
 In **Cancellations and discounts** under **Venue setup**, choose **Always** under **When it needs approval**
 so anyone who cannot approve discounts needs an approver’s PIN each time they use that reason.
 New discount reasons start on **Always**.
 To allow discounts without approval up to a limit, choose **Only past these limits**.
-**Complaint**, **On the house** and **Discount** always need approval. **Staff meal** allows up to
-50% off an item before approval is needed.
+At a new venue, **Complaint**, **On the house** and **General discount** start on **Always**.
+**Staff meal** starts with a 50% limit per item.
 
 ## Share a Counter bill {#counter-part-payments}
 
@@ -545,15 +545,15 @@ to send the group or **Snooze 5 min** to come back to it.
 ## Each dish is its own line {#portions}
 
 When you take an order of 2 × Burger with cheese, at a table or at the counter, the bill holds two
-burgers, each with its own cheese, rather than one line of two. That way you can void one burger, or at a table serve or move it, and its cheese goes
+burgers, each with its own cheese, rather than one line of two. That way you can cancel one burger, or at a table serve or move it, and its cheese goes
 with it, and the bill and the station agree on which burger is which.
 
 While the dishes are the same you still see one row on the bill and among the sent
 dishes at the top of the order. A row parts as soon as one dish differs, for example once one burger
-is comped. Among the sent dishes a served burger stays in its row, which then reads **1 of 2
+is discounted. Among the sent dishes a served burger stays in its row, which then reads **1 of 2
 served**. Tap a sent row to open it: **Serve 1** serves one dish and, when more are left, a second button
 such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one you can serve now and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, offers **Dish details**, which holds the row's other actions, and its **Mark served** asks how many.
-To void or comp the burger already served, choose **Void served…** or **Comp served…** from the
+To cancel or discount the burger already served, choose **Void served…** or **Comp served…** from the
 **More** menu in **Dish details**; **Void…** and **Comp…** there take only the burgers not yet served.
 [**Move dishes**](table-service.md#move-dishes) lets you choose how many of a row go to another bill, each with
 its own extras. **Comp** and **Void** work on the row and let you choose how many of its dishes.
@@ -673,7 +673,7 @@ have added and still need to send.
 To give a set menu on the house, open its row in **Bill** and choose **Comp…**. To cancel or move
 something in a set menu, choose its dish in **Courses**.
 
-A comp or discount on a set menu covers its price and its supplements, not paid extras. If some
+A discount on a set menu covers its price and its supplements, not paid extras. If some
 of its dishes are cancelled, moved or paid for on their own, the discount comes off; moving or
 paying for all of them takes it along.
 

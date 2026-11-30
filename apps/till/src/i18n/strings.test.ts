@@ -431,7 +431,7 @@ describe("till texts say where a problem is put right", () => {
       "«Añadir un dispositivo» en el panel, en Dispositivos",
     ],
     ["card.pending_check", "under Check card payments", "en Comprobar pagos con tarjeta"],
-    ["adjust.no_reasons", "under Voids and comps", "en Cancelaciones y descuentos"],
+    ["adjust.no_reasons", "under Cancellations and discounts", "en Cancelaciones y descuentos"],
     ["sale.clock_unusable", "under Box status", "en Estado del servidor"],
     ["bill_pay.card_pending", "under Check card payments", "en Comprobar pagos con tarjeta"],
     ["bill_pay.pending_where", "under Check card payments", "en Comprobar pagos con tarjeta"],

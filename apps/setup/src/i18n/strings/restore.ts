@@ -175,7 +175,7 @@ export const restoreEn = {
   "config_preview.module.identity": "Users, access roles and staff roles",
   "config_preview.module.workforce": "Workforce",
   "config_preview.module.workforce-es": "Spanish workforce rules",
-  "config_preview.module.adjustments": "Voids and comps",
+  "config_preview.module.adjustments": "Cancellations and discounts",
   "config_preview.module.staffing": "Staffing",
   "config_preview.reconnect.core": "Printers",
   "config_preview.choice_heading": "Whose restaurant is this?",

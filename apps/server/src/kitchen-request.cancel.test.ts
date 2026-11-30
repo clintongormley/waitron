@@ -148,7 +148,7 @@ describe("A773 requested lifecycle: cancel", () => {
     ]);
   });
 
-  it("keeps the charge where the group's HOLD paper printed: one HOLD CANCELLED slip naming the group", async () => {
+  it("keeps the charge where the group's HOLD paper printed: one HOLD LIFTED slip naming the group", async () => {
     await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: true }, [venue.stationId]));
     try {
       const before = (await jobs()).length;
@@ -278,7 +278,7 @@ describe("A773 requested lifecycle: cancel", () => {
     }
   });
 
-  it("with no station waiting, keeps the charge on a held dish with no HOLD paper: one HOLD CANCELLED slip", async () => {
+  it("with no station waiting, keeps the charge on a held dish with no HOLD paper: one HOLD LIFTED slip", async () => {
     const order = await billWith(venue, [{ name: "Pizza", quantity: "3", olives: 2 }], {
       release: "hold",
       shape: "grouped",

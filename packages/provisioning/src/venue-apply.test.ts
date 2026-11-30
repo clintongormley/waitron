@@ -125,8 +125,8 @@ it("uses the explicit English working language for module starters while keeping
       [
         "Complaint",
         "Customer changed mind",
-        "Discount",
         "Entry error",
+        "General discount",
         "Item not available",
         "Not served",
         "On the house",

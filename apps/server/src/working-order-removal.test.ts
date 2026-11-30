@@ -76,7 +76,7 @@ describe("correction slips on line changes and cancellations", () => {
       expect(fresh).toHaveLength(1);
       expect(fresh[0]!.printerId).toBe(kitchenPrinterId);
       const text = decodeTicket(fresh[0]!.payload);
-      expect(text).toContain("VOID");
+      expect(text).toContain("*** CANCELLED ***");
       expect(text).toContain("Croquettes");
     });
   });

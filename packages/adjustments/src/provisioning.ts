@@ -60,7 +60,7 @@ const STARTERS: readonly Starter[] = [
     maxPercentBp: 5000,
     maxAmount: null,
   }),
-  compReason("Discount"),
+  compReason("General discount"),
 ];
 
 export const ADJUSTMENTS_PROVISIONING: ModuleProvisioning = {

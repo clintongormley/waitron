@@ -46,5 +46,10 @@ export const STARTER_REASON_NAMES = {
     "ca-ES-valencia": "Menjar del personal",
     gl: "Comida do persoal",
   },
-  Discount: { es: "Descuento", ca: "Descompte", "ca-ES-valencia": "Descompte", gl: "Desconto" },
+  "General discount": {
+    es: "Descuento general",
+    ca: "Descompte general",
+    "ca-ES-valencia": "Descompte general",
+    gl: "Desconto xeral",
+  },
 } as const satisfies StarterTranslations<StarterContentLanguage>;

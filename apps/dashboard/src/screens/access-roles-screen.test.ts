@@ -15,6 +15,10 @@ import "./access-roles-screen.js";
 registerIcons(DASHBOARD_ICONS);
 it.each(["en-GB", "es-ES"])("offers permission help and role-page links (%s)", async (locale) => {
   const permissions = Object.keys(PERMISSION_TEXT);
+  const discountLabels =
+    locale === "es-ES"
+      ? ["Aplicar descuentos", "Aprobar descuentos", "Gestionar descuentos"]
+      : ["Apply discounts", "Approve discounts", "Manage discounts"];
   const { el } = await mount(
     {
       listAccessRoles: vi
@@ -32,11 +36,23 @@ it.each(["en-GB", "es-ES"])("offers permission help and role-page links (%s)", a
   );
   q(el, "create").click();
   await el.updateComplete;
+  expect
+    .soft(
+      ["apply", "approve", "manage"].map((action) =>
+        q(el, `permission-adjustment.${action}`).getAttribute("label"),
+      ),
+    )
+    .toEqual(discountLabels);
   for (const [permission, text] of Object.entries(PERMISSION_TEXT)) {
     const help = q(el, `permission-${permission}`).parentElement!.querySelector("wt-help-tooltip");
     expect(help, permission).not.toBeNull();
     expect(help!.getAttribute("mode")).toBe("help-mode");
     expect(help!.textContent).toContain(t(text.help!));
+    if (locale === "en-GB" && permission === "adjustment.manage") {
+      expect(help!.textContent).toContain(
+        "Set the cancel reasons, and the discount reasons and their limits, in Cancellations and discounts.",
+      );
+    }
     await help!.updateComplete;
     const guide = help!.shadowRoot!.querySelector<HTMLAnchorElement>("a");
     expect(guide?.getAttribute("href")).toBe(

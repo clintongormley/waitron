@@ -219,7 +219,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       await inTx((tx) => cancelItemForTest(tx, v.cfg, s.tabId, fish.lineNo, undefined, MIA));
       const cancelled = (await secondPaper()).slice(before + changed.length);
       expect(cancelled).toHaveLength(1);
-      expect(cancelled[0]).toContain("HOLD CANCELLED");
+      expect(cancelled[0]).toContain("HOLD LIFTED");
       expect(cancelled[0]).toContain("K-FISH");
     });
     it("holding the mains prints a ticket headed HOLD listing 2 x Steak and 1 x Fish, linked so a printing problem can name it", async () => {
@@ -277,7 +277,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       await inTx((tx) => cancelLine(tx, v.cfg, s.tabId, fish.lineNo, undefined, MIA));
 
       expect(await printedSince(v, 7)).toEqual([
-        ["*** HOLD CANCELLED ***", ...header, "GROUP 4 · MAINS", `1 x ${DISHES.fish.kitchen}`],
+        ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `1 x ${DISHES.fish.kitchen}`],
       ]);
       expect((await noticesAt(v)).at(-1)).toEqual({
         kind: "void",
@@ -685,7 +685,7 @@ describe("advance HOLD tickets (Task 6)", () => {
 
       expect(await printedSince(v, 5)).toEqual([
         ["*** HOLD CHANGED ***", ...header, "GROUP 4 · MAINS", `+1 x ${DISHES.steak.kitchen}`],
-        ["*** HOLD CANCELLED ***", ...header, "GROUP 4 · MAINS", `2 x ${DISHES.steak.kitchen}`],
+        ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `2 x ${DISHES.steak.kitchen}`],
       ]);
       expect(await noticesAt(v)).toEqual([
         { kind: "changed", lineName: DISHES.steak.kitchen, quantity: "1.000", direction: "added" },
@@ -708,7 +708,7 @@ describe("advance HOLD tickets (Task 6)", () => {
 
       expect(await printedSince(v, 5)).toEqual([
         [
-          "*** HOLD CANCELLED ***",
+          "*** HOLD LIFTED ***",
           ...(await head(v, s)),
           "GROUP 4 · MAINS",
           `1 x ${DISHES.fish.kitchen}`,
@@ -731,8 +731,8 @@ describe("advance HOLD tickets (Task 6)", () => {
       await inTx((tx) => cancelLine(tx, v.cfg, s.tabId, flan.lineNo, undefined, MIA));
 
       expect(await printedSince(v, 5)).toEqual([
-        ["*** HOLD CANCELLED ***", ...header, "GROUP 4 · MAINS", `1 x ${DISHES.steak.kitchen}`],
-        ["*** HOLD CANCELLED ***", ...header, "GROUP 5 · DESSERTS", `2 x ${DISHES.flan.kitchen}`],
+        ["*** HOLD LIFTED ***", ...header, "GROUP 4 · MAINS", `1 x ${DISHES.steak.kitchen}`],
+        ["*** HOLD LIFTED ***", ...header, "GROUP 5 · DESSERTS", `2 x ${DISHES.flan.kitchen}`],
       ]);
       expect((await groupRow(s.desserts)).state).toBe("removed");
       expect((await noticesAt(v)).map((notice) => notice.kind)).toEqual(["void", "void"]);
@@ -814,7 +814,7 @@ describe("advance HOLD tickets (Task 6)", () => {
       await fire(v, s.partyId, s.mains);
 
       expect((await printedSince(v, 5)).map((job) => job[0])).toEqual([
-        "*** HOLD CANCELLED ***",
+        "*** HOLD LIFTED ***",
         "*** FIRE ***",
       ]);
     });
@@ -1063,7 +1063,7 @@ describe("advance HOLD tickets (Task 6)", () => {
 
         expect(await printedSince(v, 1)).toEqual([
           [
-            "*** HOLD CANCELLED ***",
+            "*** HOLD LIFTED ***",
             ...(await head(v, s)),
             "GROUP 1 · MAINS",
             `1 x ${DISHES.steak.kitchen}`,

@@ -1317,7 +1317,7 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     ]);
     await voidDish(v, table4, "fish");
     const [, slip] = await jobsAt(v.kitchenPrinterId);
-    expect(slip!.lines[0]).toBe("*** HOLD CANCELLED ***");
+    expect(slip!.lines[0]).toBe("*** HOLD LIFTED ***");
     await setJob(slip!.id, exhausted);
     await inTx((tx) =>
       attachPrinterToStation(tx, { stationId: v.kitchenStationId, printerId: v.receiptPrinter }),
@@ -1354,7 +1354,7 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     await reprintPrinted(v, destination.tabId);
     await voidDish(v, source, "fish");
     const slip = (await jobsAt(v.kitchenPrinterId)).at(-1)!;
-    expect(slip.lines).toContain("*** VOID ***");
+    expect(slip.lines).toContain("*** CANCELLED ***");
     await setJob(slip.id, exhausted);
     expect((await stationCard(v.kitchenStationId, source.tabId)).printProblem).toBe(true);
 
@@ -1383,7 +1383,7 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     const table4 = await firedTable(v, "Table 4", ["burger", "fish", "beer"]);
     await voidDish(v, table4, "fish");
     const slip = (await jobsAt(v.kitchenPrinterId)).at(-1)!;
-    expect(slip.lines[0]).toBe("*** VOID ***");
+    expect(slip.lines[0]).toBe("*** CANCELLED ***");
     await setJob(slip.id, exhausted);
     expect((await stationCard(v.kitchenStationId, table4.tabId)).printProblem).toBe(true);
 
@@ -1425,7 +1425,7 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
         );
       }
       const [, slip] = await jobsAt(v.kitchenPrinterId);
-      expect(slip!.lines[0]).toBe(kind === "VOID" ? "*** VOID ***" : "*** MOVED TO BAR ***");
+      expect(slip!.lines[0]).toBe(kind === "VOID" ? "*** CANCELLED ***" : "*** MOVED TO BAR ***");
       await setJob(slip!.id, exhausted);
 
       expect(await problemsOf(table4.partyId)).toEqual([]);

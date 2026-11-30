@@ -40,6 +40,9 @@ describe("A964 frame catalogue", () => {
       expect(words[key].trim()).not.toBe("");
     }
   });
+  it("names the cancelled hold in Spanish", () => {
+    expect(kitchenTicketWords("es").holdCancelled).toBe("RETENCIÓN LEVANTADA");
+  });
   it("chooses a language added to the ticket words without any other change", () => {
     const catalogue = KITCHEN_TICKET_WORDS as Record<string, KitchenTicketWords>;
     const catalan = { ...KITCHEN_TICKET_WORDS.en, order: "Comanda" };
