@@ -169,40 +169,10 @@ describe("Opening hours week", () => {
     expect(sent).toHaveLength(2);
   });
 
-  it("the title links to its months and years", async () => {
+  it("names both years in the heading of a December to January week", async () => {
     const el = await mount({ model: undefined, date: "2027-01-02" });
     expect(text(testId(el, "week"))).toBe("28 Dec 2026 – 3 Jan 2027");
-    const months = [...root(el).querySelectorAll<HTMLElement>('[data-test="week-month"]')];
-    const years = [...root(el).querySelectorAll<HTMLElement>('[data-test="week-year"]')];
-    expect(months.map((m) => [text(m), m.dataset.month])).toEqual([
-      ["Dec", "2026-12"],
-      ["Jan", "2027-01"],
-    ]);
-    expect(years.map((y) => [text(y), y.dataset.year])).toEqual([
-      ["2026", "2026"],
-      ["2027", "2027"],
-    ]);
-    const monthSent = events<{ month: string }>(el, "week-month-open");
-    const yearSent = events<{ year: number }>(el, "week-year-open");
-    await userEvent.click(months[1]!);
-    await userEvent.click(years[0]!);
-    expect(monthSent).toEqual([{ month: "2027-01" }]);
-    expect(yearSent).toEqual([{ year: 2026 }]);
-
-    el.date = "2026-10-14";
-    await el.updateComplete;
-    const oneMonth = [...root(el).querySelectorAll<HTMLElement>('[data-test="week-month"]')];
-    const oneYear = [...root(el).querySelectorAll<HTMLElement>('[data-test="week-year"]')];
-    expect(oneMonth.map((m) => m.dataset.month)).toEqual(["2026-10"]);
-    expect(oneYear.map((y) => y.dataset.year)).toEqual(["2026"]);
-    await userEvent.click(oneMonth[0]!);
-    await userEvent.click(oneYear[0]!);
-    expect(monthSent.at(-1)).toEqual({ month: "2026-10" });
-    expect(yearSent.at(-1)).toEqual({ year: 2026 });
-    for (const link of [...oneMonth, ...oneYear]) {
-      const hint = root(el).getElementById(link.getAttribute("aria-describedby")!);
-      expect(text(hint)).toBe(link === oneMonth[0] ? "Whole month" : "Whole year");
-    }
+    expect(testId(el, "week")!.querySelector("button")).toBeNull();
   });
 
   it("the title keeps one width", async () => {
@@ -289,7 +259,11 @@ describe("Opening hours week", () => {
           }
         : d,
     );
-    const el = await mount({ model, departmentId: "bar" });
+    const el = await mount({
+      model,
+      departmentId: "bar",
+      mark: { date: "2026-12-03", minute: 240 },
+    });
     const long = track(el, "2026-12-02", "bar");
     const longBlock = long.querySelector<HTMLElement>(".block")!.getBoundingClientRect();
     expect(Math.abs(longBlock.right - long.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
@@ -301,6 +275,10 @@ describe("Opening hours week", () => {
     expect(
       Math.abs(block.getBoundingClientRect().left - centre(ten.getBoundingClientRect())),
     ).toBeLessThanOrEqual(2);
+
+    const mark = block.closest(".lane")!.querySelector("[data-test=now-mark]")!;
+    expect(mark.getBoundingClientRect().left).toBeCloseTo(block.getBoundingClientRect().left, 0);
+    expect(long.closest(".lane")!.querySelector("[data-test=now-mark]")).toBeNull();
 
     const ruler = root(el).querySelector<HTMLElement>(".ruler .scale")!.getBoundingClientRect();
     const last = labels.at(-1)!.getBoundingClientRect();
@@ -422,7 +400,8 @@ describe("Opening hours week on a phone", () => {
 
   it("names the day's special day or holiday under the head", async () => {
     const el = await mount({ date: "2026-12-08" });
-    const underHead = () => root(el).querySelector<HTMLElement>(".head + .day-names");
+    const underHead = () =>
+      root(el).querySelector<HTMLElement>('.head + slot[name="calendar-header"] + .day-names');
     expect(text(underHead()?.querySelector(".name.holiday"))).toBe("Immaculate Conception");
     el.date = "2026-12-14";
     await el.updateComplete;
@@ -466,12 +445,8 @@ describe("Opening hours week on a phone", () => {
     expect(opened).toHaveLength(1);
     expect(opened[0]!.date).toBe("2026-12-01");
     expect(opened[0]!.returnTo()).toBe(name);
-    const month = testId(el, "week-month")!;
-    expect(text(month)).toBe("Dec");
-    const monthSent = events<{ month: string }>(el, "week-month-open");
-    await userEvent.click(month);
-    expect(monthSent).toEqual([{ month: "2026-12" }]);
-    expect(testId(el, "week-year")).toBeNull();
+    expect(text(testId(el, "week"))).toBe("Tue 1 Dec");
+    expect(testId(el, "week")!.querySelectorAll("button")).toHaveLength(1);
   });
 
   it("the day title keeps one width", async () => {
@@ -515,17 +490,11 @@ describe("Opening hours week on a phone", () => {
     }
   });
 
-  it("the title's links are big enough to tap and apart", async () => {
+  it("the day name is big enough to tap", async () => {
     const el = await mount({ date: "2026-12-01" });
     const day = testId(el, "day-name")!.getBoundingClientRect();
-    const month = testId(el, "week-month")!.getBoundingClientRect();
-    for (const box of [day, month]) {
-      expect(box.width).toBeGreaterThanOrEqual(24);
-      expect(box.height).toBeGreaterThanOrEqual(24);
-    }
-    const gap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-1"));
-    expect(gap).toBeGreaterThan(0);
-    expect(month.left - day.right).toBeGreaterThanOrEqual(gap);
+    expect(day.width).toBeGreaterThanOrEqual(24);
+    expect(day.height).toBeGreaterThanOrEqual(24);
   });
 
   it("back above 560 px it shows the whole week again", async () => {

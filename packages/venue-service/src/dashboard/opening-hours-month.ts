@@ -1,3 +1,4 @@
+import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -76,6 +77,7 @@ export class OpeningHoursMonthView extends LitElement {
     baseStyles,
     seasonTintStyles,
     fixedTitleStyles,
+    nowMarkStyles,
     periodColourStyles,
     dayNameWordStyles,
     css`
@@ -105,21 +107,6 @@ export class OpeningHoursMonthView extends LitElement {
       .no-orders {
         color: var(--wt-color-text-muted);
       }
-      .year-link {
-        display: inline-block;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: var(--wt-color-primary-text);
-        font: inherit;
-        text-decoration: underline;
-        cursor: pointer;
-      }
-      .year-link:focus-visible {
-        outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
-        outline-offset: var(--wt-focus-offset);
-      }
-      .year-hint,
       .visually-hidden {
         ${visuallyHiddenStyles}
       }
@@ -230,10 +217,11 @@ export class OpeningHoursMonthView extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       .today {
+        margin-inline-start: var(--wt-space-1);
         padding: 0 var(--wt-space-1);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-row-selected);
+        color: var(--wt-color-primary-text);
         white-space: nowrap;
       }
       .name,
@@ -324,14 +312,14 @@ export class OpeningHoursMonthView extends LitElement {
   @property() departmentId = "";
   /** The departments' names, zones' names and periods' colours. */
   @property({ attribute: false }) departments: readonly MonthDepartment[] = [];
+  @property({ attribute: false }) civilToday?: LocalDate;
+  @property({ attribute: false }) mark?: NowMark;
   @property({ type: Boolean }) readOnly = false;
   /** The prep stations Show offers. */
   @property({ attribute: false }) stations: readonly ShowStation[] = [];
   /** The station Show shows, drawn in place of `model`'s departments; its rows read as orders. */
   @property({ attribute: false }) station?: StationShow;
   @property() show: CalendarShow = "";
-  /** Draws the title's year as a link sending `month-year-open`, where a Year view exists. */
-  @property({ type: Boolean }) linkYear = false;
   #dayPicker = new DayPicker(this, {
     button: (date) => this.#dayButton(date),
     canPick: () => !this.readOnly && !this.station,
@@ -421,7 +409,7 @@ export class OpeningHoursMonthView extends LitElement {
     const rows = this.#rows(day, chosen, names);
     const none = this.#noOrders(rows);
     const place = this.#placer(day);
-    const isToday = day.date === model.today;
+    const isToday = day.date === (this.civilToday ?? model.today);
     const named = dayNameLines(day);
     const lines = [...named];
     if (day.closedAllDay)
@@ -479,7 +467,7 @@ export class OpeningHoursMonthView extends LitElement {
           <span class="row-name" data-test="row-name"
             >${row.station ? stationIcon() : nothing}${row.name}</span
           >
-          ${track}
+          <span class="track-wrap">${track}${nowMark(this.mark, day)}</span>
         </span>`;
       })}
       ${
@@ -531,34 +519,24 @@ export class OpeningHoursMonthView extends LitElement {
     };
     const year = Number(current.slice(0, 4));
     const shown = Number(current.slice(5, 7));
-    // A candidate is shaped as the title is: a plain title one text node, a linked one with its
-    // year an inline-block. Shaped otherwise, Chromium measured the title a hair wider.
     const title = (month: number, language?: string) =>
-      this.linkYear
-        ? html`${formatMonthName(month, language)} <span class="year-link">${year}</span>`
-        : `${formatMonthName(month, language)} ${year}`;
+      `${formatMonthName(month, language)} ${year}`;
     const titles = Object.keys(VENUE_SERVICE_STRINGS).flatMap((language) =>
       Array.from({ length: 12 }, (_, index) => title(index + 1, language)),
     );
-    const heading = this.linkYear
-      ? html`${formatMonthName(shown)}
-          <button
-            type="button"
-            class="year-link"
-            data-test="month-year"
-            aria-describedby="year-hint"
-            @click=${() => this.#emit("month-year-open", { year })}
-          >
-            ${year}
-          </button>`
-      : title(shown);
     return html`<div class="head">
         ${step(-1, "previous-month", "month.previous", "‹")}
-        ${fixedTitle(html`<h2 data-test="month" aria-live="polite">${heading}</h2>`, titles)}
+        ${fixedTitle(html`<h2 data-test="month" aria-live="polite">${title(shown)}</h2>`, titles)}
         ${step(1, "next-month", "month.next", "›")}
+        <wt-button
+          variant="secondary"
+          data-test="month-today"
+          @click=${() => this.#emit("month-today", undefined)}
+          >${t("hours.today")}</wt-button
+        >
         ${model ? this.#tools(model, chosen, names) : nothing}
       </div>
-      ${this.linkYear ? html`<span id="year-hint" class="year-hint">${t("month.year_view_hint")}</span>` : nothing}
+      <slot name="calendar-header"></slot>
       ${this.stations.length ? stationExplanation(this.readOnly) : nothing}
       ${model ? this.#body(model, chosen, names) : nothing}
       ${
@@ -613,7 +591,7 @@ export class OpeningHoursMonthView extends LitElement {
   #grid(model: OpeningHoursMonth, chosen: string, names: MonthNames) {
     const tints = seasonTints(model.seasons);
     const stop =
-      [this.#dayPicker.focusDate, model.today].find(
+      [this.#dayPicker.focusDate, this.civilToday ?? model.today].find(
         (date): date is LocalDate => date != null && model.days.some((day) => day.date === date),
       ) ?? model.days.find((day) => day.inMonth)!.date;
     const on = this.#dayPicker.handlers;

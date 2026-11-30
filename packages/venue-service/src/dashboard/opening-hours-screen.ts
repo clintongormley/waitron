@@ -27,7 +27,7 @@ import { seasonDialogTemplate, type SeasonDialog } from "./season-dialog-templat
 import "./opening-hours-month.js";
 import type { CalendarDayOpen, CalendarDaysOpen } from "./opening-hours-month.js";
 import "./opening-hours-week.js";
-import { weekDates, weekInRange, weekMonth, weekStationRows } from "./week-rows.js";
+import { weekInRange, weekMonth, weekStationRows } from "./week-rows.js";
 import "./calendar-day-box.js";
 import { openingHoursDay } from "./opening-hours-day.js";
 import {
@@ -39,7 +39,18 @@ import {
   seasonPainterPath,
   specialDayPainterPath,
 } from "./opening-hours-paths.js";
+import {
+  calendarSpanSwitch,
+  dateFromWeek,
+  dateInSpan,
+  pickedInSpan,
+  yearScrollMonth,
+  type CalendarSpan as View,
+} from "./calendar-navigation.js";
 import { segmentedStyles } from "./segmented-styles.js";
+import { CalendarNow, calendarNowStyles } from "./calendar-now.js";
+import { byStart, lastDayIn, seasonOn } from "../season-rules.js";
+import "./season-chips.js";
 import "./special-day-painter.js";
 import type { OpeningHoursMonth, OpeningHoursYear } from "../opening-hours-calendar.js";
 import { HOURS_RANGE_MAX_DAYS, type HolidayFact, type LocalDate } from "../hours-types.js";
@@ -62,7 +73,6 @@ import type { CalendarShow } from "./calendar-show.js";
 import { monthNames } from "./opening-hours-day.js";
 import type { StationServiceTimes, StationsServiceTimes } from "../station-service-times.js";
 
-type View = "year" | "month" | "week";
 const NO_STATIONS: readonly PrepStation[] = [];
 /** What a painter address names, as written; `painterTarget` resolves it against the model. */
 type PainterAddress = { seasonId: string; departmentId: string; zoneId: string };
@@ -107,6 +117,7 @@ export class OpeningHoursScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     segmentedStyles,
+    calendarNowStyles,
     css`
       :host {
         display: block;
@@ -135,6 +146,10 @@ export class OpeningHoursScreen extends LitElement {
         gap: var(--wt-space-4);
         margin-block-end: var(--wt-space-4);
       }
+      [slot="calendar-header"] {
+        display: block;
+        margin-block-end: var(--wt-space-2);
+      }
       .title h1 {
         margin: 0;
       }
@@ -155,19 +170,18 @@ export class OpeningHoursScreen extends LitElement {
   @state() private model?: OpeningHoursModel;
   @state() private departmentId = "";
   @state() private view: View = "year";
-  /** The address's year, or 0 for the venue's current one. */
   @state() private requestedYear = 0;
+  @state() private pickedDate: LocalDate = "";
   @state() private yearModel?: OpeningHoursYear;
   @state() private yearReadError = "";
   private yearDetach?: () => void;
   private watchedYear = 0;
-  /** The address's month, or "" for the venue's current one. */
   @state() private requestedMonth = "";
-  /** The address's `week` date, or "" for the venue's today. */
   @state() private requestedWeekDate = "";
   @state() private monthModel?: OpeningHoursMonth;
   @state() private monthReadError = "";
   private readonly monthWatch = new MonthWatch();
+  private readonly now = new CalendarNow(this);
   /** The address's station, or "" for none. */
   @state() private stationId = "";
   @state() private show: CalendarShow = "";
@@ -184,15 +198,6 @@ export class OpeningHoursScreen extends LitElement {
   @state() private boxMonth?: OpeningHoursMonth;
   private readonly boxMonthWatch = new MonthWatch();
   @state() private boxMonthError = "";
-  /** The `YYYY-MM` whose name in the Year takes focus once drawn: the Month's or the Week's year
-   *  link held focus as it opened the Year, and the Year draws its month names only once its read
-   *  arrives. Only the address change numbered `navigation` keeps it; `armed` once that change has
-   *  been followed. */
-  private focusHandOff?: { month: string; navigation: number; armed: boolean };
-  private readonly endFocusHandOff = () => {
-    this.focusHandOff = undefined;
-    document.removeEventListener("focusin", this.endFocusHandOff, true);
-  };
   private weekFocus?: { date: LocalDate; navigation: number };
   private readonly endWeekFocus = () => {
     this.weekFocus = undefined;
@@ -254,7 +259,6 @@ export class OpeningHoursScreen extends LitElement {
       this.seasonDialog = undefined;
       this.seasonActionError = "";
       this.navigations++;
-      if (this.focusHandOff?.navigation !== this.navigations) this.endFocusHandOff();
     }
     if (this.url.read("dashboard") !== "opening-hours") return;
     const requestedView = this.url.read("view");
@@ -374,6 +378,7 @@ export class OpeningHoursScreen extends LitElement {
     this.stationId = this.url.read("station") ?? "";
     const show = this.url.read("show");
     this.show = show === "all" || show === "stations" ? show : "";
+    this.pickedDate = isLocalDate(date) ? date : "";
     this.requestedYear = parseCalendarYear(this.url.read("year")) ?? 0;
     this.requestedMonth = month ?? "";
     const week = this.url.read("week");
@@ -484,7 +489,6 @@ export class OpeningHoursScreen extends LitElement {
   private calendarHeading() {
     const views = this.calendar?.views ?? [];
     const heading = html`<h1>${t("nav.calendar")}</h1>`;
-    if (views.length === 0) return heading;
     const chosen = this.moduleView?.id ?? "hours";
     const option = (value: string, label: string) =>
       html`<label
@@ -498,16 +502,62 @@ export class OpeningHoursScreen extends LitElement {
       >`;
     return html`<div class="title">
       ${heading}
-      <div
-        class="segmented"
-        role="radiogroup"
-        aria-label=${t("nav.calendar")}
-        data-test="calendar-switch"
-      >
-        ${option("hours", t("opening.title"))}
-        ${views.map(({ view }) => option(view.id, tKit(view.labelKey)))}
-      </div>
+      ${
+        this.moduleView
+          ? nothing
+          : calendarSpanSwitch(this.view, !this.model || this.overlaid(), (span) => {
+              void this.switchSpan(span).finally(() => this.requestUpdate());
+            })
+      }
+      ${
+        views.length
+          ? html`<div
+              class="segmented"
+              role="radiogroup"
+              aria-label=${t("nav.calendar")}
+              data-test="calendar-switch"
+            >
+              ${option("hours", t("opening.title"))}
+              ${views.map(({ view }) => option(view.id, tKit(view.labelKey)))}
+            </div>`
+          : nothing
+      }
     </div>`;
+  }
+  private switchSpan(span: View) {
+    const shown = this.shownWeekDate();
+    const week = this.shadowRoot?.querySelector("opening-hours-week");
+    const date = shown
+      ? dateFromWeek(
+          span,
+          shown,
+          !!week?.narrow,
+          this.pickedDate,
+          this.requestedWeekDate,
+          this.civilToday(),
+        )
+      : dateInSpan(
+          this.view === "year" ? String(this.shownYear()).padStart(4, "0") : this.shownMonth(),
+          this.pickedDate,
+          this.civilToday(),
+        );
+    return this.openSpan(span, date);
+  }
+  private async openSpan(span: View, date: LocalDate, keepPick = true) {
+    const before = this.followedHref;
+    await this.url.write({
+      dashboard: "opening-hours",
+      view: span,
+      year: span === "year" ? date.slice(0, 4) : null,
+      month: span === "week" ? null : date.slice(0, 7),
+      week: span === "week" ? date : null,
+      date: keepPick ? (pickedInSpan(span, date, this.pickedDate) ?? null) : null,
+      ...(span === "year" ? { station: null } : {}),
+      to: null,
+      dates: null,
+    });
+    this.followUrl();
+    if (before !== this.followedHref) this.dropDayBox();
   }
   private moduleContent(address: ModuleAddress) {
     const entry = this.calendarView(address.id)!;
@@ -549,7 +599,6 @@ export class OpeningHoursScreen extends LitElement {
     this.holidayWatch.stop();
     this.boxMonthWatch.stop();
     this.afterDayBox = undefined;
-    this.endFocusHandOff();
     this.endWeekFocus();
     this.generation = {};
     super.disconnectedCallback();
@@ -577,7 +626,6 @@ export class OpeningHoursScreen extends LitElement {
         changed.has("stationReadError"))
     )
       void this.placeDayBox();
-    if (this.focusHandOff?.armed) void this.focusPendingMonth();
     if (this.weekFocus) void this.focusPendingWeekDay();
   }
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -588,6 +636,12 @@ export class OpeningHoursScreen extends LitElement {
       this.moduleView = undefined;
       this.replaceAddress(this.hoursUrl(params));
     }
+    this.now.follow(
+      this.api,
+      this.moduleView || this.overlaid() ? undefined : this.model,
+      this.readMonth(),
+      this.monthModel,
+    );
     if (!this.model) return;
     this.watchYear();
     this.watchMonth();
@@ -615,10 +669,13 @@ export class OpeningHoursScreen extends LitElement {
   private jumpToToday(event: Event) {
     event.stopPropagation();
     const today = this.civilToday();
-    const current = Number((today || browserToday()).slice(0, 4));
-    this.requestUpdate();
-    this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday();
-    if (this.shownYear() !== current) void this.openYear(String(current));
+    const date = today || browserToday();
+    if (this.view === "year" && this.shownYear() === Number(date.slice(0, 4))) {
+      this.requestUpdate();
+      this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday();
+      if (!this.pickedDate) return;
+    }
+    void this.openSpan(this.view, date, false);
   }
   private watchYear() {
     const year = this.shownYear();
@@ -910,32 +967,6 @@ export class OpeningHoursScreen extends LitElement {
     saveHolidayArea: (areaKey: string) => this.api.specialDays.saveHolidayArea(areaKey),
     rereadWatches: () => this.api.rereadWithSpecialDays(),
   };
-  private openMonth(month: string) {
-    return Promise.resolve(
-      this.url.write({
-        dashboard: "opening-hours",
-        view: "month",
-        month,
-        year: null,
-        week: null,
-      }),
-    ).then(() => this.followUrl());
-  }
-  private openYear(year: string) {
-    return Promise.resolve(
-      this.url.write({
-        dashboard: "opening-hours",
-        view: "year",
-        year: year.padStart(4, "0"),
-        station: null,
-        month: null,
-        week: null,
-        date: null,
-        to: null,
-        dates: null,
-      }),
-    ).then(() => this.followUrl());
-  }
   private async writeAddress(url: URL, replace = false) {
     const generation = this.generation;
     const view = this.view;
@@ -997,16 +1028,23 @@ export class OpeningHoursScreen extends LitElement {
     url.searchParams.delete("station");
     return url;
   }
+  private withCalendarOrigin(destination: URL) {
+    return this.baseHref && !this.overlaid() && !this.moduleView
+      ? keepPainterOrigin(destination, new URL(this.baseHref))
+      : destination;
+  }
   /** Opens the painter on `seasonId` for the department the screen shows, over the current view. */
   private async openPainter(seasonId: string) {
     const department = this.department();
     const wasOpen = this.overlaid();
     await this.writeAddress(
-      this.painterUrl({
-        seasonId,
-        departmentId: department?.active ? department.id : "",
-        zoneId: "",
-      }),
+      this.withCalendarOrigin(
+        this.painterUrl({
+          seasonId,
+          departmentId: department?.active ? department.id : "",
+          zoneId: "",
+        }),
+      ),
     );
     this.markPushedPainter(wasOpen);
   }
@@ -1031,7 +1069,7 @@ export class OpeningHoursScreen extends LitElement {
     if (!this.isConnected || this.readOnly || this.overlaid()) return;
     this.specialReadError = "";
     this.sentHolidays = address.date ? { date: address.date, holidays } : undefined;
-    await this.writeAddress(this.specialUrl(address));
+    await this.writeAddress(this.withCalendarOrigin(this.specialUrl(address)));
     this.markPushedPainter(false);
   }
   private markPushedPainter(wasOpen: boolean) {
@@ -1092,14 +1130,11 @@ export class OpeningHoursScreen extends LitElement {
   }
   private closePainter() {
     const current = new URL(navigationGuardFor(window)?.href ?? location.href);
-    if (closeLinkedPainter(current, (destination) => this.replaceAddress(destination))) {
-      this.pushedPainter = undefined;
-      return;
-    }
     const pushed = this.atPushedPainter();
     this.pushedPainter = undefined;
     if (pushed) history.back();
-    else this.replaceAddress(new URL(this.baseHref ?? hoursPath(), location.href));
+    else if (!closeLinkedPainter(current, (destination) => this.replaceAddress(destination)))
+      this.replaceAddress(new URL(this.baseHref ?? hoursPath(), location.href));
   }
   private otherPainter(kind: "season" | "special-day", id: string, departmentId?: string) {
     const alternate = this.calendar?.ctx.calendarPainter;
@@ -1202,6 +1237,35 @@ export class OpeningHoursScreen extends LitElement {
       }}
     ></special-day-painter>`;
   }
+  private seasonChips() {
+    const seasons = byStart(this.model?.seasons ?? []);
+    const year =
+      this.view === "year"
+        ? String(this.shownYear()).padStart(4, "0")
+        : this.switchMonth().slice(0, 4);
+    return seasons.map((season) => ({
+      ...season,
+      lastDay: lastDayIn(year, seasons, season.startsOn),
+    }));
+  }
+  private calendarHeader() {
+    const model = this.model!;
+    const group = this.shownGroup();
+    const department = this.view !== "year" && group === "" ? this.departmentId : "";
+    const stationsOnly = group === "stations" || !!this.shownStation();
+    const today = this.civilToday();
+    return html`<div slot="calendar-header">
+      ${this.now.render(model, department, stationsOnly)}
+      <season-chips
+        .seasons=${this.seasonChips()}
+        .currentSeason=${today ? (seasonOn(model.seasons, today)?.id ?? "") : ""}
+        .readOnly=${this.readOnly}
+        @season-week-open=${this.openSeasonWeek}
+        @season-edit=${this.openSeasonDialog}
+        @season-delete=${this.openSeasonDialog}
+      ></season-chips>
+    </div>`;
+  }
   private openSeasonWeek(event: CustomEvent<{ seasonId: string }>) {
     event.stopPropagation();
     if (!this.isConnected || this.painter) return;
@@ -1211,8 +1275,8 @@ export class OpeningHoursScreen extends LitElement {
     event.stopPropagation();
     const { seasonId } = event.detail;
     if (this.readOnly || this.overlaid() || this.seasonDialog || !this.model) return;
-    const season = this.yearModel?.seasons.find((entry) => entry.id === seasonId);
-    if (seasonId && (!season || !this.model.seasons.some(({ id }) => id === seasonId))) return;
+    const season = this.seasonChips().find((entry) => entry.id === seasonId);
+    if (seasonId && !season) return;
     if (event.type === "season-delete") {
       if (!season || this.model.seasons.length < 2) return;
       this.seasonDialog = { delete: season };
@@ -1229,7 +1293,7 @@ export class OpeningHoursScreen extends LitElement {
     this.seasonDialog = undefined;
     await this.updateComplete;
     if (deleted || event.type === "seasons-saved") this.api.rereadWatches();
-    this.shadowRoot!.querySelector("opening-hours-year")?.focusSeason(
+    this.shadowRoot!.querySelector("season-chips")?.focusSeason(
       "edit" in dialog ? dialog.edit : deleted ? "" : dialog.delete.id,
     );
   }
@@ -1270,6 +1334,17 @@ export class OpeningHoursScreen extends LitElement {
   private openDayBox(event: CustomEvent<CalendarDayOpen>) {
     event.stopPropagation();
     this.afterDayBox = undefined;
+    this.pickedDate = event.detail.date;
+    void this.url.write(
+      {
+        date: this.pickedDate,
+        year: this.shownYear() ? String(this.shownYear()).padStart(4, "0") : null,
+        month: this.view === "year" ? this.requestedMonth || null : this.shownMonth() || null,
+        week: this.shownWeekDate() || null,
+      },
+      true,
+    );
+    this.followUrl();
     this.dayBox = event.detail;
   }
   private async placeDayBox() {
@@ -1415,7 +1490,7 @@ export class OpeningHoursScreen extends LitElement {
           ? html`<a
               data-test="edit-week"
               slot="season-action"
-              href=${this.painterUrl({ seasonId: season.id, departmentId: department?.active ? department.id : "", zoneId: "" }).href}
+              href=${this.withCalendarOrigin(this.painterUrl({ seasonId: season.id, departmentId: department?.active ? department.id : "", zoneId: "" })).href}
               @click=${(event: MouseEvent) => {
                 if (leftToBrowser(event)) return;
                 event.preventDefault();
@@ -1492,75 +1567,13 @@ export class OpeningHoursScreen extends LitElement {
     const held = view.shadowRoot?.activeElement;
     return held?.matches(selector) ? held : null;
   }
-  /** A month name pressed while it held focus leaves focus on the Month's year link, since the
-   *  name goes with the Year it sat in. */
-  private openMonthFromYear(event: CustomEvent<{ date: string }>) {
-    this.openMonthHolding(event, "[data-test=month-name]", event.detail.date.slice(0, 7));
-  }
-  private openMonthHolding(event: Event, selector: string, monthToOpen: string) {
+  private async openMonthFromYear(event: CustomEvent<{ date: LocalDate }>) {
     event.stopPropagation();
-    const held = this.heldFocus(event.currentTarget, selector);
-    const opened = this.openMonth(monthToOpen);
-    if (!held) return;
-    void opened.then(async () => {
-      await this.updateComplete;
-      const month = this.shadowRoot?.querySelector("opening-hours-month");
-      await month?.updateComplete;
-      if (!this.isConnected || held.isConnected || !focusLost()) return;
-      month?.shadowRoot?.querySelector<HTMLElement>("[data-test=month-year]")?.focus();
-    });
-  }
-  private openYearFromMonth(event: CustomEvent<{ year: number }>) {
-    this.openYearHolding(event, "[data-test=month-year]", this.shownMonth());
-  }
-  /** `month` is the one whose name in the Year takes focus; it must lie in the year opened. */
-  private openYearHolding(event: CustomEvent<{ year: number }>, selector: string, month: string) {
-    event.stopPropagation();
-    const held = this.heldFocus(event.currentTarget, selector);
-    this.endFocusHandOff();
-    const handOff = held && {
-      month,
-      navigation: this.navigations + 1,
-      armed: false,
-    };
-    // Listens from the press, not from the arming: focus that moves away and falls back to the
-    // page before the Year's read arrives has still moved.
-    if (handOff) {
-      this.focusHandOff = handOff;
-      document.addEventListener("focusin", this.endFocusHandOff, true);
-    }
-    void this.openYear(String(event.detail.year)).then(() => {
-      if (!handOff || this.focusHandOff !== handOff) return;
-      if (this.navigations !== handOff.navigation) {
-        this.endFocusHandOff();
-        return;
-      }
-      handOff.armed = true;
-      void this.focusPendingMonth();
-    });
-  }
-  private async focusPendingMonth() {
-    const handOff = this.focusHandOff;
-    if (!handOff?.armed) return;
-    const { month } = handOff;
-    if (
-      !focusLost() ||
-      this.view !== "year" ||
-      this.moduleView ||
-      this.overlaid() ||
-      this.shownYear() !== Number(month.slice(0, 4))
-    ) {
-      this.endFocusHandOff();
-      return;
-    }
-    const year = this.shadowRoot?.querySelector("opening-hours-year");
-    await year?.updateComplete;
-    const name = year?.shadowRoot?.querySelector<HTMLElement>(
-      `[data-month="${month}"] [data-test=month-name]`,
-    );
-    if (this.focusHandOff !== handOff || !name) return;
-    this.endFocusHandOff();
-    if (this.isConnected && focusLost()) name.focus();
+    const held = this.heldFocus(event.currentTarget, "[data-test=month-name]");
+    await this.openSpan("month", event.detail.date);
+    await this.updateComplete;
+    if (held && !held.isConnected && this.isConnected && focusLost())
+      this.shadowRoot?.querySelector<HTMLElement>("[name=calendarSpan][value=month]")?.focus();
   }
   private writeChanges(changes: Record<string, string | null>) {
     void Promise.resolve(this.url.write({ dashboard: "opening-hours", ...changes })).then(() =>
@@ -1616,6 +1629,8 @@ export class OpeningHoursScreen extends LitElement {
     return html`${this.stationChangePolicy()}${this.readErrors()}
       <opening-hours-month
         .model=${this.monthModel}
+        .civilToday=${this.overlaid() ? this.civilToday() : this.now.civilToday}
+        .mark=${this.now.mark}
         .month=${this.shownMonth()}
         .departmentId=${this.departmentId}
         .departments=${this.model!.departments}
@@ -1623,16 +1638,14 @@ export class OpeningHoursScreen extends LitElement {
         .station=${this.stationShow()}
         .show=${this.shownGroup()}
         .readOnly=${this.readOnly}
-        .linkYear=${true}
         @calendar-day-open=${this.openDayBox}
         @calendar-days-open=${this.openDays}
-        @month-year-open=${this.openYearFromMonth}
+        @month-today=${this.jumpToToday}
         @month-change=${(event: CustomEvent<{ month: string }>) => {
           event.stopPropagation();
           this.writeChanges({
             view: "month",
             month: event.detail.month,
-            date: null,
             to: null,
             dates: null,
           });
@@ -1640,7 +1653,9 @@ export class OpeningHoursScreen extends LitElement {
         @month-department-change=${this.departmentChanged}
         @month-station-change=${this.stationChanged}
         @month-show-change=${this.showChanged}
-      ></opening-hours-month>`;
+      >
+        ${this.calendarHeader()}
+      </opening-hours-month>`;
   }
   /** A drawn day box would otherwise be shown again over the view a title link opens. */
   private dropDayBox() {
@@ -1654,6 +1669,8 @@ export class OpeningHoursScreen extends LitElement {
     return html`${this.stationChangePolicy()}${this.readErrors()}
       <opening-hours-week
         .model=${this.monthModel}
+        .civilToday=${this.overlaid() ? this.civilToday() : this.now.civilToday}
+        .mark=${this.now.mark}
         .date=${this.shownWeekDate()}
         .departmentId=${this.departmentId}
         .departments=${this.model!.departments}
@@ -1662,17 +1679,7 @@ export class OpeningHoursScreen extends LitElement {
         .show=${this.shownGroup()}
         .readOnly=${this.readOnly}
         @calendar-day-open=${this.openDayBox}
-        @week-month-open=${(event: CustomEvent<{ month: string }>) => {
-          this.dropDayBox();
-          this.openMonthHolding(event, "[data-test=week-month]", event.detail.month);
-        }}
-        @week-year-open=${(event: CustomEvent<{ year: number }>) => {
-          this.dropDayBox();
-          const year = String(event.detail.year).padStart(4, "0");
-          const first =
-            weekDates(this.shownWeekDate()).find((date) => date.startsWith(year)) ?? `${year}-01`;
-          this.openYearHolding(event, "[data-test=week-year]", first.slice(0, 7));
-        }}
+        @week-today=${this.jumpToToday}
         @week-change=${(event: CustomEvent<{ date: string }>) => {
           event.stopPropagation();
           this.writeChanges({ view: "week", week: event.detail.date });
@@ -1680,7 +1687,9 @@ export class OpeningHoursScreen extends LitElement {
         @week-department-change=${this.departmentChanged}
         @week-station-change=${this.stationChanged}
         @week-show-change=${this.showChanged}
-      ></opening-hours-week>`;
+      >
+        ${this.calendarHeader()}
+      </opening-hours-week>`;
   }
   override render() {
     return html`${this.calendarHeading()}
@@ -1697,13 +1706,11 @@ export class OpeningHoursScreen extends LitElement {
                   .today=${this.civilToday()}
                   .readFailed=${this.yearReadError !== ""}
                   .areaApi=${this.areaWrites}
-                  .scrollOnEntry=${!this.focusHandOff}
+                  .scrollOnEntry=${true}
+                  .scrollMonth=${yearScrollMonth(this.shownYear(), this.pickedDate, this.requestedMonth)}
                   .readOnly=${this.readOnly}
                   @calendar-day-open=${this.openDayBox}
                   @calendar-days-open=${this.openDays}
-                  @season-week-open=${this.openSeasonWeek}
-                  @season-edit=${this.openSeasonDialog}
-                  @season-delete=${this.openSeasonDialog}
                   @year-change=${(event: CustomEvent<{ year: number }>) => {
                     event.stopPropagation();
                     void Promise.resolve(
@@ -1711,12 +1718,15 @@ export class OpeningHoursScreen extends LitElement {
                         dashboard: "opening-hours",
                         view: "year",
                         year: String(event.detail.year).padStart(4, "0"),
+                        month: null,
                       }),
                     ).then(() => this.followUrl());
                   }}
                   @year-today=${this.jumpToToday}
                   @year-month-open=${this.openMonthFromYear}
-                ></opening-hours-year>`
+                >
+                  ${this.calendarHeader()}
+                </opening-hours-year>`
             : this.view === "week"
               ? this.shownWeekDate()
                 ? this.week()

@@ -4,7 +4,7 @@
 
 Abre **Calendario** en **Configuración del local**.
 
-Elige **Hoy** en Año para volver al mes actual. Consulta los festivos y los días especiales debajo de las fechas de cada mes.
+Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Elige **Hoy** para volver a la fecha actual. La línea **Ahora** indica qué periodos están en curso y cuándo terminan. En Mes y Semana, la marca en las barras indica la hora actual. En Año, consulta los festivos y los días especiales debajo de las fechas de cada mes.
 
 Mes muestra los periodos de cada departamento con su propio color. Abre una fecha para ver los horarios del departamento y sus zonas. Las horas en gris siguen el horario del departamento.
 
@@ -59,7 +59,7 @@ Revisa los festivos después de cambiar la ciudad del local. Si eliges otra zona
 
 ## Edita las temporadas {#seasons}
 
-En **Calendario**, abre **Año** en **Horario de apertura**. Pulsa una temporada y elige **Poner horario** para editar su semana estándar. Elige **Editar nombre, color y fechas** para cambiar cuándo empieza. Antes de guardar, comprueba en la vista previa qué días seguirán otro horario.
+En **Calendario**, pulsa una temporada y elige **Poner horario** para editar su semana estándar. Elige **Editar nombre, color y fechas** para cambiar cuándo empieza. Antes de guardar, comprueba en la vista previa qué días seguirán otro horario.
 
 Elige **+ Añadir temporada** para empezar una temporada con una copia del horario que ya se aplica en su fecha de inicio. Para quitar una temporada, elige **Eliminar** en su menú y comprueba qué horarios se perderán antes de confirmar.
 

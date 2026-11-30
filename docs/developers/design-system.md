@@ -7901,7 +7901,7 @@ files.
 
 ### Seasons on the Calendar
 
-In the Opening hours Year, a manager's tinted season chip opens a `wt-row-actions` menu. Set hours
+In Calendar Year, Month and Week, a manager's tinted season chip opens a `wt-row-actions` menu. Set hours
 opens that season's standard week. Edit name, colour and dates opens `seasons-window.ts` in a
 `wt-modal`. Add season opens the same window with a blank name and start date. The only season's
 Delete shows why the venue needs to keep it and stays focusable. A viewer's chip opens the
@@ -7919,7 +7919,7 @@ Delete opens a compact confirmation (`season-delete-dialog.ts`) with the receivi
 statement that special days keep their hours and the departments losing hours. Confirm waits for
 the impact read. If the read fails, the dialog says what is unknown and offers the same choice.
 An outdated business-day start causes a new read and asks for confirmation again. A confirmed
-deletion refreshes the Year and puts focus on Add season.
+deletion refreshes the Calendar and puts focus on Add season.
 
 ### Permanent department and zone Delete
 

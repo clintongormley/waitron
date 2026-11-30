@@ -4,11 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   calendarDateOfTime,
   clockTimeSkipped,
-  minuteOfServiceDay,
   parseServiceDay,
   parseClosedRanges,
-  rangeInForce,
-  rangeSpan,
   serviceMomentAt,
 } from "./service-day.js";
 
@@ -18,26 +15,6 @@ const lunch = { periodId: P, startsAt: "12:00", endsAt: "14:00" };
 const afternoon = { periodId: Q, startsAt: "14:00", endsAt: "03:00" };
 
 describe("service day", () => {
-  it.each([
-    ["06:00", "06:00", 0],
-    ["05:45", "06:00", 1425],
-    ["02:30", "06:00", 1230],
-    ["00:00", "00:00", 0],
-  ])("counts %s from changeover %s", (time, cutover, want) => {
-    expect(minuteOfServiceDay(time, cutover)).toBe(want);
-  });
-
-  it("reads an end at the changeover as the end of the day", () => {
-    expect(rangeSpan({ startsAt: "21:00", endsAt: "03:00" }, "06:00")).toEqual({
-      start: 900,
-      end: 1260,
-    });
-    expect(rangeSpan({ startsAt: "06:00", endsAt: "06:00" }, "06:00")).toEqual({
-      start: 0,
-      end: 1440,
-    });
-  });
-
   it.each([
     ["empty", [{ ...lunch, endsAt: "12:00" }]],
     ["order", [{ ...lunch, startsAt: "14:00", endsAt: "12:00" }]],
@@ -109,20 +86,6 @@ describe("service day", () => {
     expect(
       parseServiceDay([{ periodId: P, startsAt: "06:00", endsAt: "06:00" }], "slots", "06:00"),
     ).toEqual([{ periodId: P, startsAt: "06:00", endsAt: "06:00" }]);
-  });
-
-  it.each([
-    ["11:59", null],
-    ["12:00", P],
-    ["13:59", P],
-    ["14:00", Q],
-    ["02:30", Q],
-    ["03:00", null],
-  ])("picks the range at %s, end exclusive", (time, want) => {
-    expect(
-      rangeInForce([lunch, afternoon], minuteOfServiceDay(time, "06:00"), "06:00")?.periodId ??
-        null,
-    ).toBe(want);
   });
 
   it("puts Saturday morning in Friday's business day and weekday", () => {

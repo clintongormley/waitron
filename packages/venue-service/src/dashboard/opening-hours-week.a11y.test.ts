@@ -68,7 +68,7 @@ const states: Record<
   "a day closed all day": { props: { date: "2026-12-25" }, shown: [".name.holiday", ".track"] },
   "a week across two years, with its four links": {
     props: { date: "2027-01-02" },
-    shown: ['[data-test="week-month"]', '[data-test="week-year"]'],
+    shown: ['[data-test="week-today"]'],
   },
   Spanish: { props: { date: "2026-12-08", departmentId: "rest" }, shown: [".name.holiday"] },
   "a station's Week": {
@@ -159,7 +159,7 @@ const phoneStates: Record<
   },
   "a day on a phone, Spanish": {
     props: { date: "2026-12-01" },
-    shown: ['[data-test="day-name"]', '[data-test="week-month"]'],
+    shown: ['[data-test="day-name"]', '[data-test="week-today"]'],
     spanish: true,
   },
   "a station's Week on a phone": {

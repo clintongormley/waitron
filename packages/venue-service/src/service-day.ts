@@ -4,14 +4,17 @@ import { AppError, isUuid } from "@waitron/shared";
 import { addDays, weekdayOf } from "./hours-rules.js";
 import { localTimeOccurrences } from "./hours-occurrences.js";
 import { invalidTimetable } from "./menu-timetable-rules.js";
-import { serviceDayContext, type ServiceDayContext } from "./service-day-context.js";
+import { serviceDayContext } from "./service-day-context.js";
+import { clockMinutes, minuteOfServiceDay, rangeSpan, type ServiceRange } from "./service-range.js";
 import "./errors.js";
 
-export interface ServiceRange {
-  periodId: string;
-  startsAt: string;
-  endsAt: string;
-}
+export {
+  minuteOfServiceDay,
+  rangeInForce,
+  rangeSpan,
+  rangeSpanInDay,
+  type ServiceRange,
+} from "./service-range.js";
 
 export interface ServiceMoment {
   businessDay: string;
@@ -21,25 +24,6 @@ export interface ServiceMoment {
 
 export const SERVICE_STEP_MINUTES = 15;
 const CLOCK_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
-
-function clockMinutes(time: string): number {
-  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-}
-
-export function minuteOfServiceDay(time: string, cutover: string): number {
-  return (clockMinutes(time) - clockMinutes(cutover) + 1440) % 1440;
-}
-
-export function rangeSpan(
-  range: Pick<ServiceRange, "startsAt" | "endsAt">,
-  cutover: string,
-): { start: number; end: number } {
-  return {
-    start: minuteOfServiceDay(range.startsAt, cutover),
-    // The changeover is the exclusive end, allowing one range to fill the whole day.
-    end: minuteOfServiceDay(range.endsAt, cutover) || 1440,
-  };
-}
 
 export interface ClosedRange {
   startsAt: string;
@@ -140,33 +124,6 @@ export function serviceMomentAt(at: Date, clock: BusinessDayClock): ServiceMomen
       clockMinutes(moment.timeOfDay) -
       clockMinutes(serviceDayContext(clock, moment.businessDay).dayCutover),
   };
-}
-
-export function rangeSpanInDay(
-  range: Pick<ServiceRange, "startsAt" | "endsAt">,
-  context: Pick<ServiceDayContext, "dayCutover" | "endMinute">,
-): { start: number; end: number } {
-  const span = rangeSpan(range, context.dayCutover);
-  // A chronological moment is still inside this day's boundary during a repeated/skipped hour.
-  if (range.endsAt.slice(0, 5) === context.dayCutover && context.endMinute === 1440)
-    span.end = Infinity;
-  else span.end = Math.min(span.end, context.endMinute);
-  return span;
-}
-
-export function rangeInForce(
-  ranges: readonly ServiceRange[],
-  minute: number,
-  cutover: string,
-  context?: ServiceDayContext,
-): ServiceRange | null {
-  return (
-    ranges.find((range) => {
-      const { start, end } =
-        context === undefined ? rangeSpan(range, cutover) : rangeSpanInDay(range, context);
-      return start <= minute && minute < end;
-    }) ?? null
-  );
 }
 
 export function calendarDateOfTime(businessDay: string, time: string, cutover: string): string {

@@ -1,3 +1,4 @@
+import { nowMark, nowMarkStyles, type NowMark } from "./calendar-now.js";
 import { DaySwipe, PHONE_WIDTH } from "./day-swipe.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -60,24 +61,17 @@ const RULER_STEP = 120;
 /** How many steps apart the ruler's labels may be drawn, the closest that fits chosen. */
 const RULER_SPACINGS = [1, 2, 3, 4, 6, 12];
 
-type TitlePart = ReturnType<typeof formatWeekTitleParts>[number];
-
-let widthCandidates: TemplateResult[] | undefined;
-/** The titles of every week whose Monday falls in 2026, in each interface language, each shaped
- *  as the title is, its links inline-blocks, since a candidate shaped otherwise can measure a
- *  different width. */
-function titleCandidates(): TemplateResult[] {
+let widthCandidates: string[] | undefined;
+function titleCandidates(): string[] {
   if (!widthCandidates) {
-    const parts: TitlePart[][] = [];
+    widthCandidates = [];
     for (const language of Object.keys(VENUE_SERVICE_STRINGS))
       for (let monday = "2026-01-05"; monday < "2027-01-01"; monday = addDays(monday, 7))
-        parts.push(formatWeekTitleParts(monday, addDays(monday, 6), language));
-    widthCandidates = parts.map(
-      (title) =>
-        html`${title.map((part) =>
-          part.month || part.year ? html`<span class="title-link">${part.text}</span>` : part.text,
-        )}`,
-    );
+        widthCandidates.push(
+          formatWeekTitleParts(monday, addDays(monday, 6), language)
+            .map(({ text }) => text)
+            .join(""),
+        );
   }
   return widthCandidates;
 }
@@ -106,9 +100,7 @@ function dayTitleCandidates(): TemplateResult[] {
           `${language} ${parts.map((part) => part.text).join("")}`,
           html`<span class="day-title"
             >${parts.map((part) =>
-              part.day || part.month
-                ? html`<span class="title-link">${part.text}</span>`
-                : part.text,
+              part.day ? html`<span class="day-title-button">${part.text}</span>` : part.text,
             )}</span
           >`,
         );
@@ -121,8 +113,7 @@ function dayTitleCandidates(): TemplateResult[] {
 /** The Monday-to-Sunday week holding `date`, each day a section of rows with its hours drawn as
  *  blocks on one scale, the week's longest day; narrower than `PHONE_WIDTH`, the day `date` alone,
  *  each row's words written under its name. A day's name sends `calendar-day-open`; ‹ › send
- *  `week-change` (a week apart, or a day apart when narrow), the title's months and years
- *  `week-month-open` and `week-year-open`, and Show `week-department-change` or
+ *  `week-change` (a week apart, or a day apart when narrow), and Show `week-department-change` or
  *  `week-station-change`. */
 @customElement("opening-hours-week")
 export class OpeningHoursWeekView extends LitElement {
@@ -132,6 +123,7 @@ export class OpeningHoursWeekView extends LitElement {
     periodColourStyles,
     dayNameWordStyles,
     fixedTitleStyles,
+    nowMarkStyles,
     css`
       .row-name wt-icon {
         margin-inline-end: var(--wt-space-1);
@@ -148,6 +140,24 @@ export class OpeningHoursWeekView extends LitElement {
         gap: var(--wt-space-2);
         margin-block-end: var(--wt-space-2);
       }
+      [aria-current="date"] {
+        outline: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-surface);
+      }
+      section[aria-current="date"] {
+        margin-inline: calc(-1 * var(--wt-space-2));
+        padding: var(--wt-space-2);
+      }
+      .today {
+        margin-inline-start: var(--wt-space-1);
+        padding: 0 var(--wt-space-2);
+        background: var(--wt-color-row-selected);
+        border-radius: var(--wt-radius-full);
+        color: var(--wt-color-primary-text);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
+      }
       .no-orders {
         margin: 0;
         color: var(--wt-color-text-muted);
@@ -156,7 +166,7 @@ export class OpeningHoursWeekView extends LitElement {
         margin-block-start: var(--wt-space-1);
         font-size: var(--wt-font-size-sm);
       }
-      .title-link {
+      .day-title-button {
         display: inline-block;
         padding: 0;
         border: 0;
@@ -166,12 +176,9 @@ export class OpeningHoursWeekView extends LitElement {
         text-decoration: underline;
         cursor: pointer;
       }
-      .title-link:focus-visible {
+      .day-title-button:focus-visible {
         outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
         outline-offset: var(--wt-focus-offset);
-      }
-      .hint {
-        ${visuallyHiddenStyles}
       }
       .ruler,
       .row {
@@ -293,7 +300,7 @@ export class OpeningHoursWeekView extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
       }
-      .day-title .title-link {
+      .day-title .day-title-button {
         min-inline-size: var(--wt-space-5);
         min-block-size: var(--wt-space-5);
       }
@@ -353,6 +360,8 @@ export class OpeningHoursWeekView extends LitElement {
   /** The station Show shows, drawn in place of `model`'s departments; its rows read as orders. */
   @property({ attribute: false }) station?: StationShow;
   @property() show: CalendarShow = "";
+  @property({ attribute: false }) civilToday: LocalDate = "";
+  @property({ attribute: false }) mark?: NowMark;
   @property({ type: Boolean }) readOnly = false;
 
   /** Whether the Week's own width is below `PHONE_WIDTH`. */
@@ -438,32 +447,9 @@ export class OpeningHoursWeekView extends LitElement {
     if (!this.date) return nothing;
     if (this.narrow) return this.#phone();
     const dates = weekDates(this.date);
-    const heading = html`${formatWeekTitleParts(dates[0]!, dates[6]!).map((part) => {
-      const { month, year } = part;
-      if (month)
-        return html`<button
-          type="button"
-          class="title-link"
-          data-test="week-month"
-          data-month=${month}
-          aria-describedby="month-hint"
-          @click=${() => this.#emit("week-month-open", { month })}
-        >
-          ${part.text}
-        </button>`;
-      if (year)
-        return html`<button
-          type="button"
-          class="title-link"
-          data-test="week-year"
-          data-year=${year}
-          aria-describedby="year-hint"
-          @click=${() => this.#emit("week-year-open", { year })}
-        >
-          ${part.text}
-        </button>`;
-      return part.text;
-    })}`;
+    const heading = formatWeekTitleParts(dates[0]!, dates[6]!)
+      .map(({ text }) => text)
+      .join("");
     const model = this.model;
     const days = model && weekDays(model, this.date);
     const drawn = model &&
@@ -476,12 +462,21 @@ export class OpeningHoursWeekView extends LitElement {
     return html`<div class="head">
         ${this.#step(-7, "previous-week", "week.previous", "‹")}
         ${fixedTitle(html`<h2 data-test="week" aria-live="polite">${heading}</h2>`, titleCandidates())}
-        ${this.#step(7, "next-week", "week.next", "›")} ${drawn ? this.#show(drawn) : nothing}
+        ${this.#step(7, "next-week", "week.next", "›")} ${this.#todayButton()}
+        ${drawn ? this.#show(drawn) : nothing}
       </div>
-      <span id="month-hint" class="hint">${t("week.month_view_hint")}</span>
-      <span id="year-hint" class="hint">${t("month.year_view_hint")}</span>
+      <slot name="calendar-header"></slot>
       ${this.stations.length ? stationExplanation(this.readOnly) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#week(body)) : nothing}`;
+  }
+
+  #todayButton() {
+    return html`<wt-button
+      variant="secondary"
+      data-test="week-today"
+      @click=${() => this.#emit("week-today", undefined)}
+      >${t("hours.today")}</wt-button
+    >`;
   }
 
   #step(by: number, test: string, label: Parameters<typeof t>[0], glyph: string) {
@@ -515,21 +510,21 @@ export class OpeningHoursWeekView extends LitElement {
           html`<h2 class="day-title" data-test="week" aria-live="polite">${this.#dayTitle()}</h2>`,
           dayTitleCandidates(),
         )}
-        ${this.#step(1, "next-day", "week.next_day", "›")} ${drawn ? this.#show(drawn) : nothing}
+        ${this.#step(1, "next-day", "week.next_day", "›")} ${this.#todayButton()}
+        ${drawn ? this.#show(drawn) : nothing}
       </div>
+      <slot name="calendar-header"></slot>
       ${this.stations.length ? stationExplanation(this.readOnly) : nothing}
-      ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}
-      <span id="month-hint" class="hint">${t("week.month_view_hint")}</span>`;
+      ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}`;
   }
 
   #dayTitle() {
     const date = this.date;
     return formatDayTitleParts(date).map((part) => {
-      const { month } = part;
       if (part.day)
         return html`<button
           type="button"
-          class="title-link"
+          class="day-title-button"
           data-test="day-name"
           data-date=${date}
           @click=${() =>
@@ -537,17 +532,6 @@ export class OpeningHoursWeekView extends LitElement {
               date,
               returnTo: () => this.#dayButton(date),
             })}
-        >
-          ${part.text}
-        </button>`;
-      if (month)
-        return html`<button
-          type="button"
-          class="title-link"
-          data-test="week-month"
-          data-month=${month}
-          aria-describedby="month-hint"
-          @click=${() => this.#emit("week-month-open", { month })}
         >
           ${part.text}
         </button>`;
@@ -626,8 +610,10 @@ export class OpeningHoursWeekView extends LitElement {
       <div
         class="card"
         data-test="day-card"
+        aria-current=${day!.date === this.civilToday ? "date" : nothing}
         @pointerdown=${(event: PointerEvent) => this.#swipe.start(event)}
       >
+        ${this.#todayPill(day!.date)}
         ${this.#noOrders(rows, orders, day!) ?? rows.map((row) => this.#phoneRow(row, day!, names, orders))}
       </div>`;
   }
@@ -664,20 +650,23 @@ export class OpeningHoursWeekView extends LitElement {
         >${row.station ? stationIcon() : nothing}${row.name}</span
       >
       <span class="words" ?data-no-orders=${orders && !row.blocks.length}>${row.words}</span>
-      <div class="track" aria-hidden="true">
-        ${row.blocks.map(
-          (block) =>
-            html`<span
-              class="block"
-              @click=${stationRow ? nothing : (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow)}
-              data-colour=${names.period(block.periodId).colour || nothing}
-              ?data-faded=${block.faded}
-              style=${styleMap({
-                left: `${(block.start / span) * 100}%`,
-                width: `${((block.end - block.start) / span) * 100}%`,
-              })}
-            ></span>`,
-        )}
+      <div class="track-wrap">
+        <div class="track" aria-hidden="true">
+          ${row.blocks.map(
+            (block) =>
+              html`<span
+                class="block"
+                @click=${stationRow ? nothing : (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow)}
+                data-colour=${names.period(block.periodId).colour || nothing}
+                ?data-faded=${block.faded}
+                style=${styleMap({
+                  left: `${(block.start / span) * 100}%`,
+                  width: `${((block.end - block.start) / span) * 100}%`,
+                })}
+              ></span>`,
+          )}
+        </div>
+        ${nowMark(this.mark, day)}
       </div>
     </div>`;
   }
@@ -717,8 +706,17 @@ export class OpeningHoursWeekView extends LitElement {
       ${days.map((day) => this.#weekDay(day, rows(day), orders, names, longest))}`;
   }
 
+  #todayPill(date: LocalDate) {
+    return date === this.civilToday
+      ? html`<span class="today" data-test="today">${t("hours.today")}</span>`
+      : nothing;
+  }
+
   #weekDay(day: Day, rows: WeekRow[], orders: boolean, names: MonthNames, longest: number) {
-    return html`<section data-date=${day.date}>
+    return html`<section
+      data-date=${day.date}
+      aria-current=${day.date === this.civilToday ? "date" : nothing}
+    >
       <h3>
         <button
           type="button"
@@ -733,6 +731,7 @@ export class OpeningHoursWeekView extends LitElement {
         >
           ${formatDayHeading(day.date)}
         </button>
+        ${this.#todayPill(day.date)}
         ${dayNameLines(day).map(
           (line) =>
             html`<span class="name ${line.kind}" title=${line.name}
@@ -758,7 +757,7 @@ export class OpeningHoursWeekView extends LitElement {
       <span class="spoken"
         >${`${row.station ? t("opening.prep_station") + " " : ""}${row.name}: ${row.words}`}</span
       >
-      <div class="lane">
+      <div class="lane track-wrap">
         <div
           class="track"
           aria-hidden="true"
@@ -783,6 +782,7 @@ export class OpeningHoursWeekView extends LitElement {
               : row.empty
           }
         </div>
+        ${nowMark(this.mark, day, longest)}
       </div>
     </div>`;
   }

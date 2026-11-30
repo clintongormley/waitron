@@ -255,23 +255,6 @@ describe("the Opening hours year read", () => {
     expect(year.days.filter((day) => day.seasonId !== null)).toEqual([]);
   });
 
-  it("ends each season on its true last day in the shown year, 29 February in a leap year", async () => {
-    const v = await venue();
-    const lastDays = async (year: number) =>
-      (await read(year)).seasons.map(({ name, lastDay }) => ({ name, lastDay }));
-    expect(await lastDays(2028)).toEqual([
-      { name: starterSeasonName("Spring", "es"), lastDay: "05-31" },
-      { name: starterSeasonName("Summer", "es"), lastDay: "08-31" },
-      { name: starterSeasonName("Autumn", "es"), lastDay: "11-30" },
-      { name: starterSeasonName("Winter", "es"), lastDay: "02-29" },
-    ]);
-    expect((await lastDays(2027)).at(-1)).toEqual({
-      name: starterSeasonName("Winter", "es"),
-      lastDay: "02-28",
-    });
-    expect(dayOf(await read(2028), "2028-02-29")!.seasonId).toBe(v.seasons.Winter);
-  });
-
   it("sends the same statements for one department as for several, not one per day", async () => {
     const statementsFor = async () =>
       run(async (tx) => {

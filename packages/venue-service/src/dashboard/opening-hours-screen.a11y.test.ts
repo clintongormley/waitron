@@ -148,11 +148,8 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
   });
   test.each([
     ["the Year's head", "/opening-hours/view/year", "opening-hours-year"],
-    [
-      "the Month's head, its year a link",
-      "/opening-hours/view/month/month/2026-12",
-      "opening-hours-month",
-    ],
+    ["the Month's toolbar", "/opening-hours/view/month/month/2026-12", "opening-hours-month"],
+    ["the Week toolbar", "/opening-hours/view/week/week/2026-12-02", "opening-hours-week"],
   ] as const)("%s", async (_state, path, view) => {
     setLocale("en");
     history.replaceState(null, "", path);
@@ -171,10 +168,9 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
     wrapper.appendChild(screen);
     await expect.poll(() => screen.shadowRoot!.querySelector(view)?.model).toBeDefined();
     await screen.shadowRoot!.querySelector(view)!.updateComplete;
-    if (view === "opening-hours-month")
-      expect(
-        screen.shadowRoot!.querySelector(view)!.shadowRoot!.querySelector("[data-test=month-year]"),
-      ).not.toBeNull();
+    expect(
+      screen.shadowRoot!.querySelector("[data-test=view-switch] input:checked"),
+    ).not.toBeNull();
     await expectNoA11yViolations(host);
   });
   test.each([
