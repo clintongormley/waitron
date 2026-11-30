@@ -897,7 +897,7 @@ owner decision.
 
 ### fiscal-cases
 
-**Fiscal filing-case alerts need a real decision route.** The evidence page exists: **Reporting → Fiscal filing** (W41s-9 slice 1, 2026-11-10), which the bell's filing alerts open. Its two decisions: for a sale AEAT refused with code 1100 whose message names the operation description, an administrator may send a correction record with a new description; for a simplified invoice AEAT refused for a future date (code 1112), an administrator may issue a replacement corrective invoice carrying the day the sale really happened (Q37-FIX). Every other case still waits for the page to offer W41s-8's other remedies; until then keep the missing workflow explicit. Rejections, cancellations, duplicate conflicts and repeated refusals cannot be fixed by an invented retry screen.
+**Fiscal filing-case alerts need a real decision route.** The evidence page exists: **Reporting → Fiscal filing** (W41s-9 slice 1, 2026-11-10), which the bell's filing alerts open. Its two decisions: for a sale AEAT refused with code 1100 whose message names the operation description, an administrator may send a correction record with a new description; for a simplified invoice AEAT refused for a future date (code 1112), an administrator may issue a replacement corrective invoice carrying the day the sale really happened (Q37-FIX; never the credit that cancelled a receipt made a full invoice, plan N10). Every other case still waits for the page to offer W41s-8's other remedies; until then keep the missing workflow explicit. Rejections, cancellations, duplicate conflicts and repeated refusals cannot be fixed by an invented retry screen.
 
 ### fiscal-reply
 

@@ -34,6 +34,7 @@ import {
 } from "./correction-target.js";
 import { deductionsTaken, type TakenCents } from "./deductions-taken.js";
 import type { RecordSaleLine } from "./record-sale.js";
+import { storedLineFacts } from "./sale-line-rows.js";
 import "./errors.js";
 
 type InvoiceLine = typeof saleLines.$inferSelect;
@@ -222,7 +223,7 @@ async function admittedHistory(
     requireSupportedCorrection(stored.sale.counterpartyTaxId, saleId);
   }
   await refuseMovedFigures(tx, backend, [stored.sale, ...stored.corrections]);
-  return { admission, full, ...(await readHistory(tx, saleId, stored)) };
+  return { admission, full, ...(await readCorrectionHistorySources(tx, saleId, stored)) };
 }
 
 /**
@@ -237,7 +238,7 @@ export async function readCorrectionAmountHistory(
   tx: Transaction,
   saleId: SaleId,
 ): Promise<CorrectionAmountHistory> {
-  return (await readHistory(tx, saleId)).history;
+  return (await readCorrectionHistorySources(tx, saleId)).history;
 }
 
 type StoredFigures = Pick<typeof sales.$inferSelect, "id" | "total" | "vatBreakdown">;
@@ -304,7 +305,13 @@ async function refuseMovedFigures(
   }
 }
 
-async function readHistory(
+/**
+ * {@link readCorrectionAmountHistory}'s history, refused as it is, with what it was read from: the
+ * invoice's stored lines, its and its earlier corrections' stored figures, and, by invoice line,
+ * the cents those corrections took off a divided set menu's part. `stored`, when given, is what
+ * `readStored` read of `saleId` in this transaction.
+ */
+export async function readCorrectionHistorySources(
   tx: Transaction,
   saleId: SaleId,
   stored?: Awaited<ReturnType<typeof readStored>>,
@@ -313,6 +320,7 @@ async function readHistory(
   invoiceLines: InvoiceLine[];
   earlierLines: Pick<InvoiceLine, "correctsLineId" | "lineGross">[];
   partsTaken: Map<string, number>;
+  figures: StoredFigures[];
 }> {
   const { sale, corrections, earlierLines } = stored ?? (await readStored(tx, saleId));
 
@@ -385,7 +393,13 @@ async function readHistory(
     const id = line.correctsLineId!;
     partsTaken.set(id, (partsTaken.get(id) ?? 0) - line.setMenuPart);
   }
-  return { history, invoiceLines: lines, earlierLines, partsTaken };
+  return {
+    history,
+    invoiceLines: lines,
+    earlierLines,
+    partsTaken,
+    figures: [sale, ...corrections],
+  };
 }
 
 /**
@@ -470,36 +484,14 @@ export function correctionLinesFor(
         ? line.setMenuPart - (partsTaken.get(line.id) ?? 0)
         : 0;
     return {
+      ...storedLineFacts(line),
       lineNo: index + 1,
-      name: line.name,
-      descriptions: line.descriptions,
-      unitName: line.unitName,
-      unitPrecision: line.unitPrecision,
       quantity: thousandthsToDecimal(-line.quantity),
-      priceQuantity: thousandthsToDecimal(line.priceQuantity),
-      unitPrice: centsToDecimal(line.unitPrice),
-      vatRate: basisPointsToDecimal(line.vatRate),
       lineTotal: centsToDecimal(-decimalToCents(allocation.base)),
       lineGross: centsToDecimal(-taken),
-      optionSnapshots: line.optionSnapshots,
-      variantName: line.variantName,
-      variantDescriptions: line.variantDescriptions,
-      variantKitchenName: line.variantKitchenName,
-      category: line.category,
-      kitchenName: line.kitchenName,
-      productId: line.productId,
-      parentProductId: line.parentProductId,
-      menuId: line.menuId,
-      menuVersionId: line.menuVersionId,
       listGross: null,
-      listUnitPriceGross:
-        line.listUnitPriceGross === null ? null : centsToDecimal(line.listUnitPriceGross),
-      classification: line.classification,
       parentLineNo: line.parentLineId === null ? null : (lineNoOf.get(line.parentLineId) ?? null),
       correctsLineId: line.id,
-      advanceRole: line.advanceRole,
-      deductsSaleId: line.deductsSaleId,
-      setMenuRole: line.setMenuRole,
       setMenuPart: partLeft > 0 ? centsToDecimal(-Math.min(taken, partLeft)) : null,
     } satisfies Required<RecordSaleLine>;
   });

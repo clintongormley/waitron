@@ -205,9 +205,9 @@ export function checkPartialCorrectionHistory(
 }
 
 /**
- * The invoice read as its meal, as `readHistory` reads it for the calculator: what a line stored
- * below zero takes off at its rate is added back to the invoice's split, and what it takes from
- * the meal counts as taken already (`deductionsTaken`).
+ * The invoice read as its meal, as `readCorrectionHistorySources` reads it for the calculator: what
+ * a line stored below zero takes off at its rate is added back to the invoice's split, and what it
+ * takes from the meal counts as taken already (`deductionsTaken`).
  */
 function mealOf(history: PartialCorrectionHistory): {
   offAtRate: Map<number, { base: number; tax: number }>;

@@ -1009,6 +1009,25 @@ describe("putting a case right", () => {
     );
   });
 
+  it("offers no replacement for a credit of a receipt made a full invoice refused for a future date, in English and Spanish", async () => {
+    const request = server({
+      ...refusedCase(1112, "Fecha superior a la actual"),
+      receiptCredit: true,
+    });
+    const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
+    const details = await openDetails(screen);
+    expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(
+      "This is the credit that cancelled a receipt when it was made a full invoice. Waitron cannot issue a replacement for it with the right date; your tax adviser decides what to issue. The case stays open.",
+    );
+    expect(action(details)).toBeNull();
+
+    setLocale("es");
+    const spanish = await openDetails((await mount(request)).screen);
+    expect(flat(spanish.querySelector("[data-test=put-right-none]"))).toBe(
+      "Este es el abono que anuló un tique al convertirlo en factura completa. Waitron no puede emitir un rectificativo que lo sustituya con la fecha correcta; tu asesor fiscal decide qué emitir. El caso sigue abierto.",
+    );
+  });
+
   it("says a cancellation set aside for an invoice AEAT never held needs nothing sent, in English and Spanish", async () => {
     const base = refusedCase(1100, NAMES_DESCRIPTION);
     const setAside: FilingCaseView = {

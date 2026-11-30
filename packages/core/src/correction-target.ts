@@ -7,8 +7,7 @@ import type { SaleId } from "@waitron/shared";
 /**
  * The invoice a correction of `saleId` is filed against. A receipt made a full invoice
  * (`sale_reissues`), or that receipt's replacement, answers the full invoice. That invoice, or any
- * other sale, then answers its replacement when it has one, else itself. A sale has at most one
- * replacement (`sale.replacement_not_first`). A credit answers itself; correcting it is refused
+ * other sale, then answers `replacementOrSelf`. A credit answers itself; correcting it is refused
  * by `refuseCreditCorrection`.
  */
 export async function correctionTargetFor(tx: Transaction, saleId: SaleId): Promise<SaleId> {
@@ -23,12 +22,17 @@ export async function correctionTargetFor(tx: Transaction, saleId: SaleId): Prom
       ),
     )
     .where(eq(sales.id, saleId));
-  const invoice = reissue === undefined ? saleId : brandSaleId(reissue.invoiceSaleId);
+  return replacementOrSelf(tx, reissue === undefined ? saleId : brandSaleId(reissue.invoiceSaleId));
+}
+
+/** `saleId`'s replacement when it has one, else `saleId`. A sale has at most one replacement
+ * (`sale.replacement_not_first`). */
+export async function replacementOrSelf(tx: Transaction, saleId: SaleId): Promise<SaleId> {
   const [replacement] = await tx
     .select({ id: sales.id })
     .from(sales)
-    .where(and(eq(sales.correctsSaleId, invoice), eq(sales.replacesOriginal, true)));
-  return replacement === undefined ? invoice : brandSaleId(replacement.id);
+    .where(and(eq(sales.correctsSaleId, saleId), eq(sales.replacesOriginal, true)));
+  return replacement === undefined ? saleId : brandSaleId(replacement.id);
 }
 
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */

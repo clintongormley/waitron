@@ -1,7 +1,7 @@
 import "./errors.js";
 import { and, eq } from "drizzle-orm";
 import { correctionTargetFor, recordCorrection, type RecordCorrectionInput } from "@waitron/core";
-import type { Transaction } from "@waitron/db";
+import { sales, type Transaction } from "@waitron/db";
 import { prepareIssueClock, type FiscalRecordRef, type TrustedClock } from "@waitron/fiscal";
 import type { ModuleRouteContext } from "@waitron/module";
 import { canonicalJson } from "@waitron/recovery-pack";
@@ -158,7 +158,14 @@ export async function applyCorrectiveInvoice(
   )
     throw new AppError("fiscal.remedy_invalid", { registroId: request.registroId });
   const correctsSaleId = saleId(target.saleId);
-  if ((await correctionTargetFor(tx, correctsSaleId)) !== correctsSaleId)
+  const [sale] = await tx
+    .select({ creditsSaleId: sales.creditsSaleId })
+    .from(sales)
+    .where(eq(sales.id, correctsSaleId));
+  if (
+    sale?.creditsSaleId != null ||
+    (await correctionTargetFor(tx, correctsSaleId)) !== correctsSaleId
+  )
     throw new AppError("fiscal.remedy_invalid", { registroId: request.registroId });
   const clock = await prepareIssueClock(tx, { nodeId: generation.nodeId }, generation.clock);
   const result = await remedy.issue(tx, { correctsSaleId, target, clock });

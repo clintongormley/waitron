@@ -48,7 +48,7 @@ Worked on one receipt: 1 beer 3 €, 2 chips 6 €, total 9 € at 10 % (8.18 �
 | Invoice the meal to a different customer | R4 "I" to zero naming the old customer, then a new F1 | D5 |
 | Make it a full invoice (past receipt) | negative F2 (receipt series) at the standing value, then F1 naming the customer; both carry the receipt's date of operation | D6, D10 |
 | A refund after that | R1 "S" (or "I" to zero) on the F1 | D6 |
-| A receipt AEAT refused | R5 "S" replacement with replaced figures 0.00 (Q37), as today | unchanged |
+| A receipt AEAT refused | R5 "S" replacement with replaced figures 0.00 (Q37), as today; not the credit of a receipt made a full invoice, which gets none (plan N10) | unchanged |
 
 ## 3. How it is built
 

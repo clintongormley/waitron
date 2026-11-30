@@ -339,6 +339,10 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
             and (version_envio.estado is not 'rechazado' or version_envio.codigo_error is null
               or version_envio.codigo_error is '3000')
         ))`.mapWith(Boolean),
+      receiptCredit: sql<boolean>`exists (
+          select 1 from sales credit
+          where credit.id = ${verifactuRecords.saleId} and credit.credits_sale_id is not null
+        )`.mapWith(Boolean),
     })
     .from(cases)
     .innerJoin(verifactuRecords, eq(verifactuRecords.id, cases.registroId))

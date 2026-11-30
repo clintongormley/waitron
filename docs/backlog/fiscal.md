@@ -447,7 +447,7 @@ Correction payload persistence, administrator-only remedy operations, held-case
 resolution and the real AEAT second-correction proof remain part of Task 8 before publication.
 Of the disputed production remedies, the corrective invoice (the replacement) is built to file as
 an R5 "S" (owner's answers A–E, 2026-11-14) and offered on the case dialog for a simplified invoice
-refused for a future date; the others stay disabled pending Q35/Q38/Q40 or a case-specific owner
+refused for a future date, except a receipt's credit (plan N10); the others stay disabled pending Q35/Q38/Q40 or a case-specific owner
 decision. Q37-FIX enables the correction record and the replacement for rejected records only.
 
 **1 November 2026, Task 8 receipt replay check.** The receipt lookup explicitly selects the
@@ -1437,7 +1437,9 @@ A simplified invoice AEAT refused for a future date is put right by a replacemen
 invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09, same
 `desk/done` file). (2026-11-28, A1619 PR 2: also once the receipt has a corrective, which money
 given back or a credit files at once; the replacement carries the receipt's whole amount and the
-corrective keeps counting.) Answers A–D (owner, relayed 2026-11-14 09:50): rectified amounts 0.00, the real
+corrective keeps counting.) (2026-11-30, full invoice for a receipt, PR 3b: not offered for the credit that
+cancelled a receipt made a full invoice, plan N10; the remedy route refuses it with
+`fiscal.remedy_invalid`.) Answers A–D (owner, relayed 2026-11-14 09:50): rectified amounts 0.00, the real
 day as its operation date, the printed copy says it replaces the invoice in full with a 0,00 €
 rectification, and a later refund names the replacement. E: the sale counts in its real day's VAT
 period (owner, 2026-11-14 17:20). The replacement is dated today (watcher, 11:54); the real day is

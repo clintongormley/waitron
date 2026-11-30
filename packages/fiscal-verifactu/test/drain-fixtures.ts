@@ -136,6 +136,8 @@ export async function insertPendingAlta(
     destinatarios?: unknown;
     /** An R5 by replacement of the chain's previous record, for a sale made on `fechaOperacion`. */
     replacement?: { fechaOperacion: string };
+    /** Makes the sale the credit of this receipt sale (`sales.credits_sale_id`), at -1.00. */
+    creditsSaleId?: string;
   },
 ): Promise<{ registroId: string; numSerieFactura: string }> {
   const numSerieFactura = `S${String(params.secuencia)}/1`;
@@ -154,7 +156,8 @@ export async function insertPendingAlta(
       invoiceNumber: params.secuencia,
       issuedAt: ISSUED_AT,
       issuedOffsetMinutes: 60,
-      total: 0,
+      total: params.creditsSaleId === undefined ? 0 : -100,
+      creditsSaleId: params.creditsSaleId ?? null,
       vatBreakdown: [],
       locale: "es",
       invoiceLocales: ["es"],
@@ -337,6 +340,7 @@ export async function appendPendingAlta(
     generadoEn?: string;
     destinatarios?: unknown;
     replacement?: { fechaOperacion: string };
+    creditsSaleId?: string;
   } = {},
 ): Promise<{ registroId: string; facturaKey: string }> {
   const huella = String(secuencia).padStart(64, "0");
@@ -353,6 +357,7 @@ export async function appendPendingAlta(
     generadoEn: options.generadoEn,
     destinatarios: options.destinatarios,
     replacement: options.replacement,
+    creditsSaleId: options.creditsSaleId,
   });
   await db.insert(verifactuSubmissions).values({ registroId, proximoIntentoEn: DUE_AT });
   return { registroId, facturaKey: `${seeded.nif}|${numSerieFactura}|${toAeatDate(PAST_FECHA)}` };

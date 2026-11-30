@@ -24,5 +24,6 @@
   "bill_discounts": ["packages/adjustments/src/pending-discounts.ts"],
   "roles": ["packages/identity/src/roles.ts"],
   "person_roles": ["packages/identity/src/roles.ts"],
-  "product_takeaway_vat_rates": ["packages/menu/src/takeaway-vat-rates.ts"]
+  "product_takeaway_vat_rates": ["packages/menu/src/takeaway-vat-rates.ts"],
+  "sale_reissues": ["packages/core/src/record-reissue.ts"]
 }
