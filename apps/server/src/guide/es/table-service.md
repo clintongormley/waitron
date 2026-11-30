@@ -63,8 +63,8 @@ la nota debajo de la cuenta o ábrela desde el menú. Para quitarla, pulsa **Bor
 En **Mostrador**, elige **Artículo libre** en la página **Inicio** de la carta para vender algo
 que no está en la carta. Escribe su **Nombre** y su **Precio**, elige en **Enviar a** la estación
 que lo prepara, o **A ningún sitio**, y pulsa **Añadir**. En un pedido para llevar, elige también su
-**IVA para llevar**. Si después cambias el pedido a **Para llevar**, la caja te lo pide antes de
-guardar el pedido o de cobrarlo.
+**IVA para llevar**. Si después cambias el pedido a **Para llevar**, la caja te lo pide: en ese
+momento si el pedido ya está guardado y, si no, antes de guardarlo o de cobrarlo.
 
 Necesitas **Añadir artículos libres**, que tienen por defecto los supervisores y los encargados. Sin
 ese permiso, alguien que lo tenga introduce su PIN.

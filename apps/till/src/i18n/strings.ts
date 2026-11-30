@@ -2868,9 +2868,9 @@ export const en = {
   "custom_item.rate": "Takeaway VAT",
   "custom_item.rate_required": "Choose the takeaway VAT",
   "custom_item.no_takeaway_rates":
-    "No takeaway VAT rate is set up, so this item can't go on a takeaway order. Cancel closes this window.",
+    "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order. Cancel closes this window.",
   "custom_item.no_takeaway_rates_eat_here":
-    "No takeaway VAT rate is set up, so this item can't go on a takeaway order. If it is eaten here, press Cancel, switch the order to Eat here and add the item again.",
+    "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order. If it is eaten here, press Cancel, switch the order to Eat here and add the item again.",
   "custom_item.order_sending": "The order is being sent. Add the item again once it has gone.",
   "custom_item.approval_prompt":
     "You cannot add items that are not on the menu. Someone who can add them must enter their PIN.",
@@ -2886,7 +2886,7 @@ export const en = {
     "This order is takeaway. Choose the VAT for each item that is not on the menu.",
   "custom_item.rate_placeholder": "Choose a rate",
   "custom_item.rates_none":
-    "No takeaway VAT rates are set up, so there is none to choose. Cancel goes back to the order and changes nothing.",
+    "This venue's tax area has no takeaway VAT rate to choose. Cancel goes back to the order and changes nothing.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -5753,9 +5753,9 @@ export const es: Record<StringKey, string> = {
   "custom_item.rate": "IVA para llevar",
   "custom_item.rate_required": "Elige el IVA para llevar",
   "custom_item.no_takeaway_rates":
-    "No hay ningún IVA para llevar configurado, así que este artículo no puede ir en un pedido para llevar. Cancelar cierra esta ventana.",
+    "La zona fiscal de este local no tiene ningún IVA para llevar que elegir, así que este artículo no puede ir en un pedido para llevar. Cancelar cierra esta ventana.",
   "custom_item.no_takeaway_rates_eat_here":
-    "No hay ningún IVA para llevar configurado, así que este artículo no puede ir en un pedido para llevar. Si se toma aquí, pulsa Cancelar, cambia el pedido a «Para tomar aquí» y vuelve a añadir el artículo.",
+    "La zona fiscal de este local no tiene ningún IVA para llevar que elegir, así que este artículo no puede ir en un pedido para llevar. Si se toma aquí, pulsa Cancelar, cambia el pedido a «Para tomar aquí» y vuelve a añadir el artículo.",
   "custom_item.order_sending":
     "Se está enviando el pedido. Vuelve a añadir el artículo cuando termine.",
   "custom_item.approval_prompt":
@@ -5773,7 +5773,7 @@ export const es: Record<StringKey, string> = {
     "Este pedido es para llevar. Elige el IVA de cada artículo que no está en la carta.",
   "custom_item.rate_placeholder": "Elige un tipo",
   "custom_item.rates_none":
-    "No hay tipos de IVA para llevar configurados, así que no hay ninguno que elegir. Cancelar vuelve al pedido sin cambiar nada.",
+    "La zona fiscal de este local no tiene ningún IVA para llevar que elegir. Cancelar vuelve al pedido sin cambiar nada.",
 };
 
 // `en` is its own catalogue, so an explicit English request resolves directly rather than through
