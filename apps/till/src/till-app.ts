@@ -189,15 +189,19 @@ import {
   NO_DISCOUNTS,
   type RemoveDiscountDetail,
 } from "./widgets/bill-discount-row.js";
-import { discountsCheck } from "./widgets/discounts-check-dialog.js";
+import { discountApproval, discountsCheck } from "./widgets/discounts-check-dialog.js";
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
-import {
-  cancelBelowPaidView,
-  listedDiscountsOf,
-  paidOn,
-  type ListedDiscount,
-} from "./state/cancel-below-paid.js";
+import { cancelBelowPaidView, listedDiscountsOf, paidOn } from "./state/cancel-below-paid.js";
 import { confirmsTicket, isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
+import type {
+  Adjusting,
+  BillComposition,
+  CancellingItem,
+  Departing,
+  FinishingTable,
+  PartyComposition,
+  Sent,
+} from "./state/bill-windows.js";
 import {
   drawerError,
   isReaderRefusal,
@@ -312,16 +316,11 @@ import "./widgets/adjustment-dialog.js";
 import { cancelRefundOf, type CancelItemChoice } from "./widgets/cancel-item-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import type { FinishTableChoice } from "./widgets/finish-table-dialog.js";
-import type {
-  FinishTableCollect,
-  FinishTableResolution,
-  UnservedDish,
-} from "./api/finish-table-types.js";
+import type { FinishTableResolution, UnservedDish } from "./api/finish-table-types.js";
 import type { CancellationRead, CancelItemRequest, RefundLink } from "./api/line-cancel-types.js";
 import { finishFreeItems } from "./finish-free-items.js";
 import {
   refusalField,
-  type AdjustKind,
   type AdjustmentChoice,
   type TillAdjustmentDialog,
   type AdjustTarget,
@@ -389,7 +388,6 @@ import { counterBillEdit, expectedEditOf, foundBillEdit } from "./state/bill-edi
 import "./widgets/bill-edit-conflicts-dialog.js";
 import type { BillEditConflictsPrompt } from "./widgets/bill-edit-conflicts-dialog.js";
 import { trackDialog } from "./widgets/track-dialog.js";
-import type { DepartingBill } from "./widgets/unpaid-departure-dialog.js";
 import {
   cancelCreditApprovers,
   cancelCreditRefusalOf,
@@ -591,7 +589,6 @@ import {
 import type {
   AdjustmentAsk,
   AdjustmentCommand,
-  AdjustmentPreview,
   AdjustmentReason,
   AllocationPreview,
   BillBalance,
@@ -867,22 +864,6 @@ interface AskedBill {
   session: number;
 }
 
-interface PartyComposition {
-  api: TillApi;
-  session: number;
-  visit: number;
-  sync: DraftSync | undefined;
-  sent: Sent;
-  partyId: string;
-  billId: string | undefined;
-  revisions: BillRevisions;
-  expectedEdits: BillEditExpected[];
-}
-
-interface BillComposition extends PartyComposition {
-  billId: string;
-}
-
 /** A Print the bill send with no confirmed answer. The server replays its recorded answer for the
  * same id, person and `printAnyway`, so a press matching all three is sent under this id again.
  * `submissionId` is null once the server has said the id belongs to another request. */
@@ -928,36 +909,6 @@ interface CounterRelocation {
   drill: Drill | undefined;
 }
 
-interface CancellingItem {
-  bill: BillComposition | null;
-  counter?: { load: number; revision: number; expectedEdit: BillEditExpected | null };
-  id: number;
-  partyId: string | null;
-  billId: string;
-  lineId: string;
-  /** Every portion of the row the till shows as one, `lineId` among them; absent on one line. */
-  lineIds?: string[];
-  name: string;
-  unitPrecision: number;
-  session: number;
-  visit: number;
-  api: TillApi;
-  consent: CancellationRead;
-  refundableTenders: RefundableTender[];
-  busy: boolean;
-  refusal: string;
-  reasons?: AdjustmentReason[];
-  reasonsLoading?: boolean;
-  refusalField?: "quantity" | "reason" | "note" | null;
-  /** The discounts a refusal for leaving the bill below what was paid listed. */
-  belowPaid?: ListedDiscount[] | null;
-  approval?: {
-    choice: CancelItemChoice;
-    authorizers: StaffMember[];
-    error: ApproverRefusal | null;
-  };
-}
-
 function sameFinishContext(
   a: CancellationRead["context"],
   b: CancellationRead["context"],
@@ -984,44 +935,6 @@ function sameFinishContext(
       ),
   ];
   return JSON.stringify(values(a)) === JSON.stringify(values(b));
-}
-
-interface FinishingTable {
-  composition: BillComposition;
-  partyRevision: number;
-  dishes: UnservedDish[];
-  refunds: Record<string, string>;
-  /** The finish dialog's `freeItems`: each free item and the paid dishes it comes back with. */
-  freeItems: Record<string, string[]>;
-  receipts: { saleId: string; workingOrderId: string; lineId: string; label: string }[];
-  refundAtTill: boolean;
-  reasons: AdjustmentReason[] | null;
-  reasonsLoading: boolean;
-  busy: boolean;
-  refusal: string;
-  refusalField?: "reason" | "note" | null;
-  command?: Omit<FinishTableResolution, "approver"> | FinishTableCollect;
-  unconfirmed?: boolean;
-  retryApproverId?: string;
-  approval?: { authorizers: StaffMember[]; error: ApproverRefusal | null };
-}
-
-interface Adjusting {
-  id: number;
-  bill?: BillComposition;
-  /** The table's open bill, or the stored order in the counter's basket. */
-  surface: "table" | "counter";
-  orderId: string;
-  revision: number;
-  visit: number;
-  kind: AdjustKind;
-  target: AdjustTarget;
-  reasons: AdjustmentReason[];
-  choice: AdjustmentChoice | null;
-  preview: AdjustmentPreview | null;
-  refusal: string | null;
-  busy: boolean;
-  replacesDiscountId?: string;
 }
 
 interface PresentedPaying {
@@ -1094,18 +1007,6 @@ interface BillRefunding extends PayingOrder {
   reasonsLoading: boolean;
 }
 
-/** A selected bill and its opening observations, retained through PIN approval. */
-interface Departing {
-  composition: BillComposition;
-  bill: DepartingBill;
-  id: number;
-  partyId: string;
-  /** The reason last pressed, which an approver's PIN is sent with. */
-  reason: string;
-  refusal: DialogRefusal | null;
-  busy: boolean;
-}
-
 interface CancelCrediting {
   id: number;
   mode: CancelCreditMode;
@@ -1152,11 +1053,6 @@ interface ServedCommand {
   expiresAt: number;
   items: ServeLinesDetail["items"];
   names: string[];
-}
-
-interface Sent {
-  session: number;
-  opens: number;
 }
 
 interface SplitSent {
@@ -10981,25 +10877,6 @@ export class TillApp extends LitElement {
               }}
             ></till-supervisor-override-dialog>`
       }`;
-  }
-
-  #renderDiscountApproval(): TemplateResult | typeof nothing {
-    const approval = this.#billDiscounts.approval;
-    if (approval === null) return nothing;
-    return html`<till-supervisor-override-dialog
-      data-discount-approval
-      .authorizers=${approval.authorizers}
-      .error=${approval.error}
-      .reason=${approval.prompt}
-      @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) => {
-        event.stopPropagation();
-        void this.#billDiscounts.approve(event.detail);
-      }}
-      @override-cancel=${(event: Event) => {
-        event.stopPropagation();
-        this.#billDiscounts.cancelApproval();
-      }}
-    ></till-supervisor-override-dialog>`;
   }
 
   #wholeBillComp(): boolean {
@@ -24948,7 +24825,7 @@ export class TillApp extends LitElement {
         }
         ${this.#renderCancelItem()} ${this.#renderFinishTable()} ${this.#renderAdjusting()}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
-        ${this.#renderDiscountApproval()} ${this.#renderBillPaying()}
+        ${discountApproval(this.#billDiscounts)} ${this.#renderBillPaying()}
         ${this.#renderDeferredClosing()} ${this.#renderPresentedPaying()} ${this.#renderDeparting()}
         ${this.#renderGiveBack()} ${this.#renderCancelCrediting()}
         ${

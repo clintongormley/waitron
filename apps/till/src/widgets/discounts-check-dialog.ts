@@ -6,7 +6,10 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import { t } from "../i18n/t.js";
+import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import type { CheckWords } from "../state/discount-check-words.js";
+import "./supervisor-override-dialog.js";
+import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
 export interface DiscountCheckItem {
@@ -43,6 +46,28 @@ export function discountsCheck(view: DiscountCheckView | null) {
   return view === null
     ? nothing
     : html`<till-discounts-check-dialog .view=${view}></till-discounts-check-dialog>`;
+}
+
+/** The PIN step a refused Remove waits on; nothing while none does. */
+export function discountApproval(
+  discounts: Pick<BillDiscountsController, "approval" | "approve" | "cancelApproval">,
+) {
+  const approval = discounts.approval;
+  if (approval === null) return nothing;
+  return html`<till-supervisor-override-dialog
+    data-discount-approval
+    .authorizers=${approval.authorizers}
+    .error=${approval.error}
+    .reason=${approval.prompt}
+    @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
+      event.stopPropagation();
+      void discounts.approve(event.detail);
+    }}
+    @override-cancel=${(event: Event) => {
+      event.stopPropagation();
+      discounts.cancelApproval();
+    }}
+  ></till-supervisor-override-dialog>`;
 }
 
 /**
