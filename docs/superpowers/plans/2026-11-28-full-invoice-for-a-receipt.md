@@ -285,6 +285,8 @@ Like F3-0 (verifactu#158, `be5ccf2aab`). Runs in parallel with PR 1.
 **Files:** Modify `scripts/live-aeat.mjs` (reuse `submitChainedProbe`, from #158), `scripts/live-aeat.test.mjs`,
 `.github/workflows/live-aeat.yml` (the mode list).
 
+As built (2026-11-30, verifactu#163): Steps 1 and 2 were dropped under the owner's rule of 30 November that test tooling gets no tests of its own (`~/waitron-campaign-shared/lane-rules.md`); the mode was run offline against the fake and is proved by its live run.
+
 - [ ] **Step 1: Write the failing tests** in `scripts/live-aeat.test.mjs`, against the fake as #158's
   do: mode `credit-then-full-invoice` builds, each case in its own installation and chain, one record
   per request:
@@ -1019,75 +1021,115 @@ Leaves: staff can make a past receipt a full invoice.
 
 ### PR 6 as expanded (2026-11-30, lane A; supersedes the file lists of Tasks 6.1–6.3 where they differ)
 
+Revised the same day after one fresh-context review (thirteen findings, all taken). Nobody has
+cleared this section yet; the owner lands PR 6.
+
 **What staff can do when it lands:** open a paid receipt from Find a bill, press **Make it a full
-invoice** ("for a company"), type the customer, choose receipt paper, an A4 printer or email, press
-**Make it a full invoice**, and see the new full invoice with "Full invoice FF/12 for Acme SL is
-printing on Office" (or "… has been emailed to …"). PR 0's run (verifactu, mode
-`credit-then-full-invoice`) is read before this lands; a refusal of its cases (a) or (b) holds it
-for the owner.
+invoice** ("for a company"), type the customer, keep receipt paper or choose an A4 printer or email,
+press **Make it a full invoice**, and land on the new full invoice with a line saying how it went. A
+full invoice made this way can be printed or emailed again from Find a bill like a corrective.
+PR 0's run (verifactu#163, mode `credit-then-full-invoice`) is read before this lands; a refusal of
+its cases (a) or (b) holds it for the owner.
 
 **Where.** Lane O's R3 receipt screen is not on `main` (lane O's queue, 2026-11-30: next R3), so the
 button goes in today's receipt view, `till-ticket-view.ts`'s `.receipt-actions` (about :969), after
-Refund (`data-give-back`), in the same `wt-button variant="secondary"` look. R3, when it lands, moves
-it into frame `bf`'s action list and opens the same screen. `till-ticket-view.ts` is at 1,066 of its
-1,250 cap and `till-app.ts` at 25,167 of 25,250: each gains only the lines that render or wire the
-new pieces, and `till-app.ts` gains at most 40.
+Refund (`data-give-back`), as a `wt-button variant="secondary"` whose hint "for a company" sits in a
+muted span at its end. R3, when it lands, moves it into frame `bf`'s action list and opens the same
+screen. `till-ticket-view.ts` is at 1,066 of its 1,250 cap and `till-app.ts` at 25,167 of 25,250:
+each gains only the lines that render or wire the new pieces, and `till-app.ts` gains at most 40.
+
+**Task 6.0 (one implementer, server): email again from Find a bill.** A full invoice made from a
+receipt has no working order (`record-reissue.ts:91-101`), so it opens through the by-sale routes,
+which email only a corrective (`transaction-receipt-api.ts:57-58`, used at `:105` and `:153`). Widen
+`emailsFromFindABill` to a sale that is a `sale_reissues.invoice_sale_id` (its unique index). Tests in
+`transaction-receipt-api`'s suite: such a full invoice reports `withEmail` and can be emailed; an
+ordinary orderless F1 is still refused `invoice_delivery.corrective_only`.
 
 **Task 6.1 (one implementer): the requests and the button.**
 - Create `apps/till/src/api/full-invoice-reissue-api.ts`: `previewFullInvoice(saleId)` →
   `POST /api/transactions/:saleId/full-invoice/preview`, answer `{ number, total, lines,
   operationDay }`; `makeFullInvoice(saleId, { recipient, delivery })` →
   `POST /api/transactions/:saleId/full-invoice`, answer `{ invoiceSaleId, invoiceNumber,
-  creditSaleId, creditNumber, delivery }` (`apps/server/src/full-invoice-reissue-api.ts:44-52`). Join
+  creditSaleId, creditNumber, delivery }` (`apps/server/src/full-invoice-reissue-api.ts:46-53`). Join
   them to the till's API object the way `invoice-delivery-api.ts` is joined.
 - Create `apps/till/src/screens/till-receipt-full-invoice.ts` (`<till-receipt-full-invoice>`): given
-  the receipt's sale id and the API, it reads the preview once. While it reads, and when the read
-  fails for a reason other than a refusal, it draws nothing. An answer draws the button
-  **Make it a full invoice** with its hint "for a company" / «para una empresa»; pressing it sends
-  `full-invoice-open` (bubbles, composed) carrying the sale id and the preview. A refusal
-  (`sale.reissue_not_admitted`, `fiscal.credit_not_admitted`) draws no button and one muted line of
-  its wording from `codeMessage` with its params (codes.ts :1179-1240 already words every reason).
-- `till-ticket-view.ts` renders it only for a past receipt (`historical`) whose document is a
-  simplified receipt (invoice type F2, not a negative one); a full invoice, a corrective or a credit
-  never shows it, so no preview is asked for them.
-- Tests beside each file: the request paths and bodies written literally in
+  the sale id and the API, it reads the preview, again whenever the sale id changes (an answer for an
+  earlier id is dropped) and when the till asks it to (after Refund closes, where
+  `till-app.ts:8331-8335` re-reads the refundable payments). While it reads, and when the read fails
+  without a refusal, it draws nothing. An answer draws **Make it a full invoice** / «Pasar a factura completa» (lane A's Spanish, read by
+  the owner in the pictures) with its hint «para una empresa»;
+  pressing it sends `full-invoice-open` (bubbles, composed) with the sale id. A refusal
+  (`sale.reissue_not_admitted`, `fiscal.credit_not_admitted`) draws no button and one muted line from
+  `codeMessage(code, locale, { reason })`, the reason read from the error as `api/client.ts:669-673`
+  spreads it; except `already_reissued`, whose refusal names `invoiceSaleId`
+  (`full-invoice-reissue-api.test.ts:425-440`): it draws **Open the full invoice**, which sends
+  `full-invoice-show` with that id.
+- `till-ticket-view.ts` renders it only for a past receipt (`historical`) whose `invoiceType` is `"F2"`
+  and whose `credits` is undefined (`transaction-receipt.ts:249`); a full invoice, a corrective or a
+  credit asks for no preview. The ticket view has no API or sale id today (`:167-207`): `till-app.ts`
+  (`:24038-24075`) passes them.
+- Tests: the request paths and bodies written literally in
   `apps/till/src/full-invoice-reissue-requests.test.ts` (a later change to them goes to the owner);
-  the button shows on an answer, a refusal shows its words and no button, nothing shows while
-  reading; the ticket view asks for no preview on an F1, an R5 or a credit.
+  the button on an answer; a refusal's own reason words and no button; Open the full invoice on
+  `already_reissued`; nothing while reading; a stale answer dropped; no preview on an F1, an R5 or a
+  credit.
 
-**Task 6.2 (one implementer): the details screen, the write and the answer.**
-- Create `apps/till/src/full-invoice-reissue-flow.ts`, holding the flow's state and its render, so
-  `till-app.ts` only opens it on `full-invoice-open` and renders it. It reuses
-  `renderInvoiceDetails` (`screens/invoice-details-view.ts`) and `till-invoice-details-screen`:
-  add a `saveLabel` property to the screen (default today's "Use full invoice") and pass
-  **Make it a full invoice**; Back label "Receipt" / «Ticket»; `billName` the receipt's number;
-  `offerSimplified` false. Delivery options come from `GET /api/invoice-delivery-options?orderId=`
-  with the receipt's working order (the receipt read carries it); if they cannot be read the
-  screen opens without them, as the pay flow does (`till-app.ts:770`).
-- Confirm sends `makeFullInvoice` with the screen's `recipient` and `delivery`. Answered: the till
-  opens the new full invoice the way Find a bill opens a row (`historicalReceipt`, by
-  `invoiceSaleId`) with one line above it: "Full invoice {number} for {name} is printing on
-  {printer}" / «La factura completa {number} para {name} se está imprimiendo en {printer}»; for email
-  "Full invoice {number} for {name} has been emailed to {address}" / «… se ha enviado por correo a
-  {address}»; with `delivery: null`, "Full invoice {number} for {name} is made. Print or send it
-  from here." Back from it goes to Find a bill.
-- Refused `sale.reissue_not_admitted` with reason `already_reissued` and an `invoiceSaleId` (another
-  till made it first, or an earlier answer was lost): open that full invoice as above, with no line,
-  not an error. Any other refusal stays on the screen with the typed details kept, shown by
-  `invoiceRefusalOf` (field refusals under their field). Back with typed details asks before losing
-  them, as the pay flow's details screen does (`draftScopeFor`); a `*.unsaved.test.ts` covers it.
-- Tests: each answer's line in English and Spanish; the `already_reissued` recovery opens the named
-  invoice; a refused write keeps the details; Back asks.
+**Task 6.2a (one implementer): the details screen, the write and the answer.**
+- Create `apps/till/src/full-invoice-reissue-flow.ts`, holding the flow's state and render, so
+  `till-app.ts` only opens it on `full-invoice-open`, renders it as an overlay over the ticket view
+  (never a new screen, or the opener's freshness check at `till-app.ts:8133-8140` fails), and opens a
+  named invoice on `full-invoice-show`. It reuses `renderInvoiceDetails`
+  (`screens/invoice-details-view.ts`) and `till-invoice-details-screen`: add a `saveLabel` property
+  (default today's "Use full invoice") and pass **Make it a full invoice**; Back label "Receipt" /
+  «Ticket»; `billName` the receipt's number; `offerSimplified` false; `lookupAddress` as the pay flow
+  passes `this.#lookupInvoiceAddress` (`till-app.ts:20907`). Delivery options come from
+  `GET /api/invoice-delivery-options?orderId=` with `historicalReceipt.workingOrderId`; when that is
+  null, or the options cannot be read within `INVOICE_OPTIONS_LIMIT_MS` (`till-app.ts:770`), the
+  screen opens without them.
+- Confirm sends `makeFullInvoice` with `recipient` and `detail.delivery ?? { medium: "receipt" }`:
+  the screen leaves `delivery` out when it offers no choice (`invoice-details-screen.ts:174-179`,
+  `:226-227`), and the server reads an absent one as "deliver nothing"
+  (`invoice-choice-delivery.ts:38`). A confirm while a write is out is ignored.
+- Answered: open the new full invoice as Find a bill opens a row,
+  `#openHistoricalReceipt({ saleId: invoiceSaleId, workingOrderId: null, refundId: null })`
+  (`till-app.ts:8109`; the receipt's working order would show the receipt's deliveries,
+  `ticket-delivery.ts:26-39`), with one line above it through a new ticket-view property. The words
+  follow `delivery.status` as `give_back.corrective_done_*` do (`i18n/strings.ts:258-267`), naming
+  the A4 printer from the options by `pagePrinterId` and the address from the delivery sent (the
+  answer carries neither): "Full invoice {number} for {name} is printing." (receipt paper); "… is
+  waiting at {printer}." (A4 queued); "… is being emailed to {address}." (email queued); and with
+  `delivery: null`, "Full invoice {number} for {name} is made. Print or email it from here." Spanish
+  beside each («La factura completa {number} para {name} se está imprimiendo.», …). Back from it
+  goes to Find a bill.
+- Tests: the receipt-paper default on a till with no A4 and no email; each answer's line in English
+  and Spanish; the named invoice opens with no working order; a second confirm sends nothing.
 
-**Task 6.3 (one implementer, after 6.2): guide and pictures.** As Task 6.3 above (the
-`table-service.md` section under `{#full-invoice}`, lines :180-181 replaced, and the N10 sentence in
-`fiscal-filing.md`), in English and Spanish with the shared `{#id}`; `guide-content.test.ts` and
-`scripts/guide-links.test.ts` pass. Pictures at 390 px, light and dark, not committed, in
-`~/waitron-campaign/full-invoice-6-shots/`: the receipt view with the button (beside frame `bf`),
-the details screen (beside §7.4's frame `q` 4), the answered full invoice, a refusal line, and the
-paper of a full invoice made from a receipt with one of two chips refunded ("2 × chips" charged
-€3.00, N5). Lane P's Impeccable read through the watcher says "ready for the owner" before the owner
-sees them.
+**Task 6.2b (one implementer): refusals and no answer.**
+- Refused `sale.reissue_not_admitted` with reason `already_reissued` (another till made it first,
+  or an earlier answer was lost): open the `invoiceSaleId` it names, as 6.2a does, with no line.
+  Any other refusal stays on the screen with the typed details kept; `invoiceRefusalOf` passes
+  `{ reason }` to `codeMessage` for these two codes (today it passes none, `invoice-details-view.ts:63-83`),
+  field refusals under their field.
+- No answer (the request failed without a refusal): the details stay and one line says "The box did
+  not answer. Press Make it a full invoice again: if it was made, the till opens it." / «El servidor
+  no ha respondido. Vuelve a pulsar Pasar a factura completa: si ya se hizo, el till la abre.» (the
+  second press is refused `already_reissued` and recovered as above). An answer arriving after Back
+  opens nothing.
+- Back with typed details asks before losing them: the screen already does
+  (`invoice-details-fields.ts:254-269`, `:454`); a `*.unsaved.test.ts` covers it here.
+- Tests: each of the above.
+
+**Task 6.3 (one implementer, after 6.2b): guide and pictures.** In `table-service.md`, inside the
+existing "Issue a full invoice" section (`{#full-invoice}`, English :168, Spanish :178), replace the
+sentence that Waitron does not offer it (English :180-181, Spanish :190-191) with a short paragraph:
+open the receipt from Find a bill, Make it a full invoice, the customer, how it is sent; refunds
+after go on the full invoice. The N10 sentence goes in `fiscal-filing.md` beside **Send the
+replacement**, both languages. `guide-content.test.ts` and `scripts/guide-links.test.ts` pass.
+Pictures at 390 px, light and dark, not committed, in `~/waitron-campaign/full-invoice-6-shots/`:
+the receipt view with the button (beside frame `bf`), the details screen (beside §7.4's frame `q`
+4), the answered full invoice, a refusal line, and the paper of a full invoice made from a receipt
+with one of two chips refunded ("2 × chips" charged €3.00, N5). Lane P's Impeccable read through the
+watcher says "ready for the owner" before the owner sees them.
 
 ---
 
