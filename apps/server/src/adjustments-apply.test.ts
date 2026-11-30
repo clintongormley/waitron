@@ -71,7 +71,7 @@ import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { parkOrder } from "./working-order-open.js";
 import { readOrderRevision } from "./working-order-context.js";
-import { send as rawPaymentSend } from "./testing/bill-venue.js";
+import { cashPayment, send as rawPaymentSend } from "./testing/bill-venue.js";
 import { serveLine } from "./testing/serve-line.js";
 import {
   billWith,
@@ -2657,15 +2657,33 @@ describe("the bill's comp limit", () => {
     // 20% off €130.00 is €26.00, leaving €14.00 of the limit for a dish.
     const { billId } = await bill([{ name: "Salad", quantity: "10" }, { name: "Bottle" }]);
     await adjust(billId, { action: "discount_percent", percentBp: 2000, ...byStaff() });
+    expect(await heldTaking(billId)).toEqual({
+      held: [["discount_percent", 2000, null, 2600]],
+      shown: "104.00",
+    });
     const bottle = await todayLine(venue, billId, 2);
     const onBottle = (amount: string): Ask => ({ ...bottle, ...billOff(amount) });
 
     expect(await preview(billId, onBottle("14.01"))).toMatchObject(askedOfBill());
     await refusedWith(billId, onBottle("14.01"), "adjustment.approval_required", PAST_BILL);
     await adjust(billId, onBottle("14.00"));
+    // Spec 7.2: a percentage off the whole bill is worked out after the dishes' own discounts, so
+    // the held 20% now takes 20% of the 116.00 left after the Bottle's 14.00.
+    expect(await approvals(billId)).toEqual([["discount_amount", 1400, null]]);
+    expect(await heldTaking(billId)).toEqual({
+      held: [["discount_percent", 2000, null, 2320]],
+      shown: "92.80",
+    });
+
+    const paid = await cashPayment(venue, venue.cookie.staff, billId, "92.80");
+    expect(paid.status).toBe(200);
+    const [sale] = await inTx(venue, (tx) =>
+      tx.select({ total: sales.total }).from(sales).where(eq(sales.workingOrderId, billId)),
+    );
+    expect(sale).toEqual({ total: 9280 });
     expect(await approvals(billId)).toEqual([
-      ["discount_percent", 2600, null],
       ["discount_amount", 1400, null],
+      ["discount_percent", 2320, null],
     ]);
   });
 

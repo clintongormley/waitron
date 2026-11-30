@@ -5,11 +5,15 @@ import { adjustments } from "@waitron/adjustments";
 import { activityLog, parties, sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import type { TrustedClock } from "@waitron/fiscal";
+import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
+import { readOrderRevision } from "./working-order-context.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { cancelItemForTest } from "./testing/cancel-line.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
+import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import {
   billWith,
   inTx,
@@ -55,6 +59,29 @@ async function give(billId: string, body: Record<string, unknown>) {
     note: null,
     ...body,
   });
+}
+
+async function preview(billId: string, body: Record<string, unknown>) {
+  const [order] = await inTx(venue, (tx) =>
+    tx
+      .select({ revision: workingOrders.revision })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId)),
+  );
+  return send(
+    venue.app,
+    venue.cookie.staff,
+    "POST",
+    `/api/working-orders/${billId}/adjustments/preview`,
+    {
+      expectedRevision: order!.revision,
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      lineId: null,
+      reasonId: venue.reasonId.house,
+      note: null,
+      ...body,
+    },
+  );
 }
 
 const tenPercent = { action: "discount_percent", percentBp: 1000 };
@@ -151,6 +178,55 @@ describe("a whole-bill discount held on the bill", () => {
         },
       },
     ]);
+  });
+
+  it("stamps the held row and its discount.given entry with the trading clock's time", async () => {
+    const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    const instant = new Date("2026-10-12T09:00:00.000Z");
+    const clock: TrustedClock = {
+      now: () => ({
+        instant,
+        offsetMinutes: 0,
+        confident: true,
+        confidence: "anchored",
+        anchorAgeSeconds: 0,
+      }),
+      anchor: () => {
+        throw new Error("Unused anchor");
+      },
+      currentAnchor: () => null,
+    };
+
+    await inTx(venue, async (tx) =>
+      applyAdjustment(
+        tx,
+        venue.cfg,
+        {
+          admission: testTradingAdmission(),
+          orderId: billId,
+          expectedEdit: await readBillEditState(tx, billId),
+          submissionId: randomUUID(),
+          expectedRevision: await readOrderRevision(tx, billId),
+          lineId: null,
+          reasonId: venue.reasonId.house,
+          action: "discount_percent",
+          percentBp: 1000,
+          note: null,
+          operatorId: venue.staffId,
+        },
+        venue.cfg.locale,
+        { clock, recorder: async () => {} },
+      ),
+    );
+
+    expect((await held(billId)).map(({ givenAt }) => givenAt)).toEqual([instant.toISOString()]);
+    const entries = await inTx(venue, (tx) =>
+      tx
+        .select({ at: activityLog.at })
+        .from(activityLog)
+        .where(and(eq(activityLog.kind, "discount.given"), eq(activityLog.subjectId, billId))),
+    );
+    expect(entries).toEqual([{ at: instant }]);
   });
 
   it("asks about 10.00 off a bill cancels later cut to 8.00 before the bill is printed", async () => {
@@ -251,20 +327,87 @@ describe("Give a different discount (plan A1621 D22)", () => {
     expect(await shown(billId)).toBe("42.50");
   });
 
-  it("leaves the 10% standing when the replacement is refused", async () => {
-    const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
-    await give(billId, tenPercent);
-    const [ten] = await held(billId);
+  it("refuses replacing a held 10% on a 2.5 kg fish with 3.24 off, which the bill could not take whole, the 10% still held", async () => {
+    const fish = await bill([{ name: "Fish", quantity: "2.5" }]);
+    await give(fish, tenPercent);
+    const [ten] = await held(fish);
 
-    const refused = await give(billId, {
-      action: "discount_percent",
-      percentBp: 10_001,
+    const refused = await give(fish, {
+      action: "discount_amount",
+      amount: "3.24",
       replacesDiscountId: ten!.id,
     });
 
-    expect(refused.status).toBe(400);
+    expect(refused.json).toMatchObject({ code: "adjustment.exceeds_amount" });
+    expect(await held(fish)).toEqual([ten]);
+    expect(await shown(fish)).toBe("29.23");
+  });
+
+  it("refuses replacing a held 10% with 25% on a bill holding 40.00 of its 45.00, the 10% still held", async () => {
+    const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    await give(billId, tenPercent);
+    const [ten] = await held(billId);
+    const path = `/api/working-orders/${billId}/payments`;
+    const paid = await send(
+      venue.app,
+      venue.cookie.staff,
+      "POST",
+      path,
+      await observedPaymentBody(venue.db, path, {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "40.00",
+        method: "cash",
+        tendered: "40.00",
+        applied: "40.00",
+        tip: "0.00",
+      }),
+    );
+    expect(paid.status).toBe(200);
+
+    const refused = await give(billId, {
+      action: "discount_percent",
+      percentBp: 2500,
+      replacesDiscountId: ten!.id,
+    });
+
+    expect(refused.json).toMatchObject({
+      code: "bill.received_exceeds_total",
+      params: { excess: "2.50" },
+    });
     expect(await held(billId)).toEqual([ten]);
     expect(await shown(billId)).toBe("45.00");
+  });
+
+  it("keeps a replacement where the discount it replaces stood: 10% then 5.00 off a 50.00 bill", async () => {
+    const same = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    const other = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    for (const billId of [same, other]) {
+      await give(billId, tenPercent);
+      await give(billId, { action: "discount_amount", amount: "5.00" });
+      expect(await shown(billId)).toBe("40.00");
+    }
+    const tenOn = async (billId: string) =>
+      (await held(billId)).find(({ action }) => action === "discount_percent")!.id;
+    const fifteen = { action: "discount_percent", percentBp: 1500 };
+
+    const previewed = await preview(other, { ...fifteen, replacesDiscountId: await tenOn(other) });
+    const again = await give(same, { ...tenPercent, replacesDiscountId: await tenOn(same) });
+    const replaced = await give(other, { ...fifteen, replacesDiscountId: await tenOn(other) });
+
+    expect(again.status).toBe(200);
+    expect(await shown(same)).toBe("40.00");
+    expect(previewed.json).toMatchObject({ billTotal: { before: "40.00", after: "37.50" } });
+    expect(replaced.status).toBe(200);
+    expect(await shown(other)).toBe("37.50");
+    expect(
+      (await held(other))
+        .sort((a, b) => a.position - b.position)
+        .map(({ action, percentBp, position }) => [action, percentBp, position]),
+    ).toEqual([
+      ["discount_percent", 1500, 1],
+      ["discount_amount", null, 2],
+    ]);
   });
 
   it("refuses a replacement naming no discount on the bill", async () => {

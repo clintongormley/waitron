@@ -21,6 +21,7 @@ import { readOrderRevision } from "./working-order-context.js";
 import { getHeldOrder } from "./working-order-held-read.js";
 import { updateHeldOrder, updateOrderLine } from "./working-order-held-write.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
+import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import {
   cancelReasonId,
@@ -253,6 +254,33 @@ it("answers the 50% a Daily lost when its Hake was cancelled, offering it again 
     .where(eq(adjustments.id, again));
   expect(recorded!.reapplies).toBe(given);
   await expect(give(bill.tabId, soup, 5000, given)).rejects.toMatchObject(REFUSED);
+});
+
+it("refuses giving a Daily's lost 50% again on the whole bill, the notice left open and nothing held", async () => {
+  const bill = await billOf([dish("Soup"), dish("Hake")]);
+  const given = await give(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 5000);
+  await give(bill.tabId, (await rowOf(bill.tabId, "Hake")).id, "cancel");
+  const notices = await noticesOn(bill);
+  const ask = {
+    ...(await askOf(bill.tabId, (await rowOf(bill.tabId, "Soup")).id, 5000, given)),
+    lineId: null,
+  };
+
+  const previewed = inTx(venue, (tx) => previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale));
+  const applied = inTx(venue, (tx) =>
+    applyAdjustment(
+      tx,
+      venue.cfg,
+      { ...ask, admission: testTradingAdmission(), submissionId: randomUUID() },
+      venue.cfg.locale,
+    ),
+  );
+
+  await expect(previewed).rejects.toMatchObject(REFUSED);
+  await expect(applied).rejects.toMatchObject(REFUSED);
+  expect(await noticesOn(bill)).toEqual(notices);
+  expect(notices).toHaveLength(1);
+  expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, bill.tabId))).toEqual([]);
 });
 
 it("offers a Soup's 50% again on the Soup once its Bread took it off, at 3.75 off its 7.50", async () => {

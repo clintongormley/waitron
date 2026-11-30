@@ -1,4 +1,4 @@
-import type { PendingDiscount } from "@waitron/adjustments";
+import type { PendingDiscount, WorkedBill } from "@waitron/adjustments";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -6,7 +6,6 @@ import {
   decimalToCents,
   divideDecimal,
   multiplyDecimal,
-  subtractDecimal,
   thousandthsToDecimal,
   type Decimal,
 } from "@waitron/shared";
@@ -22,38 +21,64 @@ import { storedOrderFigures } from "./stored-order-lines.js";
 
 const ASKED = "asked";
 
-/** `bill` without the discount `replaces` names and every row given together with it. */
-function withoutReplaced(bill: HeldBill, replaces: string | undefined): HeldBill {
+/** Where a new discount is worked out among `held`: where the rows it replaces, `gone`, stood
+ * (Give a different discount changes that discount, not the order), else after every other. */
+export function askedPosition(
+  held: readonly { position: number }[],
+  gone: readonly { position: number }[],
+): number {
+  if (gone.length > 0) return Math.min(...gone.map(({ position }) => position));
+  return Math.max(0, ...held.map(({ position }) => position)) + 1;
+}
+
+/** `bill` without the discount `replaces` names and every row given together with it, and the
+ * position the new discount takes. */
+function withoutReplaced(
+  bill: HeldBill,
+  replaces: string | undefined,
+): { bill: HeldBill; position: number } {
   const replaced = replaces === undefined ? undefined : bill.held.get(replaces);
-  if (replaced === undefined) return bill;
   const gone = new Set(
-    [...bill.held.values()]
-      .filter(({ givenTogether }) => givenTogether === replaced.givenTogether)
-      .map(({ id }) => id),
+    replaced === undefined
+      ? []
+      : [...bill.held.values()]
+          .filter(({ givenTogether }) => givenTogether === replaced.givenTogether)
+          .map(({ id }) => id),
   );
+  const position = askedPosition(
+    bill.input.discounts,
+    bill.input.discounts.filter(({ id }) => gone.has(id)),
+  );
+  if (gone.size === 0) return { bill, position };
   return {
-    ...bill,
-    held: new Map([...bill.held].filter(([id]) => !gone.has(id))),
-    input: { ...bill.input, discounts: bill.input.discounts.filter(({ id }) => !gone.has(id)) },
+    bill: {
+      ...bill,
+      held: new Map([...bill.held].filter(([id]) => !gone.has(id))),
+      input: { ...bill.input, discounts: bill.input.discounts.filter(({ id }) => !gone.has(id)) },
+    },
+    position,
   };
 }
 
 /** The discounts held on `orderId` as they will stand once `ask` is given: the one it replaces
- * gone. An empty bill when it holds none. */
+ * gone. An empty bill when it holds none. With the position the given discount takes. */
 async function heldStanding(
   tx: Transaction,
   orderId: string,
   replaces: string | undefined,
-): Promise<HeldBill> {
+): Promise<{ bill: HeldBill; position: number }> {
   const bill = (await gatherHeldBills(tx, [orderId])).get(orderId);
   if (bill !== undefined) return withoutReplaced(bill, replaces);
   return {
-    input: {
-      lines: (await readBillDiscountLines(tx, [orderId])).get(orderId) ?? [],
-      discounts: [],
+    bill: {
+      input: {
+        lines: (await readBillDiscountLines(tx, [orderId])).get(orderId) ?? [],
+        discounts: [],
+      },
+      held: new Map(),
+      names: new Map(),
     },
-    held: new Map(),
-    names: new Map(),
+    position: 1,
   };
 }
 
@@ -68,18 +93,9 @@ export interface HeldTakes {
   offLine: (lineId: string, quantity: number) => Decimal;
 }
 
-/** {@link HeldTakes} for an ask under `reasonId` on `orderId`, the discount it replaces left out. */
-export async function readHeldTakes(
-  tx: Transaction,
-  orderId: string,
-  reasonId: string,
-  replaces: string | undefined,
-): Promise<HeldTakes> {
-  const bill = await heldStanding(tx, orderId, replaces);
-  if (bill.input.discounts.length === 0) {
-    return { all: 0, reason: 0, offLine: () => centsToDecimal(0) };
-  }
-  const worked = workOutHeldBill(bill);
+/** What `bill`'s discounts, worked out as `worked`, take off `quantity` thousandths of line
+ * `lineId`: its share of what they take off the whole line. */
+function offLineOf(bill: HeldBill, worked: WorkedBill): HeldTakes["offLine"] {
   const after = new Map<string, number>();
   for (const { lines } of worked.discounts) {
     for (const { lineId, rows } of lines) {
@@ -90,40 +106,63 @@ export async function readHeldTakes(
     }
   }
   const lines = new Map(bill.input.lines.map((line) => [line.id, line]));
+  return (lineId, quantity) => {
+    const line = lines.get(lineId);
+    const left = after.get(lineId);
+    if (line === undefined || left === undefined) return centsToDecimal(0);
+    const off = centsToDecimal(line.lineTotal - left);
+    if (quantity === line.quantity) return off;
+    return divideDecimal(
+      multiplyDecimal(off, thousandthsToDecimal(quantity)),
+      thousandthsToDecimal(line.quantity),
+      6,
+    );
+  };
+}
+
+/** {@link HeldTakes} for an ask under `reasonId` on `orderId`, the discount it replaces left out. */
+export async function readHeldTakes(
+  tx: Transaction,
+  orderId: string,
+  reasonId: string,
+  replaces: string | undefined,
+): Promise<HeldTakes> {
+  const { bill } = await heldStanding(tx, orderId, replaces);
+  if (bill.input.discounts.length === 0) {
+    return { all: 0, reason: 0, offLine: () => centsToDecimal(0) };
+  }
+  const worked = workOutHeldBill(bill);
   return {
     all: worked.takes,
     reason: worked.discounts
       .filter(({ id }) => bill.held.get(id)!.reasonId === reasonId)
       .reduce((sum, { takes }) => sum + takes, 0),
-    offLine: (lineId, quantity) => {
-      const line = lines.get(lineId);
-      const left = after.get(lineId);
-      if (line === undefined || left === undefined) return centsToDecimal(0);
-      const off = centsToDecimal(line.lineTotal - left);
-      if (quantity === line.quantity) return off;
-      return divideDecimal(
-        multiplyDecimal(off, thousandthsToDecimal(quantity)),
-        thousandthsToDecimal(line.quantity),
-        6,
-      );
-    },
+    offLine: offLineOf(bill, worked),
   };
 }
 
-/**
- * The bill's shown total now and once the whole-bill discount `ask` asks is held, as the held
- * discounts' working-out (`workOutHeldBill`) gives both, the discount it replaces gone. An amount
- * the bill could not take whole is refused `adjustment.exceeds_amount`, as giving it is.
- */
-export async function wholeBillTotals(
-  tx: Transaction,
-  ask: AdjustmentAsk,
-): Promise<{ before: Decimal; after: Decimal }> {
-  const { total: before, discounts } = await storedOrderFigures(tx, ask.orderId);
-  const lines = centsToDecimal(decimalToCents(before) + (discounts?.worked.takes ?? 0));
-  const bill = await heldStanding(tx, ask.orderId, ask.replacesDiscountId);
+/** A whole-bill discount as the held discounts' working-out (`workOutHeldBill`) gives it. */
+export interface AskedDiscount {
+  /** The bill's shown total now. */
+  now: Decimal;
+  /** The shown total without the discount it replaces: the bill the discount is given on. */
+  standing: Decimal;
+  /** The shown total once it is held. */
+  after: Decimal;
+  /** Whether the bill could not take an amount whole. */
+  cutDown: boolean;
+  /** What the held discounts, it among them, take off part of a line, as {@link HeldTakes}. */
+  offLine: HeldTakes["offLine"];
+}
+
+/** {@link AskedDiscount} for the whole-bill discount `ask` asks, worked out where it would stand,
+ * the discount it replaces gone. */
+export async function workOutAsked(tx: Transaction, ask: AdjustmentAsk): Promise<AskedDiscount> {
+  const { total: now, discounts } = await storedOrderFigures(tx, ask.orderId);
+  const lines = decimalToCents(now) + (discounts?.worked.takes ?? 0);
+  const { bill, position } = await heldStanding(tx, ask.orderId, ask.replacesDiscountId);
+  const standing = bill.input.discounts.length === 0 ? 0 : workOutHeldBill(bill).takes;
   const amount = ask.action === "discount_amount" ? decimalToCents(ask.amount!) : null;
-  const position = Math.max(0, ...bill.input.discounts.map(({ position }) => position)) + 1;
   bill.input.discounts.push({
     id: ASKED,
     target: { kind: "bill" },
@@ -135,11 +174,26 @@ export async function wholeBillTotals(
   });
   bill.held.set(ASKED, { givenTogether: ASKED, action: ask.action, amount } as PendingDiscount);
   const worked = workOutHeldBill(bill);
-  if (worked.discounts.find(({ id }) => id === ASKED)!.holds === "cut_down") {
+  return {
+    now,
+    standing: centsToDecimal(lines - standing),
+    after: centsToDecimal(lines - worked.takes),
+    cutDown: worked.discounts.find(({ id }) => id === ASKED)!.holds === "cut_down",
+    offLine: offLineOf(bill, worked),
+  };
+}
+
+/** The bill's shown total now and once `asked` is held; an amount the bill could not take whole
+ * is refused `adjustment.exceeds_amount`, as giving it is. */
+export function wholeBillTotals(
+  asked: AskedDiscount,
+  ask: AdjustmentAsk,
+): { before: Decimal; after: Decimal } {
+  if (asked.cutDown) {
     throw new AppError("adjustment.exceeds_amount", {
       requested: money(ask.amount!),
-      available: money(before),
+      available: money(asked.now),
     });
   }
-  return { before, after: subtractDecimal(lines, centsToDecimal(worked.takes)) };
+  return { before: asked.now, after: asked.after };
 }

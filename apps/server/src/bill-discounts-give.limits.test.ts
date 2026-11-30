@@ -3,7 +3,14 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import {
+  createExtraList,
+  createProduct,
+  readProductModifiers,
+  writeProductModifiers,
+} from "@waitron/menu";
+import {
   activityLog,
+  products,
   sales,
   workingOrderLines,
   workingOrders,
@@ -16,6 +23,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
+import { republishMenus } from "./testing/publish-menu.js";
 import {
   billWith,
   inTx,
@@ -130,6 +138,7 @@ describe("the preview of a whole-bill discount", () => {
       billTotal: { before: "45.00", after: "40.00" },
     });
     expect((await preview(billId, percent(1000))).json).toMatchObject({
+      reduction: "4.50",
       billTotal: { before: "45.00", after: "40.50" },
     });
     expect(await held(billId)).toHaveLength(1);
@@ -177,6 +186,41 @@ describe("the limits count the discounts held on the bill", () => {
     expect(await untouched(billId)).toEqual(before);
   });
 
+  it("counts a further 10% on a 50.00 bill holding 10% as the 4.50 it takes: within a 9.50 limit", async () => {
+    const reasonId = await inTx(venue, async (tx) => {
+      return (
+        await createAdjustmentReason(tx, {
+          ...REASONS.house,
+          name: "Nine fifty a bill, held",
+          names: {},
+          maxAmount: decimal("9.50"),
+        })
+      ).id;
+    });
+    const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    expect((await give(billId, { ...percent(1000), reasonId })).status).toBe(200);
+
+    expect((await preview(billId, { ...percent(1000), reasonId })).json).toMatchObject({
+      reduction: "4.50",
+      needsApproval: null,
+    });
+    expect((await preview(billId, { ...percent(1100), reasonId })).json).toMatchObject(
+      asksTheReason({ amount: "9.50", percentBp: null }),
+    );
+    expect((await give(billId, { ...percent(1000), reasonId })).status).toBe(200);
+    expect(await shown(billId)).toBe("40.50");
+  });
+
+  it("refuses a further 100% under Crew meal, which offers no Free, on a bill holding 10%", async () => {
+    const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    const crew = { reasonId: venue.reasonId.staffMeal };
+    expect((await give(billId, { ...percent(1000), ...crew })).status).toBe(200);
+
+    expect((await preview(billId, { ...percent(10_000), ...crew })).json).toMatchObject({
+      code: "adjustment.free_not_allowed",
+    });
+  });
+
   it("does not count the discount a replacement takes away", async () => {
     const reasonId = await inTx(venue, async (tx) => {
       return (
@@ -221,6 +265,109 @@ describe("the limits count the discounts held on the bill", () => {
       asksTheReason({ amount: null, percentBp: 5000 }),
     );
     expect((await preview(billId, onSteak(1000))).json).toMatchObject({ needsApproval: null });
+  });
+});
+
+/** A Sauce sold by weight at 10.08 a kilo, offered with the Pizza by the 0.125 kg portion (1.26),
+ * as the dashboard sets one up. Answers the list's and the product's ids. */
+async function pizzaSauceByWeight(): Promise<{ listId: string; productId: string }> {
+  return inTx(venue, async (tx) => {
+    const sauce = await createProduct(tx, {
+      categoryId: null,
+      name: "Sauce by weight",
+      pricingUnit: "weight",
+      unitPrice: "10.08",
+    });
+    const list = await createExtraList(
+      tx,
+      {
+        name: "Sauces",
+        customerName: null,
+        kitchenName: null,
+        minPicks: 0,
+        maxPicks: 1,
+        active: true,
+        items: [
+          {
+            productId: sauce.id,
+            portion: "0.125",
+            maxQuantity: 1,
+            preselected: false,
+            price: null,
+          },
+        ],
+      },
+      venue.cfg.locale,
+    );
+    const pizza = (await rowsOfProduct(tx, "Pizza"))!;
+    const carried = (await readProductModifiers(tx, [pizza])).get(pizza) ?? [];
+    await writeProductModifiers(tx, pizza, [
+      ...carried.map(({ kind, id }) => ({ kind, id })),
+      { kind: "extras", id: list.id },
+    ]);
+    await republishMenus(tx);
+    return { listId: list.id, productId: sauce.id };
+  });
+}
+
+async function rowsOfProduct(tx: Transaction, name: string) {
+  const [product] = await tx
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.name, name));
+  return product?.id;
+}
+
+describe("bound portions with a measured extra the till ordered (plan A1621 PR 7a, Tests)", () => {
+  it("keeps a bound pair at one price: 0.01 off the bill shows, and files, 0.01 less", async () => {
+    const sauce = await pizzaSauceByWeight();
+    const billId = await bill([
+      {
+        name: "Pizza",
+        quantity: "2",
+        extras: [{ listId: sauce.listId, picks: [{ productId: sauce.productId, quantity: 1 }] }],
+      },
+      { name: "Water" },
+    ]);
+    const extras = (await rowsOf(venue, billId)).filter(
+      ({ parentLineId }) => parentLineId !== null,
+    );
+    expect(
+      extras.map(({ quantity, unitPriceGross, lineTotal }) => [
+        quantity,
+        unitPriceGross,
+        lineTotal,
+      ]),
+    ).toEqual([
+      ["0.125", "1.26", "1.26"],
+      ["0.125", "1.26", "1.26"],
+    ]);
+    expect(await shown(billId)).toBe("22.52");
+    const pizzas = await inTx(venue, (tx) =>
+      tx
+        .select({ cohortId: workingOrderLines.cohortId })
+        .from(workingOrderLines)
+        .where(
+          and(
+            eq(workingOrderLines.workingOrderId, billId),
+            isNull(workingOrderLines.parentLineId),
+            eq(workingOrderLines.unitPriceGross, 900),
+          ),
+        ),
+    );
+    expect(pizzas).toHaveLength(2);
+    expect(pizzas[0]!.cohortId).not.toBeNull();
+    expect(pizzas[1]!.cohortId).toBe(pizzas[0]!.cohortId);
+
+    expect((await preview(billId, amount("0.01"))).json).toMatchObject({
+      reduction: "0.01",
+      billTotal: { before: "22.52", after: "22.51" },
+    });
+    expect((await give(billId, amount("0.01"))).status).toBe(200);
+    expect(await shown(billId)).toBe("22.51");
+
+    expect((await cashPayment(venue, venue.cookie.staff, billId, "22.51")).status).toBe(200);
+    expect(await saleTotals(billId)).toEqual([{ total: 2251 }]);
   });
 });
 

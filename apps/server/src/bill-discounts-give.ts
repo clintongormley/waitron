@@ -18,6 +18,7 @@ import {
 import type { AdjustmentArgs, AdjustmentAsk, Plan } from "./adjustments-apply.js";
 import { invalid, money } from "./bill-allocation.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
+import { askedPosition } from "./bill-discounts-standing.js";
 import { assertBillInvariant } from "./bill-payment-rows.js";
 import { bumpPartyRevision, partyOfOrder } from "./parties.js";
 import { assertTabOpen, storedOrderTotal } from "./stored-order-lines.js";
@@ -32,9 +33,11 @@ import "./errors.js";
 /**
  * The bill's revision once it is shown to take the discount `ask` asks: an open bill; or, for a
  * whole-bill discount that replaces one (plan A1621 D22, D23 point 2), a placed bill with no sale,
- * whose lines a held discount does not write.
+ * whose lines a held discount does not write. A whole-bill discount gives no notice's discount
+ * again: a held row records no `reapplies`, so the notice would stay open.
  */
 export async function discountableRevision(tx: Transaction, ask: AdjustmentAsk): Promise<number> {
+  if (ask.lineId === null && ask.reapplies !== undefined) throw invalid("reapplies");
   if (ask.replacesDiscountId === undefined) return assertTabOpen(tx, ask.orderId);
   // Until a dish's or a set menu's discount is held too (7b-7d), only one on the bill replaces.
   if (ask.lineId !== null) throw invalid("replacesDiscountId");
@@ -53,16 +56,18 @@ export async function discountableRevision(tx: Transaction, ask: AdjustmentAsk):
   return order.revision;
 }
 
-/** Deletes the discount `id` held on `orderId` and every row given together with it; else
- * refuses the request as naming none. */
-async function deleteReplaced(tx: Transaction, orderId: string, id: string): Promise<void> {
+/** Deletes the discount `id` held on `orderId` and every row given together with it, answering
+ * the position the new discount takes; else refuses the request as naming none. */
+async function deleteReplaced(tx: Transaction, orderId: string, id: string): Promise<number> {
   const held = await readPendingDiscounts(tx, [orderId]);
   const replaced = held.find((row) => row.id === id);
   if (replaced === undefined) throw invalid("replacesDiscountId");
+  const gone = held.filter((row) => row.givenTogether === replaced.givenTogether);
   await deletePendingDiscounts(
     tx,
-    held.filter((row) => row.givenTogether === replaced.givenTogether).map((row) => row.id),
+    gone.map((row) => row.id),
   );
+  return askedPosition(held, gone);
 }
 
 /**
@@ -81,9 +86,11 @@ export async function giveBillDiscount(
   complete: (() => Promise<TillSaleResult | null>) | undefined,
 ): Promise<{ adjustmentIds: string[]; revision: number; invoice?: TillSaleResult }> {
   const { orderId } = args;
-  if (args.replacesDiscountId !== undefined) {
-    await deleteReplaced(tx, orderId, args.replacesDiscountId);
-  }
+  const position =
+    args.replacesDiscountId === undefined
+      ? askedPosition(await readPendingDiscounts(tx, [orderId]), [])
+      : await deleteReplaced(tx, orderId, args.replacesDiscountId);
+  const at = attendance?.clock.now().instant;
   const amount = args.action === "discount_amount" ? toScale(args.amount!, MONEY_SCALE) : undefined;
   const shown = await storedOrderTotal(tx, orderId);
   const refuseExceeding = () =>
@@ -92,7 +99,6 @@ export async function giveBillDiscount(
       available: money(shown),
     });
   if (amount !== undefined && compareDecimal(amount, shown) > 0) throw refuseExceeding();
-  const before = await readPendingDiscounts(tx, [orderId]);
   const reason = {
     reasonId: plan.reason.id,
     reasonName: plan.reasonName,
@@ -105,12 +111,12 @@ export async function giveBillDiscount(
     amount: amount === undefined ? null : decimalToCents(amount),
     origin: "given",
     givenTogether: randomUUID(),
-    position: Math.max(0, ...before.map(({ position }) => position)) + 1,
+    position,
     ...reason,
     requestedBy: args.operatorId,
     approvedBy,
     note: args.note,
-    givenAt: new Date().toISOString(),
+    givenAt: (at ?? new Date()).toISOString(),
   });
   const worked = (await readHeldBillDiscounts(tx, orderId)).worked.discounts.find(
     ({ id }) => id === discountId,
@@ -125,8 +131,8 @@ export async function giveBillDiscount(
     .where(and(eq(workingOrders.id, orderId), inArray(workingOrders.status, ["open", "placed"])));
   const partyId = await partyOfOrder(tx, orderId);
   if (partyId !== null) await bumpPartyRevision(tx, partyId);
-  const at = attendance?.clock.now().instant.toISOString();
   await recordActivity(tx, {
+    ...(at === undefined ? {} : { at }),
     kind: "discount.given",
     subjectId: orderId,
     personId: args.operatorId,
@@ -146,7 +152,15 @@ export async function giveBillDiscount(
   });
   const revision = await readOrderRevision(tx, orderId);
   if (attendance !== undefined) {
-    await captureOrderEdit(tx, attendance, orderId, args.operatorId, revision, "adjustment", at);
+    await captureOrderEdit(
+      tx,
+      attendance,
+      orderId,
+      args.operatorId,
+      revision,
+      "adjustment",
+      at?.toISOString(),
+    );
   }
   const invoice = await complete?.();
   return { adjustmentIds: [], revision, ...(invoice == null ? {} : { invoice }) };

@@ -5,9 +5,7 @@ import {
   adjustmentLines,
   approves,
   evaluateCancel,
-  evaluateComp,
   exactOnWholeBill,
-  floorAllowance,
   findAdjustmentReason,
   handOutRows,
   isPercentBp,
@@ -16,11 +14,9 @@ import {
   policySnapshotOf,
   portionExactness,
   readAdjustmentSettings,
-  readReasonStanding,
   recordAdjustment,
   spreadOverFiledGroups,
   spreadSubjects,
-  standingOff,
   takesAlone,
   withExactness,
   zeroedRows,
@@ -28,11 +24,8 @@ import {
   type AdjustmentReason,
   type AdjustmentSplit,
   type AdjustmentStage,
-  type AdjustmentVerdict,
-  type DishPrice,
   type Ending,
   type Approval,
-  type CompAction,
   type SpreadSubject,
 } from "@waitron/adjustments";
 import { staffPresentationName } from "@waitron/menu";
@@ -52,7 +45,6 @@ import {
   compareDecimal,
   decimal,
   decimalToCents,
-  decimalToThousandths,
   MONEY_SCALE,
   subtractDecimal,
   sumDecimals,
@@ -89,7 +81,8 @@ import {
 import { bumpRevision, refusePaymentInFlight } from "./working-order-edit-state.js";
 import { billTotalOf } from "./adjustment-bill-total.js";
 import { discountableRevision, giveBillDiscount } from "./bill-discounts-give.js";
-import { readHeldTakes, wholeBillTotals, type HeldTakes } from "./bill-discounts-standing.js";
+import { wholeBillTotals, workOutAsked, type AskedDiscount } from "./bill-discounts-standing.js";
+import { judgeComp } from "./adjustment-limits.js";
 import {
   endReplacedOnSetMenu,
   setMenuDishes,
@@ -203,9 +196,15 @@ export interface Plan {
   released: string[];
   /** On a row, the split one grouped line's second price would record (plan D33). */
   rowSplits: AdjustmentSplit[];
+  /** What the bill loses; on the whole bill, against the bill without the discount it replaces,
+   * held discounts worked out (A1621 PR 7a). */
   reduction: Decimal;
   nominal: Decimal;
+  /** What the subject cost before it: on the whole bill, its shown total without the discount it
+   * replaces. */
   before: Decimal;
+  /** A whole-bill discount as the held discounts' working-out gives it; null on a line. */
+  asked: AskedDiscount | null;
   stage: AdjustmentStage | null;
   approval: Approval | null;
 }
@@ -419,6 +418,7 @@ export async function planAdjustment(
   let reduction: Decimal;
   let nominal: Decimal;
   let before: Decimal;
+  let asked: AskedDiscount | null = null;
   if (ask.lineId === null) {
     if (ask.action === "cancel" || ask.action === "comp") throw invalid("lineId");
     if (ask.quantity !== undefined) throw invalid("quantity");
@@ -433,8 +433,10 @@ export async function planAdjustment(
       requestedDiscount(ask, before),
       rowSplits,
     );
-    reduction = sumDecimals(changes.map((change) => change.reduction));
     nominal = sumDecimals(rows.map((row) => listValue(row, row.quantity)));
+    asked = await workOutAsked(tx, ask);
+    before = asked.standing;
+    reduction = subtractDecimal(asked.standing, asked.after);
   } else {
     line = rows.find((row) => row.id === ask.lineId) ?? null;
     if (line === null)
@@ -598,6 +600,7 @@ export async function planAdjustment(
           maxBillComp,
           note: ask.note,
           replaces: ask.replacesDiscountId,
+          asked,
         });
   if (verdict.kind === "refused") throw new AppError(verdict.code, {});
   return {
@@ -618,6 +621,7 @@ export async function planAdjustment(
     reduction,
     nominal,
     before,
+    asked,
     stage,
     approval: verdict.kind === "needs_approval" ? verdict.approval : null,
   };
@@ -626,145 +630,6 @@ export async function planAdjustment(
 /** The line's dish: the line itself, or the dish an extra belongs to, whose stage it shares. */
 function dishOf(line: Row, rows: readonly Row[]): Row {
   return line.parentLineId === null ? line : rows.find((row) => row.id === line.parentLineId)!;
-}
-
-async function judgeComp(
-  tx: Transaction,
-  reason: AdjustmentReason,
-  ask: {
-    orderId: string;
-    /** Read as ended (D59). */
-    ended: readonly string[] | undefined;
-    action: CompAction;
-    /** Every line of the bill, as {@link readRows} reads it. */
-    rows: readonly Row[];
-    /** What this request writes, on the bill's own lines. */
-    writes: readonly Change[];
-    carve: Carve | null;
-    reduction: Decimal;
-    /** What the request's subject cost before it. */
-    before: Decimal;
-    actorPermissions: ReadonlySet<string>;
-    maxBillComp: Decimal | null;
-    note: string | null;
-    replaces: string | undefined;
-  },
-): Promise<AdjustmentVerdict> {
-  const { orderId, rows } = ask;
-  const held = await readHeldTakes(tx, orderId, reason.id, ask.replaces);
-  const standingOnBill = addDecimal(
-    standingOff(
-      await readReasonStanding(tx, {
-        workingOrderId: orderId,
-        reasonId: reason.id,
-        ended: ask.ended,
-      }),
-    ),
-    centsToDecimal(held.reason),
-  );
-  const billComped = sumDecimals([
-    centsToDecimal(held.all),
-    ...rows.map((row) => {
-      const off = subtractDecimal(listValue(row, row.quantity), lineGross(row, row.quantity));
-      return compareDecimal(off, ZERO) > 0 ? off : ZERO;
-    }),
-  ]);
-  return evaluateComp(reason, {
-    action: ask.action,
-    reduction: ask.reduction,
-    actorPermissions: ask.actorPermissions,
-    note: ask.note,
-    takesAll: compareDecimal(ask.reduction, ask.before) === 0,
-    standingOnBill,
-    dishes: dishPrices(ask.writes, rows, ask.carve, held.offLine),
-    billComped,
-    billLimit: { maxAmount: ask.maxBillComp },
-  });
-}
-
-/**
- * Each dish `writes` names, as the floor reads it (plan D36 readings 3 to 5): a dish without extras
- * once for each price its change leaves it at; a dish with extras once, its lines summed at the
- * quantity of it the request covers. A portion of a row the request takes nothing off is named too;
- * {@link standInRow} admits only portions of one price, so it is below its floor only when one the
- * request reduces is too.
- */
-function dishPrices(
-  writes: readonly Change[],
-  rows: readonly Row[],
-  carve: Carve | null,
-  heldOff: HeldTakes["offLine"],
-): DishPrice[] {
-  const byDish = new Map<string, Change[]>();
-  for (const change of writes) {
-    const dishId = change.row.parentLineId ?? change.row.id;
-    byDish.set(dishId, [...(byDish.get(dishId) ?? []), change]);
-  }
-  const quantityOf = (change: Change) =>
-    change.rows.reduce((sum, priced) => sum + decimalToThousandths(priced.quantity), 0);
-  const allowanceOf = (lines: { row: Row; quantity: number }[]) =>
-    floorAllowance(
-      lines.map(({ row, quantity }) => ({
-        quantity: thousandthsToDecimal(quantity),
-        priceQuantity: thousandthsToDecimal(row.priceQuantity),
-      })),
-    );
-  const dishes: DishPrice[] = [];
-  for (const [dishId, changed] of byDish) {
-    const dish = rows.find((row) => row.id === dishId)!;
-    const family = [dish, ...rows.filter((row) => row.parentLineId === dishId)];
-    const onDish = changed.find((change) => change.row.id === dishId);
-    if (family.length === 1) {
-      for (const priced of onDish!.rows) {
-        const quantity = decimalToThousandths(priced.quantity);
-        dishes.push({
-          list: listValue(dish, quantity),
-          after: subtractDecimal(
-            lineGross(dish, quantity, decimalToCents(priced.unitGross)),
-            heldOff(dish.id, quantity),
-          ),
-          allowance: allowanceOf([{ row: dish, quantity }]),
-        });
-      }
-      continue;
-    }
-    // A dish at €0.00 keeps no change of its own here, though part of it was carved with its extras.
-    const covered =
-      onDish !== undefined
-        ? quantityOf(onDish)
-        : changed.some((change) => change.carved)
-          ? carve!.quantity
-          : dish.quantity;
-    const at = familyAt(family, covered);
-    const lines = family.map((row) => {
-      const change = changed.find((one) => one.row.id === row.id);
-      const quantity = change === undefined ? at.get(row.id)! : quantityOf(change);
-      const after =
-        change === undefined
-          ? lineGross(row, quantity)
-          : sumDecimals(
-              change.rows.map((priced) =>
-                lineGross(
-                  row,
-                  decimalToThousandths(priced.quantity),
-                  decimalToCents(priced.unitGross),
-                ),
-              ),
-            );
-      return {
-        row,
-        quantity,
-        list: listValue(row, quantity),
-        after: subtractDecimal(after, heldOff(row.id, quantity)),
-      };
-    });
-    dishes.push({
-      list: sumDecimals(lines.map(({ list }) => list)),
-      after: sumDecimals(lines.map(({ after }) => after)),
-      allowance: allowanceOf(lines),
-    });
-  }
-  return dishes;
 }
 
 /** What the adjustment would do, writing nothing: the same plan {@link applyAdjustment} writes, and
@@ -813,8 +678,8 @@ export async function previewAdjustment(
         }));
   const reduction = addDecimal(plan.reduction, centsToDecimal(regrouped));
   const billTotal =
-    ask.lineId === null
-      ? await wholeBillTotals(tx, ask)
+    plan.asked !== null
+      ? wholeBillTotals(plan.asked, ask)
       : await billTotalOf(
           tx,
           ask.orderId,

@@ -146,7 +146,7 @@ async function previewThenApply(billId: string, lineId: string | null, terms: Te
   const { adjustmentIds } = await apply(ask);
   // A whole-bill discount is held on the bill; its record is written with the invoice's lines.
   if (lineId === null) await crystallised(venue, billId);
-  const [record] = await venue.db
+  const records = await venue.db
     .select({
       id: adjustments.id,
       before: adjustments.beforeAmount,
@@ -159,7 +159,8 @@ async function previewThenApply(billId: string, lineId: string | null, terms: Te
         ? and(eq(adjustments.workingOrderId, billId), isNull(adjustments.lineId))
         : eq(adjustments.id, adjustmentIds[0]!),
     );
-  const { id, ...figures } = record!;
+  expect(records).toHaveLength(1);
+  const { id, ...figures } = records[0]!;
   return { preview, record: figures, id };
 }
 
