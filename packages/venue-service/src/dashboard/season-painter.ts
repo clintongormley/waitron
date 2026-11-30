@@ -9,7 +9,6 @@ import {
   type LeaveCoordinator,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-combobox.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { WEEK_DISPLAY_ORDER } from "../hours-types.js";
 import {
@@ -32,6 +31,11 @@ import { clockChangeConflictText } from "./clock-change-conflict.js";
 import { refusalOf } from "./refusal.js";
 import { periodColourStyles } from "./period-colour-styles.js";
 import { paintRow, paintRowStyles } from "./paint-row.js";
+import {
+  painterZonePicker,
+  painterZonePickerStyles,
+  zoneBrushHint,
+} from "./painter-zone-picker.js";
 import {
   seasonStepper,
   seasonStepperStyles,
@@ -144,6 +148,7 @@ export class SeasonPainter extends LitElement {
     seasonTintStyles,
     periodColourStyles,
     paintRowStyles,
+    painterZonePickerStyles,
     seasonStepperStyles,
     css`
       :host {
@@ -593,27 +598,26 @@ export class SeasonPainter extends LitElement {
     });
   }
   private picker(department: Department) {
-    const zone = this.zone(department);
-    return html`<wt-combobox
-      ?preserve-order=${true /* Preserve department/zone tree. */}
-      slot="picker"
-      name="department"
-      label=${t("painter.department")}
-      hide-label
-      search="never"
-      ?disabled=${this.saving}
-      .value=${zone ? `zone:${zone.id}` : department.id}
-      .options=${this.model.departments
-        .filter(({ active }) => active)
-        .flatMap((entry) => [
-          { value: entry.id, label: entry.name },
-          ...entry.zones.map(({ id, name }) => ({ value: `zone:${id}`, label: name, depth: 1 })),
-        ])}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
-        this.pick(event.detail.value);
-      }}
-    ></wt-combobox>`;
+    const ranges = this.draft.get(departmentKey(department.id));
+    return painterZonePicker({
+      departments: this.model.departments,
+      department,
+      zoneId: this.zone(department)?.id,
+      disabled: this.saving,
+      readOnly: this.readOnly,
+      pick: (value) => this.pick(value),
+      zoneDays: (id) => {
+        const closures = this.draft.get(zoneKey(id));
+        return WEEK_DISPLAY_ORDER.map((weekday) => {
+          const day = String(weekday);
+          return {
+            dayCutover: this.model.dayCutover,
+            ranges: (ranges?.get(day) ?? []).filter(isPeriodPaint),
+            closures: closures?.get(day) ?? [],
+          };
+        });
+      },
+    });
   }
   private behind?: {
     week: ReadonlyMap<string, readonly Paint[]>;
@@ -637,7 +641,11 @@ export class SeasonPainter extends LitElement {
       };
     return this.behind.map;
   }
-  private paintRow(department: Department, chosen: string | null, zoned: boolean) {
+  private paintRow(
+    department: Department,
+    chosen: string | null,
+    zone: Department["zones"][number] | undefined,
+  ) {
     return paintRow({
       slot: "row",
       help: html`<wt-help-tooltip
@@ -645,17 +653,15 @@ export class SeasonPainter extends LitElement {
         aria-label=${t("painter.help")}
         guide-href=${guideHref("opening-hours")}
         guide-label=${t("painter.guide")}
-        >${t(zoned ? "painter.zone_explain" : "painter.explain")}</wt-help-tooltip
+        >${t(zone ? "painter.zone_explain" : "painter.explain")}</wt-help-tooltip
       >`,
-      pots: [
-        ...(zoned ? [] : this.periods.pots(department)),
-        { id: null, name: t("hours.closed") },
-      ],
+      pots: [...(zone ? [] : this.periods.pots(department)), { id: null, name: t("hours.closed") }],
       chosen,
       choose: (id) => {
         this.chosen = id;
       },
-      newPeriod: zoned ? undefined : () => this.periods.open(department),
+      newPeriod: zone ? undefined : () => this.periods.open(department),
+      after: zone ? zoneBrushHint(department.name, zone.name) : undefined,
     });
   }
   /** Kept per locale, so the grid sees the same columns from one render to the next. */
@@ -702,14 +708,15 @@ export class SeasonPainter extends LitElement {
         }}
       >
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
-        ${this.seasonChip()}${this.picker(department)}
+        ${this.seasonChip()}
         <p slot="row" class="covers" data-test="covers">
           ${format("painter.week_covers", {
             from: formatMonthDay(season.startsOn),
             to: formatMonthDay(seasonLastDay(this.model.seasons, season.startsOn)),
           })}
         </p>
-        ${this.readOnly ? nothing : this.paintRow(department, chosen, zone !== undefined)}
+        ${this.picker(department)}
+        ${this.readOnly ? nothing : this.paintRow(department, chosen, zone)}
         <paint-grid
           .target=${`${this.seasonId}/${key}`}
           .columns=${this.columns()}

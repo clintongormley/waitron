@@ -1025,6 +1025,8 @@ pair to `--wt-color-text` and `--wt-color-surface`. `variant="dark"` uses that t
 pair in every app. `disabled`, `hint` and `error` carry the group state. A different choice emits `wt-change` with
 `{ value }`. The chosen button also exposes `part="selected"` for styling. Tab reaches the selected choice, arrow keys move and select, and Home/End select
 the first/last choice. Enter and Space activate without reaching an enclosing form's save handler.
+Set `reselect` to send `wt-change` when a click, Enter or Space activates the current choice.
+Moving focus with the arrow keys or Home/End emits only when the choice changes.
 A choice too wide for its share of the row wraps between words, never inside one, while the
 choices' longest words fit side by side. When they do not, the choices shrink to the control's
 space and break inside words; each stays at least the tap target wide, so only choices too many for
@@ -7922,6 +7924,13 @@ statement that special days keep their hours and the departments losing hours. C
 the impact read. If the read fails, the dialog says what is unknown and offers the same choice.
 An outdated business-day start causes a new read and asks for confirmation again. A confirmed
 deletion refreshes the Calendar and puts focus on Add season.
+
+### Department and zone rows in the hours editors
+
+In a season’s standard week and a special day, the Department row keeps the owning department
+selected while you view a zone. Activate that department again to return to its brushes. The Zone
+row gives each choice a caption from the draft’s effective opening hours. Both rows scroll inside
+their own strip when space runs out. You can reach each option with the keyboard.
 
 ### Permanent department and zone Delete
 

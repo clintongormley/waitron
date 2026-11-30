@@ -493,7 +493,9 @@ it("the season steps and the picker are disabled while a save is in flight", asy
       (test) => (button(painter, test) as HTMLElementTagNameMap["wt-button"]).disabled,
     );
   const picker = () =>
-    painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=department]")!;
+    painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "[name=department]",
+    )!;
   expect(steps()).toEqual([false, false]);
   expect(picker().disabled).toBe(false);
   saveButton(painter).click();

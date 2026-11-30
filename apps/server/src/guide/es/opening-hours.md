@@ -28,7 +28,9 @@ Si un cierre de día completo impide cambiar la hora de inicio del día del esta
 
 ## Pintar el cierre de una zona {#zone-closures}
 
-Pinta todo el tramo de **Cerrado** de la zona, aunque termine después del cierre actual de su departamento.
+En la semana estándar o en un día especial, elige un **Departamento** y luego una **Zona**. El texto debajo de cada zona indica si su horario es distinto. Pinta todo el tramo de **Cerrado** de la zona, aunque termine después del cierre actual de su departamento.
+
+Vuelve a elegir el departamento para pintar sus periodos.
 
 ## Compara los horarios de las estaciones {#station-hours}
 

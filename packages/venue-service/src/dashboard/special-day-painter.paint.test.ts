@@ -165,6 +165,25 @@ describe("the season under the paint", () => {
     await expect.poll(() => grid(painter).underlay.get(DEC_14)).toEqual([dinner("19:00", "22:30")]);
   });
 
+  it("hides zone captions during a refresh of the same dates", async () => {
+    let release: (() => void) | undefined;
+    const refresh = new Promise<void>((resolve) => (release = resolve));
+    onTestFinished(() => release?.());
+    let hold = false;
+    const { painter, seasonReads } = await mount({
+      seasonAfter: () => (hold ? refresh : Promise.resolve()),
+    });
+    const terrace = part(painter, "zone-z2")!;
+    expect(terrace.textContent).toContain("own hours");
+    hold = true;
+    painter.model = { ...painterModel(), seasons: [] };
+    await settle(painter);
+    await expect.poll(() => seasonReads).toHaveLength(2);
+    expect(terrace.querySelector(".zone-caption")).toBeNull();
+    release!();
+    await expect.poll(() => terrace.textContent).toContain("own hours");
+  });
+
   it("drops a season read that lands after a newer one", async () => {
     let release: () => void = () => {};
     let slow = false;
@@ -562,18 +581,38 @@ describe("the department and zone picker", () => {
     expect(picker.value).toBe("d1");
   });
 
-  it("lists each active department with its zones indented under it", async () => {
+  it("shows Department and Zone on separate rows above the dates and paint brushes", async () => {
     const { painter } = await mount();
-    const picker = painter.shadowRoot!.querySelector<
-      HTMLElement & { options: unknown; value: string }
-    >("[name=department]")!;
-    expect(picker.slot).toBe("picker");
-    expect(picker.value).toBe("d1");
-    expect(picker.options).toEqual([
-      { value: "d1", label: "Restaurant" },
-      { value: "zone:z1", label: "Dining room", depth: 1 },
-      { value: "zone:z2", label: "Terrace", depth: 1 },
-    ]);
+    const department =
+      painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+        "[name=department]",
+      )!;
+    const rows = part(painter, "owner-picker")!;
+    expect(rows.slot).toBe("row");
+    expect(department.value).toBe("d1");
+    expect(department.options).toEqual([{ value: "d1", label: "Restaurant" }]);
+    expect(part(painter, "zone-z1")?.textContent).toContain("Dining room");
+    expect(part(painter, "zone-z2")?.textContent).toContain("Terrace");
+    expect(rows.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      grid(painter).getBoundingClientRect().top,
+    );
+  });
+
+  it("shows an inherited late opening and updates it when Open lifts the closure", async () => {
+    const { painter } = await mount({
+      days: { sd1: storedDay({ dates: [{ date: DEC_14, closedAllDay: false }] }) },
+      season: () => ({
+        ranges: [dinner("20:00", "23:30")],
+        zones: { z2: [{ startsAt: "20:00", endsAt: "21:00" }] },
+      }),
+    });
+    const terrace = part(painter, "zone-z2");
+    expect(terrace?.textContent ?? "").toContain("opens 21:00");
+    await userEvent.click(terrace!);
+    await settle(painter);
+    await userEvent.click(chip(painter, "paint-open"));
+    await drag(painter, DEC_14, at("20:00"), at("21:00"));
+    expect(terrace!.textContent).toContain("as Restaurant");
   });
 
   it("keeps one draft across the department and its zones", async () => {

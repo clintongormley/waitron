@@ -90,8 +90,16 @@ async function mount({ refusals = [], ...answers }: Options = {}) {
 const chip = (el: SpecialDayPainter, test: string) => part<HTMLButtonElement>(el, test)!;
 const saveButton = (el: SpecialDayPainter) =>
   frame(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!;
-const pickerValue = (el: SpecialDayPainter) =>
-  el.shadowRoot!.querySelector<HTMLElement & { value: string }>("[name=department]")!.value;
+function pickerValue(el: SpecialDayPainter) {
+  const zone = el.shadowRoot!.querySelector<HTMLButtonElement>(
+    '[data-test^="zone-"][aria-pressed="true"]',
+  );
+  return zone
+    ? `zone:${zone.dataset.test!.slice("zone-".length)}`
+    : el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+        "[name=department]",
+      )!.value;
+}
 async function save(el: SpecialDayPainter, writes: Write[]) {
   const before = writes.length;
   saveButton(el).click();

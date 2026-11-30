@@ -53,7 +53,7 @@ const openOn = (...weekdays: number[]) =>
     Object.fromEntries(weekdays.map((weekday) => [weekday, [slot("p1", "06:00", "12:00")]])),
   );
 const picker = (el: SeasonPainter) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=department]")!;
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>("[name=department]")!;
 const chip = (el: SeasonPainter, test: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`);
 
@@ -129,7 +129,11 @@ it("titles the painter '<season>: standard week' and says which weeks it edits, 
   probe.remove();
   const row = painter.shadowRoot!.querySelectorAll("[slot=row]");
   expect([...row].indexOf(covers), "the line sits before the paint row").toBe(0);
-  expect(row.length).toBe(2);
+  expect([...row].map((element) => element.getAttribute("data-test"))).toEqual([
+    "covers",
+    "owner-picker",
+    "paint-row",
+  ]);
   painter.remove();
   setLocale("es");
   const spanish = (await mount()).painter;
@@ -156,17 +160,40 @@ it("a viewer sees the line saying which weeks it edits too", async () => {
   );
 });
 
-it("lists each active department with its zones beneath", async () => {
-  const { painter } = await mount();
-  expect(
-    picker(painter).options.map(({ value, label, depth }) => [value, label, depth ?? 0]),
-  ).toEqual([
-    ["d1", "Restaurant", 0],
-    ["zone:z1", "Dining room", 1],
-    ["zone:z2", "Terrace", 1],
+it("lists active departments and shows only the chosen department’s zones", async () => {
+  const { painter } = await mount({ model: withBar() });
+  expect(picker(painter).options).toEqual([
+    { value: "d1", label: "Restaurant" },
+    { value: "d3", label: "Bar" },
   ]);
   expect(picker(painter).value).toBe("d1");
-  expect(chip(painter, "follows")).toBeNull();
+  expect(chip(painter, "zone-z1")?.textContent).toContain("Dining room");
+  expect(chip(painter, "zone-z2")?.textContent).toContain("Terrace");
+  await pick(painter, "d3");
+  expect([chip(painter, "zone-z1"), chip(painter, "zone-z2")]).toEqual([null, null]);
+});
+
+it("shows each zone's hours and returns to the department with the keyboard", async () => {
+  const { painter } = await mount({ model: withDays(openOn(3, 4), "d1", { 1: [] }) });
+  const name = (id: string) => chip(painter, `zone-${id}`);
+  expect(name("z1")?.textContent ?? "").toContain("as Restaurant");
+  expect(name("z2")?.textContent ?? "").toContain("as Restaurant");
+  await userEvent.click(name("z2")!);
+  await settle(painter);
+  expect(name("z2")!.getAttribute("aria-pressed")).toBe("true");
+  await drag(painter, "3", 4 * 60, 6 * 60);
+  expect(name("z2")!.textContent).toContain("own hours");
+  await drag(painter, "4", 4 * 60, 6 * 60);
+  expect(name("z2")!.textContent).toContain("closes 10:00");
+  const control = picker(painter);
+  await control.updateComplete;
+  control.focus();
+  expect(control.shadowRoot!.activeElement?.textContent).toContain("Restaurant");
+  await userEvent.keyboard("{Enter}");
+  await settle(painter);
+  expect(name("z2")!.getAttribute("aria-pressed")).toBe("false");
+  expect(grid(painter).chosen).toBe("p1");
+  expect(painter.edited().zones).toEqual(["z2"]);
 });
 
 it("a department paints its periods with Closed erasing; a zone paints Closed over the department's week drawn faded", async () => {
@@ -844,7 +871,8 @@ it("read-only: only ✕, no paint row, a grid that cannot paint, and the seasons
   expect(grid(painter).readOnly).toBe(true);
   for (const test of ["hint", "paint-closed", "paint-p1", "edit-p1", "new-period"])
     expect(chip(painter, test)).toBeNull();
-  expect(painter.shadowRoot!.querySelector("[slot=row]:not([data-test=covers])")).toBeNull();
+  expect(chip(painter, "paint-row")).toBeNull();
+  expect(chip(painter, "owner-picker")).not.toBeNull();
   await drag(painter, "3", 120, 240);
   expect(painter.edited()).toEqual({ departments: [], zones: [] });
   chip(painter, "next-season")!.click();
@@ -986,7 +1014,7 @@ const overlap = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
-  it("at 390px fits the screen, keeps ✕, Cancel and Save on it, and leaves most of the height to the grid", async () => {
+  it("at 390px fits the controls and gives the grid the space below the new rows", async () => {
     const old = [window.innerWidth, window.innerHeight];
     try {
       await page.viewport(390, 844);
@@ -1015,7 +1043,17 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
           for (const other of shown.slice(i + 1))
             expect(overlap(box, other), `item ${i} overlaps another`).toBe(false);
         }
-        expect(grid(painter).getBoundingClientRect().height).toBeGreaterThan(844 / 2);
+        const ownerRows = chip(painter, "owner-picker")!;
+        const zoneStrip = ownerRows.querySelector<HTMLElement>('[role="group"]')!;
+        const lastZone = chip(painter, "zone-z4")!;
+        expect(zoneStrip.scrollWidth).toBeGreaterThan(zoneStrip.clientWidth);
+        lastZone.focus();
+        expect(lastZone.getBoundingClientRect().right).toBeLessThanOrEqual(
+          zoneStrip.getBoundingClientRect().right,
+        );
+        const gridBox = grid(painter).getBoundingClientRect();
+        expect(gridBox.top).toBeGreaterThan(ownerRows.getBoundingClientRect().bottom);
+        expect(gridBox.height + ownerRows.getBoundingClientRect().height).toBeGreaterThan(844 / 2);
       }
     } finally {
       await page.viewport(old[0]!, old[1]!);
@@ -1042,7 +1080,11 @@ it("at 1280×900 the grid fills the space under the paint row, still showing the
     const { painter } = await mount();
     const slot = grid(painter).getBoundingClientRect();
     const scroll = grid(painter).shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-    expect(slot.height).toBeGreaterThan(600);
+    const ownerRows = chip(painter, "owner-picker")!.getBoundingClientRect();
+    const paint = chip(painter, "paint-row")!.getBoundingClientRect();
+    expect(ownerRows.bottom).toBeLessThanOrEqual(paint.top);
+    expect(slot.top).toBeGreaterThanOrEqual(paint.bottom);
+    expect(slot.height + ownerRows.height).toBeGreaterThan(600);
     expect(Math.abs(scroll.getBoundingClientRect().bottom - slot.bottom)).toBeLessThan(1);
     expect(scroll.scrollHeight).toBeLessThanOrEqual(scroll.clientHeight);
   } finally {
