@@ -151,6 +151,9 @@ export class VenueDetailsPanel extends LitElement {
       .field {
         min-width: 0;
       }
+      .address-line + .address-line {
+        margin-block-start: var(--wt-space-1);
+      }
       .lock-reason,
       .field-warning,
       .address-notice {
@@ -528,13 +531,13 @@ export class VenueDetailsPanel extends LitElement {
         <p>${t("venue_details.preview_at")} ${preview.at}</p>
         ${this.#utcTransitions(preview.current, "venue_details.current_clock")}
         ${this.#utcTransitions(preview.proposed, "venue_details.proposed_clock")}
+        <dl>
+          <dt>${t("venue_details.archive_deadline")}</dt>
+          <dd>${preview.backupDeadlines.archive ?? t("venue_details.no_deadline")}</dd>
+          <dt>${t("venue_details.cloud_deadline")}</dt>
+          <dd>${preview.backupDeadlines.cloud ?? t("venue_details.no_deadline")}</dd>
+        </dl>
       </details>
-      <dl>
-        <dt>${t("venue_details.archive_deadline")}</dt>
-        <dd>${preview.backupDeadlines.archive ?? t("venue_details.no_deadline")}</dd>
-        <dt>${t("venue_details.cloud_deadline")}</dt>
-        <dd>${preview.backupDeadlines.cloud ?? t("venue_details.no_deadline")}</dd>
-      </dl>
     </div>`;
   }
   #needsAcknowledgement(patch: VenueDetailPatch): boolean {
@@ -685,13 +688,16 @@ export class VenueDetailsPanel extends LitElement {
     </p>`;
   }
   #address(details: VenueDetailValues): TemplateResult[] {
-    const place = [details.postalCode, details.city].filter(Boolean).join(" ");
+    const { addressLine1, addressLine2, postalCode, city, province } = details;
+    const place = [postalCode, city].filter(Boolean).join(" ");
     const lines: TemplateResult[] = [];
-    if (details.addressLine1)
-      lines.push(html`<div data-test="saved-addressLine1">${details.addressLine1}</div>`);
-    if (details.addressLine2) lines.push(html`<div>${details.addressLine2}</div>`);
-    if (place) lines.push(html`<div>${place}</div>`);
-    if (details.province) lines.push(html`<div>${details.province}</div>`);
+    if (addressLine1)
+      lines.push(
+        html`<div class="address-line" data-test="saved-addressLine1">${addressLine1}</div>`,
+      );
+    if (addressLine2) lines.push(html`<div class="address-line">${addressLine2}</div>`);
+    if (place) lines.push(html`<div class="address-line">${place}</div>`);
+    if (province) lines.push(html`<div class="address-line">${province}</div>`);
     return lines.length ? lines : [html`<div>${t("venue_details.unset")}</div>`];
   }
   #timeZoneChoice(value: string) {

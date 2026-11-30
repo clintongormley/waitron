@@ -5148,7 +5148,7 @@ beside its value, with a 260px label column on wide screens and a stacked label 
 
 In the Venue card, a changed name, postcode or city shows a warning beside its field. Province and
 time zone changes ask for acknowledgement and then focus Save. The clock preview shows local
-times, with UTC transition details in a closed disclosure. A locked row carries its reason as a
+times, with UTC transition details and backup times in a closed disclosure. A locked row carries its reason as a
 description. If sales lock both province and time zone, both rows point to the reason under time zone.
 If a new business-day start clashes with opening hours, the dialog explains why Save is disabled
 above its buttons and shows up to five distinct clashes. The opening-hours link asks before

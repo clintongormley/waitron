@@ -1559,9 +1559,9 @@ export const en = {
   "venue_details.times_in_utc": "Times in UTC",
   "venue_details.cutover_mapping":
     "If the business day starts during a clock change, it can start at a different time that night. Check the times above.",
-  "venue_details.archive_deadline": "Scheduled archive backup (UTC)",
-  "venue_details.cloud_deadline": "Scheduled cloud snapshot (UTC)",
-  "venue_details.no_deadline": "No deadline is scheduled.",
+  "venue_details.archive_deadline": "Scheduled archive backup",
+  "venue_details.cloud_deadline": "Scheduled cloud snapshot",
+  "venue_details.no_deadline": "None scheduled",
   "venue_details.preview_loading": "Loading the clock preview…",
   "venue_details.retry_preview": "Retry clock preview",
   "venue_details.clock_warning":
@@ -6706,9 +6706,9 @@ export const es: Record<StringKey, string> = {
   "venue_details.times_in_utc": "Horas en UTC",
   "venue_details.cutover_mapping":
     "Si el día de trabajo empieza durante un cambio de hora, puede empezar a otra hora esa noche. Revisa las horas indicadas arriba.",
-  "venue_details.archive_deadline": "Copia de archivo programada (UTC)",
-  "venue_details.cloud_deadline": "Copia en la nube programada (UTC)",
-  "venue_details.no_deadline": "No hay un instante programado.",
+  "venue_details.archive_deadline": "Copia de archivo programada",
+  "venue_details.cloud_deadline": "Copia en la nube programada",
+  "venue_details.no_deadline": "Ninguna programada",
   "venue_details.preview_loading": "Cargando la vista previa del reloj…",
   "venue_details.retry_preview": "Reintentar la vista previa del reloj",
   "venue_details.clock_warning":

@@ -114,6 +114,10 @@ it("shows the saved issuer and venue values as text without a second page h1", a
     "Bank account: Not set",
   ]);
   expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Venue");
+  const street = q(el, "[data-test=saved-addressLine1]")!;
+  expect(street.nextElementSibling!.getBoundingClientRect().top).toBeGreaterThan(
+    street.getBoundingClientRect().bottom,
+  );
   expect(q(el, "h1")).toBeNull();
   expect(q(business, "h1")).toBeNull();
   expect(q(el, "[data-test=edit]")).not.toBeNull();
@@ -525,20 +529,17 @@ it("explains current-address printing for a street correction without changing s
 it("hides the field warnings and address notice while another field is invalid", async () => {
   setLocale("en-GB");
   const el = await editing(rig().api);
+  const cityWarning = "Review public holidays in Calendar after changing the city.";
   change(el, "venueName", "Renamed");
   change(el, "city", "Toledo");
   await flush(el);
-  expect(field(el, "city").nextElementSibling?.textContent?.trim()).toBe(
-    "Review public holidays in Calendar after changing the city.",
-  );
+  expect(field(el, "city").nextElementSibling?.textContent?.trim()).toBe(cityWarning);
   expect(q(el, "[data-test=address-notice]")).not.toBeNull();
   change(el, "postalCode", "4");
   change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
   expect(field(el, "postalCode").error).toBe("");
-  expect(field(el, "city").nextElementSibling?.textContent?.trim()).toBe(
-    "Review public holidays in Calendar after changing the city.",
-  );
+  expect(field(el, "city").nextElementSibling?.textContent?.trim()).toBe(cityWarning);
   expect(q(el, "[data-test=address-notice]")).not.toBeNull();
   expect(q(el, "[data-test=warnings]")?.textContent).toContain("Past reports");
   expect(q(el, "[data-test=acknowledge]")).toBeNull();
@@ -637,6 +638,7 @@ it("shows captured old/new civil and business dates, transition boundaries and r
     "2026-10-06T04:30:00.000Z",
     "2026-10-25T01:00:00.000Z",
     "2026-10-25T01:30:00.000Z",
+    "2026-10-06T03:36:00.000Z",
   ]) {
     expect(utc.textContent).toContain(instant);
     expect(preview.innerText).not.toContain(instant);
@@ -646,10 +648,8 @@ it("shows captured old/new civil and business dates, transition boundaries and r
   expect(preview.textContent).toContain("2026-10-05");
   expect(preview.textContent).toContain("06:30");
   expect(preview.textContent).toContain("05:30");
-  expect(preview.textContent).toContain("2026-10-25T01:30:00.000Z");
   expect(preview.textContent).toContain("02:30");
-  expect(preview.textContent).toContain("2026-10-06T03:36:00.000Z");
-  expect(preview.textContent).toContain("No deadline is scheduled");
+  expect(utc.textContent).toContain("None scheduled");
   expect(save(el).disabled).toBe(true);
   await click(el, "[data-test=acknowledge]");
   expect(save(el).disabled).toBe(false);

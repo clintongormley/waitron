@@ -103,11 +103,9 @@ export interface SettingsRow {
 export function settingsRows(rows: readonly SettingsRow[]): TemplateResult {
   return html`<dl class="settings-rows">
     ${rows.map(
-      (row) =>
-        html`<dt>${row.label}</dt>
-          <dd data-test=${row.dataTest} aria-describedby=${row.describedBy ?? nothing}>
-            ${row.value}
-          </dd>`,
+      ({ label, value, dataTest, describedBy }) =>
+        html`<dt>${label}</dt>
+          <dd data-test=${dataTest} aria-describedby=${describedBy ?? nothing}>${value}</dd>`,
     )}
   </dl>`;
 }
