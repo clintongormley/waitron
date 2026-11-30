@@ -71,10 +71,8 @@ restatement of it. The *restated* figures are a restatement's corrected total an
   "D1, the owner's answer").
 - A corrective never corrects a corrective other than a Q37 replacement (Task 1's trigger, Task 3's
   refusal, Task 6b's admission, which answers a restatement `not_simplified` as it answers an "I"
-  today). _2026-11-29 (watcher, lane L `questions.md`, 23:00): PR 1a's trigger refuses only a
-  corrective of a restatement and a restatement of a correction by differences; the full trigger,
-  with the reporting tests that build corrections of corrections rewritten or removed, is the next
-  A1642 PR, before go-live._
+  today). _2026-11-30: PR 1a2 built the full rule, in the trigger and in core's
+  `recordCorrection` refusal, so Task 3's refusal step is already built._
 - One rebuild of core's starting migration in flight at a time (PR 1's section lists them).
 
 ## Should this exist?
@@ -442,8 +440,8 @@ remaining check `:252-264`, the insert `:358-387`, the backend call `:405-421`);
 - [ ] **Step 2:** `pnpm --filter @waitron/core exec vitest run src/record-correction.test.ts` fails.
 - [ ] **Step 3: implement.** After `correctionTargetFor`, refuse a target that is a corrective other
   than a replacement (its `correctsSaleId` and `replacesOriginal`, already read at `:183-184`) with
-  `not_simplified`. Before
-  the number is taken: `latest = latestVersionOf(tx, correctsSaleId)`; with the seam and no "I" on the
+  `not_simplified`. _2026-11-30: this refusal is built (PR 1a2), after the full-invoice checks._
+  Before the number is taken: `latest = latestVersionOf(tx, correctsSaleId)`; with the seam and no "I" on the
   target, `replaced = figuresOfVersion(tx, latest)`, checked against the target's stored figures plus
   every corrective of it (the `remaining` sum `:252-255`, and per rate the same rows'
   `vat_breakdown`); `restated = restate(replaced, change)`. Store the three columns and `supply_day`;
