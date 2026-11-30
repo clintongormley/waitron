@@ -566,7 +566,8 @@ D10's), Save and Cancel; modelled on `attendance-export-dialog.ts`, with `draftS
 tomorrow and sends `seen`, the change it lists on the chosen day or null; D9 decides where it shows),
 `product-editor.ts` (passes the values; the answer replaces the shown changes and, only if the field
 is untouched and the change starts today, the field and `takeawayVatRateWas`), `product-editor-dialog.ts`
-(calls the client). Tests `product-editor.test.ts`.
+(calls the client; as built, 2026-11-30: the client is called from `TakeawayVatSchedule` in
+`product-editor-vat.ts`). Tests `product-editor.test.ts`.
 
 - [ ] **Failing tests:** a product with a change on 2999-01-01 shows it; Remove calls the route and the
   list empties; a `changed` refusal (from Remove or from Change from…) shows its words and the

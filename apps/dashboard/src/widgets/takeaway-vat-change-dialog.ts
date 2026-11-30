@@ -32,8 +32,6 @@ export interface TakeawayVatChange {
 
 type Field = keyof TakeawayVatChange;
 
-/** The dialog's field for each name a refusal of this change can carry (the menu package's
- * `product.invalid` and the route's `management.request_invalid`). */
 const REFUSAL_FIELDS: Readonly<Record<string, Field>> = {
   rate: "rate",
   takeawayVatRate: "rate",

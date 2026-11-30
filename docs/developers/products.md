@@ -898,8 +898,8 @@ The editor allows any number of variants, one included (`apps/dashboard/src/widg
   in its editor response and heads "Edit variant of: Coffee"; reloading reads that name again.
 - The price card holds the price field, then **Variants** and **Extras and options**, all always open; the one
   eat-in rate (`editor.dine_in_vat`) and, where the venue charges takeaway VAT, the takeaway VAT
-  field are in Details' VAT group, with the product's scheduled changes under that field ("21% from
-  1 Jan 2027"), each with **Remove**, and **Change from…**, which opens a window for a rate and a
+  field are in Details' VAT group, on a saved product or a variant with a rate of its own, with its
+  scheduled changes under that field ("21% from 1 Jan 2027"), each with **Remove**, and **Change from…**, which opens a window for a rate and a
   first day and saves it at once. While at least one variant is Active the price's label reads
   "Base price per" and the unit (`editor.base_price_unit`), or "Base price" alone
   (`editor.base_price`) for a product with no unit, and a variant with no price of its own shows the

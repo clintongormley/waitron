@@ -277,7 +277,7 @@ it.each([
   ],
   [
     { code: "product.takeaway_vat_change_gone", params: { reason: "started" } },
-    "That change has already started, so it can no longer be changed or removed.",
+    "That change has already started, so it can no longer be removed.",
   ],
   [
     { code: "clock.unconfirmed" },

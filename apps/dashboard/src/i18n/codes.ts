@@ -1237,7 +1237,7 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     en: "Its takeaway VAT changed while you were editing. Save again to use your choice from today.",
     es: "Su IVA para llevar cambió mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
   },
-  // `codeMessage` words each reason the refusal carries.
+  // `codeMessage` words the `started` reason.
   "product.takeaway_vat_change_gone": {
     en: "Someone else changed the takeaway VAT for that day meanwhile.",
     es: "Otra persona ha cambiado el IVA para llevar de ese día mientras tanto.",
@@ -2155,8 +2155,8 @@ const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string }>> =
     es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. Elige {rate} para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
   },
   change_started: {
-    en: "That change has already started, so it can no longer be changed or removed.",
-    es: "Ese cambio ya ha empezado, así que ya no se puede cambiar ni quitar.",
+    en: "That change has already started, so it can no longer be removed.",
+    es: "Ese cambio ya ha empezado, así que ya no se puede quitar.",
   },
   scheduled_changes: {
     en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
