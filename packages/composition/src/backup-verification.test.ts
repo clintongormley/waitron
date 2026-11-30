@@ -246,7 +246,7 @@ describe("a set's entry covers every module whose tables it holds", () => {
     );
     expect(credentials.data.checks).toEqual(["data"]);
     expect(combined.data.checks).toContain("data");
-    expect(combined.secrets).toEqual(expect.arrayContaining(credentials.secrets));
+    expect(combined.secrets).toEqual(expect.arrayContaining([...credentials.secrets]));
     expect(new Set(combined.data.checks).size).toBe(combined.data.checks.length);
   });
 

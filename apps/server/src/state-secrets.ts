@@ -98,8 +98,7 @@ async function entryExists(path: string): Promise<boolean> {
 export async function unpackStateFiles(
   files: StateSecretFiles,
   destDir: string,
-  // `false` for a copy that is thrown away: the backup verifier's runs under Node's permission
-  // mode, which refuses every fsync.
+  // For a disposable copy, `false` skips flushing state files to disk.
   // `suffix` is appended to each target after the path guard has checked it.
   { durable = true, suffix = "" }: { durable?: boolean; suffix?: string } = {},
 ): Promise<void> {

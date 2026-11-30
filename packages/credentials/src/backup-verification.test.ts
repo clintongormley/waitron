@@ -45,6 +45,7 @@ describe("read-only backup vault envelopes", () => {
   });
 
   it.each([
+    "ciphertext = zeroblob(0)",
     "iv = zeroblob(5)",
     "auth_tag = zeroblob(4)",
     "ciphertext = 'not-binary'",

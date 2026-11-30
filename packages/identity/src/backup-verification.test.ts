@@ -254,7 +254,7 @@ describe("identity offline backup owner", () => {
       expect(await run()).toEqual(verdict("unsupported"));
     },
   );
-  it.each(["v2.7.a.b", "v2.7.AA.AA.AA"])(
+  it.each(["v2.7.a.b", "v2.7.AA.AA.AA", encrypted.slice(0, encrypted.lastIndexOf(".") + 1)])(
     "malformed known ciphertext is invalid: %s",
     async (value) => {
       damage(

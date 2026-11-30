@@ -31,6 +31,7 @@ export async function verifyBackupCredentials(
       row.purpose === "" ||
       purposes.has(row.purpose) ||
       !(row.ciphertext instanceof Uint8Array) ||
+      row.ciphertext.length === 0 ||
       !(row.iv instanceof Uint8Array) ||
       !(row.auth_tag instanceof Uint8Array) ||
       row.iv.length !== 12 ||

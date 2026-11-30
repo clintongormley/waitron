@@ -1,6 +1,7 @@
+import * as fs from "node:fs/promises";
 import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
@@ -24,6 +25,9 @@ async function consume(query: BackupQuery, statement: string) {
   for await (const row of query.rows(statement)) rows.push(row);
   return rows;
 }
+vi.mock("node:fs/promises", { spy: true });
+const realFs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+
 const suite = useBackupVerificationFixture();
 afterEach(() => vi.restoreAllMocks());
 async function verify(f: BackupVerificationFixture) {
@@ -100,9 +104,28 @@ it("verifies a production archive without opening recovery credentials", async (
         ? { ...entry, bytes: Buffer.from("unreadable recovery credentials") }
         : entry,
     ),
-    { name: "secrets/backup.env", mode: 0o600, bytes: Buffer.from("not an environment file") },
+    { name: "secrets/backup.env", bytes: Buffer.from("not an environment file") },
   ]);
   expect(await verify(f)).toMatchObject({ status: "passed", reason: "none" });
+});
+
+it("accepts empty optional backup settings and leaves recovery files out of scratch placement", async () => {
+  const f = await suite.create();
+  const entries = [...f.entries, { name: "secrets/backup.env", bytes: Buffer.alloc(0) }];
+  await f.seal(entries);
+  let placedFiles: string[] | undefined;
+  vi.spyOn(fs, "rm").mockImplementation(async (target, options) => {
+    if (dirname(String(target)) === f.deps.scratchRoot) {
+      const state = join(String(target), "state");
+      placedFiles = entries
+        .filter((entry) => entry.name.startsWith("secrets/"))
+        .map((entry) => entry.name.slice("secrets/".length))
+        .filter((name) => existsSync(join(state, name)));
+    }
+    await realFs.rm(target, options);
+  });
+  expect(await verify(f)).toMatchObject({ status: "passed", reason: "none" });
+  expect(placedFiles).toEqual([]);
 });
 
 it("requires the Cloud grant key to open the outer archive", async () => {
@@ -164,9 +187,6 @@ it("placement deletes the note in its scratch state folder, never the box's own"
     await writeFile(scratchNote, "{}");
     await place(...args);
     scratchNoteLeft = existsSync(scratchNote);
-    for (const entry of f.entries.filter((e) => e.name.startsWith("secrets/"))) {
-      expect(existsSync(join(args[1].stateDir, entry.name.slice("secrets/".length)))).toBe(false);
-    }
   });
   expect((await verify(f)).status).toBe("passed");
   expect(scratchNoteLeft).toBe(false);

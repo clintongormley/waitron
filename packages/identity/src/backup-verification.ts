@@ -67,8 +67,7 @@ function totpEnvelope(value: BackupValue | undefined): BackupModuleStatus {
     extra.length !== 0 ||
     base64url(iv)?.length !== 12 ||
     base64url(tag)?.length !== 16 ||
-    ciphertext === undefined ||
-    (ciphertext !== "" && base64url(ciphertext) === null)
+    base64url(ciphertext) === null
   )
     return "invalid";
   return "passed";
