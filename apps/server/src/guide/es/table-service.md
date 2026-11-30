@@ -205,8 +205,8 @@ correo, solo aparece **Impresora**. **Impresora** muestra por su nombre las impr
 dispositivo. Para una factura completa nueva, empieza en la impresora de facturas A4 de tu
 dispositivo si tiene una; elige otra impresora A4, o **Impresora de tickets** si necesitas la
 factura en papel de tickets. **Enviarla por correo** pide el correo electrónico del cliente. Si
-otra caja o teléfono cobra, la factura se imprime en la impresora de facturas de ese dispositivo,
-que su pantalla **Cobrar** indica; elige **Cambiar** allí para elegir otra.
+otra caja o teléfono cobra, una factura impresa sale donde ese dispositivo imprime las facturas,
+como indica su pantalla **Cobrar**; elige **Cambiar** allí para elegir otra impresora.
 
 Una impresora A4 o un correo envía el original por sí solo al emitirse la factura. Con **Impresora
 de tickets**, la factura se imprime al elegir **Imprimir la cuenta**; si no, se imprime al cerrar
@@ -879,9 +879,10 @@ Comprueba el saldo de la cuenta antes de cobrar otro pago, para cobrar solo lo q
 
 Cuando los clientes pidan la cuenta, ponla en pantalla, abre **⋮** y elige **Imprimir la cuenta**.
 Su ticket se emite en ese momento y se imprime en la impresora de tickets de este dispositivo, y la
-caja indica **Cuenta emitida**. Una factura completa preparada para A4 o correo electrónico va allí.
-Cada cuenta de la mesa se imprime por separado, así que los clientes de otra cuenta pueden seguir
-comiendo.
+caja indica **Cuenta emitida**. Una factura completa preparada para A4 o correo electrónico va allí;
+una cuya impresora se eligió en otro dispositivo se imprime donde este dispositivo imprime las
+facturas. Cada cuenta de la mesa se imprime por separado, así que los clientes de otra cuenta
+pueden seguir comiendo.
 
 Elige **Factura completa** antes de imprimir: una vez impresa la cuenta, su tipo de factura no puede
 cambiar.

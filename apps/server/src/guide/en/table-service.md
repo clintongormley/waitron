@@ -210,8 +210,8 @@ Under **Send the invoice**, choose **Print it** or **Email it**; when email isn'
 **Printer** shows. **Printer** lists your device's A4 printers by name. For a new full invoice,
 it starts on your device's A4 invoice printer if it has one; choose another A4 printer, or
 **Receipt printer** if you need the invoice on receipt paper. **Email it** asks for the customer's
-email. If another till or phone takes the payment, the invoice prints on that device's invoice
-printer, which its **Pay** screen names; choose **Change** there to pick another.
+email. If another till or phone takes the payment, a printed invoice comes out where that device
+prints invoices, as its **Pay** screen shows; choose **Change** there to pick another printer.
 
 An A4 printer or an email sends the original by itself once the invoice is issued. With **Receipt
 printer**, the invoice prints when you choose **Print the bill**; otherwise it prints when you
@@ -833,8 +833,9 @@ Check the bill balance before taking another payment, so you collect only what i
 
 When guests ask for their bill, put it on screen, open **⋮** and choose **Print the bill**. Its
 receipt is issued now and prints on this device's receipt printer, and the till says **Bill
-issued**. A full invoice set for A4 or email goes there instead. Each bill at the table is printed
-on its own, so another bill's guests can carry on eating.
+issued**. A full invoice set for A4 or email goes there instead; one whose printer was chosen on
+another device prints where this device prints invoices. Each bill at the table is printed on
+its own, so another bill's guests can carry on eating.
 
 Choose **Full invoice** before printing: once the bill is printed, its invoice type cannot change.
 
