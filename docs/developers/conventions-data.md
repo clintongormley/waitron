@@ -1115,7 +1115,7 @@ calendar.
 
 ## A write of a table `scripts/write-path-tables.json` lists lives only in the files it names
 
-`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `takeaway_vat_corrections`, `bill_discounts` and `sale_reissues`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
+`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `takeaway_vat_corrections`, `bill_discounts`, `sale_reissues` and `copied_bill_answers`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
 `node_handover_events` and `node_handover_restriction`. NOTHING BUT
 `scripts/write-path-tables.test.ts` REFUSES THEM.
 SQLite has no roles and no grants, and every path, request and provisioning alike, shares the one
@@ -1140,7 +1140,7 @@ deletes an abandoned bill's rows, and its foreign keys delete a deleted line's r
 `set_menu_line_id` and `shared_from`. `sale_reissues` is written only in
 `packages/core/src/record-reissue.ts` (`recordReissue`, the swap) and
 `packages/fiscal-verifactu/src/handover-return.ts` (`receiveReturnedOriginals`, which copies a
-returned row).
+returned row). `copied_bill_answers` is written only in `apps/server/src/copied-bill-answer.ts`.
 
 The guard reads `scripts/write-path-tables.json` and pins its table set independently. It reads
 TEXT, judges a FILE rather than a call chain, and walks `<member>/src` under `apps` and `packages`
