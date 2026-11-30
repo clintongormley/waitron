@@ -28,8 +28,8 @@ export type UsedInvoiceDelivery =
   | { medium: "email"; recipient: string; personId: string };
 
 /**
- * The saved choice when `deviceId` saved it, or names email, a chosen receipt printer that has gone
- * ({@link chosenReceiptPrinter}) giving way to `deviceId`'s receipt printer; otherwise `deviceId`'s
+ * The saved choice when `deviceId` saved it (a gone chosen receipt printer handled as
+ * {@link chosenReceiptPrinter} says), or when it names email; otherwise `deviceId`'s
  * own switched-on invoice printer, an A4 one taking the A4 original, or receipt paper on its
  * receipt printer when it has none. A sale no device issued keeps the saved choice.
  */
@@ -53,8 +53,8 @@ export async function usedInvoiceDelivery(
 }
 
 /** `saved`, with a chosen receipt printer that is switched on, not deleted and still in
- * `deviceId`'s list as the printer; otherwise `deviceId`'s receipt printer in its place, and the
- * chosen printer's name, as gone, when it is found. */
+ * `deviceId`'s list as the printer; otherwise `receiptDeviceId` naming `deviceId`
+ * ({@link usedReceiptLookup}), with the chosen printer's name as `unavailable` when its row exists. */
 async function chosenReceiptPrinter(
   tx: Transaction,
   saved: StagedInvoiceDelivery,

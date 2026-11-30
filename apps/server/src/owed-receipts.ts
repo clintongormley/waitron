@@ -302,6 +302,7 @@ export async function printOwedTickets(
   const queued: string[] = [];
   let next: number | null = null;
   const printing = new Map<string, "receipt" | "invoice" | null>();
+  const chosenOn = new Map<string, boolean>();
   for (const { saleId, deviceId, workingOrderId, issuedAt, recipient, delivery } of candidates) {
     if (signal?.aborted) return { queued, nextDueAt: null };
     const due = Date.parse(issuedAt) + ROUND_AFTER_MS;
@@ -314,21 +315,25 @@ export async function printOwedTickets(
       // owe every sale of the day.
       if (!printing.has(deviceId)) printing.set(deviceId, await originalsPrinter(db, deviceId));
       const printer = printing.get(deviceId);
-      const used =
-        recipient !== null &&
-        delivery?.medium === "receipt" &&
-        delivery.printerId !== undefined &&
-        !savedElsewhere(delivery, deviceId)
-          ? await usedInvoiceDelivery(db, delivery, deviceId)
-          : null;
-      const chosen = used?.medium === "receipt" && used.printer !== undefined;
-      if (
-        !chosen &&
-        (printer === null ||
-          (printer === "invoice" &&
-            (recipient === null || delivery === null || !savedElsewhere(delivery, deviceId))))
-      )
-        continue;
+      const skip =
+        printer === null ||
+        (printer === "invoice" &&
+          (recipient === null || delivery === null || !savedElsewhere(delivery, deviceId)));
+      if (skip) {
+        if (
+          recipient === null ||
+          delivery?.medium !== "receipt" ||
+          delivery.printerId === undefined ||
+          savedElsewhere(delivery, deviceId)
+        )
+          continue;
+        const key = `${deviceId}\n${delivery.printerId}`;
+        if (!chosenOn.has(key)) {
+          const used = await usedInvoiceDelivery(db, delivery, deviceId);
+          chosenOn.set(key, used.medium === "receipt" && used.printer !== undefined);
+        }
+        if (!chosenOn.get(key)) continue;
+      }
       // The candidate and the device's profile are read again under the write lock: either may have
       // changed while this pass waited for it.
       const made = await withTransaction(db, async (tx) => {
