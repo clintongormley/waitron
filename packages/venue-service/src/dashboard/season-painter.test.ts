@@ -633,149 +633,22 @@ it("✎ opens the period dialog with that period, and a refusal shows in it", as
   expect(painter.shadowRoot!.querySelector("period-dialog")).not.toBeNull();
 });
 
-const PAINTED_IN = "/management-api/venue-service/menu-periods/painted-in";
-const paintedInFor = (url: string) =>
-  url.startsWith(`${PAINTED_IN}?`)
-    ? new URL(url, location.origin).searchParams.get("periodId")
-    : undefined;
-/** An api whose Painted-in read waits on the returned `answer`, counting each read and the
- *  period it asks about. */
-function paintedInApi() {
+it("opens the period editor for a selected paint chip without a Painted-in read", async () => {
+  const { painter } = await mount();
   const reads: string[] = [];
-  const asked: (string | null)[] = [];
-  let answer!: (rows: unknown) => void;
-  const api = new OpeningHoursApi((async (url: string, method: string) => {
-    const periodId = paintedInFor(url);
-    if (periodId !== undefined) {
-      reads.push(method);
-      asked.push(periodId);
-      return new Promise<unknown>((resolve) => (answer = resolve));
-    }
+  painter.api = new OpeningHoursApi((async (url: string) => {
+    reads.push(url);
     return painterModel();
   }) as DashboardRequest);
-  return { api, reads, asked, answer: (rows: unknown) => answer(rows) };
-}
-const paintedRows = [
-  {
-    periodId: "p1",
-    seasons: [
-      { id: "winter", name: "Winter" },
-      { id: "autumn", name: "Autumn" },
-    ],
-    specialDays: [{ id: "sd1", name: "Christmas Day" }],
-  },
-  { periodId: "p2", seasons: [{ id: "spring", name: "Spring" }], specialDays: [] },
-];
-const paintedChips = (dialog: HTMLElementTagNameMap["period-dialog"]) =>
-  [...dialog.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=painted-in] .chip")].map(
-    (chip) => ({
-      text: chip.textContent!.trim(),
-      tag: chip.localName,
-      special: chip.hasAttribute("data-special-day"),
-      tinted: chip.hasAttribute("data-tint"),
-    }),
-  );
-
-it("✎ opens the period dialog with where the period is painted, read once, as plain chips", async () => {
-  const { painter } = await mount();
-  const { api, reads, asked, answer } = paintedInApi();
-  painter.api = api;
   chip(painter, "edit-p1")!.click();
   await settle(painter);
   const dialog = painter.shadowRoot!.querySelector("period-dialog")!;
   await dialog.updateComplete;
   expect(dialog.period?.id).toBe("p1");
-  expect(reads).toEqual(["GET"]);
-  expect(asked).toEqual(["p1"]);
-  expect(dialog.shadowRoot!.querySelector("[data-test=painted-in]")).toBeNull();
-  answer(paintedRows);
-  await expect
-    .poll(() => dialog.shadowRoot!.querySelector("[data-test=painted-in]"))
-    .not.toBeNull();
-  expect(paintedChips(dialog)).toEqual([
-    { text: "Winter", tag: "span", special: false, tinted: true },
-    { text: "Autumn", tag: "span", special: false, tinted: false },
-    { text: "Christmas Day", tag: "span", special: true, tinted: false },
-  ]);
-  expect(dialog.shadowRoot!.querySelector("[data-test=painted-in] a")).toBeNull();
-  expect(dialog.paintedInLinks).toBe(false);
   expect(dialog.departmentId).toBe("d1");
-  expect(dialog.seasons).toBe(painter.model.seasons);
+  expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe(dialog.period!.name);
   expect(dialog.shadowRoot!.querySelector("[data-test=delete-period]")).toBeNull();
-  await settle(painter);
-  expect(reads).toEqual(["GET"]);
-});
-
-it("+ New period reads nothing and draws no Painted in; a failed or malformed read draws none either", async () => {
-  const { painter } = await mount();
-  const { api, reads } = paintedInApi();
-  painter.api = api;
-  chip(painter, "new-period")!.click();
-  await settle(painter);
-  const dialog = painter.shadowRoot!.querySelector("period-dialog")!;
-  await dialog.updateComplete;
-  expect(reads).toEqual([]);
-  expect(dialog.shadowRoot!.querySelector("[data-test=painted-in]")).toBeNull();
-  dialog.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
-  await expect.poll(() => painter.shadowRoot!.querySelector("period-dialog")).toBeNull();
-  // Checked once the promise the dialog awaits has settled, where a failed read and a good one
-  // differ: the control answers and must already show the section at that same point.
-  async function editOnceReadSettles(answer: () => Promise<unknown>) {
-    let read: Promise<unknown> | undefined;
-    const api = new OpeningHoursApi((async (url: string) =>
-      paintedInFor(url) !== undefined ? answer() : painterModel()) as DashboardRequest);
-    const readPaintedIn = api.readPaintedIn.bind(api);
-    api.readPaintedIn = (periodId) =>
-      (read = readPaintedIn(periodId)) as ReturnType<typeof readPaintedIn>;
-    painter.api = api;
-    chip(painter, "edit-p1")!.click();
-    await settle(painter);
-    expect(read, "the Painted-in read was made").toBeDefined();
-    await Promise.allSettled([read]);
-    await settle(painter);
-    const edit = painter.shadowRoot!.querySelector("period-dialog")!;
-    await edit.updateComplete;
-    expect(edit.period?.id).toBe("p1");
-    const section = edit.shadowRoot!.querySelector("[data-test=painted-in]");
-    edit.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
-    await expect.poll(() => painter.shadowRoot!.querySelector("period-dialog")).toBeNull();
-    return section;
-  }
-  expect(await editOnceReadSettles(async () => paintedRows)).not.toBeNull();
-  expect(
-    await editOnceReadSettles(async () => {
-      throw Object.assign(new Error("down"), { code: "server.unavailable" });
-    }),
-  ).toBeNull();
-  expect(await editOnceReadSettles(async () => ({ unexpected: "shape" }))).toBeNull();
-});
-
-it("a Painted-in read that answers after the dialog closed changes nothing", async () => {
-  const { painter } = await mount();
-  const first = paintedInApi();
-  painter.api = first.api;
-  chip(painter, "edit-p1")!.click();
-  await settle(painter);
-  const closing = painter.shadowRoot!.querySelector("period-dialog")!;
-  await closing.updateComplete;
-  closing.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
-  await expect.poll(() => painter.shadowRoot!.querySelector("period-dialog")).toBeNull();
-  const second = paintedInApi();
-  painter.api = second.api;
-  chip(painter, "edit-p2")!.click();
-  await settle(painter);
-  const reopened = painter.shadowRoot!.querySelector("period-dialog")!;
-  await reopened.updateComplete;
-  expect(reopened.period?.id).toBe("p2");
-  expect(second.asked).toEqual(["p2"]);
-  first.answer(paintedRows);
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  await settle(painter);
-  await reopened.updateComplete;
-  expect(reopened.paintedIn).toBeUndefined();
-  expect(reopened.shadowRoot!.querySelector("[data-test=painted-in]")).toBeNull();
-  second.answer(paintedRows);
-  await expect.poll(() => paintedChips(reopened).map(({ text }) => text)).toEqual(["Spring"]);
+  expect(reads.some((url) => url.includes("/painted-in"))).toBe(false);
 });
 
 it("opens with the department's first period chosen, so a drag with no chip clicked paints it", async () => {

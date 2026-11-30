@@ -72,8 +72,7 @@ describe("OpeningHoursApi", () => {
     ]);
   });
 
-  it("reads where periods are painted and a delete's impact, and sends a delete with its replacement and clock revision", async () => {
-    const painted = [{ periodId: "p/1", seasons: [], specialDays: [] }];
+  it("reads a delete's impact and sends its replacement and clock revision", async () => {
     const impact = {
       seasons: ["Winter"],
       specialDays: 0,
@@ -81,16 +80,14 @@ describe("OpeningHoursApi", () => {
       clockRevision: 4,
       replacements: [{ id: "p/2", name: "Dinner" }],
     };
-    const request = vi.fn(async (path: string, method: string) =>
-      method === "POST" ? undefined : path.includes("/painted-in") ? painted : impact,
+    const request = vi.fn(async (_path: string, method: string) =>
+      method === "POST" ? undefined : impact,
     );
     const api = new OpeningHoursApi(request as DashboardRequest);
-    expect(await api.readPaintedIn("p/1")).toEqual(painted);
     expect(await api.readPeriodDeleteImpact("p/1")).toEqual(impact);
     expect(await api.deletePeriod("p/1", "p/2", 4)).toBeUndefined();
     await api.deletePeriod("p/1", null, 4);
     expect(request.mock.calls).toEqual([
-      [`${base}/menu-periods/painted-in?periodId=p%2F1`, "GET"],
       [`${base}/menu-periods/p%2F1/delete-impact`, "GET", undefined, undefined],
       [
         `${base}/menu-periods/p%2F1/delete`,

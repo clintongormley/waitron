@@ -75,8 +75,6 @@ export class PeriodsList extends LitElement {
     page: true,
     onClose: () => this.navigate(null, true),
     onCreated: (periodId, departmentId) => this.openSavedPeriod(periodId, departmentId),
-    paintedIn: (periodId) => this.painted?.get(periodId),
-    paintedInLinks: true,
     readOnly: () => this.readOnly,
     draftParent: () => this.draftParent,
     keepFloorPlans: true,

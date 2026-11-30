@@ -711,7 +711,9 @@ describe("leaving the panel", () => {
 describe("keys on the closed trigger", () => {
   for (const key of ["{ArrowDown}", "{ArrowUp}", "{Enter}", " "]) {
     test(`${key === " " ? "Space" : key} opens the panel on the checked tile`, async () => {
-      const { root, trigger, panel, tile } = await mountChooser();
+      const { root, trigger, panel, tile } = await mountChooser(
+        key === "{Enter}" ? 'label="Colour" value="blue" swatch' : undefined,
+      );
       trigger.focus();
       await userEvent.keyboard(key);
       await vi.waitFor(() => expect(panel.matches(":popover-open")).toBe(true));
@@ -1323,6 +1325,24 @@ describe("the page around it", () => {
 });
 
 describe("tokens", () => {
+  test("the swatch trigger is a square painted from the field height and palette tokens", async () => {
+    const { trigger } = await mountChooser('label="Colour" value="purple" swatch');
+    host.style.setProperty("--wt-field-height", "64px");
+    host.style.setProperty("--wt-color-palette-purple", "rgb(11, 12, 13)");
+    host.style.setProperty("--wt-color-surface", "rgb(21, 22, 23)");
+    host.style.setProperty("--wt-color-border", "rgb(31, 32, 33)");
+    expect(trigger.getBoundingClientRect()).toMatchObject({ width: 64, height: 64 });
+    expect(getComputedStyle(trigger)).toMatchObject({
+      backgroundColor: "rgb(21, 22, 23)",
+      borderTopColor: "rgb(31, 32, 33)",
+    });
+    const square = trigger.querySelector('[part="swatch"]')!;
+    expect(square.getBoundingClientRect()).toMatchObject({ width: 28, height: 28 });
+    expect(getComputedStyle(square).backgroundColor).toBe("rgb(11, 12, 13)");
+    expect(trigger.querySelector(".value")!.getBoundingClientRect().width).toBeLessThan(2);
+    await expect.element(page.getByRole("combobox")).toHaveAccessibleName("Colour Purple");
+  });
+
   test("a palette token repaints the field's square and the tile's square", async () => {
     const { el, trigger, tile } = await mountChooser();
     host.style.setProperty("--wt-color-palette-blue", "rgb(1, 2, 3)");

@@ -285,7 +285,7 @@ it("keeps an unsaved offset through a failed refresh without sending an empty se
   refused = true;
   el.api!.rereadWatches();
   await expect
-    .poll(() => dialog.shadowRoot!.querySelector("wt-form-actions")!.error)
+    .poll(() => dialog.shadowRoot!.querySelector("wt-disclosure [role=alert]")?.textContent)
     .toContain("Could not load Last orders");
   submit(dialog);
   await expect.poll(() => writes).toHaveLength(1);
@@ -591,10 +591,8 @@ it.each([
       return { id: "new" };
     }) as DashboardRequest);
     const dialog = await edit(el);
-    expect(
-      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=departmentId]")!
-        .value,
-    ).toBe("restaurant");
+    expect(dialog.shadowRoot!.querySelector(".department")?.textContent?.trim()).toBe("Restaurant");
+    expect(dialog.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
     expect(checkedColour(dialog)).toBe(expected);
     expect(saveButton(dialog).variant).toBe("secondary");
     expect(saveButton(dialog).disabled).toBe(true);
@@ -803,12 +801,12 @@ it("Add period is disabled until the periods have been read, and after a failed 
   expect((await edit(el)).departments?.map(({ id }) => id)).toEqual(["restaurant"]);
 });
 
-it("Opening a period shows Open in as links from the list's own read, with no extra request", async () => {
+it("opening a period keeps Open in on the list and makes no extra request", async () => {
   const paintedReads: string[] = [];
   const el = document.createElement("periods-list") as PeriodsList;
-  el.api = new OpeningHoursApi((async (path: string, method: string) => {
-    if (path === PAINTED_IN) {
-      paintedReads.push(method);
+  el.api = new OpeningHoursApi((async (path: string) => {
+    if (path.startsWith(PAINTED_IN)) {
+      paintedReads.push(path);
       return [
         {
           periodId: "p1",
@@ -823,31 +821,12 @@ it("Opening a period shows Open in as links from the list's own read, with no ex
   hosts.push(el);
   document.body.append(el);
   await expect.poll(() => table(el)).not.toBeNull();
-  await expect.poll(() => paintedReads).toEqual(["GET"]);
+  await expect.poll(() => paintedReads).toEqual([PAINTED_IN]);
   const dialog = await edit(el, "p1");
-  const chips = () =>
-    [...dialog.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=painted-in] .chip")].map(
-      (chip) => ({
-        text: chip.textContent!.trim(),
-        tag: chip.localName,
-        href: chip.getAttribute("href"),
-      }),
-    );
-  expect(chips()).toEqual([
-    {
-      text: "Winter",
-      tag: "a",
-      href: "/opening-hours/view/season/season/winter/department/restaurant?back=/periods",
-    },
-    {
-      text: "Company dinners",
-      tag: "a",
-      href: "/opening-hours/view/special-day/special-day/sd1?back=/periods",
-    },
-  ]);
-  expect(dialog.paintedInLinks).toBe(true);
+  expect(dialog.shadowRoot!.querySelector("[data-test=painted-in]")).toBeNull();
+  expect(dialog.shadowRoot!.querySelector(".department")?.textContent?.trim()).toBe("Restaurant");
   await el.updateComplete;
-  expect(paintedReads).toEqual(["GET"]);
+  expect(paintedReads).toEqual([PAINTED_IN]);
 });
 
 class LeaveApp extends LitElement {

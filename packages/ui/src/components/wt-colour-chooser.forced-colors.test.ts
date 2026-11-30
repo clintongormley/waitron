@@ -9,9 +9,9 @@ afterEach(async () => {
   await emulateForcedColours(null);
 });
 
-async function chooser() {
+async function chooser(attributes = "") {
   const el = (await mount(
-    '<wt-colour-chooser label="Colour" value="red"></wt-colour-chooser>',
+    `<wt-colour-chooser label="Colour" value="red" ${attributes}></wt-colour-chooser>`,
   )) as WtColourChooser;
   el.choices = [
     { value: "red", label: "Red", fill: "rgb(200, 30, 40)" },
@@ -41,6 +41,16 @@ test("the checked tile has an inner ring distinct from its outer focus ring", as
   );
   expect(focused(a.left + a.width / 2, a.top - 3)).not.toEqual(
     focused(a.left + a.width / 2, a.top - 7),
+  );
+});
+
+test("the swatch border distinguishes the trigger from the page in forced colours", async () => {
+  const el = await chooser("swatch");
+  const field = el.shadowRoot!.querySelector<HTMLElement>('[part="field"]')!;
+  const box = field.getBoundingClientRect();
+  const at = await elementPixels(el);
+  expect(at(box.left + box.width / 2, box.top)).not.toEqual(
+    at(box.left + box.width / 2, box.top + 3),
   );
 });
 

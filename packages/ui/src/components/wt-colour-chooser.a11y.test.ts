@@ -63,6 +63,19 @@ async function mountChooser(attributes: string, theme: "light" | "dark") {
 }
 
 describe.each(["light", "dark"] as const)("wt-colour-chooser a11y (%s theme)", (theme) => {
+  test("swatch, closed and open", async () => {
+    const el = await mountChooser('value="purple" swatch required', theme);
+    await expect.element(page.getByRole("combobox")).toHaveAccessibleName("Colour Purple");
+    await expectNoA11yViolations(host);
+    el.show();
+    await expectNoA11yViolations(host);
+  });
+
+  test.each(['error="Choose a colour."', "disabled"])("swatch with %s", async (attributes) => {
+    await mountChooser(`value="purple" swatch ${attributes}`, theme);
+    await expectNoA11yViolations(host);
+  });
+
   test("closed, with a chosen colour", async () => {
     await mountChooser('value="blue"', theme);
     await expectNoA11yViolations(host);
