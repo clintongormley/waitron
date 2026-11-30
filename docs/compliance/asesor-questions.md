@@ -4283,6 +4283,45 @@ the copy say `KOPIA` or `BIKOIZKARIA` on its own, or does it also need to say `D
 | [Bizkaia Foral Decree 4/2013, art. 14.4, Basque edition](https://www.bizkaia.eus/documents/880307/15187815/eu_4_2013.pdf/63485974-fc70-e212-b775-f3982a3d751b?t=1759216320069#page=14) | «kopia» direla adierazi beharko da |
 | [Waitron’s regional receipt evidence](../superpowers/specs/2026-11-30-c125-regional-languages.md#basque--18-historical-c113-labels) | `BIKOIZKARIA` is the current label. |
 
+### Q69. A ticket's credit and its full invoice both refused for a future date (added 2026-11-30)
+
+**Why we ask.** When a ticket is made a full invoice (question 15 of the
+[meeting sheet](2026-11-19-adviser-meeting.md)), Waitron writes the credit (a negative F2) and the
+full invoice (F1) together, with the same issue date and time, and sends them to AEAT in the same
+request. If the box's clock had run into the next day, AEAT refuses both as dated in the future
+(error 1112) and holds only the ticket. On 30 November 2026 AEAT's test service accepted a negative
+R5 "S" naming a credit it had refused, with the credit's own figures and rectified amounts of 0.00,
+and then a full invoice (verifactu run 46505646480); it has not yet been sent the order below. The
+plan proposes putting the full invoice right first, with an R4 "S" naming the same customer (Q37's
+replacement, for a full invoice), and then the credit, with that negative R5 "S", both issued on the
+day they are sent and carrying the ticket's date of operation. Between the two, AEAT holds the ticket
+and the full invoice, so it counts the sale twice; in the reverse order it would hold neither for a
+while. [Plan, PR 6b](../superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md).
+
+> Al pasar un tique a factura completa (pregunta 15 de la hoja de la reunión), el sistema emite a la
+> vez el abono (un F2 negativo) y la factura completa (F1), con la misma fecha y hora de expedición,
+> y los envía a la AEAT en el mismo envío. Si el reloj del servidor se había adelantado al día
+> siguiente, la AEAT rechaza los dos por tener una fecha posterior a la actual (error 1112) y solo
+> tiene el tique. El 30 de noviembre de 2026 el entorno de pruebas de la AEAT aceptó una R5 "S"
+> negativa que identificaba un abono rechazado, con los mismos importes del abono y
+> BaseRectificada y CuotaRectificada 0,00, y después una factura completa. El plan propone corregir
+> primero la factura completa, con una R4 "S" al mismo cliente, y después el abono, con esa R5 "S"
+> negativa, ambas expedidas el día en que se envían y con la fecha de operación del tique. Entre una
+> y otra, la AEAT tiene el tique y la factura completa, y cuenta la venta dos veces; en el orden
+> inverso, durante un tiempo no tendría ninguna de las dos.
+>
+> **(a)** ¿Es correcto sustituir el abono rechazado por una R5 "S" negativa con sus mismos importes
+> y los importes rectificados a 0,00? ¿O debe emitirse otra cosa, o nada, puesto que la AEAT
+> conserva el tique?
+>
+> **(b)** ¿Es aceptable el orden propuesto: primero la R4 "S" de la factura completa y después la
+> R5 "S" del abono?
+
+**Proposed interim treatment:** build it without waiting for this answer, as the owner chose on
+2026-11-30 for this fix ("Land + try the fix"), once the plan's PR 6b is approved.
+
+This records a question; no enquiry has been sent.
+
 ---
 
 ### Sources checked for the 2026-10-04 revision
