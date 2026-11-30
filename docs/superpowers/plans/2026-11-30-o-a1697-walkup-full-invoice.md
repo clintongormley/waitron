@@ -119,3 +119,14 @@ an expectation in `invoice-choice-requests.test.ts`.
 None for the owner. For the watcher: the queue text's premise was wrong for ordinary sales. This
 plan narrows the item to the two rare gaps above. If the owner would rather leave the €0.00
 button in place, drop step 1's first half and keep the over-limit fix.
+
+## As built (2026-12-01)
+
+Gap 1 is as planned (a45033e047). Gap 2 is fixed differently: since #4800 an empty Counter basket
+draws no Full invoice button, so there was nothing to enable. Instead (watcher, 2026-11-30 23:51,
+option a), when the basket is empty and the till issues full invoices, the over-limit refusal
+carries its own **Full invoice** button (`widgets/counter-error-message.ts`). It opens the customer
+form; once the customer is confirmed for that basket while it is still empty, the refused item is
+added (`state/over-limit-add.ts`). Leaving the form adds nothing. A basket that already holds items
+gets no button on the refusal and keeps its own Full invoice button under the basket. Pinned by the
+three over-limit cases in `till-app-counter-payment-window.test.ts` (8259c70226).
