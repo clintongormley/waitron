@@ -1112,9 +1112,13 @@ ejemplo, puedes dejar la terraza libre en el conjunto Estándar y abrirla en el 
 verano. Elige una zona dentro de un conjunto para colocar sus mesas. Las que dejes fuera del plano
 quedan de reserva.
 
-Elige **Añadir conjunto** junto al departamento y abre cada zona que quieras organizar. Cada
-periodo usa el conjunto predeterminado de su departamento, salvo que elijas otro en **Periodos**.
+Elige **Añadir conjunto** junto al departamento. Si ya tiene conjuntos, elige uno para copiarlo y
+abre cada zona que quieras organizar. Cada periodo usa el conjunto predeterminado de su
+departamento, salvo que elijas otro en **Periodos**.
 Selecciona el nombre de un periodo en un conjunto para abrirlo.
+Si hay periodos que siguen el conjunto predeterminado, **Hacer predeterminado…** te muestra cuáles
+pasarán al nuevo conjunto y cuáles conservarán el que tienen elegido. Confirma cuando quieras
+aplicar el cambio.
 
 ## Restablecer una zona al plano de hoy {#zone-reset}
 

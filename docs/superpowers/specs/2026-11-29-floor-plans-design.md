@@ -212,9 +212,10 @@ English, then Spanish. Existing keys are reworded in place; new ones are added b
 | Its link | Change how its orders start | Cambiar cómo empiezan sus pedidos |
 | Menu | Make default… | Hacer predeterminado… |
 | Confirm heading | Make {set} the default? | ¿Hacer {set} el predeterminado? |
-| Confirm, one | {periods} follows the default, so from its next service the till puts free tables where {set} has them. | {periods} sigue el predeterminado, así que desde su próximo servicio la caja coloca las mesas libres donde las tiene {set}. |
-| Confirm, several | {periods} follow the default, so from their next service the till puts free tables where {set} has them. | {periods} siguen el predeterminado, así que desde su próximo servicio la caja coloca las mesas libres donde las tiene {set}. |
-| Confirm, others | {periods} keep the sets chosen for them. | {periods} mantienen los conjuntos elegidos para ellos. |
+| Confirm, one follower | The period {periods} follows the default, so from its next service the till puts free tables where {set} has them. | El periodo {periods} sigue el predeterminado, así que desde su próximo servicio la caja coloca las mesas libres donde las tiene {set}. |
+| Confirm, several followers | The periods {periods} follow the default, so from their next service the till puts free tables where {set} has them. | Los periodos {periods} siguen el predeterminado, así que desde su próximo servicio la caja coloca las mesas libres donde las tiene {set}. |
+| Confirm, one assigned | The period {periods} keeps the set chosen for it. | El periodo {periods} mantiene el conjunto elegido para él. |
+| Confirm, several assigned | The periods {periods} keep the sets chosen for them. | Los periodos {periods} mantienen los conjuntos elegidos para ellos. |
 | Confirm button | Make {set} the default | Hacer {set} el predeterminado |
 | Add heading | Add a set to {department} | Añadir un conjunto a {department} |
 | Start from | Start as a copy of | Empezar como copia de |
@@ -230,6 +231,11 @@ shows a muted box in place of the grid. Managers see "No sets yet. Add one to pl
 department's tables." / "Todavía no hay conjuntos. Añade uno para colocar las mesas de este departamento."
 
 Lists of periods use the dashboard's existing list joiner ("Bar and Lunch", "Bar y Lunch").
+
+**Owner wording decision, 2026-11-30 at 09:13.** In the shipped confirmation, each sentence
+identifies its names as periods. The singular starts "The period \"Bar\"" / "El periodo «Bar»".
+The plural starts "The periods \"Dinner\" and \"Lunch\"" / "Los periodos «Dinner» y «Lunch»".
+This applies to periods that follow the default and periods that keep their chosen sets.
 
 ### 4h. Guide
 

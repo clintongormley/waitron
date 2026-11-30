@@ -57,7 +57,10 @@ async function choose(el: FloorPlanSetDeleteDialog, value: string) {
 it("asks to delete the set, lists its periods, says the tables stay and offers the default", async () => {
   const el = await mount(impactOf());
   expect(heading(el)).toBe("Delete Dinner?");
-  expect(lines(el)).toEqual(["Used by Dinner.", "The tables stay: every set shares them."]);
+  expect(lines(el)).toEqual([
+    "Periods that use it: Dinner.",
+    "The tables stay: every set shares them.",
+  ]);
   const field = picker(el)!;
   expect(field.label).toBe("Replace with");
   expect(field.value).toBe("");
@@ -190,7 +193,7 @@ it("speaks Spanish", async () => {
   const el = await mount(impactOf({ zonesShowing: [{ id: "inside", name: "Inside" }] }));
   expect(heading(el)).toBe("¿Eliminar Dinner?");
   expect(lines(el)).toEqual([
-    "Usado por Dinner.",
+    "Periodos que lo usan: Dinner.",
     VENUE_SERVICE_STRINGS.es["floor_plans.delete_tables_stay"],
     "En sala, Inside mantienen el plano de hoy hasta que alguien pulse Actualizar plano.",
   ]);
@@ -223,7 +226,7 @@ it("speaks Spanish", async () => {
   });
   await el.updateComplete;
   expect(lines(el)).toEqual([
-    "Usado por Supper y Brunch.",
+    "Periodos que lo usan: Supper y Brunch.",
     VENUE_SERVICE_STRINGS.es["floor_plans.delete_tables_stay"],
     "En sala, Inside y Terrace mantienen el plano de hoy hasta que alguien pulse Actualizar plano.",
   ]);

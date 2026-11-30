@@ -10,7 +10,7 @@ export interface FloorPlanSetsModel {
       name: string;
       isDefault: boolean;
       /** The default's includes the periods whose Floor plan field is empty. */
-      usedBy: { id: string; name: string; colour: CalendarColour }[];
+      usedBy: { id: string; name: string; colour: CalendarColour; followsDefault: boolean }[];
       layouts: { zoneId: string; onPlan: number; spare: number }[];
     }[];
   }[];

@@ -162,6 +162,7 @@ async function casaMarina() {
       inside,
       terrace,
       counter,
+      menu,
       lunch,
       dinner,
       manager: await person("manager"),
@@ -240,6 +241,15 @@ const linkOf = async (setId: string) =>
 describe("the floor plan sets model", () => {
   it("lists a department's default first, its zones, and the periods each set serves", async () => {
     const v = await casaMarina();
+    const breakfast = await withTransaction(db, (tx) =>
+      saveMenuPeriod(tx, v.restaurant, {
+        name: "Breakfast",
+        menuId: v.menu,
+        floorPlanSetId: v.standard,
+        staffMenuIds: [],
+        colour: "grey",
+      }),
+    );
     v.counts.set(`${v.dinnerSet}:${v.inside}`, { onPlan: 2, spare: 1 });
     const read = await model(v);
     expect(read.departments.find((d) => d.id === v.restaurant)).toEqual({
@@ -254,7 +264,10 @@ describe("the floor plan sets model", () => {
           id: v.standard,
           name: "Standard",
           isDefault: true,
-          usedBy: [{ id: v.lunch, name: "Lunch", colour: "grey" }],
+          usedBy: [
+            { id: breakfast.id, name: "Breakfast", colour: "grey", followsDefault: false },
+            { id: v.lunch, name: "Lunch", colour: "grey", followsDefault: true },
+          ],
           layouts: [
             { zoneId: v.inside, onPlan: 0, spare: 3 },
             { zoneId: v.terrace, onPlan: 0, spare: 2 },
@@ -264,7 +277,7 @@ describe("the floor plan sets model", () => {
           id: v.dinnerSet,
           name: "Dinner",
           isDefault: false,
-          usedBy: [{ id: v.dinner, name: "Dinner", colour: "blue" }],
+          usedBy: [{ id: v.dinner, name: "Dinner", colour: "blue", followsDefault: false }],
           layouts: [
             { zoneId: v.inside, onPlan: 2, spare: 1 },
             { zoneId: v.terrace, onPlan: 0, spare: 2 },

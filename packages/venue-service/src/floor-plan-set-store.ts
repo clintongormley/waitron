@@ -164,7 +164,12 @@ export async function readFloorPlanSetsModel(
           isDefault: set.isDefault,
           usedBy: ownPeriods
             .filter((p) => p.setId === set.setId || (set.isDefault && p.setId === null))
-            .map(({ id, name, colour }) => ({ id, name, colour })),
+            .map(({ id, name, colour, setId }) => ({
+              id,
+              name,
+              colour,
+              followsDefault: setId === null,
+            })),
           layouts: ownZones.map((z) => {
             const { onPlan, spare } = layoutOf.get(`${set.setId}:${z.id}`)!;
             return { zoneId: z.id, onPlan, spare };

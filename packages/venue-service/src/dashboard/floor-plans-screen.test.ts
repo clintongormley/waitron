@@ -20,6 +20,11 @@ afterEach(() => {
 });
 
 const FLOOR_PLAN_SETS = "/management-api/venue-service/floor-plan-sets";
+function withoutFollowers() {
+  const model = casaMarina();
+  model.departments[0]!.sets[0]!.usedBy[0]!.followsDefault = false;
+  return model;
+}
 type Write = { path: string; method: string; body: unknown };
 async function mountScreen(
   options: {
@@ -230,7 +235,7 @@ it("shows placeholders during the first read", async () => {
 });
 
 it("keeps the read notice and last counts through Try now, then clears only the read error", async () => {
-  let nextRead: () => FloorPlanSetsModel | Promise<FloorPlanSetsModel> = casaMarina;
+  let nextRead: () => FloorPlanSetsModel | Promise<FloorPlanSetsModel> = withoutFollowers;
   const { screen, root, paths } = await mountScreen({
     page: () => nextRead(),
     write: () => {
@@ -331,7 +336,10 @@ it("Add set for a department with no set sends no fromSetId, then reads the page
   section(screen.shadowRoot!, "Deli").querySelector<HTMLElement>("[data-test=add-set]")!.click();
   await screen.updateComplete;
   expect(dialogOf(screen)!.mode).toBe("add");
-  expect(dialogOf(screen)!.departments.map(({ id }) => id)).toEqual(["deli"]);
+  expect(dialogOf(screen)!.shadowRoot!.querySelector("wt-modal")?.heading).toBe(
+    "Add a set to Deli",
+  );
+  expect(dialogOf(screen)!.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
   expect(dialogOf(screen)!.shadowRoot!.querySelector("[name=fromSetId]")).toBeNull();
   await fill(screen, "name", "Standard");
   await saveDialog(screen);
@@ -352,13 +360,53 @@ it("Add set for Restaurant starts from its default set", async () => {
     .querySelector<HTMLElement>("[data-test=add-set]")!
     .click();
   await screen.updateComplete;
-  expect(dialogOf(screen)!.departments.map(({ id }) => id)).toEqual(["restaurant"]);
+  expect(dialogOf(screen)!.shadowRoot!.querySelector("wt-modal")?.heading).toBe(
+    "Add a set to Restaurant",
+  );
   const from =
     dialogOf(screen)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "[name=fromSetId]",
     )!;
   expect(from.value).toBe("standard");
   await fill(screen, "name", "Brunch");
+  await saveDialog(screen);
+  await expect.poll(() => dialogOf(screen)).toBeNull();
+  expect(writes.map(({ body }) => body)).toEqual([
+    { departmentId: "restaurant", name: "Brunch", fromSetId: "standard" },
+  ]);
+});
+
+it("keeps the Add set draft while a live refresh makes the department unavailable", async () => {
+  let model = casaMarina();
+  const { screen, root, writes } = await mountScreen({ page: () => model });
+  section(root, "Restaurant").querySelector<HTMLElement>("[data-test=add-set]")!.click();
+  await screen.updateComplete;
+  const dialog = dialogOf(screen)!.shadowRoot!;
+  await fill(screen, "name", "Brunch");
+  model = casaMarina();
+  model.departments[0]!.zones = [];
+  screen.api.rereadFloorPlanSets();
+  await expect
+    .poll(() => section(root, "Restaurant").querySelector("[data-test=add-set]"))
+    .toBeNull();
+  expect(dialog.querySelector("wt-input")!.value).toBe("Brunch");
+  expect(dialog.querySelector("wt-modal")!.heading).toBe("Add a set to Restaurant");
+  expect(dialog.querySelector("wt-form-actions")!.error).toContain("no table-service zones");
+  expect(
+    dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save-set]")!.disabled,
+  ).toBe(true);
+  await saveDialog(screen);
+  expect(writes).toEqual([]);
+  model = casaMarina();
+  model.departments.shift();
+  screen.api.rereadFloorPlanSets();
+  await expect
+    .poll(() => dialog.querySelector("wt-form-actions")!.error)
+    .toBe("This department no longer exists.");
+  expect(dialog.querySelector("wt-input")!.value).toBe("Brunch");
+  model = casaMarina();
+  screen.api.rereadFloorPlanSets();
+  await expect.poll(() => dialog.querySelector("wt-form-actions")!.error).toBe("");
   await saveDialog(screen);
   await expect.poll(() => dialogOf(screen)).toBeNull();
   expect(writes.map(({ body }) => body)).toEqual([
@@ -423,49 +471,142 @@ it("offers Make default and Delete… on a set that is not the default, and neit
   expect(menuItems(root, "dinner").map((item) => text(item))).toEqual([
     "Rename…",
     "Copy…",
-    "Make default",
+    "Make default…",
     "Delete…",
   ]);
   expect(menuItems(root, "bar-standard").map((item) => text(item))).toEqual(["Rename…", "Copy…"]);
 });
 
-it("Make default sends one request and the list follows its live read", async () => {
+function askDefault(root: ShadowRoot) {
+  root
+    .querySelector<HTMLElement>(
+      'wt-row-actions[data-set-id="dinner"] [data-test=make-default-set]',
+    )!
+    .click();
+}
+
+const defaultDialog = (root: ShadowRoot) =>
+  root.querySelector("dashboard-floor-plan-default-confirmation")?.shadowRoot ?? null;
+
+it("asks before moving followers and saves once on confirmation", async () => {
   let model = casaMarina();
+  let readFails = false;
+  model.departments[0]!.sets[0]!.usedBy.unshift(
+    { id: "bar-period", name: "Bar", colour: "blue", followsDefault: true },
+    { id: "breakfast", name: "Breakfast", colour: "blue", followsDefault: false },
+  );
   const { root, writes, paths } = await mountScreen({
     write: () => {
-      model = casaMarina();
       const sets = model.departments[0]!.sets;
       sets[0]!.isDefault = false;
       sets[1]!.isDefault = true;
+      sets[1]!.usedBy.push(...sets[0]!.usedBy.filter((period) => period.followsDefault));
+      sets[0]!.usedBy = sets[0]!.usedBy.filter((period) => !period.followsDefault);
+      model = structuredClone(model);
+      readFails = true;
       return undefined;
     },
-    page: () => model,
+    page: () => {
+      if (readFails) throw new Error("offline after saving");
+      return model;
+    },
   });
-  menuItems(root, "dinner")
-    .find((item) => text(item) === "Make default")!
-    .click();
+  askDefault(root);
+  expect(writes).toEqual([]);
+  await expect
+    .element(page.getByRole("dialog", { name: "Make Dinner the default?" }))
+    .toBeVisible();
+  const dialog = defaultDialog(root)!;
+  expect([...dialog.querySelectorAll("p")].map(text)).toEqual([
+    'The periods "Bar" and "Lunch" follow the default, so from their next service the till puts free tables where Dinner has them.',
+    'The periods "Breakfast" and "Dinner" keep the sets chosen for them.',
+  ]);
+  expect([...dialog.querySelectorAll("p:first-of-type strong")].map(text)).toEqual([
+    '"Bar"',
+    '"Lunch"',
+  ]);
+  await userEvent.click(page.getByRole("button", { name: "Make Dinner the default" }));
   await expect.poll(() => writes.length).toBe(1);
   expect(writes).toEqual([
     { path: `${FLOOR_PLAN_SETS}/dinner/make-default`, method: "POST", body: undefined },
   ]);
   await expect.poll(() => paths.length).toBe(2);
+  await expect.element(page.getByRole("button", { name: "Try now" })).toBeVisible();
+  expect(defaultDialog(root)).toBeNull();
+  readFails = false;
+  await userEvent.click(page.getByRole("button", { name: "Try now" }));
   await expect.poll(() => text(setHeading(root, "dinner"))).toBe("Dinner Default");
   expect(text(setHeading(root, "standard"))).toBe("Standard");
 });
 
-it("says so when Make default is refused", async () => {
+it("saves immediately and reports a refusal on the page when no period follows", async () => {
+  const { root: immediate, writes } = await mountScreen({ model: withoutFollowers() });
+  askDefault(immediate);
+  expect(writes).toEqual([
+    { path: `${FLOOR_PLAN_SETS}/dinner/make-default`, method: "POST", body: undefined },
+  ]);
+  expect(defaultDialog(immediate)).toBeNull();
   const { screen, root } = await mountScreen({
+    model: withoutFollowers(),
     write: () => {
       throw Object.assign(new Error("gone"), { code: "floor_plan_set.not_found", params: {} });
     },
   });
-  menuItems(root, "dinner")
-    .find((item) => text(item) === "Make default")!
-    .click();
+  askDefault(root);
   await expect
     .poll(() => screen.shadowRoot!.querySelector("[data-test=action-error]")?.textContent)
     .toBe("This set no longer exists.");
 });
+
+it("keeps a confirmation refusal inside the dialog and Cancel sends no further write", async () => {
+  const { root, writes } = await mountScreen({
+    write: () => {
+      throw Object.assign(new Error("gone"), { code: "floor_plan_set.not_found", params: {} });
+    },
+  });
+  askDefault(root);
+  await userEvent.click(page.getByRole("button", { name: "Make Dinner the default" }));
+  await expect
+    .poll(() => defaultDialog(root)?.querySelector("wt-form-actions")?.error)
+    .toBe("This set no longer exists.");
+  expect(root.querySelector("[data-test=action-error]")).toBeNull();
+  await userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }));
+  await expect.poll(() => defaultDialog(root)).toBeNull();
+  expect(writes).toHaveLength(1);
+});
+
+it.each(["gone", "already default"])(
+  "refreshes the confirmation and closes when the target is %s",
+  async (end) => {
+    let model = casaMarina();
+    const { screen, root, writes } = await mountScreen({ page: () => model });
+    askDefault(root);
+    await expect
+      .element(page.getByRole("dialog", { name: "Make Dinner the default?" }))
+      .toBeVisible();
+    expect(defaultDialog(root)!.textContent).toContain('The period "Lunch" follows the default');
+    expect(defaultDialog(root)!.textContent).toContain(
+      'The period "Dinner" keeps the set chosen for it.',
+    );
+    model = withoutFollowers();
+    screen.api.rereadFloorPlanSets();
+    await expect.poll(() => defaultDialog(root)?.querySelectorAll("p").length).toBe(1);
+    expect(defaultDialog(root)!.textContent).toContain(
+      'The periods "Lunch" and "Dinner" keep the sets chosen for them.',
+    );
+    expect(writes).toEqual([]);
+    model = structuredClone(model);
+    const sets = model.departments[0]!.sets;
+    if (end === "gone") sets.splice(1, 1);
+    else {
+      sets[0]!.isDefault = false;
+      sets[1]!.isDefault = true;
+    }
+    screen.api.rereadFloorPlanSets();
+    await expect.poll(() => defaultDialog(root)).toBeNull();
+    expect(writes).toEqual([]);
+  },
+);
 
 const deleteDialogOf = (screen: FloorPlansScreen) =>
   screen.shadowRoot!.querySelector("dashboard-floor-plan-set-delete-dialog");
@@ -490,7 +631,7 @@ it("Delete… reads the impact, offers the default, and deletes with the choice"
   await dialog.updateComplete;
   const body = [...dialog.shadowRoot!.querySelectorAll("[data-test=body] p")].map((p) => text(p));
   expect(body).toEqual([
-    "Used by Dinner.",
+    "Periods that use it: Dinner.",
     "The tables stay: every set shares them.",
     "On the floor, Inside keep today's layout until someone presses Update layout.",
   ]);
@@ -553,15 +694,38 @@ it("keeps the delete dialog open with the refusal when the delete is refused", a
   expect(dialog.busy).toBe(false);
 });
 
-it("speaks Spanish in the set menu", async () => {
+it("speaks Spanish in the set menu and fits the confirmation action on a phone", async () => {
   setLocale("es");
-  const { root } = await mountScreen();
+  await page.viewport(390, 900);
+  let model = casaMarina();
+  model.departments[0]!.sets[1]!.name = "Summer terrace";
+  const { root, screen } = await mountScreen({ page: () => model });
   expect(menuItems(root, "dinner").map((item) => text(item))).toEqual([
     VENUE_SERVICE_STRINGS.es["floor_plans.rename"],
     VENUE_SERVICE_STRINGS.es["floor_plans.copy"],
     VENUE_SERVICE_STRINGS.es["floor_plans.make_default"],
     VENUE_SERVICE_STRINGS.es["floor_plans.delete"],
   ]);
+  askDefault(root);
+  const heading = VENUE_SERVICE_STRINGS.es["floor_plans.default_heading"].replace(
+    "{set}",
+    "Summer terrace",
+  );
+  await expect.element(page.getByRole("dialog", { name: heading })).toBeVisible();
+  const dialog = defaultDialog(root)!;
+  const [follower, assigned] = [...dialog.querySelectorAll("p")];
+  expect(text(follower!)).toMatch(/^El \S+ «Lunch» /);
+  expect(text(assigned!)).toMatch(/^El \S+ «Dinner» /);
+  const [cancel, confirm] = [...dialog.querySelectorAll("wt-button")];
+  expect(text(confirm!)).toBe("Hacer predeterminado");
+  expect(confirm!.getBoundingClientRect().height).toBe(cancel!.getBoundingClientRect().height);
+  model = structuredClone(model);
+  const [standard, dinner] = model.departments[0]!.sets;
+  standard!.usedBy.push({ id: "bar", name: "Bar", colour: "blue", followsDefault: true });
+  dinner!.usedBy.push({ id: "island", name: "Island", colour: "blue", followsDefault: false });
+  screen.api.rereadFloorPlanSets();
+  await expect.poll(() => text(follower!)).toMatch(/^Los \S+ «Lunch» y «Bar» /);
+  expect(text(assigned!)).toMatch(/^Los \S+ «Dinner» e «Island» /);
 });
 
 it("follows the live read while Delete… is open, and closes once the set is gone", async () => {
@@ -600,13 +764,12 @@ it("follows the live read while Delete… is open, and closes once the set is go
 
 it("clears a refused Make default once another action begins", async () => {
   const { screen, root } = await mountScreen({
+    model: withoutFollowers(),
     write: () => {
       throw Object.assign(new Error("gone"), { code: "floor_plan_set.not_found", params: {} });
     },
   });
-  menuItems(root, "dinner")
-    .find((item) => text(item) === "Make default")!
-    .click();
+  askDefault(root);
   await expect
     .poll(() => screen.shadowRoot!.querySelector("[data-test=action-error]"))
     .not.toBeNull();
