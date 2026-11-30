@@ -934,8 +934,14 @@ export class WtCombobox extends LitElement {
     const field = this.trigger.getBoundingClientRect();
     const scroll = Math.min(field.bottom + height + 8 - bottom, field.top - top);
     if (box && scroll > 0) {
-      const room = box.scrollHeight - box.clientHeight - box.scrollTop;
-      if (scroll > room) this.style.marginBlockEnd = `${scroll}px`;
+      const room = () => box.scrollHeight - box.clientHeight - box.scrollTop;
+      if (scroll > room()) {
+        // Margin first fills any empty space below the content, which is less than the box is
+        // tall, so a margin that much larger overflows; then trim what it overshoots.
+        const generous = (parseFloat(this.style.marginBlockEnd) || 0) + scroll + box.clientHeight;
+        this.style.marginBlockEnd = `${generous}px`;
+        this.style.marginBlockEnd = `${Math.max(0, generous - (room() - scroll))}px`;
+      }
       box.scrollTop += scroll;
     }
     return bottom - this.trigger.getBoundingClientRect().bottom - 8;

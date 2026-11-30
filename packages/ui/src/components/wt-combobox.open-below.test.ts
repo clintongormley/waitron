@@ -98,6 +98,29 @@ test("a list too tall for the panel scrolls the field no higher than the panel's
   expect(list.bottom).toBeCloseTo(body.getBoundingClientRect().bottom - 8, 0);
 });
 
+test("a field near the end of a form shorter than its panel scrolls up far enough to show the whole list", async () => {
+  // The body is 480 px tall; its content ends about 120 px above the foot bar.
+  const { el, body, trigger, popup } = await inPanel({
+    height: 600,
+    before: 300,
+    after: 0,
+    rows: 5,
+  });
+  const gap = body.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+  expect(gap).toBeGreaterThan(80);
+  await open(trigger);
+  const listbox = el.shadowRoot!.querySelector<HTMLElement>(".list")!;
+  const list = popup.getBoundingClientRect();
+  const field = trigger.getBoundingClientRect();
+  const panel = body.getBoundingClientRect();
+  expect(listbox.scrollHeight - listbox.clientHeight).toBeLessThanOrEqual(1);
+  expect(list.top).toBeCloseTo(field.bottom, 0);
+  expect(list.bottom).toBeLessThanOrEqual(panel.bottom);
+  expect(field.top).toBeGreaterThanOrEqual(panel.top - 1);
+  // The margin gives exactly the room scrolled, no more.
+  expect(body.scrollHeight - body.clientHeight - body.scrollTop).toBeLessThanOrEqual(1);
+});
+
 test("the room made below the field goes when the list closes", async () => {
   const { el, trigger } = await inPanel({ height: innerHeight, before: innerHeight, after: 0 });
   await open(trigger);

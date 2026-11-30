@@ -244,7 +244,7 @@ describe("till-invoice-details-screen's printer list", () => {
     [390, 844],
     [1024, 768],
   ])(
-    "opens the printer list below its field and above the foot button at %ipx by %ipx",
+    "opens the printer list whole, below its field and above the foot button, at %ipx by %ipx",
     async (width, height) => {
       await page.viewport(width, height);
       try {
@@ -254,8 +254,10 @@ describe("till-invoice-details-screen's printer list", () => {
         await userEvent.click(trigger);
         await new Promise(requestAnimationFrame);
         const list = field.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
+        const rows = field.shadowRoot!.querySelector<HTMLElement>(".list")!;
         expect(list.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
         expect(list.bottom).toBeLessThanOrEqual(saveButton(el).getBoundingClientRect().top);
+        expect(rows.scrollHeight - rows.clientHeight).toBeLessThanOrEqual(1);
       } finally {
         await resetPage();
       }
