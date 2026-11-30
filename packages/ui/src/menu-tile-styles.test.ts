@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyTokens } from "@waitron/ui-core/tokens";
 import { baseStyles } from "./base-styles.js";
-import { currentContentLanguages } from "./content-languages.js";
+import { currentContentLanguages, setContentLanguages } from "./content-languages.js";
 import { readableTextColor } from "./category-color.js";
 import { menuPath, menuPathStyles } from "./menu-path.js";
 import { menuSearch, menuSearchStyles } from "./menu-search.js";
@@ -15,11 +15,13 @@ vi.mock("./category-color.js", async (importOriginal) => {
   return { ...original, readableTextColor: vi.fn(original.readableTextColor) };
 });
 
+const originalLanguages = currentContentLanguages();
 let host: HTMLElement | undefined;
 
 afterEach(() => {
   host?.remove();
   host = undefined;
+  setContentLanguages(originalLanguages);
 });
 
 function menuRoot(): ShadowRoot {
@@ -66,7 +68,9 @@ it("keeps the vacant shortcut slot and divides the menu from shortcuts", () => {
   );
   const divider = root.querySelector('[data-region="structure"] .divider')!;
   expect(divider.textContent).toBe("Full menu");
+  expect(getComputedStyle(divider).display).toBe("flex");
   expect(getComputedStyle(divider, "::before").borderBlockStartWidth).toBe("1px");
+  expect(getComputedStyle(divider, "::after").borderBlockStartWidth).toBe("1px");
   expect(root.querySelector('[data-region="shortcuts"] .divider')).toBeNull();
   expect(root.querySelector('[data-region="shortcuts"] .kind')).toBeNull();
   expect(root.querySelector('[data-kind="section"][disabled] .kind')?.textContent).toBe(
@@ -110,7 +114,7 @@ it("renders the menu's search and path with their supplied words and actions", a
   const path = root.querySelector<HTMLElement>('nav[aria-label="Menu path"][inert]')!;
   const location = path.querySelector('[aria-current="location"]')!;
   expect(location.textContent).toBe("Tea");
-  expect(getComputedStyle(location).minBlockSize).toBe("44px");
+  expect(location.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   path.inert = false;
   const [home, drinks] = path.querySelectorAll("wt-button");
   expect(home?.getAttribute("aria-label")).toBe("Home");
@@ -125,14 +129,13 @@ describe("menu tile styles", () => {
     { width: 390, height: 76 },
     { width: 720, height: 84 },
   ])("draws a tile $height px tall at $width px", async ({ width, height }) => {
+    setContentLanguages({ defaultLanguage: "es", languages: ["en", "es"] });
     const tile = await drawTile(width);
     expect(tile.getBoundingClientRect().height).toBe(height);
     expect(
       (tile.getRootNode() as ShadowRoot).querySelector('[data-region="shortcuts"]'),
     ).toBeNull();
-    expect(tile.querySelector(".name")?.getAttribute("lang")).toBe(
-      currentContentLanguages().defaultLanguage,
-    );
+    expect(tile.querySelector(".name")?.getAttribute("lang")).toBe("es");
   });
 
   it("keeps room at the grid's top and end for a corner count", async () => {
