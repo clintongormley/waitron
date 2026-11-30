@@ -1,4 +1,4 @@
-import { createCipheriv, generateKeyPairSync } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,6 @@ import { openBackupQuery } from "@waitron/store";
 import { NODE_CLASSIFICATION, NODE_MIGRATIONS } from "@waitron/node-db";
 import { loadKeyRing, sealNodeSigningKeyTx } from "@waitron/credentials";
 import {
-  BackupCheckUnavailable,
   validateBackupModuleResult,
   validateBackupVerificationContribution,
   type BackupVerificationContext,
@@ -23,7 +22,6 @@ const SOURCE = "20000000-0000-4000-8000-000000000002";
 const OTHER = "30000000-0000-4000-8000-000000000003";
 const vaultKey = Buffer.alloc(32, 2).toString("base64");
 const ring = loadKeyRing({ WAITRON_CREDENTIALS_KEY: vaultKey });
-const keyEnv = `WAITRON_CREDENTIALS_KEY=${vaultKey}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`;
 const pair = generateKeyPairSync("ed25519");
 const publicKey = pair.publicKey.export({ format: "der", type: "spki" }).toString("base64");
 const privateKey = pair.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64");
@@ -77,14 +75,8 @@ async function sealKey(nodeId: string, key: string) {
   await withNodeTransaction(source.node, (tx) => sealNodeSigningKeyTx(tx, ring, nodeId, key));
 }
 
-const secretEntries: Record<string, Uint8Array | null> = {
-  "secrets/secrets.env": Buffer.from(keyEnv),
-  "secrets/trading.env": Buffer.from(""),
-};
-
 async function run(
   nodeDump: Uint8Array | null | undefined = undefined,
-  entries: Record<string, Uint8Array | null> = secretEntries,
   availability: "shared" | "null" | "undefined" = "shared",
 ) {
   const dump = nodeDump === undefined ? await sourceCopy() : nodeDump;
@@ -108,7 +100,7 @@ async function run(
         before: a.query,
         after: b.query,
         entries: {
-          read: async (name) => (name === "node.dump" ? dump : (entries[name] ?? null)),
+          read: async (name) => (name === "node.dump" ? dump : null),
         },
         source: {
           nodeId: SOURCE,
@@ -133,12 +125,9 @@ async function run(
   }
 }
 
-const result = (data: "passed" | "invalid", secret: "passed" | "invalid") => ({
-  status: data === "invalid" || secret === "invalid" ? "invalid" : "passed",
-  checks: [
-    { code: "data", status: data },
-    { code: "secret", status: secret },
-  ],
+const result = (status: "passed" | "invalid") => ({
+  status,
+  checks: [{ code: "data", status }],
 });
 
 describe("node.db's backup verification", () => {
@@ -148,12 +137,7 @@ describe("node.db's backup verification", () => {
       NODE_BACKUP_VERIFICATION,
     );
     expect([...owner.data.tables].sort()).toEqual([...tables].sort());
-    expect(owner.entries).toEqual([
-      { name: "node.dump", presence: "required" },
-      { name: "secrets/secrets.env", presence: "required" },
-      { name: "secrets/trading.env", presence: "required" },
-      { name: "secrets/backup.env", presence: "optional" },
-    ]);
+    expect(owner.entries).toEqual([{ name: "node.dump", presence: "required" }]);
     expect(owner.secrets).toEqual([]);
   });
 
@@ -166,16 +150,14 @@ describe("node.db's backup verification", () => {
     ["not a database", Buffer.from("this is not a database file, only some words")],
   ])("marks invalid a node.dump that is %s", async (_name, nodeDump) => {
     seedSourceNode(null);
-    await expect(run(nodeDump)).resolves.toEqual(result("invalid", "invalid"));
+    await expect(run(nodeDump)).resolves.toEqual(result("invalid"));
   });
 
   it.each(["null", "undefined"] as const)(
     "does not reopen bytes when the shared copy is %s",
     async (availability) => {
       seedSourceNode(null);
-      await expect(run(undefined, secretEntries, availability)).resolves.toEqual(
-        result("invalid", "invalid"),
-      );
+      await expect(run(undefined, availability)).resolves.toEqual(result("invalid"));
     },
   );
 
@@ -196,7 +178,7 @@ describe("node.db's backup verification", () => {
 
   it("passes a key-less source whose node copy holds nothing for it", async () => {
     seedSourceNode(null);
-    await expect(run()).resolves.toEqual(result("passed", "passed"));
+    await expect(run()).resolves.toEqual(result("passed"));
   });
 
   it.each(
@@ -207,42 +189,31 @@ describe("node.db's backup verification", () => {
   )("marks invalid a %s venue copy that holds %s", async (_name, table, suite) => {
     seedSourceNode(null);
     suite.db.run(sql.raw(`create table ${table} (node_id text primary key)`));
-    await expect(run()).resolves.toEqual(result("invalid", "passed"));
+    await expect(run()).resolves.toEqual(result("invalid"));
   });
 
-  it("passes a backup whose node copy's key pairs with the venue's public key", async () => {
+  it("passes a backup with a sealed signing row and matching public keys across venue copies", async () => {
     seedSourceNode(publicKey);
     await sealKey(SOURCE, privateKey);
-    await expect(run()).resolves.toEqual(result("passed", "passed"));
-  });
-
-  it("marks invalid a backup whose node copy holds another key", async () => {
-    seedSourceNode(publicKey);
-    await sealKey(
-      SOURCE,
-      generateKeyPairSync("ed25519")
-        .privateKey.export({ format: "der", type: "pkcs8" })
-        .toString("base64"),
-    );
-    await expect(run()).resolves.toEqual(result("passed", "invalid"));
+    await expect(run()).resolves.toEqual(result("passed"));
   });
 
   it("marks invalid a node copy's key when the venue records no public key", async () => {
     seedSourceNode(null);
     await sealKey(SOURCE, privateKey);
-    await expect(run()).resolves.toEqual(result("passed", "invalid"));
+    await expect(run()).resolves.toEqual(result("invalid"));
   });
 
   it("marks invalid a keyed source whose node copy holds no key for it", async () => {
     seedSourceNode(publicKey);
     await sealKey(OTHER, privateKey);
-    await expect(run()).resolves.toEqual(result("passed", "invalid"));
+    await expect(run()).resolves.toEqual(result("invalid"));
   });
 
   it("reads only the source's own key row", async () => {
     seedSourceNode(null);
     await sealKey(OTHER, privateKey);
-    await expect(run()).resolves.toEqual(result("passed", "passed"));
+    await expect(run()).resolves.toEqual(result("passed"));
   });
 
   it.each([
@@ -253,16 +224,16 @@ describe("node.db's backup verification", () => {
     async (_name, suite) => {
       seedSourceNode(null);
       seedMasterKey(suite);
-      await expect(run()).resolves.toEqual(result("passed", "invalid"));
+      await expect(run()).resolves.toEqual(result("invalid"));
     },
   );
 
   it("a key-less source passes when neither venue copy has a master_keys table, or the table is empty", async () => {
     seedSourceNode(null);
-    await expect(run()).resolves.toEqual(result("passed", "passed"));
+    await expect(run()).resolves.toEqual(result("passed"));
     createMasterKeys(before);
     createMasterKeys(after);
-    await expect(run()).resolves.toEqual(result("passed", "passed"));
+    await expect(run()).resolves.toEqual(result("passed"));
   });
 
   it("marks invalid a key-less source whose node copy still holds its role", async () => {
@@ -270,7 +241,7 @@ describe("node.db's backup verification", () => {
     source.node.run(
       sql`insert into box (node_id, mode, singleton_role, role_changed_at) values (${SOURCE}, 'primary', 'primary', '2026-10-31T08:00:00Z')`,
     );
-    await expect(run()).resolves.toEqual(result("passed", "invalid"));
+    await expect(run()).resolves.toEqual(result("invalid"));
   });
 
   it("passes a key-less source when only another node's role is in the node copy", async () => {
@@ -278,19 +249,7 @@ describe("node.db's backup verification", () => {
     source.node.run(
       sql`insert into box (node_id, mode, singleton_role, role_changed_at) values (${OTHER}, 'primary', 'primary', '2026-10-31T08:00:00Z')`,
     );
-    await expect(run()).resolves.toEqual(result("passed", "passed"));
-  });
-
-  it("marks invalid an opened key row whose contents are not a key payload", async () => {
-    seedSourceNode(publicKey);
-    await sealKey(SOURCE, privateKey);
-    const cipher = createCipheriv("aes-256-gcm", Buffer.alloc(32, 2), Buffer.alloc(12, 3));
-    cipher.setAAD(Buffer.from(`membership.node_key/${SOURCE}`));
-    const ciphertext = Buffer.concat([cipher.update("null"), cipher.final()]);
-    source.node.run(
-      sql`update box set signing_key_ciphertext=${ciphertext}, signing_key_iv=${Buffer.alloc(12, 3)}, signing_key_auth_tag=${cipher.getAuthTag()}`,
-    );
-    await expect(run()).resolves.toEqual(result("passed", "invalid"));
+    await expect(run()).resolves.toEqual(result("passed"));
   });
 
   it.each([
@@ -309,7 +268,7 @@ describe("node.db's backup verification", () => {
         .prepare("insert into box values (?, ?, ?, ?, 1)")
         .run(SOURCE, Buffer.alloc(8), Buffer.alloc(12), Buffer.alloc(16));
       copy.exec(`update box set ${column} = 'not a sealed value'`);
-      await expect(run(copy.serialize())).resolves.toEqual(result("passed", "invalid"));
+      await expect(run(copy.serialize())).resolves.toEqual(result("invalid"));
     } finally {
       copy.close();
     }
@@ -331,47 +290,9 @@ describe("node.db's backup verification", () => {
     const copy = new DatabaseSync(":memory:");
     try {
       copy.exec("create table unrelated (id text)");
-      await expect(run(copy.serialize())).resolves.toEqual(result("passed", "passed"));
+      await expect(run(copy.serialize())).resolves.toEqual(result("passed"));
     } finally {
       copy.close();
     }
   });
-
-  it.each([
-    ["a key version the archive's ring lacks", `WAITRON_CREDENTIALS_KEY=${vaultKey}\n`, 2],
-    [
-      "a ring that does not open it",
-      `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 1).toString("base64")}\n`,
-      1,
-    ],
-    ["no ring at all", "", 1],
-  ])("cannot decide when the key row meets %s", async (_name, env, version) => {
-    seedSourceNode(publicKey);
-    await sealKey(SOURCE, privateKey);
-    source.node.run(sql`update box set signing_key_version=${version}`);
-    const attempt = run(undefined, { ...secretEntries, "secrets/secrets.env": Buffer.from(env) });
-    await expect(attempt).rejects.toBeInstanceOf(BackupCheckUnavailable);
-    await expect(attempt).rejects.toMatchObject({ reason: "decryption_unavailable" });
-  });
-
-  it.each(["secrets/secrets.env", "secrets/trading.env"])(
-    "cannot decide without %s",
-    async (name) => {
-      seedSourceNode(publicKey);
-      await sealKey(SOURCE, privateKey);
-      await expect(run(undefined, { ...secretEntries, [name]: null })).rejects.toMatchObject({
-        reason: "secret_unavailable",
-      });
-    },
-  );
-
-  it.each(["secrets/secrets.env", "secrets/trading.env"])(
-    "a key-less source cannot decide without %s",
-    async (name) => {
-      seedSourceNode(null);
-      await expect(run(undefined, { ...secretEntries, [name]: null })).rejects.toMatchObject({
-        reason: "secret_unavailable",
-      });
-    },
-  );
 });

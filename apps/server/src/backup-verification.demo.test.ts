@@ -155,7 +155,7 @@ it("verifies a captured Demo backup with practice sales and no fiscal signing ce
     expect(
       result.modules.find((module) => module.name === "fiscal-verifactu")?.checks,
     ).toContainEqual({
-      code: "secret",
+      code: "history",
       status: "passed",
     });
   } finally {

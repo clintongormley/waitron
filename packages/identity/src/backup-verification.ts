@@ -2,13 +2,7 @@ import { CALENDAR_COLOURS } from "@waitron/shared";
 import { createPublicKey } from "node:crypto";
 import { decodeCredentialPublicKey } from "@simplewebauthn/server/helpers";
 import { compareBackupTables } from "@waitron/db";
-import { loadKeyRing, resolveBackupKeyInputs, openText, type KeyRing } from "@waitron/credentials";
-import { isAppError } from "@waitron/shared";
-import {
-  BackupCheckUnavailable,
-  type BackupModuleStatus,
-  type BackupVerificationContribution,
-} from "@waitron/module";
+import type { BackupModuleStatus, BackupVerificationContribution } from "@waitron/module";
 import type { BackupQuery, BackupRow, BackupValue } from "@waitron/store";
 import { IDENTITY_TABLES } from "./classification.js";
 
@@ -19,24 +13,14 @@ export const IDENTITY_BACKUP_VERIFICATION: BackupVerificationContribution = {
     kind: "custom",
     tables: [...IDENTITY_TABLES],
     immutableTables: [],
-    checks: ["data", "secret"],
+    checks: ["data"],
   },
   secrets: ["account:totp", "authenticator:representations"],
-  entries: [
-    { name: "secrets/secrets.env", presence: "required" },
-    { name: "secrets/trading.env", presence: "required" },
-    { name: "secrets/backup.env", presence: "optional" },
-  ],
+  entries: [],
   effects: [],
   zeroSchema: "absent_tables_and_entries",
   targetOnly: "empty_after_migration",
   async verifyRestoredData(context) {
-    const secretsEnv = await context.entries.read("secrets/secrets.env");
-    const tradingEnv = await context.entries.read("secrets/trading.env");
-    const backupEnv = await context.entries.read("secrets/backup.env");
-    if (secretsEnv === null || tradingEnv === null)
-      throw new BackupCheckUnavailable("secret_unavailable");
-    const ring = totpRing(resolveBackupKeyInputs({ secretsEnv, tradingEnv, backupEnv }));
     const equal = await compareBackupTables({
       before: context.before,
       after: context.after,
@@ -46,32 +30,16 @@ export const IDENTITY_BACKUP_VERIFICATION: BackupVerificationContribution = {
         addedColumns: {},
       })),
     });
-    const before = await checkIdentity(context.before, ring);
-    const after = await checkIdentity(context.after, ring);
-    const data = merge(equal ? "passed" : "invalid", before.data, after.data);
-    const secret = merge(before.secret, after.secret);
-    return {
-      status: merge(data, secret),
-      checks: [
-        { code: "data", status: data },
-        { code: "secret", status: secret },
-      ],
-    };
+    const before = await checkIdentity(context.before);
+    const after = await checkIdentity(context.after);
+    const status = merge(equal ? "passed" : "invalid", before, after);
+    return { status, checks: [{ code: "data", status }] };
   },
 };
 
 function merge(...statuses: BackupModuleStatus[]): BackupModuleStatus {
   if (statuses.includes("unsupported")) return "unsupported";
   return statuses.includes("invalid") ? "invalid" : "passed";
-}
-
-function totpRing(inputs: Readonly<Record<string, string>>): KeyRing {
-  try {
-    return loadKeyRing(inputs);
-  } catch (error) {
-    if (!isAppError(error)) throw error;
-    throw new BackupCheckUnavailable("decryption_unavailable");
-  }
 }
 
 function base64url(value: BackupValue | undefined): Buffer | null {
@@ -88,14 +56,14 @@ function password(value: BackupValue | undefined): BackupModuleStatus {
   if (!value.startsWith("scrypt$") && value.includes("$")) return "unsupported";
   return /^scrypt\$[a-f0-9]{32}\$[a-f0-9]{64}$/.test(value) ? "passed" : "invalid";
 }
-function totp(value: BackupValue | undefined, ring: KeyRing): BackupModuleStatus {
+function totpEnvelope(value: BackupValue | undefined): BackupModuleStatus {
   if (value === null) return "passed";
   if (typeof value !== "string") return "invalid";
   const [format, version, iv, tag, ciphertext, ...extra] = value.split(".");
   if (format !== "v2") return "unsupported";
   if (
     !/^[1-9]\d*$/.test(version ?? "") ||
-    !Number.isInteger(Number(version)) ||
+    !Number.isSafeInteger(Number(version)) ||
     extra.length !== 0 ||
     base64url(iv)?.length !== 12 ||
     base64url(tag)?.length !== 16 ||
@@ -103,11 +71,7 @@ function totp(value: BackupValue | undefined, ring: KeyRing): BackupModuleStatus
     (ciphertext !== "" && base64url(ciphertext) === null)
   )
     return "invalid";
-  const decrypted = openText(ring, "totp", value);
-  if (decrypted === null) throw new BackupCheckUnavailable("decryption_unavailable");
-  const base32 =
-    /^(?:[A-Z2-7]{8})*(?:[A-Z2-7][AEIMQUY4]|[A-Z2-7]{3}[AQ]|[A-Z2-7]{4}[ACEGIKMOQSUWY246]|[A-Z2-7]{6}[AIQY])?$/;
-  return decrypted.value !== "" && base32.test(decrypted.value) ? "passed" : "invalid";
+  return "passed";
 }
 function passkey(row: BackupRow): BackupModuleStatus {
   if (
@@ -159,18 +123,21 @@ function passkey(row: BackupRow): BackupModuleStatus {
   return "passed";
 }
 
-async function checkIdentity(query: BackupQuery, ring: KeyRing) {
+async function checkIdentity(query: BackupQuery) {
   const tables = new Set<string>();
   for await (const row of query.rows("select name from sqlite_schema where type='table'"))
     tables.add(String(row.name));
   const persons = new Set<string>();
-  let data: BackupModuleStatus = "passed",
-    secret: BackupModuleStatus = "passed";
+  let data: BackupModuleStatus = "passed";
   if (tables.has("persons")) {
     for await (const row of query.rows("select * from persons")) {
       persons.add(String(row.id));
-      data = merge(data, password(row.password_hash), password(row.pin_hash));
-      secret = merge(secret, totp(row.totp_secret, ring));
+      data = merge(
+        data,
+        password(row.password_hash),
+        password(row.pin_hash),
+        totpEnvelope(row.totp_secret),
+      );
     }
   }
   const staffRoles = new Set<string>();
@@ -238,7 +205,7 @@ async function checkIdentity(query: BackupQuery, ring: KeyRing) {
                 data = merge(data, "invalid");
               break;
             case "totp_enrolment":
-              secret = merge(secret, totp(row.encrypted_secret, ring));
+              data = merge(data, totpEnvelope(row.encrypted_secret));
               break;
             default:
               data = merge(data, "invalid");
@@ -247,5 +214,5 @@ async function checkIdentity(query: BackupQuery, ring: KeyRing) {
       }
     }
   }
-  return { data, secret };
+  return data;
 }

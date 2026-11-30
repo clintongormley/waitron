@@ -1,8 +1,5 @@
 import { sql } from "drizzle-orm";
-import { expect, it, vi } from "vitest";
-import { withTransaction } from "@waitron/db";
-import { loadKeyRing, putCredential } from "@waitron/credentials";
-import { openBackupQuery } from "@waitron/store";
+import { expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   BackupVerificationUnsupported,
@@ -113,7 +110,6 @@ it("names an independent check for each declared data effect and leaves activati
     ["core", "host_first_start", "activation", null],
     ["fiscal-verifactu", "captured_full_chain", "data", "chain"],
     ["fiscal-verifactu", "captured_fiscal_state", "data", "history"],
-    ["fiscal-verifactu", "captured_certificate", "data", "secret"],
     ["fiscal-verifactu", "captured_hour_history", "data", "entries"],
     ["fiscal-verifactu", "fresh_installation_identity", "activation", null],
     ["fiscal-verifactu", "fresh_invoice_series", "activation", null],
@@ -122,79 +118,10 @@ it("names an independent check for each declared data effect and leaves activati
   ]);
 });
 
-it("uses the real provider registry for payment credential usability", () => {
+it("uses the real provider registry for payment credential ownership", () => {
   const owner = backupVerificationInventory(ALL_MODULES).find(
     ({ module }) => module.name === "payments",
   )!.verification;
   expect([...owner.secrets].sort()).toEqual(["vault:payments.stripe", "vault:payments.sumup"]);
-  expect(owner.data.checks).toContain("secret");
+  expect(owner.data.checks).toEqual(["data", "immutable"]);
 });
-
-it.each([
-  ["https://example.test/success", "sk_test_synthetic", "passed"],
-  ["not a URL", "sk_test_synthetic", "invalid"],
-  ["https://example.test/success", "sk_live_synthetic", "invalid"],
-] as const)(
-  "runs the real payment adapter on captured %s / %s with result %s",
-  async (successUrl, secretKey, status) => {
-    const key = Buffer.alloc(32, 9).toString("base64");
-    const inputs = { WAITRON_CREDENTIALS_KEY: key, WAITRON_CREDENTIALS_KEY_VERSION: "1" };
-    await withTransaction(suite.db, (tx) =>
-      putCredential(tx, loadKeyRing(inputs), {
-        personId: null,
-        purpose: "payments.stripe",
-        value: {
-          secretKey,
-          successUrl,
-          cancelUrl: "https://example.test/cancel",
-          webhookSecret: "synthetic",
-        },
-      }),
-    );
-    const path = suite.db
-      .all<{ file: string }>(sql`pragma database_list`)
-      .find((row) => row.file.endsWith("venue.db"))!.file;
-    const opened = await openBackupQuery(path);
-    const network = vi.spyOn(globalThis, "fetch").mockImplementation(() => {
-      throw new Error("Network during backup check");
-    });
-    try {
-      const owner = backupVerificationInventory(ALL_MODULES).find(
-        ({ module }) => module.name === "payments",
-      )!.verification;
-      const result = await owner.verifyRestoredData({
-        before: opened.query,
-        after: opened.query,
-        entries: {
-          async read(name) {
-            return name === "secrets/secrets.env"
-              ? Buffer.from(`WAITRON_CREDENTIALS_KEY=${key}\nWAITRON_CREDENTIALS_KEY_VERSION=1`)
-              : name === "secrets/trading.env"
-                ? Buffer.from("")
-                : null;
-          },
-        },
-        source: {
-          nodeId: "source",
-          environment: "preproduction",
-          createdAt: "2026-10-20T08:00:00.000Z",
-        },
-        sourceSchema: 1,
-        targetSchema: 1,
-        signal: new AbortController().signal,
-      });
-      expect(result).toEqual({
-        status,
-        checks: [
-          { code: "data", status: "passed" },
-          { code: "immutable", status: "passed" },
-          { code: "secret", status },
-        ],
-      });
-      expect(network).not.toHaveBeenCalled();
-    } finally {
-      network.mockRestore();
-      await opened.close();
-    }
-  },
-);

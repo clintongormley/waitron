@@ -1,4 +1,3 @@
-import { createCipheriv } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
@@ -6,7 +5,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openBackupQuery } from "@waitron/store";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
 import {
-  BackupCheckUnavailable,
   validateBackupModuleResult,
   validateBackupVerificationContribution,
   type BackupVerificationContext,
@@ -16,7 +14,6 @@ import { ALL_MODULES } from "./modules.js";
 
 const before = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const after = useVenueDb({ migrations: [CORE_MIGRATIONS] });
-const env = `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 2).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=2\n`;
 const payload = { url: "smtp://secret-sentinel@example.test" };
 beforeEach(async () => {
   for (const suite of [before, after]) {
@@ -41,9 +38,7 @@ beforeEach(async () => {
     sql`update venue_credentials set ciphertext=${row.ciphertext},iv=${row.iv},auth_tag=${row.auth_tag},updated_at=${row.updated_at}`,
   );
 });
-async function run(
-  entries: Record<string, string> = { "secrets/secrets.env": env, "secrets/trading.env": "" },
-) {
+async function run() {
   const path = (s: typeof before) =>
     s.db.all<{ file: string }>(sql`pragma database_list`).find((r) => r.file.endsWith("venue.db"))!
       .file;
@@ -54,11 +49,7 @@ async function run(
       const context: BackupVerificationContext = {
         before: a.query,
         after: b.query,
-        entries: {
-          async read(name) {
-            return entries[name] === undefined ? null : Buffer.from(entries[name]);
-          },
-        },
+        entries: { read: async () => null },
         source: {
           nodeId: "node-one",
           environment: "preproduction",
@@ -83,92 +74,27 @@ describe("credentials backup owner", () => {
     const result = await run();
     expect(validateBackupModuleResult(result, owner, false)).toEqual({
       status: "passed",
-      checks: [
-        { code: "data", status: "passed" },
-        { code: "secret", status: "passed" },
-      ],
+      checks: [{ code: "data", status: "passed" }],
     });
     expect(ALL_MODULES.find((m) => m.name === "credentials")?.backup?.verification).toBe(
       CREDENTIALS_BACKUP_VERIFICATION,
     );
     expect(owner.secrets).toContain("vault:backup.archive");
-    expect(owner.entries).toEqual([
-      { name: "secrets/secrets.env", presence: "required" },
-      { name: "secrets/trading.env", presence: "required" },
-      { name: "secrets/backup.env", presence: "optional" },
-    ]);
+    expect(owner.entries).toEqual([]);
   });
-  it("refuses same-count row changes even when the new ciphertext decrypts", async () => {
+  it("refuses same-count row changes when the encrypted payload is unchanged", async () => {
     after.db.run(sql`update venue_credentials set updated_at='2026-10-21T00:00:00.000Z'`);
     expect(await run()).toEqual({
       status: "invalid",
-      checks: [
-        { code: "data", status: "invalid" },
-        { code: "secret", status: "passed" },
-      ],
+      checks: [{ code: "data", status: "invalid" }],
     });
   });
-  it.each(["secrets/secrets.env", "secrets/trading.env"])(
-    "missing private input stays unavailable: %s",
-    async (name) => {
-      const entries: Record<string, string> = {
-        "secrets/secrets.env": env,
-        "secrets/trading.env": "",
-      };
-      delete entries[name];
-      await expect(run(entries)).rejects.toBeInstanceOf(BackupCheckUnavailable);
-      await expect(run(entries)).rejects.toMatchObject({ reason: "secret_unavailable" });
-    },
-  );
-  it("does not turn an uncertain authenticated-decryption failure into archive corruption", async () => {
-    for (const s of [before, after])
-      s.db.run(sql`update venue_credentials set auth_tag=zeroblob(16)`);
-    await expect(run()).rejects.toMatchObject({ reason: "decryption_unavailable" });
-  });
-  it("uses the optional later env file rather than ambient inputs", async () => {
-    const wrong = `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 1).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=2`;
-    const entries = {
-      "secrets/secrets.env": wrong,
-      "secrets/trading.env": "",
-      "secrets/backup.env": env,
-    };
-    expect((await run(entries)).status).toBe("passed");
-  });
-  it.each(["before", "after", "both"])(
-    "refuses authenticated malformed payloads in %s",
-    async (side) => {
-      const cipher = createCipheriv("aes-256-gcm", Buffer.alloc(32, 2), Buffer.alloc(12, 3));
-      cipher.setAAD(Buffer.from("email.smtp"));
-      const ciphertext = Buffer.concat([cipher.update("null"), cipher.final()]);
-      const tag = cipher.getAuthTag();
-      for (const suite of side === "before"
-        ? [before]
-        : side === "after"
-          ? [after]
-          : [before, after]) {
-        suite.db.run(
-          sql`update venue_credentials set ciphertext=${ciphertext}, iv=${Buffer.alloc(12, 3)}, auth_tag=${tag}`,
-        );
-      }
-      expect(await run()).toEqual({
-        status: "invalid",
-        checks: [
-          { code: "data", status: side === "both" ? "passed" : "invalid" },
-          { code: "secret", status: "invalid" },
-        ],
-      });
-    },
-  );
-
   it("does not claim a known owner policy for an unknown captured purpose", async () => {
     for (const s of [before, after])
       s.db.run(sql`update venue_credentials set purpose='future.purpose'`);
     expect(await run()).toEqual({
       status: "unsupported",
-      checks: [
-        { code: "data", status: "passed" },
-        { code: "secret", status: "unsupported" },
-      ],
+      checks: [{ code: "data", status: "unsupported" }],
     });
   });
 });

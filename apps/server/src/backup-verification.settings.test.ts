@@ -30,8 +30,8 @@ it("refuses a restored settings row that differs from the backup's", async () =>
       .run('{"maxBillComp":4000}', verificationTime),
   );
   expect((await verify(f)).status).toBe("passed");
-  const place = placement.placeBackupData;
-  vi.spyOn(placement, "placeBackupData").mockImplementation(async (...args) => {
+  const place = placement.placeBackupDatabase;
+  vi.spyOn(placement, "placeBackupDatabase").mockImplementation(async (...args) => {
     await place(...args);
     const db = new DatabaseSync(join(args[1].venueDir, "venue.db"));
     try {

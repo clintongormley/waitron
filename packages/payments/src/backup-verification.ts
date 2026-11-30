@@ -1,25 +1,13 @@
 import { isTable } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { compareBackupTables } from "@waitron/db";
-import {
-  BackupCredentialReadError,
-  readBackupCredential,
-  resolveBackupKeyInputs,
-} from "@waitron/credentials";
-import {
-  BackupCheckUnavailable,
-  type BackupModuleStatus,
-  type BackupVerificationContribution,
-} from "@waitron/module";
+import type { BackupModuleStatus, BackupVerificationContribution } from "@waitron/module";
 import type { BackupQuery, BackupValue } from "@waitron/store";
 import { PAYMENTS_OWN_CLASSIFICATION } from "./classification.js";
 import * as schema from "./schema/index.js";
 import type { CardProviderContribution } from "./card-provider.js";
 
-type BackupProvider = Pick<
-  CardProviderContribution,
-  "providerId" | "credentialPurpose" | "verifyBackupCredential"
->;
+type BackupProvider = Pick<CardProviderContribution, "providerId" | "credentialPurpose">;
 
 const tables = PAYMENTS_OWN_CLASSIFICATION.map((entry) => entry.table);
 const immutableTables = PAYMENTS_OWN_CLASSIFICATION.filter(
@@ -28,31 +16,20 @@ const immutableTables = PAYMENTS_OWN_CLASSIFICATION.filter(
 export function paymentsBackupVerification(
   providers: readonly BackupProvider[],
 ): BackupVerificationContribution {
-  const checks = providers.map(({ providerId, credentialPurpose, verifyBackupCredential }) => ({
+  const checks = providers.map(({ providerId, credentialPurpose }) => ({
     providerId,
     credentialPurpose,
-    verifyBackupCredential,
   }));
   return {
     version: 1,
     publicEvidenceDigest: null,
-    data: { kind: "custom", tables, immutableTables, checks: ["data", "immutable", "secret"] },
+    data: { kind: "custom", tables, immutableTables, checks: ["data", "immutable"] },
     secrets: checks.map((provider) => `vault:${provider.credentialPurpose}`),
-    entries: [
-      { name: "secrets/secrets.env", presence: "required" },
-      { name: "secrets/trading.env", presence: "required" },
-      { name: "secrets/backup.env", presence: "optional" },
-    ],
+    entries: [],
     effects: [],
     zeroSchema: "absent_tables_and_entries",
     targetOnly: "empty_after_migration",
     async verifyRestoredData(context) {
-      const secretsEnv = await context.entries.read("secrets/secrets.env");
-      const tradingEnv = await context.entries.read("secrets/trading.env");
-      const backupEnv = await context.entries.read("secrets/backup.env");
-      if (secretsEnv === null || tradingEnv === null)
-        throw new BackupCheckUnavailable("secret_unavailable");
-      const keys = resolveBackupKeyInputs({ secretsEnv, tradingEnv, backupEnv });
       let data: BackupModuleStatus = "passed";
       for (const table of tables) {
         if (
@@ -76,41 +53,29 @@ export function paymentsBackupVerification(
       if (!(await referencesValid(context.before)) || !(await referencesValid(context.after)))
         data = "invalid";
       const immutable = (await equal(immutableTables)) ? "passed" : "invalid";
-      let secret: BackupModuleStatus = "passed";
       for (const provider of checks) {
-        const before = await providerCredential(
-          context.before,
-          keys,
-          provider,
-          context.source.environment,
-        );
-        const after = await providerCredential(
-          context.after,
-          keys,
-          provider,
-          context.source.environment,
-        );
-        if (before.present !== after.present) secret = merge(secret, "invalid");
-        if ((context.sourceSchema === 0 || context.sourceSchema === null) && before.present)
+        const before = await providerCredentialPresent(context.before, provider);
+        const after = await providerCredentialPresent(context.after, provider);
+        if (
+          before !== after ||
+          (before && (context.sourceSchema === 0 || context.sourceSchema === null)) ||
+          (!before &&
+            ((await hasActiveReader(context.before, provider)) ||
+              (await hasActiveReader(context.after, provider))))
+        )
           data = "invalid";
-        secret = merge(secret, before.status, after.status);
       }
       return {
-        status: merge(data, immutable, secret),
+        status: data === "invalid" || immutable === "invalid" ? "invalid" : "passed",
         checks: [
           { code: "data", status: data },
           { code: "immutable", status: immutable },
-          { code: "secret", status: secret },
         ],
       };
     },
   };
 }
 
-function merge(...statuses: BackupModuleStatus[]): BackupModuleStatus {
-  if (statuses.includes("unsupported")) return "unsupported";
-  return statuses.includes("invalid") ? "invalid" : "passed";
-}
 function ident(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
@@ -182,35 +147,25 @@ async function referencesValid(query: BackupQuery): Promise<boolean> {
   }
   return true;
 }
-async function providerCredential(
+async function providerCredentialPresent(
   query: BackupQuery,
-  keys: Readonly<Record<string, string>>,
   provider: BackupProvider,
-  environment: "preproduction" | "production",
-): Promise<{ present: boolean; status: BackupModuleStatus }> {
-  let payload: Readonly<Record<string, string>> | null = null;
-  try {
-    if (await hasTable(query, "venue_credentials"))
-      payload = await readBackupCredential(query, keys, provider.credentialPurpose);
-  } catch (error) {
-    if (!(error instanceof BackupCredentialReadError)) throw error;
-    if (error.status === "unavailable") throw new BackupCheckUnavailable("decryption_unavailable");
-    return { present: true, status: error.status };
-  }
-  if (payload === null) {
-    const active =
-      (await hasTable(query, "card_readers")) &&
-      (await first(
-        query,
-        "select 1 from card_readers where provider=? and disabled_at is null and deleted_at is null limit 1",
-        [provider.providerId],
-      )) !== undefined;
-    return { present: false, status: active ? "invalid" : "passed" };
-  }
-  if (provider.verifyBackupCredential === undefined)
-    return { present: true, status: "unsupported" };
-  return {
-    present: true,
-    status: provider.verifyBackupCredential(payload, environment) ? "passed" : "invalid",
-  };
+): Promise<boolean> {
+  return (
+    (await hasTable(query, "venue_credentials")) &&
+    (await first(query, "select 1 from venue_credentials where purpose=? limit 1", [
+      provider.credentialPurpose,
+    ])) !== undefined
+  );
+}
+
+async function hasActiveReader(query: BackupQuery, provider: BackupProvider): Promise<boolean> {
+  return (
+    (await hasTable(query, "card_readers")) &&
+    (await first(
+      query,
+      "select 1 from card_readers where provider=? and disabled_at is null and deleted_at is null limit 1",
+      [provider.providerId],
+    )) !== undefined
+  );
 }

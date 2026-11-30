@@ -8,9 +8,9 @@ describe("the public surface", () => {
       [
         "CREDENTIALS_TABLES",
         "CREDENTIALS_BACKUP_POLICY",
-        "BackupCredentialReadError",
+
         "resolveBackupKeyInputs",
-        "readBackupCredential",
+
         "verifyBackupCredentials",
         "venueCredentials",
         "PURPOSES",

@@ -53,12 +53,7 @@ export { CREDENTIALS_TABLES } from "./tables.js";
 import "./errors.js";
 
 export { resolveBackupKeyInputs } from "./backup-key-inputs.js";
-export {
-  BackupCredentialReadError,
-  CREDENTIALS_BACKUP_POLICY,
-  readBackupCredential,
-  verifyBackupCredentials,
-} from "./backup-verification.js";
+export { CREDENTIALS_BACKUP_POLICY, verifyBackupCredentials } from "./backup-verification.js";
 
 export {
   purposeKey,

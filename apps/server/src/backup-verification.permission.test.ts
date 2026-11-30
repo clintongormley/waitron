@@ -301,10 +301,10 @@ it.each(["success", "owner refusal"])(
 
 it.each(["placement failure", "cancellation"])("cleans the copy after %s", async (failure) => {
   const f = await suite.create();
-  const originalPlace = placement.placeBackupData;
+  const originalPlace = placement.placeBackupDatabase;
   const controller = new AbortController();
   f.deps.signal = controller.signal;
-  vi.spyOn(placement, "placeBackupData").mockImplementation(async (...args) => {
+  vi.spyOn(placement, "placeBackupDatabase").mockImplementation(async (...args) => {
     await originalPlace(...args);
     if (failure === "placement failure") throw new Error("placement refused");
     controller.abort();
