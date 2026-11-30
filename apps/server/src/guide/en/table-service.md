@@ -855,9 +855,9 @@ Check the bill balance before taking another payment, so you collect only what i
 
 When guests ask for their bill, put it on screen, open **⋮** and choose **Print the bill**. Its
 receipt is issued now and prints on this device's receipt printer, and the till says **Bill
-issued**. A full invoice set for A4 or email goes there instead; one whose printer was chosen on
-another device prints where this device prints invoices. Each bill at the table is printed on
-its own, so another bill's guests can carry on eating.
+issued**. A full invoice set for A4, email or another receipt printer goes there instead; one whose
+printer was chosen on another device prints where this device prints invoices. Each bill at the
+table is printed on its own, so another bill's guests can carry on eating.
 
 Choose **Full invoice** before printing: once the bill is printed, its invoice type cannot change.
 
