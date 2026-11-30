@@ -19,6 +19,7 @@ import {
   type TableWarning,
 } from "../state/table-signals.js";
 import { quantityText } from "../widgets/dish-format.js";
+import { orderLabel } from "../widgets/order-label.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 
 interface ListActions {
@@ -304,7 +305,7 @@ export function transferJobs(rows: readonly DepartmentTransfer[], zoneId?: strin
               <span class="floor-job-title"
                 >${summary === undefined ? t("department_transfer.incoming_notice") : fill(t("department_transfer.accept_from"), { department: summary.sourceDepartmentName })}</span
               >
-              ${summary === undefined ? nothing : html`<span class="floor-job-detail"><strong>${summary.tabLabel ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })}</strong></span>`}
+              ${summary === undefined ? nothing : html`<span class="floor-job-detail"><strong>${orderLabel({ label: summary.tabLabel, tableLabel: summary.tableLabel }) ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })}</strong></span>`}
             </span>
             <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
           </button>
