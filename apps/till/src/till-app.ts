@@ -3605,10 +3605,7 @@ export class TillApp extends LitElement {
   #setActiveTab(key: string | undefined, replace = false, retainDestination = false): void {
     const from = this.activeTabKey;
     this.activeTabKey = this.#resolveScreen(key ?? null);
-    if (from === "floor" && this.activeTabKey !== "floor") {
-      this.#stopFirstFloorRead();
-      if (this.activeTabKey === "order") this.#leaveWideFloorForOrder();
-    }
+    if (from === "floor" && this.activeTabKey !== "floor") this.#stopFirstFloorRead();
     // Only a move onto the Floor from another tab: on the Floor, the address holds the zone shown.
     const returnZone =
       this.activeTabKey === "floor" && from !== "floor" && !this.floorAllZones
@@ -5733,21 +5730,18 @@ export class TillApp extends LitElement {
   /** The URL is written only once the open completes, so a failed open leaves no history entry.
    * `openingTableId` is the table the bar marks while it loads; a resume after sign-in marks none. */
   #showOrderScreen(openingTableId?: string): void {
-    this.#leaveWideFloorForOrder();
+    if (
+      this.activeTabKey === "floor" &&
+      this.floorAllZones &&
+      this.shadowRoot?.querySelector("till-shell")?.isNarrowFloor === false
+    )
+      this.floorAllZones = false;
     this.#openedFrom = this.activeTabKey;
     const orderTabKey = this.#tableOrderTabKey();
     if (orderTabKey !== undefined) this.activeTabKey = this.#resolveScreen(orderTabKey);
     else this.#pushDrill({ kind: "table-order" });
     this.tableOpening = true;
     this.openingTableId = openingTableId;
-  }
-
-  #leaveWideFloorForOrder(): void {
-    if (
-      this.floorAllZones &&
-      this.shadowRoot?.querySelector("till-floor-screen")?.useFloorFooter === false
-    )
-      this.floorAllZones = false;
   }
 
   #endTableOpening(): void {

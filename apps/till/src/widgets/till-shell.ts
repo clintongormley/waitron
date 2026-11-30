@@ -516,6 +516,11 @@ export class TillShell extends LitElement {
 
   @state() private phone = false;
   @state() private narrowFloor = false;
+
+  get isNarrowFloor(): boolean {
+    return this.narrowFloor;
+  }
+
   #floorControls?: HTMLElement;
   #phoneWidth?: MediaQueryList;
   readonly #onPhoneWidth = (event: MediaQueryListEvent) => {

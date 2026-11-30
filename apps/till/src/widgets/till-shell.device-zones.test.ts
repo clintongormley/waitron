@@ -497,6 +497,12 @@ it.each([
       const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
       await vi.waitFor(() => expect(more()).not.toBeNull());
       await userEvent.click(more().shadowRoot!.querySelector("button")!);
+      const hours = page.getByRole("region", {
+        name: locale === "en-GB" ? "Your time" : "Tu jornada",
+      });
+      await expect
+        .element(hours.getByRole("button", { name: locale === "en-GB" ? "My hours" : "Mis horas" }))
+        .toBeVisible();
       const start = page.getByText(label, { exact: true });
       expect(start.elements(), `visible clock-in label: ${label}`).toHaveLength(1);
       await expect.element(start).toBeVisible();

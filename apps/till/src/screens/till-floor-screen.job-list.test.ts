@@ -141,7 +141,7 @@ it("asks for a clearing table to be marked cleared from its row", async () => {
   });
   const cleared = vi.fn();
   el.addEventListener("mark-cleared", cleared);
-  await page.getByRole("button", { name: "Cleared · 6", exact: true }).click();
+  await page.getByRole("button", { name: "Cleared · Table 6", exact: true }).click();
   expect(cleared).toHaveBeenCalledOnce();
   expect((cleared.mock.calls[0]![0] as CustomEvent).detail).toEqual({ tableId: "t6" });
 });
@@ -172,7 +172,7 @@ it("sends Mark moved from the row of a table that needs moving and holds its but
       viewMemory: { read: () => "list", remember: () => {} },
       now,
     });
-  const button = () => page.getByRole("button", { name: "Mark moved · 7", exact: true });
+  const button = () => page.getByRole("button", { name: "Mark moved · Table 7", exact: true });
 
   const readOnly = await mount(false);
   await expect

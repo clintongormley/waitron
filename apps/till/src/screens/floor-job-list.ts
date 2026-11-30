@@ -72,7 +72,7 @@ function tableDetails(table: TableState, name: string, kind: string): TemplateRe
     party?.guestCount == null
       ? nothing
       : ` · ${countText(party.guestCount, "floor.job_guests", "floor.job_guest")}`;
-  return html`<strong>${tableJobName(table, name)}</strong>${guests}${
+  return html`<strong>${name}</strong>${guests}${
       party === null ? nothing : ` · ${formatMoney(party.outstanding, currentLocale())}`
     }${
       kind === "not-sent"
@@ -140,7 +140,8 @@ export function floorJobList(
                     rows,
                     ({ table }) => table.id,
                     (job) => {
-                      const { table, station, since, name } = job;
+                      const { table, station, since } = job;
+                      const label = tableJobName(table, job.name);
                       const [first, ...rest] =
                         station.collection?.dishes.map(
                           ({ name, quantity }) => `${quantityText(quantity)} ${name}`,
@@ -155,7 +156,7 @@ export function floorJobList(
                       return row(
                         table,
                         "ready",
-                        tableJobName(table, name),
+                        label,
                         detail,
                         minutes === undefined
                           ? undefined
@@ -164,8 +165,8 @@ export function floorJobList(
                         collect && station.collection?.items?.length
                           ? action(
                               t("floor.job_collected"),
-                              name,
-                              () => collect.collect(job),
+                              label,
+                              () => collect.collect({ ...job, name: label }),
                               collect.busy,
                             )
                           : nothing,
@@ -209,20 +210,21 @@ export function floorJobList(
                 jobs.other,
                 ({ kind, table }) => `${kind}:${table.id}`,
                 ({ table, kind, name, text, time }) => {
+                  const label = tableJobName(table, name);
                   const warning =
                     kind === "table-warning" ? tableWarning(table.signals) : undefined;
                   const button =
                     kind === "clearing"
-                      ? action(t("floor.job_cleared"), name, () => actions.clear(table))
+                      ? action(t("floor.job_cleared"), label, () => actions.clear(table))
                       : kind === "moving" && actions.move
                         ? action(
                             t("floor.mark_moved"),
-                            name,
+                            label,
                             () => actions.move!(table),
                             actions.moving(table),
                           )
                         : warning && actions.snooze
-                          ? action(t("floor.snooze_warning"), name, () =>
+                          ? action(t("floor.snooze_warning"), label, () =>
                               actions.snooze!(table, warning),
                             )
                           : nothing;
@@ -230,7 +232,7 @@ export function floorJobList(
                     table,
                     kind,
                     text,
-                    tableDetails(table, name, kind),
+                    tableDetails(table, label, kind),
                     time,
                     actions.open,
                     button,
