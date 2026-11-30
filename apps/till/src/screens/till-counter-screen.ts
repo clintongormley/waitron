@@ -404,9 +404,13 @@ export class TillCounterScreen extends LitElement {
     this.customItemRefusal =
       refusal?.code === "sale.total_exceeds_simplified_limit"
         ? overLimitText(refusal.limit)
-        : this.store.sending || this.store.editsLocked
-          ? t("custom_item.order_sending")
-          : "";
+        : this.store.editsHeld
+          ? t("held.reread_failed")
+          : this.store.sending
+            ? t("custom_item.order_sending")
+            : this.store.editsLocked
+              ? t("basket.edits_paused")
+              : "";
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -522,6 +526,14 @@ export class TillCounterScreen extends LitElement {
     ></till-supervisor-override-dialog>`;
   }
 
+  #diningShown() {
+    return diningShown(
+      this.store.dining,
+      this.store.persisted ? (this.diningChoice ?? "none") : null,
+      this.store.diningStart,
+    );
+  }
+
   #takesCustomItems(): boolean {
     return this.customItem && this.stage === "order";
   }
@@ -534,6 +546,7 @@ export class TillCounterScreen extends LitElement {
       .stations=${this.makeAtStations.filter((station) => station.active)}
       .rates=${this.takeawayVatRates}
       .refusal=${this.customItemRefusal}
+      .eatHereSwitch=${this.#diningShown()?.switchable === true}
       @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event)}
       @custom-item-edit=${() => (this.customItemRefusal = "")}
       @custom-item-cancel=${() => this.#closeCustomItem()}
@@ -605,11 +618,7 @@ export class TillCounterScreen extends LitElement {
         </div>
         <div class="basket-cell">
           ${diningControl(
-            diningShown(
-              this.store.dining,
-              this.store.persisted ? (this.diningChoice ?? "none") : null,
-              this.store.diningStart,
-            ),
+            this.#diningShown(),
             this,
             this.stage === "collect" || this.busy || this.orderInFlight,
           )}

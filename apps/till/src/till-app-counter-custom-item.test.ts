@@ -316,6 +316,34 @@ describe("when the Counter may not take the custom item", () => {
     expect(counter().store.lines).toHaveLength(1);
   });
 
+  it("an add refused while the basket is held after a failed read says to park and retrieve it", async () => {
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" }, false);
+    counter().store.holdEditsUntilLoad();
+    await pressAdd(el, dialog);
+
+    expect(counter().store.lines).toEqual([]);
+    expect(windowOf(counter())).toBe(dialog);
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      t("held.reread_failed"),
+    );
+  });
+
+  it("an add refused while edits are paused says the order can't be changed right now", async () => {
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" }, false);
+    const release = counter().store.lockEdits();
+    await pressAdd(el, dialog);
+
+    expect(counter().store.lines).toEqual([]);
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      t("basket.edits_paused"),
+    );
+    release();
+  });
+
   it("over the simplified-invoice limit says so in the window only, and clears it on the next change", async () => {
     const { el, counter } = await counterApp({
       api: {
@@ -424,6 +452,38 @@ describe("what the Counter sends for a custom item", () => {
     expect(lines).toEqual([
       { custom: { ...cake, takeawayRateBp: 1000 }, quantity: "1", makeAt: null },
     ]);
+  });
+
+  it("a takeaway order with no takeaway rate says so, and names Eat here only where the order can switch", async () => {
+    const noRates = {
+      getTill: vi.fn().mockResolvedValue({ ...till, takeawayVat: false, takeawayVatRates: [] }),
+    };
+    const fixed = await counterApp({
+      offers: {
+        ...offers,
+        context: { ...offers.context, dining: { policy: "takeaway", startsAs: "takeaway" } },
+      },
+      api: noRates,
+    });
+    const dialog = await openWindow(fixed.el, fixed.counter());
+    expect(dialog.takeaway).toBe(true);
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      t("custom_item.no_takeaway_rates"),
+    );
+    cleanupWidgets();
+
+    const switchable = await counterApp({
+      offers: {
+        ...offers,
+        context: { ...offers.context, dining: { policy: "till_choice", startsAs: "takeaway" } },
+      },
+      api: noRates,
+    });
+    expect(switchable.counter().store.dining).toBe("takeaway");
+    const choice = await openWindow(switchable.el, switchable.counter());
+    expect(choice.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      t("custom_item.no_takeaway_rates_eat_here"),
+    );
   });
 
   it("a saved bill eaten here, now on the Counter of a takeaway-only department, opens the window with no rate choice and sends `takeawayRateBp: null`", async () => {
