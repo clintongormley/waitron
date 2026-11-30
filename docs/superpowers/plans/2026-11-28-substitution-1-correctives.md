@@ -71,10 +71,8 @@ restatement of it. The *restated* figures are a restatement's corrected total an
   "D1, the owner's answer").
 - A corrective never corrects a corrective other than a Q37 replacement (Task 1's trigger, Task 3's
   refusal, Task 6b's admission, which answers a restatement `not_simplified` as it answers an "I"
-  today). _2026-11-29 (watcher, lane L `questions.md`, 23:00): PR 1a's trigger refuses only a
-  corrective of a restatement and a restatement of a correction by differences; the full trigger,
-  with the reporting tests that build corrections of corrections rewritten or removed, is the next
-  A1642 PR, before go-live._
+  today). _2026-11-30: PR 1a2 built the full rule, in the trigger and in core's
+  `recordCorrection` refusal, so Task 3's refusal step is already built._
 - One rebuild of core's starting migration in flight at a time (PR 1's section lists them).
 
 ## Should this exist?
@@ -90,7 +88,7 @@ restatement of it. The *restated* figures are a restatement's corrected total an
    §6) and cost nothing. The owner chose against that. A smaller build (no new columns, everything
    worked out from the record) is weighed under decision S1 and rejected.
 2. **True size.** Estimated below under *True size*: about 2,210 production and 3,410 test lines over
-   PRs 0 to 4 (the table's *Expect* column), plus about 80 generated lines (core's starting migration and its snapshot) in PR 1a.
+   PRs 0 to 4 (the table's *Expect* column), plus about 170 generated lines (core's starting migration and its snapshot) over PRs 1a and 1a2.
    Later changes to correctives touch one more idea (the latest version) in core and the paper.
 3. **Who approved it.** D1 to D3: the owner, quoted with dates in the design's §1 table. Everything in
    *Decisions, each with a default* is this plan's, unreviewed until the watcher clears it.
@@ -122,7 +120,7 @@ Each is this plan's best guess unless it quotes the owner. **A** marks one for t
 
 | # | Decision | Default and why |
 | --- | --- | --- |
-| S1 (O) | **How a restatement is marked and what it stores** | Three nullable columns on `sales`: `restates_sale_id` (the version it replaces; a foreign key to `sales`, unique, so each version is replaced at most once and the versions form one line), `restated_total` and `restated_vat_breakdown`. Not the record's `tipo_rectificativa`: a Q37 replacement is "S" too, so the record cannot tell them apart; and the paper, the tax-office list and core's checks are generic code, which must not read Veri\*Factu's tables (`scripts/module-seams.test.ts`). Storing the restated figures, not working them out along the line each time, lets the tax-office list search them in SQL and lets `refuseMovedFigures` compare like with like. Cost: core's starting migration is rebuilt and **every venue is reset** (PR 1a). |
+| S1 (O) | **How a restatement is marked and what it stores** | Three nullable columns on `sales`: `restates_sale_id` (the version it replaces; a foreign key to `sales`, unique, so each version is replaced at most once and the versions form one line), `restated_total` and `restated_vat_breakdown`. Not the record's `tipo_rectificativa`: a Q37 replacement is "S" too, so the record cannot tell them apart; and the paper, the tax-office list and core's checks are generic code, which must not read Veri\*Factu's tables (`scripts/module-seams.test.ts`). Storing the restated figures, not working them out along the line each time, lets the tax-office list search them in SQL and lets `refuseMovedFigures` compare like with like. Cost: core's starting migration is rebuilt and **every venue is reset** (PR 1a, and again in PR 1a2). |
 | S2 | **The database keeps the line of versions honest** | A `sales` insert trigger refuses a restatement unless it names the target or another restatement of the same target, and refuses one once the target holds a correction by differences (core never asks for one then, by the global rule, so the trigger only catches a bug). A second trigger refuses any corrective whose corrected sale is itself a corrective other than a Q37 replacement. With the unique index, a new restatement can only name the latest version, and nothing follows a correction to zero. |
 | S3 (A) | **What a correction to zero names** | The latest version, like a restatement (the owner's 27 November rule: "a correction points to the previous invoice/receipt"; the design's §2 "minus the latest version's total"). Its paper names the same version. |
 | S4 (A) | **A restatement's date of operation** | The target's day of operation (its `supply_day`, else its issue day in its own offset), **stored** on the restatement's `supply_day` when earlier than its issue day (so the paper prints "Date of the sale" through `saleDayOf`, `invoice-typing.ts:63-68`, and the tax-office list's operation filter, `tax-office-list.ts:108`, finds it), and filed as `FechaOperacion` from that value: AEAT's option 1 example sets it (`procedimientos-facturacion.txt:89`), and AEAT checks a VAT rate against `FechaOperacion` when present (`val.txt:475-529`). `sales_supply_day_ck` (`sales.ts:152-155`) widens to allow it. The VAT return keeps a correction on its root's day whatever its own `supply_day` (`vat-movements.ts:125-126`, `:140-156`); the accountant sheet keeps listing a restatement on its own issue day, as it lists corrections today. PR 0 cases C and G decide: if AEAT refuses it, restatements store and send none. |
@@ -196,8 +194,16 @@ contract: two Codex reviews), each leaving nothing changed for anyone. Sale-path
 `db` and `fiscal` are mutation-tested at a floor of 90 (CLAUDE.md §2); CI runs it, and a survivor in
 the new CHECKs, triggers or fake is fixed in the PR that adds it.
 
-- **PR 1a — Tasks 1, 2, 5** (the only rebuild of core's starting migration in this plan). **First line
+- **PR 1a — Tasks 1, 2, 5** (a rebuild of core's starting migration; PR 1a2 reruns it after #4714's
+  squash). **First line
   of the PR: "Resets every venue: core's starting migration is rebuilt."**
+- **PR 1a2 — the database refuses every corrective of a corrective** (other than of a Q37
+  replacement), added by the watcher's ruling of 2026-11-29 23:00 and 2026-11-30 01:35, with core's refusal moved
+  in at 02:27 (lane L `questions.md`): "the full trigger, with the reporting tests and any chain handling that only
+  serves corrective-of-corrective rewritten or removed (if no path makes that state, its handling
+  goes too)". Stacked on PR 1a; rebuilds core's starting migration again. **First line of the PR:
+  "Resets every venue: core's starting migration is rebuilt."** Its tasks are under
+  [PR 1a2's tasks](#pr-1a2s-tasks) below.
 - **PR 1b — Tasks 3, 4** (core files a restatement through the seam and checks filed figures).
 - **PR 1c — Tasks 6a, 6b** (the Veri\*Factu record, and admission telling a restatement from a
   replacement).
@@ -274,6 +280,98 @@ null` (cents), `sales.restatedVatBreakdown: { rate: string; base: string; tax: s
   correction by differences and is summed like one; its restated figures live in `restated_*`.
   Commit `-s`.
 
+### PR 1a2's tasks
+
+**No product path makes a corrective of a corrective** (mapped 2026-11-30, reading every writer of
+`corrects_sale_id`; receipt in lane L's `receipts/a1642-1a2/mapping.md`): `insertSale` is reached
+only from `recordCorrection` and `recordReplacement`; cancel and split after print correct the
+invoice found by `working_order_id`, which no corrective carries; Give money back, refunds and card
+recovery pass `previewCorrectionAmounts`, which refuses a corrective target
+(`correction-history.ts:266`) and an unadmitted one (Veri\*Factu `not_simplified`,
+`correction-admission.ts:49-51`; fiscal-none admits nothing); a Q37 replacement refuses a corrective
+(`record-replacement.ts:84-86`); the dashboard's corrective-invoice remedy for a refused record
+(`record-remedy-corrective.ts:55`, `record-remedy-routes.ts:97`) calls `recordCorrection` and is
+refused by the Veri\*Factu backend (`fiscal.correction_unsupported`, `backend.ts:611`) when its target
+is a corrective, but only after the insert, so under the new trigger the insert answers first (Task
+1a2.3 settles its answer). Only core's `recordCorrection` itself admits a positive one today (until
+Task 1a2.3, which refuses it). A
+fresh read rechecked every `correctsSaleId` writer and raw SQL insert into `sales` (2026-11-30).
+Run under the probe trigger: core 1 failed of 576, db 2 of 2,684, reporting 8 of 392,
+`behavioural-triggers` 2 of 707; fiscal-verifactu's node project 5,896 passed, none failed.
+
+**Task 1a2.1 — the trigger (db).** In `sales_corrects_an_invoice`
+(`packages/db/triggers/core.sql`), replace the check "a restatement restates an invoice, not a
+correction" with one refusing ANY corrective whose corrected sale has a non-null
+`corrects_sale_id` and `replaces_original = 0`, message "a corrective corrects an invoice or its
+replacement, not a correction" — and, as PR 1a's restatement check does, also refuse a new
+non-replacement row that a sale stored earlier in the same INSERT already corrects (`OR
+(new.replaces_original = 0 AND exists (SELECT 1 FROM sales WHERE corrects_sale_id = new.id))`):
+foreign keys and BEFORE triggers do not see a later row of one statement, and a fresh read's probe
+stored A (correcting B) before B (correcting O) in one INSERT without it. The old check is then
+unreachable and goes; the header comment (core.sql:761-763) says the new case; rename `RESTATES_A_CORRECTION_REFUSAL` to
+`CORRECTS_A_CORRECTION_REFUSAL` (`packages/db/src/trigger-refusals.ts`). Tests first:
+`packages/db/src/schema/sales.test.ts` "still accepts a corrective of a correction by
+differences" becomes "refuses …" (and its comment goes); "refuses a restatement of a correction by
+differences" expects the new message; the same two in `scripts/behavioural-triggers.test.ts`
+(`:889`, `:917`); a corrective of a Q37 replacement stays admitted (`sales.test.ts:1124`,
+`behavioural-triggers.test.ts:925`); a multi-row INSERT storing a corrective before the corrective
+it corrects is refused (`sales.test.ts`'s "in one statement of several rows" cases and
+`behavioural-triggers.test.ts`), with a control: the same rows with the middle one a Q37
+replacement are admitted.
+Rebuild core (`pnpm --filter @waitron/server migration-baseline rebuild --set core`). Run
+`pnpm --filter @waitron/db exec vitest run src/schema/sales.test.ts` and from the root `pnpm exec vitest run
+scripts/schema-constraints.test.ts scripts/append-only-triggers.test.ts
+scripts/behavioural-triggers.test.ts scripts/starting-migrations.test.ts
+scripts/classification-complete.test.ts scripts/two-file-foreign-keys.test.ts
+scripts/errors-reachable.test.ts`, and `pnpm --filter @waitron/fiscal-verifactu exec vitest run
+src/inmutabilidad.test.ts src/write-path.e2e.test.ts` (unedited).
+
+**Task 1a2.2 — reporting loses the chain handling (reporting).** Delete the six tests whose subject is
+the chain: `top-sellers.test.ts` "corrections of a correction" (4 cases), `category-sales.test.ts`
+"files under its dish's category a correction reversing a refund of an extra alone",
+`vat-movements.test.ts` "puts a corrective of a corrective where the corrected corrective's VAT
+belongs". Rewrite two whose subject is something else: `vat-movements.test.ts` "of an original
+refunded before it was replaced puts a correction of the refund made after it on the supply day"
+becomes a refund of the ORIGINAL stamped after its replacement (original 2026-04-01, replacement
+2026-08-12 for supply day 2026-03-31, refund of the original 2026-09-01 at −2.00, 10%: one
+correction made 2026-09-01, belonging to 2026-03-31, naming the original), still the only case of
+`vat-movements.ts:167-168`'s branch (show it fails with that branch replaced by `false`);
+`vat-return.test.ts`'s year test (`:779`) has its 2026-08-02 sale correct `mixed`, not `refund`,
+expected rows unchanged. Then remove the code: `top-sellers.ts`'s `chain` table and `flip`, and the
+doc sentences on corrections of corrections (`:31-33`, `:38-40`); `vat-movements.ts`'s recursive
+`chain` (`with recursive` becomes `with`; `rooted` joins its root on
+`coalesce(st.corrects_sale_id, st.id)`), comment `:95-101` trimmed; `category-sales.ts`'s `up`
+table (`:274-286`) for a one-step join, note `:20-21` trimmed. Kept: every walk that serves a
+corrective of a replacement (`handover-return.ts`, `receipt-presentation.ts`,
+`receipt-deferred-payment.ts`, `find-bill-transactions.ts`). A worked diff of these removals, run once: lane L's
+`receipts/a1642-1a2/reporting-simplify-experiment.diff` (`starts` drops to one step, `from seeds
+x`; `rooted`'s root filter goes). The rewritten vat-movements case can only happen when the box's
+clock was put back (every live path targets the replacement once one exists,
+`correction-target.ts:15-33`): say so in its title. Run `pnpm --filter @waitron/reporting exec
+vitest run`, `pnpm --filter @waitron/reporting test:coverage` and from the root `pnpm exec vitest
+run scripts/corrective-sums.test.ts`.
+
+**Task 1a2.3 — core refuses it with its own code (core; the DEVIATION of 2026-11-30 02:3x in lane L `questions.md`).** The watcher answered (a) at 02:27: build it in this PR.
+In core's `recordCorrection`, after the full-invoice checks (`record-correction.ts:236-243`, so a
+full invoice's corrective keeps answering `sale.correction_unsupported`: `record-correction.test.ts:1884`
+and `fiscal-verifactu/src/correction-history.e2e.test.ts:370` pass unedited, and
+`requireFullInvoiceOriginal` stays live), refuse a
+target that is a corrective other than a replacement with
+`AppError("sale.correction_not_admitted", { reason: "not_simplified" })`, before any number is
+taken — moved here from Task 3 Step 3, so core answers with its own code rather than the trigger's.
+`record-correction.test.ts`'s "still records a positive correction of a corrective" and "refuses a
+negative correction of a corrective" become one case asserting that code for both signs and that
+no `sales` row and no backend call followed; the `CorrectsCorrectivesBackend` fake (`:942-954`)
+goes. Then the dashboard's corrective-invoice remedy (`record-remedy-corrective.ts`): establish by a test
+whether its target can be a corrective; if it can, its answer moves from `fiscal.correction_unsupported`
+to the new code — word that code where `put-right-words.ts:40` words today's (EN and ES), or report
+why not; do not change the backend's check. Run `pnpm --filter @waitron/core exec vitest run`,
+`pnpm --filter @waitron/fiscal-verifactu exec vitest run --project node`; core's test "still records a positive correction of a corrective" fails from Task 1a2.1 until this task.
+
+**Task 1a2.4 — prose.** `docs/backlog/fiscal.md`'s A1642 note, this plan's global constraint
+(`:72-77`), and Task 3 below (its refusal now built; its "every existing case passes unedited"
+stands). Sale-path read changed: no.
+
 ### Task 2: the latest version and the arithmetic (core)
 
 **Files:**
@@ -343,8 +441,8 @@ remaining check `:252-264`, the insert `:358-387`, the backend call `:405-421`);
 - [ ] **Step 2:** `pnpm --filter @waitron/core exec vitest run src/record-correction.test.ts` fails.
 - [ ] **Step 3: implement.** After `correctionTargetFor`, refuse a target that is a corrective other
   than a replacement (its `correctsSaleId` and `replacesOriginal`, already read at `:183-184`) with
-  `not_simplified`. Before
-  the number is taken: `latest = latestVersionOf(tx, correctsSaleId)`; with the seam and no "I" on the
+  `not_simplified`. _2026-11-30: this refusal is built (PR 1a2), after the full-invoice checks._
+  Before the number is taken: `latest = latestVersionOf(tx, correctsSaleId)`; with the seam and no "I" on the
   target, `replaced = figuresOfVersion(tx, latest)`, checked against the target's stored figures plus
   every corrective of it (the `remaining` sum `:252-255`, and per rate the same rows'
   `vat_breakdown`); `restated = restate(replaced, change)`. Store the three columns and `supply_day`;
@@ -745,7 +843,8 @@ CORRECT-FULL-INVOICE's PRs came out (its plan, *True size*).
 | PR | Tasks | By file (production / test) | Expect | Generated |
 | --- | --- | --- | --- | --- |
 | 0 | 0 | 200 / 250 (verifactu repo) | 330 / 450 | none |
-| 1a | 1, 2, 5 | 90 / 220 | 270 / 420 | core's starting migration and snapshot, about 80 lines |
+| 1a | 1, 2, 5 | 90 / 220 | 270 / 420 | core's starting migration and snapshot, about 130 lines |
+| 1a2 | 1a2.1–1a2.4 | 30 added, about 90 removed / 60 added, about 250 removed | — | core's starting migration and snapshot, about 40 lines |
 | 1b | 3, 4 | 80 / 180 | 240 / 350 | none |
 | 1c | 6a, 6b | 100 / 200 | 290 / 380 | none |
 | 2a | 7, 8a, 8b | 160 / 280 | 430 / 540 | none |
@@ -753,7 +852,7 @@ CORRECT-FULL-INVOICE's PRs came out (its plan, *True size*).
 | 2c | 10 | 60 / 120 | 160 / 230 | none |
 | 3 | 12–13 | 40 / 200 | 80 / 360 | none |
 | 4 | 14–15 | 90 / 220 | 250 / 450 | none |
-| **All** | | **880 / 1,790** | **2,210 / 3,410** | about 80 lines, one reset |
+| **All** | | **880 / 1,790** | **2,210 / 3,410** | about 170 lines, two resets (PR 1a, PR 1a2) |
 
 Tasks are sized for 50 to 80 implementer calls; one that passes 60 unfinished is split. Order: PR 0
 and PR 1a now, in parallel (PR 1a only when no other core rebuild is in flight); then 1b, 1c, 2a, 2b,

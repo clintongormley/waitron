@@ -187,22 +187,6 @@ describe("vatMovements", () => {
     ]);
   });
 
-  it("puts a corrective of a corrective where the corrected corrective's VAT belongs", async () => {
-    const original = await sale("2026-03-10");
-    const first = await refund("2026-04-10", original);
-    const second = await sale("2026-05-10", {
-      correctsSaleId: first,
-      total: "12.10",
-      lines: [{ vatRate: "10.00", lineTotal: "11.00" }],
-    });
-    expect((await movements(Q2)).find((m) => m.saleId === second)).toMatchObject({
-      kind: "correction",
-      madeDay: "2026-05-10",
-      belongsDay: "2026-03-10",
-      correctedSaleId: first,
-    });
-  });
-
   describe("a replacement", () => {
     it("with a supply day moves the split out of the original's day and into its own", async () => {
       const original = await sale("2026-04-01");
@@ -312,27 +296,26 @@ describe("vatMovements", () => {
       ]);
     });
 
-    it("of an original refunded before it was replaced puts a correction of the refund made after it on the supply day", async () => {
+    it("puts a refund of the original stamped after the replacement, which only a clock put back allows, on the supply day", async () => {
       const original = await sale("2026-04-01");
-      const correction = await partRefund("2026-04-05", original);
       await replacement("2026-08-12", original, "2026-03-31");
       const back = await sale("2026-09-01", {
-        correctsSaleId: correction,
-        total: "2.20",
-        lines: [{ vatRate: "10.00", lineTotal: "2.00" }],
+        correctsSaleId: original,
+        total: "-2.20",
+        lines: [{ vatRate: "10.00", lineTotal: "-2.00" }],
       });
       expect(
         (await movements({ kind: "quarter", quarter: 3 })).filter((m) => m.saleId === back),
       ).toEqual([
         {
           rate: "10.00",
-          base: "2.00",
-          tax: "0.20",
+          base: "-2.00",
+          tax: "-0.20",
           kind: "correction",
           madeDay: "2026-09-01",
           belongsDay: "2026-03-31",
           saleId: back,
-          correctedSaleId: correction,
+          correctedSaleId: original,
         },
       ]);
     });

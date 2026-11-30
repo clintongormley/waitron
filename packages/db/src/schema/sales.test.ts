@@ -1,6 +1,6 @@
 import { checkFailed, refusalOn, triggerRaised } from "../constraint-target.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../client.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
@@ -19,7 +19,7 @@ import {
   CORRECTS_A_RESTATEMENT_REFUSAL,
   RESTATEMENT_AFTER_DIFFERENCES_REFUSAL,
   RESTATEMENT_TARGET_REFUSAL,
-  RESTATES_A_CORRECTION_REFUSAL,
+  CORRECTS_A_CORRECTION_REFUSAL,
 } from "../trigger-refusals.js";
 import { saleVoids } from "./sale-voids.js";
 import { saleLines, sales, tenders } from "./sales.js";
@@ -901,6 +901,63 @@ describe("sales — a replacement corrective", () => {
     expect(engineErrorMessage(error)).toMatch(/sales_replaces_original_ck/);
   });
 
+  /** One raw row, because the column's TypeScript type admits only true and false. */
+  function flaggedRow(
+    id: string,
+    invoiceNumber: number,
+    correctsSaleId: string,
+    flag: number,
+  ): SQL {
+    return sql`(${id}, 'device', ${deviceA}, ${nodeA}, ${seriesA}, ${invoiceNumber}, ${AT}, 120, 100,
+      '[]', 'es', '["es","ca"]', 'verifactu', 'recorded', ${correctsSaleId}, ${flag})`;
+  }
+
+  function insertFlagged(...rows: SQL[]) {
+    return withTransaction(suite.db, async (tx) =>
+      tx.run(
+        sql`insert into sales (id, source, device_id, node_id, series_id, invoice_number, issued_at,
+               issued_offset_minutes, total, vat_breakdown, locale, invoice_locales,
+               fiscal_backend, fiscal_state, corrects_sale_id, replaces_original)
+             values ${sql.join(rows, sql`, `)}`,
+      ),
+    );
+  }
+
+  const FIRST = "11111111-1111-4111-8111-111111111111";
+  const SECOND = "22222222-2222-4222-8222-222222222222";
+
+  function storedIds(): string[] {
+    return suite.db
+      .all<{ id: string }>(sql`select id from sales where id in (${FIRST}, ${SECOND})`)
+      .map((row) => row.id);
+  }
+
+  it("refuses a replacement flag other than 0 or 1, so no corrective can follow such a row", async () => {
+    const error = await captureError(() => insertFlagged(flaggedRow(FIRST, 2, originalSaleId, 2)));
+    expect(checkFailed(error, "sales_replaces_original_flag_ck")).toBe(true);
+    expect(storedIds()).toEqual([]);
+  });
+
+  it("refuses, in one statement, a corrective and then the row it corrects flagged 2", async () => {
+    const error = await captureError(() =>
+      insertFlagged(flaggedRow(FIRST, 2, SECOND, 0), flaggedRow(SECOND, 3, originalSaleId, 2)),
+    );
+    expect(checkFailed(error, "sales_replaces_original_flag_ck")).toBe(true);
+    expect(storedIds()).toEqual([]);
+  });
+
+  it("refuses a corrective naming itself, by differences or as a replacement", async () => {
+    const byDifferences = await captureError(() =>
+      insert({ id: FIRST, invoiceNumber: 2, total: -5, correctsSaleId: FIRST }),
+    );
+    expect(checkFailed(byDifferences, "sales_corrects_other_ck")).toBe(true);
+    const replacing = await captureError(() =>
+      insert({ id: SECOND, invoiceNumber: 3, correctsSaleId: SECOND, replacesOriginal: true }),
+    );
+    expect(checkFailed(replacing, "sales_corrects_other_ck")).toBe(true);
+    expect(storedIds()).toEqual([]);
+  });
+
   it("refuses a second replacement of one invoice, and accepts other correctives beside one", async () => {
     await insert({ invoiceNumber: 2, replacesOriginal: true, correctsSaleId: originalSaleId });
     // A by-differences corrective of the same invoice is not a replacement, so it is accepted.
@@ -1093,6 +1150,16 @@ describe("sales — a restatement", () => {
     expect(id).toBeTruthy();
   });
 
+  it("restates a replacement of an invoice", async () => {
+    const [replacement] = await insert({
+      total: 100,
+      correctsSaleId: targetId,
+      replacesOriginal: true,
+    });
+    const id = await restate(replacement!.id, { correctsSaleId: replacement!.id });
+    expect(id).toBeTruthy();
+  });
+
   it("refuses a corrective of a restatement", async () => {
     const restatement = await restate(targetId);
     const error = await captureError(() => insert({ total: -5, correctsSaleId: restatement }));
@@ -1104,7 +1171,7 @@ describe("sales — a restatement", () => {
     const error = await captureError(() =>
       restate(byDifferences!.id, { correctsSaleId: byDifferences!.id }),
     );
-    expect(triggerRaised(error, RESTATES_A_CORRECTION_REFUSAL)).toBe(true);
+    expect(triggerRaised(error, CORRECTS_A_CORRECTION_REFUSAL)).toBe(true);
   });
 
   it("refuses a restatement naming itself", async () => {
@@ -1113,12 +1180,20 @@ describe("sales — a restatement", () => {
     expect(checkFailed(error, "sales_restates_other_ck")).toBe(true);
   });
 
-  // Deliberately narrow: the database does not refuse a corrective of a correction by differences.
-  it("still accepts a corrective of a correction by differences", async () => {
+  it("refuses a corrective of a correction by differences", async () => {
     const [byDifferences] = await insert({ total: -20, correctsSaleId: targetId });
-    const [ofDifferences] = await insert({ total: 5, correctsSaleId: byDifferences!.id });
-    const [row] = await suite.db.select().from(sales).where(eq(sales.id, ofDifferences!.id));
-    expect(row!.correctsSaleId).toBe(byDifferences!.id);
+    const positive = await captureError(() =>
+      insert({ total: 5, correctsSaleId: byDifferences!.id }),
+    );
+    expect(triggerRaised(positive, CORRECTS_A_CORRECTION_REFUSAL)).toBe(true);
+    const negative = await captureError(() =>
+      insert({ total: -5, correctsSaleId: byDifferences!.id }),
+    );
+    expect(triggerRaised(negative, CORRECTS_A_CORRECTION_REFUSAL)).toBe(true);
+    const replacing = await captureError(() =>
+      insert({ total: -20, correctsSaleId: byDifferences!.id, replacesOriginal: true }),
+    );
+    expect(triggerRaised(replacing, CORRECTS_A_CORRECTION_REFUSAL)).toBe(true);
   });
 
   it("accepts a corrective of an ordinary sale and of a replacement", async () => {
@@ -1236,6 +1311,52 @@ describe("sales — a restatement", () => {
       const rows = await insertAll([
         restatementRow(FIRST, targetId, targetId),
         restatementRow(SECOND, targetId, FIRST),
+      ]);
+      expect(rows.map((row) => row.id)).toEqual([FIRST, SECOND]);
+    });
+
+    it("refuses a corrective stored before the correction by differences it corrects", async () => {
+      nextNumber += 1;
+      const ahead = saleValues({
+        id: FIRST,
+        invoiceNumber: nextNumber,
+        total: -5,
+        correctsSaleId: SECOND,
+      });
+      nextNumber += 1;
+      const error = await captureError(() =>
+        insertAll([
+          ahead,
+          saleValues({
+            id: SECOND,
+            invoiceNumber: nextNumber,
+            total: -20,
+            correctsSaleId: targetId,
+          }),
+        ]),
+      );
+      expect(triggerRaised(error, CORRECTS_A_CORRECTION_REFUSAL)).toBe(true);
+      expect(storedIds()).toEqual([]);
+    });
+
+    it("accepts a corrective stored before the replacement it corrects", async () => {
+      nextNumber += 1;
+      const ahead = saleValues({
+        id: FIRST,
+        invoiceNumber: nextNumber,
+        total: -5,
+        correctsSaleId: SECOND,
+      });
+      nextNumber += 1;
+      const rows = await insertAll([
+        ahead,
+        saleValues({
+          id: SECOND,
+          invoiceNumber: nextNumber,
+          total: 100,
+          correctsSaleId: targetId,
+          replacesOriginal: true,
+        }),
       ]);
       expect(rows.map((row) => row.id)).toEqual([FIRST, SECOND]);
     });

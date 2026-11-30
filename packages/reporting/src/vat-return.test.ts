@@ -778,7 +778,7 @@ describe("computeVatReturn — a period counts what belongs to it and was made b
   });
 
   it("counts every movement of a year once: in its quarter's return or a later quarter's corrections", async () => {
-    // Ordinary invoices at two rates, one with a later correction and a correction of that.
+    // Ordinary invoices at two rates, one with two later corrections.
     const mixed = await sale("2026-01-15", {
       total: "176.00",
       lines: [
@@ -786,13 +786,13 @@ describe("computeVatReturn — a period counts what belongs to it and was made b
         { vatRate: "10.00", lineTotal: "50.00" },
       ],
     });
-    const refund = await sale("2026-05-02", {
+    await sale("2026-05-02", {
       correctsSaleId: mixed,
       total: "-24.20",
       lines: [{ vatRate: "21.00", lineTotal: "-20.00" }],
     });
     await sale("2026-08-02", {
-      correctsSaleId: refund,
+      correctsSaleId: mixed,
       total: "12.10",
       lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
     });

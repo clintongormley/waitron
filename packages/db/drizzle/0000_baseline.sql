@@ -1548,6 +1548,8 @@ CREATE TABLE `sales` (
 	FOREIGN KEY (`operator_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`receipt_department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "sales_replaces_original_ck" CHECK("sales"."replaces_original" = 0 or "sales"."corrects_sale_id" is not null),
+	CONSTRAINT "sales_replaces_original_flag_ck" CHECK("sales"."replaces_original" in (0, 1)),
+	CONSTRAINT "sales_corrects_other_ck" CHECK("sales"."corrects_sale_id" <> "sales"."id"),
 	CONSTRAINT "sales_credit_ck" CHECK("sales"."credits_sale_id" is null or ("sales"."corrects_sale_id" is null and "sales"."replaces_original" = 0
         and "sales"."counterparty_tax_id" is null and "sales"."total" < 0)),
 	CONSTRAINT "sales_supply_day_ck" CHECK("sales"."supply_day" is null or "sales"."replaces_original" = 1 or "sales"."corrects_sale_id" is null
@@ -3756,8 +3758,10 @@ BEGIN
 END;
 --> statement-breakpoint
 -- A corrective's missing corrected sale is left to sales_corrects_fk, a restatement's to
--- sales_restatement_names_latest. A stored sale that corrects a new restatement came earlier in the
--- same statement than the restatement it names.
+-- sales_restatement_names_latest. The foreign key, checked at the end of the statement, accepts a
+-- corrected sale stored later in the same INSERT without looking at its kind, and a BEFORE trigger
+-- cannot see that later row, so each refusal also refuses a new row that an earlier row already corrects.
+-- A corrective naming itself is left to sales_corrects_other_ck.
 CREATE TRIGGER sales_corrects_an_invoice
 BEFORE INSERT ON sales
 FOR EACH ROW
@@ -3771,14 +3775,15 @@ BEGIN
   )
   OR (new.restates_sale_id IS NOT NULL
     AND exists (SELECT 1 FROM sales WHERE corrects_sale_id = new.id));
-  SELECT raise(abort, 'a restatement restates an invoice, not a correction')
-  WHERE new.restates_sale_id IS NOT NULL
-    AND exists (
-      SELECT 1 FROM sales
-      WHERE id = new.corrects_sale_id
-        AND corrects_sale_id IS NOT NULL
-        AND replaces_original = 0
-    );
+  SELECT raise(abort, 'a corrective corrects an invoice or its replacement, not a correction')
+  WHERE exists (
+    SELECT 1 FROM sales
+    WHERE id = new.corrects_sale_id
+      AND corrects_sale_id IS NOT NULL
+      AND replaces_original = 0
+  )
+  OR (new.replaces_original = 0
+    AND exists (SELECT 1 FROM sales WHERE corrects_sale_id = new.id));
 END;
 --> statement-breakpoint
 -- Created before working_orders_enforce_transition, so that trigger (SQLite fires the newest-created

@@ -544,6 +544,27 @@ it("retains core below-zero accounting refusal without burning a number", async 
   await refuses("sale.correction_exceeds_total");
 });
 
+it("refuses a corrective invoice for a refused record of a corrective, with core's own code", async () => {
+  const first = await apply();
+  const filingCase = await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(verifactuSubmissions)
+      .set({ estado: "aceptado_con_errores", codigoError: "2000" })
+      .where(eq(verifactuSubmissions.registroId, first.registroId));
+    return openFilingCase(tx, {
+      registroId: first.registroId,
+      cause: "fiscal.aceptado_con_errores",
+      evidence: { codigo: 2000, mensaje: null, csv: null },
+      now: NOW,
+    });
+  });
+  input.request.caseRegistroId = filingCase.registroId;
+  input.request.registroId = first.registroId;
+  input.request.actionKey = "corrective-of-corrective";
+  await refuses("sale.correction_not_admitted");
+  await expect(apply()).rejects.toMatchObject({ params: { reason: "not_simplified" } });
+});
+
 // Removing any admission below must turn a refusal into a write or a different domain refusal.
 it.each(["caseRegistroId", "registroId", "actionKey", "reason"] as const)(
   "refuses an empty %s",

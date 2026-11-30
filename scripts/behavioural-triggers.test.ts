@@ -24,7 +24,7 @@ import {
 import {
   BILL_NUMBER_DECREASE_REFUSAL,
   CORRECTS_A_RESTATEMENT_REFUSAL,
-  RESTATES_A_CORRECTION_REFUSAL,
+  CORRECTS_A_CORRECTION_REFUSAL,
   RESTATEMENT_AFTER_DIFFERENCES_REFUSAL,
   RESTATEMENT_TARGET_REFUSAL,
   BILL_PAYMENT_CHANGE_REFUSAL,
@@ -302,6 +302,13 @@ function correctiveBesideRestatements(id, total, correctsSaleId) {
       "corrects_sale_id, restates_sale_id, restated_total, restated_vat_breakdown)",
     )
     .replace(/\)$/, ", null, null, null)");
+}
+
+/** A corrective of `correctsSaleId`, written with a replacement's columns so it can share one. */
+function correctiveBesideReplacements(id, total, correctsSaleId, replacesOriginal) {
+  return sale(id, total, correctsSaleId)
+    .replace("corrects_sale_id)", "corrects_sale_id, replaces_original)")
+    .replace(/\)$/, `, ${replacesOriginal})`);
 }
 
 /** One INSERT of every row of `statements`, which name the same columns. */
@@ -898,7 +905,7 @@ describe("sales_corrects_an_invoice", () => {
         connection,
         restatement("restates-the-difference", "restates-difference", "restates-difference"),
       ),
-    ).toBe(RESTATES_A_CORRECTION_REFUSAL);
+    ).toBe(CORRECTS_A_CORRECTION_REFUSAL);
   });
 
   it("refuses a corrective in one INSERT before the restatement it corrects", () => {
@@ -918,11 +925,45 @@ describe("sales_corrects_an_invoice", () => {
     ).toBe(CORRECTS_A_RESTATEMENT_REFUSAL);
   });
 
-  it("accepts a corrective of a correction by differences", () => {
+  it("refuses a corrective of a correction by differences", () => {
     connection.exec(sale("corrects-differenced", 1000));
     connection.exec(sale("corrects-difference", -100, "corrects-differenced"));
+    expect(refusalFor(connection, sale("corrects-difference-fix", 50, "corrects-difference"))).toBe(
+      CORRECTS_A_CORRECTION_REFUSAL,
+    );
     expect(
-      refusalFor(connection, sale("corrects-difference-fix", 50, "corrects-difference")),
+      refusalFor(connection, replacement("corrects-difference-swap", 900, "corrects-difference")),
+    ).toBe(CORRECTS_A_CORRECTION_REFUSAL);
+  });
+
+  it("refuses a corrective in one INSERT before the correction by differences it corrects", () => {
+    connection.exec(sale("corrects-before-original", 1000));
+    expect(
+      refusalFor(
+        connection,
+        oneInsert(
+          correctiveBesideReplacements("corrects-before", 50, "corrects-before-difference", 0),
+          correctiveBesideReplacements(
+            "corrects-before-difference",
+            -100,
+            "corrects-before-original",
+            0,
+          ),
+        ),
+      ),
+    ).toBe(CORRECTS_A_CORRECTION_REFUSAL);
+  });
+
+  it("accepts a corrective in one INSERT before the replacement it corrects", () => {
+    connection.exec(sale("corrects-before-replaced", 1000));
+    expect(
+      refusalFor(
+        connection,
+        oneInsert(
+          correctiveBesideReplacements("corrects-before-fix", -100, "corrects-before-swap", 0),
+          correctiveBesideReplacements("corrects-before-swap", 1000, "corrects-before-replaced", 1),
+        ),
+      ),
     ).toBeUndefined();
   });
 

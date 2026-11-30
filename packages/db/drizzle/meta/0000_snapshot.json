@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bd9ef297-d4ad-4db9-a44c-42699f458774",
+  "id": "b8dc92fe-0670-48b5-baab-67ff690ee0a7",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -10344,6 +10344,14 @@
         "sales_replaces_original_ck": {
           "name": "sales_replaces_original_ck",
           "value": "\"sales\".\"replaces_original\" = 0 or \"sales\".\"corrects_sale_id\" is not null"
+        },
+        "sales_replaces_original_flag_ck": {
+          "name": "sales_replaces_original_flag_ck",
+          "value": "\"sales\".\"replaces_original\" in (0, 1)"
+        },
+        "sales_corrects_other_ck": {
+          "name": "sales_corrects_other_ck",
+          "value": "\"sales\".\"corrects_sale_id\" <> \"sales\".\"id\""
         },
         "sales_credit_ck": {
           "name": "sales_credit_ck",
