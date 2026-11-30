@@ -1,0 +1,59 @@
+import { t } from "../i18n/t.js";
+import { groupNumberText } from "../widgets/group-name.js";
+import type { LayoutGroup } from "./draft-layout.js";
+import { newOrderItems } from "./new-order-count.js";
+import type { OrderLine } from "./working-order.js";
+
+export interface HeldGroupLabel {
+  id: string;
+  displayNumber: number | null;
+  numberPartyLabel?: string;
+}
+
+export interface FireGroupName {
+  name: string;
+  mark: "now" | "held";
+  markLabel: string;
+}
+
+function coursesName(group: LayoutGroup, lines: readonly OrderLine[]): string {
+  const counted = group.sections.map((section) => ({
+    name: section.course?.name ?? t("table.course_none"),
+    items: newOrderItems(section.indexes.map((index) => lines[index]!)),
+  }));
+  // Sections arrive in course order, so the first of the largest is the earliest of a tie.
+  const biggest = counted.reduce((best, each) => (each.items > best.items ? each : best));
+  return [biggest, ...counted.filter((each) => each !== biggest)]
+    .map((each) => each.name)
+    .join(" + ");
+}
+
+/** Each draft group's heading and pill, given the bill's draft groups in firing order. */
+export function fireGroupNames(
+  groups: readonly LayoutGroup[],
+  lines: readonly OrderLine[],
+  held: readonly HeldGroupLabel[],
+): FireGroupName[] {
+  const bases = groups.map((group) => {
+    const course = coursesName(group, lines);
+    if (group.kind !== "join") return course;
+    const target = held.find((each) => each.id === group.groupId);
+    const number =
+      target === undefined ? String(group.displayNumber ?? "?") : groupNumberText(target);
+    return `${course} · ${t("table.draft_joins_group").replace("{n}", () => number)}`;
+  });
+  const totals = new Map<string, number>();
+  for (const base of bases) totals.set(base, (totals.get(base) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return groups.map((group, index) => {
+    const base = bases[index]!;
+    const place = (seen.get(base) ?? 0) + 1;
+    seen.set(base, place);
+    const now = group.kind === "fire";
+    return {
+      name: totals.get(base)! > 1 ? `${base} · ${place}` : base,
+      mark: now ? "now" : "held",
+      markLabel: t(now ? "table.group_sends_now" : "table.group_held_later"),
+    };
+  });
+}

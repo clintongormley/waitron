@@ -163,6 +163,62 @@ it("paints the sent mark from tokens, in plain upright letters", async () => {
   expect(getComputedStyle(mark(el)!.querySelector("wt-icon")!).color).toBe("rgb(13, 14, 15)");
 });
 
+it.each([
+  ["now", "sends now"],
+  ["held", "held · fire later"],
+] as const)(
+  "draws the %s mark as its word alone, and reads its word as part of the heading",
+  async (kind, word) => {
+    const el = await mount(
+      `<wt-course-heading mark="${kind}" mark-label="${word}">Mains</wt-course-heading>`,
+    );
+    const pill = mark(el)!;
+    expect(pill.getAttribute("aria-hidden")).toBe("true");
+    expect(pill.querySelector("wt-icon")).toBeNull();
+    expect(pill.textContent!.trim()).toBe(word);
+    expect(heading(el).querySelector(".visually-hidden")!.textContent).toBe(word);
+  },
+);
+
+it.each([
+  ["now", "--wt-color-primary", "--wt-color-on-primary"],
+  ["held", "--wt-color-surface-sunken", "--wt-color-text"],
+] as const)("paints the %s mark from tokens", async (kind, fill, ink) => {
+  const el = await mount(
+    `<wt-course-heading mark="${kind}" mark-label="Word">Mains</wt-course-heading>`,
+  );
+  el.style.setProperty(fill, "rgb(21, 22, 23)");
+  el.style.setProperty(ink, "rgb(24, 25, 26)");
+  el.style.setProperty("--wt-radius-full", "77px");
+  const pill = getComputedStyle(mark(el)!);
+  expect(pill.backgroundColor).toBe("rgb(21, 22, 23)");
+  expect(pill.color).toBe("rgb(24, 25, 26)");
+  expect(pill.borderTopLeftRadius).toBe("77px");
+});
+
+it("reflects dropping, and paints it from tokens as a dashed outline inside a lifted wash", async () => {
+  const el = (await mount("<wt-course-heading>Mains</wt-course-heading>")) as WtCourseHeading;
+  el.style.setProperty("--wt-color-surface-lifted", "rgb(31, 32, 33)");
+  el.style.setProperty("--wt-color-primary", "rgb(34, 35, 36)");
+  el.style.setProperty("--wt-field-line-width-active", "3px");
+  el.style.setProperty("--wt-space-1", "5px");
+  el.style.setProperty("--wt-radius-sm", "7px");
+  expect(getComputedStyle(el).outlineStyle).toBe("none");
+  el.dropping = true;
+  await el.updateComplete;
+  expect(el.hasAttribute("dropping")).toBe(true);
+  const box = getComputedStyle(el);
+  expect(box.backgroundColor).toBe("rgb(31, 32, 33)");
+  expect(box.outlineStyle).toBe("dashed");
+  expect(box.outlineColor).toBe("rgb(34, 35, 36)");
+  expect(box.outlineWidth).toBe("3px");
+  expect(box.outlineOffset).toBe("-5px");
+  expect(box.borderTopLeftRadius).toBe("7px");
+  el.dropping = false;
+  await el.updateComplete;
+  expect(el.hasAttribute("dropping")).toBe(false);
+});
+
 describe("laying out a title, the mark and an action", () => {
   let phoneFont: FontFace;
   beforeAll(async () => {
