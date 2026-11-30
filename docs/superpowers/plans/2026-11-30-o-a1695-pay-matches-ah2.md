@@ -202,3 +202,24 @@ at a different time.
 4. **For the watcher — order:** recommendation: build after 5b.2b is on `main`, so the pictures
    come from the Floor; if it has not landed, take them from the table's order and add the Floor
    ones after.
+
+## The owner's answer, and what is built (2026-11-30)
+
+Question 1: the owner chose **B** at 13:22 ("we only ask for the number of guests when splitting
+equally", picker, after seeing `floor-pay-real-phone-settings-en-light-390x844.png` beside `ah` 2;
+relayed by the watcher, `~/waitron-campaign-o/questions.md:597`). This replaces the 16 October
+choice. The printed-bill condition the review proposed goes away with the box. Question 2 became
+its own item, A1703. Questions 3 and 4 were cleared by the watcher at 10:22.
+
+Build: "The change, only if the owner chooses B" above, with the watcher's test rule:
+
+- **Absence, tested once on a phone and once on a till:** table Pay draws no guests field and its
+  payment request carries no `guestCount` key. The phone case is the rewritten "a table of 4 on one
+  open bill shows 4, and a cash payment changed to 5 sends 5 beside a bare tender"
+  (`till-app-table-service.test.ts`); the till case is one new case at the till width.
+- **The other failing tests from run 3 lose their counter steps** and keep their other checks. A test
+  whose only subject is the counter (its field, its refusal, its lock, or a resend that differs only
+  in the count) is deleted, and the PR lists each by name.
+- **Untouched:** the five Split equally tests named in step 1, the presented-bill Pay and the
+  Counter's own payment panel (the owner's words may reach them; asked of the watcher separately),
+  and the server, which still accepts a count from the paths that send one.
