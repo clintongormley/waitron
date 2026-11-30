@@ -1,7 +1,7 @@
 import type { BackupQuery, BackupRow, BackupValue } from "@waitron/store";
 import { SOURCES } from "@waitron/shared";
 import { isMembershipDocument, verifyMembershipDocument } from "@waitron/membership";
-import { createPrivateKey, createPublicKey } from "node:crypto";
+import { createPublicKey } from "node:crypto";
 import { isTable } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import type { DeploymentEnvironment } from "./deployment.js";
@@ -329,7 +329,7 @@ export async function verifyBackupMembershipIdentity(input: {
   before: BackupQuery;
   after: BackupQuery;
   nodeId: string;
-  privateKey: string | null;
+  hasSigningKey: boolean;
   /**
    * The backup holds a role for this node in its node copy, or a master key in a venue copy, so it
    * is no key-less source.
@@ -348,7 +348,7 @@ export async function verifyBackupMembershipIdentity(input: {
   ]);
   if (before === undefined || after === undefined || !same(before.public_key, after.public_key))
     return false;
-  if (input.privateKey === null) {
+  if (!input.hasSigningKey) {
     return (
       before.public_key === null &&
       before.endorsement === null &&
@@ -360,17 +360,11 @@ export async function verifyBackupMembershipIdentity(input: {
   }
   if (typeof before.public_key !== "string") return false;
   try {
-    const bytes = Buffer.from(input.privateKey, "base64");
-    if (bytes.toString("base64") !== input.privateKey) return false;
-    const key = createPrivateKey({ key: bytes, format: "der", type: "pkcs8" });
-    if (
-      key.asymmetricKeyType !== "ed25519" ||
-      !key.export({ format: "der", type: "pkcs8" }).equals(bytes)
-    )
-      return false;
+    const bytes = Buffer.from(before.public_key, "base64");
+    const key = createPublicKey({ key: bytes, format: "der", type: "spki" });
     return (
-      createPublicKey(key).export({ format: "der", type: "spki" }).toString("base64") ===
-      before.public_key
+      key.asymmetricKeyType === "ed25519" &&
+      key.export({ format: "der", type: "spki" }).toString("base64") === before.public_key
     );
   } catch {
     return false;

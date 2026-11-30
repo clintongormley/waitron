@@ -85,10 +85,7 @@ describe("archived operational TOTP sealing", () => {
         });
         await expect(result).resolves.toEqual({
           status: "passed",
-          checks: [
-            { code: "data", status: "passed" },
-            { code: "secret", status: "passed" },
-          ],
+          checks: [{ code: "data", status: "passed" }],
         });
         expect(suite.db.all(sql`select * from persons`)).toEqual(snapshot);
         expect(

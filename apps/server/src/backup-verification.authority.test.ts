@@ -27,7 +27,7 @@ it("genuine complete archive passes without operational authority", async () => 
   );
   expect(answer.modules.every((m) => m.status === "passed")).toBe(true);
   expect(answer.modules.find((m) => m.name === "fiscal-verifactu")?.checks).toEqual(
-    ["chain", "history", "secret", "entries"].map((code) => ({ code, status: "passed" })),
+    ["chain", "history", "entries"].map((code) => ({ code, status: "passed" })),
   );
   expect(readBackupVerificationResult(JSON.stringify(answer), f.request)).toEqual(answer);
   expect(logicalDatabase(f.databasePath)).toEqual(f.logical);
@@ -241,7 +241,7 @@ it("ordinary authorised restore still needs genuine binding", async () => {
   expect(logicalDatabase(path)).toEqual(f.logical);
 });
 
-it("genuine archive checks encrypted account enrolment with the managed host key", async () => {
+it("genuine archive verifies a stored account enrolment", async () => {
   const f = await suite.create();
   expect(
     f.logical.sign_in_challenges!.filter(
@@ -251,7 +251,7 @@ it("genuine archive checks encrypted account enrolment with the managed host key
   const answer = await verifyBackupArtifact(f.request, f.deps);
   expect(answer.status).toBe("passed");
   expect(answer.modules.find((m) => m.name === "core")?.checks).toContainEqual({
-    code: "secret",
+    code: "data",
     status: "passed",
   });
   expect(logicalDatabase(f.databasePath)).toEqual(f.logical);

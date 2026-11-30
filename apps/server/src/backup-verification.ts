@@ -18,9 +18,10 @@ import {
   withVerificationVenueCopy,
   VerificationVenueCopyCleanupError,
   type BackupQuery,
+  REQUIRED_BACKUP_STATE,
   VENUE_FILE,
 } from "@waitron/store";
-import { placeBackupData } from "./backup-data-placement.js";
+import { placeBackupDatabase } from "./backup-data-placement.js";
 import {
   BackupVerificationArchiveError,
   validateBackupArtifactFile,
@@ -34,10 +35,6 @@ import {
   type BackupVerificationResult,
   type BackupVerificationReason,
 } from "./backup-verification-protocol.js";
-import {
-  verifyBackupKeyPlacement,
-  verifyBackupStateSecrets,
-} from "./backup-verification-secrets.js";
 import { buildBackupVerificationTarget } from "./backup-verification-target.js";
 import { MAX_CLOUD_ARCHIVE_BYTES } from "./cloud-backup-limits.js";
 import { errnoOf } from "./errno.js";
@@ -238,7 +235,6 @@ export async function verifyBackupArtifact(
     if (!integrity(validated.databasePath)) refuse("invalid", "sqlite_integrity");
     const before = await openBackupQuery(validated.databasePath);
     close.push(before.close);
-    // Module checks read the archive's own entries: its secrets and its copy of node.db.
     const moduleEntries = [
       { name: "node.dump", bytes: validated.nodeDump },
       ...validated.secretEntries,
@@ -261,16 +257,21 @@ export async function verifyBackupArtifact(
         compatibility === "invalid" ? "archive_invalid" : "target_incompatible",
       );
     const { node } = await readCopyNode(before.query, validated.secretEntries);
-    const secrets = await verifyBackupStateSecrets(validated.secretEntries, node, deps.now());
-    if (secrets.status !== "passed") refuse(secrets.status, secrets.reason);
+    for (const entry of validated.secretEntries) {
+      if (
+        entry.bytes.length === 0 &&
+        REQUIRED_BACKUP_STATE.includes(entry.name.slice("secrets/".length))
+      )
+        refuse("unavailable", "secret_unavailable");
+    }
     await boundary();
     const placementPath = join(scratch, "placement.db");
     // Placement moves its input; the query-only original must keep its own path and inode.
     await copyFile(validated.databasePath, placementPath, constants.COPYFILE_EXCL);
     await boundary();
     results = await withVerificationVenueCopy(scratch, async (venueDir) => {
-      await placeBackupData(
-        { ...validated, databasePath: placementPath },
+      await placeBackupDatabase(
+        placementPath,
         {
           venueDir,
           stateDir,
@@ -278,16 +279,11 @@ export async function verifyBackupArtifact(
           migrationsRoot: deps.migrationsRoot,
           log: () => {},
         },
+        validated.nodeDump,
       );
       await boundary();
       const placedPath = join(venueDir, VENUE_FILE);
       if (!integrity(placedPath)) refuse("invalid", "sqlite_integrity");
-      const placementKeys = await verifyBackupKeyPlacement(validated.secretEntries, stateDir);
-      if (placementKeys !== "passed")
-        refuse(
-          placementKeys,
-          placementKeys === "unsupported" ? "target_incompatible" : "secret_unavailable",
-        );
       const after = await openBackupQuery(placedPath);
       try {
         const completed: BackupVerificationResult["modules"][number][] = [];

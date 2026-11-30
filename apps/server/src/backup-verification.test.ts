@@ -208,10 +208,7 @@ describe("complete backup verification", () => {
           name: "core",
           semanticsVersion: 1,
           status: "passed",
-          checks: [
-            { code: "data", status: "passed" },
-            { code: "secret", status: "passed" },
-          ],
+          checks: [{ code: "data", status: "passed" }],
         },
         {
           name: "fiscal-none",
@@ -223,10 +220,7 @@ describe("complete backup verification", () => {
           name: "node",
           semanticsVersion: 1,
           status: "passed",
-          checks: [
-            { code: "data", status: "passed" },
-            { code: "secret", status: "passed" },
-          ],
+          checks: [{ code: "data", status: "passed" }],
         },
       ],
       status: "passed",
@@ -236,7 +230,7 @@ describe("complete backup verification", () => {
     expect(readBackupVerificationResult(JSON.stringify(result), f.request)).toEqual(result);
     expect(await readFile(f.deps.artifactPath)).toEqual(bytes);
   });
-  it("passes a box whose signing key is sealed in its node copy and pairs with its public key", async () => {
+  it("passes a box whose signing key is sealed in its node copy and its public key is recorded", async () => {
     const keys = generateKeyPairSync("ed25519");
     const publicKey = keys.publicKey.export({ format: "der", type: "spki" }).toString("base64");
     const privateKey = keys.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64");
@@ -397,20 +391,6 @@ describe("complete backup verification", () => {
     expect(await verify(f)).toMatchObject({
       status: "invalid",
       reason: "sqlite_integrity",
-      modules: [],
-    });
-  });
-  it("checks declared recovery secrets rather than presence alone", async () => {
-    const f = await fixture();
-    f.entries = f.entries.map((e) =>
-      e.name === "secrets/tls/server.pem"
-        ? { ...e, bytes: Buffer.from("malformed-key-private-sentinel") }
-        : e,
-    );
-    await seal(f);
-    expect(await verify(f)).toMatchObject({
-      status: "invalid",
-      reason: "secret_invalid",
       modules: [],
     });
   });
@@ -597,13 +577,10 @@ describe("complete backup verification", () => {
       name: "core",
       semanticsVersion: 1,
       status: "invalid",
-      checks: [
-        { code: "data", status: "invalid" },
-        { code: "secret", status: "passed" },
-      ],
+      checks: [{ code: "data", status: "invalid" }],
     });
   });
-  it("a real encrypted vault row with an unavailable key prevents a completed module verdict", async () => {
+  it("verifies an opaque vault row whose key is unavailable", async () => {
     const f = await fixture();
     const db = new DatabaseSync(f.databasePath);
     try {
@@ -623,9 +600,8 @@ describe("complete backup verification", () => {
     f.entries[1] = { name: "db.dump", bytes: await readFile(f.databasePath) };
     await seal(f);
     expect(await verify(f)).toMatchObject({
-      status: "unavailable",
-      reason: "decryption_unavailable",
-      modules: [],
+      status: "passed",
+      reason: "none",
     });
   });
   it.each(["empty", "semantics"])(
@@ -766,20 +742,7 @@ insert into bookings
       ]),
     });
   });
-  it("rejects a placed key layout whose effective key came only from excluded backup.env", async () => {
-    const f = await fixture();
-    const other = Buffer.alloc(32, 23).toString("base64");
-    f.entries.push({
-      name: "secrets/backup.env",
-      bytes: Buffer.from(`WAITRON_CREDENTIALS_KEY=${other}\n`),
-    });
-    await seal(f);
-    expect(await verify(f)).toMatchObject({
-      status: "unsupported",
-      reason: "target_incompatible",
-      modules: [],
-    });
-  });
+
   it("SQLite damage cannot become an unexpected successful check", async () => {
     const f = await fixture();
     f.entries[1] = { name: "db.dump", bytes: Buffer.alloc(4096, 7) };

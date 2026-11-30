@@ -191,7 +191,7 @@ it("admits the actual fiscal descriptor only with its complete verification owne
   const inventory = backupVerificationInventory(owners);
   expect(coveredNames(inventory).sort()).toEqual(["core", "credentials", "fiscal-verifactu"]);
   const fiscal = inventory.find((owner) => owner.module.name === "fiscal-verifactu")!.verification;
-  expect(fiscal.data.checks).toEqual(["chain", "history", "secret", "entries"]);
+  expect(fiscal.data.checks).toEqual(["chain", "history", "entries"]);
 });
 
 it("admits the actual identity descriptor with all authenticator and ceremony obligations", () => {
@@ -201,9 +201,9 @@ it("admits the actual identity descriptor with all authenticator and ceremony ob
   const owner = [entry.module, ...entry.hosted].find((m) => m.name === "identity")!.backup!
     .verification!;
   expect(owner.data.tables).toContain("sign_in_challenges");
-  expect(owner.data.checks).toEqual(["data", "secret"]);
+  expect(owner.data.checks).toEqual(["data"]);
   for (const table of owner.data.tables) expect(entry.verification.data.tables).toContain(table);
-  expect(entry.verification.data.checks).toEqual(expect.arrayContaining(["data", "secret"]));
+  expect(entry.verification.data.checks).toEqual(expect.arrayContaining(["data"]));
 });
 
 it.each(["payments", "bookings", "fiscal-none", "handover"])(
@@ -244,8 +244,9 @@ describe("a set's entry covers every module whose tables it holds", () => {
     expect([...combined.data.tables].sort()).toEqual(
       [...core.data.tables, ...credentials.data.tables].sort(),
     );
-    expect(combined.data.checks).toContain("secret");
-    expect(credentials.data.checks).toContain("secret");
+    expect(credentials.data.checks).toEqual(["data"]);
+    expect(combined.data.checks).toContain("data");
+    expect(combined.secrets).toEqual(expect.arrayContaining([...credentials.secrets]));
     expect(new Set(combined.data.checks).size).toBe(combined.data.checks.length);
   });
 

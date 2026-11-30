@@ -9,7 +9,7 @@ import { FISCAL_CLASSIFICATION } from "./classification.js";
 import { fiscalBackupPublicEvidenceDigest } from "./backup-verification-trust.js";
 import { verifyBackupFiscalChains } from "./backup-verification-chain.js";
 import { verifyBackupFiscalHistory } from "./backup-verification-history.js";
-import { verifyBackupFiscalSecrets } from "./backup-verification-secrets.js";
+import { verifyBackupFiscalCertificates } from "./backup-verification-certificates.js";
 import { FISCAL_HOUR_BACKUP_STATE } from "./hour-backup-state.js";
 import { projectHourHistory, type HourHistorySource } from "./hour-history.js";
 import { isMinuteIdentity } from "./hour-identity.js";
@@ -181,19 +181,15 @@ export const FISCAL_BACKUP_VERIFICATION: BackupVerificationContribution = {
     kind: "custom",
     tables: FISCAL_CLASSIFICATION.map((v) => v.table),
     immutableTables: FISCAL_CLASSIFICATION.map((v) => v.table),
-    checks: ["chain", "history", "secret", "entries"],
+    checks: ["chain", "history", "entries"],
   },
   secrets: ["vault:fiscal.aeat"],
   entries: [
-    { name: "secrets/secrets.env", presence: "required" },
-    { name: "secrets/trading.env", presence: "required" },
-    { name: "secrets/backup.env", presence: "optional" },
     { name: "secrets/module-evidence/fiscal-verifactu/hour-history.json", presence: "optional" },
   ],
   effects: [
     { id: "captured_full_chain", kind: "data", check: "chain" },
     { id: "captured_fiscal_state", kind: "data", check: "history" },
-    { id: "captured_certificate", kind: "data", check: "secret" },
     { id: "captured_hour_history", kind: "data", check: "entries" },
     { id: "fresh_installation_identity", kind: "activation", check: null },
     { id: "fresh_invoice_series", kind: "activation", check: null },
@@ -210,12 +206,14 @@ export const FISCAL_BACKUP_VERIFICATION: BackupVerificationContribution = {
       ? "passed"
       : "invalid";
     const history = await verifyBackupFiscalHistory(context);
-    const secret = await verifyBackupFiscalSecrets(context);
+    const certificates = await verifyBackupFiscalCertificates(context);
     const entries = await hourHistory(context);
     const checks = [
       { code: "chain" as const, status: chain },
-      { code: "history" as const, status: history.status },
-      { code: "secret" as const, status: secret.status },
+      {
+        code: "history" as const,
+        status: history.status === "passed" ? certificates : history.status,
+      },
       { code: "entries" as const, status: entries },
     ];
     const status: BackupModuleStatus = checks.some((v) => v.status === "unsupported")

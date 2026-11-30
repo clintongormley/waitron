@@ -798,13 +798,13 @@ describe("backup membership private/public identity", () => {
       );
     }
   }
-  const verify = (key: string | null = privateKey, copyHoldsSource = false) =>
+  const verify = (hasSigningKey = true, copyHoldsSource = false) =>
     queries(before.db, after.db, (a, b) =>
       verifyBackupMembershipIdentity({
         before: a,
         after: b,
         nodeId: "source",
-        privateKey: key,
+        hasSigningKey,
         copyHoldsSource,
       }),
     );
@@ -838,29 +838,21 @@ describe("backup membership private/public identity", () => {
     "not-base64",
     "",
     Buffer.from("not a key").toString("base64"),
-    privateKey + "\n",
-    privateKey + "=",
-    Buffer.concat([Buffer.from(privateKey, "base64"), Buffer.from([0])]).toString("base64"),
-  ])("malformed or noncanonical PKCS8 refuses: %s", async (key) => {
-    seed();
-    expect(await verify(key)).toBe(false);
+    publicKey + "\n",
+    publicKey + "=",
+    Buffer.concat([Buffer.from(publicKey, "base64"), Buffer.from([0])]).toString("base64"),
+  ])("malformed or noncanonical Ed25519 public key refuses: %s", async (key) => {
+    seed(key);
+    expect(await verify()).toBe(false);
   });
-  it("valid unrelated Ed25519 private key refuses", async () => {
-    seed();
-    expect(
-      await verify(foreign.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64")),
-    ).toBe(false);
-  });
-  it("a valid non-Ed25519 PKCS8 refuses", async () => {
+  it("a valid non-Ed25519 public key refuses", async () => {
     const other = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
     seed(other.publicKey.export({ format: "der", type: "spki" }).toString("base64"));
-    expect(
-      await verify(other.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64")),
-    ).toBe(false);
+    expect(await verify()).toBe(false);
   });
   it("one missing key half refuses", async () => {
     seed();
-    expect(await verify(null)).toBe(false);
+    expect(await verify(false)).toBe(false);
     for (const suite of [before, after]) suite.db.run(sql`update nodes set public_key=null`);
     expect(await verify()).toBe(false);
   });
@@ -878,16 +870,16 @@ describe("backup membership private/public identity", () => {
   );
   it("explicit keyless source is accepted only without membership obligations", async () => {
     seed(null);
-    expect(await verify(null)).toBe(true);
-    expect(await verify(null, true)).toBe(false);
+    expect(await verify(false)).toBe(true);
+    expect(await verify(false, true)).toBe(false);
   });
   it("keyless source with retained endorsement refuses", async () => {
     seed(null);
     after.db.run(sql`update nodes set endorsement='{}'`);
-    expect(await verify(null)).toBe(false);
+    expect(await verify(false)).toBe(false);
   });
   it("missing source is not an explicitly keyless source", async () => {
-    expect(await verify(null)).toBe(false);
+    expect(await verify(false)).toBe(false);
   });
   it.each(["unrelated", "member", "signer", "endorsed", "endorser", "revoked"])(
     "keyless source accounts for retained document obligations: %s",
@@ -924,7 +916,7 @@ describe("backup membership private/public identity", () => {
           sql`insert into node_membership (id,document,updated_at) values (1,${JSON.stringify(document)},'2026-10-20T00:00:00Z')`,
         );
       }
-      expect(await verify(null)).toBe(mode === "unrelated");
+      expect(await verify(false)).toBe(mode === "unrelated");
     },
   );
   it.each(["{broken", "null", "{}"])(
@@ -934,7 +926,7 @@ describe("backup membership private/public identity", () => {
       after.db.run(
         sql`insert into node_membership (id,document,updated_at) values (1,${document},'2026-10-20T00:00:00Z')`,
       );
-      expect(await verify(null)).toBe(false);
+      expect(await verify(false)).toBe(false);
     },
   );
   it.each(["source", "other"])(
@@ -946,7 +938,7 @@ describe("backup membership private/public identity", () => {
       before.db.run(
         sql`insert into nodes (id,name,public_key,endorsement,created_at) values ('other','Other',${keys.publicKey},${JSON.stringify(endorsement)},'2026-10-20T00:00:00Z')`,
       );
-      expect(await verify(null)).toBe(endorser !== "source");
+      expect(await verify(false)).toBe(endorser !== "source");
     },
   );
   it.each(["{broken", "null", "1", "[]", "{}", '{"endorsedBy":1}', Buffer.from("blob")])(
@@ -956,7 +948,7 @@ describe("backup membership private/public identity", () => {
       before.db.run(
         sql`insert into nodes (id,name,endorsement,created_at) values ('other','Other',${endorsement},'2026-10-20T00:00:00Z')`,
       );
-      expect(await verify(null)).toBe(false);
+      expect(await verify(false)).toBe(false);
     },
   );
   it("binary document bytes cannot justify keyless admission", async () => {
@@ -964,7 +956,7 @@ describe("backup membership private/public identity", () => {
     before.db.run(
       sql`insert into node_membership (id,document,updated_at) values (1,${Buffer.from("{}")},'2026-10-20T00:00:00Z')`,
     );
-    expect(await verify(null)).toBe(false);
+    expect(await verify(false)).toBe(false);
   });
   it("noncanonical public material and a different source identity refuse", async () => {
     seed(publicKey + "\n");
@@ -975,7 +967,7 @@ describe("backup membership private/public identity", () => {
           before: a,
           after: b,
           nodeId: "unrecorded",
-          privateKey,
+          hasSigningKey: true,
           copyHoldsSource: false,
         }),
       ),
@@ -1004,7 +996,7 @@ describe("membership source with no captured table or optional membership state"
             before,
             after,
             nodeId: "source",
-            privateKey: null,
+            hasSigningKey: false,
             copyHoldsSource: false,
           }),
         ),
@@ -1018,7 +1010,7 @@ describe("membership source with no captured table or optional membership state"
           before,
           after,
           nodeId: "source",
-          privateKey: null,
+          hasSigningKey: false,
           copyHoldsSource: false,
         }),
       ),

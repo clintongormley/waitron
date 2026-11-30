@@ -1,6 +1,7 @@
+import * as fs from "node:fs/promises";
 import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
@@ -24,6 +25,9 @@ async function consume(query: BackupQuery, statement: string) {
   for await (const row of query.rows(statement)) rows.push(row);
   return rows;
 }
+vi.mock("node:fs/promises", { spy: true });
+const realFs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+
 const suite = useBackupVerificationFixture();
 afterEach(() => vi.restoreAllMocks());
 async function verify(f: BackupVerificationFixture) {
@@ -92,6 +96,38 @@ it.each([
   expect(answer.modules.every((module) => module.status === "passed")).toBe(true);
 });
 
+it("verifies a production archive without opening recovery credentials", async () => {
+  const f = await suite.create();
+  await f.seal([
+    ...f.entries.map((entry) =>
+      entry.name === "secrets/secrets.env" || entry.name.startsWith("secrets/tls/")
+        ? { ...entry, bytes: Buffer.from("unreadable recovery credentials") }
+        : entry,
+    ),
+    { name: "secrets/backup.env", bytes: Buffer.from("not an environment file") },
+  ]);
+  expect(await verify(f)).toMatchObject({ status: "passed", reason: "none" });
+});
+
+it("accepts empty optional backup settings and leaves recovery files out of scratch placement", async () => {
+  const f = await suite.create();
+  const entries = [...f.entries, { name: "secrets/backup.env", bytes: Buffer.alloc(0) }];
+  await f.seal(entries);
+  let placedFiles: string[] | undefined;
+  vi.spyOn(fs, "rm").mockImplementation(async (target, options) => {
+    if (dirname(String(target)) === f.deps.scratchRoot) {
+      const state = join(String(target), "state");
+      placedFiles = entries
+        .filter((entry) => entry.name.startsWith("secrets/"))
+        .map((entry) => entry.name.slice("secrets/".length))
+        .filter((name) => existsSync(join(state, name)));
+    }
+    await realFs.rm(target, options);
+  });
+  expect(await verify(f)).toMatchObject({ status: "passed", reason: "none" });
+  expect(placedFiles).toEqual([]);
+});
+
 it("requires the Cloud grant key to open the outer archive", async () => {
   const f = await suite.create();
   await captureWithSealedState(f, cloudKey);
@@ -143,9 +179,9 @@ it("placement deletes the note in its scratch state folder, never the box's own"
   const f = await suite.create();
   const boxNote = join(f.stateDir, BACKUP_ROOM_NOTE_FILE);
   await writeFile(boxNote, "{}");
-  const place = placement.placeBackupData;
+  const place = placement.placeBackupDatabase;
   let scratchNoteLeft: boolean | undefined;
-  vi.spyOn(placement, "placeBackupData").mockImplementation(async (...args) => {
+  vi.spyOn(placement, "placeBackupDatabase").mockImplementation(async (...args) => {
     expect(args[1].stateDir.startsWith(f.deps.scratchRoot)).toBe(true);
     const scratchNote = join(args[1].stateDir, BACKUP_ROOM_NOTE_FILE);
     await writeFile(scratchNote, "{}");
@@ -195,24 +231,21 @@ it.each(["traversal", "duplicate", "unclaimed"])("archive ownership refuses %s",
   expect(answer.status).toBe(kind === "unclaimed" ? "unsupported" : "invalid");
   expect(answer.modules).toEqual([]);
 });
-it.each([
-  "secrets.env",
-  "trading.env",
-  "tls/ca.crt",
-  "tls/ca.key",
-  "tls/server.pem",
-  "tls/server.pem",
-])("required secret check refuses damaged %s", async (name) => {
-  const f = await suite.create();
-  await f.seal(
-    f.entries.map((e) =>
-      e.name === `secrets/${name}` ? { ...e, bytes: Buffer.from("damaged-secret-material") } : e,
-    ),
-  );
-  const answer = await verify(f);
-  expect(answer.status).not.toBe("passed");
-  expect(answer.modules).toEqual([]);
-});
+it.each(["secrets.env", "tls/ca.crt", "tls/ca.key", "tls/server.pem"])(
+  "refuses an empty required recovery file %s",
+  async (name) => {
+    const f = await suite.create();
+    await f.seal(
+      f.entries.map((e) => (e.name === `secrets/${name}` ? { ...e, bytes: Buffer.alloc(0) } : e)),
+    );
+    const answer = await verify(f);
+    expect(answer).toMatchObject({
+      status: "unavailable",
+      reason: "secret_unavailable",
+      modules: [],
+    });
+  },
+);
 it("full fiscal walk refuses an old damaged record beside an empty current registration", async () => {
   const f = await suite.create();
   await f.corrupt((db) =>
@@ -227,8 +260,8 @@ it("full fiscal walk refuses an old damaged record beside an empty current regis
 });
 it("immutable equality refuses a changed migrated invoice line", async () => {
   const f = await suite.create();
-  const place = placement.placeBackupData;
-  vi.spyOn(placement, "placeBackupData").mockImplementation(async (...args) => {
+  const place = placement.placeBackupDatabase;
+  vi.spyOn(placement, "placeBackupDatabase").mockImplementation(async (...args) => {
     await place(...args);
     const db = new DatabaseSync(join(args[1].venueDir, "venue.db"));
     try {
@@ -248,7 +281,7 @@ it("immutable equality refuses a changed migrated invoice line", async () => {
   expect(answer.status).toBe("invalid");
   expect(answer.modules.find((m) => m.name === "core")?.status).toBe("invalid");
 });
-it("fiscal secret usability refuses a missing encrypted certificate", async () => {
+it("fiscal data verification refuses a missing certificate credential row", async () => {
   const f = await suite.create();
   await f.corrupt((db) => db.exec("delete from venue_credentials where purpose='fiscal.aeat'"));
   expect(await verify(f)).toMatchObject({

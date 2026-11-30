@@ -1,7 +1,7 @@
 import { liftPaymentGuard } from "./testing/lift-payment-guard.js";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, withTransaction, type Database } from "@waitron/db";
+import { CORE_MIGRATIONS, venueCredentials, withTransaction, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing, putCredential, type Purpose } from "@waitron/credentials";
 import { openBackupQuery } from "@waitron/store";
@@ -29,7 +29,6 @@ const passed = {
   checks: [
     { code: "data", status: "passed" },
     { code: "immutable", status: "passed" },
-    { code: "secret", status: "passed" },
   ],
 };
 const tables = ["payments", "payment_refunds", "card_readers"];
@@ -91,13 +90,7 @@ async function run(
   options: {
     absentBefore?: boolean;
     sourceSchema?: number | null;
-    missingEntry?: string;
-    secrets?: string;
-    trading?: string;
-    backup?: string;
     credentialFailure?: Error;
-    providerUsable?: boolean;
-    unsupportedProvider?: boolean;
   } = {},
 ) {
   expect(api.paymentsBackupVerification).toBeTypeOf("function");
@@ -105,14 +98,10 @@ async function run(
     {
       providerId: "stripe",
       credentialPurpose: "payments.stripe" as const,
-      verifyBackupCredential: options.unsupportedProvider
-        ? undefined
-        : () => options.providerUsable ?? true,
     },
     {
       providerId: "sumup",
       credentialPurpose: "payments.sumup" as const,
-      verifyBackupCredential: () => true,
     },
   ];
   const owner = api.paymentsBackupVerification(providers);
@@ -120,29 +109,19 @@ async function run(
   try {
     const after = await openBackupQuery(path(restored.db));
     try {
-      const env: Record<string, string> = {
-        "secrets/secrets.env":
-          options.secrets ?? `WAITRON_CREDENTIALS_KEY=${key}\nWAITRON_CREDENTIALS_KEY_VERSION=1`,
-        "secrets/trading.env": options.trading ?? "",
-      };
-      if (options.backup !== undefined) env["secrets/backup.env"] = options.backup;
       return await owner.verifyRestoredData({
         before:
           options.credentialFailure === undefined
             ? before.query
             : {
                 async *rows(statement, values) {
-                  if (statement.startsWith("select purpose,")) throw options.credentialFailure;
+                  if (statement.startsWith("select 1 from venue_credentials"))
+                    throw options.credentialFailure;
                   yield* before.query.rows(statement, values);
                 },
               },
         after: after.query,
-        entries: {
-          async read(name) {
-            if (options.missingEntry === name || env[name] === undefined) return null;
-            return Buffer.from(env[name]);
-          },
-        },
+        entries: { read: async () => null },
         source: {
           nodeId: "source",
           environment: "preproduction",
@@ -200,18 +179,16 @@ it("preserves refund, hold, resolution and outcome evidence without payment or n
   expect(snapshot(restored.db)).toEqual(after);
   for (const action of [capture, refund, poller, network]) expect(action).not.toHaveBeenCalled();
 });
-it("declares every classified table, its immutable evidence, private inputs and no effects", () => {
+it("declares every classified table, its immutable evidence and no private inputs or effects", () => {
   const owner = validateBackupVerificationContribution(
     api.paymentsBackupVerification([
       {
         providerId: "stripe",
         credentialPurpose: "payments.stripe",
-        verifyBackupCredential: () => true,
       },
       {
         providerId: "sumup",
         credentialPurpose: "payments.sumup",
-        verifyBackupCredential: () => true,
       },
     ]),
   );
@@ -219,14 +196,10 @@ it("declares every classified table, its immutable evidence, private inputs and 
     kind: "custom",
     tables,
     immutableTables: ["payment_refunds"],
-    checks: ["data", "immutable", "secret"],
+    checks: ["data", "immutable"],
   });
   expect(owner.secrets).toEqual(["vault:payments.stripe", "vault:payments.sumup"]);
-  expect(owner.entries).toEqual([
-    { name: "secrets/secrets.env", presence: "required" },
-    { name: "secrets/trading.env", presence: "required" },
-    { name: "secrets/backup.env", presence: "optional" },
-  ]);
+  expect(owner.entries).toEqual([]);
   expect([owner.effects, owner.publicEvidenceDigest, owner.zeroSchema, owner.targetOnly]).toEqual([
     [],
     null,
@@ -270,7 +243,7 @@ it("permits disconnected providers and historical readers without sealed credent
   expect(await run()).toEqual(passed);
 });
 it.each(["stripe", "sumup"])(
-  "requires a usable credential for an active %s reader",
+  "requires a credential row for an active %s reader",
   async (provider) => {
     for (const db of [original.db, restored.db])
       db.run(sql`update card_readers set disabled_at=null,provider=${provider}`);
@@ -301,70 +274,20 @@ it.each(["attempting", "initiated"])("keeps in-flight %s work as data", async (s
   ]);
 });
 it.each(["payments.stripe", "payments.sumup"] as const)(
-  "checks present %s payloads even with no active reader",
+  "requires matching %s credential presence even with no active reader",
   async (purpose) => {
     await credential(purpose, purpose === "payments.stripe" ? stripe : sumup);
     expect(await run()).toEqual(passed);
     restored.db.run(sql`delete from venue_credentials where purpose=${purpose}`);
     expect(await run()).toMatchObject({
       status: "invalid",
-      checks: expect.arrayContaining([{ code: "secret", status: "invalid" }]),
+      checks: expect.arrayContaining([{ code: "data", status: "invalid" }]),
     });
   },
 );
-it.each(["secretKey", "webhookSecret", "successUrl", "cancelUrl"])(
-  "refuses malformed stored Stripe field %s",
-  async (field) => {
-    await credential("payments.stripe", stripe);
-    // A correctly authenticated but unusable payload must fail its real reader as well.
-    const { seal, aadFor } = await import("@waitron/credentials/src/cipher.js");
-    const encrypted = seal(
-      ring.current.key,
-      aadFor("payments.stripe"),
-      JSON.stringify({ ...stripe, [field]: "" }),
-    );
-    for (const db of [original.db, restored.db])
-      db.run(
-        sql`update venue_credentials set ciphertext=${encrypted.ciphertext},iv=${encrypted.iv},auth_tag=${encrypted.authTag} where purpose='payments.stripe'`,
-      );
-    expect(await run()).toMatchObject({ status: "invalid" });
-  },
-);
-it("reports a wrong vault key as unavailable, without returning decrypted input", async () => {
-  await credential("payments.stripe", stripe);
-  await expect(
-    run({
-      secrets: `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 8).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=1`,
-    }),
-  ).rejects.toMatchObject({ name: "BackupCheckUnavailable", reason: "decryption_unavailable" });
-});
 it("keeps unexpected credential-reader failures inconclusive", async () => {
   const failure = new Error("Private reader failure");
   await expect(run({ credentialFailure: failure })).rejects.toBe(failure);
-});
-it("opens retained provider credentials with the previous captured vault key", async () => {
-  await credential("payments.sumup", sumup);
-  expect(
-    await run({
-      secrets: `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 8).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=2\nWAITRON_CREDENTIALS_KEY_PREVIOUS=${key}\nWAITRON_CREDENTIALS_KEY_PREVIOUS_VERSION=1`,
-    }),
-  ).toEqual(passed);
-});
-it.each(["secrets/secrets.env", "secrets/trading.env"])(
-  "refuses missing private input %s",
-  async (missingEntry) => {
-    await expect(run({ missingEntry })).rejects.toMatchObject({
-      name: "BackupCheckUnavailable",
-      reason: "secret_unavailable",
-    });
-  },
-);
-it("uses captured file precedence, including the optional backup override", async () => {
-  await credential("payments.sumup", sumup);
-  const wrong = `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 8).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=1`;
-  expect(
-    await run({ secrets: wrong, trading: wrong, backup: `WAITRON_CREDENTIALS_KEY=${key}` }),
-  ).toEqual(passed);
 });
 it.each([0, null])("refuses source-owned tables hidden by schema %s", async (sourceSchema) => {
   expect(await run({ sourceSchema })).toMatchObject({ status: "invalid" });
@@ -380,6 +303,13 @@ it.each([0, null])(
         corrupt(db, `delete from "${table}"`);
     }
     expect(await run({ absentBefore: true, sourceSchema })).toEqual(passed);
+    await credential("payments.stripe", stripe);
+    const [credentialRow] = await restored.db.select().from(venueCredentials);
+    await absent.db.insert(venueCredentials).values(credentialRow!);
+    expect(await run({ absentBefore: true, sourceSchema })).toMatchObject({
+      status: "invalid",
+      checks: expect.arrayContaining([{ code: "data", status: "invalid" }]),
+    });
   },
 );
 it("refuses invented target rows when the source module was absent", async () => {
@@ -402,15 +332,6 @@ it("refuses a missing restored payment table", async () => {
     restored.db.run(sql.raw(definition));
     for (const trigger of triggers) restored.db.run(sql.raw(trigger.sql));
   }
-});
-
-it("refuses a payload the owning provider cannot use offline", async () => {
-  await credential("payments.stripe", stripe);
-  expect(await run({ providerUsable: false })).toMatchObject({ status: "invalid" });
-});
-it("does not certify present provider credentials without offline semantics", async () => {
-  await credential("payments.stripe", stripe);
-  expect(await run({ unsupportedProvider: true })).toMatchObject({ status: "unsupported" });
 });
 
 it.each([

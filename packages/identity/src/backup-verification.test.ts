@@ -18,7 +18,7 @@ import {
 } from "@waitron/module";
 import { IDENTITY_BACKUP_VERIFICATION } from "./index.js";
 import { IDENTITY_TABLES } from "./classification.js";
-import { openText, sealText } from "@waitron/credentials";
+import { sealText } from "@waitron/credentials";
 import { hashSecret } from "./secret-hash.js";
 import * as schema from "@waitron/db/schema/identity.js";
 
@@ -44,7 +44,6 @@ const encrypted = sealText(ring, "totp", secret);
 const pending = sealText(ring, "totp", "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
 const password = hashSecret("correct horse");
 const pin = hashSecret("1234");
-const env = `WAITRON_CREDENTIALS_KEY=${vault.toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=7\n`;
 const jwk = generateKeyPairSync("ed25519").publicKey.export({ format: "jwk" });
 const publicKey = Buffer.from(
   isoCBOR.encode(
@@ -57,13 +56,9 @@ const publicKey = Buffer.from(
   ),
 ).toString("base64url");
 const digest = "a".repeat(64);
-const entries = () => ({ "secrets/secrets.env": env, "secrets/trading.env": "" });
 const passed = {
   status: "passed",
-  checks: [
-    { code: "data", status: "passed" },
-    { code: "secret", status: "passed" },
-  ],
+  checks: [{ code: "data", status: "passed" }],
 };
 
 beforeEach(async () => {
@@ -191,7 +186,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function run(files: Record<string, string> = entries(), missingBefore = false) {
+async function run(missingBefore = false) {
   const path = (suite: typeof original) =>
     suite.db
       .all<{ file: string }>(sql`pragma database_list`)
@@ -203,11 +198,7 @@ async function run(files: Record<string, string> = entries(), missingBefore = fa
       return await IDENTITY_BACKUP_VERIFICATION.verifyRestoredData({
         before: before.query,
         after: after.query,
-        entries: {
-          async read(name) {
-            return files[name] === undefined ? null : Buffer.from(files[name]);
-          },
-        },
+        entries: { read: async () => null },
         source: {
           nodeId: "node-one",
           environment: "preproduction",
@@ -232,99 +223,27 @@ function damage(statement: string, side: "before" | "after" | "both" = "both") {
       : [original, restored])
     suite.db.run(sql.raw(statement));
 }
-function tamper(stored: string): string {
-  const parts = stored.split(".");
-  const ciphertext = Buffer.from(parts[4]!, "base64url");
-  ciphertext[ciphertext.length - 1]! ^= 0x01;
-  return [...parts.slice(0, 4), ciphertext.toString("base64url")].join(".");
-}
-function verdict(data: string, secretStatus: string) {
-  return {
-    status:
-      secretStatus === "unsupported" || data === "unsupported"
-        ? "unsupported"
-        : data === "invalid" || secretStatus === "invalid"
-          ? "invalid"
-          : "passed",
-    checks: [
-      { code: "data", status: data },
-      { code: "secret", status: secretStatus },
-    ],
-  };
-}
+const verdict = (status: "passed" | "invalid" | "unsupported") => ({
+  status,
+  checks: [{ code: "data", status }],
+});
 
 describe("identity offline backup owner", () => {
-  it("authenticates every person and pending-enrolment TOTP value under the vault ring", async () => {
+  it("checks stored person and pending-enrolment authenticator data without a vault ring", async () => {
     const owner = validateBackupVerificationContribution(IDENTITY_BACKUP_VERIFICATION);
     expect(validateBackupModuleResult(await run(), owner, false)).toEqual(passed);
     expect([...owner.data.tables].sort()).toEqual(
       IDENTITY_CLASSIFICATION.map((c) => c.table).sort(),
     );
-    expect(owner.entries).toEqual([
-      { name: "secrets/secrets.env", presence: "required" },
-      { name: "secrets/trading.env", presence: "required" },
-      { name: "secrets/backup.env", presence: "optional" },
-    ]);
+    expect(owner.entries).toEqual([]);
   });
-  it("tampers a stored TOTP value even when its ciphertext ends in a zero byte", async () => {
-    let zeroEnding: string | undefined;
-    for (let attempt = 0; attempt < 100_000 && zeroEnding === undefined; attempt++) {
-      const candidate = sealText(ring, "totp", secret);
-      if (Buffer.from(candidate.split(".")[4]!, "base64url").at(-1) === 0) zeroEnding = candidate;
-    }
-    if (zeroEnding === undefined) throw new Error("no ciphertext ending in a zero byte appeared");
-    expect(zeroEnding.slice(0, -2) + "AA").toBe(zeroEnding);
-    const tampered = tamper(zeroEnding);
-    expect(tampered).not.toBe(zeroEnding);
-    expect(openText(ring, "totp", zeroEnding)).toEqual({ value: secret, keyVersion: 7 });
-    expect(openText(ring, "totp", tampered)).toBeNull();
-    damage(`update persons set totp_secret='${tampered}' where id='${person}'`);
-    await expect(run()).rejects.toMatchObject({ reason: "decryption_unavailable" });
-  });
-  it.each(["before", "after", "both"] as const)(
-    "authenticates an older person ciphertext in %s",
-    async (side) => {
-      damage(
-        "update persons set totp_secret='" + tamper(encrypted) + "' where id='" + person + "'",
-        side,
-      );
-      await expect(run()).rejects.toMatchObject({
-        name: "BackupCheckUnavailable",
-        reason: "decryption_unavailable",
-        message: "Backup check unavailable",
-      });
-    },
-  );
-  it.each(["before", "after", "both"] as const)(
-    "authenticates pending enrolment ciphertext in %s",
-    async (side) => {
-      damage(
-        "update sign_in_challenges set encrypted_secret='" +
-          tamper(pending) +
-          "' where kind='totp_enrolment'",
-        side,
-      );
-      await expect(run()).rejects.toMatchObject({ reason: "decryption_unavailable" });
-    },
-  );
-  it.each(["persons", "sign_in_challenges"])(
-    "an unavailable stored TOTP key stays inconclusive: %s",
-    async (table) => {
-      const column = table === "persons" ? "totp_secret" : "encrypted_secret";
-      const value = sealText({ current: { version: 8, key: vault } }, "totp", secret);
-      damage(
-        `update ${table} set ${column}='${value}'${table === "sign_in_challenges" ? " where kind='totp_enrolment'" : ""}`,
-      );
-      await expect(run()).rejects.toMatchObject({ reason: "decryption_unavailable" });
-    },
-  );
-  it.each(["", "-7", "7e0", "07"])(
+  it.each(["", "-7", "7e0", "07", "9007199254740992"])(
     "marks a malformed stored version invalid: %s",
     async (version) => {
       const parts = encrypted.split(".");
       parts[1] = version;
       damage(`update persons set totp_secret='${parts.join(".")}'`);
-      expect(await run()).toEqual(verdict("passed", "invalid"));
+      expect(await run()).toEqual(verdict("invalid"));
     },
   );
 
@@ -332,85 +251,17 @@ describe("identity offline backup owner", () => {
     "unknown encrypted TOTP format stays unsupported: %s",
     async (value) => {
       damage(`update persons set totp_secret='${value}'`);
-      expect(await run()).toEqual(verdict("passed", "unsupported"));
-    },
-  );
-  it.each(["v2.7.a.b", "v2.7.AA.AA.AA"])(
-    "malformed known ciphertext is invalid: %s",
-    async (value) => {
-      damage(
-        `update sign_in_challenges set encrypted_secret='${value}' where kind='totp_enrolment'`,
-      );
-      expect(await run()).toEqual(verdict("passed", "invalid"));
-    },
-  );
-  it.each(["", "not a base32 secret!"])(
-    "authenticated malformed plaintext is invalid: %s",
-    async (value) => {
-      const encryptedBad = sealText(ring, "totp", value);
-      damage(
-        `update sign_in_challenges set encrypted_secret='${encryptedBad}' where kind='totp_enrolment'`,
-      );
-      expect(await run()).toEqual(verdict("passed", "invalid"));
-    },
-  );
-  it.each(["secrets/secrets.env", "secrets/trading.env"])(
-    "missing declared input stays unavailable: %s",
-    async (name) => {
-      const files: Record<string, string> = entries();
-      delete files[name];
-      await expect(run(files)).rejects.toMatchObject({ reason: "secret_unavailable" });
+      expect(await run()).toEqual(verdict("unsupported"));
     },
   );
   it.each([
-    "short",
-    Buffer.alloc(31).toString("base64"),
-    Buffer.alloc(32).toString("base64").replace(/=$/, ""),
-  ])("returns decryption unavailable for unusable vault-key input: %s", async (value) => {
-    await expect(
-      run({ ...entries(), "secrets/trading.env": `WAITRON_CREDENTIALS_KEY=${value}` }),
-    ).rejects.toMatchObject({ reason: "decryption_unavailable" });
-  });
-  it("uses later archive vault keys, ignoring ambient keys", async () => {
-    vi.stubEnv("WAITRON_CREDENTIALS_KEY", Buffer.alloc(32, 6).toString("base64"));
-    await expect(
-      run({
-        "secrets/secrets.env": "WAITRON_CREDENTIALS_KEY=wrong",
-        "secrets/trading.env": "",
-        "secrets/backup.env": env,
-      }),
-    ).resolves.toEqual(passed);
-  });
-  it("ignores a leftover retired key", async () => {
-    expect(
-      await run({
-        ...entries(),
-        "secrets/trading.env": ["WAITRON", "ACCOUNT", "KEY"].join("_") + "=bad",
-      }),
-    ).toEqual(passed);
-  });
-  it("keeps unavailable key/decryption inconclusive even beside a damaged row", async () => {
-    damage("update persons set pin_hash='invalid'");
-    await expect(
-      run({ ...entries(), "secrets/trading.env": "WAITRON_CREDENTIALS_KEY=" }),
-    ).rejects.toMatchObject({ reason: "decryption_unavailable" });
-  });
-  it.each([
-    ["staff_roles", "name='Changed role'"],
-    ["staff_roles", "hidden_at='2026-11-12T12:00:00.000Z'"],
-    ["persons", "display_name='Changed', display_name_folded = 'changed'"],
-    ["sign_in_challenges", "expires_at='2026-10-21T00:00:00.000Z' where kind='totp_enrolment'"],
-    ["account_actions", "code_attempts=3"],
-    ["webauthn_credentials", "counter=43"],
-    ["recovery_codes", "used_at=null"],
-    ["till_sessions", "ended_at=null"],
-    ["dashboard_sessions", "last_seen_at='2026-10-21T00:00:00.000Z'"],
-    ["sign_in_challenges", "challenge='AQIE' where kind='passkey_login'"],
-    ["sign_in_challenges", "nonce='AQIE' where kind='google_login'"],
-    ["device_profile_admission_roles", "device_profile_id='other-profile'"],
-  ])("preserves all captured rows in %s", async (table, change) => {
-    damage(`update ${table} set ${change}`, "after");
-    expect((await run()).checks).toContainEqual({ code: "data", status: "invalid" });
+    "v2.7.a.b",
+    "v2.7.AA.AA.AA",
+    encrypted.slice(0, encrypted.lastIndexOf(".") + 1),
+    encrypted.replace(/^(v2\.7\.[^.]+)\.[^.]+\./, "$1.AA."),
+  ])("malformed known ciphertext is invalid: %s", async (value) => {
+    damage(`update sign_in_challenges set encrypted_secret='${value}' where kind='totp_enrolment'`);
+    expect(await run()).toEqual(verdict("invalid"));
   });
   it.each([
     ["persons", "pin_hash='plaintext'"],
@@ -431,7 +282,7 @@ describe("identity offline backup owner", () => {
     ["sign_in_challenges", "nonce='bad' where kind='google_login'"],
   ])("refuses malformed authenticator representation in %s: %s", async (table, change) => {
     damage(`update ${table} set ${change}`);
-    expect(await run()).toEqual(verdict("invalid", "passed"));
+    expect(await run()).toEqual(verdict("invalid"));
   });
   it.each([
     ["till_sessions", ""],
@@ -454,7 +305,7 @@ describe("identity offline backup owner", () => {
     } finally {
       damage("pragma foreign_keys=on");
     }
-    expect(await run()).toEqual(verdict("invalid", "passed"));
+    expect(await run()).toEqual(verdict("invalid"));
   });
   it("accepts explicitly absent optional authenticators and empty ceremony tables", async () => {
     for (const table of IDENTITY_CLASSIFICATION.map((c) => c.table)
@@ -498,7 +349,7 @@ it.each(["before", "after", "both"] as const)(
   "checks a malformed credential in %s independently of equality",
   async (side) => {
     damage("update persons set pin_hash='plaintext'", side);
-    expect(await run()).toEqual(verdict("invalid", "passed"));
+    expect(await run()).toEqual(verdict("invalid"));
   },
 );
 it("does not lose unsupported semantics when a later row is invalid", async () => {
@@ -512,17 +363,17 @@ it("does not lose unsupported semantics when a later row is invalid", async () =
   ).toString("base64url");
   damage(`update webauthn_credentials set public_key='${future}'`);
   damage(`update recovery_codes set code_hash='${"z".repeat(64)}'`);
-  expect(await run()).toEqual(verdict("unsupported", "passed"));
+  expect(await run()).toEqual(verdict("unsupported"));
 });
 it("unknown stored password algorithms remain unsupported", async () => {
   damage("update persons set password_hash='future$stored$hash'");
-  expect(await run()).toEqual(verdict("unsupported", "passed"));
+  expect(await run()).toEqual(verdict("unsupported"));
 });
 it.each(["password_hash", "pin_hash"])(
   "malformed known password representation refuses: %s",
   async (column) => {
     damage(`update persons set ${column}='scrypt$00$${"f".repeat(64)}'`);
-    expect(await run()).toEqual(verdict("invalid", "passed"));
+    expect(await run()).toEqual(verdict("invalid"));
   },
 );
 it.each(["ec", "rsa"] as const)("accepts a real %s authenticator public key", async (type) => {
@@ -562,13 +413,13 @@ it.each([
   damage(
     `update webauthn_credentials set public_key='${Buffer.from(hex, "hex").toString("base64url")}'`,
   );
-  expect(await run()).toEqual(verdict("invalid", "passed"));
+  expect(await run()).toEqual(verdict("invalid"));
 });
 it.each(["not-json", '["usb",1]', '[""]'])(
   "refuses malformed transport payloads: %s",
   async (value) => {
     damage(`update webauthn_credentials set transports='${value}'`);
-    expect(await run()).toEqual(verdict("invalid", "passed"));
+    expect(await run()).toEqual(verdict("invalid"));
   },
 );
 it("permits an absent optional email code", async () => {
@@ -592,19 +443,19 @@ it.each([
   damage("pragma ignore_check_constraints=on");
   damage(`update sign_in_challenges set ${change(second)} where kind='passkey_login'`);
   damage("pragma ignore_check_constraints=off");
-  expect(await run()).toEqual(verdict("invalid", "passed"));
+  expect(await run()).toEqual(verdict("invalid"));
 });
 it("refuses an unknown sign-in challenge kind", async () => {
   damage("pragma ignore_check_constraints=on");
   damage("update sign_in_challenges set kind='unknown' where kind='passkey_login'");
   damage("pragma ignore_check_constraints=off");
-  expect(await run()).toEqual(verdict("invalid", "passed"));
+  expect(await run()).toEqual(verdict("invalid"));
 });
 it("refuses a Google link without its person", async () => {
   damage("pragma ignore_check_constraints=on");
   damage("update sign_in_challenges set kind='google_link' where kind='google_login'");
   damage("pragma ignore_check_constraints=off");
-  expect(await run()).toEqual(verdict("invalid", "passed"));
+  expect(await run()).toEqual(verdict("invalid"));
 });
 it("empty identity tables are a valid preserved set", async () => {
   for (const table of [...IDENTITY_CLASSIFICATION].reverse().map((c) => c.table))
@@ -613,45 +464,21 @@ it("empty identity tables are a valid preserved set", async () => {
 });
 
 it.each([
-  ["persons", "pin_hash=x'00'", "data"],
-  ["persons", "totp_secret=x'00'", "secret"],
-  ["webauthn_credentials", "transports=x'00'", "data"],
-  ["webauthn_credentials", "public_key='@bad'", "data"],
-])(
-  "refuses SQLite values outside the declared stored format: %s %s",
-  async (table, change, check) => {
-    damage(`update ${table} set ${change}`);
-    expect(await run()).toEqual(
-      verdict(check === "data" ? "invalid" : "passed", check === "secret" ? "invalid" : "passed"),
-    );
-  },
-);
+  ["persons", "pin_hash=x'00'"],
+  ["persons", "totp_secret=x'00'"],
+  ["webauthn_credentials", "transports=x'00'"],
+  ["webauthn_credentials", "public_key='@bad'"],
+])("refuses SQLite values outside the declared stored format: %s %s", async (table, change) => {
+  damage(`update ${table} set ${change}`);
+  expect(await run()).toEqual(verdict("invalid"));
+});
 it("accepts an absent predecessor only with an empty migrated owner", async () => {
   for (const table of [...IDENTITY_CLASSIFICATION].reverse().map((c) => c.table))
     damage(`delete from ${table}`);
-  expect(await run(entries(), true)).toEqual(passed);
+  expect(await run(true)).toEqual(passed);
   await seedPersons(restored.db, { id: person, displayName: "Unexpected", createdAt: now });
-  expect((await run(entries(), true)).checks).toContainEqual({ code: "data", status: "invalid" });
+  expect((await run(true)).checks).toContainEqual({ code: "data", status: "invalid" });
 });
-
-it("accepts a noncanonical explicit spelling of the actual decrypting vault key", async () => {
-  await expect(
-    run({
-      ...entries(),
-      "secrets/trading.env": `WAITRON_CREDENTIALS_KEY=${vault.toString("base64")}=`,
-    }),
-  ).resolves.toEqual(passed);
-});
-it.each(["A", "AAA", "AAAAAA", "AB"])(
-  "refuses authenticated incomplete base32 bytes: %s",
-  async (value) => {
-    const cipher = sealText(ring, "totp", value);
-    damage(
-      `update sign_in_challenges set encrypted_secret='${cipher}' where kind='totp_enrolment'`,
-    );
-    expect(await run()).toEqual(verdict("passed", "invalid"));
-  },
-);
 
 it.each([
   "update staff_roles set name=''",
@@ -671,7 +498,7 @@ it.each([
       suite.db.run(sql`pragma foreign_keys=on`);
     }
   }
-  expect(await run()).toEqual(verdict("invalid", "passed"));
+  expect(await run()).toEqual(verdict("invalid"));
 });
 
 it("preserves captured job-role memberships", async () => {

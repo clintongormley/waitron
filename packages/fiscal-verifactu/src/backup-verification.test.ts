@@ -127,12 +127,7 @@ async function capture(populate = true) {
       },
     );
   }
-  entries = {
-    "secrets/secrets.env": Buffer.from(`WAITRON_CREDENTIALS_KEY=${key}\n`),
-    "secrets/trading.env": Buffer.alloc(0),
-    "secrets/backup.env": null,
-    [historyName]: null,
-  };
+  entries = { [historyName]: null };
   directory = await mkdtemp(join(tmpdir(), "waitron-backup-fiscal-owner-"));
   const file = suite.db
     .all<{ file: string }>(sql`pragma database_list`)
@@ -199,7 +194,7 @@ const passed = {
   checks: [
     { code: "chain", status: "passed" },
     { code: "history", status: "passed" },
-    { code: "secret", status: "passed" },
+
     { code: "entries", status: "passed" },
   ],
 };
@@ -341,7 +336,14 @@ it("requires each stored series to resolve exactly one historical registration",
   );
   expectCheck(await verify(), "entries", "invalid");
 });
-it("does not skip missing application certificate material", async () => {
+it("reports an invalid recorded certificate under fiscal history", async () => {
+  await capture();
+  both((db) => db.exec("update verifactu_certificates set tax_id='A11111111'"));
+  const answer = await verify();
+  expect(answer).toMatchObject({ status: "invalid" });
+  expectCheck(answer, "history", "invalid");
+});
+it("requires the application certificate credential row", async () => {
   await capture();
   both((db) => db.exec("delete from venue_credentials where purpose='fiscal.aeat'"));
   await expect(verify()).rejects.toEqual(new BackupCheckUnavailable("secret_unavailable"));

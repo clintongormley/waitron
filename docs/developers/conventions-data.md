@@ -5871,16 +5871,14 @@ versioned archive key, an owned private scratch parent and cancellation signal. 
 measures the ciphertext it consumes, authenticates the archive, migrates a separate private copy,
 and checks every declared owner through query-only handles. A passing result requires its owned
 handles to close and scratch to be removed; uncertain cleanup returns `unavailable`.
-You can run this entry with programs and worker threads denied: it opens a sealed certificate
-in-process with no deadline of its own, so it relies on the outside deadline below, and the
-permission test runs it with both refused. Start it without OpenSSL's legacy provider, which
-`--openssl-legacy-provider` (on the command line or in `NODE_OPTIONS`) or an OpenSSL configuration
-file (`OPENSSL_CONF`, `--openssl-config`) can load: with it, the in-process open accepts an
-RC2-encrypted certificate that it otherwise refuses as old encryption. Placement restores the
-database copy and state files inside the verification's scratch folder; migrations write that copy. Module checks use
-query-only handles. Venue-store opens on the copy take the exclusive venue lock without creating
-a holder heartbeat or watchdog thread. Normal server and restore opens
-retain monitoring. Keep an independent deadline on the verifier process: its cooperative checks
+You can run this entry with programs and worker threads denied. Placement writes the venue and
+node database copies inside the verification scratch folder. The verifier reads the archive's
+trading identity, checks that required recovery files are present and nonempty, and leaves legacy
+recovery files out of the placed copy. Module checks compare opaque credential rows and check
+their stored shape, references and public evidence. Use a test restore to check whether the
+credentials, TLS keys and fiscal certificate work. Venue-store opens on the copy take the
+exclusive venue lock without creating a holder heartbeat or watchdog thread.
+Keep an independent deadline on the verifier process: its cooperative checks
 cannot interrupt a synchronous SQLite statement. Removing a copy or closing its query handle
 unsuccessfully returns `unavailable` with `cleanup_uncertain`.
 

@@ -125,8 +125,8 @@ export async function validateSetupAeatCert(
  * secret `validateSetupAeatCert` answered; a file that opens is sealed with the type its policies
  * name. Re-checks the blob's shape, because `putCredential` accepts any non-empty `certKind` and
  * `pfxBase64`. A file the opener rewrites (old encryption, or a file macOS's `security` command
- * exported under a passphrase outside ASCII) is sealed rewritten, because the backup verifier and
- * filing open the vault copy with plain Node.
+ * exported under a passphrase outside ASCII) is sealed rewritten so filing can open it with plain
+ * Node.
  */
 export async function sealAeatSecret(
   deps: { db: Database; ring: KeyRing; nodeId: string; now?: () => Date },
