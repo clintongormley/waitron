@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import type { TillApp } from "./till-app.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, fill as fillText, setLocale } from "./i18n/t.js";
@@ -89,6 +90,38 @@ describe("Make it a full invoice's details", () => {
     );
   });
 
+  it("lands on the line as a whole panel below the bar, with no focus ring though the press was a key", async () => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    await page.viewport(390, 844);
+    try {
+      const makeFullInvoice = vi.fn().mockResolvedValue(made(attempt({})));
+      const { el, form, ticket } = await openDetails({}, makeFullInvoice);
+      await fill(form, SPANISH_CUSTOMER);
+      form
+        .shadowRoot!.querySelector("[data-invoice-save]")!
+        .shadowRoot!.querySelector("button")!
+        .focus();
+      await userEvent.keyboard("{Enter}");
+      await flush(el);
+      const answer = () =>
+        ticket().shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-line]");
+      await vi.waitFor(() => expect(deepActive()).toBe(answer()));
+      expect(getComputedStyle(answer()!).outlineStyle).toBe("none");
+      const underBar = shell(el).shadowRoot!.querySelector("main.body")!.getBoundingClientRect();
+      const probe = document.createElement("div");
+      probe.style.width = "var(--wt-space-3)";
+      ticket().shadowRoot!.append(probe);
+      const space = probe.getBoundingClientRect().width;
+      probe.remove();
+      const box = answer()!.getBoundingClientRect();
+      expect(space).toBeGreaterThan(0);
+      expect(box.top - underBar.top).toBeGreaterThanOrEqual(space);
+    } finally {
+      await page.viewport(width, height);
+    }
+  });
+
   it("hands focus back to Make it a full invoice when Back closes the details", async () => {
     const { el, form, ticket } = await openDetails({}, vi.fn());
     invoiceBack(form).click();
@@ -160,7 +193,7 @@ describe("Make it a full invoice's details", () => {
       delivery: attempt({ status: "failed", failureCode: "print.failed" }),
       key: "full_invoice.made",
       values: {},
-      english: "Full invoice FF-0012 for Example Guest is made. Print or email it from here.",
+      english: "Full invoice FF-0012 for Example Guest has been made. Print or email it from here.",
     },
     {
       name: "no delivery recorded",
@@ -169,7 +202,7 @@ describe("Make it a full invoice's details", () => {
       delivery: null,
       key: "full_invoice.made",
       values: {},
-      english: "Full invoice FF-0012 for Example Guest is made. Print or email it from here.",
+      english: "Full invoice FF-0012 for Example Guest has been made. Print or email it from here.",
     },
   ];
 

@@ -172,7 +172,7 @@ export class TillTicketView extends LitElement {
   /** Used by the settlement document dialog. */
   @property({ type: Boolean }) simulated = false;
   @property({ type: Boolean }) simulatedCardPayment = false;
-  @property({ type: Boolean }) historical = false;
+  @property({ type: Boolean, reflect: true }) historical = false;
   @property({ type: Boolean }) historicalDelivery = false;
   @property({ type: Boolean, attribute: "auto-refresh-bill-delivery", reflect: true })
   autoRefreshBillDelivery = false;
@@ -233,10 +233,11 @@ export class TillTicketView extends LitElement {
   async focusFullInvoice(): Promise<void> {
     await this.updateComplete;
     const root = this.shadowRoot!;
+    const line = root.querySelector<HTMLElement>("[data-full-invoice-line]");
+    if (line !== null) return line.focus({ focusVisible: false } as FocusOptions);
     const offer = root.querySelector("till-receipt-full-invoice");
     await offer?.updateComplete;
     (
-      root.querySelector<HTMLElement>("[data-full-invoice-line]") ??
       offer?.shadowRoot!.querySelector<HTMLElement>("wt-button") ??
       root.querySelector<HTMLElement>("[data-back-to-find-bill]")
     )?.focus();
@@ -864,6 +865,14 @@ export class TillTicketView extends LitElement {
         this.deliveryRefusal !== undefined);
     const closingPrints =
       notQueued && !this.originalReceiptReadFailed && this.closingQueuesOriginal();
+    // Make it a full invoice's line already says where the invoice is; "not delivered" beside it
+    // reads as a fault.
+    const lineSaysIt =
+      this.fullInvoiceLine !== "" &&
+      !warning &&
+      !delivered &&
+      !uncertain &&
+      !this.#handoverConfirmed;
     if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
     return html`
       ${
@@ -880,7 +889,7 @@ export class TillTicketView extends LitElement {
               ?data-warning=${warning}
             >
               ${
-                deliversAsFullInvoice(this.result)
+                deliversAsFullInvoice(this.result) && !lineSaysIt
                   ? html`<p role="status">
                       <strong
                         >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${this.result?.invoiceType === "R1" ? "corrective_" : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong

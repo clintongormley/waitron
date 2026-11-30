@@ -5,7 +5,8 @@ export const tillTicketViewStyles = css`
     display: block;
   }
   @media (max-width: 480px) {
-    :host([auto-refresh-bill-delivery]) {
+    :host([auto-refresh-bill-delivery]),
+    :host([historical]) {
       padding-inline: max(var(--wt-space-4), (100% - var(--wt-till-ticket-column-width)) / 2);
     }
   }
@@ -145,20 +146,34 @@ export const tillTicketViewStyles = css`
     margin: 0 auto var(--wt-space-3);
   }
 
-  .taken-off-by,
-  .full-invoice-line {
+  .taken-off-by {
     max-width: var(--wt-till-ticket-column-width);
     margin: 0 auto var(--wt-space-3);
   }
 
-  .original-delivery {
-    inline-size: min(100%, var(--wt-modal-compact-width));
-    margin: var(--wt-space-2) auto var(--wt-space-3);
+  .full-invoice-line {
+    max-width: var(--wt-till-ticket-column-width);
+    margin: var(--wt-space-3) auto;
+    scroll-margin-block-start: var(--wt-space-3);
+  }
+
+  .full-invoice-line:focus-visible {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
+
+  .original-delivery,
+  .full-invoice-line {
     padding: var(--wt-space-3);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     color: var(--wt-color-text);
     overflow-wrap: anywhere;
+  }
+
+  .original-delivery {
+    inline-size: min(100%, var(--wt-modal-compact-width));
+    margin: var(--wt-space-2) auto var(--wt-space-3);
     display: flex;
     flex-wrap: wrap;
     gap: var(--wt-space-2);

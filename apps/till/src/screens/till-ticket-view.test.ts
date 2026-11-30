@@ -1267,6 +1267,57 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     expect(button(el, "retry-receipt")).toBeNull();
   });
 
+  it("leaves out Full invoice not delivered while Make it a full invoice's line says it is on its way", async () => {
+    const queued = attempt({ id: null, medium: "receipt", status: "queued" });
+    const { el } = await mountF1({
+      historical: true,
+      historicalDelivery: true,
+      deliveries: statusOf(queued),
+      originalReceiptPrint: { status: "queued", jobId: "original", canRetry: false },
+      fullInvoiceLine: "Full invoice F/2 for Example Guest is printing.",
+    });
+    const section = () => button(el, "original-delivery")!.textContent!;
+    expect(section()).not.toContain("Full invoice not delivered");
+    expect(section()).toContain("The original is waiting to print.");
+    el.deliveries = statusOf(attempt({ id: null, medium: "receipt", status: "failed" }));
+    await el.updateComplete;
+    expect(section()).toContain("Full invoice not delivered");
+    el.deliveries = statusOf(queued);
+    el.fullInvoiceLine = "";
+    await el.updateComplete;
+    expect(section()).toContain("Full invoice not delivered");
+  });
+
+  it("draws Make it a full invoice's line as the delivery panel is drawn, ringed only for keyboard focus", async () => {
+    const { el } = await mountF1({
+      historical: true,
+      historicalDelivery: true,
+      deliveries: statusOf(attempt({ id: null, medium: "receipt", status: "queued" })),
+      originalReceiptPrint: { status: "queued", jobId: "original", canRetry: false },
+      fullInvoiceLine: "Full invoice F/2 for Example Guest is printing.",
+    });
+    const answer = el.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-line]")!;
+    const panel = getComputedStyle(button(el, "original-delivery")!);
+    const drawn = getComputedStyle(answer);
+    expect(drawn.borderTopWidth).not.toBe("0px");
+    for (const name of [
+      "borderTopStyle",
+      "borderTopWidth",
+      "borderTopColor",
+      "borderRadius",
+      "paddingTop",
+      "paddingLeft",
+      "color",
+    ] as const)
+      expect(drawn[name]).toBe(panel[name]);
+    await el.focusFullInvoice();
+    expect(el.shadowRoot!.activeElement).toBe(answer);
+    expect(drawn.outlineStyle).toBe("none");
+    answer.blur();
+    answer.focus({ focusVisible: true } as FocusOptions);
+    expect(drawn.outlineStyle).not.toBe("none");
+  });
+
   it("offers no receipt retry for an original on a printer this till no longer prints invoices on", async () => {
     const current = attempt({ medium: "receipt", status: "failed" });
     const original = { status: "failed", jobId: "original", canRetry: true } as const;
@@ -2609,6 +2660,77 @@ describe("Make it a full invoice on a past receipt", () => {
       .getBoundingClientRect();
     expect([make.left, make.right]).toEqual([print.left, print.right]);
   });
+
+  it.each(["light", "dark"] as const)(
+    "keeps Print/Reprint, Refund, Make it a full invoice and a refusal on the paper's edges on a phone (%s)",
+    async (theme) => {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      await page.viewport(390, 844);
+      try {
+        const mountPhone = (fullInvoiceApi: TillTicketView["fullInvoiceApi"]) =>
+          mountWidget<TillTicketView>(
+            "till-ticket-view",
+            {
+              result: {
+                ...result,
+                invoiceType: "F2",
+                receiptPreview: [{ kind: "text", text: "TICKET", indent: 0 }],
+              },
+              historical: true,
+              refundable: true,
+              invoicePrintersEnabled: true,
+              fullInvoiceApi,
+              saleId: "sale-1",
+            },
+            theme,
+          );
+        const { el } = await mountPhone({ previewFullInvoice: vi.fn().mockResolvedValue(preview) });
+        await vi.waitFor(() =>
+          expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
+        );
+        const paper = el.shadowRoot!.querySelector(".ticket")!.getBoundingClientRect();
+        expect(paper.left).toBeGreaterThan(0);
+        const edges = (target: Element) => {
+          const box = target.getBoundingClientRect();
+          return [box.left, box.right];
+        };
+        expect(edges(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")!)).toEqual([
+          paper.left,
+          paper.right,
+        ]);
+        expect(edges(el.shadowRoot!.querySelector("[data-give-back]")!)).toEqual([
+          paper.left,
+          paper.right,
+        ]);
+        expect(edges(offer(el)!.shadowRoot!.querySelector("wt-button")!)).toEqual([
+          paper.left,
+          paper.right,
+        ]);
+        cleanupWidgets();
+        const refused = await mountPhone({
+          previewFullInvoice: vi
+            .fn()
+            .mockRejectedValue({ code: "sale.reissue_not_admitted", reason: "unpaid" }),
+        });
+        await vi.waitFor(() =>
+          expect(
+            offer(refused.el)?.shadowRoot!.querySelector("[data-full-invoice-refused]"),
+          ).not.toBeNull(),
+        );
+        const refusedPaper = refused.el
+          .shadowRoot!.querySelector(".ticket")!
+          .getBoundingClientRect();
+        expect(
+          offer(refused.el)!
+            .shadowRoot!.querySelector("[data-full-invoice-refused]")!
+            .getBoundingClientRect().left,
+        ).toBe(refusedPaper.left);
+      } finally {
+        await page.viewport(width, height);
+      }
+    },
+  );
 
   it("puts the line saying how it went above the paper, inset as the paper is", async () => {
     const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
