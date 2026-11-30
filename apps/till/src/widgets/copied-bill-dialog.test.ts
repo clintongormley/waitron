@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
+import { en, es, type StringKey } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { askIfPaid, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -218,23 +219,23 @@ describe("askIfPaid", () => {
   it("speaks Spanish", async () => {
     setLocale("es");
     const { one, press } = await ask();
-    expect(text(one("[data-copied-heading]"))).toBe("¿Ha pagado esta mesa?");
-    expect(text(one("[data-copied-body]"))).toBe(
-      "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior. Pregunta a los clientes.",
-    );
-    expect(text(one("[data-copied-normal]"))).toBe("No ha pagado: tratar como una cuenta normal");
-    expect(text(one("[data-copied-paid]"))).toBe("Pagada en el servidor anterior");
-    expect(text(one("[data-copied-back]"))).toBe("Volver a la cuenta");
+    const spanish = (key: StringKey) => {
+      expect(es[key], key).not.toBe(en[key]);
+      return es[key];
+    };
+    expect(text(one("[data-copied-heading]"))).toBe(spanish("copied_bill.heading"));
+    expect(text(one("[data-copied-body]"))).toBe(spanish("copied_bill.body"));
+    expect(text(one("[data-copied-normal]"))).toBe(spanish("copied_bill.normal"));
+    expect(text(one("[data-copied-paid]"))).toBe(spanish("copied_bill.paid"));
+    expect(text(one("[data-copied-back]"))).toBe(spanish("copied_bill.back"));
 
     await press("[data-copied-paid]");
-    expect(text(one("[data-copied-heading]"))).toBe("Pagada en el servidor anterior");
-    expect(text(one("[data-copied-body]"))).toBe(
-      "El ticket de los clientes muestra el número de factura del servidor anterior.",
-    );
-    expect(one<Input>("wt-input").label).toBe("Número de factura");
-    expect(text(one("[data-copied-close]"))).toBe("Cerrar como pagada en el servidor anterior");
-    expect(text(one("[data-copied-unknown]"))).toBe("No se sabe");
-    expect(text(one("[data-copied-back]"))).toBe("Atrás");
+    expect(text(one("[data-copied-heading]"))).toBe(spanish("copied_bill.paid"));
+    expect(text(one("[data-copied-body]"))).toBe(spanish("copied_bill.number_body"));
+    expect(one<Input>("wt-input").label).toBe(spanish("copied_bill.number_label"));
+    expect(text(one("[data-copied-close]"))).toBe(spanish("copied_bill.close"));
+    expect(text(one("[data-copied-unknown]"))).toBe(spanish("copied_bill.unknown"));
+    expect(text(one("[data-copied-back]"))).toBe(spanish("action.back"));
   });
 
   describe("closing like Back, by real pointer input", () => {
