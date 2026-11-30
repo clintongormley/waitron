@@ -385,13 +385,17 @@ describe("the counter's payment, refused because it changes the price of a dish 
     expect(recordSale).toHaveBeenCalledOnce();
   });
 
-  it("a refusal of the amount sent shows beside the amount", async () => {
-    const recordSale = vi.fn().mockRejectedValueOnce(changed).mockRejectedValueOnce({
-      code: "adjustment.exceeds_amount",
-      status: 409,
-      requested: "1.50",
-      available: "1.00",
-    });
+  it("a refusal of the amount sent shows beside the amount, and Confirm stays off until it is within the box's limit", async () => {
+    const recordSale = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockRejectedValueOnce({
+        code: "adjustment.exceeds_amount",
+        status: 409,
+        requested: "1.50",
+        available: "1.00",
+      })
+      .mockResolvedValue(invoiceOf("24.00"));
     const el = await editedCounter({ recordSale });
     pay(el);
     await flush(el, 6);
@@ -403,6 +407,44 @@ describe("the counter's payment, refused because it changes the price of a dish 
     expect(
       (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error,
     ).toBe("Enter an amount above zero and no more than €1.00");
+    expect(confirmButton(el).disabled).toBe(true);
+    confirmButton(el).click();
+    await flush(el, 6);
+    expect(recordSale).toHaveBeenCalledTimes(2);
+
+    expect(await typeAmount(el, "1.20")).toBe("Enter an amount above zero and no more than €1.00");
+    expect(confirmButton(el).disabled).toBe(true);
+    expect(await typeAmount(el, "1.00")).toBe("");
+    expect(confirmButton(el).disabled).toBe(false);
+    confirmButton(el).click();
+    await flush(el, 6);
+    expect(answersSent(recordSale).at(-1)).toEqual([
+      { discountId: "d-burger", choice: "edit", amount: "1.00" },
+    ]);
+  });
+
+  it("a refusal of a new total the sheet did not send is said once, marking no field", async () => {
+    const recordSale = vi.fn().mockRejectedValueOnce(changed).mockRejectedValueOnce({
+      code: "adjustment.exceeds_amount",
+      status: 409,
+      requested: "1.80",
+      available: "1.00",
+    });
+    const el = await editedCounter({ recordSale });
+    pay(el);
+    await flush(el, 6);
+    await choose(el, "edit");
+    await typeAmount(el, "1.50");
+    confirmButton(el).click();
+    await flush(el, 6);
+
+    expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
+      "That discount is more than the amount it applies to. Enter a smaller amount",
+    ]);
+    expect(
+      (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error,
+    ).toBe("");
+    expect(confirmButton(el).disabled).toBe(false);
   });
 });
 

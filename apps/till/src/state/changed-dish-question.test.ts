@@ -180,6 +180,73 @@ describe("the question about an amount off a dish whose price changed", () => {
     expect(item.error).toBe("Enter an amount above zero and no more than €1.50");
   });
 
+  it("holds the box's limit on the amount it refused, and keeps Confirm off until that amount is within it", () => {
+    const { question, request, sent, fire } = setUp();
+    question.ask(refusal(burger, soup), request());
+    fire("changed-dish-choose", { discountId: "d-burger", choice: "edit" });
+    fire("changed-dish-amount", { discountId: "d-burger", value: "1.90" });
+    fire("changed-dish-choose", { discountId: "d-soup", choice: "edit" });
+    fire("changed-dish-amount", { discountId: "d-soup", value: "0.50" });
+    fire("changed-dish-confirm");
+    question.ask(
+      { code: "adjustment.exceeds_amount", requested: "1.90", available: "1.00" },
+      request(),
+    );
+
+    expect(question.view!.items.map((item) => item.error)).toEqual([
+      "Enter an amount above zero and no more than €1.00",
+      null,
+    ]);
+    expect(question.view!.refusal).toBeNull();
+    expect(question.view!.ready).toBe(false);
+    fire("changed-dish-confirm");
+    expect(sent).toHaveLength(1);
+
+    fire("changed-dish-amount", { discountId: "d-burger", value: "1.50" });
+    expect(question.view!.items[0]!.error).toBe(
+      "Enter an amount above zero and no more than €1.00",
+    );
+    expect(question.view!.ready).toBe(false);
+
+    fire("changed-dish-amount", { discountId: "d-burger", value: "1.00" });
+    expect(question.view!.items[0]!.error).toBeNull();
+    expect(question.view!.ready).toBe(true);
+    fire("changed-dish-confirm");
+    expect(sent.at(-1)).toEqual([
+      { discountId: "d-burger", choice: "edit", amount: "1.00" },
+      { discountId: "d-soup", choice: "edit", amount: "0.50" },
+    ]);
+  });
+
+  it.each([
+    ["two new amounts both match the one it names", "1.50", "1.50", "1.50"],
+    ["no new amount matches the one it names", "1.50", "0.50", "1.80"],
+  ])(
+    "says once that the box refused a new amount, marking no field, when %s",
+    (_case, burgerTyped, soupTyped, requested) => {
+      const { question, request, sent, fire } = setUp();
+      question.ask(refusal(burger, soup), request());
+      fire("changed-dish-choose", { discountId: "d-burger", choice: "edit" });
+      fire("changed-dish-amount", { discountId: "d-burger", value: burgerTyped });
+      fire("changed-dish-choose", { discountId: "d-soup", choice: "edit" });
+      fire("changed-dish-amount", { discountId: "d-soup", value: soupTyped });
+      fire("changed-dish-confirm");
+      question.ask({ code: "adjustment.exceeds_amount", requested, available: "1.00" }, request());
+
+      const view = question.view!;
+      expect(view.items.map((item) => item.error)).toEqual([null, null]);
+      expect(view.refusal).toBe(
+        "That discount is more than the amount it applies to. Enter a smaller amount",
+      );
+      // A request's refusal alone never disables the action (design-system.md → Forms).
+      expect(view.ready).toBe(true);
+      fire("changed-dish-amount", { discountId: "d-burger", value: "1.00" });
+      expect(question.view!.refusal).not.toBeNull();
+      fire("changed-dish-confirm");
+      expect(sent).toHaveLength(2);
+    },
+  );
+
   it("asks again saying Keep is still possible when the person may not change discounts", () => {
     const { question, request, sent, fire } = setUp();
     question.ask(refusal(burger), request());

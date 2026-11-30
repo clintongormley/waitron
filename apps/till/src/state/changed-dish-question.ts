@@ -9,6 +9,7 @@ import {
 import { parseDecimalInput } from "@waitron/ui";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { ChangedDishAnswer } from "../api/order-types.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { checkWording, discountNames, discountValueText, money } from "./discount-check-words.js";
 import {
@@ -84,14 +85,17 @@ export interface ChangedDishRequest {
 interface Draft {
   choice: ChangedDishChoice | null;
   value: string;
-  /** What the box said of this discount's last answer. */
-  refused: string | null;
+  /** The most the box said it takes for this discount's new total, when it refused one. */
+  limit: string | null;
 }
 
-/** Why the box refused the answers as a whole: not permitted, or past the limits it names, read
- * against the bill's pending discounts as they were then. */
+/** Why the box refused the answers as a whole: not permitted, past the limits it names, read
+ * against the bill's pending discounts as they were then, or a new total too large for a discount
+ * it does not identify. */
 type Refusal =
-  { permitted: false } | { past: PastLimits | null; held: readonly PendingDiscountView[] };
+  | { permitted: false }
+  | { past: PastLimits | null; held: readonly PendingDiscountView[] }
+  | { exceeds: true };
 
 interface Asked extends ChangedDishRequest {
   discounts: readonly ChangedDish[];
@@ -157,6 +161,7 @@ export function changedDishWords(changed: ChangedDish) {
 }
 
 function refusalWords(refusal: Refusal): string {
+  if ("exceeds" in refusal) return codeMessage("adjustment.exceeds_amount");
   const why =
     "permitted" in refusal
       ? t("discount_check.not_permitted")
@@ -173,6 +178,26 @@ function editAmount(typed: string, amount: string): string | null {
   if (!TYPED_AMOUNT.test(number)) return null;
   const cents = decimalToCents(decimal(number.replace(/^0+(?=\d)/, "")));
   return cents <= 0 || cents > decimalToCents(decimal(amount)) ? null : centsToDecimal(cents);
+}
+
+const centsOf = (amount: string) => decimalToCents(decimal(amount));
+
+/** The one Change amount answer in `asked` an `adjustment.exceeds_amount` refusal is about, and the
+ * most the box takes for it: null unless exactly one new total is the amount it names as requested
+ * and that is more than it names as available. */
+function refusedEdit(error: unknown, asked: Asked): { discountId: string; limit: string } | null {
+  const { requested, available } = error as { requested?: unknown; available?: unknown };
+  if (typeof requested !== "string" || typeof available !== "string") return null;
+  if (!TYPED_AMOUNT.test(requested) || !TYPED_AMOUNT.test(available)) return null;
+  if (centsOf(available) >= centsOf(requested)) return null;
+  const matching = asked.discounts.filter(({ discountId, amount }) => {
+    const draft = asked.drafts.get(discountId)!;
+    const edited = draft.choice === "edit" ? editAmount(draft.value, draft.limit ?? amount) : null;
+    return edited !== null && centsOf(edited) === centsOf(requested);
+  });
+  return matching.length === 1
+    ? { discountId: matching[0]!.discountId, limit: centsToDecimal(centsOf(available)) }
+    : null;
 }
 
 /**
@@ -204,8 +229,9 @@ export class ChangedDishQuestion implements ReactiveController {
 
   /**
    * Opens the sheet when `error` is the refusal it asks about; when the request carried answers,
-   * asks again on `adjustment.exceeds_amount` (beside the amount), or with the answers as they were
-   * on `authorization.not_permitted` or `adjustment.approval_required`.
+   * asks again on `adjustment.exceeds_amount` (holding the box's limit on the amount it refused, or
+   * saying so once when it cannot tell which), or with the answers as they were on
+   * `authorization.not_permitted` or `adjustment.approval_required`.
    * False, leaving the refusal to its usual words, for any other.
    */
   ask(error: unknown, request: ChangedDishRequest): boolean {
@@ -217,7 +243,7 @@ export class ChangedDishQuestion implements ReactiveController {
       const drafts = new Map(
         discounts.map(({ discountId }) => [
           discountId,
-          { choice: null, value: "", refused: null } as Draft,
+          { choice: null, value: "", limit: null } as Draft,
         ]),
       );
       this.#open({ ...request, discounts, drafts, refusal: null });
@@ -235,16 +261,13 @@ export class ChangedDishQuestion implements ReactiveController {
       return true;
     }
     if (code === "adjustment.exceeds_amount") {
-      const available = (error as { available?: unknown }).available;
-      const said = fill(t("discount_check.new_amount_invalid"), {
-        amount: money(typeof available === "string" ? available : "0"),
-      });
-      const drafts = new Map(
-        [...carried.drafts].map(([id, draft]) => [
-          id,
-          draft.choice === "edit" ? { ...draft, refused: said } : draft,
-        ]),
-      );
+      const refused = refusedEdit(error, carried);
+      if (refused === null) {
+        this.#open({ ...carried, ...request, refusal: { exceeds: true } });
+        return true;
+      }
+      const drafts = new Map(carried.drafts);
+      drafts.set(refused.discountId, { ...drafts.get(refused.discountId)!, limit: refused.limit });
       this.#open({ ...carried, ...request, drafts, refusal: null });
       return true;
     }
@@ -290,18 +313,17 @@ export class ChangedDishQuestion implements ReactiveController {
     const single = asked.discounts.length === 1;
     const items = asked.discounts.map((changed) => {
       const draft = asked.drafts.get(changed.discountId)!;
+      const most = draft.limit ?? changed.amount;
       const typed = draft.choice === "edit" && draft.value.trim() !== "";
-      const invalid = typed && editAmount(draft.value, changed.amount) === null;
+      const invalid = typed && editAmount(draft.value, most) === null;
       return {
         discountId: changed.discountId,
         ...changedDishWords(changed),
         choice: draft.choice,
         value: draft.value,
-        error:
-          draft.refused ??
-          (invalid
-            ? fill(t("discount_check.new_amount_invalid"), { amount: money(changed.amount) })
-            : null),
+        error: invalid
+          ? fill(t("discount_check.new_amount_invalid"), { amount: money(most) })
+          : null,
       };
     });
     const view: ChangedDishView = {
@@ -325,7 +347,7 @@ export class ChangedDishQuestion implements ReactiveController {
     const asked = this.#asked;
     const draft = asked?.drafts.get(discountId);
     if (asked === null || draft === undefined) return null;
-    const drafts = new Map(asked.drafts).set(discountId, { ...draft, ...change, refused: null });
+    const drafts = new Map(asked.drafts).set(discountId, { ...draft, ...change });
     this.#open({ ...asked, drafts });
     return this.#asked;
   }
@@ -343,13 +365,13 @@ export class ChangedDishQuestion implements ReactiveController {
   #answersOf(asked: Asked): ChangedDishAnswer[] | null {
     const answers: ChangedDishAnswer[] = [];
     for (const { discountId, amount } of asked.discounts) {
-      const { choice, value } = asked.drafts.get(discountId)!;
+      const { choice, value, limit } = asked.drafts.get(discountId)!;
       if (choice === null) return null;
       if (choice !== "edit") {
         answers.push({ discountId, choice });
         continue;
       }
-      const edited = editAmount(value, amount);
+      const edited = editAmount(value, limit ?? amount);
       if (edited === null) return null;
       answers.push({ discountId, choice, amount: edited });
     }
