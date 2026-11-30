@@ -37,6 +37,33 @@ function callsOf(fetchImpl: ReturnType<typeof vi.fn>): Call[] {
 }
 
 describe("DashboardApi routes", () => {
+  it("reads diagnostic drafts passively and applies the selected decision", async () => {
+    const printerReport = "11111111-1111-4111-8111-111111111111";
+    const menuReport = "22222222-2222-4222-8222-222222222222";
+    const drafts = [
+      { reportId: printerReport, description: "Printer stopped", time: 42 },
+      { reportId: menuReport, description: "Menu missing", time: 43 },
+    ];
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(drafts))
+      .mockResolvedValueOnce(emptyResponse())
+      .mockResolvedValueOnce(emptyResponse());
+    const api = new DashboardApi("", fetchImpl);
+    await expect(api.getProblemDescriptions()).resolves.toEqual(drafts);
+    await api.decideProblemDescription(printerReport, "discard");
+    await api.decideProblemDescription(menuReport, "send");
+    expect(callsOf(fetchImpl)).toEqual([
+      ["/management-api/problem-reports/descriptions", "GET", undefined],
+      [`/management-api/problem-reports/descriptions/${printerReport}/discard`, "POST", undefined],
+      [`/management-api/problem-reports/descriptions/${menuReport}/send`, "POST", undefined],
+    ]);
+    const [read, discard, send] = fetchImpl.mock.calls.map(([, init]) => init as RequestInit);
+    expect(new Headers(read!.headers).get("x-waitron-live")).toBe("1");
+    expect(new Headers(discard!.headers).has("x-waitron-live")).toBe(false);
+    expect(new Headers(send!.headers).has("x-waitron-live")).toBe(false);
+  });
+
   it("scans and submits Wi-Fi changes without changing the network or password bytes", async () => {
     const networks = [{ ssidHex: "2042617220", signal: 72, security: "sae" }];
     const fetchImpl = vi
@@ -1420,7 +1447,10 @@ describe("DashboardApi routes", () => {
       .mockResolvedValueOnce(jsonResponse(settings))
       .mockResolvedValueOnce(jsonResponse(preview))
       .mockResolvedValueOnce(jsonResponse(preview))
+      .mockResolvedValueOnce(jsonResponse(preview))
+      .mockResolvedValueOnce(jsonResponse(preview))
       .mockResolvedValueOnce(jsonResponse([style]))
+      .mockResolvedValueOnce(jsonResponse([{ ...style, name: "Paper menu" }]))
       .mockResolvedValueOnce(jsonResponse(style))
       .mockResolvedValueOnce(jsonResponse(copy));
     const api = new DashboardApi("", fetchImpl);
@@ -1429,7 +1459,12 @@ describe("DashboardApi routes", () => {
     await expect(api.saveCustomerSettings("m/1", settings)).resolves.toEqual(settings);
     await expect(api.getCustomerPreview("m/1", "es")).resolves.toEqual(preview);
     await expect(api.getCustomerPreview("m/1", "")).resolves.toEqual(preview);
+    await expect(api.getCustomerPreview("m/1", "es", "print", "img/1+2")).resolves.toEqual(preview);
+    await expect(api.getCustomerPreview("m/1", "", "print", null)).resolves.toEqual(preview);
     await expect(api.getCustomerStyles("m/1")).resolves.toEqual([style]);
+    await expect(
+      api.manageCustomerStyle("m/1", style.id, { action: "rename", name: "Paper menu" }),
+    ).resolves.toEqual([{ ...style, name: "Paper menu" }]);
     await expect(api.saveCustomerStyle("m/1", style.id, style.appearance)).resolves.toEqual(style);
     await expect(
       api.saveCustomerStyle("m/1", style.id, style.appearance, copy.name),
@@ -1440,7 +1475,18 @@ describe("DashboardApi routes", () => {
       ["/management-api/menus/m%2F1/customer-settings", "PUT", settings],
       ["/management-api/menus/m%2F1/customer-preview?language=es", "GET", undefined],
       ["/management-api/menus/m%2F1/customer-preview", "GET", undefined],
+      [
+        "/management-api/menus/m%2F1/customer-preview?language=es&mode=print&logo=img%2F1%2B2",
+        "GET",
+        undefined,
+      ],
+      ["/management-api/menus/m%2F1/customer-preview?mode=print", "GET", undefined],
       ["/management-api/menus/m%2F1/customer-style", "GET", undefined],
+      [
+        "/management-api/menus/m%2F1/customer-style",
+        "PATCH",
+        { styleId: "style", action: "rename", name: "Paper menu" },
+      ],
       [
         "/management-api/menus/m%2F1/customer-style",
         "PUT",

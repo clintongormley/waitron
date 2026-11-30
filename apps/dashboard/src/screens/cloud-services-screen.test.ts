@@ -191,23 +191,45 @@ it("reopens Cloud approval with the original code after the owner's tab is close
   await expectNoA11yViolations(host);
 });
 
-it("offers status retry for a saved proposal with a lost reply", async () => {
-  setLocale("en");
-  const api = new DashboardApi("", async () =>
-    Response.json({
-      state: "not_connected",
-      code: "",
-      configured: true,
-      isPrimary: true,
-      replacementEligible: true,
-      replacementPending: true,
-      replacement: null,
-    }),
-  );
-  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await expect.poll(() => el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("#request-reconnection")).toBeNull();
-});
+it.each([false, true])(
+  "checks Cloud reconnection with a saved replacement record present=%s",
+  async (hasReplacement) => {
+    setLocale("en");
+    const checks: Array<[string, unknown]> = [];
+    const api = new DashboardApi("", async (url, request) => {
+      if (request.method === "POST") {
+        checks.push([url, JSON.parse(String(request.body))]);
+        return Response.json({ state: "not_connected", configured: false, isPrimary: true });
+      }
+      return Response.json({
+        state: "not_connected",
+        code: "",
+        configured: true,
+        isPrimary: true,
+        replacementEligible: true,
+        replacementPending: true,
+        replacement: hasReplacement
+          ? {
+              state: "awaiting_owner",
+              oldInstallationId: "old-installation",
+              organisationName: "Org",
+              legalBusinessName: "Business",
+            }
+          : null,
+      });
+    });
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await expect.poll(() => el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("#request-reconnection")).toBeNull();
+    click(el, "check-reconnection");
+    await expect
+      .poll(() => el.shadowRoot!.textContent)
+      .toContain("This box is not connected to Waitron Cloud");
+    expect(checks).toEqual([["/management-api/cloud/replacement/check", {}]]);
+  },
+);
 
 it("shows owner approval when registration import is still pending", async () => {
   setLocale("en");

@@ -198,6 +198,65 @@ it("does not authorise a forged summary target and uses only the current inbox r
     expectedRevision: "inbox-current",
   });
 });
+it.each([
+  {
+    kind: "automatic-out" as const,
+    changes: [
+      {
+        target: { entryId: "automatic-out" },
+        at: "2026-01-05T17:00:00.000Z",
+        offsetMinutes: 60,
+      },
+    ],
+  },
+  {
+    kind: "missing-times" as const,
+    changes: [{ target: { missingKind: "out" }, at: "", offsetMinutes: 0 }],
+  },
+])("opens an editable correction from a $kind Hours question", async ({ kind, changes }) => {
+  const automatic = kind === "automatic-out";
+  const prompt = attendancePrompt({
+    personId: "p1",
+    businessDay: "2026-01-05",
+    kind,
+    automaticEntryId: automatic ? "automatic-out" : null,
+    missingKinds: automatic ? [] : ["out"],
+    history: automatic
+      ? [attendanceEntry({ eventAt: "2026-01-05T17:00:00.000Z", offsetMinutes: 60 })]
+      : [],
+  });
+  const { el, sent } = await mount({
+    fetch: async (url, method, body) => {
+      if (method === "POST") {
+        return {
+          commandId: (body as OwnAttendanceCommand).commandId,
+          entryIds: ["requested"],
+          replayed: false,
+        };
+      }
+      if (url.endsWith("/inbox")) return { ...inbox(), prompts: [prompt] };
+      if (url.includes("/day?")) return day();
+      return hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await click(el, '[data-prompt-action="edit"]');
+  const editor = el.shadowRoot!.querySelector("dashboard-attendance-proposal-dialog")!;
+  await expect.poll(() => editor.open).toBe(true);
+  expect(editor.initialChanges).toEqual(changes);
+  if (automatic) {
+    save(el);
+    await expect
+      .poll(() => sent[0])
+      .toMatchObject({
+        action: "request",
+        questionId: "question",
+        expectedRevision: "inbox-current",
+      });
+    await expect.poll(() => editor.open).toBe(false);
+  }
+});
+
 it("retires a held old person's read and never publishes it in a new owner", async () => {
   const held = deferred<unknown>();
   const { el } = await mount({

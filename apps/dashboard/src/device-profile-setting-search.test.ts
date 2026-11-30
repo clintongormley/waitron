@@ -3,6 +3,7 @@ import { createRequest } from "@waitron/dashboard-kit";
 import { DashboardApi } from "./api/client.js";
 import { deviceProfileSettingSearchDestinations } from "./device-profile-setting-search.js";
 import { deviceProfile, deviceResponses } from "./testing/device-settings-fixture.js";
+import { officePrinter, receiptPrinter } from "./testing/printer-settings-fixture.js";
 it("resolves offered profile settings passively", async () => {
   const profiles = [
     { ...deviceProfile, id: "p/+", name: "Counter", capabilities: ["show-expo"] },
@@ -83,4 +84,31 @@ it("resolves offered profile settings passively", async () => {
     ),
   ).toBe(true);
   vi.restoreAllMocks();
+});
+
+it("finds equipment settings for assigned out-of-service printers", async () => {
+  const id = receiptPrinter.id;
+  const profiles = [
+    { ...deviceProfile, id: "no-printer", name: "No printer" },
+    { ...deviceProfile, id: "receipts", name: "Receipts", receiptPrinterIds: [id] },
+    { ...deviceProfile, id: "slips", name: "Slips", paymentSlipPrinterIds: [id] },
+    { ...deviceProfile, id: "drawer", name: "Cash drawer", cashDrawerPrinterIds: [id] },
+    { ...deviceProfile, id: "thermal", name: "Thermal invoices", invoicePrinterIds: [id] },
+    {
+      ...deviceProfile,
+      id: "office",
+      name: "Office invoices",
+      invoicePrinterIds: [officePrinter.id],
+    },
+  ];
+  const answers = deviceResponses({ profiles });
+  answers["/management-api/printers"] = [{ ...receiptPrinter, active: false }];
+  answers["/management-api/page-printers"] = [{ ...officePrinter, active: false }];
+  const fetchImpl = async (path: string) => Response.json(answers[path] ?? []);
+  const api = new DashboardApi("", fetchImpl);
+  const invoices = deviceProfileSettingSearchDestinations(api).find(
+    (entry) => entry.id === "dashboard:device-profile:invoicePrinterIds:equipment",
+  )!;
+  const rows = await invoices.resolve({ request: createRequest({ fetchImpl }) });
+  expect(rows.map((row) => row.id)).toEqual(["receipts", "slips", "drawer", "thermal", "office"]);
 });
