@@ -51,6 +51,7 @@ import "../widgets/last-added.js";
 import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
+import { MenuCover } from "../widgets/menu-cover.js";
 import "../widgets/diet-filter.js";
 import "../widgets/custom-item-dialog.js";
 import type { CustomItemDetail } from "../widgets/custom-item-dialog.js";
@@ -92,6 +93,7 @@ export class TillCounterScreen extends LitElement {
     new LocaleChangeController(this);
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
+    new MenuCover(this);
   }
 
   static override styles = [

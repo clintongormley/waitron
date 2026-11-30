@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNDECLARED_DIET } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
 import { TillShell } from "../widgets/till-shell.js";
@@ -13,7 +13,19 @@ import {
 } from "../widgets/test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
 import {
+  expectCoverUnderBox,
+  hitAt,
+  inTillShell,
+  isShown,
+  menuClearOf,
+  menuClearOutsideOf,
+  menuCoverOf,
+  menuSwitcherOf,
+  standInDrill,
+} from "../widgets/menu-cover.test-helpers.js";
+import {
   menuBox,
+  menuBoxIsOpen,
   menuBoxName,
   menuBoxRows,
   menuBoxTrigger,
@@ -393,6 +405,224 @@ describe("the Counter's menu box", () => {
     } finally {
       setLocale(previous);
     }
+  });
+});
+
+describe("the Counter's menu cover", () => {
+  const service = {
+    open: true,
+    zoneOpen: true,
+    periodName: "Lunch",
+    periodOccurrenceKey: "lunch",
+    keepOpen: null,
+    closedZoneName: null,
+  };
+
+  /** The bottom of `host`'s padding box: where what a scrolling box shows ends. */
+  const shownBottom = (host: HTMLElement) =>
+    host.getBoundingClientRect().top + host.clientTop + host.clientHeight;
+
+  async function opened(place: (host: HTMLElement) => void = standInDrill) {
+    await pageAt(1280, 800);
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "2");
+    const { el, host } = await mount({ store, takesCash: true, service });
+    place(host);
+    await el.updateComplete;
+    const pay = tender(el);
+    await pay.updateComplete;
+    const button = pay.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!;
+    button.scrollIntoView({ block: "nearest" });
+    const switcher = menuSwitcherOf(el);
+    expect(isShown(menuCoverOf(el))).toBe(false);
+    await openMenuBox(switcher);
+    await el.updateComplete;
+    return { el, switcher, button };
+  }
+
+  afterEach(resetPage);
+
+  it("dims the menu column from 6 under the box to the foot of what the window shows, and nothing beside it", async () => {
+    const { el, button } = await opened();
+    const column = el.shadowRoot!.querySelector(".menu-column")!;
+    expect(menuCoverOf(el)!.parentElement).toBe(column.parentElement);
+    const host = el.parentElement!;
+    expect(column.getBoundingClientRect().bottom).toBeLessThan(shownBottom(host));
+    expectCoverUnderBox(el, column, Math.min(shownBottom(host), window.innerHeight));
+    expect(hitAt(button)).toBe(menuClearOf(el));
+    expect(getComputedStyle(menuClearOf(el)!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("stops at the window's foot when the screen runs on past it", async () => {
+    const { el } = await opened((host) => {
+      host.style.height = "1200px";
+    });
+    const column = el.shadowRoot!.querySelector(".menu-column")!;
+    expect(column.getBoundingClientRect().bottom).toBeGreaterThan(window.innerHeight);
+    expectCoverUnderBox(el, column, document.documentElement.clientHeight);
+  });
+
+  it("at phone width, where the basket stacks under the menu, dims the menu column only", async () => {
+    await pageAt(390, 844);
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "2");
+    const { el } = await mount({ store, takesCash: true, service });
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    const column = el.shadowRoot!.querySelector(".menu-column")!;
+    const basket = el.shadowRoot!.querySelector(".basket-cell")!;
+    expect(basket.getBoundingClientRect().top).toBeGreaterThan(
+      column.getBoundingClientRect().bottom,
+    );
+    expect(basket.getBoundingClientRect().top).toBeLessThan(window.innerHeight);
+    expectCoverUnderBox(el, column, column.getBoundingClientRect().bottom);
+  });
+
+  it("in the till's shell, dims the menu column to the foot of what the shell shows of the screen", async () => {
+    await pageAt(1280, 800);
+    const el = document.createElement("till-counter-screen") as TillCounterScreen;
+    Object.assign(el, {
+      store: new WorkingOrderStore(),
+      products,
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+        [],
+      ),
+      service,
+    });
+    const { shell } = await inTillShell(el);
+    await el.updateComplete;
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    const body = el.assignedSlot!.parentElement!;
+    const column = el.shadowRoot!.querySelector(".menu-column")!;
+    expect(shell.shadowRoot!.contains(body)).toBe(true);
+    expectCoverUnderBox(el, column, Math.min(shownBottom(body), window.innerHeight));
+  });
+
+  it("a tap on Pay while the panel is open only closes the panel", async () => {
+    const { el, switcher, button } = await opened();
+    const asked: string[] = [];
+    for (const type of ["counter-bill-pay", "check-before-tender"])
+      el.addEventListener(type, () => asked.push(type));
+    await userEvent.click(button, { force: true });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(menuClearOf(el))).toBe(false));
+    expect(isShown(menuCoverOf(el))).toBe(false);
+    await el.updateComplete;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(asked).toEqual([]);
+    // With the panel closed, the same tap reaches Pay.
+    await userEvent.click(button);
+    await vi.waitFor(() => expect(asked).not.toEqual([]));
+  });
+
+  it("in the till's shell, a tap on the header's Transfers while the panel is open only closes the panel", async () => {
+    await pageAt(1280, 800);
+    const el = document.createElement("till-counter-screen") as TillCounterScreen;
+    Object.assign(el, {
+      store: new WorkingOrderStore(),
+      products,
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+        [],
+      ),
+      service,
+    });
+    const { shell, notice, transfers: found } = await inTillShell(el);
+    const transfers = found!;
+    await el.updateComplete;
+    const asked: Event[] = [];
+    shell.addEventListener("open-transfers", (event) => asked.push(event));
+    const switcher = menuSwitcherOf(el);
+    await openMenuBox(switcher);
+    await el.updateComplete;
+    expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
+    expect(hitAt(transfers)).toBe(menuClearOutsideOf(el));
+    await userEvent.click(transfers, { force: true });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(menuClearOutsideOf(el))).toBe(false));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(asked).toEqual([]);
+    // With the panel closed, the same tap opens the transfers.
+    await userEvent.click(transfers);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+  });
+
+  it("a wheel turned over the cover closes the panel and scrolls the menu", async () => {
+    await pageAt(1280, 800);
+    const tapas = Array.from({ length: 80 }, (_, n) => ({
+      ...coffee,
+      id: `tapa-${n}`,
+      menuItemId: `offer-tapa-${n}`,
+      name: `Tapa ${n}`,
+    }));
+    const { el, host } = await mount({
+      products: tapas,
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+        tapas.map((tapa) => ({ id: tapa.menuItemId, menuId: "cat-default", productId: tapa.id })),
+      ),
+      service,
+    });
+    standInDrill(host);
+    await el.updateComplete;
+    const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
+    await vi.waitFor(() => expect(cell.scrollHeight).toBeGreaterThan(cell.clientHeight));
+    const switcher = menuSwitcherOf(el);
+    await openMenuBox(switcher);
+    await el.updateComplete;
+    const cover = menuCoverOf(el)!;
+    expect(hitAt(cover)).toBe(cover);
+    const before = cell.scrollTop;
+    await userEvent.wheel(cover, { delta: { y: 200 } });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(cover)).toBe(false));
+    await vi.waitFor(() => expect(cell.scrollTop).toBeGreaterThan(before));
+  });
+
+  it("a wheel turned over the cover of a menu that fits closes the panel", async () => {
+    const { el, switcher } = await opened();
+    const cell = el.shadowRoot!.querySelector<HTMLElement>(".menu-cell")!;
+    expect(cell.scrollHeight).toBeLessThanOrEqual(cell.clientHeight);
+    const cover = menuCoverOf(el)!;
+    expect(hitAt(cover)).toBe(cover);
+    await userEvent.wheel(cover, { delta: { y: 200 } });
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await vi.waitFor(() => expect(isShown(cover)).toBe(false));
+  });
+
+  it("in the till's shell, showing and leaving the floor while the panel is open takes the cover and clear layers away", async () => {
+    await pageAt(1280, 800);
+    const el = document.createElement("till-counter-screen") as TillCounterScreen;
+    Object.assign(el, {
+      store: new WorkingOrderStore(),
+      products,
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
+        [],
+      ),
+      service,
+      selectedServiceZoneId: "zone-counter",
+    });
+    const { shell, transfers: found } = await inTillShell(el);
+    const transfers = found!;
+    await el.updateComplete;
+    const asked: Event[] = [];
+    shell.addEventListener("open-transfers", (event) => asked.push(event));
+    await openMenuBox(menuSwitcherOf(el));
+    await el.updateComplete;
+    expect(isShown(menuClearOutsideOf(el))).toBe(true);
+    el.counterFloor = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("till-counter-floor")).not.toBeNull();
+    el.counterFloor = false;
+    await el.updateComplete;
+    expect(isShown(menuCoverOf(el))).toBe(false);
+    expect(isShown(menuClearOf(el))).toBe(false);
+    expect(isShown(menuClearOutsideOf(el))).toBe(false);
+    await userEvent.click(transfers);
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
   });
 });
 

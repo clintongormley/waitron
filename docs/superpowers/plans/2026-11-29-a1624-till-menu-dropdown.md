@@ -193,7 +193,9 @@ clear layer.**
      `getBoundingClientRect` against the cover's `offsetParent` (its padding edge, so `clientTop`
      and `clientLeft` are subtracted). Its top is the box's bottom, and its CSS
      `margin-block-start: calc(var(--wt-space-1) * 1.5)` adds the 6. Its left, width and bottom are
-     the area's.
+     the area's. (Dated note, 2026-11-30, A1624-2: where the area carries
+     `data-menu-cover-to-foot`, the bottom is the foot of what the window shows of the nearest box
+     clipping the area; see the notes under Tests.)
    - **How it stays there.** While the panel is open, the screen places the cover again in its
      `updated()` and on a window resize, and calls the switcher's `reposition()`, which passes
      through to `wt-row-actions.reposition()`. Anything that moves the box changes one of the
@@ -202,7 +204,10 @@ clear layer.**
      panel is open. Scrolling closes the panel. The menu head is not pinned (`pinned-head` is never
      set), so a scroll would leave the box behind the panel. The switcher finds its nearest
      scrolling ancestor once on open (the sheet's body on a phone, the column's scroller on a till
-     or Counter) and closes on that element's `scroll`.
+     or Counter) and closes on that element's `scroll`. (Dated note, 2026-11-30, A1624-2: on a
+     table the column does not scroll; the panel closes on the screen's scroll box. Counter's
+     `.menu-cell` still scrolls at till width, and there a wheel over Counter's cover closes the
+     panel and scrolls it.)
    - **A tap on the cover** lands outside the popover, which closes it by itself
      (`popover="auto"`), and the cover stops the tap from reaching a tile.
 8. **Wording**, `apps/till/src/i18n/strings.ts`: "No menu on" / "Ninguna carta"; "Now" / "Ahora";
@@ -265,8 +270,16 @@ clear layer.**
   Pay while the panel is open only closes the panel and Pay's screen does not open (question 4's
   clear layer). It does not check where the panel sits or how wide it is: the shared dropdown's own
   tests in A1624-0 cover that. Its existing box-above-search checks at `:101` and `:134` stay true
-  with the 10 gap, so they are run, not rewritten. Counter's cover inside `.menu-column` is covered
+  with the 10 gap, so they are run, not rewritten. Counter's cover beside `.menu-column` is covered
   in `till-counter-screen.test.ts` (A1624-2).
+  (Dated note, 2026-11-30, A1624-2: on a table the menu column is only as tall as its tiles, so its
+  cover runs to the foot of what the window shows of the screen's scroll box
+  (`data-menu-cover-to-foot`), never past the window; Counter's column carries the same mark and
+  follows the same rule at till width, while at phone width, where the basket stacks under it, its
+  cover stops at the column's foot.)
+  (Dated note, 2026-11-30, A1624-2: the first tap on the shell's header or notices is caught too,
+  by a second clear layer, `[data-menu-clear-outside]`, fixed over the window under the one over
+  the screen, which stays in the screen's scroll box so a wheel there still scrolls it.)
 - **Tests whose expectation the owner's decision reverses.** One menu now draws the box:
   `till-counter-screen.test.ts:204` and `:236`, `till-table-order-screen.test.ts:5834` and
   `service-periods.a11y.test.ts:142` change from "absent" to "present, named".

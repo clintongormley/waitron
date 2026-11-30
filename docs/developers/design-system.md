@@ -1574,16 +1574,27 @@ anything that holds the box closes the panel.
 On a phone, while the panel is open, `[data-menu-cover]` (`apps/till/src/widgets/menu-cover.ts`), a
 sibling of the sheet rather than its child so the rising sheet's translate cannot move it, dims the
 sheet under `--wt-color-scrim` from 6 px under the box to its foot; a tap on it only closes the
-panel. Guards: `widgets/menu-switcher.test.ts`, `widgets/menu-switcher.a11y.test.ts`,
-`state/menu-period.test.ts`, and the "menu box's panel and cover in the sheet" cases in
-`screens/till-table-order-screen.menu-sheet.test.ts`, and
-`screens/till-table-order-screen.menu-cover.a11y.test.ts`. The till's menu search field fills with `--wt-color-surface`
+panel. A wheel turned over the cover closes the panel and scrolls the nearest scrolling box
+between the menu box and the menu area. Beside the order on a table, and on the Counter, the same cover dims only the menu column
+(`[data-menu-area]`, which the phone's sheet also carries), from 6 px under the box down to the foot
+of what the window shows of the box the screen scrolls in (`data-menu-cover-to-foot`), whatever the
+column's own height; on a phone-width Counter, where the basket stacks under the menu, it stops at
+the column's foot. Beside the order on a table, and on the Counter at every width, two undimmed
+layers sit under the cover, `[data-menu-clear]` over the
+screen and `[data-menu-clear-outside]` fixed over the window, so the first tap on Pay or on the shell's header or notices only closes the panel; a toast fixed
+over the page still takes its own tap. Guards: `widgets/menu-switcher.test.ts`,
+`widgets/menu-switcher.a11y.test.ts`, `state/menu-period.test.ts`, and the "menu box's panel and
+cover in the sheet" cases in `screens/till-table-order-screen.menu-sheet.test.ts`, and
+`screens/till-table-order-screen.menu-cover.a11y.test.ts`, the "menu box's cover on a till" cases in
+`screens/till-table-order-screen.action-panel-layout.test.ts`, the "Counter's menu cover" cases in
+`screens/till-counter-screen.test.ts` and `screens/till-counter-screen.a11y.test.ts`. The till's menu search field fills with `--wt-color-surface`
 rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
 44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
 spans it. Side by side, a table draws no Last added and no bar under the menu; the Counter keeps
 its Last added. Showing Order scrolls the New order's last row clear of the dock stuck at the foot, as far as the
-order's top can rise to the top. Side by side, the service
-lines keep `--wt-space-2` above the menu box. A weighed dish's
+order's top can rise to the top. Side by side, the period
+line pads `--wt-space-3` above and below, its paragraph takes no block margins (so a wrapped line's
+rows stay `--wt-space-2` apart), and `--wt-space-2` more separates it from the menu box. A weighed dish's
 row sits just above its keypad, so the keypad's top falls between rows. On a phone too short for
 that row and the whole keypad, the keypad is shortened to keep the row whole, and scrolls within
 itself. No Menu / Order switch is drawn: Order's foot holds **Menu**, which raises the sheet, and

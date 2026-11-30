@@ -160,6 +160,10 @@ export class TillMenuSwitcher extends LitElement {
     this.renderRoot.querySelector<WtRowActions>("wt-row-actions")?.reposition();
   }
 
+  close(): void {
+    this.renderRoot.querySelector<WtRowActions>("wt-row-actions")?.hide();
+  }
+
   override disconnectedCallback(): void {
     this.#watchScroll(false);
     super.disconnectedCallback();
@@ -172,7 +176,7 @@ export class TillMenuSwitcher extends LitElement {
       this.#raised = null;
       return;
     }
-    this.renderRoot.querySelector<WtRowActions>("wt-row-actions")?.hide();
+    this.close();
   };
 
   /** The panel opens only downwards (spec decision 2): where under the box there is no room for
