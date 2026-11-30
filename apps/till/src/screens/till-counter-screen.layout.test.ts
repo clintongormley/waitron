@@ -469,6 +469,15 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
       '[data-foot="pay"]',
     ).getBoundingClientRect().bottom,
   ).toBeLessThanOrEqual(390);
+  expect(inShadow(screen.shadowRoot!.querySelector("till-tender-pay"), ".hold")).toBeVisible();
+});
+
+it("keeps a short dish name in one line in the upright 800 px Counter ticket", async () => {
+  const el = await mountCounter(800, 1280, "2");
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  const name = inShadow(basket, '[data-draft-row="1"] .product-name');
+  expect(name.textContent?.trim()).toBe("Croquetas");
+  expect(textRects(name)).toHaveLength(1);
 });
 
 it("on a 1280 px till, keeps the basket beside the menu, with the total and the pay buttons whole", async () => {

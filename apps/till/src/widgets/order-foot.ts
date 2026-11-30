@@ -84,6 +84,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     ?data-counter-order-foot=${foot.counter}
     layout="row"
   >
+    ${foot.extraAction ?? nothing}
     ${
       foot.menu
         ? html`<wt-button

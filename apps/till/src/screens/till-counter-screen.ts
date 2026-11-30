@@ -131,7 +131,7 @@ export class TillCounterScreen extends LitElement {
 
       .sale-grid {
         display: grid;
-        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 2fr) minmax(calc(7 * var(--wt-tap-min)), 1fr);
         grid-template-rows: minmax(0, 1fr) auto auto;
         gap: var(--wt-space-3);
         flex: 1;
