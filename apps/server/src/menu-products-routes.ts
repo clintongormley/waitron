@@ -4,6 +4,8 @@ import {
   validateOptionalTranslations,
   listProducts,
   setProductAvailability,
+  scheduleTakeawayVatRates,
+  removeTakeawayVatChange,
   saveProductEditor,
   readProductEditor,
   extraOfferUsageForUnitChange,
@@ -78,9 +80,32 @@ function screenCustomerName(value: unknown): Record<string, string> | null {
   return Object.keys(names).length === 0 ? null : names;
 }
 
+/** The product ids a bulk write names: at least one, each once. */
+function productIdList(body: unknown): string[] {
+  const ids = idList(isPlainObject(body) ? body.productIds : undefined, "productIds", "ProductId");
+  if (ids.length === 0 || new Set(ids).size !== ids.length)
+    throw new AppError("management.request_invalid", { field: "productIds" });
+  return ids;
+}
+
+function stringField(body: unknown, field: string): string {
+  const value = isPlainObject(body) ? body[field] : undefined;
+  if (typeof value !== "string") throw new AppError("management.request_invalid", { field });
+  return value;
+}
+
+/** The rate the editor listed on that day, or null for none; only a one-product request names it. */
+function seenField(body: unknown, ids: readonly string[]): string | null | undefined {
+  const seen = isPlainObject(body) ? body.seen : undefined;
+  if (seen === undefined) return undefined;
+  if ((seen !== null && typeof seen !== "string") || ids.length !== 1)
+    throw new AppError("management.request_invalid", { field: "seen" });
+  return seen;
+}
+
 export function mountMenuProductAvailabilityRoutes(
   app: Hono,
-  deps: Pick<MenuApiDeps, "clock">,
+  deps: Pick<MenuApiDeps, "clock" | "clockUnconfirmed">,
   gated: GatedWork,
   log: Logger,
 ): void {
@@ -94,18 +119,50 @@ export function mountMenuProductAvailabilityRoutes(
     runBodyProduct(c, log, async () => {
       const session = requireManagementSession(c);
       const body = await readJsonBody<unknown>(c);
-      const ids = idList(
-        isPlainObject(body) ? body.productIds : undefined,
-        "productIds",
-        "ProductId",
-      );
-      if (ids.length === 0 || new Set(ids).size !== ids.length)
-        throw new AppError("management.request_invalid", { field: "productIds" });
+      const ids = productIdList(body);
       const available = isPlainObject(body) ? body.available : undefined;
       if (typeof available !== "boolean")
         throw new AppError("management.request_invalid", { field: "available" });
       await gated(c, session, (tx) => setProductAvailability(tx, ids, available));
       return c.body(null, 204);
+    }),
+  );
+  app.put("/management-api/products/takeaway-vat", (c) =>
+    runBodyProduct(c, log, async () => {
+      const session = requireManagementSession(c);
+      const body = await readJsonBody<unknown>(c);
+      const ids = productIdList(body);
+      const rate = stringField(body, "rate");
+      const from = stringField(body, "from");
+      const seen = seenField(body, ids);
+      await gated(c, session, async (tx) => {
+        const today = await takeawayVatDay(tx, deps, deps.clock.now().instant);
+        await scheduleTakeawayVatRates(tx, ids, from, rate, {
+          today,
+          ...(seen === undefined ? {} : { seen }),
+        });
+      });
+      return c.body(null, 204);
+    }),
+  );
+  app.delete("/management-api/products/:id/takeaway-vat-changes/:from", (c) =>
+    run(c, log, async () => {
+      const session = requireManagementSession(c);
+      const productId = requireUuidParam(c.req.param("id"), "ProductId");
+      const rate = c.req.query("rate");
+      if (rate === undefined) throw new AppError("management.request_invalid", { field: "rate" });
+      const answer = await gated(c, session, async (tx) => {
+        const at = deps.clock.now().instant;
+        const today = await takeawayVatDay(tx, deps, at);
+        await removeTakeawayVatChange(tx, productId, c.req.param("from"), rate, today);
+        const { takeawayVatRate, takeawayVatRateWas, takeawayVatChanges } = await readProductEditor(
+          tx,
+          productId,
+          at,
+        );
+        return { takeawayVatRate, takeawayVatRateWas, takeawayVatChanges };
+      });
+      return c.json(answer);
     }),
   );
 }

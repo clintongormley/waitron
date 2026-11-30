@@ -7541,3 +7541,201 @@ describe("the product editor's save of a takeaway rate", () => {
     ]);
   });
 });
+
+describe("scheduling and removing a product's takeaway VAT change", () => {
+  const today = "2026-03-17";
+  const later = "2026-04-01";
+  const schedulePath = "/management-api/products/takeaway-vat";
+  const removePath = (id: string, from: string, rate?: string) =>
+    `/management-api/products/${id}/takeaway-vat-changes/${from}${rate === undefined ? "" : `?rate=${rate}`}`;
+  const mountOn = (clockUnconfirmed = false) => {
+    const app = new Hono();
+    mountMenuApi(
+      app,
+      {
+        db: suite.db,
+        clock: clockAtIso(`${today}T10:00:00.000Z`),
+        clockUnconfirmed: () => clockUnconfirmed,
+        venueLocale: "es-ES",
+      },
+      noopLog,
+    );
+    return app;
+  };
+  const rowsOf = async (id: string) =>
+    (
+      await suite.db.execute<{ starts_on: string | null; rate: number }>(
+        sql`select starts_on, rate from product_takeaway_vat_rates where product_id = ${id} order by starts_on`,
+      )
+    ).rows.map((row) => [row.starts_on, row.rate]);
+
+  it("schedules a change for a later day and removes it, answering the product's rates", async () => {
+    const app = mountOn();
+    const first = await createNamedProductVia(app, `Scheduled ${crypto.randomUUID()}`);
+    const second = await createNamedProductVia(app, `Scheduled ${crypto.randomUUID()}`);
+    const before = await rowsOf(first);
+    const scheduled = await send(app, "PUT", schedulePath, {
+      body: { productIds: [first, second], rate: "4.00", from: later },
+    });
+    expect(scheduled.status).toBe(204);
+    expect(await rowsOf(first)).toEqual([...before, [later, 400]]);
+    expect((await rowsOf(second)).at(-1)).toEqual([later, 400]);
+    const editor = await send(app, "GET", `/management-api/products/${first}/editor`);
+    expect(await editor.json()).toMatchObject({
+      takeawayVatChanges: [{ from: later, rate: "4.00" }],
+    });
+
+    const replaced = await send(app, "PUT", schedulePath, {
+      body: { productIds: [first], rate: "21.00", from: later, seen: "4.00" },
+    });
+    expect(replaced.status).toBe(204);
+
+    const removed = await send(app, "DELETE", removePath(first, later, "21.00"));
+    expect(removed.status).toBe(200);
+    const answer = (await removed.json()) as Record<string, unknown>;
+    expect(answer).toEqual({
+      takeawayVatRate: expect.any(String),
+      takeawayVatRateWas: expect.any(String),
+      takeawayVatChanges: [],
+    });
+    expect(answer.takeawayVatRate).toBe(answer.takeawayVatRateWas);
+    expect(await rowsOf(first)).toEqual(before);
+  });
+
+  it("answers 409 product.takeaway_vat_change_gone when the change seen is no longer stored", async () => {
+    const app = mountOn();
+    const id = await createNamedProductVia(app, `Gone ${crypto.randomUUID()}`);
+    expect(
+      (
+        await send(app, "PUT", schedulePath, {
+          body: { productIds: [id], rate: "4.00", from: later },
+        })
+      ).status,
+    ).toBe(204);
+    const rows = await rowsOf(id);
+    const stale = await send(app, "PUT", schedulePath, {
+      body: { productIds: [id], rate: "21.00", from: later, seen: null },
+    });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toEqual({
+      error: {
+        code: "product.takeaway_vat_change_gone",
+        params: { productId: id, from: later, reason: "changed" },
+      },
+    });
+    const wrongRate = await send(app, "DELETE", removePath(id, later, "10.00"));
+    expect(wrongRate.status).toBe(409);
+    expect(await wrongRate.json()).toMatchObject({
+      error: { code: "product.takeaway_vat_change_gone", params: { reason: "changed" } },
+    });
+    const started = await send(app, "DELETE", removePath(id, today, "4.00"));
+    expect(started.status).toBe(409);
+    expect(await started.json()).toMatchObject({
+      error: { code: "product.takeaway_vat_change_gone", params: { reason: "started" } },
+    });
+    expect(await rowsOf(id)).toEqual(rows);
+  });
+
+  it("requires menu management permission to schedule or remove", async () => {
+    const app = mountOn();
+    const id = await createNamedProductVia(app, `Permission ${crypto.randomUUID()}`);
+    expect(
+      (
+        await send(app, "PUT", schedulePath, {
+          body: { productIds: [id], rate: "4.00", from: later },
+        })
+      ).status,
+    ).toBe(204);
+    const rows = await rowsOf(id);
+    for (const [cookie, status, code] of [
+      [null, 401, "management_session.required"],
+      [staffCookie, 403, "authorization.not_permitted"],
+    ] as const) {
+      const scheduled = await send(app, "PUT", schedulePath, {
+        cookie,
+        body: { productIds: [id], rate: "21.00", from: later, seen: "4.00" },
+      });
+      expect(scheduled.status).toBe(status);
+      expect(await scheduled.json()).toMatchObject({ error: { code } });
+      const removed = await send(app, "DELETE", removePath(id, later, "4.00"), { cookie });
+      expect(removed.status).toBe(status);
+      expect(await removed.json()).toMatchObject({ error: { code } });
+    }
+    expect(await rowsOf(id)).toEqual(rows);
+  });
+
+  const productId = crypto.randomUUID();
+  const other = crypto.randomUUID();
+  it.each([
+    [null, "productIds"],
+    [{ rate: "4.00", from: later }, "productIds"],
+    [{ productIds: [], rate: "4.00", from: later }, "productIds"],
+    [{ productIds: [productId, productId], rate: "4.00", from: later }, "productIds"],
+    [{ productIds: [1], rate: "4.00", from: later }, "productIds"],
+    [{ productIds: [productId], from: later }, "rate"],
+    [{ productIds: [productId], rate: 4, from: later }, "rate"],
+    [{ productIds: [productId], rate: "4.00" }, "from"],
+    [{ productIds: [productId], rate: "4.00", from: 20260401 }, "from"],
+    [{ productIds: [productId], rate: "4.00", from: later, seen: 4 }, "seen"],
+    [{ productIds: [productId, other], rate: "4.00", from: later, seen: null }, "seen"],
+    [{ productIds: [productId, other], rate: "4.00", from: later, seen: "4.00" }, "seen"],
+  ])("refuses a malformed schedule body %j", async (body, field) => {
+    const response = await send(mountOn(), "PUT", schedulePath, { body });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field } },
+    });
+  });
+
+  it("refuses a removal without the rate it saw, or with a malformed product id", async () => {
+    const app = mountOn();
+    const noRate = await send(app, "DELETE", removePath(productId, later));
+    expect(noRate.status).toBe(400);
+    expect(await noRate.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field: "rate" } },
+    });
+    const malformed = await send(app, "DELETE", removePath("not-a-uuid", later, "4.00"));
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toEqual({
+      error: { code: "shared.invalid_id", params: { kind: "ProductId", value: "not-a-uuid" } },
+    });
+  });
+
+  it("answers an unknown product as not found: 400 when the body names it, 404 when the path does", async () => {
+    const app = mountOn();
+    const scheduled = await send(app, "PUT", schedulePath, {
+      body: { productIds: [productId], rate: "4.00", from: later },
+    });
+    expect(scheduled.status).toBe(400);
+    expect(await scheduled.json()).toEqual({
+      error: { code: "product.not_found", params: { productId } },
+    });
+    const removed = await send(app, "DELETE", removePath(productId, later, "4.00"));
+    expect(removed.status).toBe(404);
+    expect(await removed.json()).toEqual({
+      error: { code: "product.not_found", params: { productId } },
+    });
+  });
+
+  it("answers 409 clock.unconfirmed on both routes while the start waits for its time, and writes nothing", async () => {
+    const id = await createNamedProductVia(mountOn(), `Waiting ${crypto.randomUUID()}`);
+    expect(
+      (
+        await send(mountOn(), "PUT", schedulePath, {
+          body: { productIds: [id], rate: "4.00", from: later },
+        })
+      ).status,
+    ).toBe(204);
+    const rows = await rowsOf(id);
+    const waiting = mountOn(true);
+    const scheduled = await send(waiting, "PUT", schedulePath, {
+      body: { productIds: [id], rate: "21.00", from: "2026-05-01" },
+    });
+    expect(scheduled.status).toBe(409);
+    expect(await scheduled.json()).toEqual({ error: { code: "clock.unconfirmed", params: {} } });
+    const removed = await send(waiting, "DELETE", removePath(id, later, "4.00"));
+    expect(removed.status).toBe(409);
+    expect(await removed.json()).toEqual({ error: { code: "clock.unconfirmed", params: {} } });
+    expect(await rowsOf(id)).toEqual(rows);
+  });
+});

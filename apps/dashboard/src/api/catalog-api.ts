@@ -20,6 +20,10 @@ import { MenuApi } from "./menu-api.js";
 
 export type ProductSaveBody = ProductEditorSaveBody;
 export type ProductEditorUpdate = ProductEditorValue & { declarationMenus: DeclarationMenu[] };
+export type ProductTakeawayVatRates = Pick<
+  ProductEditorValue,
+  "takeawayVatRate" | "takeawayVatRateWas" | "takeawayVatChanges"
+>;
 // ── Menu-management types ──────────────────────────────────────────────────────────────────
 
 export type PricingUnit = "each" | "weight";
@@ -203,6 +207,30 @@ export class CatalogApi extends MenuApi {
       productIds,
       available,
     });
+  }
+  /** `seen`, sent for one product only, is the rate the editor listed on `from`, or null for none. */
+  scheduleTakeawayVatRate(
+    productIds: string[],
+    rate: string,
+    from: string,
+    seen?: string | null,
+  ): Promise<void> {
+    return this.#request("/management-api/products/takeaway-vat", "PUT", {
+      productIds,
+      rate,
+      from,
+      ...(seen === undefined ? {} : { seen }),
+    });
+  }
+  removeTakeawayVatChange(
+    productId: string,
+    from: string,
+    rate: string,
+  ): Promise<ProductTakeawayVatRates> {
+    return this.#request(
+      `/management-api/products/${productId}/takeaway-vat-changes/${from}?rate=${encodeURIComponent(rate)}`,
+      "DELETE",
+    );
   }
   listProducts(): Promise<Product[]> {
     return this.#request<Product[]>("/management-api/products", "GET");

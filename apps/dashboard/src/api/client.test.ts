@@ -812,6 +812,40 @@ describe("DashboardApi", () => {
     );
   });
 
+  it("schedules a takeaway VAT change, naming the rate seen only when given one", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
+    const api = new DashboardApi("", fetchImpl);
+    await api.scheduleTakeawayVatRate(["p1"], "4.00", "2026-04-01", null);
+    await api.scheduleTakeawayVatRate(["p1", "p2"], "21.00", "2026-05-01");
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+      [
+        "/management-api/products/takeaway-vat",
+        "PUT",
+        JSON.stringify({ productIds: ["p1"], rate: "4.00", from: "2026-04-01", seen: null }),
+      ],
+      [
+        "/management-api/products/takeaway-vat",
+        "PUT",
+        JSON.stringify({ productIds: ["p1", "p2"], rate: "21.00", from: "2026-05-01" }),
+      ],
+    ]);
+  });
+
+  it("removes a scheduled takeaway VAT change and answers the product's rates", async () => {
+    const rates = {
+      takeawayVatRate: "10.00",
+      takeawayVatRateWas: "10.00",
+      takeawayVatChanges: [{ from: "2026-06-01", rate: "21.00" }],
+    };
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(rates));
+    const api = new DashboardApi("", fetchImpl);
+    await expect(api.removeTakeawayVatChange("p1", "2026-04-01", "4.00")).resolves.toEqual(rates);
+    expect(fetchImpl).toHaveBeenCalledExactlyOnceWith(
+      "/management-api/products/p1/takeaway-vat-changes/2026-04-01?rate=4.00",
+      expect.objectContaining({ method: "DELETE", credentials: "include" }),
+    );
+  });
+
   it("listProducts GETs all products with credentials", async () => {
     const products = [
       {
