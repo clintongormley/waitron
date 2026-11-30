@@ -28,7 +28,9 @@ If an all-day closure blocks a change to the venue’s business-day start, untic
 
 ## Paint a zone closure {#zone-closures}
 
-Paint the zone’s whole **Closed** stretch, even past its department’s current closing time.
+In the standard week or a special day, choose a **Department** and then a **Zone**. The caption under each zone tells you whether it follows the department’s hours. Paint the zone’s whole **Closed** stretch, even past its department’s current closing time.
+
+Choose the department again to paint its periods.
 
 ## Compare prep-station hours {#station-hours}
 

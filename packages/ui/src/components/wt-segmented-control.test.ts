@@ -65,6 +65,22 @@ test("selecting a different option sends exactly one composed change and consume
   }
 });
 
+test("the selected option can send a change on explicit activation when requested", async () => {
+  const el = await setup();
+  el.setAttribute("reselect", "");
+  await el.updateComplete;
+  const changes = vi.fn();
+  el.addEventListener("wt-change", changes);
+  el.focus();
+  expect(el.shadowRoot!.activeElement).toBe(buttons(el)[0]);
+  await userEvent.keyboard("{Home}");
+  expect(changes).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Enter}");
+  expect(changes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ detail: { value: "public" } }),
+  );
+});
+
 test.each([
   { key: "ArrowRight", value: "staff_only", index: 1 },
   { key: "ArrowDown", value: "staff_only", index: 1 },

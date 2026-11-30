@@ -14,7 +14,6 @@ import {
   type LeaveCoordinator,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -23,6 +22,7 @@ import { holidayDateName } from "../holiday-naming.js";
 import type { HolidayFact, LocalDate } from "../hours-types.js";
 import { isLocalDate, rangeDates } from "../hours-rules.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
+import type { ServiceRange } from "../service-day.js";
 import type { SeasonDays } from "../opening-hours-calendar.js";
 import type { Paint } from "../paint-model.js";
 import {
@@ -38,6 +38,12 @@ import type { AddDates, RemoveDates } from "./add-dates-calendar.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import type { PaintChange, PaintColumn, PaintPeriod } from "./paint-grid.js";
 import { paintRow, paintRowStyles } from "./paint-row.js";
+import {
+  painterZonePicker,
+  painterZonePickerStyles,
+  watchPainterZoneStrips,
+  zoneBrushHint,
+} from "./painter-zone-picker.js";
 import { paintGridFill, painterViewSwitch, type PainterAlternate } from "./painter-parts.js";
 import { PeriodEditing } from "./period-editing.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
@@ -250,15 +256,23 @@ export class SpecialDayPainter extends LitElement {
     baseStyles,
     periodColourStyles,
     paintRowStyles,
+    painterZonePickerStyles,
     segmentedStyles,
     css`
       :host {
         display: contents;
       }
-      .body {
+      .body,
+      .edit-layout {
         display: flex;
         gap: var(--wt-space-4);
         min-height: 0;
+      }
+      .body {
+        flex-direction: column;
+      }
+      .edit-layout {
+        flex: 1 1 0;
       }
       .panel {
         flex: none;
@@ -285,8 +299,12 @@ export class SpecialDayPainter extends LitElement {
       }
       @media (width < 720px) {
         .body {
-          flex-direction: column;
+          container-type: size;
           overflow-y: auto;
+        }
+        .edit-layout {
+          flex: none;
+          flex-direction: column;
         }
         .panel {
           inline-size: auto;
@@ -294,7 +312,7 @@ export class SpecialDayPainter extends LitElement {
         }
         .dates {
           flex: none;
-          block-size: calc(var(--wt-space-6) * 16);
+          block-size: min(100cqb, var(--wt-space-6) * 16);
         }
       }
       p {
@@ -397,6 +415,11 @@ export class SpecialDayPainter extends LitElement {
     `,
   ];
 
+  constructor() {
+    super();
+    watchPainterZoneStrips(this);
+  }
+
   @property({ attribute: false }) api!: OpeningHoursApi;
   /** The host's live model; while nothing is edited, a save sends its clock revision. */
   @property({ attribute: false }) model!: OpeningHoursModel;
@@ -431,6 +454,7 @@ export class SpecialDayPainter extends LitElement {
   /** Each date's season hours, without any special day; drawn faded under the paint. */
   @state() private seasonDays: ReadonlyMap<LocalDate, SeasonDay> = new Map();
   @state() private seasonFailed = false;
+  @state() private seasonPending = false;
   /** The dates and model signature the season days were last asked for. */
   private seasonAsked?: string;
   private seasonToken = {};
@@ -555,15 +579,18 @@ export class SpecialDayPainter extends LitElement {
     if (asked === this.seasonAsked) return;
     this.seasonAsked = asked;
     const token = (this.seasonToken = {});
-    if (!dates.length) return;
+    this.seasonPending = dates.length > 0;
+    if (!this.seasonPending) return;
     this.api.readSeasonDays(dates).then(
       (read) => {
         if (token !== this.seasonToken) return;
+        this.seasonPending = false;
         this.seasonFailed = false;
         this.seasonDays = new Map(read.days.map((day) => [day.date, day]));
       },
       () => {
         if (token !== this.seasonToken) return;
+        this.seasonPending = false;
         this.seasonFailed = true;
         this.seasonDays = new Map();
       },
@@ -574,6 +601,7 @@ export class SpecialDayPainter extends LitElement {
     this.seasonToken = {};
     this.seasonDays = new Map();
     this.seasonFailed = false;
+    this.seasonPending = false;
   }
 
   private reseed(key: string) {
@@ -1392,7 +1420,7 @@ export class SpecialDayPainter extends LitElement {
       memo.yearlyCutover === yearlyCutover
     )
       return memo.within;
-    const within = new Map<string, Paint[]>();
+    const within = new Map<LocalDate, ServiceRange[]>();
     for (const [date, day] of this.seasonDays) {
       if (shut.has(date)) continue;
       const season = day.departments.find(({ departmentId }) => departmentId === department.id);
@@ -1436,34 +1464,46 @@ export class SpecialDayPainter extends LitElement {
     shut: ReadonlySet<LocalDate>;
     departmentId: string;
     yearlyCutover: string | undefined;
-    within: ReadonlyMap<string, Paint[]>;
+    within: ReadonlyMap<LocalDate, ServiceRange[]>;
   };
 
-  private picker(department: Department, zone: Department["zones"][number] | undefined) {
-    return html`<wt-combobox
-      ?preserve-order=${true /* Preserve department/zone tree. */}
-      slot="picker"
-      name="department"
-      label=${t("painter.department")}
-      hide-label
-      search="never"
-      ?disabled=${this.saving}
-      .value=${zone ? `zone:${zone.id}` : department.id}
-      .options=${this.model.departments
-        .filter(({ active }) => active)
-        .flatMap((entry) => [
-          { value: entry.id, label: entry.name },
-          ...entry.zones.map(({ id, name }) => ({ value: `zone:${id}`, label: name, depth: 1 })),
-        ])}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
-        this.pick(event.detail.value);
-      }}
-    ></wt-combobox>`;
-  }
   private pickerFor() {
     const department = this.department();
-    return department ? this.picker(department, this.zone(department)) : nothing;
+    if (!department) return nothing;
+    const ready =
+      !this.loading && !this.seasonPending && !this.seasonFailed && this.draft.dates.length > 0;
+    return painterZonePicker({
+      departments: this.model.departments,
+      department,
+      zoneId: this.zone(department)?.id,
+      disabled: this.saving,
+      readOnly: this.readOnly,
+      pick: (value) => this.pick(value),
+      zoneDays: (id) => {
+        if (!ready) return undefined;
+        const paint = this.draft.paint.get(zoneKey(id));
+        return [...this.closedWithin(department)].map(([date, ranges]) => {
+          const dayCutover = this.columnCutover(date);
+          const season = this.seasonDays
+            .get(date)
+            ?.departments.find(({ departmentId }) => departmentId === department.id);
+          const override = (paint?.get(date) ?? []).map(({ periodId, startsAt, endsAt }) => ({
+            kind: periodId === ZONE_OPEN ? ("open" as const) : ("closed" as const),
+            startsAt,
+            endsAt,
+          }));
+          return {
+            dayCutover,
+            ranges,
+            closures: layerZonePaint(
+              season?.zones.find(({ zoneId }) => zoneId === id)?.closed ?? [],
+              override,
+              dayCutover,
+            ),
+          };
+        });
+      },
+    });
   }
   private paintArea(locked: boolean) {
     const department = this.department();
@@ -1555,6 +1595,7 @@ export class SpecialDayPainter extends LitElement {
               this.chosen = id;
             },
             newPeriod: zone ? undefined : () => this.periods.open(department),
+            after: zone ? zoneBrushHint(department.name, zone.name) : undefined,
             disabled: stopped,
           })
     }${
@@ -1860,10 +1901,12 @@ export class SpecialDayPainter extends LitElement {
             : nothing
         }
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
-        ${this.pickerFor()}
         <div class="body">
-          ${this.offered ? this.offer(this.offered) : this.panel(locked)}
-          <div class="dates">${this.paintArea(locked || this.offered !== undefined)}</div>
+          ${this.pickerFor()}
+          <div class="edit-layout">
+            ${this.offered ? this.offer(this.offered) : this.panel(locked)}
+            <div class="dates">${this.paintArea(locked || this.offered !== undefined)}</div>
+          </div>
         </div>
       </painter-frame>
       ${this.deleteDialog()}${this.periods.render()}`;

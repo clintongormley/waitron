@@ -118,6 +118,7 @@ export class WtSegmentedControl extends LitElement {
   @property() label = "";
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
   @property() value = "";
+  @property({ type: Boolean }) reselect = false;
   @property({ type: Boolean, attribute: "equal-width", reflect: true }) equalWidth = false;
   /** `dark` fills the chosen option with the text colour instead of the brand colour. */
   @property({ reflect: true }) variant: "default" | "dark" = "default";
@@ -182,8 +183,8 @@ export class WtSegmentedControl extends LitElement {
     this.shadowRoot?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus(options);
   }
 
-  private choose(value: string): void {
-    if (this.disabled || value === this.value) return;
+  private choose(value: string, reselect = false): void {
+    if (this.disabled || (!reselect && value === this.value)) return;
     this.value = value;
     this.dispatchEvent(
       new CustomEvent("wt-change", {
@@ -251,7 +252,7 @@ export class WtSegmentedControl extends LitElement {
               @keydown=${(event: KeyboardEvent) => this.keydown(event, index)}
               @click=${(event: Event) => {
                 event.stopPropagation();
-                this.choose(option.value);
+                this.choose(option.value, this.reselect);
               }}
             >
               ${option.label}

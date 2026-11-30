@@ -90,8 +90,16 @@ async function mount({ refusals = [], ...answers }: Options = {}) {
 const chip = (el: SpecialDayPainter, test: string) => part<HTMLButtonElement>(el, test)!;
 const saveButton = (el: SpecialDayPainter) =>
   frame(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!;
-const pickerValue = (el: SpecialDayPainter) =>
-  el.shadowRoot!.querySelector<HTMLElement & { value: string }>("[name=department]")!.value;
+function pickerValue(el: SpecialDayPainter) {
+  const zone = el.shadowRoot!.querySelector<HTMLButtonElement>(
+    '[data-test^="zone-"][aria-pressed="true"]',
+  );
+  return zone
+    ? `zone:${zone.dataset.test!.slice("zone-".length)}`
+    : el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+        "[name=department]",
+      )!.value;
+}
 async function save(el: SpecialDayPainter, writes: Write[]) {
   const before = writes.length;
   saveButton(el).click();
@@ -621,10 +629,12 @@ describe("after a save", () => {
     await expect.poll(() => writes.length).toBe(1);
     await settle(painter);
     expect(grid(painter).readOnly).toBe(false);
+    expect(chip(painter, "zone-z2").disabled).toBe(true);
     await drag(painter, DEC_15, at("19:00"), at("22:00"));
     succeed();
     await expect.poll(() => frame(painter).busy).toBe(false);
     await settle(painter);
+    expect(chip(painter, "zone-z2").disabled).toBe(false);
     expect(body(writes[0]!).paint).toHaveLength(1);
     expect(grid(painter).days.get(DEC_14)).toEqual([dinner("19:00", "22:00")]);
     expect(grid(painter).days.get(DEC_15)).toEqual([dinner("19:00", "22:00")]);
