@@ -164,8 +164,9 @@ export function contentLanguageDisplayName(
   tag: string,
   locale: string,
   presentation?: ContentLanguagePresentation,
+  standalone = true,
 ): string {
-  const name = languageDisplayName(tag, locale, true, presentation);
+  const name = languageDisplayName(tag, locale, standalone, presentation);
   if (!isRegionalContentLanguage(tag)) return name;
   const region = new Intl.Locale(tag).region;
   if (region === undefined) return name;

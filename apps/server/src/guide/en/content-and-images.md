@@ -34,9 +34,9 @@ the effects on kitchen tickets, new receipts and blank names, then choose **Save
 
 To offer local wording, use **Add language**, choose its language and pick a **Regional version**.
 For example, keep **English** for your London menu, add **English (United States)**, and write
-**chips** in English and **fries** in the US field for one dish. Leave its other US fields blank:
-they use their English names. Edit regional names in the product and menu editors. In the menu’s
-**Preview** tab, select the regional language to check its wording. **Translations** and **Translate all** cover the main languages.
+**chips** in English and **fries** in the US field for one dish. Leave other US fields blank to use
+their English wording. If the English name is also blank, the customer sees the main-language name.
+Select the regional language in the menu’s **Preview** tab to check what customers see.
 
 A **Required in** label names the area that keeps a language enabled. Turn on help and open the
 ? beside the label to see why. If your area asks for more foreign languages, the card shows a
@@ -44,7 +44,11 @@ notice.
 
 Open **Translations** under **Products and menus**, or follow the link on the Languages card.
 Choose a missing count to work on names that need a translation. Choose **Edit all** to include
-names that already have text.
+names that already have text, or to edit a regional version. You can edit regional names for
+products, variants, options, extras, menus, set menus, sections, included folders, units, courses
+and cancellation and discount reasons. To change a photo name for a regional version, choose
+**Edit all** for its base language. For example, choose English for English (United Kingdom).
+Missing counts and **Translate all** cover the main languages.
 
 For example, with Spanish as the default and English alongside, a product whose customer-facing name
 reads **Pan de verano** in Spanish can leave its English one empty while you prepare the translation.
@@ -81,7 +85,8 @@ fields per batch. A unit's name and abbreviation are separate fields. If you exc
 use **Undo** beside an edited field to take it out of the batch. Closing a dialog with
 your own unsaved edits asks what to do with them.
 
-If a saved name changes while you work, compare **When opened**, **Current** and **Your draft**.
+If a saved name or the language settings change while you work, compare **When opened**,
+**Current** and **Your draft**.
 Choose **Keep draft**, **Use current name** or **Discard edit** for that field. If a Save gets no
 confirmed answer, **Retry these changes** sends the same batch again. **Review latest** lets
 you read the current names and decide each submitted field before preparing a different batch.

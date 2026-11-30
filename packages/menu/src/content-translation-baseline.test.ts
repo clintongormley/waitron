@@ -130,6 +130,13 @@ describe("translation cell baseline validation", () => {
     ["missing structure", (b) => ({ ...b, structure: null })],
     ["unknown structure key", (b) => ({ ...b, structure: { ...b.structure, extra: true } })],
     ["invalid default", (b) => ({ ...b, config: { ...b.config, defaultLanguage: "en-us" } })],
+    [
+      "regional version as the default language",
+      (b) => ({
+        ...b,
+        config: { defaultLanguage: "en-GB", languages: [...b.config.languages, "en-GB"] },
+      }),
+    ],
     ["default outside set", (b) => ({ ...b, config: { ...b.config, defaultLanguage: "fr" } })],
     ["invalid language set", (b) => ({ ...b, config: { ...b.config, languages: ["es", 3] } })],
     [
@@ -138,6 +145,14 @@ describe("translation cell baseline validation", () => {
     ],
     ["extra config key", (b) => ({ ...b, config: { ...b.config, extra: true } })],
     ["invalid required language", (b) => ({ ...b, required: ["!"] })],
+    [
+      "regional version as a required language",
+      (b) => ({
+        ...b,
+        config: { ...b.config, languages: [...b.config.languages, "en-GB"] },
+        required: ["en-GB"],
+      }),
+    ],
     ["duplicate required language", (b) => ({ ...b, required: ["es", "es"] })],
     [
       "too many languages",
@@ -472,7 +487,7 @@ it("keeps malformed languages refused when reusing baseline validation", () => {
   expect(read(edit())).toMatchObject({ language: "en", field: "name" });
   const bad = edit({
     ...baseline(),
-    config: { defaultLanguage: "en", languages: ["en", "en-US"] },
+    config: { defaultLanguage: "en", languages: ["en", "en-us"] },
   });
   for (let i = 0; i < 2; i++) {
     expect(() => read(bad)).toThrowError("content.translation_batch_invalid");

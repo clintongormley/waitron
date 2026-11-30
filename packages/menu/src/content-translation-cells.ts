@@ -1,9 +1,15 @@
 import type { Transaction } from "@waitron/db";
-import { AppError, contentLanguageCode, TRANSLATION_GAP_KINDS } from "@waitron/shared";
+import {
+  AppError,
+  contentLanguageCode,
+  contentLanguageTag,
+  isRegionalContentLanguage,
+  TRANSLATION_GAP_KINDS,
+} from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { namedRows, type NamedRow } from "./content-translation-candidates.js";
 import {
-  readTranslationSettings,
+  readTranslationEditorSettings,
   resolveTranslationRow,
   type TranslationContext,
   type TranslationSettings,
@@ -19,13 +25,19 @@ import "./errors.js";
 export function invalidTranslationQuery(): never {
   throw new AppError("content.translation_invalid", {});
 }
-export function canonicalTranslationLanguage(value: unknown): value is string {
+function isCanonicalLanguage(value: unknown, normalize: (value: string) => string): boolean {
   if (typeof value !== "string") return false;
   try {
-    return contentLanguageCode(value) === value;
+    return normalize(value) === value;
   } catch {
     return false;
   }
+}
+export function canonicalTranslationLanguage(value: unknown): value is string {
+  return isCanonicalLanguage(value, contentLanguageTag);
+}
+export function canonicalTranslationMainLanguage(value: unknown): value is string {
+  return isCanonicalLanguage(value, contentLanguageCode);
 }
 export function translationConfiguration(settings: TranslationSettings): string {
   return JSON.stringify({
@@ -97,7 +109,11 @@ function cellOf(row: CellRow, settings: TranslationSettings): TranslationCell {
     row.language,
     settings,
   ).target;
-  const disabled = !settings.config.languages.includes(row.language);
+  const unavailableReason = !settings.config.languages.includes(row.language)
+    ? "language_disabled"
+    : row.kind === "image" && isRegionalContentLanguage(row.language)
+      ? "read_only"
+      : target.unavailableReason;
   return {
     kind: row.kind,
     id: row.id,
@@ -115,8 +131,8 @@ function cellOf(row: CellRow, settings: TranslationSettings): TranslationCell {
       ...(JSON.parse(target.expected) as Record<string, unknown>),
       field: row.field,
     }),
-    eligible: target.eligible && !disabled,
-    unavailableReason: disabled ? "language_disabled" : target.unavailableReason,
+    eligible: unavailableReason === null,
+    unavailableReason,
   };
 }
 function missingCell(cell: TranslationCellRef, settings: TranslationSettings): TranslationCell {
@@ -192,7 +208,7 @@ export async function resolveTranslationCells(
   context: TranslationContext,
 ): Promise<TranslationCellPage> {
   checkCells(cells);
-  const settings = await readTranslationSettings(tx, context);
+  const settings = await readTranslationEditorSettings(tx, context);
   return {
     config: settings.config,
     required: settings.required,

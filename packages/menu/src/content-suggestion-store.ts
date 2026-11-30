@@ -29,6 +29,7 @@ import type {
 } from "./content-suggestion-types.js";
 import {
   liveTranslationRows,
+  readTranslationEditorSettings,
   readTranslationSettings,
   resolveTranslationRow,
   type TranslationContext,
@@ -439,7 +440,7 @@ export async function listContentSuggestions(
     (Object.hasOwn(query, "fixesOnly") && query.fixesOnly !== true)
   )
     invalidTranslationQuery();
-  const settings = await readTranslationSettings(tx, context);
+  const settings = await readTranslationEditorSettings(tx, context);
   const { config, required } = settings;
   const configuration = translationConfiguration(settings);
   if (query.configuration !== undefined && query.configuration !== configuration)

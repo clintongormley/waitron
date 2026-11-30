@@ -5,7 +5,9 @@ import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
 import {
-  languageDisplayName,
+  contentLanguageDisplayName,
+  isRegionalContentLanguage,
+  mainContentLanguages,
   type ContentLanguages,
   MENU_TRANSLATION_KINDS,
 } from "@waitron/shared";
@@ -85,6 +87,18 @@ export class ContentTranslationsDialog extends LitElement {
       .filters > * {
         flex: 1;
         min-inline-size: min(100%, 16ch);
+      }
+      .filters[data-regional] {
+        align-items: start;
+      }
+      .filters[data-regional] [name="kind"] {
+        flex: 0 1 min(42%, 220px);
+      }
+      .filters[data-regional] [name="search"] {
+        --wt-field-max-width: none;
+      }
+      .filters[data-regional] [name="search"]::part(native) {
+        min-block-size: var(--wt-field-height);
       }
       .review {
         overflow-wrap: anywhere;
@@ -760,11 +774,11 @@ export class ContentTranslationsDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("translations-closed", { bubbles: true, composed: true }));
   }
   #name(language: string, standalone = true): string {
-    return languageDisplayName(
+    return contentLanguageDisplayName(
       language,
       currentLocale(),
-      standalone,
       installedContentLanguagePresentation(),
+      standalone,
     );
   }
   #filter(
@@ -797,6 +811,7 @@ export class ContentTranslationsDialog extends LitElement {
     const action = this.#state();
     const faults = this.#faults();
     const locked = this.busy || this.uncertain !== null;
+    const regionalView = this.languageView && isRegionalContentLanguage(this.language);
     const language = this.#name(this.language, currentLocale().startsWith("en"));
     const intro = !this.languageView
       ? t("translations.help")
@@ -883,51 +898,59 @@ export class ContentTranslationsDialog extends LitElement {
       }
       ${
         reader && config && !closeOnly
-          ? html` <div class="filters">
-                ${this.#filter(
-                  "missing",
-                  this.missing,
-                  t(this.languageView ? "translations.show" : "translations.missing_in"),
-                  [
-                    {
-                      value: "any",
-                      label: t(
-                        this.languageView
-                          ? "translations.missing_any"
-                          : "translations.any_language",
-                      ),
-                    },
-                    { value: "all", label: t("translations.all_names") },
-                    ...config.languages.map((language) => ({
-                      value: language,
-                      label: this.languageView
-                        ? fill("translations.missing_language", {
-                            language: this.#name(language, false),
-                          })
-                        : this.#name(language),
-                    })),
-                  ],
-                  (value) => {
-                    this.#showChanged = true;
-                    this.missing = value;
-                    this.fixesFilter = false;
-                    this.staged = false;
-                    const missing: MissingIn =
-                      value === "any"
-                        ? { mode: "any" }
-                        : value === "all"
-                          ? { mode: "all" }
-                          : { mode: "language", language: value };
-                    if (this.languageView && !this.showEveryLanguage && missing.mode === "language")
-                      this.anchor = missing.language;
-                    void this.#select({
-                      missing,
-                      waitingFixes: undefined,
-                      staged: false,
-                      anchor: this.anchor,
-                    });
-                  },
-                )}
+          ? html` <div class="filters" ?data-regional=${regionalView && !this.showEveryLanguage}>
+                ${
+                  regionalView && !this.showEveryLanguage
+                    ? nothing
+                    : this.#filter(
+                        "missing",
+                        this.missing,
+                        t(this.languageView ? "translations.show" : "translations.missing_in"),
+                        [
+                          {
+                            value: "any",
+                            label: t(
+                              this.languageView
+                                ? "translations.missing_any"
+                                : "translations.any_language",
+                            ),
+                          },
+                          { value: "all", label: t("translations.all_names") },
+                          ...mainContentLanguages(config.languages).map((language) => ({
+                            value: language,
+                            label: this.languageView
+                              ? fill("translations.missing_language", {
+                                  language: this.#name(language, false),
+                                })
+                              : this.#name(language),
+                          })),
+                        ],
+                        (value) => {
+                          this.#showChanged = true;
+                          this.missing = value;
+                          this.fixesFilter = false;
+                          this.staged = false;
+                          const missing: MissingIn =
+                            value === "any"
+                              ? { mode: "any" }
+                              : value === "all"
+                                ? { mode: "all" }
+                                : { mode: "language", language: value };
+                          if (
+                            this.languageView &&
+                            !this.showEveryLanguage &&
+                            missing.mode === "language"
+                          )
+                            this.anchor = missing.language;
+                          void this.#select({
+                            missing,
+                            waitingFixes: undefined,
+                            staged: false,
+                            anchor: this.anchor,
+                          });
+                        },
+                      )
+                }
                 ${this.#filter(
                   "kind",
                   this.kind,
@@ -1015,13 +1038,19 @@ export class ContentTranslationsDialog extends LitElement {
                         @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
                           event.stopPropagation();
                           this.showEveryLanguage = event.detail.checked;
-                          if (!this.showEveryLanguage)
+                          const returningToRegion = regionalView && !this.showEveryLanguage;
+                          if (returningToRegion) {
+                            this.anchor = this.language;
+                            this.missing = "all";
+                          } else if (!this.showEveryLanguage) {
                             this.anchor = config.languages.includes(this.missing)
                               ? this.missing
                               : this.language;
+                          }
                           void this.#select({
                             languageView: !this.showEveryLanguage,
                             anchor: this.anchor,
+                            ...(returningToRegion ? { missing: { mode: "all" } } : {}),
                           });
                         }}
                       ></wt-switch>`
@@ -1070,7 +1099,7 @@ export class ContentTranslationsDialog extends LitElement {
                 }
               </div>
               ${this.#reviews()} ${this.#suggestionNotes()}
-              ${reader.page?.rows.length === 0 ? html`<p data-test="complete">${this.search.trim() || this.kind || this.staged || !config.languages.includes(this.missing) ? tableNoMatches() : fill("content_gaps.complete", { language: languageDisplayName(this.missing, currentLocale(), false, installedContentLanguagePresentation()) })}</p>` : nothing}
+              ${reader.page?.rows.length === 0 ? html`<p data-test="complete">${this.search.trim() || this.kind || this.staged || !config.languages.includes(this.missing) ? tableNoMatches() : fill("content_gaps.complete", { language: this.#name(this.missing, false) })}</p>` : nothing}
               ${
                 !this.languageView ||
                 reader.canNext ||

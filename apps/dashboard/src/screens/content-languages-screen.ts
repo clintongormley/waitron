@@ -404,7 +404,6 @@ export class ContentLanguagesScreen extends LitElement {
   }
 
   #editAll(code: string) {
-    if (isRegionalContentLanguage(code)) return nothing;
     return html`<wt-button
       variant="link"
       data-test=${`edit-translations-${code}`}

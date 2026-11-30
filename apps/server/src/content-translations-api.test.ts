@@ -925,6 +925,118 @@ it("an archived product and variant accept explicit translation fixes through HT
 describe("bounded multilingual translation HTTP contract", () => {
   const cellsUrl = (cells: readonly unknown[]) =>
     path + "/cells?" + new URLSearchParams(cells.map((cell) => ["cell", JSON.stringify(cell)]));
+  it("saves and clears one regional name without replacing its base or other regional names", async () => {
+    const { product: id } = await fixture();
+    const names = { ca: "Bread", en: "Roll", "en-US": "Bun" };
+    await app(async (tx) => {
+      await writeContentLanguages(tx, {
+        defaultLanguage: "ca",
+        languages: ["ca", "es", "en", "en-GB", "en-US"],
+      });
+      await tx.update(products).set({ customerName: names }).where(eq(products.id, id));
+    });
+    const query = `?language=en-GB&target=product:${id}`;
+    const [row] = (await page(query)).rows;
+    const [cell] = row!.cells;
+    expect(cell).toMatchObject({ language: "en-GB", text: null, eligible: true });
+    const edit = {
+      kind: "product",
+      id,
+      language: "en-GB",
+      field: "name",
+      expected: cell!.expected,
+      text: "Bap",
+    };
+    const write = { edits: [edit] };
+    expect((await send("PUT", write)).status).toBe(200);
+    expect((await send("PUT", write)).status).toBe(200);
+    const read = await send(
+      "GET",
+      undefined,
+      managerCookie,
+      cellsUrl([["product", id, "en-GB", "name"]]),
+    );
+    expect(read.status).toBe(200);
+    const [saved] = ((await read.json()) as { cells: TranslationTarget[] }).cells;
+    expect(saved!.text).toBe("Bap");
+    const stored = () =>
+      suite.db.select({ names: products.customerName }).from(products).where(eq(products.id, id));
+    expect(await stored()).toEqual([{ names: { ...names, "en-GB": "Bap" } }]);
+    expect(
+      (await send("PUT", { edits: [{ ...edit, expected: saved!.expected, text: null }] })).status,
+    ).toBe(200);
+    expect(await stored()).toEqual([{ names }]);
+    for (const language of ["en-gb", "en-AU"]) {
+      await error(
+        await send("GET", undefined, managerCookie, `${path}?language=${language}&missing=all`),
+        400,
+        "content.translation_invalid",
+      );
+    }
+    await error(
+      await send(
+        "GET",
+        undefined,
+        managerCookie,
+        `${path}?language=en-GB&missing=language&missingLanguage=en-GB`,
+      ),
+      400,
+      "content.translation_invalid",
+    );
+    await suite.db
+      .update(products)
+      .set({ customerName: { ...names, es: "Bread" } })
+      .where(eq(products.id, id));
+    expect(
+      (await page("?language=en-GB&kind=product&missing=any")).rows.map((item) => item.id),
+    ).not.toContain(id);
+  });
+  it.each([false, true])(
+    "keeps the regional image cell read-only with base name present: %s",
+    async (hasBaseName) => {
+      const names = { es: "Sweet", ...(hasBaseName ? { en: "Dessert" } : {}) };
+      const prepared = await samplePreparedImage({ width: 21 });
+      const { image } = await app(async (tx) => {
+        await writeContentLanguages(tx, {
+          defaultLanguage: "es",
+          languages: ["es", "en", "en-GB", "ca"],
+        });
+        return uploadImage(tx, {
+          image: prepared,
+          originalFilename: "dessert.png",
+          names,
+        });
+      });
+      const [row] = (await page(`?language=en-GB&target=image:${image.id}`)).rows;
+      const [cell] = row!.cells;
+      await error(
+        await send("PUT", {
+          edits: [
+            {
+              kind: "image",
+              id: image.id,
+              language: "en-GB",
+              field: "name",
+              expected: cell!.expected,
+              text: "Pudding",
+            },
+          ],
+        }),
+        409,
+        "content.translation_unavailable",
+      );
+      expect(cell).toMatchObject({
+        language: "en-GB",
+        text: null,
+        eligible: false,
+        unavailableReason: "read_only",
+      });
+      expect(await app((tx) => readImage(tx, image.id))).toMatchObject({
+        names,
+        revision: image.revision,
+      });
+    },
+  );
   it("reads both fields across languages without substituting their distinct staff fallbacks", async () => {
     const [unit] = await many(1);
     const result = await page("?language=en&language=es&target=unit:" + unit!.id);
@@ -1020,7 +1132,7 @@ describe("bounded multilingual translation HTTP contract", () => {
     "?cell=oops",
     "?cell=" + encodeURIComponent('["unit","id","en","name","extra"]'),
     "?cell=" + encodeURIComponent('["product","id","en","abbreviation"]'),
-    "?cell=" + encodeURIComponent('["unit","id","es-ES","name"]'),
+    "?cell=" + encodeURIComponent('["unit","id","es-es","name"]'),
     "?language=en",
     "?unknown=1",
   ])("rejects malformed cell query %s", async (query) => {

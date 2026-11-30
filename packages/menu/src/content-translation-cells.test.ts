@@ -442,7 +442,7 @@ describe("bounded translation field reads", () => {
       Array.from({ length: 101 }, (_, i) => cell("product", `p${i}`)),
       [cell("product", "p"), cell("product", "p")],
       [cell("product", "p", "en", "abbreviation")],
-      [cell("unit", "u", "es-ES")],
+      [cell("unit", "u", "es-es")],
       [cell("unit", "u", "!!")],
       [{ ...cell("unit", "u"), extra: true }],
       [{ ...cell("unit", "u"), field: "other" }],

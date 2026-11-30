@@ -1,5 +1,5 @@
 import type { Transaction } from "@waitron/db";
-import { AppError, TRANSLATION_GAP_KINDS as KINDS } from "@waitron/shared";
+import { AppError, mainContentLanguages, TRANSLATION_GAP_KINDS as KINDS } from "@waitron/shared";
 import { sql, type SQL } from "drizzle-orm";
 import {
   namedRows,
@@ -11,12 +11,13 @@ import {
 } from "./content-translation-candidates.js";
 import {
   canonicalTranslationLanguage,
+  canonicalTranslationMainLanguage,
   invalidTranslationQuery as invalid,
   readTranslationCells,
   translationConfiguration,
 } from "./content-translation-cells.js";
 import {
-  readTranslationSettings,
+  readTranslationEditorSettings,
   type TranslationContext,
   type TranslationSettings,
 } from "./content-translation-targets.js";
@@ -57,7 +58,7 @@ function missing(value: unknown): value is MissingIn {
     (keys(value, ["mode"]) && ["any", "all"].includes(value.mode as string)) ||
     (keys(value, ["mode", "language"]) &&
       value.mode === "language" &&
-      canonicalTranslationLanguage(value.language))
+      canonicalTranslationMainLanguage(value.language))
   );
 }
 interface Filter {
@@ -168,7 +169,7 @@ function filtered(
       ? sql`1`
       : filter.missing.mode === "language"
         ? blankIn(sql`${`$."${filter.missing.language}"`}`)
-        : sql`exists (select 1 from json_each(${JSON.stringify(settings.config.languages)}) as language where ${blankIn(sql`'$."' || language.value || '"'`)})`;
+        : sql`exists (select 1 from json_each(${JSON.stringify(mainContentLanguages(settings.config.languages))}) as language where ${blankIn(sql`'$."' || language.value || '"'`)})`;
   const searchParts: SQL[] = [sql`name`, sql`owner_name`];
   for (const language of filter.languages) {
     const path = `$."${language}"`;
@@ -235,7 +236,7 @@ export async function listTranslationItems(
   context: TranslationContext,
   kinds: readonly TranslationRef["kind"][] = KINDS,
 ): Promise<TranslationItemPage> {
-  const settings = await readTranslationSettings(tx, context);
+  const settings = await readTranslationEditorSettings(tx, context);
   const checked = checkedQuery(query, settings);
   const configuration = translationConfiguration(settings);
   if ("targets" in checked) {

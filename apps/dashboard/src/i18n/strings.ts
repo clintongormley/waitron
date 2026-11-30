@@ -1132,6 +1132,9 @@ export const en = {
   "translations.save_together": "Changes save together.",
   "translations.main_heading": "{language} (main)",
   "translations.blank": "Blank: shows in {language}",
+  "translations.blank_regional": "Blank: shows in {base}, then {main}",
+  "translations.image_base_only":
+    "This version shares the {language} photo name. To change it, choose Edit all for {language} in Translations.",
   "translations.unnamed_image": "No name · {name}",
   "translations.image_file": "File: {name}",
   "translations.enter_image_name": "Enter a name",
@@ -6317,6 +6320,9 @@ export const es: Record<StringKey, string> = {
   "translations.save_together": "Los cambios se guardan juntos.",
   "translations.main_heading": "{language} (principal)",
   "translations.blank": "En blanco: se muestra en {language}",
+  "translations.blank_regional": "En blanco: {base}, luego {main}",
+  "translations.image_base_only":
+    "Esta variante comparte el nombre de la foto en {language}. Para cambiarlo, elige Editar todo en la fila de {language} en Traducciones.",
   "translations.unnamed_image": "Sin nombre · {name}",
   "translations.image_file": "Archivo: {name}",
   "translations.enter_image_name": "Escribe un nombre",
