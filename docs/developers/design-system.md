@@ -1400,7 +1400,7 @@ sibling of the sheet rather than its child so the rising sheet's translate canno
 sheet under `--wt-color-scrim` from 6 px under the box to its foot; a tap on it only closes the
 panel. Guards: `widgets/menu-switcher.test.ts`, `widgets/menu-switcher.a11y.test.ts`,
 `state/menu-period.test.ts`, and the "menu box's panel and cover in the sheet" cases in
-`screens/till-table-order-screen.menu-sheet.test.ts` and
+`screens/till-table-order-screen.menu-sheet.test.ts`, and
 `screens/till-table-order-screen.menu-cover.a11y.test.ts`. The till's menu search field fills with `--wt-color-surface`
 rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
 44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order

@@ -275,8 +275,8 @@ export class WtRowActions extends LitElement {
   /** Opens the popup under the trigger and scrolls what does not fit, rather than moving it up over
    * the trigger, where a second tap would land on an action. */
   @property({ type: Boolean, attribute: "opens-below" }) opensBelow = false;
-  /** With too little room under the trigger for two actions, opens there all the same, capped to the
-   * room and scrolling, rather than above it. */
+  /** With less room under the trigger than one action and half the next, opens there all the same,
+   * capped to the room and scrolling, rather than above it. Implies `opens-below`. */
   @property({ type: Boolean, attribute: "stays-below" }) staysBelow = false;
   /** Opens the popup at its top, focusing a menu's checked choice without scrolling to it, for a
    * popup whose top says what its choices are for. */

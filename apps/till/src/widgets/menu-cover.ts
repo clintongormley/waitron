@@ -36,8 +36,8 @@ export function placeMenuCover(cover: HTMLElement, box: Element, area: Element):
 /**
  * Dims the phone's menu sheet under the menu box while its panel is open. The screen draws
  * `[data-menu-cover]` beside `[data-menu-sheet]`; this shows it, and places it and the panel again
- * after each of the screen's updates, on a window resize, and when a transition in the screen ends,
- * as the sheet's rise moves the box with no update.
+ * after each of the screen's updates, on a window resize, and when a transition in the screen's own
+ * shadow tree ends, as the sheet's rise moves the box with no update.
  */
 export class MenuCover implements ReactiveController {
   readonly #host: ReactiveElement;

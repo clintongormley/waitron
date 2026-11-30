@@ -155,7 +155,7 @@ export class TillMenuBrowser extends LitElement {
         flex: 1 0 100%;
       }
 
-      /* On the surface, as the menu picker's box above it is. */
+      /* On the surface, as the menu box above it is. */
       [data-region="search"] wt-input::part(field) {
         --wt-field-box-fill: var(--wt-color-surface);
       }
