@@ -39,12 +39,17 @@ export interface FiguredLine {
 export function beforeVatFigures(line: FiledLine): BeforeVatFigures {
   const net = line.net;
   const filed = { price: decimal(net.unitPrice), amount: decimal(net.base), discount: ZERO };
-  if (line.listGross === undefined || line.listUnitPriceGross === undefined) return filed;
+  if (line.listGross === undefined) return filed;
+  if (line.listUnitPriceGross === undefined && line.keepsUnitPrice !== true) return filed;
   const rate = decimal(net.rate);
   const amount = baseFromGross(decimal(line.listGross), rate);
   const discount = subtractDecimal(amount, filed.amount);
   if (compareDecimal(discount, ZERO) < 0) return filed;
-  return { price: baseFromGross(decimal(line.listUnitPriceGross), rate), amount, discount };
+  const price =
+    line.listUnitPriceGross === undefined
+      ? filed.price
+      : baseFromGross(decimal(line.listUnitPriceGross), rate);
+  return { price, amount, discount };
 }
 
 export interface GroupDiscount {

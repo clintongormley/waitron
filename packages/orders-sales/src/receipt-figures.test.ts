@@ -75,6 +75,35 @@ describe("beforeVatFigures", () => {
     ).toEqual({ price: "2.48", amount: "4.96", discount: "0.00" });
   });
 
+  it("prices a line that keeps its unit price at it, and takes off what it is no longer charged", () => {
+    // 2 × 3,00 at 10% VAT on a receipt, one given back: charged 3,00 on base 2,72.
+    expect(
+      beforeVatFigures(
+        filed({
+          quantity: "2",
+          gross: "3.00",
+          listGross: "6.00",
+          keepsUnitPrice: true,
+          net: net("2.73", "2.72", "10.00"),
+        }),
+      ),
+    ).toEqual({ price: "2.73", amount: "5.45", discount: "2.73" });
+  });
+
+  it("prints a credit of a line that keeps its unit price at its filed figures", () => {
+    expect(
+      beforeVatFigures(
+        filed({
+          quantity: "-2",
+          gross: "-3.00",
+          listGross: "-6.00",
+          keepsUnitPrice: true,
+          net: net("2.73", "-2.72", "10.00"),
+        }),
+      ),
+    ).toEqual({ price: "2.73", amount: "-2.72", discount: "0.00" });
+  });
+
   it("prints the filed figures, and no discount, when a line has a stored price but no list total", () => {
     expect(
       beforeVatFigures(

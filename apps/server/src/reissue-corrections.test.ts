@@ -9,15 +9,23 @@ import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixture
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose, currentBusinessDay } from "@waitron/reporting";
-import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
+import {
+  decimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  sumDecimals,
+} from "@waitron/shared";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import type { GiveBackView } from "./give-back-read.js";
+import { readInvoiceDocument } from "./invoice-document.js";
+import { receiptFigures } from "./receipt-facts.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, type Part } from "./testing/full-invoice-give-back.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { REISSUE_CUSTOMER, reissue } from "./testing/reissued-receipt.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: BillVenue;
 let reasonId: string;
@@ -297,6 +305,72 @@ describe("the full invoice after one of two chips was given back", () => {
       { lineNo: 1, quantity: 1000, gross: 300 },
       { lineNo: 2, quantity: 2000, gross: 300 },
     ]);
+  });
+
+  it("prints 2 × chips at the receipt's price, less a discount of what was given back, on paper and A4", async () => {
+    // A Steak (25.00, line 1) and two Small beers on one line (6.00, line 2), paid 31.00.
+    const billId = await tabWith(venue, "Steak");
+    await inTx(venue, (tx) =>
+      addTabRound(tx, venue.cfg, billId, [
+        { menuItemId: venue.offerFor("Small beer"), quantity: "2" },
+      ]),
+    );
+    await fixture.payPart(venue, billId, { cash: "31.00" });
+    const receiptId = brandSaleId(await fixture.saleOf(venue, billId));
+    const [, beers] = (await giveBackView(receiptId)).lines;
+    await givenBack(receiptId, ask("dishes", "3.00", { lineIds: [beers!.id] }));
+    const { invoiceSaleId } = await reissue(venue, receiptId);
+
+    const documents = await inTx(venue, async (tx) => {
+      const paper = await readTransactionReceipt(venue.backend, tx, venue.cfg, invoiceSaleId);
+      return [
+        {
+          result: paper,
+          issuer: paper.issuer!,
+          receipt: paper.receiptTrim,
+          invoiceLocale: paper.locale,
+          namesLocale: paper.namesLocale,
+        },
+        await readInvoiceDocument(venue.backend, tx, venue.cfg, invoiceSaleId),
+      ];
+    });
+    for (const document of documents) {
+      const rows = receiptFigures(document).sections.flatMap((section) =>
+        section.kind === "filed" ? section.rows : [],
+      );
+      // The Steak prints as filed: its base is its share of what is left (N5), so it takes no
+      // discount for that cent. The line of two keeps its quantity and price, and what was given
+      // back prints beneath it as a discount (N5).
+      expect(
+        rows.map(({ kind, units, unitPrice, amountExVat, chargedWithVat }) => ({
+          kind,
+          units,
+          unitPrice,
+          amountExVat,
+          chargedWithVat,
+        })),
+      ).toEqual([
+        {
+          kind: "line",
+          units: "1",
+          unitPrice: "22.73",
+          amountExVat: "22.72",
+          chargedWithVat: "25.00",
+        },
+        {
+          kind: "line",
+          units: "2",
+          unitPrice: "2.73",
+          amountExVat: "5.45",
+          chargedWithVat: "6.00",
+        },
+        { kind: "discount", units: "", amountExVat: "-2.72", chargedWithVat: "-3.00" },
+      ]);
+      // The printed amounts come to the invoice's base.
+      expect(sumDecimals(rows.map((row) => decimal(row.amountExVat!)))).toBe(
+        document.result.vatBreakdown[0]!.base,
+      );
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 import { readBillAdjustments } from "@waitron/adjustments";
 import type { Transaction } from "@waitron/db";
-import { invoiceSeries, sales, saleLines } from "@waitron/db";
+import { invoiceSeries, saleReissues, sales, saleLines } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
 import { eq } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
@@ -119,6 +119,7 @@ async function readFiledLines(tx: Transaction, saleId: string) {
       setMenuPart: saleLines.setMenuPart,
       setMenuRole: saleLines.setMenuRole,
       counterpartyTaxId: sales.counterpartyTaxId,
+      reissued: saleReissues.invoiceSaleId,
       advanceRole: saleLines.advanceRole,
       advanceCode: advanceSeries.code,
       advanceNumber: advanceSales.invoiceNumber,
@@ -127,13 +128,23 @@ async function readFiledLines(tx: Transaction, saleId: string) {
     })
     .from(saleLines)
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
+    .leftJoin(saleReissues, eq(saleReissues.invoiceSaleId, sales.id))
     .leftJoin(advanceSales, eq(advanceSales.id, saleLines.deductsSaleId))
     .leftJoin(advanceSeries, eq(advanceSeries.id, advanceSales.seriesId))
     .where(eq(sales.id, saleId))
     .orderBy(saleLines.lineNo);
   return withPrintedParts(rows).map(
-    ({ advanceRole, advanceCode, advanceNumber, advanceIssuedAt, advanceOffset, ...row }) => ({
+    ({
+      reissued,
+      advanceRole,
+      advanceCode,
+      advanceNumber,
+      advanceIssuedAt,
+      advanceOffset,
+      ...row
+    }) => ({
       ...row,
+      reissued: reissued !== null,
       advance:
         advanceRole !== "deduction"
           ? null
@@ -212,6 +223,10 @@ async function dishLines(
     if (fullInvoice) {
       lines = lines.map((line, i) => {
         const row = byLineNo.get(priced.lines[i]!.lineNo)!;
+        // A full invoice made from a receipt stores a list total on every line, and a list unit
+        // price only where the receipt's line had one: a line nothing was taken off carries none.
+        const keepsUnitPrice = row.reissued && row.listUnitPriceGross === null;
+        const listGross = keepsUnitPrice && row.listGross === row.gross ? null : row.listGross;
         const display = { ...line };
         delete display.listGross;
         delete display.listUnitPriceGross;
@@ -221,10 +236,14 @@ async function dishLines(
           ...display,
           // A free item's share of the price paid (A445) is on the filed row, not the bill's line.
           ...(row.gross === null ? {} : { gross: centsToDecimal(row.gross) }),
-          ...(row.listGross === null ? {} : { listGross: centsToDecimal(row.listGross) }),
-          ...(row.listGross === null || row.listUnitPriceGross === null
+          ...(listGross === null ? {} : { listGross: centsToDecimal(listGross) }),
+          ...(listGross === null
             ? {}
-            : { listUnitPriceGross: centsToDecimal(row.listUnitPriceGross) }),
+            : row.listUnitPriceGross !== null
+              ? { listUnitPriceGross: centsToDecimal(row.listUnitPriceGross) }
+              : keepsUnitPrice
+                ? { keepsUnitPrice: true as const }
+                : {}),
           net: {
             unitPrice: centsToDecimal(row.unitPrice),
             priceQuantity: thousandthsToDecimal(row.priceQuantity),
