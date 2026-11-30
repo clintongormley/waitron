@@ -1154,7 +1154,7 @@ export class TillBasket extends LitElement {
               .courseChoices=${this.courses.map((course) => ({ value: course.id, label: course.name }))}
               .disabled=${this.store.sending || this.store.editsLocked || this.orderInFlight}
               .quantity=${this.modifierLine.quantity}
-              .retainedExtras=${extrasKeptForWithdrawnChoice(this.modifierLine)}
+              .retainedExtras=${this.#lineReadOnly(this.modifierLine) ? this.modifierLine.notOfferedExtras : extrasKeptForWithdrawnChoice(this.modifierLine)}
               .initialSelections=${this.#modifierSelection}
               .stagedRemoval=${this.#modifierRemoval}
               @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {

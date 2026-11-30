@@ -217,6 +217,8 @@ export class TillModifierPicker extends LitElement {
   /** How many of the dish the line holds when the picker opens; the quantity field and stepper start from it. */
   @property() quantity = "1";
 
+  /** Picks no offered list carries that the row keeps: those a Save keeps or, on a read-only row,
+   * all it holds. Contains counts them. */
   @property({ attribute: false }) retainedExtras: OrderLine["notOfferedExtras"];
 
   /** The answers a line already carries, when the dialog was opened to EDIT one. Present also when
@@ -572,12 +574,15 @@ export class TillModifierPicker extends LitElement {
     });
   }
 
-  #nutritionWithExtras(): LineNutrition | null {
+  #nutritionWithExtras(stale: readonly SelectedExtra[]): LineNutrition | null {
     const { nutrition, extraAllergens } = this;
     if (nutrition?.allergens == null || extraAllergens === undefined) return nutrition;
     const picked = [
       ...this.#selectedExtras(),
-      ...this.#stalePicks().filter((extra) => this.#countOf(extra.listId, extra.productId) > 0),
+      ...stale.filter((extra) => this.#countOf(extra.listId, extra.productId) > 0),
+      ...(this.retainedExtras ?? []).flatMap(({ listId, productId, ...rest }) =>
+        listId === null || productId === null ? [] : [{ ...rest, listId, productId }],
+      ),
     ];
     return {
       ...nutrition,
@@ -915,7 +920,7 @@ export class TillModifierPicker extends LitElement {
               ${this.#renderRetainedExtras()}`,
       facts: adding
         ? undefined
-        : renderPanelNutrition(this.#nutritionWithExtras(), this.recordedWhenSent, {
+        : renderPanelNutrition(this.#nutritionWithExtras(stale), this.recordedWhenSent, {
             recorded: this.readOnly,
           }),
       beforeAdd: this.#stepsPortions
