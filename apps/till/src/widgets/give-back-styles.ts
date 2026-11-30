@@ -95,6 +95,15 @@ export const giveBackStyles = css`
 export const giveBackDialogStyles = css`
   ${giveBackStyles}
 
+  .lines > wt-dish-pick-row::part(portion) {
+    box-sizing: content-box;
+    min-block-size: var(--wt-tap-min);
+  }
+
+  .lines > wt-dish-pick-row:not(:last-child)::part(portion) {
+    margin-block-end: var(--wt-space-1);
+  }
+
   @media (width <= 480px) {
     .body {
       inline-size: calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5));

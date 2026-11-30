@@ -624,6 +624,7 @@ describe("Give money back's words", () => {
   // from naming what the receipt prints. D11: only what Waitron knows about a dish.
   it("keeps the approved words for the extra and the dishes, in both languages", () => {
     const keys = [
+      "give_back.what_for",
       "give_back.extra",
       "give_back.extra_hint",
       "give_back.extra_too",
@@ -632,6 +633,7 @@ describe("Give money back's words", () => {
       "give_back.cancelled_back",
     ] as const;
     expect(keys.map((key) => [en[key], es[key]])).toEqual([
+      ["What is the refund for?", "¿Qué se devuelve?"],
       ["The tip", "La propina"],
       [
         "Some or all of the {amount} paid on top of the bill.",

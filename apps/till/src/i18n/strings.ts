@@ -3039,7 +3039,7 @@ export const es: Record<StringKey, string> = {
   "give_back.title": "Devolución",
   "give_back.loading": "Leyendo el ticket…",
   "give_back.read_failed": "No se pudo cargar el ticket. No ha cambiado nada.",
-  "give_back.what_for": "¿Por qué se devuelve?",
+  "give_back.what_for": "¿Qué se devuelve?",
   "give_back.dishes": "Platos",
   "give_back.dishes_hint": "Algo no llegó o no estaba bien.",
   "give_back.goodwill": "Un importe",

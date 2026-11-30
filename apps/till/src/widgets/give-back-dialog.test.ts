@@ -319,6 +319,10 @@ describe("Dishes", () => {
       userEvent.click(page.elementLocator(stepper(id).shadowRoot!.querySelector("button")!));
     await less("croquetas");
     await tick(el, "burger");
+    const strip = dish(el, "croquetas")!.shadowRoot!.querySelector('[part="portion"]')!;
+    expect(dish(el, "burger")!.getBoundingClientRect().top).toBeGreaterThan(
+      strip.getBoundingClientRect().bottom,
+    );
     expect(stepper("croquetas").value).toBe(2);
     expect(stepper("burger").value).toBe(3);
     await less("burger");

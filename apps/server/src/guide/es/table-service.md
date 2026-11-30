@@ -477,7 +477,7 @@ las zonas, aunque hayas usado una caja en otro mostrador.
 
 ## Devolución desde un ticket {#give-money-back}
 
-En un ticket anterior, elige **Devolución**. **¿Por qué se devuelve?** ofrece tres opciones.
+En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tres opciones.
 
 - **Platos**. Marca cada plato que quieras devolver en **¿Qué platos?**. Cuando veas **−** y **+**,
   úsalos para elegir cuántas porciones devolver. **Dinero a devolver** se rellena
