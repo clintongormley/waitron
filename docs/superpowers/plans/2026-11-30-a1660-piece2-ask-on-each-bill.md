@@ -11,7 +11,7 @@ restore, the till asks "Has this table paid?". **Not paid: treat as a normal bil
 mark. **Paid on the old box** ends the bill with no new invoice, keeping the old invoice number (or
 "Not known"), who answered and when, for piece 4's list for the accountant.
 
-**Architecture:** One new append-only table holds one answer per bill. The box gets one till route
+**Architecture:** One new append-only table holds the answers. The box gets one till route
 that records the answer and either clears the mark (`working_orders.before_restore`) or ends the bill
 as `abandoned`. The database refuses clearing the mark on a printed bill unless that answer row
 exists. The till reads a `fromCopy` flag on each bill and asks before Pay. The box refuses, until the
@@ -106,7 +106,7 @@ Branch `feat/b-a1660-2a-copied-bill-answer`. Lands alone: the route and flag hav
 - `answerCopiedBill` takes `cfg: OriginConfig`. It uses `refuseBillPaymentInFlight`, because
   `refusePaymentInFlight` looks only at open bills.
 - `fromCopy` is sent only on open or placed bills that carry the mark.
-- Task 2a.3 step 5 was dropped: the backlog has no A1660 entry.
+- Task 2a.3 step 5 was dropped.
 - Until 2b lands, a bill printed on this box while marked keeps that receipt. A later
   "paid on the old box" answer then records the receipt as the old box's (decision 4).
 
@@ -372,4 +372,4 @@ design's 800–1,000: the fresh read found five more actions that can invoice a 
 (Print bill, Left unpaid, Close as paid later after a restore, Reopen bill, Pay for items' preview),
 and 2b.1 covers them.
 Approval: the owner's answers relayed in `~/waitron-campaign-b/questions.md` 14:03–14:21; pieces 2–4
-cleared to plan by the watcher at 14:57 and 14:59. This plan is not approved yet. (The watcher cleared it at 16:53.)
+cleared to plan by the watcher at 14:57 and 14:59.
