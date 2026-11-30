@@ -12,7 +12,8 @@ import { buildManifest } from "./backup-manifest.js";
 import { packArchive, type ArchiveEntry } from "./backup-archive.js";
 import { encryptArtifact, encryptArtifactUnderBackupKey } from "./artifact-cipher.js";
 import { backupKeyFrameInput } from "./backup-key-record.js";
-import { HELD_BACKUP_KEY } from "./testing/recovery-key.js";
+import { packSealedArchive } from "./testing/master-key-archive.js";
+import { HELD_BACKUP_KEY, HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 import { validateArtifactFile } from "./restore.js";
 import * as fileIo from "./artifact-file-io.js";
 import { validateBackupArtifactFile as validate } from "./backup-verification-archive.js";
@@ -251,9 +252,9 @@ describe("authenticated verification archive", () => {
   });
   it("refuses trailing framing bytes while the ordinary caller keeps its behavior", async () => {
     const f = await fixture();
-    await seal(f, Buffer.concat([packArchive(f.entries), Buffer.from("trailing")]));
+    await seal(f, Buffer.concat([packSealedArchive(f.entries), Buffer.from("trailing")]));
     await refuses(f, { code: "backup.archive_invalid", params: { reason: "trailing_data" } });
-    const ordinary = await validateArtifactFile(f);
+    const ordinary = await validateArtifactFile({ ...f, masterKey: HELD_MASTER_KEY_TEXT });
     expect(ordinary.manifest).toEqual(f.manifest);
     await ordinary.discard();
     expect(await readdir(f.stagingDir)).toEqual([]);

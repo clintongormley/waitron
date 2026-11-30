@@ -92,7 +92,11 @@ async function mounted(kind: "archive" | "bucket" | "cloud") {
             environment: "production" as const,
             oldBoxGone: true,
           }
-        : { cloudPointId: "selected-cloud-point", selectionId: "approval-1" };
+        : {
+            cloudPointId: "selected-cloud-point",
+            selectionId: "approval-1",
+            masterKey: MASTER_KEY,
+          };
   const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
     api: new SetupApi("", transport),
     ...source,
@@ -179,7 +183,7 @@ it.each(["archive", "bucket", "cloud"] as const)(
                 masterKey: MASTER_KEY,
                 environment: "production",
               }
-            : { kind, pointId: "selected-cloud-point" },
+            : { kind, pointId: "selected-cloud-point", masterKey: MASTER_KEY },
       );
       expect(request.file).toBeUndefined();
     }
