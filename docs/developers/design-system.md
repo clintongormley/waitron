@@ -7630,6 +7630,16 @@ controls sit side by side. Pay's back, labelled Split equally, reopens the panel
 while who has paid and the amount left are unchanged; Back again shows the way tiles with Split
 equally chosen. A Counter order keeps the typed people-still-to-pay field.
 
+A payment's Paid screen is `till-paid-screen`, a full-screen panel: a top bar whose back names the
+table, titled "Paid" over the bill's name and what is left; a 56 px success circle holding the
+check icon, hidden from screen readers; a `wt-amount-block` in one `role="status"` element with who
+paid as its label, what was taken ("€24.43 by card") at 30 px, and under it any change to give, in
+the text colour, and where the receipt went; whatever the host slots under it; and a foot with the
+next step (primary), Back to the table (secondary) where the host names it, and Print payment slip
+as the foot's link over the note "Only if the guest asks. It prints once." Once the slip is queued
+the link becomes the muted text "Slip printed", which does nothing; a failed print keeps the link
+and shows the alert. On a phone held sideways the tick and amount sit beside what the host slots.
+
 Pay shows the server's checked amount and any required receipt answers. Charge starts the reader
 for that amount. Cash opens the tender fields and takes payment when the change is confirmed.
 Other card machine opens its own fields before confirmation. A presented bill uses its whole

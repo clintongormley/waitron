@@ -1,0 +1,192 @@
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { baseStyles, type WtButton, type WtTopBar } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-amount-block.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
+import { t } from "../i18n/t.js";
+import type { PaymentSlipAction } from "./pay-equipment.js";
+
+/** Print payment slip as the foot's link: once queued it is plain text, so it cannot print twice. */
+function slipLink(action: PaymentSlipAction | null) {
+  if (action === null) return nothing;
+  if (action.state === "queued")
+    return html`<p slot="link" class="slip-printed" data-paid-slip-printed>
+      ${t("payment_slip.printed")}
+    </p>`;
+  return html`<div slot="link" class="slip">
+    <wt-button
+      data-print-payment-slip
+      variant="ghost"
+      .loading=${action.state === "sending"}
+      ?disabled=${action.state === "sending"}
+      @click=${action.print}
+      >${t("payment_slip.request")}</wt-button
+    >
+    <p class="slip-note" data-paid-slip-note>${t("payment_slip.link_note")}</p>
+    ${
+      action.state === "failed"
+        ? html`<p role="alert">${t("payment_slip.capture_failed")}</p>`
+        : nothing
+    }
+  </div>`;
+}
+
+/** What one payment took, with what the host places under it (`slot`) and the next step. */
+@customElement("till-paid-screen")
+export class TillPaidScreen extends LitElement {
+  static override styles = [
+    baseStyles,
+    css`
+      .tick {
+        display: grid;
+        place-items: center;
+        inline-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+        block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
+        margin: var(--wt-space-4) auto 0;
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-success);
+        color: var(--wt-color-on-success);
+      }
+
+      .tick wt-icon {
+        inline-size: var(--wt-space-5);
+        block-size: var(--wt-space-5);
+        color: inherit;
+      }
+
+      wt-amount-block::part(amount) {
+        font-size: calc(var(--wt-font-size-xl) + var(--wt-space-2));
+      }
+
+      .extra {
+        color: var(--wt-color-text);
+      }
+
+      ::slotted(wt-share-list) {
+        margin-block: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+      }
+
+      .slip {
+        display: grid;
+        justify-items: center;
+      }
+
+      .slip-note,
+      .slip-printed,
+      [role="alert"] {
+        margin: 0;
+        text-align: center;
+      }
+
+      .slip-note {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+
+      .slip-printed {
+        display: grid;
+        place-items: center;
+        min-block-size: var(--wt-tap-min);
+        color: var(--wt-color-text-muted);
+      }
+
+      [role="alert"] {
+        color: var(--wt-color-danger);
+      }
+
+      @media (max-height: 480px) and (orientation: landscape) {
+        .paid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          align-items: start;
+        }
+      }
+    `,
+  ];
+
+  @property() backLabel = "";
+  /** Not `title`, which every element already has and a browser shows as a tooltip. */
+  @property() heading = "";
+  @property() subtitle = "";
+  @property() label = "";
+  @property() sentence = "";
+  @property() receiptLine = "";
+  @property({ attribute: false }) extraLine: string | null = null;
+  @property({ attribute: false }) next: string | null = null;
+  /** Null where the next step already leaves for the table. */
+  @property({ attribute: false }) backToTable: string | null = null;
+  @property({ attribute: false }) slip: PaymentSlipAction | null = null;
+
+  async focusBack(): Promise<void> {
+    await this.updateComplete;
+    const bar = this.renderRoot.querySelector<WtTopBar>("wt-top-bar")!;
+    await bar.updateComplete;
+    const back = bar.shadowRoot!.querySelector<WtButton>("wt-button");
+    await back?.updateComplete;
+    back?.focus();
+  }
+
+  #send(name: "paid-next" | "paid-back"): void {
+    this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
+  }
+
+  override render() {
+    return html`<wt-full-screen-panel .bodyLabel=${this.heading}>
+      <wt-top-bar
+        slot="header"
+        .heading=${this.heading}
+        .subtitle=${this.subtitle}
+        .backLabel=${this.backLabel}
+        @wt-back=${(event: Event) => {
+          event.stopPropagation();
+          this.#send("paid-back");
+        }}
+      ></wt-top-bar>
+      <div class="paid">
+        <div class="result">
+          <div class="tick" data-paid-tick aria-hidden="true"><wt-icon name="check"></wt-icon></div>
+          <wt-amount-block role="status">
+            <span slot="label">${this.label}</span>
+            ${this.sentence}
+            <div slot="breakdown">
+              ${
+                this.extraLine === null
+                  ? nothing
+                  : html`<div class="extra" data-paid-extra>${this.extraLine}</div>`
+              }
+              <div>${this.receiptLine}</div>
+            </div>
+          </wt-amount-block>
+        </div>
+        <slot></slot>
+      </div>
+      <wt-foot-button-bar slot="footer">
+        ${
+          this.next === null
+            ? nothing
+            : html`<wt-button variant="primary" @click=${() => this.#send("paid-next")}
+                >${this.next}</wt-button
+              >`
+        }
+        ${
+          this.backToTable === null
+            ? nothing
+            : html`<wt-button variant="secondary" @click=${() => this.#send("paid-back")}
+                >${this.backToTable}</wt-button
+              >`
+        }
+        ${slipLink(this.slip)}
+      </wt-foot-button-bar>
+    </wt-full-screen-panel>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-paid-screen": TillPaidScreen;
+  }
+}

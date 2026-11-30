@@ -2075,6 +2075,8 @@ export const en = {
   "payment_slip.request": "Print payment slip",
   "payment_slip.queued": "Payment slip sent to the printer.",
   "payment_slip.capture_failed": "Payment received, but the payment slip could not print.",
+  "payment_slip.link_note": "Only if the guest asks. It prints once.",
+  "payment_slip.printed": "Slip printed",
   "drawer_entry.title": "Cash in or out",
   "waiter_float.take": "Take a float",
   "waiter_float.add": "Add to float",
@@ -2437,6 +2439,11 @@ export const en = {
   "split_equally.card": "card in progress",
   "split_equally.note": "Shares differ by a cent where the bill does not divide evenly.",
   "split_equally.start": "Start with {guest} · {amount}",
+  "paid.title": "Paid",
+  "paid.by_card": "{amount} by card",
+  "paid.in_cash": "{amount} in cash",
+  "paid.change": "Give {amount} in change",
+  "paid.back_to": "Back to {place}",
   "bill_pay.unconfirmed":
     "This payment could not be confirmed. Check again continues this same payment: if it was not recorded, it may charge the card or record the cash payment.",
   "bill_pay.unconfirmed_elsewhere":
@@ -4873,6 +4880,8 @@ export const es: Record<StringKey, string> = {
   "payment_slip.request": "Imprimir justificante de pago",
   "payment_slip.queued": "Justificante de pago enviado a la impresora.",
   "payment_slip.capture_failed": "Pago recibido, pero no se pudo imprimir el justificante de pago.",
+  "payment_slip.link_note": "Solo si el cliente lo pide. Se imprime una vez.",
+  "payment_slip.printed": "Justificante impreso",
   "drawer_entry.title": "Entrada o salida de efectivo",
   "waiter_float.take": "Retirar fondo de cambio",
   "waiter_float.add": "Añadir al fondo",
@@ -5232,6 +5241,11 @@ export const es: Record<StringKey, string> = {
   "split_equally.card": "tarjeta en curso",
   "split_equally.note": "Las partes difieren en un céntimo cuando la cuenta no se divide exacta.",
   "split_equally.start": "Empezar con {guest} · {amount}",
+  "paid.title": "Pagado",
+  "paid.by_card": "{amount} con tarjeta",
+  "paid.in_cash": "{amount} en efectivo",
+  "paid.change": "Devuelve {amount} de cambio",
+  "paid.back_to": "Volver a {place}",
   "bill_pay.unconfirmed":
     "No se ha podido confirmar este cobro. Comprobar de nuevo continúa ese mismo cobro: si no estaba registrado, puede cobrar la tarjeta o registrar el efectivo.",
   "bill_pay.unconfirmed_elsewhere":
