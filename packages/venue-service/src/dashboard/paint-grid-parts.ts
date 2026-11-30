@@ -635,7 +635,10 @@ export const paintGridStyles = css`
   .times,
   .day {
     position: relative;
-    height: max(calc(var(--wt-space-1) * 1.25 * ${ROWS}), var(--paint-grid-fill, 0px));
+    height: max(
+      calc(var(--paint-grid-min-row, var(--wt-space-1) * 1.25) * ${ROWS}),
+      var(--paint-grid-fill, 0px)
+    );
   }
   .times {
     position: sticky;

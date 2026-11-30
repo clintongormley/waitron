@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
@@ -125,6 +126,29 @@ async function setPaint(el: SpecialDayPainter, date: LocalDate, day: Paint[]) {
   await settle(el);
 }
 const clear = (el: SpecialDayPainter, date: LocalDate) => setPaint(el, date, []);
+
+it("shows the keyboard hint and saves paint added to one special date", async () => {
+  const { painter, writes } = await mount();
+  const hint = painter.shadowRoot!.querySelector<HTMLElement>('[slot="hint"] kbd')!;
+  expect(hint?.checkVisibility()).toBe(true);
+  expect(hint.textContent).toBe("Tab");
+  chip(painter, "paint-p2").click();
+  await settle(painter);
+  const root = grid(painter).shadowRoot!;
+  root.querySelector<HTMLElement>(`.day[data-column="${DEC_14}"]`)!.focus();
+  await userEvent.keyboard("{Enter}");
+  const add = [...root.querySelectorAll(".add-hours:popover-open wt-button")].find(
+    (button) => button.textContent?.trim() === "Add",
+  )!;
+  await userEvent.click(add);
+  await settle(painter);
+  expect(saveButton(painter).disabled).toBe(false);
+  await save(painter, writes);
+  expect(body(writes[0]!)).toEqual({
+    ...FACTS,
+    paint: [{ departmentId: "d1", date: DEC_14, ranges: [dinner("06:00", "06:15")] }],
+  });
+});
 
 describe("Save sends only the paint the draft changed", () => {
   it("a draft that edits only Restaurant on one date sends exactly one paint entry", async () => {

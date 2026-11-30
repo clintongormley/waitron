@@ -60,14 +60,15 @@ const picker = (el: SeasonPainter) =>
 const chip = (el: SeasonPainter, test: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`);
 
-it("keeps the painting instructions in help mode without a Periods link", async () => {
+it("shows keyboard instructions and keeps the longer painting explanation in help mode", async () => {
   const { painter } = await mount();
   const help = painter.shadowRoot!.querySelector("wt-help-tooltip");
   expect(help).not.toBeNull();
   await help!.updateComplete;
   expect(help!.mode).toBe("help-mode");
   expect(help!.checkVisibility()).toBe(false);
-  expect(chip(painter, "hint")).toBeNull();
+  expect(chip(painter, "hint")?.checkVisibility()).toBe(true);
+  expect(chip(painter, "hint")?.textContent).toContain("Keyboard:");
   expect(chip(painter, "periods-link")).toBeNull();
   setHelpMode(true);
   await help!.updateComplete;
@@ -78,6 +79,7 @@ it("keeps the painting instructions in help mode without a Periods link", async 
   await painter.updateComplete;
   await help!.updateComplete;
   expect(help!.guideHref).toBe("/help/es/opening-hours#select-days");
+  expect(chip(painter, "hint")?.textContent).toContain("Teclado:");
 });
 it("reveals a late-arriving brush on a phone and clears its saved notice on the first paint", async () => {
   const previous = [window.innerWidth, window.innerHeight] as const;

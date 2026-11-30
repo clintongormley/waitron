@@ -40,7 +40,7 @@ export class PainterFrame extends LitElement {
       .frame {
         display: flex;
         flex-direction: column;
-        gap: var(--wt-space-3);
+        gap: var(--painter-frame-gap, var(--wt-space-3));
         height: 100%;
       }
       header {
@@ -254,6 +254,7 @@ export class PainterFrame extends LitElement {
                   </div>`
             }
           </div>
+          <slot name="hint"></slot>
           ${
             this.refusal
               ? html`<p class="refusal" role="alert" data-error>${this.refusal}</p>`

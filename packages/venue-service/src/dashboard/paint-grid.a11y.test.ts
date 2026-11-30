@@ -1,5 +1,6 @@
 import { setLocale } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { CALENDAR_COLOURS } from "../hours-types.js";
@@ -47,6 +48,8 @@ describe.each(["light", "dark"] as const)("paint grid (%s)", (theme) => {
     "refused",
     "read-only",
     "column-head",
+    "add-hours",
+    "add-hours-invalid",
   ])("%s", async (state) => {
     const el = (await mountThemed("<paint-grid></paint-grid>", theme)) as PaintGrid;
     const painted = state !== "empty";
@@ -104,6 +107,22 @@ describe.each(["light", "dark"] as const)("paint grid (%s)", (theme) => {
       el.shadowRoot!.querySelector<HTMLButtonElement>("button.block")!.click();
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector(".menu")!.matches(":popover-open")).toBe(true);
+    }
+    if (state === "add-hours" || state === "add-hours-invalid") {
+      el.shadowRoot!.querySelector<HTMLElement>('.day[data-column="mon"]')!.focus();
+      await userEvent.keyboard("{Enter}");
+      const popup = el.shadowRoot!.querySelector(".add-hours:popover-open")!;
+      expect(popup).not.toBeNull();
+      if (state === "add-hours-invalid") {
+        popup
+          .querySelector('wt-combobox[name="from"]')!
+          .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "23:00" } }));
+        await el.updateComplete;
+        expect(
+          popup.querySelector<HTMLElementTagNameMap["wt-combobox"]>('wt-combobox[name="to"]')!
+            .error,
+        ).not.toBe("");
+      }
     }
     if (state === "dragging") {
       const day = el

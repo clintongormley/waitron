@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -76,6 +77,35 @@ async function paintRestaurantAndTerrace(el: SeasonPainter) {
   await pick(el, "zone:z2");
   await drag(el, "4", 0, 3 * 60);
 }
+
+it("shows the keyboard hint and saves hours added on an empty weekday", async () => {
+  const { painter, writes } = await mount();
+  const hint = painter.shadowRoot!.querySelector<HTMLElement>('[slot="hint"] kbd')!;
+  expect(hint?.checkVisibility()).toBe(true);
+  expect(hint.textContent).toBe("Tab");
+  button(painter, "paint-p2").click();
+  await settle(painter);
+  const root = grid(painter).shadowRoot!;
+  root.querySelector<HTMLElement>('.day[data-column="3"]')!.focus();
+  await userEvent.keyboard("{Enter}");
+  const add = [...root.querySelectorAll(".add-hours:popover-open wt-button")].find(
+    (button) => button.textContent?.trim() === "Add",
+  )!;
+  await userEvent.click(add);
+  await settle(painter);
+  expect(saveButton(painter).disabled).toBe(false);
+  await save(painter, writes);
+  expect(writes[0]!.body).toEqual({
+    departments: [
+      {
+        departmentId: "d1",
+        days: [{ weekday: 3, slots: [{ periodId: "p2", startsAt: "06:00", endsAt: "06:15" }] }],
+      },
+    ],
+    zones: [],
+    expectedClockRevision: 4,
+  });
+});
 
 it("saves exactly the edited department and zone in one request, then is clean and rereads", async () => {
   const { painter, writes, reread } = await mount(thursdayOpen());
