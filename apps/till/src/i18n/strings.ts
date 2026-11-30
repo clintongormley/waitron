@@ -709,7 +709,7 @@ export const en = {
   "invoice.print_failed_deleted":
     "The printer was deleted. Waitron won't retry the original there.",
   "invoice.print_failed_deleted_choose":
-    "The printer was deleted. Waitron won't retry the original there. Use “Print/Reprint” to choose another printer.",
+    "The printer was deleted. Waitron won't retry the original there. Open “Print/Reprint” to see the available print options.",
   "invoice.print_failed_check": "Printing failed. Check before printing again.",
   "invoice.print_failed_withdrawn":
     "Printing failed on a printer this device does not print invoices on.",
@@ -3570,7 +3570,7 @@ export const es: Record<StringKey, string> = {
   "invoice.print_failed_deleted":
     "Se eliminó la impresora. Waitron no reintentará el original en ella.",
   "invoice.print_failed_deleted_choose":
-    "Se eliminó la impresora. Waitron no reintentará el original en ella. Usa «Imprimir/Reimprimir» para elegir otra impresora.",
+    "Se eliminó la impresora. Waitron no reintentará el original en ella. Abre «Imprimir/Reimprimir» para ver las opciones de impresión.",
   "invoice.print_failed_check": "La impresión falló. Compruébalo antes de volver a imprimir.",
   "invoice.print_failed_withdrawn":
     "La impresión falló en una impresora en la que este dispositivo no imprime facturas.",

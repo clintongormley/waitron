@@ -254,9 +254,9 @@ describe("till-ticket-view", () => {
   });
 
   const deletedPrinterEn =
-    "The printer was deleted. Waitron won't retry the original there. Use “Print/Reprint” to choose another printer.";
+    "The printer was deleted. Waitron won't retry the original there. Open “Print/Reprint” to see the available print options.";
   const deletedPrinterEs =
-    "Se eliminó la impresora. Waitron no reintentará el original en ella. Usa «Imprimir/Reimprimir» para elegir otra impresora.";
+    "Se eliminó la impresora. Waitron no reintentará el original en ella. Abre «Imprimir/Reimprimir» para ver las opciones de impresión.";
 
   it.each([
     ["F1", "en-GB", deletedPrinterEn, "Automatic retry"],
