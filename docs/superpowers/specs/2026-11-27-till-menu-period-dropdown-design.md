@@ -58,6 +58,9 @@ Which menus are listed, and in which order, follows today's picker (`orderableMe
 menus). A menu kept on from a period that ended earlier in the business day (the
 `endedPeriodName` the server sends) stays listed as the till offers it today; the plan reads how it
 is offered today and keeps it.
+(Dated note, 2026-11-30, A1624-1: today's till lists no such menu. The server names an ended period
+only for a menu not orderable now (`endedMenus` in `packages/venue-service/src/menu-timetable.ts`), and
+`orderableMenus` lists only orderable ones, so the box lists none either.)
 
 **A zone kept open later** is no longer a case: Keep open is removed (§6). The mock-up's "**Lunch**
 kept open until 17:15" box shows something that will not exist.
