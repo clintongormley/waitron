@@ -8,6 +8,7 @@ import {
   mount,
   mountInShadowRoot,
 } from "../test-helpers.js";
+import { focusFirstInvalid } from "../interactive.js";
 import "../index.js";
 
 afterEach(cleanup);
@@ -57,7 +58,6 @@ test.each(["light", "dark"] as const)("uses the ring and icon tokens in %s", asy
   expect(ring.backgroundColor).toBe(getComputedStyle(fixed!).backgroundColor);
   expect(followed!.getAttribute("aria-checked")).toBe("false");
   const icon = inherit!.querySelector('wt-icon[name="inherit"][size="sm"]')!;
-  expect(icon).not.toBeNull();
   expect(getComputedStyle(icon).color).toBe("rgb(20, 21, 22)");
   await userEvent.click(followed!);
   expect(ring.outlineStyle).toBe("none");
@@ -69,7 +69,6 @@ test("names the followed choice alongside the hint and error until a choice is f
   const el = await setupInheritance();
   el.hint = "Controls ordering.";
   el.error = "Check your choice.";
-  await el.updateComplete;
   const radioGroup = page.elementLocator(group(el));
   const feedback = "Controls ordering. Check your choice.";
   await expect.element(radioGroup).toHaveAccessibleDescription(`${feedback} Anyone, inherited`);
@@ -82,28 +81,35 @@ test("names the followed choice alongside the hint and error until a choice is f
   el.value = "public";
   await el.updateComplete;
   await expect.element(radioGroup).toHaveAccessibleDescription(feedback);
+  expect(await focusFirstInvalid(host)).toBe(buttons(el)[1]);
 });
 
-test("keyboard focus and the inherited ring stay visible in a Windows contrast theme", async () => {
-  const el = await setupInheritance();
+test.each([false, true])("paints contrast mode, inherit=%s", async (inherits) => {
+  const el = await (inherits ? setupInheritance() : setup());
   host.style.padding = "10px";
   try {
     await emulateForcedColours("active");
-    const [inherit, followed, neutral] = buttons(el);
+    const [chosen, adjacent, neutral] = buttons(el);
     await userEvent.tab();
-    expect(el.shadowRoot!.activeElement).toBe(inherit);
+    expect(el.shadowRoot!.activeElement).toBe(chosen);
     const at = await elementPixels(host);
-    const selected = inherit!.getBoundingClientRect();
-    const ringed = followed!.getBoundingClientRect();
+    const selected = chosen!.getBoundingClientRect();
     const plain = neutral!.getBoundingClientRect();
     expect(at(selected.left + 5, selected.top + 6)).not.toEqual(at(plain.left + 5, plain.top + 6));
-    expect(at(ringed.left + 10, ringed.top + 1)).not.toEqual(at(ringed.left + 10, ringed.top + 5));
+    if (inherits) {
+      const ring = getComputedStyle(adjacent!);
+      const inset = -parseFloat(ring.outlineOffset);
+      expect(inset - parseFloat(ring.outlineWidth)).toBeGreaterThan(4);
+      const { left, top, width } = adjacent!.getBoundingClientRect();
+      const centre = left + width / 2;
+      expect(at(centre, top + inset - 1)).not.toEqual(at(centre, top + inset + 1));
+    }
     const focus = at(selected.left + 8, selected.top - 3);
     expect(focus).not.toEqual(at(selected.left + 8, selected.top - 6));
     expect(at(selected.right + 3, selected.top + 8)).toEqual(focus);
     await userEvent.keyboard("{ArrowRight}{ArrowLeft}");
-    expect(el.shadowRoot!.activeElement).toBe(inherit);
-    expect(el.value).toBe("");
+    expect(el.shadowRoot!.activeElement).toBe(chosen);
+    expect(el.value).toBe(inherits ? "" : "public");
   } finally {
     await emulateForcedColours(null);
   }

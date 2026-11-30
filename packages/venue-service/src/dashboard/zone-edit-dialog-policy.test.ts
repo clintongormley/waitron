@@ -226,7 +226,7 @@ it("a refused setting focuses its native control", async () => {
     fields().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       "[name=paidWhen]",
     )!;
-  await expect.poll(() => combo.shadowRoot!.activeElement?.tagName).toBe("BUTTON");
+  await expect.poll(() => combo.shadowRoot!.activeElement?.ariaChecked).toBe("true");
 });
 it.each(["prepay", "ticket_then_pay", "table_tab"] as const)(
   "a department without a policy ignores retired %s and uses current default hints",

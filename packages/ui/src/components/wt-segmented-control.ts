@@ -113,6 +113,12 @@ export class WtSegmentedControl extends LitElement {
         outline-offset: calc(-1 * var(--wt-field-line-width-active));
         color: var(--wt-color-primary-text);
       }
+      button[aria-checked="true"]:has(+ button[data-followed]) {
+        border-inline-end-color: transparent;
+      }
+      button:focus-visible + button[data-followed] {
+        outline-offset: calc(-1 * var(--wt-space-2));
+      }
       .inherit-label {
         display: inline-flex;
         align-items: center;
@@ -129,15 +135,15 @@ export class WtSegmentedControl extends LitElement {
         position: relative;
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
-        z-index: 1;
       }
       @media (forced-colors: active) {
-        [data-inheritable] button[aria-checked="true"] {
+        button[aria-checked="true"],
+        :host([variant="dark"]) button[aria-checked="true"] {
           forced-color-adjust: none;
           background: Highlight;
           color: HighlightText;
         }
-        [data-inheritable] button:focus-visible {
+        button:focus-visible {
           outline-color: Highlight;
         }
         button[data-followed]:not(:focus-visible) {
@@ -266,7 +272,6 @@ export class WtSegmentedControl extends LitElement {
   override render() {
     const selected = this.options.findIndex((option) => option.value === this.value);
     const tabbable = selected < 0 ? 0 : selected;
-    const inheritable = this.options.some((option) => option.value === "" && option.inherited);
     const followed =
       this.value === "" && this.options[selected]?.inherited
         ? this.options.find((option) => option.value !== "" && option.value === this.inheritedValue)
@@ -282,7 +287,6 @@ export class WtSegmentedControl extends LitElement {
       ${this.hideLabel ? nothing : html`<span class="label" part="label">${this.label}</span>`}
       <div
         role="radiogroup"
-        ?data-inheritable=${inheritable}
         aria-label=${this.label}
         aria-describedby=${describedBy || nothing}
         aria-invalid=${this.error ? "true" : nothing}

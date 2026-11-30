@@ -1047,7 +1047,9 @@ followed choice has an inset ring and the group description names that choice.
 The chosen button reads `--wt-segmented-selected-fill` and `--wt-segmented-selected-ink`.
 The default is the primary colour with `--wt-color-on-primary` words. The dashboard sets the
 pair to `--wt-color-text` and `--wt-color-surface`. `variant="dark"` uses that text and surface
-pair in every app. `disabled`, `hint` and `error` carry the group state. A different choice emits `wt-change` with
+pair in every app. `disabled`, `hint` and `error` carry the group state. A form's
+`focusFirstInvalid` call moves to the group's Tab stop when the group has an error.
+A different choice emits `wt-change` with
 `{ value }`. The chosen button also exposes `part="selected"` for styling. Tab reaches the selected choice, arrow keys move and select, and Home/End select
 the first/last choice. Enter and Space activate without reaching an enclosing form's save handler.
 Set `reselect` to send `wt-change` when a click, Enter or Space activates the current choice.

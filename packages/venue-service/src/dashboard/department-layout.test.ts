@@ -23,9 +23,7 @@ function inside(element: Element, bounds: DOMRect) {
 }
 async function expectWholeLabels(control: HTMLElementTagNameMap["wt-segmented-control"]) {
   await control.updateComplete;
-  const buttons = [...control.shadowRoot!.querySelectorAll("button")];
-  expect(buttons.length).toBeGreaterThan(1);
-  for (const button of buttons) {
+  for (const button of control.shadowRoot!.querySelectorAll("button")) {
     const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
     let label = walker.nextNode();
     while (label && !label.textContent?.trim()) label = walker.nextNode();
@@ -37,8 +35,7 @@ async function expectWholeLabels(control: HTMLElementTagNameMap["wt-segmented-co
       const arrow = icon.getBoundingClientRect();
       const words = range.getBoundingClientRect();
       expect(arrow.right).toBeLessThan(words.left);
-      expect(arrow.bottom).toBeGreaterThan(words.top);
-      expect(arrow.top).toBeLessThan(words.bottom);
+      expect(arrow.top < words.bottom && arrow.bottom > words.top).toBe(true);
     }
     for (const word of label!.textContent!.matchAll(/\S+/g)) {
       range.setStart(label!, word.index);

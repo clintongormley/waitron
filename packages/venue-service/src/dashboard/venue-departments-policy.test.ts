@@ -141,10 +141,9 @@ it.each([
     let combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       `[name=${field}]`,
     )!;
+    const ring = () => combo.shadowRoot!.querySelector("[data-followed]");
     await combo.updateComplete;
-    expect(combo.shadowRoot!.querySelector("[data-followed]")?.textContent?.trim()).toBe(
-      changedLabel,
-    );
+    expect(ring()?.textContent?.trim()).toBe(changedLabel);
     expect(combo.value).toBe("");
     expect(departmentSave(zones).disabled).toBe(true);
     await pick(fields, field, override);
@@ -174,7 +173,7 @@ it.each([
     expect(combo.shadowRoot!.querySelector('[aria-checked="true"]')?.textContent?.trim()).toBe(
       overrideLabel,
     );
-    expect(combo.shadowRoot!.querySelector("[data-followed]")).toBeNull();
+    expect(ring()).toBeNull();
     await pick(fields, field, "");
     await zones.updateComplete;
     departmentSave(zones).click();
@@ -198,9 +197,7 @@ it.each([
     });
     expect(combo.value).toBe("");
     await combo.updateComplete;
-    expect(combo.shadowRoot!.querySelector("[data-followed]")?.textContent?.trim()).toBe(
-      changedLabel,
-    );
+    expect(ring()?.textContent?.trim()).toBe(changedLabel);
     expect(app.leave.coordinator.isDirty()).toBe(false);
     expect(writes).toHaveLength(3);
   },
