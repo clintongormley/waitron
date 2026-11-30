@@ -1550,6 +1550,8 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     menuBoxTrigger(switcher).focus();
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(true));
+    await nextFrame();
+    await nextFrame();
     const tasting = menuBoxRows(switcher).at(-1)!;
     expect(tasting.getAttribute("aria-checked")).toBe("true");
     expect(switcher.shadowRoot!.activeElement).toBe(tasting);
@@ -1559,6 +1561,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
       top: seen.top + panel.clientTop,
       bottom: seen.top + panel.clientTop + panel.clientHeight,
     } as DOMRect);
+    expect(menuBoxIsOpen(switcher)).toBe(true);
   });
   /** Lets a scroll's event, which comes with the next frame, arrive. */
   const nextFrame = () => new Promise((done) => requestAnimationFrame(() => done(null)));

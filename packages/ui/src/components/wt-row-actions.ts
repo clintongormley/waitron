@@ -460,9 +460,11 @@ export class WtRowActions extends LitElement {
     if (focused !== this.#openedOn) focused?.scrollIntoView({ block: "nearest" });
   }
 
-  /** How far the room under the trigger falls short of what an open popup that stays below needs
-   * to show its first `count` actions whole, by the cap it is placed with; 0 or less when it is
-   * enough. */
+  /** While the popup is open, as in its `wt-row-actions-toggle` open event, how far the room under
+   * the trigger falls short of what a `stays-below` popup needs to show its first `count` actions
+   * whole: the next action's middle plus the border, the rule `positionPopup` caps it by and which
+   * this repeats, or, with no action after them, the whole popup with its padding. 0 or less when it
+   * is enough; closed, the answer means nothing. */
   roomShortfall(count: number): number {
     const { border, height, room, contentTop } = this.#measure();
     const next = this.rows()[count]?.getBoundingClientRect();
