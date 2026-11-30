@@ -167,6 +167,7 @@ export class TillCustomItemRatesDialog extends LitElement {
               name="takeawayRate"
               data-item=${key}
               label=${name}
+              placeholder=${t("custom_item.rate_placeholder")}
               hint=${price === undefined ? "" : money(price)}
               search="never"
               preserve-order
@@ -180,7 +181,10 @@ export class TillCustomItemRatesDialog extends LitElement {
             ></wt-combobox>`,
         )}
       </div>
-      <wt-form-actions slot="footer">
+      <wt-form-actions
+        slot="footer"
+        .error=${this.rates.length === 0 ? t("custom_item.rates_none") : ""}
+      >
         <wt-button
           slot="cancel"
           data-rates-cancel

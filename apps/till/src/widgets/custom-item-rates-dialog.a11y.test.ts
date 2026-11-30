@@ -10,16 +10,16 @@ afterEach(() => {
 });
 
 const ITEMS = [
-  { key: "a", name: "Birthday cake" },
-  { key: "b", name: "Bottle of Rioja" },
+  { key: "a", name: "Birthday cake", price: "12.50" },
+  { key: "b", name: "Bottle of Rioja", price: "24.00" },
 ];
 const RATES = ["0.00", "4.00", "10.00", "21.00"];
 
-async function mount(theme: "light" | "dark") {
+async function mount(theme: "light" | "dark", rates = RATES) {
   setLocale("es-ES");
   const mounted = await mountWidget<TillCustomItemRatesDialog>(
     "till-custom-item-rates-dialog",
-    { items: ITEMS, rates: RATES },
+    { items: ITEMS, rates },
     theme,
   );
   await mounted.el.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
@@ -31,6 +31,11 @@ describe.each(["light", "dark"] as const)(
   (theme) => {
     it("has no violations when it opens with nothing chosen", async () => {
       const { host } = await mount(theme);
+      await expectNoA11yViolations(host);
+    });
+
+    it("has no violations with no rates to choose from", async () => {
+      const { host } = await mount(theme, []);
       await expectNoA11yViolations(host);
     });
 

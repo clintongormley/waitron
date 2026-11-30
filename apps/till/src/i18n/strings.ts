@@ -2879,6 +2879,9 @@ export const en = {
   "custom_item.rates_title": "Takeaway VAT",
   "custom_item.rates_prompt":
     "This order is takeaway. Choose the VAT for each item that is not on the menu.",
+  "custom_item.rate_placeholder": "Choose a rate",
+  "custom_item.rates_none":
+    "No takeaway VAT rates are set up, so there is none to choose. Cancel goes back to the order and changes nothing.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -5758,6 +5761,9 @@ export const es: Record<StringKey, string> = {
   "custom_item.rates_title": "IVA para llevar",
   "custom_item.rates_prompt":
     "Este pedido es para llevar. Elige el IVA de cada artículo que no está en la carta.",
+  "custom_item.rate_placeholder": "Elige un tipo",
+  "custom_item.rates_none":
+    "No hay tipos de IVA para llevar configurados, así que no hay ninguno que elegir. Cancelar vuelve al pedido sin cambiar nada.",
 };
 
 // `en` is its own catalogue, so an explicit English request resolves directly rather than through
