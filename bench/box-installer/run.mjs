@@ -490,6 +490,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   const pcrRead = "echo B3_PCRS:$(tpm2_pcrread sha256:5,7,8,9,15 | base64 -w0)";
   const bootRead =
     'echo B3_MEASURED:$(sha256sum /boot/vmlinuz-* /boot/initrd.img-* /boot/efi/EFI/BOOT/BOOTX64.EFI | sha256sum | cut -d" " -f1)';
+  const serialOutput = "\n[Service]\nTTYPath=/dev/ttyS0\n";
   async function boot(name, source, marker, deadline, returnHash, upgrade) {
     const returning = returnHash !== undefined;
     const tpmSocket = await startTpm();
@@ -537,7 +538,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       new URL(`../../deploy/box/${unitName}.service`, import.meta.url),
       "utf8",
     );
-    observedUnit += `\n[Service]\nExecStartPre=/bin/sh -ec '${pcrRead}${source ? "; stty -F /dev/ttyS0 115200" : `; ${bootRead}`}'\n`;
+    observedUnit += `${serialOutput}ExecStartPre=/bin/sh -ec '${pcrRead}${source ? "; stty -F /dev/ttyS0 115200" : `; ${bootRead}`}'\n`;
     args.push(
       "-smbios",
       `type=11,value=io.systemd.credential.binary:systemd.extra-unit.${unitName}.service=${Buffer.from(observedUnit).toString("base64")}`,
@@ -549,7 +550,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       );
       args.push(
         "-smbios",
-        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-disk-start.service=${Buffer.from(diskUnit + `\n[Service]\nExecStartPre=/bin/sh -ec '${pcrRead}; ${bootRead}; echo B3_RETURN_FIRMWARE:$(efibootmgr -v | base64 -w0); echo B3_RETURN_ROOT:$(findmnt -n -o UUID /)'\n`).toString("base64")}`,
+        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-disk-start.service=${Buffer.from(diskUnit + `${serialOutput}ExecStartPre=/bin/sh -ec '${pcrRead}; ${bootRead}; echo B3_RETURN_FIRMWARE:$(efibootmgr -v | base64 -w0); echo B3_RETURN_ROOT:$(findmnt -n -o UUID /)'\n`).toString("base64")}`,
       );
     }
     if (upgrade) {
@@ -646,7 +647,7 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
         "curl -kfsS --max-time 10 https://127.0.0.1/health >/run/b3-health.json; echo B3_RETURN_HEALTH:$(cat /run/b3-health.json); echo B3_RETURN_READY";
       args.push(
         "-smbios",
-        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(unit + `\n[Service]\nExecStartPost=/bin/sh -ec '${returning ? returned : `${copy}${usbProbe}${checks}`}'\n`).toString("base64")}`,
+        `type=11,value=io.systemd.credential.binary:systemd.extra-unit.waitron-dev.service=${Buffer.from(unit + `${serialOutput}ExecStartPost=/bin/sh -ec '${returning ? returned : `${copy}${usbProbe}${checks}`}'\n`).toString("base64")}`,
       );
     }
     await writeFile(join(runDir, `${name}-args.json`), JSON.stringify(args));
