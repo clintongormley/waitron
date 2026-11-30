@@ -4990,11 +4990,7 @@ export class TillApp extends LitElement {
         startingCounter =
           start != null && navigation?.counterZoneIds.includes(start) ? start : undefined;
       }
-      const requestedZone = handheld
-        ? retainedZone !== undefined && this.#canOpenCounterZone(retainedZone)
-          ? retainedZone
-          : startingCounter
-        : retainedZone;
+      const requestedZone = retainedZone ?? startingCounter;
       if (
         retainedZone === undefined &&
         ((this.formFactor === "till" && !navigation?.counterZoneIds.length) ||
@@ -5542,12 +5538,17 @@ export class TillApp extends LitElement {
       return;
     }
     const session = this.#operatorSession;
+    const from = this.#handheld() ? location.href : undefined;
+    const allZones = this.floorAllZones;
+    const current = () =>
+      request === this.#counterOfferRequest &&
+      session === this.#operatorSession &&
+      (from === undefined || (location.href === from && this.floorAllZones === allZones));
     try {
       const zoneOffers = await this.#readZoneOffers(zoneId);
       const { context } = zoneOffers;
       if (
-        request !== this.#counterOfferRequest ||
-        session !== this.#operatorSession ||
+        !current() ||
         this.#counterHasItems ||
         this.#counterOrderInFlight() ||
         !this.#canOpenCounterZone(zoneId)
@@ -5565,8 +5566,7 @@ export class TillApp extends LitElement {
       this.#followDefault();
       this.errorKey = undefined;
     } catch (error) {
-      if (request === this.#counterOfferRequest && session === this.#operatorSession)
-        this.errorKey = zoneLoadError(error);
+      if (current()) this.errorKey = zoneLoadError(error);
     }
   }
 

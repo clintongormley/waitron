@@ -2056,6 +2056,61 @@ describe("a handheld's zones", () => {
     },
   );
 
+  async function signIn(el: TillApp, personId: string, displayName: string) {
+    el.shadowRoot!.querySelector("till-lock-screen")!.dispatchEvent(
+      new CustomEvent("logged-in", {
+        detail: { personId, displayName, permissions: [], locale: "en-GB" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await vi.waitFor(() => expect(shell(el)).not.toBeNull());
+  }
+  async function signOut(el: TillApp) {
+    shell(el).dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull());
+  }
+
+  it("keeps a held Counter basket's zone when the device zones read fails at sign-in", async () => {
+    const { el, api } = await mountHandheld(
+      selection(["bar", "shop", "room"], "bar"),
+      "phone-portrait",
+      {
+        listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("shop")),
+      },
+    );
+    await page.getByRole("button", { name: "New order", exact: true }).click();
+    const store = counter(el)!.store;
+    store.addProduct(counter(el)!.products[0]!, "1");
+    await signOut(el);
+    api.getDeviceZones.mockRejectedValueOnce({ code: "server.internal" });
+    await signIn(el, "person", "Ana");
+    expect(await floorZoneIds(el)).toContain("room");
+    expect(store.lines).toHaveLength(1);
+    expect(api.listZoneOffers.mock.calls.map(([id]) => id)).toEqual(["bar", "bar"]);
+    expect(api.setServiceZone.mock.lastCall).toEqual(["bar"]);
+  });
+
+  it("keeps a subsequently chosen Floor zone when a Counter read answers late", async () => {
+    const offers = deferred<ZoneOffers>();
+    const { el, api } = await mountHandheld(
+      selection(["bar", "room", "garden"], "room"),
+      "phone-portrait",
+      {
+        listZoneOffers: vi.fn(() => offers.promise),
+      },
+    );
+    const chooser = await openZoneChooser(el);
+    await userEvent.click(chooser.querySelector<HTMLElement>('[data-floor-counter-zone="bar"]')!);
+    expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
+    await vi.waitFor(() => expect(chooser.shadowRoot!.querySelector(":popover-open")).toBeNull());
+    await showZone(el, "garden");
+    offers.resolve(zoneOffers("bar"));
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+    expect(counter(el)).toBeNull();
+    expect(location.pathname).toBe("/till/tabs/floor/zone/garden");
+  });
+
   it("the zone chooser opens the zones dialog and a save narrows the Floor", async () => {
     const { el, api } = await mountHandheld(
       selection(["bar", "shop", "room", "garden"], "bar", false),
@@ -2529,22 +2584,6 @@ describe("a handheld's zones", () => {
       button()!.click();
       await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
       await el.updateComplete;
-    }
-    async function signIn(el: TillApp, personId: string, displayName: string) {
-      el.shadowRoot!.querySelector("till-lock-screen")!.dispatchEvent(
-        new CustomEvent("logged-in", {
-          detail: { personId, displayName, permissions: [], locale: "en-GB" },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      await vi.waitFor(() => expect(shell(el)).not.toBeNull());
-    }
-    async function signOut(el: TillApp) {
-      shell(el).dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }));
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
-      );
     }
 
     it("returns to All zones after opening a job while More keeps the last room", async () => {
