@@ -78,7 +78,33 @@ export function discountFoot(view: BillDiscountsView): TemplateResult | typeof n
   </div>`;
 }
 
-/** The discounts on one of the dishes `lineIds` names, each drawn under that dish. */
+interface ExtraPick {
+  productId?: string | null;
+  listId?: string | null;
+}
+
+/** The stored lines a dish's row and each of its extras' rows stand for: an extra's row the same
+ * pick on every dish the row stands for, and the dish's row the dishes and any extra line no
+ * drawn row stands for, so no discount on one goes undrawn. */
+export function dishAndExtraLineIds(
+  dishIds: readonly string[],
+  extraLines: readonly (ExtraPick & { id: string })[],
+  extraRows: readonly ExtraPick[],
+): { dish: string[]; extras: string[][] } {
+  const claimed = new Set<string>();
+  const extras = extraRows.map((row) =>
+    extraLines
+      .filter((line) => line.productId === row.productId && line.listId === row.listId)
+      .map((line) => {
+        claimed.add(line.id);
+        return line.id;
+      }),
+  );
+  const rest = extraLines.filter((line) => !claimed.has(line.id)).map((line) => line.id);
+  return { dish: [...dishIds, ...rest], extras };
+}
+
+/** The discounts on one of the lines `lineIds` names, each drawn under that line's row. */
 export function discountsUnder(
   view: BillDiscountsView | null,
   lineIds: readonly string[],
@@ -95,7 +121,7 @@ export function discountsUnder(
       form="dish"
       ?quiet=${quiet}
       .discount=${discount}
-      .label=${t("bill_discount.on_dish")}
+      .label=${discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount)}
       .dishName=${view.nameOf(lineId) ?? ""}
       .removing=${view.removing}
       .counter=${view.counter}

@@ -36,7 +36,7 @@ import { optionNames } from "./option-snapshot.js";
 import { groupName } from "./group-name.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
-import { sentCompanion, sentRow, sentStateWords } from "./sent-row.js";
+import { sentCompanion, sentRow, sentRowLineIds, sentStateWords } from "./sent-row.js";
 import {
   OpenSentRow,
   type RowPortions,
@@ -843,11 +843,7 @@ export class TillSentOrders extends LitElement {
                 (event) => this.#clickRow(row, event),
               ),
               expanded: unfolds(row) ? unfolded : undefined,
-              under: discountsUnder(
-                this.discounts,
-                row.slices.map((slice) => slice.row.lineId),
-                true,
-              ),
+              under: discountsUnder(this.discounts, sentRowLineIds(row), true),
             })}${unfolded ? this.#portions(section, linesById, row, opening, now) : nothing}`;
           },
         )}

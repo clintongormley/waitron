@@ -37,7 +37,8 @@ export interface SentRowView {
   stateInBox?: boolean;
   /** Set on an unfolded row's portion: its id. */
   portion?: string;
-  /** The discounts on the row's dish, drawn under it. */
+  /** The discounts on the row's dish and its extras, drawn under it and below the opened row's
+   * line. */
   under?: TemplateResult | typeof nothing;
 }
 
@@ -153,8 +154,16 @@ export function sentRow(view: SentRowView): TemplateResult {
     >
       ${contents}
     </button>
-    ${view.under ?? nothing} ${view.opened} ${view.end ?? nothing}
+    ${view.opened} ${view.under ?? nothing} ${view.end ?? nothing}
   </li>`;
+}
+
+/** Every stored line a sent row stands for: its dishes and their extras, which it draws as words. */
+export function sentRowLineIds(row: SentRow): string[] {
+  return row.slices.flatMap((slice) => [
+    slice.row.lineId,
+    ...slice.row.extras.map((extra) => extra.lineId),
+  ]);
 }
 
 /** Another bill's held dish in a held group, which Fire sends too: no price and no action. */

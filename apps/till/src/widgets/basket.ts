@@ -1,5 +1,10 @@
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
-import { type BillDiscountsView, discountFoot, discountsUnder } from "./bill-discount-row.js";
+import {
+  type BillDiscountsView,
+  discountFoot,
+  discountsUnder,
+  dishAndExtraLineIds,
+} from "./bill-discount-row.js";
 import "./modifier-picker.js";
 import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -628,6 +633,7 @@ export class TillBasket extends LitElement {
         ${ordered.map(({ line, index, listed, sent, counterSent }) => {
           const setMenuPrice = line.setMenuId === undefined ? undefined : this.placedPrice?.(line);
           const ended = line.blocked === undefined ? line.endedPeriod : undefined;
+          const discountIds = this.#discountLineIds(line);
           const compactSent = counterSent && this.readOnly;
           if (
             line.custom === undefined &&
@@ -830,6 +836,7 @@ export class TillBasket extends LitElement {
                             )
                           : nothing
                       }
+                      ${discountsUnder(this.discounts, discountIds.extras[i] ?? [], sent)}
                     `;
                   },
                 )}
@@ -850,7 +857,7 @@ export class TillBasket extends LitElement {
               </div>
               <slot class="entry-end" name=${`end-${index}`}></slot>
             </div>
-            ${discountsUnder(this.discounts, line.portionLineIds ?? [line.workingOrderLineId ?? ""], sent)}
+            ${discountsUnder(this.discounts, discountIds.dish, sent)}
           `;
         })}
       </div>
@@ -1029,6 +1036,17 @@ export class TillBasket extends LitElement {
     const id = line.workingOrderLineId;
     if (id === undefined || listing === null) return undefined;
     return this.#listedById.get(id);
+  }
+
+  /** The stored lines `line`'s row and each of its extras' rows stand for, as discounts name them. */
+  #discountLineIds(line: OrderLine): { dish: string[]; extras: string[][] } {
+    if (this.discounts === null) return { dish: [], extras: [] };
+    const dishIds = line.portionLineIds ?? [line.workingOrderLineId ?? ""];
+    const extraLines = dishIds.flatMap((id) => {
+      const dish = this.#listedById.get(id);
+      return dish === undefined ? [] : (this.#listedExtras.get(dish.lineNo) ?? []);
+    });
+    return dishAndExtraLineIds(dishIds, extraLines, line.extras ?? []);
   }
 
   /** An extras pick as listed: the dish's child row of the same product from the same list. */

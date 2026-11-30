@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, expect, it } from "vitest";
+import type { PendingDiscountView } from "@waitron/shared";
+import { WorkingOrderStore } from "../state/working-order.js";
+import { setLocale } from "../i18n/t.js";
+import type { TabLine } from "../api/kitchen-api.js";
+import type { TillProduct } from "../api/menu-api.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { burgerLine } from "../../test/sent-row-fixtures.js";
+import "./basket.js";
+import type { StoredLines, TillBasket } from "./basket.js";
+import type { RemoveDiscountDetail, TillBillDiscountRow } from "./bill-discount-row.js";
+
+// A retrieved counter order's row of two identical burgers, each with bacon (A1208's folded row).
+
+beforeEach(() => setLocale("en"));
+afterEach(cleanupWidgets);
+
+const burger: TillProduct = {
+  id: "burger",
+  name: "Burger",
+  customerName: { es: "Hamburguesa" },
+  pricingUnit: "each",
+  unitPrice: "9.50",
+  category: null,
+  allergens: null,
+};
+const bacon = (id: string, parentLineNo: number, lineNo: number): TabLine => ({
+  ...burgerLine(id, lineNo),
+  name: "Bacon",
+  productId: "bacon",
+  listId: "extras",
+  parentLineNo,
+  menuItemId: null,
+  portion: undefined,
+  unitPriceGross: "1.50",
+});
+const listed: TabLine[] = [
+  burgerLine("burger-1", 1),
+  bacon("bacon-1", 1, 2),
+  burgerLine("burger-2", 3),
+  bacon("bacon-2", 3, 4),
+];
+const stored: StoredLines = { orderId: "wo-9", revision: 4, lines: listed };
+
+const onLine = (id: string, lineId: string, over: Partial<PendingDiscountView> = {}) =>
+  ({
+    id,
+    target: { kind: "line", lineId },
+    action: "discount_amount",
+    percentBp: null,
+    amount: "2.00",
+    takes: "2.00",
+    holds: "yes",
+    origin: "given",
+    reasonName: "Regular",
+    ...over,
+  }) satisfies PendingDiscountView;
+
+async function basketWith(discounts: PendingDiscountView[]) {
+  const store = new WorkingOrderStore();
+  store.loadFrom(
+    "wo-9",
+    [
+      {
+        workingOrderLineId: "burger-1",
+        portionLineIds: ["burger-1", "burger-2"],
+        product: burger,
+        quantity: "2",
+        extras: [
+          { listId: "extras", productId: "bacon", name: "Bacon", price: "1.50", quantity: 1 },
+        ],
+      },
+    ],
+    undefined,
+    4,
+  );
+  const names = new Map(listed.map((line) => [line.id, line.name!]));
+  const { el } = await mountWidget<TillBasket>("till-basket", {
+    store,
+    storedLines: stored,
+    discounts: { discounts, nameOf: (id) => names.get(id), removing: null, counter: true },
+  });
+  const rows = [...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
+  await Promise.all(rows.map((row) => row.updateComplete));
+  return { el, rows };
+}
+
+const label = (row: TillBillDiscountRow) =>
+  row.shadowRoot!.querySelector("[data-discount-label]")!.textContent!.trim();
+/** The name of the nearest dish or extra row drawn before `row`. */
+function drawnUnder(row: Element): string {
+  for (let node = row.previousElementSibling; node !== null; node = node.previousElementSibling) {
+    if (node.matches(".option")) return node.querySelector(".name")!.textContent!.trim();
+    if (node.matches(".entry")) return "the dish";
+  }
+  return "nothing";
+}
+
+it("draws the counter basket's dish discount under the dish, by its value, and Remove sends it", async () => {
+  const { el, rows } = await basketWith([onLine("d-burger", "burger-2")]);
+  const heard: RemoveDiscountDetail[] = [];
+  el.addEventListener("remove-discount", (event) =>
+    heard.push((event as CustomEvent<RemoveDiscountDetail>).detail),
+  );
+
+  expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([
+    ["Discount €2.00", "the dish"],
+  ]);
+  rows[0]!.shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!.click();
+  expect(heard).toEqual([
+    { discountId: "d-burger", removed: "The Burger's discount removed", counter: true },
+  ]);
+});
+
+it("draws a discount on either burger's bacon under the Bacon row", async () => {
+  const { rows } = await basketWith([
+    onLine("d-bacon", "bacon-2", { action: "discount_percent", percentBp: 5000, amount: null }),
+  ]);
+
+  expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([["50%", "Bacon"]]);
+  expect(
+    rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
+  ).toBe("Remove the Bacon's discount");
+});

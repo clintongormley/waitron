@@ -1,5 +1,10 @@
 import { sentMenuDishes, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
-import { billDiscountsViews, discountFoot, discountsUnder } from "../widgets/bill-discount-row.js";
+import {
+  billDiscountsViews,
+  discountFoot,
+  discountsUnder,
+  dishAndExtraLineIds,
+} from "../widgets/bill-discount-row.js";
 import { flagChoiceStyles, renderFlagChoice } from "../widgets/flag-choice.js";
 import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
@@ -3398,16 +3403,22 @@ export class TillTableOrderScreen extends LitElement {
     return html`<section class="sent-fallback" data-sent-fallback>
       <h2>${t("table.sent_title")}</h2>
       <ul>
-        ${groups.map(
-          ({ members: { 0: dish, length: count }, extras }) =>
-            html`<li data-sent-fallback-line=${dish!.id}>
-              ${this.#sentFallbackLine(dish!, count)}
-              ${discountsUnder(this.#discounts(), [dish!.id], true)}
-              <ul>
-                ${extras.map((extra) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count)}</li>`)}
-              </ul>
-            </li>`,
-        )}
+        ${groups.map(({ members, extras }) => {
+          const { 0: dish, length: count } = members;
+          const lineNos = new Set(members.map((member) => member.lineNo));
+          const ids = dishAndExtraLineIds(
+            members.map((member) => member.id),
+            this.lines.filter((line) => lineNos.has(line.parentLineNo ?? -1)),
+            extras,
+          );
+          return html`<li data-sent-fallback-line=${dish!.id}>
+            ${this.#sentFallbackLine(dish!, count)}
+            ${discountsUnder(this.#discounts(), ids.dish, true)}
+            <ul>
+              ${extras.map((extra, at) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count)}${discountsUnder(this.#discounts(), ids.extras[at]!, true)}</li>`)}
+            </ul>
+          </li>`;
+        })}
       </ul>
     </section>`;
   }

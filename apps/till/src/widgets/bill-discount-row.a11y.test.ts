@@ -48,6 +48,25 @@ const states: [string, Partial<TillBillDiscountRow>][] = [
     },
   ],
   [
+    "a dish's own discount, labelled by its value, under a sent dish",
+    {
+      discount: { ...onBurger, origin: "given" },
+      label: "Discount €1.20",
+      form: "dish",
+      quiet: true,
+      dishName: "Burger",
+    },
+  ],
+  [
+    "a dish's own discount more than the dish's price, under a new dish",
+    {
+      discount: { ...onBurger, origin: "given", holds: "cut_down" },
+      label: "Discount €1.20",
+      form: "dish",
+      dishName: "Burger",
+    },
+  ],
+  [
     "no longer applies",
     {
       discount: { ...tenPercent, holds: "set_menu_gone", takes: "0.00" },
