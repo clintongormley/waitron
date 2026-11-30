@@ -8,7 +8,7 @@ import { diskRecoveryKeyPassphrase } from "./disk-recovery-key.mjs";
 import { HOST_ROOT, createDiskRecoveryStore } from "./disk-key.mjs";
 
 /**
- * @param {{keySlots:number, tpmSlots:number, emptyPassword:boolean, openedBy:string|null}} state
+ * @param {{keySlots:number, tpmSlots:number, masterSlots?:number, emptyPassword:boolean, openedBy:string|null}} state
  * @returns {'enroll'|'remove-empty'|'ready'}
  */
 export function diskStartupAction(state) {
@@ -19,9 +19,22 @@ export function diskStartupAction(state) {
     state.openedBy === "bootstrap"
   )
     return "enroll";
-  if (state.tpmSlots === 1 && state.openedBy === "chip") {
-    if (state.keySlots === 3 && state.emptyPassword === true) return "remove-empty";
-    if (state.keySlots === 2 && state.emptyPassword === false) return "ready";
+  const masterSlots = state.masterSlots ?? 0;
+  if (state.tpmSlots === 1) {
+    if (
+      state.openedBy === "chip" &&
+      state.keySlots === 3 &&
+      state.emptyPassword === true &&
+      masterSlots === 0
+    )
+      return "remove-empty";
+    if (
+      state.emptyPassword === false &&
+      masterSlots <= 2 &&
+      state.keySlots === 2 + masterSlots &&
+      (state.openedBy === "chip" || (state.openedBy === "master" && masterSlots > 0))
+    )
+      return "ready";
   }
   throw Object.assign(new Error("disk_start.refused"), { code: "disk_start.refused" });
 }
@@ -161,7 +174,25 @@ export async function startDisk({
     const metadata = JSON.parse(
       await checked("cryptsetup", ["luksDump", "--dump-json-metadata", device]),
     );
-    const tokens = Object.values(metadata.tokens).filter((token) => token.type === "systemd-tpm2");
+    const tokens = Object.values(metadata.tokens);
+    const chipTokens = tokens.filter((token) => token.type === "systemd-tpm2");
+    const masterSlots = new Set(
+      tokens
+        .filter(
+          (token) =>
+            token.type === "waitron-master-key" &&
+            typeof token.boxId === "string" &&
+            /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(token.boxId) &&
+            typeof token.masterKeyId === "string" &&
+            /^[0-9a-f]{16}$/.test(token.masterKeyId) &&
+            Array.isArray(token.keyslots) &&
+            token.keyslots.length === 1 &&
+            typeof token.keyslots[0] === "string" &&
+            Object.hasOwn(metadata.keyslots, token.keyslots[0]) &&
+            !chipTokens.some((chip) => chip.keyslots.includes(token.keyslots[0])),
+        )
+        .map((token) => token.keyslots[0]),
+    );
     const secret = new Uint8Array();
     const { status } = await command(
       "cryptsetup",
@@ -171,10 +202,11 @@ export async function startDisk({
     if (status !== 0 && status !== 2) throw refused();
     return {
       keySlots: Object.keys(metadata.keyslots).length,
-      tpmSlots: tokens.length,
+      tpmSlots: chipTokens.length,
+      masterSlots: masterSlots.size,
       emptyPassword: status === 0,
       openedBy: await openedBy(),
-      tpmPcrs: tokens[0]?.["tpm2-pcrs"] ?? [],
+      tpmPcrs: chipTokens[0]?.["tpm2-pcrs"] ?? [],
     };
   };
   const store = createDiskRecoveryStore({ hostRoot, ownerUid, inspectHostState: inspect });
@@ -241,7 +273,9 @@ export async function readDiskOpening({ path = "/run/waitron-disk-opened", owner
     if (!stat.isFile() || stat.uid !== ownerUid || (stat.mode & 0o077) !== 0 || stat.size > 16)
       throw Object.assign(new Error("disk_start.refused"), { code: "disk_start.refused" });
     const text = await handle.readFile("utf8");
-    return text === "chip\n" ? "chip" : text === "bootstrap\n" ? "bootstrap" : null;
+    if (text === "chip\n") return "chip";
+    if (text === "master\n") return "master";
+    return text === "bootstrap\n" ? "bootstrap" : null;
   } finally {
     await handle.close();
   }

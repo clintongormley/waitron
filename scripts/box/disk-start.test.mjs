@@ -118,7 +118,14 @@ it("refuses secret staging outside tmpfs", async () => {
   ).rejects.toMatchObject({ code: "disk_start.refused" });
 });
 
-async function startupFixture({ chip = false, empty = true, record = chip } = {}) {
+async function startupFixture({
+  chip = false,
+  empty = true,
+  record = chip,
+  opening = chip ? "chip" : "bootstrap",
+  masterKeyIds = [],
+  masterBoxId = "00000000-0000-4000-8000-000000000001",
+} = {}) {
   const root = mkdtempSync(join(hostRoot, "startup-"));
   const stat = lstatSync(root, { bigint: true });
   const inspect = async () => ({
@@ -138,6 +145,16 @@ async function startupFixture({ chip = false, empty = true, record = chip } = {}
     metadata.keyslots[1] = {};
     metadata.keyslots[2] = {};
     metadata.tokens[0] = { type: "systemd-tpm2", keyslots: ["2"], "tpm2-pcrs": [5, 7, 8, 9, 15] };
+  }
+  for (const [index, masterKeyId] of masterKeyIds.entries()) {
+    const slot = index + 3;
+    metadata.keyslots[slot] = {};
+    metadata.tokens[index + 1] = {
+      type: "waitron-master-key",
+      keyslots: [String(slot)],
+      boxId: masterBoxId,
+      masterKeyId,
+    };
   }
   const writes = [];
   let recordBeforeAdd = false,
@@ -178,7 +195,7 @@ async function startupFixture({ chip = false, empty = true, record = chip } = {}
       ownerUid: process.getuid(),
       inspect,
       command,
-      openedBy: async () => (chip ? "chip" : "bootstrap"),
+      openedBy: async () => opening,
     },
   };
 }
@@ -208,6 +225,43 @@ it("removes the empty slot after chip opening, while the later gate only reads",
   });
   expect(f.writes).toEqual(["remove-empty"]);
 });
+it.each([
+  ["chip", ["0000000000000001"]],
+  ["master", ["0000000000000001"]],
+  ["master", ["0000000000000001", "0000000000000002"]],
+])("continues a %s opening with enrolled master slots %j", async (opening, masterKeyIds) => {
+  const f = await startupFixture({ chip: true, empty: false, opening, masterKeyIds });
+  await expect(startDisk({ ...f.deps, checkOnly: true })).resolves.toMatchObject({
+    action: "ready",
+    openedBy: opening,
+    emptyPassword: false,
+  });
+  expect(f.writes).toEqual([]);
+});
+
+it.each([[[]], [[null]]])(
+  "refuses manual opening without a valid master-slot token %j",
+  async (masterKeyIds) => {
+    const f = await startupFixture({ chip: true, empty: false, opening: "master", masterKeyIds });
+    await expect(startDisk({ ...f.deps, checkOnly: true })).rejects.toMatchObject({
+      code: "disk_start.refused",
+    });
+  },
+);
+
+it("refuses manual opening when its slot token has no box id", async () => {
+  const f = await startupFixture({
+    chip: true,
+    empty: false,
+    opening: "master",
+    masterKeyIds: ["0000000000000001"],
+    masterBoxId: "",
+  });
+  await expect(startDisk({ ...f.deps, checkOnly: true })).rejects.toMatchObject({
+    code: "disk_start.refused",
+  });
+});
+
 it("the read-only gate refuses bootstrap without enrolling or removing slots", async () => {
   const f = await startupFixture();
   await expect(startDisk({ ...f.deps, checkOnly: true })).rejects.toMatchObject({
@@ -221,11 +275,14 @@ it("keeps the empty slot when the retained-key record cannot be read", async () 
   expect(f.writes).toEqual([]);
 });
 
-it.each(["chip", "bootstrap"])("reads the protected %s opening marker", async (openedBy) => {
-  const path = join(hostRoot, `opening-${openedBy}`);
-  await fs.writeFile(path, `${openedBy}\n`, { mode: 0o600 });
-  expect(await readDiskOpening({ path, ownerUid: process.getuid() })).toBe(openedBy);
-});
+it.each(["chip", "bootstrap", "master"])(
+  "reads the protected %s opening marker",
+  async (openedBy) => {
+    const path = join(hostRoot, `opening-${openedBy}`);
+    await fs.writeFile(path, `${openedBy}\n`, { mode: 0o600 });
+    expect(await readDiskOpening({ path, ownerUid: process.getuid() })).toBe(openedBy);
+  },
+);
 it.each(["public", "other-owner"])("refuses a %s opening marker", async (kind) => {
   const path = join(hostRoot, `opening-${kind}`);
   await fs.writeFile(path, "chip\n", { mode: kind === "public" ? 0o644 : 0o600 });
