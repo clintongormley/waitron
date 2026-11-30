@@ -751,7 +751,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.correction_unsupported":
     "La AEAT tiene, o aún puede recibir, otro registro de esta factura, así que un rectificativo podría contar la venta dos veces. No se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
   "fiscal_filing.refused.corrects_a_correction":
-    "La venta de este registro ya es un ticket rectificativo, y solo uno que sustituye a otro se puede volver a rectificar, así que no se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
+    "La venta de este registro ya es un ticket rectificativo, y solo uno que sustituye a una factura simplificada se puede volver a rectificar, así que no se ha enviado nada y aquí no se puede hacer nada; el caso sigue abierto.",
   "fiscal_filing.refused.no_corrective_series":
     "Este servidor no tiene una serie para tickets rectificativos, así que no se ha enviado nada. Waitron la crea al configurar, restaurar o promocionar un servidor, así que es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.refused.no_full_corrective_series":
