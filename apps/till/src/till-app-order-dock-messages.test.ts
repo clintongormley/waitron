@@ -639,17 +639,17 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
   // "reading" has sent dishes above and the order scrolled to its top when the dish is added;
   // "second" adds it after a first new dish, with the draft bar already up.
   it.each([
-    [844, 390, "en", "empty"],
-    [844, 390, "es", "empty"],
-    [390, 844, "en", "empty"],
-    [390, 844, "es", "empty"],
-    [844, 390, "es", "reading"],
-    [390, 844, "es", "reading"],
-    [844, 390, "en", "second"],
-    [390, 844, "en", "second"],
+    [844, 390, "en", "with nothing on it", "empty"],
+    [844, 390, "es", "with nothing on it", "empty"],
+    [390, 844, "en", "with nothing on it", "empty"],
+    [390, 844, "es", "with nothing on it", "empty"],
+    [844, 390, "es", "with sixteen sent dishes, read from the top", "reading"],
+    [390, 844, "es", "with sixteen sent dishes, read from the top", "reading"],
+    [844, 390, "en", "with one new dish already added", "second"],
+    [390, 844, "en", "with one new dish already added", "second"],
   ] as const)(
     "at %i × %i in %s on a table %s, the added dish's row ends at or above the dock's top",
-    async (width, height, locale, start) => {
+    async (width, height, locale, _table, start) => {
       await page.viewport(width, height);
       font = await loadPhoneFont();
       const { el, host } = await mountApp({
