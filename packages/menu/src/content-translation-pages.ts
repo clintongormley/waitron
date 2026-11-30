@@ -183,7 +183,7 @@ function filtered(
   const fixes = filter.waitingFixes
     ? sql`exists (select 1 from content_suggestions s where s.kind = candidates.kind and s.item_id = candidates.id and (s.fix_field is not null or s.placeholder = 1))`
     : sql`1`;
-  return sql`with candidates as (${namedRows(undefined, filter.kind ? kinds.filter((kind) => kind === filter.kind) : kinds)}), filtered as (
+  return sql`with candidates as (${namedRows(undefined, filter.kind ? kinds.filter((kind) => kind === filter.kind) : kinds, settings)}), filtered as (
     select kind, id, name, owner, owner_name, owner_kind, ${POSITION} as position from candidates
     where ${LIVE_CANDIDATE} and (kind <> 'included_menu' or exists (select 1 from json_each(names)))
       and ${missingIn} and ${search} and ${fixes}
@@ -218,10 +218,12 @@ async function items(
     const row = byRef.get(key);
     const projected = byItem.get(key)!;
     const parent = row && translationParent(row);
+    const href = row && settings.contributions?.find(({ kind }) => kind === row.kind)?.href;
     return {
       ...r,
       name: row?.name ?? "",
       ...(parent ? { parent } : {}),
+      ...(href ? { href } : {}),
       owners: projected[0]!.owners,
       cells: projected,
     };
@@ -238,10 +240,11 @@ export async function listTranslationItems(
   const configuration = translationConfiguration(settings);
   if ("targets" in checked) {
     const rows = await tx.execute<ItemRow>(
-      sql`select kind, id, name, owner, owner_name, owner_kind from (${namedRows(checked.targets)})`,
+      sql`select kind, id, name, owner, owner_name, owner_kind from (${namedRows(checked.targets, kinds, settings)})`,
     );
     return {
-      ...settings,
+      config: settings.config,
+      required: settings.required,
       configuration,
       rows: await items(tx, checked.targets, rows.rows, checked.languages, settings),
       total: checked.targets.length,
@@ -267,7 +270,8 @@ export async function listTranslationItems(
   );
   const refs = page.rows.slice(0, 50).map(({ kind, id }) => ({ kind, id }));
   return {
-    ...settings,
+    config: settings.config,
+    required: settings.required,
     configuration,
     rows: await items(tx, refs, page.rows.slice(0, 50), checked.filter.languages, settings),
     total: count.rows[0]!.total,

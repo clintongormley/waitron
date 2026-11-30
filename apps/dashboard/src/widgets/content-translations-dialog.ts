@@ -4,7 +4,11 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
-import { languageDisplayName, type ContentLanguages, TRANSLATION_GAP_KINDS } from "@waitron/shared";
+import {
+  languageDisplayName,
+  type ContentLanguages,
+  MENU_TRANSLATION_KINDS,
+} from "@waitron/shared";
 import { QueryController, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   baseStyles,
@@ -930,7 +934,7 @@ export class ContentTranslationsDialog extends LitElement {
                   t("content_gaps.kind"),
                   [
                     { value: "", label: t("content_gaps.kind_all") },
-                    ...(reader.page ? (reader.page.kinds ?? TRANSLATION_GAP_KINDS) : []).map(
+                    ...(reader.page ? (reader.page.kinds ?? MENU_TRANSLATION_KINDS) : []).map(
                       (kind) => ({
                         value: kind,
                         label: t(`content_gaps.kind_${kind}`),

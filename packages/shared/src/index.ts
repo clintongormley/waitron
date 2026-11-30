@@ -553,7 +553,11 @@ export {
   type ColorNode,
   type ColorSource,
 } from "./menu-document/color-inheritance.js";
-export { TRANSLATION_GAP_KINDS } from "./content-translation-kinds.js";
+export {
+  MENU_TRANSLATION_KINDS,
+  TRANSLATION_GAP_KINDS,
+  type ModuleTranslationKind,
+} from "./content-translation-kinds.js";
 export type {
   TranslationGapKind,
   TranslationGapReason,

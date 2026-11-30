@@ -166,7 +166,7 @@ export async function readTranslationCells(
   const defaultPath = `$."${settings.config.defaultLanguage}"`;
   const names = sql`case when r.field = 'abbreviation' then c.abbreviations else c.names end`;
   const result = await tx.execute<CellRow>(sql`
-    with candidates as (${namedRows(cells)}), requested as (
+    with candidates as (${namedRows(cells, undefined, settings)}), requested as (
       select json_extract(value, '$.kind') as kind, json_extract(value, '$.id') as id,
         json_extract(value, '$.language') as language, json_extract(value, '$.field') as field
       from json_each(${requested})
@@ -194,7 +194,8 @@ export async function resolveTranslationCells(
   checkCells(cells);
   const settings = await readTranslationSettings(tx, context);
   return {
-    ...settings,
+    config: settings.config,
+    required: settings.required,
     configuration: translationConfiguration(settings),
     cells: await readTranslationCells(tx, cells, settings),
   };

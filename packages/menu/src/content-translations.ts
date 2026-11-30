@@ -116,7 +116,7 @@ export async function saveContentTranslations(
       edits.map((edit) => [JSON.stringify([edit.kind, edit.id]), { kind: edit.kind, id: edit.id }]),
     ).values(),
   ];
-  const rows = await tx.execute<NamedRow>(namedRows(refs));
+  const rows = await tx.execute<NamedRow>(namedRows(refs, undefined, settings));
   const byItem = new Map(rows.rows.map((row) => [JSON.stringify([row.kind, row.id]), row]));
   const groups = new Map<
     string,
@@ -168,8 +168,27 @@ export async function saveContentTranslations(
       }
     }
   }
-  if (!allFinal)
-    for (const { item, maps } of groups.values()) await writeTranslationMaps(tx, item, maps);
+  if (!allFinal) {
+    for (const { item, maps } of groups.values()) {
+      const contribution = settings.contributions?.find(({ kind }) => kind === item.kind);
+      if (!contribution) {
+        await writeTranslationMaps(tx, item, maps);
+        continue;
+      }
+      try {
+        await contribution.writeNames(tx, item.id, maps.name!, context.fallbackLanguage);
+      } catch (cause) {
+        if (!(cause instanceof AppError)) throw cause;
+        const cell =
+          item.cells.find(({ language }) => language === cause.params.language) ?? item.cells[0]!;
+        throw new AppError("content.translation_refused", {
+          ...cellRef(cell),
+          causeCode: cause.code,
+          causeParams: cause.params,
+        });
+      }
+    }
+  }
   await deleteSavedCellSuggestions(tx, edits);
   return {
     saved: allFinal ? current : await readTranslationCells(tx, edits.map(cellRef), settings),

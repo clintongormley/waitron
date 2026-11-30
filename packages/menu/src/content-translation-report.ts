@@ -1,4 +1,5 @@
 import type { Transaction } from "@waitron/db";
+import type { ContentTranslationContribution } from "@waitron/module";
 import type {
   ContentLanguages,
   LanguageTranslationGaps,
@@ -31,8 +32,10 @@ type GapRow = {
 export async function listTranslationGapReport(
   tx: Transaction,
   config: ContentLanguages,
+  contributions?: readonly ContentTranslationContribution[],
 ): Promise<LanguageTranslationGaps[]> {
-  const result = await tx.execute<GapRow>(sql`${translationGapsQuery(config)}
+  const result =
+    await tx.execute<GapRow>(sql`${translationGapsQuery(config, undefined, contributions)}
     select language, kind, id, name, owner, owner_name,
       case when kind not in ('unit', 'included_menu') and (names is null or names = '{}')
         then 'absent' else 'partial' end as reason from gaps`);
@@ -62,11 +65,12 @@ export async function listTranslationGapCounts(
   tx: Transaction,
   config: ContentLanguages,
   kinds: readonly TranslationGapKind[] = KIND_ORDER,
+  contributions?: readonly ContentTranslationContribution[],
 ): Promise<LanguageTranslationGapCount[]> {
   const result = await tx.execute<{
     language: string;
     count: number;
-  }>(sql`${translationGapsQuery(config, kinds)}
+  }>(sql`${translationGapsQuery(config, kinds, contributions)}
     select enabled.value as language, count(gaps.id) as count
     from json_each(${JSON.stringify(config.languages)}) as enabled
       left join gaps on gaps.language = enabled.value

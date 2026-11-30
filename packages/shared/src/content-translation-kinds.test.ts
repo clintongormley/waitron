@@ -14,4 +14,6 @@ it("lists the translatable kinds in the order the dialog and the report show the
     "included_menu",
     "unit",
     "course",
+    "image",
+    "adjustment_reason",
   ]));

@@ -1,4 +1,5 @@
 import type { Transaction } from "@waitron/db";
+import type { ContentTranslationContribution } from "@waitron/module";
 import {
   AppError,
   contentLanguageCode,
@@ -23,6 +24,7 @@ import {
   ABSENT,
   translationParent,
   type NamedRow,
+  type TranslationCandidateSources,
 } from "./content-translation-candidates.js";
 export { liveTranslationRows, blankTranslationSql } from "./content-translation-candidates.js";
 import "./errors.js";
@@ -53,6 +55,7 @@ export interface TranslationTargetPage {
 export interface TranslationContext {
   fallbackLanguage: string;
   required: readonly string[];
+  contributions?: readonly ContentTranslationContribution[];
 }
 export interface TranslationStructure {
   role: string | null;
@@ -72,8 +75,7 @@ export type ResolvedTranslationTarget =
       inheritedNames: Record<string, string>;
       structure: TranslationStructure;
     };
-export interface TranslationSettings {
-  config: ContentLanguages;
+export interface TranslationSettings extends TranslationCandidateSources {
   required: string[];
 }
 export interface TranslationResolution {
@@ -109,6 +111,7 @@ export async function readTranslationSettings(
   return {
     config: { ...config, languages: mainContentLanguages(config.languages) },
     required: [...new Set(context.required.map(contentLanguageCode))].sort(),
+    ...(context.contributions && { contributions: context.contributions }),
   };
 }
 async function configuration(tx: Transaction, language: string, context: TranslationContext) {
@@ -283,10 +286,11 @@ async function readTargets(
 export async function readTranslationRows(
   tx: Transaction,
   refs: readonly TranslationRef[],
+  sources?: TranslationCandidateSources,
 ): Promise<Map<string, TranslationRow>> {
   const rows = new Map<string, TranslationRow>();
   for (const batch of batches(refs))
-    for (const row of (await tx.execute<NamedRow>(namedRows(batch))).rows)
+    for (const row of (await tx.execute<NamedRow>(namedRows(batch, undefined, sources))).rows)
       rows.set(`${row.kind}:${row.id}`, row);
   return rows;
 }
@@ -378,10 +382,11 @@ export async function listAbsentTranslationRefs(tx: Transaction): Promise<Transl
 export async function listTranslationGapRows(
   tx: Transaction,
   config: ContentLanguages,
+  contributions?: readonly ContentTranslationContribution[],
 ): Promise<TranslationRow[]> {
   const blank = blankIn(sql`'$."' || language.value || '"'`);
   const result = await tx.execute<NamedRow>(sql`
-    with candidates as (${namedRows()})
+    with candidates as (${namedRows(undefined, undefined, { config, contributions })})
     select * from candidates
     where ${LIVE_CANDIDATE} and exists (
       select 1 from json_each(${JSON.stringify(config.languages)}) as language where ${blank})

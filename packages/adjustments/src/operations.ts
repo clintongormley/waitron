@@ -1,4 +1,5 @@
-import { and, asc, eq, max, ne } from "drizzle-orm";
+import { and, asc, eq, max, ne, sql } from "drizzle-orm";
+import type { ContentTranslationContribution } from "@waitron/module";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -13,6 +14,7 @@ import {
 import { reasonShapeFault, type AdjustmentReason } from "./policy.js";
 import type { AdjustmentAction, ReasonKind } from "@waitron/shared";
 import { adjustmentReasons } from "@waitron/db";
+import { ADJUSTMENTS_PERMISSIONS } from "./permissions.js";
 import "./errors.js";
 
 /** Everything an owner edits on a reason; `position` has an operation of its own. */
@@ -69,6 +71,22 @@ function nonBlankNames(names: Record<string, string>): Record<string, string> {
   }
   return kept;
 }
+
+export const ADJUSTMENT_REASON_TRANSLATIONS: ContentTranslationContribution = {
+  kind: "adjustment_reason",
+  permission: ADJUSTMENTS_PERMISSIONS[0]!.permission,
+  href: "/adjustment-reasons",
+  candidates() {
+    const { id, name, names } = adjustmentReasons;
+    return sql`select ${id} as id, ${name} as name, ${names} as names from ${adjustmentReasons}`;
+  },
+  async writeNames(tx, id, names) {
+    await tx
+      .update(adjustmentReasons)
+      .set({ names: nonBlankNames(names) })
+      .where(eq(adjustmentReasons.id, id));
+  },
+};
 
 /** The row values for `input`, refused field by field where the policy would be meaningless. */
 function reasonValues(input: AdjustmentReasonInput) {

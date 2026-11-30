@@ -58,14 +58,14 @@ import { cloudErrorReportsJob, createCloudErrorReports } from "./cloud-error-rep
 import { cloudProblemReportsJob, createCloudProblemReports } from "./cloud-problem-reports.js";
 import { mountProblemReportApi } from "./problem-report-api.js";
 import { writeTunnelConfiguration } from "./cloud-tunnel.js";
-import { createContentSuggestionRunner, suggestionsJob } from "./content-suggestion-runner.js";
+import { suggestionsJob } from "./content-suggestion-runner.js";
 import { createCloudConnection, loadCloudOrigin, loadCloudSignInCallback } from "./cloud-client.js";
 import type { CloudConnectionOptions } from "./cloud-client-types.js";
 import { createCloudReplacement } from "./cloud-replacement.js";
 import { createCloudRecoveryClient } from "./cloud-recovery.js";
 import { currentBackupVerificationTarget } from "./backup-verification-target.js";
 import { mountCloudApi } from "./cloud-api.js";
-import { mountContentSuggestionsApi } from "./content-suggestions-api.js";
+import { mountContentSuggestionWork } from "./content-suggestions-api.js";
 import { liveResourceTypes } from "./live-resources.js";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
@@ -3366,6 +3366,7 @@ async function bootServer(
       contentLanguageRules,
       contentLanguageNote,
       venueLocale,
+      modules: enabledAtStart,
     },
     log,
   );
@@ -3977,7 +3978,11 @@ async function bootServer(
   monthCloseClockUnconfirmed = () => startClockHolds() || clockWatch.hasUncheckedJump();
   if (workforceEnabled) jobRunner.wake("attendance.end_of_day");
   const paymentsEnabled = enabledAtStart.some((module) => module.name === "payments");
-  const translationContext = translationContextFor({ venueLocale, contentLanguageRules });
+  const translationContext = translationContextFor({
+    venueLocale,
+    contentLanguageRules,
+    modules: enabledAtStart,
+  });
   const serverAlertSources: AlertSource[] = [
     jobFailingAlertSource({ views: () => jobRunner.views(), now }),
     clockSyncAlertSource({
@@ -4283,15 +4288,7 @@ async function bootServer(
     },
     log,
   );
-  const suggestionRunner = cloudConnection
-    ? createContentSuggestionRunner({
-        db,
-        connection: cloudConnection,
-        context: translationContext,
-        isPrimary: cloudPrimary,
-      })
-    : undefined;
-  mountContentSuggestionsApi(
+  const suggestionRunner = mountContentSuggestionWork(
     app,
     {
       db,

@@ -1,7 +1,6 @@
 import type { TranslationGapKind } from "./content-translation-report-types.js";
 
-/** The translatable kinds, in the order the translations dialog and the report list them. */
-export const TRANSLATION_GAP_KINDS = [
+export const MENU_TRANSLATION_KINDS = [
   "product",
   "variant",
   "option_list",
@@ -13,4 +12,16 @@ export const TRANSLATION_GAP_KINDS = [
   "included_menu",
   "unit",
   "course",
+] as const satisfies readonly TranslationGapKind[];
+
+export type ModuleTranslationKind = Exclude<
+  TranslationGapKind,
+  (typeof MENU_TRANSLATION_KINDS)[number]
+>;
+
+/** The kinds recognised in saved suggestions and on the translations API. */
+export const TRANSLATION_GAP_KINDS = [
+  ...MENU_TRANSLATION_KINDS,
+  "image",
+  "adjustment_reason",
 ] as const satisfies readonly TranslationGapKind[];

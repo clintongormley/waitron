@@ -67,6 +67,8 @@ const TRANSLATION_READS = [
   "menus",
   "units",
   "kitchen_courses",
+  "media_images",
+  "adjustment_reasons",
 ] as const;
 
 // `menuPrices` (packages/menu/src/operations.ts): the structure's tables for the placements,

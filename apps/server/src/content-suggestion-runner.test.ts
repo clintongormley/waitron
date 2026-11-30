@@ -3,9 +3,17 @@ import { suggestionsJob } from "./content-suggestion-runner.js";
 import { runTestJob } from "./testing/run-job.js";
 import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, kitchenCourses, withTransaction, type Transaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  adjustmentReasons,
+  kitchenCourses,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { uploadImage } from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import {
   contentSuggestionJobs,
   contentSuggestions,
@@ -21,6 +29,8 @@ import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { translationCloudFixture, type FakeJobBody } from "../test/translation-cloud-fixture.js";
 import { contentSuggestionsAlertSource } from "./alert-sources.js";
+import { translationContextFor } from "./menu-api-deps.js";
+import { ALL_MODULES } from "./modules.js";
 import { createCloudConnection } from "./cloud-client.js";
 import { refusalOf, type CollectedPage } from "./cloud-translation.js";
 import {
@@ -42,8 +52,8 @@ const RELEASE = "translation-release";
 const ABANDON = "translation-abandon";
 
 /** A connected fake Cloud whose last configuration reply carried the translation service. */
-async function connected(): Promise<Fake> {
-  const f = await translationCloudFixture();
+async function connected(options?: Parameters<typeof translationCloudFixture>[0]): Promise<Fake> {
+  const f = await translationCloudFixture(options);
   await f.client.refresh(); // renew: no lease yet
   await f.client.refresh(); // configuration, four services
   expect(await f.client.translationService()).toBe("on");
@@ -689,6 +699,54 @@ it("keeps product and set-menu suggestions when Cloud reports every course faile
     await f.close();
   }
 });
+
+it.each(["image", "adjustment_reason"] as const)(
+  "keeps the other suggestions when Cloud accepts the job and then reports a failed %s item",
+  async (failedKind) => {
+    const f = await connected({ acceptsWiderTranslationKinds: true });
+    try {
+      const [product] = await venue(["STAFF Bread"]);
+      const prepared = await samplePreparedImage({ width: 19 });
+      const { image } = await inTx(async (tx) => {
+        await tx.insert(adjustmentReasons).values({
+          id: "wrong-order",
+          name: "Wrong order",
+          names: { es: "Wrong order" },
+          kind: "void",
+          actions: ["cancel"],
+          position: 0,
+        });
+        return uploadImage(tx, { image: prepared, names: { es: "Bread" } });
+      });
+      const refs = { image: image.id, adjustment_reason: "wrong-order" };
+      f.failRefs([`${failedKind}:${refs[failedKind]}`]);
+      const context = translationContextFor({ venueLocale: "es-ES", modules: ALL_MODULES });
+      await inTx((tx) => startSuggestionRun(tx, context));
+      await runToIdle(createContentSuggestionRunner(deps(f, { context })));
+
+      expect(actions(f)).toEqual([SUBMIT, STATUS, STATUS, COLLECT, RELEASE]);
+      expect(await runView()).toMatchObject({
+        state: "partly_done",
+        done: 2,
+        failed: 1,
+        waiting: 2,
+      });
+      const stored = await suite.db
+        .select({ kind: contentSuggestions.kind, itemId: contentSuggestions.itemId })
+        .from(contentSuggestions);
+      const kept = failedKind === "image" ? "adjustment_reason" : "image";
+      expect(stored).toHaveLength(2);
+      expect(stored).toEqual(
+        expect.arrayContaining([
+          { kind: "product", itemId: product },
+          { kind: kept, itemId: refs[kept] },
+        ]),
+      );
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 const failed: [string, (f: Fake) => void, string][] = [
   ["the provider was down", (f) => f.providerDown(true), "content.suggestion_service_unavailable"],

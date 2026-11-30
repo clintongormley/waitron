@@ -7,6 +7,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { listTranslationGapCounts } from "@waitron/menu";
 import { uploadImage } from "./images.js";
 import { MEDIA_CONFIGURATION_TRANSFER, MEDIA_MODULE, MEDIA_TABLES } from "./module.js";
 import { samplePreparedImage } from "./testing/sample-image.js";
@@ -133,7 +134,7 @@ describe("the media module descriptor", () => {
 
   it("reports a photo with no name in a candidate default language as a translation gap", async () => {
     await withTransaction(suite.db, async (tx) => {
-      const { image } = await uploadImage(
+      await uploadImage(
         tx,
         {
           image: await samplePreparedImage({ width: 8 }),
@@ -141,9 +142,16 @@ describe("the media module descriptor", () => {
         },
         { fallbackLanguage: "en" },
       );
-      const gaps = MEDIA_MODULE.contentTranslations!.gaps;
-      expect(await gaps(tx, "fr")).toEqual([{ kind: "image", id: image.id }]);
-      expect(await gaps(tx, "en")).toEqual([]);
+      const counts = await listTranslationGapCounts(
+        tx,
+        { defaultLanguage: "fr", languages: ["fr", "en"] },
+        ["image"],
+        [MEDIA_MODULE.contentTranslations!],
+      );
+      expect(counts).toEqual([
+        { language: "fr", count: 1 },
+        { language: "en", count: 0 },
+      ]);
     });
   });
 });

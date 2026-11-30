@@ -1,7 +1,7 @@
 import { managementOriginFor } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import type { Transaction } from "@waitron/db";
-import { holds, type PersonAuthority } from "@waitron/identity";
+import type { PersonAuthority } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import {
@@ -16,7 +16,7 @@ import type {
   TranslationQuery,
   TranslationRef,
 } from "@waitron/menu/src/content-translation-types.js";
-import { translationKindsFor } from "./menu-api-deps.js";
+import { requireTranslationPermission, translationKindsFor } from "./menu-api-deps.js";
 import type { Logger } from "./logger.js";
 import "@waitron/menu/src/errors.js";
 
@@ -140,11 +140,6 @@ async function body(c: Context): Promise<{ edits: TranslationCellEdit[] }> {
   }
 }
 
-function requireCoursePermission(authority: PersonAuthority, kinds: readonly unknown[]): void {
-  if (kinds.includes("course") && !holds(authority, "venue.configure"))
-    throw new AppError("authorization.not_permitted", { permission: "venue.configure" });
-}
-
 export function mountContentTranslationsApi(
   app: Hono,
   gated: GatedWork,
@@ -159,8 +154,9 @@ export function mountContentTranslationsApi(
       const input = cells(c);
       return c.json(
         await gated(c, session, (tx, _personId, authority) => {
-          requireCoursePermission(
+          requireTranslationPermission(
             authority,
+            context,
             input.map(({ kind }) => kind),
           );
           return resolveTranslationCells(tx, input, context);
@@ -174,11 +170,12 @@ export function mountContentTranslationsApi(
       const input = query(c);
       return c.json(
         await gated(c, session, async (tx, _personId, authority) => {
-          requireCoursePermission(
+          requireTranslationPermission(
             authority,
+            context,
             "targets" in input ? input.targets.map(({ kind }) => kind) : [input.kind],
           );
-          const kinds = translationKindsFor(authority);
+          const kinds = translationKindsFor(authority, context);
           return { ...(await listTranslationItems(tx, input, context, kinds)), kinds };
         }),
       );
@@ -196,8 +193,9 @@ export function mountContentTranslationsApi(
       return c.json(
         await gated(c, session, (tx, _personId, authority) => {
           if (Array.isArray(input?.edits))
-            requireCoursePermission(
+            requireTranslationPermission(
               authority,
+              context,
               input.edits.map((edit) => edit?.kind),
             );
           return saveContentTranslations(tx, input, context);

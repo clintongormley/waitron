@@ -67,8 +67,11 @@ Sus nombres y abreviaturas traducidos son opcionales e independientes. Una unida
 pendiente en un idioma cuando falta cualquiera de los dos campos, y cuenta una sola vez si faltan ambos.
 
 Usa **Mostrar**, **Tipo** y **Buscar nombres** para encontrar los nombres que quieres editar.
-Elige **Menú** para el nombre de un menú u **Orden de plato** para el nombre de un plato en el
-orden del servicio. Para editar el orden de platos, necesitas permiso para configurar el local.
+Elige **Menú** para el nombre de un menú, **Orden de plato** para el nombre de un plato en el
+orden del servicio, **Imagen** para la biblioteca de imágenes o **Motivo** para Cancelaciones y
+descuentos. Para editar el orden de platos necesitas permiso para configurar el local. Para
+editar los motivos necesitas permiso para gestionar cancelaciones y descuentos. Busca las
+imágenes sin nombre por su archivo y escribe un nombre en el idioma principal al guardar.
 El editor muestra los nombres del idioma principal junto a los del idioma que elegiste. Activa
 **Mostrar todos los idiomas** si quieres trabajar en varios a la vez. Usa **Ir al idioma** para
 traer otro idioma a la vista.
@@ -92,8 +95,9 @@ te permite leer los nombres actuales y decidir cada campo enviado antes de prepa
 
 Si tu local tiene Traducir todo activado en Waitron Cloud, pulsa **Traducir todo** en la página
 **Traducciones**. Elige **Revisar sugerencias** para abrirlas en el editor. Aparecen como borradores **Sugerido**, dentro del
-mismo límite de 100 campos, sin sustituir el texto que escribiste. Para las unidades se sugieren
-nombres; las abreviaturas las introduces tú. Nada se guarda hasta elegir **Guardar cambios**.
+mismo límite de 100 campos, sin sustituir el texto que escribiste. Introduce las abreviaturas
+de las unidades y los nombres de las imágenes sin nombre. Nada se guarda hasta elegir
+**Guardar cambios**.
 **Descartar sugerencia** elimina una que no quieras. Cerrar la ventana deja las sugerencias sin
 aceptar disponibles para más tarde.
 

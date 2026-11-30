@@ -48,7 +48,7 @@ export function translationColumns(
 const rowKey = (row: Pick<TranslationItem, "kind" | "id">) => JSON.stringify([row.kind, row.id]);
 
 export function translationEditorHref(
-  row: Pick<TranslationItem, "kind" | "id" | "parent">,
+  row: Pick<TranslationItem, "kind" | "id" | "parent" | "href">,
 ): string {
   const id = encodeURIComponent(row.id);
   const parent = encodeURIComponent(row.parent?.id ?? "");
@@ -74,6 +74,8 @@ export function translationEditorHref(
       return "/units";
     case "course":
       return "/courses";
+    default:
+      return row.href ?? "";
   }
 }
 

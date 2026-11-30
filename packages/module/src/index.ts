@@ -26,6 +26,7 @@ export { collectHandoverSummaries, checkHandoverCopy, MalformedHoldingsError } f
 export type {
   ActivityActor,
   WaitronModule,
+  ContentTranslationContribution,
   NonDbSource,
   ModuleBackupContribution,
   ModuleRoutes,

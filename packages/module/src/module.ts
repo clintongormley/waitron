@@ -15,6 +15,8 @@ import type {
   DeleteImpactRefusal,
   DeleteImpactItem,
   ChangeSource,
+  ContentLanguages,
+  ModuleTranslationKind,
   Dining,
   DiningPolicy,
   DiningStart,
@@ -1560,9 +1562,22 @@ export interface WaitronModule {
   readonly staffNotices?: readonly StaffNoticeSource[];
   readonly backup?: ModuleBackupContribution;
   readonly configurationTransfer?: ModuleConfigurationTransfer;
-  readonly contentTranslations?: {
-    gaps(tx: Transaction, language: string): Promise<{ kind: string; id: string }[]>;
-  };
+  readonly contentTranslations?: ContentTranslationContribution;
+}
+
+export interface ContentTranslationContribution {
+  readonly kind: ModuleTranslationKind;
+  readonly permission: string;
+  readonly href: `/${string}`;
+  /** A query with id, name and names columns. The editor adds its own filters and page bounds. */
+  candidates(mainLanguage: string): SQL;
+  writeNames(
+    tx: Transaction,
+    id: string,
+    names: Record<string, string>,
+    fallbackLanguage: string,
+  ): Promise<void>;
+  suggestionSource?(names: Readonly<Record<string, string>>, config: ContentLanguages): string;
 }
 
 /** The modules that carry a migration set of their own, in list order. */

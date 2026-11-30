@@ -781,6 +781,33 @@ describe("staged translation dialog", () => {
     expect(windowFor(el)?.rows.map(({ id }) => id)).toEqual(["first"]);
   });
 
+  it("labels module kinds and opens the owning screens from the rows", async () => {
+    setLocale("en-GB");
+    const image = target("photo", { kind: "image", name: "Dessert", href: "/images" });
+    const reason = target("breakage", {
+      kind: "adjustment_reason",
+      name: "Broken plate",
+      href: "/adjustment-reasons",
+    });
+    const read = async () => ({
+      ...result([image, reason]),
+      kinds: ["image", "adjustment_reason"] as const,
+    });
+    const { el } = await mount([], { getContentTranslationTargets: read });
+    const filter = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!;
+    expect(filter.options.slice(1)).toEqual([
+      { value: "image", label: "Image" },
+      { value: "adjustment_reason", label: "Reason" },
+    ]);
+    const rows = windowFor(el)!.shadowRoot!;
+    expect(rows.querySelector('a[href="/images"]')?.getAttribute("aria-label")).toBe(
+      "Open Dessert",
+    );
+    expect(rows.querySelector('a[href="/adjustment-reasons"]')?.getAttribute("aria-label")).toBe(
+      "Open Broken plate",
+    );
+  });
+
   it("filters kind, Missing in and context before paging without losing hidden edits; Show staged reveals them", async () => {
     const label = target("label", {
       kind: "option_label",

@@ -5046,8 +5046,9 @@ Transitions between Venue settings and Translations have their own links. The Tr
 has its missing-name warning above the language table. A missing count opens the editor in that
 language and Edit all includes its saved names. The phone table puts the status below the name.
 The editor starts with the main and chosen languages. Show every language opens the wider view
-and reveals Jump to language. Kind includes Set menu and, with permission to configure the
-venue, Course. The row links open each item's own screen. Translate all and run progress sit
+and reveals Jump to language. Kind includes Set menu and Course, plus Image and Reason when their
+modules contribute them. The editor offers each kind to people who can edit it. The row links
+open each item's own screen. Translate all and run progress sit
 at the head of the page.
 
 The Courses list (A212) adds and renames courses in place, saving each change as it is made. It

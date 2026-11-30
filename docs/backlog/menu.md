@@ -9,8 +9,7 @@ their full text.
 write lock — OPEN (found 2026-09-23, task F1's review wave).** The unsearched date sort counts,
 orders and pages in SQL, reading only the page's metadata. Search still scores and pages in
 JavaScript, and name sorting still uses `Intl.Collator` for accented names.
-`listImageTranslationGaps` still reads all rows of its selected columns. The route
-(`GET /management-api/images`) uses `withTransaction`, the venue's exclusive write lock, so these
+The route (`GET /management-api/images`) uses `withTransaction`, the venue's exclusive write lock, so these
 remaining scans share the sale write queue.
 
 **Measured limit, 2026-11-16:** a shared Mac running Node 26.13.0, with 2,000 synthetic

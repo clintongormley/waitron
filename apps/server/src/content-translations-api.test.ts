@@ -10,7 +10,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
+  adjustmentReasons,
   kitchenCourses,
+  mediaImages,
   products,
   withTransaction,
   type Transaction,
@@ -20,9 +22,12 @@ import { seedVenueSettings, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import {
   startManagementSession,
   dashboardSessions,
+  registerModulePermissions,
   withPassiveManagementRead,
 } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { readImage, uploadImage } from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import {
   createMenu,
   createProduct,
@@ -41,13 +46,17 @@ import type {
   TranslationItemPage as TranslationPage,
   TranslationCell as TranslationTarget,
 } from "@waitron/menu/src/content-translation-types.js";
+import { buildSuggestionJob } from "@waitron/menu/src/content-suggestion-collect.js";
 type TranslationBatch = { edits: TranslationCellEdit[] };
 import { mountMenuApi } from "./menu-api.js";
+import { translationContextFor } from "./menu-api-deps.js";
+import { ALL_MODULE_PERMISSIONS, ALL_MODULES } from "./modules.js";
 import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
 });
+registerModulePermissions(ALL_MODULE_PERMISSIONS);
 const app = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, fn);
 let managerCookie: string;
 let managerId: string;
@@ -85,6 +94,7 @@ beforeEach(async () => {
       db: suite.db,
       venueLocale: "es-ES",
       contentLanguageRules: { required: ["es", "ca"], official: [] },
+      modules: ALL_MODULES,
     },
     () => {},
   );
@@ -168,6 +178,138 @@ const kinds = [
   "included_menu",
   "unit",
 ] as const;
+
+async function missingCounts() {
+  const response = await send(
+    "GET",
+    undefined,
+    managerCookie,
+    "/management-api/content-translation-gaps",
+  );
+  expect(response.status).toBe(200);
+  return response.json() as Promise<{ language: string; count: number }[]>;
+}
+
+it("counts an unnamed image in each base language and saves its translation as an image revision", async () => {
+  const before = await missingCounts();
+  const prepared = await samplePreparedImage({ width: 21 });
+  const { image } = await app((tx) =>
+    uploadImage(tx, { image: prepared, originalFilename: "dessert.png", names: { es: "Dessert" } }),
+  );
+  await suite.db.update(mediaImages).set({ names: {} }).where(eq(mediaImages.id, image.id));
+  expect(await missingCounts()).toEqual(
+    before.map(({ language, count }) => ({ language, count: count + 1 })),
+  );
+  const images = await page("?kind=image&missing=language&missingLanguage=en");
+  expect(images.rows).toMatchObject([{ id: image.id, name: "dessert.png", href: "/images" }]);
+  const [row] = (await page(`?language=es&target=image:${image.id}`)).rows;
+  const [cell] = row!.cells;
+  const input = {
+    edits: [
+      {
+        kind: "image",
+        id: image.id,
+        language: "es",
+        field: "name",
+        expected: cell!.expected,
+        text: "Dessert",
+      },
+    ],
+  };
+  expect((await send("PUT", input)).status).toBe(200);
+  expect((await send("PUT", input)).status).toBe(200);
+  expect(await app((tx) => readImage(tx, image.id))).toMatchObject({
+    names: { es: "Dessert" },
+    revision: image.revision + 1,
+    framing: image.framing,
+  });
+  expect(await missingCounts()).toEqual(
+    before.map(({ language, count }) => ({ language, count: count + Number(language !== "es") })),
+  );
+});
+
+it("saves only the reason's translations and refuses a mixed batch after adjustment access is removed", async () => {
+  const { product } = await fixture();
+  await suite.db.insert(adjustmentReasons).values({
+    id: "broken-plate",
+    name: "Broken plate",
+    names: { es: "Plate on floor" },
+    kind: "void",
+    actions: ["cancel"],
+    position: 0,
+  });
+  const reason = { kind: "adjustment_reason", id: "broken-plate" } as const;
+  const [original] = await suite.db.select().from(adjustmentReasons);
+  const input = await batch([reason]);
+  expect((await send("PUT", input)).status).toBe(200);
+  expect(await suite.db.select().from(adjustmentReasons)).toEqual([
+    { ...original, names: { es: "Plate on floor", en: "CLIENT English adjustment_reason" } },
+  ]);
+  const mixed = await batch([{ kind: "product", id: product }, reason]);
+  mixed.edits[1]!.text = "Changed reason";
+  await suite.db.update(adjustmentReasons).set({ names: { es: "Plate on floor", en: "New name" } });
+  await error(await send("PUT", mixed), 409, "content.translation_stale");
+  const fresh = await batch([{ kind: "product", id: product }, reason]);
+  fresh.edits[1]!.text = "Updated reason";
+  const full = await missingCounts();
+  await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "adjustment.manage"));
+  expect(await missingCounts()).toEqual(
+    full.map(({ language, count }) => ({ language, count: count - Number(language === "ca") })),
+  );
+  expect((await page("?missing=all")).rows.some(({ kind }) => kind === reason.kind)).toBe(false);
+  const direct = new URLSearchParams({ language: "en", target: `${reason.kind}:${reason.id}` });
+  await error(
+    await send("GET", undefined, managerCookie, `${path}?${direct}`),
+    403,
+    "authorization.not_permitted",
+  );
+  const cells = new URLSearchParams({
+    cell: JSON.stringify([reason.kind, reason.id, "en", "name"]),
+  });
+  await error(
+    await send("GET", undefined, managerCookie, `${path}/cells?${cells}`),
+    403,
+    "authorization.not_permitted",
+  );
+  await error(await send("PUT", fresh), 403, "authorization.not_permitted");
+  const [unchanged] = await suite.db.select().from(products).where(eq(products.id, product));
+  expect(unchanged!.customerName).toEqual({ es: "CLIENT ES bread" });
+});
+
+it("builds v1 suggestions for named images and reasons while keeping filename-only images manual", async () => {
+  const prepared = await samplePreparedImage({ width: 22 });
+  const other = await samplePreparedImage({ width: 23 });
+  const payload = await app(async (tx) => {
+    const { image } = await uploadImage(tx, { image: prepared, names: { es: "Dessert" } });
+    const { image: unnamed } = await uploadImage(tx, {
+      image: other,
+      originalFilename: "do-not-send.png",
+      names: { es: "Placeholder" },
+    });
+    await tx.update(mediaImages).set({ names: {} }).where(eq(mediaImages.id, unnamed.id));
+    await tx.insert(adjustmentReasons).values({
+      id: "cancelled",
+      name: "Wrong order",
+      names: { es: "Wrong order" },
+      kind: "void",
+      actions: ["cancel"],
+      position: 0,
+    });
+    const deps = { venueLocale: "es-ES", modules: ALL_MODULES };
+    const draft = await buildSuggestionJob(tx, translationContextFor(deps), new Set());
+    expect(draft).not.toBeNull();
+    return { body: JSON.parse(draft!.body), id: image.id };
+  });
+  expect(payload.body.items).toMatchObject([
+    { kind: "image", ref: `image:${payload.id}`, staffName: "Dessert", missing: ["en", "ca"] },
+    {
+      kind: "adjustment_reason",
+      ref: "adjustment_reason:cancelled",
+      staffName: "Wrong order",
+      missing: ["en", "ca"],
+    },
+  ]);
+});
 async function fixture() {
   await seedTaxpayer(suite.db);
   return app(async (tx) => {

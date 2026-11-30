@@ -28,7 +28,6 @@ import {
   contentLanguageCode,
   FALLBACK_LOCALE,
   foldForSearch,
-  resolveContentText,
   textSearch,
   type SearchRank,
 } from "@waitron/shared";
@@ -392,17 +391,6 @@ export async function updateImage(
     undefined,
     fallbackLanguage,
   );
-}
-
-export async function listImageTranslationGaps(
-  tx: Transaction,
-  language: string,
-): Promise<{ kind: "image"; id: string }[]> {
-  const code = contentLanguageCode(language);
-  const rows = await tx.select({ id: mediaImages.id, names: mediaImages.names }).from(mediaImages);
-  return rows
-    .filter((row) => resolveContentText(row.names, code, code) === "")
-    .map((row) => ({ kind: "image", id: row.id }));
 }
 
 export async function pruneBlobs(
