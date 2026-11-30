@@ -439,7 +439,7 @@ describe("the counter's payment, refused because it changes the price of a dish 
     await flush(el, 6);
 
     expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
-      "That discount is more than the amount it applies to. Enter a smaller amount",
+      "A new amount is more than its discount now takes: enter a smaller one. Keep it to carry on, or go back.",
     ]);
     expect(
       (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error,

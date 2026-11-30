@@ -9,7 +9,6 @@ import {
 import { parseDecimalInput } from "@waitron/ui";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { ChangedDishAnswer } from "../api/order-types.js";
-import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { checkWording, discountNames, discountValueText, money } from "./discount-check-words.js";
 import {
@@ -90,8 +89,8 @@ interface Draft {
 }
 
 /** Why the box refused the answers as a whole: not permitted, past the limits it names, read
- * against the bill's pending discounts as they were then, or a new total too large for a discount
- * it does not identify. */
+ * against the bill's pending discounts as they were then, or a new total too large, when the sheet
+ * cannot tell which answer it refused. */
 type Refusal =
   | { permitted: false }
   | { past: PastLimits | null; held: readonly PendingDiscountView[] }
@@ -161,13 +160,14 @@ export function changedDishWords(changed: ChangedDish) {
 }
 
 function refusalWords(refusal: Refusal): string {
-  if ("exceeds" in refusal) return codeMessage("adjustment.exceeds_amount");
   const why =
-    "permitted" in refusal
-      ? t("discount_check.not_permitted")
-      : refusal.past === null
-        ? t("discount_check.past_limit")
-        : pastLimitWords(refusal.past, refusal.held, PAST_WORDING);
+    "exceeds" in refusal
+      ? t("discount_check.new_amount_too_large")
+      : "permitted" in refusal
+        ? t("discount_check.not_permitted")
+        : refusal.past === null
+          ? t("discount_check.past_limit")
+          : pastLimitWords(refusal.past, refusal.held, PAST_WORDING);
   return `${why} ${t("discount_check.keep_or_back")}`;
 }
 

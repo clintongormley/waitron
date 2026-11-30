@@ -1800,6 +1800,8 @@ export const en = {
   "discount_check.past_bill_limit":
     "Removing or changing it takes the bill's discounts past their {limit} limit.",
   "discount_check.keep_or_back": "Keep it to carry on, or go back.",
+  "discount_check.new_amount_too_large":
+    "A new amount is more than its discount now takes: enter a smaller one.",
   "cancel_below_paid.paid": "Cancelling this leaves the bill below the {amount} already paid.",
   "cancel_below_paid.unknown": "Cancelling this leaves the bill below what has already been paid.",
   "cancel_below_paid.remove_percent": "Remove the {value} off",
@@ -4749,6 +4751,8 @@ export const es: Record<StringKey, string> = {
   "discount_check.past_bill_limit":
     "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de {limit}.",
   "discount_check.keep_or_back": "Mantenlo para seguir o vuelve atrás.",
+  "discount_check.new_amount_too_large":
+    "Un importe nuevo es mayor que lo que ahora descuenta: escribe uno menor.",
   "cancel_below_paid.paid":
     "Si cancelas esto, la cuenta queda por debajo de los {amount} ya pagados.",
   "cancel_below_paid.unknown": "Si cancelas esto, la cuenta queda por debajo de lo ya pagado.",

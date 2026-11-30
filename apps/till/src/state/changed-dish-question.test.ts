@@ -236,7 +236,7 @@ describe("the question about an amount off a dish whose price changed", () => {
       const view = question.view!;
       expect(view.items.map((item) => item.error)).toEqual([null, null]);
       expect(view.refusal).toBe(
-        "That discount is more than the amount it applies to. Enter a smaller amount",
+        "A new amount is more than its discount now takes: enter a smaller one. Keep it to carry on, or go back.",
       );
       // A request's refusal alone never disables the action (design-system.md → Forms).
       expect(view.ready).toBe(true);
