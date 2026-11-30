@@ -515,6 +515,16 @@ describe("from the Week to the Month, the Year and the day box", () => {
     await expect.poll(() => monthView(el)?.month).toBe(month);
   });
 
+  it("keeps a picked Wednesday when switching Week to Month and back", async () => {
+    const { el } = await mount("/opening-hours/view/week/week/2026-12-07");
+    await userEvent.click(dayName(el, "2026-12-09"));
+    await expect.poll(() => boxOpen(el)).toBe(true);
+    await chooseSpan(el, "month");
+    await expect.poll(() => monthView(el)?.month).toBe("2026-12");
+    await chooseSpan(el, "week");
+    await expect.poll(() => week(el)?.date).toBe("2026-12-09");
+  });
+
   it("switches a New Year week to the year of its picked day", async () => {
     const { el } = await mount(twoYears);
     await userEvent.click(dayName(el, "2027-01-01"));

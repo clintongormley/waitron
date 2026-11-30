@@ -58,3 +58,13 @@ export function dateFromWeek(
   if (target === "month") return dates[0]!;
   return [picked, requested, today].find((date) => dates.includes(date)) ?? dates[0]!;
 }
+
+export function pickedInSpan(span: CalendarSpan, date: LocalDate, picked: LocalDate) {
+  if (span === "week") return weekDates(date).includes(picked) ? picked : undefined;
+  const prefix = date.slice(0, span === "year" ? 4 : 7);
+  return picked.startsWith(`${prefix}-`) ? picked : undefined;
+}
+
+export function yearScrollMonth(year: number, picked: LocalDate, openedFrom: string) {
+  return pickedInSpan("year", String(year).padStart(4, "0"), picked)?.slice(0, 7) ?? openedFrom;
+}

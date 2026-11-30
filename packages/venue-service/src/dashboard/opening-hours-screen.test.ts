@@ -2042,6 +2042,30 @@ describe("Month view", () => {
         .toBe("2026-12-17");
     });
 
+    it("scrolls to the picked month on reload, even when Year opened from another month", async () => {
+      const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
+      onTestFinished(() => scroll.mockRestore());
+      const { el } = await monthMount(
+        "/opening-hours/view/year/date/2026-12-17/year/2026/month/2026-10",
+      );
+      await expect.poll(() => year(el)?.model?.year).toBe(2026);
+      await expect
+        .poll(() => (scroll.mock.contexts.at(-1) as HTMLElement)?.dataset.month)
+        .toBe("2026-12");
+    });
+
+    it("a Year month button keeps a picked day in that month", async () => {
+      const { el, view } = await monthMount("/opening-hours/view/year/date/2026-12-17/year/2026");
+      await expect.poll(() => monthName(el, "2026-12")).not.toBeNull();
+      monthName(el, "2026-12")!.focus();
+      await userEvent.keyboard("{Enter}");
+      await shown(view, "2026-12");
+      await chooseSpan(el, "week");
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("opening-hours-week")?.date)
+        .toBe("2026-12-17");
+    });
+
     it("uses Today after a fallback used only to locate the shown Month in Year", async () => {
       const { el, view } = await monthMount("/opening-hours/view/month/month/2026-12");
       await shown(view);

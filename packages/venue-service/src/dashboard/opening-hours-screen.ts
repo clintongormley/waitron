@@ -43,6 +43,8 @@ import {
   calendarSpanSwitch,
   dateFromWeek,
   dateInSpan,
+  pickedInSpan,
+  yearScrollMonth,
   type CalendarSpan as View,
 } from "./calendar-navigation.js";
 import { segmentedStyles } from "./segmented-styles.js";
@@ -539,9 +541,9 @@ export class OpeningHoursScreen extends LitElement {
           this.pickedDate,
           this.civilToday(),
         );
-    return this.openSpan(span, date, date === this.pickedDate ? date : "");
+    return this.openSpan(span, date);
   }
-  private async openSpan(span: View, date: LocalDate, picked: LocalDate = "") {
+  private async openSpan(span: View, date: LocalDate, keepPick = true) {
     const before = this.followedHref;
     await this.url.write({
       dashboard: "opening-hours",
@@ -549,7 +551,7 @@ export class OpeningHoursScreen extends LitElement {
       year: span === "year" ? date.slice(0, 4) : null,
       month: span === "week" ? null : date.slice(0, 7),
       week: span === "week" ? date : null,
-      date: picked || null,
+      date: keepPick ? (pickedInSpan(span, date, this.pickedDate) ?? null) : null,
       ...(span === "year" ? { station: null } : {}),
       to: null,
       dates: null,
@@ -673,7 +675,7 @@ export class OpeningHoursScreen extends LitElement {
       this.shadowRoot?.querySelector("opening-hours-year")?.scrollToToday();
       if (!this.pickedDate) return;
     }
-    void this.openSpan(this.view, date);
+    void this.openSpan(this.view, date, false);
   }
   private watchYear() {
     const year = this.shownYear();
@@ -1705,7 +1707,7 @@ export class OpeningHoursScreen extends LitElement {
                   .readFailed=${this.yearReadError !== ""}
                   .areaApi=${this.areaWrites}
                   .scrollOnEntry=${true}
-                  .scrollMonth=${this.requestedMonth || this.pickedDate.slice(0, 7)}
+                  .scrollMonth=${yearScrollMonth(this.shownYear(), this.pickedDate, this.requestedMonth)}
                   .readOnly=${this.readOnly}
                   @calendar-day-open=${this.openDayBox}
                   @calendar-days-open=${this.openDays}
