@@ -66,8 +66,8 @@ export function basketRateQuestion(
   return question;
 }
 
-/** Items for a table bill: one per name and list price, so the portions of one item share a rate,
- * a comped portion included. */
+/** Items for a table bill: one per dish as it was rung, so its portions share a rate, a comped
+ * portion included; items that share a name are numbered in the order they were rung. */
 export function tableRateQuestion(
   lineIds: readonly string[],
   lines: readonly TabLine[],
@@ -76,17 +76,29 @@ export function tableRateQuestion(
   const question: RateQuestion = { items: [], lineIds: {}, unsaved: {} };
   for (const id of lineIds) {
     const line = lines.find((each) => each.id === id);
-    const price = line?.listUnitPriceGross ?? line?.unitPriceGross;
-    const key = line === undefined ? `line:${id}` : JSON.stringify([line.name, price]);
+    const key = line?.portionGroup === undefined ? `line:${id}` : `group:${line.portionGroup}`;
     if (question.lineIds[key] === undefined) {
       question.items.push(
         line === undefined
           ? { key, name: fallbackName }
-          : { key, name: line.name ?? fallbackName, price: price! },
+          : {
+              key,
+              name: line.name ?? fallbackName,
+              price: line.listUnitPriceGross ?? line.unitPriceGross,
+            },
       );
       question.lineIds[key] = [];
     }
     question.lineIds[key]!.push(id);
+  }
+  const named = new Map<string, number>();
+  for (const { name } of question.items) named.set(name, (named.get(name) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  for (const item of question.items) {
+    if (named.get(item.name)! < 2) continue;
+    const n = (seen.get(item.name) ?? 0) + 1;
+    seen.set(item.name, n);
+    item.name = `${item.name} (${n})`;
   }
   return question;
 }

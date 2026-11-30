@@ -495,6 +495,24 @@ describe("A803 portion grouping: the bill line read", () => {
       unboundExtra: extraOf(unbound),
     }).toEqual({ bound: true, extra: false, measured: false, unbound: false, unboundExtra: false });
   });
+
+  it("names one portion group for the portions rung as one dish, another for a second dish, and none for an unbound line", async () => {
+    const p = await fixture();
+    const { unbound, second } = await inTx(venue, async (tx) => {
+      const plain = await priceTabRound(tx, venue.cfg, p.billId, burgersWithCheese("1"), "checked");
+      await insertTabRound(tx, venue.cfg, plain, plain.rows);
+      const again = await addPortionRound(tx, venue.cfg, p.billId, burgersWithCheese("1"));
+      return { unbound: plain.rows[0]!.id!, second: again[0]!.lineId };
+    });
+    const lines = await inTx(venue, (tx) => readTabLines(tx, p.billId));
+    const groupOf = (id: string) => lines.find((line) => line.id === id)!.portionGroup;
+    const [first, other] = p.portions.map(({ lineId }) => groupOf(lineId));
+    expect(first).toEqual(expect.any(String));
+    expect(other).toBe(first);
+    expect(groupOf(second)).toEqual(expect.any(String));
+    expect(groupOf(second)).not.toBe(first);
+    expect(groupOf(unbound)).toBeUndefined();
+  });
 });
 
 describe("A803 portion lifecycle: end to end through a submitted draft", () => {

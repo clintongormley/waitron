@@ -465,6 +465,8 @@ export interface TabLine {
   parentProductId: string | null;
   /** True on a dish line bound to a whole, unmeasured portion: only those may share a till row. */
   portion: boolean;
+  /** Shared by the portions of one dish as it was rung; absent on a line bound to no portion. */
+  portionGroup?: string;
 }
 /** Counter collection and Pay > Items on a printed bill need a placed order's dishes; edits keep
  * their open-order guard. */
@@ -516,6 +518,7 @@ export async function readBillLines(tx: Transaction, tabId: string): Promise<Tab
       listId: workingOrderLines.extraListId,
       productParentId: products.parentId,
       wholePortion: workingOrderLines.wholePortion,
+      cohortId: workingOrderLines.cohortId,
     })
     .from(workingOrderLines)
     .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
@@ -597,6 +600,7 @@ export async function readBillLines(tx: Transaction, tabId: string): Promise<Tab
       menuItemId: menuItemByLine.get(row.id) ?? null,
       parentProductId: sold.variantId === null ? null : sold.productId,
       portion: row.wholePortion === true,
+      ...(row.cohortId === null ? {} : { portionGroup: row.cohortId }),
     };
   });
 }

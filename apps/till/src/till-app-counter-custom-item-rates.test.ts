@@ -422,7 +422,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
 });
 
 describe("switching a table's bill to takeaway with a custom item whose rate nobody chose", () => {
-  const listedCake = (id: string) => ({
+  const listedCake = (id: string, portionGroup = "cake") => ({
     id,
     lineNo: id === L1 ? 1 : 2,
     stationId: null,
@@ -446,16 +446,18 @@ describe("switching a table's bill to takeaway with a custom item whose rate nob
     listId: null,
     menuItemId: null,
     portion: true,
+    portionGroup,
   });
 
-  async function tableApp(switchDining: ReturnType<typeof vi.fn>) {
+  async function tableApp(
+    switchDining: ReturnType<typeof vi.fn>,
+    lines = [listedCake(L1), listedCake(L2)],
+  ) {
     const api = stubApi({
       getTill: vi.fn().mockResolvedValue({ ...till, takeawayVat: true, takeawayVatRates: RATES }),
       listZoneOffers: vi.fn().mockResolvedValue(tillChoice),
       getPartyBills: vi.fn().mockResolvedValue([billOf({ diningChoice: "open", revision: 5 })]),
-      getTabLines: vi
-        .fn()
-        .mockResolvedValue({ revision: 5, lines: [listedCake(L1), listedCake(L2)] }),
+      getTabLines: vi.fn().mockResolvedValue({ revision: 5, lines }),
       switchDining,
     });
     const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -480,6 +482,22 @@ describe("switching a table's bill to takeaway with a custom item whose rate nob
     expect(switchDining.mock.calls[1]![4]).toEqual([
       { lineId: L1, takeawayRateBp: 2100 },
       { lineId: L2, takeawayRateBp: 2100 },
+    ]);
+  });
+
+  it("asks two cakes rung apart one rate each, numbered, and switches with both", async () => {
+    const switchDining = vi
+      .fn()
+      .mockRejectedValueOnce({ ...RATE_REQUIRED, workingOrderId: "wo-4", lineIds: [L1, L2] })
+      .mockResolvedValueOnce({ revision: 6 });
+    const { el } = await tableApp(switchDining, [listedCake(L1, "a"), listedCake(L2, "b")]);
+    emit(tableOrder(el), "dining-change", { dining: "takeaway" });
+    const dialog = await ratesReady(el);
+    expect(askedNames(dialog)).toEqual(["Birthday cake (1)", "Birthday cake (2)"]);
+    await chooseRates(el, dialog, ["21.00", "10.00"]);
+    expect(switchDining.mock.calls[1]![4]).toEqual([
+      { lineId: L1, takeawayRateBp: 2100 },
+      { lineId: L2, takeawayRateBp: 1000 },
     ]);
   });
 

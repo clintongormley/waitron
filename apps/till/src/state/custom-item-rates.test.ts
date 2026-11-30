@@ -66,16 +66,42 @@ describe("the questions", () => {
       [listed("a", "5.00"), listed("b", "6.00")],
       "Custom item",
     );
-    expect(question.items.map(({ name }) => name)).toEqual(["Cake", "Cake", "Custom item"]);
+    expect(question.items.map(({ name }) => name)).toEqual(["Cake (1)", "Cake (2)", "Custom item"]);
     expect(Object.values(question.lineIds)).toEqual([["a"], ["b"], ["c"]]);
+  });
+});
+
+describe("a table's items", () => {
+  it("asks each item rung on its own apart, however alike, numbering those that share a name", () => {
+    const lines = [
+      { id: "a", name: "Cake", unitPriceGross: "5.00", portionGroup: "g1" },
+      { id: "b", name: "Cake", unitPriceGross: "5.00", portionGroup: "g1" },
+      { id: "c", name: "Cake", unitPriceGross: "5.00", portionGroup: "g2" },
+      { id: "d", name: "Cake", unitPriceGross: "5.00" },
+      { id: "e", name: "Pie", unitPriceGross: "5.00", portionGroup: "g3" },
+    ] as TabLine[];
+    const question = tableRateQuestion(["a", "b", "c", "d", "e"], lines, "Custom item");
+    expect(question.items.map(({ name, price }) => [name, price])).toEqual([
+      ["Cake (1)", "5.00"],
+      ["Cake (2)", "5.00"],
+      ["Cake (3)", "5.00"],
+      ["Pie", "5.00"],
+    ]);
+    expect(Object.values(question.lineIds)).toEqual([["a", "b"], ["c"], ["d"], ["e"]]);
   });
 });
 
 describe("a comped portion", () => {
   it("on a table, stays with its item, asked by its list price", () => {
     const lines = [
-      { id: "a", name: "Cake", unitPriceGross: "5.00" },
-      { id: "b", name: "Cake", unitPriceGross: "0.00", listUnitPriceGross: "5.00" },
+      { id: "a", name: "Cake", unitPriceGross: "5.00", portionGroup: "g1" },
+      {
+        id: "b",
+        name: "Cake",
+        unitPriceGross: "0.00",
+        listUnitPriceGross: "5.00",
+        portionGroup: "g1",
+      },
     ] as TabLine[];
     const question = tableRateQuestion(["a", "b"], lines, "Custom item");
     expect(question.items).toEqual([{ key: expect.any(String), name: "Cake", price: "5.00" }]);
