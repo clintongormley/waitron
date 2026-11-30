@@ -253,6 +253,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
             ? paintRow({
                 guideText: guideText(shownArea!),
                 staffRoles: roles,
+                noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
                 headcount: () => this.headcount,
                 rolesError: this.rolesError,
@@ -271,7 +272,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
         ${this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
         ${this.content(read, shown, chosen)}
       </painter-frame>
-      ${this.roleDialog()}`;
+      ${this.roleDialog(shownArea?.area)}`;
   }
 }
 

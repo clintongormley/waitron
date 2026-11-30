@@ -158,12 +158,21 @@ it("saves Works in and shows a painted-place refusal beside that choice", async 
   const request = await mount(
     fakeRequest(() => [cook], {
       "GET /management-api/staffing/areas": () => ({
-        areas: [{ area: { kind: "station", id: "grill" }, name: "Grill" }],
+        areas: [
+          { area: { kind: "department", id: "dining" }, name: "Dining" },
+          { area: { kind: "station", id: "grill" }, name: "Dining" },
+        ],
       }),
       [`PUT ${BASE}/role-c`]: () => {
         throw {
           code: "staff_role.areas_in_use",
-          params: { role: "Cook", places: ["Dining", "Bar"] },
+          params: {
+            role: "Cook",
+            places: [
+              { name: "Dining", kind: "department" },
+              { name: "Dining", kind: "station" },
+            ],
+          },
         };
       },
     }),
@@ -179,23 +188,45 @@ it("saves Works in and shows a painted-place refusal beside that choice", async 
   const places = dialog().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
     "wt-combobox[name=places]",
   )!;
+  expect(places.options.map(({ group }) => group)).toEqual(["Departments", "Prep stations"]);
   await chooseOptions(places, ["station:grill"]);
   dialog().shadowRoot!.querySelector<HTMLElement>("[data-test=save-staff-role]")!.click();
   await vi.waitFor(() =>
-    expect(mode.error).toBe(
-      "Cook still has staffing painted in Dining and Bar. Remove it there first, then take those places off.",
+    expect(places.error).toBe(
+      "Cook still has staffing painted in Dining (department) and Dining (prep station). Remove it there first, then take those places off.",
     ),
   );
-  const error = mode.shadowRoot!.querySelector("[data-error]")!;
-  const choices = mode.shadowRoot!.querySelector('[role="radiogroup"]')!;
-  expect(error.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    choices.getBoundingClientRect().bottom,
+  expect(mode.error).toBe("");
+  expect(places.shadowRoot!.querySelector('[role="combobox"]')!.getAttribute("aria-invalid")).toBe(
+    "true",
   );
   expect(request).toHaveBeenCalledWith(`${BASE}/role-c`, "PUT", {
     name: "Cook",
     colour: "red",
     worksIn: [{ kind: "station", id: "grill" }],
   });
+});
+
+it("names the selected places in the Spanish dialog", async () => {
+  setLocale("es");
+  const areas = [
+    { area: { kind: "department" as const, id: "deli" }, name: "Deli" },
+    { area: { kind: "station" as const, id: "kitchen" }, name: "Kitchen" },
+  ];
+  await mount(
+    fakeRequest(() => [{ ...cook, worksIn: areas.map(({ area }) => area) }], {
+      "GET /management-api/staffing/areas": () => ({ areas }),
+    }),
+  );
+  await choose("edit-role-c");
+  const places = dialog().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+    "wt-combobox[name=places]",
+  )!;
+  await vi.waitFor(() =>
+    expect(places.shadowRoot!.querySelector('[part="value"]')!.textContent?.trim()).toBe(
+      "Deli, Kitchen",
+    ),
+  );
 });
 
 it("puts Delete under the divider after the ordinary role actions", async () => {

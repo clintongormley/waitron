@@ -336,6 +336,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
             ? paintRow({
                 guideText: guideText(shownArea!),
                 staffRoles: roles,
+                noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
                 headcount: () => this.headcount,
                 rolesError: this.rolesError,
@@ -355,7 +356,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         ${read?.cutoverChanges.length ? html`<p slot="row" class="covers" data-test="cutover-changes">${read.cutoverChanges.map((change) => tf("staffing.painter.start_changes", { date: formatDate(change.effectiveBusinessDay), time: change.dayCutover })).join(" ")}</p>` : nothing}
         ${this.content(read, shown, chosen)}
       </painter-frame>
-      ${this.roleDialog()}`;
+      ${this.roleDialog(shownArea?.area)}`;
   }
 }
 

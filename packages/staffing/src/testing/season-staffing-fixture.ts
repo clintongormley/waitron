@@ -96,6 +96,7 @@ export function seasonApi(options: SeasonApiOptions = {}) {
     if (path.split("?")[0] === "/management-api/staffing/staff-roles")
       return { staffRoles: await staffRoles() };
     if (path === "/management-api/staff") return [];
+    if (path === "/management-api/staffing/areas") return { areas: seasonStaffing("winter").areas };
     const seasonId = decodeURIComponent(
       /\/staffing\/seasons\/(.+)$/.exec(path.split("?")[0]!)![1]!,
     );

@@ -171,6 +171,10 @@ const en = {
   "staffing.role.everywhere": "Everywhere",
   "staffing.role.restricted": "Only in these places",
   "staffing.role.places": "Places",
+  "staffing.role.places_placeholder": "Choose places",
+  "staffing.role.places_selected": "{count} selected",
+  "staffing.role.place_department": "{name} (department)",
+  "staffing.role.place_station": "{name} (prep station)",
   "staffing.role.areas_in_use":
     "{role} still has staffing painted in {places}. Remove it there first, then take those places off.",
   "staffing.role.areas_invalid": "Choose departments or prep stations that are still available.",
@@ -251,6 +255,7 @@ const en = {
   "staffing.painter.previous_season": "Previous season",
   "staffing.painter.next_season": "Next season",
   "staffing.painter.area": "Department or prep station",
+  "staffing.painter.no_eligible_roles": "No staff roles work here.",
   "staffing.painter.departments": "Departments",
   "staffing.painter.stations": "Prep stations",
   "staffing.painter.new_staff_role": "+ New staff role",
@@ -432,6 +437,10 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.everywhere": "En todas partes",
   "staffing.role.restricted": "Solo en estos sitios",
   "staffing.role.places": "Sitios",
+  "staffing.role.places_placeholder": "Elige sitios",
+  "staffing.role.places_selected": "{count} seleccionados",
+  "staffing.role.place_department": "{name} (departamento)",
+  "staffing.role.place_station": "{name} (estación de preparación)",
   "staffing.role.areas_in_use":
     "{role} todavía tiene personal pintado en {places}. Quítalo allí primero y luego quita esos sitios.",
   "staffing.role.areas_invalid":
@@ -515,6 +524,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.painter.previous_season": "Temporada anterior",
   "staffing.painter.next_season": "Temporada siguiente",
   "staffing.painter.area": "Departamento o estación de preparación",
+  "staffing.painter.no_eligible_roles": "Ningún rol de personal trabaja aquí.",
   "staffing.painter.departments": "Departamentos",
   "staffing.painter.stations": "Estaciones de preparación",
   "staffing.painter.new_staff_role": "+ Nuevo rol de personal",

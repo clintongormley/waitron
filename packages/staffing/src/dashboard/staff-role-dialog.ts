@@ -18,8 +18,8 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-colour-chooser.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { conjunctionList } from "@waitron/shared";
-import { areaKey } from "../slots.js";
+import { conjunctionList, type ErrorParams } from "@waitron/shared";
+import { areaKey, roleWorksIn } from "../slots.js";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
   firstUnusedCalendarColour,
@@ -97,6 +97,7 @@ export class StaffRoleDialog extends LitElement {
   /** The venue's staff roles, in list order, whose colours the chooser marks as used. */
   @property({ attribute: false }) staffRoles: readonly RoleColour[] = [];
   @property() createLabel = "";
+  @property({ attribute: false }) paintArea?: AreaRef;
   @state() private draft: Draft = draftOf(undefined, NO_COLOUR_USERS);
   readonly #feedback = new FormFeedback(this);
   @state() private busy = false;
@@ -232,12 +233,18 @@ export class StaffRoleDialog extends LitElement {
     if (refusal?.code === "staff_role.name_taken")
       return { field: "name", message: codeMessage(refusal.code) };
     if (refusal?.code === "staff_role.areas_in_use") {
-      const { role, places } = refusal.params as { role: string; places: string[] };
+      const { role, places } = refusal.params as ErrorParams["staff_role.areas_in_use"];
+      const labels = places.map(({ name, kind }) => {
+        const sharedName =
+          places.some((other) => other.name === name && other.kind !== kind) ||
+          this.areas?.some((other) => other.name === name && other.area.kind !== kind);
+        return sharedName ? tf(`staffing.role.place_${kind}`, { name }) : name;
+      });
       return {
         field: "worksIn",
         message: tf("staffing.role.areas_in_use", {
           role,
-          places: conjunctionList(places, currentLocale()),
+          places: conjunctionList(labels, currentLocale()),
         }),
       };
     }
@@ -389,6 +396,10 @@ export class StaffRoleDialog extends LitElement {
   private worksInField() {
     const { worksIn } = this.draft;
     const restricted = worksIn !== null;
+    const values = worksIn?.map(areaKey) ?? [];
+    const selectedNames = (this.areas ?? [])
+      .filter(({ area }) => values.includes(areaKey(area)))
+      .map(({ name }) => name);
     return html`<wt-segmented-control
         name="worksIn"
         equal-width
@@ -398,7 +409,6 @@ export class StaffRoleDialog extends LitElement {
           { value: "restricted", label: t("staffing.role.restricted") },
         ]}
         .value=${restricted ? "restricted" : "everywhere"}
-        .error=${this.fieldError("worksIn")}
         ?disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
@@ -415,11 +425,24 @@ export class StaffRoleDialog extends LitElement {
                 label=${t("staffing.role.places")}
                 multiple
                 preserve-order
-                .values=${worksIn.map(areaKey)}
-                .options=${(this.areas ?? []).map(({ area, name }) => ({ value: areaKey(area), label: name }))}
+                placeholder=${t("staffing.role.places_placeholder")}
+                .values=${values}
+                .countLabel=${(count: number) =>
+                  selectedNames.length === count
+                    ? selectedNames.join(", ")
+                    : tf("staffing.role.places_selected", { count: String(count) })}
+                .options=${(this.areas ?? []).map(({ area, name }) => ({
+                  value: areaKey(area),
+                  label: name,
+                  group: t(
+                    area.kind === "department"
+                      ? "staffing.painter.departments"
+                      : "staffing.painter.stations",
+                  ),
+                }))}
                 searchPlaceholder=${t("staffing.role.search")}
                 noResultsLabel=${t("staffing.role.no_results")}
-                .error=${this.areasError ?? ""}
+                .error=${this.fieldError("worksIn") || this.areasError || ""}
                 ?disabled=${this.busy || this.areas === undefined}
                 @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
                   event.stopPropagation();
@@ -432,6 +455,12 @@ export class StaffRoleDialog extends LitElement {
               ${this.areasError ? html`<wt-button variant="secondary" @click=${() => this.loadAreas()}>${t("staffing.role.retry")}</wt-button>` : nothing}`
           : nothing
       }`;
+  }
+  private saveLabel(): string {
+    if (this.savedId || this.createLabel === "") return t("staffing.role.save");
+    return this.paintArea && !roleWorksIn(this.draft.worksIn, this.paintArea)
+      ? t("staffing.role.new")
+      : this.createLabel;
   }
   private form() {
     const action = saveActionState(this.scope);
@@ -496,7 +525,7 @@ export class StaffRoleDialog extends LitElement {
           ?disabled=${action.unchanged || this.busy || this.waitingForAreas || (this.#feedback.attempted && this.failsOwnChecks)}
           ?loading=${this.busy}
           @click=${() => void this.save()}
-          >${!this.savedId && this.createLabel ? this.createLabel : t("staffing.role.save")}</wt-button
+          >${this.saveLabel()}</wt-button
         >
       </wt-form-actions>`;
   }

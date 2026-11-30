@@ -235,17 +235,18 @@ export abstract class StaffingPainterBase<
     return roles.some(({ id }) => id === this.chosen) ? this.chosen : roles[0]?.id;
   }
 
-  protected roleDialog() {
+  protected roleDialog(area: AreaRef | undefined) {
     return this.readOnly
       ? nothing
       : staffRoleDialog(
           this.api,
           this.dialogOpen,
           this.staffRoles,
+          area,
           (saved) => {
             if (!this.staffRoles.some(({ id }) => id === saved.id))
               this.staffRoles = [...this.staffRoles, saved].sort(compareNamedLabels);
-            this.chosen = saved.id;
+            if (area && roleWorksIn(saved.worksIn, area)) this.chosen = saved.id;
           },
           () => {
             this.dialogOpen = false;

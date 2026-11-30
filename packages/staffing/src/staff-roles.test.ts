@@ -3,6 +3,7 @@ import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import {
   deviceProfileAdmissionRoles,
   activityLog,
+  kitchenStations,
   personStaffRoles,
   staffRoles,
 } from "@waitron/db";
@@ -303,6 +304,10 @@ describe("staff roles", () => {
     await paintBlock(v, role.id);
     const station = { kind: "station" as const, id: v.stationId };
     const { specialDayId, dateId } = await inTx(async (tx) => {
+      await tx
+        .update(kitchenStations)
+        .set({ name: "Dining room" })
+        .where(eq(kitchenStations.id, v.stationId));
       const [day] = await tx.insert(specialDays).values({ name: "Fiesta" }).returning();
       const [date] = await tx
         .insert(specialDayDates)
@@ -321,7 +326,13 @@ describe("staff roles", () => {
     const narrow = () => inTx((tx) => updateStaffRole(tx, role.id, input, actor));
     await expect(narrow()).rejects.toMatchObject({
       code: "staff_role.areas_in_use",
-      params: { role: "Cook", places: ["Dining room", "Grill"] },
+      params: {
+        role: "Cook",
+        places: [
+          { name: "Dining room", kind: "department" },
+          { name: "Dining room", kind: "station" },
+        ],
+      },
     });
     await inTx((tx) =>
       saveSeasonStaffing(tx, v.seasonId, [
@@ -330,7 +341,7 @@ describe("staff roles", () => {
     );
     await expect(narrow()).rejects.toMatchObject({
       code: "staff_role.areas_in_use",
-      params: { role: "Cook", places: ["Grill"] },
+      params: { role: "Cook", places: [{ name: "Dining room", kind: "station" }] },
     });
     await inTx((tx) =>
       saveSpecialDayStaffing(tx, specialDayId, [{ area: station, dateId, blocks: null }]),

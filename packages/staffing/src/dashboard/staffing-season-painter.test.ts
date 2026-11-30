@@ -449,6 +449,36 @@ it("+ New staff role opens the staff role dialog beside the frame, and a saved o
   expect(byTest(painter, "staff-role-dw")!.getAttribute("aria-pressed")).toBe("true");
 });
 
+it("explains why the shown place has no paint tool when every role works elsewhere", async () => {
+  const { painter } = await mount({
+    staffRoles: async () => STAFF_ROLES.map((role) => ({ ...role, worksIn: [] })),
+  });
+  expect(grid(painter).chosen).toBeUndefined();
+  expect(byTest(painter, "hint")?.textContent?.trim()).toBe("No staff roles work here.");
+});
+
+it("adds a role for other places without promising to paint it here or changing the tool", async () => {
+  const { painter } = await mount();
+  byTest(painter, "staff-role-sc")!.click();
+  byTest(painter, "new-staff-role")!.click();
+  await settle(painter);
+  const dialog = root(painter).querySelector("staff-role-dialog")!;
+  const mode = dialog.shadowRoot!.querySelector("wt-segmented-control[name=worksIn]")!;
+  const save = dialog.shadowRoot!.querySelector("[data-test=save-staff-role]")!;
+  expect(save.textContent?.trim()).toBe("Add and paint with it");
+  mode.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "restricted" } }));
+  await dialog.updateComplete;
+  expect(save.textContent?.trim()).toBe("Add staff role");
+  dialog.dispatchEvent(
+    new CustomEvent("staff-role-saved", {
+      detail: { id: "dw", name: "Dishwasher", colour: "amber", worksIn: [], holderIds: [] },
+    }),
+  );
+  await settle(painter);
+  expect(grid(painter).chosen).toBe("sc");
+  expect(byTest(painter, "staff-role-dw")).toBeNull();
+});
+
 it("says why the staff roles could not be read", async () => {
   const { painter } = await mount({
     staffRoles: () => Promise.reject({ code: "connection.failed" }),
