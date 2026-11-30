@@ -31,6 +31,7 @@ import {
   purchaseInvoiceVat,
   purchaseInvoices,
   saleLines,
+  saleReissues,
   saleVoids,
   sales,
   tenders,
@@ -172,6 +173,8 @@ export async function seedSale(
       setMenuPart?: string;
     }>;
     correctsSaleId?: SaleId;
+    /** On a receipt's credit, the receipt it cancels when the receipt is made a full invoice. */
+    creditsSaleId?: SaleId;
     /** A corrective by replacement: it carries the full amounts and takes `correctsSaleId`'s place. */
     replacesOriginal?: true;
     /** The day the sale really happened, when earlier than its issue day, `YYYY-MM-DD`. */
@@ -214,6 +217,7 @@ export async function seedSale(
       fiscalBackend: "fake",
       fiscalState: "recorded",
       correctsSaleId: opts.correctsSaleId,
+      creditsSaleId: opts.creditsSaleId ?? null,
       replacesOriginal: opts.replacesOriginal ?? false,
       supplyDay: opts.supplyDay ?? null,
       ...opts.receipt,
@@ -251,9 +255,186 @@ export async function seedSale(
   return saleId;
 }
 
+/** A full-invoice series on `nodeId`, for a receipt's full invoice. */
+export async function seedFullSeries(db: Database, nodeId: NodeId, code = "FF"): Promise<SeriesId> {
+  const [series] = await db
+    .insert(invoiceSeries)
+    .values({ nodeId, code, purpose: "full" })
+    .returning({ id: invoiceSeries.id });
+  return brandSeriesId(series!.id);
+}
+
+type ReissueLine = Parameters<typeof seedSale>[2]["lines"][number];
+
+/**
+ * A receipt made a full invoice, as rows: a credit on the receipt's series cancelling `lines`, a
+ * full invoice to Acme SL for the same lines on `fullSeriesId`, both issued at `issuedAt` and dated
+ * `supplyDay`, and the `sale_reissues` row, which `sale_reissues_check_pair` vets.
+ */
+export async function seedReissue(
+  db: Database,
+  venue: SeededVenue,
+  opts: {
+    receiptId: SaleId;
+    fullSeriesId: SeriesId;
+    creditNumber: number;
+    invoiceNumber: number;
+    issuedAt: string;
+    /** The receipt's day, when earlier than `issuedAt`'s. */
+    supplyDay?: string;
+    /** Files the credit with no day of its own, the way D10 says it must not be. */
+    creditUndated?: true;
+    total: string;
+    lines: ReissueLine[];
+  },
+): Promise<{ creditId: SaleId; invoiceId: SaleId }> {
+  const negate = (amount: string): string =>
+    amount.startsWith("-") ? amount.slice(1) : `-${amount}`;
+  const creditId = await seedSale(db, venue, {
+    invoiceNumber: opts.creditNumber,
+    issuedAt: opts.issuedAt,
+    total: negate(opts.total),
+    lines: opts.lines.map((line) => ({
+      ...line,
+      quantity: negate(line.quantity ?? "1.000"),
+      lineTotal: negate(line.lineTotal),
+      ...(line.lineGross === undefined ? {} : { lineGross: negate(line.lineGross) }),
+    })),
+    creditsSaleId: opts.receiptId,
+    ...(opts.creditUndated ? {} : { supplyDay: opts.supplyDay }),
+  });
+  const invoiceId = await seedSale(
+    db,
+    { ...venue, seriesId: opts.fullSeriesId },
+    {
+      invoiceNumber: opts.invoiceNumber,
+      issuedAt: opts.issuedAt,
+      total: opts.total,
+      lines: opts.lines,
+      counterpartyTaxId: "B12345678",
+      counterpartyLegalName: "Acme SL",
+      supplyDay: opts.supplyDay,
+    },
+  );
+  await db
+    .insert(saleReissues)
+    .values({ originalSaleId: opts.receiptId, creditSaleId: creditId, invoiceSaleId: invoiceId });
+  return { creditId, invoiceId };
+}
+
 /** An instant at `time` UTC on `day`: with the default offset 0 its filed date is `day`. */
 export function at(day: string, time = "10:00:00"): string {
   return new Date(`${day}T${time}Z`).toISOString();
+}
+
+const CHIPS: ReissueLine = {
+  name: "Chips",
+  vatRate: "10.00",
+  quantity: "2.000",
+  lineTotal: "5.45",
+  lineGross: "6.00",
+};
+
+/** The receipt of the full-invoice plan's worked example, and what can happen to it after. */
+export interface BeerAndChipsReceipt {
+  receiptId: SaleId;
+  /** Makes the receipt a full invoice (credit A/140, full invoice FF/12) at 10:00 UTC on `day`. */
+  swap(
+    day: string,
+    opts?: { creditUndated?: true },
+  ): Promise<{ creditId: SaleId; invoiceId: SaleId }>;
+  /** Refunds one chips off FF/12 at 10:00 UTC on `day`: an R1 of -3.00 (-2.73 / -0.27). */
+  refundOneChips(day: string): Promise<SaleId>;
+}
+
+/**
+ * Receipt A/123 at 10:00 UTC on `receiptDay`: one beer 3.00 and two chips 6.00 at 10% (8.18 +
+ * 0.82). With `refundBeerOn`, an R5 takes the beer back that day (-2.73 / -0.27) and the receipt
+ * stands at the two chips.
+ */
+export async function seedBeerAndChipsReceipt(
+  db: Database,
+  venue: SeededVenue,
+  receiptDay: string,
+  opts: { refundBeerOn?: string } = {},
+): Promise<BeerAndChipsReceipt> {
+  const beerLineId = randomUUID();
+  const receiptId = await seedSale(db, venue, {
+    invoiceNumber: 123,
+    issuedAt: at(receiptDay),
+    total: "9.00",
+    lines: [
+      { id: beerLineId, name: "Beer", vatRate: "10.00", lineTotal: "2.73", lineGross: "3.00" },
+      CHIPS,
+    ],
+  });
+  const standing: { total: string; lines: ReissueLine[] } = { total: "9.00", lines: [] };
+  if (opts.refundBeerOn === undefined) {
+    standing.lines.push(
+      { name: "Beer", vatRate: "10.00", lineTotal: "2.73", lineGross: "3.00" },
+      CHIPS,
+    );
+  } else {
+    await seedSale(db, venue, {
+      invoiceNumber: 124,
+      issuedAt: at(opts.refundBeerOn),
+      total: "-3.00",
+      correctsSaleId: receiptId,
+      lines: [
+        {
+          name: "Beer",
+          vatRate: "10.00",
+          quantity: "-1.000",
+          lineTotal: "-2.73",
+          lineGross: "-3.00",
+          correctsLineId: beerLineId,
+        },
+      ],
+    });
+    standing.total = "6.00";
+    standing.lines.push(CHIPS);
+  }
+  const fullSeriesId = await seedFullSeries(db, venue.nodeId);
+  let invoiceId: SaleId | undefined;
+  return {
+    receiptId,
+    async swap(day, swapOpts = {}) {
+      const pair = await seedReissue(db, venue, {
+        receiptId,
+        fullSeriesId,
+        creditNumber: 140,
+        invoiceNumber: 12,
+        issuedAt: at(day),
+        ...(day === receiptDay ? {} : { supplyDay: receiptDay }),
+        ...swapOpts,
+        ...standing,
+      });
+      invoiceId = pair.invoiceId;
+      return pair;
+    },
+    refundOneChips(day) {
+      if (invoiceId === undefined) throw new Error("fixture: refund before the swap");
+      return seedSale(
+        db,
+        { ...venue, seriesId: fullSeriesId },
+        {
+          invoiceNumber: 13,
+          issuedAt: at(day),
+          total: "-3.00",
+          correctsSaleId: invoiceId,
+          lines: [
+            {
+              name: "Chips",
+              vatRate: "10.00",
+              quantity: "-1.000",
+              lineTotal: "-2.73",
+              lineGross: "-3.00",
+            },
+          ],
+        },
+      );
+    },
+  };
 }
 
 /** A one-rate ticket: 10% on 11.00, VAT 1.10. */

@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, saleSettlements, saleVoids, tenders, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  invoiceSeries,
+  saleReissues,
+  saleSettlements,
+  saleVoids,
+  tenders,
+  withTransaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { seedBareSale, seedTaxpayer } from "../test/fixtures.js";
 import { listOutstandingSales } from "./list-outstanding-sales.js";
@@ -112,6 +121,48 @@ describe("listOutstandingSales", () => {
         amountDue: "9.10",
       }),
     ]);
+  });
+
+  it("lists neither the credit nor the full invoice of a settled receipt made a full invoice", async () => {
+    const seed = { deviceId, nodeId, seriesId };
+    const receipt = await seedBareSale(suite.db, seed, { total: "9.00", invoiceNumber: 1 });
+    await seedBareSale(suite.db, seed, {
+      total: "-3.00",
+      invoiceNumber: 2,
+      correctsSaleId: receipt,
+    });
+    await withTransaction(suite.db, async (tx) => {
+      await tx.insert(tenders).values({
+        saleId: receipt,
+        method: "card",
+        amount: 600,
+        tipAmount: 0,
+        settledAt: new Date("2026-08-01T12:00:00Z").toISOString(),
+      });
+      await tx
+        .insert(saleSettlements)
+        .values({ saleId: receipt, settledAt: new Date("2026-08-01T12:00:00Z").toISOString() });
+    });
+    const credit = await seedBareSale(suite.db, seed, {
+      total: "-6.00",
+      invoiceNumber: 3,
+      creditsSaleId: receipt,
+    });
+    const [full] = await suite.db
+      .insert(invoiceSeries)
+      .values({ nodeId, code: "FF", purpose: "full" })
+      .returning({ id: invoiceSeries.id });
+    const fullSeriesId = brandSeriesId(full!.id);
+    const invoice = await seedBareSale(
+      suite.db,
+      { deviceId, nodeId, seriesId: fullSeriesId },
+      { total: "6.00", invoiceNumber: 12, counterpartyTaxId: "12345678Z" },
+    );
+    await suite.db
+      .insert(saleReissues)
+      .values({ originalSaleId: receipt, creditSaleId: credit, invoiceSaleId: invoice });
+
+    expect(await list()).toEqual([]);
   });
 
   it("hides a settled sale", async () => {

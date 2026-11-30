@@ -5,7 +5,12 @@ import { CORE_MIGRATIONS, invoiceSeries, withTransaction } from "@waitron/db";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedSale, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
+import {
+  seedBeerAndChipsReceipt,
+  seedSale,
+  seedVenueWithSeries,
+  seedVoid,
+} from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
 import { computeCloseCounts } from "./counts.js";
 import type { CloseCounts, DailyCloseInput } from "./types.js";
@@ -166,5 +171,24 @@ describe("computeCloseCounts", () => {
 
   it("returns zeros for an empty day", async () => {
     expect(await run()).toEqual({ sales: 0, corrections: 0, voids: 0 });
+  });
+  it("leaves a receipt's credit and full invoice out, and counts a refund of the full invoice on its day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-08-04", {
+      refundBeerOn: "2026-08-04",
+    });
+    await receipt.swap("2026-08-05");
+    expect(await run()).toEqual({ sales: 1, corrections: 1, voids: 0 });
+    expect(await run({ businessDay: "2026-08-05" })).toEqual({
+      sales: 0,
+      corrections: 0,
+      voids: 0,
+    });
+
+    await receipt.refundOneChips("2026-08-06");
+    expect(await run({ businessDay: "2026-08-06" })).toEqual({
+      sales: 0,
+      corrections: 1,
+      voids: 0,
+    });
   });
 });

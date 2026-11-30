@@ -212,6 +212,15 @@ function notReplacementClause(): SQL {
   return sql`s.replaces_original = 0`;
 }
 
+/**
+ * A receipt made a full invoice keeps carrying the sale, so its credit and its full invoice are
+ * never counted. A later refund of the full invoice is an ordinary corrective and is counted.
+ */
+function notReissuedClause(): SQL {
+  return sql`s.credits_sale_id is null and not exists (select 1 from sale_reissues ri
+    indexed by sale_reissues_invoice_key where ri.invoice_sale_id = s.id)`;
+}
+
 function saleInTradingWindow(window: WindowClause): SQL {
   return sql`s.id in (
     select ordinary.id from sales ordinary indexed by sales_issued_idx
@@ -227,6 +236,7 @@ function saleInTradingWindow(window: WindowClause): SQL {
 export function issuedSalesClause(window: WindowClause): SQL {
   return sql`${saleInTradingWindow(window)}
       and ${notReplacementClause()}
+      and ${notReissuedClause()}
       and not exists (select 1 from sale_voids vd where vd.sale_id = s.id and ${window(sql`vd.voided_at`)})`;
 }
 
@@ -234,7 +244,8 @@ export function issuedSalesClause(window: WindowClause): SQL {
 export function reversedSalesClause(window: WindowClause): SQL {
   return sql`${window(sql`sv.voided_at`)}
       and not (${saleInTradingWindow(window)})
-      and ${notReplacementClause()}`;
+      and ${notReplacementClause()}
+      and ${notReissuedClause()}`;
 }
 
 /**

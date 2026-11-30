@@ -4,7 +4,13 @@ import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { saleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
-import { seedNodeAndSeries, seedSale, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
+import {
+  seedBeerAndChipsReceipt,
+  seedNodeAndSeries,
+  seedSale,
+  seedVenueWithSeries,
+  seedVoid,
+} from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
 import { computeTopSellers } from "./top-sellers.js";
 import type { TopSeller, TopSellersInput } from "./types.js";
@@ -1192,5 +1198,21 @@ describe("computeTopSellers", () => {
 
   it("returns [] for an empty range", async () => {
     expect(await run()).toEqual([]);
+  });
+  it("leaves a receipt's credit and full invoice out, and takes a refunded chips off the refund's day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, DAY, { refundBeerOn: DAY });
+    const receiptDay = await run();
+    await receipt.swap("2026-08-05");
+    expect(await run()).toEqual(receiptDay);
+    expect(receiptDay).toEqual([
+      { name: "Chips", quantity: "2.000", total: "5.45", variants: [] },
+      { name: "Beer", quantity: "0.000", total: "0.00", variants: [] },
+    ]);
+    expect(await run({ fromBusinessDay: "2026-08-05", toBusinessDay: "2026-08-05" })).toEqual([]);
+
+    await receipt.refundOneChips("2026-08-06");
+    expect(await run({ fromBusinessDay: "2026-08-06", toBusinessDay: "2026-08-06" })).toEqual([
+      { name: "Chips", quantity: "-1.000", total: "-2.73", variants: [] },
+    ]);
   });
 });

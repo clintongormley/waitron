@@ -3,7 +3,13 @@ import { CORE_MIGRATIONS, invoiceSeries, withTransaction } from "@waitron/db";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { NodeId, SeriesId } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedNodeAndSeries, seedSale, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
+import {
+  seedBeerAndChipsReceipt,
+  seedNodeAndSeries,
+  seedSale,
+  seedVenueWithSeries,
+  seedVoid,
+} from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
 import { computeVatSummary } from "./vat-summary.js";
 import type { DailyCloseInput } from "./types.js";
@@ -377,5 +383,23 @@ describe("computeVatSummary", () => {
       lines: [{ vatRate: "21.00", lineTotal: "33.33" }],
     });
     expect((await run()).byRate).toEqual([{ rate: "21.00", base: "33.33", tax: "7.00" }]);
+  });
+  it("leaves a receipt's credit and full invoice out, and takes a refund of the full invoice off its day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, DAY, { refundBeerOn: DAY });
+    const receiptDay = await run();
+    const swapDay = await run({ businessDay: "2026-08-05" });
+    await receipt.swap("2026-08-05");
+    expect(await run()).toEqual(receiptDay);
+    expect(receiptDay).toMatchObject({ baseTotal: "5.45", taxTotal: "0.55", grossTotal: "6.00" });
+    expect(await run({ businessDay: "2026-08-05" })).toEqual(swapDay);
+    expect(swapDay.byRate).toEqual([]);
+
+    await receipt.refundOneChips("2026-08-06");
+    expect(await run({ businessDay: "2026-08-06" })).toEqual({
+      byRate: [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],
+      baseTotal: "-2.73",
+      taxTotal: "-0.27",
+      grossTotal: "-3.00",
+    });
   });
 });
