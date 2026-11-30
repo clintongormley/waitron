@@ -1921,7 +1921,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     dialog.shadowRoot!.querySelector<HTMLElement>(".footer > .form-message")?.textContent?.trim();
 
   it.each(["es", "en"] as const)(
-    "shows a started item's refusal inside its window, as it was left, with Void… and Comp… (%s)",
+    "shows a started item's refusal inside its window, as it was left, with Cancel… and Discount… (%s)",
     async (language) => {
       const stationName = language === "en" ? "Grill" : undefined;
       const { el, screen, dialog } = await openBurgerWindow(

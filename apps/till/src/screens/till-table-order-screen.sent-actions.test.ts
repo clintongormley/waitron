@@ -288,7 +288,7 @@ it.each(["owner", "paid", "unmovable", "started", "row-unmovable"] as const)(
 );
 
 it.each(["open", "placed", "settled"] as const)(
-  "Void from a %s Sent dish opens fresh cancellation consent instead of an adjustment",
+  "Cancel from a %s Sent dish opens fresh cancellation consent instead of an adjustment",
   async (status) => {
     const orders = structuredClone(current());
     orders.groups[2]!.rows[0]!.billStatus = status;
@@ -315,7 +315,7 @@ it.each(["open", "placed", "settled"] as const)(
   },
 );
 
-it("Void on an actually served dish still opens consent for its original parent", async () => {
+it("Cancel on an actually served dish still opens consent for its original parent", async () => {
   const el = await openLine("served", { bills: [bill("open")] });
   const cancellations = capture(el, "cancel-item");
   await openMore(el);
@@ -335,7 +335,7 @@ function croquetasServed(orders: ReturnType<typeof current>) {
   return orders;
 }
 
-it("offers Void… on a paid bill's unserved slice only", async () => {
+it("offers Cancel… on a paid bill's unserved slice only", async () => {
   const paid = (served = false) => {
     const orders = structuredClone(current());
     if (served) croquetasServed(orders);
@@ -364,7 +364,7 @@ it("offers Void… on a paid bill's unserved slice only", async () => {
 });
 
 it.each(["row", "bills"] as const)(
-  "offers no Void… on a served dish when only the %s read says the bill is paid",
+  "offers no Cancel… on a served dish when only the %s read says the bill is paid",
   async (source) => {
     const orders = croquetasServed(structuredClone(current()));
     if (source === "row") orders.groups[0]!.rows[0]!.billStatus = "settled";
@@ -379,7 +379,7 @@ it.each(["row", "bills"] as const)(
 );
 
 it.each(["owner", "loading", "sending", "abandoned", "row-abandoned", "cancelled"] as const)(
-  "Void is absent for %s, without hiding the recorded information",
+  "Cancel is absent for %s, without hiding the recorded information",
   async (blocked) => {
     const store = new DraftStore();
     if (blocked === "owner") store.ownershipLocked = true;
@@ -420,7 +420,7 @@ it.each([
   "serviceVisit",
   "unread",
   "closed",
-] as const)("a retained Void cannot begin consent after %s changes", async (change) => {
+] as const)("a retained Cancel cannot begin consent after %s changes", async (change) => {
   const store = new DraftStore();
   const el = await openLine("held", { draftStore: store, bills: [bill("open")] });
   const cancellations = capture(el, "cancel-item");
@@ -453,7 +453,7 @@ it.each([
   expect(cancellations).toEqual([]);
 });
 
-it.each(["owner", "loading"] as const)("paid Void still refuses the %s lock", async (lock) => {
+it.each(["owner", "loading"] as const)("paid Cancel still refuses the %s lock", async (lock) => {
   const store = new DraftStore();
   store.billStatus = "settled";
   const orders = structuredClone(current());
@@ -475,7 +475,7 @@ it.each(["owner", "loading"] as const)("paid Void still refuses the %s lock", as
   expect(q(el, "[data-sent-line-void]")).toBeNull();
 });
 
-it("Void also respects a plain order store's reload lock", async () => {
+it("Cancel also respects a plain order store's reload lock", async () => {
   const store = new WorkingOrderStore();
   const el = await openLine("held", { draftStore: store });
   const events = capture(el, "cancel-item");
@@ -489,7 +489,7 @@ it("Void also respects a plain order store's reload lock", async () => {
   expect(q(el, "[data-sent-line-void]")).toBeNull();
 });
 
-it("a previous Void cannot consume a reopened dish window", async () => {
+it("a previous Cancel cannot consume a reopened dish window", async () => {
   const el = await openLine("held");
   const events = capture(el, "cancel-item");
   await openMore(el);
@@ -508,7 +508,7 @@ it("a previous Void cannot consume a reopened dish window", async () => {
   expect(events.map((event) => event.detail)).toEqual([{ lineId: "l-flan" }]);
 });
 
-it("Sent Comp opens one combined adjustment for the parent and its priced extras", async () => {
+it("Sent Discount opens one combined adjustment for the parent and its priced extras", async () => {
   const el = await openLine("held", {
     lines: [
       heldLine(),
@@ -542,7 +542,7 @@ it("Sent Comp opens one combined adjustment for the parent and its priced extras
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
 });
 it.each(["paid", "owner", "missing-line"] as const)(
-  "Sent Comp is absent when %s prevents a financial edit",
+  "Sent Discount is absent when %s prevents a financial edit",
   async (refusal) => {
     const store = new DraftStore();
     const orders = structuredClone(current());
@@ -568,7 +568,7 @@ it.each([
   "serviceVisit",
   "window",
   "gone",
-] as const)("a retained Comp cannot open after %s changes", async (change) => {
+] as const)("a retained Discount cannot open after %s changes", async (change) => {
   const store = new DraftStore();
   const el = await openLine("held", {
     draftStore: store,
@@ -597,7 +597,7 @@ it.each([
   expect(events).toEqual([]);
 });
 
-it("a retained Comp prices the latest dish and new extras before Lit paints the new snapshot", async () => {
+it("a retained Discount prices the latest dish and new extras before Lit paints the new snapshot", async () => {
   const el = await openLine("held", { lines: [heldLine()], bills: [bill("open")] });
   const events = capture(el, "adjust");
   await openMore(el);
@@ -653,7 +653,7 @@ async function openCancelledCharged(
   });
 }
 
-it("a dish cancelled with its charge kept offers Comp for it and its priced extras", async () => {
+it("a dish cancelled with its charge kept offers Discount for it and its priced extras", async () => {
   const el = await openCancelledCharged();
   const events = capture(el, "adjust");
   expect(q(el, "[data-sent-line-dialog]").textContent).toContain("Cancelled, charged");
@@ -671,7 +671,7 @@ it("a dish cancelled with its charge kept offers Comp for it and its priced extr
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
 });
 
-it("a dish cancelled with its charge kept offers no other action than Comp", async () => {
+it("a dish cancelled with its charge kept offers no other action than Discount", async () => {
   const el = await openCancelledCharged();
   await openMore(el);
   for (const action of [
@@ -688,7 +688,7 @@ it("a dish cancelled with its charge kept offers no other action than Comp", asy
 });
 
 it.each(["settled", "owner", "loading", "sending"] as const)(
-  "a dish cancelled with its charge kept offers no Comp when %s prevents it",
+  "a dish cancelled with its charge kept offers no Discount when %s prevents it",
   async (refusal) => {
     const store = new DraftStore();
     if (refusal === "owner") store.ownershipLocked = true;
@@ -704,7 +704,7 @@ it.each([
   ["1.000", "1"],
   ["4.000", undefined],
 ] as const)(
-  "Comp from %s cancelled croquetas of 4 starts its count at the cancelled portions",
+  "Discount from %s cancelled croquetas of 4 starts its count at the cancelled portions",
   async (cancelled, start) => {
     const el = await openCancelledCharged(undefined, "open", { cancelled });
     const events = capture(el, "adjust");
@@ -722,7 +722,7 @@ it.each([
   },
 );
 
-it("Comp from the live portions of a part-cancelled dish starts at the whole dish", async () => {
+it("Discount from the live portions of a part-cancelled dish starts at the whole dish", async () => {
   const el = await openCancelledCharged(undefined, "open", { cancelled: "1.000" });
   await userEvent.click(q(el, "[data-sent-line-close]"));
   await el.updateComplete;
@@ -743,7 +743,7 @@ it("Comp from the live portions of a part-cancelled dish starts at the whole dis
   ]);
 });
 
-it("a cancelled dish with nothing left to take off offers no Comp", async () => {
+it("a cancelled dish with nothing left to take off offers no Discount", async () => {
   const el = await openCancelledCharged(undefined, "open", {
     dishPrice: "0.00",
     salsaPrice: "0.00",
@@ -752,7 +752,7 @@ it("a cancelled dish with nothing left to take off offers no Comp", async () => 
   expect(q(el, "[data-sent-line-dialog] wt-row-actions")).toBeNull();
 });
 
-it("a cancelled dish given away whose extra still costs offers Comp for the extra", async () => {
+it("a cancelled dish given away whose extra still costs offers Discount for the extra", async () => {
   const el = await openCancelledCharged(undefined, "open", { dishPrice: "0.00" });
   const events = capture(el, "adjust");
   await openMore(el);
@@ -766,7 +766,7 @@ it("a cancelled dish given away whose extra still costs offers Comp for the extr
   ).toEqual([["1.00", [["salsa", "1.00"]]]]);
 });
 
-it("a sent dish already given away in full offers no Comp, while its other actions stay", async () => {
+it("a sent dish already given away in full offers no Discount, while its other actions stay", async () => {
   const el = await openLine("held", {
     lines: [heldLine({ unitPriceGross: "0.00" })],
     bills: [bill("open")],

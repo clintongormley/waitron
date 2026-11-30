@@ -3505,7 +3505,7 @@ export class TillTableOrderScreen extends LitElement {
     return formsOneSentRow(members, this.#sentPortionKey(), served) ? served : undefined;
   }
 
-  /** The served portions the sheet's row joins to other lines, for Void and Comp to take alone;
+  /** The served portions the sheet's row joins to other lines, for Cancel and Discount to take alone;
    * `served` is {@link #sentTakeBack}'s answer for `members`. */
   #sentServedApart(
     members: readonly SentSlice[] | undefined,
@@ -3767,7 +3767,7 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** What Comp… takes off the window's dish and its priced extras; undefined when the window may
+  /** What Discount… takes off the window's dish and its priced extras; undefined when the window may
    * not comp it or nothing on it still costs anything. A count of the cancelled portions comps
    * exactly those: the server's split moves cancelled portions first (`splitLineServiceState`).
    * A grouped cancelled row comps whole only, as the server takes part of a row from its portions
@@ -3855,7 +3855,7 @@ export class TillTableOrderScreen extends LitElement {
       });
   }
 
-  /** `comp` and `canVoid`: whether the menu offers Comp… and Void…, which the footer offers
+  /** `comp` and `canVoid`: whether the menu offers Discount… and Cancel…, which the footer offers
    * instead beside a refusal. */
   #sentLineMore(
     members: readonly SentSlice[] | undefined,

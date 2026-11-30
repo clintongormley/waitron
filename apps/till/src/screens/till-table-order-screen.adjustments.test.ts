@@ -157,7 +157,7 @@ afterEach(() => {
 });
 
 describe("till-table-order-screen: comping a dish", () => {
-  it("offers one Comp on each sent dish and names its priced extras inside the combined target", async () => {
+  it("offers one Discount on each sent dish and names its priced extras inside the combined target", async () => {
     const el = await mountScreen();
     const asked = capture(el);
     expect(el.shadowRoot!.querySelector("[data-comp-line], [data-discount-line]")).toBeNull();
@@ -173,7 +173,7 @@ describe("till-table-order-screen: comping a dish", () => {
     ]);
   });
 
-  it("offers an extra on its own and whole inside Comp, even when it is several", async () => {
+  it("offers an extra on its own and whole inside Discount, even when it is several", async () => {
     const el = await mountScreen({
       lines: [
         { ...pizza, quantity: "2.000" },
@@ -197,7 +197,7 @@ describe("till-table-order-screen: comping a dish", () => {
     ]);
   });
 
-  it("names an extra in Spanish with its dish inside Comp", async () => {
+  it("names an extra in Spanish with its dish inside Discount", async () => {
     setLocale("es-ES");
     const el = await mountScreen();
     const asked = capture(el);
@@ -275,14 +275,14 @@ describe("till-table-order-screen: comping a dish", () => {
     expect(asked).toHaveLength(1);
   });
 
-  it("offers Comp on a dish already served", async () => {
+  it("offers Discount on a dish already served", async () => {
     const el = await mountScreen();
     const asked = capture(el);
     await comp(el, 5);
     expect(asked[0]!.target).toMatchObject({ lineId: "line-5", name: "Bread", total: "2.50" });
   });
 
-  it("offers no Comp on a bill with no party, nor on a paid one", async () => {
+  it("offers no Discount on a bill with no party, nor on a paid one", async () => {
     const noParty = await mountScreen({ party: null, bills: [] });
     expect(noParty.shadowRoot!.querySelector("[data-sent-line-comp], [data-comp-line]")).toBeNull();
     expect(noParty.shadowRoot!.querySelector("[data-discount-bill]")).toBeNull();
@@ -297,7 +297,7 @@ describe("till-table-order-screen: comping a dish", () => {
 });
 
 describe("till-table-order-screen: cancelling a dish", () => {
-  it("sends native Sent Void on the whole dish, and Comp's target at one unit's price", async () => {
+  it("sends native Sent Cancel on the whole dish, and Discount's target at one unit's price", async () => {
     const el = await mountScreen({ lines: [{ ...pizza, quantity: "2.000" }, olives] });
     const asked = capture(el);
     await openSentDish(el, "line-2");
@@ -317,7 +317,7 @@ describe("till-table-order-screen: cancelling a dish", () => {
   const cancelOf = (el: TillTableOrderScreen, lineNo: number) =>
     el.shadowRoot!.querySelector<HTMLElement>(`[data-cancel-line="${lineNo}"]`);
 
-  it("keeps a whole extra as a Comp target without a separate Cancel action", async () => {
+  it("keeps a whole extra as a Discount target without a separate Cancel action", async () => {
     const el = await mountScreen({
       lines: [
         { ...pizza, quantity: "2.000", state: "preparing" },
@@ -462,7 +462,7 @@ describe("till-table-order-screen: comping the whole bill", () => {
     },
   );
 
-  it("offers no Comp the bill on an empty bill", async () => {
+  it("offers no Discount the bill on an empty bill", async () => {
     const el = await mountScreen({ lines: [] });
     expect(el.shadowRoot!.querySelector("[data-discount-bill]")).toBeNull();
   });

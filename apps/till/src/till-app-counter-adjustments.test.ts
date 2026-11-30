@@ -28,7 +28,7 @@ import type { AdjustmentPreview, AdjustmentReason } from "./api/payments-api.js"
 import type { TabLine, TabLines } from "./api/kitchen-api.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 
-// Comp…, Comp the bill and Cancel on a stored counter order, through the app: the dialog is the
+// Discount…, Discount the bill and Cancel on a stored counter order, through the app: the dialog is the
 // table's, and after an answer the basket is loaded again from the server (B11c).
 
 const formFactor: FormFactor = "till";
@@ -384,7 +384,7 @@ async function chooseReason(el: TillApp, name: string): Promise<void> {
   await press(el, radio);
 }
 
-/** Opens Comp on the caña, chooses Complaint and presses Continue. */
+/** Opens Discount on the caña, chooses Complaint and presses Continue. */
 async function previewComp(el: TillApp): Promise<void> {
   await press(el, inBasket(el, '[data-comp-line="1"]')!);
   await chooseReason(el, "Complaint");
@@ -1318,7 +1318,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(vi.mocked(api.applyAdjustment).mock.calls[0]![1]).toHaveProperty("expectedEdit", null);
   });
 
-  it("opens the Comp window on a stored dish and sends one of two cañas", async () => {
+  it("opens the Discount window on a stored dish and sends one of two cañas", async () => {
     const el = await retrieved({
       retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder(4, "2.50", "2.000")),
       getTabLines: vi.fn().mockResolvedValue(listing(4, "2.50", "2.000")),
@@ -2978,7 +2978,7 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
       target: { lineId: "l-2", name: "Caña", quantity: "1", total: "2.50", unitTotal: null },
     });
 
-  /** Presses Comp on the caña and holds the reasons' answer until `reasons` resolves. */
+  /** Presses Discount on the caña and holds the reasons' answer until `reasons` resolves. */
   async function pressedWhileReasonsLoad(
     overrides: Record<string, unknown>,
   ): Promise<{ el: TillApp; reasons: ReturnType<typeof deferred<AdjustmentReason[]>> }> {

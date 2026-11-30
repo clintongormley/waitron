@@ -360,7 +360,7 @@ async function chooseReason(el: TillApp, name: string): Promise<void> {
   await press(el, radio);
 }
 
-/** Sets how many of the dish the Comp window takes. */
+/** Sets how many of the dish the Discount window takes. */
 async function compCount(el: TillApp, count: string): Promise<void> {
   const stepper = inDialog(el, '[name="adjustQuantity"]') as HTMLElement & {
     updateComplete: Promise<unknown>;
@@ -396,7 +396,7 @@ const requestComp = (el: TillApp, order: TillTableOrderScreen, lineNo = 1) =>
 const requestCancel = (el: TillApp, order: TillTableOrderScreen, lineNo: number) =>
   requestAdjustment(el, order, "cancel", lineNo);
 
-/** Opens Comp on the wine, chooses Complaint and presses Continue. */
+/** Opens Discount on the wine, chooses Complaint and presses Continue. */
 async function previewComp(el: TillApp, order: TillTableOrderScreen): Promise<void> {
   await requestComp(el, order, 1);
   await chooseReason(el, "Complaint");
@@ -577,7 +577,7 @@ describe("till-app: giving away a dish", () => {
     ]);
   });
 
-  it("can choose Free from the whole-bill Comp switch with the keyboard", async () => {
+  it("can choose Free from the whole-bill Discount switch with the keyboard", async () => {
     const { el } = await mountApp({
       listAdjustmentReasons: vi
         .fn()
@@ -623,7 +623,7 @@ describe("till-app: giving away a dish", () => {
     { width: 1180, height: 820, locale: "en-GB", backLabel: "Table 4", bill: "Bill 1" },
     { width: 820, height: 1180, locale: "es-ES", backLabel: "Mesa 4", bill: "Cuenta 1" },
   ])(
-    "keeps whole-bill Comp in the order column with Back in $locale and fills a phone after resizing",
+    "keeps whole-bill Discount in the order column with Back in $locale and fills a phone after resizing",
     async ({ width, height, locale, backLabel, bill }) => {
       const oldWidth = innerWidth;
       const oldHeight = innerHeight;
@@ -1203,7 +1203,7 @@ describe("till-app: answers that arrive after the flow moved on", () => {
     return { promise, resolve, reject };
   }
 
-  it("reads the reasons once however often Comp is pressed while they load", async () => {
+  it("reads the reasons once however often Discount is pressed while they load", async () => {
     const reasons = deferred<AdjustmentReason[]>();
     const { el } = await mountApp({ listAdjustmentReasons: vi.fn(() => reasons.promise) });
     const order = await openTable4(el);
@@ -1891,7 +1891,7 @@ describe("till-app: service cancellation consent", () => {
     },
   );
 
-  it("A803 portion grouping: Void on a grouped row reads the cancellation for the three and sends them", async () => {
+  it("A803 portion grouping: Cancel on a grouped row reads the cancellation for the three and sends them", async () => {
     const lineIds = ["line-1", "line-2", "line-3"];
     const base = consent();
     const read: CancellationRead = {
@@ -1929,7 +1929,7 @@ describe("till-app: service cancellation consent", () => {
     );
   });
 
-  it("A803 portion grouping: Void on a single line reads and sends that line alone", async () => {
+  it("A803 portion grouping: Cancel on a single line reads and sends that line alone", async () => {
     const methods = apiFor();
     const { el } = await mountApp(methods);
     await openTable4(el);
@@ -2483,7 +2483,7 @@ describe("till-app: service cancellation consent", () => {
     ["open", "started", ["keep_charge", "remove_charge"]],
     ["settled", "started", ["keep_charge"]],
   ] as const)(
-    "native Sent Void reads %s/%s consent before offering a money choice",
+    "native Sent Cancel reads %s/%s consent before offering a money choice",
     async (status, stage, choices) => {
       const read = consent(status, stage);
       const readCurrentOrders = vi.fn().mockResolvedValue({
@@ -5412,7 +5412,7 @@ it.each([
   ["es", "dark", 390],
   ["es", "dark", 1280],
 ] as const)(
-  "Comp previews and applies one whole extra through the existing financial seam (%s, %s, %i)",
+  "Discount previews and applies one whole extra through the existing financial seam (%s, %s, %i)",
   async (locale, theme, width) => {
     await page.viewport(width, 1100);
     setLocale(locale);
@@ -5552,7 +5552,7 @@ it.each([
   },
 );
 
-it("a Comp amount refusal returns to its amount field and permits correction", async () => {
+it("a Discount amount refusal returns to its amount field and permits correction", async () => {
   const { el } = await mountApp({
     listAdjustmentReasons: vi
       .fn()
@@ -5585,7 +5585,7 @@ it("a Comp amount refusal returns to its amount field and permits correction", a
   ).toBe(false);
 });
 
-it("a Comp preview cannot become a write after its bill is paid", async () => {
+it("a Discount preview cannot become a write after its bill is paid", async () => {
   const { el } = await mountApp();
   const order = await openTable4(el);
   emit(order, "adjust", {
@@ -5635,7 +5635,7 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
-describe("A803 portion grouping: Comp on a grouped row", () => {
+describe("A803 portion grouping: Discount on a grouped row", () => {
   const row = {
     lineId: "line-1",
     lineIds: ["line-1", "line-2", "line-3"],
@@ -5666,13 +5666,13 @@ describe("A803 portion grouping: Comp on a grouped row", () => {
     return vi.mocked(api.applyAdjustment).mock.calls.map(([, command]) => command);
   }
 
-  it("Comp on a grouped row of three sends the three line ids and no quantity", async () => {
+  it("Discount on a grouped row of three sends the three line ids and no quantity", async () => {
     const sent = await compRow();
     expect(sent).toEqual([expect.objectContaining({ lineId: "line-1", lineIds: row.lineIds })]);
     expect(sent[0]).not.toHaveProperty("quantity");
   });
 
-  it("Comp of 2 of the row sends the three ids and quantity 2", async () => {
+  it("Discount of 2 of the row sends the three ids and quantity 2", async () => {
     expect(await compRow("2")).toEqual([
       expect.objectContaining({ lineId: "line-1", lineIds: row.lineIds, quantity: "2" }),
     ]);
