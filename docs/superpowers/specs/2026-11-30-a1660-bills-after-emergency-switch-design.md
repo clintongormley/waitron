@@ -1,15 +1,16 @@
 # A1660 — Bills left from before an emergency switch: a way out
 
-Status: **draft for the owner's decisions** (lane B, 2026-11-30). Nothing here is cleared. The
-choices marked **C1–C6** need the owner; each has a recommendation. After the answers, a plan
-follows, gets a fresh read, and comes back for approval.
+Status: **the owner's answers are in (30 November, 14:03–14:21); PLAN FOR APPROVAL of the revised
+pieces** (lane B). The owner chose each of C1–C6 by picker after seeing the picture; the watcher
+relayed them in lane B's `questions.md` (notes 14:03, 14:07, 14:14, 14:21), quoted under each choice
+below. After approval, each piece gets its plan, a fresh read, and comes back for approval.
 
 Picture (not committed, per the mock-ups rule):
 `~/waitron-campaign-shared/mockups/2026-11-30-a1660-bills-after-switch/a1660-light.png`.
 
 Background research, with every scenario traced through the code:
 `~/waitron-campaign-b/receipts/a1660-research.md` (29 November, read before #4601 landed). The
-claims below were checked again on `main` at `b20f7230f9`.
+claims below were checked again on `main` at `b20f7230f9`, and the new ones at `a6ea5cca76`.
 
 ## What the owner asked
 
@@ -50,75 +51,99 @@ claims below were checked again on `main` at `b20f7230f9`.
   one-second defaults, never measured on a crash. Nobody is warned until the copy is over 60 seconds
   behind (`apps/server/src/alert-sources.ts:137`, research Part 2).
 
-## The proposal: five pieces, in order
+## The owner's rule for everything else
+
+"All of these cases are edge cases, i don't think we can solve them all automatically. let's make
+the solution here to produce a report for the accountant, who can sort things out manually"
+(14:21). Anything this design meets that is not named below goes on the accountant's list, not into
+new code.
+
+## The pieces, revised to the answers
 
 | # | Piece | What staff or the accountant get | Size (estimate) | Lands |
 | - | ----- | -------------------------------- | --------------- | ----- |
-| 1 | Never fail a card payment copied from the old box | A payment caught mid-way waits for a manager instead of being failed, so the guest is not charged twice | ~20 lines + tests | lane |
-| 2 | Tell staff at the switch | The switch's done page and the guide say: bills being paid when the old box stopped may already be paid, ask those tables; and "anything after 21:03:17 may be missing" (the copy's last change, already read at `apps/server/src/handover-emergency-check.ts:81`) | ~40 lines + EN/ES guide | lane |
-| 3 | Keep the bill number when the old box hands back its invoices, and match | Pay on a bill the old box already sold is refused and names the old invoice (picture, frame 1). A returned paid invoice the spare already holds closes its printed bill by itself | ~500–700 lines | owner (fiscal) |
-| 4 | The manager's way out on a marked bill | **Treat as a normal bill** (clears the mark) and **Close as paid on the old box** (ends the bill with no new invoice, recording who and which old invoice) (frames 1 and 2) | ~700–900 lines | owner (it decides no invoice is issued) |
-| 5 | The accountant's list | On Servers, per emergency switch: every marked bill and how it ended, each returned invoice and its bill, every bill with two invoices, with a CSV download (frame 3) | ~500 lines | lane (reads only) |
+| 1 | Never fail a card payment copied from the old box | **Landed** as #4767 | — | — |
+| 2 | Ask on each bill (C1, C3, C4, C5) | Before payment is taken on a bill from before the switch, open or printed, the till asks "Has this table paid?" (frame 2). **Not paid: treat as a normal bill** clears the mark. **Paid on the old box** asks for the old invoice number or "Not known" and ends the bill with no new invoice, recording who and when. Any staff may answer | ~800–1,000 lines, two pull requests (the box's two actions and its database rule; then the till's sheet and guide) | owner (it decides no invoice is issued) |
+| 3 | Keep the bill number and close by itself (C2, the 14:03 answer) | When the old box hands back its invoices, each keeps its bill number. A bill the old box sold and the spare has not closes itself as paid on the old box, with the old invoice number and no staff step; a till with that bill open closes it with a one-line note. A bill staff closed as paid on the old box shows its invoice as received | ~500–700 lines + the regenerated starting migration (every venue reset once) | owner (fiscal) |
+| 4 | The accountant's list (C6) | On Servers, per emergency switch: every bill from before the switch and how it ended, each returned invoice and its bill, invoices typed by staff and not yet received, and every bill with two invoices, with a CSV download (frame 3) | ~500 lines | lane (reads only) |
+| 5 | Cancel the old box's receipt for a bill the spare invoiced again (C5) | When the old box hands back a receipt it printed for a bill the spare has since invoiced itself, and the old box took no payment on it, Waitron files a correction to zero against the old receipt by itself. Until it is filed, or if the old box never returns, the bill is on the accountant's list | ~600–900 lines | owner (fiscal; new ground) |
 
-Each piece is its own pull request and leaves `main` working on its own. Pieces 1 and 2 need no
-decision beyond this page.
+Each piece is its own pull request or pair, and leaves `main` working on its own. Order: 2, 3, 4,
+then 5, the newest fiscal ground, last. Frame 1 (Pay refused, naming the old invoice) is gone: the
+owner chose that a bill the old box sold closes by itself (14:03).
 
-## Choices for the owner
+**Piece 2, what the database must allow.** Today a printed bill's mark may be set but never cleared
+(`packages/db/triggers/core.sql:1088`). C5's answer treats printed bills as normal, so the rule gains
+that branch. A printed bill whose receipt reached the copy already holds that receipt, so once
+treated as normal, payment on it settles that receipt as on any printed bill. This is how the page
+reads the code; piece 2's plan checks it by running it.
 
-**C1. How staff are warned.** (a) The sentence at the switch and in the guide only; (b) also a mark
-on each bill that was being paid in the copy (printed, bill asked for, payment pending), with a
-"have these guests paid?" step before Pay (~250 more lines). **Recommended: (a).** The spare
-normally misses a second or two, so few bills are affected, and piece 3 catches the real double
-invoice once the old box returns.
+**Piece 3, what the hand-back already carries.** Each returned sale arrives with the bill it was
+sold on (`packages/fiscal-verifactu/src/handover-return.ts:277` reads `sale.working_order_id`), and
+the receiver drops it as it stores the sale (`:461`, `:733`). Sales can never be changed once
+written (`packages/db/src/classification.ts:35`), so the bill number goes in a small table beside
+the returned sale (C2), together with the bill a reopened bill replaced and the bill Pay for items
+took dishes from.
 
-**C2. Where the bill number goes** (the owner's "add the bill ID to the sales").
-(a) A small table beside the returned sale holding its bill number and the bills it came from
-(a reopened bill names the one it replaced; Pay for items names its source); (b) on the returned
-sale itself. Sales can never be changed once written (`packages/db/src/classification.ts:35`), so (b) works only when the spare holds the
-bill and has not sold it, and every screen that reads "a bill with a sale" would then meet an open
-bill holding a paid sale; none of those was traced. **Recommended: (a)** — the same idea, kept
-beside the sale. Either way it needs a database change, so every venue is reset once.
+**Piece 5, what it needs first.** The hand-back carries sales, fiscal records, tenders, settlements,
+refunds, voids, deliveries and reissues, but no invoice lines (`handover-return.ts`, every
+`returned.*` part), and Waitron's correction is built from the original's lines
+(`sale.correction_lines_mismatch`, `packages/core/src/record-correction.ts:516`). So the piece
+either adds the lines to the hand-back (both boxes must run the new version) or builds the
+correction from the old record's own tax breakdown. Its plan chooses, and the tax adviser should
+confirm that cancelling the earlier receipt, rather than the spare's later one, is right.
 
-**C3. Who may use the way out.** **Recommended:** both actions need **Void sales** (supervisors and
-managers by default; others get the existing approver PIN step). Its help already covers "authorise
-recording that a party left without paying", the nearest thing today to ending a bill with no
-invoice. Alternative: Manage boxes (administrators only), which is stricter but means a supervisor
-on a busy night must find the administrator.
+## The owner's answers
 
-**C4. Closing as paid on the old box before it has returned its invoices** — or when it never will.
-(a) Allowed, on a supervisor's word, with the old invoice number if the guests have it or "Not
-known"; the accountant's list shows it as "not yet received" until the invoice arrives
-(frame 2, frame 3 Table 9); (b) refused until the old box returns its invoices. **Recommended:
-(a).** It is the only way out when the old box is dead, and the list makes every such close
-visible to the accountant. The cost: it is also a way to make takings disappear, guarded only by
-the permission and the list.
+**C1. How staff are warned: ask on each bill** (14:07, the owner chose this over the one sentence at
+the switch). Every bill from before the switch asks "Has this table paid?" before payment is taken
+on it (frame 2). The sentence at the switch is dropped.
 
-**C5. Treat as a normal bill on a printed bill too.** Today the database lets an open bill's mark
-change, but a printed bill's mark may only be set, never cleared (`packages/db/triggers/core.sql:1088`).
-**Recommended: yes, on both** — a printed bill is the one most likely to sit unpaid at the end of
-the day. It adds one branch to that database rule.
+**C2. Where the bill number goes: a small table** (14:07, "Small table (Recommended)", after asking
+"why do you prefer another table over adding a field to the existing table?" and hearing that sales
+cannot be changed once written).
 
-**C6. When one bill has two invoices** (frame 3, Table 4). **Recommended:** Waitron lists it; staff
-credit the spare's own invoice through the existing corrective routes and give the money back by
-hand; Waitron does not correct the old box's invoice (its invoice lines are not handed back, so
-that is not possible today: `sale.correction_lines_mismatch`, `packages/core/src/record-correction.ts:516`). The tax adviser should confirm that
-crediting the later invoice, rather than the earlier one, is right.
+**C3. Who may answer: any staff** (14:14), with no permission, chosen over Void sales.
+
+**C4. Closing as paid on the old box before it has returned its invoices: allowed** (14:14, "Allow
+it (Recommended)"). The accountant's list shows such a close as "not yet received" until the invoice
+arrives (frame 3, Table 9).
+
+**C5. Printed bills are treated as normal** (14:14). The owner: "a printed bill has already created
+a receipt (which may or may not have been filed with AEAT). So if we have the old receipt number, we
+can cancel the old receipt. Do we do that in Waitron or manually with a report to the accountant? if
+the bill hasn't been paid then we can issue a new receipt and go from there", then "if it comes back
+from the old box, then we cancel it automatically. if it doesn't then we report it to the
+accountant". That is piece 5.
+
+**C6. One bill with two invoices: a report** (14:21). Asked "what do we need to be able to issue a
+refund?", and told a refund must point at an existing receipt or invoice, the owner said: "if we
+don't yet have the data from the old server, then i think we have to refund the second payment, the
+one taken on the new main box. But all of these cases are edge cases [...] let's make the solution
+here to produce a report for the accountant". So the list marks the double, staff refund the spare's
+payment by the existing routes if the guests ask, and nothing is automatic.
+
+**Before the answers (14:03).** Asked "if we (waitron) know it was already paid on the old box then
+why isn't it already marked as paid here?", the owner chose "Close automatically (Recommended)":
+piece 3.
 
 ## What this does not do
 
-- Correct an invoice the old box issued: its invoice lines do not travel back (open under A1342).
+- Refund a guest who paid twice: the list marks it and staff refund the spare's payment by the
+  existing routes (C6).
 - Recover a part payment the old box took, with no invoice, if the old box never returns. Staff
   record it on the spare by hand (cash as cash, card as a hand-keyed card); the guide says so.
 - Find dishes the old box took in its last second and the spare never saw. Only the waiter can
-  notice; piece 2's sentence tells them to check.
+  notice when the guests are asked (piece 2).
 
 ## Should this exist?
 
-- **The need** is the owner's, quoted above: a way out of these bills, and matching by bill number.
-- **Simplest alternative:** pieces 1, 2 and 5 with no matching, so staff decide every marked bill by
-  hand and the accountant gets the list. It is cheaper (no database change) but cannot stop a
-  second invoice when the old box returns, which is the one case the owner's matching idea solves.
-- **True size:** about 1,800–2,200 hand-written lines over five pull requests, plus the regenerated
-  starting migration for C2 (thousands of generated lines).
-- **Approval:** the asks above are recorded in lane B's queue (`~/waitron-campaign-b/queue.md`,
-  item A1660, quoting the owner on 29 November). This page is not approved yet.
+- **The need** is the owner's, quoted above, and each choice is the owner's answer.
+- **Simplest alternative:** pieces 2 and 4 alone, so staff decide every bill by hand and the
+  accountant gets the list. It cannot close a bill the old box sold, or cancel its receipt, without
+  a person; pieces 3 and 5 are the owner's "close automatically" and "cancel it automatically".
+- **True size:** about 2,400–3,100 hand-written lines over pieces 2 to 5, plus the regenerated
+  starting migration for piece 3 (thousands of generated lines).
+- **Approval:** the asks are in lane B's queue (`~/waitron-campaign-b/queue.md`, item A1660); the
+  answers are the watcher's relays of the owner's picker choices in lane B's `questions.md`,
+  30 November 14:03–14:21. This revision is not approved yet.
