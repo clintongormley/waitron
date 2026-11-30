@@ -136,16 +136,16 @@ quantity no longer counts as food to serve, even when its charge stays on the bi
 A counter order stays visible after payment until you collect or close it. When a paid table
 finishes with **They'll collect it at the counter**, its food still to come becomes such an order:
 each station with a dish still to come on it is told it moved to the counter, and prints a **MOVED**
-slip when its **Print a slip when sent dishes move table** setting is **Print**; the food stays
+slip when its **Print a slip when sent dishes move table** switch is on; the food stays
 on the pass until the order is handed over. Each pass handles only the stations and service zones
 assigned to it; another station's dish on one of its cards shows dimmed, unless the pass hides
 other stations' dishes (see [Work the pass](kitchen-service.md#pass-screen)).
 
 You choose when to request cooking from the till; there is no venue-wide firing mode. Each prep
 station sets whether its station screen moves preparation on one item at a time or a whole
-ticket at once. Edit it in **Prep stations**, open **Station screen** and choose **Done on the
-screen**. A card from a whole-ticket station shows **Whole ticket** while a tap can still move it
-on, and a tap on one of its dishes moves the card's dishes at the same stage.
+ticket at once. Edit it in **Prep stations**, open **Station screen** and, under **Done on the
+screen**, choose **One item at a time** or **Whole ticket at once**. A card from a whole-ticket
+station shows **Whole ticket** while a tap can still move it on, and a tap on one of its dishes moves the card's dishes at the same stage.
 To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
 **Prep stations** and open **Station screen**. Set each time higher than the one before it.
 **Ready warning** counts from when a dish is ready. On a wide handheld floor, the Ready bar turns

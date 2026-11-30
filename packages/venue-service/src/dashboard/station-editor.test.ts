@@ -1,7 +1,7 @@
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import { setHelpMode } from "@waitron/ui/src/help-mode.js";
 import { CALENDAR_COLOURS } from "../hours-types.js";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtColourChooser } from "@waitron/ui/src/components/wt-colour-chooser.js";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -75,13 +75,19 @@ const printersField = (el: StationEditor) =>
 const restSwitch = (el: StationEditor) =>
   $<HTMLElementTagNameMap["wt-switch"]>(el, "wt-switch[name=showsRestOfOrder]")!;
 const movedField = (el: StationEditor) =>
-  $<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=printMovedSlips]")!;
+  $<HTMLElementTagNameMap["wt-switch"]>(el, "wt-switch[name=printMovedSlips]")!;
 const groupingField = (el: StationEditor) =>
-  $<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=ticketGrouping]")!;
+  $<HTMLElementTagNameMap["wt-segmented-control"]>(
+    el,
+    "wt-segmented-control[name=ticketGrouping]",
+  )!;
 const bumpField = (el: StationEditor) =>
-  $<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=bumpMode]")!;
+  $<HTMLElementTagNameMap["wt-segmented-control"]>(el, "wt-segmented-control[name=bumpMode]")!;
 const changesField = (el: StationEditor) =>
-  $<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=changesAfterSending]")!;
+  $<HTMLElementTagNameMap["wt-segmented-control"]>(
+    el,
+    "wt-segmented-control[name=changesAfterSending]",
+  )!;
 const heldSwitch = (el: StationEditor) =>
   $<HTMLElementTagNameMap["wt-switch"]>(el, "wt-switch[name=printHeldWork]")!;
 const waitsSwitch = (el: StationEditor) =>
@@ -121,8 +127,8 @@ async function flipRest(el: StationEditor, checked: boolean) {
   restSwitch(el).dispatchEvent(new CustomEvent("wt-change", { detail: { checked } }));
   await el.updateComplete;
 }
-async function pickMoved(el: StationEditor, value: string) {
-  movedField(el).dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+async function flipMoved(el: StationEditor, checked: boolean) {
+  movedField(el).dispatchEvent(new CustomEvent("wt-change", { detail: { checked } }));
   await el.updateComplete;
 }
 function saves(el: StationEditor) {
@@ -678,15 +684,29 @@ it("puts a colour refusal under Colour", async () => {
   expect(formMessage(el)).toBe("");
 });
 
-it("offers Print a slip when sent dishes move table as Print or Don't print, in Tickets", async () => {
+it("offers Print a slip when sent dishes move table as a switch, in Tickets", async () => {
   const on = await mount();
   expect(movedField(on).label).toBe("Print a slip when sent dishes move table");
-  expect(movedField(on).value).toBe("print");
-  expect(movedField(on).options.map(({ value, label }) => [value, label])).toEqual([
-    ["print", "Print"],
-    ["dont-print", "Don't print"],
-  ]);
+  expect(movedField(on).checked).toBe(true);
   expect(movedField(on).closest("wt-disclosure")).toBe(fold(on, "tickets"));
+});
+
+it("draws yes/no settings as switches, a few named choices as joined buttons, and only lists as dropdowns", async () => {
+  const el = await mount();
+  const names = (selector: string) =>
+    [...el.shadowRoot!.querySelectorAll(selector)].map((field) => field.getAttribute("name"));
+  expect(names("wt-switch")).toEqual([
+    "waitsForPass",
+    "printMovedSlips",
+    "printHeldWork",
+    "showsRestOfOrder",
+  ]);
+  expect(names("wt-segmented-control")).toEqual([
+    "ticketGrouping",
+    "changesAfterSending",
+    "bumpMode",
+  ]);
+  expect(names("wt-combobox")).toEqual(["printerIds", "whenClosedSendsTo"]);
 });
 
 it("opens on the station's ticket grouping and held printing, after MOVED slips", async () => {
@@ -705,7 +725,9 @@ it("opens on the station's ticket grouping and held printing, after MOVED slips"
   expect($(el, "[data-test=held-work-hint]")!.textContent).toBe(
     "Prints a held group at once, marked HOLD, and again marked FIRE when it is fired.",
   );
-  const fields = [...el.shadowRoot!.querySelectorAll("wt-switch, wt-combobox")];
+  const fields = [
+    ...el.shadowRoot!.querySelectorAll("wt-switch, wt-combobox, wt-segmented-control"),
+  ];
   expect(fields.indexOf(groupingField(el))).toBe(fields.indexOf(movedField(el)) + 1);
   expect(fields.indexOf(heldSwitch(el))).toBe(fields.indexOf(groupingField(el)) + 1);
   cleanup();
@@ -988,20 +1010,20 @@ it("reads changes after sending in Spanish", async () => {
 });
 
 it("opens on the station's own Print a slip when sent dishes move table choice", async () => {
-  expect(movedField(await mount({ ...GRILL, printMovedSlips: true })).value).toBe("print");
+  expect(movedField(await mount({ ...GRILL, printMovedSlips: true })).checked).toBe(true);
   cleanup();
-  expect(movedField(await mount({ ...GRILL, printMovedSlips: false })).value).toBe("dont-print");
+  expect(movedField(await mount({ ...GRILL, printMovedSlips: false })).checked).toBe(false);
 });
 
-it("enables Save on Don't print and sends it, and disables Save again on the stored choice", async () => {
+it("enables Save when the moved-slip switch is turned off and sends it, and disables Save again when turned back on", async () => {
   const el = await mount(GRILL);
   const seen = saves(el);
   expect(saveButton(el).disabled).toBe(true);
-  await pickMoved(el, "dont-print");
+  await flipMoved(el, false);
   expect(saveButton(el).disabled).toBe(false);
-  await pickMoved(el, "print");
+  await flipMoved(el, true);
   expect(saveButton(el).disabled).toBe(true);
-  await pickMoved(el, "dont-print");
+  await flipMoved(el, false);
   await save(el);
   expect(seen).toEqual([{ printMovedSlips: false }]);
 });
@@ -1009,10 +1031,6 @@ it("enables Save on Don't print and sends it, and disables Save again on the sto
 it("reads Print a slip when sent dishes move table in Spanish", async () => {
   const el = await mount(GRILL, { locale: "es" });
   expect(movedField(el).label).toBe(VENUE_SERVICE_STRINGS.es["prep.moved_slips"]);
-  expect(movedField(el).options.map(({ label }) => label)).toEqual([
-    VENUE_SERVICE_STRINGS.es["prep.moved_slips_print"],
-    VENUE_SERVICE_STRINGS.es["prep.moved_slips_dont_print"],
-  ]);
 });
 
 it("A725 editor uses the station popup and saves the chosen colour", async () => {
@@ -1227,7 +1245,6 @@ it.each([390, 1280])(
         "On this station's tickets and station screen",
       );
       expect(movedField(el).label).toBe("Print a slip when sent dishes move table");
-      expect(movedField(el).options.map(({ label }) => label)).toEqual(["Print", "Don't print"]);
     } finally {
       await page.viewport(previous[0]!, previous[1]!);
     }
@@ -1332,11 +1349,25 @@ it.each([
     );
     await openFold(el, "tickets");
     const moved = movedField(el);
-    const label = moved.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+    const label = moved.shadowRoot!.querySelector<HTMLElement>("[part=label]")!;
     expect(fold(el, "tickets").contains(moved)).toBe(true);
     expect(label.textContent?.trim()).toBe(moved.label);
     expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
     expect(moved.hideLabel).toBe(false);
+    for (const choice of [groupingField(el), changesField(el), bumpField(el)]) {
+      await choice.updateComplete;
+      await vi.waitFor(() => {
+        const edge = choice.getBoundingClientRect().right;
+        for (const button of choice.shadowRoot!.querySelectorAll<HTMLElement>("button")) {
+          expect(button.scrollWidth, button.textContent!).toBeLessThanOrEqual(
+            button.clientWidth + 1,
+          );
+          expect(button.getBoundingClientRect().right, button.textContent!).toBeLessThanOrEqual(
+            edge + 1,
+          );
+        }
+      });
+    }
   } finally {
     await page.viewport(previous[0]!, previous[1]!);
   }

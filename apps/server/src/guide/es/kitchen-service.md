@@ -156,7 +156,7 @@ Un pedido de mostrador sigue visible después del cobro hasta que lo entregues o
 una mesa pagada se cierra con **Lo recogerán en el mostrador**, sus platos por llegar pasan a ser
 un pedido así: cada estación con un plato por llegar en él recibe el aviso de que el pedido pasó al
 mostrador, e imprime un ticket **MOVIDO** si su ajuste **Aviso al cambiar platos enviados de mesa**
-es **Imprimir**; los platos siguen en el pase hasta que se entrega el pedido. Cada pase atiende solo las
+está activado; los platos siguen en el pase hasta que se entrega el pedido. Cada pase atiende solo las
 estaciones y zonas de servicio que tiene asignadas; un plato de otra estación en una de sus tarjetas
 se muestra atenuado, salvo si el pase oculta los platos de otras estaciones (consulta
 [Trabaja en el pase](kitchen-service.md#pass-screen)).
@@ -164,8 +164,8 @@ se muestra atenuado, salvo si el pase oculta los platos de otras estaciones (con
 Tú decides cuándo pedir la preparación desde la caja; no hay un modo de marcha para todo el
 local. Cada estación de preparación fija si su pantalla avanza la preparación un plato cada vez
 o toda la comanda a la vez. Edítala en **Estaciones de preparación**, abre **Pantalla de la
-estación** y elige **Marcado en la pantalla**. Una tarjeta de una estación que avanza toda la
-comanda muestra **Toda la comanda** mientras un toque aún pueda avanzarla, y un toque en uno de sus platos avanza los platos de
+estación** y, en **Marcado en la pantalla**, elige **Un plato cada vez** o
+**Toda la comanda a la vez**. Una tarjeta de una estación que avanza toda la comanda muestra **Toda la comanda** mientras un toque aún pueda avanzarla, y un toque en uno de sus platos avanza los platos de
 la tarjeta que están en la misma fase.
 Para fijar cuándo la estación marca un plato con **Demora**, **Con retraso** u **Olvidado**, edita la
 estación en **Estaciones de preparación** y abre **Pantalla de la estación**. Pon cada tiempo por

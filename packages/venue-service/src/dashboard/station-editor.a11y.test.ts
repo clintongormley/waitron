@@ -130,15 +130,20 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
       expect(chooser.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
     }
     if (state.startsWith("moved slips")) {
-      const moved = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "wt-combobox[name=printMovedSlips]",
+      const moved = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+        "wt-switch[name=printMovedSlips]",
       )!;
       const printing = state === "moved slips print";
-      expect(moved.value).toBe(printing ? "print" : "dont-print");
-      expect(moved.options[0]!.label).toBe("Print");
+      const tickets = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+        "wt-disclosure[data-test=tickets]",
+      )!;
+      tickets.open = true;
+      await tickets.whenSettled();
+      expect(moved.checkVisibility()).toBe(true);
+      expect(moved.checked).toBe(printing);
       expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-          "wt-combobox[name=ticketGrouping]",
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+          "wt-segmented-control[name=ticketGrouping]",
         )!.value,
       ).toBe(printing ? "combined" : "separate");
       expect(

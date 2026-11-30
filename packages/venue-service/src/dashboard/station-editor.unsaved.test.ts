@@ -243,18 +243,18 @@ it("a changed colour counts as unsaved, and picking the opened colour again does
 
 it("a changed MOVED slips choice asks before closing, and choosing back the opened one does not", async () => {
   const el = await mount();
-  const pickMoved = async (value: string) => {
-    el.shadowRoot!.querySelector("wt-combobox[name=printMovedSlips]")!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value } }),
+  const flipMoved = async (checked: boolean) => {
+    el.shadowRoot!.querySelector("wt-switch[name=printMovedSlips]")!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { checked } }),
     );
     await el.updateComplete;
   };
-  await pickMoved("dont-print");
+  await flipMoved(false);
   expect(unload()).toBe(true);
   const close = modal(el).requestClose("escape");
   await choose("keep");
   expect(await close).toBe(false);
-  await pickMoved("print");
+  await flipMoved(true);
   expect(unload()).toBe(false);
   expect(await modal(el).requestClose("escape")).toBe(true);
 });
@@ -262,7 +262,7 @@ it("a changed MOVED slips choice asks before closing, and choosing back the open
 it("a changed ticket grouping asks before closing, and choosing back the opened one does not", async () => {
   const el = await mount();
   const pickGrouping = async (value: string) => {
-    el.shadowRoot!.querySelector("wt-combobox[name=ticketGrouping]")!.dispatchEvent(
+    el.shadowRoot!.querySelector("wt-segmented-control[name=ticketGrouping]")!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value } }),
     );
     await el.updateComplete;
@@ -280,7 +280,7 @@ it("a changed ticket grouping asks before closing, and choosing back the opened 
 it("a changed bump mode asks before closing, and choosing back the opened one does not", async () => {
   const el = await mount();
   const pickBumpMode = async (value: string) => {
-    el.shadowRoot!.querySelector("wt-combobox[name=bumpMode]")!.dispatchEvent(
+    el.shadowRoot!.querySelector("wt-segmented-control[name=bumpMode]")!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value } }),
     );
     await el.updateComplete;
@@ -334,7 +334,7 @@ it("A773 station policy: a changed pass waiting asks before closing, and choosin
 it("a changed changes after sending choice asks before closing, and choosing back the opened one does not", async () => {
   const el = await mount();
   const pickChanges = async (value: string) => {
-    el.shadowRoot!.querySelector("wt-combobox[name=changesAfterSending]")!.dispatchEvent(
+    el.shadowRoot!.querySelector("wt-segmented-control[name=changesAfterSending]")!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value } }),
     );
     await el.updateComplete;

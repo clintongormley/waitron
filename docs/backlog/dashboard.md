@@ -335,6 +335,8 @@ registered as `venue-service:week`, and the others register theirs when they exi
   never on screen; reopen only if this decision changes (A756 PR 4's look). **2026-10-23 (A756
   PR 6):** the ticket-grouping dropdown, with its hint, moved to each station's editor as
   "Identical dishes on a kitchen ticket"; it is still a hint, and a station always has a grouping.
+  **2026-11-30 (owner):** that choice is now joined buttons (`wt-segmented-control`), which
+  draw their hint as a visible line.
 
 - **A dialog's height is chosen separately from its width (A734, owner 2026-10-15).** `wt-modal`'s
   shorter height is a fixed medium one, not one that follows its content, so a dialog given it does

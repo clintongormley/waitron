@@ -4216,6 +4216,16 @@ A set menu's **Dishes** section stages its dish surcharges across courses and pl
 Save and Cancel bar below the course tables. If a column choice hides a surcharge error, the
 bar names the dish. The **Variants** dialog saves its edits separately.
 
+#### Choose a setting's control by the question it asks
+
+A setting that turns one thing on or off is a `wt-switch` whose label names that thing, never a
+dropdown or joined buttons offering yes and no. A setting that picks one of two or three named
+ways is a `wt-segmented-control`, so every choice shows without opening anything. A `wt-combobox`
+is for a longer list, or one that grows with the venue's data, such as printers or stations
+(owner, 2026-11-30). The station editor follows all three, pinned by the "draws yes/no settings as
+switches…" case in `station-editor.test.ts`; nothing checks other screens, and older forms, such as
+a department's Service tab, still offer some short choices as dropdowns.
+
 #### The field box
 
 Every field primitive — `wt-input`, `wt-textarea`, `wt-price-input`, `wt-number-stepper`,
@@ -5991,12 +6001,12 @@ saved. The notice names the change, lists how many products move by zone and tim
 products under **Show products**. A variant appears beside its product in the list and counts under
 that product. The default station uses this same notice. A product's own choice or a choice that
 moves nothing saves at once.
-The station editor (`station-editor.ts`) has four sections. Station holds name, Colour, Ticket printers,
-print-moved slips, ticket grouping, advance held printing and Changes after sending. When it is closed
-holds "When closed for the day, send its dishes to", with a help bubble and a normal-text "Ask each time"
-empty choice; the default station omits this section. The pass holds "Held at the pass" and its help bubble.
-Station screen holds the four late-flag fields, two per row, Done on the screen and the rest-of-order switch.
-The slip choices remain Print and Don't print; the policy choices and save payloads stay unchanged.
+The station editor (`station-editor.ts`) shows name, Colour, Ticket printers and the "Held at the
+pass" switch, then three folds. Tickets holds the moved-slip switch, ticket grouping as joined
+buttons, the "Print held groups in advance" switch and Changes after sending as joined buttons. When
+it is closed holds "When closed for the day, send its dishes to", with a help bubble and a
+normal-text "Ask each time" empty choice; the default station omits this fold. Station screen holds
+the four late-flag fields, Done on the screen as joined buttons and the rest-of-order switch.
 Save sends only what changed, in one request. Each minutes field is required and opens on the
 station's own value; a blank one is marked like any other invalid value. Save first checks that
 each minutes field is a whole number from 1 to 2147483647 and that waiting < overdue < forgotten;
