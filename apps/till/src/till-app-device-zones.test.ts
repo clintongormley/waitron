@@ -3897,7 +3897,7 @@ describe("a handheld's zones", () => {
         order()!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
           '[data-draft-action="send-all"]',
         );
-      // Send all waits for the draft's save.
+      // The foot's Send waits for the draft's save.
       await vi.waitFor(() => expect(sendAll()?.disabled).toBe(false));
       await userEvent.click(sendAll()!);
       const toast = () =>

@@ -563,16 +563,19 @@ describe("till-table-order-screen", () => {
     expect(captured!.detail.lines).toEqual([{ menuItemId: "offer-cafe", quantity: "1" }]);
   });
 
-  it("disables the draft's actions while the current round is empty", async () => {
+  it("while the current round is empty draws no draft bar and disables Send", async () => {
     const { el } = await mount();
     const actions = [...el.shadowRoot!.querySelectorAll("[data-draft-action]")];
-    expect(actions.map((action) => action.getAttribute("data-draft-action"))).toEqual([
-      "fire-selected",
-      "send-all",
-    ]);
-    for (const action of actions) expect(action.hasAttribute("disabled")).toBe(true);
+    expect(actions.map((action) => action.getAttribute("data-draft-action"))).toEqual(["send-all"]);
+    expect(actions[0]!.hasAttribute("disabled")).toBe(true);
+    expect(el.shadowRoot!.querySelector(".draft-bar")).toBeNull();
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
+    expect(
+      [...el.shadowRoot!.querySelectorAll("[data-draft-action]")].map((action) =>
+        action.getAttribute("data-draft-action"),
+      ),
+    ).toEqual(["fire-selected", "send-all"]);
     expect(draftAction(el, "send-all")!.hasAttribute("disabled")).toBe(false);
     expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(true);
     draftToggle(el, "Café").click();
@@ -696,7 +699,7 @@ describe("till-table-order-screen", () => {
     const { el } = await mount({ lines: [pendingLine, servedLine] });
     await openPartyMenu(el);
     // 2 × 1.50 + 1 × 1.50 = 4.50, summed at money scale from the locked unit prices.
-    expect(el.shadowRoot!.querySelector("[data-order-total]")!.textContent).toContain(
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent).toContain(
       formatMoney("4.50", currentLocale()),
     );
   });
@@ -738,8 +741,7 @@ describe("till-table-order-screen", () => {
     const { el } = await mount({ lines: [pendingLine], canSettle: false });
     await openPartyMenu(el);
     expect(el.shadowRoot!.querySelector("section.pay")).toBeNull();
-    // The total row stays visible — the waiter can see the tab total, just can't take payment.
-    expect(el.shadowRoot!.querySelector("[data-order-total]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).toBeNull();
   });
 
   it("shows the pay section by default (canSettle unset ⇒ the counter/fixed till still pays)", async () => {
@@ -761,7 +763,7 @@ describe("till-table-order-screen", () => {
 
   it.each([
     { bill: "no lines", lines: [], variant: "secondary" },
-    { bill: "a line", lines: [pendingLine], variant: "primary" },
+    { bill: "a line", lines: [pendingLine], variant: "secondary" },
   ])("draws Pay $variant on a bill with $bill", async ({ lines, variant }) => {
     const { el } = await mount({ lines });
     expect(el.shadowRoot!.querySelector("[data-pay-sheet]")!.getAttribute("variant")).toBe(variant);
@@ -834,7 +836,7 @@ describe("till-table-order-screen", () => {
     expect(el.shadowRoot!.querySelector(".served")).toBeNull();
     const panel = await sentPanelFor(el);
     expect(panel.shadowRoot!.querySelector("[data-sent-panel]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-order-total]")!.textContent).toContain(
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent).toContain(
       formatMoney("0.00", currentLocale()),
     );
   });
@@ -1133,7 +1135,7 @@ describe("till-table-order-screen", () => {
     expect(captured!.detail.lines).toEqual([{ menuItemId: "menu-item-cafe", quantity: "1" }]);
   });
 
-  it("offers no hold switch: Send all sends the line held, and Fire all now sends it released now", async () => {
+  it("offers no hold switch: Send sends the line held, and Fire all now sends it released now", async () => {
     const { el } = await mount({ courses });
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
@@ -1162,7 +1164,7 @@ describe("till-table-order-screen", () => {
       await el.updateComplete;
     }
 
-    it("Send all holds one group per course, in the venue's order", async () => {
+    it("Send holds one group per course, in the venue's order", async () => {
       const { el } = await mount({ courses, products: [coffee, breadProduct] });
       await ringTwoCourses(el);
       const sent = await submitDraft(el, "send-all");
@@ -1299,17 +1301,17 @@ describe("till-table-order-screen", () => {
     });
 
     describe("direct actions keep their scope", () => {
-      it("offers Send all and an inactive Fire until a line is checked", async () => {
+      it("offers Send N and an inactive Fire until a line is checked", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "2"], [steak, "1"]);
         expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
-        expect(draftAction(el, "send-all")!.textContent).toContain(t("table.draft_send_all"));
+        expect(draftAction(el, "send-all")!.textContent!.trim()).toBe("Send 3");
         expect(draftAction(el, "send-all")!.hasAttribute("disabled")).toBe(false);
         expect(draftAction(el, "fire-selected")!.textContent).toContain(t("table.group_fire"));
         expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(true);
       });
 
-      it("keeps Send all and enables Fire for the two checked lines, with native pressed states", async () => {
+      it("keeps Send and enables Fire for the two checked lines, with native pressed states", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "2"], [croquettes, "1"], [steak, "1"]);
         await toggle(el, "Beer");
@@ -1323,7 +1325,7 @@ describe("till-table-order-screen", () => {
         expect(pressed("Croquetas")).toBe("false");
         expect(pressed("Steak")).toBe("true");
         expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
-        expect(draftAction(el, "send-all")!.textContent).toContain(t("table.draft_send_all"));
+        expect(draftAction(el, "send-all")!.textContent!.trim()).toBe("Send 4");
         expect(draftAction(el, "fire-selected")!.textContent).toContain(t("table.group_fire"));
         expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(false);
         await toggle(el, "Beer");
@@ -1352,7 +1354,7 @@ describe("till-table-order-screen", () => {
         expect(selected.detail.groups).toEqual([{ release: "fire", lineIndexes: [0, 1] }]);
       });
 
-      it("keeps Send all and Fire inside a phone-width screen", async () => {
+      it("keeps Send and Fire inside a phone-width screen", async () => {
         const { el, host } = await mount({ courses: serviceCourses, products: menu });
         host.style.width = "390px";
         await ring(el, [beer, "1"], [steak, "1"]);
@@ -1595,7 +1597,7 @@ describe("till-table-order-screen", () => {
         ).toEqual([]);
       });
 
-      it("gives draft rows, Move to, Fire and Send all, destinations and Back 44 px tap targets", async () => {
+      it("gives draft rows, Move to, Fire and Send, destinations and Back 44 px tap targets", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu, groups: held });
         await ring(el, [croquettes, "1"], [steak, "1"]);
         await showView(el, "order", { scripted: true });
@@ -1949,11 +1951,11 @@ describe("till-table-order-screen", () => {
         );
     });
 
-    it("sits above the bill total and hides empty sent rows", async () => {
+    it("sits above Pay and its amount and hides empty sent rows", async () => {
       const { el, panel } = await mountSentGroups();
       const list = el.shadowRoot!.querySelector("[data-sent-orders]")!;
-      const total = el.shadowRoot!.querySelector("[data-order-total]");
-      expect(total, "the Sent/New order panel shows the bill total").not.toBeNull();
+      const total = el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount");
+      expect(total, "the order shows Pay with the bill's amount").not.toBeNull();
       expect(list.compareDocumentPosition(total!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(panel.shadowRoot!.querySelector("[data-sent-panel]")).not.toBeNull();
       el.groups = [];
@@ -2267,7 +2269,7 @@ describe("till-table-order-screen", () => {
       expect(panel.shadowRoot!.querySelector("[data-group-fire]")).toBeNull();
     });
 
-    it("offers no Fire course section and no tab-level Send all", async () => {
+    it("offers no Fire course section and no tab-level Send", async () => {
       const { el } = await mountSentGroups({ courses });
       expect(el.shadowRoot!.querySelector("[data-fire-section]")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-fire-course]")).toBeNull();
@@ -3850,7 +3852,8 @@ describe("till-table-order-screen", () => {
         expect([pin, tab, back].map(linesOf)).toEqual([1, 1, 1]);
         const pinBox = pin.getBoundingClientRect();
         const tabBox = tab.getBoundingClientRect();
-        expect(tabBox.top < pinBox.bottom && pinBox.top < tabBox.bottom).toBe(true);
+        // Frame af's bill row is a row of its own, so the long pin leaves it the next line.
+        expect(tabBox.top).toBeGreaterThanOrEqual(pinBox.bottom);
       } finally {
         setLocale(locale);
         await page.viewport(414, 896);
@@ -5930,7 +5933,7 @@ describe("closed department ordering", () => {
       switchers[0]!.shadowRoot!.querySelector("dd")!.textContent!.replace(/\s+/g, " ").trim(),
     ).toBe("Closed no period on");
     expect(draft.lines.map((line) => [line.product.id, line.quantity])).toEqual([["cafe", "2"]]);
-    expect(el.shadowRoot!.querySelector("[data-view=order]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-order-foot-bar] [data-foot="menu"]')).not.toBeNull();
     expect(el.lines.map((line) => line.id)).toEqual(["line-1"]);
   });
 });

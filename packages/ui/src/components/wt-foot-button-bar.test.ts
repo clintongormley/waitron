@@ -31,3 +31,16 @@ test("uses 52 px actions and a surface token in both stack and row layouts", asy
     buttons[1]!.getBoundingClientRect().left,
   );
 });
+
+test("a row wraps a button that does not fit onto a second row unless --wt-foot-actions-wrap is nowrap", async () => {
+  const element = await mount(`
+    <wt-foot-button-bar layout="row" style="width: 240px">
+      <wt-button>A long first action</wt-button>
+      <wt-button>A long second action</wt-button>
+    </wt-foot-button-bar>`);
+  const [first, second] = [...element.querySelectorAll("wt-button")];
+  expect(second!.getBoundingClientRect().top).toBeGreaterThan(first!.getBoundingClientRect().top);
+
+  element.style.setProperty("--wt-foot-actions-wrap", "nowrap");
+  expect(second!.getBoundingClientRect().top).toBe(first!.getBoundingClientRect().top);
+});

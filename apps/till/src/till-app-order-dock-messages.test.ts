@@ -1,0 +1,713 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
+import type { CurrentOrders } from "./api/kitchen-api.js";
+import type { TillProduct } from "./api/menu-api.js";
+import type { TillApp } from "./till-app.js";
+import type { TillMenuBrowser } from "./widgets/menu-browser.js";
+import { setLocale, t } from "./i18n/t.js";
+import { resized, scrollSettled } from "./screens/till-table-order-screen.test-helpers.js";
+import { loadPhoneFont, PHONE_FONT, textRects } from "./widgets/test-helpers.js";
+import {
+  emit,
+  flush,
+  mountApp,
+  openPartyTable,
+  shell,
+  till,
+  tableOrder,
+} from "../test/party-app-fixture.js";
+
+const dish: TillProduct = {
+  id: "flan",
+  menuItemId: "flan",
+  menuId: "cat-default",
+  name: "Flan",
+  pricingUnit: "each",
+  unitPrice: "5.00",
+  category: null,
+  allergens: null,
+};
+
+const orders: CurrentOrders = {
+  hasGroups: true,
+  nextDisplayNumber: 2,
+  retainedCourses: [],
+  revision: 3,
+  reminder: null,
+  groups: [
+    {
+      id: "g1",
+      position: 1,
+      displayNumber: 1,
+      numberPartyId: "v1",
+      state: "fired",
+      firedAt: "2026-09-28T19:50:00.000Z",
+      remindAt: null,
+      sentAt: "2026-09-28T19:50:00.000Z",
+      sentBy: "Luis",
+      rows: [
+        {
+          billStatus: "open",
+          netAmount: "30.00",
+          readyAt: null,
+          requestedAt: "2026-09-28T19:50:00.000Z",
+          firedAt: "2026-09-28T19:50:00.000Z",
+          lineId: "line-1",
+          workingOrderId: "wo-4",
+          lineNo: 1,
+          courseId: null,
+          name: "Vino",
+          quantity: "2.000",
+          unitPrecision: 0,
+          servedQuantity: "0.000",
+          servedAt: null,
+          released: true,
+          kitchen: null,
+          note: null,
+          extras: [],
+        },
+      ],
+    },
+  ],
+  ungrouped: [],
+};
+
+/** What a person's pointer would land on there, through every shadow root. */
+function deepestAt(x: number, y: number): Element | null {
+  let hit = document.elementFromPoint(x, y);
+  while (hit?.shadowRoot) {
+    const inner = hit.shadowRoot.elementFromPoint(x, y);
+    if (inner === null || inner === hit) break;
+    hit = inner;
+  }
+  return hit;
+}
+
+function within(node: Node | null, owner: Element): boolean {
+  while (node !== null) {
+    if (node === owner) return true;
+    node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+  }
+  return false;
+}
+
+const toast = (el: TillApp, name: "served" | "submitted") =>
+  el.shadowRoot!.querySelector<WtToast>(`[data-${name}-toast]`)!;
+const toastBox = (el: TillApp, name: "served" | "submitted") =>
+  toast(el, name).shadowRoot!.querySelector<HTMLElement>("[part=toast]")!.getBoundingClientRect();
+
+describe("A1211 the bottom messages sit above the order's dock", () => {
+  it.each([
+    [390, 844, "phone-portrait"],
+    [844, 390, "phone-portrait"],
+    [800, 1280, "phone-portrait"],
+    [1024, 768, "till"],
+    [1280, 800, "till"],
+  ] as const)("at %ix%i the Served message covers none of the dock's buttons", async (...size) => {
+    const [width, height, formFactor] = size;
+    const oldWidth = innerWidth,
+      oldHeight = innerHeight;
+    await page.viewport(width, height);
+    try {
+      const { el, host } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        readCurrentOrders: vi.fn(async () => structuredClone(orders)),
+        markServed: vi.fn().mockResolvedValue({ revision: 4 }),
+      });
+      asPage(host, el);
+      const order = await openPartyTable(el);
+      order
+        .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+        .store.addProduct(dish, "1");
+      await flush(el);
+      emit(order, "serve-lines", { items: [{ lineId: "line-1", quantity: "1" }] });
+      await expect.poll(() => toast(el, "served").open).toBe(true);
+      await flush(el);
+
+      const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
+      const dockTop = dock.getBoundingClientRect().top;
+      await expect
+        .poll(() => toastBox(el, "served").bottom <= dock.getBoundingClientRect().top)
+        .toBe(true);
+      // --wt-space-2 above the dock's top.
+      expect(Math.abs(dockTop - 8 - toastBox(el, "served").bottom)).toBeLessThanOrEqual(1);
+      for (const selector of [
+        '[data-foot="pay"]',
+        '[data-foot="send"]',
+        '[data-draft-action="fire-selected"]',
+        "[data-draft-move]",
+        "[data-draft-remove]",
+      ]) {
+        const button = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
+        const box = button.getBoundingClientRect();
+        expect(
+          within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), button),
+          selector,
+        ).toBe(true);
+      }
+
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await flush(el);
+      expect(tableOrder(el)).toBeNull();
+      expect(el.style.getPropertyValue("--wt-order-dock-height")).toBe("0px");
+      // The Served message closes with the order; the floor's own message takes its place.
+      (el as unknown as { submittedNotice: string }).submittedNotice = "Sent";
+      await expect.poll(() => toast(el, "submitted").open).toBe(true);
+      const controls = shell(el).shadowRoot!.querySelector<HTMLElement>(".floor-controls");
+      // A till's floor has no controls at its foot; there the message drops back to where the
+      // order's dock was.
+      expect(controls === null).toBe(formFactor === "till");
+      const floorTop = controls?.getBoundingClientRect().top ?? innerHeight;
+      await expect
+        .poll(() => {
+          const bottom = toastBox(el, "submitted").bottom;
+          return bottom <= floorTop && bottom > dockTop;
+        })
+        .toBe(true);
+    } finally {
+      await page.viewport(oldWidth, oldHeight);
+    }
+  });
+});
+
+const sentRows = (count: number): CurrentOrders => ({
+  ...orders,
+  groups: [
+    {
+      ...orders.groups[0]!,
+      rows: Array.from({ length: count }, (_, n) => ({
+        ...orders.groups[0]!.rows[0]!,
+        lineId: `line-${n + 1}`,
+        lineNo: n + 1,
+        name: `Dish ${n + 1}`,
+      })),
+    },
+  ],
+});
+
+const DRAFT_BUTTONS = [
+  "[data-draft-move]",
+  "[data-draft-remove]",
+  '[data-draft-action="fire-selected"]',
+] as const;
+
+/** Text `spacing` a letter wider than the font draws it, as a wider font or a longer word would be. */
+function lettersWiderBy(spacing: string): CSSStyleSheet {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`button { letter-spacing: ${spacing}; text-rendering: geometricPrecision; }`);
+  return sheet;
+}
+const widerLetters = lettersWiderBy("0.15em");
+
+describe("on a handheld turned sideways, the order keeps room above its dock", () => {
+  let font: FontFace | undefined;
+
+  /** An 844 × 390 handheld showing a draft beside the menu in `locale`, drawn in a phone's font;
+   * `withDish` false leaves the New order empty, the table holding only sent dishes. */
+  async function sideways(locale: "en" | "es", withDish = true) {
+    await page.viewport(844, 390);
+    font = await loadPhoneFont();
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+      readCurrentOrders: vi.fn(async () => sentRows(16)),
+    });
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    const order = await openPartyTable(el);
+    if (withDish)
+      order
+        .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+        .store.addProduct(dish, "1");
+    setLocale(locale);
+    await flush(el);
+
+    // The language change draws the app afresh, and the new screen lays itself out after.
+    await expect
+      .poll(() => tableOrder(el)?.shadowRoot?.querySelector(".order-dock.beside") ?? null)
+      .not.toBeNull();
+    await resized(tableOrder(el)!);
+    const root = tableOrder(el)!.shadowRoot!;
+    if (!withDish) return { el, root, buttons: [], tops: () => [] };
+    expect(root.querySelector('[data-draft-action="fire-selected"]')!.textContent!.trim()).toBe(
+      t("table.group_fire"),
+    );
+    const buttons = DRAFT_BUTTONS.map((selector) => root.querySelector<HTMLElement>(selector)!);
+    const tops = () => buttons.map((button) => button.getBoundingClientRect().top);
+    return { el, root, buttons, tops };
+  }
+
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    if (font !== undefined) document.fonts.delete(font);
+    font = undefined;
+    setLocale("en");
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  /** The height of the order's area between the top bar and the dock. */
+  function roomAboveDock(el: TillApp, dock: HTMLElement): number {
+    const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
+    const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    return (
+      dock.getBoundingClientRect().top -
+      Math.max(header.getBoundingClientRect().bottom, body.getBoundingClientRect().top)
+    );
+  }
+
+  it.each(["en", "es"] as const)(
+    "in %s the draft bar's three buttons share one row, leaving room for an opened sent dish",
+    async (locale) => {
+      const { el, root, tops } = await sideways(locale);
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+      expect(dock.getBoundingClientRect().height).toBeGreaterThan(0);
+      expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
+      // An opened one-line sent dish is 108 px tall.
+      expect(roomAboveDock(el, dock)).toBeGreaterThanOrEqual(150);
+    },
+  );
+
+  it.each(["en", "es"] as const)(
+    "in %s with only sent dishes, the dock is the foot alone, leaving room for an opened sent dish",
+    async (locale) => {
+      const { el, root } = await sideways(locale, false);
+      expect(root.querySelector(".draft-bar")).toBeNull();
+      for (const selector of DRAFT_BUTTONS)
+        expect(root.querySelector(selector), selector).toBeNull();
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+      expect(dock.querySelector('[data-foot="send"]')).not.toBeNull();
+      expect(roomAboveDock(el, dock)).toBeGreaterThanOrEqual(150);
+    },
+  );
+
+  it("in es with letters wider than a phone draws them, the three buttons still share one row, each a whole tap target holding its label", async () => {
+    const { root, buttons, tops } = await sideways("es");
+    for (const button of buttons) {
+      const shadow = button.shadowRoot!;
+      // At 0.15 em the bar, Fire at the normal button size, still holds every label whole.
+      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, lettersWiderBy("0.2em")];
+    }
+    expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
+    // A label broken between its words shows the widened labels did not fit the row whole.
+    expect(
+      buttons.some((button) => new Set(textRects(button).map((rect) => rect.top)).size > 1),
+    ).toBe(true);
+    const bar = root.querySelector<HTMLElement>(".draft-bar")!.getBoundingClientRect();
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect();
+      expect(box.right, button.textContent!).toBeLessThanOrEqual(bar.right);
+      expect(box.width, button.textContent!).toBeGreaterThanOrEqual(44);
+      expect(box.height, button.textContent!).toBeGreaterThanOrEqual(44);
+      for (const rect of textRects(button)) {
+        expect(rect.left, button.textContent!).toBeGreaterThanOrEqual(box.left);
+        expect(rect.right, button.textContent!).toBeLessThanOrEqual(box.right);
+      }
+    }
+  });
+});
+
+/** Lays `host` out as `index.html` lays out the page: the window's size, less the page's padding,
+ * which is narrower below 40rem. */
+function asPage(host: HTMLElement, el: TillApp): void {
+  const padding = innerWidth <= 640 ? "8px" : "24px";
+  Object.assign(host.style, { position: "fixed", inset: "0", boxSizing: "border-box", padding });
+  host.style.setProperty("--wt-page-padding", padding);
+  el.style.display = "block";
+  el.style.height = "100%";
+}
+
+const threeDishes: TillProduct = { ...dish, unitPrice: "15.00" };
+
+describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row", () => {
+  let font: FontFace | undefined;
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    if (font !== undefined) document.fonts.delete(font);
+    font = undefined;
+    setLocale("en");
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  /** A 390 × 844 phone in `locale`, its Pay at 59.00 and three dishes to send. */
+  async function upright(locale: "en" | "es") {
+    await page.viewport(390, 844);
+    font = await loadPhoneFont();
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+      readCurrentOrders: vi.fn(async () => structuredClone(orders)),
+    });
+    asPage(host, el);
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    const order = await openPartyTable(el);
+    order
+      .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+      .store.addProduct(threeDishes, "3");
+    setLocale(locale);
+    await flush(el);
+    await expect
+      .poll(() => tableOrder(el)?.shadowRoot?.querySelector('[data-foot="send"]') ?? null)
+      .not.toBeNull();
+    await resized(tableOrder(el)!);
+    const root = tableOrder(el)!.shadowRoot!;
+    const buttons = (["menu", "pay", "send"] as const).map((kind) =>
+      root.querySelector<HTMLElement>(`[data-order-foot-bar] [data-foot="${kind}"]`)!,
+    );
+    const words = buttons.map((button) => button.textContent!.replace(/\s+/g, " ").trim());
+    expect(words).toEqual(
+      locale === "en" ? ["Menu", "Pay €59.00", "Send 3"] : ["Carta", "Cobrar 59,00 €", "Enviar 3"],
+    );
+    const tops = () => buttons.map((button) => button.getBoundingClientRect().top);
+    return { root, buttons, tops };
+  }
+
+  it.each(["en", "es"] as const)(
+    "in %s, each label whole on one line, in the frame's 16 px text",
+    async (locale) => {
+      const { buttons, tops } = await upright(locale);
+      expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
+      for (const button of buttons) {
+        const label = button.textContent!.trim();
+        expect(new Set(textRects(button).map((rect) => rect.top)).size, label).toBe(1);
+        expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize, label).toBe(
+          "16px",
+        );
+      }
+    },
+  );
+
+  it.each(["en", "es"] as const)(
+    "in %s, Pay's word and its amount stand 8 px apart, as the frames draw them",
+    async (locale) => {
+      const { buttons } = await upright(locale);
+      const pay = buttons[1]!;
+      const amount = pay.querySelector<HTMLElement>(".foot-amount")!;
+      const word = t("action.pay");
+      const walker = document.createTreeWalker(pay, NodeFilter.SHOW_TEXT);
+      let text: Text | null = null;
+      while (walker.nextNode())
+        if (walker.currentNode.textContent!.includes(word)) text = walker.currentNode as Text;
+      const range = document.createRange();
+      const start = text!.textContent!.indexOf(word);
+      range.setStart(text!, start);
+      range.setEnd(text!, start + word.length);
+      const gap = amount.getBoundingClientRect().left - range.getBoundingClientRect().right;
+      expect(gap).toBeGreaterThan(7.5);
+      expect(gap).toBeLessThan(8.5);
+    },
+  );
+
+  it.each(["en", "es"] as const)(
+    "in %s with new dishes, Move to…, Remove and Fire share one row, equally tall, at the till's normal button size",
+    async (locale) => {
+      const { root } = await upright(locale);
+      const draft = DRAFT_BUTTONS.map((selector) => root.querySelector<HTMLElement>(selector)!);
+      const boxes = draft.map((button) => button.getBoundingClientRect());
+      const bar = root.querySelector<HTMLElement>(".draft-bar")!.getBoundingClientRect();
+      expect(Math.max(...boxes.map((b) => b.top)) - Math.min(...boxes.map((b) => b.top))).toBe(0);
+      for (const [n, box] of boxes.entries()) {
+        const label = draft[n]!.textContent!.trim();
+        expect(box.height, label).toBeCloseTo(44, 0);
+        expect(box.right, label).toBeLessThanOrEqual(bar.right);
+        expect(new Set(textRects(draft[n]!).map((rect) => rect.top)).size, label).toBe(1);
+        expect(getComputedStyle(draft[n]!.shadowRoot!.querySelector("button")!).fontSize).toBe(
+          getComputedStyle(draft[0]!.shadowRoot!.querySelector("button")!).fontSize,
+        );
+      }
+    },
+  );
+
+  it("in es with letters wider than a phone draws them, the three still share one row, each a whole tap target holding its label", async () => {
+    const { root, buttons, tops } = await upright("es");
+    for (const button of buttons) {
+      const shadow = button.shadowRoot!;
+      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, widerLetters];
+    }
+    expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
+    const bar = root.querySelector<HTMLElement>("[data-order-foot-bar]")!.getBoundingClientRect();
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect();
+      const label = button.textContent!.trim();
+      expect(box.right, label).toBeLessThanOrEqual(bar.right);
+      expect(box.width, label).toBeGreaterThanOrEqual(44);
+      expect(box.height, label).toBeGreaterThanOrEqual(44);
+      for (const rect of textRects(button)) {
+        expect(rect.left, label).toBeGreaterThanOrEqual(box.left);
+        expect(rect.right, label).toBeLessThanOrEqual(box.right);
+        expect(rect.bottom, label).toBeLessThanOrEqual(box.bottom);
+      }
+    }
+  });
+});
+
+describe("the order's dock reaches the window's edges", () => {
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  // A handheld shows the order as a tab of the shell; a till opens it over the tab.
+  it.each([
+    [390, 844, "phone-portrait"],
+    [844, 390, "phone-portrait"],
+    [800, 1280, "phone-portrait"],
+    [1280, 800, "till"],
+  ] as const)(
+    "at %i × %i (%s), at the bottom and the sides narrow, and at the bottom and the end beside the menu",
+    async (width, height, formFactor) => {
+      await page.viewport(width, height);
+      const { el, host } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        readCurrentOrders: vi.fn(async () => sentRows(16)),
+      });
+      asPage(host, el);
+      const order = await openPartyTable(el);
+      order
+        .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+        .store.addProduct(dish, "1");
+      await flush(el);
+      await resized(order);
+      const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
+      const scroller = order.assignedSlot!.parentElement!;
+      for (const top of [0, scroller.scrollHeight]) {
+        scroller.scrollTop = top;
+        await resized(order);
+        const box = dock.getBoundingClientRect();
+        expect(
+          Math.abs(box.bottom - innerHeight),
+          `bottom, scrolled to ${top}`,
+        ).toBeLessThanOrEqual(1);
+        expect(Math.abs(box.right - innerWidth), `end, scrolled to ${top}`).toBeLessThanOrEqual(1);
+        if (width < 720) expect(box.left, `start, scrolled to ${top}`).toBeLessThanOrEqual(0.5);
+        else {
+          const pane = order
+            .shadowRoot!.querySelector("[data-draft-pane]")!
+            .getBoundingClientRect();
+          expect(Math.abs(box.left - pane.left)).toBeLessThanOrEqual(1);
+          expect(Math.abs(pane.right - innerWidth)).toBeLessThanOrEqual(1);
+          // The draft bar's buttons end where the column's own content does.
+          const contentEnd = (selector: string) => {
+            const node = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
+            return (
+              node.getBoundingClientRect().right - parseFloat(getComputedStyle(node).paddingRight)
+            );
+          };
+          const columnEnd = contentEnd("[data-draft-pane]");
+          expect(Math.abs(contentEnd(".draft-bar") - columnEnd), "bar's end").toBeLessThanOrEqual(
+            0.5,
+          );
+          const fire = order
+            .shadowRoot!.querySelector('[data-draft-action="fire-selected"]')!
+            .getBoundingClientRect();
+          expect(fire.right, "Fire's end").toBeLessThanOrEqual(columnEnd + 0.5);
+          // The column's surface runs on into the dock, with no band of the page between.
+          expect(pane.bottom, `column's foot, scrolled to ${top}`).toBeGreaterThanOrEqual(
+            box.top - 0.5,
+          );
+        }
+      }
+      expect(scroller.scrollTop).toBeGreaterThan(0);
+      expect(shell(el).getAttribute("data-order-edge")).toBe(
+        formFactor === "till" ? "drill" : "body",
+      );
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await flush(el);
+      expect(tableOrder(el)).toBeNull();
+      expect(shell(el).hasAttribute("data-order-edge")).toBe(false);
+    },
+  );
+});
+
+/** The order's rows as drawn, the sent ones and then the New order's, through the shadow roots that
+ * draw them. */
+function orderRows(order: HTMLElement): HTMLElement[] {
+  const root = order.shadowRoot!;
+  const inside = (host: string, row: string) =>
+    [...root.querySelectorAll(host)].flatMap((each) => [
+      ...each.shadowRoot!.querySelectorAll<HTMLElement>(row),
+    ]);
+  return [
+    ...inside("till-sent-orders", "[data-sent-row]"),
+    ...inside("till-basket", "[data-draft-row]"),
+  ];
+}
+
+describe("the order's last dish scrolls clear of its dock", () => {
+  let font: FontFace | undefined;
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    if (font !== undefined) document.fonts.delete(font);
+    font = undefined;
+    setLocale("en");
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  // An unsent dish brings the draft bar into the dock; a sent one leaves the dock the foot alone.
+  it.each([
+    [844, 390, "phone-portrait", "en", "unsent"],
+    [844, 390, "phone-portrait", "es", "unsent"],
+    [844, 390, "phone-portrait", "en", "sent"],
+    [844, 390, "phone-portrait", "es", "sent"],
+    [390, 844, "phone-portrait", "en", "unsent"],
+    [800, 1280, "phone-portrait", "en", "unsent"],
+    [1280, 800, "till", "en", "unsent"],
+  ] as const)(
+    "at %i × %i (%s) in %s with one %s dish, the dish's row shows whole above the dock",
+    async (width, height, formFactor, locale, kind) => {
+      await page.viewport(width, height);
+      font = await loadPhoneFont();
+      const { el, host } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        readCurrentOrders: vi.fn(async () => ({
+          ...structuredClone(orders),
+          groups: kind === "sent" ? structuredClone(orders.groups) : [],
+        })),
+      });
+      asPage(host, el);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      const opened = await openPartyTable(el);
+      if (kind === "unsent")
+        opened
+          .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+          .store.addProduct(dish, "1");
+      setLocale(locale);
+      await flush(el);
+      await expect
+        .poll(() => tableOrder(el)?.shadowRoot?.querySelector("[data-order-dock]") ?? null)
+        .not.toBeNull();
+      const order = tableOrder(el)!;
+      await resized(order);
+      const root = order.shadowRoot!;
+      expect(root.querySelector(".draft-bar") !== null).toBe(kind === "unsent");
+      const rows = orderRows(order);
+      expect(rows).toHaveLength(1);
+      const row = rows[0]!;
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+      const scroller = order.assignedSlot!.parentElement!;
+      const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+
+      scroller.scrollTop = scroller.scrollHeight;
+      await resized(order);
+      expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        dock.getBoundingClientRect().top + 0.5,
+      );
+      // Back from the end until the row's foot meets the dock's top: the row stands whole between
+      // the top bar and the dock.
+      scroller.scrollTop = Math.max(
+        0,
+        scroller.scrollTop + row.getBoundingClientRect().bottom - dock.getBoundingClientRect().top,
+      );
+      await resized(order);
+      const box = row.getBoundingClientRect();
+      const top = Math.max(
+        header.getBoundingClientRect().bottom,
+        scroller.getBoundingClientRect().top,
+      );
+      expect(box.bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top + 0.5);
+      expect(box.top).toBeGreaterThanOrEqual(top - 0.5);
+    },
+  );
+});
+
+describe("a dish just added shows whole above the dock without scrolling", () => {
+  let font: FontFace | undefined;
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    if (font !== undefined) document.fonts.delete(font);
+    font = undefined;
+    setLocale("en");
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  const croquettes: TillProduct = {
+    ...dish,
+    id: "croquettes",
+    menuItemId: "croquettes",
+    name: "Croquettes",
+  };
+
+  // "reading" has sent dishes above and the order scrolled to its top when the dish is added;
+  // "second" adds it after a first new dish, with the draft bar already up.
+  it.each([
+    [844, 390, "en", "with nothing on it", "empty"],
+    [844, 390, "es", "with nothing on it", "empty"],
+    [390, 844, "en", "with nothing on it", "empty"],
+    [390, 844, "es", "with nothing on it", "empty"],
+    [844, 390, "es", "with sixteen sent dishes, read from the top", "reading"],
+    [390, 844, "es", "with sixteen sent dishes, read from the top", "reading"],
+    [844, 390, "en", "with one new dish already added", "second"],
+    [390, 844, "en", "with one new dish already added", "second"],
+  ] as const)(
+    "at %i × %i in %s on a table %s, the added dish's row ends at or above the dock's top",
+    async (width, height, locale, _table, start) => {
+      await page.viewport(width, height);
+      font = await loadPhoneFont();
+      const { el, host } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+        readCurrentOrders: vi.fn(async () =>
+          start === "reading" ? sentRows(16) : { ...structuredClone(orders), groups: [] },
+        ),
+      });
+      asPage(host, el);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      await openPartyTable(el);
+      setLocale(locale);
+      await flush(el);
+      await expect
+        .poll(() => tableOrder(el)?.shadowRoot?.querySelector("till-menu-browser") ?? null)
+        .not.toBeNull();
+      const order = tableOrder(el)!;
+      const store = order.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!.store;
+      const scroller = order.assignedSlot!.parentElement!;
+      if (start === "second") {
+        store.addProduct(croquettes, "1");
+        await flush(el);
+        await resized(order);
+        await scrollSettled(scroller);
+      }
+      await resized(order);
+      scroller.scrollTop = 0;
+      await resized(order);
+      // A tap adds from a task of its own; continuing from `resized`'s frame callback instead
+      // would add inside a frame, letting that frame measure the draft bar before the reveal.
+      await flush(el);
+
+      store.addProduct(dish, "1");
+      await flush(el);
+      await resized(order);
+      await scrollSettled(scroller);
+
+      const root = order.shadowRoot!;
+      const rows = [...root.querySelectorAll("till-basket")].flatMap((basket) => [
+        ...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]"),
+      ]);
+      expect(rows).toHaveLength(start === "second" ? 2 : 1);
+      const row = rows.find((candidate) => candidate.textContent?.includes(dish.name))!;
+      expect(row.checkVisibility()).toBe(true);
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+      expect(dock.querySelector(".draft-bar")).not.toBeNull();
+      const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+      const box = row.getBoundingClientRect();
+      const dockTop = dock.getBoundingClientRect().top;
+      expect(box.bottom).toBeLessThanOrEqual(dockTop + 0.5);
+      expect(box.top).toBeGreaterThanOrEqual(
+        Math.max(header.getBoundingClientRect().bottom, scroller.getBoundingClientRect().top) - 0.5,
+      );
+      // Reading higher up, the list moves only far enough to show the dish, not to its top.
+      if (start === "reading")
+        expect(row.closest(".entry")!.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
+          dockTop - 1,
+        );
+    },
+  );
+});

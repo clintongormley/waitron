@@ -1989,7 +1989,7 @@ describe("a dish whose period ended earlier today", () => {
       return { el, screen, browser, lunch, marks };
     }
 
-    it("marks the draft line and leaves Send all enabled", async () => {
+    it("marks the draft line and leaves the foot's Send enabled", async () => {
       const { el, screen, browser, lunch, marks } = await openTable();
       browser.store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
       await flush(el);

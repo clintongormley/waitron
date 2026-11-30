@@ -1615,7 +1615,7 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
 });
 
 describe("A803 LOOK F2: the foot of a bill that is not open", () => {
-  it("shows a presented bill's total from the bills read, not the sum of the dishes its lines read answers", async () => {
+  it("shows a presented bill's amount on Pay from the bills read, not the sum of the dishes its lines read answers", async () => {
     // The lines read answers bill120's dishes, which sum to 120.00.
     const { el } = await mountApp({
       getPartyBills: vi
@@ -1626,10 +1626,12 @@ describe("A803 LOOK F2: the foot of a bill that is not open", () => {
     await showBillFooter(order);
 
     expect(api.getTabLines).toHaveBeenCalledWith("wo-4");
-    expect(text(order.shadowRoot!.querySelector("[data-order-total]"))).toBe(money("7.80"));
+    expect(text(order.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount"))).toBe(
+      money("7.80"),
+    );
   });
 
-  it("shows a paid bill's total from the bills read when its lines are refused", async () => {
+  it("offers no Pay on a paid bill whose lines are refused", async () => {
     const getTabLines = vi.fn().mockRejectedValue({ code: "tab.not_open" });
     const { el } = await mountApp({
       getPartyBills: vi
@@ -1641,7 +1643,7 @@ describe("A803 LOOK F2: the foot of a bill that is not open", () => {
     await showBillFooter(order);
 
     expect(getTabLines).toHaveBeenCalledWith("wo-4");
-    expect(text(order.shadowRoot!.querySelector("[data-order-total]"))).toBe(money("7.80"));
+    expect(order.shadowRoot!.querySelector("[data-pay-sheet]")).toBeNull();
   });
 });
 
@@ -3177,7 +3179,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await flush(el);
 
     expect(order.party!.unsentDrafts).toHaveLength(1);
-    expect((await payButton(order)).getAttribute("variant")).toBe("primary");
+    expect((await payButton(order)).getAttribute("variant")).toBe("secondary");
     await openDialog(el, "items");
     expect(dialog(el)).not.toBeNull();
     expect(order.shadowRoot!.querySelector("[data-pay-unsent]")).toBeNull();
@@ -3211,8 +3213,11 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await flush(el);
 
     expect(tableOrder(el).shadowRoot!.querySelector("[data-take-over]")).toBeNull();
-    expect((await payButton(tableOrder(el))).getAttribute("variant")).toBe("primary");
+    expect((await payButton(tableOrder(el))).getAttribute("variant")).toBe("secondary");
     expect(vi.mocked(api.getTablesState).mock.calls.length).toBe(floorReads);
+    await userEvent.click(await payButton(tableOrder(el)));
+    await flush(el);
+    expect(tableOrder(el).shadowRoot!.querySelector("[data-pay-unsent]")).toBeNull();
   });
 
   /** A 40.00 cash contribution sent with no answer on Bill 1 and its dialog closed, then the table

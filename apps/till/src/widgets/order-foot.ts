@@ -1,0 +1,125 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
+import { decimal, formatMoney } from "@waitron/shared";
+import { currentLocale, t } from "../i18n/t.js";
+
+export interface OrderFoot {
+  /** Draws Menu; the screen leaves it out while the menu is beside the order. */
+  readonly menu: boolean;
+  /** The amount Pay shows unless `payAmountPending`, as a decimal string; `null` draws no Pay. */
+  readonly payAmount: string | null;
+  /** Draws Pay's word without its amount, keeping the amount's room; Send stays put while the box's
+   * figure has as many digits as the till's. */
+  readonly payAmountPending?: boolean;
+  readonly payDisabled?: boolean;
+  /** The dishes Send will send; with none it reads "Send", quiet and disabled; `null` draws no
+   * Send. */
+  readonly sendCount: number | null;
+  readonly sendDisabled?: boolean;
+  readonly busy?: boolean;
+  readonly onMenu: () => void;
+  readonly onPay?: () => void;
+  readonly onSend: () => void;
+}
+
+/** For the shadow root `renderOrderFoot` draws into. */
+export const orderFootStyles = css`
+  /* The frames' foot: 10 / 12 / 22 padding and 16 px text, on one row. A font or translation too
+     wide for the row breaks a label between its words inside its button. */
+  .foot-bar {
+    --wt-foot-padding-inline: var(--wt-space-3);
+    --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+    --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    --wt-foot-actions-wrap: nowrap;
+  }
+
+  .foot-bar .send {
+    flex: 1 1 auto;
+  }
+
+  .foot-bar [data-foot="menu"] {
+    --wt-button-padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+  }
+
+  /* The frames' 8 px between Pay's word and its amount; a label too wide for its button puts the
+     amount under the word. */
+  .foot-bar .pay-label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    column-gap: var(--wt-space-2);
+  }
+
+  .foot-bar .foot-amount,
+  .foot-bar .foot-amount-held {
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--wt-font-weight-medium);
+  }
+
+  .foot-bar .foot-amount-held {
+    visibility: hidden;
+  }
+`;
+
+/** The order's foot: Menu, Pay with the bill's amount, and Send with the dishes it will send. The
+ * screen decides what each does and whether each is drawn. */
+export function renderOrderFoot(foot: OrderFoot): TemplateResult {
+  const busy = foot.busy === true;
+  const payOff = foot.payDisabled === true;
+  const held = foot.payAmountPending === true;
+  const sendOff = foot.sendDisabled === true || foot.sendCount === 0;
+  const run =
+    (action: () => void, off = false) =>
+    () => {
+      if (!busy && !off) action();
+    };
+  return html`<wt-foot-button-bar class="foot-bar" data-order-foot-bar layout="row">
+    ${
+      foot.menu
+        ? html`<wt-button
+            data-foot="menu"
+            variant="secondary"
+            icon="chevron-up"
+            .disabled=${busy}
+            @click=${run(foot.onMenu)}
+            >${t("table.view_menu")}</wt-button
+          >`
+        : nothing
+    }${
+      foot.payAmount === null
+        ? nothing
+        : html`<wt-button
+            data-foot="pay"
+            data-pay-sheet
+            variant="secondary"
+            .disabled=${busy || payOff}
+            @click=${run(() => foot.onPay?.(), payOff)}
+            ><span class="pay-label"
+              >${t("action.pay")}
+              <span
+                class=${held ? "foot-amount-held" : "foot-amount"}
+                aria-hidden=${held ? "true" : nothing}
+                >${formatMoney(decimal(foot.payAmount), currentLocale())}</span
+              ></span
+            ></wt-button
+          >`
+    }${
+      foot.sendCount === null
+        ? nothing
+        : html`<wt-button
+            class="send"
+            data-foot="send"
+            data-draft-action="send-all"
+            variant=${sendOff ? "secondary" : "primary"}
+            .disabled=${busy || sendOff}
+            @click=${run(foot.onSend, sendOff)}
+            >${
+              foot.sendCount === 0
+                ? t("action.send")
+                : t("table.foot_send").replace("{n}", String(foot.sendCount))
+            }</wt-button
+          >`
+    }
+  </wt-foot-button-bar>`;
+}

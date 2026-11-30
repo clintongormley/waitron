@@ -61,9 +61,19 @@ export function draftPreviewAuthority({
   };
 }
 
+/** A refused read for the current revision is asked once more after this wait. */
+export const DRAFT_PREVIEW_RETRY_MS = 3000;
+
 export class TableDraftPreview {
   #current?: Authority;
   #reading?: AbortController;
+  #timer?: ReturnType<typeof setTimeout>;
+  #retried?: Authority;
+  /**
+   * The timed retry came due while a read was out: once that read settles without a quote and the
+   * revision has not moved, it reads.
+   */
+  #owed = false;
   quote?: DraftPreview;
 
   constructor(private readonly changed: () => void) {}
@@ -82,8 +92,18 @@ export class TableDraftPreview {
       return;
     this.#current = next;
     this.quote = undefined;
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+    this.#owed = false;
     this.#reading?.abort();
     if (next !== undefined && this.#reading === undefined) void this.#read(next);
+  }
+
+  /** Reads the current revision again when its read was refused and none is out. */
+  askAgain(): void {
+    const current = this.#current;
+    if (current !== undefined && this.quote === undefined && this.#reading === undefined)
+      void this.#read(current);
   }
 
   async #read(target: Authority): Promise<void> {
@@ -105,11 +125,25 @@ export class TableDraftPreview {
         this.changed();
       }
     } catch {
-      // A refusal leaves the estimate usable for this revision.
+      if (this.#current === target && this.#retried !== target) {
+        this.#retried = target;
+        this.#timer = setTimeout(() => {
+          this.#timer = undefined;
+          this.#owed = true;
+          this.#payOwed();
+        }, DRAFT_PREVIEW_RETRY_MS);
+      }
     } finally {
       limit.done();
       this.#reading = undefined;
       if (this.#current !== undefined && this.#current !== target) void this.#read(this.#current);
+      else this.#payOwed();
     }
+  }
+
+  #payOwed(): void {
+    if (!this.#owed || this.#reading !== undefined) return;
+    this.#owed = false;
+    this.askAgain();
   }
 }

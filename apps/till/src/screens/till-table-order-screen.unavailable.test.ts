@@ -211,7 +211,7 @@ describe("till-table-order-screen: a draft line that cannot be sold now", () => 
 });
 
 describe("till-table-order-screen: sending a draft with a flagged line", () => {
-  it("leaves the flagged line out of direct Send all, retaining its named row warning", async () => {
+  it("leaves the flagged line out of the foot's Send, retaining its named row warning", async () => {
     const { el } = await holding([
       { product: beer, quantity: "2", unavailableOnServer: true },
       { product: flan, quantity: "1" },
@@ -304,17 +304,21 @@ describe("till-table-order-screen: sending a draft with a flagged line", () => {
 });
 
 describe("till-table-order-screen: a dish no longer offered at all", () => {
-  it("shows its quantity as the server holds it, and counts a whole quantity on the Order switch by its count", async () => {
+  it("shows its quantity as the server holds it, and counts a whole quantity on the menu sheet's Order foot by its count", async () => {
     const { el, host } = await mount();
     host.style.width = "390px";
     await resized(el);
     store(el).loadFrom(store(el).id, [{ product: beer, quantity: "1" }, standIn("2")]);
     await settled(el);
+    await showView(el, "menu");
+    expect(
+      el
+        .shadowRoot!.querySelector("[data-menu-foot-new]")!
+        .textContent!.replace(/\s+/g, " ")
+        .trim(),
+    ).toMatch(/^3 new · /);
     await showView(el, "order");
 
-    expect(el.shadowRoot!.querySelector("[data-view=order]")!.textContent!.trim()).toBe(
-      `${t("table.view_order")} · 3`,
-    );
     const shownRows = draftRows(el.shadowRoot!);
     expect(shownRows.map((row) => row.querySelector(".row-qty")!.textContent!.trim())).toEqual([
       "2",

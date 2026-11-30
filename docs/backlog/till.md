@@ -502,24 +502,6 @@ element with a cursor rule of its own keeps it unless that rule reads `--reorder
 Use the same table names as the kitchen boards on printed tickets and move slips. See the separate
 [A1101 follow-up](../superpowers/plans/2026-11-28-till-map-jobs.md).
 
-## A1211. The Served toast covers the Order screen's Fire / Send all buttons.
-
-Measured
-2026-10-29 in A1125's review (the probe was not kept); left open by A1125, #2238. At 1024×768 it
-covers the top 26 px of Fire / Send all; on a 390 px phone, all of Move to…. A fixed lift
-like the Ready bar's does not fit a bar that is not always at the window's foot. On hold for the
-review of the device screens (owner, 2026-11-24: "leave this one on hold - i will review the device
-screens in the near future").
-
-Dropping the till's bottom toasts to one gap above the window's foot was tried on 2026-11-17
-(#3588) and not kept: it moves the overlap rather than ending it. Measured then in Chromium (the
-probe was not kept): on a 390×844 phone handheld the toast, at 778–832 px down the window, covered
-Pay (784–828 px), which it had cleared before; on a till at 1024×768 it covered the bottom 34 px
-of the 62 px Fire and Send all buttons. The toasts' present lift, a tap target and two gaps
-(`.submitted-toast` in `apps/till/src/till-app.ts`), was room for a language button that A187
-moved to the top bar, so it does not bind where the toast goes.
-
-
 ## Uploaded font files for themes (owner, 2026-10-20, A841 Q7 B) — after A841.
 
 A theme's Typeface may also be a font file the venue uploads, so every screen draws the bar's own
@@ -638,16 +620,12 @@ more paid bill; when ready, the floor shows "Deliver to T3 · No. 44" under its 
 
 ## Bundle: For the owner's redesign of the table screens and review of the device screens
 
-16 entries. **Designed on 2026-11-26 in the till redesign's pass 2**: where each one went (answered
+**Designed on 2026-11-26 in the till redesign's pass 2**: where each one went (answered
 by the design, decided, wording fixed in the build, or out of scope) is in
 [the spec's §9.12](../superpowers/specs/2026-11-26-till-handheld-redesign-design.md). The entries below
 are built with TILL-REDESIGN-1 and deleted as each lands. They were separate entries, many of them questions, until
 2026-11-24.
 
-- **A1211. The Served toast covers the Order screen's Fire / Send all buttons.** On hold for the
-  review of the device screens (owner, 2026-11-24: "leave this one on hold - i will review the device
-  screens in the near future"). On phone screens it also covers the totals (2026-11-25).
-  [Detail](till.md#a1211-the-served-toast-covers-the-order-screens-fire--send-all-buttons)
 - **A Quantity box beside Change dish in Dish details** (seen on phone screens, 2026-11-25).
 - **A893. Review every table state and its look (owner, 2026-10-18)**, including the new job wording.
   [Detail](till.md#a893-owner-review-of-every-table-state-and-its-look-after-a757-lands)
@@ -1220,14 +1198,14 @@ summary, including its decimal spelling. The native held-group and reminder test
 `apps/till/src/screens/till-table-order-screen.sent.test.ts` cover both languages and the
 confirmation's group id; separate cases cover incomplete and stale row reads.
 
-New order keeps its dishes and disables Send all, selected Fire and Move while submission waits
+New order keeps its dishes and disables Send, selected Fire and Move while submission waits
 for an answer. `apps/till/src/till-app-drafts.test.ts`, "locked through native repeated presses",
 checks native double clicks against a held reply: one submission, unchanged saved and local lines,
 then the accepted result. After selected Fire, a new press can send the remaining dish. These
 checks exercise the app with a controlled API reply, not the server's transaction or retry logic.
 
 `apps/till/src/screens/till-table-order-screen.direct-send.a11y.test.ts` measures the native
-Send all, Fire and Move buttons at 390 and 1280 px in both languages and themes: each is at least
+Send, Fire and Move buttons at 390 and 1280 px in both languages and themes: each is at least
 44 px on each axis and stays within the viewport. The main screen suite's "tap target of 44 px"
 case measures the replacement held-group controls, Fire confirmation and Move earlier/later.
 Its twice-pressed Fire/Move cases use scripted clicks.

@@ -295,7 +295,7 @@ export function tableSetMenuBill(
  * total. Below zero when the order completes a set menu cheaper than the dishes' own prices. */
 export function newOrderRise(
   lines: readonly OrderLine[],
-  bill: TableSetMenuBill | undefined,
+  bill: Pick<TableSetMenuBill, "total" | "savedTotal"> | undefined,
 ): Decimal {
   return bill === undefined
     ? sumDecimals(lines.map((line) => draftLinePrice(line)))

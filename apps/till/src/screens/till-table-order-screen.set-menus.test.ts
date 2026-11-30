@@ -9,7 +9,7 @@ import { setMenuProduct } from "../widgets/product-pick.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import type { AdjustDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
-import { draftRow, mount, showView } from "./till-table-order-screen.test-helpers.js";
+import { draftRow, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 
 afterEach(cleanupWidgets);
 
@@ -44,8 +44,9 @@ it("shows an unsent dish in Bill and the same included price in Courses while a 
   expect(pane.querySelector("[data-round-controls]")?.checkVisibility()).toBe(false);
   const dock = page.elementLocator(el.shadowRoot!.querySelector("[data-order-dock]")!);
   await expect.element(dock.getByText("€47.00", { exact: true })).toBeVisible();
-  await expect.element(dock.getByRole("button", { name: "Pay", exact: true })).toBeVisible();
-  await expect.element(dock.getByRole("button", { name: "Send all", exact: true })).toBeEnabled();
+  await expect.element(dock.getByRole("button", { name: "Pay €47.00", exact: true })).toBeVisible();
+  await expect.element(dock.getByRole("button", { name: "Send 1", exact: true })).toBeEnabled();
+  expect(el.shadowRoot!.querySelectorAll('[data-draft-action="send-all"]')).toHaveLength(1);
 
   el.orderId = "wo-5";
   el.bills = [...el.bills, partyBill("wo-5", 2, "47.00", { setMenus: bill })];
@@ -107,13 +108,24 @@ it("keeps the balance due below the full Bill total on a till", async () => {
   await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
   const listing = order.getByRole("region", { name: "Bill", exact: true });
   await expect.element(listing.getByText("€47.00", { exact: true })).toBeVisible();
-  const amount = el.shadowRoot!.querySelector("[data-party-outstanding]")!;
+  // One bill owes, so Still to pay is not drawn; the bill's own balance due shows in its pay section.
+  expect(el.shadowRoot!.querySelector("[data-party-outstanding]")).toBeNull();
+  const amount = el.shadowRoot!.querySelector("[data-bill-payments] .amount")!;
   const itemisation = el.shadowRoot!.querySelector("till-set-menu-bill-view")!;
-  expect(amount.textContent?.trim()).toBe("€27.00");
+  expect(amount.textContent?.trim()).toBe("€27.00 to pay");
   expect(amount.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     itemisation.getBoundingClientRect().bottom,
   );
-  expect(el.shadowRoot!.querySelector("[data-order-total]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-order-amount]")).toBeNull();
+
+  el.party = { ...switcherParty, outstanding: "32.00" };
+  el.bills = [...el.bills, partyBill("wo-5", 2, "5.00")];
+  await el.updateComplete;
+  const still = el.shadowRoot!.querySelector("[data-party-outstanding]")!;
+  expect(still.textContent?.trim()).toBe("€32.00");
+  expect(still.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    itemisation.getBoundingClientRect().bottom,
+  );
 });
 
 it("disables the Bill view's Send while the New order is sending or holds nothing it can send", async () => {
@@ -128,18 +140,80 @@ it("disables the Bill view's Send while the New order is sending or holds nothin
   await showView(el, "order", { ifShown: true });
   const order = page.elementLocator(el);
   await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
-  const send = order.getByRole("button", { name: "Send 1", exact: true });
-  await expect.element(send).toBeEnabled();
+  // One Send on the Bill view: the order foot's, counting what it sends.
+  const sends = () =>
+    el.shadowRoot!.querySelectorAll<HTMLElement & { disabled: boolean }>(
+      '[data-draft-action="send-all"]',
+    );
+  const send = () =>
+    el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      '[data-order-foot-bar] [data-foot="send"]',
+    )!;
+  expect(sends()).toHaveLength(1);
+  expect(send().textContent!.trim()).toBe("Send 1");
+  expect(page.getByRole("button", { name: "Send 1", exact: true }).elements()).toEqual([
+    send().shadowRoot!.querySelector("button"),
+  ]);
+  await expect.poll(() => send().disabled).toBe(false);
 
   draft.sending = true;
-  await expect.element(send).toBeDisabled();
+  await expect.poll(() => send().disabled).toBe(true);
   draft.sending = false;
-  await expect.element(send).toBeEnabled();
+  await expect.poll(() => send().disabled).toBe(false);
 
   draft.removeLine(0);
   draft.appendLines([{ ...seaBass, unavailableOnServer: true }]);
-  await expect.element(send).toBeDisabled();
+  await expect.poll(() => send().disabled).toBe(true);
 });
+
+it.each([
+  ["a till", 1280, false],
+  ["a handheld", 390, true],
+] as const)(
+  "leaves Move to…, Remove and Fire off the Bill view on %s, keeping the foot's one Send",
+  async (_, width, handheld) => {
+    const draft = new WorkingOrderStore();
+    draft.appendLines([seaBass]);
+    const { el, host } = await mount({
+      party: switcherParty,
+      handheld,
+      bills: [partyBill("wo-4", 1, "47.00", { setMenus: bill })],
+      draftStore: draft,
+      setMenuCopies: [daily, special].map((copy) => ({ copy, versionId: "lunch" })),
+    });
+    host.style.width = `${width}px`;
+    await resized(el);
+    await showView(el, "order", { ifShown: true });
+    const root = el.shadowRoot!;
+    const order = page.elementLocator(el);
+    const dock = () => root.querySelector<HTMLElement>("[data-order-dock]")!;
+    const dockSize = () => dock().parentElement!.style.getPropertyValue("--order-dock-size");
+    const drawnSize = () => `${Math.ceil(dock().getBoundingClientRect().height)}px`;
+    const allBar = [
+      "[data-draft-move]",
+      "[data-draft-remove]",
+      '[data-draft-action="fire-selected"]',
+    ];
+    const barControls = () => allBar.filter((selector) => root.querySelector(selector) !== null);
+    const sendOne = () => order.getByRole("button", { name: "Send 1", exact: true });
+    expect(barControls()).toEqual(allBar);
+    await expect.poll(dockSize).toBe(drawnSize());
+    const withBar = dockSize();
+
+    await userEvent.click(order.getByRole("button", { name: "Bill", exact: true }));
+    await el.updateComplete;
+    expect(barControls()).toEqual([]);
+    expect(root.querySelectorAll('[data-draft-action="send-all"]')).toHaveLength(1);
+    await expect.element(sendOne()).toBeEnabled();
+    await expect.poll(dockSize).toBe(drawnSize());
+    expect(parseFloat(dockSize())).toBeLessThan(parseFloat(withBar));
+
+    await userEvent.click(order.getByRole("button", { name: "Courses", exact: true }));
+    await el.updateComplete;
+    expect(barControls()).toEqual(allBar);
+    await expect.poll(dockSize).toBe(withBar);
+  },
+);
 
 it("waits for the Bill rows before showing a newer total", async () => {
   const { el } = await mount({
@@ -171,7 +245,7 @@ it("waits for the Bill rows before showing a newer total", async () => {
   await expect.element(listing.getByText("Burger", { exact: true })).toBeVisible();
 });
 
-it("shows an unplaced dish's own price and its extra in the row and order total", async () => {
+it("shows an unplaced dish's own price and its extra in the row and on Pay", async () => {
   const draft = new WorkingOrderStore();
   const offer = daily.offers[1]!;
   draft.appendLines([
@@ -192,7 +266,9 @@ it("shows an unplaced dish's own price and its extra in the row and order total"
       extras: [{ listId: "extras", productId: "sauce", name: "Sauce", quantity: 1, price: "2.00" }],
     },
   ]);
+  // A handheld, where a zero bill's Pay is in the foot rather than the till's zero tender.
   const { el } = await mount({
+    handheld: true,
     party: switcherParty,
     bills: [partyBill("wo-4", 1, "0.00")],
     draftStore: draft,
@@ -203,7 +279,9 @@ it("shows an unplaced dish's own price and its extra in the row and order total"
     const row = draftRow(el, 0)!;
     expect(row.querySelector(".row-price")?.textContent?.trim()).toBe("€20.00");
     expect(row.querySelector(".set-menu-tag")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-order-total]")?.textContent?.trim()).toBe("€20.00");
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")?.textContent?.trim()).toBe(
+      "€20.00",
+    );
   });
 });
 

@@ -4558,7 +4558,9 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     const { el } = await mountApp({
       createPartyBill,
       getPartyBills: vi.fn(async () =>
-        created ? [bill("wo-7", 1), bill("wo-new", 2, { outstanding: "0.00" })] : [bill("wo-7", 1)],
+        created
+          ? [bill("wo-7", 1), bill("wo-new", 2, { total: "0.00", outstanding: "0.00" })]
+          : [bill("wo-7", 1)],
       ),
     });
     const screen = await toTableOrder(el);
@@ -4654,7 +4656,9 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     let gone = false;
     const { el } = await mountApp({
       getPartyBills: vi.fn(async () =>
-        gone ? [bill("wo-7", 1, { outstanding: "9.00" })] : [bill("wo-7", 1), bill("wo-8", 2)],
+        gone
+          ? [bill("wo-7", 1, { total: "9.00", outstanding: "9.00" })]
+          : [bill("wo-7", 1), bill("wo-8", 2)],
       ),
     });
     await toTableOrder(el);

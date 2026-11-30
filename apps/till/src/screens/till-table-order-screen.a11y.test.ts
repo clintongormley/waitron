@@ -1079,15 +1079,15 @@ describe.each(["light", "dark"] as const)(
       await expectNoA11yViolations(host);
     });
 
-    it("the switch has no violations, Menu and Order each pressed", async () => {
+    it("has no violations with Menu shown and with Order shown", async () => {
       const { el, host } = await phoneDraft();
       await settled(el);
-      if (shownView(el) !== "menu") throw new Error("the scan must see Menu pressed");
+      if (shownView(el) !== "menu") throw new Error("the scan must see Menu shown");
       await expectNoA11yViolations(host);
 
       await showView(el, "order");
       await settled(el);
-      if (shownView(el) !== "order") throw new Error("the scan must see Order pressed");
+      if (shownView(el) !== "order") throw new Error("the scan must see Order shown");
       await expectNoA11yViolations(host);
     });
 
@@ -1192,9 +1192,9 @@ describe("saved extra layout on the table screen", () => {
               expect(warning.getBoundingClientRect().right).toBeLessThanOrEqual(price.left);
               expect(toDraftLineInput(draft.lines[0]!)).toEqual(before);
               expect(draft.total).toBe("8.00");
-              expect(el.shadowRoot!.querySelector("[data-order-total]")!.textContent).toContain(
-                formatMoney("8.00", currentLocale()),
-              );
+              expect(
+                el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent,
+              ).toContain(formatMoney("8.00", currentLocale()));
               await expectNoA11yViolations(host);
             } finally {
               cleanupWidgets();

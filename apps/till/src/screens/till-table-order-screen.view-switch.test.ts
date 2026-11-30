@@ -22,6 +22,7 @@ import {
   showView,
   shownView,
   tap,
+  viewToggles,
 } from "./till-table-order-screen.test-helpers.js";
 
 beforeEach(() => setLocale("en"));
@@ -42,12 +43,15 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     );
   };
 
-  const orderButton = (el: TillTableOrderScreen) =>
-    el.shadowRoot!.querySelector<HTMLElement>("[data-view=order]");
-  const viewSwitch = (el: TillTableOrderScreen) =>
-    el.shadowRoot!.querySelector<HTMLElement>("[data-view-switch]");
+  const footMenu = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]');
+  const menuFootNew = (el: TillTableOrderScreen) =>
+    el
+      .shadowRoot!.querySelector("[data-menu-foot-new]")
+      ?.textContent?.replace(/\s+/g, " ")
+      .trim() ?? null;
 
-  it("below the width, Menu and Order switch the views, Order counting the New order, the focus staying on the button tapped", async () => {
+  it("below the width, the menu sheet's Order foot and the order foot's Menu switch the views, with no Menu/Order switch on either, the sheet's foot counting the New order", async () => {
     const { el, host } = await mount();
     host.style.width = "390px";
     await resized(el);
@@ -56,28 +60,29 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     await tap(el, "Flan");
 
     expect(shownView(el)).toBe("menu");
-    expect(viewSwitch(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
+    expect(menuFootNew(el)).toMatch(/^3 new · /);
     await showView(el, "order");
-    expect(orderButton(el)!.textContent!.trim()).toBe(`${t("table.view_order")} · 3`);
-    expect(orderButton(el)!.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe("·");
-    await expect
-      .element(page.getByRole("button", { name: "Order 3", exact: true }))
-      .toBeInTheDocument();
 
     expect(shownView(el)).toBe("order");
     expect(shown(draftPane(el))).toBe(true);
     expect(shown(browsing(el))).toBe(false);
-    expect(el.shadowRoot!.activeElement).toBe(orderButton(el));
+    expect(viewToggles()).toEqual([]);
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("#draft-title"));
+    expect(footMenu(el)!.checkVisibility()).toBe(true);
+    await expect
+      .element(page.getByRole("button", { name: t("table.view_menu"), exact: true }))
+      .toBeInTheDocument();
 
     // Where focus goes on Menu, the sheet, is checked in the menu-sheet file.
     await showView(el, "menu");
     expect(shownView(el)).toBe("menu");
     expect(shown(browsing(el))).toBe(true);
     expect(shown(draftPane(el))).toBe(false);
-    expect(viewSwitch(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
   });
 
-  it("the Order count takes whole, weighed and saved fresh lines as items", async () => {
+  it("the menu sheet's count takes whole, weighed and saved fresh lines as items", async () => {
     const draft = new DraftStore();
     draft.appendLines([
       { product: beer, quantity: "2" },
@@ -99,41 +104,42 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     const { el, host } = await mount({ draftStore: draft, lines: [storedDish, storedExtra] });
     host.style.width = "390px";
     await resized(el);
-    await showView(el, "order", { ifShown: true });
+    await showView(el, "menu");
 
-    expect(orderButton(el)!.textContent!.trim()).toBe(`${t("table.view_order")} · 6`);
+    expect(menuFootNew(el)).toMatch(/^6 new · /);
   });
 
-  it("an empty New order reads Order with no number", async () => {
+  it("an empty New order's menu sheet foot reads Order with no number", async () => {
     const { el, host } = await mount();
     host.style.width = "390px";
     await resized(el);
-    await showView(el, "order");
 
-    expect(orderButton(el)!.textContent!.trim()).toBe(t("table.view_order"));
+    expect(shownView(el)).toBe("menu");
+    expect(menuFootNew(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-menu-foot]")!.textContent!.trim()).toBe(
+      t("table.view_order"),
+    );
     await expect
       .element(page.getByRole("button", { name: t("table.view_order"), exact: true }))
       .toBeInTheDocument();
   });
 
-  it("the switch only below the width and on Order, as a group named Menu or order", async () => {
+  it("draws no Menu/Order switch on Menu or on Order, below the width or at it", async () => {
     const { el, host } = await mount();
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH - 1}px`;
     await resized(el);
-    expect(viewSwitch(el)).toBeNull();
+    expect(shownView(el)).toBe("menu");
+    expect(viewToggles()).toEqual([]);
     await showView(el, "order");
-    expect(shown(viewSwitch(el))).toBe(true);
-    expect(t("table.view_switch")).toBe("Menu or order");
-    await expect
-      .element(page.getByRole("group", { name: t("table.view_switch"), exact: true }))
-      .toBe(viewSwitch(el));
+    expect(shownView(el)).toBe("order");
+    expect(viewToggles()).toEqual([]);
 
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px`;
     await resized(el);
-    expect(viewSwitch(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
   });
 
-  it("Spanish: Carta and Pedido · 3, in a group named Carta o pedido", async () => {
+  it("Spanish: Carta at the foot of Pedido, and Pedido 3 nuevos at the foot of the menu", async () => {
     setLocale("es");
     try {
       expect(t("table.view_menu")).not.toBe("Menu");
@@ -144,14 +150,14 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
       await tap(el, "Beer");
       await tap(el, "Beer");
       await tap(el, "Flan");
-      await showView(el, "order");
 
-      expect(el.shadowRoot!.querySelector("[data-view=menu]")!.textContent!.trim()).toBe(
-        t("table.view_menu"),
+      const sheetFoot = el.shadowRoot!.querySelector("[data-menu-foot]")!;
+      expect(sheetFoot.textContent!.replace(/\s+/g, " ").trim()).toMatch(
+        new RegExp(`^${t("table.view_order")} 3 nuevos · `),
       );
-      expect(orderButton(el)!.textContent!.trim()).toBe(`${t("table.view_order")} · 3`);
-      expect(t("table.view_switch")).toBe("Carta o pedido");
-      expect(viewSwitch(el)!.getAttribute("aria-label")).toBe(t("table.view_switch"));
+      await showView(el, "order");
+      expect(footMenu(el)!.textContent!.trim()).toBe(t("table.view_menu"));
+      expect(viewToggles()).toEqual([]);
     } finally {
       setLocale("en");
     }
@@ -281,7 +287,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     await resized(el);
     await tap(el, "Beer");
 
-    expect(orderButton(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
     expect(shown(browsing(el))).toBe(true);
     expect(shown(draftPane(el))).toBe(true);
     const side = browsing(el)!.getBoundingClientRect();
@@ -294,18 +300,18 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     host.style.width = "1280px";
     await resized(el);
     await tap(el, "Beer");
-    expect(orderButton(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
 
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH - 1}px`;
     await resized(el);
 
     expect(shownView(el)).toBe("menu");
-    expect(orderButton(el)).toBeNull();
+    expect(viewToggles()).toEqual([]);
     expect(shown(draftPane(el))).toBe(false);
   });
 
   it.each([["the menu sheet's Order foot", "[data-menu-foot]"]])(
-    "showing Order by %s shows its top, with the switch in view, not the dish just added",
+    "showing Order by %s shows its top, with the order's top in view, not the dish just added",
     async (_, opener) => {
       const sent = Array.from({ length: 20 }, (_, n) => ({
         ...storedDish,
@@ -329,9 +335,10 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
 
       expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
       const area = host.getBoundingClientRect();
-      const toggle = viewSwitch(el)!.getBoundingClientRect();
-      expect(toggle.top).toBeGreaterThanOrEqual(area.top);
-      expect(toggle.bottom).toBeLessThanOrEqual(area.bottom);
+      expect(viewToggles()).toEqual([]);
+      const top = draftPane(el)!.getBoundingClientRect();
+      expect(top.top).toBeGreaterThanOrEqual(area.top - 1);
+      expect(top.top).toBeLessThanOrEqual(area.top + 1);
     },
   );
 
@@ -379,7 +386,7 @@ describe("till-table-order-screen: browsing and the order by the screen's width"
     try {
       const { el, host } = await mount({ lines: [storedDish] });
       await resized(el);
-      expect(viewSwitch(el)).toBeNull();
+      expect(viewToggles()).toEqual([]);
       expect(shown(browsing(el))).toBe(true);
       expect(shown(draftPane(el))).toBe(true);
 

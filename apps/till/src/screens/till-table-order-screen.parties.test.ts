@@ -155,7 +155,7 @@ afterEach(() => {
 });
 
 describe("till-table-order-screen: the party's bills", () => {
-  it("lists every bill with what it still owes, and the foot what is still to pay at the table", async () => {
+  it("lists every bill with what it still owes, and no table still-to-pay while one bill owes", async () => {
     const el = await mountScreen();
 
     expect(shadow(el).querySelectorAll("[data-switch-bill]")).toHaveLength(2);
@@ -163,7 +163,7 @@ describe("till-table-order-screen: the party's bills", () => {
     const paidRow = row(el, "wo-tab")!.querySelector("wt-menu-row")!.shadowRoot!;
     expect(paidRow.querySelector('wt-icon[name="check"]')).not.toBeNull();
     expect(rowText(el, "wo-check", "owes")).toBe(money("30.00"));
-    expect(shadow(el).querySelector("[data-party-outstanding]")!.textContent).toBe(money("30.00"));
+    expect(shadow(el).querySelector("[data-party-outstanding]")).toBeNull();
   });
 
   it("names each bill by the number it holds", async () => {
@@ -311,7 +311,9 @@ describe("till-table-order-screen: paying a bill by its state", () => {
     expect(notice.textContent).toContain(
       t("table.bill_to_pay").replace("{amount}", money("10.00")),
     );
-    expect(notice.querySelector("[data-pay-sheet]")!.textContent).toContain(t("action.pay"));
+    expect(
+      el.shadowRoot!.querySelector("[data-order-foot-bar] [data-pay-sheet]")!.textContent,
+    ).toContain(t("action.pay"));
   });
 
   it("offers Pay without a separate charge for a bill with a card still at the reader", async () => {
@@ -324,7 +326,7 @@ describe("till-table-order-screen: paying a bill by its state", () => {
 
     expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
     expect(
-      el.shadowRoot!.querySelector("[data-bill-payments] [data-pay-sheet]")!.textContent,
+      el.shadowRoot!.querySelector("[data-order-foot-bar] [data-pay-sheet]")!.textContent,
     ).toContain(t("action.pay"));
   });
 });

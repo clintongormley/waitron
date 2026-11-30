@@ -49,11 +49,8 @@ describe.each(["en", "es"] as const)("the bill footer in %s", (locale) => {
           expect(q("[data-bill-actions]")).not.toBeNull();
           expect(q("[data-drawer]")).toBeNull();
           const footer = q("[data-bill-actions]")!;
-          const summary = q("[data-order-summary]")!;
           expect(footer.querySelector("[data-discount-bill]")).toBeNull();
-          expect(summary.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-            footer.getBoundingClientRect().top,
-          );
+          expect(q("[data-pay-sheet] .foot-amount")!.checkVisibility()).toBe(true);
           const controls = [q("[data-pay-sheet]")!];
           for (const control of [
             ...controls,

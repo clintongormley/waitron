@@ -375,9 +375,9 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
         (basket) => [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[part~=entry]")],
       );
       expect(entries.length).toBe(tapas.length);
-      const bar = el.shadowRoot!.querySelector<HTMLElement>(
-        handheld ? "[data-order-dock]" : ".draft-bar",
-      )!;
+      // The dock holds the draft bar and the foot on a handheld and a till alike.
+      const bar = el.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
+      expect(bar.querySelector(".draft-bar")).not.toBeNull();
       expect(getComputedStyle(bar).position).toBe("sticky");
       expect(entries.at(-1)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         bar.getBoundingClientRect().top + 1,
@@ -385,12 +385,12 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     },
   );
 
-  it("Menu focuses the sheet, not Search, and Order returns focus to the Order button", async () => {
+  it("Menu focuses the sheet, not Search, and Order returns focus to the order's heading", async () => {
     const { el } = await inShell();
     await tap(el, "Beer");
     await showView(el, "order");
-    const order = el.shadowRoot!.querySelector<HTMLElement>("[data-view=order]")!;
-    expect(el.shadowRoot!.activeElement).toBe(order);
+    const heading = el.shadowRoot!.querySelector<HTMLElement>("#draft-title")!;
+    expect(el.shadowRoot!.activeElement).toBe(heading);
 
     await showView(el, "menu");
     expect(el.shadowRoot!.activeElement).toBe(sheet(el));
@@ -398,9 +398,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(sheet(el)!.getAttribute("aria-label")).toBe("Menu");
 
     await showView(el, "order");
-    expect(el.shadowRoot!.activeElement).toBe(
-      el.shadowRoot!.querySelector<HTMLElement>("[data-view=order]"),
-    );
+    expect(el.shadowRoot!.activeElement).toBe(heading);
   });
 
   it("after a dish's options are added, focus is back on the sheet and the dish is in Last added", async () => {
@@ -667,7 +665,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     expect(pad.isConnected).toBe(true);
   });
 
-  it("a tap shows Order once, focus on the switch's Order", async () => {
+  it("a tap shows Order once, focus on the order's heading", async () => {
     const { el } = await phone();
     await tap(el, "Croquettes");
 
@@ -677,10 +675,10 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     expect(shownView(el)).toBe("order");
     expect(shown(el.shadowRoot!.querySelector("[data-draft-pane]"))).toBe(true);
     expect(shown(foot(el))).toBe(false);
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("[data-view=order]"));
+    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("#draft-title"));
   });
 
-  it("by keyboard, Enter on the foot opens Order with focus on the switch's Order, which keeps it when pressed", async () => {
+  it("by keyboard, Enter on the foot opens Order with focus on the order's heading, which keeps it when pressed", async () => {
     const { el } = await phone();
     await tap(el, "Croquettes");
 
@@ -689,7 +687,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
 
-    const order = el.shadowRoot!.querySelector<HTMLElement>("[data-view=order]")!;
+    const order = el.shadowRoot!.querySelector<HTMLElement>("#draft-title")!;
     expect(shownView(el)).toBe("order");
     expect(el.shadowRoot!.activeElement).toBe(order);
     await userEvent.keyboard("{Enter}");
@@ -698,7 +696,7 @@ describe("till-table-order-screen: the menu sheet's Order foot", () => {
     expect(el.shadowRoot!.activeElement).toBe(order);
   });
 
-  it("sends nothing from the sheet: Send all is the draft bar's, on Order", async () => {
+  it("sends nothing from the sheet: Send is the order foot's, on Order", async () => {
     const { el } = await phone();
     const seen: SubmitDraftDetail[] = [];
     el.addEventListener("submit-draft", (event) =>

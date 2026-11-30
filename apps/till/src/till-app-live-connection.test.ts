@@ -423,7 +423,8 @@ it.each([
       api.getTablesState!.mockRejectedValueOnce(new TypeError("Failed to fetch"));
       await vi.advanceTimersByTimeAsync(15_000);
       await flush(el);
-      expect(outstanding()).toBe(formatMoney("108.90", "en"));
+      // Still to pay is summed from the bills read, which answered.
+      expect(outstanding()).toBe(formatMoney("126.40", "en"));
       expect(api.getTablesState).toHaveBeenCalledTimes(floorReads + 1);
     }
     if (formFactor === "till") stream.event("change", '[{"type":"working_orders"}]');

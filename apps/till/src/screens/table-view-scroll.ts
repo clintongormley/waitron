@@ -29,33 +29,42 @@ export function carryBrowsingScroll(
   return body !== undefined;
 }
 
-/** Where the dock would cover the order's first row, Order opens with the switch at the top of
- * the scroll area rather than at the screen's top. */
+/** The first element inside `parent` that draws something with height, looking inside one that
+ * draws nothing itself: the empty kitchen note, the courses' wrapper (`display: contents`) and the
+ * sent orders' wrapper with nothing sent. */
+function firstDrawn(parent: Element): Element | undefined {
+  for (const child of parent.children) {
+    if (child.getBoundingClientRect().height > 0) return child;
+    const inner = firstDrawn(child);
+    if (inner !== undefined) return inner;
+  }
+  return undefined;
+}
+
+/** Where the dock would cover the order's first row, Order opens with the order's top at the top
+ * of the scroll area rather than the screen's. */
 export function clearOrderTopOfDock(screen: Element, root: ParentNode): void {
   const dock = root.querySelector("[data-order-dock]");
   const pane = root.querySelector("[data-draft-pane]");
-  const first = Array.from(pane?.children ?? []).find((row) => row.getClientRects().length > 0);
-  const firstBox = first?.matches(".set-menu-courses") ? first.firstElementChild : first;
-  const toggle = root.querySelector("[data-view-switch]");
-  if (dock === null || firstBox == null || toggle === null) return;
+  const firstBox = pane === null ? undefined : firstDrawn(pane);
+  if (dock === null || pane === null || firstBox === undefined) return;
   if (firstBox.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top) return;
   const scroller = scrollAreaOf(screen);
-  scroller.scrollTop += toggle.getBoundingClientRect().top - areaTop(scroller);
+  scroller.scrollTop += pane.getBoundingClientRect().top - areaTop(scroller);
 }
 
 /** Order opens on the dishes just added: the New order's last row is scrolled clear of the bar
- * stuck at the foot (a handheld's dock, otherwise the draft bar), as far as the switch can rise to
- * the top of the scroll area and no further. */
+ * stuck at the foot (the dock), as far as the order's top can rise to the top of the scroll area
+ * and no further. */
 export function revealLastNewRow(screen: Element, root: ParentNode): void {
-  const dock =
-    root.querySelector("[data-order-dock]") ?? root.querySelector("[data-draft-pane] .draft-bar");
-  const toggle = root.querySelector("[data-view-switch]");
+  const dock = root.querySelector("[data-order-dock]");
+  const top = root.querySelector("[data-draft-pane]");
   const baskets = root.querySelectorAll("[data-draft-pane] till-basket");
   const entries = baskets[baskets.length - 1]?.shadowRoot?.querySelectorAll("[part~=entry]");
   const last = entries?.[entries.length - 1];
-  if (dock === null || toggle === null || last === undefined) return;
+  if (dock === null || top === null || last === undefined) return;
   const scroller = scrollAreaOf(screen);
   const below = last.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
-  const room = toggle.getBoundingClientRect().top - areaTop(scroller);
+  const room = top.getBoundingClientRect().top - areaTop(scroller);
   if (below > 0 && room > 0) scroller.scrollTop += Math.min(below, room);
 }

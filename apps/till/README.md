@@ -33,7 +33,7 @@ implementation. At a table, work on the bill you want to charge. Its sent dishes
 above **New order**, where you arrange dishes before sending them.
 
 New order separates **Fire now**, new held groups and dishes that will join an existing held group.
-**Send all** sends the eligible dishes in that arrangement immediately, without a preview or a
+**Send** sends the eligible dishes in that arrangement immediately, without a preview or a
 second bill choice. To fire only some dishes, select them and press **Fire**. Fresh dishes that
 cannot currently be sold stay in New order.
 

@@ -42,6 +42,8 @@ import {
   openDraftLine,
   resized,
   showView,
+  shownView,
+  viewToggles,
 } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
@@ -4632,7 +4634,7 @@ describe("till-app: the draft beside browsing, or on its own Order view", () => 
 
       expect(visible(el, "[data-browsing]")).toBe(true);
       expect(visible(el, "[data-draft-pane]")).toBe(true);
-      expect(tableOrder(el)!.shadowRoot!.querySelector("[data-view=order]")).toBeNull();
+      expect(viewToggles()).toEqual([]);
     } finally {
       await page.viewport(...DEFAULT_FRAME);
     }
@@ -6313,7 +6315,7 @@ describe("till-app: a draft line that cannot be sold now", () => {
       .sentGroups(api.submitDraft.mock.calls[call]![2])
       .flatMap((group) => group.lines.map((line) => line.menuItemId));
 
-  it("shows the server refusal on the line and direct Send all leaves it out, sending the rest", async () => {
+  it("shows the server refusal on the line and the foot's Send leaves it out, sending the rest", async () => {
     server.unavailable.add("offer-flan");
     const { el } = await mountApp();
     await openTable(el);
@@ -9310,7 +9312,7 @@ describe("native app phone order view with mixed dish families", () => {
             await expect.poll(() => tableOrder(el)?.draftStore?.lines.length).toBe(3);
             const order = tableOrder(el)!;
             const q = (selector: string) => order.shadowRoot!.querySelector<HTMLElement>(selector)!;
-            await expect.poll(() => q("[data-view=order]").checkVisibility()).toBe(true);
+            await expect.poll(() => shownView(order)).toBe("order");
             const originalRows = [...draft(el).lines];
             const before = structuredClone(draft(el).lines);
             expect(innerWidth).toBe(width);

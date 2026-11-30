@@ -61,6 +61,7 @@ import "@waitron/ui/src/components/wt-venue-logo.js";
 import "@waitron/ui/src/components/wt-powered-by.js";
 import { PHONE_WIDTH, chooserStyles } from "./chooser-styles.js";
 import { counterHeaderStyles, counterStripItems } from "./counter-header-styles.js";
+import { markOrderEdge, shellEdgeStyles } from "./shell-edge.js";
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { themeChooser, themeLabels } from "./theme-chooser.js";
 import "./guide-sheet.js";
@@ -467,6 +468,7 @@ export class TillShell extends LitElement {
       }
     `,
     counterHeaderStyles,
+    shellEdgeStyles,
   ];
 
   @property() formFactor: FormFactor = "till";
@@ -501,7 +503,6 @@ export class TillShell extends LitElement {
   @property({ attribute: false }) transferCount?: number;
   @property({ type: Boolean }) transferAvailable = false;
   @property({ attribute: false }) affordances: ShellAffordance[] = [];
-  /** A handheld's table buttons, after Floor. */
   @property({ attribute: false }) barTables: readonly BarTable[] = [];
   @property({ attribute: false }) loadLocales?: () => Promise<{ code: string; label: string }[]>;
   /** Suppresses the whole operator `<header>`: a kitchen display shows its board, no operator
@@ -637,6 +638,7 @@ export class TillShell extends LitElement {
 
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    markOrderEdge(this, this.drillNodes ?? []);
     if (this.formFactor !== "till") {
       this.counterLogoRoom = false;
       this.#release();
@@ -645,7 +647,6 @@ export class TillShell extends LitElement {
 
   override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // More draws its popup after the shell has rendered.
     void this.#settled().then(() => this.#watchHiddenBelow());
     this.#observe();
     if (this.formFactor === "till") {

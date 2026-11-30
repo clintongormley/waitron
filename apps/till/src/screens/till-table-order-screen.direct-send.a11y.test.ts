@@ -37,7 +37,7 @@ describe.each(["en", "es"] as const)("direct actions %s", (locale) => {
       expect(fire.shadowRoot!.querySelector("button")!.disabled).toBe(true);
       expect(fill(fire)).toBe(fill(move));
       expect(fill(send)).not.toBe(fill(move));
-      expect(send.textContent!.trim()).toBe(locale === "en" ? "Send all" : "Enviar todo");
+      expect(send.textContent!.trim()).toBe(locale === "en" ? "Send 3" : "Enviar 3");
       expect(fire.textContent!.trim()).toBe(locale === "en" ? "Fire" : "Marchar");
       for (const button of [fire, send, move]) {
         const box = button.shadowRoot!.querySelector("button")!.getBoundingClientRect();

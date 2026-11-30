@@ -390,7 +390,7 @@ afterEach(() => {
 });
 
 describe("a table's send from the marks", () => {
-  it("asks about the marked dish alone before Send all sends anything", async () => {
+  it("asks about the marked dish alone before the foot's Send sends anything", async () => {
     const el = await lateTable();
 
     await act(el, "send-all");

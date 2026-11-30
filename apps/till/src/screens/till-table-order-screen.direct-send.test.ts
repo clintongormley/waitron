@@ -54,7 +54,7 @@ afterEach(async () => {
   cleanupWidgets();
 });
 
-it("Send all immediately submits this bill's displayed arrangement, including a later addition", async () => {
+it("The foot's Send immediately submits this bill's displayed arrangement, including a later addition", async () => {
   const { el, draft, submissions } = await arranged();
   await userEvent.click(action(el, "send-all"));
   await el.updateComplete;
@@ -76,7 +76,7 @@ it("Send all immediately submits this bill's displayed arrangement, including a 
   expect(root(el).querySelector("[data-destination-choice]")).toBeNull();
 });
 
-it("Fire sends only ticked dishes immediately and keeps the Send all action available", async () => {
+it("Fire sends only ticked dishes immediately and keeps the foot's Send available", async () => {
   const { el, draft, submissions } = await arranged();
   expect(action(el, "fire-selected").disabled).toBe(true);
   expect(action(el, "fire-selected").variant).toBe("secondary");
@@ -180,7 +180,7 @@ it("keeps the same direct actions when an outbox starts after earlier food was s
   ]);
 });
 
-it("Send all still sends every eligible row when only one row is ticked", async () => {
+it("The foot's Send still sends every eligible row when only one row is ticked", async () => {
   const { el, draft, submissions } = await arranged();
   await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
   await userEvent.click(action(el, "send-all"));

@@ -45,7 +45,7 @@ async function send(el: TillTableOrderScreen): Promise<SubmitDraftDetail> {
   return submitted;
 }
 
-it("Send all keeps two new groups of the same course separate and preserves a held anchor", async () => {
+it("The foot's Send keeps two new groups of the same course separate and preserves a held anchor", async () => {
   const { el } = await mount({ courses: [main] });
   const draft = store(el);
   draft.addProduct({ ...beer, courseId: "main" }, "2");
@@ -66,7 +66,7 @@ it("Send all keeps two new groups of the same course separate and preserves a he
   ]);
 });
 
-it("Send all fires an inactive course placed in Fire now, retaining its recorded course", async () => {
+it("The foot's Send fires an inactive course placed in Fire now, retaining its recorded course", async () => {
   const { el } = await mount({ courses: [main] });
   const draft = store(el);
   draft.addProduct({ ...beer, courseId: "retired" }, "1");
@@ -84,7 +84,7 @@ it("Send all fires an inactive course placed in Fire now, retaining its recorded
   expect(draft.lines[0]!.course?.name).toBe("Old starters");
 });
 
-it("Send all keeps Fire now, new and joined destinations even when their courses match", async () => {
+it("The foot's Send keeps Fire now, new and joined destinations even when their courses match", async () => {
   const { el } = await mount({ courses: [main] });
   const draft = store(el);
   draft.addProduct({ ...beer, courseId: "main" }, "2");
@@ -108,7 +108,7 @@ it("Send all keeps Fire now, new and joined destinations even when their courses
   expect(detail.joinGroupId).toBeUndefined();
 });
 
-it("Send all leaves blocked dishes out without losing a sendable group's held anchor", async () => {
+it("The foot's Send leaves blocked dishes out without losing a sendable group's held anchor", async () => {
   const { el } = await mount({ courses: [main] });
   const draft = store(el);
   draft.loadFrom(draft.id, [

@@ -10,6 +10,7 @@ import type { CounterWaitingOrder } from "./api/orders-api.js";
 import type { TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
+import { scrollAreaOf } from "./widgets/row-text.js";
 import {
   emit,
   mountEquipmentApp,
@@ -655,7 +656,13 @@ describe("the open notice list beside an open order", () => {
     expect(order).toBe(tableOrder(el));
     const listBox = list.getBoundingClientRect();
     expect(listBox.height).toBeGreaterThan(0);
-    expect(order.getBoundingClientRect().top).toBeGreaterThanOrEqual(listBox.bottom);
+    // Order opens scrolled so the order's top meets the top of the area it scrolls in, which puts
+    // the screen's own top above the list, out of view; what shows starts where both are showing.
+    const shownTop = Math.max(
+      order.getBoundingClientRect().top,
+      scrollAreaOf(order).getBoundingClientRect().top,
+    );
+    expect(shownTop).toBeGreaterThanOrEqual(listBox.bottom);
   });
 });
 

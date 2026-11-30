@@ -4265,7 +4265,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
       expect(banner(el)!.textContent).toContain(t("table.error"));
     });
 
-    it("Send all before the save went out: the refused save moves the screen to Bill 1 and keeps the dish for review, with nothing sent", async () => {
+    it("Send before the save went out: the refused save moves the screen to Bill 1 and keeps the dish for review, with nothing sent", async () => {
       const { el, merge } = await onBillTwoMergedLater();
       merge();
       const before = vi.mocked(api.saveDraft).mock.calls.length;
@@ -4387,12 +4387,12 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
     });
 
     describe("LOOK fix review: the re-read beside this till's own work", () => {
-      /** The presented bill's foot total, how many items the ⋮ offers for the bill, and the
+      /** The presented bill's amount on Pay, how many items the ⋮ offers for the bill, and the
        * switcher's bill rows. */
       const onScreen = (el: TillApp) => {
         const screen = tableOrder(el)!.shadowRoot!;
         return {
-          total: screen.querySelector("[data-order-total]")?.textContent?.trim(),
+          total: screen.querySelector("[data-pay-sheet] .foot-amount")?.textContent?.trim(),
           billItems: screen.querySelectorAll("[data-table-menu-bill] > button").length,
           rows: screen.querySelectorAll("[data-bill-switcher] [data-switch-bill]").length,
         };
@@ -4656,7 +4656,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
         }
       });
 
-      it("m2: Send all whose save is still out when the 15-second re-read finds the bill merged away says nothing beside the moved screen", async () => {
+      it("m2: Send whose save is still out when the 15-second re-read finds the bill merged away says nothing beside the moved screen", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         try {
           let holding = false;
@@ -9650,14 +9650,7 @@ describe("till-app: Current orders", () => {
             emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
             await flush(el);
             const order = tableOrder(el)!;
-            await expect
-              .poll(
-                () =>
-                  order
-                    .shadowRoot!.querySelector<HTMLElement>("[data-view=order]")
-                    ?.checkVisibility() ?? false,
-              )
-              .toBe(width === 390);
+            await expect.poll(() => shownView(order) === "order").toBe(width === 390);
             const panel = await visiblePanel(order);
             await openSentDetails(panel, "line-1");
             await flush(el);
