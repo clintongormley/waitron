@@ -30,25 +30,13 @@ import "./errors.js";
 
 export interface ContentSuggestionsApiDeps {
   db: Database;
-  connection?: Pick<CloudConnection, "translationService">;
+  connection?: Pick<CloudConnection, "translationService"> &
+    Partial<Pick<CloudConnection, "translation">>;
   cloudOrigin?: string;
   context: TranslationContext;
   managementOrigin: string;
   isPrimary: () => boolean;
   wake: () => void;
-}
-
-export function mountContentSuggestionWork(
-  app: Hono,
-  deps: Omit<ContentSuggestionsApiDeps, "connection"> & {
-    connection?: Pick<CloudConnection, "translation" | "translationService">;
-  },
-  log: Logger,
-): ContentSuggestionRunner | undefined {
-  mountContentSuggestionsApi(app, deps, log);
-  return deps.connection
-    ? createContentSuggestionRunner({ ...deps, connection: deps.connection })
-    : undefined;
 }
 
 const PATH = "/management-api/content-suggestions";
@@ -105,7 +93,7 @@ export function mountContentSuggestionsApi(
   app: Hono,
   deps: ContentSuggestionsApiDeps,
   log: Logger,
-): void {
+): ContentSuggestionRunner | undefined {
   // Reads the saved connection file, never the network, so it may run before a transaction opens.
   const service = async () =>
     deps.connection ? deps.connection.translationService() : ("not_connected" as const);
@@ -176,4 +164,14 @@ export function mountContentSuggestionsApi(
       return c.json({ deleted: id });
     }),
   );
+
+  const connection = deps.connection;
+  if (!connection?.translation) return;
+  return createContentSuggestionRunner({
+    ...deps,
+    connection: {
+      translation: connection.translation,
+      translationService: connection.translationService,
+    },
+  });
 }

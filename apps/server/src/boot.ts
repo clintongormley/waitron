@@ -65,7 +65,7 @@ import { createCloudReplacement } from "./cloud-replacement.js";
 import { createCloudRecoveryClient } from "./cloud-recovery.js";
 import { currentBackupVerificationTarget } from "./backup-verification-target.js";
 import { mountCloudApi } from "./cloud-api.js";
-import { mountContentSuggestionWork } from "./content-suggestions-api.js";
+import { mountContentSuggestionsApi } from "./content-suggestions-api.js";
 import { liveResourceTypes } from "./live-resources.js";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
@@ -4288,7 +4288,7 @@ async function bootServer(
     },
     log,
   );
-  const suggestionRunner = mountContentSuggestionWork(
+  const suggestionRunner = mountContentSuggestionsApi(
     app,
     {
       db,
