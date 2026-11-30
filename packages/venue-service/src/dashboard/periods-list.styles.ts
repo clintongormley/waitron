@@ -86,8 +86,11 @@ export const periodsListStyles = css`
   }
   wt-data-table::part(hours-line) {
     display: grid;
-    grid-template-columns: minmax(calc(9 * var(--wt-space-2)), max-content) 1fr;
+    grid-template-columns: calc(9 * var(--wt-space-2)) 1fr;
     column-gap: var(--wt-space-1);
+  }
+  wt-data-table:lang(es)::part(hours-line) {
+    grid-template-columns: 13ch 1fr;
   }
   wt-data-table::part(hours-label),
   wt-data-table::part(hours-span),

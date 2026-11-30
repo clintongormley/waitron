@@ -271,7 +271,7 @@ it("shows Varies by day when the period has more than three runs", async () => {
   expect(cell(grid, "period:p1", "hours")?.textContent?.trim()).toBe("Varies by day");
 });
 
-it("keeps the Spanish every-day label on a single line", async () => {
+it("keeps Spanish day labels whole and lines up times across periods", async () => {
   setLocale("es");
   const read = withWinterHours();
   read.departments[0]!.seasonWeeks = [
@@ -279,7 +279,10 @@ it("keeps the Spanish every-day label on a single line", async () => {
       seasonId: "winter",
       week: Array.from({ length: 7 }, (_, weekday) => ({
         weekday,
-        slots: [{ periodId: "p1", startsAt: "09:00", endsAt: "13:00" }],
+        slots: [
+          { periodId: "p1", startsAt: "09:00", endsAt: "13:00" },
+          ...(weekday === 1 ? [{ periodId: "p2", startsAt: "17:00", endsAt: "20:00" }] : []),
+        ],
       })),
     },
   ];
@@ -289,6 +292,10 @@ it("keeps the Spanish every-day label on a single line", async () => {
   const range = document.createRange();
   range.selectNodeContents(label!);
   expect(range.getClientRects()).toHaveLength(1);
+  const timeLeft = (id: string) =>
+    cell(grid, id, "hours")!.querySelector("[part=hours-span]")!.getBoundingClientRect().left;
+  expect(timeLeft("period:p1")).toBeCloseTo(timeLeft("period:p2"), 1);
+  expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(timeLeft("period:p1"));
 });
 
 it("shows each period's colour, customer menu and staff-only menus, and no Floor plan column", async () => {

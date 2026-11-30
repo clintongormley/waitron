@@ -20,7 +20,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { PaintedIn } from "../period-delete.js";
-import { format } from "./hours-view.js";
+import { format, formatLocale } from "./hours-view.js";
 import {
   hoursPath,
   periodPath,
@@ -524,6 +524,7 @@ export class PeriodsList extends LitElement {
               ? html`<p data-test="no-departments">${t("menu.no_departments")}</p>`
               : html`<wt-data-table
                     wrap-to-fit
+                    lang=${formatLocale()}
                     aria-label=${t("period.title")}
                     viewKey="waitron.periods.table"
                     customiseColumnsLabel=${tableText("table.customise_columns")}
