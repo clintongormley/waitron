@@ -220,6 +220,18 @@ export interface TillSaleResult extends ReceiptPresentation {
     issuedOffsetMinutes?: number;
     inFull?: true;
   };
+  /** On a full invoice made from a receipt, what stood for the receipt when it was issued. */
+  replaces?: {
+    invoiceNumber: string;
+    issuedAt: string;
+    issuedOffsetMinutes?: number;
+  };
+  /** On the credit cancelling a receipt made into a full invoice, what stood for the receipt then. */
+  credits?: {
+    invoiceNumber: string;
+    issuedAt: string;
+    issuedOffsetMinutes?: number;
+  };
   recipient?: {
     taxId: string;
     legalName: string;

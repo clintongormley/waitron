@@ -32,8 +32,13 @@ it("renders English sample identities and dishes while retaining the Spanish inv
         await loading.destroy();
       }
     }
-    expect(Object.keys(texts)).toHaveLength(34);
+    expect(Object.keys(texts)).toHaveLength(44);
     const spanish = receiptLabelsFor("es-ES");
+    for (const locale of ["es-ES", "en-GB", "ca-ES", "gl-ES", "eu-ES"] as const) {
+      const labels = receiptLabelsFor(locale);
+      expect(texts[`reissued-${locale}-a4.pdf`]).toContain(labels.replacesSimplifiedInvoice);
+      expect(texts[`credit-${locale}-a4.pdf`]).toContain(labels.creditsSimplifiedInvoice);
+    }
     const deferredEs = texts["a1566-deferred-es-ES-a4.pdf"]!;
     expect(deferredEs).toContain(`${spanish.iban}: ES91 2100 0418 4502 0005 1332`);
     expect(deferredEs).not.toContain(spanish.paid);

@@ -33,8 +33,8 @@ import { readReceiptIssuer } from "./receipt-issuer.js";
 import { readInvoiceTyping } from "./invoice-typing.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { readReceiptPresentation } from "./receipt-presentation.js";
-import { readReceiptPayments } from "./receipt-payments.js";
-import { readTenderBlock, receiptQr, type TillSaleResult } from "./till-sale.js";
+import { readSalePayments } from "./sale-payments.js";
+import { receiptQr, type TillSaleResult } from "./till-sale.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import {
   hasStoredLines,
@@ -255,13 +255,7 @@ export async function readTransactionReceipt(
     total: centsToDecimal(sale.total),
     vatBreakdown: sale.vatBreakdown,
     ...lines,
-    tender: await readTenderBlock(tx, brandSaleId(saleId), sale.workingOrderId),
-    ...(await readReceiptPayments(
-      tx,
-      brandSaleId(saleId),
-      sale.workingOrderId,
-      issued.settlementId !== null,
-    )),
+    ...(await readSalePayments(tx, sale, issued.settlementId !== null)),
     ...receiptQr(backend, filed?.verificationUrl),
   };
 }

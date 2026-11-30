@@ -693,3 +693,53 @@ await ticketPng(
   formatReceipt({ ...deferred(MOCKUP, null), printer: PRINTERS["58mm-203"]! }),
   "a1566-deferred-no-account-58mm-203.png",
 );
+
+// A receipt made a full invoice on a later day: the full invoice and the credit cancelling it.
+const reissuedIn = (locale: string): ReceiptDocumentInput => {
+  const input = fixture(locale);
+  input.result = {
+    ...input.result,
+    invoiceNumber: "FF/12",
+    issuedAt: "2026-08-20T09:15:00.000Z",
+    saleDay: "2026-08-17",
+    replaces: { invoiceNumber: "FS/123", issuedAt: "2026-08-17T20:00:00.000Z" },
+    qr: aeatQr("B12345678", "FF/12", "20-08-2026", "19.69"),
+  };
+  return input;
+};
+const creditIn = (locale: string): ReceiptDocumentInput => ({
+  ...MOCKUP,
+  invoiceLocale: locale,
+  logo: LOGO,
+  result: {
+    ...MOCKUP.result,
+    invoiceType: "F2",
+    invoiceNumber: "FS/124",
+    issuedAt: "2026-08-20T09:15:00.000Z",
+    credits: { invoiceNumber: "FS/123", issuedAt: "2026-08-17T20:00:00.000Z" },
+    total: "-407.00",
+    vatBreakdown: [{ rate: "10.00", base: "-370.00", tax: "-37.00" }],
+    lines: MOCKUP.result.lines.map((sold) => {
+      const credited = { ...sold, quantity: `-${sold.quantity}`, gross: `-${sold.gross}` };
+      delete credited.unitPriceGross;
+      delete credited.listUnitPriceGross;
+      return credited;
+    }),
+    tender: { method: "unpaid" },
+    qr: aeatQr("B00000000", "FS/124", "20-08-2026", "-407.00"),
+  },
+});
+for (const locale of LOCALES)
+  for (const [name, input] of [
+    ["reissued", reissuedIn(locale)],
+    ["credit", creditIn(locale)],
+  ] as const) {
+    const pages = await renderInvoiceRaster(input, 300);
+    for (const [index, page] of pages.entries())
+      await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
+        .png()
+        .toFile(join(out, `${name}-${locale}-a4-page${index + 1}.png`));
+    writeFileSync(join(out, `${name}-${locale}-a4.pdf`), await renderInvoicePdf(input));
+    for (const [paper, printer] of Object.entries(PRINTERS))
+      await ticketPng(formatReceipt({ ...input, printer }), `${name}-${locale}-${paper}.png`);
+  }

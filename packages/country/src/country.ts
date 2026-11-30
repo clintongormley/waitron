@@ -110,6 +110,8 @@ export const RECEIPT_LABEL_KEYS = [
   "correctiveInvoice",
   "correctsInvoice",
   "replacesInvoiceInFull",
+  "replacesSimplifiedInvoice",
+  "creditsSimplifiedInvoice",
   "rectificationAmount",
   "saleDate",
   "customer",

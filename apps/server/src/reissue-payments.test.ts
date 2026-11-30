@@ -1,0 +1,321 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { expect, it } from "vitest";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import { taxpayer } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { saleId as brandSaleId } from "@waitron/shared";
+import type { GiveBackRequest } from "./give-back-plan.js";
+import { readReceiptEmailDocument, readInvoiceDocument } from "./invoice-document.js";
+import {
+  inTx,
+  provisionBillVenue,
+  seatedWith,
+  send,
+  tabWith,
+  type BillVenue,
+} from "./testing/bill-venue.js";
+import * as giveBack from "./testing/full-invoice-give-back.js";
+import { addTabRound } from "./testing/order-writer-fixture.js";
+import { createTable } from "./testing/live-table.js";
+import { openPartyTab } from "./testing/serve-line.js";
+import { reissue, seedReissuedReceipt } from "./testing/reissued-receipt.js";
+import { tillReceiptPreview } from "./till-receipt-preview.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
+import "./errors.js";
+
+let venue: BillVenue;
+let reasonId: string;
+/** The administrator, holding every right, signed in on the first till. */
+let adminCookie: string;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionBillVenue(db);
+    await inTx(venue, async (tx) => {
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      reasonId = (await listAdjustmentReasons(tx))[0]!.id;
+      adminCookie = await giveBack.adminTillCookie(tx, venue);
+    });
+  },
+});
+
+function paper(saleId: string) {
+  return inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, saleId));
+}
+
+function a4(saleId: string) {
+  return inTx(venue, async (tx) => readInvoiceDocument(venue.backend, tx, venue.cfg, saleId));
+}
+
+function email(saleId: string) {
+  return inTx(venue, async (tx) => readReceiptEmailDocument(venue.backend, tx, venue.cfg, saleId));
+}
+
+/** The receipt paper's printed text, as the till's preview draws it. */
+async function printedText(saleId: string): Promise<string> {
+  const ticket = await paper(saleId);
+  const preview = await inTx(venue, (tx) => tillReceiptPreview(tx, saleId, ticket, false));
+  return JSON.stringify(preview.receiptPreview);
+}
+
+function paymentsOf(document: { tender: unknown; payments?: unknown; owed?: unknown }) {
+  return { tender: document.tender, payments: document.payments, owed: document.owed };
+}
+
+it("a full invoice made from a card receipt prints the receipt's card payment and owes nothing", async () => {
+  const party = await seatedWith(venue, "Small beer");
+  const swap = await seedReissuedReceipt(venue, party.tabId);
+  const receipt = paymentsOf(await paper(swap.receipt.saleId));
+  expect(receipt.tender).toMatchObject({ method: "card", charged: "9.00" });
+
+  expect(paymentsOf(await paper(swap.fullInvoice.saleId))).toEqual(receipt);
+  expect(paymentsOf((await a4(swap.fullInvoice.saleId)).result)).toEqual(receipt);
+  expect(paymentsOf((await email(swap.fullInvoice.saleId)).result)).toEqual(receipt);
+});
+
+it("the credit cancelling a receipt prints no payment, nothing owed and no price each", async () => {
+  const party = await seatedWith(venue, "Small beer");
+  const swap = await seedReissuedReceipt(venue, party.tabId);
+  const none = { tender: { method: "unpaid" }, payments: undefined, owed: undefined };
+
+  expect(paymentsOf(await paper(swap.credit.saleId))).toEqual(none);
+  const emailed = await email(swap.credit.saleId);
+  expect(paymentsOf(emailed.result)).toEqual(none);
+  expect(emailed.deferredPayment).toBeUndefined();
+});
+
+/** Takes the payment `body` on the bill `billId` on the first till. */
+function pay(billId: string, body: Record<string, string>) {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    submissionId: randomUUID(),
+    kind: "contribution",
+    tip: "0.00",
+    ...body,
+  });
+}
+
+/** A bill of Seafood rice and two Steaks (85.00) paid 25.00 by hand-keyed card, then 60.00 cash
+ * from 65.00. */
+async function paidByCardAndCash(): Promise<string> {
+  const billId = await inTx(venue, async (tx) => {
+    const table = await createTable(tx, { label: `M-${randomUUID()}`, zoneId: venue.zoneId });
+    const lines = [
+      { menuItemId: venue.offerFor("Seafood rice"), quantity: "1" },
+      { menuItemId: venue.offerFor("Steak"), quantity: "2" },
+    ];
+    return (await openPartyTab(tx, venue.cfg, { tableId: table.id, lines })).tabId;
+  });
+  const card = await pay(billId, {
+    method: "card",
+    entry: "manual",
+    externalRef: "OP-12",
+    amount: "25.00",
+    applied: "25.00",
+  });
+  expect(card.status, JSON.stringify(card)).toBe(200);
+  const cash = await pay(billId, {
+    method: "cash",
+    amount: "60.00",
+    tendered: "65.00",
+    applied: "60.00",
+  });
+  expect(cash.status, JSON.stringify(cash)).toBe(200);
+  return giveBack.saleOf(venue, billId);
+}
+
+it("a full invoice made from a receipt paid by card and cash prints both payments", async () => {
+  const receiptId = await paidByCardAndCash();
+  const receipt = paymentsOf(await paper(receiptId));
+  expect(receipt.payments).toMatchObject([
+    { method: "card", amount: "25.00" },
+    { method: "cash", amount: "60.00", tendered: "65.00", change: "5.00" },
+  ]);
+  expect(receipt.owed).toBeUndefined();
+
+  const { invoiceSaleId } = await reissue(venue, brandSaleId(receiptId));
+  expect(paymentsOf(await paper(invoiceSaleId))).toEqual(receipt);
+  expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(receipt);
+});
+
+it("the credit of a receipt that printed a price each prints none", async () => {
+  const receiptId = await paidByCardAndCash();
+  const { creditSaleId } = await reissue(venue, brandSaleId(receiptId));
+  const each = venue.cfg.locale.startsWith("es") ? "por unidad" : "each";
+  expect(await printedText(receiptId)).toContain(each);
+
+  const credit = await printedText(creditSaleId);
+  expect(credit).toContain("-50,00");
+  expect(credit).not.toContain(each);
+});
+
+it("a full invoice made from a receipt with a refunded payment prints the refund and owes nothing", async () => {
+  const billId = await tabWith(venue, "Seafood rice");
+  const cash = await pay(billId, {
+    method: "cash",
+    amount: "25.00",
+    tendered: "25.00",
+    applied: "25.00",
+  });
+  expect(cash.status, JSON.stringify(cash)).toBe(200);
+  const refund = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments/${(cash.json.payment as { id: string }).id}/refunds`,
+    {
+      submissionId: randomUUID(),
+      appliedAmount: "5.00",
+      tipAmount: "0.00",
+      reason: "Returned",
+      override: { personId: venue.adminId, pin: "1234" },
+    },
+  );
+  expect(refund.status, JSON.stringify(refund)).toBe(200);
+  const card = await pay(billId, {
+    method: "card",
+    entry: "manual",
+    externalRef: "OP-12",
+    amount: "15.00",
+    applied: "15.00",
+  });
+  expect(card.status, JSON.stringify(card)).toBe(200);
+  const receiptId = await giveBack.saleOf(venue, billId);
+  const receipt = paymentsOf(await paper(receiptId));
+  expect(receipt.payments).toMatchObject([
+    { method: "cash", amount: "20.00", refunds: [{ amount: "5.00", tip: "0.00" }] },
+    { method: "card", amount: "15.00", refunds: [] },
+  ]);
+  expect(receipt.owed).toBeUndefined();
+
+  const { invoiceSaleId } = await reissue(venue, brandSaleId(receiptId));
+  expect(paymentsOf(await paper(invoiceSaleId))).toEqual(receipt);
+  expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(receipt);
+});
+
+/** Gives back `request` from `saleId` through the till's Give back, as the administrator. */
+async function givenBack(saleId: string, request: GiveBackRequest): Promise<void> {
+  const body = await giveBack.giveBackBody(venue, adminCookie, saleId, request, reasonId);
+  const given = await send(
+    venue.app,
+    adminCookie,
+    "POST",
+    `/api/transactions/${saleId}/give-back`,
+    body,
+  );
+  expect(given.status, JSON.stringify(given.json)).toBe(200);
+}
+
+/** A bill of three Small beers (9.00) paid by `parts`, then settled; its receipt, the beer
+ * the give-back view lists first, and the card tender's id when a card paid. */
+async function beersPaid(...parts: giveBack.Part[]) {
+  const billId = await tabWith(venue, "Small beer");
+  await inTx(venue, (tx) =>
+    addTabRound(tx, venue.cfg, billId, [
+      { menuItemId: venue.offerFor("Small beer"), quantity: "2" },
+    ]),
+  );
+  for (const part of parts) await giveBack.payPart(venue, billId, part);
+  const receiptId = await giveBack.saleOf(venue, billId);
+  const view = await send(
+    venue.app,
+    adminCookie,
+    "GET",
+    `/api/transactions/${receiptId}/give-back`,
+  );
+  const [beer] = (view.json as unknown as { lines: { id: string }[] }).lines;
+  return { receiptId, beerId: beer!.id };
+}
+
+/** A card receipt for three beers, one given back to the card before the swap: the receipt, its
+ * full invoice, the card tender and what the full invoice lists. */
+async function beerGivenBackThenSwapped() {
+  const { receiptId, beerId } = await beersPaid({ reader: "9.00" });
+  const way = giveBack.tenderOf(venue, receiptId, "card");
+  await givenBack(receiptId, giveBack.ask("dishes", "3.00", { way, lineIds: [beerId] }));
+  const receipt = paymentsOf(await paper(receiptId));
+  expect(receipt.payments).toMatchObject([{ method: "card", amount: "9.00", refunds: [] }]);
+  expect(receipt.owed).toBeUndefined();
+
+  const { invoiceSaleId } = await reissue(venue, brandSaleId(receiptId));
+  const refunded = {
+    ...receipt,
+    payments: [
+      {
+        ...(receipt.payments as object[])[0],
+        amount: "6.00",
+        refunds: [{ amount: "3.00", tip: "0.00" }],
+      },
+    ],
+  };
+  return { receiptId, invoiceSaleId, way, refunded };
+}
+
+it("a full invoice made from a receipt whose beer was given back after it settled prints the card's charge and that refund, owing nothing", async () => {
+  const { invoiceSaleId, way, refunded } = await beerGivenBackThenSwapped();
+  expect(paymentsOf(await paper(invoiceSaleId))).toEqual(refunded);
+  expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(refunded);
+  const emailed = await email(invoiceSaleId);
+  expect(paymentsOf(emailed.result)).toEqual(refunded);
+  expect(emailed.result.total).toBe("6.00");
+
+  // A refund after the swap is filed on the full invoice's own corrective, so its total stays.
+  await givenBack(invoiceSaleId, giveBack.ask("goodwill", "2.00", { way }));
+  expect(paymentsOf(await paper(invoiceSaleId))).toEqual(refunded);
+});
+
+/** Moves the `sales` row `saleId` to `place` in the table's `rowid` order. `sales` is append-only,
+ * so its triggers are dropped and put back around the move. */
+async function moveSale(saleId: string, place: "first" | "last"): Promise<void> {
+  await inTx(venue, async (tx) => {
+    const triggers = await tx.all<{ name: string; sql: string }>(
+      sql`select name, sql from sqlite_master where type = 'trigger' and tbl_name = 'sales'`,
+    );
+    for (const { name } of triggers) await tx.run(sql.raw(`drop trigger "${name}"`));
+    await tx.run(
+      place === "first"
+        ? sql`update sales set rowid = (select min(rowid) - 1 from sales) where id = ${saleId}`
+        : sql`update sales set rowid = (select max(rowid) + 1 from sales) where id = ${saleId}`,
+    );
+    for (const trigger of triggers) await tx.run(sql.raw(trigger.sql));
+  });
+}
+
+it("a full invoice lists the refunds given back before the swap whatever order the box holds the sales rows in", async () => {
+  const { receiptId, invoiceSaleId, way, refunded } = await beerGivenBackThenSwapped();
+  await givenBack(invoiceSaleId, giveBack.ask("goodwill", "2.00", { way }));
+  const ofReceipt = await venue.db.all<{ id: string }>(
+    sql`select id from sales where corrects_sale_id = ${receiptId} and replaces_original = 0`,
+  );
+  expect(ofReceipt).toHaveLength(1);
+  const [before] = ofReceipt;
+  const [after] = await venue.db.all<{ id: string }>(
+    sql`select id from sales where corrects_sale_id = ${invoiceSaleId}`,
+  );
+  await moveSale(before!.id, "last");
+  await moveSale(after!.id, "first");
+
+  expect(paymentsOf(await paper(invoiceSaleId))).toEqual(refunded);
+});
+
+it("a full invoice leaves off a payment given back whole before the swap, as a settled receipt leaves off one given back whole before it settled", async () => {
+  const { receiptId, beerId } = await beersPaid({ reader: "6.00" }, { cash: "3.00" });
+  await givenBack(receiptId, giveBack.ask("dishes", "3.00", { lineIds: [beerId] }));
+  const receipt = paymentsOf(await paper(receiptId));
+  expect(receipt.payments).toMatchObject([
+    { method: "card", amount: "6.00", refunds: [] },
+    { method: "cash", amount: "3.00", refunds: [] },
+  ]);
+
+  const { invoiceSaleId } = await reissue(venue, brandSaleId(receiptId));
+  const swapped = {
+    ...receipt,
+    payments: [(receipt.payments as object[])[0]],
+  };
+  expect(paymentsOf(await paper(invoiceSaleId))).toEqual(swapped);
+  expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(swapped);
+});

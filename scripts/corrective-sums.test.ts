@@ -10,16 +10,18 @@ import { describe, expect, it } from "vitest";
  *
  * Weaker than its name: it reads TEXT, line by line, in non-test `.ts` files under `apps/*\/src`
  * and `packages/*\/src` (`testing/` folders left out). It flags an SQL equality on
- * `corrects_sale_id` and a Drizzle `eq(`/`inArray(` whose first argument is a `correctsSaleId`
- * column. A sum built any other way passes it: a column renamed through an alias in a `sql`
- * template, a comparison split across lines, a helper it does not recognise, or SQL outside those
- * folders, such as the `sale_settlements_check_coverage` trigger in `packages/db/triggers/core.sql`.
+ * `corrects_sale_id`, a Drizzle `eq(`/`inArray(` whose first argument is a `correctsSaleId`
+ * column, and a call to `ownCorrectivesOf(`. A sum built any other way passes it: a column renamed
+ * through an alias in a `sql` template, a comparison split across lines, `ownCorrectivesOf` under
+ * another name, any other helper it does not recognise, or SQL outside those folders, such as the `sale_settlements_check_coverage` trigger in `packages/db/triggers/core.sql`.
  */
 
 const repoRoot = join(import.meta.dirname, "..");
 
 const SQL_EQUALITY = /\bcorrects_sale_id\s*=(?!=)|=\s*[\w$]+\.corrects_sale_id\b/;
 const DRIZZLE_MATCH = /\b(?:eq|inArray)\(\s*[\w$.]+\.correctsSaleId\s*,/;
+/** `ownCorrectivesOf` leaves out a receipt's full-invoice correctives, so it is no sum of what a sale owes. */
+const OWN_CORRECTIVES = /\bownCorrectivesOf\(/;
 
 /**
  * The lines that may match, each by file, a fragment of the line and how many lines it matches,
@@ -136,6 +138,26 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason:
       "lists an invoice's corrective full invoices, its replacement left out, to read how the last one went; it sums nothing",
   },
+  {
+    file: "packages/orders-sales/src/invoice-typing.ts",
+    fragment: "eq(sales.correctsSaleId, receiptId),",
+    lines: 1,
+    reason:
+      "finds a receipt's replacement written before its credit, to name it on the credit and the full invoice; it sums nothing",
+  },
+  {
+    file: "packages/db/src/correctives-of.ts",
+    fragment: "ownCorrectivesOf(",
+    lines: 2,
+    reason: "the helper itself, and correctivesOf building on it",
+  },
+  {
+    file: "apps/server/src/sale-payments.ts",
+    fragment: "ownCorrectivesOf(",
+    lines: 1,
+    reason:
+      "a receipt's full invoice lists the refunds filed before it; later ones print on its own correctives",
+  },
 ];
 
 function sourceFilesIn(dir: string): string[] {
@@ -166,7 +188,9 @@ function productionSources(): string[] {
 function correctiveMatches(file: string, source: string): string[] {
   return source
     .split("\n")
-    .filter((line) => SQL_EQUALITY.test(line) || DRIZZLE_MATCH.test(line))
+    .filter(
+      (line) => SQL_EQUALITY.test(line) || DRIZZLE_MATCH.test(line) || OWN_CORRECTIVES.test(line),
+    )
     .map((line) => `${file}: ${line.trim()}`);
 }
 
@@ -209,6 +233,7 @@ describe("negative controls", () => {
       ".innerJoin(correction, eq(correction.correctsSaleId, deferredClosures.saleId))",
       ".where(inArray(sales.correctsSaleId, [...saleIds]))",
       "join sales c on s.id = c.corrects_sale_id",
+      "ownCorrectivesOf(sql`${sales}`, sql`${saleId}`),",
     ];
     expect(shapes.map((line) => correctiveMatches("x.ts", line).length)).toEqual(
       shapes.map(() => 1),

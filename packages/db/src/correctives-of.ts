@@ -17,10 +17,7 @@ import type { SQL } from "drizzle-orm";
  * nothing: never negate it.
  */
 export function correctivesOf(corrective: SQL, saleId: SQL): SQL {
-  return sql`((${corrective}.corrects_sale_id = ${saleId} and ${corrective}.replaces_original = 0)
-      or ${corrective}.corrects_sale_id in
-        (select correctives_of_r.id from sales correctives_of_r
-          where correctives_of_r.corrects_sale_id = ${saleId} and correctives_of_r.replaces_original = 1)
+  return sql`(${ownCorrectivesOf(corrective, saleId)}
       or (${corrective}.corrects_sale_id in
         (select correctives_of_ri.invoice_sale_id
           from sale_reissues correctives_of_ri indexed by sale_reissues_original_key
@@ -33,4 +30,16 @@ export function correctivesOf(corrective: SQL, saleId: SQL): SQL {
             on correctives_of_ir.corrects_sale_id = correctives_of_ri.invoice_sale_id
             and correctives_of_ir.replaces_original = 1
           where correctives_of_ri.original_sale_id = ${saleId}))`;
+}
+
+/**
+ * {@link correctivesOf} without a full invoice the sale was made into: the sale's own correctives
+ * except its replacement, and that replacement's. NULL, not false, for a row that corrects
+ * nothing, as there.
+ */
+export function ownCorrectivesOf(corrective: SQL, saleId: SQL): SQL {
+  return sql`((${corrective}.corrects_sale_id = ${saleId} and ${corrective}.replaces_original = 0)
+      or ${corrective}.corrects_sale_id in
+        (select correctives_of_r.id from sales correctives_of_r
+          where correctives_of_r.corrects_sale_id = ${saleId} and correctives_of_r.replaces_original = 1))`;
 }

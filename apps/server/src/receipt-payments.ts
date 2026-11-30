@@ -52,9 +52,17 @@ interface BillTenderRow extends StoredCard {
   externalMachine: string | null;
 }
 
-type CompletedRefund = Awaited<ReturnType<typeof completedRefundsOf>>[number];
+type GivenRefund = Pick<
+  Awaited<ReturnType<typeof completedRefundsOf>>[number],
+  "appliedAmount" | "tipAmount"
+>;
 
-function billTenderLineOf(row: BillTenderRow, refunds: readonly CompletedRefund[]): BillTenderLine {
+/** A completed refund given back from a sale's tender after the sale settled, in cents. */
+export interface TenderRefund extends GivenRefund {
+  tenderId: string | null;
+}
+
+function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): BillTenderLine {
   const amount = centsToDecimal(row.amount);
   const tip = centsToDecimal(row.tip);
   const given = refunds.map((refund) => ({
@@ -82,14 +90,19 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly CompletedRefund[
   };
 }
 
-/** The payments of a sale whose tenders were taken as bill payments, in the order they were taken. */
+/** The payments of a sale whose tenders were taken as bill payments, in the order they were taken.
+ * Each `settledRefunds` refund is listed on its tender's payment, and taken off its amount; a
+ * payment they give back whole is left off, as settling leaves off a bill payment given back whole
+ * (`receivedHoldsMoney`). */
 export async function readBillTenderLines(
   tx: Transaction,
   saleId: SaleId,
+  settledRefunds: readonly TenderRefund[] = [],
 ): Promise<BillTenderLine[]> {
   const rows = await tx
     .select({
       ...BILL_TENDER_COLUMNS,
+      tenderId: tenders.id,
       method: tenders.method,
       amount: tenders.amount,
       tip: tenders.tipAmount,
@@ -106,12 +119,20 @@ export async function readBillTenderLines(
     tx,
     rows.map((row) => ({ id: row.billPaymentId })),
   );
-  return rows.map((row) =>
-    billTenderLineOf(
-      row,
-      refunds.filter((refund) => refund.billPaymentId === row.billPaymentId),
-    ),
-  );
+  return rows.flatMap((row) => {
+    const later = settledRefunds.filter((refund) => refund.tenderId === row.tenderId);
+    const sum = (pick: (refund: GivenRefund) => number) =>
+      later.reduce((total, refund) => total + pick(refund), 0);
+    const amount = row.amount - sum((refund) => refund.appliedAmount + refund.tipAmount);
+    return amount > 0
+      ? [
+          billTenderLineOf({ ...row, amount, tip: row.tip - sum((refund) => refund.tipAmount) }, [
+            ...refunds.filter((refund) => refund.billPaymentId === row.billPaymentId),
+            ...later,
+          ]),
+        ]
+      : [];
+  });
 }
 
 /** The bill's received payments, oldest first, net of completed refunds (one given back whole is
@@ -160,16 +181,19 @@ function listed(lines: BillTenderLine[]): { payments?: BillTenderLine[] } {
 
 /**
  * The payments a receipt lists, and what is still owed. A settled sale lists its tenders taken as
- * bill payments; an issued, unsettled sale of an order lists its bill's received payments that
- * still hold money, net of completed refunds, and owes its amount due less their applied money.
+ * bill payments, with `settledRefunds` as {@link readBillTenderLines} lists them; an issued,
+ * unsettled sale of an order lists its bill's received payments that still hold money, net of
+ * completed refunds, and owes its amount due less their applied money.
  */
 export async function readReceiptPayments(
   tx: Transaction,
   saleId: SaleId,
   workingOrderId: string | null,
   settled: boolean,
+  settledRefunds: readonly TenderRefund[] = [],
 ): Promise<{ payments?: BillTenderLine[]; owed?: string }> {
-  if (settled || workingOrderId === null) return listed(await readBillTenderLines(tx, saleId));
+  if (settled || workingOrderId === null)
+    return listed(await readBillTenderLines(tx, saleId, settledRefunds));
   const { amountDue } = (await readIssuedSales(tx, [workingOrderId])).get(workingOrderId)!;
   const { lines, keptApplied } = await readUnsettledBill(tx, workingOrderId);
   const owed = owedOf(amountDue, keptApplied);

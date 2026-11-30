@@ -10,7 +10,7 @@ import { planGiveBack } from "./give-back-plan.js";
 import { readGiveBackOutcome, type GiveBackWriteDeps } from "./give-back-press.js";
 import { readGiveBack } from "./give-back-read.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
-import { correctionSaleOf } from "./invoice-corrections.js";
+import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";

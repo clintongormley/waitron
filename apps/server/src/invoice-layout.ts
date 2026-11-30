@@ -130,7 +130,7 @@ export function layoutInvoiceHeader(
   facts: ReceiptFacts,
   logo: ReceiptLogoRaster | null | undefined,
 ): { elements: InvoicePageElement[]; bottom: number } {
-  const { labels, locale, letterhead, band, corrects, customer } = facts;
+  const { labels, locale, letterhead, band, corrects, replaces, credits, customer } = facts;
   const elements: InvoicePageElement[] = [];
   const { text, rule, rightAt } = pen(() => elements);
   let y = MARGIN;
@@ -271,9 +271,9 @@ export function layoutInvoiceHeader(
       y += lineHeight(BODY_SIZE);
     }
   };
+  const dated = ({ invoiceNumber, issuedAt, issuedOffsetMinutes }: DatedInvoice): string =>
+    `${invoiceNumber}${CONTACT_SEPARATOR}${receiptDateTime(issuedAt, locale, issuedOffsetMinutes)}`;
   if (corrects !== undefined) {
-    const dated = ({ invoiceNumber, issuedAt, issuedOffsetMinutes }: DatedInvoice): string =>
-      `${invoiceNumber}${CONTACT_SEPARATOR}${receiptDateTime(issuedAt, locale, issuedOffsetMinutes)}`;
     const heading = corrects.inFull ? labels.replacesInvoiceInFull : labels.correctsInvoice;
     bodyLines(wrapInvoiceText(`${heading} ${dated(corrects)}`, TEXT_WIDTH, BODY_SIZE), MARGIN);
     // Invoicing regulation art. 15.5: a replacement states the rectification's amount, zero.
@@ -281,6 +281,13 @@ export function layoutInvoiceHeader(
       const amount = `${labels.rectificationAmount}: ${formatMoney("0.00", locale)}`;
       bodyLines(wrapInvoiceText(amount, TEXT_WIDTH, BODY_SIZE), MARGIN);
     }
+    y += GAP;
+  }
+  const receipt = replaces ?? credits;
+  if (receipt !== undefined) {
+    const heading =
+      replaces === undefined ? labels.creditsSimplifiedInvoice : labels.replacesSimplifiedInvoice;
+    bodyLines(wrapInvoiceText(`${heading} ${dated(receipt)}`, TEXT_WIDTH, BODY_SIZE), MARGIN);
     y += GAP;
   }
 

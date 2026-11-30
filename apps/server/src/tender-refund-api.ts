@@ -8,7 +8,7 @@ import { invalid } from "./bill-allocation.js";
 import { asObject } from "./bill-payments-api.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { assertDeviceCapability } from "./device-session.js";
-import { correctionSaleOf } from "./invoice-corrections.js";
+import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
 import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";

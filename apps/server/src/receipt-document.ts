@@ -181,6 +181,14 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     // Invoicing regulation art. 15.5: a replacement states the rectification's amount, zero.
     if (corrects.inFull) row(label.rectificationAmount, formatMoney("0.00", locale));
   }
+  if (facts.replaces) {
+    text(label.replacesSimplifiedInvoice);
+    dated(facts.replaces);
+  }
+  if (facts.credits) {
+    text(label.creditsSimplifiedInvoice);
+    dated(facts.credits);
+  }
   rule();
   if (customer) {
     text(label.customer);

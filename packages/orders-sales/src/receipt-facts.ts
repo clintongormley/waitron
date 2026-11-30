@@ -30,7 +30,7 @@ import {
   type GroupDiscount,
 } from "./receipt-figures.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
-import { printsAsFullInvoice } from "./invoice-typing.js";
+import { printsAsFullInvoice, type DatedInvoice } from "./invoice-typing.js";
 import {
   groupByParent,
   isCoveredDish,
@@ -156,12 +156,7 @@ export interface ReceiptFigures {
   total: Decimal;
 }
 
-/** Where an invoice was dated: its number, instant and the offset it was filed at. */
-export interface DatedInvoice {
-  invoiceNumber: string;
-  issuedAt: string;
-  issuedOffsetMinutes?: number;
-}
+export type { DatedInvoice };
 
 /** What a receipt says, as raw values; placement words, formats and lays them out. */
 export type ReceiptFacts = ReceiptFigures & {
@@ -189,6 +184,11 @@ export type ReceiptFacts = ReceiptFigures & {
     duplicate: boolean;
   };
   corrects?: DatedInvoice & { inFull: boolean };
+  /** On a full invoice made from a receipt (`sale_reissues`), and on the credit cancelling that
+   * receipt: what stood for the receipt when both were issued, its replacement if one was already
+   * recorded, else the receipt. */
+  replaces?: DatedInvoice;
+  credits?: DatedInvoice;
   /** Only on a full invoice. */
   customer?: {
     legalName: string;
@@ -539,7 +539,12 @@ export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
   const issuer = result.issuer ?? input.issuer;
   const tradingName = receiptHeader?.tradingName?.trim();
   const { headerSubtitle, phone, email, footerMessage } = receipt;
-  const { corrects, recipient } = result;
+  const { corrects, replaces, credits, recipient } = result;
+  const dated = (invoice: DatedInvoice): DatedInvoice => ({
+    invoiceNumber: invoice.invoiceNumber,
+    issuedAt: invoice.issuedAt,
+    ...offset(invoice),
+  });
   return {
     ...figures,
     labels: receiptLabelsFor(locale),
@@ -578,13 +583,10 @@ export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
     ...(corrects === undefined
       ? {}
       : {
-          corrects: {
-            invoiceNumber: corrects.invoiceNumber,
-            issuedAt: corrects.issuedAt,
-            ...offset(corrects),
-            inFull: corrects.inFull === true,
-          },
+          corrects: { ...dated(corrects), inFull: corrects.inFull === true },
         }),
+    ...(replaces === undefined ? {} : { replaces: dated(replaces) }),
+    ...(credits === undefined ? {} : { credits: dated(credits) }),
     ...(figures.simplified || recipient === undefined
       ? {}
       : {

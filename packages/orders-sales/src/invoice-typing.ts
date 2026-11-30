@@ -1,11 +1,13 @@
-import { eq } from "drizzle-orm";
-import { invoiceSeries, sales, type Transaction } from "@waitron/db";
+import { and, eq, sql } from "drizzle-orm";
+import { invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
 import { localCalendarDate } from "@waitron/shared";
 import { storedRecipientIdentifier, type InvoiceRecipient } from "./invoice-selection.js";
 
 export type TypedSale = Pick<
   typeof sales.$inferSelect,
+  | "id"
+  | "creditsSaleId"
   | "correctsSaleId"
   | "replacesOriginal"
   | "supplyDay"
@@ -19,15 +21,22 @@ export type TypedSale = Pick<
   | "counterpartyAddress"
 >;
 
+/** Where an invoice was dated: its number, instant and the offset it was filed at. */
+export interface DatedInvoice {
+  invoiceNumber: string;
+  issuedAt: string;
+  issuedOffsetMinutes?: number;
+}
+
 export interface InvoiceTyping {
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
   /** On a corrective invoice (R1, R4, R5), the invoice it corrects; `inFull` when it replaces it whole. */
-  corrects?: {
-    invoiceNumber: string;
-    issuedAt: string;
-    issuedOffsetMinutes?: number;
-    inFull?: true;
-  };
+  corrects?: DatedInvoice & { inFull?: true };
+  /** On a full invoice made from a receipt (`sale_reissues`), and on the credit cancelling that
+   * receipt: what stood for the receipt when both were issued, its replacement if one was already
+   * recorded, else the receipt. */
+  replaces?: DatedInvoice;
+  credits?: DatedInvoice;
   /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day: an F1/F2 issued on a later day, or a replacement. */
   saleDay?: string;
   recipient?: InvoiceRecipient;
@@ -67,6 +76,73 @@ function saleDayOf(sale: TypedSale): Pick<InvoiceTyping, "saleDay"> {
     : {};
 }
 
+async function namedInvoice(tx: Transaction, saleId: string): Promise<DatedInvoice> {
+  const [named] = await tx
+    .select({
+      code: invoiceSeries.code,
+      invoiceNumber: sales.invoiceNumber,
+      issuedAt: sales.issuedAt,
+      issuedOffsetMinutes: sales.issuedOffsetMinutes,
+    })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(eq(sales.id, saleId));
+  return {
+    invoiceNumber: formatInvoiceNumber(named!.code, named!.invoiceNumber),
+    issuedAt: new Date(named!.issuedAt).toISOString(),
+    issuedOffsetMinutes: named!.issuedOffsetMinutes,
+  };
+}
+
+/**
+ * The receipt's replacement written before its credit, else the receipt: what `recordReissue`
+ * read as the receipt's standing. Ordered by `rowid`, not `issued_at`, which a clock stepped back
+ * can put out of order: `sales` is append-only, so SQLite gives a new row one more than the
+ * table's largest `rowid`, and `VACUUM` and `VACUUM INTO` kept that order when measured
+ * (node:sqlite in `node:26-slim`, Node v26.13.1, 2026-11-30). That is the order rows were written
+ * on this box. A handover return writes them by issue time, so after a clock stepped back a
+ * replacement recorded after the swap can sort before the credit on the box that receives them.
+ */
+async function standingAtReissue(
+  tx: Transaction,
+  receiptId: string,
+  creditId: string,
+): Promise<DatedInvoice> {
+  const [replacement] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        eq(sales.correctsSaleId, receiptId),
+        eq(sales.replacesOriginal, true),
+        sql`${sales}.rowid < (select credit.rowid from sales credit where credit.id = ${creditId})`,
+      ),
+    );
+  return namedInvoice(tx, replacement?.id ?? receiptId);
+}
+
+/** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing. */
+async function reissueLinks(
+  tx: Transaction,
+  sale: TypedSale,
+  full: boolean,
+): Promise<Pick<InvoiceTyping, "replaces" | "credits">> {
+  if (sale.creditsSaleId !== null) {
+    return { credits: await standingAtReissue(tx, sale.creditsSaleId, sale.id) };
+  }
+  if (!full) return {};
+  const [reissue] = await tx
+    .select({
+      originalSaleId: saleReissues.originalSaleId,
+      creditSaleId: saleReissues.creditSaleId,
+    })
+    .from(saleReissues)
+    .where(eq(saleReissues.invoiceSaleId, sale.id));
+  return reissue === undefined
+    ? {}
+    : { replaces: await standingAtReissue(tx, reissue.originalSaleId, reissue.creditSaleId) };
+}
+
 /**
  * An ordinary sale is F1 when it names a customer and F2 otherwise. A corrective naming a customer
  * corrects a full invoice: R4 when it replaces it, R1 otherwise; one naming nobody is R5. Each
@@ -78,26 +154,15 @@ export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promi
   if (sale.correctsSaleId === null) {
     return {
       invoiceType: full ? "F1" : "F2",
+      ...(await reissueLinks(tx, sale, full)),
       ...saleDayOf(sale),
       ...recipient,
     };
   }
-  const [corrected] = await tx
-    .select({
-      code: invoiceSeries.code,
-      invoiceNumber: sales.invoiceNumber,
-      issuedAt: sales.issuedAt,
-      issuedOffsetMinutes: sales.issuedOffsetMinutes,
-    })
-    .from(sales)
-    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .where(eq(sales.id, sale.correctsSaleId));
   return {
     invoiceType: full ? (sale.replacesOriginal ? "R4" : "R1") : "R5",
     corrects: {
-      invoiceNumber: formatInvoiceNumber(corrected!.code, corrected!.invoiceNumber),
-      issuedAt: new Date(corrected!.issuedAt).toISOString(),
-      issuedOffsetMinutes: corrected!.issuedOffsetMinutes,
+      ...(await namedInvoice(tx, sale.correctsSaleId)),
       ...(sale.replacesOriginal ? { inFull: true as const } : {}),
     },
     ...saleDayOf(sale),

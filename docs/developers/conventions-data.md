@@ -1317,7 +1317,9 @@ invoice's correctives except its replacement, and that replacement's; the credit
 invoice themselves are left out, so the receipt still carries the sale. `correctivesOf(corrective,
 saleId)` in `packages/db/src/correctives-of.ts` is that set, as a condition on the caller's own
 `sales` row named `corrective`. Money readers and "has it been corrected" tests use it. The lines the guard below
-allows instead are listed there, each with its reason.
+allows instead are listed there, each with its reason. `ownCorrectivesOf` is the first half alone,
+without the full invoice's correctives; the guard allows a call to it only in `correctives-of.ts`
+itself and where a full invoice lists the receipt's refunds filed before it.
 
 A restatement (a corrective by substitution that is not a Q37 replacement) stores the change in
 `total` and `vat_breakdown`, as a correction by differences does, and is summed like one; the
@@ -1325,10 +1327,11 @@ figures it files are in `restated_total` and `restated_vat_breakdown`.
 
 `scripts/corrective-sums.test.ts` holds the rule, and is weaker than its name. It reads non-test
 `.ts` files under `apps/*/src` and `packages/*/src`, leaving out `testing/` folders, one LINE at a
-time, and flags an SQL equality on `corrects_sale_id` and a Drizzle `eq(` or `inArray(` whose
-first argument is a `correctsSaleId` column. Everything else passes it: a comparison split across
-lines, a column reached through an alias the pattern does not spell, a helper it does not
-recognise, and SQL outside those folders. The `sale_settlements_check_coverage` trigger in
+time, and flags an SQL equality on `corrects_sale_id`, a Drizzle `eq(` or `inArray(` whose
+first argument is a `correctsSaleId` column, and a line containing `ownCorrectivesOf(`. Everything
+else passes it: a comparison split across lines, a column reached through an alias the pattern does
+not spell, `ownCorrectivesOf` imported under another name or passed without being called on that
+line, any other helper it does not recognise, and SQL outside those folders. The `sale_settlements_check_coverage` trigger in
 `packages/db/triggers/core.sql` is such SQL: it spells the same rule out by hand, and
 `scripts/behavioural-triggers.test.ts` tests it with a refunded replacement. Each allowlist entry carries its reason and the number of lines it matches; any other number
 fails the guard.
