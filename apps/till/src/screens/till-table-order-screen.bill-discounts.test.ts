@@ -97,9 +97,11 @@ async function screenWith(discounts: PendingDiscountView[], total: string) {
 
 const inRow = (row: Element, selector: string) =>
   row.shadowRoot!.querySelector(selector)?.textContent?.trim();
+const payAmount = (el: HTMLElement) =>
+  el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent!.trim();
 const cents = (money: string) => Math.round(Number(money.replace(/[^\d.]/g, "")) * 100);
 
-it("dt-a 1: the foot draws the 10% with what it takes, then the bill's Total", async () => {
+it("dt-a 1: the order draws the 10% with what it takes, then Pay with the bill's amount", async () => {
   const { el } = await screenWith([tenPercent], "40.50");
 
   const foot = el.shadowRoot!.querySelector("[data-bill-discounts]")!;
@@ -107,12 +109,12 @@ it("dt-a 1: the foot draws the 10% with what it takes, then the bill's Total", a
   const [ten] = foot.querySelectorAll("till-bill-discount-row");
   expect(inRow(ten!, "[data-discount-label]")).toBe("10%");
   expect(inRow(ten!, "[data-discount-amount]")).toBe("−€4.50");
-  const total = el.shadowRoot!.querySelector("[data-order-summary]")!;
-  expect(foot.compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(total.querySelector("[data-order-total]")!.textContent!.trim()).toBe("€40.50");
+  const pay = el.shadowRoot!.querySelector("[data-pay-sheet]")!;
+  expect(foot.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(payAmount(el)).toBe("€40.50");
 });
 
-it("dt-a 2: a moved dish's share sits under the Burger, the bill's own discount at the foot, and they come to the Total", async () => {
+it("dt-a 2: a moved dish's share sits under the Burger, the bill's own discount at the foot, and they come to Pay's amount", async () => {
   const { el, sentOrders } = await screenWith([burgerShare, tenEuros], "33.80");
 
   const foot = [...el.shadowRoot!.querySelectorAll("[data-bill-discounts] till-bill-discount-row")];
@@ -129,7 +131,7 @@ it("dt-a 2: a moved dish's share sits under the Burger, the bill's own discount 
   const discountCents = [under, ...foot].map((each) =>
     cents(inRow(each, "[data-discount-amount]")!),
   );
-  const totalCents = cents(el.shadowRoot!.querySelector("[data-order-total]")!.textContent!);
+  const totalCents = cents(payAmount(el));
   expect(dishCents.reduce((a, b) => a + b, 0)).toBe(4500);
   expect(totalCents).toBe(3380);
   expect(dishCents.reduce((a, b) => a + b, 0) - discountCents.reduce((a, b) => a + b, 0)).toBe(
@@ -169,5 +171,5 @@ it("a bill with no discounts draws no Discounts heading and nothing under its di
   expect(el.shadowRoot!.querySelector("[data-bill-discounts]")).toBeNull();
   expect(el.shadowRoot!.querySelector("till-bill-discount-row")).toBeNull();
   expect(sentOrders.shadowRoot!.querySelector("till-bill-discount-row")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-order-total]")!.textContent!.trim()).toBe("€45.00");
+  expect(payAmount(el)).toBe("€45.00");
 });
