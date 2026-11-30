@@ -504,27 +504,22 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     }
   });
 
-  it("with the New order emptied, a handheld keeps only the foot's Send, disabled, and no draft bar; a till keeps its two draft actions, both disabled", async () => {
-    const { el } = await longBill({ handheld: true });
-    const root = el.shadowRoot!;
-    expect(root.querySelector("[data-draft-action]")).not.toBeNull();
-    el.draftStore!.clear();
-    await resized(el);
+  it.each([true, false])(
+    "with the New order emptied (handheld: %s), only the foot's Send is left, disabled, and no draft bar",
+    async (handheld) => {
+      const { el } = await longBill({ handheld });
+      const root = el.shadowRoot!;
+      expect(root.querySelector(".draft-bar [data-draft-action]")).not.toBeNull();
+      el.draftStore!.clear();
+      await resized(el);
 
-    const left = [...root.querySelectorAll("[data-draft-action]")];
-    expect(left.map((action) => action.getAttribute("data-draft-action"))).toEqual(["send-all"]);
-    expect(left[0]!.hasAttribute("disabled")).toBe(true);
-    expect(root.querySelector(".draft-bar")).toBeNull();
-    expect(root.querySelector("[data-order-foot-bar]")).not.toBeNull();
-    cleanupWidgets();
-
-    const till = (await longBill({ handheld: false })).el;
-    till.draftStore!.clear();
-    await resized(till);
-    const actions = [...till.shadowRoot!.querySelectorAll("[data-draft-action]")];
-    expect(actions).toHaveLength(2);
-    for (const action of actions) expect(action.hasAttribute("disabled")).toBe(true);
-  });
+      const left = [...root.querySelectorAll("[data-draft-action]")];
+      expect(left.map((action) => action.getAttribute("data-draft-action"))).toEqual(["send-all"]);
+      expect(left[0]!.hasAttribute("disabled")).toBe(true);
+      expect(root.querySelector(".draft-bar")).toBeNull();
+      expect(root.querySelector("[data-order-foot-bar]")).not.toBeNull();
+    },
+  );
 
   it("on a short phone, Move to… and Fire stay whole above the foot and the foot's Send whole in it, on opening Order and wherever it is scrolled", async () => {
     const { el, host } = await orderedInWindow(

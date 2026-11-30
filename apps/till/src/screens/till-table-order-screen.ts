@@ -3174,16 +3174,14 @@ export class TillTableOrderScreen extends LitElement {
       <div data-bill-actions>${this.#payOffered() ? this.#paySection(docked) : nothing}</div>`;
   }
 
-  /** At the order's foot, held at the window's foot while the order shows: the draft bar, the
-   * sentence a quiet Pay shows, and the foot. The set-menu Bill view hides the rows the draft bar
-   * acts on, so it has no bar. */
+  /** At the order's foot, held at the window's foot while the order shows: the draft bar while the
+   * New order has a dish, the sentence a quiet Pay shows, and the foot. The set-menu Bill view hides
+   * the rows the draft bar acts on, so it has no bar. */
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const pays = this.#footPays();
     if (draft === null && !pays) return nothing;
     const bar =
-      draft !== null &&
-      !this.#showingSetMenuBill &&
-      (draft.lineCount > 0 || !this.handheld || this.wide)
+      draft !== null && !this.#showingSetMenuBill && draft.lineCount > 0
         ? this.#draftBar(draft)
         : nothing;
     return html`<div

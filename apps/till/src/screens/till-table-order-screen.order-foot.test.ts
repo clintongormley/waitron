@@ -316,6 +316,25 @@ describe("the order foot's Menu", () => {
   });
 });
 
+describe("the draft bar shows only while the New order has a dish", () => {
+  it.each([
+    [390, 844, true],
+    [390, 844, false],
+    [844, 390, true],
+    [800, 1280, true],
+    [1280, 800, false],
+  ])("at %i × %i (handheld: %s)", async (width, height, handheld) => {
+    const { el } = await inWindow(width, height, [], { handheld });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[data-order-dock] .draft-bar")).toBeNull();
+    expect(foot(el, "send")).not.toBeNull();
+
+    el.draftStore!.addProduct(beer, "1");
+    await drawn(el);
+    expect(root.querySelector("[data-order-dock] .draft-bar")).not.toBeNull();
+  });
+});
+
 describe("the dock stays at the window's bottom", () => {
   const one = [{ product: beer, quantity: "1" }];
   const long = dishes.map((product) => ({ product, quantity: "1", noMerge: true as const }));

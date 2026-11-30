@@ -193,8 +193,9 @@ widerLetters.replaceSync("button { letter-spacing: 0.1em; text-rendering: geomet
 describe("on a handheld turned sideways, the order keeps room above its dock", () => {
   let font: FontFace | undefined;
 
-  /** An 844 × 390 handheld showing a draft beside the menu in `locale`, drawn in a phone's font. */
-  async function sideways(locale: "en" | "es") {
+  /** An 844 × 390 handheld showing a draft beside the menu in `locale`, drawn in a phone's font;
+   * `withDish` false leaves the New order empty, the table holding only sent dishes. */
+  async function sideways(locale: "en" | "es", withDish = true) {
     await page.viewport(844, 390);
     font = await loadPhoneFont();
     const { el } = await mountApp({
@@ -206,9 +207,10 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     });
     el.style.setProperty("--wt-font-family", PHONE_FONT);
     const order = await openPartyTable(el);
-    order
-      .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
-      .store.addProduct(dish, "1");
+    if (withDish)
+      order
+        .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+        .store.addProduct(dish, "1");
     setLocale(locale);
     await flush(el);
 
@@ -218,6 +220,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       .not.toBeNull();
     await resized(tableOrder(el)!);
     const root = tableOrder(el)!.shadowRoot!;
+    if (!withDish) return { el, root, buttons: [], tops: () => [] };
     expect(root.querySelector('[data-draft-action="fire-selected"]')!.textContent!.trim()).toBe(
       t("table.group_fire"),
     );
@@ -235,6 +238,17 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await page.viewport(oldWidth, oldHeight);
   });
 
+  /** The height of the order's area between the top bar and the dock. */
+  function roomAboveDock(el: TillApp, dock: HTMLElement): number {
+    const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
+    const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+    expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+    return (
+      dock.getBoundingClientRect().top -
+      Math.max(header.getBoundingClientRect().bottom, body.getBoundingClientRect().top)
+    );
+  }
+
   it.each(["en", "es"] as const)(
     "in %s the draft bar's three buttons share one row, leaving room for an opened sent dish",
     async (locale) => {
@@ -242,15 +256,21 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
       expect(dock.getBoundingClientRect().height).toBeGreaterThan(0);
       expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
-
-      const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
-      const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
-      expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
-      const strip =
-        dock.getBoundingClientRect().top -
-        Math.max(header.getBoundingClientRect().bottom, body.getBoundingClientRect().top);
       // An opened one-line sent dish is 108 px tall.
-      expect(strip).toBeGreaterThanOrEqual(150);
+      expect(roomAboveDock(el, dock)).toBeGreaterThanOrEqual(150);
+    },
+  );
+
+  it.each(["en", "es"] as const)(
+    "in %s with only sent dishes, the dock is the foot alone, leaving room for an opened sent dish",
+    async (locale) => {
+      const { el, root } = await sideways(locale, false);
+      expect(root.querySelector(".draft-bar")).toBeNull();
+      for (const selector of DRAFT_BUTTONS)
+        expect(root.querySelector(selector), selector).toBeNull();
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+      expect(dock.querySelector('[data-foot="send"]')).not.toBeNull();
+      expect(roomAboveDock(el, dock)).toBeGreaterThanOrEqual(150);
     },
   );
 

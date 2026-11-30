@@ -562,16 +562,19 @@ describe("till-table-order-screen", () => {
     expect(captured!.detail.lines).toEqual([{ menuItemId: "offer-cafe", quantity: "1" }]);
   });
 
-  it("disables the draft's actions while the current round is empty", async () => {
+  it("while the current round is empty draws no draft bar and disables Send", async () => {
     const { el } = await mount();
     const actions = [...el.shadowRoot!.querySelectorAll("[data-draft-action]")];
-    expect(actions.map((action) => action.getAttribute("data-draft-action"))).toEqual([
-      "fire-selected",
-      "send-all",
-    ]);
-    for (const action of actions) expect(action.hasAttribute("disabled")).toBe(true);
+    expect(actions.map((action) => action.getAttribute("data-draft-action"))).toEqual(["send-all"]);
+    expect(actions[0]!.hasAttribute("disabled")).toBe(true);
+    expect(el.shadowRoot!.querySelector(".draft-bar")).toBeNull();
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
     await el.updateComplete;
+    expect(
+      [...el.shadowRoot!.querySelectorAll("[data-draft-action]")].map((action) =>
+        action.getAttribute("data-draft-action"),
+      ),
+    ).toEqual(["fire-selected", "send-all"]);
     expect(draftAction(el, "send-all")!.hasAttribute("disabled")).toBe(false);
     expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(true);
     draftToggle(el, "Café").click();

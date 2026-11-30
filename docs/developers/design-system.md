@@ -1349,8 +1349,8 @@ Fire group only, and the "newly added line" cases cover a line added after the b
 line revealed as the screen first draws.
 
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
-one box, `[data-order-dock]`: the draft bar while the New order has a dish (on a till, or side by
-side, even when it is empty; never on the set-menu Bill view; beside the menu the bar is one row,
+one box, `[data-order-dock]`: the draft bar while the New order has a dish, at every width (never on
+the set-menu Bill view; beside the menu the bar is one row,
 `.order-dock.beside .draft-bar`, so a sideways phone keeps room above it), then the sentence a quiet Pay shows, then the foot
 (`renderOrderFoot`, `apps/till/src/widgets/order-foot.ts`, drawn in the screen's own shadow root as a
 `wt-foot-button-bar layout="row"`):
@@ -1374,7 +1374,7 @@ two (`apps/till/src/widgets/floor-bar.ts`). Guards: `till-table-order-screen.ord
 and `apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragraph: the screen
 cases use a stand-in for the shell's scroll area, and the messages case is checked at 390 × 844
 and 1024 × 768 only; its "on a handheld turned sideways" cases check the bar's one row and the room
-above the dock at 844 × 390, in English and Spanish in `PHONE_FONT`, and the one row again in
+above the dock at 844 × 390, with and without a new dish, in English and Spanish in `PHONE_FONT`, and the one row again in
 Spanish with the buttons' letters spaced 0.1 em wider, where a label breaks inside its button.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
