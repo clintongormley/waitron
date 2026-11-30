@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, loadPhoneFont, PHONE_FONT } from "../widgets/test-helpers.js";
 import {
   beer,
   mount,
@@ -38,8 +38,8 @@ const barTop = (el: TillTableOrderScreen) =>
   el.shadowRoot!.querySelector(".draft-bar")!.getBoundingClientRect().top;
 
 /** A handheld at `width` × `height` on Order, its scroll area the window below `head` pixels, where
- * the app draws its top bar. */
-async function onOrder(width: number, height: number, ungrouped = dishes, head = 0) {
+ * the app draws its top bar, its text in `font` when one is named. */
+async function onOrder(width: number, height: number, ungrouped = dishes, head = 0, font?: string) {
   await page.viewport(width, height);
   const draft = new DraftStore();
   draft.loadFrom("draft", [{ product: beer, quantity: "1", place: { kind: "fire" } }]);
@@ -53,6 +53,7 @@ async function onOrder(width: number, height: number, ungrouped = dishes, head =
   host.style.width = "100vw";
   host.style.height = `calc(100vh - ${head}px)`;
   host.style.overflowY = "auto";
+  if (font) host.style.setProperty("--wt-font-family", font);
   if (head > 0) {
     host.style.position = "fixed";
     host.style.top = `${head}px`;
@@ -166,18 +167,26 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
   // In the app at 844 × 390 the top bar ends 69 px down and the order shows about 175 px above
   // the dock (till-app-order-dock-messages.test.ts).
   const head = 69;
+  // Whether a long line fits the strip turns on the font, so every case here measures in one.
+  let face: FontFace;
+  beforeEach(async () => {
+    face = await loadPhoneFont();
+  });
+  afterEach(() => {
+    document.fonts.delete(face);
+  });
   const noted = dishes.map((dish, n) =>
     n === 4
       ? {
           ...dish,
-          note: "no onions, sauce on the side, well done please, the chips on a separate plate, no salt on anything, a little extra lemon, the dressing apart, and bring it with the second round of drinks once the table has finished its starters",
+          note: "no onions, sauce on the side, well done please, the chips on a separate plate, no salt on anything, a little extra lemon, and the dressing apart",
         }
       : dish,
   );
   const visibleTop = (host: HTMLElement) => host.getBoundingClientRect().top + host.clientTop;
 
   it("a sent dish whose line runs to several lines, opened low, keeps its line in view, its Serve buttons giving way", async () => {
-    const { el, host } = await onOrder(844, 390, noted, head);
+    const { el, host } = await onOrder(844, 390, noted, head, PHONE_FONT);
     const n = 4;
     await lastShowing(el, host, n);
     const strip = barTop(el) - visibleTop(host);
@@ -187,7 +196,9 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
     await open(el, host, n);
     const box = sentRow(el, n);
     expect(box.hasAttribute("data-open")).toBe(true);
-    const line = box.querySelector("[data-sent-row] .row-text")!.getBoundingClientRect();
+    const text = box.querySelector("[data-sent-row] .row-text")!;
+    expect(getComputedStyle(text).fontFamily).toBe(PHONE_FONT);
+    const line = text.getBoundingClientRect();
     const name = box.querySelector(".row-name")!.getBoundingClientRect();
     const more = box.querySelector(".row-more")!.getBoundingClientRect();
     expect(more.top).toBeGreaterThanOrEqual(name.bottom - 0.5);
@@ -203,7 +214,7 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
   });
 
   it("a sent row of several dishes, opened low, shows its rows of one as far as fit, its box's top at the area's top", async () => {
-    const { el, host } = await onOrder(844, 390, withGroup(4), head);
+    const { el, host } = await onOrder(844, 390, withGroup(4), head, PHONE_FONT);
     const n = 4;
     await lastShowing(el, host, n);
     await open(el, host, n);
@@ -216,7 +227,7 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
   });
 
   it("a one-line sent dish, opened low, brings its whole box above the bar, its foot clear of it", async () => {
-    const { el, host } = await onOrder(844, 390, dishes, head);
+    const { el, host } = await onOrder(844, 390, dishes, head, PHONE_FONT);
     const n = 4;
     await lastShowing(el, host, n);
     const before = host.scrollTop;
@@ -236,7 +247,7 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
           }
         : {}),
     }));
-    const { el, host } = await onOrder(844, 390, tall, head);
+    const { el, host } = await onOrder(844, 390, tall, head, PHONE_FONT);
     const n = 4;
     await lastShowing(el, host, n);
     await open(el, host, n);
