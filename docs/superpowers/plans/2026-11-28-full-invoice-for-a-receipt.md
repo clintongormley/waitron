@@ -906,7 +906,11 @@ and A4 also prints FS/140 at the device's receipt printer (N6). A second press o
 made from the receipt) and writes nothing (as built, 30 November:
 what is stored cannot tell a till's own lost answer from another till's press, so the write takes no
 request key). Status map: `sale.reissue_not_admitted` and `fiscal.credit_not_admitted` 409, `sale.not_found` 404,
-`invoice.recipient_invalid` 400, `fiscal.taxpayer_domicile_missing` 409.
+`invoice.recipient_invalid` 400, `fiscal.taxpayer_domicile_missing` 409. As built, 30 November:
+the zones are checked with `checkZones` over `resolveTransactionScope` inside the transaction, not
+`gateZones`; the delivery choice is checked before anything is filed, so an invalid one refuses the
+press; receipt paper prints only where the till's profile may print receipts; and the answer's
+`delivery` is null whenever no delivery was recorded, so PR 6 must not read null as a failed send.
 
 - [ ] **Step 1: Failing tests:** one per refusal reason (asserting the code and reason); no
   `take-orders` refused; outside the zones refused; the clock not confirmed refused before any read;
