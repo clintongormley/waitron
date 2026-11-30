@@ -13,11 +13,10 @@ junto al selector de cuentas. Elige **Revisar descuento** para ver el importe an
 Usa la flecha para volver y cambiar el importe o el motivo.
 
 Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta.
-Un porcentaje también se aplica a los platos que añadas después; un importe se mantiene igual si
-cancelas un plato. Para quitarlo, pulsa **Quitar** junto a él antes de cobrar o imprimir la cuenta.
+Para quitarlo, pulsa **Quitar** junto a él antes de cobrar o imprimir la cuenta.
 En un pedido del mostrador enviado antes de cobrar, puedes quitarlo hasta que el cliente pague. Si al
-quitar un descuento, o al dar otro en su lugar, otro descuento superara el límite de su motivo, pide
-a alguien con **Aprobar descuentos** que introduzca su PIN.
+quitar un descuento, o al dar otro en su lugar, otro descuento superara el límite de su motivo o el
+de la cuenta, pide a alguien con **Aprobar descuentos** que introduzca su PIN.
 
 Elige un motivo en **Descuento…** al dejar un artículo gratis o reducir su precio. Con **Aplicar descuentos**,
 puedes aplicarlo dentro de los límites del motivo y de la cuenta. Si necesitas aprobación, elige a

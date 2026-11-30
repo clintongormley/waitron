@@ -7573,4 +7573,5 @@ template naming `update working_orders … set`. It does not see a status held i
 by a call, spread from another object, or interpolated into `sql`. It also checks that the open
 status is written in `sent-order-open.ts` only inside `withSentOrderOpen` and
 `withPlacedOrderOpenForDiscounts`, and that each is called only from the product files it lists; a
-call through another name (an alias, a re-export, a function held in a variable) is missed.
+call through another name (an alias, a re-export, a function held in a variable), a call through a
+namespace import, or the function passed without being called is missed.

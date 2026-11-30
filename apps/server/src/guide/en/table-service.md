@@ -12,11 +12,10 @@ Choose **Review comp** to see the amount before you apply it. Use the back arrow
 amount or reason.
 
 A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill.
-A percentage also comes off dishes you add later; an amount stays the same when you cancel a dish.
 To take it off, choose **Remove** beside it before the bill is paid or printed. On a Counter order
 sent before payment, you can remove it until the guest pays. If removing a discount, or giving a
-different one in its place, would take another discount past its reason's limit, ask someone with
-**Approve discounts** to enter their PIN.
+different one in its place, would take another discount past its reason's limit or the bill's
+discount limit, ask someone with **Approve discounts** to enter their PIN.
 
 Choose a reason in **Comp…** when you make an item free or take money off. With **Apply discounts**,
 you can apply it within the reason's limits and the bill's discount limit. If you need approval,

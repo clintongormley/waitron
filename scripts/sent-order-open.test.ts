@@ -14,7 +14,8 @@
  * `status = 'open'` after `update working_orders … set` and before any `where` in one string or
  * template literal. A status held in a variable, built by a call, spread from another object, or
  * interpolated into `sql` is unseen. The caller lists read calls by those two names: a call through
- * another name (an alias, a re-export, a function held in a variable) is unseen.
+ * another name (an alias, a re-export, a function held in a variable), a call through a namespace
+ * import, or the function passed without being called is unseen.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
