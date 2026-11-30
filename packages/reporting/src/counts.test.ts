@@ -5,7 +5,12 @@ import { CORE_MIGRATIONS, invoiceSeries, withTransaction } from "@waitron/db";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedSale, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
+import {
+  seedBeerAndChipsReceipt,
+  seedSale,
+  seedVenueWithSeries,
+  seedVoid,
+} from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
 import { computeCloseCounts } from "./counts.js";
 import type { CloseCounts, DailyCloseInput } from "./types.js";
@@ -164,7 +169,63 @@ describe("computeCloseCounts", () => {
     expect(details.some((d) => d.startsWith("SCAN"))).toBe(false);
   });
 
+  it.each([
+    ["one node", () => [venue.nodeId]],
+    ["the whole venue", () => undefined],
+  ])(
+    "finds %s's sales by id from the trading window, not through the credit index",
+    async (_label, nodeIds) => {
+      const plan = await withTransaction(suite.db, async (tx) => {
+        const statements: SQL[] = [];
+        const recording = new Proxy(tx, {
+          get: (target, key, receiver) =>
+            key === "execute"
+              ? (query: SQL) => {
+                  statements.push(query);
+                  return target.execute(query);
+                }
+              : Reflect.get(target, key, receiver),
+        }) as Transaction;
+        await computeCloseCounts(recording, input({ nodeIds: nodeIds() }));
+        const issuedCount = statements.find((q) =>
+          new SQLiteSyncDialect().sqlToQuery(q).sql.includes("sales_issued_idx"),
+        );
+        return tx.execute<{ detail: string }>(sql`explain query plan ${issuedCount!}`);
+      });
+      const details = plan.rows.map((r) => r.detail);
+      expect(details[0]).toBe("SEARCH s USING INDEX sqlite_autoindex_sales_1 (id=?)");
+      expect(details.some((d) => d.includes("sales_one_credit_uq"))).toBe(false);
+    },
+  );
+
   it("returns zeros for an empty day", async () => {
     expect(await run()).toEqual({ sales: 0, corrections: 0, voids: 0 });
+  });
+  it("leaves a receipt's credit and full invoice out, and counts a refund of the full invoice on its day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-08-04", {
+      refundBeerOn: "2026-08-04",
+    });
+    await receipt.swap("2026-08-05");
+    expect(await run()).toEqual({ sales: 1, corrections: 1, voids: 0 });
+    expect(await run({ businessDay: "2026-08-05" })).toEqual({
+      sales: 0,
+      corrections: 0,
+      voids: 0,
+    });
+
+    await receipt.refundChips("2026-08-06", "3.00");
+    expect(await run({ businessDay: "2026-08-06" })).toEqual({
+      sales: 0,
+      corrections: 1,
+      voids: 0,
+    });
+  });
+
+  it("leaves a receipt's credit and full invoice out when the swap is on the receipt's own day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-08-04", {
+      refundBeerOn: "2026-08-04",
+    });
+    await receipt.swap("2026-08-04");
+    expect(await run()).toEqual({ sales: 1, corrections: 1, voids: 0 });
   });
 });

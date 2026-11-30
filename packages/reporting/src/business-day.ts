@@ -212,10 +212,27 @@ function notReplacementClause(): SQL {
   return sql`s.replaces_original = 0`;
 }
 
-function saleInTradingWindow(window: WindowClause): SQL {
+/**
+ * A receipt made a full invoice keeps carrying the sale, so its full invoice is never counted, nor
+ * its credit (left out by {@link saleInTradingWindow}'s `leaveOutCredits`). A later refund of the
+ * full invoice is an ordinary corrective and is counted.
+ */
+function notReissuedClause(): SQL {
+  return sql`not exists (select 1 from sale_reissues ri
+    indexed by sale_reissues_invoice_key where ri.invoice_sale_id = s.id)`;
+}
+
+/**
+ * `leaveOutCredits` tests `credits_sale_id` here, under the named `sales_issued_idx`: on `s`, with
+ * no planner statistics, SQLite drives the read from `sales_one_credit_uq`, whose null entries are
+ * nearly every sale ever made. A receipt's credit has no working order, so only the ordinary half
+ * can hold one.
+ */
+function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL {
   return sql`s.id in (
     select ordinary.id from sales ordinary indexed by sales_issued_idx
     where ${window(sql`ordinary.issued_at`)} and ordinary.source <> 'business_day_close'
+      ${leaveOutCredits ? sql`and ordinary.credits_sale_id is null` : sql``}
     union all
     select automatic.id from working_orders wo indexed by working_orders_trusted_opened_at_idx
     cross join sales automatic on automatic.working_order_id = wo.id
@@ -225,12 +242,18 @@ function saleInTradingWindow(window: WindowClause): SQL {
 
 /** A condition on `sales s`. Sales and their voids in the same trading window cancel. */
 export function issuedSalesClause(window: WindowClause): SQL {
-  return sql`${saleInTradingWindow(window)}
+  return sql`${saleInTradingWindow(window, true)}
       and ${notReplacementClause()}
+      and ${notReissuedClause()}
       and not exists (select 1 from sale_voids vd where vd.sale_id = s.id and ${window(sql`vd.voided_at`)})`;
 }
 
-/** A condition on `sale_voids sv` joined to `sales s`. The void reverses a sale from another trading window. */
+/**
+ * A condition on `sale_voids sv` joined to `sales s`. The void reverses a sale from another trading
+ * window. A receipt's credit and full invoice get no clause here: `recordVoid`'s one caller
+ * (`apps/server/src/working-order-counter.ts`) voids an order's own sale, and they have no order.
+ * `recordVoid` itself does not refuse them; nothing guards it.
+ */
 export function reversedSalesClause(window: WindowClause): SQL {
   return sql`${window(sql`sv.voided_at`)}
       and not (${saleInTradingWindow(window)})

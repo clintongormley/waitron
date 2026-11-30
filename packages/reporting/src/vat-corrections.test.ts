@@ -2,18 +2,26 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { addDecimal, decimal } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { at, seedVenueWithSeries, seedVoid, ticketSeller } from "../test/fixtures.js";
-import type { TicketSeller } from "../test/fixtures.js";
+import {
+  at,
+  seedBeerAndChipsReceipt,
+  seedVenueWithSeries,
+  seedVoid,
+  ticketSeller,
+} from "../test/fixtures.js";
+import type { SeededVenue, TicketSeller } from "../test/fixtures.js";
 import { computeVatCorrections } from "./vat-corrections.js";
 import type { LiquidationPeriod } from "./period.js";
 import type { VatCorrections } from "./types.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS], timeoutMs: 60_000 });
 
+let venue: SeededVenue;
 let sale: TicketSeller;
 
 beforeEach(async () => {
-  sale = ticketSeller(suite.db, await seedVenueWithSeries(suite.db));
+  venue = await seedVenueWithSeries(suite.db);
+  sale = ticketSeller(suite.db, venue);
 });
 
 const Q2: LiquidationPeriod = { kind: "quarter", quarter: 2 };
@@ -398,5 +406,46 @@ describe("computeVatCorrections", () => {
 
   it("refuses a bad period", async () => {
     await expect(corrections(Q2, 99)).rejects.toThrow(/year must be/);
+  });
+});
+
+describe("computeVatCorrections — a receipt made a full invoice in the next quarter", () => {
+  it("lists the credit and the full invoice as issued late for the receipt's quarter, netting to zero", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-09-30");
+    await receipt.swap("2026-10-02");
+    const made = {
+      madeDay: "2026-10-02",
+      kind: "issued_late",
+      belongsTo: "2026-3T",
+      corrects: null,
+    };
+    const { rows, summary } = await corrections({ kind: "quarter", quarter: 4 });
+    // Both documents carry one instant, so the engine's order between them is the ids' random part.
+    const bySeries = [...rows].sort((a, b) =>
+      a.invoice.seriesCode < b.invoice.seriesCode ? -1 : 1,
+    );
+    expect(bySeries).toEqual([
+      {
+        ...made,
+        invoice: { seriesCode: "A", number: 140, issueDate: "2026-10-02" },
+        rate: "10.00",
+        base: "-8.18",
+        tax: "-0.82",
+        direction: "reduction",
+      },
+      {
+        ...made,
+        invoice: { seriesCode: "FF", number: 12, issueDate: "2026-10-02" },
+        rate: "10.00",
+        base: "8.18",
+        tax: "0.82",
+        direction: "addition",
+      },
+    ]);
+    const quarter = { belongsTo: "2026-3T", rate: "10.00" };
+    expect(summary).toEqual([
+      { ...quarter, direction: "reduction", base: "-8.18", tax: "-0.82" },
+      { ...quarter, direction: "addition", base: "8.18", tax: "0.82" },
+    ]);
   });
 });

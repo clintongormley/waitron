@@ -13,6 +13,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  seedBeerAndChipsReceipt,
   seedSale,
   seedTender,
   seedVenueWithSeries,
@@ -411,5 +412,20 @@ describe("computeDailyClose", () => {
     });
     const close = await run(input({ businessDay: "2026-03-29" }));
     expect(close.vat.byRate).toEqual([{ rate: "21.00", base: "100.00", tax: "21.00" }]);
+  });
+  it("keeps a day's totals when its receipt is made a full invoice the next day, and counts a refund of the full invoice on its own day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-08-04", {
+      refundBeerOn: "2026-08-04",
+    });
+    const receiptDay = await run(input());
+    const swapDay = await run(input({ businessDay: "2026-08-05" }));
+    await receipt.swap("2026-08-05");
+    expect(await run(input())).toEqual(receiptDay);
+    expect(await run(input({ businessDay: "2026-08-05" }))).toEqual(swapDay);
+
+    await receipt.refundChips("2026-08-06", "3.00");
+    const refundDay = await run(input({ businessDay: "2026-08-06" }));
+    expect(refundDay.vat).toMatchObject({ grossTotal: "-3.00", baseTotal: "-2.73" });
+    expect(refundDay.counts).toEqual({ sales: 0, corrections: 1, voids: 0 });
   });
 });

@@ -12,6 +12,7 @@ import type { Decimal, SaleId } from "@waitron/shared";
 import {
   at,
   seedNodeAndSeries,
+  seedBeerAndChipsReceipt,
   seedPurchaseInvoice,
   seedSale,
   seedVenueWithSeries,
@@ -929,5 +930,37 @@ describe("computeVatReturn — a period counts what belongs to it and was made b
       expect([rate, toScale(line.base, 2), toScale(line.tax, 2)]).toEqual([rate, "0.00", "0.00"]);
     }
     expect(year.length).toBeGreaterThan(10);
+  });
+});
+
+describe("computeVatReturn — a receipt made a full invoice", () => {
+  const Q3: LiquidationPeriod = { kind: "quarter", quarter: 3 };
+  const Q4: LiquidationPeriod = { kind: "quarter", quarter: 4 };
+  const RECEIPT = [{ rate: "10.00", base: "8.18", tax: "0.82" }];
+
+  it("leaves the receipt's quarter as it was and adds nothing to the next when the swap is in it", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-09-30");
+    await receipt.swap("2026-10-02");
+    expect((await runPeriod(Q3)).byRate).toEqual(RECEIPT);
+    expect((await runPeriod(Q4)).byRate).toEqual([]);
+  });
+
+  it("counts the receipt once when the swap is later in the same quarter", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-10-10");
+    await receipt.swap("2026-10-12");
+    expect((await runPeriod(Q4)).byRate).toEqual(RECEIPT);
+  });
+
+  it("counts the receipt once when the swap is on its day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-10-10");
+    await receipt.swap("2026-10-10");
+    expect((await runPeriod(Q4)).byRate).toEqual(RECEIPT);
+  });
+
+  it("control: a credit filed with no day of its own takes the receipt's VAT off the next quarter", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-09-30");
+    await receipt.swap("2026-10-02", { creditUndated: true });
+    expect((await runPeriod(Q3)).byRate).toEqual(RECEIPT);
+    expect((await runPeriod(Q4)).byRate).toEqual([{ rate: "10.00", base: "-8.18", tax: "-0.82" }]);
   });
 });

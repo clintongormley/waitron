@@ -5,7 +5,13 @@ import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seriesId as brandSeriesId } from "@waitron/shared";
 import type { SaleLineClassification } from "@waitron/shared";
-import { seedNodeAndSeries, seedSale, seedVenueWithSeries, seedVoid } from "../test/fixtures.js";
+import {
+  seedBeerAndChipsReceipt,
+  seedNodeAndSeries,
+  seedSale,
+  seedVenueWithSeries,
+  seedVoid,
+} from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
 import { at, chain, classified, CUTOVER, rows, sellLines, TZ } from "../test/category-fixtures.js";
 import type { LineSpec } from "../test/category-fixtures.js";
@@ -928,5 +934,23 @@ describe("computeCategorySales at time of sale", () => {
     await sell("2026-09-01", [{ net: "2.00", gross: "2.20", cls: classified(chain(DRINKS)) }]);
 
     expect((await run()).tree).toEqual([]);
+  });
+});
+
+describe("computeCategorySales: a receipt made a full invoice", () => {
+  it("leaves the credit and the full invoice out, and takes a refund of the full invoice off its day", async () => {
+    const receipt = await seedBeerAndChipsReceipt(suite.db, venue, "2026-08-04", {
+      refundBeerOn: "2026-08-04",
+    });
+    const day = (businessDay: string) =>
+      run({ fromBusinessDay: businessDay, toBusinessDay: businessDay });
+    const receiptDay = await day("2026-08-04");
+    const swapDay = await day("2026-08-05");
+    await receipt.swap("2026-08-05");
+    expect(await day("2026-08-04")).toEqual(receiptDay);
+    expect(await day("2026-08-05")).toEqual(swapDay);
+
+    await receipt.refundChips("2026-08-06", "3.00");
+    expect(await day("2026-08-06")).toMatchObject({ gross: "-3.00", net: "-2.73" });
   });
 });
