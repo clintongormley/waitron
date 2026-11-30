@@ -67,6 +67,7 @@ const baconPick = {
 async function basketWith(
   discounts: PendingDiscountView[],
   picks: Pick<OrderLine, "extras" | "notOfferedExtras"> = { extras: [baconPick] },
+  shape: { props?: Partial<TillBasket>; lines?: StoredLines } = {},
 ) {
   const store = new WorkingOrderStore();
   store.loadFrom(
@@ -86,8 +87,9 @@ async function basketWith(
   const names = new Map(listed.map((line) => [line.id, line.name!]));
   const { el } = await mountWidget<TillBasket>("till-basket", {
     store,
-    storedLines: stored,
+    storedLines: shape.lines ?? stored,
     discounts: { discounts, nameOf: (id) => names.get(id), removing: null, counter: true },
+    ...shape.props,
   });
   const rows = [...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
   await Promise.all(rows.map((row) => row.updateComplete));
@@ -210,3 +212,25 @@ it("names the extra on a discount drawn under the dish when the basket draws no 
 
   expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([["10% · Bacon", "the dish"]]);
 });
+
+const unsent: StoredLines = {
+  ...stored,
+  lines: listed.map((line) => ({ ...line, sentAt: null, firedAt: null })),
+};
+
+it.each([
+  ["a Counter order's sent row, read only", { props: { counterTicket: true, readOnly: true } }],
+  ["an unsent compact row", { props: { compactRows: true }, lines: unsent }],
+])(
+  "names the extra on a discount drawn under the dish in %s, where extras are words",
+  async (_case, shape) => {
+    const { el, rows } = await basketWith(
+      [onLine("d-bacon", "bacon-2", { action: "discount_percent", percentBp: 1000, amount: null })],
+      { extras: [baconPick] },
+      shape,
+    );
+
+    expect(el.shadowRoot!.querySelector("[data-draft-extra]")?.textContent).toContain("Bacon");
+    expect(rows.map((row) => label(row))).toEqual(["10% · Bacon"]);
+  },
+);

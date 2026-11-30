@@ -673,7 +673,12 @@ export class TillBasket extends LitElement {
             });
             return this.discounts === null
               ? row
-              : html`${row}${discountsUnder(this.discounts, line.portionLineIds ?? [line.workingOrderLineId ?? ""], compactSent)}`;
+              : html`${row}${discountsUnder(
+                  this.discounts,
+                  [...discountIds.dish, ...discountIds.extras.flat()],
+                  compactSent,
+                  [...discountIds.unclaimed, ...discountIds.extras.flat()],
+                )}`;
           }
           return html`
             <slot name=${`before-${index}`}></slot>
