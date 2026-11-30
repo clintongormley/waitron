@@ -1,0 +1,16 @@
+# A1323 PR 8 · Unlock the disk with the venue master key
+
+When the box’s security chip (TPM) cannot open the disk, enter the venue master key on the attached keyboard. Setup, a spare joining or taking over, a restore and a new master key all leave the box’s disk using that venue key. The signed spare handoff carries the shared disk root. Access to one unlocked box lets someone derive the other boxes’ disk keys.
+
+## Installed box, setup and rotation · about 300 product and 240 test lines
+
+- [ ] Start with `scripts/box/disk-start.test.mjs` and `host-protocol.test.mjs`. A disk opened by the TPM or the master slot passes readiness once the slot and its box-ID token are present. A token-write or slot-verification failure keeps the known working slot. Keep initial TPM enrolment and empty-key bootstrap. Reuse `disk-start.mjs` and `disk-key.mjs`. Route `disk.master_slot` through `box-host-client.ts`, `host-protocol.mjs` and `deploy/box/waitron-box.sh` on the `tag.write` model. Pass secret bytes through pipes or file descriptors.
+- [ ] Prove the fallback in an installed-image boot on a disposable disk, using `bench/box-installer/run.mjs`. Wire `deploy/box/dracut/95waitron/`, `deploy/box/build.sh` and `install-dev.sh`. Use the spike’s decoder and USB keyboard support. Use `systemd-ask-password --echo=yes` on the attached `tty1` after TPM failure. Test both languages, full start with a valid key, a checksum typo with no try spent and restart after three valid-format wrong keys. With an Italian keyboard, type the public fixture in capitals with spaces and check the exact input reaches the decoder. Measure and name the installed keymap in the PR. Match both OpenSSL derivations to the Node fixture. Feed keys on stdin, as supported by `openssl pkeyutl -pkeyopt_passin`; check arguments and logs with test keys.
+- [ ] Extend `setup-operation-first-setup.test.ts` and `backup-recovery-pack-api.make.test.ts` first. Use the existing setup and pack confirmation in `setup-operation-routes.ts` and `backup-recovery-pack-api.ts`. Save `disk-root` with mode `0600` through `state-layout.ts` and `writeFileDurable`. Verify the replacement slot and token before dropping the installer slot and retained key. Prove an interrupted rotation preserves a known working key and a repeat confirmation finishes the change. Verify plain reset can enrol a fresh key after state deletion before removing the installer recovery path.
+
+## Spare and restore · about 180 product and 180 test lines
+
+- [ ] Extend `spare-settings.test.ts` and `spare-settings-api.test.ts` first. Reuse the signed handoff and retries in `spare-settings.ts` and `spare-settings-api.ts`. Acknowledge the new root after slot verification and durable save. An offline spare catches up on reconnect. A promoted spare supplies the root to its next partner.
+- [ ] Extend the file, bucket and Cloud placement tests from `restore-request.ts`, `restore-stream.ts` and `restore-command.ts`. Derive the root from the authenticated master key for the destination box ID. Check that the restored box starts, and that archive, bucket and sealed-state exports contain no root. No schema change.
+
+PRs 4a, 4b and 5 are on main. PR 6c gates landing. Update the A1323 backlog with the product change. Get two Claude run-it reads and green CI, then hand the PR to the owner to land.
