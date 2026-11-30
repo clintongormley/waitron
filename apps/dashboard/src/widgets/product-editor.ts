@@ -70,7 +70,7 @@ import {
 import type { DashboardApi, ExtraList } from "../api/client.js";
 import { stagedVariantDeleteWarning } from "./delete-extra-lists.js";
 import type { CategorySummary } from "../api/catalog-api.js";
-import type { ProductModifierRef } from "@waitron/shared";
+import type { ProductModifierRef, ProductTakeawayVatRates } from "@waitron/shared";
 import type { ExtraOfferUsage } from "@waitron/menu/src/extra-usage.js";
 import type {
   EditorVariant,
@@ -93,8 +93,13 @@ import type { ProductChildKind } from "../state/product-child-create.js";
 import { fill, t, currentLocale } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { guideHref, type GuideLink } from "../help-guide.js";
-import { allergenWords, vatRateText } from "../i18n/domain.js";
-import { renderTax } from "./product-editor-vat.js";
+import { allergenWords } from "../i18n/domain.js";
+import {
+  renderTax,
+  TakeawayVatSchedule,
+  takeawayVatScheduleStyles,
+  takeawayVatSummary,
+} from "./product-editor-vat.js";
 
 const SUMMARY_SEPARATOR = " · ";
 
@@ -227,6 +232,7 @@ export class ProductEditor extends LitElement {
     ReorderController.styles,
     ReorderController.tableStyles,
     colorFieldStyles,
+    takeawayVatScheduleStyles,
     classificationFieldStyles,
     css`
       :host {
@@ -406,6 +412,9 @@ export class ProductEditor extends LitElement {
   @property({ attribute: false }) defaultTakeawayVatRate = "";
   /** The menu-settings answer's `dineInVatRate`, the one rate everything eaten here is charged. */
   @property({ attribute: false }) dineInVatRate = "";
+  /** The menu-settings answer's `takeawayVatToday`: the venue's day, never the browser's. */
+  @property({ attribute: false }) takeawayVatToday: string | null = null;
+  readonly #vatSchedule = new TakeawayVatSchedule(this, (rates) => this.#takeRates(rates));
   @property({ attribute: false }) newCategoryId: string | null = null;
   @property({ attribute: false }) value: ProductEditorDraft | null = null;
   @property({ attribute: false }) units: UnitChoice[] = [];
@@ -503,6 +512,7 @@ export class ProductEditor extends LitElement {
             primaryCategoryId: this.newCategoryId,
           };
       this.generation++;
+      this.#vatSchedule.reset(this.value);
       this.imageOpen = false;
       this.feedback.reset();
       this.submitted = false;
@@ -535,6 +545,7 @@ export class ProductEditor extends LitElement {
       this.#draftScope = scope;
       scope.commit(this.#baseline);
     }
+    this.#vatSchedule.setToday(this.takeawayVatToday);
     if ((changed.has("busy") && !this.busy) || changed.has("fieldErrors")) this.submitted = false;
     // A field error the SERVER reported is surfaced the same way a local one is: its section opens
     // and focus goes to it, so a rejected save never hides its reason behind a folded header.
@@ -618,7 +629,7 @@ export class ProductEditor extends LitElement {
     return this.busy || this.windowOpen;
   }
   private get windowOpen() {
-    return this.childOpen || this.imageOpen || this.variantOpen;
+    return this.childOpen || this.imageOpen || this.variantOpen || this.#vatSchedule.dialogOpen;
   }
   private error(name: string) {
     return this.#errorsNow[name] ?? "";
@@ -900,6 +911,7 @@ export class ProductEditor extends LitElement {
   private submissionValue(draft: ProductEditorDraft): ProductEditorDraft {
     const value = structuredClone(draft);
     delete value.inherited;
+    delete value.takeawayVatChanges;
     if (draft.inherited != null) {
       if (!(value.unitPrice ?? "").trim()) value.unitPrice = null;
       // A variant always has its product's category, unit and colour; the server refuses its own.
@@ -939,6 +951,15 @@ export class ProductEditor extends LitElement {
     this.draft = { ...this.draft, takeawayVatRateWas: rate };
     if (!this.#baseline) return;
     this.#baseline = { ...this.#baseline, takeawayVatRate: rate, takeawayVatRateWas: rate };
+    this.#draftScope?.commit(this.#baseline);
+  }
+
+  /** An answer about scheduled changes moves the field only while the person has not changed it. */
+  #takeRates({ takeawayVatRate, takeawayVatRateWas }: ProductTakeawayVatRates): void {
+    if (!this.#baseline || takeawayVatRateWas === this.draft.takeawayVatRateWas) return;
+    if (this.draft.takeawayVatRate !== this.#baseline.takeawayVatRate) return;
+    this.draft = { ...this.draft, takeawayVatRate, takeawayVatRateWas };
+    this.#baseline = { ...this.#baseline, takeawayVatRate, takeawayVatRateWas };
     this.#draftScope?.commit(this.#baseline);
   }
 
@@ -1350,7 +1371,13 @@ export class ProductEditor extends LitElement {
       this.kitchenSummary(),
       this.descriptorsSummary(),
       this.nutritionSummary(),
-      this.takeawayVatSummary(),
+      takeawayVatSummary({
+        takeawayVat: this.takeawayVat,
+        inherited: this.inherited,
+        takeawayVatRate: this.draft.takeawayVatRate,
+        vatRates: this.vatRates,
+        nextChange: this.#vatSchedule.nextChange,
+      }),
       this.orderingSummary(),
     ]
       .filter((fields) => fields.length > 0)
@@ -1390,6 +1417,9 @@ export class ProductEditor extends LitElement {
                     error: this.error("takeaway-tax"),
                     help: (part, key, guide) => this.help(part, key, guide),
                     change: (rate) => this.change("takeawayVatRate", rate),
+                    schedule: this.#vatSchedule,
+                    today: this.takeawayVatToday,
+                    productName: this.value?.name ?? "",
                   })}
                 </fieldset>`
               : nothing
@@ -1495,19 +1525,6 @@ export class ProductEditor extends LitElement {
 
   private get hasActiveVariant(): boolean {
     return this.draft.variants.some((variant) => variant.active);
-  }
-
-  /** A variant with no rate of its own folds its product's, as its open field offers it; an own
-   * rate no longer offered folds nothing, since saving refuses it. */
-  private takeawayVatSummary(): SummaryField[] {
-    if (!this.takeawayVat) return [];
-    const label = t("editor.takeaway_vat");
-    const ownRate = this.draft.takeawayVatRate;
-    if (ownRate === null) {
-      const parentRate = this.inherited?.takeawayVatRate;
-      return parentRate ? [{ label, value: vatRateText(parentRate), placeholder: true }] : [];
-    }
-    return this.vatRates.includes(ownRate) ? [{ label, value: vatRateText(ownRate) }] : [];
   }
 
   private renderPrice() {

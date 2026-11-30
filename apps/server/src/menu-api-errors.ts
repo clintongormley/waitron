@@ -29,6 +29,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "clock.unconfirmed": 409,
   "product.takeaway_vat_changed": 409,
   "product.takeaway_vat_history": 409,
+  "product.takeaway_vat_change_gone": 409,
   "menu_section.not_found": 404,
   "menu_section.invalid": 400,
   "menu_section.translation_required": 400,

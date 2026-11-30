@@ -9,6 +9,7 @@ import type {
   ProductEditorBody,
   ProductModifierRef,
   ProductVariantInput,
+  TakeawayVatChange,
 } from "@waitron/shared";
 import type { ProductSaveBody } from "../api/catalog-api.js";
 export type { DietaryLabel };
@@ -27,6 +28,8 @@ export type ProductEditorDraft = ProductEditorBody & {
   courseId: string | null;
   inherited?: InheritedValues | null;
   takeawayVatRateWas?: string | null;
+  /** Read with the product and never sent back: the editor shows and saves these on their own. */
+  takeawayVatChanges?: TakeawayVatChange[];
 };
 export function productEditorSaveBody(
   value: ProductEditorDraft,

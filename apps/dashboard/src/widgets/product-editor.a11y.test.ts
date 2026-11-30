@@ -500,3 +500,46 @@ describe.each(["light", "dark"] as const)("product editor with help on (%s)", (t
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 });
+
+describe.each(["light", "dark"] as const)(
+  "product editor with a scheduled takeaway VAT change (%s)",
+  (theme) => {
+    it("renders the listed change and a refusal under it accessibly", async () => {
+      const { el, host } = await mountWidget<ProductEditor>(
+        "dashboard-product-editor",
+        {
+          open: true,
+          locales: ["en"],
+          takeawayVat: true,
+          vatRates: ["4.00", "10.00", "21.00"],
+          takeawayVatToday: "2026-12-31",
+          value: {
+            ...coffee,
+            id: "coffee",
+            takeawayVatRateWas: "10.00",
+            takeawayVatChanges: [{ from: "2999-01-01", rate: "21.00" }],
+          },
+          api: {
+            imageLibraryRequest: vi.fn().mockResolvedValue({}),
+            removeTakeawayVatChange: vi
+              .fn()
+              .mockRejectedValue({ code: "clock.unconfirmed", params: {} }),
+          } as never,
+        },
+        theme,
+      );
+      const fold = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+        'wt-disclosure[data-section="details"]',
+      )!;
+      await fold.updateComplete;
+      if (!fold.open) fold.shadowRoot!.querySelector<HTMLElement>("button.header")!.click();
+      await fold.updateComplete;
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-remove]")!.click();
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("[data-test=takeaway-vat-changes-message]"))
+        .not.toBeNull();
+      expect(el.shadowRoot!.querySelectorAll("[data-test=takeaway-vat-change]")).toHaveLength(1);
+      await expectNoA11yViolations(host, { enable: ["target-size"] });
+    });
+  },
+);

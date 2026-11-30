@@ -4,8 +4,11 @@ import {
   validateOptionalTranslations,
   listProducts,
   setProductAvailability,
+  scheduleTakeawayVatRates,
+  removeTakeawayVatChange,
   saveProductEditor,
   readProductEditor,
+  readTakeawayVatRatesOf,
   extraOfferUsageForUnitChange,
   listProductVariants,
   readProductDeclarationValues,
@@ -27,6 +30,7 @@ import {
   isProductOrdering,
   type ProductAllergens,
   type DietOverride,
+  normaliseUuid,
 } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
@@ -37,7 +41,10 @@ import { takeawayVatDay } from "./takeaway-vat-day.js";
 import {
   isPlainObject,
   idList,
+  object,
   requireUuidParam,
+  stringField,
+  wellFormedRate,
   refuseInvalidPrice,
   refuseRetiredFields,
 } from "./menu-request-fields.js";
@@ -78,9 +85,29 @@ function screenCustomerName(value: unknown): Record<string, string> | null {
   return Object.keys(names).length === 0 ? null : names;
 }
 
+/** The product ids a bulk write names, lower-cased: at least one, each once. */
+function productIdList(body: Record<string, unknown>): string[] {
+  const ids = idList(body.productIds, "productIds", "ProductId");
+  if (ids.length === 0 || new Set(ids).size !== ids.length)
+    throw new AppError("management.request_invalid", { field: "productIds" });
+  return ids;
+}
+
+/** The rate the editor listed on that day, or null for none; only a one-product request names it. */
+function seenField(
+  body: Record<string, unknown>,
+  ids: readonly string[],
+): string | null | undefined {
+  const { seen } = body;
+  if (seen === undefined) return undefined;
+  if ((seen !== null && typeof seen !== "string") || ids.length !== 1)
+    throw new AppError("management.request_invalid", { field: "seen" });
+  return seen === null ? null : wellFormedRate(seen, "seen");
+}
+
 export function mountMenuProductAvailabilityRoutes(
   app: Hono,
-  deps: Pick<MenuApiDeps, "clock">,
+  deps: Pick<MenuApiDeps, "clock" | "clockUnconfirmed">,
   gated: GatedWork,
   log: Logger,
 ): void {
@@ -93,19 +120,47 @@ export function mountMenuProductAvailabilityRoutes(
   app.put("/management-api/products/availability", (c) =>
     runBodyProduct(c, log, async () => {
       const session = requireManagementSession(c);
-      const body = await readJsonBody<unknown>(c);
-      const ids = idList(
-        isPlainObject(body) ? body.productIds : undefined,
-        "productIds",
-        "ProductId",
-      );
-      if (ids.length === 0 || new Set(ids).size !== ids.length)
-        throw new AppError("management.request_invalid", { field: "productIds" });
-      const available = isPlainObject(body) ? body.available : undefined;
+      const body = object(await readJsonBody<unknown>(c), "productIds");
+      const ids = productIdList(body);
+      const { available } = body;
       if (typeof available !== "boolean")
         throw new AppError("management.request_invalid", { field: "available" });
       await gated(c, session, (tx) => setProductAvailability(tx, ids, available));
       return c.body(null, 204);
+    }),
+  );
+  app.put("/management-api/products/takeaway-vat", (c) =>
+    runBodyProduct(c, log, async () => {
+      const session = requireManagementSession(c);
+      const body = object(await readJsonBody<unknown>(c), "productIds");
+      const ids = productIdList(body);
+      const rate = stringField(body.rate, "rate");
+      const from = stringField(body.from, "from");
+      const seen = seenField(body, ids);
+      const answer = await gated(c, session, async (tx) => {
+        const today = await takeawayVatDay(tx, deps, deps.clock.now().instant);
+        await scheduleTakeawayVatRates(tx, ids, from, rate, {
+          today,
+          ...(seen === undefined ? {} : { seen }),
+        });
+        return ids.length === 1 ? readTakeawayVatRatesOf(tx, ids[0]!, today) : null;
+      });
+      return answer === null ? c.body(null, 204) : c.json(answer);
+    }),
+  );
+  app.delete("/management-api/products/:id/takeaway-vat-changes/:from", (c) =>
+    run(c, log, async () => {
+      const session = requireManagementSession(c);
+      const productId = normaliseUuid(c.req.param("id"), "ProductId");
+      const query = c.req.query("rate");
+      if (query === undefined) throw new AppError("management.request_invalid", { field: "rate" });
+      const rate = wellFormedRate(query, "rate");
+      const answer = await gated(c, session, async (tx) => {
+        const today = await takeawayVatDay(tx, deps, deps.clock.now().instant);
+        await removeTakeawayVatChange(tx, productId, c.req.param("from"), rate, today);
+        return readTakeawayVatRatesOf(tx, productId, today);
+      });
+      return c.json(answer);
     }),
   );
 }

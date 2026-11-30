@@ -225,6 +225,11 @@ export interface InheritedValues {
   dietaryDeclarations: DietaryLabel[];
 }
 
+export interface TakeawayVatChange {
+  from: string;
+  rate: string;
+}
+
 /** The product-editor READ shape (`GET /management-api/products/:id/editor`): the input fields as
  * stored — a variant's blanks blank — the product id, the persisted variants (each with an id), the
  * stored kitchen routing and, on a variant, its parent's values in `inherited`. */
@@ -236,4 +241,13 @@ export type ProductEditorValue = Omit<ProductEditorInput, "variants" | "parentId
   courseId: string | null;
   /** `takeawayVatRate` as read, for the save body to send back. */
   takeawayVatRateWas: string | null;
+  /** The product's own takeaway rate changes that start after today, oldest first; empty for a
+   * variant following its product. */
+  takeawayVatChanges: TakeawayVatChange[];
 };
+
+/** The editor's takeaway rate fields, which the takeaway VAT schedule and remove routes answer. */
+export type ProductTakeawayVatRates = Pick<
+  ProductEditorValue,
+  "takeawayVatRate" | "takeawayVatRateWas" | "takeawayVatChanges"
+>;

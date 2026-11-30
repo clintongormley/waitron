@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { vatRatesFor } from "@waitron/country-packs";
 import {
@@ -19,11 +19,29 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   dineInVatRateAt,
   followParentTakeawayVatRate,
+  readOwnTakeawayVatSchedules,
   readTakeawayVatSchedules,
   readVenueVatRates,
+  removeTakeawayVatChange,
+  scheduleTakeawayVatRates,
   setTakeawayVatRate,
   setTakeawayVatRateFrom,
 } from "./takeaway-vat-rates.js";
+import { batches } from "./batches.js";
+import { readTakeawayVatRatesOf } from "./product-editor.js";
+import { countingReadsOf } from "../test/fixtures.js";
+
+// The batch size a case sets, so a few hundred rows span several statements.
+const batching = vi.hoisted(() => ({ size: undefined as number | undefined }));
+vi.mock("./batches.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./batches.js")>();
+  return {
+    ...actual,
+    batches: vi.fn(<T>(items: readonly T[], size?: number) =>
+      actual.batches(items, batching.size ?? size),
+    ),
+  };
+});
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const app = <T>(action: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, action);
@@ -506,5 +524,426 @@ describe("readTakeawayVatSchedules", () => {
     const schedules = await app((tx) => readTakeawayVatSchedules(tx, [bare, rated]));
     expect([...schedules.keys()]).toEqual([rated]);
     expect((await app((tx) => readTakeawayVatSchedules(tx, []))).size).toBe(0);
+  });
+});
+
+describe("readOwnTakeawayVatSchedules", () => {
+  it("reads more products than a statement can bind values in one read", async () => {
+    const parent = await product();
+    const following = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent, { rate: 400 });
+    await seedTakeawayVatRate(suite.db, parent, { startsOn: FAR_OFF, rate: 2100 });
+    // One more id than SQL_VARIABLE_LIMIT in `@waitron/store`; none of these exist.
+    const absent = Array.from({ length: 32_767 }, () => crypto.randomUUID());
+    const { schedules, reads } = await app(async (tx) => {
+      const counted = countingReadsOf(tx, productTakeawayVatRates);
+      return {
+        schedules: await readOwnTakeawayVatSchedules(counted.tx, [parent, following, ...absent]),
+        reads: counted.reads(),
+      };
+    });
+    expect(reads).toBe(1);
+    expect(schedules).toEqual(
+      new Map([
+        [
+          parent,
+          [
+            { from: null, rate: "4.00" },
+            { from: FAR_OFF, rate: "21.00" },
+          ],
+        ],
+      ]),
+    );
+  });
+});
+
+describe("scheduleTakeawayVatRates", () => {
+  afterEach(() => {
+    batching.size = undefined;
+    vi.mocked(batches).mockClear();
+  });
+
+  const today = TUESDAY;
+  const schedule = (
+    ids: string[],
+    from: string,
+    rate: string,
+    seen?: string | null,
+    tx?: Transaction,
+  ) => {
+    const options = seen === undefined ? { today } : { today, seen };
+    return tx === undefined
+      ? app((t) => scheduleTakeawayVatRates(t, ids, from, rate, options))
+      : scheduleTakeawayVatRates(tx, ids, from, rate, options);
+  };
+
+  it("gives each product the row from the day and nothing else", async () => {
+    await spanishVenue();
+    const ids = [await product(), await product(), await product()];
+    await seedTakeawayVatRate(suite.db, ids, { rate: 400 });
+    await seedTakeawayVatRate(suite.db, ids[1]!, { startsOn: "3000-01-01", rate: 1000 });
+    await schedule(ids, FAR_OFF, "21.00");
+    expect(await rowsOf(ids[0]!)).toEqual([
+      { startsOn: null, rate: 400 },
+      { startsOn: FAR_OFF, rate: 2100 },
+    ]);
+    expect(await rowsOf(ids[1]!)).toEqual([
+      { startsOn: null, rate: 400 },
+      { startsOn: FAR_OFF, rate: 2100 },
+      { startsOn: "3000-01-01", rate: 1000 },
+    ]);
+    expect(await rowsOf(ids[2]!)).toEqual(await rowsOf(ids[0]!));
+  });
+
+  it("changes 600 products reading and deleting in one statement each, with no query per product", async () => {
+    await spanishVenue();
+    const ids = (
+      await suite.db
+        .insert(products)
+        .values(Array.from({ length: 600 }, (_, i) => ({ name: `Soup ${i}`, unitPrice: 100 })))
+        .returning({ id: products.id })
+    ).map((row) => row.id);
+    await seedTakeawayVatRate(suite.db, ids, { rate: 400 });
+    // Half of them already hold a row on the day, which the change replaces.
+    await seedTakeawayVatRate(suite.db, ids.slice(0, 300), { startsOn: FAR_OFF, rate: 1000 });
+    batching.size = 250;
+    const counts = await app(async (tx) => {
+      const insert = vi.spyOn(tx, "insert");
+      const remove = vi.spyOn(tx, "delete");
+      const rateReads = countingReadsOf(tx, productTakeawayVatRates);
+      const productReads = countingReadsOf(rateReads.tx, products);
+      await scheduleTakeawayVatRates(productReads.tx, ids, FAR_OFF, "21.00", { today });
+      return {
+        productReads: productReads.reads(),
+        rateReads: rateReads.reads(),
+        inserts: insert.mock.calls.length,
+        deletes: remove.mock.calls.length,
+      };
+    });
+    // The reads and the delete bind their ids as one value; the 600 inserted rows go in batches of
+    // 250, the only statements `batches` splits.
+    expect(counts).toEqual({ productReads: 1, rateReads: 1, inserts: 3, deletes: 1 });
+    expect(vi.mocked(batches)).toHaveBeenCalledTimes(1);
+    const stored = await suite.db
+      .select({ productId: productTakeawayVatRates.productId, rate: productTakeawayVatRates.rate })
+      .from(productTakeawayVatRates)
+      .where(eq(productTakeawayVatRates.startsOn, FAR_OFF));
+    expect(stored).toHaveLength(600);
+    expect(new Set(stored.map((row) => row.productId))).toEqual(new Set(ids));
+    expect(stored.every((row) => row.rate === 2100)).toBe(true);
+  });
+
+  it("refuses the whole request when one product is deleted, writing nothing", async () => {
+    await spanishVenue();
+    const ids = [await product(), await product(), await product()];
+    await seedTakeawayVatRate(suite.db, ids, { rate: 400 });
+    await suite.db.update(products).set({ active: false }).where(eq(products.id, ids[1]!));
+    const left = await app(async (tx) => {
+      await expect(schedule(ids, FAR_OFF, "21.00", undefined, tx)).rejects.toMatchObject({
+        code: "product.deleted",
+        params: { productId: ids[1] },
+      });
+      const rows = [];
+      for (const id of ids) rows.push(await rowsOf(id, tx));
+      return rows;
+    });
+    expect(left).toEqual(ids.map(() => [{ startsOn: null, rate: 400 }]));
+  });
+
+  it("refuses a custom item's hidden product as one that does not exist", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+    await suite.db.update(products).set({ customItemKey: "400" }).where(eq(products.id, id));
+    await expect(schedule([id], FAR_OFF, "21.00")).rejects.toMatchObject({
+      code: "product.not_found",
+      params: { productId: id },
+    });
+    expect(await rowsOf(id)).toEqual([{ startsOn: null, rate: 400 }]);
+  });
+
+  it("refuses a variant following its product, and takes one with its own rate", async () => {
+    await spanishVenue();
+    const parent = await product();
+    const following = await product(parent);
+    const own = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent, { rate: 400 });
+    await seedTakeawayVatRate(suite.db, own, { rate: 1000 });
+    await expect(schedule([parent, following], FAR_OFF, "21.00")).rejects.toMatchObject({
+      code: "product.invalid",
+      params: { field: "productIds" },
+    });
+    expect(await rowsOf(following)).toEqual([]);
+    await schedule([own], FAR_OFF, "21.00");
+    expect(await rowsOf(own)).toEqual([
+      { startsOn: null, rate: 1000 },
+      { startsOn: FAR_OFF, rate: 2100 },
+    ]);
+  });
+
+  it("refuses a day before today, or off the calendar, and a rate outside the pick list", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+    for (const from of [MONDAY, ...IMPOSSIBLE_DAYS])
+      await expect(schedule([id], from, "21.00")).rejects.toMatchObject({
+        code: "product.invalid",
+        params: { field: "takeawayVatFrom" },
+      });
+    await expect(schedule([id], FAR_OFF, "7.50")).rejects.toMatchObject({
+      code: "product.invalid",
+      params: { field: "takeawayVatRate" },
+    });
+    expect(await rowsOf(id)).toEqual([{ startsOn: null, rate: 400 }]);
+  });
+
+  it("writes from today the same rows as an edit made today", async () => {
+    await spanishVenue();
+    const scheduled = await product();
+    const edited = await product();
+    await seedTakeawayVatRate(suite.db, [scheduled, edited], { rate: 400 });
+    await schedule([scheduled], today, "21.00");
+    await app((tx) => setTakeawayVatRateFrom(tx, edited, today, "21.00"));
+    expect(await rowsOf(scheduled)).toEqual([
+      { startsOn: null, rate: 400 },
+      { startsOn: today, rate: 2100 },
+    ]);
+    expect(await rowsOf(scheduled)).toEqual(await rowsOf(edited));
+  });
+
+  it("refuses today for the editor's one-product request, writing nothing, and takes today without seen", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+    for (const seen of [null, "4.00"]) {
+      const left = await app(async (tx) => {
+        await expect(schedule([id], today, "21.00", seen, tx)).rejects.toMatchObject({
+          code: "product.invalid",
+          params: { field: "takeawayVatFrom" },
+        });
+        return rowsOf(id, tx);
+      });
+      expect(left).toEqual([{ startsOn: null, rate: 400 }]);
+    }
+    await schedule([id], today, "21.00");
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 400 },
+      { startsOn: today, rate: 2100 },
+    ]);
+  });
+
+  it("removes the day's row when the rate is the day before's", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+    await seedTakeawayVatRate(suite.db, id, { startsOn: FAR_OFF, rate: 2100 });
+    await schedule([id], FAR_OFF, "4.00");
+    expect(await rowsOf(id)).toEqual([{ startsOn: null, rate: 400 }]);
+  });
+
+  describe("on a day that now holds another manager's 10% change", () => {
+    async function scheduledAt10(): Promise<string> {
+      await spanishVenue();
+      const id = await product();
+      await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+      await seedTakeawayVatRate(suite.db, id, { startsOn: FAR_OFF, rate: 1000 });
+      return id;
+    }
+
+    it("refuses an editor that showed no change there, keeping the row", async () => {
+      const id = await scheduledAt10();
+      const left = await app(async (tx) => {
+        await expect(schedule([id], FAR_OFF, "21.00", null, tx)).rejects.toMatchObject({
+          code: "product.takeaway_vat_change_gone",
+          params: { productId: id, from: FAR_OFF, reason: "changed" },
+        });
+        return rowsOf(id, tx);
+      });
+      expect(left).toEqual([
+        { startsOn: null, rate: 400 },
+        { startsOn: FAR_OFF, rate: 1000 },
+      ]);
+    });
+
+    it("refuses an editor that showed another rate there", async () => {
+      const id = await scheduledAt10();
+      await expect(schedule([id], FAR_OFF, "21.00", "4.00")).rejects.toMatchObject({
+        code: "product.takeaway_vat_change_gone",
+        params: { productId: id, from: FAR_OFF, reason: "changed" },
+      });
+    });
+
+    it("compares the rate the editor showed exactly: 4.004 is not a stored 4.00, 4 is", async () => {
+      await spanishVenue();
+      const id = await product();
+      await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+      await seedTakeawayVatRate(suite.db, id, { startsOn: FAR_OFF, rate: 400 });
+      await expect(schedule([id], FAR_OFF, "21.00", "4.004")).rejects.toMatchObject({
+        code: "product.takeaway_vat_change_gone",
+        params: { productId: id, from: FAR_OFF, reason: "changed" },
+      });
+      expect(await rowsOf(id)).toEqual([
+        { startsOn: null, rate: 400 },
+        { startsOn: FAR_OFF, rate: 400 },
+      ]);
+      await schedule([id], FAR_OFF, "21.00", "4");
+      expect((await rowsOf(id)).at(-1)).toEqual({ startsOn: FAR_OFF, rate: 2100 });
+    });
+
+    it("replaces it for an editor that showed it, and in bulk", async () => {
+      const shown = await scheduledAt10();
+      await schedule([shown], FAR_OFF, "21.00", "10.00");
+      const bulk = await product();
+      await seedTakeawayVatRate(suite.db, bulk, { rate: 400 });
+      await seedTakeawayVatRate(suite.db, bulk, { startsOn: FAR_OFF, rate: 1000 });
+      await schedule([bulk], FAR_OFF, "21.00");
+      for (const id of [shown, bulk])
+        expect(await rowsOf(id)).toEqual([
+          { startsOn: null, rate: 400 },
+          { startsOn: FAR_OFF, rate: 2100 },
+        ]);
+    });
+  });
+
+  it("refuses an editor that showed a change that has since gone", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+    await expect(schedule([id], FAR_OFF, "21.00", "10.00")).rejects.toMatchObject({
+      code: "product.takeaway_vat_change_gone",
+      params: { productId: id, from: FAR_OFF, reason: "changed" },
+    });
+  });
+
+  it("takes what the editor showed only for one product", async () => {
+    await spanishVenue();
+    const ids = [await product(), await product()];
+    await seedTakeawayVatRate(suite.db, ids, { rate: 400 });
+    await expect(schedule(ids, FAR_OFF, "21.00", null)).rejects.toMatchObject({
+      code: "product.invalid",
+      params: { field: "seen" },
+    });
+    expect(await rowsOf(ids[0]!)).toEqual([{ startsOn: null, rate: 400 }]);
+  });
+});
+
+describe("removeTakeawayVatChange", () => {
+  const today = TUESDAY;
+
+  async function scheduled(startsOn: string): Promise<string> {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+    await seedTakeawayVatRate(suite.db, id, { startsOn, rate: 2100 });
+    return id;
+  }
+
+  it("deletes the change it names", async () => {
+    const id = await scheduled(FAR_OFF);
+    await app((tx) => removeTakeawayVatChange(tx, id, FAR_OFF, "21.00", today));
+    expect(await rowsOf(id)).toEqual([{ startsOn: null, rate: 400 }]);
+  });
+
+  it("refuses a change whose rate is not the one named, or that is not there, keeping the rows", async () => {
+    const id = await scheduled(FAR_OFF);
+    for (const [from, rate] of [
+      [FAR_OFF, "10.00"],
+      ["3000-01-01", "21.00"],
+    ] as const)
+      await expect(
+        app((tx) => removeTakeawayVatChange(tx, id, from, rate, today)),
+      ).rejects.toMatchObject({
+        code: "product.takeaway_vat_change_gone",
+        params: { productId: id, from, reason: "changed" },
+      });
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 400 },
+      { startsOn: FAR_OFF, rate: 2100 },
+    ]);
+  });
+
+  it("compares the rate named exactly: 4.004 is not a stored 4.00, 4 is", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 2100 });
+    await seedTakeawayVatRate(suite.db, id, { startsOn: FAR_OFF, rate: 400 });
+    await expect(
+      app((tx) => removeTakeawayVatChange(tx, id, FAR_OFF, "4.004", today)),
+    ).rejects.toMatchObject({
+      code: "product.takeaway_vat_change_gone",
+      params: { productId: id, from: FAR_OFF, reason: "changed" },
+    });
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 2100 },
+      { startsOn: FAR_OFF, rate: 400 },
+    ]);
+    await app((tx) => removeTakeawayVatChange(tx, id, FAR_OFF, "4", today));
+    expect(await rowsOf(id)).toEqual([{ startsOn: null, rate: 2100 }]);
+  });
+
+  it("refuses a change that starts today or has started, keeping the row", async () => {
+    const id = await scheduled(today);
+    for (const at of [today, WEDNESDAY])
+      await expect(
+        app((tx) => removeTakeawayVatChange(tx, id, today, "21.00", at)),
+      ).rejects.toMatchObject({
+        code: "product.takeaway_vat_change_gone",
+        params: { productId: id, from: today, reason: "started" },
+      });
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 400 },
+      { startsOn: today, rate: 2100 },
+    ]);
+  });
+
+  it("refuses a product that does not exist, a hidden one and a deleted one", async () => {
+    const id = await scheduled(FAR_OFF);
+    await expect(
+      app((tx) => removeTakeawayVatChange(tx, "no-such-product", FAR_OFF, "21.00", today)),
+    ).rejects.toMatchObject({ code: "product.not_found" });
+    await suite.db.update(products).set({ active: false }).where(eq(products.id, id));
+    await expect(
+      app((tx) => removeTakeawayVatChange(tx, id, FAR_OFF, "21.00", today)),
+    ).rejects.toMatchObject({ code: "product.deleted", params: { productId: id } });
+    await suite.db
+      .update(products)
+      .set({ active: true, customItemKey: "2100" })
+      .where(eq(products.id, id));
+    await expect(
+      app((tx) => removeTakeawayVatChange(tx, id, FAR_OFF, "21.00", today)),
+    ).rejects.toMatchObject({ code: "product.not_found", params: { productId: id } });
+    expect(await rowsOf(id)).toHaveLength(2);
+  });
+});
+
+describe("readTakeawayVatRatesOf's changes", () => {
+  it("lists a product's own rows that start after today, oldest first, and none for a variant following it", async () => {
+    const parent = await product();
+    const following = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent, { rate: 400 });
+    for (const [startsOn, rate] of [
+      [MONDAY, 1000],
+      [TUESDAY, 2100],
+      [FAR_OFF, 1000],
+      [WEDNESDAY, 500],
+    ] as const)
+      await seedTakeawayVatRate(suite.db, parent, { startsOn, rate });
+    const [ofParent, ofFollowing] = await app(async (tx) => [
+      await readTakeawayVatRatesOf(tx, parent, TUESDAY),
+      await readTakeawayVatRatesOf(tx, following, TUESDAY),
+    ]);
+    expect(ofParent).toEqual({
+      takeawayVatRate: "21.00",
+      takeawayVatRateWas: "21.00",
+      takeawayVatChanges: [
+        { from: WEDNESDAY, rate: "5.00" },
+        { from: FAR_OFF, rate: "10.00" },
+      ],
+    });
+    expect(ofFollowing).toEqual({
+      takeawayVatRate: null,
+      takeawayVatRateWas: null,
+      takeawayVatChanges: [],
+    });
   });
 });

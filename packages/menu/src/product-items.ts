@@ -5,13 +5,8 @@ import { batches } from "./batches.js";
 import { listCategories, vacateCategories, validateParent, type Category } from "./categories.js";
 import { assertCategoryNamesFree } from "./category-names.js";
 import { deleteProducts } from "./delete.js";
-import {
-  isTopLevelProduct,
-  manageableProduct,
-  parentJoin,
-  parentProducts,
-  type ProductScope,
-} from "./variant-fallback.js";
+import { readLiveProductRows, readRequiredProductRows } from "./required-product-rows.js";
+import { isTopLevelProduct } from "./variant-fallback.js";
 import "./errors.js";
 
 export interface ProductSelection {
@@ -94,27 +89,6 @@ class FolderTree {
   }
 }
 
-async function readRequiredProductRows(
-  tx: Transaction,
-  ids: readonly string[],
-  scope: ProductScope,
-) {
-  const scopeFilter = scope === "top-level" ? isTopLevelProduct : undefined;
-  const found = new Map<string, { id: string; active: boolean; parentActive: boolean | null }>();
-  for (const batch of batches(ids))
-    for (const row of await tx
-      .select({ id: products.id, active: products.active, parentActive: parentProducts.active })
-      .from(products)
-      .leftJoin(parentProducts, parentJoin)
-      .where(and(inArray(products.id, batch), scopeFilter, manageableProduct)))
-      found.set(row.id, row);
-  return ids.map((id) => {
-    const row = found.get(id);
-    if (row === undefined) throw new AppError("product.not_found", { productId: id });
-    return row;
-  });
-}
-
 async function readTree(tx: Transaction, selection: ProductSelection): Promise<FolderTree> {
   await readRequiredProductRows(tx, selection.productIds, "top-level");
   const tree = new FolderTree(await listCategories(tx));
@@ -127,9 +101,7 @@ export async function setProductAvailability(
   productIds: readonly string[],
   available: boolean,
 ): Promise<void> {
-  const rows = await readRequiredProductRows(tx, productIds, "any");
-  const deleted = rows.find((row) => !row.active || row.parentActive === false);
-  if (deleted !== undefined) throw new AppError("product.deleted", { productId: deleted.id });
+  await readLiveProductRows(tx, productIds);
   const updatedAt = now();
   for (const batch of batches(productIds))
     await tx.update(products).set({ available, updatedAt }).where(inArray(products.id, batch));

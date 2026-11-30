@@ -240,6 +240,7 @@ export {
   businessDayBounds,
   cutoverForBusinessDay,
   splitBusinessDayChanges,
+  addDay,
   type BusinessDayClock,
   type BusinessDayBounds,
   type CutoverChange,
@@ -492,7 +493,9 @@ export type {
   ProductEditorBody,
   ProductEditorSaveBody,
   InheritedValues,
+  TakeawayVatChange,
   ProductEditorValue,
+  ProductTakeawayVatRates,
 } from "./menu-document/product-types.js";
 export type {
   SectionRole,

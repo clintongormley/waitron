@@ -41,6 +41,7 @@ const product: ProductEditorValue = {
   ordering: "public",
   takeawayVatRate: "10.00",
   takeawayVatRateWas: "10.00",
+  takeawayVatChanges: [],
   variants: [],
   primaryCategoryId: null,
   color: null,
@@ -224,7 +225,7 @@ describe("a variant that cannot go back to its product's rate", () => {
     [
       "en-GB",
       "scheduled_changes",
-      "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
+      "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own. Remove them below to have it follow its product.",
     ],
     [
       "es-ES",
@@ -244,6 +245,24 @@ describe("a variant that cannot go back to its product's rate", () => {
     await save(el, editor);
     expect(takeaway(editor).error).toBe(words);
     expect(takeaway(editor).value).toBe("");
+  });
+
+  it("keeps the variant's scheduled changes listed with Remove while its product's rate is chosen", async () => {
+    setLocale("en-GB");
+    const scheduled = { ...variant, takeawayVatChanges: [{ from: "2999-01-01", rate: "4.00" }] };
+    const { el, editor } = await mountDialog(scheduled, history("scheduled_changes"));
+    await chooseOption(takeaway(editor), "");
+    await editor.updateComplete;
+    await save(el, editor);
+    expect(takeaway(editor).value).toBe("");
+    expect(takeaway(editor).error).not.toBe("");
+    const rows = [...editor.shadowRoot!.querySelectorAll("[data-test=takeaway-vat-change]")];
+    expect(rows.map((row) => row.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+      "4% from 1 Jan 2999 Remove",
+    ]);
+    const remove = rows[0]!.querySelector<HTMLElement>("[data-test=takeaway-vat-remove]")!;
+    expect(remove.hasAttribute("disabled")).toBe(false);
+    expect(remove.checkVisibility()).toBe(true);
   });
 });
 

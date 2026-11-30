@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { vatRatesFor, type AreaVatRates } from "@waitron/country-packs";
 import {
   products,
@@ -13,13 +13,18 @@ import {
   AppError,
   basisPointsToDecimal,
   classifySavedTimeZone,
+  compareDecimal,
+  decimal,
   isCalendarDate,
   localCalendarDate,
   rateOn,
   stringToBasisPoints,
   timeZoneOffsetMinutes,
   type DatedRate,
+  type TakeawayVatChange,
 } from "@waitron/shared";
+import { batches, oneBoundList } from "./batches.js";
+import { readLiveProductRows } from "./required-product-rows.js";
 import { productWithId } from "./variant-fallback.js";
 import "./errors.js";
 
@@ -165,44 +170,161 @@ export async function setTakeawayVatRateFromRows(
   await writeRateFrom(tx, rows, day, rate);
 }
 
-async function writeRateFrom(
-  tx: Transaction,
+type TakeawayVatRow = typeof productTakeawayVatRates.$inferInsert;
+
+/** What writing "from `day`, `rate`" does to one product's rows: whether its row on `day` goes,
+ * and the rows to insert after. */
+interface RateFromWrite {
+  deletesDay: boolean;
+  inserts: TakeawayVatRow[];
+}
+
+function rateFromWrite(
   { productId, parentId, own, parent }: TakeawayVatRows,
   day: string,
   rate: string,
-): Promise<void> {
+): RateFromWrite {
   const basisPoints = stringToBasisPoints(rate);
+  const inserts: TakeawayVatRow[] = [];
   if (own.length === 0 && parentId !== null) {
-    const earlier = parent.filter((row) => row.from === null || row.from < day);
-    if (earlier.length > 0) {
-      await tx.insert(productTakeawayVatRates).values(
-        earlier.map((row) => ({
-          productId,
-          startsOn: row.from,
-          rate: stringToBasisPoints(row.rate),
-        })),
-      );
-    }
-    own = earlier;
+    own = parent.filter((row) => row.from === null || row.from < day);
+    inserts.push(
+      ...own.map((row) => ({
+        productId,
+        startsOn: row.from,
+        rate: stringToBasisPoints(row.rate),
+      })),
+    );
   }
   const before = rateBefore(own, day);
   if (before === undefined) {
-    await insertFirstTakeawayVatRate(tx, productId, rate);
-    return;
+    inserts.push({ productId, startsOn: null, rate: basisPoints });
+    return { deletesDay: false, inserts };
   }
+  if (stringToBasisPoints(before) !== basisPoints)
+    inserts.push({ productId, startsOn: day, rate: basisPoints });
+  return { deletesDay: own.some((row) => row.from === day), inserts };
+}
+
+async function writeRateFrom(
+  tx: Transaction,
+  rows: TakeawayVatRows,
+  day: string,
+  rate: string,
+): Promise<void> {
+  const { deletesDay, inserts } = rateFromWrite(rows, day, rate);
+  if (deletesDay)
+    await tx
+      .delete(productTakeawayVatRates)
+      .where(
+        and(
+          eq(productTakeawayVatRates.productId, rows.productId),
+          eq(productTakeawayVatRates.startsOn, day),
+        ),
+      );
+  if (inserts.length > 0) await tx.insert(productTakeawayVatRates).values(inserts);
+}
+
+/**
+ * From `from` on, each of `productIds` is at `rate`, one of the area's pickable rates, as
+ * {@link setTakeawayVatRateFrom} writes it, all or none in one transaction; rows on other days stay.
+ * Refused as `product.not_found` (a hidden product included), `product.deleted`, `product.invalid`
+ * on `productIds` for a variant following its product, on `takeawayVatFrom` for a day before
+ * `today` or off the calendar, and on `seen` unless it comes with exactly one product. `seen` is
+ * the rate of the change the editor showed on `from`, or null for none: a different row there is
+ * refused as `product.takeaway_vat_change_gone` (`changed`). Without it a row on `from` is replaced.
+ * With `seen`, `today` is refused on `takeawayVatFrom` too: the editor offers days from tomorrow,
+ * worked out from a day it read earlier, which may be today once the venue's midnight has passed.
+ */
+export async function scheduleTakeawayVatRates(
+  tx: Transaction,
+  productIds: readonly string[],
+  from: string,
+  rate: string,
+  { today, seen }: { today: string; seen?: string | null },
+): Promise<void> {
+  const ids = [...new Set(productIds)];
+  if (seen !== undefined && ids.length !== 1)
+    throw new AppError("product.invalid", { field: "seen" });
+  const found = await readLiveProductRows(tx, ids);
+  checkStartDay(from);
+  if (from < today || (seen !== undefined && from === today))
+    throw new AppError("product.invalid", { field: "takeawayVatFrom" });
+  checkPickableTakeawayVatRate(rate, await readVenueVatRates(tx));
+  const own = await readOwnTakeawayVatSchedules(tx, ids);
+  const writes = found.map(({ id, parentId }) => {
+    const rows = own.get(id) ?? [];
+    if (parentId !== null && rows.length === 0)
+      throw new AppError("product.invalid", { field: "productIds" });
+    if (seen !== undefined && !sameRate(rows.find((row) => row.from === from)?.rate, seen))
+      throw new AppError("product.takeaway_vat_change_gone", {
+        productId: id,
+        from,
+        reason: "changed",
+      });
+    return {
+      productId: id,
+      ...rateFromWrite({ productId: id, parentId, own: rows, parent: [] }, from, rate),
+    };
+  });
+  const deleting = writes.filter((write) => write.deletesDay).map((write) => write.productId);
+  if (deleting.length > 0)
+    await tx
+      .delete(productTakeawayVatRates)
+      .where(
+        and(
+          inArray(productTakeawayVatRates.productId, oneBoundList(deleting)),
+          eq(productTakeawayVatRates.startsOn, from),
+        ),
+      );
+  for (const batch of batches(writes.flatMap((write) => write.inserts)))
+    await tx.insert(productTakeawayVatRates).values(batch);
+}
+
+/** Exact, never through basis points, which would round a `seen` of "4.004" to a stored "4.00". */
+function sameRate(stored: string | undefined, seen: string | null): boolean {
+  if (stored === undefined || seen === null) return stored === undefined && seen === null;
+  return compareDecimal(decimal(stored), decimal(seen)) === 0;
+}
+
+/**
+ * Deletes `productId`'s scheduled change from `from` at `rate`. Refused as
+ * `product.takeaway_vat_change_gone` when `from` is not after `today` (`started`) or the product
+ * holds no row of its own from `from` at `rate` (`changed`); as `product.not_found` and
+ * `product.deleted` as {@link scheduleTakeawayVatRates} refuses them.
+ */
+export async function removeTakeawayVatChange(
+  tx: Transaction,
+  productId: string,
+  from: string,
+  rate: string,
+  today: string,
+): Promise<void> {
+  await readLiveProductRows(tx, [productId]);
+  checkStartDay(from);
+  if (from <= today)
+    throw new AppError("product.takeaway_vat_change_gone", { productId, from, reason: "started" });
+  const own = (await readOwnTakeawayVatSchedules(tx, [productId])).get(productId) ?? [];
+  if (!sameRate(own.find((row) => row.from === from)?.rate, rate))
+    throw new AppError("product.takeaway_vat_change_gone", { productId, from, reason: "changed" });
   await tx
     .delete(productTakeawayVatRates)
     .where(
       and(
         eq(productTakeawayVatRates.productId, productId),
-        eq(productTakeawayVatRates.startsOn, day),
+        eq(productTakeawayVatRates.startsOn, from),
       ),
     );
-  if (stringToBasisPoints(before) !== basisPoints) {
-    await tx
-      .insert(productTakeawayVatRates)
-      .values({ productId, startsOn: day, rate: basisPoints });
-  }
+}
+
+/** A product's own rows that start after `today`, oldest first. */
+export function takeawayVatChangesAfter(
+  own: readonly DatedRate[],
+  today: string,
+): TakeawayVatChange[] {
+  return own.flatMap((row) =>
+    row.from !== null && row.from > today ? [{ from: row.from, rate: row.rate }] : [],
+  );
 }
 
 /**
@@ -308,7 +430,7 @@ export async function readTakeawayVatSchedules(
         eq(productTakeawayVatRates.productId, products.parentId),
       ),
     )
-    .where(inArray(products.id, sql`(select value from json_each(${JSON.stringify(productIds)}))`))
+    .where(inArray(products.id, oneBoundList(productIds)))
     // Nulls sort first, so each list starts with its row from the beginning of time.
     .orderBy(asc(productTakeawayVatRates.startsOn));
   const own = new Map<string, DatedRate[]>();
@@ -340,7 +462,7 @@ export async function readOwnTakeawayVatSchedules(
       rate: productTakeawayVatRates.rate,
     })
     .from(productTakeawayVatRates)
-    .where(inArray(productTakeawayVatRates.productId, [...productIds]))
+    .where(inArray(productTakeawayVatRates.productId, oneBoundList(productIds)))
     .orderBy(asc(productTakeawayVatRates.startsOn));
   for (const row of rows) {
     const list = schedules.get(row.productId) ?? [];

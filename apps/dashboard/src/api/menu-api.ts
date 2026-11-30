@@ -42,6 +42,8 @@ export type MenuSettingsAnswer = MenuDefaults & {
   vatRates: string[];
   /** The one rate everything eaten here is charged today ("10.00"). */
   dineInVatRate: string;
+  /** The venue's calendar day by the box's clock; null while its time zone cannot be read. */
+  takeawayVatToday: string | null;
 };
 /** A venue-local date and time; `occurrence` picks one of a time the clock shows twice. */
 export interface ActivationTime {

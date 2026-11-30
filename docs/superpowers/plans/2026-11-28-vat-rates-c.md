@@ -233,6 +233,9 @@ at once (VAT rates, piece C)". No reset in any.
   (grep of `packages/ui/src/components/wt-input.ts` and `packages/ui-core/src/components/wt-input.ts`,
   run by the read), so the dialog checks the day itself and shows the inline error; the shared
   primitive is not changed.
+  _2026-11-30, C2 review fix: a request naming `seen` (the editor's) is refused the same way for
+  today too, since the editor works "tomorrow" out from a day it read earlier, which can be today once
+  the venue's midnight has passed._
 - **D8. A scheduled change is saved at once, from its own small dialog,** never staged in the product
   editor's draft, so no editor draft carries scheduled rows. **The editor's request names what it
   showed on that day**: `seen: string | null`, the rate of the change it listed on that day, or null
@@ -500,7 +503,9 @@ Review: FULL (fiscal), two Codex angles. PR body: D6, D7, D8.
   `readOwnTakeawayVatSchedules`; with `seen` (one product only), refuses `changed` when the row on
   `from` is not `seen` (D8); then deletes and inserts in `batches` (D11), D5 applied per product;
 - `removeTakeawayVatChange(tx, productId, from, rate, today)` per D8;
-- `readTakeawayVatChanges(tx, productIds, today)`: own rows starting after `today`.
+- `readTakeawayVatChanges(tx, productIds, today)`: own rows starting after `today` (deleted in
+  review, 2026-11-30: nothing called it; `readTakeawayVatRatesOf` in `product-editor.ts` answers one
+  product's changes).
 
 `product-editor.ts` (`readProductEditor` returns `takeawayVatChanges: { from: string; rate: string
 }[]`, empty for a variant following its product), `packages/shared/src/menu-document/product-types.ts`,
@@ -512,7 +517,7 @@ Review: FULL (fiscal), two Codex angles. PR body: D6, D7, D8.
   product (count the statements if the store offers a hook; otherwise assert one read of own rows
   and the writes going through `batches`); one deleted among them refuses the whole request and writes nothing;
   a custom-item product refused `product.not_found`; a variant following its product refused; yesterday
-  refused `product.invalid { field: "takeawayVatFrom" }`; today allowed (the same row as an edit);
+  refused `product.invalid { field: "takeawayVatFrom" }`; today allowed (the same row as an edit) _(2026-11-30: without `seen` only; see D7)_;
   with `seen: null` on a day that now holds another manager's 10% row: refused `changed`, row kept;
   with `seen: "10.00"` on that day: replaced; without `seen` (bulk): replaced (D6); removing
   `2999-01-01 21%` deletes it; removing it as `10%` refused `changed`; removing a row that starts today
@@ -524,7 +529,8 @@ Review: FULL (fiscal), two Codex angles. PR body: D6, D7, D8.
 
 **Files:** `apps/server/src/menu-products-routes.ts` (in `mountMenuProductAvailabilityRoutes`, beside
 the availability route at `:87-104` and checking ids the same way: `PUT /management-api/products/takeaway-vat`
-`{ productIds, rate, from, seen? }` → 204, `seen` accepted with one product id only;
+`{ productIds, rate, from, seen? }` → 204, `seen` accepted with one product id only (review fix,
+2026-11-30: a request naming one product id answers 200 with the DELETE's three fields instead);
 `DELETE /management-api/products/:id/takeaway-vat-changes/:from?rate=` → the product's
 `{ takeawayVatRate, takeawayVatRateWas, takeawayVatChanges }`; both take `today` from
 `takeawayVatDay`, so both refuse `clock.unconfirmed` while the time waits, D14), `menu-api-errors.ts`,
@@ -548,8 +554,9 @@ D10's), Save and Cancel; modelled on `attendance-export-dialog.ts`, with `draftS
 `takeaway-vat-change-dialog.test.ts`, `.unsaved.test.ts`, `.a11y.test.ts` (both themes, its states).
 
 - [ ] **Failing tests:** Save is quiet until both fields are set; a day before `earliest` shows an inline
-  error under From and Save stays disabled; Save emits one `save` with `{ rate, from }`; a refusal with a
-  field goes under that field; `product.takeaway_vat_change_gone` and `clock.unconfirmed` show **their
+  error under From and Save stays disabled; Save emits one `save` with `{ rate, from }` (renamed
+  `takeaway-vat-save`, and its close `takeaway-vat-close`, in C2's review, 2026-11-30); a refusal
+  with a field goes under that field; `product.takeaway_vat_change_gone` and `clock.unconfirmed` show **their
   own words** (`codes.ts`) as the one bottom message, never a generic sentence; closing with a draft
   asks to keep or discard (the unsaved test); axe passes empty, filled, refused and busy.
 - [ ] Run, fail; implement; run the three, `native-form-fields`, `no-hardcoded-chrome-views` and the
@@ -562,7 +569,8 @@ D10's), Save and Cancel; modelled on `attendance-export-dialog.ts`, with `draftS
 tomorrow and sends `seen`, the change it lists on the chosen day or null; D9 decides where it shows),
 `product-editor.ts` (passes the values; the answer replaces the shown changes and, only if the field
 is untouched and the change starts today, the field and `takeawayVatRateWas`), `product-editor-dialog.ts`
-(calls the client). Tests `product-editor.test.ts`.
+(calls the client; as built, 2026-11-30: the client is called from `TakeawayVatSchedule` in
+`product-editor-vat.ts`). Tests `product-editor.test.ts`.
 
 - [ ] **Failing tests:** a product with a change on 2999-01-01 shows it; Remove calls the route and the
   list empties; a `changed` refusal (from Remove or from Change from…) shows its words and the

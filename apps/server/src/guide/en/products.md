@@ -49,8 +49,10 @@ nothing to set.
 Where your region taxes takeaway food differently, **VAT when taken away** holds the rate this
 product is charged when it is taken away. Pick it from the list. A new product starts at **New
 products start at (VAT when taken away)**, on the **Defaults** card of the **Venue details** tab.
-A variant can keep its product's rate. A change applies from today, to orders already open as
-well; meals of earlier days keep the rate they had. You do not need to publish the menu.
+A variant can keep its product's rate. A rate picked from the list applies from today, to orders
+already open as well; meals of earlier days keep the rate they had. To change the rate from a later
+day, choose **Change from…**; the change shows below the rate until it starts. You do not need to
+publish the menu.
 
 ## Set how a product is sold {#selling}
 

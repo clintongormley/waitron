@@ -1237,6 +1237,11 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     en: "Its takeaway VAT changed while you were editing. Save again to use your choice from today.",
     es: "Su IVA para llevar cambió mientras lo editabas. Guarda de nuevo para aplicar tu elección desde hoy.",
   },
+  // `codeMessage` words the `started` reason.
+  "product.takeaway_vat_change_gone": {
+    en: "The takeaway VAT for that day changed meanwhile.",
+    es: "El IVA para llevar de ese día ha cambiado mientras tanto.",
+  },
   // `codeMessage` words each reason the refusal carries.
   "product.takeaway_vat_history": {
     en: "This variant keeps a takeaway VAT rate of its own.",
@@ -2149,9 +2154,13 @@ const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string }>> =
     en: "This variant had a takeaway VAT rate of its own before today, so it keeps one. Choose {rate} to match its product from today; it will not follow the product's later changes.",
     es: "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. Elige {rate} para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
   },
+  change_started: {
+    en: "That change has already started, so it can no longer be removed.",
+    es: "Ese cambio ya ha empezado, así que ya no se puede quitar.",
+  },
   scheduled_changes: {
-    en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
-    es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
+    en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own. Remove them below to have it follow its product.",
+    es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio. Quítalos más abajo para que siga a su producto.",
   },
 };
 
@@ -2206,6 +2215,8 @@ export function codeMessage(
     if (params?.reason === "scheduled_changes")
       return takeawayVatWords("scheduled_changes", locale);
   }
+  if (code === "product.takeaway_vat_change_gone" && params?.reason === "started")
+    return takeawayVatWords("change_started", locale);
   if (
     code === "mirror.clocks_apart" &&
     typeof params?.primaryAt === "string" &&

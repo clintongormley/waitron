@@ -74,7 +74,8 @@ function boundaryAt(clock: BusinessDayClock, day: string): string {
   return new Date(wall - offsetMinutes(guess, clock.timeZone) * 60_000).toISOString();
 }
 
-function addDay(day: string, delta: number): string {
+/** The calendar day `delta` whole days from `day`. */
+export function addDay(day: string, delta: number): string {
   const value = new Date(`${day}T00:00:00.000Z`);
   value.setUTCDate(value.getUTCDate() + delta);
   const result = value.toISOString().slice(0, 10);

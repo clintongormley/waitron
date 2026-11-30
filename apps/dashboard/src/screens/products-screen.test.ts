@@ -154,6 +154,7 @@ const value: ProductEditorValue = {
   ordering: "public",
   takeawayVatRate: "10.00",
   takeawayVatRateWas: "10.00",
+  takeawayVatChanges: [],
   variants: [],
   primaryCategoryId: "c1",
   color: null,
@@ -4641,6 +4642,7 @@ it("waits for the venue's dine-in VAT rate before enabling Add product", async (
     takeawayVat: false,
     vatRates: ["0.00", "4.00", "10.00", "21.00"],
     dineInVatRate: "10.00",
+    takeawayVatToday: null,
   });
   await pending;
   await flush(el);
@@ -4697,6 +4699,7 @@ it("paints All products' square, an uncategorised product and a new product's in
     takeawayVat: false,
     vatRates: ["0.00", "4.00", "10.00", "21.00"],
     dineInVatRate: "10.00",
+    takeawayVatToday: null,
   });
   liveData.refresh();
   await expect.poll(fills).toEqual(["rgb(37, 107, 177)", "rgb(37, 107, 177)"]);
@@ -4742,6 +4745,7 @@ it("reads the venue's default into a new editor without replacing an open draft"
     takeawayVat: true,
     vatRates: ["0.00", "4.00", "10.00", "21.00"],
     dineInVatRate: "10.00",
+    takeawayVatToday: null,
   });
   liveData.refresh();
   await expect.poll(() => vi.mocked(api.getMenuSettings).mock.calls.length).toBe(2);

@@ -12,7 +12,7 @@ import {
   updateCategory,
 } from "@waitron/menu";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
-import { AppError, isUuid } from "@waitron/shared";
+import { AppError, isUuid, normaliseUuid } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
 import { run, runBodyCategory, runFolder } from "./menu-api-errors.js";
@@ -63,7 +63,7 @@ function shownBody(value: unknown, categoryIds: readonly string[]): ShownFolderC
     )
       throw invalid();
     return {
-      id: entry.id,
+      id: normaliseUuid(entry.id, "CategoryId"),
       folders: entry.folders,
       products: entry.products,
       activeProducts: entry.activeProducts,

@@ -23,11 +23,12 @@ import {
   readTakeawayVatRows,
   readVenueVatRates,
   setTakeawayVatRateFromRows,
+  takeawayVatChangesAfter,
   takeawayVatRatesToday,
   venueDateAt,
 } from "./takeaway-vat-rates.js";
 export { parseProductEditorInput, type ProductEditorInput } from "./product-editor-input.js";
-import type { InheritedValues, ProductEditorValue } from "@waitron/shared";
+import type { InheritedValues, ProductEditorValue, ProductTakeawayVatRates } from "@waitron/shared";
 export type { InheritedValues, ProductEditorValue } from "@waitron/shared";
 import "./errors.js";
 
@@ -91,19 +92,48 @@ async function readInherited(
   };
 }
 
-/** Today's takeaway rate of the product's own rows, and of its parent's when it has one. A variant
- * without rows of its own is absent. */
+/** Today's takeaway rate of the product's own rows, and of its parent's when it has one (a variant
+ * without rows of its own is absent), and the product's own changes scheduled after today. */
 async function takeawayRatesOf(
   tx: Transaction,
   productId: string,
   parentId: string | null,
-  at: Date | undefined,
-): Promise<Map<string, string>> {
+  today: () => Promise<string>,
+): Promise<{ rates: Map<string, string>; fields: ProductTakeawayVatRates }> {
   const topLevel = parentId ?? productId;
   const own = await readOwnTakeawayVatSchedules(tx, [...new Set([productId, topLevel])]);
+  const ownRows = own.get(productId) ?? [];
   // An empty list makes `takeawayVatRatesToday` refuse a product with no parent and no rows.
   if (!own.has(topLevel)) own.set(topLevel, []);
-  return takeawayVatRatesToday(own, () => (at === undefined ? noInstant() : venueDateAt(tx, at)));
+  let day: Promise<string> | undefined;
+  const onceToday = () => (day ??= today());
+  const rates = await takeawayVatRatesToday(own, onceToday);
+  const takeawayVatRate = rates.get(productId) ?? null;
+  return {
+    rates,
+    fields: {
+      takeawayVatRate,
+      takeawayVatRateWas: takeawayVatRate,
+      takeawayVatChanges: ownRows.some((row) => row.from !== null)
+        ? takeawayVatChangesAfter(ownRows, await onceToday())
+        : [],
+    },
+  };
+}
+
+/** The three takeaway fields {@link readProductEditor} answers for the product, on `today`, the
+ * venue's day. */
+export async function readTakeawayVatRatesOf(
+  tx: Transaction,
+  productId: string,
+  today: string,
+): Promise<ProductTakeawayVatRates> {
+  const [row] = await tx
+    .select({ id: products.id, parentId: products.parentId })
+    .from(products)
+    .where(productWithId(productId, "any"));
+  if (!row) throw new AppError("product.not_found", { productId });
+  return (await takeawayRatesOf(tx, row.id, row.parentId, () => Promise.resolve(today))).fields;
 }
 
 function noInstant(): Promise<string> {
@@ -120,13 +150,13 @@ export async function readProductEditor(
   at?: Date,
 ): Promise<ProductEditorValue> {
   const { stored: row } = await readStored(tx, productId);
-  const rates = await takeawayRatesOf(tx, row.id, row.parentId, at);
+  const { rates, fields } = await takeawayRatesOf(tx, row.id, row.parentId, () =>
+    at === undefined ? noInstant() : venueDateAt(tx, at),
+  );
   if (row.parentId !== null) {
-    const takeawayVatRate = rates.get(row.id) ?? null;
     return {
       ...row,
-      takeawayVatRate,
-      takeawayVatRateWas: takeawayVatRate,
+      ...fields,
       primaryCategoryId: null,
       unitId: null,
       color: null,
@@ -137,8 +167,7 @@ export async function readProductEditor(
   }
   return {
     ...row,
-    takeawayVatRate: rates.get(row.id)!,
-    takeawayVatRateWas: rates.get(row.id)!,
+    ...fields,
     inherited: null,
     // `readProductModifiers` keys its map by the LOWER-CASED product id, so an upper-cased
     // `productId` argument would find nothing.

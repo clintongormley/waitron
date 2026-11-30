@@ -10,6 +10,8 @@ export {
   followParentTakeawayVatRate,
   readTakeawayVatSchedules,
   readVenueVatRates,
+  removeTakeawayVatChange,
+  scheduleTakeawayVatRates,
   setTakeawayVatRate,
   setTakeawayVatRateFrom,
   venueDateAt,

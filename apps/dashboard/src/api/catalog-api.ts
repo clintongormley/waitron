@@ -14,6 +14,7 @@ import type {
   ExtraListInput,
   ExtraListDependants,
   DeleteImpact,
+  ProductTakeawayVatRates,
 } from "@waitron/shared";
 import type { ProductItemsRoutingPreview, RoutingView } from "@waitron/venue-service/routing";
 import { MenuApi } from "./menu-api.js";
@@ -203,6 +204,30 @@ export class CatalogApi extends MenuApi {
       productIds,
       available,
     });
+  }
+  /** `seen` is the rate the editor listed on `from`, or null for none. */
+  scheduleTakeawayVatRate(
+    id: string,
+    rate: string,
+    from: string,
+    seen: string | null,
+  ): Promise<ProductTakeawayVatRates> {
+    return this.#request("/management-api/products/takeaway-vat", "PUT", {
+      productIds: [id],
+      rate,
+      from,
+      seen,
+    });
+  }
+  removeTakeawayVatChange(
+    productId: string,
+    from: string,
+    rate: string,
+  ): Promise<ProductTakeawayVatRates> {
+    return this.#request(
+      `/management-api/products/${productId}/takeaway-vat-changes/${from}?rate=${encodeURIComponent(rate)}`,
+      "DELETE",
+    );
   }
   listProducts(): Promise<Product[]> {
     return this.#request<Product[]>("/management-api/products", "GET");
