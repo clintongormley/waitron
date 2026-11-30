@@ -135,43 +135,36 @@ it.each([
   },
 );
 
-it("puts the transfer count at the right of its menu row and clear of the menu icon", async () => {
-  const { el } = await mountWidget<TillShell>("till-shell", {
-    transferAvailable: true,
-    transferCount: 2,
-  });
-  const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
-  await more.updateComplete;
-  const badge = more.querySelector("wt-count-badge")!;
-  await badge.updateComplete;
-  const icon = more.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect();
-  const pill = badge.getBoundingClientRect();
-  expect.soft(pill.bottom).toBeLessThanOrEqual(icon.top + 1);
-  expect.soft(pill.right).toBeGreaterThan(icon.right);
-
-  await userEvent.click(more.shadowRoot!.querySelector("button")!);
-  const transfers = more.querySelector("[data-open-transfers]")!;
-  const trailing = transfers.shadowRoot!.querySelector('[part="trailing"]');
-  expect(trailing?.textContent?.trim()).toBe("2");
-});
-
-it("keeps the short landscape menu on screen and scrolls to the whole last row", async () => {
+it("shows the count in More and keeps the menu reachable in short landscape", async () => {
   const before = { width: innerWidth, height: innerHeight };
   await page.viewport(844, 390);
   try {
     const { el } = await mountWidget<TillShell>("till-shell", {
       activeScreen: "counter",
       transferAvailable: true,
-      transferCount: 1,
+      transferCount: 2,
       affordances: ["find-bill", "schedule"],
       canSwitchProfile: true,
       loadLocales: async () => [{ code: "en-GB", label: "English" }],
     });
     const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
     await more.updateComplete;
+    const badge = more.querySelector("wt-count-badge")!;
+    await badge.updateComplete;
+    const icon = more.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect();
+    const pill = badge.getBoundingClientRect();
+    expect.soft(pill.bottom).toBeLessThanOrEqual(icon.top + 1);
+    expect.soft(pill.right).toBeGreaterThan(icon.right);
+
     await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    const transfers = more.querySelector("[data-open-transfers]")!;
+    const trailing = transfers.shadowRoot!.querySelector('[part="trailing"]');
+    expect.soft(trailing?.textContent?.trim()).toBe("2");
+    const row = transfers.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    expect.soft(trailing?.getBoundingClientRect().left).toBeGreaterThan(row.left + row.width / 2);
     const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
     expect(popup.getBoundingClientRect().bottom).toBeLessThan(innerHeight);
+    await vi.waitFor(() => expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight));
     const logout = more.querySelector(".logout")!.shadowRoot!.querySelector("button")!;
     popup.scrollTop = popup.scrollHeight;
     expect(logout.getBoundingClientRect().bottom).toBeLessThan(
