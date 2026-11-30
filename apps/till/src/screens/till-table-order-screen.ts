@@ -3231,7 +3231,6 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #foot(store: WorkingOrderStore | null, pays: boolean): TemplateResult {
-    const shown = this.#shownBill;
     return renderOrderFoot({
       menu: store !== null && !this.wide,
       payAmount: pays ? this.#payEstimate(store) : null,
@@ -3245,11 +3244,7 @@ export class TillTableOrderScreen extends LitElement {
       onMenu: () => void this.#showMenu(),
       onPay: () => {
         if (this.#payQuoteOut(store)) this.#draftPreview.askAgain();
-        if (this.#payQuietTap("sheet")) return;
-        // A printed bill takes part payments; the presented sheet takes the whole amount only.
-        if (shown?.status === "placed" && shown.invoiceNumber === undefined)
-          this.#dispatch("pay-presented", { workingOrderId: shown.workingOrderId });
-        else this.#payPart("whole");
+        this.openPay();
       },
       onSend: () => {
         if (store !== null) this.#submitArrangement(store, false);
