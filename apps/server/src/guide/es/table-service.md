@@ -708,9 +708,10 @@ En una pantalla más ancha, como la de una caja o una tableta, el pedido ocupa s
 derecha de la carta. **Mover a…**, **Quitar** y **Marchar** aparecen encima de **Cobrar** y
 **Enviar** en cuanto marcas un plato de **Nuevo pedido**.
 
-En un móvil o una tableta, para mover un plato de **Nuevo pedido**, mantén pulsada su fila
-hasta que aparezca el contorno. Sin levantar el dedo, arrástralo al título del orden del plato que quieras y
-suéltalo.
+En un móvil o una tableta, para mover un plato de **Nuevo pedido**, coge su fila por los puntos
+de su borde izquierdo y arrástrala a otro orden del plato, a un orden del plato en espera ya
+enviado o a **+ Nuevo orden del plato**, al final, y levanta el dedo. El orden del plato que tienes
+bajo el dedo se ilumina.
 
 Toca el nombre de la carta, arriba del todo, para ver qué periodo está en curso y cuál viene
 después, y para cambiar entre las cartas disponibles ahora. Una carta cuyo periodo no está en curso

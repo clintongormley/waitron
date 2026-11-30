@@ -7128,8 +7128,10 @@ alone (`printMovedSlips`, `apps/server/src/kitchen-ticket-moves.ts`).
 ### The order's new rows (till)
 
 On a table's order, a dish not yet sent is one compact row (`apps/till/src/widgets/draft-row.ts`,
-drawn by `till-basket` with `compactRows`, which only the table order screen sets): a selection box
-in a `--wt-tap-min` square at the left (drawn 24 square, radius 6, a 2px `--wt-color-text-muted`
+drawn by `till-basket` with `compactRows`, which only the table order screen sets): a grip at the
+left (`column-grip` in `--wt-color-text-muted`, in a column `--wt-space-6` + `--wt-space-1` wide,
+hidden from assistive technology and not focusable; none while the order is locked), then a selection box
+in a `--wt-tap-min` square (drawn 24 square, radius 6, a 2px `--wt-color-text-muted`
 border; ticked, the brand colour with a white `check`), then one button holding the quantity (`lg`,
 bold), the name (`lg`, medium), a muted `sm` second line of extras, each option's answer without its
 question (“Medium”), and the note, and the price (`md`) at the right, then the split control as a
@@ -7140,10 +7142,9 @@ border but its text reads `--wt-color-text`, since the green text measures 4.13:
 the light theme. A tap opens the row in place, and a second tap closes it; one row is open at a time
 (`OpenDraftRow`, `apps/till/src/widgets/draft-row-open.ts`). The opened row is boxed: a 2px
 `--wt-color-primary` edge, `--wt-radius-md`, on `--wt-color-surface`, inset `--wt-space-1` above and
-below and `--wt-space-2` at the sides, its lead column narrowed by that side inset so the quantity
-and name move only by the edge's width, while the selection box reaches over the inset to keep its
-full `--wt-tap-min` width, its square drawn `--wt-space-1` right of that width's centre so it clears
-the edge; on a row whose period ended, the amber `--wt-space-1` stripe is drawn inside that edge and the line keeps every opened row's inset. Its line keeps a closed row's height. On a row of more than
+below and `--wt-space-2` at the sides, its grip column narrowed by that side inset so the selection
+box, quantity and name move only by the edge's width, while the grip reaches over the inset to keep
+its full width; on a row whose period ended, the amber `--wt-space-1` stripe is drawn inside that edge and the line keeps every opened row's inset. Its line keeps a closed row's height. On a row of more than
 one, the split control keeps its full `--wt-tap-min` width and, with the price, the closed rows'
 column, reaching over the box's side margin and border while its arrow stays inside; on a row of one, the price ends `--wt-space-2` in from the box's edge, as frame `g` 3
 draws it. Opening a row whose box would end under the order's dock scrolls the list until the box's
@@ -7158,9 +7159,17 @@ is its bin, named “Remove <dish>”, which takes the dish off through the draf
 where Remove would refuse, − is disabled at 1 instead), then
 **Options** and **Note**, each `--wt-tap-min` tall with a 1px `--wt-color-border` line,
 `--wt-radius-md` and bold `md` text: Options opens the dish's details, and Note opens them with the
-note field focused. A press held until the whole row is outlined (2px of `--wt-color-primary` inside
-its edge) and then moved drags it; released without moving, it opens the details and closes any
-opened row. Remove, Move to… and Fire in the draft bar act on the ticked rows. The selection box is
+note field focused. A press on the grip that moves `SLOP_PX` drags the row at once, and a press held
+on the row and then moved drags it too; a hold released without moving opens the details and closes
+any opened row. While a row is dragged (`apps/till/src/screens/draft-drag.ts`), a copy of it follows
+the finger, its centre at the finger (`apps/till/src/screens/draft-lift.ts`: 2px
+`--wt-color-primary` outline, `--wt-radius-md`, `--wt-shadow-2`, turned −1.5°, `--wt-space-1` × 2.5
+in from each side); the row it left is a slot, a 2px dashed `--wt-color-border` edge with
+`--wt-radius-md` and its content hidden; the course it would join sets its heading's `dropping`; the
+list scrolls near its edges (`DragEdgeScroll`). After the last course, **+ New course**
+(`[data-draft-new-course]`, hidden from assistive technology) is a drop target only: `menu-add` and
+the words in medium `--wt-color-primary-text`, inside a 2px dashed `--wt-color-border` edge,
+`--wt-tap-min` + `--wt-space-1` tall, `--wt-radius-sm` × 2.5. Remove, Move to… and Fire in the draft bar act on the ticked rows. The selection box is
 a `checkbox` named by the dish, its quantity, its guest and its second line, with each answer after
 its question (“Doneness: Medium”), so rows of one dish that differ in any of those read differently.
 Spec: §4 and §14.4 of `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.

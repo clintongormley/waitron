@@ -1,0 +1,93 @@
+import { type TemplateResult, css, html } from "lit";
+import { t } from "../i18n/t.js";
+
+/** Drawn over a lifted row, in its own shadow root beside the basket's styles. */
+const LIFT_STYLES = css`
+  :host {
+    position: fixed;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .order-lines {
+    display: grid;
+  }
+  .order-lines > .entry.draft-row {
+    border-radius: var(--wt-radius-md);
+    outline: 2px solid var(--wt-color-primary);
+    outline-offset: 0;
+    box-shadow: var(--wt-shadow-2);
+    rotate: -1.5deg;
+  }
+`;
+
+/**
+ * The copy of a dragged row that follows the finger, its centre at the finger. Hit-testing passes
+ * through it.
+ */
+export class DraftLift {
+  #element?: HTMLElement;
+
+  show(parent: Node, row: Element, at: { x: number; y: number }): void {
+    this.hide();
+    const box = row.getBoundingClientRect();
+    const element = document.createElement("div");
+    element.setAttribute("data-draft-lift", "");
+    element.setAttribute("aria-hidden", "true");
+    const root = element.attachShadow({ mode: "open" });
+    root.adoptedStyleSheets = [
+      ...(row.getRootNode() as ShadowRoot).adoptedStyleSheets,
+      LIFT_STYLES.styleSheet!,
+    ];
+    const lines = document.createElement("div");
+    lines.className = "order-lines";
+    const copy = row.cloneNode(true) as Element;
+    copy.removeAttribute("data-draft-dragging");
+    for (const node of copy.querySelectorAll("[data-draft-row]")) {
+      node.removeAttribute("data-draft-row");
+      node.removeAttribute("data-line-detail");
+    }
+    lines.append(copy);
+    root.append(lines);
+    const inset = Number.parseFloat(getComputedStyle(row).getPropertyValue("--wt-space-1")) * 2.5;
+    element.style.width = `${box.width - 2 * inset}px`;
+    element.style.height = `${box.height}px`;
+    this.#element = element;
+    parent.appendChild(element);
+    this.move(at);
+  }
+
+  move(at: { x: number; y: number }): void {
+    const element = this.#element;
+    if (element === undefined) return;
+    element.style.left = `${at.x - element.offsetWidth / 2}px`;
+    element.style.top = `${at.y - element.offsetHeight / 2}px`;
+  }
+
+  hide(): void {
+    this.#element?.remove();
+    this.#element = undefined;
+  }
+}
+
+/** The drop target after the last course: dropping here starts a held course at the end. */
+export function draftNewCourse(): TemplateResult {
+  return html`<div class="draft-new-course" data-draft-new-course aria-hidden="true">
+    <wt-icon name="menu-add"></wt-icon>${t("table.new_course")}
+  </div>`;
+}
+
+export const draftNewCourseStyles = css`
+  .draft-new-course {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--wt-space-1) * 1.5);
+    box-sizing: border-box;
+    min-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+    margin: calc(var(--wt-space-1) * 2.5) var(--wt-space-3);
+    border: 2px dashed var(--wt-color-border);
+    border-radius: calc(var(--wt-radius-sm) * 2.5);
+    color: var(--wt-color-primary-text);
+    font-weight: var(--wt-font-weight-medium);
+  }
+`;

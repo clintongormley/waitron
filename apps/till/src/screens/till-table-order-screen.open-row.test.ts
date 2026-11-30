@@ -811,8 +811,10 @@ it("on a phone, an opened new row draws its tick box inside the box's edge, its 
   const area = select(0).getBoundingClientRect();
   expect(area.width).toBeGreaterThanOrEqual(tap - 0.5);
   expect(area.width).toBeLessThanOrEqual(tap + 0.5);
-  expect(area.left).toBeCloseTo(inner - margin, 1);
-  expect(square(0).left - area.left).toBeCloseTo(centred + nudge, 0);
+  const grip = el.shadowRoot!.querySelector('[data-draft-grip="0"]')!.getBoundingClientRect();
+  expect(grip.left).toBeCloseTo(inner - margin, 1);
+  expect(area.left).toBeCloseTo(select(1).getBoundingClientRect().left + entry.clientLeft, 1);
+  expect(square(0).left - area.left).toBeCloseTo(centred, 0);
   for (const cell of [".row-qty", ".row-name"]) {
     const moved =
       row(el, 0).querySelector(cell)!.getBoundingClientRect().left -

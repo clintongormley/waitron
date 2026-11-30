@@ -18,7 +18,6 @@ import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
 import {
   OPEN_INSET,
-  OPEN_LEAD,
   OPEN_MARGIN,
   openRowBox,
   rowMore,
@@ -147,7 +146,8 @@ export function draftSelectLabel(line: OrderLine, guest: string | undefined): st
 }
 
 /**
- * A new dish as one row. The screen fills `lead-<n>` (the selection box), `mark-<n>` (beside the
+ * A new dish as one row. The screen fills `grip-<n>` (the drag grip), `lead-<n>` (the selection
+ * box), `mark-<n>` (beside the
  * name: the guest allergy mark), `end-<n>` (the split control), `opened-<n>` (an opened row's
  * controls), and `before-<n>` and `after-<n>` around it.
  */
@@ -189,6 +189,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       ?data-open=${view.opened}
       ?data-draft-dragging=${view.dragging}
     >
+      <slot class="draft-row-grip" name=${`grip-${index}`}></slot>
       <slot class="draft-row-lead" name=${`lead-${index}`}></slot>
       <button
         type="button"
@@ -227,6 +228,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
 }
 
 const LEAD_WIDTH = css`var(--wt-tap-min)`;
+const GRIP_WIDTH = css`calc(var(--wt-space-6) + var(--wt-space-1))`;
 
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */
 export const draftRowStyles = css`
@@ -247,7 +249,7 @@ export const draftRowStyles = css`
   :host .order-lines > .entry.draft-row {
     display: grid;
     grid-column: 1 / -1;
-    grid-template-columns: ${LEAD_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
+    grid-template-columns: ${GRIP_WIDTH} ${LEAD_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
     grid-template-rows: 1fr auto;
     column-gap: 0;
     align-items: center;
@@ -267,7 +269,7 @@ export const draftRowStyles = css`
      it; with one, the end column reaches out over the box's margin and border, so the price and
      arrow keep the closed rows' column. */
   :host .order-lines > .entry.draft-row[data-open] {
-    grid-template-columns: ${OPEN_LEAD} minmax(0, 1fr) auto;
+    grid-template-columns: calc(${GRIP_WIDTH} - ${OPEN_MARGIN}) ${LEAD_WIDTH} minmax(0, 1fr) auto;
     grid-template-rows: minmax(calc(var(--wt-tap-min) + var(--wt-space-2)), auto) auto;
     ${openRowBox}
   }
@@ -277,18 +279,33 @@ export const draftRowStyles = css`
     padding-inline-start: 0;
     box-shadow: inset var(--wt-space-1) 0 0 var(--wt-color-warning);
   }
+  /* The slot a dragged row leaves: its place kept, its content hidden. */
   :host .order-lines > .entry.draft-row[data-draft-dragging] {
-    outline: 2px solid var(--wt-color-primary);
-    outline-offset: -2px;
+    box-sizing: border-box;
+    min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+    margin: 2px calc(var(--wt-space-1) * 2.5);
+    border: 2px dashed var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    background: transparent;
+    box-shadow: none;
   }
-  :host .draft-row > .draft-row-lead {
+  :host .order-lines > .entry.draft-row[data-draft-dragging] > * {
+    visibility: hidden;
+  }
+  :host .draft-row > .draft-row-grip {
     display: grid;
     grid-column: 1;
     place-items: center;
     align-self: stretch;
   }
-  :host .draft-row > .draft-row-open {
+  :host .draft-row > .draft-row-lead {
+    display: grid;
     grid-column: 2;
+    place-items: center;
+    align-self: stretch;
+  }
+  :host .draft-row > .draft-row-open {
+    grid-column: 3;
     display: grid;
     grid-template-columns:
       minmax(calc(var(--wt-space-5) + var(--wt-space-1)), max-content) minmax(0, 1fr)
@@ -316,15 +333,14 @@ export const draftRowStyles = css`
     cursor: default;
   }
   ${rowTextStyles}
-  /* The selection box reaches out over the box's margin, so it keeps a full tap's width; its
-     square, drawn in the screen's tree, is nudged clear of the box's border. */
-  :host .draft-row[data-open] > .draft-row-lead {
+  /* The grip reaches out over the box's margin, so the grip and selection box keep the closed
+     rows' columns. */
+  :host .draft-row[data-open] > .draft-row-grip {
     margin-inline-start: calc(-1 * ${OPEN_MARGIN});
-    --draft-select-nudge: var(--wt-space-1);
   }
   :host .draft-row > .draft-row-end {
     display: grid;
-    grid-column: 3;
+    grid-column: 4;
     align-self: stretch;
   }
   /* The negative margin takes OPEN_INSET off the column, so an arrow's column ends with the
@@ -341,6 +357,18 @@ export const draftRowStyles = css`
     grid-column: 1 / -1;
   }
 `;
+
+/** The drag grip the screen puts in `grip-<n>`: a press target only, hidden from screen readers. */
+export function draftGrip(index: number): TemplateResult {
+  return html`<span
+    slot=${`grip-${index}`}
+    class="draft-grip"
+    data-draft-grip=${index}
+    aria-hidden="true"
+    @contextmenu=${preventTouchContextMenu}
+    ><wt-icon name="column-grip"></wt-icon
+  ></span>`;
+}
 
 /** The selection box's drawing, for the button the screen puts in `lead-<n>`. */
 export function draftSelectBox(selected: boolean): TemplateResult {
@@ -359,6 +387,22 @@ export function draftSplitChevron(): TemplateResult {
  * of the basket's.
  */
 export const draftRowSlotStyles = css`
+  .draft-grip {
+    display: grid;
+    place-items: center;
+    width: ${GRIP_WIDTH};
+    min-height: var(--wt-tap-min);
+    color: var(--wt-color-text-muted);
+    cursor: grab;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  /* Also what makes Chromium's touch adjustment count the grip as a target, rather than move a
+     touch on it to the tick box beside it. */
+  .draft-grip:active {
+    color: var(--wt-color-text);
+  }
   .draft-row-select,
   .draft-row-split {
     display: grid;
@@ -391,7 +435,6 @@ export const draftRowSlotStyles = css`
     border: 2px solid var(--wt-color-text-muted);
     border-radius: calc(var(--wt-radius-sm) * 1.5);
     background: transparent;
-    translate: var(--draft-select-nudge, 0) 0;
   }
   .draft-select-box[data-ticked] {
     border-color: var(--wt-color-primary);

@@ -236,6 +236,7 @@ it("a changed ownership observation removes the pending drag highlight after ren
   for (const basket of el.shadowRoot!.querySelectorAll<TillBasket>("till-basket"))
     await basket.updateComplete;
   expect(dragging()).toEqual([]);
+  expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeNull();
   activate();
   expect(draft.lines).toEqual(before);
 });

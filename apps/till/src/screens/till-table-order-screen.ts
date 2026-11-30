@@ -126,7 +126,7 @@ import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { lineNutrition } from "../widgets/line-nutrition.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "../state/order-line.js";
 import "../widgets/basket.js";
-import { draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
+import { draftGrip, draftSelectBox, draftSelectLabel } from "../widgets/draft-row.js";
 import {
   draftFamilyHeader,
   draftSplitArrow,
@@ -136,6 +136,7 @@ import {
 import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag, placeInGap } from "./draft-drag.js";
+import { draftNewCourse, draftNewCourseStyles } from "./draft-lift.js";
 import "../widgets/last-added.js";
 import "../widgets/menu-browser.js";
 import "../widgets/tender-pay.js";
@@ -714,6 +715,7 @@ export class TillTableOrderScreen extends LitElement {
     dishDetailsWindowStyles,
     floorChipStyles,
     draftSlotStyles,
+    draftNewCourseStyles,
     css`
       .split-lines {
         display: flex;
@@ -1068,23 +1070,9 @@ export class TillTableOrderScreen extends LitElement {
         flex-direction: column;
       }
 
-      .draft-row-select,
-      [data-draft-drag-heading] {
+      .draft-row-select {
         touch-action: none;
         user-select: none;
-      }
-
-      [data-draft-dragging] {
-        outline: 2px solid var(--wt-color-primary);
-        outline-offset: 2px;
-      }
-
-      .draft-drop-gap {
-        min-height: var(--wt-space-3);
-      }
-
-      [data-draft-drag-active] .draft-drop-gap {
-        border-block-end: 2px dashed var(--wt-color-primary);
       }
 
       [data-move-price-preview] p {
@@ -4396,66 +4384,54 @@ export class TillTableOrderScreen extends LitElement {
   #draftSections(store: WorkingOrderStore): TemplateResult {
     const layout = this.#draftLayout(store);
     const names = this.#draftNames(store, layout);
-    return html`<div
-      class="draft-sections"
-      data-draft-sections
-      ?data-draft-drag-active=${this.#drag.dragging}
-    >
+    return html`<div class="draft-sections" data-draft-sections>
       ${repeat(
         layout,
         (group) => group.key,
         (group) => {
           const { name, mark, markLabel } = names.get(group.key)!;
-          return html`${group.kind === "fire" ? nothing : html`<div class="draft-drop-gap" data-draft-gap=${group.key} aria-hidden="true"></div>`}
-            <section class="draft-group" data-draft-group=${group.key} aria-label=${name}>
-              ${
-                this.tablePayFirst
-                  ? nothing
-                  : html`<wt-course-heading
-                      level="3"
-                      mark=${mark}
-                      mark-label=${markLabel}
-                      data-draft-group-name
-                      data-draft-drag-heading=${group.kind === "new" ? group.key : nothing}
-                      @contextmenu=${group.kind === "new" ? preventTouchContextMenu : nothing}
-                      ?data-draft-dragging=${this.#drag.dragging && this.#drag.press?.group?.key === group.key}
-                      >${name}</wt-course-heading
-                    >`
-              }
-              <div class="draft-group-rows">
-                ${repeat(
-                  group.sections,
-                  (section) => section.course?.id ?? "",
-                  (section) =>
-                    html`<section
-                      class="draft-section"
-                      data-draft-section=${section.course?.id ?? ""}
+          return html`<section class="draft-group" data-draft-group=${group.key} aria-label=${name}>
+            ${
+              this.tablePayFirst
+                ? nothing
+                : html`<wt-course-heading level="3" mark=${mark} mark-label=${markLabel} data-draft-group-name
+                    >${name}</wt-course-heading
+                  >`
+            }
+            <div class="draft-group-rows">
+              ${repeat(
+                group.sections,
+                (section) => section.course?.id ?? "",
+                (section) =>
+                  html`<section
+                    class="draft-section"
+                    data-draft-section=${section.course?.id ?? ""}
+                  >
+                    <till-basket
+                      .hideKitchenNote=${true}
+                      .lineDetails=${true}
+                      .compactRows=${true}
+                      .draftParent=${this}
+                      .courses=${this.courses}
+                      .orderInFlight=${this.groupCommandBusy}
+                      .openedLine=${this.#openRow.line(store)}
+                      .draggedLines=${this.#drag.dragging ? this.#drag.press?.chosen : undefined}
+                      stacked
+                      .store=${store}
+                      .revealAdded=${this.wide || this.view === "order"}
+                      @reveal-added=${this.#sizeDockBeforeReveal}
+                      .lineIndexes=${section.indexes}
+                      .coursePrices=${this.#setMenuDisplay?.draft}
                     >
-                      <till-basket
-                        .hideKitchenNote=${true}
-                        .lineDetails=${true}
-                        .compactRows=${true}
-                        .draftParent=${this}
-                        .courses=${this.courses}
-                        .orderInFlight=${this.groupCommandBusy}
-                        .openedLine=${this.#openRow.line(store)}
-                        .draggedLines=${this.#drag.dragging && this.#drag.press?.group === undefined ? this.#drag.press?.chosen : undefined}
-                        stacked
-                        .store=${store}
-                        .revealAdded=${this.wide || this.view === "order"}
-                        @reveal-added=${this.#sizeDockBeforeReveal}
-                        .lineIndexes=${section.indexes}
-                        .coursePrices=${this.#setMenuDisplay?.draft}
-                      >
-                        ${section.indexes.map((index) => this.#draftLine(store, store.lines[index]!, index))}
-                      </till-basket>
-                    </section>`,
-                )}
-              </div>
-            </section>`;
+                      ${section.indexes.map((index) => this.#draftLine(store, store.lines[index]!, index))}
+                    </till-basket>
+                  </section>`,
+              )}
+            </div>
+          </section>`;
         },
       )}
-      <div class="draft-drop-gap" data-draft-gap="end" aria-hidden="true"></div>
+      ${draftNewCourse()}
     </div>`;
   }
 
@@ -4482,6 +4458,7 @@ export class TillTableOrderScreen extends LitElement {
     const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
     if (store.editsLocked) return marked;
     return html`${draftFamilyHeader(store, line, index, current, () => this.#foldDraftFamily(store, line))}
+      ${draftGrip(index)}
       <button
         slot=${`lead-${index}`}
         type="button"

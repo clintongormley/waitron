@@ -1,10 +1,16 @@
-import { Gestures } from "@waitron/ui";
-import { pointerElementsAt, scrollAncestors } from "@waitron/ui/src/reorder-table.js";
+import { DragEdgeScroll, Gestures, SLOP_PX } from "@waitron/ui";
+import {
+  holdPageCursor,
+  pointerElementsAt,
+  releasePageCursor,
+  scrollAncestors,
+} from "@waitron/ui/src/reorder-table.js";
 import type { LitElement } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
+import { DraftLift } from "./draft-lift.js";
 
 /** What the drag reads from the order screen. */
 export interface DraftDragScreen {
@@ -26,20 +32,34 @@ export interface DraftPress {
   chosen: readonly OrderLine[];
   generation: number;
   control: HTMLElement;
-  group: LayoutGroup | undefined;
+  index: number;
   api: TillApi | undefined;
   scope: string;
   groups: string;
+  /** A press on the row's grip, which drags after SLOP_PX with no hold. */
+  grip?: { pointerId: number; x: number; y: number };
 }
 
-/** Holding a new dish, its row's tick box or a group's heading, and dropping it elsewhere. */
+type DropTarget =
+  | { kind: "end" }
+  | { kind: "group"; group: LayoutGroup; heading: Element | null }
+  | { kind: "held"; id: string; heading: Element | null };
+
+const WINDOW_EVENTS = ["pointermove", "pointerup", "pointercancel"] as const;
+
+/** Taking a new dish by its grip, or holding its row or tick box, and dropping it elsewhere. */
 export class DraftDrag {
   readonly #host: LitElement;
   readonly #screen: DraftDragScreen;
+  readonly #lift = new DraftLift();
+  readonly #edge = new DragEdgeScroll();
   #gestures?: Gestures;
   #dragging = false;
   #suppressClick = false;
   #press?: DraftPress;
+  #dropping?: Element;
+  #cursorHeld = false;
+  #at = { x: 0, y: 0 };
 
   constructor(host: LitElement, screen: DraftDragScreen) {
     this.#host = host;
@@ -65,13 +85,15 @@ export class DraftDrag {
     this.#host.addEventListener("click", this.#draftClick, true);
     this.#host.addEventListener("keydown", this.#draftKey, true);
     this.#gestures = new Gestures(this.#host, {
-      holdStart: () => {
-        if (this.current()) {
-          this.#suppressClick = true;
-          this.#setDragging(true);
-        }
+      holdStart: (at) => {
+        if (this.#press?.grip === undefined && this.current()) this.#begin(at);
       },
-      holdDrop: ({ x, y }) => this.#dropDraft(x, y),
+      holdDrag: (at) => {
+        if (this.#press?.grip === undefined && this.#dragging) this.#hover(at);
+      },
+      holdDrop: ({ x, y }) => {
+        if (this.#press?.grip === undefined) this.#dropDraft(x, y);
+      },
       longPress: () => this.#openHeldDraftLine(),
       pan: ({ dy }) => this.#panDraft(dy),
       cancel: () => this.end(),
@@ -99,35 +121,56 @@ export class DraftDrag {
     const control = path.find(
       (node): node is HTMLElement =>
         node instanceof HTMLElement &&
-        (node.hasAttribute("data-draft-select") ||
-          node.hasAttribute("data-draft-row") ||
-          node.hasAttribute("data-draft-drag-heading")),
+        (node.hasAttribute("data-draft-grip") ||
+          node.hasAttribute("data-draft-select") ||
+          node.hasAttribute("data-draft-row")),
     );
     if (control === undefined) return;
-    const group = this.#screen
-      .layout(store)
-      .find((group) => group.key === control.dataset.draftDragHeading);
-    const line = store.lines[Number(control.dataset.draftSelect ?? control.dataset.draftRow)];
-    const chosen =
-      group === undefined
-        ? line === undefined
-          ? []
-          : this.#screen.selected(line)
-            ? store.lines.filter((candidate) => this.#screen.selected(candidate))
-            : [line]
-        : group.sections.flatMap(({ indexes }) => indexes.map((index) => store.lines[index]!));
-    if (chosen.length === 0) return;
+    const { draftGrip, draftSelect, draftRow } = control.dataset;
+    const index = Number(draftGrip ?? draftSelect ?? draftRow);
+    const line = store.lines[index];
+    if (line === undefined) return;
+    const chosen = this.#screen.selected(line)
+      ? store.lines.filter((candidate) => this.#screen.selected(candidate))
+      : [line];
     this.#press = {
       store,
       lines: [...store.lines],
       chosen,
       generation: store.loadGeneration,
       control,
-      group,
+      index,
       api: this.#screen.api(),
       scope: this.#screen.scope(),
       groups: this.#screen.groups(),
+      ...(draftGrip === undefined
+        ? {}
+        : { grip: { pointerId: event.pointerId, x: event.clientX, y: event.clientY } }),
     };
+    if (draftGrip === undefined) return;
+    try {
+      // The host outlives the row turning into the slot.
+      this.#host.setPointerCapture(event.pointerId);
+    } catch {
+      // A pointer the browser no longer tracks has nothing to capture.
+    }
+    for (const type of WINDOW_EVENTS) window.addEventListener(type, this.#gripPointer);
+  };
+
+  readonly #gripPointer = (event: PointerEvent): void => {
+    const grip = this.#press?.grip;
+    if (grip === undefined || event.pointerId !== grip.pointerId) return;
+    const at = { x: event.clientX, y: event.clientY };
+    if (event.type === "pointercancel") this.end();
+    else if (event.type === "pointerup") this.#dropDraft(at.x, at.y);
+    else if (this.#dragging) this.#hover(at);
+    else if (Math.hypot(at.x - grip.x, at.y - grip.y) >= SLOP_PX) {
+      if (!this.current()) this.end();
+      else {
+        this.#begin(at);
+        this.#hover(at);
+      }
+    }
   };
 
   /** Whether the press still names the order, dishes and arrangement the screen shows. */
@@ -167,13 +210,92 @@ export class DraftDrag {
   };
 
   end(): void {
+    const grip = this.#press?.grip;
+    if (grip !== undefined) {
+      for (const type of WINDOW_EVENTS) window.removeEventListener(type, this.#gripPointer);
+      if (this.#host.hasPointerCapture(grip.pointerId))
+        this.#host.releasePointerCapture(grip.pointerId);
+    }
     this.#press = undefined;
+    this.#edge.stop();
+    this.#lift.hide();
+    this.#light(undefined);
+    if (this.#cursorHeld) releasePageCursor();
+    this.#cursorHeld = false;
     this.#setDragging(false);
+  }
+
+  #begin(at: { x: number; y: number }): void {
+    const press = this.#press!;
+    this.#suppressClick = true;
+    const row = [...this.#host.renderRoot.querySelectorAll<TillBasket>("till-basket")]
+      .find((basket) => basket.lineIndexes?.includes(press.index))
+      ?.shadowRoot?.querySelector(`[data-draft-row="${press.index}"]`)
+      ?.closest(".entry");
+    if (row) this.#lift.show(this.#host.renderRoot, row, at);
+    holdPageCursor();
+    this.#cursorHeld = true;
+    this.#at = at;
+    this.#edge.start(press.control, at, () => this.#light(this.#target(this.#at)));
+    this.#setDragging(true);
+  }
+
+  #hover(at: { x: number; y: number }): void {
+    this.#at = at;
+    this.#lift.move(at);
+    this.#edge.update(at);
+    this.#light(this.#target(at));
+  }
+
+  /** Lights the course the row would join; not its own, and not where it cannot go. */
+  #light(target: DropTarget | undefined): void {
+    const press = this.#press;
+    let heading: Element | undefined | null;
+    if (target?.kind === "held") heading = target.heading;
+    else if (
+      press !== undefined &&
+      target?.kind === "group" &&
+      !target.group.invalidTarget &&
+      !press.chosen.every((line) =>
+        target.group.sections.some(({ indexes }) =>
+          indexes.includes(press.store.lines.indexOf(line)),
+        ),
+      )
+    )
+      heading = target.heading;
+    if (heading === this.#dropping) return;
+    this.#dropping?.removeAttribute("dropping");
+    this.#dropping = heading ?? undefined;
+    this.#dropping?.setAttribute("dropping", "");
+  }
+
+  #target({ x, y }: { x: number; y: number }): DropTarget | undefined {
+    const press = this.#press;
+    if (press === undefined) return undefined;
+    const path = pointerElementsAt(x, y);
+    if (!path.includes(this.#host)) return undefined;
+    if (path.some((node) => node.hasAttribute("data-draft-new-course"))) return { kind: "end" };
+    const section = path.find((node) => node.hasAttribute("data-draft-group")) as
+      HTMLElement | undefined;
+    if (section !== undefined) {
+      const group = this.#screen
+        .layout(press.store)
+        .find((group) => group.key === section.dataset.draftGroup);
+      return group === undefined
+        ? undefined
+        : { kind: "group", group, heading: section.querySelector("wt-course-heading") };
+    }
+    const held = path.find((node) => node.hasAttribute("data-held-group")) as
+      HTMLElement | undefined;
+    const id = held?.dataset.heldGroup;
+    return id !== undefined && this.#screen.heldGroup(id)
+      ? { kind: "held", id, heading: held!.querySelector("wt-course-heading") }
+      : undefined;
   }
 
   #panDraft(dy: number): void {
     const press = this.#press;
-    if (press === undefined) return;
+    if (press === undefined || press.grip !== undefined) return;
     this.#suppressClick = true;
     for (const target of [...scrollAncestors(press.control).slice(1), document.scrollingElement]) {
       if (!(target instanceof HTMLElement)) continue;
@@ -190,11 +312,10 @@ export class DraftDrag {
 
   #openHeldDraftLine(): void {
     const press = this.#press;
-    if (press !== undefined && press.group === undefined && this.current()) {
-      const index = Number(press.control.dataset.draftSelect ?? press.control.dataset.draftRow);
+    if (press !== undefined && press.grip === undefined && this.current()) {
       [...this.#host.renderRoot.querySelectorAll<TillBasket>("till-basket")]
-        .find((basket) => basket.lineIndexes?.includes(index))
-        ?.openLineDetails(press.store.lines[index]!);
+        .find((basket) => basket.lineIndexes?.includes(press.index))
+        ?.openLineDetails(press.store.lines[press.index]!);
       this.#screen.closeOpenRow();
       this.#suppressClick = true;
     }
@@ -207,47 +328,16 @@ export class DraftDrag {
       this.end();
       return;
     }
-    const path = pointerElementsAt(x, y);
-    if (!path.includes(this.#host)) {
-      this.end();
-      return;
-    }
-    const gap = path.find((node) => node.hasAttribute("data-draft-gap")) as HTMLElement | undefined;
-    const target = path.find((node) => node.hasAttribute("data-draft-group")) as
-      HTMLElement | undefined;
-    const held = path.find((node) => node.hasAttribute("data-held-group")) as
-      HTMLElement | undefined;
-    const layout = this.#screen.layout(press.store);
-    const group = layout.find((group) => group.key === target?.dataset.draftGroup);
+    const target = this.#target({ x, y });
     const indexes = press.chosen.map((line) => press.store.lines.indexOf(line));
-    if (press.group !== undefined) {
-      const slots = layout.filter((group) => group.kind === "new");
-      const from = slots.findIndex((group) => group.key === press.group!.key);
-      let to = slots.findIndex((entry) => entry.key === group?.key);
-      if (to >= 0 && target !== undefined) {
-        const rect = target.querySelector("[data-draft-group-name]")!.getBoundingClientRect();
-        if (y >= rect.y + rect.height / 2) to++;
-      } else if (gap !== undefined) {
-        to =
-          gap.dataset.draftGap === "end"
-            ? slots.length
-            : slots.findIndex((entry) => entry.key === gap.dataset.draftGap);
-      }
-      if (to >= 0 && from >= 0) {
-        to -= from < to ? 1 : 0;
-        if (slots[to] !== undefined) press.store.moveSlot(press.group.slot!, slots[to]!.slot!);
-      }
-    } else if (gap !== undefined) {
-      const next =
-        gap.dataset.draftGap === "end"
-          ? layout.length
-          : layout.findIndex((group) => group.key === gap.dataset.draftGap);
-      if (next >= 0) placeInGap(press.store, layout, next, indexes);
-    } else if (group !== undefined && !group.invalidTarget) {
-      const place = press.store.lines[group.sections[0]!.indexes[0]!]!.place ?? { kind: "fire" };
-      press.store.setLinePlaces(indexes, place);
-    } else if (held !== undefined && this.#screen.heldGroup(held.dataset.heldGroup!)) {
-      press.store.setLinePlaces(indexes, { kind: "join", groupId: held.dataset.heldGroup! });
+    if (target?.kind === "end") {
+      const layout = this.#screen.layout(press.store);
+      placeInGap(press.store, layout, layout.length, indexes);
+    } else if (target?.kind === "group" && !target.group.invalidTarget) {
+      const first = target.group.sections[0]!.indexes[0]!;
+      press.store.setLinePlaces(indexes, press.store.lines[first]!.place ?? { kind: "fire" });
+    } else if (target?.kind === "held") {
+      press.store.setLinePlaces(indexes, { kind: "join", groupId: target.id });
     }
     this.end();
   }

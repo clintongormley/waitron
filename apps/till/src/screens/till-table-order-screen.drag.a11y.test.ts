@@ -137,3 +137,32 @@ it("a real held mouse press opens details without the release click selecting th
   expect(lead.getAttribute("aria-checked")).toBe("false");
   expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
 });
+
+it.each(["light", "dark"] as const)(
+  "a real touch takes a row by its grip, and the grip and + New course stay out of the reading order, %s",
+  async (theme) => {
+    await page.viewport(390, 1800);
+    const { el, host, draft } = await open(theme);
+    const root = el.shadowRoot!;
+    const grip = root.querySelector<HTMLElement>('[data-draft-grip="0"]')!;
+    const row = [...root.querySelectorAll<TillBasket>("till-basket")]
+      .find((basket) => basket.lineIndexes?.includes(0))!
+      .shadowRoot!.querySelector('[data-draft-row="0"]')!
+      .closest(".entry")!;
+    expect(grip.getBoundingClientRect().left).toBeCloseTo(row.getBoundingClientRect().left, 0);
+    expect(grip.getBoundingClientRect().width).toBeCloseTo(36, 0);
+    for (const target of [grip, root.querySelector<HTMLElement>("[data-draft-new-course]")!]) {
+      expect(target.checkVisibility()).toBe(true);
+      expect(target.getAttribute("aria-hidden")).toBe("true");
+      expect(target.tabIndex).toBe(-1);
+      expect(target.querySelector("button, [tabindex]")).toBeNull();
+    }
+    await commands.touchGesture({
+      at: '[data-draft-grip="0"]',
+      moveTo: '[data-draft-group="new:1"] [data-draft-group-name]',
+    });
+    await el.updateComplete;
+    expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
+    await expectNoA11yViolations(host);
+  },
+);
