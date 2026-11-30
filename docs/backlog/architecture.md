@@ -659,18 +659,15 @@ the day figures from recorded transactions. No removal was missed. `recovery_pac
 
 2 entries, size M.
 
-- **Measure the remaining top-level-dish reads (A1370 follow-up).** Replay the remaining reads across
-  the server and venue-service with a year of history, including `order-group-transfer`,
-  `order-group-release`, `order-group-edits`, `meal-end`, `dish-discount-ending`,
-  `working-order-counter`, `order-group-records`, `find-bill-bills` and `table-warnings`.
-  On the box's SQLite, A1688 found that `listOrderGroups` uses the party and group indexes,
-  `working-order` uses bill or line lookups, `move-bill` and `finish-party-service` use bill lookups,
-  and `party-allergy` uses a line lookup. Each took under 0.03 ms in the statement replay.
-- **Measure the staff data download's first write-lock turn on the box.** With 160 kB menu editions,
-  the `menu_versions.created_by` statement took 12.6 ms at 1,605 editions and 52.4 ms at 8,009 editions
-  on the box's SQLite. The same statement with a trial author index took under 0.01 ms at either size.
-  The full write-lock turn is unmeasured on the box. On a development Mac it took a median 25 ms
-  with one seeded year and 216 ms with five years. [#4058](https://github.com/clintongormley/waitron/pull/4058)
+- **Measure Find a bill and table warnings (A1370 follow-up).** Replay `find-bill-bills` and
+  `table-warnings` with a year of history using the box image's SQLite.
+- **Shorten the first write-lock turn of the staff data download.** On the box image, the first
+  held turn of a warm staff ZIP request took a median of 26.5 ms at 1,601 menu editions and
+  12,000 bookings, and 113.8 ms at 8,005 editions and 60,000 bookings. Menu editions were 160 kB.
+  A trial menu author index reduced the medians to 3.5 and 7.9 ms with the same menu file in the ZIP.
+  Physical box and cold-storage timings remain open.
+  [A1690 measurements](../superpowers/plans/2026-11-30-a1690-counter-waiting-history.md)
+  [Earlier Mac measurement](https://github.com/clintongormley/waitron/pull/4058)
 
 
 ## Bundle: Printer, reader and device delete wording

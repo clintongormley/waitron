@@ -14,7 +14,7 @@ import type { TrustedClock } from "@waitron/fiscal";
 import { type PinAttempts, type Override, authorize } from "@waitron/identity";
 import type { ServiceMode } from "@waitron/module";
 import { AppError, partyTablesName, rawCentsToDecimal } from "@waitron/shared";
-import { eq, and, isNull, sql, isNotNull, gt, or, inArray } from "drizzle-orm";
+import { eq, and, isNull, sql, isNotNull, gt, inArray } from "drizzle-orm";
 import { type AttendanceRecorder, captureKitchenActivity } from "./attendance-capture.js";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { refuseBillWithPayments, refuseBillHoldingMoney } from "./bill-payment-rows.js";
@@ -444,10 +444,20 @@ export interface CounterWaitingOrder {
 export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<CounterWaitingOrder[]> {
   return deps.db.withWriteLock(async () => {
     const tx = deps.db;
-    const firedOrders = tx
-      .selectDistinct({ id: workingOrderLines.workingOrderId })
-      .from(ticketItems)
-      .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId));
+    const atCounter = isNull(workingOrders.partyId);
+    const waitingIds = sql`(
+      select ${workingOrders.id} from ${workingOrders} indexed by working_orders_status_idx
+      where ${workingOrders.status} = ${"placed"} and ${atCounter}
+      union all
+      select ${workingOrders.id} from ${workingOrders} indexed by working_orders_uncollected_idx
+      where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> 'abandoned'
+        and ${workingOrders.status} = ${"settled"} and ${atCounter}
+        and exists (
+          select 1 from ${workingOrderLines}
+          inner join ${ticketItems} on ${ticketItems.workingOrderLineId} = ${workingOrderLines.id}
+          where ${workingOrderLines.workingOrderId} = ${workingOrders.id}
+        )
+    )`;
     const off = await readPendingOff(tx);
     const rows = await tx
       .select({
@@ -461,26 +471,12 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
           string | null
         >`max(case when ${ticketItems.state} = 'ready' then ${ticketItems.readyAt} end)`,
         total: heldTotalCents(off),
-        // The number 1 or 0: test its truthiness, never with `===`. Qualified, not bare, because
-        // the query joins.
-        fired: sql<number>`${workingOrders.id} in ${firedOrders}`,
+        fired: sql<number>`count(${ticketItems.id}) > 0`,
       })
       .from(workingOrders)
       .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
       .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
-      .where(
-        and(
-          isNull(workingOrders.partyId),
-          or(
-            eq(workingOrders.status, "placed"),
-            and(
-              eq(workingOrders.status, "settled"),
-              isNull(workingOrders.collectedAt),
-              inArray(workingOrders.id, firedOrders),
-            ),
-          ),
-        ),
-      )
+      .where(inArray(workingOrders.id, waitingIds))
       .groupBy(workingOrders.id)
       .orderBy(workingOrders.openedAt, workingOrders.orderNumber);
     const places = await readOrderPlaces(

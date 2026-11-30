@@ -4,7 +4,7 @@ Keep Counter waiting from scanning historical tickets while it holds the venue w
 Keep placed bills already handed over but still unpaid. Show settled counter bills only while
 they have a ticket and await collection. Use the existing indexes.
 
-## What the box SQLite measured
+## What the box image's SQLite measured
 
 Product-test SQL and binds replayed on `node:26-slim` (Node 26.13.1, SQLite 3.54.1, STAT4 off, no
 planner statistics). The in-memory scratch replay retained each test's live rows and added
@@ -41,11 +41,9 @@ change. Physical box and cold-storage timings remain open. [Previous measurement
 ## Build and check
 
 1. In `apps/server/src/history-read-plans.test.ts`, use the existing history fixture and capture
-   helper. Assert that Counter waiting still returns a placed, collected bill and a settled bill
-   with a ticket, and excludes collected settled bills and old settled bills without a ticket.
-   Assert the partial-index lookup and bill-keyed line searches instead of full line scans. Run
-   this case red for the plan. Counter handover covers the route, including a placed bill with
-   no ticket, handover flags and totals.
+   helper. Assert the same Counter waiting result after adding collected history. Assert the
+   partial-index lookup, bill-keyed line searches and absence of a full line scan. Run this case
+   red for the plan. Counter handover covers which bills appear, handover flags and totals.
 2. In `apps/server/src/working-order-counter.ts`, select candidate IDs from placed counter bills
    through `working_orders_status_idx` and uncollected settled counter bills through
    `working_orders_uncollected_idx`. Use the same party restriction in both branches of
@@ -56,7 +54,11 @@ change. Physical box and cold-storage timings remain open. [Previous measurement
    statement and replay it on the box image. Run the before and after
    [protection list](../../developers/testing-guide.md#the-protection-list) and check for
    `EQUAL`. In `docs/backlog/architecture.md` and `docs/backlog.md`, keep the open menu
-   performance question and the unmeasured Find a bill and table warning reads. The PR names
+   performance question and the unmeasured Find a bill and table warning reads. Remove the seven
+   measured reads from the open entries. The PR names
    `GET /api/orders/counter-waiting` under `Sale-path read changed:`.
 
 About 30 product lines and 40 test lines, plus the backlog edit. No migration.
+
+Claude reviewed the plan on 30 November 2026. The watcher cleared it at 08:25 CET with the test
+scope and backlog changes above, and queued A1691 for the remaining cost of old unticketed bills.
