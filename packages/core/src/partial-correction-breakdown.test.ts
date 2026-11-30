@@ -551,7 +551,10 @@ it("files partial refunds of a replaced sale against its replacement, the second
 
   const { saleId: refundId } = await file(draft, asked);
 
-  expect(spy.mock.calls[0]![2]).toEqual({ correctsSaleId: replacementId });
+  expect(spy.mock.calls[0]![2]).toEqual({
+    correctsSaleId: replacementId,
+    rectifiesSaleId: replacementId,
+  });
   expect(spy.mock.calls[0]![1].vatBreakdown).toEqual([
     { rate: "21.00", base: "-10.00", tax: "-2.10" },
   ]);
