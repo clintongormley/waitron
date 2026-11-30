@@ -36,10 +36,13 @@ it.each(["en-GB", "es-ES"])("offers permission help and role-page links (%s)", a
   );
   q(el, "create").click();
   await el.updateComplete;
-  const shownLabels = ["apply", "approve", "manage"].map((action) =>
-    q(el, `permission-adjustment.${action}`).getAttribute("label"),
-  );
-  expect.soft(shownLabels).toEqual(discountLabels);
+  expect
+    .soft(
+      ["apply", "approve", "manage"].map((action) =>
+        q(el, `permission-adjustment.${action}`).getAttribute("label"),
+      ),
+    )
+    .toEqual(discountLabels);
   for (const [permission, text] of Object.entries(PERMISSION_TEXT)) {
     const help = q(el, `permission-${permission}`).parentElement!.querySelector("wt-help-tooltip");
     expect(help, permission).not.toBeNull();
