@@ -62,7 +62,7 @@ export interface FullInvoiceCorrection {
  * against (`correctionTargetFor`), as `recordCorrection` files it. Refused with
  * `sale.correction_not_admitted` when its regime does not admit a correction of it, or the
  * regime's newest filed figures of it or of an earlier correction cannot be read or differ from the
- * stored ones; refused with
+ * stored ones (a restatement's restated ones); refused with
  * `sale.correction_unsupported`, as `recordCorrection` is, when the invoice names a customer.
  * With `fullInvoice: true`, or `"as_admitted"` where the admission marks a full invoice, it is a
  * full invoice's correction instead: refused with

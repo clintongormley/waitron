@@ -66,7 +66,7 @@ restatement of it. The *restated* figures are a restatement's corrected total an
   venue).
 - Receipts take R5 and the `corrective` series; full invoices R1, the same customer as stored, and the
   `full_corrective` series (D1; series rules unchanged, `record-correction.ts:206-211`).
-- Every corrective filed after PR 1b names the latest version, a refused one included (D2; the owner's
+- Every corrective filed after PR 1c names the latest version, a refused one included (D2; the owner's
   rule of 27 November, quoted in [the A1619 plan](2026-11-27-a1619-corrections-never-wait-for-aeat.md)
   "D1, the owner's answer").
 - A corrective never corrects a corrective other than a Q37 replacement (Task 1's trigger, Task 3's
@@ -466,6 +466,11 @@ remaining check `:252-264`, the insert `:358-387`, the backend call `:405-421`);
   `refuseMovedFigures` compares a restatement's restated figures, any other sale's stored ones.
 - [ ] **Step 4:** pass. **Step 5:** commit. **PR 1b leaves:** nothing changes for anyone.
 
+_2026-11-30, as built (PR 1b): no `scripts/corrective-sums.test.ts` change. The guard has had no
+`record-correction.ts` entries since #4582, and the restatement adds no `eq(sales.correctsSaleId, …)`
+line. `readStored` selects only the two restated columns: `sales_restatement_ck` sets all three or
+none._
+
 ### Task 5: the backend contract and the fake
 
 **Files:** `packages/fiscal/src/backend.ts` (`recordCorrection`'s doc and argument, `:495-507`),
@@ -725,7 +730,9 @@ read changed: no.
 **Open for this PR's plan (PR 1b's task review, 2026-11-30).** A Q37 replacement copies the receipt's
 own `total` (`record-replacement.ts`, `total: original.total`), so a receipt restated before AEAT's
 refusal is put right is replaced at its first figures, and a later restatement then refuses
-`sale.correction_history_unusable` (PR 1b's history check). Read only, not run. Say what the
+`sale.correction_history_unusable` (PR 1b's history check). Run by PR 1b's Codex review (2026-11-30)
+against the real migrations: the replacement stored 900 cents, as the original, and the next restatement
+refused `sale.correction_history_unusable`. Say what the
 replacement of a restated receipt files before this PR switches restatements on.
 
 ### Task 12: core decides

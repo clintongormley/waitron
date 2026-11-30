@@ -138,10 +138,12 @@ export interface RecordCorrectionInput {
 
 /**
  * Records a corrective invoice for a prior sale: a new record with its own number
- * that points at the invoice it corrects. It settles nothing; a refund is a separate payments
+ * that points at the latest version of the invoice it corrects (`latestVersionOf`). It settles nothing; a refund is a separate payments
  * action.
  *
- * `fullInvoice` beside `wholeInvoice` is refused before every other check. The authorization gate
+ * `byRestatement` beside `wholeInvoice` throws a plain `Error` before every other check; then a
+ * credit as the sale to correct is refused (`sale.correction_not_admitted`, `credit`), then
+ * `fullInvoice` beside `wholeInvoice`. The authorization gate
  * runs after the sale and series checks, so those still report their own
  * codes, and before the number is allocated, so a correction it refuses burns no number. A target
  * that is itself a corrective, other than a replacement, is refused with
