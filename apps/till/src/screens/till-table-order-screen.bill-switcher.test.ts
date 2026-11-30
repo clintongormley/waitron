@@ -11,7 +11,8 @@ import {
   partyBill,
   switcherParty,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
+import { beer, leaveMenuSheet, menuOf } from "./till-table-order-screen.test-helpers.js";
+import { DraftStore } from "../state/draft-sync.js";
 
 const one = [partyBill("wo-1", 1, "38.50")];
 const three = [
@@ -125,6 +126,28 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     expect(
       switcher(el)!.querySelector('[data-switch-bill="wo-2"]')!.getAttribute("aria-checked"),
     ).toBe("false");
+  });
+
+  it("counts the unsent dishes on the bill on screen, as Pay does, and leaves another bill at what the box says it owes", async () => {
+    const draftStore = new DraftStore();
+    draftStore.appendLines([{ product: beer, quantity: "2" }]);
+    const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
+      products: [beer],
+      menus: menuOf([beer]),
+      lines: [],
+      orderId: "wo-1",
+      party: switcherParty,
+      bills: [partyBill("wo-1", 1, "7.60"), partyBill("wo-2", 2, "54.00")],
+      draftStore,
+    });
+    await leaveMenuSheet(el);
+    const pay = el.shadowRoot!.querySelector(
+      "[data-order-foot-bar] [data-foot='pay'] .foot-amount",
+    );
+
+    expect(pay?.textContent?.trim()).toBe("€13.60");
+    expect(closedLabel(el)).toBe("Bill 1 · €13.60 · 1 of 2");
+    expect(items(el)).toEqual(["Bill 1 €13.60", "Bill 2 €54.00", "New bill"]);
   });
 
   it("names the bill on screen, its name and count in the closed label", async () => {

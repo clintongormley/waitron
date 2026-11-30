@@ -6769,6 +6769,7 @@ export class TillTableOrderScreen extends LitElement {
         bills: this.bills,
         billId: this.orderId,
         personId: this.personId,
+        shownOwes: this.#payAmount(this.#draftStore),
         newBillBusy: this.newBillBusy,
         onSwitch: (workingOrderId) =>
           this.#leavingActions(() => this.#dispatch("switch-bill", { workingOrderId })),
