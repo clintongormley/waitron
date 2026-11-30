@@ -7,6 +7,7 @@ import type { TableParty } from "../api/floor-api.js";
 import { allergenLabel } from "../i18n/allergen-names.js";
 import { countText, currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { orderSheetInsetStyles } from "./table-action-panel-placement.js";
 
 export type TablePartyAction =
   "allergy" | "kitchen-note" | "guests" | "name" | "move" | "join" | "split-table";
@@ -160,12 +161,7 @@ export const tablePartyMenuStyles = css`
     --wt-menu-sheet-heading-padding-top: calc(var(--wt-space-1) - var(--wt-field-line-width));
     max-width: 100%;
   }
-  .table-action-sheet {
-    --wt-table-action-sheet-left: 0px;
-  }
-  .table-action-sheet::part(sheet) {
-    margin-left: var(--wt-table-action-sheet-left);
-  }
+  ${orderSheetInsetStyles}
   .party-menu::part(trigger) {
     max-width: 100%;
     font-size: var(--wt-menu-row-label-size);

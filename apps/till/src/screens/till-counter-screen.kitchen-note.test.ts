@@ -38,12 +38,14 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     const row = note.querySelector("wt-menu-row")!;
     expect(row.label).toBe("Note for the kitchen");
     expect(note.getBoundingClientRect().height).toBe(52);
-    expect(getComputedStyle(row.shadowRoot!.querySelector(".row")!).paddingInlineStart).toBe(
-      "20px",
-    );
+    const label = row.shadowRoot!.querySelector(".label")!;
+    expect(label.getBoundingClientRect().left - sheet.getBoundingClientRect().left).toBe(20);
     store.sending = true;
     await basket.updateComplete;
     expect(note.disabled).toBe(true);
+    const disabledColor = getComputedStyle(note).backgroundColor;
+    await userEvent.hover(note);
+    expect(getComputedStyle(note).backgroundColor).toBe(disabledColor);
     store.sending = false;
     await basket.updateComplete;
     await userEvent.click(note);
@@ -52,6 +54,7 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     const dialog = editor.shadowRoot!.querySelector("wt-dialog");
     expect(dialog?.fullScreen).toBe(true);
     expect(dialog?.querySelector("wt-top-bar")?.heading).toBe("Note for the kitchen");
+    expect(dialog?.querySelector("wt-top-bar")?.subtitle).toBe("");
     expect(editor.shadowRoot!.querySelector("[data-edit]")).toBeNull();
     const panel = dialog!.shadowRoot!.querySelector("dialog")!;
     expect(panel.getBoundingClientRect().left).toBeCloseTo(pane.getBoundingClientRect().left, 0);

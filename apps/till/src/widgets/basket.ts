@@ -4,6 +4,7 @@ import "./modifier-picker.js";
 import "./order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu, billNoteMenuStyles } from "./bill-note-menu.js";
+import { placeOrderSheet } from "../screens/table-action-panel-placement.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
 import type { ProductAllergens } from "@waitron/shared";
 import {
@@ -852,9 +853,7 @@ export class TillBasket extends LitElement {
 
   readonly #placeKitchenNote = () => {
     const inset = this.readKitchenNoteInset?.() ?? 0;
-    this.renderRoot
-      .querySelector("wt-row-actions")
-      ?.style.setProperty("--wt-bill-note-inset", `${inset}px`);
+    placeOrderSheet(this.renderRoot.querySelector("wt-row-actions"), inset);
     const editor = this.renderRoot.querySelector("till-order-kitchen-note");
     if (editor?.editorOpen) editor.panelInset = inset;
   };

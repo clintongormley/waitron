@@ -2,11 +2,12 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { css, html } from "lit";
 import { t } from "../i18n/t.js";
+import { orderSheetInsetStyles } from "../screens/table-action-panel-placement.js";
 
 export const billNoteMenuStyles = css`
   ${actionChoiceStyles}
+  ${orderSheetInsetStyles}
   .bill-actions {
-    --wt-bill-note-inset: 0px;
     display: block;
     width: max-content;
     margin-inline-start: auto;
@@ -17,8 +18,9 @@ export const billNoteMenuStyles = css`
     border: var(--wt-field-line-width) solid var(--wt-color-border);
     background: var(--wt-color-surface);
   }
-  .bill-actions::part(sheet) {
-    margin-inline-start: var(--wt-bill-note-inset);
+  .bill-actions [data-row-choice]:disabled {
+    background: transparent;
+    cursor: not-allowed;
   }
   .bill-note-end {
     display: flex;
@@ -44,7 +46,7 @@ export function billNoteMenu(
   edit: () => void,
 ) {
   return html`<wt-row-actions
-    class="bill-actions"
+    class="bill-actions table-action-sheet"
     bottom-sheet
     sheet-variant="menu"
     sheet-heading=${label}

@@ -63,6 +63,7 @@ import type { WorkingOrderStore } from "../state/working-order.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
+import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./table-action-panel-placement.js";
 
 @customElement("till-counter-screen")
 export class TillCounterScreen extends LitElement {
@@ -431,7 +432,7 @@ export class TillCounterScreen extends LitElement {
             stacked
             .store=${this.store}
             .readKitchenNoteInset=${() =>
-              this.clientWidth < 720
+              this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
                 ? 0
                 : (this.renderRoot.querySelector(".basket-cell")?.getBoundingClientRect().left ??
                   0)}

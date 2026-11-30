@@ -83,7 +83,7 @@ import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { tableActionPanel, tableActionPanelStyles, tableActionStep } from "./table-action-panel.js";
-import { placeOrderPanels } from "./table-action-panel-placement.js";
+import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH, placeOrderPanels } from "./table-action-panel-placement.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -302,7 +302,7 @@ import {
 
 /** The screen's own width, in CSS pixels, from which browsing and the order show side by side.
  * Narrower, a Menu / Order switch shows one at a time. */
-export const DRAFT_SIDE_BY_SIDE_MIN_WIDTH = 720;
+export { DRAFT_SIDE_BY_SIDE_MIN_WIDTH };
 
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
 export interface SubmitDraftDetail {
