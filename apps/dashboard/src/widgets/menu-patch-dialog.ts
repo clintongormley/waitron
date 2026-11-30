@@ -1168,6 +1168,7 @@ export class MenuPatchDialog extends LitElement {
     const context: FieldContext = {
       busy: false,
       locales: languages.languages,
+      fallbackAsInherited: true,
       error: (key) => (key === errorKey ? error : ""),
     };
     const change = (next: unknown) => this.#change(target, field, next);

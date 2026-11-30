@@ -15,6 +15,7 @@ import type { DashboardApi, Product, SetMenuDetails } from "../api/client.js";
 import type { CategorySummary } from "../api/catalog-api.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { inheritedValue } from "./form-fields.js";
 import type { SetMenuDishesSaved } from "./set-menu-dishes.js";
 import "./section-add-products.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -289,7 +290,8 @@ export class SetMenuDishChoices extends LitElement {
             fixed-unit
             locale=${currentLocale()}
             label=${fill("menus.set_menu_surcharge_for", { name: variant.name })}
-            placeholder=${dish.surcharge === null ? t("menus.set_menu_included") : dish.surcharge}
+            placeholder=${dish.surcharge === null ? t("menus.set_menu_included") : ""}
+            .inherited=${choice.included ? inheritedValue(dish.surcharge ?? "") : undefined}
             .value=${choice.surcharge}
             .disabled=${!choice.included || this.saving}
             .error=${this.#invalid(choice) ? codeMessage("set_menu.invalid", undefined, { field: "surcharge" }) : ""}

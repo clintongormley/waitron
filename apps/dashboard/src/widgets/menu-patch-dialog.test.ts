@@ -497,6 +497,27 @@ it("reads a price as the Spanish dashboard writes it", async () => {
   expect(el.changes).toEqual([{ target: soup, field: "price", value: "5.50" }]);
 });
 
+it("shows the inherited customer name and stages it when explicitly entered", async () => {
+  const el = await mount();
+  await pick(el, "Soup");
+  const customer = field(el, "wt-input", "customer-name-en");
+  await customer.updateComplete;
+  const root = customer.shadowRoot!;
+  expect(root.querySelector("input")).toHaveValue("");
+  expect(root.querySelector("input")!.placeholder).toBe("Soup");
+  expect(root.querySelector('wt-icon[name="inherit"]')?.checkVisibility()).toBe(true);
+  expect(el.changes).toEqual([]);
+  await type(el, "wt-input", "customer-name-en", "Soup");
+  expect(root.querySelector('wt-icon[name="inherit"]')?.checkVisibility() ?? false).toBe(false);
+  expect(el.changes).toEqual([
+    {
+      target: soup,
+      field: "customerName",
+      value: { en: "Soup", es: "Soup para clientes" },
+    },
+  ]);
+});
+
 it("stages a translated name as every content language's text", async () => {
   const el = await mount();
   await pick(el, "Soup");

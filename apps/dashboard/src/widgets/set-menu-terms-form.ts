@@ -231,6 +231,7 @@ export class SetMenuTermsForm extends LitElement {
     const context = {
       busy: this.saving,
       locales: this.languages.languages,
+      fallbackAsInherited: true,
       error: (key: string) => errors[key] ?? "",
     };
     const fieldKeys = new Set(

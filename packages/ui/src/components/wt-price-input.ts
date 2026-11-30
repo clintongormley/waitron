@@ -86,12 +86,6 @@ export class WtPriceInput extends WtInput {
         text-align: end;
       }
 
-      .before .inherit-cue {
-        inset-inline-start: calc(
-          var(--wt-space-3) + var(--currency-width, 0px) + var(--wt-space-1)
-        );
-      }
-
       .before .field-control:placeholder-shown:has(+ .inherit-cue) {
         padding-inline-start: calc(
           var(--wt-space-3) + var(--currency-width, 0px) + var(--wt-space-1) +
@@ -142,6 +136,10 @@ export class WtPriceInput extends WtInput {
 
       .before .currency {
         inset-inline-start: var(--wt-space-3);
+      }
+
+      .before .field-control:placeholder-shown + .inherit-cue + .currency {
+        inset-inline-start: calc(var(--wt-space-3) + var(--wt-font-size-sm) + var(--wt-space-1));
       }
 
       .after .currency {

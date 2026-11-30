@@ -419,7 +419,7 @@ it("leaves the colour caption out of the group-label look the names heading take
   expect(captionStyle.marginBottom).not.toBe("0px");
   expect(captionStyle.marginBottom).toBe(headingStyle.marginBottom);
 });
-it("hints each blank customer-facing name with the default language's name, then the internal name, as they are typed", async () => {
+it("shows each blank customer-facing name inheriting from the default language's name, then the internal name, as they are typed", async () => {
   const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-section-details-form"]>(
     "dashboard-section-details-form",
     {
@@ -443,17 +443,21 @@ it("hints each blank customer-facing name with the default language's name, then
     );
     await el.updateComplete;
   };
-  const hints = () => ["names-en", "names-es"].map((name) => input(name).placeholder);
-
-  expect(["names-en", "names-es"].map((name) => input(name).inherited)).toEqual([
-    undefined,
-    undefined,
-  ]);
-  expect(hints()).toEqual(["Starters", "Starters"]);
+  const names = ["names-en", "names-es"];
+  const inherited = () => names.map((name) => input(name).inherited?.value);
+  expect(inherited()).toEqual(["Starters", "Starters"]);
+  const spanish = input("names-es");
+  await spanish.updateComplete;
+  expect(spanish.shadowRoot!.querySelector("input")).toHaveValue("");
+  expect(spanish.shadowRoot!.querySelector('wt-icon[name="inherit"]')?.checkVisibility()).toBe(
+    true,
+  );
+  expect(input("internalName").placeholder).toBe(t("sections.internal_name_help"));
+  expect(input("internalName").inherited).toBeUndefined();
   await type("names-en", "To begin");
-  expect(hints()).toEqual(["Starters", "To begin"]);
+  expect(inherited()).toEqual(["Starters", "To begin"]);
   await type("internalName", "First courses");
-  expect(hints()).toEqual(["First courses", "To begin"]);
+  expect(inherited()).toEqual(["First courses", "To begin"]);
   await type("names-en", " ");
-  expect(hints()).toEqual(["First courses", "First courses"]);
+  expect(inherited()).toEqual(["First courses", "First courses"]);
 });

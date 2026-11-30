@@ -19,6 +19,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { leftToBrowser, setMenuAddress } from "../navigation.js";
+import { inheritedValue } from "./form-fields.js";
 import type { TranslationDrafts } from "./content-translations-model.js";
 
 export function languageWindow(
@@ -424,8 +425,11 @@ export class ContentTranslationWindow extends LitElement {
                               cell.unavailableReason === "read_only" && baseName
                                 ? fill("translations.image_base_only", { language: baseName })
                                 : "";
+                            const hideLabel =
+                              Boolean(this.main) && this.width === "desktop" && row.kind !== "unit";
+                            const regionalName = cell.inheritedText?.trim();
                             const placeholder = baseName
-                              ? cell.inheritedText?.trim() ||
+                              ? regionalName ||
                                 (base === this.drafts.defaultLanguage
                                   ? fill("translations.blank", { language: baseName })
                                   : fill("translations.blank_regional", {
@@ -441,6 +445,12 @@ export class ContentTranslationWindow extends LitElement {
                                   (unnamedImage
                                     ? t("translations.enter_image_name")
                                     : (cell.staffText ?? ""));
+                            const showsFallback = baseName
+                              ? Boolean(regionalName)
+                              : !secondaryLanguage && !unnamedImage && cell.text === null;
+                            const inherited = showsFallback
+                              ? inheritedValue(placeholder, hideLabel)
+                              : undefined;
                             return html`${
                                 unnamedImage && language === this.main
                                   ? html`<div class="image-file" lang=${currentLocale()}>
@@ -452,9 +462,10 @@ export class ContentTranslationWindow extends LitElement {
                                 <wt-input
                                   name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
                                   lang=${photoHint ? currentLocale() : language}
-                                  ?hide-label=${Boolean(this.main) && this.width === "desktop" && row.kind !== "unit"}
+                                  ?hide-label=${hideLabel}
                                   label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
-                                  placeholder=${placeholder}
+                                  placeholder=${inherited ? "" : placeholder}
+                                  .inherited=${inherited}
                                   hint=${photoHint}
                                   .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
                                   .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}

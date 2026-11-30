@@ -374,6 +374,8 @@ En **Estructura**, abre las acciones de la carta o de una sección para añadir 
 Arrastra una fila por su control para moverla. Para mover o quitar varias filas a la vez, elige
 **Seleccionar** y márcalas. Selecciona una sección y copia la
 dirección para volver a abrirla.
+Al nombrar una carta o sección, deja vacío el nombre para el cliente si quieres usar el que
+aparece junto a la flecha. Escribe el nombre para fijarlo en ese idioma.
 
 Escribe un precio junto a un plato para fijarlo en esta carta. Despliega un plato con variantes
 para fijar el precio de cada una. Borra el precio que has escrito para usar el habitual. Si cambias
@@ -395,7 +397,8 @@ asignarle un orden de plato](products.md#course). Deja los platos que se venden 
 carta completa, donde puedes venderlos por separado. En **Variantes**, elige qué versiones
 incluyes. Indica el suplemento junto a cada plato que cueste más y pulsa **Guardar** en
 **Platos**. Deja el importe en blanco si el plato está incluido en el precio del menú.
-Ajusta los suplementos de las variantes en **Variantes**.
+En **Variantes**, deja el importe en blanco para usar el suplemento del plato que aparece
+junto a la flecha. Escribe un importe para fijarlo en esa variante.
 
 En **Qué incluye cada menú**, indica cuántos platos ofreces de cada orden de plato.
 Por ejemplo, usa una línea para un entrante y otra para un principal. Pon dos órdenes de plato en
@@ -557,7 +560,8 @@ opciones**. Elige un elemento para ver lo que puedes cambiar:
 - Una sección: su nombre interno, su nombre para el cliente y su imagen.
 
 Los nombres para el cliente y las descripciones muestran un campo por cada idioma del contenido.
-Elige o quita una imagen igual que en el editor de productos. Un plato con variantes se cobra al
+Deja el campo vacío para usar el texto que aparece junto a la flecha o escribe el que quieras
+fijar en la carta publicada. Elige o quita una imagen igual que en el editor de productos. Un plato con variantes se cobra al
 precio de cada variante, así que corrige el precio en sus variantes, que su formulario muestra con su precio; corregir el
 plato nunca las cambia, salvo sus alérgenos y dietas. Un cambio en un extra, en una opción o en el nombre de una lista se hace en
 todos los sitios de esta carta donde aparece esa lista. Un producto que se vende como plato y como

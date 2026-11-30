@@ -81,6 +81,32 @@ it("asks for a name, customer names and a price, and no VAT", async () => {
   );
 });
 
+it("shows an inherited customer name during creation and accepts it as an explicit name", async () => {
+  const createMenu = vi.fn().mockResolvedValue({ id: "lunch" });
+  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-set-menu-terms-form"]>(
+    "dashboard-set-menu-terms-form",
+    { api: { createMenu } as unknown as DashboardApi, creating: true, languages },
+  );
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Lunch");
+  const customer = page.getByRole("textbox", { name: /^Customer-facing name \(en\)/ });
+  await expect.element(customer).toHaveAttribute("placeholder", "Lunch");
+  await expect.element(customer).toHaveValue("");
+  const root = customer.element().getRootNode() as ShadowRoot;
+  expect(root.querySelector('wt-icon[name="inherit"]')?.checkVisibility()).toBe(true);
+
+  await customer.fill("Lunch");
+  expect(root.querySelector('wt-icon[name="inherit"]')?.checkVisibility() ?? false).toBe(false);
+  change(el.shadowRoot!, "setPrice", "14");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await vi.waitFor(() =>
+    expect(createMenu).toHaveBeenCalledExactlyOnceWith("Lunch", {
+      kind: "set_menu",
+      names: { en: "Lunch" },
+      setPrice: "14.00",
+    }),
+  );
+});
+
 it("keeps Save quiet until an edit and saves a changed price", async () => {
   const { root, updateMenuDetails } = await mount();
   expect(save(root).disabled).toBe(true);

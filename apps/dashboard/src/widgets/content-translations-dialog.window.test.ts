@@ -614,10 +614,26 @@ for (const locale of ["en-GB", "es-ES"]) {
         expect(units).toHaveLength(6);
         for (const field of units) {
           await field.updateComplete;
-          expect(field.shadowRoot!.querySelector("input")!.value).toBe("");
-          expect(field.shadowRoot!.querySelector("input")!.required).toBe(false);
-          expect(field.placeholder).toBe(field.name.endsWith("-name") ? "STAFF kilogram" : "SKG");
+          const root = field.shadowRoot!;
+          const native = root.querySelector("input")!;
+          expect(native.value).toBe("");
+          expect(native.required).toBe(false);
+          expect(native.placeholder).toBe(field.name.endsWith("-name") ? "STAFF kilogram" : "SKG");
         }
+        const defaultUnit = units.find((field) => field.name === "translation-unit-unit-en-name")!;
+        expect(
+          defaultUnit.shadowRoot!.querySelector('wt-icon[name="inherit"]')?.checkVisibility(),
+        ).toBe(true);
+        const defaultProduct = input(el, "001", "en")!;
+        await defaultProduct.updateComplete;
+        const productRoot = defaultProduct.shadowRoot!;
+        const productName = productRoot.querySelector("input")!;
+        expect(productName).toHaveValue("");
+        expect(productName.placeholder).toBe("STAFF 001");
+        expect(productName).toHaveAccessibleDescription(
+          locale === "en-GB" ? "STAFF 001 inherited" : "STAFF 001 heredado",
+        );
+        expect(productRoot.querySelector('wt-icon[name="inherit"]')?.checkVisibility()).toBe(true);
         const modal = el.shadowRoot!.querySelector("wt-modal")!;
         await modal.updateComplete;
         const native = modal.shadowRoot!.querySelector("dialog")!;
