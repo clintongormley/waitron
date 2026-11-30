@@ -63,7 +63,9 @@ it("places this bill's sent rows before its New order on the table screen", asyn
     panel(el).compareDocumentPosition(find(el, "[data-round-controls]")) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).not.toBe(0);
-  expect(inside(el, '[data-sent-section="g3"] [data-section-title]').textContent).toContain("Held");
+  expect(inside(el, '[data-sent-section="g3"] [data-held-later]').textContent?.trim()).toBe(
+    "held · fire later",
+  );
   expect(panel(el).billId).toBe("wo-4");
   expect(inside(el, '[data-held-line="l-flan"]').textContent).toContain("Cream ×2");
   expect(panel(el).shadowRoot!.querySelector('[data-fired-line="l-pulpo"]')).toBeNull();
@@ -236,7 +238,7 @@ it.each(["busy", "groupCommandBusy"] as const)(
 it("confirms shared paid-group Fire", async () => {
   const { el } = await sent({});
   const events = collect(el, "fire-group");
-  await click(el, '[data-group-fire="g3"]');
+  await click(el, "[data-reminder-fire]");
   expect(events).toEqual([]);
   expect(find(el, "[data-fire-dialog]").hasAttribute("open")).toBe(true);
   await userEvent.click(find(el, "[data-fire-confirm]"));
@@ -277,6 +279,7 @@ it.each([
   const { el } = await sent({
     groups: [held],
     currentOrders: current({
+      reminder: entry === "held" ? null : current().reminder,
       groups: [
         currentGroup("g3", 3, "held", [
           row("own-fish", "Fish 1.5, 2 × small", "0.375", {
@@ -335,7 +338,7 @@ it("neither lists nor offers to Fire another bill's dish in a held group that is
     }),
   });
   expect(panel(el).shadowRoot!.querySelectorAll("[data-companion]")).toHaveLength(0);
-  await click(el, '[data-group-fire="g3"]');
+  await click(el, "[data-reminder-fire]");
   expect(find(el, "[data-fire-summary]").textContent!.replace(/\s+/g, " ").trim()).toBe(
     "It goes to the station now: 2 × Croquettes",
   );
@@ -353,7 +356,7 @@ it("keeps Fire's server summary when its dishes go to the kitchen while it is op
     groups: [{ ...groups[2]!, lineIds: ["own-croq"], summary: "2 × Croquettes" }],
     currentOrders: orders(false),
   });
-  await click(el, '[data-group-fire="g3"]');
+  await click(el, "[data-reminder-fire]");
   el.currentOrders = orders(true);
   await el.updateComplete;
   expect(find(el, "[data-fire-summary]").textContent!.replace(/\s+/g, " ").trim()).toBe(
@@ -371,7 +374,7 @@ it("retains every dish in Fire's server summary when the structured read lacks a
       },
     ],
   });
-  await click(el, '[data-group-fire="g3"]');
+  await click(el, "[data-reminder-fire]");
   expect(find(el, "[data-fire-summary]").textContent!.replace(/\s+/g, " ").trim()).toBe(
     "It goes to the station now: 2 × Flan, 0.125 × Fish",
   );
@@ -381,7 +384,7 @@ it("retains Fire's server quantity when the structured read has the same line wi
   const { el } = await sent({
     groups: [{ ...groups[2]!, lineIds: ["l-flan"], summary: "3 × Flan" }],
   });
-  await click(el, '[data-group-fire="g3"]');
+  await click(el, "[data-reminder-fire]");
   expect(find(el, "[data-fire-summary]").textContent!.replace(/\s+/g, " ").trim()).toBe(
     "It goes to the station now: 3 × Flan",
   );
@@ -492,7 +495,7 @@ it.each([
   async (change) => {
     const { el } = await sent();
     const events = collect(el, "fire-group");
-    await click(el, '[data-group-fire="g3"]');
+    await click(el, "[data-reminder-fire]");
     const confirm = find(el, "[data-fire-confirm]");
     if (change === "group-fired")
       el.groups = groups.map((g) => (g.id === "g3" ? { ...g, state: "fired" } : g));
@@ -712,7 +715,7 @@ it.each(["unread", "older"] as const)(
   async (read) => {
     const { el } = await sent();
     const events = collect(el, "fire-group");
-    await click(el, '[data-group-fire="g3"]');
+    await click(el, "[data-reminder-fire]");
     el.currentOrders =
       read === "unread" ? null : current({ groups: [], ungrouped: [], reminder: null });
     el.currentOrdersUnread = read === "unread";

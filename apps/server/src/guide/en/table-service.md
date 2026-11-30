@@ -544,13 +544,13 @@ the dashboard. Choose **Off** to turn the warning off there, then select **Save*
 ## Fire a held course {#held-course-warning}
 
 Use **Serve all** on a sent group's heading once you have served all its dishes. Look for
-**Fire the mains** or another held course on the floor. Open the table's order and tap **Fire**
-to send the group or **Snooze 5 min** to come back to it.
+**Fire the mains** or another held course on the floor. Open the table's order and look just above
+the held course. Tap **Fire** to send it or **Snooze 5 min** to come back to it.
 
 ## Reprint a kitchen ticket {#kitchen-ticket-reprint}
 
 When you see **Kitchen ticket not printed** in the order or at the top of the menu, check the
-printer and tap **Reprint**. For each bill that needs a reprint, this prints its fired dishes again
+printer. Look for **Not printed** under the affected dishes, then tap **Reprint**. For each bill that needs a reprint, this prints its fired dishes again
 for every station, along with any tickets already sent for held dishes, marked **HOLD**.
 
 The row turns blue while the replacement tickets are waiting to print. If the warning comes back,

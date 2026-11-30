@@ -2,7 +2,13 @@ import { observedGroupSender } from "./testing/group-composition-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { kitchenPrintJobs, kitchenStations, printJobs, parties } from "@waitron/db";
+import {
+  kitchenPrintJobs,
+  kitchenStations,
+  printJobs,
+  parties,
+  workingOrderLines,
+} from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createPrinter, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
@@ -126,6 +132,12 @@ describe("GET /api/parties/:id/groups printProblems", () => {
     );
 
     expect(answer.status).toBe(200);
+    const [dish] = await inTx(venue, (tx) =>
+      tx
+        .select({ id: workingOrderLines.id })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, table.tabId)),
+    );
     expect((answer.json as { printProblems?: unknown }).printProblems).toEqual([
       {
         workingOrderId: table.tabId,
@@ -133,6 +145,7 @@ describe("GET /api/parties/:id/groups printProblems", () => {
         stationName: expect.any(String),
         since: table.since,
         printerIds: [printerId],
+        lineIds: [dish!.id],
       },
     ]);
   });

@@ -702,12 +702,13 @@ describe("the release reminder in Sent", () => {
       currentOrders: { ...orders, reminder: { ...orders.reminder!, courseName: "Desserts" } },
     });
     expect(reminder(el)!.dataset.groupReminder).toBe("due");
-    expect(text(reminder(el)!.querySelector("span")!)).toBe("Group 3 · Fire the desserts · 0 min");
+    expect(text(reminder(el)!.querySelector("span")!)).toBe("Fire the desserts · 0 min");
     const snoozeTop = sq(el, "[data-reminder-snooze]")!.getBoundingClientRect().top;
     const fireButton = sq(el, "[data-reminder-fire]")!;
     expect(text(fireButton)).toBe("Fire");
     expect(fireButton.getBoundingClientRect().top).toBe(snoozeTop);
-    expect(sq(el, '[data-group-fire="g3"]')).not.toBeNull();
+    expect(sq(el, '[data-group-fire="g3"]')).toBeNull();
+    expect(text(sq(el, '[data-sent-section="g3"] [data-held-later]')!)).toBe("held · fire later");
     expect(sq(el, '[data-group-fire="g4"]')).not.toBeNull();
     const snoozes = capture(el, "snooze-group");
     const fires = capture(el, "fire-group");

@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 function data(): CurrentOrders {
-  const orders = structuredClone(current());
+  const orders = structuredClone(current({ reminder: null }));
   const first = orders.groups.find((group) => group.id === "g3")!;
   const last = orders.groups.find((group) => group.id === "g4")!;
   first.position = 10;

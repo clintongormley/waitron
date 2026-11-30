@@ -31,6 +31,7 @@ export interface PrintProblem {
   /** When the oldest such ticket was queued. */
   since: string;
   printerIds: string[];
+  lineIds: string[];
   reprinting?: true;
 }
 
@@ -41,8 +42,8 @@ interface KitchenProblemLink {
   printerId: string;
 }
 /** Moved dishes need their own later paper; a copied bill link is never itself a Reprint. */
-async function printedMovedDishes(tx: Transaction, links: readonly { printJobId: string }[]) {
-  if (links.length === 0) return () => false;
+async function readTicketPaper(tx: Transaction, links: readonly { printJobId: string }[]) {
+  if (links.length === 0) return;
   const lines = await tx
     .select({
       printJobId: kitchenPrintJobLines.printJobId,
@@ -99,16 +100,20 @@ async function printedMovedDishes(tx: Transaction, links: readonly { printJobId:
       else own.push(row);
     }
   }
-  return (link: KitchenProblemLink): boolean => {
-    const own =
-      relevant.get(`${link.printJobId}|${link.workingOrderId}|${link.stationId}`) ??
-      relevant.get(`${link.printJobId}|${link.stationId}`);
-    return (
-      own !== undefined &&
-      own.every(
-        (row) => (latest.get(`${row.lineId}|${row.stationId}|${link.printerId}`) ?? 0) > row.queued,
-      )
-    );
+  const ownLines = (link: KitchenProblemLink) =>
+    relevant.get(`${link.printJobId}|${link.workingOrderId}|${link.stationId}`);
+  const wasReprinted = (row: (typeof lines)[number], printerId: string) =>
+    (latest.get(`${row.lineId}|${row.stationId}|${printerId}`) ?? 0) > row.queued;
+  return {
+    printed(link: KitchenProblemLink): boolean {
+      const carried = ownLines(link) ?? relevant.get(`${link.printJobId}|${link.stationId}`);
+      return carried !== undefined && carried.every((row) => wasReprinted(row, link.printerId));
+    },
+    unprintedLineIds(link: KitchenProblemLink): string[] {
+      return (ownLines(link) ?? [])
+        .filter((row) => !wasReprinted(row, link.printerId))
+        .map((row) => row.lineId);
+    },
   };
 }
 /**
@@ -175,17 +180,18 @@ async function readPrintProblems(tx: Transaction, scope: SQL, now: Date, include
     return reprinted === undefined || reprinted <= row.queued;
   });
   if (uncleared.length === 0) return { printProblems: [], nextPrintCheckInMs };
-  const movedPaperPrinted = await printedMovedDishes(tx, uncleared);
+  const paper = (await readTicketPaper(tx, uncleared))!;
   const targets = await readReprintTargets(tx, [
     ...new Set(uncleared.map((row) => row.workingOrderId)),
   ]);
   const problems = new Map<string, PrintProblem>();
   for (const row of uncleared) {
-    if (movedPaperPrinted(row)) continue;
+    if (paper.printed(row)) continue;
     if (!targets.get(row.workingOrderId)!.has(`${row.printerId}|${row.stationId}`)) continue;
     const reprinting = (lastReprinting.get(printerKey(row)) ?? 0) > row.queued;
     const problemKey = `${key(row)}|${reprinting}`;
     const known = problems.get(problemKey);
+    const lineIds = paper.unprintedLineIds(row);
     if (known === undefined) {
       problems.set(problemKey, {
         workingOrderId: row.workingOrderId,
@@ -193,11 +199,13 @@ async function readPrintProblems(tx: Transaction, scope: SQL, now: Date, include
         stationName: row.stationName,
         since: row.createdAt,
         printerIds: [row.printerId],
+        lineIds,
         ...(reprinting ? { reprinting: true } : {}),
       });
     } else {
       if (row.createdAt < known.since) known.since = row.createdAt;
       if (!known.printerIds.includes(row.printerId)) known.printerIds.push(row.printerId);
+      known.lineIds = [...new Set([...known.lineIds, ...lineIds])];
     }
   }
   const printProblems = [...problems.values()].sort(
@@ -275,7 +283,7 @@ export async function kitchenJobsNotWaiting(
     );
   }
   const waitingLinks = [...uncleared.values()].flat().filter((row) => !row.correctionSlip);
-  const movedPaperPrinted = await printedMovedDishes(tx, waitingLinks);
+  const paper = await readTicketPaper(tx, waitingLinks);
   const waitingOrders = [...new Set(waitingLinks.map((row) => row.workingOrderId))];
   const targets =
     waitingOrders.length === 0
@@ -287,7 +295,7 @@ export async function kitchenJobsNotWaiting(
     const waiting = rows.some(
       (row) =>
         row.correctionSlip ||
-        (!movedPaperPrinted({ ...row, printerId: job.printerId }) &&
+        (!paper?.printed({ ...row, printerId: job.printerId }) &&
           targets.get(row.workingOrderId)!.has(`${job.printerId}|${row.stationId}`)),
     );
     if (!waiting) settled.add(job.id);

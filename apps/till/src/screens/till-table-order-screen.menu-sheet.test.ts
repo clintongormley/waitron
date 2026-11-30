@@ -1060,6 +1060,7 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
       stationId: "st-1",
       stationName: "Cocina",
       printerIds: ["p-kitchen"],
+      lineIds: [],
       since: "2026-09-27T10:00:00Z",
     },
   ];

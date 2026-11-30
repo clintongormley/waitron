@@ -114,6 +114,7 @@ describe.each(["light", "dark"] as const)("Sent accessibility (%s)", (theme) => 
             currentGroup("g4", 4, "held", [cake]),
           ],
           ungrouped: [],
+          reminder: null,
         }),
       },
     });

@@ -149,6 +149,7 @@ export interface PrintProblem {
   stationName: string;
   since: string;
   printerIds: string[];
+  lineIds: string[];
   reprinting?: true;
 }
 

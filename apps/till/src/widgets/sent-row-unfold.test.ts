@@ -29,6 +29,7 @@ type Panel = LitElement & {
   lines: readonly TabLine[];
   coursePrices: ReadonlyMap<string, CoursePrice> | undefined;
   discounts: BillDiscountsView | null;
+  unprintedLineIds: ReadonlySet<string>;
 };
 const burgers = [burgerLine("burger-1", 1), burgerLine("burger-2", 2), burgerLine("burger-3", 3)];
 
@@ -143,6 +144,41 @@ it("unfolds one line of 3 into rows of one, each reading its own state, and the 
   ]);
   await tap(el, arrow("bravas"));
   expect(portions(el)).toEqual([]);
+});
+
+it("marks only the unprinted dishes and keeps Ready on a dish from that ticket", async () => {
+  const affected = ["burger-1", "burger-2", "burger-4", "sauce"];
+  const el = await mount(
+    sentCurrent([
+      ...burgers.map(({ id, lineNo }) => burgerDish(id, lineNo)),
+      burgerDish("burger-4", 4, { readyAt: at(57) }),
+      sentDish("steak", {
+        lineNo: 5,
+        extras: [
+          {
+            lineId: "sauce",
+            name: "Sauce",
+            quantity: "1",
+            netAmount: "1.00",
+            unitPriceGross: "1.00",
+            priceQuantity: "1",
+          },
+        ],
+      }),
+    ]),
+    { lines: [...burgers, burgerLine("burger-4", 4)], unprintedLineIds: new Set(affected) },
+  );
+  const status = (line: string) =>
+    rowButton(el, line).querySelector(".row-more")?.textContent?.trim();
+  expect(status("burger-1")).toBe("Not printed");
+  expect(status("burger-3")).toBeUndefined();
+  expect(status("burger-4")).toBe("Ready 3 min");
+  expect(status("steak")).toBe("Sauce · Not printed");
+  await tap(el, arrow("burger-1"));
+  expect(portionTexts(el).map(([, words]) => words)).toEqual(["Not printed", "Not printed"]);
+  el.unprintedLineIds = new Set();
+  await el.updateComplete;
+  expect(status("burger-1")).toBeUndefined();
 });
 
 it("shares each line's price between its dishes to the cent, rounded toward zero, the last taking what is left", () => {

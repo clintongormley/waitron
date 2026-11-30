@@ -907,15 +907,21 @@ it.each(["en", "es"] as const)(
   },
 );
 
-it("uses only the supplied reminder to show due/snooze/fire above the sections", async () => {
-  const data = current([], [group("g", [row("held", { released: false })])]);
+it("uses only the supplied reminder to show due/snooze/fire above the affected course", async () => {
+  const data = current(
+    [],
+    [
+      group("starters", [row("bread")], { state: "fired", firedAt: at(40), position: 1 }),
+      group("g", [row("held", { released: false })], { position: 2 }),
+    ],
+  );
   data.reminder = { groupId: "g", dueAt: new Date(now).toISOString() };
   const el = await mount(data);
   const reminder = find(el, "[data-group-reminder]");
-  expect(
-    reminder.compareDocumentPosition(find(el, "[data-sent-section]")) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+  expect(reminder.previousElementSibling).toBe(find(el, '[data-sent-section="starters"]'));
+  expect(reminder.nextElementSibling).toBe(find(el, '[data-sent-section="g"]'));
+  expect(root(el).querySelector('[data-group-fire="g"]')).toBeNull();
+  expect(find(el, "[data-held-later]").textContent?.trim()).toBe("held · fire later");
   const snoozes = collect(el, "snooze-group");
   const fires = collect(el, "fire-group");
   await click(el, "[data-reminder-snooze]");
@@ -926,6 +932,7 @@ it("uses only the supplied reminder to show due/snooze/fire above the sections",
   el.snapshot = { scope: "visit-1", billId: "b1", current: { ...data } };
   await el.updateComplete;
   expect(root(el).querySelector("[data-reminder-fire]")).toBeNull();
+  expect(root(el).querySelector('[data-group-fire="g"]')).not.toBeNull();
 });
 
 it("keeps ready updates from moving a pressed row and then restores ready-first ordering", async () => {
@@ -1255,7 +1262,7 @@ it("rejects stale group/reminder commands and suppresses disabled service action
   const data = current([], [group("g", [row("held", { released: false })])]);
   data.reminder = { groupId: "g", dueAt: new Date(now).toISOString() };
   const el = await mount(data);
-  const fire = find(el, "[data-group-fire=g]");
+  const fire = find(el, "[data-reminder-fire]");
   const snooze = find(el, "[data-reminder-snooze]");
   const fires = collect(el, "fire-group"),
     snoozes = collect(el, "snooze-group");
@@ -1402,8 +1409,8 @@ it("shows the due course once and counts from its due time", async () => {
   data.retainedCourses = [{ id: "main", name: "Mains", displayOrder: 1, fireNowZoneIds: [] }];
   data.reminder = { groupId: "g", dueAt: "2026-10-18T12:00:00", courseName: "Mains" };
   const el = await mount(data, { now: Date.parse("2026-10-18T12:00:00") });
-  expect(find(el, "[data-group-reminder=due] span").textContent).toBe(
-    "Group 7 · Fire the mains · 0 min",
+  expect(find(el, "[data-group-reminder=due] span").textContent!.replace(/\s+/g, " ").trim()).toBe(
+    "Fire the mains · 0 min",
   );
 });
 

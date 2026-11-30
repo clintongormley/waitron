@@ -669,6 +669,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
           stationId: "st-1",
           stationName: "Cocina",
           printerIds: ["p-kitchen"],
+          lineIds: [],
           since: "2026-08-20T09:59:00.000Z",
         },
       ];
@@ -686,6 +687,7 @@ describe.each(["light", "dark"] as const)("till-table-order-screen a11y (%s them
           stationId: "st-1",
           stationName: "Cocina",
           printerIds: ["p-kitchen"],
+          lineIds: [],
           since: "2026-08-20T09:59:00.000Z",
           reprinting: true,
         },

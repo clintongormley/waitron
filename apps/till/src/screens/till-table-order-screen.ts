@@ -250,6 +250,7 @@ import {
   type SentRowPortionKey,
   apartInSetMenus,
   sentPortionsApart,
+  sentSliceNotPrinted,
   sentRowPortionKey,
   tabLinePortionKey,
 } from "../state/portion-groups.js";
@@ -1320,6 +1321,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) currentOrdersUnread = false;
   /** The party's kitchen tickets that have not printed; they never hold up ordering. */
   @property({ attribute: false }) printProblems: PrintProblem[] = [];
+  #unprintedLineIds = new Set<string>();
   /** Injectable clock for a fired group's age; unset reads the ticking clock. */
   @property({ attribute: false }) now?: number;
   @property({ type: Number }) serviceVisit = 0;
@@ -2455,6 +2457,8 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("printProblems"))
+      this.#unprintedLineIds = new Set(this.printProblems.flatMap(({ lineIds }) => lineIds));
     if (changed.has("loading") || changed.has("serviceVisit")) this.#watchOrderRead();
     if (changed.has("orderId") || changed.has("serviceVisit")) {
       this.setMenuBillView = false;
@@ -3350,6 +3354,7 @@ export class TillTableOrderScreen extends LitElement {
       ${this.currentOrders === null ? this.#sentFallback() : nothing}
       <till-sent-orders
         .allergy=${this.#allergy()?.snapshot ?? null}
+        .unprintedLineIds=${this.#unprintedLineIds}
         .lines=${this.lines}
         .setMenus=${this.#dishSources().setMenus ?? null}
         .coursePrices=${this.#setMenuDisplay?.menus.length ? this.#setMenuDisplay.sent : undefined}
@@ -3531,7 +3536,13 @@ export class TillTableOrderScreen extends LitElement {
     if (cached === undefined || cached.setMenus !== setMenus)
       cached = this.#sentMenuDishes = { setMenus, dishes: sentMenuDishes(setMenus) };
     const shown = sentPortionsApart(this.#allergy()?.snapshot ?? null, cached.dishes);
-    return (slice) => sentRowPortionKey(slice, this.lines, shown(slice));
+    return (slice) =>
+      sentRowPortionKey(
+        slice,
+        this.lines,
+        shown(slice),
+        sentSliceNotPrinted(slice, this.#unprintedLineIds),
+      );
   }
 
   /** The slices `info` names, or its served ones, by line number, while all are identical portions. */

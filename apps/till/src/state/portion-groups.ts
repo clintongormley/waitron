@@ -140,6 +140,7 @@ export function sentRowPortionKey(
   slice: SentSlice,
   lines: readonly TabLine[],
   shown: unknown = null,
+  notPrinted = false,
 ): SentRowPortionKey | null {
   const { row } = slice;
   const dish = lines.find((line) => line.id === row.lineId && line.lineNo === row.lineNo);
@@ -165,13 +166,21 @@ export function sentRowPortionKey(
     progress:
       slice.kind === "served"
         ? null
-        : JSON.stringify([dish.state, dish.movable, row.readyAt, row.kitchen]),
+        : JSON.stringify([dish.state, dish.movable, row.readyAt, row.kitchen, notPrinted]),
   };
 }
 
 /** Equal exactly when two keys' parts are: `dish` is a JSON array, so where it ends is never in
  * doubt, and `progress` is null or another. */
 export const sentRowId = (key: SentRowPortionKey): string => key.dish + (key.progress ?? "");
+
+export function sentSliceNotPrinted(slice: SentSlice, lineIds: ReadonlySet<string>): boolean {
+  return (
+    (slice.kind === "fired" || slice.kind === "held") &&
+    slice.row.readyAt === null &&
+    (lineIds.has(slice.row.lineId) || slice.row.extras.some((extra) => lineIds.has(extra.lineId)))
+  );
+}
 
 /** What besides the dish keeps sent portions apart, as {@link sentRowPortionKey}'s `shown`: each
  * one's guest allergy and set menu. */
