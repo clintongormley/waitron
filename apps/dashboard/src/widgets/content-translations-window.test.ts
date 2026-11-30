@@ -663,6 +663,57 @@ describe("bounded translation field view", () => {
   });
 });
 
+it("keeps an inherited regional field empty and names English before the main language", async () => {
+  setLocale("en-GB");
+  const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
+  const row = {
+    ...item(),
+    cells: [cell({ language: "ca", text: "Main name" }), cell({ language: "en-GB" })],
+  };
+  const owners = {
+    kind: "included_menu",
+    menuId: "venue-menu",
+    sectionId: "section",
+    includedMenuId: "child",
+    includedRootId: "child-root",
+  } as const;
+  const folder = {
+    ...item("folder"),
+    kind: owners.kind,
+    owners,
+    cells: [
+      cell({
+        kind: owners.kind,
+        id: "folder",
+        owners,
+        language: "en-GB",
+        inheritedText: "Child’s UK name",
+        effectiveText: "Child’s UK name",
+      }),
+    ],
+  };
+  const drafts = new TranslationDrafts(config, [...row.cells, ...folder.cells]);
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [row, folder],
+      languages: config.languages,
+      anchor: "en-GB",
+      main: "ca",
+      drafts,
+    },
+  );
+  await fieldsReady(el);
+  const native = field(el, "en-GB").shadowRoot!.querySelector("input")!;
+  expect(native.value).toBe("");
+  expect(native.placeholder).toBe("Blank: shows in English, then Catalan");
+  const inherited = el
+    .shadowRoot!.querySelector('wt-input[name="translation-included_menu-folder-en-GB-name"]')!
+    .shadowRoot!.querySelector("input")!;
+  expect(inherited.value).toBe("");
+  expect(inherited.placeholder).toBe("Child’s UK name");
+});
+
 it("uses the pack's short name on a translation field", async () => {
   setLocale("es-ES");
   const language = "ca-ES-valencia";

@@ -4,7 +4,11 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, encodePathSegment } from "@waitron/ui";
-import { languageDisplayName } from "@waitron/shared";
+import {
+  contentLanguageCode,
+  contentLanguageDisplayName,
+  isRegionalContentLanguage,
+} from "@waitron/shared";
 import {
   translationCellKey,
   type TranslationCell,
@@ -297,13 +301,18 @@ export class ContentTranslationWindow extends LitElement {
     if (this.focused && held && !rows.some((row) => rowKey(row) === rowKey(held)))
       rows = [held, ...rows.slice(0, 49)];
     const columnName = (language: string, standalone = true) =>
-      languageDisplayName(
+      contentLanguageDisplayName(
         language,
         currentLocale(),
-        standalone,
         installedContentLanguagePresentation(),
+        standalone,
       );
-    const mainName = columnName(this.main, false);
+    const mainName = columnName(this.drafts.defaultLanguage, false);
+    const regionalBases = new Map(
+      languages
+        .filter(isRegionalContentLanguage)
+        .map((language) => [language, contentLanguageCode(language)]),
+    );
     const overflow = this.drafts.staged().length > 100;
     const staged = new Set(this.drafts.staged().map(translationCellKey));
     return html`${
@@ -388,15 +397,25 @@ export class ContentTranslationWindow extends LitElement {
                             const unnamedImage =
                               cell.kind === "image" && cell.effectiveDefaultText === null;
                             const secondaryLanguage = this.main && language !== this.main;
-                            const placeholder = secondaryLanguage
-                              ? unnamedImage
-                                ? t("translations.add_main_image_name")
-                                : fill("translations.blank", { language: mainName })
-                              : cell.effectiveText?.trim() ||
-                                cell.effectiveDefaultText?.trim() ||
-                                (unnamedImage
-                                  ? t("translations.enter_image_name")
-                                  : (cell.staffText ?? ""));
+                            const base = regionalBases.get(language);
+                            const baseName = base && columnName(base, false);
+                            const placeholder = baseName
+                              ? cell.inheritedText?.trim() ||
+                                (base === this.drafts.defaultLanguage
+                                  ? fill("translations.blank", { language: baseName })
+                                  : fill("translations.blank_regional", {
+                                      base: baseName,
+                                      main: mainName,
+                                    }))
+                              : secondaryLanguage
+                                ? unnamedImage
+                                  ? t("translations.add_main_image_name")
+                                  : fill("translations.blank", { language: mainName })
+                                : cell.effectiveText?.trim() ||
+                                  cell.effectiveDefaultText?.trim() ||
+                                  (unnamedImage
+                                    ? t("translations.enter_image_name")
+                                    : (cell.staffText ?? ""));
                             return html`${
                                 unnamedImage && language === this.main
                                   ? html`<div class="image-file" lang=${currentLocale()}>
@@ -452,7 +471,7 @@ export class ContentTranslationWindow extends LitElement {
                                     : nothing
                                 }
                               </div>
-                              ${!cell.eligible ? html`<p data-unavailable=${key}>${t("translations.unavailable")}</p>` : nothing}`;
+                              ${!cell.eligible ? html`<p data-unavailable=${key}>${cell.unavailableReason === "read_only" && baseName ? fill("translations.image_base_only", { language: baseName }) : t("translations.unavailable")}</p>` : nothing}`;
                           },
                         )
                   }

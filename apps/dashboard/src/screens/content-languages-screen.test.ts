@@ -357,7 +357,7 @@ it("shows the main and required languages, and warns above the rows about missin
     "Catalan is required in Catalonia and 2 names have no Catalan yet.",
   );
   expect(rows(el)[2]!.textContent).toContain("Blank names use English");
-  expect(rows(el)[2]!.querySelector("wt-button")).toBeNull();
+  expect(q(el, "[data-test=missing-translations-en-GB]")).toBeNull();
   expect(q(el, "[data-test=edit-translations-en]")!.textContent!.trim()).toBe("Edit all");
   expect(q(el, "[data-test=missing-translations-ca]")!.textContent!.trim()).toBe("2 missing");
 });
@@ -877,17 +877,24 @@ it.each([
   );
 });
 
-it("shows regional names with inheritance and keeps main-language translation actions", async () => {
+it("opens All names for the exact regional version from its Edit all action", async () => {
   setLocale("en-GB");
-  const el = await mount(
-    api({
-      getContentLanguages: vi
-        .fn()
-        .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en", "en-US"] }),
+  const client = api({
+    getContentLanguages: vi
+      .fn()
+      .mockResolvedValue({ defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] }),
+  });
+  const el = await mount(client);
+  const regional = rows(el).find((row) => row.textContent!.includes("English (United Kingdom)"))!;
+  expect(regional.textContent).toContain("Blank names use English");
+  const edit = q(el, "[data-test=edit-translations-en-GB]");
+  expect(edit?.textContent?.trim()).toBe("Edit all");
+  edit!.click();
+  await vi.waitFor(() =>
+    expect(client.getContentTranslationTargets).toHaveBeenCalledWith({
+      languages: ["ca", "en-GB"],
+      missing: { mode: "all" },
     }),
   );
-  const regional = rows(el).find((row) => row.textContent!.includes("English (United States)"))!;
-  expect(regional.textContent).toContain("Blank names use English");
-  expect(regional.querySelector("wt-button")).toBeNull();
-  expect(q(el, "[data-test=edit-translations-en]")).not.toBeNull();
+  expect(translations(el).language).toBe("en-GB");
 });

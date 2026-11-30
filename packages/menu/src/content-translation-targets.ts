@@ -103,16 +103,24 @@ function checkedRefs(refs: readonly TranslationRef[], limit: number): void {
     seen.add(`${ref.kind}:${ref.id}`);
   }
 }
-export async function readTranslationSettings(
+export async function readTranslationEditorSettings(
   tx: Transaction,
   context: TranslationContext,
 ): Promise<TranslationSettings> {
   const config = await readContentLanguages(tx, context.fallbackLanguage);
   return {
-    config: { ...config, languages: mainContentLanguages(config.languages) },
+    config,
     required: [...new Set(context.required.map(contentLanguageCode))].sort(),
     ...(context.contributions && { contributions: context.contributions }),
   };
+}
+export async function readTranslationSettings(
+  tx: Transaction,
+  context: TranslationContext,
+): Promise<TranslationSettings> {
+  const settings = await readTranslationEditorSettings(tx, context);
+  const { config } = settings;
+  return { ...settings, config: { ...config, languages: mainContentLanguages(config.languages) } };
 }
 async function configuration(tx: Transaction, language: string, context: TranslationContext) {
   if (typeof language !== "string" || contentLanguageCode(language) !== language) invalid();

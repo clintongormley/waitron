@@ -27,7 +27,8 @@ export interface TranslationCell extends TranslationCellRef {
   expected: string;
   staffText: string | null;
   eligible: boolean;
-  unavailableReason: "missing" | "inactive" | "ownership" | "role" | "language_disabled" | null;
+  unavailableReason:
+    "missing" | "inactive" | "ownership" | "role" | "language_disabled" | "read_only" | null;
 }
 export interface TranslationItem extends TranslationRef {
   name: string;

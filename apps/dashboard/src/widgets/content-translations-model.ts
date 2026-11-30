@@ -56,6 +56,9 @@ export class TranslationDrafts {
     this.#config = structuredClone(config);
     for (const cell of cells) this.#current.set(translationCellKey(cell), structuredClone(cell));
   }
+  get defaultLanguage(): string {
+    return this.#config.defaultLanguage;
+  }
   current(cell: TranslationCellRef): TranslationCell | undefined {
     const current = this.#current.get(translationCellKey(cell));
     return current && structuredClone(current);

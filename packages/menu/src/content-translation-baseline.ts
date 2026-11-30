@@ -1,5 +1,8 @@
 import { AppError, type ContentLanguages, TRANSLATION_GAP_KINDS } from "@waitron/shared";
-import { canonicalTranslationLanguage } from "./content-translation-cells.js";
+import {
+  canonicalTranslationLanguage,
+  canonicalTranslationMainLanguage,
+} from "./content-translation-cells.js";
 import type { TranslationStructure } from "./content-translation-targets.js";
 import {
   translationCellKey,
@@ -72,26 +75,32 @@ const ownerKeys: Partial<Record<TranslationRef["kind"], string[]>> = {
   included_menu: ["kind", "menuId", "sectionId", "includedMenuId", "includedRootId"],
 };
 export function parseTranslationBaseline(edit: TranslationCellEdit): TranslationBaseline {
-  return readBaseline(edit, canonicalTranslationLanguage);
+  return readBaseline(edit, canonicalTranslationLanguage, canonicalTranslationMainLanguage);
 }
 
-/** Reuse canonical-language checks within one read; stored baselines still get every shape check. */
-export function translationBaselineReader(): typeof parseTranslationBaseline {
+function cachedLanguageCheck(check: typeof canonicalTranslationLanguage) {
   const languages = new Map<unknown, boolean>();
-  const valid = (value: unknown): value is string => {
+  return (value: unknown): value is string => {
     let known = languages.get(value);
     if (known === undefined) {
-      known = canonicalTranslationLanguage(value);
+      known = check(value);
       languages.set(value, known);
     }
     return known;
   };
-  return (edit) => readBaseline(edit, valid);
+}
+
+/** Reuse canonical-language checks within one read; stored baselines still get every shape check. */
+export function translationBaselineReader(): typeof parseTranslationBaseline {
+  const valid = cachedLanguageCheck(canonicalTranslationLanguage);
+  const validMain = cachedLanguageCheck(canonicalTranslationMainLanguage);
+  return (edit) => readBaseline(edit, valid, validMain);
 }
 
 function readBaseline(
   edit: TranslationCellEdit,
   valid: typeof canonicalTranslationLanguage,
+  validMain: typeof canonicalTranslationMainLanguage,
 ): TranslationBaseline {
   if (
     !TRANSLATION_GAP_KINDS.includes(edit.kind) ||
@@ -126,10 +135,10 @@ function readBaseline(
     value.field !== edit.field ||
     textKeys.some((key) => value[key] !== null && typeof value[key] !== "string") ||
     !keys(value.config, ["defaultLanguage", "languages"]) ||
-    !valid(value.config.defaultLanguage) ||
+    !validMain(value.config.defaultLanguage) ||
     !languageSet(value.config.languages, valid) ||
     !value.config.languages.includes(value.config.defaultLanguage) ||
-    !languageSet(value.required, valid) ||
+    !languageSet(value.required, validMain) ||
     !keys(value.structure, structureKeys)
   )
     invalid();

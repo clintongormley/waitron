@@ -34,9 +34,9 @@ the effects on kitchen tickets, new receipts and blank names, then choose **Save
 
 To offer local wording, use **Add language**, choose its language and pick a **Regional version**.
 For example, keep **English** for your London menu, add **English (United States)**, and write
-**chips** in English and **fries** in the US field for one dish. Leave its other US fields blank:
-they use their English names. Edit regional names in the product and menu editors. In the menu’s
-**Preview** tab, select the regional language to check its wording. **Translations** and **Translate all** cover the main languages.
+**chips** in English and **fries** in the US field for one dish. Leave other US fields blank to use
+their English wording. If the English name is also blank, the customer sees the main-language name.
+Select the regional language in the menu’s **Preview** tab to check what customers see.
 
 A **Required in** label names the area that keeps a language enabled. Turn on help and open the
 ? beside the label to see why. If your area asks for more foreign languages, the card shows a
@@ -44,7 +44,10 @@ notice.
 
 Open **Translations** under **Products and menus**, or follow the link on the Languages card.
 Choose a missing count to work on names that need a translation. Choose **Edit all** to include
-names that already have text.
+names that already have text, or to edit a regional version. You can edit regional names for
+products, variants, options, extras, menus, sections, included folders, units, courses and
+cancellation and discount reasons. Edit image names in the main languages.
+Missing counts and **Translate all** cover the main languages.
 
 For example, with Spanish as the default and English alongside, a product whose customer-facing name
 reads **Pan de verano** in Spanish can leave its English one empty while you prepare the translation.

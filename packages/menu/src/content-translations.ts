@@ -1,6 +1,9 @@
 import type { Transaction } from "@waitron/db";
 import { AppError, TRANSLATION_GAP_KINDS } from "@waitron/shared";
-import { readTranslationSettings, type TranslationContext } from "./content-translation-targets.js";
+import {
+  readTranslationEditorSettings,
+  type TranslationContext,
+} from "./content-translation-targets.js";
 import {
   TRANSLATION_NAME_BYTES,
   translationCellKey,
@@ -91,7 +94,7 @@ export async function saveContentTranslations(
 ): Promise<{ saved: TranslationCell[] }> {
   const edits = checkedCells(batch);
   const bases = edits.map(parseTranslationBaseline);
-  const settings = await readTranslationSettings(tx, context);
+  const settings = await readTranslationEditorSettings(tx, context);
   const current = await readTranslationCells(tx, edits.map(cellRef), settings);
   for (const cell of current) {
     if (!cell.eligible) throw new AppError("content.translation_unavailable", cellRef(cell));

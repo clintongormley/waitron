@@ -472,7 +472,7 @@ it("keeps malformed languages refused when reusing baseline validation", () => {
   expect(read(edit())).toMatchObject({ language: "en", field: "name" });
   const bad = edit({
     ...baseline(),
-    config: { defaultLanguage: "en", languages: ["en", "en-US"] },
+    config: { defaultLanguage: "en", languages: ["en", "en-us"] },
   });
   for (let i = 0; i < 2; i++) {
     expect(() => read(bad)).toThrowError("content.translation_batch_invalid");

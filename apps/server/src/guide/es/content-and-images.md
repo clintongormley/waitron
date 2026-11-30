@@ -39,18 +39,21 @@ Después, elige **Guardar**.
 Para ofrecer palabras locales, elige **Añadir idioma**, selecciona el idioma y elige una
 **Variante regional**.
 Por ejemplo, conserva **Inglés** para tu carta de Londres y añade **Inglés (Estados Unidos)**.
-Escribe **chips** en inglés y **fries** en el campo estadounidense de un plato. Deja los demás campos
-estadounidenses vacíos para que usen sus nombres en inglés. Edita estos nombres en los editores
-de productos y cartas. En la pestaña **Vista previa** de la carta, selecciona el idioma regional
-para revisar el texto. **Traducciones** y **Traducir todo** incluyen los idiomas principales.
+Escribe **chips** en inglés y **fries** en el campo estadounidense de un plato. Deja los demás
+campos estadounidenses vacíos para usar la versión en inglés. Si también falta el nombre en inglés,
+el cliente ve el nombre en el idioma principal. Selecciona el idioma regional en la pestaña
+**Vista previa** de la carta para revisar el texto.
 
 La etiqueta **Obligatorio en** indica la zona que mantiene activado un idioma. Activa la ayuda y
 abre el signo ? junto a la etiqueta para saber por qué. Si tu zona pide más idiomas extranjeros,
 la tarjeta muestra un aviso.
 
 Abre **Traducciones** en **Productos y cartas** o sigue el enlace de la tarjeta de idiomas.
-Pulsa el número de nombres pendientes para traducirlos. Elige **Editar todo** para incluir los
-nombres que ya tienen texto.
+Pulsa el número de nombres pendientes para traducirlos. Elige **Editar todo** para incluir nombres
+que ya tienen texto o para editar una variante regional. Puedes editar los nombres regionales de
+productos, variantes, opciones, extras, cartas, secciones, carpetas incluidas, unidades, orden de
+platos y motivos de cancelación y descuento. Edita los nombres de las imágenes en los idiomas
+principales. Los recuentos y **Traducir todo** abarcan los idiomas principales.
 
 Por ejemplo, con el español como predeterminado y el inglés al lado, puedes guardar **Pan de verano**
 en español y dejar el inglés vacío. Si seleccionas inglés en **Vista previa**, verás **Pan de verano**

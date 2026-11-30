@@ -147,6 +147,47 @@ afterEach(() => {
   setLocale("es-ES");
 });
 
+it("returns to the regional column after using the full grid's base-language filter", async () => {
+  setLocale("en-GB");
+  const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
+  const { el } = await mountWidget<ContentTranslationsDialog>(
+    "dashboard-content-translations-dialog",
+    {
+      open: true,
+      language: "en-GB",
+      languageView: true,
+      allNames: true,
+      config,
+      api: {
+        getContentTranslationTargets: async (query: TranslationQuery) => ({
+          ...result([row("001", query.languages)]),
+          config,
+        }),
+        getContentSuggestions: async () => ({ ...suggestions(), config }),
+      } as unknown as DashboardApi,
+    },
+  );
+  await vi.waitFor(() => expect(input(el, "001", "en-GB")).toBeTruthy());
+  expect(el.shadowRoot!.querySelector("[name=missing]")).toBeNull();
+  const toggle = (checked: boolean) =>
+    el
+      .shadowRoot!.querySelector("[name=show-every-language]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { checked } }));
+  toggle(true);
+  await vi.waitFor(() => expect(input(el, "001", "en")).toBeTruthy());
+  const show =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=missing]")!;
+  expect(show.options.map(({ value }) => value)).toEqual(["any", "all", "ca", "en"]);
+  await select(el, "missing", "en");
+  await select(el, "jump", "en");
+  toggle(false);
+  await vi.waitFor(() => expect(input(el, "001", "en")).toBeNull());
+  expect(input(el, "001", "en-GB")).toBeTruthy();
+  expect(el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal")!.heading).toBe(
+    "English (United Kingdom) translations",
+  );
+});
+
 describe("bounded multilingual translation editor", () => {
   it("reads pages and suggestions passively while saving the batch through the active client", async () => {
     const background = {

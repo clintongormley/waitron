@@ -142,6 +142,31 @@ it("lists every enabled language and the item rows", async () => {
   ]);
 });
 
+it("matches a pending base suggestion to its editor cell after a regional language is enabled", async () => {
+  const venue = await storedVenue();
+  await app((tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "ca", languages: ["ca", "es", "en", "en-GB"] }),
+  );
+  const listed = await page();
+  const suggestion = listed.suggestions.find(
+    ({ itemId, language }) => itemId === venue.bread && language === "en",
+  )!;
+  const editor = await app((tx) =>
+    resolveTranslationCells(
+      tx,
+      [{ kind: "product", id: venue.bread, language: "en", field: "name" }],
+      context,
+    ),
+  );
+  expect(listed.config.languages).toContain("en-GB");
+  expect(listed.configuration).toBe(editor.configuration);
+  expect(suggestion).toMatchObject({
+    text: "CLIENT-EN Bread",
+    stale: false,
+    expected: editor.cells[0]!.expected,
+  });
+});
+
 it("lists 100 suggestions a page, by id", async () => {
   const venue = await seedSuggestionVenue(suite.db);
   const ids = await app(async (tx) => {
