@@ -16,6 +16,7 @@ import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
+import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import {
@@ -27,11 +28,7 @@ import {
 import { checkedInvoiceRecipient } from "./invoice-selection.js";
 import type { Logger } from "./logger.js";
 import { optionalDocument } from "./optional-document.js";
-import {
-  deviceMayPrintReceipts,
-  enqueueOriginalReceipt,
-  resolveInvoicePrinter,
-} from "./receipt-print.js";
+import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
@@ -121,7 +118,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
             personId: session.personId,
             emailAvailable: (await deps.invoiceEmailAvailable?.(tx)) === true,
           },
-          invoicePrinter: () => resolveInvoicePrinter(tx, cfg.origin),
+          printers: () => readInvoicePrinterChoices(tx, cfg.origin),
         });
         const [receipt] = await tx
           .select({ locale: sales.locale, invoiceLocales: sales.invoiceLocales })
