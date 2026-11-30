@@ -466,7 +466,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     const search = browser(el).shadowRoot!.querySelector('[data-region="search"]')!;
     const searchTop = search.getBoundingClientRect().top;
     const scroller = pane(el);
-    // The order opens on its newest dish; this case starts from the order's top.
+    // The order does not open at its top; this case starts there.
     scroller.scrollTop = 0;
     await scrollSettled(scroller);
     const nameTop = name.getBoundingClientRect().top;
@@ -758,7 +758,7 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
     ];
     const moving = [root(el).querySelector("[data-allergy-heading]")!, ...(back ? [back] : [])];
     const scroller = pane(el);
-    // The order opens on its newest dish; this case starts from the order's top.
+    // The order does not open at its top; this case starts there.
     scroller.scrollTop = 0;
     await scrollSettled(scroller);
     const before = [...staying, ...moving].map((node) => box(node).top);
@@ -1104,7 +1104,7 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
   ])(
     "at %i × %i, ticking the newest row the order opened on keeps it whole a small space above the bar that comes in",
     async (width, height) => {
-      // More new rows than fit under the head, so the order opens on its newest at the foot.
+      // More new rows than fit under the head, so the order opens on the dish added last.
       const { el } = await inWideShell(width, height, order(3, 9));
       await drawn(el);
       await scrollSettled(pane(el));
@@ -1263,5 +1263,118 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
         0,
       );
     }
+  });
+});
+
+/* The opening waits for the fonts before it places the order, so these cases hold that wait open
+   and let it go at a chosen moment. */
+describe("an opening side by side whose wait is let go late", () => {
+  const releases: (() => void)[] = [];
+  afterEach(() => {
+    for (const release of releases.splice(0)) release();
+    delete (document.fonts as { ready?: unknown }).ready;
+  });
+
+  /** Holds every wait for the fonts begun from now until the returned function is called. */
+  function holdFonts(): () => void {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve)).then(() => document.fonts);
+    Object.defineProperty(document.fonts, "ready", { configurable: true, get: () => held });
+    releases.push(release);
+    return release;
+  }
+
+  /** Every value written to `target.scrollTop` from now on. */
+  function scrollWrites(target: HTMLElement): number[] {
+    const writes: number[] = [];
+    const own = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop")!;
+    Object.defineProperty(target, "scrollTop", {
+      configurable: true,
+      get: () => own.get!.call(target) as number,
+      set: (value: number) => {
+        writes.push(value);
+        own.set!.call(target, value);
+      },
+    });
+    return writes;
+  }
+
+  const frames = async (count: number) => {
+    for (let n = 0; n < count; n++) await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+  const tableOf = (sent: number, fresh: number, prefix: string) => {
+    const long = dishesOf(fresh).map((dish) => ({ ...dish, name: `${prefix} ${dish.name}` }));
+    return {
+      products: long,
+      menus: menuOf(long),
+      party,
+      tables: [seated],
+      bills: [footerBill],
+      lines: sentDishes(sent),
+      draftStore: draftOf(long),
+    };
+  };
+
+  it("at 1280 × 800 a table opened in place of one still waiting opens on its own place, not the first table's", async () => {
+    holdFonts();
+    const { el } = await inWideShell(1280, 800, tableOf(3, 9, "A"));
+    await drawn(el);
+    const releaseB = holdFonts();
+    el.loading = true;
+    el.orderId = "wo-5";
+    await el.updateComplete;
+    Object.assign(el, tableOf(3, 12, "B"), { loading: false });
+    await drawn(el);
+    const writes = scrollWrites(pane(el));
+    releases[0]!();
+    await frames(4);
+    expect(writes).toEqual([]);
+    expect(pane(el).scrollTop).toBe(0);
+    releaseB();
+    await scrollSettled(pane(el));
+    expect(pane(el).scrollTop).toBeGreaterThan(0);
+  });
+
+  it("at 1280 × 800 an opening whose order is switched to another bill while it waits writes nothing to the order", async () => {
+    const release = holdFonts();
+    const { el } = await inWideShell(1280, 800, tableOf(3, 9, "A"));
+    await drawn(el);
+    el.orderId = "wo-5";
+    await drawn(el);
+    const writes = scrollWrites(pane(el));
+    release();
+    await frames(4);
+    expect(writes).toEqual([]);
+  });
+
+  it("at 1280 × 800 an opening whose screen has gone writes nothing to its order", async () => {
+    const release = holdFonts();
+    const { el } = await inWideShell(1280, 800, tableOf(3, 9, "A"));
+    await drawn(el);
+    const writes = scrollWrites(pane(el));
+    el.remove();
+    release();
+    await frames(4);
+    expect(writes).toEqual([]);
+  });
+
+  it("at 1280 × 800 an opening let go after its time limit leaves the order where it is", async () => {
+    const release = holdFonts();
+    const { el } = await inWideShell(1280, 800, tableOf(3, 9, "A"));
+    await drawn(el);
+    expect(pane(el).scrollHeight).toBeGreaterThan(pane(el).clientHeight);
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    release();
+    await scrollSettled(pane(el));
+    expect(pane(el).scrollTop).toBe(0);
+  });
+
+  it("at 1280 × 800 an opening let go within its time limit still places the order", async () => {
+    const release = holdFonts();
+    const { el } = await inWideShell(1280, 800, tableOf(3, 9, "A"));
+    await drawn(el);
+    release();
+    await scrollSettled(pane(el));
+    expect(pane(el).scrollTop).toBeGreaterThan(0);
   });
 });

@@ -197,7 +197,7 @@ import { lineTotal, priceWasStyles } from "../widgets/price-was.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import {
   DraftBarFocus,
-  OrderOpensOnNewest,
+  OrderOpeningPlace,
   orderColumnStyles,
   ShortWindow,
   TickedRowKept,
@@ -2404,8 +2404,12 @@ export class TillTableOrderScreen extends LitElement {
     new TickedRowKept(this);
   }
 
-  readonly #opening = new OrderOpensOnNewest(this, () => this.#draftStore);
   readonly #short = new ShortWindow(this);
+  readonly #opening = new OrderOpeningPlace(
+    this,
+    () => this.#draftStore,
+    () => this.#short.matches,
+  );
 
   #kitchenNoteVisit = 0;
 
@@ -2479,6 +2483,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#tidyMovePicks();
     // A tab switch must not carry a half-open action flow across: its targets belong to the OLD tab.
     if (changed.has("orderId") && changed.get("orderId") !== undefined) {
+      this.#opening.cancel();
       this.#closeActions();
       this.fireGroupPending = null;
       this.servePending = null;

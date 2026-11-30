@@ -1,32 +1,24 @@
 import { css, LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
 import type { WtRowActions } from "@waitron/ui";
+import { MediaQueryController } from "../state/media-query-controller.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
-
-const SHORT_WINDOW = "(max-height: 499.98px)";
+import { SHORT_WINDOW } from "../widgets/chooser-styles.js";
 
 /** Whether the window is under 500 px tall, where the side-by-side order draws its head inside the
  * order's pane so the head scrolls away with the rows (watcher, 2026-11-30). Moving the head
  * takes it out of the page for a moment, which closes a `wt-row-actions` menu open in it and drops
  * focus inside it; both are put back. */
 export class ShortWindow implements ReactiveController {
-  readonly #query = matchMedia(SHORT_WINDOW);
+  readonly #query: MediaQueryController;
   #place?: { head: Element; parent: Node | null; open: WtRowActions[]; focused?: HTMLElement };
-  readonly #changed = (): void => this.host.requestUpdate();
 
   constructor(private readonly host: ReactiveControllerHost & { renderRoot: ParentNode }) {
+    this.#query = new MediaQueryController(host, SHORT_WINDOW);
     host.addController(this);
   }
 
   get matches(): boolean {
     return this.#query.matches;
-  }
-
-  hostConnected(): void {
-    this.#query.addEventListener("change", this.#changed);
-  }
-
-  hostDisconnected(): void {
-    this.#query.removeEventListener("change", this.#changed);
   }
 
   hostUpdate(): void {
@@ -149,66 +141,85 @@ function rowOf(tick: Element): Element {
   return (tick as HTMLElement).assignedSlot?.closest("[part~=entry]") ?? tick;
 }
 
+/** How long after the screen opens on an order the opening may still move it: by then the person
+ * may have started reading it. */
+const OPENING_LIMIT_MS = 1000;
+
 /** Where a table opened side by side starts (spec §8; watcher, 2026-11-30): with the New order's
  * heading at the top of the order's rows when every new row fits under it; otherwise on the row of
  * the line added last (the New order draws its rows by course and name, so that row need not be
  * its last), a small space above the dock. With no new rows, under 500 px tall, on the last sent
- * row, so a dish shows. Once, at opening, and not after the person has scrolled the order. */
-export class OrderOpensOnNewest implements ReactiveController {
+ * row, so a dish shows. Once, at opening, and not after the person has scrolled the order. A later
+ * opening, another order, the screen leaving or the time limit ends an opening, even one still
+ * waiting for the order to draw. */
+export class OrderOpeningPlace implements ReactiveController {
   #due = false;
-  #pending = false;
+  #current?: { until: number };
   static readonly #touches = ["pointerdown", "wheel", "touchstart", "keydown", "click"];
 
   constructor(
     private readonly host: ColumnsHost,
     private readonly draft: () => WorkingOrderStore | null,
+    private readonly short: () => boolean,
   ) {
     host.addController(this);
   }
 
-  /** A person acting on the screen before the reveal has run keeps their own place. */
+  /** A person acting on the screen before the opening has placed the order keeps their own place. */
   readonly #touched = (): void => {
-    this.#pending = false;
+    this.#current = undefined;
   };
 
   hostConnected(): void {
-    for (const kind of OrderOpensOnNewest.#touches)
+    for (const kind of OrderOpeningPlace.#touches)
       this.host.addEventListener(kind, this.#touched, { capture: true, passive: true });
   }
 
   hostDisconnected(): void {
-    for (const kind of OrderOpensOnNewest.#touches)
+    for (const kind of OrderOpeningPlace.#touches)
       this.host.removeEventListener(kind, this.#touched, { capture: true });
+    this.cancel();
   }
 
   /** The screen has opened on an order. */
   opened(): void {
     this.#due = true;
+    this.#current = { until: performance.now() + OPENING_LIMIT_MS };
+  }
+
+  /** The order the opening was for has gone. */
+  cancel(): void {
+    this.#due = false;
+    this.#current = undefined;
   }
 
   hostUpdated(): void {
     if (!this.#due || this.host.getBoundingClientRect().width === 0) return;
     this.#due = false;
-    this.#pending = this.host.wide;
-    if (this.#pending) void this.#reveal();
+    const opening = this.#current;
+    if (opening !== undefined && this.host.wide) void this.#reveal(opening);
+  }
+
+  #live(opening: { until: number }): boolean {
+    return this.#current === opening && performance.now() <= opening.until && this.host.wide;
   }
 
   /** Placed again on each frame until the rows stop moving: rows drawn inside the baskets and the
    * sent rows, and late fonts, can still move them after the first frame. */
-  async #reveal(): Promise<void> {
+  async #reveal(opening: { until: number }): Promise<void> {
     const root = this.host.renderRoot;
     await settled(root.querySelector("[data-draft-pane]") ?? root);
     let placed = 0;
     for (let frame = 0, still = 0; frame < 60 && still < 3; frame++) {
       const pane = root.querySelector<HTMLElement>("[data-draft-pane]");
-      if (!this.#pending || !this.host.wide || pane === null || pane.scrollTop !== placed) break;
+      if (!this.#live(opening) || pane === null || pane.scrollTop !== placed) break;
       const target = Math.round(pane.scrollTop + this.#offset(pane));
       pane.scrollTop = target;
       still = pane.scrollTop === placed ? still + 1 : 0;
       placed = pane.scrollTop;
       await nextFrame();
     }
-    this.#pending = false;
+    if (this.#current === opening) this.#current = undefined;
   }
 
   /** How far the order must scroll from where it is to start where it should. */
@@ -223,7 +234,7 @@ export class OrderOpensOnNewest implements ReactiveController {
       parseFloat(getComputedStyle(pane).getPropertyValue("--wt-space-2")) -
       area.bottom;
     if (entries.length === 0) {
-      if (!matchMedia(SHORT_WINDOW).matches) return 0;
+      if (!this.short()) return 0;
       const sent = root.querySelector("till-sent-orders")?.shadowRoot?.querySelectorAll("li") ?? [];
       const rows = [...root.querySelectorAll("[data-sent-orders] li"), ...sent];
       return rows.length === 0 ? 0 : Math.max(...rows.map(footOf));

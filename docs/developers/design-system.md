@@ -1462,7 +1462,7 @@ it to Fire. When the bar goes while one of its
 buttons has focus, focus goes to the New order's heading (`DraftBarFocus`). A table opened side by
 side starts with the New order's heading at the top of the pane when every new row fits under it;
 otherwise it shows the row of the dish added last `--wt-space-2` above the dock
-(`OrderOpensOnNewest`; once, at opening, and not after the order was scrolled): the line the store
+(`OrderOpeningPlace`; once, within a second of opening, and not after the order was scrolled): the line the store
 last added or grew, or, when the store holds no such line, the order's last line. The New order draws its
 rows by course and then by name, so that row need not be its last. With no new row it opens at the
 order's top, or, under 500 px tall, on the last sent row a small space above the dock (watcher,
