@@ -275,6 +275,9 @@ export class WtRowActions extends LitElement {
   /** Opens the popup under the trigger and scrolls what does not fit, rather than moving it up over
    * the trigger, where a second tap would land on an action. */
   @property({ type: Boolean, attribute: "opens-below" }) opensBelow = false;
+  /** Opens the popup at its top, focusing a menu's checked choice without scrolling to it, for a
+   * popup whose top says what its choices are for. */
+  @property({ type: Boolean, attribute: "starts-at-top" }) startsAtTop = false;
   /** Makes the anchored popup as wide as its trigger, within the usual maximum width. */
   @property({ type: Boolean, attribute: "fit-trigger", reflect: true }) fitTrigger = false;
   @property({ type: Boolean, attribute: "bottom-sheet", reflect: true }) bottomSheet = false;
@@ -290,6 +293,8 @@ export class WtRowActions extends LitElement {
   @query("button") private trigger!: HTMLButtonElement;
   @query("[popover]") private popup!: HTMLElement;
   @query(".actions") private actions!: HTMLElement;
+  // The choice `starts-at-top` focused on opening, which placing the popup leaves where it is.
+  #openedOn: HTMLElement | null = null;
 
   private get menuSheet(): boolean {
     return this.bottomSheet && this.sheetVariant === "menu";
@@ -322,6 +327,7 @@ export class WtRowActions extends LitElement {
       this.popup.classList.contains(":popover-open"),
     );
     if (!this.expanded) {
+      this.#openedOn = null;
       this.#resize.unobserve(this.popup);
       window.removeEventListener("resize", this.onWindowResize);
     }
@@ -361,7 +367,8 @@ export class WtRowActions extends LitElement {
     const selection =
       options.find((row) => row.getAttribute("aria-checked") === "true") ?? options[0];
     if (selection) {
-      selection.focus();
+      selection.focus({ preventScroll: this.startsAtTop });
+      if (this.startsAtTop) this.#openedOn = selection;
       return;
     }
     if (this.menuSheet) {
@@ -451,9 +458,8 @@ export class WtRowActions extends LitElement {
     this.popup.style.left = `${Math.max(8, Math.min(desiredLeft, innerWidth - popup.width - 8))}px`;
     this.popup.style.top = `${popupPlacement(anchor, popup.height, innerHeight, below ? "below" : "above").top}px`;
     this.popup.scrollTop = scrollTop;
-    this.rows()
-      .find((row) => row.matches(":focus-within"))
-      ?.scrollIntoView({ block: "nearest" });
+    const focused = this.rows().find((row) => row.matches(":focus-within"));
+    if (focused !== this.#openedOn) focused?.scrollIntoView({ block: "nearest" });
   }
 
   /** The menu's drawn actions, slotted directly or inside a slotted group. */

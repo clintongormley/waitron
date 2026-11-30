@@ -224,6 +224,7 @@ export class TillMenuSwitcher extends LitElement {
     return html`<wt-row-actions
       class="menu-box dropdown-box"
       opens-below
+      starts-at-top
       fit-trigger
       ?data-open=${this.open}
       label=${`${t("menu.switcher")}: ${name}`}

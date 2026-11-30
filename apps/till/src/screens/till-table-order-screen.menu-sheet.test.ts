@@ -21,6 +21,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { PrintProblem, TabLine } from "../api/kitchen-api.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
 import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js";
+import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import type { TillMenuSwitcher } from "../widgets/menu-switcher.js";
 import {
   menuBox,
@@ -118,18 +119,6 @@ function hitAtPoint(x: number, y: number): Element | null {
     hit = inner;
   }
   return hit;
-}
-
-/** The elements above `node`, through slots and shadow roots. */
-function* ancestorsOf(node: Element): Generator<Element> {
-  for (let at: Node | null = node.assignedSlot ?? node.parentNode; at !== null;) {
-    if (at instanceof ShadowRoot) at = at.host;
-    else if (!(at instanceof Element)) return;
-    else {
-      yield at;
-      at = at.assignedSlot ?? at.parentNode;
-    }
-  }
 }
 
 /** Whether `inner` is `outer` or inside it, across shadow roots. */
@@ -1418,55 +1407,71 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(coverShown(el)).toBe(false);
   });
 
+  /** An 844 × 390 phone on its side, Now and Next and three menus on now. */
+  async function onItsSide(offered = products) {
+    await page.viewport(844, 390);
+    const { el, notice } = await inShell(offered, 390);
+    notice.remove();
+    el.handheld = true;
+    el.service = {
+      open: true,
+      zoneOpen: true,
+      periodName: "Bar",
+      periodOccurrenceKey: "bar-2026-11-30",
+      nextPeriod: { name: "Lunch", startsAt: "13:00", endsAt: "16:30" },
+      closedZoneName: null,
+      keepOpen: { periodId: "bar", periodName: "Bar", endsAt: "13:00", running: true },
+    };
+    el.menus = [
+      ...el.menus,
+      { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false },
+      {
+        ...el.menus[0]!,
+        id: "menu-staff",
+        name: "Staff meals",
+        isDefault: false,
+        audience: "staff",
+      },
+    ];
+    await el.updateComplete;
+    const switcher = switcherOf(el);
+    const scroller = scrollAncestors(switcher).find(
+      (node): node is HTMLElement =>
+        node instanceof HTMLElement && /(auto|scroll)/.test(getComputedStyle(node).overflowY),
+    )!;
+    return { el, switcher, scroller };
+  }
+
+  /** Gives the sheet room to scroll the box up to `top`, and scrolls it there. */
+  async function boxScrolledTo(switcher: TillMenuSwitcher, scroller: HTMLElement, top: number) {
+    scroller.style.paddingBlockEnd = `${innerHeight}px`;
+    scroller.scrollTop += menuBox(switcher).getBoundingClientRect().top - top;
+    await new Promise((done) => requestAnimationFrame(() => done(null)));
+    expect(menuBox(switcher).getBoundingClientRect().top).toBeCloseTo(top, 0);
+  }
+
+  const partsOf = (switcher: TillMenuSwitcher) => [
+    switcher.shadowRoot!.querySelector("dl")!,
+    ...switcher.shadowRoot!.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
+  ];
+
+  function expectInView(part: Element, seen: DOMRect): void {
+    const box = part.getBoundingClientRect();
+    expect(box.top, part.textContent!).toBeGreaterThanOrEqual(seen.top - 0.5);
+    expect(box.bottom, part.textContent!).toBeLessThanOrEqual(seen.bottom + 0.5);
+  }
+
   // The box where the screen first draws it, and scrolled to 124 from the window's top, where a
   // two-menu panel leaves 27 under it.
   for (const boxTop of [null, 124])
     it(`on a phone on its side with three menus on now, every part of the panel can be reached, the box at ${
       boxTop ?? "its first place"
     }`, async () => {
-      await page.viewport(844, 390);
-      const { el, notice } = await inShell(products, 390);
-      notice.remove();
-      el.handheld = true;
-      el.service = {
-        open: true,
-        zoneOpen: true,
-        periodName: "Bar",
-        periodOccurrenceKey: "bar-2026-11-30",
-        nextPeriod: { name: "Lunch", startsAt: "13:00", endsAt: "16:30" },
-        closedZoneName: null,
-        keepOpen: { periodId: "bar", periodName: "Bar", endsAt: "13:00", running: true },
-      };
-      el.menus = [
-        ...el.menus,
-        { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false },
-        {
-          ...el.menus[0]!,
-          id: "menu-staff",
-          name: "Staff meals",
-          isDefault: false,
-          audience: "staff",
-        },
-      ];
-      await el.updateComplete;
-      const switcher = switcherOf(el);
-      if (boxTop !== null) {
-        const scroller = [...ancestorsOf(switcher)].find(
-          (node): node is HTMLElement =>
-            node instanceof HTMLElement && /(auto|scroll)/.test(getComputedStyle(node).overflowY),
-        )!;
-        // Room to scroll the box that far up.
-        scroller.style.paddingBlockEnd = `${innerHeight}px`;
-        scroller.scrollTop += menuBox(switcher).getBoundingClientRect().top - boxTop;
-        await new Promise((done) => requestAnimationFrame(() => done(null)));
-        expect(menuBox(switcher).getBoundingClientRect().top).toBeCloseTo(boxTop, 0);
-      }
+      const { el, switcher, scroller } = await onItsSide();
+      if (boxTop !== null) await boxScrolledTo(switcher, scroller, boxTop);
       await openMenuBox(switcher);
       const panel = panelOf(el);
-      const parts = [
-        switcher.shadowRoot!.querySelector("dl")!,
-        ...switcher.shadowRoot!.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
-      ];
+      const parts = partsOf(switcher);
       expect(parts).toHaveLength(4);
       const seen = panel.getBoundingClientRect();
       expect(seen.top).toBeGreaterThanOrEqual(0);
@@ -1475,13 +1480,25 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
       for (const part of parts) {
         panel.scrollTop += Math.max(0, part.getBoundingClientRect().bottom - seen.bottom);
         panel.scrollTop -= Math.max(0, seen.top - part.getBoundingClientRect().top);
-        const box = part.getBoundingClientRect();
-        expect(box.top, part.textContent!).toBeGreaterThanOrEqual(seen.top - 0.5);
-        expect(box.bottom, part.textContent!).toBeLessThanOrEqual(seen.bottom + 0.5);
+        expectInView(part, seen);
       }
       expect(menuBoxIsOpen(switcher)).toBe(true);
     });
 
+  it("on a phone on its side, opening with the last menu chosen shows Now and Next, focus on that menu", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    el.selectedMenuId = "menu-staff";
+    await el.updateComplete;
+    await boxScrolledTo(switcher, scroller, 124);
+    await openMenuBox(switcher);
+    const panel = panelOf(el);
+    const [period, ...choices] = partsOf(switcher);
+    expect(panel.scrollTop).toBe(0);
+    expectInView(period!, panel.getBoundingClientRect());
+    const staff = choices.at(-1)!;
+    expect(staff.getAttribute("aria-checked")).toBe("true");
+    expect(switcher.shadowRoot!.activeElement).toBe(staff);
+  });
   it("side by side there is no cover when the box opens", async () => {
     await page.viewport(1024, 768);
     const { el } = await inShell();

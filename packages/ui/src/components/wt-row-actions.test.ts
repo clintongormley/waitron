@@ -1545,6 +1545,51 @@ describe("fit-trigger and --wt-row-actions-offset", () => {
   });
 });
 
+describe("starts-at-top", () => {
+  const choices = Array.from(
+    { length: 6 },
+    (_, index) =>
+      `<button role="menuitemradio" aria-checked="${index === 5}" style="display: block; block-size: 44px">Choice ${index + 1}</button>`,
+  ).join("");
+  async function headedMenu(attributes: string, top: string) {
+    const el = (await mount(`<wt-row-actions label="Menus" opens-below ${attributes}>
+        <div><p style="margin: 0; block-size: 80px">What the choices are for</p>
+        <div role="menu">${choices}</div></div>
+      </wt-row-actions>`)) as WtRowActions;
+    el.style.setProperty("position", "fixed");
+    el.style.setProperty("inset-block-start", top);
+    await el.updateComplete;
+    const trigger = el.shadowRoot!.querySelector("button")!;
+    const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    return { el, trigger, popup, checked: el.querySelectorAll("button")[5]! };
+  }
+
+  it.each([false, true])(
+    "opens a scrolling menu at its top only with starts-at-top, focus on its checked choice either way (starts-at-top=%s)",
+    async (startsAtTop) => {
+      await page.viewport(600, 300);
+      try {
+        const { trigger, popup, checked } = await headedMenu(
+          startsAtTop ? "starts-at-top" : "",
+          "8px",
+        );
+        await userEvent.click(trigger);
+        expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
+        expect(document.activeElement).toBe(checked);
+        await new Promise((done) => requestAnimationFrame(() => done(null)));
+        if (startsAtTop) expect(popup.scrollTop).toBe(0);
+        else expect(popup.scrollTop).toBeGreaterThan(0);
+        // An arrow key still brings the choice it moves to into view.
+        await userEvent.keyboard("{ArrowUp}");
+        const moved = checked.previousElementSibling!.getBoundingClientRect();
+        expect(moved.bottom).toBeLessThanOrEqual(popup.getBoundingClientRect().bottom + 0.5);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+});
+
 test("Escape that closes the menu goes no further, so a dialog around it stays open", async () => {
   const { el, host, popup } = await mountActions();
   el.show();
