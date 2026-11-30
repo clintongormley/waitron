@@ -368,3 +368,253 @@ describe("what the Counter sends for a custom item", () => {
     );
   });
 });
+
+const HIDDEN = "22222222-2222-4222-8222-222222222222";
+const OLD_STATION = "33333333-3333-4333-8333-333333333333";
+
+/** A stored custom line as `GET /api/working-orders/:id` answers it: no rate, no menu dish. */
+const storedCustom = (id: string, over: Record<string, unknown> = {}) => ({
+  workingOrderLineId: id,
+  custom: true,
+  productId: HIDDEN,
+  name: "Birthday cake",
+  unitPriceGross: "12.50",
+  quantity: "1.000",
+  makeAt: KITCHEN.id,
+  ...over,
+});
+
+/** The same line as the order's line listing reads it. */
+const listedCustom = (id: string, lineNo: number, over: Record<string, unknown> = {}) => ({
+  id,
+  lineNo,
+  stationId: KITCHEN.id,
+  changesAfterSending: null,
+  movable: true,
+  name: "Birthday cake",
+  productId: HIDDEN,
+  parentProductId: null,
+  parentLineNo: null,
+  quantity: "1.000",
+  priceQuantity: "1.000",
+  unitPrecision: 0,
+  unitPriceGross: "12.50",
+  servedAt: null,
+  courseId: null,
+  sentAt: null,
+  firedAt: null,
+  state: null,
+  groupId: null,
+  note: null,
+  listId: null,
+  menuItemId: null,
+  portion: true,
+  ...over,
+});
+
+/** A stored menu dish whose menu no longer offers it. */
+const storedDish = {
+  workingOrderLineId: "dish-1",
+  menuItemId: "offer-tostada",
+  productId: "tostada",
+  quantity: "1.000",
+  makeAt: null,
+  product: {
+    id: "tostada",
+    name: "Tostada",
+    menuItemId: "offer-tostada",
+    pricingUnit: "each",
+    unitPrice: "3.00",
+    category: null,
+    allergens: null,
+  },
+};
+
+const parked = (lines: unknown[]) => ({
+  zoneId: null,
+  id: "wo-1",
+  orderNumber: 5,
+  revision: 2,
+  total: "12.50",
+  label: null,
+  expectedEdit: null,
+  invoiceType: "F2",
+  dining: "eat_in",
+  diningChoice: "none",
+  discounts: [],
+  kitchenNote: { scope: { workingOrderId: "wo-1" }, note: null, revision: 0, ownerRevision: 0 },
+  lines,
+});
+
+async function reopened(
+  lines: unknown[],
+  listed: unknown[],
+  api: Record<string, unknown> = {},
+): Promise<Awaited<ReturnType<typeof counterApp>> & { update: ReturnType<typeof vi.fn> }> {
+  const update = vi.fn(async (_id: string, request: { revision: number }) => ({
+    revision: request.revision + 1,
+  }));
+  const app = await counterApp({
+    api: {
+      retrieveWorkingOrder: vi.fn().mockResolvedValue(parked(lines)),
+      getTabLines: vi.fn().mockResolvedValue({ revision: 2, lines: listed }),
+      updateWorkingOrder: update,
+      ...api,
+    },
+  });
+  emit(app.counter(), "retrieve-order", { id: "wo-1" });
+  await flush(app.el);
+  return { ...app, update };
+}
+
+describe("reopening a parked order holding a custom item", () => {
+  it("shows the line with its name and price, not as withdrawn, and with no VAT rate", async () => {
+    const { el, counter } = await reopened([storedCustom("l1")], [listedCustom("l1", 1)]);
+    expect(counter().store.persisted).toBe(true);
+    expect(counter().store.lines).toHaveLength(1);
+    const line = counter().store.lines[0]!;
+    expect(line).toMatchObject({ custom: true, workingOrderLineId: "l1", makeAt: KITCHEN.id });
+    expect(line.custom).toBe(true);
+    expect(line.notOffered).toBeUndefined();
+    expect(line.product.name).toBe("Birthday cake");
+    expect(el.shadowRoot!.querySelector("[data-error-banner], .error-banner")).toBeNull();
+    const basket = counter().shadowRoot!.querySelector("till-basket")!;
+    await basket.updateComplete;
+    const rows = basket.shadowRoot!.querySelectorAll(".line");
+    expect(rows).toHaveLength(1);
+    expect(text(rows[0])).toContain("Birthday cake");
+    expect(text(rows[0])).toContain("€12.50");
+  });
+
+  it("a change saves it by its id alone, never echoing its name, price or product", async () => {
+    const { el, counter, update } = await reopened([storedCustom("l1")], [listedCustom("l1", 1)]);
+    counter().store.setLineQuantity(0, "2");
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(update).toHaveBeenCalled();
+    expect(update.mock.calls[0]![1]).toMatchObject({
+      lines: [{ workingOrderLineId: "l1", custom: true, quantity: "2", makeAt: KITCHEN.id }],
+    });
+    expect((update.mock.calls[0]![1] as { lines: object[] }).lines).toEqual([
+      { workingOrderLineId: "l1", custom: true, quantity: "2", makeAt: KITCHEN.id },
+    ]);
+  });
+
+  it("folds three portions of one custom item into one row, but never two different custom items", async () => {
+    const { el, counter, update } = await reopened(
+      [
+        storedCustom("l1"),
+        storedCustom("l2"),
+        storedCustom("l3"),
+        storedCustom("l4", { name: "Bottle of Albariño" }),
+        storedCustom("l5", { unitPriceGross: "9.00" }),
+      ],
+      [
+        listedCustom("l1", 1),
+        listedCustom("l2", 2),
+        listedCustom("l3", 3),
+        listedCustom("l4", 4, { name: "Bottle of Albariño" }),
+        listedCustom("l5", 5, { unitPriceGross: "9.00" }),
+      ],
+    );
+    expect(
+      counter().store.lines.map((line) => [line.product.name, line.quantity, line.portionLineIds]),
+    ).toEqual([
+      ["Birthday cake", "3", ["l1", "l2", "l3"]],
+      ["Bottle of Albariño", "1", undefined],
+      ["Birthday cake", "1", undefined],
+    ]);
+
+    counter().store.setLineQuantity(0, "2");
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect((update.mock.calls[0]![1] as { lines: object[] }).lines).toEqual([
+      { workingOrderLineId: "l1", custom: true, quantity: "1", makeAt: KITCHEN.id },
+      { workingOrderLineId: "l2", custom: true, quantity: "1", makeAt: KITCHEN.id },
+      { workingOrderLineId: "l4", custom: true, quantity: "1", makeAt: KITCHEN.id },
+      { workingOrderLineId: "l5", custom: true, quantity: "1", makeAt: KITCHEN.id },
+    ]);
+  });
+});
+
+describe("the kitchen question with a custom item in the basket", () => {
+  it("asks with the custom line in its own shape and applies the answer to the other line", async () => {
+    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+      sends: true,
+      deadEnds: [
+        {
+          key: "1",
+          name: "Tostada",
+          quantity: "1",
+          stationId: "grill",
+          stationName: "Grill",
+          why: "closed",
+        },
+      ],
+      stations: [{ id: KITCHEN.id, name: "Kitchen", open: true }],
+    });
+    const { el, counter } = await reopened(
+      [storedCustom("l1"), storedDish],
+      [listedCustom("l1", 1)],
+      { askSaleDeadEnds, recordSale: vi.fn(() => new Promise(() => {})) },
+    );
+    emit(counter().shadowRoot!.querySelector("till-tender-pay")!, "check-before-tender", {
+      resolve: () => undefined,
+    });
+    await flush(el);
+
+    const asked = askSaleDeadEnds.mock.calls[0]![0] as { lines: object[] };
+    expect(asked.lines[0]).toEqual({
+      workingOrderLineId: "l1",
+      custom: true,
+      quantity: "1",
+      makeAt: KITCHEN.id,
+    });
+    expect(asked.lines[1]).toMatchObject({ workingOrderLineId: "dish-1" });
+    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
+    dialog
+      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
+      .dispatchEvent(new CustomEvent("make-at", { detail: { key: "1", stationId: KITCHEN.id } }));
+    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
+    await flush(el);
+    expect(counter().store.lines.map((line) => [line.product.name, line.makeAt])).toEqual([
+      ["Birthday cake", KITCHEN.id],
+      ["Tostada", KITCHEN.id],
+    ]);
+  });
+
+  it("a custom line whose station is no longer offered keeps it when the payment is asked again", async () => {
+    const recordSale = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "route.station_inactive", params: { stationId: "gone" } })
+      .mockImplementation(() => new Promise(() => {}));
+    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+      sends: true,
+      deadEnds: [],
+      stations: [{ id: KITCHEN.id, name: "Kitchen", open: true }],
+    });
+    const { el, counter } = await reopened(
+      [storedCustom("l1", { makeAt: OLD_STATION }), { ...storedDish, makeAt: "gone" }],
+      [listedCustom("l1", 1, { stationId: OLD_STATION })],
+      { askSaleDeadEnds, recordSale },
+    );
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    await flush(el);
+    await flush(el);
+
+    expect(askSaleDeadEnds).toHaveBeenCalled();
+    expect(counter().store.lines.map((line) => [line.product.name, line.makeAt])).toEqual([
+      ["Birthday cake", OLD_STATION],
+      ["Tostada", undefined],
+    ]);
+    expect(recordSale).toHaveBeenCalledTimes(2);
+    const [lines] = recordSale.mock.calls[1]!;
+    expect((lines as object[])[0]).toEqual({
+      workingOrderLineId: "l1",
+      custom: true,
+      quantity: "1",
+      makeAt: OLD_STATION,
+    });
+  });
+});

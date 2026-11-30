@@ -166,21 +166,43 @@ export interface HeldOrder {
   discountNotices?: DiscountNotice[];
   /** Its pending discounts; none on a settled or abandoned bill. */
   discounts: PendingDiscountView[];
-  lines: (Omit<SaleLine, "extras" | "options"> & {
-    productId?: string;
-    /**
-     * What each CHILD line of this dish froze, with `quantity` per dish. An edit turns them back into
-     * a selection against the dish's live offer (`deriveExtraSelections`, `../state/held-extras.ts`).
-     */
-    extras?: HeldExtra[];
-    product?: TillProduct;
-    /**
-     * The dish's recorded answers with the original list id and six frozen names.
-     * The till rebuilds a selection only when that list still offers the recorded staff wording.
-     */
-    optionSnapshots?: OptionSnapshot[];
-  })[];
+  lines: (HeldCustomLine | HeldMenuLine)[];
 }
+
+/** A stored custom line: its frozen name and price, and no rate, which the till does not show. */
+export interface HeldCustomLine {
+  workingOrderLineId: string;
+  custom: true;
+  productId: string;
+  name: string;
+  unitPriceGross: string;
+  quantity: string;
+  makeAt: string | null;
+  note?: string;
+  menuItemId?: never;
+  menuVersionId?: never;
+  setMenuId?: never;
+  variantId?: never;
+  optionSnapshots?: never;
+  extras?: never;
+  product?: never;
+}
+
+export type HeldMenuLine = Omit<SaleLine, "extras" | "options" | "custom"> & {
+  custom?: never;
+  productId?: string;
+  /**
+   * What each CHILD line of this dish froze, with `quantity` per dish. An edit turns them back into
+   * a selection against the dish's live offer (`deriveExtraSelections`, `../state/held-extras.ts`).
+   */
+  extras?: HeldExtra[];
+  product?: TillProduct;
+  /**
+   * The dish's recorded answers with the original list id and six frozen names.
+   * The till rebuilds a selection only when that list still offers the recorded staff wording.
+   */
+  optionSnapshots?: OptionSnapshot[];
+};
 
 export type OrderFlow = "prepay" | "ticket_then_pay";
 

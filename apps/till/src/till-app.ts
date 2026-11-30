@@ -5406,11 +5406,12 @@ export class TillApp extends LitElement {
     });
   }
 
+  /** A custom line keeps its station, as in {@link #askCounterDeadEnds}. */
   #clearUnlistedCounterStations(): void {
     if (!this.#stationsLoaded) return;
     const available = new Set(this.stations.map((station) => station.id));
     this.#store.lines.forEach((line, index) => {
-      if (line.makeAt !== undefined && !available.has(line.makeAt))
+      if (line.custom === undefined && line.makeAt !== undefined && !available.has(line.makeAt))
         this.#store.setLineMakeAt(index, undefined);
     });
   }
@@ -6954,9 +6955,10 @@ export class TillApp extends LitElement {
     if (answer === undefined) return proceedWithoutAnswer;
     if (clearInactiveChoices) {
       // The question lists only unresolved routes, so an invalid explicit choice can have no row.
+      // A custom line keeps its station: cleared, it would go Nowhere instead of normal routing.
       const available = new Set(answer.stations.map((station) => station.id));
       this.#store.lines.forEach((line, index) => {
-        if (line.makeAt !== undefined && !available.has(line.makeAt))
+        if (line.custom === undefined && line.makeAt !== undefined && !available.has(line.makeAt))
           this.#store.setLineMakeAt(index, undefined);
       });
     }
