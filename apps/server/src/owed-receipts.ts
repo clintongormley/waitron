@@ -48,7 +48,7 @@ import {
 } from "./receipt-print.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { savedElsewhere } from "./staged-invoice-printer.js";
+import { savedElsewhere, usedInvoiceDelivery } from "./staged-invoice-printer.js";
 import { queueOwedOriginal } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -289,8 +289,8 @@ async function originalsPrinter(
  * Queues the original of each owed till sale (a bill's invoice as the till's close request does, an
  * advance's ticket as its payment does) issued at least 10 minutes ago on its device's receipt
  * printer, or, for a full invoice another device saved, on the device's receipt-style invoice
- * printer, and says when the next sale will be due. A sale its device cannot print is left until
- * the device changes.
+ * printer, or, for one the device saved on a receipt printer, there while it can take it, and says
+ * when the next sale will be due. A sale its device cannot print is left until the device changes.
  */
 export async function printOwedTickets(
   deps: { db: Database; backend: FiscalBackend; cfg: TradingContext; log: Logger },
@@ -314,10 +314,19 @@ export async function printOwedTickets(
       // owe every sale of the day.
       if (!printing.has(deviceId)) printing.set(deviceId, await originalsPrinter(db, deviceId));
       const printer = printing.get(deviceId);
-      if (printer === null) continue;
+      const used =
+        recipient !== null &&
+        delivery?.medium === "receipt" &&
+        delivery.printerId !== undefined &&
+        !savedElsewhere(delivery, deviceId)
+          ? await usedInvoiceDelivery(db, delivery, deviceId)
+          : null;
+      const chosen = used?.medium === "receipt" && used.printer !== undefined;
       if (
-        printer === "invoice" &&
-        (recipient === null || delivery === null || !savedElsewhere(delivery, deviceId))
+        !chosen &&
+        (printer === null ||
+          (printer === "invoice" &&
+            (recipient === null || delivery === null || !savedElsewhere(delivery, deviceId))))
       )
         continue;
       // The candidate and the device's profile are read again under the write lock: either may have

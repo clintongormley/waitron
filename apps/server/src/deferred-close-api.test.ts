@@ -196,6 +196,21 @@ describe("POST /api/working-orders/:id/close-deferred, allowed", () => {
     await expectClosed(allowed.cookie, billId, body);
   });
 
+  it("refuses a held receipt choice naming another receipt printer than the stored one, writing nothing", async () => {
+    const allowed = await till();
+    const deviceId = t.venue.cfg.origin.deviceId;
+    const billId = await t.counterOrder("open");
+    await suite.db
+      .update(workingOrders)
+      .set({ invoiceDelivery: { medium: "receipt", printerId: randomUUID(), deviceId } })
+      .where(eq(workingOrders.id, billId));
+    const held = { medium: "receipt", printerId: randomUUID(), deviceId };
+    const body = { ...bodyOf(await t.requestFor(billId, "18.00", null)), delivery: held };
+    await expectRefused(close(allowed.cookie, billId, body), billId, "deferred_close.conflict", {
+      workingOrderId: billId,
+    });
+  });
+
   it("closes a seated bill and a Counter bill, answering the closure", async () => {
     const allowed = await till();
     const party = await seatedWith(t.venue, "House salad");

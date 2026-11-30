@@ -3194,8 +3194,14 @@ describe("the invoice at full payment", () => {
 
   /** A phone that may print receipts, whose own receipt printer is Terrace and whose profile lists
    * the receipt printer Bar for invoices, saves a full invoice on Bar; `gone` then happens to Bar,
-   * and the phone pays and asks for the original. */
-  async function phonePaysOnBar(gone?: "switched off" | "deleted" | "taken off the list") {
+   * the phone pays, and the device `askedBy` names asks for the original as `mode`. */
+  async function phonePaysOnBar(
+    gone?: "switched off" | "deleted" | "taken off the list",
+    {
+      askedBy = "phone",
+      mode = "original",
+    }: { askedBy?: "phone" | "till"; mode?: "original" | "owed" } = {},
+  ) {
     const billId = await tabWith("Beer");
     const { phone, ids } = await inTx(async (tx) => {
       const receipt = (name: string) =>
@@ -3259,7 +3265,13 @@ describe("the invoice at full payment", () => {
         new Date(),
       ),
     );
-    await printSaleReceipt({ db: suite.db, backend }, phone, billId, "original");
+    await printSaleReceipt(
+      { db: suite.db, backend },
+      askedBy === "phone" ? phone : venue.cfg,
+      billId,
+      mode,
+      { personId: OPERATOR },
+    );
     const [sale] = await inTx((tx) =>
       tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
     );
@@ -3281,6 +3293,21 @@ describe("the invoice at full payment", () => {
     "prints a full invoice saved on a receipt printer since %s on the paying phone's own receipt printer, and names both",
     async (gone) => {
       const { ids, sale, jobs } = await phonePaysOnBar(gone);
+      expect(jobs).toEqual([{ printerId: ids.terrace }]);
+      expect(await inTx((tx) => readOriginalReceiptPrint(tx, sale.id))).toEqual({
+        status: "queued",
+        jobId: expect.any(String),
+        canRetry: false,
+        fallback: { chosen: "Bar", printer: "Terrace" },
+      });
+    },
+  );
+
+  it.each(["original", "owed"] as const)(
+    "prints the %s of a full invoice the paying phone saved on a receipt printer since switched off on the phone's own receipt printer when the till asks, and names both",
+    async (mode) => {
+      const { ids, sale, jobs } = await phonePaysOnBar("switched off", { askedBy: "till", mode });
+      expect(await tillReceiptPrinter()).not.toBe(ids.terrace);
       expect(jobs).toEqual([{ printerId: ids.terrace }]);
       expect(await inTx((tx) => readOriginalReceiptPrint(tx, sale.id))).toEqual({
         status: "queued",
