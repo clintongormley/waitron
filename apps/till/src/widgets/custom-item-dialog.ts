@@ -5,6 +5,7 @@ import {
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
+  saveActionState,
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
@@ -38,7 +39,7 @@ const NAME_LIMIT = 60;
 // Line breaks and other control characters would reach kitchen and receipt printers.
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
-const PRICE = /^\d{1,9}(?:\.\d{1,2})?$/;
+const PRICE = /^\d{1,12}(?:\.\d{1,2})?$/;
 const NOWHERE = "__custom_item_nowhere__";
 
 interface Draft {
@@ -185,6 +186,7 @@ export class TillCustomItemDialog extends LitElement {
 
   async #add(): Promise<void> {
     if (!this.isConnected || !this.active || !this.#ready()) return;
+    if (saveActionState(this.#scope).unchanged) return;
     this.attempted = true;
     if (this.#nameError() !== "" || this.#priceError() !== "") {
       await this.updateComplete;
@@ -286,7 +288,7 @@ export class TillCustomItemDialog extends LitElement {
           ></wt-combobox>
           ${this.#rateField()}
         </div>
-        <div class="pad-wrap" tabindex="-1">
+        <div class="pad-wrap" tabindex="-1" role="group" aria-label=${t("custom_item.price")}>
           <wt-price-input
             name="price"
             fixed-unit
@@ -324,7 +326,7 @@ export class TillCustomItemDialog extends LitElement {
         </wt-button>
         <wt-button
           data-custom-add
-          variant=${canAdd ? "primary" : "secondary"}
+          variant=${this.#ready() ? "primary" : "secondary"}
           ?disabled=${!canAdd}
           @click=${() => void this.#add()}
         >

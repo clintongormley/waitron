@@ -2,7 +2,7 @@ import { venueCredentials } from "@waitron/credentials";
 import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { tillProviderForReader, type TillReaderProvider } from "@waitron/shared";
-import { vatRatesFor } from "@waitron/country-packs";
+import { chargesTakeawayVat, vatRatesFor } from "@waitron/country-packs";
 import {
   kitchenCourses,
   readSettings,
@@ -14,7 +14,7 @@ import { getDeviceProfile } from "@waitron/layouts";
 import type { CapabilityFlag, NavigationScreen } from "@waitron/layouts";
 import { cardReaders, readPaymentsSettings, resolveDeviceReaderId } from "@waitron/payments";
 import type { DeviceBinding } from "./device-session.js";
-import { MODULES_SETTINGS, VENUE_SERVICE } from "./modules.js";
+import { MODULES_SETTINGS } from "./modules.js";
 import { readCourseFireNowZones } from "./kitchen.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
@@ -120,13 +120,10 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     deps.paymentsEnabled !== false &&
     (await readSettings(tx, MODULES_SETTINGS)).doc.modules.payments !== false &&
     paymentSettings.providers.sumup !== false;
-  const takeawayVat = await VENUE_SERVICE.venueChargesTakeawayVat(tx);
-  // Not `readVenueVatRates`: it refuses an area without rates, which would stop the till starting.
+  const territory = (await readVenueSettings(tx)).doc.fiscalTerritory;
+  const takeawayVat = chargesTakeawayVat(taxpayer.country, territory);
   const takeawayVatRates = takeawayVat
-    ? [
-        ...(vatRatesFor(taxpayer.country, (await readVenueSettings(tx)).doc.fiscalTerritory)
-          ?.pickable ?? []),
-      ]
+    ? [...(vatRatesFor(taxpayer.country, territory)?.pickable ?? [])]
     : [];
   return {
     locale: deps.venueLocale,

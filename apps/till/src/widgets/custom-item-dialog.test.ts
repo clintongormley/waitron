@@ -87,6 +87,9 @@ describe("till-custom-item-dialog fields", () => {
     expect(priceField(el).label).toBe(t("custom_item.price"));
     expect(priceField(el).required).toBe(true);
     expect(el.shadowRoot!.querySelector("till-numeric-pad")).not.toBeNull();
+    const padGroup = el.shadowRoot!.querySelector(".pad-wrap")!;
+    expect(padGroup.getAttribute("role")).toBe("group");
+    expect(padGroup.getAttribute("aria-label")).toBe(t("custom_item.price"));
     await pressPad(el, "4.5");
     expect(priceField(el).value).toBe("4.5");
   });
@@ -183,6 +186,17 @@ describe("till-custom-item-dialog Add", () => {
   });
 });
 
+describe("till-custom-item-dialog a second tap", () => {
+  it("sends one item when Add is tapped twice", async () => {
+    const { el, added } = await mountDialog();
+    await typeName(el, "Cake");
+    await pressPad(el, "5");
+    addButton(el).click();
+    addButton(el).click();
+    expect(added).toHaveLength(1);
+  });
+});
+
 describe("till-custom-item-dialog errors", () => {
   it("says nothing before Add is pressed", async () => {
     const { el } = await mountDialog();
@@ -201,6 +215,7 @@ describe("till-custom-item-dialog errors", () => {
     expect(nameField(el).error).toBe(t("custom_item.name_too_long"));
     expect(bottom(el)).toBe(t("form.fix_fields"));
     expect(addButton(el).disabled).toBe(true);
+    expect(addButton(el).variant).toBe("primary");
     await typeName(el, "x".repeat(60));
     expect(nameField(el).error).toBe("");
     expect(bottom(el)).toBe("");

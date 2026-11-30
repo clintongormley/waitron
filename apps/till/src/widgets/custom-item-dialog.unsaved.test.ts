@@ -129,6 +129,7 @@ it("retained controls of a window taken out cannot add, cancel or replace the dr
   app.shadowRoot!.appendChild(form);
   await form.updateComplete;
   expect(form.shadowRoot!.querySelector("wt-input")!.value).toBe("Cake");
+  expect(unload()).toBe(true);
 });
 
 it("a window closed by its dialog ignores a close event from inside it, and a later Add", async () => {
