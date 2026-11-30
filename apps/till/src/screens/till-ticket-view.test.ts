@@ -1248,6 +1248,28 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     },
   );
 
+  it("leaves out the other-printer sentence once an email original completed after the fallback receipt original failed", async () => {
+    const email = attempt({ id: "d2", medium: "email", status: "sent" });
+    const { el } = await mountF1({
+      deliveries: {
+        current: email,
+        originalCompleted: true,
+        originalPrinterId: null,
+        actions: noActions,
+        history: [email, attempt({ id: null, medium: "receipt", status: "failed" })],
+      },
+      originalReceiptPrint: {
+        status: "failed",
+        jobId: "original",
+        canRetry: true,
+        fallback: { chosen: "Bar", printer: "Terrace" },
+      },
+    });
+    expect(line(el)).toBe("Sent by email.");
+    expect(button(el, "original-delivery")!.textContent).not.toContain("Terrace");
+    expect(el.shadowRoot!.querySelector("[data-test=invoice-fallback]")).toBeNull();
+  });
+
   it.each([
     [
       "an email original waits",

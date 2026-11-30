@@ -772,6 +772,23 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
     expect(said.textContent!.trim()).toBe(t("bill.issued"));
   });
 
+  it("announces that the invoice went to another printer beside Bill issued, spaced as Bill issued is", async () => {
+    const el = await mountScreen({
+      mealEnd: {
+        workingOrderId: "wo-check",
+        printed: true,
+        fallback: { chosen: "Bar", printer: "Terrace" },
+      },
+    });
+
+    const said = shadow(el).querySelector<HTMLElement>("[data-bill-printed]")!;
+    const note = shadow(el).querySelector<HTMLElement>("[data-test=invoice-fallback]")!;
+    expect(note.textContent!.trim()).toBe("Bar was not available, so the invoice went to Terrace.");
+    expect(note.closest('[role="status"]')).not.toBeNull();
+    expect(note.classList.contains("invoice-fallback")).toBe(true);
+    expect(getComputedStyle(note).marginBlockStart).toBe(getComputedStyle(said).marginBlockStart);
+  });
+
   it("lists the dishes not served by name, says what each choice does, and offers Mark served, Back and Print anyway", async () => {
     const el = await mountScreen({ mealEnd: unserved, canMarkServed: true });
 

@@ -1032,7 +1032,7 @@ export class TillTableOrderScreen extends LitElement {
       }
 
       .bill-printed,
-      .bill-printed + p {
+      .invoice-fallback {
         margin: var(--wt-space-2) 0 0;
       }
 
@@ -5419,7 +5419,7 @@ export class TillTableOrderScreen extends LitElement {
     if (shown === null) return nothing;
     if ("printed" in shown)
       return html`<p class="bill-printed" role="status" data-bill-printed>${t("bill.issued")}</p>
-        ${invoiceFallbackNote(shown.fallback)}`;
+        ${invoiceFallbackNote(shown.fallback, true)}`;
     return nothing;
   }
 
