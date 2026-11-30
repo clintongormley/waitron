@@ -1589,6 +1589,32 @@ describe("starts-at-top and stays-below", () => {
     },
   );
 
+  it.each(["Enter", "a click with no pointer"])(
+    "with starts-at-top, opened by %s, scrolls only as far as brings its checked choice into view; show() after opens at the top",
+    async (how) => {
+      await page.viewport(600, 300);
+      try {
+        const { el, trigger, popup, checked } = await headedMenu("starts-at-top", "8px");
+        trigger.focus();
+        if (how === "Enter") await userEvent.keyboard("{Enter}");
+        // A script's click carries no pointer, as a key's does; checked before the popup's
+        // first size report can place it again.
+        else trigger.click();
+        expect(document.activeElement).toBe(checked);
+        const seen = popup.getBoundingClientRect().top + popup.clientTop;
+        expect(checked.getBoundingClientRect().bottom).toBeCloseTo(seen + popup.clientHeight, 0);
+        expect(popup.scrollTop).toBeGreaterThan(0);
+        await userEvent.keyboard("{Escape}");
+        expect(popup.matches(":popover-open")).toBe(false);
+        el.show();
+        await new Promise((done) => requestAnimationFrame(() => done(null)));
+        expect(popup.scrollTop).toBe(0);
+      } finally {
+        await page.viewport(1280, 900);
+      }
+    },
+  );
+
   it.each([false, true])(
     "with too little room for two choices under it, opens above only without stays-below (stays-below=%s)",
     async (staysBelow) => {

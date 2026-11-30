@@ -279,7 +279,8 @@ export class WtRowActions extends LitElement {
    * capped to the room and scrolling, rather than above it. Implies `opens-below`. */
   @property({ type: Boolean, attribute: "stays-below" }) staysBelow = false;
   /** Opens the popup at its top, focusing a menu's checked choice without scrolling to it, for a
-   * popup whose top says what its choices are for. */
+   * popup whose top says what its choices are for. Opened by a click with no pointer behind it, as a
+   * key sends, it scrolls only as far as brings that choice into view. */
   @property({ type: Boolean, attribute: "starts-at-top" }) startsAtTop = false;
   /** Makes the anchored popup as wide as its trigger, within the usual maximum width. */
   @property({ type: Boolean, attribute: "fit-trigger", reflect: true }) fitTrigger = false;
@@ -298,6 +299,8 @@ export class WtRowActions extends LitElement {
   @query(".actions") private actions!: HTMLElement;
   // The choice `starts-at-top` focused on opening, which placing the popup leaves where it is.
   #openedOn: HTMLElement | null = null;
+  // The opening click carried no pointer (detail 0), as a key's click and a script's click() do.
+  #fromKeys = false;
 
   private get menuSheet(): boolean {
     return this.bottomSheet && this.sheetVariant === "menu";
@@ -345,7 +348,11 @@ export class WtRowActions extends LitElement {
       return;
     }
     if (this.popup.matches(":popover-open")) this.hide();
-    else this.show();
+    else {
+      this.#fromKeys = event.detail === 0;
+      this.show();
+      this.#fromKeys = false;
+    }
   }
 
   /** Opens the menu. Positioned synchronously so its first paint is already in place. Does nothing
@@ -363,6 +370,8 @@ export class WtRowActions extends LitElement {
     popup.showPopover();
     // A sibling can render before the browser's queued toggle event reaches this menu.
     this.#setExpanded(popup.matches(":popover-open"));
+    // A closed popup keeps where it was scrolled to.
+    if (this.startsAtTop) popup.scrollTop = 0;
     this.positionPopup();
     this.#resize.observe(popup);
     window.addEventListener("resize", this.onWindowResize);
@@ -371,7 +380,8 @@ export class WtRowActions extends LitElement {
       options.find((row) => row.getAttribute("aria-checked") === "true") ?? options[0];
     if (selection) {
       selection.focus({ preventScroll: this.startsAtTop });
-      if (this.startsAtTop) this.#openedOn = selection;
+      if (this.startsAtTop && this.#fromKeys) selection.scrollIntoView({ block: "nearest" });
+      else if (this.startsAtTop) this.#openedOn = selection;
       return;
     }
     if (this.menuSheet) {

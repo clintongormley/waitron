@@ -1532,6 +1532,34 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(staff.getAttribute("aria-checked")).toBe("true");
     expect(switcher.shadowRoot!.activeElement).toBe(staff);
   });
+  it("on a phone on its side with five menus, opening by keyboard with the last chosen shows that menu, focus on it", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    el.menus = [
+      ...el.menus,
+      ...["Terrace", "Tasting"].map((name) => ({
+        ...el.menus[0]!,
+        id: `menu-${name.toLowerCase()}`,
+        name,
+        isDefault: false,
+        audience: "staff" as const,
+      })),
+    ];
+    el.selectedMenuId = "menu-tasting";
+    await el.updateComplete;
+    await boxScrolledTo(switcher, scroller, 124);
+    menuBoxTrigger(switcher).focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(true));
+    const tasting = menuBoxRows(switcher).at(-1)!;
+    expect(tasting.getAttribute("aria-checked")).toBe("true");
+    expect(switcher.shadowRoot!.activeElement).toBe(tasting);
+    const panel = menuBoxPanel(switcher);
+    const seen = panel.getBoundingClientRect();
+    expectInView(tasting, {
+      top: seen.top + panel.clientTop,
+      bottom: seen.top + panel.clientTop + panel.clientHeight,
+    } as DOMRect);
+  });
   /** Lets a scroll's event, which comes with the next frame, arrive. */
   const nextFrame = () => new Promise((done) => requestAnimationFrame(() => done(null)));
 
