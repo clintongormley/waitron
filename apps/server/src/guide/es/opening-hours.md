@@ -34,7 +34,7 @@ Vuelve a elegir el departamento para pintar sus periodos.
 
 ## Edita el horario con el teclado {#keyboard-painting}
 
-En la semana estándar o en un día especial, pulsa **Tab** para ir a un día e **Intro** para abrir **Añadir horas**. Elige **Periodo**, **Desde** y **Hasta**, y pulsa **Añadir**. Puedes añadir un periodo que pase de medianoche, como de 23:00 a 01:00. Las dos horas deben quedar dentro de la jornada indicada en la escala.
+En la semana estándar o en un día especial, pulsa **Tab** para ir a un día e **Intro** para abrir **Añadir horas**. Elige **Periodo**, **Desde** y **Hasta**, y pulsa **Añadir**. Puedes añadir un periodo que pase de medianoche, como de 23:00 a 01:00. Elige las dos horas dentro de la jornada que aparece junto a la columna.
 
 Pulsa **↑** o **↓** para moverte entre bloques y **←** o **→** para cambiar de día. En un bloque, mantén pulsada **Mayús** y pulsa **↑** o **↓** para mover el final. Pulsa **Supr** para eliminar el bloque. Pulsa **Guardar** cuando termines.
 

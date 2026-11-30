@@ -104,6 +104,12 @@ export class AddHours {
     if (refocus) draft.trigger.focus({ preventScroll: true });
   }
 
+  keepFor(cutover: string | undefined): void {
+    const draft = this.#draft;
+    if (draft && (draft.cutover !== cutover || !this.brushes().includes(draft.brush)))
+      this.close(false);
+  }
+
   #error(draft: AddDraft): string {
     const [start, end] = stepSpan(draft, draft.cutover);
     return start >= end ? t("paint.add_range_error") : "";
@@ -152,12 +158,11 @@ export class AddHours {
       role="dialog"
       aria-label=${heading}
       @toggle=${(event: ToggleEvent) => {
-        if (event.newState === "closed") this.close(false);
+        if (event.newState === "closed" && event.currentTarget === this.#popup) this.close(false);
       }}
       @keydown=${(event: KeyboardEvent) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
-        event.stopPropagation();
         this.close(true);
       }}
     >

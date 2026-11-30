@@ -231,3 +231,36 @@ test("a closed or read-only day refuses Add, and changing the target dismisses i
   await userEvent.keyboard("{Enter}");
   expect(popup(el)).toBeNull();
 });
+
+test.each(["removed day", "closed day", "changed ruler", "removed brush"] as const)(
+  "dismisses Add when the open form's %s is no longer available",
+  async (update) => {
+    const el = await grid();
+    await open(el, "tue");
+    switch (update) {
+      case "removed day":
+        el.columns = [monday];
+        break;
+      case "closed day":
+        el.closedAllDay = new Set(["tue"]);
+        break;
+      case "changed ruler":
+        el.columns = [monday, { ...tuesday, cutover: "05:50" }];
+        break;
+      case "removed brush":
+        el.periods = el.periods.filter(({ id }) => id !== "lunch");
+        break;
+    }
+    await el.updateComplete;
+    expect(Boolean(popup(el))).toBe(false);
+    expect(el.days.size).toBe(0);
+  },
+);
+
+test("Escape and Enter reopen Add immediately and focus its new field", async () => {
+  const el = await grid();
+  await open(el, "mon");
+  await userEvent.keyboard("{Escape}{Enter}");
+  expect(popup(el)).not.toBeNull();
+  expect(el.shadowRoot!.activeElement).toBe(field(el, "period"));
+});

@@ -167,6 +167,7 @@ export class SeasonPainter extends LitElement {
         container-type: size;
         --paint-grid-fill: ${paintGridFill(1)};
         @media (width >= 720px) {
+          /* Keep the full ruler visible with the keyboard hint above it. */
           --paint-grid-min-row: var(--wt-space-1);
         }
       }

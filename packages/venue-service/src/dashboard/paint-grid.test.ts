@@ -490,7 +490,7 @@ test("after a drag that ends off any block, a later click with no pointerdown op
 });
 
 test("the menu is a dialog the block controls, and Tab from its last choice reaches the next day", async () => {
-  const el = await grid({ thu: [lunch, dinner], fri: [] });
+  const el = await grid({ thu: [lunch, dinner], fri: [dinner] });
   expect(block(el, "thu").getAttribute("aria-haspopup")).toBe("dialog");
   expect(menu(el).getAttribute("role")).toBe("dialog");
   expect(block(el, "thu").getAttribute("aria-controls")).toBe(menu(el).id);
@@ -500,6 +500,11 @@ test("the menu is a dialog the block controls, and Tab from its last choice reac
   menuButton(el, "Delete").focus();
   await userEvent.tab();
   expect(deepActive()).toBe(el.shadowRoot!.querySelector('.day[data-column="fri"]'));
+  expect(menu(el).matches(":popover-open")).toBe(true);
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  expect(menu(el).getAttribute("aria-label")).toBe(`Dinner ${dinner.startsAt}–${dinner.endsAt}`);
+  expect(block(el, "thu").getAttribute("aria-expanded")).toBe("false");
+  expect(block(el, "fri").getAttribute("aria-expanded")).toBe("true");
 });
 
 test("the selected block's outline reads the focus-ring tokens", async () => {
@@ -780,10 +785,10 @@ test("the column focused after a Delete shows the focus-ring tokens", async () =
   await el.updateComplete;
   const column = el.shadowRoot!.querySelector<HTMLElement>('.day[data-column="thu"]')!;
   expect(deepActive()).toBe(column);
-  const style = getComputedStyle(column);
+  const style = getComputedStyle(column, "::after");
   expect(style.outlineStyle).toBe("dashed");
   expect(style.outlineColor).toBe("rgb(1, 2, 3)");
-  expect(style.outlineOffset).toBe("5px");
+  expect(style.outlineOffset).toBe("-10px");
 });
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));

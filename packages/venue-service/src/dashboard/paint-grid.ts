@@ -245,7 +245,12 @@ export class PaintGrid extends LitElement {
       this.#addHours.close(false);
     }
     const adding = this.#addHours.key;
-    if (adding !== undefined && this.closedAllDay.has(adding)) this.#addHours.close(false);
+    if (adding !== undefined) {
+      const day = this.columns.find(({ key }) => key === adding);
+      const cutover =
+        day && !this.closedAllDay.has(adding) ? (day.cutover ?? this.cutover) : undefined;
+      this.#addHours.keepFor(cutover);
+    }
   }
 
   #brushes(): readonly (string | null)[] {

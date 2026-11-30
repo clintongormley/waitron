@@ -34,7 +34,7 @@ Choose the department again to paint its periods.
 
 ## Edit hours with the keyboard {#keyboard-painting}
 
-In a standard week or special day, press **Tab** to reach a day and **Enter** to open **Add hours**. Choose **Period**, **From** and **To**, then choose **Add**. You can add an overnight period such as 23:00 to 01:00. Keep both times within that day's business-day ruler.
+In a standard week or special day, press **Tab** to reach a day and **Enter** to open **Add hours**. Choose **Period**, **From** and **To**, then choose **Add**. You can add an overnight period such as 23:00 to 01:00. Choose both times from the working day shown beside that column.
 
 Press **Up** or **Down** to move between blocks, or **Left** and **Right** to move between days. On a block, hold **Shift** and press **Up** or **Down** to move its end. Press **Delete** to remove the block. Choose **Save** when you've finished editing.
 
