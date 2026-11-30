@@ -681,6 +681,23 @@ const answeredNone: PartyAllergyRead = {
   ...allergic,
   snapshot: { ...allergic.snapshot, answer: "none", guests: [] },
 };
+/** `count` guests, each with milk and nuts and a note of `length` characters, the server's limit
+ * being 2,000. */
+const noted = (count: number, length: number) =>
+  Array.from({ length: count }, (_, n) => ({
+    id: `guest-${n}`,
+    position: n,
+    who: `Guest ${n + 1}`,
+    allergens: { milk: {}, nuts: {} },
+    note: `Guest ${n + 1}: ${"reacts badly even to traces, keep apart; ".repeat(60)}`.slice(
+      0,
+      length,
+    ),
+  }));
+const longAllergies = [
+  ["one guest's 2,000-character note", noted(1, 2000)],
+  ["six guests' 300-character notes", noted(6, 300)],
+] as const;
 /** A table with nothing to bring: its status pin reads "Nothing needed" / "Nada pendiente". */
 const quiet: TableState = { ...seated, readyToServe: 0 };
 
@@ -876,6 +893,49 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
     expect(box(line).top).toBeCloseTo(top, 0);
     expect(box(line).bottom).toBeLessThanOrEqual(box(scroller).top + 0.5);
   });
+
+  it.each(
+    [844, 1280].flatMap((width) =>
+      longAllergies.map(
+        ([what, guests]) => [width, width === 844 ? 500 : 800, what, guests] as const,
+      ),
+    ),
+  )(
+    "at %i × %i, with %s, keeps the allergy warning and its Change in view, its last words a scroll away, a row's room in the order, and Pay and Send whole, each taking a tap at its middle",
+    async (width, height, _, guests) => {
+      const { el } = await inWideShell(width, height, {
+        handheld,
+        ...paying(),
+        allergyView: { ...allergic, snapshot: { ...allergic.snapshot, guests } },
+      });
+      await drawn(el);
+      expect(el.wide).toBe(true);
+      const head = headOf(el);
+      const line = root(el).querySelector<HTMLElement>("[data-allergy-heading]")!;
+      expect(head.contains(line)).toBe(true);
+      const summary = line.querySelector<HTMLElement>(".allergy-summary")!;
+      expect(summary.textContent).toContain(guests.at(-1)!.note!);
+      expect(box(summary).top).toBeGreaterThanOrEqual(box(head).top);
+      expect(box(line).bottom).toBeLessThanOrEqual(box(pane(el)).top + 0.5);
+      const change = line.querySelector<HTMLElement>("[data-allergy-change]")!;
+      expect(within(change, hitAt(change)), "Change").toBe(true);
+      expect(pane(el).clientHeight).toBeGreaterThanOrEqual(box(draftRow(el, 0)!).height);
+      for (const which of ["pay", "send"] as const) {
+        expect(box(foot(el, which)).bottom, which).toBeLessThanOrEqual(window.innerHeight + 0.5);
+        expect(within(foot(el, which), hitAt(foot(el, which))), which).toBe(true);
+      }
+      summary.scrollTop = summary.scrollHeight;
+      await scrollSettled(summary);
+      const words = [...summary.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== "")
+        .at(-1)!;
+      const end = document.createRange();
+      end.setStart(words, words.textContent!.length - 1);
+      end.setEnd(words, words.textContent!.length);
+      expect(end.getBoundingClientRect().bottom).toBeLessThanOrEqual(box(summary).bottom + 0.5);
+      expect(end.getBoundingClientRect().top).toBeGreaterThanOrEqual(box(summary).top - 0.5);
+    },
+  );
 });
 
 /** `count` dishes already sent to the kitchen and still to come. */

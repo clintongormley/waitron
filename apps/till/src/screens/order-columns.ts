@@ -371,6 +371,14 @@ export const orderColumnStyles = css`
     grid-column: 1 / -1;
   }
 
+  /* A guest's note can run to 2,000 characters; past a few lines it scrolls in its own box, so
+     the head leaves the rows and the dock their room. */
+  .columns .screen-head .allergy-summary {
+    max-height: calc(var(--wt-tap-min) * 2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   /* A kitchen printing problem is a band across the whole column. */
   .columns .screen-head > .print-problem {
     grid-column: 1 / -1;

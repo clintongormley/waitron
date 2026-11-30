@@ -1440,7 +1440,9 @@ column holds, from the top, its head (under 500 px tall, the first part of the o
 lines, the table's name with the status pin at its end, then the bill box filling its line up to ⋮,
 and under them a kitchen printing problem (`[data-print-problem]`), a band across the column, then
 a recorded allergy, with a 1 px `--wt-color-border` line across the column under the head (no
-"Table order" title). A printing problem stays in view because the kitchen may not have the ticket
+"Table order" title). The allergy's words are at most twice `--wt-tap-min` tall there and scroll in
+their own box past that, Change staying beside them, so a long guest note (up to 2,000 characters)
+leaves the order pane a row's room and Pay and Send inside the window at 844 × 500. A printing problem stays in view because the kitchen may not have the ticket
 (watcher, 2026-11-30 19:54). Everything else the narrow head holds leads the order pane, above the
 sent rows and the New order, and scrolls with them: the dining choice, a till's Back to floor, the bill notice (`[data-bill-gone]`)
 and the "No allergies" line (watcher, 2026-11-30
