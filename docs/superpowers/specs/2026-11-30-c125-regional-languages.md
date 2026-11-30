@@ -10,7 +10,7 @@ others” for Basque. It also records that Valencian is a variant of Catalan and
 translations should exist. Lane K's C125 queue entry dated 2026-11-30 assigns the spec and staged
 plan to this step. The product slices follow review and recorded clearance.
 
-## Four choices, four jobs
+## What each language setting controls
 
 | Choice | What it controls |
 | --- | --- |
@@ -22,13 +22,17 @@ plan to this step. The product slices follow review and recorded clearance.
 Use the product's existing language-code model. Offer Catalan, Valencian, Galician and Basque
 beside English and Spanish on staff surfaces as they become complete. Keep Valencian exact as
 `ca-ES-valencia` when matching, choosing, saving and retrieving language-specific content. For
-fixed product wording, read its explicit Valencian override first, shared Catalan next, then English
-as the runtime backstop. Publish the Valencian option only with complete shared Catalan wording
-and reviewed differences for the surface. Keep existing Spanish and English behavior.
+staff interface wording, try the explicit Valencian override, then shared Catalan, then English.
+Publish the Valencian option when the shared Catalan catalogue is complete and the Valencian
+differences have been checked in their screens. Receipt resources follow the exact lookup
+described below. Keep existing Spanish and English behavior.
 
 Accept-Language and setup's ordered browser preferences should use the same matching rule. Match a
-supported exact tag before falling back to its base at the same preference. For header input,
-preserve weight and header order, observe specificity and exclude q=0 ranges without letting a base
+supported exact tag before falling back to its base at the same preference. Treat `ca-valencia`
+and `ca-ES-valencia` as the same Valencian request and store the pack's `ca-ES-valencia` spelling.
+IANA registers `valencia` with «Prefix: ca». [IANA language subtag registry](https://www.iana.org/assignments/language-subtag-registry/language-subtag-registry)
+
+For header input, preserve weight and header order, observe specificity and exclude q=0 ranges without letting a base
 fallback restore an excluded locale. Use the existing venue or English default when negotiation has
 no eligible match. A late browser or server locale response must preserve an explicit or signed-in
 choice. Retain the whole tag for lookup before asking Intl for the language subtag or using a
@@ -46,8 +50,9 @@ the same acceptance test. Begin each behavioral change with a failing check, the
 change and take the normal branch and CI gates on the current head. Keep main green. Record the
 watcher's clearance and any owner choice against the exact slice before building it.
 
-1. **Receipts.** Resolve the open terminology and Valencian inheritance rows with a native or
-   official read. Add the exact Spain receipt language in the pack, validation and choice paths.
+1. **Receipts.** Use the sourced overrides and settle the duplicate mark with the fiscal reviewer.
+   Land both Valencian label and sample entries with the Spain pack choice and its validation.
+   Ask a language reader for help with unresolved printed copy.
    Pin existing defaults, exact enabled-content lookup, fresh sale language and recorded reprint
    data in the server and till receipt suites. Exercise simplified and full invoices, refund and
    payment slips, and 58 mm print layout. Check the stored amounts and the printed QR legend.
@@ -57,7 +62,9 @@ watcher's clearance and any owner choice against the exact slice before building
    public choices tied to complete surfaces. Add Basque to starter content and review the four
    language groups' starter and course names in real setup.
 3. **Kitchen.** Translate tickets, allergy warnings, late-send labels and the Languages preview
-   through the same resolved kitchen locale. Print and reprint one fixture per language with real
+   through the same resolved kitchen locale. Resolve ticket formatting from the kitchen resources
+   and the country pack so the tickets work before the staff chooser offers that locale. Extend the
+   kitchen notice display contract with its consumers. Print and reprint in each language with real
    kitchen names, shared Catalan and a Valencian override. Check narrow rolls and unchanged
    English/Spanish tickets.
 4. **Staff screens and surrounding flows.** Fill the existing typed catalogues and module-owned
@@ -65,7 +72,8 @@ watcher's clearance and any owner choice against the exact slice before building
    alerts, linked guide anchors and related mail and export copy before adding that language to the
    shared supported list. Stage the catalogue work for Catalan and Valencian together and for
    Galician and Basque separately.
-   Run catalogue parity and native review, then exercise the real flows in each new language.
+   Run parity on the staged maps. Exercise normal setup, dashboard and till flows on the release
+   candidate with the supported-list change present. Land that final list change after those checks pass.
 5. **Rollout verification.** Check switches before and after sign-in, retained preferences after
    reload, plural/date and accessible language, print and help routes, saved content and receipt
    replays. Keep the checks for existing EN/ES. Confirm the public language choices agree with
@@ -76,16 +84,18 @@ watcher's clearance and any owner choice against the exact slice before building
 For an ordinary private venue, Valencian is a permitted invoice language. Offering it helps the
 venue serve consumers who use it. The sources below establish bilingual consumer rights and
 rules for menus and price lists. This review found no categorical Valencian-only printed invoice
-default for these venues. The receipt picker serves one part of the venue's obligations.
+default for these venues. The receipt picker serves one part of the venue's obligations. Public operators have separate
+duties. See the [previous compliance research](../../compliance/regional-language-rules.md#valencian-community).
 
 | Source in its own words | What it establishes |
 | --- | --- |
 | «Las facturas podrán expedirse en cualquier lengua» and «una lengua no oficial». [RD 1619/2012, art. 12.2](https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696#a12) | The national invoicing rule permits any language. The translation power in that paragraph concerns nonofficial languages in specified VAT cases. [Article 7](https://www.boe.es/buscar/act.php?id=BOE-A-2012-14696#a7) sets the required content of simplified invoices. |
-| «El idioma valenciano es el oficial» and «al igual que lo es el castellano». [Estatuto, art. 6.2](https://www.boe.es/buscar/act.php?id=BOE-A-1982-17235#a6) | Valencian and Spanish are co-official in the Comunitat Valenciana. Article 6.7 and [Ley 4/1983, arts. 35–36](https://www.boe.es/buscar/act.php?id=BOE-A-1984-1851#a35) address predominant use by territory, including «términos municipales de predominio lingüístico valenciano» in art. 35. The classification concerns predominant use by municipality. |
+| «El idioma valenciano es el oficial» and «al igual que lo es el castellano». [Estatuto, art. 6.2](https://www.boe.es/buscar/act.php?id=BOE-A-1982-17235#a6) | Valencian and Spanish are co-official in the Comunitat Valenciana. Article 6.7 and [Ley 4/1983, arts. 35–36](https://www.boe.es/buscar/act.php?id=BOE-A-1984-1851#a35) address predominant use by territory, including «términos municipales de predominio lingüístico valenciano» in art. 35. Articles 35 and 36 list both Valencian- and Spanish-predominant municipalities within these provinces. |
+| «Empresas de carácter público» and «actividades profesionales, mercantiles». [Ley 4/1983, arts. 16–17](https://www.boe.es/buscar/act.php?id=BOE-A-1984-1851#a16) | Public companies and directly administered public services must ensure front-line staff can serve in Valencian. Article 17 gives people a right to conduct commercial activities in Valencian. Article 16 addresses staff capability. |
 | «Alicante/Alacant» (03), «Castellón/Castelló» (12) and «Valencia/València» (46). [INE province codes](https://www.ine.es/en/daco/daco42/codmun/cod_ccaa_provincia_en.htm) | These are the three provinces in the Comunitat Valenciana. Use the codes to identify the region for a setup suggestion. The INE table is a geographic classification. |
 | «derecho a utilizar cualquiera de las lenguas oficiales» and «por razón de la lengua oficial que empleen». [Decreto Legislativo 1/2019, art. 8](https://www.boe.es/buscar/act.php?id=DOGV-r-2019-90594#a8) | Consumers have a right to use either official language and to receive service without discrimination for the official language they use. |
-| «recibo, factura detallada o documento acreditativo». [Decreto Legislativo 1/2019, art. 20.7 and 20.17](https://www.boe.es/buscar/act.php?id=DOGV-r-2019-90594#a2-2) | Article 20.7 calls for clear, readily understood documents proving the transaction. Article 20.17 provides for respect and «cumplimiento efectivo» of linguistic rights. |
-| «en las dos lenguas oficiales de la Comunitat». [Decree 36/2023, arts. 9.9 and 12.4, DOGV](https://dogv.gva.es/datos/2023/04/03/pdf/2023_3255.pdf), [published text mirror](https://www.agronewscomunitatvalenciana.com/sites/default/files/2023-04/2023_3255_0.pdf) | Restaurant menus and bar price lists must be available in both official languages and at least one foreign language, preferably English. These provisions name menus and price lists. Article 1.2.g exempts exclusively takeaway or delivery businesses from the decree. [Generalitat procedure](https://sede.gva.es/es/detall-tramit?id_proc=14372) |
+| «recibo, factura detallada o documento acreditativo». [Decreto Legislativo 1/2019, art. 20.7 and 20.17](https://www.boe.es/buscar/act.php?id=DOGV-r-2019-90594#a2-2) | Article 20 directs public authorities to protect consumers. Paragraph 7 covers clear, readily understood documents proving the transaction, and paragraph 17 covers respect for language rights. |
+| «en las dos lenguas oficiales de la Comunitat». [Decree 36/2023, arts. 9.9 and 12.4, DOGV](https://dogv.gva.es/datos/2023/04/03/pdf/2023_3255.pdf) | Restaurant menus and bar price lists must be available in both official languages and at least one foreign language, preferably English. These provisions name menus and price lists. Article 1.2.g exempts exclusively takeaway or delivery businesses from the decree. [Generalitat procedure](https://sede.gva.es/es/detall-tramit?id_proc=14372) |
 | «Factura verificable en la sede electrónica de la AEAT» or «VERI\*FACTU». [Orden HAC/1177/2024, art. 20.1.b](https://www.boe.es/buscar/act.php?id=BOE-A-2024-22138#a20) | Fiscal wording has its own source and owner. Veri\*Factu supplies the short legend and caption «QR tributario:» in `packages/fiscal-verifactu/src/backend.ts`. The caption is specified separately. [AEAT QR specification, §3](https://www.agenciatributaria.es/static_files/AEAT_Desarrolladores/EEDD/IVA/VERI-FACTU/DetalleEspecificacTecnCodigoQRfactura.pdf) |
 
 Product recommendation. Add Valencian to the Spain pack's receipt choices everywhere that pack
@@ -103,7 +113,9 @@ content rules and display the foreign-language notice where it applies.
   planner, dashboard Languages and its venue-settings write, till choices, and preview and
   reprint choices. `packages/country-packs/src/registry.ts` looks up labels and samples by exact
   receipt locale. Compose the Valencian pack entry from the reviewed Catalan table and the
-  reviewed overrides so that the exact lookup finds a full resource.
+  reviewed overrides so that the exact lookup finds a full resource. Today an unrecognised
+  receipt locale returns the Spanish labels and sample items. Land both complete Valencian
+  entries with the pack choice and keep the Spanish backstop for unknown receipt locales.
 - `offeredReceiptLanguages` in `packages/shared/src/content-languages.ts` keeps the venue
   default first. Each extra offer requires the exact content code enabled locally. The server
   applies this in `apps/server/src/venue-locale.ts`, including when an existing order's choice
@@ -129,7 +141,10 @@ The historical inventory comes from
 each of the three C113 languages. Use the tables below to review the actual C113 strings.
 Today's [Spain receipt map](../../../packages/country-es/src/receipt-labels.ts) has retired
 `comp` and split `practice` into `practice` and `noRealCharge`. The combined historical
-value appears in each table. “Keep” means the cited usage supports the current label. A
+value appears in each table. “Keep” means the cited usage supports the current label. English
+and Spanish now spell out “Test document”. The regional headings use `PROVA` or `PROBA`
+next to the separate no-charge warning. Compare the complete warning on paper before changing
+it, including whether to spell out “Test document” in the regional headings. A
 dictionary headword or grammatical composition is evidence for vocabulary. An authority's
 invoice, form or cash example is stronger evidence for the specific use.
 
@@ -172,18 +187,22 @@ These support reuse of the cited labels. Review the shared labels as Valencian i
 [AVL efectiu](https://www.avl.gva.es/lexicval/dnv?paraula=efectiu)
 
 The following proposals concern keys added after C113. The first is an attested takeaway
-expression. The second is a normal Valencian construction used in a payment form. The exact
-disclaimer is product copy. The third applies only to the generated example on a preview or
-sample receipt.
+expression. The payment form attests the Valencian demonstrative. The full disclaimer is
+product copy. The sample entries apply to generated examples on a preview or sample receipt.
 
 | Current key | Current Catalan | Proposed Valencian | Short original quote and source |
 | --- | --- | --- | --- |
 | `takeAway` | Per emportar | Per a emportar | «per a emportar» in Decret 36/2023 arts. 1.2.g and 8.1 ([DOGV official text](https://dogv.gva.es/datos/2023/04/03/pdf/2023_3255.pdf)). Also see «la distinció de per i per a davant d’infinitiu» ([AVL normative agreement 25 March 2002](https://www.avl.gva.es/wp-content/uploads/2022/04/Acord-normatiu-de-25-de-marc-del-2002.pdf)). |
 | `paymentNotice` | Aquest document no és una factura | Este document no és una factura | The AVL lists «els demostratius simples (este, esta, estos, estes» alongside reinforced forms ([AVL normative agreement 20 May 2002](https://www.avl.gva.es/wp-content/uploads/2022/04/Acord-normatiu-de-20-de-maig-del-2002.pdf)). A real payment form uses «Este document no serà vàlid» ([DOGV 8572, AVAP Annex V](https://dogv.gva.es/datos/2019/06/17/pdf/2019_5580.pdf)). The AVL lists both [este](https://www.avl.gva.es/lexicval/dnv?paraula=este) and [aquest](https://www.avl.gva.es/lexicval/dnv?paraula=aquest). |
 | `sampleItemName` | Cafè i torrada | Café i torrada | «Un café curt» ([AVL DNV, café](https://www.avl.gva.es/lexicval/dnv?paraula=caf%C3%A9)); «Llesca de pa torrat» ([AVL DNV, torrada](https://www.avl.gva.es/lexicval/dnv?paraula=torrada)). An AVL lookup for [cafè](https://www.avl.gva.es/lexicval/dnv?paraula=caf%C3%A8) also returned the headword `café`. |
+| `receiptSampleItems` | Pa amb tomàquet | Pa amb tomaca | «tomaca (o tomata)» [AVL fruit and vegetable glossary](https://www.avl.gva.es/wp-content/uploads/2023/03/372-13_tripticfruites.pdf). |
+| `receiptSampleItems` | Pastís de préssec | Pastís de bresquilla | «bresquilla (o préssec)» [AVL fruit and vegetable glossary](https://www.avl.gva.es/wp-content/uploads/2023/03/372-13_tripticfruites.pdf). Either form is attested. |
 
-Recommend the three overrides in the table, subject to the Valencian print read. Both
-demonstratives are normative. Keep the choice labelled Valencian or Valencià. The AVL describes
+Recommend the five overrides in the table and keep `Lliurat` for `cashTendered`. The AVL
+defines `lliurar` using «Entregar» in its first sense, which supports the inherited label.
+[AVL lliurar](https://www.avl.gva.es/lexicval/dnv?paraula=lliurar)
+
+Both demonstratives are normative. Keep the choice labelled Valencian or Valencià. The AVL describes
 the language variety as «Varietat d'esta llengua parlada a la Comunitat Valenciana».
 [AVL valencià](https://www.avl.gva.es/lexicval/dnv?paraula=valenci%C3%A0)
 
@@ -250,8 +269,11 @@ verb. Use as a till line heading remains open and the historical key has retired
 
 `Atzerakoak` is the cash-change candidate. Keep the distinction from the refund heading
 `Itzulketa`. The Bizkaia source supports `KOPIA` as Basque duplicate vocabulary. Hold the
-existing duplicate wording until the fiscal slice verifies which mark common-territory
-receipts must carry under art. 14.4. Read the split practice banner on an actual receipt with
+existing duplicate wording until the fiscal reviewer confirms the mark for the national regime.
+The Spanish text of the same Bizkaia article uses «duplicado». The BOE original publication gives
+Catalan and Galician editions. Its listed editions do not establish Basque wording for the
+national decree. [Bizkaia Spanish edition](https://www.bizkaia.eus/Ogasuna/Zerga_Arautegia/Indarreko_arautegia/pdf/ca_4_2013.pdf?idioma=CA),
+[BOE original publication](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2012-14696). Read the split practice banner on an actual receipt with
 a Basque reviewer, including the existing date on a 58 mm roll.
 
 ## Interface and kitchen evidence at the engineering baseline
@@ -276,15 +298,31 @@ The implementer can refresh the exact-code consumer set with
 `rg -l 'SUPPORTED_LOCALES|SUPPORTED_LOCALE_CODES|isSupportedLocale|assertSupportedLocale|SupportedLocale' apps packages`.
 Run a second scan for en/es map shapes, ternaries, first-subtag extraction and guide language
 branches. The second scan finds sites independent of the supported list, including screens
-whose provider expects a language parameter. Follow each hit to its caller before changing it.
+whose provider expects a language parameter. On the baseline, this exact union scan matched
+111 `.ts` or `.mjs` files, or 69 when excluding `*.test.*` and `testing/`. The matches include
+deliberately limited contracts. Follow each hit to its caller before changing it.
+
+```sh
+rg -l '"en"\s*\|\s*"es"|"es"\s*\|\s*"en"' apps packages scripts --glob '*.{ts,mjs}'
+```
+
+Setup contribution boundaries include `packages/module/src/setup-contract.ts`,
+`packages/module/src/initial-setup.ts` and `packages/dashboard-modules/src/setup-contract.ts`.
+Dashboard exports use `packages/dashboard-kit/src/contract.ts`. Kitchen notices use
+`packages/shared/src/kitchen-notice-types.ts`. Export and attendance boundaries include
+`packages/module/src/personal-data.ts`, `packages/shared/src/record-export-types.ts` and
+`packages/workforce/src/attendance-contract.ts`. Change each contract with its consumers when the
+corresponding surface gains wording.
 An EN/ES-only upstream provider argument or fixed legal text needs its own source and boundary.
 
 ### Producing and checking words
 
-Write translations against the current English keys in the owning app or module. Give reviewers
-the screen or ticket context and the corresponding English and Spanish source. A native or
-official-language reader checks terminology and the rendered flow before exposure. For Valencian,
-review shared Catalan alongside the short set of overrides, including formal register and
+Use agents to draft translations against the current English keys in the owning app or module.
+Give each draft the screen or ticket context and the corresponding English and Spanish source.
+The implementing lane reviews rendered wording and checks completeness before exposure. Invite
+native readers to check naturalness when available, and fix wording from staff reports as it
+comes in. The [owner's recorded direction](../../backlog/languages.md#the-translations-need-a-native-or-official-check)
+keeps a full native-speaker read optional for launch. For Valencian, review shared Catalan alongside the short set of overrides, including formal register and
 regional vocabulary in context. Treat catalogue fallback as a runtime backstop. Coverage checks
 must see a complete base catalogue and distinguish inherited keys from blank or missing text.
 Check the same placeholder names, plural branches, markup balance, links and guide heading IDs.
@@ -293,10 +331,18 @@ for unintended EN/ES fallback, clipped words, accessible language and intact for
 
 ### Scale and file impact
 
-The Lane K receipt `catalogue-counts.txt` used a TypeScript syntax-tree scan of 3,591 tracked
-production TypeScript paths on the baseline. It counted explicit English string leaves. The
-separate pair scan looked for direct English/Spanish pairs by shape. These are measurements of
-the scan's matches.
+The Lane K receipt `catalogue-counts.txt` lists the counts by file on the baseline. To
+reproduce the census, start with `git ls-files apps packages`. Take `.ts` files under `src/`,
+excluding declarations, `testing/` and the `.test.ts`, `.fixture.ts`, `.test-support.ts` and
+`.test-helpers.ts` suffixes. This selected 3,591 paths. Parse each with TypeScript's
+`createSourceFile` and visit object literals. Count a string literal, string template or arrow
+function as one leaf, walking property initializers and array members and leaving spreads and
+references to their owning file. For named tables, count `en`, names ending in `En` and names
+starting `EN_` in `i18n/strings/` or the `strings.ts` files of i18n, Dashboard Kit, dashboard
+modules, the fiscal custodian or setup. Count the kit's shared table in its owner. In the
+separate pair scan, take the English side of each object with explicit `en` and `es` or
+`en-GB` and `es-ES` properties. Record reference-only pairs as file matches with no leaf count.
+Keep the groups separate because some pairs represent demo content or text outside this rollout.
 
 | Group | English literal leaves | Matched files and rollout estimate |
 | --- | ---: | --- |
@@ -314,7 +360,8 @@ translated text and before counting remaining peripheral strings. Slot counts in
 leaves with identical text and have no implication for hours or number of distinct phrases.
 
 Use one typed file per new base language for each of the two large app catalogues, Dashboard
-and Till, under `i18n/strings/`, the existing catalogue-only convention used by Setup. This gives six new files.
+and Till, under `i18n/strings/`. Setup uses that directory for topic files that hold multiple
+languages. The new large tables would be grouped by language. This gives six new files.
 Translate setup's seven smaller tables and the module tables in place. Add Valencian overrides
 beside their Catalan owners. Split any module files that would exceed their recorded caps.
 The 19 counted catalogue owners and 92 paired files identify work in existing files. These sets
@@ -336,9 +383,10 @@ production build.
 ## Owner decisions before the product slices
 
 1. **Initial receipt suggestion in Alicante/Alacant, Castellón/Castelló and Valencia/València.**
-   Recommend suggesting Valencian for new venues in 03, 12 and 46, with Spanish still available.
-   Keeping the present Spanish suggestion is the other choice. Keep saved Spanish values and
-   Catalonia's fixed Catalan default in either case.
+   Recommend keeping the Spanish suggestion and offering Valencian in the picker. A Valencian
+   suggestion across 03, 12 and 46 is also possible. It would apply even in the municipalities
+   listed as Spanish-predominant in [art. 36](https://www.boe.es/buscar/act.php?id=BOE-A-1984-1851#a36).
+   Keep saved Spanish values and Catalonia's fixed Catalan default in either case.
 2. **Release order for the staff languages.** Recommend releasing Catalan and its Valencian variant
    as a group when complete, followed by Galician and Basque as each is ready. The alternative is
    to keep the new staff choices hidden until all four are ready. Land the independently reviewed
