@@ -321,6 +321,28 @@ describe("till-menu-switcher", () => {
     expect(shared).not.toHaveBeenCalled();
   });
 
+  it("closes when any box around it scrolls, not only the nearest one set to scroll", async () => {
+    const { el, host } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
+      menus: barMenu,
+      selectedId: "cat-bar",
+      service: barService,
+    });
+    const outer = document.createElement("div");
+    outer.style.cssText = "overflow: auto; block-size: 300px";
+    const inner = document.createElement("div");
+    inner.style.overflow = "auto";
+    const below = document.createElement("div");
+    below.style.blockSize = "1000px";
+    host.append(outer);
+    outer.append(inner, below);
+    inner.append(el);
+    await el.updateComplete;
+    expect(inner.scrollHeight).toBe(inner.clientHeight);
+    await open(el);
+    outer.scrollTop = 20;
+    await vi.waitFor(() => expect(popup(el).matches(":popover-open")).toBe(false));
+  });
+
   it("uses the Spanish catalogue's words", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {

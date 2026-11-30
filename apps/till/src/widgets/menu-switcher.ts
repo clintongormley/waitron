@@ -10,6 +10,7 @@ import {
 import type { MenuState } from "../api/client.js";
 import { t } from "../i18n/t.js";
 import { orderableMenus } from "../menu-filter.js";
+import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { menuPeriod, type MenuPeriodRow } from "../state/menu-period.js";
 import { dropdownBoxChevron, dropdownBoxStyles } from "./dropdown-box-styles.js";
@@ -23,20 +24,6 @@ interface SwitcherMenu {
 }
 
 const PERIOD_ID = "menu-period";
-
-/** The nearest element above `element` in the composed tree that scrolls, else the document. */
-function scrollerAbove(element: Element): EventTarget {
-  let node: Node | null = element.assignedSlot ?? element.parentNode;
-  while (node !== null) {
-    if (node instanceof ShadowRoot) node = node.host;
-    else if (!(node instanceof Element)) break;
-    else {
-      if (/(auto|scroll)/.test(getComputedStyle(node).overflowY)) return node;
-      node = node.assignedSlot ?? node.parentNode;
-    }
-  }
-  return document;
-}
 
 function periodRow(row: MenuPeriodRow): TemplateResult {
   return html`<dt>${row.label}</dt>
@@ -164,7 +151,7 @@ export class TillMenuSwitcher extends LitElement {
 
   @state() private open = false;
 
-  #scroller: EventTarget | null = null;
+  #scrollers: EventTarget[] = [];
 
   /** Places the open panel again under the box, for a screen that has moved the box. */
   reposition(): void {
@@ -182,9 +169,9 @@ export class TillMenuSwitcher extends LitElement {
   };
 
   #watchScroll(open: boolean): void {
-    this.#scroller?.removeEventListener("scroll", this.#closeOnScroll);
-    this.#scroller = open ? scrollerAbove(this) : null;
-    this.#scroller?.addEventListener("scroll", this.#closeOnScroll);
+    for (const target of this.#scrollers) target.removeEventListener("scroll", this.#closeOnScroll);
+    this.#scrollers = open ? scrollAncestors(this) : [];
+    for (const target of this.#scrollers) target.addEventListener("scroll", this.#closeOnScroll);
   }
 
   #toggle(event: CustomEvent<{ open: boolean }>): void {
