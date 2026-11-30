@@ -70,14 +70,9 @@ export function discountApproval(
   ></till-supervisor-override-dialog>`;
 }
 
-/**
- * The question asked when the box refuses a request because a discount on the bill no longer
- * applies: each discount's sentence, with Remove it and Give a different discount, rising from the
- * bottom over the bill it is about. It sends events and keeps no state; its owner drops a discount
- * once it has gone, and closes it when none is left.
- */
-@customElement("till-discounts-check-dialog")
-export class TillDiscountsCheckDialog extends LitElement {
+/** A question about a bill's discounts, rising from the bottom over the bill it is about; Back, a
+ * swipe down from its top or a press on the dimmed bill closes it, sending `closeEvent`. */
+export abstract class DiscountSheet extends LitElement {
   static override styles = [
     baseStyles,
     css`
@@ -162,9 +157,9 @@ export class TillDiscountsCheckDialog extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) view!: DiscountCheckView;
+  protected abstract readonly closeEvent: string;
 
-  #emit(type: string, detail?: DiscountCheckDetail): void {
+  protected emit(type: string, detail?: object): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
@@ -208,9 +203,7 @@ export class TillDiscountsCheckDialog extends LitElement {
     if (press?.on === "dimmed" && !this.#inSheet(event)) this.#close("backdrop");
   }
 
-  override render() {
-    const { heading, back, items, removing, withoutReplace, removeOnly, refused } = this.view;
-    const many = items.length > 1;
+  protected sheet(heading: string, back: string, body: unknown) {
     return html`<wt-dialog
       ${trackDialog()}
       open
@@ -222,54 +215,80 @@ export class TillDiscountsCheckDialog extends LitElement {
       @click=${(event: MouseEvent) => this.#clicked(event)}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
-        this.#emit("discount-check-close");
+        this.emit(this.closeEvent);
       }}
     >
       <wt-full-screen-panel rising body-label=${heading}>
         <section>
           <div class="top"><h2 data-check-heading>${heading}</h2></div>
-          ${repeat(
-            items,
-            (item) => item.discountId,
-            ({ discountId, cutDown, words }) =>
-              html`<div class="block" data-discount-check=${discountId}>
-                ${many ? html`<p class="label" data-check-label>${words.label}</p>` : nothing}
-                <p class="sentence" data-check-sentence>${words.sentence}</p>
-                ${
-                  refused?.discountId === discountId
-                    ? html`<p class="refusal" role="alert" data-check-refusal>${refused.said}</p>`
-                    : nothing
-                }
-                <wt-button
-                  data-check-remove
-                  variant=${cutDown ? "secondary" : "primary"}
-                  aria-label=${words.removeName}
-                  ?loading=${removing === discountId}
-                  ?disabled=${removing !== null}
-                  @click=${() => this.#emit("discount-check-remove", { discountId })}
-                  >${t("discount_check.remove")}</wt-button
-                >
-                ${
-                  withoutReplace
-                    ? nothing
-                    : html`<wt-button
-                        data-check-replace
-                        variant="secondary"
-                        aria-label=${words.replaceName}
-                        ?disabled=${removing !== null}
-                        @click=${() => this.#emit("discount-check-replace", { discountId })}
-                        >${t("discount_check.replace")}</wt-button
-                      >`
-                }
-              </div>`,
-          )}
-          ${removeOnly === undefined ? nothing : html`<p class="remove-only" data-check-remove-only>${removeOnly}</p>`}
+          ${body}
           <wt-button data-check-back variant="ghost" @click=${() => this.#close("cancel")}
             >${back}</wt-button
           >
         </section>
       </wt-full-screen-panel>
     </wt-dialog>`;
+  }
+}
+
+/**
+ * The question asked when the box refuses a request because a discount on the bill no longer
+ * applies: each discount's sentence, with Remove it and Give a different discount. It sends events
+ * and keeps no state; its owner drops a discount once it has gone, and closes it when none is left.
+ */
+@customElement("till-discounts-check-dialog")
+export class TillDiscountsCheckDialog extends DiscountSheet {
+  protected readonly closeEvent = "discount-check-close";
+
+  @property({ attribute: false }) view!: DiscountCheckView;
+
+  #emit(type: string, detail?: DiscountCheckDetail): void {
+    this.emit(type, detail);
+  }
+
+  override render() {
+    const { heading, back, items, removing, withoutReplace, removeOnly, refused } = this.view;
+    const many = items.length > 1;
+    return this.sheet(
+      heading,
+      back,
+      html`${repeat(
+        items,
+        (item) => item.discountId,
+        ({ discountId, cutDown, words }) =>
+          html`<div class="block" data-discount-check=${discountId}>
+            ${many ? html`<p class="label" data-check-label>${words.label}</p>` : nothing}
+            <p class="sentence" data-check-sentence>${words.sentence}</p>
+            ${
+              refused?.discountId === discountId
+                ? html`<p class="refusal" role="alert" data-check-refusal>${refused.said}</p>`
+                : nothing
+            }
+            <wt-button
+              data-check-remove
+              variant=${cutDown ? "secondary" : "primary"}
+              aria-label=${words.removeName}
+              ?loading=${removing === discountId}
+              ?disabled=${removing !== null}
+              @click=${() => this.#emit("discount-check-remove", { discountId })}
+              >${t("discount_check.remove")}</wt-button
+            >
+            ${
+              withoutReplace
+                ? nothing
+                : html`<wt-button
+                    data-check-replace
+                    variant="secondary"
+                    aria-label=${words.replaceName}
+                    ?disabled=${removing !== null}
+                    @click=${() => this.#emit("discount-check-replace", { discountId })}
+                    >${t("discount_check.replace")}</wt-button
+                  >`
+            }
+          </div>`,
+      )}
+      ${removeOnly === undefined ? nothing : html`<p class="remove-only" data-check-remove-only>${removeOnly}</p>`}`,
+    );
   }
 }
 

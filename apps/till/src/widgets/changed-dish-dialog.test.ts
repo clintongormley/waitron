@@ -1,0 +1,201 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "../i18n/t.js";
+import {
+  changedDishWords,
+  type ChangedDish,
+  type ChangedDishItem,
+  type ChangedDishView,
+} from "../state/changed-dish-question.js";
+import "./changed-dish-dialog.js";
+import type { TillChangedDishDialog } from "./changed-dish-dialog.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+
+beforeEach(() => setLocale("en"));
+afterEach(cleanupWidgets);
+
+const burger: ChangedDish = {
+  discountId: "d-burger",
+  amount: "2.00",
+  from: { name: "Burger", variantName: null },
+  to: { name: "Burger", variantName: "Large" },
+};
+const soup: ChangedDish = {
+  discountId: "d-soup",
+  amount: "3.00",
+  from: { name: "Soup", variantName: null },
+  to: { name: "Soup", variantName: null },
+};
+const item = (changed: ChangedDish, over: Partial<ChangedDishItem> = {}): ChangedDishItem => ({
+  discountId: changed.discountId,
+  ...changedDishWords(changed),
+  choice: null,
+  value: "",
+  error: null,
+  ...over,
+});
+const viewOf = (over: Partial<ChangedDishView> = {}): ChangedDishView => ({
+  heading: "Not saved: check the discount",
+  back: "Back to the bill",
+  items: [item(burger)],
+  confirm: false,
+  ready: false,
+  refusal: null,
+  ...over,
+});
+
+type Button = HTMLElementTagNameMap["wt-button"];
+const all = (el: TillChangedDishDialog, selector: string) => [
+  ...el.shadowRoot!.querySelectorAll<HTMLElement>(selector),
+];
+const one = <T extends HTMLElement = HTMLElement>(el: TillChangedDishDialog, selector: string) =>
+  el.shadowRoot!.querySelector<T>(selector)!;
+const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
+
+describe("till-changed-dish-dialog", () => {
+  it("one discount: its sentence, Keep teal, Change amount and Remove outlined, one under the other", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf(),
+    });
+
+    expect(text(one(el, "[data-check-heading]"))).toBe("Not saved: check the discount");
+    expect(all(el, "[data-check-sentence]").map(text)).toEqual([
+      "The Burger had €2.00 off. It is now the Burger (Large): keep the €2.00 off, change it or remove it?",
+    ]);
+    expect(all(el, "[data-check-label]")).toEqual([]);
+    const buttons = all(el, "[data-changed-choice]") as Button[];
+    expect(buttons.map((button) => [text(button), button.variant])).toEqual([
+      ["Keep", "primary"],
+      ["Change amount", "secondary"],
+      ["Remove", "secondary"],
+    ]);
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual([
+      "Keep: the €2.00 off the Burger",
+      "Change amount: the €2.00 off the Burger",
+      "Remove: the €2.00 off the Burger",
+    ]);
+    expect(buttons[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      buttons[1]!.getBoundingClientRect().top,
+    );
+    expect(all(el, "[data-changed-confirm]")).toEqual([]);
+    expect(all(el, "wt-price-input")).toEqual([]);
+    expect(text(one(el, "[data-check-back]"))).toBe("Back to the bill");
+  });
+
+  it("Change amount shows a required money field with its error inline, and Confirm waits", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        items: [item(burger, { choice: "edit", value: "0", error: "Enter no more" })],
+        confirm: true,
+      }),
+    });
+
+    const field = one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input");
+    expect(field.required).toBe(true);
+    expect(field.label).toBe("New amount off");
+    expect(field.error).toBe("Enter no more");
+    expect(field.value).toBe("0");
+    expect(one<Button>(el, "[data-changed-confirm]").disabled).toBe(true);
+    expect(text(one(el, "[data-changed-confirm]"))).toBe("Confirm");
+  });
+
+  it("several: each labelled, nothing teal until chosen, the chosen one marked", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        heading: "Not saved: check 2 discounts",
+        items: [item(burger, { choice: "remove" }), item(soup)],
+        confirm: true,
+      }),
+    });
+
+    expect(all(el, "[data-check-label]").map(text)).toEqual([
+      "Discount €2.00 · Burger",
+      "Discount €3.00 · Soup",
+    ]);
+    const variants = (id: string) =>
+      all(el, `[data-changed-dish="${id}"] [data-changed-choice]`).map(
+        (b) => (b as Button).variant,
+      );
+    expect(variants("d-burger")).toEqual(["secondary", "secondary", "primary"]);
+    expect(variants("d-soup")).toEqual(["secondary", "secondary", "secondary"]);
+    expect(
+      one(el, '[data-changed-dish="d-burger"] [data-changed-choice="remove"]').getAttribute(
+        "aria-description",
+      ),
+    ).toBe("Chosen");
+  });
+
+  it("says why the box refused the answers, as an alert in the danger colour", async () => {
+    const { el, host } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({ refusal: "You may not change or remove discounts." }),
+    });
+    host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
+
+    const refusal = one(el, "[data-check-refusal]");
+    expect(refusal.getAttribute("role")).toBe("alert");
+    expect(text(refusal)).toBe("You may not change or remove discounts.");
+    expect(getComputedStyle(refusal).color).toBe("rgb(13, 14, 15)");
+  });
+
+  it("sends each choice, the typed amount, Confirm and Back", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        items: [item(burger, { choice: "edit", value: "1.50" })],
+        confirm: true,
+        ready: true,
+      }),
+    });
+    const types = [
+      "changed-dish-choose",
+      "changed-dish-amount",
+      "changed-dish-confirm",
+      "changed-dish-close",
+    ];
+    const heard = vi.fn();
+    for (const type of types) document.body.addEventListener(type, heard);
+
+    (all(el, "[data-changed-choice]")[2] as Button).click();
+    one(el, "wt-price-input").dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "1.25" }, bubbles: true, composed: true }),
+    );
+    one<Button>(el, "[data-changed-confirm]").click();
+    one<Button>(el, "[data-check-back]").click();
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(4));
+
+    expect(heard.mock.calls.map(([event]) => [event.type, event.detail])).toEqual([
+      ["changed-dish-choose", { discountId: "d-burger", choice: "remove" }],
+      ["changed-dish-amount", { discountId: "d-burger", value: "1.25" }],
+      ["changed-dish-confirm", null],
+      ["changed-dish-close", null],
+    ]);
+    for (const type of types) document.body.removeEventListener(type, heard);
+  });
+
+  it("paints the sheet from its tokens", async () => {
+    const { el, host } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({ items: [item(burger), item(soup)], confirm: true }),
+    });
+    const tokens = {
+      "--wt-color-surface": "rgb(1, 2, 3)",
+      "--wt-color-border": "rgb(4, 5, 6)",
+      "--wt-color-text-muted": "rgb(7, 8, 9)",
+      "--wt-color-primary-text": "rgb(10, 11, 12)",
+      "--wt-font-size-lg": "19px",
+    };
+    for (const [token, value] of Object.entries(tokens)) host.style.setProperty(token, value);
+
+    expect(getComputedStyle(one(el, "wt-full-screen-panel")).backgroundColor).toBe(
+      tokens["--wt-color-surface"],
+    );
+    expect(getComputedStyle(one(el, "[data-check-sentence]")).fontSize).toBe(
+      tokens["--wt-font-size-lg"],
+    );
+    expect(getComputedStyle(one(el, "[data-check-label]")).color).toBe(
+      tokens["--wt-color-text-muted"],
+    );
+    expect(getComputedStyle(one(el, '[data-changed-dish="d-soup"]')).borderTopColor).toBe(
+      tokens["--wt-color-border"],
+    );
+    const back = one<Button>(el, "[data-check-back]").shadowRoot!.querySelector("button")!;
+    expect(getComputedStyle(back).color).toBe(tokens["--wt-color-primary-text"]);
+  });
+});

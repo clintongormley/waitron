@@ -6,7 +6,12 @@ import type { Dining } from "@waitron/shared";
 import { readEventStream } from "./transfer-events.js";
 import { PERSON_HEADER, compareDecimal, decimal } from "@waitron/shared";
 import type { TillRequest, ReadOptions } from "./till-request.js";
-import type { SaleLine, BillEditExpected, CustomItemApproval } from "./order-types.js";
+import type {
+  SaleLine,
+  BillEditExpected,
+  ChangedDishAnswer,
+  CustomItemApproval,
+} from "./order-types.js";
 import type { StationMoveBody, StationMoveAnswer } from "./kitchen-api.js";
 import type {
   BillPaymentRequest,
@@ -99,7 +104,11 @@ type WholeBillTender = Omit<
   "kind" | "shareOf" | "amount" | "submissionId" | "applied" | "tip"
 >;
 
-type CounterPaymentEdit = { revision: number; label?: string };
+type CounterPaymentEdit = {
+  revision: number;
+  label?: string;
+  changedDishDiscounts?: ChangedDishAnswer[];
+};
 type CounterPaymentBasket = Partial<CounterPaymentEdit> & {
   lines: SaleLine[];
   zoneId?: string;

@@ -1,0 +1,332 @@
+import type { ReactiveController, ReactiveControllerHost } from "lit";
+import {
+  capitaliseFirst,
+  centsToDecimal,
+  decimal,
+  decimalToCents,
+  staffPresentationName,
+} from "@waitron/shared";
+import { parseDecimalInput } from "@waitron/ui";
+import type { ChangedDishAnswer } from "../api/order-types.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { checkWording, discountNames, discountValueText, money } from "./discount-check-words.js";
+
+/** The refusal of a save that changes the price of a dish holding a fixed amount off of its own. */
+export const AMOUNT_ON_CHANGED_DISH = "adjustment.amount_on_changed_dish";
+
+type DishName = { name: string; variantName: string | null };
+
+/** One discount the refusal lists: its whole current total, and its dish before and after. */
+export interface ChangedDish {
+  discountId: string;
+  amount: string;
+  from: DishName;
+  to: DishName;
+}
+
+export type ChangedDishChoice = ChangedDishAnswer["choice"];
+
+/** One discount's part of the sheet. */
+export interface ChangedDishItem {
+  discountId: string;
+  label: string;
+  sentence: string;
+  /** Each button's name, saying which discount it acts on. */
+  names: Record<ChangedDishChoice, string>;
+  choice: ChangedDishChoice | null;
+  /** The new total as typed, while Change amount is chosen. */
+  value: string;
+  /** Why the typed total cannot be sent. */
+  error: string | null;
+}
+
+export interface ChangedDishView {
+  heading: string;
+  back: string;
+  items: readonly ChangedDishItem[];
+  /** The sheet sends its answers by a Confirm press, not by a single choice. */
+  confirm: boolean;
+  /** Every discount has an answer that can be sent. */
+  ready: boolean;
+  /** Why the box refused the answers as a whole. */
+  refusal: string | null;
+}
+
+export interface ChangedDishChoiceDetail {
+  discountId: string;
+  choice: ChangedDishChoice;
+}
+
+export interface ChangedDishAmountDetail {
+  discountId: string;
+  value: string;
+}
+
+/** The request the box refused, as the sheet answers it. */
+export interface ChangedDishRequest {
+  /** What the heading says was not done. */
+  request: "save" | "pay" | "change";
+  /** Sends the same request again; it takes the answers through {@link ChangedDishQuestion.take}. */
+  resend: () => unknown;
+  /** False once the person has left the bill the request was about. */
+  current: () => boolean;
+}
+
+interface Draft {
+  choice: ChangedDishChoice | null;
+  value: string;
+  /** What the box said of this discount's last answer. */
+  refused: string | null;
+}
+
+interface Asked extends ChangedDishRequest {
+  discounts: readonly ChangedDish[];
+  drafts: Map<string, Draft>;
+  refusal: "not_permitted" | null;
+}
+
+const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
+
+function isDishName(value: unknown): value is DishName {
+  const dish = value as DishName | null | undefined;
+  return (
+    typeof dish?.name === "string" &&
+    (dish.variantName === null || typeof dish.variantName === "string")
+  );
+}
+
+/** The discounts an `adjustment.amount_on_changed_dish` refusal lists; none when it lists none. */
+export function changedDishesOf(error: unknown): ChangedDish[] {
+  if ((error as { code?: unknown } | null | undefined)?.code !== AMOUNT_ON_CHANGED_DISH) return [];
+  const listed = (error as { discounts?: unknown }).discounts;
+  if (!Array.isArray(listed)) return [];
+  return listed.filter(
+    (one): one is ChangedDish =>
+      typeof one?.discountId === "string" &&
+      typeof one.amount === "string" &&
+      isDishName(one.from) &&
+      isDishName(one.to),
+  );
+}
+
+/** What the sheet says of `changed`. */
+export function changedDishWords(changed: ChangedDish) {
+  const from = staffPresentationName(changed.from);
+  const to = staffPresentationName(changed.to);
+  const amount = money(changed.amount);
+  const value = { action: "discount_amount", percentBp: null, amount: changed.amount } as const;
+  const { the } = discountNames({
+    ...value,
+    discountId: changed.discountId,
+    on: { kind: "dish", targetName: from },
+  });
+  const sentence =
+    from === to
+      ? fill(t("discount_check.dish_repriced"), { dish: from, amount })
+      : fill(t("discount_check.dish_changed"), { from, to, amount });
+  return {
+    label: `${discountValueText(value)} · ${from}`,
+    sentence: capitaliseFirst(sentence, currentLocale()),
+    names: {
+      keep: fill(t("discount_check.keep_named"), { name: the }),
+      edit: fill(t("discount_check.change_amount_named"), { name: the }),
+      remove: fill(t("discount_check.remove_whole_named"), { name: the }),
+    },
+  };
+}
+
+/** A typed new total as the box takes it, or null while it is not one above zero and no more
+ * than `amount`. */
+function editAmount(typed: string, amount: string): string | null {
+  const number = parseDecimalInput(typed) ?? typed.trim();
+  if (!TYPED_AMOUNT.test(number)) return null;
+  const cents = decimalToCents(decimal(number.replace(/^0+(?=\d)/, "")));
+  return cents <= 0 || cents > decimalToCents(decimal(amount)) ? null : centsToDecimal(cents);
+}
+
+/**
+ * The question asked when the box refuses a save because it changes the price of a dish holding a
+ * fixed amount off: Keep, Change amount or Remove for each discount. An answer sends the same
+ * request again, carrying the answers; Back sends nothing.
+ */
+export class ChangedDishQuestion implements ReactiveController {
+  readonly #host: ReactiveControllerHost;
+  #asked: Asked | null = null;
+  /** Answers the next request takes. */
+  #answers: ChangedDishAnswer[] | undefined;
+  /** The question the request in flight answers, so its refusal can ask it again. */
+  #carried: Asked | null = null;
+  #view: { asked: Asked; locale: string; view: ChangedDishView } | null = null;
+
+  constructor(host: ReactiveControllerHost & EventTarget) {
+    this.#host = host;
+    host.addController(this);
+    host.addEventListener("changed-dish-choose", (event) =>
+      this.#choose((event as CustomEvent<ChangedDishChoiceDetail>).detail),
+    );
+    host.addEventListener("changed-dish-amount", (event) =>
+      this.#type((event as CustomEvent<ChangedDishAmountDetail>).detail),
+    );
+    host.addEventListener("changed-dish-confirm", () => this.#confirm());
+    host.addEventListener("changed-dish-close", () => this.reset());
+  }
+
+  /**
+   * Opens the sheet when `error` is the refusal it asks about; when the request carried answers,
+   * asks again on `adjustment.exceeds_amount` (beside the amount) or `authorization.not_permitted`.
+   * False, leaving the refusal to its usual words, for any other.
+   */
+  ask(error: unknown, request: ChangedDishRequest): boolean {
+    const carried = this.#carried;
+    this.#carried = null;
+    if (!request.current()) return false;
+    const discounts = changedDishesOf(error);
+    if (discounts.length > 0) {
+      const drafts = new Map(
+        discounts.map(({ discountId }) => [
+          discountId,
+          { choice: null, value: "", refused: null } as Draft,
+        ]),
+      );
+      this.#open({ ...request, discounts, drafts, refusal: null });
+      return true;
+    }
+    if (carried === null) return false;
+    const code = (error as { code?: unknown } | null | undefined)?.code;
+    if (code === "authorization.not_permitted") {
+      this.#open({ ...carried, ...request, refusal: "not_permitted" });
+      return true;
+    }
+    if (code === "adjustment.exceeds_amount") {
+      const available = (error as { available?: unknown }).available;
+      const said = fill(t("discount_check.new_amount_invalid"), {
+        amount: money(typeof available === "string" ? available : "0"),
+      });
+      const drafts = new Map(
+        [...carried.drafts].map(([id, draft]) => [
+          id,
+          draft.choice === "edit" ? { ...draft, refused: said } : draft,
+        ]),
+      );
+      this.#open({ ...carried, ...request, drafts, refusal: null });
+      return true;
+    }
+    return false;
+  }
+
+  /** The answers the request being built carries, once; undefined for none. */
+  take(): ChangedDishAnswer[] | undefined {
+    const answers = this.#answers;
+    this.#answers = undefined;
+    if (answers === undefined) this.#carried = null;
+    return answers;
+  }
+
+  /** {@link take}, as the field a request spreads in. */
+  taken(): { changedDishDiscounts?: ChangedDishAnswer[] } {
+    const answers = this.take();
+    return answers === undefined ? {} : { changedDishDiscounts: answers };
+  }
+
+  /** The request that carried the answers was saved. */
+  done(): void {
+    this.#carried = null;
+  }
+
+  /** Closes the sheet and forgets its answers, as at Back, a sign-out or leaving the bill. */
+  reset(): void {
+    this.#asked = null;
+    this.#answers = undefined;
+    this.#carried = null;
+    this.#host.requestUpdate();
+  }
+
+  hostUpdate(): void {
+    if (this.#asked?.current() === false || this.#carried?.current() === false) this.reset();
+  }
+
+  get view(): ChangedDishView | null {
+    const asked = this.#asked;
+    if (asked === null) return null;
+    const locale = currentLocale();
+    if (this.#view?.asked === asked && this.#view.locale === locale) return this.#view.view;
+    const single = asked.discounts.length === 1;
+    const items = asked.discounts.map((changed) => {
+      const draft = asked.drafts.get(changed.discountId)!;
+      const typed = draft.choice === "edit" && draft.value.trim() !== "";
+      const invalid = typed && editAmount(draft.value, changed.amount) === null;
+      return {
+        discountId: changed.discountId,
+        ...changedDishWords(changed),
+        choice: draft.choice,
+        value: draft.value,
+        error:
+          draft.refused ??
+          (invalid
+            ? fill(t("discount_check.new_amount_invalid"), { amount: money(changed.amount) })
+            : null),
+      };
+    });
+    const view: ChangedDishView = {
+      heading: checkWording(asked.request).heading(items.length),
+      back: t("discount_check.back"),
+      items,
+      confirm: !single || items[0]!.choice === "edit",
+      ready: this.#answersOf(asked) !== null,
+      refusal: asked.refusal === null ? null : t("discount_check.not_permitted"),
+    };
+    this.#view = { asked, locale, view };
+    return view;
+  }
+
+  #open(asked: Asked): void {
+    this.#asked = asked;
+    this.#host.requestUpdate();
+  }
+
+  #update(discountId: string, change: Partial<Draft>): Asked | null {
+    const asked = this.#asked;
+    const draft = asked?.drafts.get(discountId);
+    if (asked === null || draft === undefined) return null;
+    const drafts = new Map(asked.drafts).set(discountId, { ...draft, ...change, refused: null });
+    this.#open({ ...asked, drafts });
+    return this.#asked;
+  }
+
+  #choose({ discountId, choice }: ChangedDishChoiceDetail): void {
+    const asked = this.#update(discountId, { choice });
+    if (asked !== null && asked.discounts.length === 1 && choice !== "edit") this.#confirm();
+  }
+
+  #type({ discountId, value }: ChangedDishAmountDetail): void {
+    this.#update(discountId, { value });
+  }
+
+  /** Every discount's answer, or null while one has none or its new total cannot be sent. */
+  #answersOf(asked: Asked): ChangedDishAnswer[] | null {
+    const answers: ChangedDishAnswer[] = [];
+    for (const { discountId, amount } of asked.discounts) {
+      const { choice, value } = asked.drafts.get(discountId)!;
+      if (choice === null) return null;
+      if (choice !== "edit") {
+        answers.push({ discountId, choice });
+        continue;
+      }
+      const edited = editAmount(value, amount);
+      if (edited === null) return null;
+      answers.push({ discountId, choice, amount: edited });
+    }
+    return answers;
+  }
+
+  #confirm(): void {
+    const asked = this.#asked;
+    const answers = asked === null ? null : this.#answersOf(asked);
+    if (asked === null || answers === null || !asked.current()) return;
+    this.#asked = null;
+    this.#answers = answers;
+    this.#carried = asked;
+    this.#host.requestUpdate();
+    asked.resend();
+  }
+}

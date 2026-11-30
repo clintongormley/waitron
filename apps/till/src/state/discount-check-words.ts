@@ -140,6 +140,8 @@ const HEADINGS = {
   discard: ["discount_check.not_discarded", "discount_check.not_discarded_many"],
   move_bill: ["discount_check.not_moved", "discount_check.not_moved_many"],
   tip: ["discount_check.tip_not_kept", "discount_check.tip_not_kept_many"],
+  save: ["discount_check.not_saved", "discount_check.not_saved_many"],
+  pay: ["discount_check.not_paid", "discount_check.not_paid_many"],
 } as const satisfies Record<string, readonly [StringKey, StringKey]>;
 
 /** Back's words where it returns to the request's own panel; Back to the bill elsewhere. */

@@ -1772,6 +1772,26 @@ export const en = {
   "discount_check.tip_not_kept_many": "Tip not kept: check {n} discounts",
   "discount_check.placed_remove_only":
     "A different discount cannot be given once the order is sent. Remove it, then try again.",
+  "discount_check.not_saved": "Not saved: check the discount",
+  "discount_check.not_saved_many": "Not saved: check {n} discounts",
+  "discount_check.not_paid": "Not paid: check the discount",
+  "discount_check.not_paid_many": "Not paid: check {n} discounts",
+  "discount_check.dish_changed":
+    "The {from} had {amount} off. It is now the {to}: keep the {amount} off, change it or remove it?",
+  "discount_check.dish_repriced":
+    "The {dish}'s price has changed. It has {amount} off: keep it, change it or remove it?",
+  "discount_check.keep": "Keep",
+  "discount_check.keep_named": "Keep: {name}",
+  "discount_check.change_amount": "Change amount",
+  "discount_check.change_amount_named": "Change amount: {name}",
+  "discount_check.remove_whole": "Remove",
+  "discount_check.remove_whole_named": "Remove: {name}",
+  "discount_check.chosen": "Chosen",
+  "discount_check.new_amount": "New amount off",
+  "discount_check.new_amount_invalid": "Enter an amount above zero and no more than {amount}",
+  "discount_check.confirm": "Confirm",
+  "discount_check.not_permitted":
+    "You may not change or remove discounts. Keep it to carry on, or go back.",
   "cancel_below_paid.paid": "Cancelling this leaves the bill below the {amount} already paid.",
   "cancel_below_paid.unknown": "Cancelling this leaves the bill below what has already been paid.",
   "cancel_below_paid.remove_percent": "Remove the {value} off",
@@ -4692,6 +4712,26 @@ export const es: Record<StringKey, string> = {
   "discount_check.tip_not_kept_many": "No se ha dejado la propina: revisa {n} descuentos",
   "discount_check.placed_remove_only":
     "Con el pedido ya enviado no se puede dar otro descuento. Quítalo y vuelve a intentarlo.",
+  "discount_check.not_saved": "No se ha guardado: revisa el descuento",
+  "discount_check.not_saved_many": "No se ha guardado: revisa {n} descuentos",
+  "discount_check.not_paid": "No se ha cobrado: revisa el descuento",
+  "discount_check.not_paid_many": "No se ha cobrado: revisa {n} descuentos",
+  "discount_check.dish_changed":
+    "{from} tenía un descuento de {amount}. Ahora es {to}: ¿mantienes el descuento de {amount}, lo cambias o lo quitas?",
+  "discount_check.dish_repriced":
+    "Ha cambiado el precio de {dish}. Tiene un descuento de {amount}: ¿lo mantienes, lo cambias o lo quitas?",
+  "discount_check.keep": "Mantener",
+  "discount_check.keep_named": "Mantener: {name}",
+  "discount_check.change_amount": "Cambiar importe",
+  "discount_check.change_amount_named": "Cambiar importe: {name}",
+  "discount_check.remove_whole": "Quitar",
+  "discount_check.remove_whole_named": "Quitar: {name}",
+  "discount_check.chosen": "Elegido",
+  "discount_check.new_amount": "Nuevo importe de descuento",
+  "discount_check.new_amount_invalid": "Introduce un importe mayor que cero y de hasta {amount}",
+  "discount_check.confirm": "Confirmar",
+  "discount_check.not_permitted":
+    "No puedes cambiar ni quitar descuentos. Mantenlo para seguir o vuelve atrás.",
   "cancel_below_paid.paid":
     "Si cancelas esto, la cuenta queda por debajo de los {amount} ya pagados.",
   "cancel_below_paid.unknown": "Si cancelas esto, la cuenta queda por debajo de lo ya pagado.",
