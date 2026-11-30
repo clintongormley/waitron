@@ -293,7 +293,8 @@ Use **Refresh printers** when none are listed, or **Cancel** to leave without pr
 
 If the payer wants a slip, choose **Print payment slip** after you take their payment by cash,
 **Other card machine** or card reader. For a part payment, use the button on Pay when it shows the
-payment was received. After the final payment, use **Customer document**. The button appears
+payment was received; after a guest's equal share, it is under **Next** on **Paid**. After the
+final payment, use **Customer document**. The button appears
 when your device has a payment slip printer. A reader set to print its own slip handles that payment.
 A slip shows the payment and how it was made. For
 **Other card machine**, it includes the machine and operation number you entered.
@@ -1194,10 +1195,11 @@ If the guest changes their mind while the SumUp reader waits for their card, cho
 the till to confirm no payment was taken before trying again. If the card was charged, the till
 shows the payment as taken.
 
-**Continue with the next guest.** After a part payment, check **Still to pay**. On a phone, press
-**Take the next** to continue; an equal split also shows which share is next. If your group changes, change
-the number of guests: on a table, choose **Split equally** again; at the Counter, change
-how many people are still to pay. After the final payment, choose the
+**Continue with the next guest.** After a guest pays an equal share of a table's bill, on a phone
+or a till, **Paid** shows who has paid and who is next. Press **Next** for the next guest, or
+**Change the number of guests** if your group changes. After any other part payment, check
+**Still to pay**; on a phone, press **Take the next** to continue. At the Counter, if your group
+changes, change how many people are still to pay. After the final payment, choose the
 [document to give the guest](table-service.md#settlement-document). Finishing a table is a
 separate action after payment.
 

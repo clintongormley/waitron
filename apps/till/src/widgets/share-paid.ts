@@ -5,10 +5,12 @@ import "@waitron/ui/src/components/wt-button.js";
 import "./paid-screen.js";
 import type { TillPaidScreen } from "./paid-screen.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
+import type { DeviceEquipment } from "../api/device-session-api.js";
+import { payPrinterOf } from "../state/pay-equipment.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
-import type { ShareRun } from "../state/share-run.js";
+import type { PaidShare, ShareRun } from "../state/share-run.js";
 import { guest, holdsOtherPayments, shareList } from "./share-pay.js";
 
 const money = (amount: string): string => formatMoney(decimal(amount), currentLocale());
@@ -24,6 +26,9 @@ export interface SharePaid {
   /** The place Pay was opened from, which the top bar's back and Back to it name. */
   readonly place: string;
   readonly slip: PaymentSlipAction | null;
+  /** The device's equipment, whose receipt printer an own receipt is queued on. */
+  readonly equipment: DeviceEquipment | null;
+  readonly fullInvoice: boolean;
   /** The change to give from the answer, for cash. */
   readonly change: string | null;
   /** In the tick and amount's place: a card still at the reader. */
@@ -38,6 +43,18 @@ export interface SharePaid {
   readonly next: () => void;
   readonly changeCount: () => void;
   readonly close: () => void;
+}
+
+/** Only what the till knows: the server issues an own receipt once the card is received, and
+ * queues it on the device's receipt printer only if that printer is switched on. */
+function receiptLine(share: PaidShare, paid: SharePaid): string {
+  if (share.ownReceipt !== true)
+    return t(paid.fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
+  if (share.state === "card") return t("paid.own_receipt_after_card");
+  const printer = payPrinterOf(paid.equipment);
+  return printer.kind === "ready"
+    ? fill(t("paid.own_receipt_sent"), { printer: printer.name })
+    : t("paid.own_receipt_no_printer");
 }
 
 /** The Paid screen after one guest of Split equally has paid, while guests are left to pay. */
@@ -57,7 +74,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
-    .receiptLine=${t("paid.receipt_at_end")}
+    .receiptLine=${receiptLine(last, paid)}
     .extraLine=${
       paid.change === null || compareDecimal(decimal(paid.change), decimal("0")) <= 0
         ? null

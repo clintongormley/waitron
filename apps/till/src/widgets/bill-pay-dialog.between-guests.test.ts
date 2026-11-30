@@ -7,6 +7,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import "./bill-pay-dialog.js";
 import { splitAmong } from "../../test/bill-pay-app.js";
+import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import type { TillPaidScreen } from "./paid-screen.js";
 import type { TillSplitEqually } from "./split-equally.js";
@@ -115,6 +116,7 @@ async function pay(
   applied: string,
   balance: Partial<BillBalance>,
   taken: TillBillPayDialog["taken"],
+  answer?: string,
 ): Promise<void> {
   await expect.poll(() => quotes.length).toBeGreaterThan(0);
   el.checkedQuote = {
@@ -125,6 +127,7 @@ async function pay(
     revisions: {},
   };
   await settle(el);
+  if (answer !== undefined) root(el).querySelector<HTMLElement>(answer)!.click();
   const confirms = capture(el, "bill-pay-confirm");
   root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
   await settle(el);
@@ -284,6 +287,32 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       .shadowRoot!.querySelector("wt-top-bar")!
       .shadowRoot!.querySelector("wt-button")!;
     expect(back.shadowRoot!.contains(focused)).toBe(true);
+  });
+
+  it("says where Guest 1's own receipt went, and puts a share on a full-invoice bill's invoice", async () => {
+    const asked = await started(false, {
+      ownReceiptOffered: true,
+      equipment: { roles: [roleOf("receipt", equipmentItem("p1", "Bar"), [])] },
+    });
+    await choose(asked.el, "share");
+    await splitAmong(asked.el, 3);
+    await pay(
+      asked.el,
+      asked.quotes,
+      "24.44",
+      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
+      { change: null, paymentId: "p1" },
+      'input[name="ownReceipt"][value="yes"]',
+    );
+    expect(paid(asked.el)!.receiptLine).toBe("Own receipt sent to Bar");
+    cleanupWidgets();
+
+    const invoiced = await started(false, {
+      invoiceChoiceOffered: true,
+      invoice: { name: "Acme SL", delivery: null, receiptAllowed: false },
+    });
+    await firstPaid(invoiced.el, invoiced.quotes);
+    expect(paid(invoiced.el)!.receiptLine).toBe("On the bill's full invoice at the end");
   });
 
   it("a payment taken on another device mid-split changes Next's amount and shows the bill's payments", async () => {

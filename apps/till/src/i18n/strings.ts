@@ -2449,6 +2449,11 @@ export const en = {
   "paid.change": "Give {amount} in change",
   "paid.back_to": "Back to {place}",
   "paid.receipt_at_end": "On the bill's receipt at the end",
+  "paid.invoice_at_end": "On the bill's full invoice at the end",
+  "paid.own_receipt_sent": "Own receipt sent to {printer}",
+  "paid.own_receipt_no_printer":
+    "Own receipt not printed: no receipt printer is switched on for this device",
+  "paid.own_receipt_after_card": "Own receipt prints when the card goes through",
   "bill_pay.unconfirmed":
     "This payment could not be confirmed. Check again continues this same payment: if it was not recorded, it may charge the card or record the cash payment.",
   "bill_pay.unconfirmed_elsewhere":
@@ -5256,6 +5261,11 @@ export const es: Record<StringKey, string> = {
   "paid.change": "Devuelve {amount} de cambio",
   "paid.back_to": "Volver a {place}",
   "paid.receipt_at_end": "En el ticket de la cuenta al final",
+  "paid.invoice_at_end": "En la factura completa de la cuenta al final",
+  "paid.own_receipt_sent": "Ticket propio enviado a {printer}",
+  "paid.own_receipt_no_printer":
+    "Ticket propio sin imprimir: este dispositivo no tiene ninguna impresora de tickets encendida",
+  "paid.own_receipt_after_card": "El ticket propio se imprime cuando se acepte la tarjeta",
   "bill_pay.unconfirmed":
     "No se ha podido confirmar este cobro. Comprobar de nuevo continúa ese mismo cobro: si no estaba registrado, puede cobrar la tarjeta o registrar el efectivo.",
   "bill_pay.unconfirmed_elsewhere":

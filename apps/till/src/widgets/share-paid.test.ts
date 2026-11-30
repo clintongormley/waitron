@@ -1,0 +1,131 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { html, nothing, render } from "lit";
+import { formatMoney } from "@waitron/shared";
+import type { WtShareList } from "@waitron/ui";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { ShareRun, type ShareTaken } from "../state/share-run.js";
+import type { BillBalance } from "../api/payments-api.js";
+import type { DeviceEquipment } from "../api/device-session-api.js";
+import { BAR_PRINTER, equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { sharePaidScreen, type SharePaid } from "./share-paid.js";
+import type { TillPaidScreen } from "./paid-screen.js";
+
+const originalLocale = currentLocale();
+let host: HTMLElement;
+beforeEach(() => {
+  setLocale("en");
+  host = document.createElement("div");
+  document.body.append(host);
+});
+afterEach(() => {
+  host.remove();
+  setLocale(originalLocale);
+});
+
+const money = (amount: string) => formatMoney(amount, currentLocale());
+const balance: BillBalance = {
+  workingOrderId: "wo-4",
+  status: "open",
+  total: "73.30",
+  received: "24.44",
+  reserved: "0.00",
+  outstanding: "48.86",
+  tips: "0.00",
+  payments: [],
+};
+const printers = (available: boolean | null): DeviceEquipment => ({
+  roles: [
+    roleOf(
+      "receipt",
+      available === null ? null : equipmentItem(BAR_PRINTER.id, "Bar", { available }),
+      [],
+    ),
+  ],
+});
+
+interface Share {
+  applied?: string;
+  method?: "card" | "cash";
+  tip?: string;
+  ownReceipt?: boolean;
+  taken?: ShareTaken;
+}
+
+/** Guest 1 of 3 paid as `share` describes, drawn as Paid. */
+function shown(share: Share = {}, over: Partial<SharePaid> = {}): TillPaidScreen {
+  const run = new ShareRun();
+  run.sending(
+    3,
+    share.applied ?? "24.44",
+    share.method ?? "card",
+    share.tip ?? "0.00",
+    share.ownReceipt ?? false,
+  );
+  run.taken(share.taken ?? {});
+  const noop = () => {};
+  render(
+    sharePaidScreen({
+      run,
+      balance,
+      billName: "Bill 1",
+      place: "Table 4",
+      slip: null,
+      change: null,
+      equipment: printers(true),
+      fullInvoice: false,
+      result: nothing,
+      notices: html``,
+      payments: nothing,
+      refusal: nothing,
+      next: noop,
+      changeCount: noop,
+      close: noop,
+      ...over,
+    }),
+    host,
+  );
+  return host.querySelector<TillPaidScreen>("till-paid-screen")!;
+}
+
+describe("sharePaidScreen", () => {
+  it("counts a guest's tip in what was taken, and names it on their row", () => {
+    const screen = shown({ tip: "2.44" });
+
+    expect(screen.sentence).toBe(`${money("26.88")} by card`);
+    const row = host.querySelector<WtShareList>("wt-share-list")!.shares[0]!;
+    expect([row.detail, row.amount]).toEqual([`card · tip ${money("2.44")}`, money("24.44")]);
+  });
+
+  it("says the change to give from €30.00 handed over for a €24.43 share, and none for exact cash", () => {
+    const cash = { applied: "24.43", method: "cash" } as const;
+
+    const handed = shown(cash, { change: "5.57" });
+    expect([handed.sentence, handed.extraLine]).toEqual([
+      `${money("24.43")} in cash`,
+      `Give ${money("5.57")} in change`,
+    ]);
+    expect(shown(cash, { change: "0.00" }).extraLine).toBeNull();
+  });
+
+  it.each([
+    ["a switched-on receipt printer", printers(true), "Own receipt sent to Bar"],
+    ["no receipt printer", printers(null), t("paid.own_receipt_no_printer")],
+    ["its receipt printer switched off", printers(false), t("paid.own_receipt_no_printer")],
+    ["no equipment read", null, t("paid.own_receipt_no_printer")],
+  ])("says where an own receipt went on a device with %s", (_, equipment, line) => {
+    expect(shown({ ownReceipt: true }, { equipment }).receiptLine).toBe(line);
+  });
+
+  it("says an own receipt waits for a card still at the reader", () => {
+    expect(shown({ ownReceipt: true, taken: { pending: "24.44" } }).receiptLine).toBe(
+      "Own receipt prints when the card goes through",
+    );
+  });
+
+  it("puts a share with no receipt of its own on the bill's receipt, or its full invoice", () => {
+    expect(shown().receiptLine).toBe("On the bill's receipt at the end");
+    expect(shown({}, { fullInvoice: true }).receiptLine).toBe(
+      "On the bill's full invoice at the end",
+    );
+  });
+});

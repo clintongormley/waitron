@@ -1401,6 +1401,8 @@ export class TillBillPayDialog extends LitElement {
       billName: this.billName,
       place: this.openingBack || this.tableName || t("action.back"),
       slip: slipFailed ? { ...slip, state: slip.state ?? "failed" } : slip,
+      equipment: this.equipment,
+      fullInvoice: this.invoice !== null,
       change: this.taken?.change ?? null,
       result: this.taken?.pending === undefined ? nothing : this.#uncertain(this.taken.pending),
       notices: html`${this.credited === null ? nothing : html`<p class="credited" role="status" data-pay-credited>${this.credited}</p>`}
