@@ -37,7 +37,8 @@ function masterSlotTokens(metadata) {
         bound,
         boxId: token.boxId,
         masterKeyId: token.masterKeyId,
-        published: token.published === true,
+        published:
+          Number.isSafeInteger(token.published) && token.published > 0 ? token.published : 0,
       },
     ];
   });
@@ -139,13 +140,13 @@ export async function inspectEncryptedHostState({
  * @param {string} command
  * @param {string[]} args
  * @param {Uint8Array} [secret]
- * @param {{runRoot?:string, statfs?:typeof fs.statfs, otherSecret?:Uint8Array}} [options]
+ * @param {{runRoot?:string, statfs?:typeof fs.statfs, otherSecret?:Uint8Array, timeoutMs?:number}} [options]
  */
 export async function runDiskCommand(
   command,
   args,
   secret,
-  { runRoot = "/run", statfs = fs.statfs, otherSecret } = {},
+  { runRoot = "/run", statfs = fs.statfs, otherSecret, timeoutMs = 60_000 } = {},
 ) {
   let folder, handle, emptyHandle, failure;
   let answer;
@@ -163,7 +164,7 @@ export async function runDiskCommand(
     }
     const result = spawnSync(command, args, {
       encoding: "utf8",
-      timeout: 60000,
+      timeout: timeoutMs,
       env: { ...process.env, LC_ALL: "C" },
       stdio: handle
         ? ["ignore", "pipe", "pipe", handle.fd, emptyHandle.fd]
@@ -336,6 +337,7 @@ export async function changeDiskMasterSlot(
   )
     throw diskRefused();
   const current = slots.find((slot) => slot.masterKeyId === masterKeyId && slot.boxId === boxId);
+  const latestPublication = Math.max(0, ...slots.map((slot) => slot.published));
   const checked = async (args, secret, otherSecret) => {
     try {
       if ((await command("cryptsetup", args, secret, otherSecret)).status !== 0)
@@ -350,7 +352,7 @@ export async function changeDiskMasterSlot(
       ["open", "--test-passphrase", "--key-slot", slot, "--key-file", "/proc/self/fd/3", device],
       diskRecoveryKeyPassphrase(key),
     );
-  const writeToken = (tokenId, slot, bound, replace, published = false) =>
+  const writeToken = (tokenId, slot, bound, replace, published = 0) =>
     run(
       "cryptsetup",
       [
@@ -393,9 +395,11 @@ export async function changeDiskMasterSlot(
       if (retire) {
         if (!current?.bound || !occupied(current.slot)) throw diskRefused();
         if (key !== null) await verify(current.slot, key);
+        // A reset may erase the venue's current key ID before old-slot cleanup can finish.
+        if (current.published === 0 || current.published < latestPublication)
+          await writeToken(current.tokenId, current.slot, true, true, latestPublication + 1);
         for (const old of slots.filter((slot) => slot.tokenId !== current.tokenId))
           await removeSlot(old);
-        if (!current.published) await writeToken(current.tokenId, current.slot, true, true, true);
         return;
       }
       if (key === null) throw diskRefused();
@@ -407,7 +411,7 @@ export async function changeDiskMasterSlot(
         // After reset there is no venue row to identify the key the box last took into use.
         const abandoned = slots.find((slot) =>
           currentMasterKeyId === null
-            ? !slot.published
+            ? slot.published === 0 || slot.published < latestPublication
             : slot.masterKeyId !== currentMasterKeyId || slot.boxId !== boxId,
         );
         if (abandoned === undefined) throw diskRefused();

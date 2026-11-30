@@ -712,13 +712,13 @@ describe("the box's systemd units", () => {
     );
   });
 
-  it("run the handler with the request on the socket, its errors in the journal, for at most 15 seconds, and leave no failed instance behind", () => {
+  it("run the handler with the request on the socket, its errors in the journal, for at most 60 seconds, and leave no failed instance behind", () => {
     expect(settings(service())).toEqual(
       expect.arrayContaining([
         "Service/StandardInput=socket",
         "Service/StandardOutput=socket",
         "Service/StandardError=journal",
-        "Service/RuntimeMaxSec=15",
+        "Service/RuntimeMaxSec=60",
         "Service/ExecStart=/usr/local/lib/waitron/waitron-box.sh %i",
         "Service/ExecStopPost=/usr/local/lib/waitron/waitron-box.sh --restore %i",
         "Unit/CollectMode=inactive-or-failed",

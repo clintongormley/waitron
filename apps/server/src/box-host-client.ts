@@ -458,6 +458,7 @@ export interface BoxHostRequests {
 export const DEFAULT_HOST_READ_MS = 5_000;
 /** Longer than the host unit's `RuntimeMaxSec=15` (`deploy/box/waitron-box@.service`). */
 export const DEFAULT_HOST_CHANGE_MS = 20_000;
+const DISK_SLOT_CHANGE_MS = 65_000;
 const SHELL_LINE_MAX = 700;
 
 async function request<Value extends object, Refusal extends string>(
@@ -516,7 +517,13 @@ export function boxHostRequests(
     screenSet: (set, actor) => request(socketPath, "screen.set", set, actor, changeMs),
     tagWrite: (tag) => request(socketPath, "tag.write", { tag }, { source: "server" }, changeMs),
     diskMasterSlot: (slot) =>
-      request(socketPath, "disk.master_slot", slot, { source: "server" }, changeMs),
+      request(
+        socketPath,
+        "disk.master_slot",
+        slot,
+        { source: "server" },
+        deps.changeMs ?? DISK_SLOT_CHANGE_MS,
+      ),
     storageList: (actor) => request(socketPath, "storage.list", {}, actor, changeMs),
     storageRelease: (actor) => request(socketPath, "storage.release", {}, actor, changeMs),
   };

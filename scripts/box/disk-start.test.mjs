@@ -28,6 +28,7 @@ describe("the installed disk's startup decision", () => {
   it.each([
     { keySlots: 2, tpmSlots: 0, emptyPassword: true, openedBy: "bootstrap" },
     { keySlots: 3, tpmSlots: 1, emptyPassword: true, openedBy: "bootstrap" },
+    { keySlots: 3, tpmSlots: 1, emptyPassword: true, openedBy: "chip", masterSlots: 1 },
     { keySlots: 2, tpmSlots: 1, emptyPassword: false, openedBy: null },
   ])("refuses an interrupted enrollment or a missing chip opening %j", (state) => {
     expect(() => diskStartupAction(state)).toThrowError(
@@ -272,24 +273,12 @@ it.each([
   expect(f.writes).toEqual([]);
 });
 
-it.each([[[]], [[null]]])(
-  "refuses manual opening without a valid master-slot token %j",
-  async (masterKeyIds) => {
-    const f = await startupFixture({ chip: true, empty: false, opening: "master", masterKeyIds });
-    await expect(startDisk({ ...f.deps, checkOnly: true })).rejects.toMatchObject({
-      code: "disk_start.refused",
-    });
-  },
-);
-
-it("refuses manual opening when its slot token has no box id", async () => {
-  const f = await startupFixture({
-    chip: true,
-    empty: false,
-    opening: "master",
-    masterKeyIds: ["0000000000000001"],
-    masterBoxId: "",
-  });
+it.each([
+  { masterKeyIds: [] },
+  { masterKeyIds: [null] },
+  { masterKeyIds: ["0000000000000001"], masterBoxId: "" },
+])("refuses manual opening without a valid master-slot token %j", async (token) => {
+  const f = await startupFixture({ ...token, chip: true, empty: false, opening: "master" });
   await expect(startDisk({ ...f.deps, checkOnly: true })).rejects.toMatchObject({
     code: "disk_start.refused",
   });
@@ -328,7 +317,9 @@ const OLD_MASTER = "0123456789abcdef";
 const NEW_MASTER = "abcdef0123456789";
 const MASTER_BOX = "00000000-0000-4000-8000-000000000001";
 
-function changeMasterSlot(f, retire = false, change = {}) {
+const readyDisk = (options) => startupFixture({ chip: true, empty: false, ...options });
+
+function changeMasterSlot(f, retire = false, change = {}, host = {}) {
   const line = `disk.master_slot ${JSON.stringify({
     boxId: MASTER_BOX,
     masterKeyId: NEW_MASTER,
@@ -339,14 +330,33 @@ function changeMasterSlot(f, retire = false, change = {}) {
     actor: { source: "server" },
   })}`;
   return handleTagWrite(line, {
-    inspect: f.deps.inspect,
     run: async (name, args, input) => (await f.deps.command(name, args, input)).stdout,
     disk: f.deps,
+    ...host,
   });
 }
 
+it("lets disk enrolment commands share a longer budget than a name-tag write", async () => {
+  const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
+  let time = 0;
+  const timeouts = [];
+  const host = {
+    run: undefined,
+    now: () => time,
+    exec: (_name, [operation, action], { timeout }) => {
+      timeouts.push(timeout);
+      if (operation === "luksDump") return JSON.stringify(f.metadata);
+      if (operation !== "token" || action !== "import") throw new Error("unexpected command");
+      time += 15000;
+      return "";
+    },
+  };
+  expect(await changeMasterSlot(f, false, {}, host)).toBe('{"ok":true}\n');
+  expect(timeouts).toEqual([50000, 50000, 35000]);
+});
+
 it("enrols the new master slot before retiring only the old numbered master slot", async () => {
-  const f = await startupFixture({ chip: true, empty: false, masterKeyIds: [OLD_MASTER] });
+  const f = await readyDisk({ masterKeyIds: [OLD_MASTER] });
   expect(await changeMasterSlot(f)).toBe('{"ok":true}\n');
   expect(f.metadata.tokens[2]).toMatchObject({
     type: "waitron-master-key",
@@ -364,12 +374,7 @@ it("enrols the new master slot before retiring only the old numbered master slot
 });
 
 it("boots after power is lost between adding the master slot and binding its token", async () => {
-  const f = await startupFixture({
-    chip: true,
-    empty: false,
-    masterKeyIds: [NEW_MASTER],
-    pending: true,
-  });
+  const f = await readyDisk({ masterKeyIds: [NEW_MASTER], pending: true });
   expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 1 });
   expect(await changeMasterSlot(f)).toBe('{"ok":true}\n');
   expect(f.metadata.tokens[1]).toMatchObject({ keyslots: ["3"], masterKeyId: NEW_MASTER });
@@ -379,12 +384,7 @@ it("boots after power is lost between adding the master slot and binding its tok
 it.each([{ bindFails: true }, { verifyFails: true }])(
   "refuses to publish a slot when its verification fails %j",
   async (failure) => {
-    const f = await startupFixture({
-      chip: true,
-      empty: false,
-      masterKeyIds: [OLD_MASTER],
-      ...failure,
-    });
+    const f = await readyDisk({ masterKeyIds: [OLD_MASTER], ...failure });
     expect(await changeMasterSlot(f)).toBe('{"ok":false,"reason":"host_failed"}\n');
     expect(f.metadata.tokens[1]).toMatchObject({ keyslots: ["3"], masterKeyId: OLD_MASTER });
     expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "1", "2", "3"]);
@@ -392,30 +392,61 @@ it.each([{ bindFails: true }, { verifyFails: true }])(
   },
 );
 
-it("replaces an abandoned candidate without removing the current key when both slots are occupied", async () => {
-  const abandoned = "3434567890abcdef";
-  const f = await startupFixture({
-    chip: true,
-    empty: false,
-    masterKeyIds: [OLD_MASTER, abandoned],
-  });
-  expect(await changeMasterSlot(f, false, { currentMasterKeyId: OLD_MASTER })).toBe(
-    '{"ok":true}\n',
-  );
-  expect(f.metadata.tokens[1]).toMatchObject({ keyslots: ["3"], masterKeyId: OLD_MASTER });
+it.each(["key change", "reset", "same key on a different box"])(
+  "keeps the published box and key when enrolling after %s",
+  async (kind) => {
+    const reset = kind === "reset";
+    const otherBox = "00000000-0000-4000-8000-000000000002";
+    const abandoned = {
+      boxId: kind === "same key on a different box" ? otherBox : MASTER_BOX,
+      masterKeyId: kind === "same key on a different box" ? OLD_MASTER : "3434567890abcdef",
+    };
+    const f = await readyDisk({
+      masterKeyIds: [abandoned.masterKeyId, OLD_MASTER],
+      masterBoxIds: [abandoned.boxId, MASTER_BOX],
+    });
+    if (reset) f.metadata.tokens[2].published = 1;
+    expect(
+      await changeMasterSlot(f, false, { currentMasterKeyId: reset ? null : OLD_MASTER }),
+    ).toBe('{"ok":true}\n');
+    expect(f.metadata.tokens[2]).toMatchObject({
+      boxId: MASTER_BOX,
+      masterKeyId: OLD_MASTER,
+      keyslots: ["4"],
+    });
+    expect(Object.values(f.metadata.tokens)).not.toContainEqual(expect.objectContaining(abandoned));
+    expect(Object.values(f.metadata.tokens)).toContainEqual(
+      expect.objectContaining({ boxId: MASTER_BOX, masterKeyId: NEW_MASTER }),
+    );
+    expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "1", "2", "4"]);
+    expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 2 });
+  },
+);
+
+it("keeps the most recently accepted key after a reset when old-slot cleanup was interrupted", async () => {
+  const f = await readyDisk({ masterKeyIds: [OLD_MASTER, NEW_MASTER] });
+  f.metadata.tokens[1].published = 1;
+  const command = f.deps.command;
+  const interrupted = {
+    ...f.deps,
+    command: async (name, args, secret) =>
+      args[0] === "luksKillSlot" ? { status: 1, stdout: "" } : command(name, args, secret),
+  };
+  const refused = await changeMasterSlot(f, true, { diskKey: null }, { disk: interrupted });
+  expect(refused).toBe('{"ok":false,"reason":"host_failed"}\n');
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["1", "2", "3", "4"]);
+
+  const freshKey = "3434567890abcdef";
+  expect(await changeMasterSlot(f, false, { masterKeyId: freshKey })).toBe('{"ok":true}\n');
+  expect(f.metadata.tokens[2]).toMatchObject({ masterKeyId: NEW_MASTER, keyslots: ["4"] });
   expect(Object.values(f.metadata.tokens)).not.toContainEqual(
-    expect.objectContaining({ masterKeyId: abandoned }),
+    expect.objectContaining({ masterKeyId: OLD_MASTER }),
   );
-  expect(Object.values(f.metadata.tokens)).toContainEqual(
-    expect.objectContaining({ masterKeyId: NEW_MASTER }),
-  );
-  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 2 });
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "1", "2", "4"]);
 });
 
 it("retires an old box slot with the same master-key ID after the restored slot is verified", async () => {
-  const f = await startupFixture({
-    chip: true,
-    empty: false,
+  const f = await readyDisk({
     masterKeyIds: [NEW_MASTER, NEW_MASTER],
     masterBoxIds: ["00000000-0000-4000-8000-000000000002", MASTER_BOX],
   });
