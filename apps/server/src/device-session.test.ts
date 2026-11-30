@@ -19,6 +19,8 @@ import { seedDevice, seedDeviceProfiles, seedNode, seedVenue } from "@waitron/db
 import { nodeId as brandNodeId } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
 
+import { mountDeviceApi } from "./device-api.js";
+import { createPairingMode } from "./pairing-mode.js";
 import { createStation } from "./kitchen.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import type { CapabilityFlag, FormFactor, ProfileAction } from "@waitron/layouts";
@@ -1303,6 +1305,25 @@ describe("a token that has signed in before", () => {
     const { deviceId, token } = await enrolDeviceFixture();
     expect(await probeTry(`${deviceId}.${token}`)).not.toBeNull();
     expect(await probeTry(`${deviceId}.not-the-real-token`)).toBeNull();
+  });
+
+  it("authenticates a returning cookie's candidate and excludes the previous proof from sign-in and status", async () => {
+    const { cfg, deviceId, token } = await enrolTillDeviceFixture();
+    expect((await probeTry(`${deviceId}.${token}.previous`))?.deviceId).toBe(deviceId);
+    const cookie = `${deviceId}.wrong-candidate.${token}`;
+    expect(await probe(cookie)).toEqual({ ok: false, code: "device.unauthorized" });
+
+    const app = new Hono();
+    mountDeviceApi(
+      app,
+      { db: suite.db, cfg, secureCookies: false, pairingMode: createPairingMode() },
+      () => {},
+    );
+    const status = await app.request("/api/device/join/status", {
+      headers: { cookie: `${DEVICE_COOKIE}=${cookie}` },
+    });
+    expect(status.status).toBe(200);
+    expect(await status.json()).toEqual({ status: "not_approved" });
   });
 
   it("is refused once the device is revoked", async () => {

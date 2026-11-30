@@ -1229,8 +1229,10 @@ Devices offer Delete and Add, with no Disable/Enable action or Status filter. De
 inactive registration and keeps its proof, profile and local choices. It ends sign-ins, releases
 held equipment and ends a pending return request; a payment in progress refuses it. The existing
 browser's proven `waitron_device` cookie lets it ask to return under the same id. A manager accepts
-it through Add a device; a retired profile needs a replacement. A return request replaces the stored
-proof, and old sign-ins stay ended. A browser without that proof joins as a new device.
+it through Add a device. A retired profile needs a replacement. A returning browser keeps its
+current proof until it checks the status with the new proof or a manager pairs the device. If the
+ask is denied or lapses before either event, the browser can still use the current proof to return.
+Old sign-ins stay ended. A browser without the current proof joins as a new device.
 
 Guards: `apps/server/src/device-delete.db.test.ts` (retained settings, ended work, refusals and
 rollback), `device-delete.history.test.ts` (history), `device-api.delete.test.ts` (list and routes),
@@ -1261,16 +1263,16 @@ the original till is switched off. Cases: `apps/server/src/till-money.write-sess
 still ends any session open on the device, a second line for a device turned off outside Delete. A
 knock whose proof another knock or Pair overtook is refused `device.join_stale` with no new cookie,
 so the browser keeps the one it has. Cancel and the number check name the ask by its `createdAt` as
-well as its id, and a replacing knock always gets a later `createdAt`, so a dialog still showing the
-replaced ask can neither discard, refuse nor claim the new one; it is answered
-`join_request.not_found`, unless a number check's pairing hold has lapsed, which is answered
-`device.pairing_hold_lapsed` first, a refusal that names no ask. One case is not covered: if a knock's response is lost after
-the server committed it, the browser still holds the old token, which no longer matches, and its
-next knock joins as a new device. The cost is a new device row; the old one stays disabled.
+well as its id. Asks under the same device id get successive timestamps even within one millisecond or after a deny.
+If the clock steps back far enough that bumping the last timestamp would make the new ask lapse,
+the box uses wall time. A dialog still showing the earlier ask receives `join_request.not_found`.
+A lapsed pairing hold takes precedence for a number check and returns `device.pairing_hold_lapsed`.
+When the reply to a returning ask is lost, the browser keeps the proof it already had and can ask
+again under the same device id.
 Guards: the "a deleted device comes back as the same device" cases in
 `apps/server/src/join-e2e.test.ts`, "a dialog still showing the ask a second knock replaced" in the
 same file, and "a returning disabled device" in
-`apps/server/src/join-requests.test.ts`. Built in W105b.
+`apps/server/src/join-requests.test.ts` and the timestamp cases in `pairing-mode.test.ts`.
 
 
 Print-agent Delete/Add follows [the design-system contract](design-system.md#switching-off-versus-deleting). Guards: the agent

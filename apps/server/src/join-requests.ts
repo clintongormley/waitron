@@ -1,6 +1,6 @@
 import "./errors.js";
 import { randomBytes, randomInt } from "node:crypto";
-import { and, eq, gt, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, lte, ne, or, sql } from "drizzle-orm";
 import {
   type Database,
   type Transaction,
@@ -21,7 +21,7 @@ import type { ResolvedKitchenScreen } from "@waitron/module";
 import { insertDevice, requireDeviceProfile, updateDeviceSettings } from "./device.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { settleDevice } from "./device-equipment.js";
-import type { PairingMode } from "./pairing-mode.js";
+import { JOIN_TTL_MS, type PairingMode } from "./pairing-mode.js";
 import type { TradingContext } from "./trading-context.js";
 
 /** The predicate every statement here carries: a pending request belongs to the node that received
@@ -31,9 +31,7 @@ const ownedBy = (cfg: Pick<TradingContext, "nodeId">) => eq(joinRequests.nodeId,
 /** Both surfaces' pending joins live in one table; this is which one a row is for. */
 export type JoinRequestKind = "device" | "print_agent";
 
-/** A request lapses after this long, even while the window stays open. A request also ends
- * when the window shuts. */
-export const JOIN_TTL_MS = 15 * 60 * 1000;
+export { JOIN_TTL_MS } from "./pairing-mode.js";
 
 /** Pending rows per kind, across this node's requests. It also bounds the numbers the decoy rule
  * must avoid. */
@@ -129,36 +127,35 @@ export async function createJoinRequest(
     numbers?: () => number;
     /** A disabled device the knocking browser proved it is ({@link provenDisabledDevice}). */
     returning?: ReturningDevice | null;
+    window?: RequestWindow & Pick<PairingMode, "nextDeviceAskAt">;
   },
-): Promise<{ joinId: string; verificationNumber: string; token: string; createdAt: string }> {
-  await sweepLapsed(tx, cfg);
-  let createdAt = nowIso();
-
-  // The proof was checked before this transaction. A row changed since means another knock or Pair
-  // got there first; a new-id request would take the browser's cookie and strand the device.
-  let returningId: string | undefined;
+): Promise<{
+  joinId: string;
+  verificationNumber: string;
+  token: string;
+  createdAt: string;
+  droppedClaims: string[];
+}> {
+  const returningId = input.returning?.deviceId;
   if (input.returning != null) {
-    const [row] = await tx
-      .select({ tokenHash: devices.tokenHash })
-      .from(devices)
-      .where(
-        and(
-          eq(devices.id, input.returning.deviceId),
-          eq(devices.active, false),
-          deviceNotDeleted(),
-        ),
-      );
-    if (row?.tokenHash !== input.returning.tokenHash) throw new AppError("device.join_stale", {});
-    returningId = input.returning.deviceId;
-    // The device's id is the request's primary key, so a second knock replaces the first.
+    // Check the observation before the sweeps can remove the pending request themselves.
+    const row = await returningDeviceHashes(tx, cfg, input.returning.deviceId);
+    if (
+      row?.tokenHash !== input.returning.tokenHash ||
+      row.pendingTokenHash !== input.returning.pendingTokenHash
+    )
+      throw new AppError("device.join_stale", {});
+  }
+  const droppedClaims =
+    input.window === undefined ? [] : await discardLapsedRequests(tx, cfg, input.window);
+  await sweepLapsed(tx, cfg);
+  let replacedAt: string | undefined;
+  if (returningId !== undefined) {
     const [replaced] = await tx
       .delete(joinRequests)
       .where(and(ownedBy(cfg), eq(joinRequests.id, returningId), eq(joinRequests.kind, "device")))
       .returning({ createdAt: joinRequests.createdAt });
-    // The manager's actions name an ask by its id and createdAt, so the ask replacing another under
-    // the same id must not share its createdAt, even within one millisecond.
-    if (replaced !== undefined && createdAt <= replaced.createdAt)
-      createdAt = new Date(Date.parse(replaced.createdAt) + 1).toISOString();
+    replacedAt = replaced?.createdAt;
   }
 
   const [{ count }] = await tx
@@ -202,6 +199,10 @@ export async function createJoinRequest(
 
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashDeviceToken(token);
+  const createdAt =
+    returningId !== undefined && input.window !== undefined
+      ? input.window.nextDeviceAskAt(replacedAt)
+      : nowIso();
   const [row] = await tx
     .insert(joinRequests)
     .values({
@@ -215,43 +216,47 @@ export async function createJoinRequest(
       createdAt,
     })
     .returning({ id: joinRequests.id });
-  // The browser's cookie is replaced by one carrying this token, so the disabled row takes its hash:
-  // the old token stops proving anything, and the new one still proves the device if this request is
-  // denied or lapses.
-  if (returningId !== undefined)
-    await tx
-      .update(devices)
-      .set({ tokenHash })
-      .where(and(eq(devices.id, returningId), deviceNotDeleted()));
-  return { joinId: row!.id, verificationNumber, token, createdAt };
+  // Keep the current proof until the browser presents the new one or a manager pairs the device.
+  return { joinId: row!.id, verificationNumber, token, createdAt, droppedClaims };
 }
 
-/** A disabled device a knocking browser has proved it is: the row's id and the hash its token
- * verified against. */
-export interface ReturningDevice {
+interface ReturningDevice {
   deviceId: string;
   tokenHash: string;
+  pendingTokenHash: string | null;
 }
 
-/**
- * The disabled device a knock's parsed device cookie proves, or `null` — for no cookie (or a
- * malformed one, which parses to `null`), an id that names no device, an active one or a deleted
- * one, or a token that does not verify. Every `null` makes the knock an ordinary new request,
- * answered as one from a browser with no cookie. {@link createJoinRequest} re-reads the row before
- * relying on the result.
- */
+async function returningDeviceHashes(
+  db: Database | Transaction,
+  cfg: TradingContext,
+  id: string,
+): Promise<Omit<ReturningDevice, "deviceId"> | undefined> {
+  const [row] = await db
+    .select({ tokenHash: devices.tokenHash, pendingTokenHash: joinRequests.tokenHash })
+    .from(devices)
+    .leftJoin(
+      joinRequests,
+      and(ownedBy(cfg), eq(joinRequests.id, devices.id), eq(joinRequests.kind, "device")),
+    )
+    .where(and(eq(devices.id, id), eq(devices.active, false), deviceNotDeleted()));
+  return row;
+}
+
+/** Only a returning join can match the prior proof, and only while the device is disabled. */
 export async function provenDisabledDevice(
   db: Database,
-  parsed: { id: string; token: string } | null,
-): Promise<ReturningDevice | null> {
+  cfg: TradingContext,
+  parsed: { id: string; token: string; prior?: string } | null,
+): Promise<(ReturningDevice & { token: string }) | null> {
   if (parsed === null) return null;
-  const [row] = await db
-    .select({ tokenHash: devices.tokenHash })
-    .from(devices)
-    .where(and(eq(devices.id, parsed.id), eq(devices.active, false), deviceNotDeleted()));
+  const row = await returningDeviceHashes(db, cfg, parsed.id);
   if (row === undefined) return null;
-  if (!deviceTokenMatches(parsed.token, row.tokenHash)) return null;
-  return { deviceId: parsed.id, tokenHash: row.tokenHash };
+  let token = parsed.token;
+  if (!deviceTokenMatches(token, row.tokenHash)) {
+    if (parsed.prior === undefined || !deviceTokenMatches(parsed.prior, row.tokenHash)) return null;
+    token = parsed.prior;
+  }
+  return { deviceId: parsed.id, ...row, token };
 }
 
 /**
@@ -407,13 +412,28 @@ async function pendingStatus(
   cfg: TradingContext,
   joinId: string,
   token: string,
+  confirmDevice = false,
 ): Promise<JoinStatus | undefined> {
   const [pending] = await tx
-    .select({ tokenHash: joinRequests.tokenHash })
+    .select({ tokenHash: joinRequests.tokenHash, kind: joinRequests.kind })
     .from(joinRequests)
     .where(and(ownedBy(cfg), eq(joinRequests.id, joinId)));
   if (pending === undefined) return undefined;
-  return deviceTokenMatches(token, pending.tokenHash) ? "pending" : "not_approved";
+  if (!deviceTokenMatches(token, pending.tokenHash)) return "not_approved";
+  if (confirmDevice && pending.kind === "device") {
+    await tx
+      .update(devices)
+      .set({ tokenHash: pending.tokenHash })
+      .where(
+        and(
+          eq(devices.id, joinId),
+          eq(devices.active, false),
+          deviceNotDeleted(),
+          ne(devices.tokenHash, pending.tokenHash),
+        ),
+      );
+  }
+  return "pending";
 }
 
 /**
@@ -435,7 +455,7 @@ export async function readJoinStatus(
   const status = await withTransaction(db, async (tx): Promise<JoinStatus> => {
     await sweepLapsed(tx, cfg);
     dropped = await discardLapsedRequests(tx, cfg, window);
-    const pending = await pendingStatus(tx, cfg, joinId, token);
+    const pending = await pendingStatus(tx, cfg, joinId, token, true);
     if (pending !== undefined) return pending;
     const [accepted] = await tx
       .select({ tokenHash: devices.tokenHash })

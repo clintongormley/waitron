@@ -1,10 +1,10 @@
 # A1687 Till wording and device retry implementation plan
 
-A till that retries a returning device's join after losing the reply keeps the original device row. A manager's Cancel or number check targets the ask they saw, even if the next ask comes in the same millisecond. Work inline and test first. The watcher needs to decide whether this pairing improvement warrants changing the temporary cookie format. The [recorded behavior](../../developers/conventions-ui.md) leaves the original row disabled when a reply is lost.
+A till that retries a returning device's join after losing the reply keeps the original device row. A manager's Cancel or number check targets the ask they saw, even if the next ask comes in the same millisecond. Work inline and test first. Claude reviewed the plan and the watcher cleared the temporary cookie change on 2026-11-30 at 05:37 CET, in Lane E’s questions.md.
 
 ## Till wording
 
-- [ ] Retire the [Kitchen title and legacy unit entries](../../backlog/till.md#remaining-till-unit-and-tab-edges-open-unqueued-a379a385-run-it-review). A182-2 removed `tab-shell.ts` in #1800. Nine focused Chromium cases passed on the base, including the Spanish kitchen chooser and a kitchen display with no operator tab header. Live offers, their variants and the server's retained products all supply a unit. The two held-order checks in `working-order.test.ts` passed on the base. The weighing screen takes its product from the same picker. Leave the owner-gated `EACH_UNIT` move in its own backlog bundle.
+- [ ] Retire the Kitchen title and legacy unit entries. A182-2 removed `tab-shell.ts` in #1800. Nine focused Chromium cases passed on the base, including the Spanish kitchen chooser and a kitchen display with no operator tab header. Live offers, their variants and the server's retained products all supply a unit. The two held-order checks in `working-order.test.ts` passed on the base. The weighing screen takes its product from the same picker. Leave the owner-gated `EACH_UNIT` move in its own backlog bundle.
 
 ## Return to the same device after a lost reply
 

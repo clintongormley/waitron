@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { PAIRING_HOLD_MS, createPairingMode } from "./pairing-mode.js";
+import { JOIN_TTL_MS } from "./join-requests.js";
 import { LiveEvents } from "./live-api.js";
 
 function atClock() {
@@ -12,6 +13,32 @@ const ids = () => {
 };
 
 describe("createPairingMode", () => {
+  it("stamps the next device ask one millisecond after the last written at the same wall time", () => {
+    const clock = atClock();
+    const mode = createPairingMode({ now: clock.now });
+    const first = mode.nextDeviceAskAt();
+    expect(first).toBe("1970-01-01T00:00:01.000Z");
+    mode.rememberDeviceAskAt(first);
+    expect(mode.nextDeviceAskAt()).toBe("1970-01-01T00:00:01.001Z");
+
+    clock.advance(-1);
+    mode.rememberDeviceAskAt("1970-01-01T00:00:00.999Z");
+    expect(mode.nextDeviceAskAt()).toBe("1970-01-01T00:00:01.001Z");
+  });
+
+  it("allows a stamp at the lapse limit and uses wall time after a larger backward step", () => {
+    const clock = atClock();
+    const mode = createPairingMode({ now: clock.now });
+    const first = mode.nextDeviceAskAt();
+    mode.rememberDeviceAskAt(first);
+    clock.advance(1 - JOIN_TTL_MS);
+    const atLimit = mode.nextDeviceAskAt();
+    expect(Date.parse(atLimit) - clock.now()).toBe(JOIN_TTL_MS);
+    mode.rememberDeviceAskAt(atLimit);
+    expect(Date.parse(mode.nextDeviceAskAt())).toBe(clock.now());
+    clock.advance(-1_000);
+    expect(Date.parse(mode.nextDeviceAskAt())).toBe(clock.now());
+  });
   it("publishes opening, renewal, claims and release to the live bus", () => {
     const bus = new LiveEvents();
     const seen: string[] = [];

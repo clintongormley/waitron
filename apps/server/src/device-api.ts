@@ -66,7 +66,6 @@ import { requestCfg } from "./request-config.js";
 import {
   acceptDeviceJoinRequest,
   createJoinRequest,
-  discardLapsedRequests,
   provenDisabledDevice,
   readJoinStatus,
 } from "./join-requests.js";
@@ -221,20 +220,22 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       const name = requireString(body.name, "name");
       // A disabled device's browser still holds its cookie; proven, the knock comes back as that
       // device.
-      const returning = await provenDisabledDevice(deps.db, parseDeviceCookie(readDeviceCookie(c)));
-      let dropped: string[] = [];
+      const returning = await provenDisabledDevice(
+        deps.db,
+        deps.cfg,
+        parseDeviceCookie(readDeviceCookie(c)),
+      );
       const made = await withTransaction(deps.db, async (tx) => {
         // The window can shut, and open again, while the body arrives; a knock admitted in one
         // opening must not land in a later one as a fresh request.
         if (!auto && deps.pairingMode.opening() !== admittedIn) {
           throw new AppError("device.pairing_closed", {});
         }
-        // Before the cap is counted, so requests a shut window stranded do not hold places in it.
-        dropped = await discardLapsedRequests(tx, deps.cfg, deps.pairingMode);
         const request = await createJoinRequest(tx, deps.cfg, {
           kind: "device",
           label: name,
           returning,
+          window: deps.pairingMode,
         });
         // A number check on the request this one replaced must not approve this one. Dropped inside
         // the transaction: a rollback brings that request back unclaimed, which only asks for the
@@ -253,15 +254,15 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
             profileId: till.id,
           });
         }
+        deps.pairingMode.rememberDeviceAskAt(request.createdAt);
         return request;
       });
-      for (const id of dropped) deps.pairingMode.dropClaim(id);
-      // The cookie's SELECTOR is the join request's id, which accept carries onto the devices row — so
-      // no approval re-issues it; only a later knock does, and a disabled device's browser gets a new
-      // one at each. Until approval it names no active device, so `requireDevice` finds nothing and
-      // every other device route answers `device.unauthorized`: the token is inert by construction
-      // rather than by a flag. The token itself leaves the process only here.
-      setDeviceCookie(c, `${made.joinId}.${made.token}`, deps.secureCookies, deps.venueDomain);
+      for (const id of made.droppedClaims) deps.pairingMode.dropClaim(id);
+      // Until the candidate first reaches status or Pair, the browser may need its previous proof
+      // to knock again if the ask was denied or lapsed. Sign-in and status use only the candidate.
+      const candidate = `${made.joinId}.${made.token}`;
+      const cookie = returning !== null && !auto ? `${candidate}.${returning.token}` : candidate;
+      setDeviceCookie(c, cookie, deps.secureCookies, deps.venueDomain);
       return c.json({ joinId: made.joinId, verificationNumber: made.verificationNumber }, 200);
     }),
   );
@@ -271,9 +272,6 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
   // and never-existed together: the joiner's recovery is to knock again in every case.
   app.get("/api/device/join/status", (c) =>
     run(c, log, async () => {
-      // A cookie that is not `<uuid>.<token>` names nothing — refused HERE rather than passed to the
-      // verb, so a malformed value never reaches a query. `device.unauthorized` carries no params, so
-      // this confirms nothing to an unauthenticated caller.
       const parsed = parseDeviceCookie(readDeviceCookie(c));
       if (parsed === null) throw new AppError("device.unauthorized", {});
       const status = await readJoinStatus(
