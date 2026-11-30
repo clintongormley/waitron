@@ -237,7 +237,7 @@ describe("identity offline backup owner", () => {
     );
     expect(owner.entries).toEqual([]);
   });
-  it.each(["", "-7", "7e0", "07"])(
+  it.each(["", "-7", "7e0", "07", "9007199254740992"])(
     "marks a malformed stored version invalid: %s",
     async (version) => {
       const parts = encrypted.split(".");
@@ -254,15 +254,15 @@ describe("identity offline backup owner", () => {
       expect(await run()).toEqual(verdict("unsupported"));
     },
   );
-  it.each(["v2.7.a.b", "v2.7.AA.AA.AA", encrypted.slice(0, encrypted.lastIndexOf(".") + 1)])(
-    "malformed known ciphertext is invalid: %s",
-    async (value) => {
-      damage(
-        `update sign_in_challenges set encrypted_secret='${value}' where kind='totp_enrolment'`,
-      );
-      expect(await run()).toEqual(verdict("invalid"));
-    },
-  );
+  it.each([
+    "v2.7.a.b",
+    "v2.7.AA.AA.AA",
+    encrypted.slice(0, encrypted.lastIndexOf(".") + 1),
+    encrypted.replace(/^(v2\.7\.[^.]+)\.[^.]+\./, "$1.AA."),
+  ])("malformed known ciphertext is invalid: %s", async (value) => {
+    damage(`update sign_in_challenges set encrypted_secret='${value}' where kind='totp_enrolment'`);
+    expect(await run()).toEqual(verdict("invalid"));
+  });
   it.each([
     ["persons", "pin_hash='plaintext'"],
     ["persons", "password_hash='scrypt$00$00'"],

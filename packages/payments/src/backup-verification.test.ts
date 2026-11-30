@@ -1,7 +1,7 @@
 import { liftPaymentGuard } from "./testing/lift-payment-guard.js";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, withTransaction, type Database } from "@waitron/db";
+import { CORE_MIGRATIONS, venueCredentials, withTransaction, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing, putCredential, type Purpose } from "@waitron/credentials";
 import { openBackupQuery } from "@waitron/store";
@@ -303,6 +303,13 @@ it.each([0, null])(
         corrupt(db, `delete from "${table}"`);
     }
     expect(await run({ absentBefore: true, sourceSchema })).toEqual(passed);
+    await credential("payments.stripe", stripe);
+    const [credentialRow] = await restored.db.select().from(venueCredentials);
+    await absent.db.insert(venueCredentials).values(credentialRow!);
+    expect(await run({ absentBefore: true, sourceSchema })).toMatchObject({
+      status: "invalid",
+      checks: expect.arrayContaining([{ code: "data", status: "invalid" }]),
+    });
   },
 );
 it("refuses invented target rows when the source module was absent", async () => {

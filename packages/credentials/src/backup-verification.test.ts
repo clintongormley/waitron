@@ -67,6 +67,15 @@ describe("read-only backup vault envelopes", () => {
     }
   });
 
+  it("refuses duplicate purposes in a captured table with its primary key missing", async () => {
+    await row();
+    suite.db.run(sql`create table captured_credentials as select * from venue_credentials`);
+    suite.db.run(sql`insert into captured_credentials select * from venue_credentials`);
+    suite.db.run(sql`drop table venue_credentials`);
+    suite.db.run(sql`alter table captured_credentials rename to venue_credentials`);
+    expect(await verify()).toBe("invalid");
+  });
+
   it("does not swallow SQL errors as an absent credential", async () => {
     const missing = {
       rows() {

@@ -253,11 +253,15 @@ describe("node.db's backup verification", () => {
   });
 
   it.each([
-    "signing_key_ciphertext",
-    "signing_key_iv",
-    "signing_key_auth_tag",
-    "signing_key_version",
-  ])("marks invalid a key row whose %s is not shaped as a sealed row's", async (column) => {
+    "signing_key_ciphertext = 'not a sealed value'",
+    "signing_key_iv = 'not a sealed value'",
+    "signing_key_auth_tag = 'not a sealed value'",
+    "signing_key_version = 'not a sealed value'",
+    "signing_key_ciphertext = zeroblob(0)",
+    "signing_key_iv = zeroblob(11)",
+    "signing_key_auth_tag = zeroblob(15)",
+    "signing_key_version = 0",
+  ])("marks invalid a malformed signing row with %s", async (assignment) => {
     seedSourceNode(publicKey);
     const copy = new DatabaseSync(":memory:");
     try {
@@ -267,7 +271,7 @@ describe("node.db's backup verification", () => {
       copy
         .prepare("insert into box values (?, ?, ?, ?, 1)")
         .run(SOURCE, Buffer.alloc(8), Buffer.alloc(12), Buffer.alloc(16));
-      copy.exec(`update box set ${column} = 'not a sealed value'`);
+      copy.exec(`update box set ${assignment}`);
       await expect(run(copy.serialize())).resolves.toEqual(result("invalid"));
     } finally {
       copy.close();

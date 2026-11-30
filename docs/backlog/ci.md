@@ -432,6 +432,9 @@ SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: TypeScript parameter property i
 | `handover-stepdown.crash.test.ts` | `packages/credentials/src/backup-verification.ts:9`, `constructor(readonly status: Refusal)` |
 | `hour-recovery-placement-1.test.ts` | `packages/credentials/src/backup-verification.ts:9`, `constructor(readonly status: Refusal)` |
 
+A1708 PR 6b removed the credentials constructor named in the last two rows. Repeat the
+strip-only probe on the current checkout to find the first source it now refuses.
+
 Commands from the disposable checkout's root, after replacing each file's one `tsx` preload
 with the scratch native resolver:
 

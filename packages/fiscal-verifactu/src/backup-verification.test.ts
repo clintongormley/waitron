@@ -336,6 +336,13 @@ it("requires each stored series to resolve exactly one historical registration",
   );
   expectCheck(await verify(), "entries", "invalid");
 });
+it("reports an invalid recorded certificate under fiscal history", async () => {
+  await capture();
+  both((db) => db.exec("update verifactu_certificates set tax_id='A11111111'"));
+  const answer = await verify();
+  expect(answer).toMatchObject({ status: "invalid" });
+  expectCheck(answer, "history", "invalid");
+});
 it("requires the application certificate credential row", async () => {
   await capture();
   both((db) => db.exec("delete from venue_credentials where purpose='fiscal.aeat'"));
