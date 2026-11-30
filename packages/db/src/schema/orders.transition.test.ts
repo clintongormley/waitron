@@ -264,7 +264,7 @@ describe("working_orders state machine (enforce_transition)", () => {
     );
   });
 
-  it("permits open → placed, placed → settled, and open → open (label edit)", async () => {
+  it("settles a placed bill only with its kitchen membership unchanged", async () => {
     const id = await open();
     // open → open. Not a Spanish label: english-only.ts's SPANISH_WORDS scans string literals in
     // this file too.
@@ -274,6 +274,13 @@ describe("working_orders state machine (enforce_transition)", () => {
     await inTx((tx) =>
       tx.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, id)),
     );
+    const error = await captureError(() =>
+      suite.db
+        .update(workingOrders)
+        .set({ status: "settled", settledAt: AT, kitchenTicketed: true })
+        .where(eq(workingOrders.id, id)),
+    );
+    expect(engineErrorMessage(error)).toBe(TRANSITION_REFUSAL);
     await inTx((tx) =>
       tx
         .update(workingOrders)

@@ -31,6 +31,7 @@ import { listOrderGroups, readHeldCounts, readReleaseReminders } from "./order-g
 import { startGroup } from "./order-group-records.js";
 import { firedPassDishes, readScopedPassBoard } from "./pass-board.js";
 import { readPassCoverage } from "./pass-coverage.js";
+import { foodOnItsWay } from "./delivery-release.js";
 import { listCounterWaiting } from "./working-order-counter.js";
 import { listStationQueues, stationHasWork } from "./working-order-station-queue.js";
 
@@ -229,6 +230,16 @@ describe("current service reads with collected history", () => {
     expect(control.map((row) => row.detail).join("\n")).not.toContain(
       "working_orders_uncollected_idx",
     );
+  });
+
+  it("counts pending table deliveries through the uncollected bill index", () => {
+    const plan = suite.db.all<{ detail: string }>(sql`
+      explain query plan select delivery_table_id, count(*)
+      from ${workingOrders}
+      where ${foodOnItsWay()}
+      group by delivery_table_id
+    `);
+    expect(plan.map((row) => row.detail).join("\n")).toContain("working_orders_uncollected_idx");
   });
 
   it("looks up the requested parties and groups before their dishes", async () => {
