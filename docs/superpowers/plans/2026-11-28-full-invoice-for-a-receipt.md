@@ -1017,6 +1017,78 @@ fix: your tax adviser decides what to issue." (N10).
 
 Leaves: staff can make a past receipt a full invoice.
 
+### PR 6 as expanded (2026-11-30, lane A; supersedes the file lists of Tasks 6.1–6.3 where they differ)
+
+**What staff can do when it lands:** open a paid receipt from Find a bill, press **Make it a full
+invoice** ("for a company"), type the customer, choose receipt paper, an A4 printer or email, press
+**Make it a full invoice**, and see the new full invoice with "Full invoice FF/12 for Acme SL is
+printing on Office" (or "… has been emailed to …"). PR 0's run (verifactu, mode
+`credit-then-full-invoice`) is read before this lands; a refusal of its cases (a) or (b) holds it
+for the owner.
+
+**Where.** Lane O's R3 receipt screen is not on `main` (lane O's queue, 2026-11-30: next R3), so the
+button goes in today's receipt view, `till-ticket-view.ts`'s `.receipt-actions` (about :969), after
+Refund (`data-give-back`), in the same `wt-button variant="secondary"` look. R3, when it lands, moves
+it into frame `bf`'s action list and opens the same screen. `till-ticket-view.ts` is at 1,066 of its
+1,250 cap and `till-app.ts` at 25,167 of 25,250: each gains only the lines that render or wire the
+new pieces, and `till-app.ts` gains at most 40.
+
+**Task 6.1 (one implementer): the requests and the button.**
+- Create `apps/till/src/api/full-invoice-reissue-api.ts`: `previewFullInvoice(saleId)` →
+  `POST /api/transactions/:saleId/full-invoice/preview`, answer `{ number, total, lines,
+  operationDay }`; `makeFullInvoice(saleId, { recipient, delivery })` →
+  `POST /api/transactions/:saleId/full-invoice`, answer `{ invoiceSaleId, invoiceNumber,
+  creditSaleId, creditNumber, delivery }` (`apps/server/src/full-invoice-reissue-api.ts:44-52`). Join
+  them to the till's API object the way `invoice-delivery-api.ts` is joined.
+- Create `apps/till/src/screens/till-receipt-full-invoice.ts` (`<till-receipt-full-invoice>`): given
+  the receipt's sale id and the API, it reads the preview once. While it reads, and when the read
+  fails for a reason other than a refusal, it draws nothing. An answer draws the button
+  **Make it a full invoice** with its hint "for a company" / «para una empresa»; pressing it sends
+  `full-invoice-open` (bubbles, composed) carrying the sale id and the preview. A refusal
+  (`sale.reissue_not_admitted`, `fiscal.credit_not_admitted`) draws no button and one muted line of
+  its wording from `codeMessage` with its params (codes.ts :1179-1240 already words every reason).
+- `till-ticket-view.ts` renders it only for a past receipt (`historical`) whose document is a
+  simplified receipt (invoice type F2, not a negative one); a full invoice, a corrective or a credit
+  never shows it, so no preview is asked for them.
+- Tests beside each file: the request paths and bodies written literally in
+  `apps/till/src/full-invoice-reissue-requests.test.ts` (a later change to them goes to the owner);
+  the button shows on an answer, a refusal shows its words and no button, nothing shows while
+  reading; the ticket view asks for no preview on an F1, an R5 or a credit.
+
+**Task 6.2 (one implementer): the details screen, the write and the answer.**
+- Create `apps/till/src/full-invoice-reissue-flow.ts`, holding the flow's state and its render, so
+  `till-app.ts` only opens it on `full-invoice-open` and renders it. It reuses
+  `renderInvoiceDetails` (`screens/invoice-details-view.ts`) and `till-invoice-details-screen`:
+  add a `saveLabel` property to the screen (default today's "Use full invoice") and pass
+  **Make it a full invoice**; Back label "Receipt" / «Ticket»; `billName` the receipt's number;
+  `offerSimplified` false. Delivery options come from `GET /api/invoice-delivery-options?orderId=`
+  with the receipt's working order (the receipt read carries it); if they cannot be read the
+  screen opens without them, as the pay flow does (`till-app.ts:770`).
+- Confirm sends `makeFullInvoice` with the screen's `recipient` and `delivery`. Answered: the till
+  opens the new full invoice the way Find a bill opens a row (`historicalReceipt`, by
+  `invoiceSaleId`) with one line above it: "Full invoice {number} for {name} is printing on
+  {printer}" / «La factura completa {number} para {name} se está imprimiendo en {printer}»; for email
+  "Full invoice {number} for {name} has been emailed to {address}" / «… se ha enviado por correo a
+  {address}»; with `delivery: null`, "Full invoice {number} for {name} is made. Print or send it
+  from here." Back from it goes to Find a bill.
+- Refused `sale.reissue_not_admitted` with reason `already_reissued` and an `invoiceSaleId` (another
+  till made it first, or an earlier answer was lost): open that full invoice as above, with no line,
+  not an error. Any other refusal stays on the screen with the typed details kept, shown by
+  `invoiceRefusalOf` (field refusals under their field). Back with typed details asks before losing
+  them, as the pay flow's details screen does (`draftScopeFor`); a `*.unsaved.test.ts` covers it.
+- Tests: each answer's line in English and Spanish; the `already_reissued` recovery opens the named
+  invoice; a refused write keeps the details; Back asks.
+
+**Task 6.3 (one implementer, after 6.2): guide and pictures.** As Task 6.3 above (the
+`table-service.md` section under `{#full-invoice}`, lines :180-181 replaced, and the N10 sentence in
+`fiscal-filing.md`), in English and Spanish with the shared `{#id}`; `guide-content.test.ts` and
+`scripts/guide-links.test.ts` pass. Pictures at 390 px, light and dark, not committed, in
+`~/waitron-campaign/full-invoice-6-shots/`: the receipt view with the button (beside frame `bf`),
+the details screen (beside §7.4's frame `q` 4), the answered full invoice, a refusal line, and the
+paper of a full invoice made from a receipt with one of two chips refunded ("2 × chips" charged
+€3.00, N5). Lane P's Impeccable read through the watcher says "ready for the owner" before the owner
+sees them.
+
 ---
 
 ## PR 7 (FISCAL; about +150 product lines, +300 test lines, to be re-estimated when expanded): a receipt that is an advance
