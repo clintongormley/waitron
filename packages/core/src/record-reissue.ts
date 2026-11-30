@@ -140,8 +140,17 @@ export async function recordReissue(
     const linked = ["original_sale_id", "credit_sale_id"].some((column) =>
       refusalOn(error, UNIQUE_VIOLATION, { table: "sale_reissues", columns: [column] }),
     );
-    if (linked) throw refusal(input.receiptSaleId, "already_reissued");
-    throw error;
+    if (!linked) throw error;
+    const [existing] = await tx
+      .select({ invoiceSaleId: saleReissues.invoiceSaleId })
+      .from(saleReissues)
+      .where(
+        or(
+          eq(saleReissues.originalSaleId, receiptId),
+          eq(saleReissues.creditSaleId, credit.saleId),
+        ),
+      );
+    throw alreadyReissued(input.receiptSaleId, existing!.invoiceSaleId);
   }
 
   return { creditSaleId: credit.saleId, invoiceSaleId: invoice.saleId };
@@ -158,8 +167,16 @@ function oneReadingOf(source: TrustedClock): TrustedClock {
   };
 }
 
-function refusal(saleId: SaleId, reason: ReissueRefusal): AppError {
+function refusal(saleId: SaleId, reason: Exclude<ReissueRefusal, "already_reissued">): AppError {
   return new AppError("sale.reissue_not_admitted", { saleId, reason });
+}
+
+function alreadyReissued(saleId: SaleId, invoiceSaleId: string): AppError {
+  return new AppError("sale.reissue_not_admitted", {
+    saleId,
+    reason: "already_reissued",
+    invoiceSaleId,
+  });
 }
 
 /** A standing line as the credit files it; `readReceiptStanding` sets every line's gross and
@@ -201,7 +218,8 @@ async function admitReissue(
   backend: FiscalBackend,
   receiptSaleId: SaleId,
 ): Promise<AdmittedReceipt> {
-  const refuse = (reason: ReissueRefusal) => refusal(receiptSaleId, reason);
+  const refuse = (reason: Exclude<ReissueRefusal, "already_reissued">) =>
+    refusal(receiptSaleId, reason);
   const asked = await readSale(tx, receiptSaleId);
   if (asked === undefined) throw new AppError("sale.not_found", { saleId: receiptSaleId });
   if (asked.creditsSaleId !== null) throw refuse("is_credit");
@@ -227,10 +245,10 @@ async function admitReissue(
   if (voided !== undefined) throw refuse("voided");
 
   const [reissued] = await tx
-    .select({ id: saleReissues.id })
+    .select({ invoiceSaleId: saleReissues.invoiceSaleId })
     .from(saleReissues)
     .where(eq(saleReissues.originalSaleId, receiptId));
-  if (reissued !== undefined) throw refuse("already_reissued");
+  if (reissued !== undefined) throw alreadyReissued(receiptSaleId, reissued.invoiceSaleId);
 
   const [open] = await tx
     .select({ id: invoiceCorrections.id })

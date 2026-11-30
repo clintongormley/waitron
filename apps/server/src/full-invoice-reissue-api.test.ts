@@ -309,14 +309,6 @@ const REFUSALS: [reason: string, make: () => Promise<SaleId>][] = [
     },
   ],
   [
-    "already_reissued",
-    async () => {
-      const { saleId } = await receipt();
-      await reissue(venue, saleId);
-      return saleId;
-    },
-  ],
-  [
     "correction_open",
     async () => {
       const { saleId } = await receipt();
@@ -430,15 +422,21 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     },
   );
 
-  it("refuses a second press on a receipt it made a full invoice, writing nothing", async () => {
+  it("refuses a second press on a receipt it made a full invoice, naming that invoice and writing nothing", async () => {
     const { saleId } = await receipt();
     const first = await write(saleId, request({ medium: "receipt" }));
     expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const { invoiceSaleId } = first.json as Record<string, string>;
     const before = written();
-    expect(await write(saleId, request({ medium: "receipt" }))).toEqual({
+    const refusal = {
       status: 409,
-      json: { code: "sale.reissue_not_admitted", params: { saleId, reason: "already_reissued" } },
-    });
+      json: {
+        code: "sale.reissue_not_admitted",
+        params: { saleId, reason: "already_reissued", invoiceSaleId },
+      },
+    };
+    expect(await write(saleId, request({ medium: "receipt" }))).toEqual(refusal);
+    expect(await preview(saleId)).toEqual(refusal);
     expect(written()).toEqual(before);
   });
 

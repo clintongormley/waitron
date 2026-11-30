@@ -1947,6 +1947,16 @@ it.each([
   expect(codeMessage("sale.reissue_not_admitted", "es", params)).toBe(es);
 });
 
+it("words already_reissued the same when the refusal names the full invoice", () => {
+  const params = { saleId: "s1", reason: "already_reissued", invoiceSaleId: "i1" };
+  expect(codeMessage("sale.reissue_not_admitted", "en", params)).toBe(
+    "This receipt is already a full invoice. Find the full invoice in Find a bill to print or send it again.",
+  );
+  expect(codeMessage("sale.reissue_not_admitted", "es", params)).toBe(
+    "Este ticket ya es una factura completa. Búscala en Buscar cuenta para imprimirla o enviarla de nuevo.",
+  );
+});
+
 it.each(REGIME_REFUSALS)(
   "words fiscal.credit_not_admitted for %s as the full invoice refusal does",
   (reason, en, es) => {
