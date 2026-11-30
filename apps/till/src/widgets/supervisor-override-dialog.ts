@@ -405,7 +405,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
       ?disabled=${disabled}
       @click=${() => this.#confirm()}
     >
-      ${t("action.authorize")}
+      ${t(this.sheet ? "override.sheet_authorise" : "action.authorize")}
     </wt-button>`;
   }
 
@@ -447,6 +447,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
             hasAuthorizers
               ? html`<wt-combobox
                     name="approver"
+                    variant="boxed"
+                    label-above
                     label=${t("override.who_approves")}
                     placeholder=${this.#text("pick")}
                     search="never"

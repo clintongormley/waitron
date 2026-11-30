@@ -50,6 +50,7 @@ export type GiveBackPurpose = "dishes" | "goodwill" | "extra";
 export interface GiveBackLine extends Availability {
   id: string;
   descriptions: Record<string, string>;
+  optionLabels?: string[];
   quantity: string;
   gross: string;
   /** Correct invoice's `left` where it can read the receipt (any refusal: `gross`), less the part
@@ -398,7 +399,7 @@ export async function readFacts(
   // What this device can give back: a way it cannot use counts as held, with the preview's code.
   const usableHere = waysHere.map(({ way, here }) => ({ ...way, reason: here }));
   const money = moneyAvailability(usableHere);
-  const invoice = await correctionTargetLines(tx, saleId);
+  const invoice = await correctionTargetLines(tx, saleId, includeDishDetails);
   const { lines: filed, toLine } = invoice;
   const { cancelled, cancelIds, members, partOf, free, filedBack, portionAmounts } =
     await cancelsAndFreeByLine(tx, saleId, toLine, {
@@ -427,9 +428,13 @@ export async function readFacts(
       decimalToCents(cancel?.back ?? ZERO) +
       (filedBack.get(line.id) ?? 0);
     const left = dish === undefined ? Math.max(0, rest) : 0;
+    const optionLabels = line.optionSnapshots
+      ?.map(({ labelName }) => Object.values(labelName)[0] ?? "")
+      .filter(Boolean);
     const view = {
       id: line.id,
       descriptions: line.descriptions,
+      ...(optionLabels?.length ? { optionLabels } : {}),
       quantity: thousandthsToDecimal(quantity),
       gross: centsToDecimal(line.lineGross ?? 0),
       left: centsToDecimal(left),

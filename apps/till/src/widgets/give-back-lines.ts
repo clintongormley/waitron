@@ -107,6 +107,11 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
               options.onTick(line, !partial && event.detail.checked);
             }}
           >
+            ${
+              line.optionLabels?.length
+                ? html`<p slot="details" class="muted">${line.optionLabels.join(" · ")}</p>`
+                : nothing
+            }
             ${extrasOf(line)}
             ${
               !checked || count === undefined || amounts === undefined || amounts.length < 2
@@ -150,7 +155,8 @@ export function wayLines(
     reasonText: (reason: GiveBackWaitReason) => string;
   },
 ) {
-  return html`<fieldset data-how aria-label=${t("give_back.how")}>
+  return html`<fieldset data-how>
+    <legend>${t("give_back.back_to")}</legend>
     ${ways.map((way) => {
       const upTo = formatMoney(
         options.purpose === "extra" ? way.extraLeft : way.moneyLeft,
@@ -161,9 +167,7 @@ export function wayLines(
           ? t("give_back.method_cash")
           : way.manual
             ? t("give_back.method_terminal")
-            : [t("give_back.method_card"), way.last4 ? `···${way.last4}` : ""]
-                .filter(Boolean)
-                .join(" ");
+            : [t("give_back.method_card"), refundCardDigits(way.last4)].filter(Boolean).join(" ");
       const reason = usable(way)
         ? ""
         : way.reason === null
@@ -178,11 +182,22 @@ export function wayLines(
           @click=${() => {
             if (usable(way)) options.onChoose(way);
           }}
-        ></wt-choice-tile>
+          ><span slot="detail"
+            >${t(
+              way.way === "cash"
+                ? "give_back.way_cash"
+                : way.manual
+                  ? "give_back.way_terminal"
+                  : "give_back.way_reader",
+            )}</span
+          ></wt-choice-tile
+        >
         ${reason === "" ? nothing : html`<p class="reason" data-way-reason=${way.way}>${reason}</p>`}`;
     })}
   </fieldset>`;
 }
+
+export const refundCardDigits = (last4: string | null): string => (last4 ? `··${last4}` : "");
 
 /** One answer to "What is it for?", or why it must wait. */
 export function choiceRow(

@@ -311,7 +311,9 @@ function outcomeLines(
         ? t("give_back.done_cash").replace("{amount}", () => money(back))
         : way?.manual
           ? t("give_back.done_terminal").replace("{amount}", () => money(back))
-          : cardBack(money(back), card),
+          : complete && way?.last4
+            ? fill(t("give_back.refunded_card"), { amount: money(back), card: `··${way.last4}` })
+            : cardBack(money(back), card),
     );
   const corrected = outcome.parts.filter(
     (part) => part.kind === "correction" && part.state === "completed",
@@ -355,7 +357,13 @@ function outcomeLines(
   }
   if (notice !== null) lines.push(notice);
   const [lead, ...details] = lines;
-  return html`<div class="body-step" data-outcome role="status" tabindex="-1">
+  return html`<div
+    class="body-step"
+    data-outcome
+    ?data-completed=${complete}
+    role="status"
+    tabindex="-1"
+  >
     ${
       outcome.underWay === null || underWay
         ? nothing

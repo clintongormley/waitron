@@ -9,6 +9,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import type { GiveBackPurpose, GiveBackView, GiveBackWay } from "../api/give-back-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { moneyPlus, typedMoney } from "../state/bill-payment.js";
 import { positive, type Draft, type Field } from "./give-back-draft.js";
 import { dishLines, type DishLinesOptions } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
@@ -16,7 +17,7 @@ import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 
 export function refundPanel(
   heading: string,
-  receipt: string,
+  subtitle: string,
   backLabel: string,
   body: TemplateResult,
   footer: TemplateResult | undefined,
@@ -28,7 +29,7 @@ export function refundPanel(
     <wt-top-bar
       slot="header"
       .heading=${heading}
-      .subtitle=${receipt}
+      .subtitle=${subtitle}
       wrap-heading
       .backLabel=${backLabel}
       .backDisabled=${busy}
@@ -64,6 +65,7 @@ export function refundDetails(
     Pick<ReasonPicker, "reasons" | "reasonsLoading" | "onReason" | "onNote" | "onRetry">,
 ) {
   const { purpose, view, draft, errors } = options;
+  const label = t(purpose === "extra" ? "give_back.extra_amount" : "give_back.amount");
   return html`${
       purpose === "dishes"
         ? dishLines(view, { ...options, ticked: draft.lineIds, portionCounts: draft.portionCounts })
@@ -72,28 +74,35 @@ export function refundDetails(
     ${reasonPicker({
       ...options,
       every: true,
+      boxed: true,
       reasonId: draft.reasonId,
       note: draft.note,
       disabled: false,
       reasonError: errors.get("reason") ?? "",
       noteError: errors.get("note") ?? "",
     })}
-    <wt-price-input
-      name="amount"
-      fixed-unit
-      .locale=${currentLocale()}
-      .label=${t(purpose === "extra" ? "give_back.extra_amount" : "give_back.amount")}
-      .required=${true}
-      .value=${live(draft.amount)}
-      .error=${errors.get("amount") ?? ""}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
-        options.onAmount(event.detail.value);
-      }}
-    ></wt-price-input>
+    <div class="refund-amount">
+      <span aria-hidden="true">${label}<span class="required-mark">*</span></span>
+      <wt-price-input
+        name="amount"
+        fixed-unit
+        hide-label
+        align-amount-end
+        variant="outlined"
+        .locale=${currentLocale()}
+        .label=${label}
+        .required=${true}
+        .value=${live(draft.amount)}
+        .error=${errors.get("amount") ?? ""}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          options.onAmount(event.detail.value);
+        }}
+      ></wt-price-input>
+    </div>
     ${
       purpose === "dishes"
-        ? html`<p class="muted" data-amount-change>${t("give_back.amount_change")}</p>`
+        ? nothing
         : html`<p class="muted" data-up-to>
             ${fill(t("give_back.up_to"), { amount: options.limit })}
           </p>`
@@ -120,17 +129,19 @@ export function refundTip(
 
 export function refundDetailsActions(
   error: string,
+  typed: string,
   ready: boolean,
   disabled: boolean,
   next: () => void,
 ) {
+  const amount = typedMoney(typed);
   return html`<wt-form-actions .error=${error}></wt-form-actions>
     <wt-button
       data-next
       .disabled=${disabled}
       .variant=${ready ? "primary" : "secondary"}
       @click=${next}
-      >${t("give_back.next")}</wt-button
+      >${amount === null ? t("give_back.next") : fill(t("give_back.next_amount"), { amount: formatMoney(amount, currentLocale()) })}</wt-button
     >`;
 }
 
@@ -158,17 +169,29 @@ export function refundPanelHeadings(
   purpose: GiveBackPurpose | null,
   choosingWay: boolean,
   underWay: boolean,
-  receipt: string,
+  ticket: { receipt: string; place: string; amount: string; extra: string },
   result: StringKey | undefined,
 ) {
   const refund = t("give_back.title");
+  const { receipt, place } = ticket;
+  const withContext = (first: string, second: string) =>
+    [first, second].filter(Boolean).join(" · ");
   if (purpose === null)
     return {
       heading: result ? t(result) : underWay ? t("give_back.under_way") : refund,
       backLabel: receipt || t("action.back"),
+      subtitle: withContext(receipt, place),
     };
   const details = t(`give_back.${purpose}`);
-  return choosingWay
-    ? { heading: t("give_back.how"), backLabel: details }
-    : { heading: details, backLabel: refund };
+  if (!choosingWay)
+    return { heading: details, backLabel: refund, subtitle: withContext(refund, receipt) };
+  const amount = typedMoney(ticket.amount);
+  return {
+    heading: t("give_back.how"),
+    backLabel: details,
+    subtitle: withContext(
+      refund,
+      amount === null ? "" : formatMoney(moneyPlus(amount, ticket.extra), currentLocale()),
+    ),
+  };
 }

@@ -85,7 +85,7 @@ describe("till-supervisor-override-dialog", () => {
     const { el } = await mount({
       sheet: { heading: "Refund approval", prompt: "Approval is required." },
     });
-    const authorize = page.getByRole("button", { name: "Authorize" });
+    const authorize = page.getByRole("button", { name: "Authorise" });
     const picker = page.getByRole("combobox", { name: /Who approves/ });
     async function choose(name: string) {
       await userEvent.click(picker);

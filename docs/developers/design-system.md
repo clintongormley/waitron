@@ -4310,7 +4310,9 @@ choices on a sheet, such as the till's device sheet. It is `--wt-field-height` (
 `--wt-color-surface` behind it. The label floats over the value in muted `--wt-font-size-sm`, the
 value is `--wt-font-size-lg` at `--wt-font-weight-medium`, and the `chevron-down` sits at the
 trailing end, centred in the box's height; an empty boxed field rests its label in the middle, as
-the filled one does.
+the filled one does. For the refund details and approval sheet, add `label-above` to show the
+muted label and its required mark above a 48px dropdown. The visible label still names and opens
+the same control.
 `highlight` draws a `--wt-field-line-width-active` border of `--wt-color-primary` on
 `--wt-color-surface-lifted`, to mark a choice that has just changed. Focus, and an open list
 without a search box, draw that same thicker border in `--wt-color-primary`; an invalid field draws

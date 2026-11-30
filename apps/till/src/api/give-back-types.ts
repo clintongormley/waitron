@@ -18,6 +18,7 @@ export type GiveBackPurpose = "dishes" | "goodwill" | "extra";
 export interface GiveBackLine extends GiveBackAvailability {
   id: string;
   descriptions: Record<string, string>;
+  optionLabels?: string[];
   quantity: string;
   gross: string;
   /** A cancelled dish's line counts its priced extras' lines too, so it can exceed `gross`. */

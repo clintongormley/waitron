@@ -117,7 +117,6 @@ export class TillGiveBackDialog extends LitElement {
   static override styles = [baseStyles, giveBackDialogStyles, helpAnchorStyles];
   @query("wt-dialog") private refundDialog?: WtDialog;
   @property({ attribute: false }) api!: GiveBackApi;
-  /** Saves each press before sending it. */
   @property({ attribute: false }) session!: GiveBackSession;
   /** The under-way view's cash and card parts, each saved before it is sent. */
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
@@ -125,6 +124,7 @@ export class TillGiveBackDialog extends LitElement {
   @property({ attribute: false }) capabilities: readonly string[] = [];
   @property() saleId = "";
   @property() invoiceNumber = "";
+  @property() orderLabel = "";
   @property() namesLocale = "";
   @property({ type: Boolean }) fullInvoice = false;
   @property({ attribute: false }) fill: GiveBackFill | null = null;
@@ -243,9 +243,7 @@ export class TillGiveBackDialog extends LitElement {
     this.reasonsLoading = true;
     try {
       this.reasons = await this.api.listAdjustmentReasons();
-    } catch {
-      // The picker offers Retry while the reasons are unread.
-    }
+    } catch {}
     this.reasonsLoading = false;
   }
   #money(value: string): string {
@@ -271,7 +269,6 @@ export class TillGiveBackDialog extends LitElement {
       ? way.extraLeft
       : "0.00";
   }
-  /** Once, on the first read, unless a saved press opened the window elsewhere. */
   #fillIn(view: GiveBackView): void {
     const fill = this.fill;
     if (fill === null || this.#filled || this.step !== null || !view.choices.dishes.available)
@@ -516,7 +513,6 @@ export class TillGiveBackDialog extends LitElement {
       return;
     }
     const ask = { ...step.ask, manualConfirmed: true };
-    // The separate terminal's refund is always confirmed with a PIN (plan 5.4).
     const rights = [...new Set<GiveBackRight>([...step.needs, "sale.refund"])];
     await this.#askApprover(this.#submitting(ask, rights));
   }
@@ -646,7 +642,6 @@ export class TillGiveBackDialog extends LitElement {
       check: true,
     });
   }
-  /** Check again on the choices, while a card refund the box knows of waits. */
   #checkPending(): Promise<void> {
     this.pendingStatus = "";
     this.sendRefusal = null;
@@ -755,6 +750,7 @@ export class TillGiveBackDialog extends LitElement {
       }),
       footer: refundDetailsActions(
         errors.size > 0 ? t("form.fix_fields") : "",
+        this.draft.amount,
         own.size === 0,
         (this.#feedback.attempted && own.size > 0) ||
           (purpose === "dishes" && this.draft.lineIds.length === 0),
@@ -927,11 +923,16 @@ export class TillGiveBackDialog extends LitElement {
             : this.#details(this.view, purpose)
           : null;
     const underWay = this.#underWayOf(this.step) !== null;
-    const { heading, backLabel } = refundPanelHeadings(
+    const { heading, backLabel, subtitle } = refundPanelHeadings(
       purpose,
       this.choosingWay,
       underWay,
-      this.invoiceNumber,
+      {
+        receipt: this.invoiceNumber,
+        place: this.orderLabel,
+        amount: this.draft.amount,
+        extra: purpose !== null && this.choosingWay ? this.#extra() : "0.00",
+      },
       this.step?.kind === "done" && !underWay ? resultHeading(this.step.outcome) : undefined,
     );
     return html`<wt-dialog
@@ -945,7 +946,7 @@ export class TillGiveBackDialog extends LitElement {
       >
         ${refundPanel(
           heading,
-          this.invoiceNumber,
+          subtitle,
           this.step?.kind === "terminal" ? "" : backLabel,
           form?.body ?? this.#body(),
           form?.footer,
