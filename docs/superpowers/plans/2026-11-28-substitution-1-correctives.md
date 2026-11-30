@@ -722,6 +722,12 @@ read changed: no.
 
 **Before this PR lands: the owner's proof run** (owner, 2026-11-30 19:37, "Land now, prove in PR 3/4", lane L `questions.md`). Through the real Give back route, a receipt with a sale of several dishes, then two partial give-backs in a row, then a give-back of what is left (to zero). The PR shows each filed record's `FacturasRectificadas` (number and date), read from the record Waitron stores for AEAT, and the run must show each correction naming the previous version: the second give-back names the first one's restatement and the give-back to zero names the second one's, never the original. Baseline on `main` before PR 1b (run 2026-11-30, #4755's comment): every correction is "I" and names the original. The probe that printed it is kept by lane L (`~/waitron-campaign-l/receipts/a1642-1a2/proof/probe.test.ts`).
 
+**Open for this PR's plan (PR 1b's task review, 2026-11-30).** A Q37 replacement copies the receipt's
+own `total` (`record-replacement.ts`, `total: original.total`), so a receipt restated before AEAT's
+refusal is put right is replaced at its first figures, and a later restatement then refuses
+`sale.correction_history_unusable` (PR 1b's history check). Read only, not run. Say what the
+replacement of a restated receipt files before this PR switches restatements on.
+
 ### Task 12: core decides
 
 **Files:** `packages/core/src/record-correction.ts` (delete `byRestatement`; the rule); tests: every
