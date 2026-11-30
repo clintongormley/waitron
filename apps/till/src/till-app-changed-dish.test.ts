@@ -114,9 +114,15 @@ async function typeAmount(el: TillApp, value: string): Promise<string> {
 const confirmButton = (el: TillApp) =>
   inSheet(el, "[data-changed-confirm]")[0] as HTMLElementTagNameMap["wt-button"];
 
+// The sheet goes on the native dialog's close report, a separate task that Chromium ran after six
+// zero-delay timer turns in some runs, so this waits for the sheet's own close event.
 async function back(el: TillApp): Promise<void> {
+  const closed = new Promise<void>((resolve) =>
+    el.addEventListener("changed-dish-close", () => resolve(), { once: true }),
+  );
   inSheet(el, "[data-check-back]")[0]!.click();
-  await flush(el, 6);
+  await closed;
+  await flush(el);
 }
 
 /** Signs in, retrieves the stored order wo-9 into the counter's basket and edits it. */
