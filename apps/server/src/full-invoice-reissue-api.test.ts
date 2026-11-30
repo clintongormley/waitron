@@ -587,6 +587,13 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
   });
 
   it("emails the full invoice alone, printing neither document", async () => {
+    const saved = venue.db.all<{ id: string; receiptText: string | null }>(
+      sql`select id, receipt_text as receiptText from departments`,
+    );
+    onTestFinished(() => {
+      for (const { id, receiptText } of saved)
+        venue.db.run(sql`update departments set receipt_text = ${receiptText} where id = ${id}`);
+    });
     // The address invoices are emailed from; the departments' other receipt settings stay.
     venue.db.run(sql`update departments
       set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'facturas@example.test')`);
