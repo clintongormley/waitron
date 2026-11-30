@@ -618,6 +618,9 @@ plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene
 **Opciones**. Para quitar platos, marca sus
 casillas y toca **Quitar** en la barra bajo el pedido.
 
+Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
+Para leer la nota en el pedido, busca el bocadillo debajo de las opciones del plato.
+
 En el mostrador, un pedido que aparcas y vuelves a abrir muestra sus 2 × Hamburguesa como una sola
 fila mientras no se haya pagado nada de él.
 

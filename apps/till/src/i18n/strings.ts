@@ -1341,7 +1341,6 @@ export const en = {
   "diet.filter.no_meat": "No meat",
   "diet.filter.no_fish": "No fish",
   // Per-line kitchen note
-  "line.note.label": "Station note",
   "line.note.add": "+ Add a note",
   "line.note.placeholder": "e.g. no onion, allergy — nut",
   "line.note.kitchen": "Note for the kitchen",
@@ -4177,7 +4176,6 @@ export const es: Record<StringKey, string> = {
   "diet.filter.label": "Filtro dietético",
   "diet.filter.no_meat": "Sin carne",
   "diet.filter.no_fish": "Sin pescado",
-  "line.note.label": "Nota para la estación",
   "line.note.add": "+ Añadir una nota",
   "line.note.placeholder": "p. ej. sin cebolla, alergia — frutos secos",
   "line.note.kitchen": "Nota para la cocina",

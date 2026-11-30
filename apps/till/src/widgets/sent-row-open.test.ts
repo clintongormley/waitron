@@ -1436,12 +1436,14 @@ it("an opened part-served row keeps its count on its second line, where the clos
     const second = rectOf(li, ".row-more");
     return [second.left - name.left, second.top - name.bottom];
   };
-  expect(more()).toBe("Station note: no salt · 1 of 3 served");
+  expect(more()).toBe("1 of 3 served");
   const closed = under();
+  expect(text(li.querySelector(".row-note")!)).toBe("no salt");
   await tap(el, toggle("bravas"));
   expect(li.hasAttribute("data-open")).toBe(true);
-  expect(more()).toBe("Station note: no salt · 1 of 3 served");
+  expect(more()).toBe("1 of 3 served");
   expect(li.querySelectorAll(".row-more")).toHaveLength(1);
+  expect(text(li.querySelector(".row-note")!)).toBe("no salt");
   expect(li.querySelector("[data-sent-open-count], .sent-open-count")).toBeNull();
   const open = under();
   expect(Math.abs(open[0]! - closed[0]!)).toBeLessThanOrEqual(0.5);

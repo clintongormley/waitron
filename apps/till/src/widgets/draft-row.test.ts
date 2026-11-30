@@ -134,7 +134,7 @@ describe("a new dish's compact row", () => {
     const money = (amount: string) => formatMoney(amount, currentLocale());
     expect(rowsOf(el)).toEqual([
       `1 Steak ${money("10.00")}`,
-      `2 Steak Cheese ×2 · Medium · No salt ${money("24.00")}`,
+      `2 Steak Cheese ×2 · Medium No salt ${money("24.00")}`,
       `250 ml House wine ${money("5.00")}`,
       `1 Hake +${money("5.00")}`,
     ]);

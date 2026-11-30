@@ -584,6 +584,9 @@ opens the dish's own screen with its choices made, and **Note** opens it at its 
 Tap it again to close it. A weighed dish, or one in a set menu, has no − and +: use **Options**. To
 take dishes off, tick their boxes and tap **Remove** in the bar under the order.
 
+Use **Note for the kitchen** in the dish’s options for instructions such as “Sauce on the side”.
+Look for the speech bubble below the dish’s options to read its note on the order.
+
 At the counter, an order you park and open again shows its 2 × Burger as one row while none of it
 is paid.
 

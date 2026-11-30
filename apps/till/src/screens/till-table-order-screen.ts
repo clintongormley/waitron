@@ -4101,7 +4101,7 @@ export class TillTableOrderScreen extends LitElement {
                 >
               </div>
               ${row.extras.map((extra) => html`<div class="total-row" data-sent-extra=${extra.lineId}><span>${extra.name} ×${quantityText(extra.quantity)}${this.#sentDetails(row, extra)}</span><span class="amount">${this.#sentPrice(row, share!.of(decimal(extra.netAmount)), extra, share!.of)}</span></div>`)}
-              ${row.note === null || seed !== undefined ? nothing : html`<p>${t("line.note.label")}: ${row.note}</p>`}
+              ${row.note === null || seed !== undefined ? nothing : html`<p>${t("line.note.kitchen")}: ${row.note}</p>`}
               ${this.#sentCourse(row.courseId, this.currentOrders?.retainedCourses.find((course) => course.id === row.courseId) ?? this.lines.find((line) => line.id === row.lineId && line.lineNo === row.lineNo)?.course)}
               <p data-sent-line-status>
                 ${station === undefined ? nothing : html`${station.name} · `}${status}
@@ -4363,7 +4363,7 @@ export class TillTableOrderScreen extends LitElement {
       ${
         line.note === undefined
           ? nothing
-          : html`<span class="line-note">${t("line.note.label")}: ${line.note}</span>`
+          : html`<span class="line-note">${t("line.note.kitchen")}: ${line.note}</span>`
       }`;
   }
 
@@ -5500,7 +5500,7 @@ export class TillTableOrderScreen extends LitElement {
   #lineNote(line: TabLine): TemplateResult | typeof nothing {
     return line.note === null
       ? nothing
-      : html`<span class="line-note">${t("line.note.label")}: ${line.note}</span>`;
+      : html`<span class="line-note">${t("line.note.kitchen")}: ${line.note}</span>`;
   }
 
   #nutrition(line: OrderLine | { nutrition?: LineNutrition }) {

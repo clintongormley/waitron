@@ -1,5 +1,6 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
+import { kitchenNoteIcon } from "./kitchen-note-icon.js";
 
 /** A row's second line: its parts joined by " · ", or nothing when it has none. */
 export function rowMore(
@@ -10,6 +11,12 @@ export function rowMore(
     : html`<span class="row-more"
         >${parts.map((part, i) => (i === 0 ? part : html` · ${part}`))}</span
       >`;
+}
+
+export function rowNote(note: string | null | undefined): TemplateResult | typeof nothing {
+  return note
+    ? html`<span class="row-note">${kitchenNoteIcon}<span>${note}</span></span>`
+    : nothing;
 }
 
 /** The text cells an order row draws — quantity, name, second line and price — shared by the new
@@ -32,6 +39,28 @@ export const rowTextStyles = css`
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-normal);
     color: var(--wt-color-text-muted);
+  }
+  .row-note {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--wt-space-1);
+    margin-block-start: var(--wt-space-1);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-normal);
+    color: var(--wt-color-text);
+  }
+  .sent-row .row-note,
+  .row-note > svg {
+    color: var(--wt-color-text-muted);
+  }
+  .row-note > svg {
+    flex: none;
+    margin-block-start: 1px;
+    width: var(--wt-font-size-sm);
+    height: var(--wt-font-size-sm);
+  }
+  .row-note > span {
+    min-inline-size: 0;
   }
   .row-price {
     margin-inline-start: var(--wt-space-2);

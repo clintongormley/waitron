@@ -27,7 +27,7 @@ export function renderLineExtrasEditor(props: LineExtrasEditorProps) {
       class="line-note"
       data-test="line-note"
       name="note"
-      label=${t("line.note.label")}
+      label=${t("line.note.kitchen")}
       maxlength="200"
       placeholder=${t("line.note.placeholder")}
       .value=${props.note}

@@ -903,7 +903,7 @@ describe("till-basket", () => {
     const field = el.shadowRoot!.querySelector<WtTextarea>('wt-textarea[data-test="line-note"]');
     expect(field).not.toBeNull();
     expect(field!.name).toBe("note");
-    expect(field!.label).toBe(t("line.note.label"));
+    expect(field!.label).toBe(t("line.note.kitchen"));
     expect(field!.placeholder).toBe(t("line.note.placeholder"));
     expect(field!.maxlength).toBe(200);
     expect(field!.value).toBe("no foam");
@@ -922,7 +922,7 @@ describe("till-basket", () => {
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const sub = el.shadowRoot!.querySelector(`[data-test="line-extras-0"]`);
     expect(sub).not.toBeNull();
-    expect(sub!.textContent).toContain(t("line.note.label"));
+    expect(sub!.textContent).toContain(t("line.note.kitchen"));
     expect(sub!.textContent).toContain("no butter");
   });
 

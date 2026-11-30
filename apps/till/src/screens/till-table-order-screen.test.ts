@@ -1075,6 +1075,23 @@ describe("till-table-order-screen", () => {
     ]);
   });
 
+  it("shows a new dish's note below its extras", async () => {
+    const { el } = await mount();
+    grid(el).store.addProduct(coffee, "1", {
+      extras: [{ listId: "milk", productId: "oat", name: "Oat milk", price: "0.50", quantity: 1 }],
+      note: "Extra hot",
+    });
+    await el.updateComplete;
+    const row = draftRow(el, 0)!;
+    const extras = row.querySelector(".row-more")!;
+    const note = row.querySelector(".row-note");
+    expect(extras.textContent?.trim()).toBe("Oat milk");
+    expect(note?.textContent?.trim()).toBe("Extra hot");
+    expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      extras.getBoundingClientRect().bottom,
+    );
+  });
+
   it("forwards a per-line note saved in the row's panel on submission (parity)", async () => {
     const { el } = await mount();
     grid(el).shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!.click();
@@ -2358,6 +2375,38 @@ describe("till-table-order-screen", () => {
         );
         expect(state(panel, "l-beer")).toBe(t("table.row_ready_ago").replace("{n}", "6"));
       });
+
+      it.each([false, true])(
+        "shows a sent dish's note below its extras and status (ready: %s)",
+        async (ready) => {
+          const { panel } = await mountProgress(
+            {
+              extras: [
+                {
+                  lineId: "l-lemon",
+                  name: "Lemon",
+                  quantity: "1",
+                  netAmount: "0.50",
+                  unitPriceGross: "0.50",
+                  priceQuantity: "1",
+                },
+              ],
+              note: "On the side",
+              readyAt: ready ? "2026-09-27T10:17:00.000Z" : null,
+            },
+            { now: minutesLater(20) },
+          );
+          const row = panel.shadowRoot!.querySelector('[data-fired-line="l-beer"]')!;
+          const details = row.querySelector(".row-more")!;
+          const note = row.querySelector(".row-note");
+          const readyText = t("table.row_ready_ago").replace("{n}", "3");
+          expect(words(details)).toBe(ready ? `Lemon · ${readyText}` : "Lemon");
+          expect(note?.textContent?.trim()).toBe("On the side");
+          expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+            details.getBoundingClientRect().bottom,
+          );
+        },
+      );
 
       it("keeps the dish ready in its window and retains its ready age", async () => {
         const { el, panel } = await mountProgress(

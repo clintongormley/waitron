@@ -1229,7 +1229,8 @@ it("opens served and held details, preserving notes, extras and no-kitchen statu
     ),
   );
   const details = collect(el, "sent-line-info");
-  expect(second(el, "[data-served-line=served]")).toBe("Station note: No salt · Served");
+  expect(second(el, "[data-served-line=served]")).toBe("Served");
+  expect(text(find(el, "[data-served-line=served] .row-note"))).toBe("No salt");
   expect(second(el, "[data-fired-line=water]")).toBe("Ice · Ready 1 min");
   await openDetails(el, "[data-held-line=held]");
   await openDetails(el, "[data-served-line=served]");
