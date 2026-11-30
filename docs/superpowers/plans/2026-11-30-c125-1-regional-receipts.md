@@ -15,9 +15,8 @@ staff release.
    Verify country and recipient labels through the existing `country-packs` readers. Apply the
    Basque cash-change word `Atzerakoak` from the Academy evidence in the spec. Keep `BIKOIZKARIA`
    while the adviser considers [Q68](../../compliance/asesor-questions.md#q68-the-duplicate-mark-on-a-basque-invoice-added-2026-11-30).
-   As the watcher directed at 21:15, build with sourced wording. Collect Valencian samples and words,
-   the email opening and the Basque 58 mm practice banner, with a checklist for the reader. Both
-   readings can follow landing.
+   The watcher relayed the owner’s “Ship on sourced wording” decision at 22:29 on 30 November.
+   Use customer reports to identify wording to fix.
 2. **Setup, settings and till.** Add the English and Spanish label to
    `apps/setup/src/receipt-languages.ts` and `i18n/strings/venue.ts`. Setup and review use that map.
    Dashboard and till use the installed pack’s display name. Reuse `receiptLanguageRules`, the

@@ -53,7 +53,8 @@ watcher's clearance and any owner choice against the exact slice before building
 1. **Receipts.** Use the sourced overrides and settle the duplicate mark with the fiscal reviewer.
    Land Valencian labels, sample items and the invoice email opening with the Spain pack choice
    and its validation.
-   Ask a language reader for help with unresolved printed copy.
+   The owner chose “Ship on sourced wording” on 30 November 2026. Use customer reports to
+   identify wording to fix. Keep BIKOIZKARIA while the adviser considers [Q68](../../compliance/asesor-questions.md#q68-the-duplicate-mark-on-a-basque-invoice-added-2026-11-30).
    Pin existing defaults, exact enabled-content lookup, fresh sale language and recorded reprint
    data in the server and till receipt suites. Exercise simplified and full invoices, refund and
    payment slips, and 58 mm print layout. Check the stored amounts and the printed QR legend.

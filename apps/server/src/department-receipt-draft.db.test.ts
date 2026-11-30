@@ -91,7 +91,7 @@ describe("checked department receipt write", () => {
     });
     const checked = await check(f, input);
     expect(checked.scope).toEqual({
-      receiptLanguages: ["gl-ES", "es-ES", "ca-ES", "eu-ES"],
+      receiptLanguages: ["gl-ES", "es-ES", "ca-ES", "ca-ES-valencia", "eu-ES"],
     });
     expect(checked.input).toEqual(input);
     await save(f, input);

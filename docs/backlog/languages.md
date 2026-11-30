@@ -35,9 +35,9 @@ their full text.
 - A Valencian receipt uses the venue’s main content language for recorded dish names, regardless
   of the language picked for the receipt’s headings. Valencian invoice emails use the shared
   Catalan opening. The email’s privacy paragraph stays Spanish until the broader wording slice.
-- The [Basque duplicate mark question](../compliance/asesor-questions.md#q68-the-duplicate-mark-on-a-basque-invoice-added-2026-11-30)
-  remains with the tax adviser. The Valencian print samples and the Basque practice banner still
-  need a language reader.
+- On 30 November 2026 the owner chose “Ship on sourced wording” for receipts. Use customer
+  reports to identify wording to fix. The Basque duplicate mark stays BIKOIZKARIA while the tax
+  adviser considers [Q68](../compliance/asesor-questions.md#q68-the-duplicate-mark-on-a-basque-invoice-added-2026-11-30).
 
 ## The translations need a native or official check
 

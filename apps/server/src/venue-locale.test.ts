@@ -117,7 +117,7 @@ describe("readVenueContentLanguagePolicy", () => {
 });
 
 describe("readVenueReceiptLanguageRules", () => {
-  const SPAIN_RECEIPT = ["es-ES", "ca-ES", "gl-ES", "eu-ES"];
+  const SPAIN_RECEIPT = ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"];
 
   it("fixes the Barcelona venue's receipts in Catalan, giving the pack's reason", async () => {
     const catalonia = getCountryPack("ES")!.administrativeAreas.find(({ code }) => code === "08")!;
