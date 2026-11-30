@@ -53,10 +53,19 @@ export const menuTileStyles: CSSResult = css`
     --menu-name-size: ${menuNamePhoneSize};
   }
 
+  .breadcrumb {
+    --wt-action-font-size: ${menuNamePhoneSize};
+  }
+
   @media ${unsafeCSS(MENU_WIDE_SCREEN)} {
     .grid {
       --menu-tile-height: calc(2 * var(--wt-tap-min) - var(--wt-space-1));
       --menu-name-size: var(--wt-font-size-md);
+    }
+
+    .breadcrumb {
+      /* 16 px: no font-size token holds it. */
+      --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     }
   }
 

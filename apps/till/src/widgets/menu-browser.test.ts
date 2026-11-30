@@ -6,6 +6,7 @@ import {
   CATEGORY_PALETTE,
   currentContentLanguages,
   setContentLanguages,
+  type WtIcon,
   type WtInput,
 } from "@waitron/ui";
 import { formatMoney, DEFAULT_HOME_ORDER, setMenuCopyOf } from "@waitron/shared";
@@ -645,8 +646,16 @@ describe("till-menu-browser", () => {
         )!;
         await field.updateComplete;
         expect(field.variant).toBe("outlined");
-        const icon = field.querySelector('wt-icon[slot="start"]')!;
-        expect(icon.getAttribute("name")).toBe("search");
+        const icon = field.querySelector<WtIcon>('wt-icon[slot="start"]')!;
+        await icon.updateComplete;
+        const tillMagnifier = document.createElement("wt-icon");
+        tillMagnifier.name = "search";
+        const comparison = el.appendChild(tillMagnifier);
+        await comparison.updateComplete;
+        const path = (element: typeof icon) =>
+          element.shadowRoot!.querySelector("path")!.getAttribute("d");
+        expect(path(icon)).toBe(path(tillMagnifier));
+        comparison.remove();
         expect(icon.getBoundingClientRect().width).toBeGreaterThan(0);
         const input = field.shadowRoot!.querySelector("input")!;
         expect(input.placeholder).toBe(text);

@@ -2,7 +2,7 @@ import { mediaTestReference } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { registerIcons } from "@waitron/ui";
+import { registerIcons, type WtIcon } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import type { DocumentMember, HomeTile, MenuDocument } from "../api/client.js";
 import type { DocumentTile } from "@waitron/shared";
@@ -206,9 +206,13 @@ async function click(el: DeviceHomePreview, target: HTMLElement): Promise<void> 
   await el.updateComplete;
 }
 
+function crumbName(crumb: Element): string {
+  return crumb.getAttribute("aria-label") ?? crumb.textContent!.trim();
+}
+
 function breadcrumb(el: DeviceHomePreview): string {
   return [...root(el).querySelectorAll("nav.breadcrumb li")]
-    .map((item) => item.querySelector("wt-button, [aria-current]")!.textContent!.trim())
+    .map((item) => crumbName(item.querySelector("wt-button, [aria-current]")!))
     .join(" › ");
 }
 
@@ -578,15 +582,61 @@ describe("dashboard-device-home-preview", () => {
       const { el } = await mount({ document: nested() });
       await openBeer(el);
       const crumbs = [...root(el).querySelectorAll<HTMLElement>("nav.breadcrumb li wt-button")];
-      expect(crumbs.map((crumb) => crumb.textContent!.trim())).toEqual([
-        "Home",
-        "Drinks para clientes",
-      ]);
+      expect(crumbs.map(crumbName)).toEqual(["Home", "Drinks para clientes"]);
       await click(el, crumbs[1]!);
       expect(regions(el)).toEqual(["search", "section"]);
       expect(breadcrumb(el)).toBe("Home › Drinks para clientes");
       expect(names(tiles(el, "section"))).toEqual(["Beer para clientes", "Water para clientes"]);
     });
+
+    it("draws the till's Home icon in the nested section trail", async () => {
+      const { el } = await mount({ document: nested() });
+      await openBeer(el);
+      const button = home(el);
+      expect(button.getAttribute("icon")).toBe("home");
+      expect(button.textContent!.trim()).toBe("");
+      const namedHome = page.getByRole("button", { name: "Home", exact: true });
+      await namedHome.click();
+      expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
+    });
+
+    it("keeps the till's 32 px gap from the section name to its first tile", async () => {
+      const { el } = await mount({ document: nested() });
+      await openBeer(el);
+      const current = root(el).querySelector('[aria-current="location"]')!;
+      expect(current.textContent!.trim()).toBe("Beer para clientes");
+      const words = current.getBoundingClientRect();
+      const first = tile(el, "section", "Beer").getBoundingClientRect();
+      expect(Math.round(first.top - (words.top + words.height / 2))).toBe(32);
+    });
+
+    it.each([
+      ["en", "Search the menu"],
+      ["es-ES", "Buscar en la carta"],
+    ] as const)(
+      "draws outlined menu search in %s and clears back to the folder",
+      async (locale, hint) => {
+        setLocale(locale);
+        const { el } = await mount({ document: nested() });
+        await click(el, tile(el, "structure", "Drinks para clientes"));
+        await click(el, tile(el, "section", "Beer para clientes"));
+        const field = root(el).querySelector('[data-region="search"] wt-input')!;
+        expect(field.getAttribute("variant")).toBe("outlined");
+        const icon = field.querySelector<WtIcon>('wt-icon[slot="start"]')!;
+        await icon.updateComplete;
+        const path = icon.shadowRoot!.querySelector("path")!.getAttribute("d");
+        expect(path).toMatch(/^M/);
+        expect(path).not.toBe(DASHBOARD_ICONS.search);
+        expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe(hint);
+        await search(el, "lemon");
+        expect(names(tiles(el, "results"))).toEqual(["Lemonade"]);
+        await search(el, "");
+        expect(root(el).querySelector('[aria-current="location"]')!.textContent!.trim()).toBe(
+          "Beer para clientes",
+        );
+        expect(names(tiles(el, "section"))).toEqual(["Beer"]);
+      },
+    );
 
     it("goes home when a new document moves the open section out from under the one it was opened in", async () => {
       const { el } = await mount({ document: nested() });
@@ -1031,8 +1081,11 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
     expect(divider(dividing.el)).toBe("Full menu");
   });
 
-  it("puts each grip and Remove at the top corners of its tile", async () => {
-    const { el } = await mount({ shortcuts: LIST });
+  it.each(["light", "dark"])("puts grip and Remove at tile corners in %s", async (theme) => {
+    const document = lunch();
+    document.offers["mi-lemonade"]!.color = "#f5d76e";
+    const { el, host } = await mount({ document, shortcuts: LIST });
+    host.setAttribute("data-theme", theme);
     for (const cell of cells(el).filter((each) => each.classList.contains("shortcut"))) {
       const face = cell.firstElementChild!.getBoundingClientRect();
       const grip = cell.querySelector(".grip")!.getBoundingClientRect();
@@ -1052,6 +1105,10 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
         );
         expect(gripStyle.color).toBe(ink);
         expect(removeStyle.color).toBe(ink);
+        for (const icon of cell.querySelectorAll<WtIcon>(".controls wt-icon")) {
+          await icon.updateComplete;
+          expect.soft(getComputedStyle(icon.shadowRoot!.querySelector("path")!).fill).toBe(ink);
+        }
       }
     }
     const editing = getComputedStyle(root(el).querySelector('[data-region="shortcuts"] .grid')!);

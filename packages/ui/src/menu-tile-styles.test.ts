@@ -1,8 +1,13 @@
+import { html, nothing, render } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyTokens } from "@waitron/ui-core/tokens";
 import { baseStyles } from "./base-styles.js";
+import { currentContentLanguages, setContentLanguages } from "./content-languages.js";
 import { readableTextColor } from "./category-color.js";
+import { menuPath, menuPathStyles } from "./menu-path.js";
+import { menuSearch, menuSearchStyles } from "./menu-search.js";
+import { menuDishFace, menuHome, menuHomeStyles, menuSectionTile } from "./menu-tiles.js";
 import { menuTilePaint, menuTileStyles } from "./menu-tile-styles.js";
 
 vi.mock("./category-color.js", async (importOriginal) => {
@@ -10,31 +15,127 @@ vi.mock("./category-color.js", async (importOriginal) => {
   return { ...original, readableTextColor: vi.fn(original.readableTextColor) };
 });
 
+const originalLanguages = currentContentLanguages();
 let host: HTMLElement | undefined;
 
 afterEach(() => {
   host?.remove();
   host = undefined;
+  setContentLanguages(originalLanguages);
 });
 
-async function drawTile(width: number): Promise<HTMLElement> {
-  await page.viewport(width, 800);
+function menuRoot(): ShadowRoot {
   host = document.createElement("div");
   document.body.append(host);
   applyTokens(host);
   const root = host.attachShadow({ mode: "open" });
-  root.adoptedStyleSheets = [baseStyles.styleSheet!, menuTileStyles.styleSheet!];
-  root.innerHTML = `<div class="grid"><div class="tile"><span class="label"><span class="name">Bravas</span></span></div></div>`;
+  root.adoptedStyleSheets = [
+    baseStyles,
+    menuTileStyles,
+    menuHomeStyles,
+    menuPathStyles,
+    menuSearchStyles,
+  ].map((style) => style.styleSheet!);
+  return root;
+}
+
+async function drawTile(width: number): Promise<HTMLElement> {
+  await page.viewport(width, 800);
+  const root = menuRoot();
+  render(
+    menuHome(
+      "menu_first",
+      { menu: "Full menu", shortcuts: "Shortcuts" },
+      [],
+      [html`<div class="tile">${menuDishFace({ name: "Bravas", price: "€5.00" })}</div>`],
+    ),
+    root,
+  );
   return root.querySelector<HTMLElement>(".tile")!;
 }
+
+it("keeps the vacant shortcut slot and divides the menu from shortcuts", () => {
+  const root = menuRoot();
+  const open = vi.fn();
+  const labels = { menu: "Full menu", shortcuts: "Shortcuts" };
+  const members = [menuSectionTile("Drinks", "Section", undefined, "Filtered out")];
+  render(
+    menuHome("home_first", labels, [nothing, menuSectionTile("Coffee", "Section", open)], members),
+    root,
+  );
+  expect(root.querySelector('[data-region="shortcuts"] .slot')?.getAttribute("aria-hidden")).toBe(
+    "true",
+  );
+  const divider = root.querySelector('[data-region="structure"] .divider')!;
+  expect(divider.textContent).toBe("Full menu");
+  expect(getComputedStyle(divider).display).toBe("flex");
+  expect(getComputedStyle(divider, "::before").borderBlockStartWidth).toBe("1px");
+  expect(getComputedStyle(divider, "::after").borderBlockStartWidth).toBe("1px");
+  expect(root.querySelector('[data-region="shortcuts"] .divider')).toBeNull();
+  expect(root.querySelector('[data-region="shortcuts"] .kind')).toBeNull();
+  expect(root.querySelector('[data-kind="section"][disabled] .kind')?.textContent).toBe(
+    "Filtered out",
+  );
+  root.querySelector<HTMLElement>('[data-region="shortcuts"] .tile')!.click();
+  expect(open).toHaveBeenCalledOnce();
+  render(menuHome("menu_first", labels, [], members, html`<button>Add shortcuts</button>`), root);
+  expect(
+    root.querySelector('[data-region="shortcuts"] .grid[data-editing] button')?.textContent,
+  ).toBe("Add shortcuts");
+  expect(root.querySelector('[data-region="structure"] .grid[data-editing]')).toBeNull();
+});
+
+it("renders the menu's search and path with their supplied words and actions", async () => {
+  const root = menuRoot();
+  host!.style.setProperty("--wt-color-surface", "rgb(4, 32, 54)");
+  const search = vi.fn();
+  const goHome = vi.fn();
+  const goDrinks = vi.fn();
+  render(
+    html`<div data-menu-head>
+      <div data-region="search">
+        ${menuSearch({ name: "menu-search", value: "Tea", label: "Search", placeholder: "Search the menu", onChange: search })}
+      </div>
+      ${menuPath(goHome, [{ name: "Drinks", open: goDrinks }], "Tea", { landmark: "Menu path", home: "Home" }, true)}
+    </div>`,
+    root,
+  );
+  const field = root.querySelector("wt-input")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  expect(input.value).toBe("Tea");
+  expect(input.placeholder).toBe("Search the menu");
+  expect(getComputedStyle(field.shadowRoot!.querySelector('[part="field"]')!).backgroundColor).toBe(
+    "rgb(4, 32, 54)",
+  );
+  input.value = "Mint";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  expect(search.mock.calls[0]?.[0].detail.value).toBe("Mint");
+  const path = root.querySelector<HTMLElement>('nav[aria-label="Menu path"][inert]')!;
+  const location = path.querySelector('[aria-current="location"]')!;
+  expect(location.textContent).toBe("Tea");
+  expect(location.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  path.inert = false;
+  const [home, drinks] = path.querySelectorAll("wt-button");
+  expect(home?.getAttribute("aria-label")).toBe("Home");
+  home!.click();
+  drinks!.click();
+  expect(goHome).toHaveBeenCalledOnce();
+  expect(goDrinks).toHaveBeenCalledOnce();
+});
 
 describe("menu tile styles", () => {
   it.each([
     { width: 390, height: 76 },
     { width: 720, height: 84 },
   ])("draws a tile $height px tall at $width px", async ({ width, height }) => {
+    setContentLanguages({ defaultLanguage: "es", languages: ["en", "es"] });
     const tile = await drawTile(width);
     expect(tile.getBoundingClientRect().height).toBe(height);
+    expect(
+      (tile.getRootNode() as ShadowRoot).querySelector('[data-region="shortcuts"]'),
+    ).toBeNull();
+    expect(tile.querySelector(".name")?.getAttribute("lang")).toBe("es");
   });
 
   it("keeps room at the grid's top and end for a corner count", async () => {

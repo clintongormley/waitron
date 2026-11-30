@@ -559,10 +559,9 @@ reaches 3:1 against both the fill and the stripe wherever the stripe alone does 
 emptied keeps `wt-button`'s disabled fade instead. Reach for the filled-background idiom only for a colour that is itself the data,
 never as a shortcut around a `--wt-color-*` token.
 
-**A menu's Device Home Page, on the till and in the dashboard's preview.** Both draw it from one
-set of rules (`packages/shared/src/menu-document/device-home.ts`): the till in its menu browser
-(`apps/till/src/widgets/menu-browser.ts`) and the dashboard in a menu's Device home page tab
-(`apps/dashboard/src/widgets/device-home-preview.ts`). Under search come two blocks, the shortcuts
+**A menu's Device Home Page, on the till and in the dashboard's preview.** The till's menu browser
+and the dashboard's Device home page tab draw the tiles and home blocks through
+`packages/ui/src/menu-tiles.ts`. Under search come two blocks, the shortcuts
 and the menu's own structure, in the order the menu sets for every device. The first block
 has no visible heading, only an accessible name. Between the two sits a divider: the second
 block's name ("Full menu" or "Shortcuts") in `--wt-font-size-sm` and `--wt-color-text-muted`,
@@ -627,10 +626,11 @@ functions or in components.
 **The till's menu head.** Above the tiles the browser draws one block (`[data-menu-head]`): the
 menu box (`till-menu-switcher`) on its own line whenever a menu can be ordered from, then the search
 with the diet and allergen filter's 44 px outlined icon button beside it, drawing the `menu-filter`
-icon (three lines, each shorter than the one above), then, inside a section
-only, the path (`apps/till/src/widgets/menu-path.ts`). The search is `wt-input variant="outlined"`
-with the `search` icon in its `start` slot and "Search the menu" / "Buscar en la carta" as its
-placeholder. The path starts with a ghost button showing only the `home` icon and named "Home" /
+icon (three lines, each shorter than the one above), then the path when you open a section.
+The dashboard Home preview draws the same search field and path through `packages/ui/src/menu-search.ts`
+and `packages/ui/src/menu-path.ts`. The search is `wt-input variant="outlined"` with the `menu-search`
+icon in its `start` slot and "Search the menu" / "Buscar en la carta" as its placeholder.
+The path starts with a ghost button showing only the `home` icon and named "Home" /
 "Inicio", then a button for each section on the way, then the section shown, which is not a button
 and carries `aria-current="location"`; `›` separators in `--wt-color-text-muted` are hidden from
 screen readers. Its buttons are in `--wt-color-primary-text` and the section shown in
@@ -638,8 +638,9 @@ screen readers. Its buttons are in `--wt-color-primary-text` and the section sho
 holds either, so both are drawn from `--wt-font-size-md` and `--wt-font-size-lg`), and each step is
 at least `--wt-tap-min` tall. Under the path the head pulls the tiles up by
 `--wt-space-3` plus half `--wt-space-1`, so the first row's top sits 32 px below the middle of the
-path's words, the grid's own room for a count included. Opening a section scrolls the path into view. The head scrolls with the
-tiles unless the browser carries `pinned-head`, which makes it `position: sticky; top: 0` on
+path's words, the grid's own room for a count included. On the till, opening a section scrolls the
+path into view. The head scrolls with the tiles unless the browser carries `pinned-head`, which
+makes it `position: sticky; top: 0` on
 `--wt-color-bg`. Guards: `menu-path.test.ts`, `menu-browser.toolbar.test.ts` and the "head" cases in
 `menu-browser.test.ts`.
 
@@ -655,7 +656,7 @@ heading for screen readers, but takes no space on screen. When the shown menu ha
 another menu has, its group says "No products match in this menu"; when no menu has one, there are
 no groups, only "No products match in any menu". A device served one menu sees one list with no
 group headings and no line. The group sections carry no accessible name, because two menus may
-share one. The dashboard's preview searches its one menu only and says so above its search field.
+share one. The dashboard's preview searches the products in the menu you are editing.
 
 On the till, matching sections share the results grid with products, ordered together by closeness
 and then their displayed traversal order; products that match only by their customer-facing name

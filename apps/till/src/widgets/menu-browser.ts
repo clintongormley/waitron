@@ -8,6 +8,14 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   ContentLanguageController,
   baseStyles,
+  menuGrid,
+  menuHome,
+  menuHomeStyles,
+  menuSectionTile,
+  menuPath,
+  menuPathStyles,
+  menuSearch,
+  menuSearchStyles,
   menuTileStyles,
   visuallyHiddenStyles,
   Gestures,
@@ -19,7 +27,6 @@ import {
   formatMoney,
   searchFor,
   type NameSearch,
-  arrangeHome,
   openedSection,
   sectionTrail,
   shownMembers,
@@ -41,15 +48,8 @@ import { productName, soldByTheUnit } from "./product-name.js";
 import { hasSomethingToSell, pickProduct, setMenuProduct } from "./product-pick.js";
 import { setMenuLineOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
 import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
-import {
-  dishTile,
-  sectionTile,
-  setMenuTile,
-  type CountWords,
-  type DishTileHandlers,
-} from "./menu-tiles.js";
+import { dishTile, setMenuTile, type CountWords, type DishTileHandlers } from "./menu-tiles.js";
 import { countedNameStyles } from "./counted-name.js";
-import { menuPath, menuPathStyles } from "./menu-path.js";
 import {
   indexMenu,
   listsSetMenu,
@@ -107,8 +107,10 @@ export class TillMenuBrowser extends LitElement {
     baseStyles,
     firstReadNoticeStyles,
     menuTileStyles,
+    menuHomeStyles,
     countedNameStyles,
     menuPathStyles,
+    menuSearchStyles,
     css`
       :host {
         display: grid;
@@ -123,17 +125,6 @@ export class TillMenuBrowser extends LitElement {
           --menu-grid-end-room,
           calc(var(--count-outside) + var(--count-ring))
         );
-      }
-
-      [data-menu-head] {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--wt-space-2);
-      }
-
-      /* The path's own tap height already spaces it from the tiles below. */
-      [data-menu-head]:has(> .breadcrumb) {
-        margin-block-end: calc(-1 * (var(--wt-space-3) + var(--wt-space-1) / 2));
       }
 
       :host([pinned-head]) [data-menu-head] {
@@ -153,11 +144,6 @@ export class TillMenuBrowser extends LitElement {
 
       ::slotted([slot="menu-picker"]) {
         flex: 1 0 100%;
-      }
-
-      /* On the surface, as the menu box above it is. */
-      [data-region="search"] wt-input::part(field) {
-        --wt-field-box-fill: var(--wt-color-surface);
       }
 
       [data-region="search"] {
@@ -203,23 +189,6 @@ export class TillMenuBrowser extends LitElement {
 
       section[data-menu] + section[data-menu] {
         padding-block-start: var(--wt-space-2);
-        border-block-start: 1px solid var(--wt-color-border);
-      }
-
-      .divider {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
-        margin: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-normal);
-      }
-
-      .divider::before,
-      .divider::after {
-        content: "";
-        flex: 1;
         border-block-start: 1px solid var(--wt-color-border);
       }
 
@@ -535,10 +504,6 @@ export class TillMenuBrowser extends LitElement {
     return descriptionFor(section.names, section.internalName);
   }
 
-  #grid(content: unknown): TemplateResult {
-    return html`<div class="grid">${content}</div>`;
-  }
-
   #productMatches(index: MenuIndex, search: NameSearch): TillProduct[] {
     let names = this.#searchable.get(index);
     if (names === undefined) {
@@ -675,7 +640,12 @@ export class TillMenuBrowser extends LitElement {
   };
 
   #sectionTile(section: SectionNode, onTap?: () => void): TemplateResult {
-    return sectionTile(this.#sectionName(section), onTap);
+    return menuSectionTile(
+      this.#sectionName(section),
+      t("menu.section"),
+      onTap,
+      onTap === undefined ? t("menu.filtered_out") : undefined,
+    );
   }
 
   /** The button for a section or product the index holds, a greyed one for a section only the
@@ -728,32 +698,17 @@ export class TillMenuBrowser extends LitElement {
       index,
     );
     if (this.#heldMenuFolders().length > 0) members.push(this.#setMenuTile(undefined, true));
-    const { blocks, divider } = arrangeHome(
+    return menuHome(
       menu.home.order,
-      shortcuts.some((cell) => cell !== nothing),
-      members.some((cell) => cell !== nothing),
+      { shortcuts: t("menu.shortcuts"), menu: t("menu.full") },
+      shortcuts,
+      members,
     );
-    return html`${blocks.map((block, place) => {
-      const shortcutBlock = block === "shortcuts";
-      const label = t(shortcutBlock ? "menu.shortcuts" : "menu.full");
-      const cells = shortcutBlock
-        ? shortcuts.map((cell) =>
-            cell === nothing ? html`<span class="slot" aria-hidden="true"></span>` : cell,
-          )
-        : members;
-      const region = shortcutBlock ? "shortcuts" : "structure";
-      return place === 1 && divider
-        ? html`<section data-region=${region} aria-labelledby=${`${region}-divider`}>
-            <h2 class="divider" id=${`${region}-divider`}><span>${label}</span></h2>
-            ${this.#grid(cells)}
-          </section>`
-        : html`<section data-region=${region} aria-label=${label}>${this.#grid(cells)}</section>`;
-    })}`;
   }
 
   #sectionView(trail: SectionNode[], index: MenuIndex): TemplateResult {
     return html`<section data-region="section">
-      ${this.#grid(
+      ${menuGrid(
         this.#listTiles(
           shownMembers(trail.at(-1)!.members, this.setMenuCopies.length > 0),
           this.path,
@@ -771,6 +726,7 @@ export class TillMenuBrowser extends LitElement {
         open: () => this.#open(this.path.slice(0, position + 1)),
       })),
       this.#sectionName(trail.at(-1)!),
+      { landmark: t("menu.breadcrumb"), home: t("menu.home") },
       this.locked,
     );
   }
@@ -815,7 +771,7 @@ export class TillMenuBrowser extends LitElement {
       </nav>
       ${
         row === undefined
-          ? this.#grid(this.#heldMenuFolders().map((held) => this.#setMenuTile(held, true)))
+          ? menuGrid(this.#heldMenuFolders().map((held) => this.#setMenuTile(held, true)))
           : html`<till-set-menu-folder
               .copy=${row.copy}
               .versionId=${row.versionId}
@@ -845,7 +801,7 @@ export class TillMenuBrowser extends LitElement {
       }))
       .filter((other) => other.found.length > 0);
     const tiles = (results: SearchResult[], menuId: string) =>
-      this.#grid(results.map((result) => this.#resultTile(result, menuId)));
+      menuGrid(results.map((result) => this.#resultTile(result, menuId)));
     const empty = (text: string) => html`<p class="empty">${text}</p>`;
     let body: TemplateResult;
     if (otherMenus.length === 0)
@@ -885,7 +841,7 @@ export class TillMenuBrowser extends LitElement {
       } else view = this.#home(menu, index);
     } else if (this.#heldMenuFolders().length > 0) {
       view = html`<section data-region="structure">
-        ${this.#grid([this.#setMenuTile(undefined, true)])}
+        ${menuGrid([this.#setMenuTile(undefined, true)])}
       </section>`;
     }
     const showContent = view !== nothing;
@@ -904,20 +860,17 @@ export class TillMenuBrowser extends LitElement {
                   menu === undefined
                     ? nothing
                     : html`<div data-region="search" ?inert=${this.locked}>
-                        <wt-input
-                          type="search"
-                          name="menu-search"
-                          variant="outlined"
-                          label=${t("menu.search")}
-                          placeholder=${t("menu.search_placeholder")}
-                          .value=${this.query}
-                          @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onSearch(event)}
-                          ><wt-icon slot="start" name="search"></wt-icon>${helpBadge(
-                            "help.menu.dishes",
-                            t("menu.search"),
-                            { guide: "products.nutrition-at-the-till", slot: "help" },
-                          )}</wt-input
-                        >
+                        ${menuSearch({
+                          name: "menu-search",
+                          value: this.query,
+                          label: t("menu.search"),
+                          placeholder: t("menu.search_placeholder"),
+                          onChange: (event) => this.#onSearch(event),
+                          help: helpBadge("help.menu.dishes", t("menu.search"), {
+                            guide: "products.nutrition-at-the-till",
+                            slot: "help",
+                          }),
+                        })}
                         <slot name="filters"></slot>
                       </div>`
                 }

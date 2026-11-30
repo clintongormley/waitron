@@ -466,7 +466,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   chose no split after the 2,000-image Mac probe (2026-11-16).
   [Detail](backlog/menu.md#the-media-library-still-reads-every-matching-image-for-search-and-name-sorting-inside-the-venue-write-lock)
 
-- **Menu home preview rendering** (size M). [Detail](backlog/menu.md#menu-home-preview-rendering)
 
 - **Translate all: review followups** (bundle of 1, size M). [Detail](backlog/menu.md#bundle-translate-all-followups)
 
