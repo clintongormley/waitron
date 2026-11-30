@@ -3,12 +3,13 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { sales, workingOrders } from "@waitron/db";
+import { billAdvances, invoiceCorrections, sales, workingOrders } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment } from "./bill-payment-settlement.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { answerCopiedBill } from "./copied-bill-answer.js";
+import { closeInvoiceCorrection } from "./invoice-corrections.js";
 import { endMeal } from "./meal-end.js";
 import {
   cashPayment,
@@ -426,6 +427,65 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
     );
 
     expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+    await expectHeldThenIssued(billId);
+  });
+
+  it("closing an advance's correction with nothing given back", async () => {
+    const billId = await tab(false);
+    const own = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "20.00",
+        method: "cash",
+        tendered: "20.00",
+        applied: "20.00",
+        tip: "0.00",
+        ownReceipt: true,
+      },
+    );
+    expect(own.status, JSON.stringify(own.json)).toBe(200);
+    await take(billId, "15.00");
+    await mark(billId);
+    const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2);
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    const [advance] = await inTx(venue, (tx) =>
+      tx
+        .select({ saleId: billAdvances.advanceSaleId })
+        .from(billAdvances)
+        .where(eq(billAdvances.workingOrderId, billId)),
+    );
+    const correctionId = randomUUID();
+    await inTx(venue, (tx) =>
+      tx.insert(invoiceCorrections).values({
+        id: correctionId,
+        originalSaleId: advance!.saleId,
+        submissionId: randomUUID(),
+        fingerprint: "test",
+        gross: 2000,
+        reason: "Paid too much",
+        requestedBy: venue.operatorId,
+        authorizedBy: venue.adminId,
+        viaOverride: false,
+        source: "device",
+        deviceId: venue.deviceId,
+        nodeId: venue.cfg.nodeId,
+        state: "open",
+      }),
+    );
+
+    await inTx(venue, (tx) =>
+      closeInvoiceCorrection(tx, deps(), venue.cfg, correctionId, { personId: venue.adminId }),
+    );
+
+    const [after] = await inTx(venue, (tx) =>
+      tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+    );
+    expect(after!.beforeRestore).toBe(true);
     await expectHeldThenIssued(billId);
   });
 

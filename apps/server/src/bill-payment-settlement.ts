@@ -162,6 +162,9 @@ export async function issueAdvanceIfOwed(
 }
 type IssueOptions = {
   moneyMoved?: boolean;
+  /** Completes a card payment already under way, which issues a copied bill still awaiting staff's
+   * answer: that payment's money has moved. Nothing else does. */
+  paymentUnderWay?: true;
   /** Nobody is there to answer for a discount that no longer holds, or the money has already gone
    * back in a refund, so it is written as it stands (plan A1621 D6). `moneyMoved` implies it, and
    * also files a product taken off sale. */
@@ -216,7 +219,10 @@ interface ReadyBill {
 async function readyToIssue(
   tx: Transaction,
   workingOrderId: string,
-  options: Pick<IssueOptions, "moneyMoved" | "closeZero" | "figures" | "pricedMeal">,
+  options: Pick<
+    IssueOptions,
+    "moneyMoved" | "paymentUnderWay" | "closeZero" | "figures" | "pricedMeal"
+  >,
 ): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
@@ -229,9 +235,8 @@ async function readyToIssue(
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
   if (order?.status !== "open" && order?.status !== "placed") return notYet;
-  // A copied bill waits for staff's answer (answerCopiedBill issues it), but a card payment
-  // already under way settles it: that money has moved.
-  if (order.beforeRestore && options.moneyMoved !== true) return notYet;
+  // A copied bill waits for staff's answer, which issues it (answerCopiedBill).
+  if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
   const { rows, refunds, advanced } = await readPaymentsAndRefunds(tx, workingOrderId);
   const received = rows.filter((row) => row.state === "received");
   // The rest's invoice is settled by the payments that paid no advance; each advance's money is on
@@ -480,7 +485,7 @@ export async function issueIfFullyPaid(
   operatorId?: string,
   options: Pick<
     IssueOptions,
-    "moneyMoved" | "unattended" | "closeZero" | "datedByLatestAcceptance"
+    "moneyMoved" | "paymentUnderWay" | "unattended" | "closeZero" | "datedByLatestAcceptance"
   > = {},
 ): Promise<TillSaleResult | null> {
   return (await issueWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options)).invoice;
@@ -499,6 +504,7 @@ export async function issueHeldBill(
   cfg: DeviceRequestConfig,
   workingOrderId: string,
   operatorId: string,
+  options: Pick<IssueOptions, "paymentUnderWay"> = {},
 ): Promise<TillSaleResult | null> {
   if ((await readBillUnsent(tx, workingOrderId)).length > 0) return null;
   const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
@@ -517,7 +523,7 @@ export async function issueHeldBill(
     completing === undefined ? cfg : { ...cfg, origin: storedDeviceOrigin(completing) },
     workingOrderId,
     completing?.requestedBy ?? operatorId,
-    { moneyMoved: true, datedByLatestAcceptance: true },
+    { moneyMoved: true, datedByLatestAcceptance: true, ...options },
   );
 }
 /** Who confirmed a payment's or a refund's outcome by hand, and their note. */
@@ -648,7 +654,7 @@ export async function completeBillPayment(
     takenAt,
     payment!.workingOrderId,
     payment!.requestedBy,
-    { moneyMoved: true, guestCount, datedByLatestAcceptance, printers },
+    { moneyMoved: true, paymentUnderWay: true, guestCount, datedByLatestAcceptance, printers },
   );
   // An invoice issued or settled is answered, so with none `figures` still stand.
   if (issued.invoice === null)
@@ -742,6 +748,7 @@ async function issueHeldSource(
     { ...cfg, origin: storedDeviceOrigin(payment) },
     sourceId,
     payment.requestedBy,
+    { paymentUnderWay: true },
   );
 }
 /** {@link putItemsBack}'s move, true when it moved the items. */
