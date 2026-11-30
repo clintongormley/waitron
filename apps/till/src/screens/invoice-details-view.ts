@@ -23,6 +23,7 @@ type Inputs = Pick<
   | "refusal"
   | "refusalField"
   | "offerSimplified"
+  | "handheld"
 >;
 
 export interface InvoiceDetailsView extends Inputs {
@@ -48,6 +49,7 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
     .refusal=${view.refusal}
     .refusalField=${view.refusalField}
     .offerSimplified=${view.offerSimplified}
+    .handheld=${view.handheld}
     @invoice-recipient-simplified=${(event: Event) => view.simplified(screen(event))}
     @invoice-recipient-edit=${(event: CustomEvent<{ field: string }>) =>
       view.edited(event.detail.field)}

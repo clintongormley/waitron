@@ -13,7 +13,7 @@ afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
 
 const office: InvoiceDeliveryOptions = {
-  invoicePrinter: { id: "pp-1", name: "Office HP" },
+  printers: [{ id: "pp-1", name: "Office HP", kind: "a4", own: "invoice" }],
   emailAvailable: false,
   emailNeedsReceiptContact: false,
 };
@@ -167,7 +167,7 @@ it("swaps the Printer dropdown for the customer's email when Email it is chosen"
 it("returns Print it to the receipt printer once the A4 printer it was on is withdrawn", async () => {
   const el = await mount({ deliveryOptions: officeAndEmail });
   await choose(el, "delivery", "email");
-  el.deliveryOptions = { ...officeAndEmail, invoicePrinter: null };
+  el.deliveryOptions = { ...officeAndEmail, printers: [] };
   await el.updateComplete;
   await choose(el, "delivery", "print");
   const printer = named<HTMLElementTagNameMap["wt-combobox"]>(el, "printer")!;
@@ -188,6 +188,128 @@ it("shows the changed-printer refusal under Printer and clears it when another p
   expect(bottomMessages(el)).toEqual([t("form.fix_fields")]);
   await choose(el, "printer", "receipt");
   expect(edits).toEqual(["printer"]);
+});
+
+describe("till-invoice-details-screen's printer list", () => {
+  // The server sends printers in name order; the device's own invoice printer goes first, so a
+  // dropdown left sorting by name puts Annex before Office.
+  const listed: InvoiceDeliveryOptions = {
+    printers: [
+      { id: "pp-annex", name: "Annex", kind: "a4", own: null },
+      { id: "pp-cellar", name: "Cellar", kind: "a4", own: null },
+      { id: "pp-office", name: "Office", kind: "a4", own: "invoice" },
+    ],
+    emailAvailable: false,
+    emailNeedsReceiptContact: false,
+  };
+  const printerField = (el: TillInvoiceDetailsScreen) =>
+    named<HTMLElementTagNameMap["wt-combobox"]>(el, "printer")!;
+  const closedText = (el: TillInvoiceDetailsScreen) =>
+    printerField(el).shadowRoot!.querySelector(".value")!.textContent!.trim();
+
+  /** Opens Printer and reads it as drawn: each heading with its rows' label and second line. */
+  async function openList(el: TillInvoiceDetailsScreen) {
+    const field = printerField(el);
+    await field.updateComplete;
+    await userEvent.click(field.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
+    await field.updateComplete;
+    const rows = (scope: Element) =>
+      [...scope.querySelectorAll('[role="option"]')].map((row) => {
+        const description = row.querySelector(".option-description")?.textContent?.trim();
+        const label = row.querySelector(".option-label")!.textContent!.trim();
+        return description === undefined ? [label] : [label, description];
+      });
+    return [...field.shadowRoot!.querySelectorAll('[role="group"]')].map((group) => ({
+      heading: group.querySelector(".group-heading")!.textContent!.trim(),
+      rows: rows(group),
+    }));
+  }
+
+  it.each([
+    { handheld: false, own: "This till's invoice printer" },
+    { handheld: true, own: "This phone's invoice printer" },
+  ])(
+    "lists the A4 printers, its own invoice printer first with a second line, then the receipt printer, each under its heading (handheld: $handheld)",
+    async ({ handheld, own }) => {
+      const el = await mount({ deliveryOptions: listed, handheld });
+      expect(await openList(el)).toEqual([
+        { heading: "A4 printers", rows: [["Office", own], ["Annex"], ["Cellar"]] },
+        { heading: "Receipt printers", rows: [["Receipt printer"]] },
+      ]);
+      expect(printerField(el).preserveOrder).toBe(true);
+    },
+  );
+
+  it("starts on its own A4 invoice printer and reads it closed as its name and (A4)", async () => {
+    const el = await mount({ deliveryOptions: listed });
+    expect(printerField(el).value).toBe("a4");
+    expect(closedText(el)).toBe("Office (A4)");
+  });
+
+  it("starts on the receipt printer when its invoice printer is not an A4, still listing the profile's A4s", async () => {
+    const el = await mount({
+      deliveryOptions: { ...listed, printers: listed.printers.filter((p) => p.own === null) },
+    });
+    expect(printerField(el).value).toBe("receipt");
+    expect(closedText(el)).toBe("Receipt printer");
+    expect(await openList(el)).toEqual([
+      { heading: "A4 printers", rows: [["Annex"], ["Cellar"]] },
+      { heading: "Receipt printers", rows: [["Receipt printer"]] },
+    ]);
+  });
+
+  it("sends the A4 printer chosen by its id", async () => {
+    const el = await mount({ deliveryOptions: listed });
+    const sent = confirmations(el);
+    await fillValid(el);
+    await choose(el, "printer", "pp-annex");
+    expect(closedText(el)).toBe("Annex (A4)");
+    saveButton(el).click();
+    await el.updateComplete;
+    expect(sent.map((detail) => detail.delivery)).toEqual([
+      { medium: "a4", pagePrinterId: "pp-annex" },
+    ]);
+  });
+
+  it("reopens on a saved A4 printer it still lists, and on its starting choice for one it no longer lists", async () => {
+    const kept = await mount({
+      deliveryOptions: listed,
+      staged: true,
+      savedDelivery: { medium: "a4", pagePrinterId: "pp-cellar" },
+    });
+    expect(printerField(kept).value).toBe("pp-cellar");
+    expect(closedText(kept)).toBe("Cellar (A4)");
+    cleanupWidgets();
+    const gone = await mount({
+      deliveryOptions: listed,
+      staged: true,
+      savedDelivery: { medium: "a4", pagePrinterId: "pp-gone" },
+    });
+    expect(printerField(gone).value).toBe("a4");
+  });
+
+  it("says under Printer that this device can no longer print invoices on the printer", async () => {
+    const previous = currentLocale();
+    try {
+      for (const [locale, words] of [
+        [
+          "en",
+          "This device can no longer print invoices on that printer. Choose another, then Use full invoice again.",
+        ],
+        ["es", es["invoice.delivery_printer_changed"]],
+      ] as const) {
+        setLocale(locale);
+        const el = await mount({ deliveryOptions: listed });
+        el.refusal = t("invoice.delivery_printer_changed");
+        el.refusalField = "printer";
+        await el.updateComplete;
+        expect(printerField(el).error).toBe(words);
+        cleanupWidgets();
+      }
+    } finally {
+      setLocale(previous);
+    }
+  });
 });
 
 describe("till-invoice-details-screen layout and refusals", () => {

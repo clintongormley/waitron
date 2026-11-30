@@ -1941,7 +1941,7 @@ describe("counter pay", () => {
             simplifiedInvoiceLimit: "4.00",
           }),
           getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-            invoicePrinter: null,
+            printers: [],
             emailAvailable: false,
             emailNeedsReceiptContact: false,
           }),

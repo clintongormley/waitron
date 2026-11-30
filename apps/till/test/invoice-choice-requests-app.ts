@@ -28,7 +28,12 @@ interface Opened {
   form: Form;
 }
 
-export const OFFICE = { id: "pp-office", name: "Office" };
+export const OFFICE = {
+  id: "pp-office",
+  name: "Office",
+  kind: "a4" as const,
+  own: "invoice" as const,
+};
 
 const meal: TillProduct = {
   id: "meal",

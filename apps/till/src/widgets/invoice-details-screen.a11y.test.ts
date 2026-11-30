@@ -46,7 +46,7 @@ describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)",
         ...(withPrinter
           ? {
               deliveryOptions: {
-                invoicePrinter: { id: "pp-1", name: "HP Oficina" },
+                printers: [{ id: "pp-1", name: "HP Oficina", kind: "a4", own: "invoice" }],
                 emailAvailable: withEmail,
                 emailNeedsReceiptContact: state === "email-needs-contact",
               },
@@ -83,7 +83,7 @@ describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)",
         await printer.updateComplete;
         const label = printer.options.find((option) => option.value === "a4")!.label;
         [...printer.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")]
-          .find((row) => row.textContent!.trim() === label)!
+          .find((row) => row.querySelector(".option-label")!.textContent!.trim() === label)!
           .click();
         await el.updateComplete;
         expect(printer.value).toBe("a4");

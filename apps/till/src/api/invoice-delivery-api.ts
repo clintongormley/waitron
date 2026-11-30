@@ -40,14 +40,23 @@ export type InvoiceDeliveryMedium = "email" | "a4" | "receipt";
 /** How one bill's full invoice can be delivered (`/api/invoice-delivery-options`,
  * `apps/server/src/till-working-order-routes.ts`). */
 export interface InvoiceDeliveryOptions {
-  /** The device's invoice printer when it is an A4 printer, else null. */
-  invoicePrinter: { id: string; name: string } | null;
+  /** The A4 printers the device may send the invoice to, in name order; `own: "invoice"` marks
+   * the device's own invoice printer. */
+  printers: InvoicePrinterChoice[];
   /** The box has mail set up, and the bill's department receipt, or the default department's, has
    * a contact email. */
   emailAvailable: boolean;
   /** The box has mail set up but neither of those receipts has a contact email; false when mail is
    * not set up. */
   emailNeedsReceiptContact: boolean;
+}
+/** A printer a full invoice can be sent to (`InvoicePrinterChoice`,
+ * `apps/server/src/document-printer-offers.ts`). */
+export interface InvoicePrinterChoice {
+  id: string;
+  name: string;
+  kind: "a4" | "receipt";
+  own: "invoice" | "receipt" | null;
 }
 /** How a full invoice is delivered, staged with the invoice choice; a bill's read returns it too. */
 export type InvoiceDeliveryChoice =

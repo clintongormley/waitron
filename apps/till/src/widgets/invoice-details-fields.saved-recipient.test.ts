@@ -27,7 +27,7 @@ class SavedRecipientApp extends LitElement {
   remembered?: RememberedAddress;
   confirmed: (RememberedAddress | undefined)[] = [];
   options: InvoiceDeliveryOptions = {
-    invoicePrinter: { id: "pp-office", name: "Office HP" },
+    printers: [{ id: "pp-office", name: "Office HP", kind: "a4", own: "invoice" }],
     emailAvailable: false,
     emailNeedsReceiptContact: false,
   };

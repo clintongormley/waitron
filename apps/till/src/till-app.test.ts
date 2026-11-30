@@ -539,7 +539,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     pay: vi.fn().mockResolvedValue({ outcome: "captured", ticket: saleResult }),
     parkOrder: vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 }),
     setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 1 }),
-    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ invoicePrinter: null }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [] }),
     listWorkingOrders: vi.fn().mockResolvedValue([]),
     listCounterWaiting: vi.fn().mockResolvedValue([]),
     retrieveWorkingOrder: vi.fn(async (id: string) => ({
@@ -4276,8 +4276,13 @@ describe("till-app", () => {
 
   it("offers A4 on the device's invoice printer at the counter and stages the chosen A4 before placing", async () => {
     const placeOrder = vi.fn().mockResolvedValue(placedResult);
-    const officePrinter = { id: "pp-office", name: "Office HP" };
-    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ invoicePrinter: officePrinter });
+    const officePrinter = {
+      id: "pp-office",
+      name: "Office HP",
+      kind: "a4" as const,
+      own: "invoice" as const,
+    };
+    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ printers: [officePrinter] });
     const { el } = await mountApp({
       ...fullInvoicesOn(),
       zonePolicy: { serviceMode: "ticket_then_pay" },
@@ -4299,7 +4304,7 @@ describe("till-app", () => {
     await flush(el);
     const dialog = invoiceScreen(el)!;
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
-    expect(dialog.deliveryOptions).toEqual({ invoicePrinter: officePrinter });
+    expect(dialog.deliveryOptions).toEqual({ printers: [officePrinter] });
     expect(dialog.savedDelivery).toBeUndefined();
     emit(dialog, "invoice-recipient-confirm", {
       invoiceType: "F1",
@@ -4323,7 +4328,9 @@ describe("till-app", () => {
     const placeOrder = vi.fn().mockResolvedValue(placedResult);
     const getInvoiceDeliveryOptions = vi
       .fn()
-      .mockResolvedValueOnce({ invoicePrinter: { id: "pp-office", name: "Office HP" } })
+      .mockResolvedValueOnce({
+        printers: [{ id: "pp-office", name: "Office HP", kind: "a4", own: "invoice" }],
+      })
       .mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const { el } = await mountApp({
       ...fullInvoicesOn(),
@@ -4422,7 +4429,7 @@ describe("till-app", () => {
     const dialog = invoiceScreen(el)!;
     expect(dialog.deliveryOptions).toBeNull();
     expect(pay().disabled).toBe(false);
-    answer({ invoicePrinter: { id: "pp-office", name: "Office HP" } });
+    answer({ printers: [{ id: "pp-office", name: "Office HP", kind: "a4", own: "invoice" }] });
     await flush(el);
     expect(invoiceScreen(el)).toBe(dialog);
     expect(dialog.deliveryOptions).toBeNull();
@@ -4449,14 +4456,19 @@ describe("till-app", () => {
     button().click();
     await flush(el);
     expect(button().disabled).toBe(true);
-    answer({ invoicePrinter: null });
+    answer({ printers: [] });
     await flush(el);
     expect(invoiceScreen(el)).not.toBeNull();
     expect(button().disabled).toBe(false);
   });
 
   it("opens the counter's full invoice screen on the latest ask's options when an earlier read answers last", async () => {
-    const officePrinter = { id: "pp-office", name: "Office HP" };
+    const officePrinter = {
+      id: "pp-office",
+      name: "Office HP",
+      kind: "a4" as const,
+      own: "invoice" as const,
+    };
     const answers: ((value: unknown) => void)[] = [];
     const getInvoiceDeliveryOptions = vi.fn().mockImplementation(
       () =>
@@ -4473,14 +4485,14 @@ describe("till-app", () => {
     emit(c, "choose-invoice");
     await flush(el);
     expect(answers).toHaveLength(2);
-    answers[1]!({ invoicePrinter: officePrinter });
+    answers[1]!({ printers: [officePrinter] });
     await flush(el);
     const dialog = invoiceScreen(el)!;
-    expect(dialog.deliveryOptions).toEqual({ invoicePrinter: officePrinter });
-    answers[0]!({ invoicePrinter: null });
+    expect(dialog.deliveryOptions).toEqual({ printers: [officePrinter] });
+    answers[0]!({ printers: [] });
     await flush(el);
     expect(invoiceScreen(el)).toBe(dialog);
-    expect(dialog.deliveryOptions).toEqual({ invoicePrinter: officePrinter });
+    expect(dialog.deliveryOptions).toEqual({ printers: [officePrinter] });
   });
 
   it("does not open the counter's full invoice screen when the operator signed out while its options were read", async () => {
@@ -4500,7 +4512,7 @@ describe("till-app", () => {
     expect(invoiceScreen(el)).toBeNull();
     emit(c, "logout");
     await flush(el);
-    answer({ invoicePrinter: null });
+    answer({ printers: [] });
     await flush(el);
     expect(invoiceScreen(el)).toBeNull();
   });

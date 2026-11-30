@@ -1444,7 +1444,7 @@ describe("till-app: comping a stored counter order", () => {
 
   it("names the counter order in the options read behind Full invoice", async () => {
     const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({
-      invoicePrinter: null,
+      printers: [],
       emailAvailable: false,
       emailNeedsReceiptContact: false,
     });
@@ -1463,7 +1463,7 @@ describe("till-app: comping a stored counter order", () => {
 
   it("reopens a staged counter invoice with no saved delivery on the receipt printer", async () => {
     const options = {
-      invoicePrinter: null,
+      printers: [],
       emailAvailable: false,
       emailNeedsReceiptContact: false,
     };
@@ -1474,7 +1474,10 @@ describe("till-app: comping a stored counter order", () => {
       getInvoiceDeliveryOptions: vi
         .fn()
         .mockResolvedValueOnce(options)
-        .mockResolvedValue({ ...options, invoicePrinter: { id: "pp-office", name: "Office HP" } }),
+        .mockResolvedValue({
+          ...options,
+          printers: [{ id: "pp-office", name: "Office HP", kind: "a4", own: "invoice" }],
+        }),
     });
     const form = () => invoiceScreen(el)!;
     emit(counter(el), "choose-invoice");
@@ -1501,7 +1504,7 @@ describe("till-app: comping a stored counter order", () => {
         .mockResolvedValue({ ...till, orderFlow: "ticket_then_pay", fullInvoices: true }),
       retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder(4), invoiceType: "F1" }),
       getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-        invoicePrinter: { id: "pp-office", name: "Office HP" },
+        printers: [{ id: "pp-office", name: "Office HP", kind: "a4", own: "invoice" }],
         emailAvailable: false,
         emailNeedsReceiptContact: false,
       }),
@@ -1531,7 +1534,7 @@ describe("till-app: comping a stored counter order", () => {
         .fn()
         .mockResolvedValue({ ...till, orderFlow: "ticket_then_pay", fullInvoices: true }),
       getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-        invoicePrinter: null,
+        printers: [],
         emailAvailable: false,
         emailNeedsReceiptContact: false,
       }),
@@ -1798,7 +1801,7 @@ describe("till-app: comping a stored counter order", () => {
           .fn()
           .mockResolvedValue({ ...till, orderFlow: "ticket_then_pay", fullInvoices: true }),
         getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-          invoicePrinter: null,
+          printers: [],
           emailAvailable: true,
           emailNeedsReceiptContact: false,
         }),
