@@ -55,7 +55,11 @@ import { type TradingAdmission, requireEconomicWrite } from "./trading-admission
 import type { OriginConfig, TradingContext, SaleOriginConfig } from "./trading-context.js";
 import { readOfferedReceiptLanguages, saleLanguageFor } from "./venue-locale.js";
 import { type OrderAttendance, captureOrderEdit } from "./working-order-context.js";
-import { refusePaymentInFlight, refusePendingPartPayment } from "./working-order-edit-state.js";
+import {
+  refusePaymentInFlight,
+  refusePendingItemsPayment,
+  refusePendingPartPayment,
+} from "./working-order-edit-state.js";
 
 export interface InvoiceChoiceRequest extends OrderEditAuthority {
   revision: number;
@@ -152,6 +156,7 @@ export async function setOrderInvoiceChoice(
   }
   return withTransaction(db, async (tx) => {
     const order = await readChoiceChangeableOrder(tx, orderId, request.revision, "invoice");
+    await refusePendingItemsPayment(tx, [orderId]);
     await requireOrderBillEditor(tx, orderId, request);
     if (order.invoiceType === "F1" && request.invoiceType === "F2") {
       // An advance's money is on its own ticket, so it does not hold the rest to a full invoice.

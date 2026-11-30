@@ -501,7 +501,7 @@ export async function checkAndBumpParty(
 }
 
 /** {@link checkAndBumpParty} without moving the revision on; returns the revision. */
-async function checkPartyRevision(
+export async function checkPartyRevision(
   tx: Transaction,
   partyId: string,
   expectedPartyRevision: number,

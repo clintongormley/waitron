@@ -2,6 +2,7 @@ import "./errors.js";
 import { eq, inArray } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
+import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 
 /** A full-invoice customer as the till names one: legal name and address are not compared. */
 export interface InvoiceIdentity {
@@ -141,8 +142,8 @@ async function readMergeInvoices(
  * Refuses `bill.merge_invoice_choice_required` when merging `fromBillId` away, or moving every dish
  * off it, would change which customer is invoiced and `rawChoice` does not say which to keep, or
  * names either bill's customer other than as it stands now. A hand change of a bill's invoice moves
- * neither the party's revision nor the bill-edit state, so this comparison is the only check that
- * sees one.
+ * neither the party's revision nor the bill-edit state, so on a merge this comparison is the only
+ * check that sees one.
  */
 export async function checkMergeInvoice(
   tx: Transaction,
@@ -177,6 +178,7 @@ export async function carryMergeInvoice(
   intoBillId: string,
   { into, from, keepFrom }: MergeInvoices,
 ): Promise<void> {
+  if (keepFrom) await refusePendingItemsPayment(tx, [intoBillId]);
   const language = into.receiptLocale ?? from.receiptLocale;
   const set: Partial<typeof workingOrders.$inferInsert> = keepFrom
     ? {

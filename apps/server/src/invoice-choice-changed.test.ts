@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
-import { devices, taxpayer, workingOrders } from "@waitron/db";
+import { describe, expect, it, vi } from "vitest";
+import { devices, sales, taxpayer, workingOrders } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readBillEditState } from "./bill-editing.js";
+import { carryMergeInvoice } from "./merge-invoice.js";
 import { seedGivenAwayLine } from "./testing/cancel-line.js";
 import {
   inTx,
@@ -251,6 +252,26 @@ describe("a request naming the invoice the till showed", () => {
     },
   );
 
+  it.each([PATHS[6]!, PATHS[7]!])("refuses $name before it writes to the party", async (path) => {
+    const bill = await path.bill();
+    await choose(bill.billId, CUSTOMER);
+    venue.db.run(
+      sql`create trigger refuse_party_writes before update on parties
+          begin select raise(abort, 'party written before the invoice check'); end`,
+    );
+    let refused: Answer;
+    try {
+      refused = await path.send(bill, null);
+    } finally {
+      venue.db.run(sql`drop trigger refuse_party_writes`);
+    }
+
+    expect(refused).toEqual({
+      status: 409,
+      json: { code: "invoice.choice_changed", params: { workingOrderId: bill.billId } },
+    });
+  });
+
   it("refuses a receipt shown for a bill now set for a full invoice", async () => {
     const bill = await tab("Seafood rice");
     await choose(bill.billId, CUSTOMER);
@@ -348,5 +369,115 @@ describe("a request naming the invoice the till showed", () => {
     const taken = await PATHS[0]!.send(bill, undefined);
 
     expect(taken.status, JSON.stringify(taken.json)).toBe(200);
+  });
+});
+
+describe("a source bill while Pay for items' reader card is out", () => {
+  /** The customer the sale issued for `billId` names: null for a receipt, undefined with no sale. */
+  async function issuedCustomerOf(billId: string): Promise<string | null | undefined> {
+    const [sale] = await inTx(venue, (tx) =>
+      tx
+        .select({ customer: sales.counterpartyTaxId })
+        .from(sales)
+        .where(eq(sales.workingOrderId, billId)),
+    );
+    return sale === undefined ? undefined : sale.customer;
+  }
+
+  /** Takes the tarta by reader with the receipt shown, runs `whileHeld` while the reader holds
+   * the card, then lets it capture; answers the settled items payment and `whileHeld`'s refusal. */
+  async function tartaByHeldReader(sourceId: string, whileHeld: () => Promise<void>) {
+    const release = venue.card.holdNextCollect();
+    const calls = venue.card.collectCalls.length;
+    const paying = payForTarta(sourceId, { shownInvoice: null });
+    let refusal: unknown;
+    try {
+      await vi.waitFor(() => expect(venue.card.collectCalls.length).toBe(calls + 1));
+      await whileHeld().catch((error: unknown) => {
+        refusal = error;
+      });
+    } finally {
+      release();
+    }
+    const paid = await paying;
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    return { refusal, itemsBillId: paid.json.billId as string };
+  }
+
+  it("refuses a full invoice saved on the source, which the capture then issues as the receipt shown", async () => {
+    const { billId: sourceId } = await tab("Small beer", "Tarta");
+    const contributed = await pay(sourceId, {
+      kind: "contribution",
+      shareOf: undefined,
+      amount: "3.00",
+      method: "cash",
+      tendered: "3.00",
+      applied: "3.00",
+    });
+    expect(contributed.status, JSON.stringify(contributed.json)).toBe(200);
+
+    const { refusal } = await tartaByHeldReader(sourceId, () => choose(sourceId, CUSTOMER));
+
+    expect(refusal).toMatchObject({ code: "order.payment_in_flight" });
+    expect(await issuedCustomerOf(sourceId)).toBeNull();
+  });
+
+  it("takes the same change on a source still owing once the items payment has settled", async () => {
+    const { billId: sourceId } = await tab("Small beer", "Tarta");
+
+    const { refusal } = await tartaByHeldReader(sourceId, () => choose(sourceId, CUSTOMER));
+    expect(refusal).toMatchObject({ code: "order.payment_in_flight" });
+
+    await choose(sourceId, CUSTOMER);
+    const [source] = await inTx(venue, (tx) =>
+      tx
+        .select({ invoiceType: workingOrders.invoiceType })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, sourceId)),
+    );
+    expect(source!.invoiceType).toBe("F1");
+  });
+
+  it("refuses a merge that would keep the other bill's full invoice on the source", async () => {
+    const { billId: sourceId } = await tab("Small beer", "Tarta");
+    const [into] = await inTx(venue, (tx) =>
+      tx
+        .select({
+          id: workingOrders.id,
+          invoiceType: workingOrders.invoiceType,
+          recipientTaxId: workingOrders.recipientTaxId,
+          recipientLegalName: workingOrders.recipientLegalName,
+          recipientAddress: workingOrders.recipientAddress,
+          recipientCountryCode: workingOrders.recipientCountryCode,
+          recipientIdentifierType: workingOrders.recipientIdentifierType,
+          recipientIdentifierCountryCode: workingOrders.recipientIdentifierCountryCode,
+          invoiceDelivery: workingOrders.invoiceDelivery,
+          receiptLocale: workingOrders.receiptLocale,
+        })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, sourceId)),
+    );
+    const from = {
+      ...into!,
+      id: randomUUID(),
+      invoiceType: "F1" as const,
+      recipientTaxId: CUSTOMER.taxId,
+      recipientLegalName: CUSTOMER.legalName,
+      recipientAddress: CUSTOMER.address,
+      recipientCountryCode: CUSTOMER.countryCode,
+    };
+
+    const { refusal } = await tartaByHeldReader(sourceId, () =>
+      inTx(venue, (tx) => carryMergeInvoice(tx, sourceId, { into: into!, from, keepFrom: true })),
+    );
+
+    expect(refusal).toMatchObject({ code: "order.payment_in_flight" });
+    const [source] = await inTx(venue, (tx) =>
+      tx
+        .select({ invoiceType: workingOrders.invoiceType })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, sourceId)),
+    );
+    expect(source!.invoiceType).toBe("F2");
   });
 });

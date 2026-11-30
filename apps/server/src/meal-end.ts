@@ -21,7 +21,12 @@ import { pinnedAt } from "./issue-moment.js";
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import type { Logger } from "./logger.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import { checkAndBumpParty, partyFamily, runServiceCommand } from "./parties.js";
+import {
+  checkAndBumpParty,
+  checkPartyRevision,
+  partyFamily,
+  runServiceCommand,
+} from "./parties.js";
 import { billOwes } from "./party-close.js";
 import { enqueueOriginalReceipt, printerLookup } from "./receipt-print.js";
 import { readIssuedSales } from "./sale-due.js";
@@ -91,11 +96,12 @@ export async function endMeal(
       await requireEconomicWrite(tx, cfg, deps.admission);
       const reading = deps.clock.now();
       await deps.backend.refuseUntilRecordable(tx, reading);
-      const revision = await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
+      await checkPartyRevision(tx, partyId, req.expectedPartyRevision, "open");
       const bill = await readFamilyBill(tx, partyId, req.billId);
       if (bill === undefined)
         throw new AppError("working_order.not_open", { workingOrderId: req.billId });
       await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
+      const revision = await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
       await requireBillEditors(
         tx,
         [req.billId],
