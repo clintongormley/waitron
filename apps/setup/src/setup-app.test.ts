@@ -5425,6 +5425,35 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     return (await screenHost(el, "cloud-restore")) as SetupCloudRestoreScreen;
   }
 
+  it.each([
+    [{ masterKeyId: "13b5f8e1798205df" }, "masterKey"],
+    [{ keyName: "2026-11-02 · QZJV" }, "nodeRecoverySecret"],
+  ] as const)(
+    "shows a Cloud key refusal under the field that supplied the key (%j)",
+    async (params, field) => {
+      const el = await approvedCloudApp({
+        restoreFromCloud: vi
+          .fn()
+          .mockRejectedValue({ code: "promotion.break_glass_invalid", params }),
+      });
+      wizard(el).dispatchEvent(
+        new CustomEvent("cloud-restore-action", {
+          detail: {
+            action: "restore",
+            pointId,
+            oldBoxGone: false,
+            masterKey: MASTER_KEY,
+            ...REVIEWED_CREDENTIALS,
+          },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await flush(el);
+      expect((await cloudScreen(el)).invalidField).toBe(field);
+    },
+  );
+
   it("shows a second Cloud refusal after the first was pressed away by an incomplete Restore", async () => {
     const unavailable =
       "Cloud recovery is unavailable. Check the connection or request expiry, then try again.";

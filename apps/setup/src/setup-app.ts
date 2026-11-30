@@ -2670,9 +2670,10 @@ export class SetupApp extends LitElement {
           this.cloudLiveSince = undefined;
           this.cloudLiveUnknown = true;
         } else if (code === "promotion.break_glass_invalid") {
-          this.cloudInvalidField = "masterKey";
+          const field = params?.masterKeyId === undefined ? "nodeRecoverySecret" : "masterKey";
+          this.cloudInvalidField = field;
           this.cloudRecoveryError =
-            keyNamedInRefusal(code, params) ?? say(CLOUD_FIELD_CHECKS.masterKey);
+            keyNamedInRefusal(code, params) ?? say(CLOUD_FIELD_CHECKS[field]);
         } else if (code === "setup.request_invalid") {
           this.cloudInvalidField = refusedField(code, params, {}, CLOUD_FIELD_PATHS);
           this.cloudRecoveryError = say(
