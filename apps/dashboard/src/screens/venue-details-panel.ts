@@ -975,10 +975,10 @@ export class VenueDetailsPanel extends LitElement {
                                 ${this.#clockChanges(patch) ? html`<p>${t("venue_details.clock_warning")}</p>` : nothing}
                                 ${this.#renderClockPreview()}
                                 ${
-                                  this.acknowledged !== JSON.stringify(patch)
+                                  !invalid && this.acknowledged !== JSON.stringify(patch)
                                     ? html`<wt-button
                                         data-test="acknowledge"
-                                        ?disabled=${this.submitting || invalid || !this.#previewReady()}
+                                        ?disabled=${this.submitting || !this.#previewReady()}
                                         @click=${() => void this.#acknowledge(patch, current)}
                                         >${t("venue_details.acknowledge")}</wt-button
                                       >`

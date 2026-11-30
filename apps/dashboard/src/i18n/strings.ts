@@ -6718,7 +6718,7 @@ export const es: Record<StringKey, string> = {
   "venue_details.sales": "Bloqueado: el local tiene ventas registradas.",
   "venue_details.orders": "Bloqueado: el local tiene historial de pedidos.",
   "venue_details.business_day_history":
-    "Bloqueado: el local tiene registrado un cambio del inicio de su día de negocio.",
+    "Bloqueado: el local tiene registrado un cambio del inicio de su día de trabajo.",
   "venue_details.changed":
     "Este valor ha cambiado en otra sesión. Pulsa Cancelar para cargar los valores guardados más recientes y después revisa tu cambio.",
   "venue_details.invalid": "Revisa este valor e inténtalo de nuevo.",

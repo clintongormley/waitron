@@ -533,15 +533,21 @@ it("hides the field warnings and address notice while another field is invalid",
   );
   expect(q(el, "[data-test=address-notice]")).not.toBeNull();
   change(el, "postalCode", "4");
+  change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
   expect(field(el, "postalCode").error).toBe("");
   expect(field(el, "city").nextElementSibling?.textContent?.trim()).toBe(
     "Review public holidays in Calendar after changing the city.",
   );
   expect(q(el, "[data-test=address-notice]")).not.toBeNull();
+  expect(q(el, "[data-test=warnings]")?.textContent).toContain("Past reports");
+  expect(q(el, "[data-test=acknowledge]")).toBeNull();
+  change(el, "venueName", "");
+  await flush(el);
+  expect(field(el, "venueName").shadowRoot!.querySelector("input")?.placeholder).toBe("");
+  change(el, "venueName", "Renamed");
   change(el, "postalCode", "28001");
   change(el, "addressLine1", " ");
-  change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
   await click(el, "[data-test=save]");
   expect(field(el, "addressLine1").error).toBe("Enter a value.");
@@ -586,18 +592,32 @@ it("shows the clock warning and acknowledgement together after correcting a serv
 });
 
 it.each([
-  ["en-GB", "Opening hours, special dates, bookings and day overrides keep their times and dates."],
+  [
+    "en-GB",
+    "Opening hours, special dates, bookings and day overrides keep their times and dates.",
+    "Business day",
+  ],
   [
     "es",
     "Los horarios de apertura, las fechas especiales, las reservas y las excepciones por día conservan sus horas y fechas.",
+    "Día de trabajo",
   ],
-])("names opening hours and special dates in the clock warning (%s)", async (locale, sentence) => {
-  setLocale(locale);
-  const el = await editing(rig().api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  expect(q(el, "[data-test=warnings]")?.textContent).toContain(sentence);
-});
+])(
+  "names opening hours and special dates in the clock warning (%s)",
+  async (locale, sentence, label) => {
+    setLocale(locale);
+    const el = await editing(rig().api);
+    change(el, "timeZone", "Atlantic/Canary");
+    await flush(el);
+    expect(q(el, "[data-test=warnings]")?.textContent).toContain(sentence);
+    expect(
+      Array.from(
+        q(el, "[data-test=clock-current]")!.querySelectorAll("dt"),
+        (term) => term.textContent,
+      ),
+    ).toContain(label);
+  },
+);
 
 it("shows captured old/new civil and business dates, transition boundaries and retained deadlines before clock acknowledgement", async () => {
   setLocale("en-GB");
@@ -1395,7 +1415,10 @@ it.each([
   );
 });
 
-it.each(["en-GB", "es"])("explains a business-day-history save refusal in %s", async (locale) => {
+it.each([
+  ["en-GB", "Locked: the venue has recorded a change to its business-day start."],
+  ["es", "Bloqueado: el local tiene registrado un cambio del inicio de su día de trabajo."],
+])("explains a business-day-history save refusal in %s", async (locale, explanation) => {
   setLocale(locale);
   const { api } = rig();
   vi.mocked(api.patchVenueDetails).mockRejectedValue({
@@ -1407,7 +1430,7 @@ it.each(["en-GB", "es"])("explains a business-day-history save refusal in %s", a
   await flush(el);
   await click(el, "[data-test=acknowledge]");
   await click(el, "[data-test=save]");
-  expect(field(el, "timeZone").error).toBe(t("venue_details.business_day_history"));
+  expect(field(el, "timeZone").error).toBe(explanation);
   expect(actions(el).error).toBe(t("form.fix_fields"));
   expect(save(el).disabled).toBe(false);
 });
