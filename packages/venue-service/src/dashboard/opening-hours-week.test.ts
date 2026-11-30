@@ -111,7 +111,7 @@ describe("Opening hours week", () => {
     const hatch = terrace.querySelector<HTMLElement>(".closure")!;
     const stripes = getComputedStyle(hatch).backgroundImage;
     expect(stripes).toContain("repeating-linear-gradient");
-    expect(stripes).toMatch(/ 6px\)$/);
+    expect(stripes.match(/\d+px/g)).toEqual(["4px", "4px", "6px"]);
     const leftPercent = (part: Element) =>
       ((part.getBoundingClientRect().left - terrace.getBoundingClientRect().left) / width) * 100;
     expect(leftPercent(hatch)).toBeCloseTo(58.33, 1);
@@ -369,7 +369,7 @@ describe("Opening hours week on a phone", () => {
     expect(text(rest.querySelector(".words"))).toBe(
       "Breakfast 08:00–11:00 · Lunch 13:00–16:00 · Dinner 20:00–23:00",
     );
-    expect(text(rest.querySelector(".track"))).toBe("");
+    expect(rest.querySelector(".track")!.textContent!.trim()).toBe("");
     const terrace = cardRow(el, "terrace");
     expect(text(terrace.querySelector(".row-name"))).toBe("Terrace");
     expect(bold(terrace.querySelector(".row-name")!)).toBe(false);
