@@ -705,9 +705,11 @@ it("speaks Spanish in the set menu and fits the confirmation action on a phone",
     VENUE_SERVICE_STRINGS.es["floor_plans.delete"],
   ]);
   askDefault(root);
-  await expect
-    .element(page.getByRole("dialog", { name: "¿Hacer Summer terrace el predeterminado?" }))
-    .toBeVisible();
+  const heading = VENUE_SERVICE_STRINGS.es["floor_plans.default_heading"].replace(
+    "{set}",
+    "Summer terrace",
+  );
+  await expect.element(page.getByRole("dialog", { name: heading })).toBeVisible();
   const [cancel, confirm] = [...defaultDialog(root)!.querySelectorAll("wt-button")];
   expect(text(confirm!)).toBe("Hacer predeterminado");
   expect(confirm!.getBoundingClientRect().height).toBe(cancel!.getBoundingClientRect().height);
