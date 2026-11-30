@@ -645,7 +645,7 @@ describe("a presented bill on a handheld", () => {
       .not.toBeNull();
     expect(presented(el)).not.toBeNull();
 
-    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 3 });
+    await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     expect(vi.mocked(api.collectOrder)).not.toHaveBeenCalled();
     expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toContain(
@@ -844,15 +844,6 @@ describe("a presented bill on a handheld", () => {
     expect(vi.mocked(api.pay).mock.calls[0]![0].dining).toBe("takeaway");
   });
 
-  it("a full invoice's presented bill asks for no guests", async () => {
-    const { el } = await openPresented({
-      getPartyBills: vi.fn().mockResolvedValue([{ ...placedBill, invoiceType: "F1" }]),
-    });
-    expect(presented(el)!.asksGuests).toBe(false);
-    await takeOnReader(el);
-    expect(vi.mocked(api.pay).mock.calls[0]![0]).not.toHaveProperty("guestCount");
-  });
-
   it("a full invoice's presented bill paid on the reader names the invoice's customer", async () => {
     const recipient = {
       taxId: "P1234567",
@@ -897,7 +888,7 @@ describe("a presented bill on a handheld", () => {
     answerRead([receipt]);
     await flush(el);
     expect(presented(el)!.busy).toBe(false);
-    await payFromSheet(el, { method: "card", readerId: "r2", guestCount: 2 });
+    await payFromSheet(el, { method: "card", readerId: "r2" });
     expect(pay.mock.calls[1]![0].shownInvoice).toBeNull();
     expect(presented(el)).toBeNull();
   });
@@ -909,7 +900,6 @@ describe("a presented bill on a handheld", () => {
     expect(vi.mocked(api.collectOrder).mock.calls[0]).toEqual([
       "wo-4",
       { method: "card", amount: "120.00" },
-      undefined,
       undefined,
       editOfBill,
       null,
@@ -958,16 +948,15 @@ describe("a presented bill on a handheld", () => {
     expect(documentChoice(el)).not.toBeNull();
   });
 
-  it("cash is collected with what was handed over and the guests, then the document choice shows", async () => {
+  it("cash is collected with what was handed over, then the document choice shows", async () => {
     const { el } = await openPresented();
-    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 3 });
+    await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
     expect(vi.mocked(api.collectOrder).mock.calls[0]).toEqual([
       "wo-4",
       { method: "cash", amount: "150.00" },
       undefined,
-      3,
       editOfBill,
       null,
     ]);
@@ -982,7 +971,7 @@ describe("a presented bill on a handheld", () => {
         .fn()
         .mockResolvedValue({ ...ticket(), tender: { method: "cash", change: "30.00" } }),
     });
-    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 3 });
+    await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     const paid = documentChoice(el)!;
     await paid.updateComplete;
@@ -998,7 +987,7 @@ describe("a presented bill on a handheld", () => {
         tender: { method: "card", charged: "120.00", tip: "0.00", reference: "op-1" },
       }),
     });
-    await payFromSheet(el, { method: "manual", externalRef: "op-1", guestCount: 3 });
+    await payFromSheet(el, { method: "manual", externalRef: "op-1" });
 
     const paid = documentChoice(el)!;
     await paid.updateComplete;
@@ -1012,7 +1001,6 @@ describe("a presented bill on a handheld", () => {
       externalRef: "OP-7",
       externalProvider: "other",
       externalMachine: "Bank counter",
-      guestCount: null,
     });
 
     expect(vi.mocked(api.collectOrder).mock.calls[0]).toEqual([
@@ -1025,7 +1013,6 @@ describe("a presented bill on a handheld", () => {
         externalMachine: "Bank counter",
       },
       undefined,
-      null,
       editOfBill,
       null,
     ]);
@@ -1053,7 +1040,7 @@ describe("a presented bill on a handheld", () => {
       expect(vi.mocked(api.setKitchenNote)).toHaveBeenCalledOnce();
       await pressPaySheet(el, order);
       if (method === "card") await takeOnReader(el);
-      else await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 4 });
+      else await payFromSheet(el, { method: "cash", tendered: "150.00" });
       expect(vi.mocked(api.pay)).not.toHaveBeenCalled();
       expect(vi.mocked(api.collectOrder)).not.toHaveBeenCalled();
 
@@ -1177,7 +1164,7 @@ describe("a presented bill on a handheld", () => {
     [{ code: "storage.disk_full", status: 507 }, "sale.disk_full"],
   ] as const)("a cash send refused as %o says %s, as the pay card does", async (error, key) => {
     const { el } = await openPresented({ collectOrder: vi.fn().mockRejectedValue(error) });
-    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 4 });
+    await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     expect(presented(el)!.open).toBe(true);
     expect(await sheetMessage(el)).toBe(t(key));
@@ -1193,7 +1180,7 @@ describe("a presented bill on a handheld", () => {
         status: 409,
       }),
     });
-    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 4 });
+    await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     expect(await sheetMessage(el)).toBe(t("sale.clock_unusable").replace("{date}", "01/01/2001"));
   });
@@ -1217,7 +1204,7 @@ describe("a presented bill on a handheld", () => {
         status: 409,
       }),
     });
-    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 4 });
+    await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     expect(await sheetMessage(el)).toBe(
       t("sale.clock_unusable_check").replace("{date}", "01/01/2001"),
@@ -1225,7 +1212,7 @@ describe("a presented bill on a handheld", () => {
   });
 
   it.each([
-    { method: "cash", tendered: "150.00", guestCount: 4 },
+    { method: "cash", tendered: "150.00" },
     { method: "manual", externalRef: "OP-4417" },
   ] as const)(
     "a sheet send of $method the till refuses itself while no box answers says no box is taking sales",
@@ -1289,7 +1276,7 @@ describe("a presented bill on a handheld", () => {
       collectOrder: vi.fn().mockRejectedValue({ code: "bill.payments_received" }),
     });
     const reads = vi.mocked(api.getPartyBills).mock.calls.length;
-    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 4 });
+    await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     expect(presented(el)!.open).toBe(true);
     expect(await sheetMessage(el)).toBe(t("bill.pay_with_bill_payments"));
@@ -1320,7 +1307,7 @@ describe("a presented bill on a handheld", () => {
     );
     await pressPaySheet(el, order);
     await vi.waitFor(() => expect(typeof answer).toBe("function"));
-    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 4 });
+    await payFromSheet(el, { method: "cash", tendered: "150.00" });
     expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
     expect(presented(el)!.open).toBe(true);
     expect(presented(el)!.busy).toBe(false);
@@ -1340,7 +1327,7 @@ describe("a presented bill on a handheld", () => {
     const { el, order } = await openPresented({
       collectOrder: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
-    await payFromSheet(el, { method: "cash", tendered: "150.00", guestCount: 4 });
+    await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     expect(presented(el)).toBeNull();
     expect(order.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")).toBeNull();
@@ -1406,8 +1393,8 @@ describe("an unanswered presented payment on a handheld", () => {
   const placedBill = billOf({ status: "placed", receiptAvailable: true });
   const noAnswer = () => new TypeError("Failed to fetch");
   const asked = {
-    cash: { method: "cash", tendered: "150.00", guestCount: 4 },
-    manual: { method: "manual", externalRef: "operation-17", guestCount: 4 },
+    cash: { method: "cash", tendered: "150.00" },
+    manual: { method: "manual", externalRef: "operation-17" },
   } as const satisfies Record<string, PresentedPayDetail>;
   const tenderOf = {
     cash: { method: "cash", amount: "150.00" },
@@ -1437,7 +1424,6 @@ describe("an unanswered presented payment on a handheld", () => {
     await sheet.updateComplete;
     expect(sheet.open).toBe(true);
     expect(sheet.confirmation?.tender).toEqual(tenderOf[method]);
-    expect(sheet.confirmation?.guestCount).toBe(4);
     expect(inPresented(el, "[data-presented-pay-resend]")).not.toBeNull();
     expect(inPresented(el, "till-pay-equipment")).toBeNull();
     expect(text(inPresented(el, '[role="status"]'))).toBe(t("sale.unconfirmed"));
@@ -1562,7 +1548,7 @@ describe("an unanswered presented payment on a handheld", () => {
   it.each([
     ["cash", asked.cash],
     ["another card machine", asked.manual],
-    ["a card on the reader", { method: "card", readerId: "r2", guestCount: 4 }],
+    ["a card on the reader", { method: "card", readerId: "r2" }],
   ] as const)(
     "%s sent from a presented sheet still open when a bill payment began holding the bill is refused on the sheet",
     async (_name, detail: PresentedPayDetail) => {
@@ -1680,7 +1666,6 @@ describe("an unanswered presented payment on a handheld", () => {
         "wo-4",
         tenderOf[method],
         undefined,
-        4,
         expect.objectContaining({ billId: "wo-4" }),
         null,
       ]);
@@ -1886,7 +1871,7 @@ describe("an unanswered presented payment on a handheld", () => {
       .mockResolvedValueOnce(invoiceOf("120.00", "F2"));
     const { el } = await sentWithNoAnswer("cash", send);
     const original = structuredClone(send.mock.calls[0]);
-    expect(original[4]).toEqual({
+    expect(original[3]).toEqual({
       billId: "wo-4",
       editorVersion: 0,
       draftId: null,
@@ -3185,7 +3170,7 @@ describe("till-app: a sticker's notice inside the sheet", () => {
       getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]),
       collectOrder: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
-    emit(presented(el)!, "presented-pay", { method: "cash", tendered: "150.00", guestCount: 4 });
+    emit(presented(el)!, "presented-pay", { method: "cash", tendered: "150.00" });
     await flush(el);
     await pressPaySheet(el, order);
     await presented(el)!.updateComplete;
@@ -5054,7 +5039,7 @@ describe("the document choice on a handheld", () => {
       const { el, billsBeforePayment } = await payPresented(
         { ...saleOf("120.00"), qr: "", tender: { method: "cash", change: "30.00" } },
         undefined,
-        { method: "cash", tendered: "150.00", guestCount: 4 },
+        { method: "cash", tendered: "150.00" },
       );
 
       await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
@@ -5085,8 +5070,8 @@ describe("the document choice on a handheld", () => {
     });
 
     it.each([
-      ["cash", { method: "cash", tendered: "150.00", guestCount: 4 }],
-      ["another card machine", { method: "manual", externalRef: "OP-7", guestCount: 4 }],
+      ["cash", { method: "cash", tendered: "150.00" }],
+      ["another card machine", { method: "manual", externalRef: "OP-7" }],
     ] as const)(
       "%s with a simplified invoice opens the document choice with its total",
       async (_, detail) => {
@@ -5103,7 +5088,7 @@ describe("the document choice on a handheld", () => {
       const { el } = await payPresented(
         simplified(),
         undefined,
-        { method: "cash", tendered: "150.00", guestCount: 4 },
+        { method: "cash", tendered: "150.00" },
         { capabilities: [...phoneCapabilities, "open-cash-drawer"] },
         { getDeviceEquipment: vi.fn().mockResolvedValue(drawerEquipment) },
       );
@@ -5120,7 +5105,7 @@ describe("the document choice on a handheld", () => {
       const { el } = await payPresented(
         simplified(),
         undefined,
-        { method: "cash", tendered: "150.00", guestCount: 4 },
+        { method: "cash", tendered: "150.00" },
         { capabilities: [...phoneCapabilities, "open-cash-drawer"] },
         {
           getDeviceEquipment: vi
@@ -5138,7 +5123,7 @@ describe("the document choice on a handheld", () => {
       const { el } = await payPresented(
         simplified(),
         undefined,
-        { method: "cash", tendered: "150.00", guestCount: 4 },
+        { method: "cash", tendered: "150.00" },
         {},
         {
           getDeviceEquipment: vi

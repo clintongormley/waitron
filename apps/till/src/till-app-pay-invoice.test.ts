@@ -1061,9 +1061,9 @@ describe.each(["en", "es"] as const)(
       order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
       await flush(el);
       const presented = () => el.shadowRoot!.querySelector("till-presented-pay-dialog");
-      emit(presented()!, "presented-pay", { method: "cash", tendered: "120.00", guestCount: 4 });
+      emit(presented()!, "presented-pay", { method: "cash", tendered: "120.00" });
       await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
-      expect(bills.refuse.mock.calls[0]![5]).toEqual({ taxId: recipient.taxId });
+      expect(bills.refuse.mock.calls[0]![4]).toEqual({ taxId: recipient.taxId });
       await expect.poll(() => refusalText(presented()!.refusal!)).toBe(words);
       await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
     });
@@ -1087,13 +1087,13 @@ describe.each(["en", "es"] as const)(
       await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
       await type(el, "tendered", "120");
       await press(el, "[data-pay-continue]");
-      emit(dialog(el)!, "bill-pay-confirm", { guestCount: 4 });
+      emit(dialog(el)!, "bill-pay-confirm", {});
       await expect.poll(() => payMessage(el)).toBe(words);
       expect(takeBillPayment).toHaveBeenCalledTimes(2);
       await vi.waitFor(() => expect(dialog(el)!.invoice).toBeNull());
       await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
       await press(el, "[data-pay-continue]");
-      emit(dialog(el)!, "bill-pay-confirm", { guestCount: 4 });
+      emit(dialog(el)!, "bill-pay-confirm", {});
       await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledTimes(3));
       const [first, resent, fresh] = takeBillPayment.mock.calls.map(
         (call) => call[1] as { submissionId: string; shownInvoice: unknown },
@@ -1114,19 +1114,18 @@ describe.each(["en", "es"] as const)(
       const api = stubApi({ ...tillIn(), getPartyBills: bills.getPartyBills, recordSale });
       const { el } = await mountWidget<TillApp>("till-app", { api });
       const order = await openTable(el);
-      const payTab = () =>
-        emit(order, "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+      const payTab = () => emit(order, "pay-tab", { method: "cash", amount: "120.00" });
       payTab();
       await vi.waitFor(() => expect(recordSale).toHaveBeenCalledOnce());
       await expect.poll(() => appError(el)).not.toBe("");
       payTab();
       await vi.waitFor(() => expect(recordSale).toHaveBeenCalledTimes(2));
-      expect(recordSale.mock.calls[1]![10]).toEqual({ taxId: recipient.taxId });
+      expect(recordSale.mock.calls[1]![9]).toEqual({ taxId: recipient.taxId });
       await expect.poll(() => appError(el)).toContain(words);
       await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
       payTab();
       await vi.waitFor(() => expect(recordSale).toHaveBeenCalledTimes(3));
-      expect(recordSale.mock.calls[2]![10]).toBeNull();
+      expect(recordSale.mock.calls[2]![9]).toBeNull();
     });
 
     it("Pay on another card machine says the card payment was not recorded", async () => {
@@ -1165,7 +1164,7 @@ describe.each(["en", "es"] as const)(
       });
       const { el } = await mountWidget<TillApp>("till-app", { api });
       const order = await openTable(el);
-      emit(order, "pay-tab", { method: "card", amount: "120.00", guestCount: 4 });
+      emit(order, "pay-tab", { method: "card", amount: "120.00" });
       await vi.waitFor(() => expect(bills.refuse).toHaveBeenCalledOnce());
       await expect.poll(() => appError(el)).toContain(t("sale.invoice_changed_manual_card"));
     });
@@ -1189,17 +1188,16 @@ describe.each(["en", "es"] as const)(
       const api = stubApi({ ...tillIn(), getPartyBills: bills.getPartyBills, recordSale });
       const { el } = await mountWidget<TillApp>("till-app", { api });
       const order = await openTable(el);
-      const payTab = () =>
-        emit(order, "pay-tab", { method: "cash", amount: "120.00", guestCount: 4 });
+      const payTab = () => emit(order, "pay-tab", { method: "cash", amount: "120.00" });
       payTab();
       await vi.waitFor(() => expect(recordSale).toHaveBeenCalledOnce());
-      expect(recordSale.mock.calls[0]![10]).toEqual({ taxId: recipient.taxId });
+      expect(recordSale.mock.calls[0]![9]).toEqual({ taxId: recipient.taxId });
       await expect.poll(() => appError(el)).toContain(words);
       await vi.waitFor(() => expect(tableOrder(el).bills[0]?.invoiceType).toBe("F2"));
       recordSale.mockResolvedValue(invoiceOf("120.00"));
       payTab();
       await vi.waitFor(() => expect(recordSale).toHaveBeenCalledTimes(2));
-      expect(recordSale.mock.calls[1]![10]).toBeNull();
+      expect(recordSale.mock.calls[1]![9]).toBeNull();
     });
 
     it("Find bill says so, reads the bill again, and then pays a receipt", async () => {
@@ -1247,7 +1245,7 @@ describe.each(["en", "es"] as const)(
         });
       pay();
       await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledOnce());
-      expect(collectOrder.mock.calls[0]![5]).toEqual({ taxId: recipient.taxId });
+      expect(collectOrder.mock.calls[0]![4]).toEqual({ taxId: recipient.taxId });
       await expect
         .poll(() => recovery().shadowRoot!.querySelector("wt-form-actions")?.error)
         .toBe(words);
@@ -1256,7 +1254,7 @@ describe.each(["en", "es"] as const)(
       await flush(el);
       pay();
       await vi.waitFor(() => expect(collectOrder).toHaveBeenCalledTimes(2));
-      expect(collectOrder.mock.calls[1]![5]).toBeNull();
+      expect(collectOrder.mock.calls[1]![4]).toBeNull();
     });
 
     it("Print the bill says so and reads the bill again", async () => {

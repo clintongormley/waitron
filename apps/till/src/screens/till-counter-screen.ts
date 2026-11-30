@@ -284,8 +284,6 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) receiptLanguages: string[] = [];
   @property({ type: Boolean }) fullInvoices = false;
   @property() receiptLanguage = "";
-  @property({ type: Boolean }) asksGuests = false;
-  @property({ attribute: false }) receiptGuests: number | null = null;
   /** Whether the server still lets {@link store}'s saved order switch its way; ignored while the
    * order is an unsaved draft, and read as `"none"` when not known. */
   @property({ attribute: false }) diningChoice: DiningChoice | null = null;
@@ -493,8 +491,6 @@ export class TillCounterScreen extends LitElement {
             .receiptLanguages=${this.receiptLanguages}
             .fullInvoices=${this.fullInvoices}
             .receiptLanguage=${this.receiptLanguage}
-            .asksGuests=${this.asksGuests}
-            .receiptGuests=${this.receiptGuests}
           ></till-tender-pay>
         </div>
       </div>

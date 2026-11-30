@@ -1570,7 +1570,6 @@ describe("till-app table ordering: refused and failed table actions", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
       "eat_in",
       null,
@@ -3456,7 +3455,6 @@ describe("till-app table ordering: the guests the receipt prints", () => {
     const call = vi.mocked(api.collectOrder).mock.calls[0]!;
     expect(call[0]).toBe("wo-7");
     expect(call[1]).toStrictEqual({ method: "cash", amount: "5" });
-    expect(call[3]).toBeUndefined();
   });
 
   it("a bill with a full invoice shows no field and sends no guests", async () => {

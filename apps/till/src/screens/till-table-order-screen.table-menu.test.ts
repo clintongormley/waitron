@@ -778,7 +778,6 @@ describe("Table and bill actions", () => {
     el.paymentConfirmation = {
       tender: { method: "cash", amount: "12.00" },
       outstanding: "10.00",
-      guestCount: 3,
     };
     await el.updateComplete;
 

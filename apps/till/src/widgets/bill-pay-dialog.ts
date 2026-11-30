@@ -66,7 +66,6 @@ import {
   type SentCard,
 } from "./card-waiting.js";
 import type { PayNotice } from "./pay-equipment.js";
-import { guestsStepper, guestsStepperStyles, guestsText, parseGuestCount } from "./guest-count.js";
 import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
 import { SplitOpening, splitEquallyScreen } from "./split-equally-pay.js";
@@ -92,7 +91,7 @@ import {
   readyPayReader,
   type FixedReader,
 } from "../state/pay-equipment.js";
-import type { CardProvider, ReceiptGuestsDetail } from "./tender-pay.js";
+import type { CardProvider } from "./tender-pay.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 
 export type { PayRefusal } from "./pay-refusal.js";
@@ -124,7 +123,7 @@ export interface PayRequest {
 }
 
 /** `bill-pay-confirm`'s detail: on a handheld, a reader card names the reader to charge. */
-export type BillPayConfirmDetail = ReceiptGuestsDetail & {
+export type BillPayConfirmDetail = {
   readerId?: string;
   ownReceipt?: true;
   quote?: TablePayQuote;
@@ -157,7 +156,7 @@ export interface RefundNotice {
   terminal: boolean;
 }
 
-type Field = "lines" | "amount" | "people" | "tendered" | "cardTip" | "tipAmount" | "guests";
+type Field = "lines" | "amount" | "people" | "tendered" | "cardTip" | "tipAmount";
 type CashPay = Extract<PayMethod, { method: "cash" }>;
 type CashPreview = AllocationPreview & { change: string };
 /** A cash confirmation: the cash handed over, and the server's allocation of it. */
@@ -188,12 +187,7 @@ function amountKey(value: string): string | { invalid: string } {
 
 /** The field a refusal is about, or null when it names none the dialog shows. A tip the venue does
  * not take can only come from a card contribution larger than is left, so it is the amount's. */
-function refusalField(
-  refusal: PayRefusal,
-  method: Method,
-  way: PayWay,
-  guestsShown: boolean,
-): Field | null {
+function refusalField(refusal: PayRefusal, method: Method, way: PayWay): Field | null {
   if (refusal.code === "bill.tip_not_allowed")
     return refusal.chargeable !== undefined && method !== "cash" && way === "contribution"
       ? "amount"
@@ -204,8 +198,6 @@ function refusalField(
       return way === "contribution" ? "amount" : null;
     case "shareOf":
       return "people";
-    case "guestCount":
-      return guestsShown ? "guests" : null;
     case "tendered":
       return method === "cash" ? "tendered" : null;
     // A refused cash tip comes back to the form, which does not show the tip it was left from.
@@ -234,7 +226,6 @@ export class TillBillPayDialog extends LitElement {
     quietPayStyles,
     outsideCardStyles,
     helpAnchorStyles,
-    guestsStepperStyles,
     payNoticeStyles,
     billPayDialogStyles,
     sharePaidStyles,
@@ -293,8 +284,7 @@ export class TillBillPayDialog extends LitElement {
   /** False on a device whose profile does not take cash: card is the only method, with a line
    * saying where to take cash. */
   @property({ type: Boolean }) takesCash = true;
-  @property({ type: Boolean }) asksGuests = false;
-  /** The count the guests field starts on; null starts it empty. */
+  /** The party's count, which Split equally starts from; null when there is none. */
   @property({ attribute: false }) receiptGuests: number | null = null;
   /** A handheld offers Whole bill, and a card on a separate terminal as a method of its own. */
   @property({ type: Boolean }) handheld = false;
@@ -348,9 +338,6 @@ export class TillBillPayDialog extends LitElement {
           (this.#opening && !this.quietEntry ? (this.#openingQuote()?.refusal ?? null) : null))
       : null;
   }
-  /** The waiter's own guests value; undefined follows {@link receiptGuests}. */
-  @state() private guestsEntry?: string;
-  @state() private guestsAttempted = false;
   @state() private askingSecondCard = false;
   @state() private rowOpen = false;
   @state() private quietEntry = false;
@@ -536,7 +523,6 @@ export class TillBillPayDialog extends LitElement {
       this.#tip = undefined;
       this.#tipBaseline = undefined;
       this.#noTip();
-      this.guestsAttempted = false;
       this.ownReceipt = null;
       this.#feedback.dismiss("refusal");
       this.#emit("bill-pay-edit");
@@ -739,8 +725,6 @@ export class TillBillPayDialog extends LitElement {
     const refusalDismissed = this.#shownRefusal === null;
     this.#feedback.reset();
     if (refusalDismissed) this.#feedback.dismiss("refusal");
-    this.guestsEntry = undefined;
-    this.guestsAttempted = false;
     this.#noTip();
   }
 
@@ -904,12 +888,7 @@ export class TillBillPayDialog extends LitElement {
     const field =
       this.#shownRefusal === null
         ? null
-        : refusalField(
-            this.#shownRefusal,
-            this.method,
-            this.chosenWay,
-            this.#receiptQuote() !== null && this.#guestsShown(this.#receiptQuote()!),
-          );
+        : refusalField(this.#shownRefusal, this.method, this.chosenWay);
     return field === "people" && this.#splitsOnScreen ? null : field;
   }
 
@@ -1148,10 +1127,8 @@ export class TillBillPayDialog extends LitElement {
     const checked = this.quietEntry ? null : quote?.preview;
     const cashChecked = this.quietEntry ? null : quote?.cash;
     const receipt = this.#receiptQuote();
-    const guests = receipt !== null && this.#guestsShown(receipt);
     const ownReceipt = receipt !== null && this.#ownReceiptAsked(receipt);
-    const receiptIncomplete =
-      (ownReceipt && this.ownReceipt === null) || (guests && this.#guestsInvalid());
+    const receiptIncomplete = ownReceipt && this.ownReceipt === null;
     const base = checked?.applied ?? cashChecked?.applied ?? this.#quietAmount();
     const card = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
     const acceptsTip = this.quietEntry ? this.method !== "cash" : card;
@@ -1171,8 +1148,6 @@ export class TillBillPayDialog extends LitElement {
           : includingTip(base);
     const reserved = this.balance?.reserved;
     const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
-    if (guests && this.guestsAttempted && this.#guestsInvalid())
-      own.set("guests", t("seat.guest_count_invalid"));
     const errors = this.#fieldErrors(own);
     const manual = this.takesManualCard || (!this.handheld && this.cardReader === "none");
     const sharePay = this.#sharePay;
@@ -1240,8 +1215,7 @@ export class TillBillPayDialog extends LitElement {
             }
             ${sharePay ? nothing : this.#invoiceLine()} ${this.#wayFields(errors)}
             ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
-            ${ownReceipt ? this.#ownReceiptChoice() : nothing}
-            ${guests ? this.#guests(errors.get("guests")) : nothing} ${this.#deferred()}
+            ${ownReceipt ? this.#ownReceiptChoice() : nothing} ${this.#deferred()}
             ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
             ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
             ${card || manual || this.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`
@@ -1536,10 +1510,6 @@ export class TillBillPayDialog extends LitElement {
 
   async #focusInvalid(): Promise<void> {
     await this.#feedback.focus(this.shadowRoot!);
-  }
-
-  #guestsDetail(shown: boolean): ReceiptGuestsDetail {
-    return shown ? { guestCount: parseGuestCount(this.#guestsText())?.guestCount ?? null } : {};
   }
 
   #takenText(taken: PayTaken): string {
@@ -2201,10 +2171,8 @@ export class TillBillPayDialog extends LitElement {
     if (this.#heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
     if (this.#ownReceiptAsked(preview) && this.ownReceipt === null) return;
     const tipChecked = cash !== null && this.tipMode === "part";
-    const guestsShown = this.#guestsShown(preview);
     if (tipChecked) this.tipAttempted = true;
-    if (guestsShown) this.guestsAttempted = true;
-    if ((tipChecked && this.#tipErrors(cash).size > 0) || (guestsShown && this.#guestsInvalid())) {
+    if (tipChecked && this.#tipErrors(cash).size > 0) {
       await this.#focusInvalid();
       return;
     }
@@ -2229,22 +2197,9 @@ export class TillBillPayDialog extends LitElement {
     );
     this.#emit("bill-pay-confirm", {
       ...(quote === undefined ? {} : { quote }),
-      ...this.#guestsDetail(guestsShown),
       ...(reader?.id === undefined ? {} : { readerId: reader.id }),
       ...(ownReceipt ? { ownReceipt: true as const } : {}),
     } satisfies BillPayConfirmDetail);
-  }
-
-  /** Only the payment that pays what is left records the sale; `outstanding` leaves out what a
-   * card in progress holds. */
-  #guestsShown(preview: AllocationPreview): boolean {
-    return (
-      this.asksGuests &&
-      !paysOnNewBill(preview) &&
-      this.balance !== null &&
-      ((this.asked?.choice.kind ?? this.#choice().kind) === "whole" ||
-        compareDecimal(decimal(preview.applied), decimal(this.balance.outstanding)) === 0)
-    );
   }
 
   /** Asked of a part payment that leaves something owed; a resend keeps what was sent. */
@@ -2278,37 +2233,6 @@ export class TillBillPayDialog extends LitElement {
     </fieldset>`;
   }
 
-  #guestsText(): string {
-    return guestsText(this.guestsEntry, this.receiptGuests);
-  }
-
-  #guestsInvalid(): boolean {
-    return parseGuestCount(this.#guestsText()) === undefined;
-  }
-
-  #onGuestsChange(event: Event): void {
-    event.stopPropagation();
-    if (
-      !this.isConnected ||
-      !(event.currentTarget as HTMLElement).isConnected ||
-      this.busy ||
-      this.confirmationLocked
-    )
-      return;
-    this.guestsEntry = (event as CustomEvent<{ value: string }>).detail.value;
-    this.#changed("guests");
-  }
-
-  /** No draft scope tracks this field (A663 Part 3b plan). */
-  #guests(error: string | undefined): TemplateResult {
-    return guestsStepper({
-      text: this.#guestsText(),
-      disabled: this.busy || this.confirmationLocked,
-      error: error ?? "",
-      onChange: (event) => this.#onGuestsChange(event),
-    });
-  }
-
   /** Pay for items puts the items on a bill of their own, which always gets a receipt; every item
    * picked is the whole bill, paid with the bill's own invoice. */
   #invoiceLine() {
@@ -2334,11 +2258,8 @@ export class TillBillPayDialog extends LitElement {
       cash !== null && this.tipAttempted && this.tipMode === "part"
         ? this.#tipErrors(cash)
         : new Map<Field, string>();
-    const guestsShown = this.#guestsShown(preview);
     const ownReceiptAsked = this.#ownReceiptAsked(preview);
     const unanswered = ownReceiptAsked && this.ownReceipt === null;
-    if (guestsShown && this.guestsAttempted && this.#guestsInvalid())
-      stepErrors.set("guests", t("seat.guest_count_invalid"));
     const errors = this.#fieldErrors(stepErrors);
     const bottom = this.#bottomMessage(errors);
     const onReader = asked.card?.entry === "reader";
@@ -2394,8 +2315,7 @@ export class TillBillPayDialog extends LitElement {
         this.busy && asked.card?.entry === "reader" && !readerStopPending(this.readerStop)
           ? html`<p class="muted" role="status" data-pay-collecting>${t("card.collecting")}</p>`
           : nothing
-      }
-      ${guestsShown ? this.#guests(errors.get("guests")) : nothing}`;
+      }`;
     const actions = html`<wt-form-actions slot="footer" .error=${bottom}
       >${recoveryLink(this.#shownRefusal)} ${this.#backButton()}
       <wt-button

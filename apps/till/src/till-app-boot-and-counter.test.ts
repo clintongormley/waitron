@@ -2654,14 +2654,10 @@ describe("till-app counter: the guests the receipt prints", () => {
   const guests = (el: TillApp) =>
     pane(el).shadowRoot!.querySelector<Pane & { value: string }>('[name="guests"]');
 
-  async function payCash(
-    el: TillApp,
-    guests: { guestCount?: number | null } = { guestCount: null },
-  ): Promise<void> {
+  async function payCash(el: TillApp): Promise<void> {
     emit(el.shadowRoot!.querySelector("till-counter-screen")!, "confirm-payment", {
       method: "cash",
       amount: "5",
-      ...guests,
     });
     await flush(el);
   }
@@ -2688,46 +2684,36 @@ describe("till-app counter: the guests the receipt prints", () => {
 
     const call = vi.mocked(api.recordSale).mock.calls[0]!;
     expect(call[1]).toStrictEqual({ method: "cash", amount: "0" });
-    expect(call[7]).toBeUndefined();
     expect(call[2]).toBe(c.store.id);
-    expect(call.slice(11)).toStrictEqual([undefined, undefined]);
+    expect(call.slice(10)).toStrictEqual([undefined, undefined]);
   });
 
   it("identifies a zero-total Counter completion as having no table editor", async () => {
     const { el } = await counterWithCoffee();
     await payCash(el);
-    expect(vi.mocked(api.recordSale).mock.calls[0]!.slice(11)).toStrictEqual([
+    expect(vi.mocked(api.recordSale).mock.calls[0]!.slice(10)).toStrictEqual([
       undefined,
       undefined,
     ]);
-    expect(vi.mocked(api.recordSale).mock.calls[0]![8]).toBeNull();
+    expect(vi.mocked(api.recordSale).mock.calls[0]![7]).toBeNull();
   });
 
   it("identifies a counter collection as having no table editor", async () => {
     const { el, c } = await counterWithCoffee();
-    emit(c, "collect-order", { method: "cash", amount: "5", guestCount: 2 });
+    emit(c, "collect-order", { method: "cash", amount: "5" });
     await flush(el);
-    expect(vi.mocked(api.collectOrder).mock.calls[0]).toHaveLength(6);
-    expect(vi.mocked(api.collectOrder).mock.calls[0]![4]).toBeNull();
+    expect(vi.mocked(api.collectOrder).mock.calls[0]).toHaveLength(5);
+    expect(vi.mocked(api.collectOrder).mock.calls[0]![3]).toBeNull();
   });
 
-  it("a zero-total completion forwards the chosen count of 2", async () => {
-    const { el } = await counterWithCoffee();
-    await payCash(el, { guestCount: 2 });
-
-    const call = vi.mocked(api.recordSale).mock.calls[0]!;
-    expect(call[1]).toStrictEqual({ method: "cash", amount: "5" });
-    expect(call[7]).toBe(2);
-  });
-
-  it("collecting a placed counter order sends the count beside a bare tender", async () => {
+  it("collecting a placed counter order sends a bare tender", async () => {
     const { el, c } = await counterWithCoffee();
 
-    emit(c, "collect-order", { method: "cash", amount: "5", guestCount: 2 });
+    emit(c, "collect-order", { method: "cash", amount: "5" });
     await flush(el);
 
     expect(vi.mocked(api.collectOrder).mock.calls).toStrictEqual([
-      [c.store.id, { method: "cash", amount: "5" }, undefined, 2, null, null],
+      [c.store.id, { method: "cash", amount: "5" }, undefined, null, null],
     ]);
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
@@ -2750,7 +2736,7 @@ describe("till-app counter: the guests the receipt prints", () => {
     await flush(el);
     expect(guests(el)).toBeNull();
 
-    await payCash(el, {});
+    await payCash(el);
 
     expect(api.recordSale).toHaveBeenCalledWith(
       expect.any(Array),
@@ -2758,7 +2744,6 @@ describe("till-app counter: the guests the receipt prints", () => {
       c.store.id,
       undefined,
       invoice,
-      undefined,
       undefined,
       undefined,
       null,
@@ -2835,7 +2820,7 @@ describe("till-app counter: the guests the receipt prints", () => {
       await flush(el);
       expect(form(el)).toBeNull();
 
-      await payCash(el, {});
+      await payCash(el);
 
       expect(vi.mocked(api.recordSale).mock.calls[0]![4]).toEqual({
         invoiceType: "F1",
@@ -2849,7 +2834,7 @@ describe("till-app counter: the guests the receipt prints", () => {
       invoiceBack(form(el)).click();
       await vi.waitFor(() => expect(form(el)).toBeNull());
 
-      await payCash(el, {});
+      await payCash(el);
 
       expect(vi.mocked(api.recordSale).mock.calls[0]![4]).toEqual(invoice);
     });
@@ -2973,7 +2958,6 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
     emit(el.shadowRoot!.querySelector("till-counter-screen")!, "confirm-payment", {
       method: "cash",
       amount: "5",
-      guestCount: null,
     });
     await flush(el);
   }
@@ -2995,7 +2979,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
 
     await payCash(el);
 
-    expect(vi.mocked(api.recordSale).mock.calls[0]![9]).toBe(sold);
+    expect(vi.mocked(api.recordSale).mock.calls[0]![8]).toBe(sold);
   });
 
   const takeawayZone = () =>
@@ -3141,7 +3125,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
     await payCash(el);
 
     expect(api.updateWorkingOrder).not.toHaveBeenCalled();
-    expect(recordSale.mock.calls[0]!.slice(9)).toEqual([
+    expect(recordSale.mock.calls[0]!.slice(8)).toEqual([
       "takeaway",
       null,
       undefined,
@@ -3184,7 +3168,7 @@ describe("till-app sends the way the counter order sells (A1522)", () => {
 
     const call = vi.mocked(api.recordSale).mock.calls[0]!;
     expect(call[2]).toBe("wo-1");
-    expect(call[9]).toBe("takeaway");
+    expect(call[8]).toBe("takeaway");
   });
   it.each(["open", "locked"] as const)(
     "hands the counter screen a retrieved order's %s switch, and none once the basket is a new draft",

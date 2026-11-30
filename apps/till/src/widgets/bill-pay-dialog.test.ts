@@ -123,18 +123,6 @@ it("starts full-screen Pay and charges the amount checked before the press", asy
   expect(payments).toEqual([{ quote: el.checkedQuote }]);
 });
 
-it("gives the Guests field space below the ways to pay on a phone", async () => {
-  await page.viewport(390, 844);
-  onTestFinished(() => page.viewport(414, 896));
-  const el = await mount({ quiet: true, way: "whole", asksGuests: true, receiptGuests: 4 });
-  await showCardQuote(el, "120.00");
-
-  const guests = root(el).querySelector('[name="guests"]')!.getBoundingClientRect();
-  const ways = root(el).querySelector(".quiet-pay-ways")!.getBoundingClientRect();
-  expect(guests.top - ways.bottom).toBe(20);
-  expect(guests.left).toBe(ways.left);
-});
-
 it("keeps Edit tip plain under the pointer and outlined on keyboard focus", async () => {
   await page.viewport(390, 844);
   onTestFinished(() => page.viewport(414, 896));
@@ -254,30 +242,24 @@ it("ignores the previous quote while the next contribution is waiting to be chec
   expect(reads).toMatchObject([{ asked: { choice: { kind: "contribution", amount: "40" } } }]);
 });
 
-it("keeps the receipt guest field and holds both tenders while checking a changed card tip", async () => {
+it("holds both tenders while checking a changed card tip", async () => {
   const el = await mount({
     quiet: true,
     way: "whole",
-    asksGuests: true,
-    receiptGuests: 4,
     cardReader: "simulator",
   });
   await showCardQuote(el, "120.00");
   const checked = el.checkedQuote!;
   el.checkedQuote = { ...checked, cash: checked.preview };
   await el.updateComplete;
-  const guests = () =>
-    root(el).querySelector<HTMLElementTagNameMap["wt-number-stepper"]>('[name="guests"]');
   const tender = (method: "card" | "cash") =>
     root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-quiet-pay-${method}]`);
-  expect(guests()?.value).toBe("4");
   expect(tender("card")?.disabled).toBe(false);
   expect(tender("cash")?.disabled).toBe(false);
 
   await click(el, "[data-quiet-pay-tip]");
   await type(el, "cardTip", "2");
 
-  expect(guests()?.value).toBe("4");
   expect(tender("card")?.disabled).toBe(true);
   expect(tender("cash")?.disabled).toBe(true);
 });
@@ -1855,258 +1837,6 @@ for (const locale of ["en", "es"]) {
     }
   });
 }
-
-describe("till-bill-pay-dialog: the receipt's guests field", () => {
-  type Stepper = HTMLElementTagNameMap["wt-number-stepper"];
-  const guests = (el: TillBillPayDialog) => root(el).querySelector<Stepper>('[name="guests"]');
-  const owing = balanceOf({ total: "30.00", received: "10.00", outstanding: "20.00" });
-
-  async function typeGuests(el: TillBillPayDialog, value: string): Promise<void> {
-    const stepper = guests(el)!;
-    await stepper.updateComplete;
-    const input = stepper.shadowRoot!.querySelector("input")!;
-    input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await el.updateComplete;
-  }
-
-  async function step(el: TillBillPayDialog, delta: "1" | "-1"): Promise<void> {
-    const stepper = guests(el)!;
-    await stepper.updateComplete;
-    stepper.shadowRoot!.querySelector<HTMLElement>(`button[data-step="${delta}"]`)!.click();
-    await el.updateComplete;
-  }
-
-  /** A cash contribution of `amount`, confirmed with the server's allocation of all of it. */
-  async function contribute(amount: string, over: Partial<TillBillPayDialog> = {}) {
-    const el = await mount({
-      balance: owing,
-      way: "contribution",
-      asksGuests: true,
-      receiptGuests: 4,
-      ...over,
-    });
-    await type(el, "amount", amount);
-    await type(el, "tendered", amount);
-    await previewed(el, cashPreview(`${amount}.00`, "0.00"));
-    return el;
-  }
-
-  it("shows the party's count above the buttons when the payment pays what is left, and carries it", async () => {
-    const el = await contribute("20");
-    const stepper = guests(el)!;
-    expect(stepper.tagName).toBe("WT-NUMBER-STEPPER");
-    expect(stepper.value).toBe("4");
-    expect(stepper.label).toBe(t("seat.guest_count"));
-    expect(
-      stepper.compareDocumentPosition(actions(el)) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toEqual([{ guestCount: 4 }]);
-  });
-
-  it("carries a stepped-up count", async () => {
-    const el = await contribute("20");
-    await step(el, "1");
-    expect(guests(el)!.value).toBe("5");
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toEqual([{ guestCount: 5 }]);
-  });
-
-  it("carries null when emptied, showing the placeholder", async () => {
-    const el = await contribute("20");
-    await typeGuests(el, "");
-    expect(guests(el)!.placeholder).toBe(t("receipt.guests_none"));
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toEqual([{ guestCount: null }]);
-  });
-
-  it("starts empty with no count, and carries null", async () => {
-    const el = await contribute("20", { receiptGuests: null });
-    expect(guests(el)!.value).toBe("");
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toEqual([{ guestCount: null }]);
-  });
-
-  it("shows no field and carries no guests on a payment that leaves something owing", async () => {
-    const el = await contribute("5");
-    expect(guests(el)).toBeNull();
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toEqual([{}]);
-  });
-
-  it("shows the field on an equal share that pays the rest", async () => {
-    const el = await mount({ balance: owing, way: "share", asksGuests: true, receiptGuests: 4 });
-    await splitAmong(el, 1);
-    await type(el, "tendered", "20");
-    await previewed(el, cashPreview("20.00", "0.00"));
-    expect(guests(el)!.value).toBe("4");
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toEqual([{ guestCount: 4 }]);
-  });
-
-  it("shows the field on chosen items that pay the rest", async () => {
-    const el = await mount({
-      balance: balanceOf({ total: "35.00", outstanding: "35.00" }),
-      lines: [mainDish],
-      asksGuests: true,
-      receiptGuests: 4,
-    });
-    await pick(el, "line", "1");
-    await type(el, "tendered", "50");
-    await previewed(el, cashPreview("35.00", "15.00"));
-    expect(guests(el)!.value).toBe("4");
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toEqual([{ guestCount: 4 }]);
-  });
-
-  it("shows the field on a card that pays the rest", async () => {
-    const el = await mount({ balance: owing, way: "contribution", asksGuests: true });
-    await type(el, "amount", "20");
-    await pick(el, "method", "card");
-    await previewed(el, {
-      kind: "allocated",
-      applied: "20.00",
-      tip: "0.00",
-      change: null,
-      charged: "20.00",
-    });
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toEqual([{ guestCount: null }]);
-  });
-
-  it("holds a count it cannot take: says nothing until Take, then marks the field and holds Take until fixed", async () => {
-    const el = await contribute("20");
-    await typeGuests(el, "1000");
-    expect(guests(el)!.error).toBe("");
-    expect(actions(el).error).toBe("");
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-    await el.updateComplete;
-
-    expect(confirmed).toEqual([]);
-    expect(guests(el)!.error).toBe(t("seat.guest_count_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
-    expect(button(el, "[data-pay-confirm]").disabled).toBe(true);
-    await expect.poll(() => el.shadowRoot!.activeElement).toBe(guests(el));
-
-    await typeGuests(el, "3");
-    expect(guests(el)!.error).toBe("");
-    expect(actions(el).error).toBe("");
-    expect(button(el, "[data-pay-confirm]").disabled).toBe(false);
-    await click(el, "[data-pay-confirm]");
-    expect(confirmed).toEqual([{ guestCount: 3 }]);
-  });
-
-  it("puts the server's refusal of the count under the field until it changes", async () => {
-    const el = await contribute("20");
-    el.refusal = { code: "management.request_invalid", field: "guestCount" };
-    await el.updateComplete;
-
-    expect(guests(el)!.error).toBe(codeMessage("management.request_invalid"));
-    expect(actions(el).error).toBe(t("form.fix_fields"));
-    expect(button(el, "[data-pay-confirm]").disabled).toBe(false);
-
-    await step(el, "1");
-    expect(guests(el)!.error).toBe("");
-    expect(actions(el).error).toBe("");
-  });
-
-  it("puts a refusal of the count above the action when the field is not shown", async () => {
-    const el = await contribute("5");
-    el.refusal = { code: "management.request_invalid", field: "guestCount" };
-    await el.updateComplete;
-
-    expect(guests(el)).toBeNull();
-    expect(actions(el).error).toBe(codeMessage("management.request_invalid"));
-  });
-
-  it("clears the count's mark on Back, so the next confirmation says nothing until Take", async () => {
-    const el = await contribute("20");
-    await typeGuests(el, "1000");
-    await click(el, "[data-pay-confirm]");
-    await el.updateComplete;
-    expect(guests(el)!.error).toBe(t("seat.guest_count_invalid"));
-
-    await click(el, "[data-pay-back]");
-    el.asked = null;
-    el.preview = null;
-    await el.updateComplete;
-    await type(el, "tendered", "20");
-    await previewed(el, cashPreview("20.00", "0.00"));
-
-    expect(guests(el)!.value).toBe("1000");
-    expect(guests(el)!.error).toBe("");
-    expect(actions(el).error).toBe("");
-  });
-
-  it("keeps the waiter's count when the payment is refused, and starts again after one is taken", async () => {
-    const el = await contribute("20");
-    await step(el, "1");
-    await click(el, "[data-pay-confirm]");
-    el.refusal = { code: "network" };
-    await el.updateComplete;
-    expect(guests(el)!.value).toBe("5");
-
-    el.taken = { change: "0.00" };
-    el.asked = null;
-    el.preview = null;
-    await el.updateComplete;
-    el.taken = null;
-    await type(el, "amount", "20");
-    await type(el, "tendered", "20");
-    await previewed(el, cashPreview("20.00", "0.00"));
-
-    expect(guests(el)!.value).toBe("4");
-  });
-
-  it("ignores a change while the payment is being taken", async () => {
-    const el = await contribute("20");
-    el.busy = true;
-    await el.updateComplete;
-    guests(el)!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "9" }, bubbles: true, composed: true }),
-    );
-    el.busy = false;
-    await el.updateComplete;
-    expect(guests(el)!.value).toBe("4");
-  });
-
-  it("shows no field and carries no guests when the screen does not ask", async () => {
-    const el = await contribute("20", { asksGuests: false });
-    expect(guests(el)).toBeNull();
-    const confirmed = capture(el, "bill-pay-confirm");
-
-    await click(el, "[data-pay-confirm]");
-
-    expect(confirmed).toEqual([{}]);
-  });
-});
 
 describe("till-bill-pay-dialog: on a handheld", () => {
   const handheld = (over: Partial<TillBillPayDialog> = {}) =>
@@ -4135,18 +3865,14 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     },
   );
 
-  it("asks no receipt guests and no own receipt for items", async () => {
-    // Today's part payment of what is left asks the guests, and of less than that its own receipt.
+  it("asks no own receipt for items", async () => {
     for (const outstanding of ["35.00", "120.00"]) {
       const el = await mount({
         balance: balanceOf({ outstanding }),
-        asksGuests: true,
-        receiptGuests: 4,
         ownReceiptOffered: true,
         asked: itemsAsked,
         preview: ownBill("35.00"),
       });
-      expect(root(el).querySelector('[name="guests"]')).toBeNull();
       expect(root(el).querySelector("[data-pay-own-receipt]")).toBeNull();
       expect(root(el).querySelector("[data-pay-own-bill]")).toBeNull();
       const confirmed = capture(el, "bill-pay-confirm");

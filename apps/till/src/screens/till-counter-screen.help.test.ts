@@ -1,14 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { html, render } from "lit";
 import { setHelpMode } from "@waitron/ui";
 import type { WtHelpTooltip } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
-import "../widgets/seat-dialog.js";
-import type { TillSeatDialog } from "../widgets/seat-dialog.js";
-import { guestsStepper } from "../widgets/guest-count.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { helpBadgeLabel, helpEn, helpEs, type HelpKey } from "../i18n/help-strings.js";
@@ -72,18 +68,6 @@ const parts: Part[] = [
     owner: tender,
     box: (owner) => owner.shadowRoot!.querySelector<HTMLElement>(".hold")!,
     room: (owner) => owner.shadowRoot!.querySelector<HTMLElement>(".hold")!,
-  },
-  {
-    name: "Guests",
-    key: "help.counter.guests",
-    label: "seat.guest_count",
-    over: { asksGuests: true },
-    owner: tender,
-    box: (owner) =>
-      owner
-        .shadowRoot!.querySelector("wt-number-stepper")!
-        .shadowRoot!.querySelector<HTMLElement>(".field")!,
-    room: (owner) => owner.shadowRoot!.querySelector<HTMLElement>("wt-number-stepper")!,
   },
 ];
 
@@ -192,24 +176,6 @@ describe("Counter's help badges", () => {
     await owner.updateComplete;
     await userEvent.click(owner.shadowRoot!.querySelector<HTMLElement>(".park")!);
     expect(parks).toEqual([{ label: undefined }]);
-  });
-
-  it("the guests badge is only on the Counter's payment, not in the seat dialog", async () => {
-    setHelpMode(true);
-    const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", { tableLabel: "4" });
-    expect(el.shadowRoot!.querySelector("wt-help-tooltip")).toBeNull();
-
-    const host = document.createElement("div");
-    document.body.append(host);
-    try {
-      render(
-        html`${guestsStepper({ text: "", disabled: false, error: "", onChange: () => {} })}`,
-        host,
-      );
-      expect(host.querySelector("wt-help-tooltip")).toBeNull();
-    } finally {
-      host.remove();
-    }
   });
 
   it("with no waiting orders there is no Waiting heading and so no badge", async () => {

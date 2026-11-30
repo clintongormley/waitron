@@ -314,7 +314,6 @@ export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   readerId?: string;
   /** The practice simulator only. */
   simulationOutcome?: "captured" | "declined" | "attempting";
-  guestCount?: number | null;
   receiptLanguage?: string;
   /** The payer wants their own receipt for this amount. */
   ownReceipt?: true;

@@ -168,8 +168,8 @@ export function withItems(
   };
 }
 
-/** The items route's body: the route reads no guest count, own receipt or receipt language, and a
- * hand-keyed card's details only for a hand-keyed card. */
+/** The items route's body: the route reads no own receipt or receipt language, and a hand-keyed
+ * card's details only for a hand-keyed card. */
 export function itemsRequestOf(
   request: Confirmation & { submissionId: string; items: ItemsPart; shownInvoice: ShownInvoice },
 ): ItemPaymentRequest {

@@ -312,7 +312,6 @@ describe("itemsRequestOf", () => {
     const shown = { taxId: "B12345674" };
     const confirmation: Confirmation = {
       ...itemsConfirmation(itemsAsked),
-      guestCount: 4,
       receiptLanguage: "es",
       ownReceipt: true,
     };

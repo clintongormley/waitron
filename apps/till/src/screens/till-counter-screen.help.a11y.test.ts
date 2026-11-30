@@ -63,7 +63,6 @@ describe.each(["light", "dark"] as const)("Counter's help badges a11y (%s theme)
         "till-counter-screen",
         {
           store: new WorkingOrderStore(),
-          asksGuests: true,
           counterFloor: true,
           selectedServiceZoneId: "zone-counter",
           heldOrders: [heldOrder],
@@ -80,7 +79,7 @@ describe.each(["light", "dark"] as const)("Counter's help badges a11y (%s theme)
       await tender.updateComplete;
       const badges = [...tender.shadowRoot!.querySelectorAll<WtHelpTooltip>("wt-help-tooltip")];
       for (const badge of badges) await badge.updateComplete;
-      expect(badges.filter((badge) => badge.getBoundingClientRect().width > 0)).toHaveLength(2);
+      expect(badges.filter((badge) => badge.getBoundingClientRect().width > 0)).toHaveLength(1);
       await expectNoA11yViolations(host);
     },
   );

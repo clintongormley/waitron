@@ -160,7 +160,6 @@ export function submissionFor<C extends Confirmation>(
 ): Submission<C> {
   const payment: Partial<Confirmation> = { ...confirmation };
   delete payment.expectedEdit;
-  delete payment.guestCount;
   delete payment.items;
   const key = JSON.stringify(
     confirmation.items === undefined
@@ -170,10 +169,7 @@ export function submissionFor<C extends Confirmation>(
   if (unanswered?.billId === billId && unanswered.unconfirmed === true) return unanswered;
   if (unanswered?.billId !== billId || unanswered.key !== key)
     return { key, billId, request: structuredClone({ ...confirmation, submissionId: mint() }) };
-  if (unanswered.request.guestCount === confirmation.guestCount) return unanswered;
-  // The server matches a resent id ignoring its count (`retryShapeOf`, apps/server/src/bill-payment-fingerprint.ts);
-  // on a replay the server keeps the first attempt's count.
-  return { ...unanswered, request: { ...unanswered.request, guestCount: confirmation.guestCount } };
+  return unanswered;
 }
 
 /** `submission.id_reused`: the id belongs to another request. The rest can be raised at the

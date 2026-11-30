@@ -30,10 +30,6 @@ function canonical(value: string): string {
   return parsed === undefined ? `invalid:${value.trim()}` : String(parsed.guestCount);
 }
 
-export function guestsText(entry: string | undefined, receiptGuests: number | null): string {
-  return entry ?? (receiptGuests === null ? "" : String(receiptGuests));
-}
-
 export const guestsStepperStyles = css`
   /* Room for the empty field's placeholder between the two buttons. */
   .guests {

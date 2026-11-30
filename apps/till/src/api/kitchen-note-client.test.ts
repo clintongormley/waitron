@@ -88,7 +88,6 @@ describe("kitchen note client", () => {
       undefined,
       undefined,
       "Together",
-      undefined,
       null,
       "eat_in",
       null,

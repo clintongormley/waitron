@@ -31,7 +31,6 @@ import {
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
-import { guestsStepper, guestsStepperStyles, guestsText, parseGuestCount } from "./guest-count.js";
 import { typedAmount } from "../state/bill-payment.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -63,33 +62,25 @@ import { helpAnchorStyles, helpBadge } from "./help-badge.js";
  * bank-terminal charge: `amount` is the sale total, and `externalRef` is the terminal's
  * optional operation number.
  */
-export type ConfirmPaymentDetail = (
+export type ConfirmPaymentDetail =
   | { method: "cash"; amount: string }
   | ({
       method: "card";
       amount: string;
       addedTip?: string;
       externalRef?: string;
-    } & OutsideCardDetails)
-) &
-  ReceiptGuestsDetail;
-
-/** `guestCount` is absent unless the screen asks for it; null prints no guests line. */
-export interface ReceiptGuestsDetail {
-  guestCount?: number | null;
-}
+    } & OutsideCardDetails);
 
 export interface RetainedTender {
   tender: Tender;
   outstanding: string;
-  guestCount?: number | null;
 }
 
 export interface ParkOrderDetail {
   label?: string;
 }
 
-export interface CollectCardDetail extends ReceiptGuestsDetail {
+export interface CollectCardDetail {
   tip?: string;
   simulationOutcome?: "captured" | "declined" | "attempting";
   /** Absent when the operator never picked one — the server then falls back to the paying
@@ -168,7 +159,6 @@ export class TillTenderPay extends LitElement {
     outsideCardStyles,
     segmentedOptionStyles,
     formMessageStyles,
-    guestsStepperStyles,
     helpAnchorStyles,
     css`
       :host {
@@ -349,9 +339,6 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) payOffered = true;
   /** The language this order's receipt prints in. */
   @property() receiptLanguage = "";
-  @property({ type: Boolean }) asksGuests = false;
-  /** The count the guests field starts on; null starts it empty. */
-  @property({ attribute: false }) receiptGuests: number | null = null;
   @property({ attribute: false }) confirmation?: RetainedTender;
 
   @state() private view: View = "idle";
@@ -366,10 +353,7 @@ export class TillTenderPay extends LitElement {
   @state() private selected?: TillProduct;
   @state() private tipEntry = "";
   readonly #tipFeedback = new FormFeedback(this);
-  /** The waiter's own guests value; undefined follows {@link receiptGuests}. */
-  @state() private guestsEntry?: string;
-  readonly #guestsFeedback = new FormFeedback(this);
-  #guestsOrderId?: string;
+  #tipOrderId?: string;
   @property({ type: Boolean }) sumUpConnected = false;
 
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
@@ -598,10 +582,9 @@ export class TillTenderPay extends LitElement {
     if (changed.has("cardAttemptsOver") && this.view === "collecting") {
       this.view = "idle";
     }
-    if (this.#guestsOrderId !== this.store.id) {
+    if (this.#tipOrderId !== this.store.id) {
       this.#resetTip();
-      this.#guestsOrderId = this.store.id;
-      this.#resetGuests();
+      this.#tipOrderId = this.store.id;
     }
     if (changed.has("products")) {
       if (this.selected) this.selected = this.#withDeclarationsNow(this.selected);
@@ -655,42 +638,8 @@ export class TillTenderPay extends LitElement {
     if (!event.defaultPrevented) resolve(true);
   }
 
-  #guestsText(): string {
-    return guestsText(this.guestsEntry, this.receiptGuests);
-  }
-
-  #guestsInvalid(): boolean {
-    return this.asksGuests && parseGuestCount(this.#guestsText()) === undefined;
-  }
-
-  #guestsDetail(): ReceiptGuestsDetail {
-    if (!this.asksGuests) return {};
-    return { guestCount: parseGuestCount(this.#guestsText())?.guestCount ?? null };
-  }
-
-  #resetGuests(): void {
-    this.guestsEntry = undefined;
-    this.#guestsFeedback.reset();
-  }
-
-  #onGuestsChange(event: Event): void {
-    event.stopPropagation();
-    if (!this.isConnected || !(event.currentTarget as HTMLElement).isConnected || this.busy) return;
-    this.guestsEntry = (event as CustomEvent<{ value: string }>).detail.value;
-  }
-
-  /** Asked again after the check before payment, which can wait while the field stays open. */
-  #guestsRefused(): boolean {
-    this.#guestsFeedback.press();
-    if (!this.#guestsInvalid()) return false;
-    this.shadowRoot!.querySelector<HTMLElement>('[name="guests"]')?.focus();
-    return true;
-  }
-
   #startPaying(): void {
-    if (this.#guestsRefused()) return;
     this.#checkBeforeTender(() => {
-      if (this.#guestsRefused()) return;
       this.entry = "";
       this.view = "paying";
     });
@@ -736,19 +685,18 @@ export class TillTenderPay extends LitElement {
     return this.tipsEnabled && this.tipEntry.trim() !== "" && typedAmount(this.tipEntry) === null;
   }
 
-  /** Asked again after the check before payment, like `#guestsRefused`. */
+  /** Asked again after the check before payment, which can wait while the field stays open. */
   #tipRefused(): boolean {
     this.#tipFeedback.press();
-    this.#guestsFeedback.press();
     if (!this.#tipInvalid()) return false;
     this.shadowRoot!.querySelector<HTMLElement>(".tip-input")?.focus();
     return true;
   }
 
   #onCardTap(): void {
-    if (this.#tipRefused() || this.#guestsRefused()) return;
+    if (this.#tipRefused()) return;
     this.#checkBeforeTender(() => {
-      if (this.#tipRefused() || this.#guestsRefused()) return;
+      if (this.#tipRefused()) return;
       if (this.cardProvider === "none") {
         this.#startCard();
         return;
@@ -760,15 +708,14 @@ export class TillTenderPay extends LitElement {
           ? { simulationOutcome: this.simulationOutcome }
           : {}),
         ...(this.chosenReaderId === undefined ? {} : { readerId: this.chosenReaderId }),
-        ...this.#guestsDetail(),
       });
     });
   }
 
   #onOtherCardTap(): void {
-    if (this.#tipRefused() || this.#guestsRefused()) return;
+    if (this.#tipRefused()) return;
     this.#checkBeforeTender(() => {
-      if (this.#tipRefused() || this.#guestsRefused()) return;
+      if (this.#tipRefused()) return;
       this.#startCard();
     });
   }
@@ -907,7 +854,6 @@ export class TillTenderPay extends LitElement {
     const detail: ConfirmPaymentDetail = {
       method: "cash",
       amount: this.#enteredDecimal(),
-      ...this.#guestsDetail(),
     };
     this.dispatchEvent(
       new CustomEvent<ConfirmPaymentDetail>(this.#tenderEventName(), {
@@ -943,7 +889,6 @@ export class TillTenderPay extends LitElement {
         : {}),
       ...(ref === "" ? {} : { externalRef: ref }),
       ...outsideCardValues(this.outside, this.sumUpConnected),
-      ...this.#guestsDetail(),
     };
     this.#resetTip();
     this.view = "idle";
@@ -1087,7 +1032,7 @@ export class TillTenderPay extends LitElement {
         variant=${this.#tenderVariant("card")}
         .loading=${this.busy && this.sendingTender === "card"}
         size="md"
-        ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid()) || this.#guestsHeld()}
+        ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
         @click=${() => {
           if (!this.#quietTap()) this.#onCardTap();
         }}
@@ -1100,7 +1045,7 @@ export class TillTenderPay extends LitElement {
               class="pay-manual-card"
               variant="secondary"
               size="md"
-              ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid()) || this.#guestsHeld()}
+              ?disabled=${disabled || (this.#tipFeedback.attempted && this.#tipInvalid())}
               @click=${() => {
                 if (!this.#quietTap()) this.#onOtherCardTap();
               }}
@@ -1146,7 +1091,7 @@ export class TillTenderPay extends LitElement {
           variant=${this.#tenderVariant("cash")}
           .loading=${this.busy && this.sendingTender === "cash"}
           size="md"
-          ?disabled=${disabled || this.#guestsHeld()}
+          ?disabled=${disabled}
           @click=${() => {
             if (!this.#quietTap()) this.#startPaying();
           }}
@@ -1189,33 +1134,16 @@ export class TillTenderPay extends LitElement {
     >`;
   }
 
-  #guestsHeld(): boolean {
-    return this.#guestsFeedback.attempted && this.#guestsInvalid();
-  }
-
   #renderFormMessage() {
     const fields = new Set<string>();
     if (this.#tipFeedback.attempted && this.#tipInvalid()) fields.add("tip");
-    if (this.#guestsHeld()) fields.add("guests");
     return formMessage(this.#tipFeedback.message({}, fields, t("form.fix_fields")));
-  }
-
-  /** No draft scope tracks this field (A663 Part 3b plan). */
-  #renderGuests() {
-    if (!this.asksGuests) return nothing;
-    return guestsStepper({
-      text: this.#guestsText(),
-      disabled: this.busy,
-      error: this.#guestsHeld() ? t("seat.guest_count_invalid") : "",
-      onChange: (event) => this.#onGuestsChange(event),
-      help: helpBadge("help.counter.guests", t("seat.guest_count"), { slot: "help" }),
-    });
   }
 
   /** No Hold: a placed order is not parked again. */
   #renderIdleCollect(disabled: boolean) {
     return html`
-      ${this.#opensPaymentWindow() ? nothing : html`${this.#renderCardExtras()} ${this.#renderGuests()}`}
+      ${this.#opensPaymentWindow() ? nothing : html`${this.#renderCardExtras()}`}
       ${this.#renderFormMessage()}
       <div class="actions">
         ${this.#renderTenderButtons(disabled)} ${this.#renderReceiptLanguageButton(disabled)}
@@ -1226,7 +1154,7 @@ export class TillTenderPay extends LitElement {
   /** `withPlace`: a zone that sends to the kitchen without payment can still send it unpaid. */
   #renderIdlePay(disabled: boolean, withPlace: boolean) {
     return html`
-      ${this.#opensPaymentWindow() ? nothing : html`${this.#renderCardExtras()} ${this.#renderGuests()}`}
+      ${this.#opensPaymentWindow() ? nothing : html`${this.#renderCardExtras()}`}
       ${this.#renderFormMessage()}
       <div class="actions idle-actions">
         ${this.#renderTenderButtons(disabled)}
@@ -1430,10 +1358,7 @@ export class TillTenderPay extends LitElement {
     if (!this.isConnected || this.busy || this.confirmation !== confirmation) return;
     this.dispatchEvent(
       new CustomEvent<ConfirmPaymentDetail>(this.#tenderEventName(), {
-        detail: {
-          ...confirmation.tender,
-          ...(confirmation.guestCount === undefined ? {} : { guestCount: confirmation.guestCount }),
-        },
+        detail: confirmation.tender,
         bubbles: true,
         composed: true,
       }),
@@ -1441,7 +1366,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderConfirmation(confirmation: RetainedTender) {
-    const { tender, outstanding, guestCount } = confirmation;
+    const { tender, outstanding } = confirmation;
     return html`
       <div class="summary">
         ${outsideCardSummary(tender.method === "card" ? tender : {})}
@@ -1474,16 +1399,6 @@ export class TillTenderPay extends LitElement {
               ></wt-input>`
         }
       </div>
-      ${
-        guestCount === undefined
-          ? nothing
-          : guestsStepper({
-              text: guestCount === null ? "" : String(guestCount),
-              disabled: true,
-              error: "",
-              onChange: (event) => event.stopPropagation(),
-            })
-      }
       ${this.busy ? nothing : html`<p role="status">${t("sale.unconfirmed")}</p>`}
       <div class="actions">
         <wt-button

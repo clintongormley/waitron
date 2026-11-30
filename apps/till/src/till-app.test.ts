@@ -2040,7 +2040,6 @@ describe("till-app", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       null,
       "eat_in",
       null,
@@ -3926,7 +3925,6 @@ describe("till-app", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       null,
       "eat_in",
       null,
@@ -3996,7 +3994,6 @@ describe("till-app", () => {
           countryCode: "ES",
         },
       },
-      undefined,
       undefined,
       undefined,
       null,
@@ -4565,7 +4562,6 @@ describe("till-app", () => {
       },
       undefined,
       undefined,
-      undefined,
       null,
       "eat_in",
       { taxId: "12345678Z" },
@@ -4659,7 +4655,6 @@ describe("till-app", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       null,
       "eat_in",
       null,
@@ -4702,7 +4697,6 @@ describe("till-app", () => {
       ],
       { method: "cash", amount: "5" },
       c.store.id,
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -4759,7 +4753,6 @@ describe("till-app", () => {
       ],
       { method: "cash", amount: "5" },
       c.store.id,
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -4830,7 +4823,6 @@ describe("till-app", () => {
       expect.anything(),
       expect.anything(),
       workingOrderId,
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -5079,7 +5071,6 @@ describe("till-app", () => {
         undefined,
         "es-ES",
         undefined,
-        undefined,
         null,
         "eat_in",
         null,
@@ -5143,7 +5134,6 @@ describe("till-app", () => {
         id,
         { method: "cash", amount: "5" },
         "es-ES",
-        undefined,
         null,
         null,
       );
@@ -5276,7 +5266,6 @@ describe("till-app", () => {
         undefined,
         "ca-ES",
         undefined,
-        undefined,
         null,
         "eat_in",
         null,
@@ -5402,7 +5391,6 @@ describe("till-app", () => {
         expect.anything(),
         { method: "cash", amount: "5" },
         "wo-1",
-        undefined,
         undefined,
         undefined,
         undefined,
@@ -6811,7 +6799,6 @@ describe("till-app", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
       "eat_in",
       null,
@@ -7311,7 +7298,6 @@ describe("till-app", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       null,
       "eat_in",
       null,
@@ -7402,7 +7388,6 @@ describe("till-app", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       null,
       "eat_in",
       null,
@@ -7439,7 +7424,6 @@ describe("till-app", () => {
       ],
       { method: "cash", amount: "5" },
       "wo-1",
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -8241,7 +8225,6 @@ describe("till-app", () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       null,
       "eat_in",
       null,
@@ -8633,7 +8616,6 @@ describe("till-app", () => {
       ],
       { method: "cash", amount: "5" },
       c.store.id,
-      undefined,
       undefined,
       undefined,
       undefined,
@@ -11952,7 +11934,6 @@ describe("till-app", () => {
           undefined,
           undefined,
           undefined,
-          undefined,
           { billId: "wo-check", editorVersion: 0, draftId: null, draftRevision: null },
           "eat_in",
           null,
@@ -12045,7 +12026,6 @@ describe("till-app", () => {
           [],
           { method: "cash", amount: "10.00" },
           "wo-7",
-          undefined,
           undefined,
           undefined,
           undefined,
@@ -12661,26 +12641,6 @@ describe("till-app", () => {
       await flush(el);
 
       expect(pay).toHaveBeenCalledWith(expect.objectContaining({ simulationOutcome: "declined" }));
-    });
-
-    it("sends the receipt's guests to the reader payment, and again on the retry after a decline", async () => {
-      const pay = vi.fn().mockResolvedValue({ outcome: "declined" });
-      const { el } = await mountApp({ getTill: withReaderTill(), pay });
-      const c = await toCounter(el);
-      c.store.addProduct(coffee, "1");
-      await flush(el);
-      Object.assign(el, { stage: "collect", collectFlow: "ticket_then_pay" });
-      el.requestUpdate();
-      emit(c, "collect-card", { guestCount: 3 });
-      await flush(el);
-      await tenderPay(el).updateComplete;
-      expect(pay).toHaveBeenCalledOnce();
-      expect(pay.mock.calls[0]![0]).toMatchObject({ id: c.store.id, guestCount: 3 });
-
-      tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".retry")!.click();
-      await flush(el);
-      expect(pay).toHaveBeenCalledTimes(2);
-      expect(pay.mock.calls[1]![0]).toMatchObject({ id: c.store.id, guestCount: 3 });
     });
 
     it.each([false, true])(
@@ -13904,7 +13864,6 @@ describe("till-app", () => {
         id,
         { method: "cash", amount: "5" },
         undefined,
-        undefined,
         null,
         null,
       );
@@ -14074,7 +14033,6 @@ describe("till-app", () => {
         "wo-debt",
         { method: "cash", amount: "30.00" },
         undefined,
-        undefined,
         { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
         null,
       );
@@ -14191,14 +14149,12 @@ describe("till-app", () => {
           "wo-debt",
           { method: "card", amount: "30.00", externalRef: "terminal-original" },
           undefined,
-          undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
           null,
         ],
         [
           "wo-debt",
           { method: "card", amount: "30.00", externalRef: "terminal-original" },
-          undefined,
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
           null,
@@ -14456,7 +14412,6 @@ describe("till-app", () => {
           "wo-debt",
           { method: "card", amount: "30.00", externalRef: "fresh-choice" },
           undefined,
-          undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
           null,
         ]);
@@ -14488,7 +14443,6 @@ describe("till-app", () => {
         expect(call).toEqual([
           "wo-debt",
           { method: "card", amount: "30.00", externalRef: "original" },
-          undefined,
           undefined,
           { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
           null,
@@ -14565,7 +14519,6 @@ describe("till-app", () => {
         "wo-debt",
         { method: "card", amount: "30.00", externalRef: "original" },
         undefined,
-        undefined,
         { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
         null,
       ]);
@@ -14595,7 +14548,6 @@ describe("till-app", () => {
       expect(retry).toHaveBeenCalledExactlyOnceWith(
         "wo-debt",
         { method: "card", amount: "30.00", externalRef: "original" },
-        undefined,
         undefined,
         { billId: "wo-debt", editorVersion: 7, draftId: null, draftRevision: null },
         null,
@@ -14661,7 +14613,6 @@ describe("till-app", () => {
           amount: "30.00",
         },
         undefined,
-        undefined,
         null,
         null,
       );
@@ -14689,7 +14640,7 @@ describe("till-app", () => {
       );
       await flush(el);
       expect(vi.mocked(currentApi.collectOrder).mock.calls).toStrictEqual([
-        ["wo-debt", { method: "cash", amount: "30.00" }, undefined, undefined, null, null],
+        ["wo-debt", { method: "cash", amount: "30.00" }, undefined, null, null],
       ]);
     });
 
@@ -14729,7 +14680,6 @@ describe("till-app", () => {
             method: "cash",
             amount: "30.00",
           },
-          undefined,
           undefined,
           null,
           null,
@@ -14790,7 +14740,6 @@ describe("till-app", () => {
           method: "cash",
           amount: "40.00",
         },
-        undefined,
         undefined,
         null,
         null,
@@ -21218,7 +21167,6 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       undefined,
       undefined,
       undefined,
-      undefined,
       null,
       "eat_in",
       null,
@@ -21435,7 +21383,6 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         method: "cash",
         amount: "5",
       },
-      undefined,
       undefined,
       null,
       null,
@@ -21929,7 +21876,6 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       "wo-sent",
       { method: "cash", amount: "5" },
       "es-ES",
-      undefined,
       null,
       null,
     );
@@ -22530,7 +22476,6 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         method: "cash",
         amount: "5",
       },
-      undefined,
       undefined,
       null,
       null,
@@ -27828,7 +27773,6 @@ describe("A737 Find a bill page", () => {
       "wo-debt",
       { method: "cash", amount: "30.00" },
       undefined,
-      undefined,
       null,
       null,
     );
@@ -29177,7 +29121,7 @@ describe("retrieved table bills paid at Counter", () => {
     "keeps the retrieved table edit observation on a %s payment",
     async (method) => {
       const recordSale = vi.fn().mockImplementation(async (...args: unknown[]) => {
-        if (JSON.stringify(args[8]) !== JSON.stringify(expectedEdit))
+        if (JSON.stringify(args[7]) !== JSON.stringify(expectedEdit))
           throw { code: "management.request_invalid", params: { field: "expectedEdit" } };
         return saleResult;
       });
@@ -29201,7 +29145,7 @@ describe("retrieved table bills paid at Counter", () => {
       emit(counter, "confirm-payment", { method, amount: "3.00" });
       await flush(el);
       expect(recordSale).toHaveBeenCalledTimes(1);
-      expect(recordSale.mock.calls[0]![8]).toEqual(expectedEdit);
+      expect(recordSale.mock.calls[0]![7]).toEqual(expectedEdit);
       expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
     },
   );
@@ -29264,7 +29208,7 @@ describe("retrieved table bills paid at Counter", () => {
     await flush(el);
     expect(recordSale).toHaveBeenCalledTimes(1);
     expect(recordSale.mock.calls[0]![2]).toBe(next);
-    expect(recordSale.mock.calls[0]![8]).toBeNull();
+    expect(recordSale.mock.calls[0]![7]).toBeNull();
   });
 
   it("sends an edited retrieved table basket and its observation in the payment request", async () => {
@@ -29276,7 +29220,7 @@ describe("retrieved table bills paid at Counter", () => {
     await flush(el);
     expect(updateWorkingOrder).not.toHaveBeenCalled();
     expect(recordSale).toHaveBeenCalledTimes(1);
-    const [lines, , orderId, , , , , , observation, , , , edit] = recordSale.mock.calls[0]!;
+    const [lines, , orderId, , , , , observation, , , , edit] = recordSale.mock.calls[0]!;
     expect(orderId).toBe("wo-1");
     expect(lines).toMatchObject([{ menuItemId: "menu-item-cafe-0", quantity: "3" }]);
     expect(observation).toEqual(expectedEdit);

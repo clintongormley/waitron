@@ -270,7 +270,6 @@ describe("the bill actions below Sent and New order", () => {
     const confirmation = {
       tender: { method: "cash" as const, amount: "12.00" },
       outstanding: "10.00",
-      guestCount: 3,
     };
     const { el } = await mountFooter({
       bills: [{ ...footerBill, status: "settled", outstanding: "0.00" }],
@@ -733,7 +732,6 @@ describe("A803 pay scope", () => {
         paymentConfirmation: {
           tender: { method: "cash" as const, amount: "12.00" },
           outstanding: "10.00",
-          guestCount: 3,
         },
       });
       await resized(el);
@@ -811,7 +809,6 @@ describe("A803 pay scope", () => {
         paymentConfirmation: {
           tender: { method: "cash" as const, amount: "12.00" },
           outstanding: "10.00",
-          guestCount: 3,
         },
       });
       await showFoot(el);
