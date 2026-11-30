@@ -1264,7 +1264,7 @@ still ends any session open on the device, a second line for a device turned off
 knock whose proof another knock or Pair overtook is refused `device.join_stale` with no new cookie,
 so the browser keeps the one it has. Cancel and the number check name the ask by its `createdAt` as
 well as its id. Asks under the same device id get successive timestamps even within one millisecond or after a deny.
-If the clock steps back far enough that bumping the last timestamp would make the new ask lapse,
+After a backward clock step, or when bumping the last timestamp would make the new ask lapse,
 the box uses wall time. A dialog still showing the earlier ask receives `join_request.not_found`.
 A lapsed pairing hold takes precedence for a number check and returns `device.pairing_hold_lapsed`.
 When the reply to a returning ask is lost, the browser keeps the proof it already had and can ask

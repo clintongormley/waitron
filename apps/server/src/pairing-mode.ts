@@ -34,7 +34,7 @@ export interface PairingMode {
   openUntil(): string | null;
   openSince(): string | null;
   opening(): number | null;
-  nextDeviceAskAt(replacedAt?: string): string;
+  nextDeviceAskAt(): string;
   rememberDeviceAskAt(createdAt: string): void;
   claim(requestId: string, claim: PairingClaim): void;
   claimOf(requestId: string): PairingClaim | undefined;
@@ -69,6 +69,7 @@ export function createPairingMode(
   let openSinceMs: number | null = null;
   let openings = 0;
   let lastDeviceAskAt = -Infinity;
+  let lastDeviceAskWall = -Infinity;
   let lapse: ReturnType<typeof setTimeout> | undefined;
 
   const arm = (): void => {
@@ -152,21 +153,21 @@ export function createPairingMode(
       prune();
       return holds.size === 0 ? null : openings;
     },
-    nextDeviceAskAt(replacedAt) {
+    nextDeviceAskAt() {
       const wall = now();
-      const last = Math.max(
-        lastDeviceAskAt,
-        replacedAt === undefined ? -Infinity : Date.parse(replacedAt),
-      );
-      // Manager actions name an ask by id and time. A backward clock step outside the lapse
-      // bound needs a fresh wall stamp so the new ask can still be approved.
+      // A stamp carried across a clock step can outlive the pairing window that issued it.
+      if (wall < lastDeviceAskWall) return iso(wall);
+      const last = lastDeviceAskAt;
       return iso(last >= wall && last - wall < JOIN_TTL_MS ? last + 1 : wall);
     },
     rememberDeviceAskAt(createdAt) {
+      const wall = now();
       const stamp = Date.parse(createdAt);
-      // A fresh id can use wall time without forgetting a later stamp still within the window.
       lastDeviceAskAt =
-        lastDeviceAskAt - stamp < JOIN_TTL_MS ? Math.max(lastDeviceAskAt, stamp) : stamp;
+        wall < lastDeviceAskWall || lastDeviceAskAt - stamp >= JOIN_TTL_MS
+          ? stamp
+          : Math.max(lastDeviceAskAt, stamp);
+      lastDeviceAskWall = wall;
     },
     claim(requestId, claim) {
       claims.set(requestId, claim);

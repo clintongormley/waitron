@@ -484,7 +484,11 @@ describe("a deleted device", () => {
       cookie: venue.managerCookie,
     });
     expect(revoked.status).toBe(200);
-    const proof = await provenDisabledDevice(suite.db, parseDeviceCookie(cookieValue(jar)));
+    const proof = await provenDisabledDevice(
+      suite.db,
+      venue.cfg,
+      parseDeviceCookie(cookieValue(jar)),
+    );
     expect(proof).not.toBeNull();
 
     await suite.db

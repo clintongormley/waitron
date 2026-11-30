@@ -1178,6 +1178,8 @@ describe("a deleted device comes back as the same device", () => {
     const retry = await joined(await knockWith(app, "Bar till", jar));
     expect(retry.joinId).toBe(deviceId);
     expect(await pendingCount()).toBe(1);
+    const lostStatus = await send(app, "GET", "/api/device/join/status", { cookie: retry.jar });
+    expect(await lostStatus.json()).toEqual({ status: "pending" });
     expect((await pair(app, venue, holdId, retry, { name: "Bar till", profileId })).status).toBe(
       200,
     );
@@ -1187,22 +1189,6 @@ describe("a deleted device comes back as the same device", () => {
     expect(me.status).toBe(200);
     expect(await me.json()).toMatchObject({ deviceId });
     expect(await deviceCount()).toBe(before);
-  });
-
-  it("keeps the returning browser's cookie usable after the reply to its first status check is lost", async () => {
-    const { venue, app, profileId, holdId, deviceId, jar } = await disabledTill();
-    const back = await joined(await knockWith(app, "Bar till", jar));
-    const lost = await send(app, "GET", "/api/device/join/status", { cookie: back.jar });
-    expect(await lost.json()).toEqual({ status: "pending" });
-
-    expect((await pair(app, venue, holdId, back, { name: "Bar till", profileId })).status).toBe(
-      200,
-    );
-    const again = await send(app, "GET", "/api/device/join/status", { cookie: back.jar });
-    expect(await again.json()).toEqual({ status: "approved" });
-    const me = await send(app, "GET", "/api/device/me", { cookie: back.jar });
-    expect(me.status).toBe(200);
-    expect(await me.json()).toMatchObject({ deviceId });
   });
 
   it("deny leaves the device disabled with its settings, and the same browser can knock as itself again", async () => {

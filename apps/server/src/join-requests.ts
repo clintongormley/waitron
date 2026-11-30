@@ -149,13 +149,10 @@ export async function createJoinRequest(
   const droppedClaims =
     input.window === undefined ? [] : await discardLapsedRequests(tx, cfg, input.window);
   await sweepLapsed(tx, cfg);
-  let replacedAt: string | undefined;
   if (returningId !== undefined) {
-    const [replaced] = await tx
+    await tx
       .delete(joinRequests)
-      .where(and(ownedBy(cfg), eq(joinRequests.id, returningId), eq(joinRequests.kind, "device")))
-      .returning({ createdAt: joinRequests.createdAt });
-    replacedAt = replaced?.createdAt;
+      .where(and(ownedBy(cfg), eq(joinRequests.id, returningId), eq(joinRequests.kind, "device")));
   }
 
   const [{ count }] = await tx
@@ -201,7 +198,7 @@ export async function createJoinRequest(
   const tokenHash = hashDeviceToken(token);
   const createdAt =
     returningId !== undefined && input.window !== undefined
-      ? input.window.nextDeviceAskAt(replacedAt)
+      ? input.window.nextDeviceAskAt()
       : nowIso();
   const [row] = await tx
     .insert(joinRequests)
@@ -354,8 +351,7 @@ async function requirePending(
 
 /**
  * The kind and createdAt of one of this node's pending requests, or `undefined` when this node holds
- * no such row. A device request's id and createdAt together name one ask: a returning device's next
- * ask replaces it under the same id with a later createdAt ({@link createJoinRequest}).
+ * no such row. The dashboard carries both fields when it checks a number or cancels an ask.
  *
  * Deliberately not {@link requirePending}'s throw: the by-id routes (`join-api.ts`) read the kind
  * BEFORE they authorize, and must refuse a caller without hardware administration whether or not the id
