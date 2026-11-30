@@ -1,8 +1,8 @@
 import { and, eq, sql } from "drizzle-orm";
 import {
-  correctivesOf,
   invoiceCorrectionRefunds,
   invoiceCorrections,
+  ownCorrectivesOf,
   refunds,
   saleReissues,
   saleSettlements,
@@ -30,16 +30,12 @@ export async function correctionSaleOf(tx: Transaction, saleId: SaleId): Promise
 }
 
 /**
- * The completed refunds of corrections of the receipt `receiptId` filed before its full invoice
- * `invoiceId`: what that invoice's total already has taken off. A correction filed later corrects
- * the full invoice and prints its own refund. "Before" is `rowid` order, as `invoice-typing.ts`
- * reads it.
+ * The completed refunds of corrections of the receipt `receiptId` and of its replacement: what its
+ * full invoice's total already has taken off. Once the receipt is made a full invoice, every
+ * correction is filed against that invoice or its replacement (`correctionTargetFor`) and prints
+ * its own refund, so these are the ones filed before it, whatever order this box holds the rows in.
  */
-async function refundsBeforeReissue(
-  tx: Transaction,
-  receiptId: SaleId,
-  invoiceId: string,
-): Promise<TenderRefund[]> {
+async function refundsBeforeReissue(tx: Transaction, receiptId: SaleId): Promise<TenderRefund[]> {
   return tx
     .select({
       tenderId: refunds.tenderId,
@@ -57,8 +53,7 @@ async function refundsBeforeReissue(
       and(
         eq(refunds.saleId, receiptId),
         eq(refunds.state, "completed"),
-        correctivesOf(sql`${sales}`, sql`${receiptId}`),
-        sql`${sales}.rowid < (select invoice.rowid from sales invoice where invoice.id = ${invoiceId})`,
+        ownCorrectivesOf(sql`${sales}`, sql`${receiptId}`),
       ),
     )
     .orderBy(refunds.completedAt, sql`${refunds}.rowid`);
@@ -98,7 +93,7 @@ export async function readSalePayments(
       receiptId,
       receipt!.workingOrderId,
       receipt!.settlementId !== null,
-      await refundsBeforeReissue(tx, receiptId, sale.id),
+      await refundsBeforeReissue(tx, receiptId),
     )),
   };
 }

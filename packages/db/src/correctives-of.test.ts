@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { correctivesOf } from "./correctives-of.js";
+import { correctivesOf, ownCorrectivesOf } from "./correctives-of.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { sales } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
@@ -67,9 +67,9 @@ async function reissue(receipt: string, credit: string, invoice: string): Promis
   );
 }
 
-async function correctives(saleId: string): Promise<string[]> {
+async function correctives(saleId: string, of = correctivesOf): Promise<string[]> {
   const result = await suite.db.execute<{ id: string }>(
-    sql`select k.id from sales k where ${correctivesOf(sql`k`, sql`${saleId}`)} order by k.invoice_number`,
+    sql`select k.id from sales k where ${of(sql`k`, sql`${saleId}`)} order by k.invoice_number`,
   );
   return result.rows.map((row) => row.id);
 }
@@ -153,5 +153,23 @@ describe("correctivesOf", () => {
     const refundOfInvoiceReplacement = await sell(-300, { correctsSaleId: invoiceReplacement });
 
     expect(await correctives(receipt)).toEqual([refundOfInvoiceReplacement]);
+  });
+});
+
+describe("ownCorrectivesOf", () => {
+  it("lists a reissued receipt's own correctives and its replacement's, but none of its full invoice's", async () => {
+    const sell = await seller();
+    const receipt = await sell(1200);
+    const refund = await sell(-100, { correctsSaleId: receipt });
+    const replacement = await sell(1100, { correctsSaleId: receipt, replacesOriginal: true });
+    const refundOfReplacement = await sell(-200, { correctsSaleId: replacement });
+    const credit = await sell(-900, { creditsSaleId: receipt });
+    const invoice = await sell(900, CUSTOMER);
+    await reissue(receipt, credit, invoice);
+    await sell(-300, { correctsSaleId: invoice });
+    const invoiceReplacement = await sell(600, { correctsSaleId: invoice, replacesOriginal: true });
+    await sell(-100, { correctsSaleId: invoiceReplacement });
+
+    expect(await correctives(receipt, ownCorrectivesOf)).toEqual([refund, refundOfReplacement]);
   });
 });

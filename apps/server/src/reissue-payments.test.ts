@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { taxpayer } from "@waitron/db";
@@ -209,16 +210,17 @@ async function givenBack(saleId: string, request: GiveBackRequest): Promise<void
   expect(given.status, JSON.stringify(given.json)).toBe(200);
 }
 
-it("a full invoice made from a receipt whose beer was given back after it settled prints the card's charge and that refund, owing nothing", async () => {
+/** A bill of three Small beers (9.00) paid by `parts`, then settled; its receipt, the beer
+ * the give-back view lists first, and the card tender's id when a card paid. */
+async function beersPaid(...parts: giveBack.Part[]) {
   const billId = await tabWith(venue, "Small beer");
   await inTx(venue, (tx) =>
     addTabRound(tx, venue.cfg, billId, [
       { menuItemId: venue.offerFor("Small beer"), quantity: "2" },
     ]),
   );
-  await giveBack.payPart(venue, billId, { reader: "9.00" });
+  for (const part of parts) await giveBack.payPart(venue, billId, part);
   const receiptId = await giveBack.saleOf(venue, billId);
-  const way = giveBack.tenderOf(venue, receiptId, "card");
   const view = await send(
     venue.app,
     adminCookie,
@@ -226,7 +228,15 @@ it("a full invoice made from a receipt whose beer was given back after it settle
     `/api/transactions/${receiptId}/give-back`,
   );
   const [beer] = (view.json as unknown as { lines: { id: string }[] }).lines;
-  await givenBack(receiptId, giveBack.ask("dishes", "3.00", { way, lineIds: [beer!.id] }));
+  return { receiptId, beerId: beer!.id };
+}
+
+/** A card receipt for three beers, one given back to the card before the swap: the receipt, its
+ * full invoice, the card tender and what the full invoice lists. */
+async function beerGivenBackThenSwapped() {
+  const { receiptId, beerId } = await beersPaid({ reader: "9.00" });
+  const way = giveBack.tenderOf(venue, receiptId, "card");
+  await givenBack(receiptId, giveBack.ask("dishes", "3.00", { way, lineIds: [beerId] }));
   const receipt = paymentsOf(await paper(receiptId));
   expect(receipt.payments).toMatchObject([{ method: "card", amount: "9.00", refunds: [] }]);
   expect(receipt.owed).toBeUndefined();
@@ -242,6 +252,11 @@ it("a full invoice made from a receipt whose beer was given back after it settle
       },
     ],
   };
+  return { receiptId, invoiceSaleId, way, refunded };
+}
+
+it("a full invoice made from a receipt whose beer was given back after it settled prints the card's charge and that refund, owing nothing", async () => {
+  const { invoiceSaleId, way, refunded } = await beerGivenBackThenSwapped();
   expect(paymentsOf(await paper(invoiceSaleId))).toEqual(refunded);
   expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(refunded);
   const emailed = await email(invoiceSaleId);
@@ -251,4 +266,57 @@ it("a full invoice made from a receipt whose beer was given back after it settle
   // A refund after the swap is filed on the full invoice's own corrective, so its total stays.
   await givenBack(invoiceSaleId, giveBack.ask("goodwill", "2.00", { way }));
   expect(paymentsOf(await paper(invoiceSaleId))).toEqual(refunded);
+});
+
+/** Moves the `sales` row `saleId` to `place` in the table's `rowid` order, as a box that took the
+ * rows in by handover return, in issue-time order, can hold them. `sales` is append-only, so its
+ * triggers are dropped and put back around the move. */
+async function moveSale(saleId: string, place: "first" | "last"): Promise<void> {
+  await inTx(venue, async (tx) => {
+    const triggers = await tx.all<{ name: string; sql: string }>(
+      sql`select name, sql from sqlite_master where type = 'trigger' and tbl_name = 'sales'`,
+    );
+    for (const { name } of triggers) await tx.run(sql.raw(`drop trigger "${name}"`));
+    await tx.run(
+      place === "first"
+        ? sql`update sales set rowid = (select min(rowid) - 1 from sales) where id = ${saleId}`
+        : sql`update sales set rowid = (select max(rowid) + 1 from sales) where id = ${saleId}`,
+    );
+    for (const trigger of triggers) await tx.run(sql.raw(trigger.sql));
+  });
+}
+
+it("a full invoice lists the refunds given back before the swap whatever order the box holds the sales rows in", async () => {
+  const { receiptId, invoiceSaleId, way, refunded } = await beerGivenBackThenSwapped();
+  await givenBack(invoiceSaleId, giveBack.ask("goodwill", "2.00", { way }));
+  const ofReceipt = await venue.db.all<{ id: string }>(
+    sql`select id from sales where corrects_sale_id = ${receiptId} and replaces_original = 0`,
+  );
+  expect(ofReceipt).toHaveLength(1);
+  const [before] = ofReceipt;
+  const [after] = await venue.db.all<{ id: string }>(
+    sql`select id from sales where corrects_sale_id = ${invoiceSaleId}`,
+  );
+  await moveSale(before!.id, "last");
+  await moveSale(after!.id, "first");
+
+  expect(paymentsOf(await paper(invoiceSaleId))).toEqual(refunded);
+});
+
+it("a full invoice leaves off a payment given back whole before the swap, as a settled receipt leaves off one given back whole before it settled", async () => {
+  const { receiptId, beerId } = await beersPaid({ reader: "6.00" }, { cash: "3.00" });
+  await givenBack(receiptId, giveBack.ask("dishes", "3.00", { lineIds: [beerId] }));
+  const receipt = paymentsOf(await paper(receiptId));
+  expect(receipt.payments).toMatchObject([
+    { method: "card", amount: "6.00", refunds: [] },
+    { method: "cash", amount: "3.00", refunds: [] },
+  ]);
+
+  const { invoiceSaleId } = await reissue(venue, brandSaleId(receiptId));
+  const swapped = {
+    ...receipt,
+    payments: [(receipt.payments as object[])[0]],
+  };
+  expect(paymentsOf(await paper(invoiceSaleId))).toEqual(swapped);
+  expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(swapped);
 });

@@ -91,7 +91,9 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
 }
 
 /** The payments of a sale whose tenders were taken as bill payments, in the order they were taken.
- * Each `settledRefunds` refund is listed on its tender's payment, and taken off its amount. */
+ * Each `settledRefunds` refund is listed on its tender's payment, and taken off its amount; a
+ * payment they give back whole is left off, as settling leaves off a bill payment given back whole
+ * (`receivedHoldsMoney`). */
 export async function readBillTenderLines(
   tx: Transaction,
   saleId: SaleId,
@@ -117,18 +119,19 @@ export async function readBillTenderLines(
     tx,
     rows.map((row) => ({ id: row.billPaymentId })),
   );
-  return rows.map((row) => {
+  return rows.flatMap((row) => {
     const later = settledRefunds.filter((refund) => refund.tenderId === row.tenderId);
     const sum = (pick: (refund: GivenRefund) => number) =>
       later.reduce((total, refund) => total + pick(refund), 0);
-    return billTenderLineOf(
-      {
-        ...row,
-        amount: row.amount - sum((refund) => refund.appliedAmount + refund.tipAmount),
-        tip: row.tip - sum((refund) => refund.tipAmount),
-      },
-      [...refunds.filter((refund) => refund.billPaymentId === row.billPaymentId), ...later],
-    );
+    const amount = row.amount - sum((refund) => refund.appliedAmount + refund.tipAmount);
+    return amount > 0
+      ? [
+          billTenderLineOf({ ...row, amount, tip: row.tip - sum((refund) => refund.tipAmount) }, [
+            ...refunds.filter((refund) => refund.billPaymentId === row.billPaymentId),
+            ...later,
+          ]),
+        ]
+      : [];
   });
 }
 
