@@ -456,8 +456,8 @@ till at a different counter.
 
 On a past receipt, choose **Refund**. **What is the refund for?** offers three choices.
 
-- **Dishes**. Tick each dish you want to refund under **Which dishes?**. Use **−** or **+** on
-  any selected row to choose how many to return. **Amount to refund** starts at the value of the
+- **Dishes**. Tick each dish you want to refund under **Which dishes?**. Where **−** and **+**
+  appear, use them to choose how many portions to return. **Amount to refund** starts at the value of the
   dishes you picked. You can lower it. If you want to refund more than those dishes are worth,
   choose **An amount**. The next time you open Refund, check which portions are still listed.
 - **An amount**. Enter the **Amount to refund** you choose, up to the balance shown.

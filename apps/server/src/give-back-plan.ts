@@ -350,6 +350,7 @@ export async function planWithRights(
     throw invalid("amount");
   let refund = request.purpose === "extra" ? 0 : Math.min(amount, owed);
   let rest = request.purpose === "extra" ? 0 : amount - refund;
+  if (picked !== undefined && rest === 0) throw invalid("amount");
   if (extra > cents(way.extraLeft))
     throw new AppError("tender.refund_exceeds_payment", {
       tenderId: tenders[0]!.tenderId,

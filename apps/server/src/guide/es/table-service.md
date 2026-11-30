@@ -479,8 +479,8 @@ las zonas, aunque hayas usado una caja en otro mostrador.
 
 En un ticket anterior, elige **Devolución**. **¿Por qué se devuelve?** ofrece tres opciones.
 
-- **Platos**. Marca cada plato que quieras devolver en **¿Qué platos?**. Usa **−** o **+** en
-  cualquier fila marcada para elegir cuántas porciones devolver. **Dinero a devolver** se rellena
+- **Platos**. Marca cada plato que quieras devolver en **¿Qué platos?**. Cuando veas **−** y **+**,
+  úsalos para elegir cuántas porciones devolver. **Dinero a devolver** se rellena
   con el valor de lo que has marcado. Puedes reducirlo. Si quieres devolver más de lo que valen
   esos platos, elige **Un importe**. Al volver a abrir la devolución, comprueba qué porciones quedan.
 - **Un importe**. Escribe el **Dinero a devolver** que elijas, hasta el saldo que aparece.

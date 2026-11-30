@@ -450,7 +450,10 @@ export async function readFacts(
     const amounts = portionAmounts.get(line.id)?.slice(returnedCount);
     const corrected = correctableById.get(line.id);
     const credited =
-      includeDishDetails && returnedCount === 0 && cancel === undefined && !view.givenFree
+      includeDishDetails &&
+      (returnedCount === 0 || left === 0) &&
+      cancel === undefined &&
+      !view.givenFree
         ? corrected?.credited
         : undefined;
     return [
@@ -462,8 +465,7 @@ export async function readFacts(
         availability.available &&
         cancel === undefined &&
         !view.givenFree &&
-        corrected !== undefined &&
-        (returnedCount > 0 || decimalToCents(corrected.left) === line.lineGross)
+        corrected !== undefined
           ? { portionAmounts: amounts }
           : {}),
       },
