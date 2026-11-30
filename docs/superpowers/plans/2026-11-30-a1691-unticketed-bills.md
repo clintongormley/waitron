@@ -20,7 +20,8 @@ confirmed that the last ticket moving or being cancelled takes the bill out of t
    cascades to the ticket after the parent line is gone, so recalculate using the deleted
    line's bill ID. A whole transfer changes `working_order_lines.working_order_id` in place
    (`working-order-transfer.ts`), so credit the destination and check the source for remaining
-   tickets. A partial transfer creates a new ticket through the existing insert path.
+   tickets. Splitting part of a line within its bill creates any new ticket through the
+   existing insert path.
    Preserve the settled-row restrictions and permit only the derived flag by itself. Keep
    the emergency return's new pending-refund bill unticketed by resetting its flag when
    inserting the copy, which carries no lines or tickets. Update the demo seed baseline
