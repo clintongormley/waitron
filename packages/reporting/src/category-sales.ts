@@ -18,7 +18,7 @@ export type CategoryReportMode = (typeof CATEGORY_REPORT_MODES)[number];
 export interface CategorySalesInput extends PeriodVatInput {
   mode: CategoryReportMode;
   /** Count an extras line under its dish line's classification rather than its own (a
-   * correction of an extra alone reaches its dish through the lines it corrects). */
+   * correction of an extra alone reaches its dish through the line it corrects). */
   extrasIntoDish?: boolean;
 }
 
@@ -270,30 +270,17 @@ export async function computeCategorySales(
       join sale_lines sl on sl.sale_id = s.id
       where ${reversedSalesClause(window)}
         ${nodeClause}
-    ),
-    -- A correction's extra named without its dish takes the dish of the first line up the chain
-    -- of lines it corrects that names one.
-    up(id, parent_line_id, corrects_line_id) as (
-      select l.id, t.parent_line_id, t.corrects_line_id
-      from lines l
-      join sale_lines t on t.id = l.corrects_line_id
-      where l.parent_line_id is null
-      union all
-      select u.id, t.parent_line_id, t.corrects_line_id
-      from up u
-      join sale_lines t on t.id = u.corrects_line_id
-      where u.parent_line_id is null
     )
     select l.sale_id, l.issued_at, l.line_no,
       cast(l.line_total as text) as net, cast(l.line_gross as text) as gross,
-      coalesce(l.parent_line_id, u.parent_line_id) as parent_line_id,
+      coalesce(l.parent_line_id, t.parent_line_id) as parent_line_id,
       l.product_id, l.category, l.classification,
       dl.product_id as dish_product_id, dl.category as dish_category,
       dl.classification as dish_classification, l.advance_role, l.set_menu_role,
       cast(l.set_menu_part as text) as set_menu_part
     from lines l
-    left join up u on u.id = l.id and u.parent_line_id is not null
-    left join sale_lines dl on dl.id = coalesce(l.parent_line_id, u.parent_line_id)
+    left join sale_lines t on t.id = l.corrects_line_id and l.parent_line_id is null
+    left join sale_lines dl on dl.id = coalesce(l.parent_line_id, t.parent_line_id)
   `);
 
   const lines = rows.map((row) => {

@@ -28,16 +28,12 @@ function reaches(money: SQL, returned: SQL): SQL {
  * line naming no line nets its own quantity down too. One naming an original line (one that
  * corrects nothing) takes back that line's quantity only if it is the correction, in issue order
  * (time, then invoice number), at which the line's corrections first add up to its money (gross
- * where the line stored one, else net); any other counts no dishes. A correction of a correction
- * counts the opposite of what the line it corrects counted, whatever money it moves, judged at the
- * moment the first correction in its chain was issued. The sum leaves out a correction voided at or
- * before the moment the one being counted was issued, so a day's count never changes after the day.
- * It assumes a line's corrections, voided ones included, never take more than its money, as the
- * exact-split and whole-invoice paths refuse; past that, a void followed by a further correction
- * can return the dish twice. It also assumes a correction of a line that stored a gross states its
- * own, as the cancellation and the exact-split path do. It also assumes a corrected correction is
- * the only correction of that line, comes after every other correction of the original line, and,
- * if it counted the dish as sold again, is later reversed only in full.
+ * where the line stored one, else net); any other counts no dishes. The sum leaves out a
+ * correction voided at or before the moment the one being counted was issued, so a day's count
+ * never changes after the day. It assumes a line's corrections, voided ones included, never take
+ * more than its money, as the exact-split and whole-invoice paths refuse; past that, a void
+ * followed by a further correction can return the dish twice. It also assumes a correction of a
+ * line that stored a gross states its own, as the cancellation and the exact-split path do.
  *
  * A divided takeaway set menu's dishes count at what they sold for: the net that goes with each
  * dish row's part of the set menu's price counts under the set menu it was divided from (a
@@ -85,25 +81,13 @@ export async function computeTopSellers(
         and sl.advance_role is null
         ${nodeClause}
     ),
-    -- At the step whose beyond is null, target_id is an original line (one that corrects nothing)
-    -- and line_id the correction naming it.
-    chain(id, line_id, target_id, beyond, flip) as (
-      select l.id, l.id, t.id, t.corrects_line_id, 1
-      from lines l
-      join sale_lines t on t.id = l.corrects_line_id
-      union all
-      select c.id, c.target_id, t.id, t.corrects_line_id, -c.flip
-      from chain c
-      join sale_lines t on t.id = c.beyond
-    ),
     -- A dish row's part of a divided set menu's price, as net (rounded half away from zero), and
     -- the sale whose set menu it was divided from: the original sale, for a corrective's row.
     moved as (
       select l.id, l.sign, l.sale_id, coalesce(o.sale_id, l.sale_id) as owner_sale,
         cast(round(1.0 * l.line_total * l.set_menu_part / l.line_gross) as integer) as net
       from lines l
-      left join chain c on c.id = l.id and c.beyond is null
-      left join sale_lines o on o.id = c.target_id
+      left join sale_lines o on o.id = l.corrects_line_id
       where l.set_menu_part is not null and l.set_menu_role is not 'set_menu'
         and l.line_gross is not null and l.line_gross != 0
         and exists (
@@ -137,7 +121,7 @@ export async function computeTopSellers(
     -- Materialized, or the earlier sum's subquery runs again at each of its uses in scoped.
     counted as materialized (
       select l.name, l.variant_name, l.sign, l.quantity,
-        l.line_total - coalesce(m.net, 0) as line_total, c.flip,
+        l.line_total - coalesce(m.net, 0) as line_total,
         il.quantity as line_quantity,
         coalesce(il.line_gross, il.line_total) as line_money,
         case when il.line_gross is null then dl.line_total else coalesce(dl.line_gross, 0) end
@@ -157,10 +141,9 @@ export async function computeTopSellers(
         ) end as earlier
       from lines l
       left join moved m on m.id = l.id and m.sign = l.sign
-      left join chain c on c.id = l.id and c.beyond is null
-      left join sale_lines dl on dl.id = c.line_id
-      left join sales ds on ds.id = dl.sale_id
-      left join sale_lines il on il.id = c.target_id
+      left join sale_lines il on il.id = l.corrects_line_id
+      left join sale_lines dl on dl.id = l.id
+      left join sales ds on ds.id = l.sale_id
     ),
     scoped as (
       select name, variant_name,
@@ -168,7 +151,7 @@ export async function computeTopSellers(
           when line_money is null then quantity
           when ${reaches(sql`line_money`, sql`coalesce(earlier, 0) + own`)}
             and (earlier is null or not ${reaches(sql`line_money`, sql`earlier`)})
-            then -flip * line_quantity
+            then -line_quantity
           else 0
         end as quantity,
         sign * line_total as line_total

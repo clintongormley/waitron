@@ -92,14 +92,14 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
   // stamped so, every replacement (its `supply_day` can name any day) and the invoice it replaces,
   // and each ordinary invoice issued after the period for a supply day in it (`record-sale.ts`
   // keeps a supply day only when it is earlier than the issue day, so no ordinary invoice stamped
-  // before the period belongs to it). `starts` adds the non-replacement correctives below each
-  // seed, at any depth: a clock put back can stamp a corrective or void of the period's invoice
-  // long before it, so those are reached from the invoice rather than by their stamps. A corrective
-  // of a replacement is reached from the replacement.
+  // before the period belongs to it). `starts` adds the non-replacement correctives of each seed:
+  // a clock put back can stamp a corrective or void of the period's invoice long before it, so
+  // those are reached from the invoice rather than by their stamps. A corrective of a replacement
+  // is reached from the replacement.
   //
-  // `chain` walks each start up through the correctives it corrects to the invoice whose day they
-  // take: an ordinary invoice (its own day) or a replacement (its `supply_day`, else its original's
-  // own day). `placed`: each ordinary invoice and non-replacement corrective, with the day its VAT
+  // `rooted` gives each start the invoice whose day it takes, itself or the invoice it corrects:
+  // an ordinary invoice (its own day) or a replacement (its `supply_day`, else its original's own
+  // day). `placed`: each ordinary invoice and non-replacement corrective, with the day its VAT
   // first belongs to and the day a void of it takes it off. A replacement's `supply_day`, voided
   // or not, is the second for the invoice it replaces and for each corrective under that invoice,
   // except one voided before the replacement was stamped; a corrective stamped after the
@@ -120,7 +120,7 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
         left join invoice_series cser on cser.id = cor.series_id`
     : sql``;
   return sql`
-    with recursive
+    with
     seeds(id) as (
       select s.id from sales s indexed by sales_issued_idx
       where s.issued_at >= ${bound.from} and s.issued_at < ${bound.before}
@@ -140,26 +140,19 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
     starts(id) as (
       select id from seeds
       union
-      select c.id from starts x join sales c indexed by sales_corrects_idx on c.corrects_sale_id = x.id
+      select c.id from seeds x join sales c indexed by sales_corrects_idx on c.corrects_sale_id = x.id
       where c.replaces_original = 0
-    ),
-    chain(start_id, cur_id) as (
-      select id, id from starts
-      union all
-      select c.start_id, up.corrects_sale_id from chain c join sales up on up.id = c.cur_id
-      where up.corrects_sale_id is not null and up.replaces_original = 0
     ),
     rooted(id, corrects_sale_id, issued_at, root_id, day) as (
       select st.id, st.corrects_sale_id, st.issued_at, root.id, case
         when root.replaces_original = 1 then coalesce(root.supply_day, ${ownDay("o")})
         else ${ownDay("root")}
       end
-      from chain c
-      join sales st on st.id = c.start_id
-      join sales root on root.id = c.cur_id
+      from starts x
+      join sales st on st.id = x.id
+      join sales root on root.id = coalesce(st.corrects_sale_id, st.id)
       left join sales o on o.id = root.corrects_sale_id
-      where (root.corrects_sale_id is null or root.replaces_original = 1)
-        and st.replaces_original = 0
+      where st.replaces_original = 0
     ),
     placed(id, first_day, now_day, moved_by) as (
       select t.id,
