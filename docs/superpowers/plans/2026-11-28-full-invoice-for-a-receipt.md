@@ -109,8 +109,8 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
 | N7 | What the paper names | Full invoice: «Sustituye a la factura simplificada FS/123 de 30/09/2026» and the sale's day (already printed when it differs, `invoice-typing.ts:63-68`). Credit: «Abono de la factura simplificada FS/123 de 30/09/2026». Where a replacement was recorded before the swap, they name its number and date, the document AEAT holds in the receipt's place (`correction-target.ts:7-11`) |
 | N8 | AEAT refuses the receipt after the swap (it was still queued) | No refusal is added for it: the credit and FF/12 already filed stay as they are, and later corrections still go on FF/12, since `correctionTargetFor` answers FF/12 for the receipt (Task 2.2). PR 4c removed the Fiscal filing page's `fiscal.remedy_invalid` refusal for a reissued receipt (`applyCorrectiveInvoice`, `record-remedy-corrective.ts`) and the same half of `recordReplacement`'s check, so such a receipt is put right like any other refused receipt (the watcher's 2026-11-30 00:28 entry, applying the owner's 2026-11-29 rule); the credit half of the same check stays (N10) |
 | N9 | Cancel or Reopen the receipt's bill after the swap | Refused until plan 2 (spec D4) builds it. As built (PR 4c): refused `working_order.not_placed`, as any paid bill is, before any invoice is read (the swap needs a paid receipt) |
-| N10 | Correcting the credit itself, and a credit AEAT refuses | Refused everywhere: `recordCorrection`, the correction preview and `recordReplacement` refuse it (`sale.correction_not_admitted`, reason `credit`). `correctionTargetFor` answers the credit itself rather than throwing, so the Fiscal filing page's replacement path (`applyCorrectiveInvoice`, `record-remedy-corrective.ts`) refuses a credit with its own `fiscal.remedy_invalid` by the sale's `credits_sale_id` (PR 3b adds that check; `correctionTargetFor`'s alone let a credit through). A credit AEAT refuses for a future date (`1112`) gets no fix offered (`put-right.ts` answers `none`/`credit`), and its filing case's wording says Waitron cannot issue a replacement for it with the right date and the tax adviser decides; a credit refused for its operation description (`1100`) is offered the description fix, as any F2 (PR 3b's review: the server already files it). A negative R5 "S" replacement is never written: nothing has tested one (PR 0's case (e) only reports AEAT's answer). **PR 6b, for approval, changes the `1112` half:** once AEAT holds the full invoice made with it, the credit is replaced by a negative R5 "S" |
-| N16 | A full invoice from a swap that AEAT refuses | **Today** `FULL_INVOICE_REPLACEMENT_ON` is `false` (`put-right.ts:29`): the Fiscal filing page offers it whatever it offers any full invoice for that refusal, and where that is nothing (a `1112` refusal, among others), its filing case says, EN: "The tax agency refused full invoice FF/12, made from receipt FS/123. Waitron cannot put it right; your tax adviser decides what to issue." / ES: «La Agencia Tributaria rechazó la factura FF/12, hecha a partir del tique FS/123. Waitron no puede corregirla; tu asesor fiscal decide qué emitir.» A refund meanwhile goes as it would on any full invoice refused with nothing Waitron can fix. **Once the switch is on**, its R4 "S" replacement (A1407) stands in its place. `correctionTargetFor` goes receipt → full invoice → its replacement, and `correctivesOf(receipt)` counts the full invoice's correctives except its replacement, plus the replacement's correctives, mirroring its own first two branches |
+| N10 | Correcting the credit itself, and a credit AEAT refuses | Refused everywhere: `recordCorrection`, the correction preview and `recordReplacement` refuse it (`sale.correction_not_admitted`, reason `credit`). `correctionTargetFor` answers the credit itself rather than throwing, so the Fiscal filing page's replacement path (`applyCorrectiveInvoice`, `record-remedy-corrective.ts`) refuses a credit with its own `fiscal.remedy_invalid` by the sale's `credits_sale_id` (PR 3b adds that check; `correctionTargetFor`'s alone let a credit through). A credit AEAT refuses for a future date (`1112`) gets no fix offered (`put-right.ts` answers `none`/`credit`), and its filing case's wording says Waitron cannot issue a replacement for it with the right date and the tax adviser decides; a credit refused for its operation description (`1100`) is offered the description fix, as any F2 (PR 3b's review: the server already files it). **PR 6b, for approval, changes the `1112` half:** once AEAT holds the full invoice made with it, the credit is replaced by a negative R5 "S" |
+| N16 | A full invoice from a swap that AEAT refuses | **Today** `FULL_INVOICE_REPLACEMENT_ON` is `false` (`put-right.ts:35`): the Fiscal filing page offers it whatever it offers any full invoice for that refusal, and where that is nothing (a `1112` refusal, among others), its filing case says, EN: "The tax agency refused full invoice FF/12, made from receipt FS/123. Waitron cannot put it right; your tax adviser decides what to issue." / ES: «La Agencia Tributaria rechazó la factura FF/12, hecha a partir del tique FS/123. Waitron no puede corregirla; tu asesor fiscal decide qué emitir.» A refund meanwhile goes as it would on any full invoice refused with nothing Waitron can fix. **Once the switch is on**, its R4 "S" replacement (A1407) stands in its place. `correctionTargetFor` goes receipt → full invoice → its replacement, and `correctivesOf(receipt)` counts the full invoice's correctives except its replacement, plus the replacement's correctives, mirroring its own first two branches |
 | N11 | Find a bill | The credit is a new type `receipt-credit`, "Credit of a receipt" / «Abono de factura simplificada», included under the Correctives filter; the full invoice is `full-invoice`, as any F1 |
 | N12 | Fiscal regime with no records (`fiscal-none`) | Not offered: `creditAdmissionFor` answers `unsupported`, as its `correctionAdmissionFor` does (`fiscal-none/src/backend.ts:80-82`) |
 | N13 | F3 removal scope | Remove everything that issues an F3 or treats a sale as one. Keep the code that reads or repeats AEAT's record shape, F3 included, as the library does: `verifactu_records.facturas_sustituidas` and its round trip (`registro-row.ts:200`, `:446`) and check `verifactu_records_facturas_sustituidas_f3_ck` (`schema/verifactu-records.ts:148-153`); the remedy's copy of it (`record-remedy-http.ts:113`, `:184`, `:206`); returned invoices' typing (`returned-invoices.ts:75`); the put-right reading of a record's type (`put-right.ts:60`); the remedy's list of types (`record-remedy-facts.ts:113`); the Fiscal filing screen's kinds (`dashboard/fiscal-filing-screen.ts:123`, `fiscal_filing.kind.F3` at `dashboard/strings.ts:361`, `:765`); and the doc sentence at `correction-record-type.ts:6`, which stays true. Archive branch `archive/f3-canje` |
@@ -1154,97 +1154,84 @@ watcher says "ready for the owner" before the owner sees them.
 ## PR 6b (FISCAL; about +80 product lines, +300 test lines): a credit AEAT refuses as dated in the future
 
 Status: **for approval.** Written 2026-11-30 by lane A on the watcher's 21:35 entry in
-`~/waitron-campaign/questions.md`, which applies the owner's 08:38 choice "Land + try the fix"
-(`~/waitron-campaign-shared/desk/done/20261130-0314-A-pr4728-land.md`). Base `main` `45f8fae8a2`;
-every line below was read, not run.
+`~/waitron-campaign/questions.md`. The owner chose the fix at 08:38 ("Land + try the fix": have lane
+L try the negative replacement on AEAT's test service, then build the fix;
+`~/waitron-campaign-shared/desk/done/20261130-0314-A-pr4728-land.md`); the order and the gate below
+are lane A's and need approval. Base `main` `45f8fae8a2`; read, not run.
 
-**What it is for.** Today a credit AEAT refuses for a future date (`1112`) has no fix on the Fiscal
-filing page (N10). A1692 (header) showed AEAT's test service accepts a negative R5 "S" naming such a
-credit. The ask: offer that fix.
+**What it is for.** A credit AEAT refuses for a future date (`1112`) has no fix today (N10); A1692
+(header) showed AEAT's test service accepts a negative R5 "S" naming one.
 
-**When it really happens.** The credit and its full invoice are written in one transaction from one
-clock reading (`record-reissue.ts:97`, `:160-168`), both take their issue date from it
-(`backend.ts:324`), and the filing queue sends a chain's waiting records together, up to 1,000 a
-request (`drain.ts:128`). `1112` compares the issue date with AEAT's own day. So when AEAT refuses the
-credit for its date it refuses the full invoice in the same answer, and holds the receipt alone. The
-one exception, AEAT's day changing between the two being sent apart, is not a real event.
+**When it happens.** The credit and its full invoice take one clock reading (`record-reissue.ts:97`,
+`:160-168`) and so one issue date (`backend.ts:324`); `1112` compares that date with AEAT's own day.
+They are usually claimed in one request (`claimBatch`, `drain.ts:644`), so AEAT refuses both and
+holds the receipt alone. They can go apart (a part-full remainder waits, `drain.ts:236-238`; a held
+chain is probed one record at a time, `claimProbes`, `:1113`), and AEAT's day can change in between,
+so the credit alone refused is rare, not impossible.
 
-**So the order is: the full invoice first, then the credit.** Putting right only the credit would
-leave AEAT holding the receipt cancelled and no full invoice: the sale gone from its records. The
-credit's fix is therefore offered only once AEAT holds the full invoice made with it: that F1, or
-its R4 "S" replacement, answered accepted (with or without errors). The full invoice is put right by
-A1407's R4 "S", which is switched off (`FULL_INVOICE_REPLACEMENT_ON`, `put-right.ts:35`) until AEAT's
-test service has accepted one (`docs/backlog.md`, the go-live probe entry). Between the two fixes
-AEAT counts the sale twice rather than not at all, the safer side; and this is Waitron's own chain
-order (full invoice, then the credit's replacement), the one A1692 did not send.
+**Order: the full invoice first, then the credit.** Replacing only the credit while the full invoice
+stands refused would leave AEAT with the receipt and its cancellation: the sale counted zero. So
+the credit's fix is offered only once AEAT holds the full invoice made with it: that F1, or its R4
+"S" replacement, has a latest submission `aceptado` or `aceptado_con_errores`
+(`verifactu-submissions.ts:61`). Between the two fixes AEAT counts the sale twice, the safer side,
+and this is Waitron's own chain order, which A1692 did not send. The full invoice's R4 "S" is
+A1407's, switched off (`put-right.ts:35`) until AEAT's test service has accepted one.
 
-**Recommended, three steps; this PR is the third.**
-1. **Lane L, verifactu live mode `refused-reissue-repair`** (owner merges and runs; no tests of the
-   mode, owner rule of 30 November). Case (a): a receipt today; its credit and an F1 for the same
-   lines, both dated tomorrow, in one request; an R4 "S" today replacing the F1, same customer,
-   rectified 0.00; then an R5 "S" today replacing the credit, its negative figures, rectified 0.00.
-   Case (b): the same with a receipt from yesterday and FechaOperacion yesterday on all four. Pass
-   rule, written before the run: in both cases the receipt, the R4 "S" and the R5 "S" are `Correcto`
-   and found once on lookup, and the credit and the F1 are refused with `1112`. This is also the R4
-   "S" probe A1407's switch waits for.
-2. **A1407's switch on** (the owner's call: it also puts right ordinary full invoices refused for a
-   future date; its remaining work is in A1407's backlog entry). Not in this PR. Without it this PR
-   is reachable only in the non-event above, so PR 6b waits for step 1's pass and lands with or after
-   step 2.
+**Steps; this PR is the third.**
+1. **Lane L: verifactu live mode `refused-reissue-repair`** (owner merges and runs). (a) A receipt
+   today; its credit and an F1 for the same lines, both dated tomorrow, in one request; an R4 "S"
+   today replacing the F1, same customer, rectified 0.00; then an R5 "S" today replacing the credit,
+   its negative figures, rectified 0.00. (b) The same from a receipt of yesterday, FechaOperacion
+   yesterday on all four. Pass: receipt, R4 "S" and R5 "S" `Correcto` and found once on lookup;
+   credit and F1 refused `1112`. It is also the R4 "S" run A1407's switch waits for.
+2. **A1407's switch on**, the owner's call (it also puts right ordinary full invoices); not this PR.
+   PR 6b waits for step 1's pass and lands with or after step 2.
 3. **This PR.**
-   - **Starting the fix.** `put-right.ts:64`: a credit refused `1112` answers `replacement-invoice`
-     when the case's new field `creditsInvoiceHeld` is true, else `none`/`credit`, reworded:
-     "This is the credit that cancelled receipt {receipt} when it was made full invoice {invoice}.
-     Put that full invoice right first; once the tax agency has accepted it, replace this credit
-     here." / «Este es el abono que anuló el tique {receipt} al pasarlo a la factura completa
-     {invoice}. Corrige primero esa factura; cuando la Agencia Tributaria la haya aceptado, sustituye
-     aquí este abono.» `filing-cases.ts:342-353` sets the field from `sale_reissues`: the credit's
-     full invoice, or that invoice's replacement, has an accepted latest submission.
-   - **The server's check.** `record-remedy-corrective.ts:161-168` lets a credit through for the
-     replacement remedy only, and only when the same held check passes inside the write (one shared
-     server-side function; `put-right.ts` stays browser-safe and reads the case field).
-   - **Writing it.** `record-replacement.ts:54` no longer calls `refuseCreditCorrection`, so the
-     replacement copies the credit's negative total, VAT split and lines (`:111-191`). The database
-     allows the row: `sales_total_ck` admits a negative total once `corrects_sale_id` is set
-     (`sales.ts:217`), `sales_credit_ck` constrains only the credit, and `sales_one_replacement_uq`
-     allows one replacement per credit. The backend already files an F2 with no customer as an R5
-     "S" with the figures given and rectified 0.00, and only when every record of the credit was
-     refused (`backend.ts:607-660`). The person types the date of operation as for any replacement
-     (`record-remedy-replacement.ts:38`, `:69-74`); the guide says to type the receipt's day.
-   - **What must not change with it.** `refuseCreditCorrection` (`correction-eligibility.ts:66-73`)
-     tests only the row itself, and `refuseCorrectiveTarget` (`:48-55`) lets a replacement through,
-     so as written a correction, a give-back or a correction preview of the credit's replacement
-     would be admitted (`record-correction.ts:153`, `correction-history.ts:205`,
-     `give-back-read.ts:373`). It also refuses a replacement whose corrected sale is a credit,
-     reason `credit`. `admitReissue` (`record-reissue.ts:225-235`) refuses such a row as `is_credit`,
-     not `unpaid`.
-   - **Readers.** A read-only trace of every product file reading `replaces_original`,
-     `credits_sale_id` or `sale_reissues` found no total that counts the new row twice or nets it
-     wrongly: daily reports leave it out as a replacement (`business-day.ts:231-236`), the VAT
-     return gives it no movement of its own, as any replacement (`vat-movements.ts:131-136`), and
-     `correctivesOf` and the coverage trigger leave it out (`correctives-of.ts:19-45`,
-     `triggers/core.sql:138-157`). Two display gaps are fixed here: the order detail does not show it
-     at all (`orders-detail.ts:438-459` names only the credit; show it beside the credit, as a
-     receipt's replacement is shown), and Find a bill's row reads "Unpaid" (`find-bill-row.ts:56`;
-     show it as the credit's row is shown). Its paper names the credit it replaces, as any
-     replacement names its original (`invoice-typing.ts:148-170`).
-   - **Docs.** N10's row and the header's last sentence point here; the `fiscal-filing.md`
-     sentence (English :46, Spanish :50 on #4799) says to put the full invoice right first;
-     `docs/backlog.md`'s A1089 and A1407 lose "never the credit"; adviser question Q69
-     (`docs/compliance/asesor-questions.md`) asks whether the R5 "S" and this order are right, and
-     nothing waits for it.
-   - **Tests (failing first).** `put-right.test.ts`: a `1112` credit with and without its full
-     invoice held, and with the invoice's replacement held. The remedy route: refused
-     `fiscal.remedy_invalid` while the full invoice is refused; with it accepted, one R5 "S" alta
-     with the credit's negative figures and lines, rectified 0.00, chained after the full invoice.
-     Core: a correction, a give-back read and a reissue of the credit's replacement refused with
-     the codes above. End to end through the real regime (`reissue-path.e2e.test.ts`), the library's
-     `validate` included: swap, both refused `1112`, the full invoice's R4 "S" (switch on through the
-     test policy), accepted, then the credit's R5 "S"; the daily report totals are unchanged and
-     the VAT return counts the sale once, in the receipt's period. Golden huella and `inmutabilidad` pass unedited.
+   - **Offer.** `put-right.ts:64`: a `1112` credit answers `replacement-invoice` when the case's new
+     field `creditsInvoiceHeld` is true (set in `filing-cases.ts:342-353` through `sale_reissues`);
+     else `none`/`credit`, reworded: "This is the credit that cancelled receipt {receipt} when it was
+     made full invoice {invoice}. Once the tax agency holds that full invoice, replace this credit
+     here; if Waitron cannot put the full invoice right, your tax adviser decides." / «Este es el
+     abono que anuló el tique {receipt} al pasarlo a la factura completa {invoice}. Cuando la Agencia
+     Tributaria tenga esa factura, sustituye aquí este abono; si Waitron no puede corregir la
+     factura, tu asesor fiscal decide.»
+   - **Server check.** `record-remedy-corrective.ts:161-168` admits a credit for the replacement
+     remedy only, and only when the same held check passes inside the write.
+   - **Write.** `record-replacement.ts:54` stops refusing a credit, so the replacement copies its
+     negative total, VAT split and lines (`:111-191`). The database allows it (`sales_total_ck`,
+     `sales.ts:217`; one replacement per credit, `sales_one_replacement_uq`). The backend already
+     files an F2 with no customer as an R5 "S" with the figures given, rectified 0.00, only when
+     every record of the credit was refused (`backend.ts:607-660`). The person types the receipt's
+     day as the date of operation (`record-remedy-replacement.ts:69-74`).
+   - **Refusals that must follow the replacement to the credit.** `refuseCreditCorrection`
+     (`correction-eligibility.ts:66-73`) tests only the row itself, and replacements pass
+     `refuseCorrectiveTarget` (`:48-55`), so a correction, a preview or a give-back of the credit's
+     replacement would be admitted (`record-correction.ts:153`, `correction-history.ts:205`,
+     `give-back-read.ts:373`). Make it refuse a replacement of a credit too, reason `credit`.
+   - **Readers.** A read-only trace of every product reader of `replaces_original`,
+     `credits_sale_id` and `sale_reissues` found no total counting the row twice: daily reports
+     leave replacements out (`business-day.ts:211-213`, `:246`), `correctivesOf` and the coverage
+     trigger leave it out (`correctives-of.ts:19-45`, `triggers/core.sql:138-157`), and the VAT
+     return moves it as any replacement (`vat-movements.ts:180-191`). Two display gaps are fixed:
+     the order detail names only the credit (`readReissue`, `orders-detail.ts:503-525`), so show its
+     replacement beside it; Find a bill shows the row "Unpaid" (`find-bill-row.ts:56`).
+   - **Docs and comments.** N10 and N16 point here; `fiscal-filing.md` (English :46, Spanish :50 on
+     #4799); A1089 and A1407 in `docs/backlog.md`; the comments that become false,
+     `correction-eligibility.ts:64-65`, `filing-overview-types.ts:102-103`,
+     `correction-target.ts:9-10`. Adviser question Q69; nothing waits for it.
+   - **Tests, failing first.** `put-right.test.ts`: a `1112` credit with its full invoice refused,
+     accepted, and replaced and accepted. The remedy route: `fiscal.remedy_invalid` while the full
+     invoice is refused; once accepted, one R5 "S" with the credit's negative figures and lines,
+     rectified 0.00. Core: correcting, previewing and giving back on the credit's replacement
+     refused, reason `credit`. End to end through the real regime, the library's `validate`
+     included (`reissue-path.e2e.test.ts`): swap; both refused `1112`; the full invoice's R4 "S"
+     (switch on through the test policy) accepted; the credit's R5 "S"; daily totals unchanged and
+     the VAT return counting the sale once. Golden huella and `inmutabilidad` unedited.
 
-**Alternatives.** Build this PR alone, without steps 1 and 2: it works only in the non-event, so
-not recommended. Or keep N10 as it is: a refused pair stays with the adviser.
+**Alternatives.** One press writing both replacements in one transaction is simpler for staff, but
+AEAT judges each record alone: the untried R4 "S" refused beside an accepted R5 "S" counts the sale
+zero. This PR without steps 1 and 2 is reachable only in the rare split. Or keep N10: a refused pair
+stays with the adviser.
 
 ---
 
