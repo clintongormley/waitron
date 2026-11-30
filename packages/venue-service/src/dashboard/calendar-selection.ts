@@ -1,7 +1,11 @@
-import { css, html, nothing } from "lit";
-import type { LocalDate } from "../hours-types.js";
+import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
+import { HOURS_RANGE_MAX_DAYS, type LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import { format, formatWeekTitleParts } from "./hours-view.js";
+import { datesIn, type DayPicker, type DayRun } from "./day-picking.js";
+import type { OpeningHoursApi } from "./opening-hours-client.js";
+import type { OpeningHoursMonth, OpeningHoursYear } from "../opening-hours-calendar.js";
 import { t } from "./strings.js";
 
 export const calendarSelectionStyles = css`
@@ -26,13 +30,213 @@ export const calendarSelectionStyles = css`
   }
 `;
 
+export const calendarSelectModeStyles = css`
+  .select-days {
+    min-height: var(--wt-tap-min);
+    padding: var(--wt-space-2) var(--wt-space-4);
+    border: var(--wt-field-line-width-active) solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-surface);
+    color: var(--wt-color-text);
+    font: inherit;
+    font-weight: var(--wt-font-weight-bold);
+    cursor: pointer;
+  }
+  .select-days[aria-pressed="true"] {
+    background: var(--wt-color-row-selected);
+    color: var(--wt-color-primary-text);
+    border-color: var(--wt-color-primary);
+  }
+  .select-days:focus-visible {
+    outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+    outline-offset: var(--wt-focus-offset);
+  }
+  .selection-hint {
+    margin: var(--wt-space-2) 0 0;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .calendar-selection[data-mode] {
+    box-shadow: var(--wt-shadow-2);
+  }
+`;
+
+export const calendarTickStyles = css`
+  .calendar-tick {
+    position: relative;
+    min-block-size: var(--wt-tap-min);
+    cursor: pointer;
+    -webkit-touch-callout: none;
+  }
+  label.calendar-tick.day:has(input:checked),
+  label.calendar-tick.week-tick:has(input:checked) {
+    background: var(--wt-color-row-selected);
+    box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
+  }
+  .calendar-tick input {
+    z-index: 1;
+    inline-size: calc(var(--wt-space-4) + var(--wt-field-line-width-active));
+    aspect-ratio: 1;
+    margin: 0;
+    accent-color: var(--wt-color-primary);
+    cursor: inherit;
+  }
+  .calendar-tick.day input {
+    position: absolute;
+    inset-block-start: calc(var(--wt-space-1) / 2);
+    inset-inline-end: calc(var(--wt-space-1) / 2);
+  }
+  .calendar-tick:has(input:focus-visible) {
+    outline: var(--wt-field-line-width-active) solid var(--wt-color-focus);
+    outline-offset: calc(-1 * var(--wt-field-line-width-active));
+  }
+`;
+
+export interface CalendarTicks {
+  dates: readonly LocalDate[];
+  change(date: LocalDate, checked: boolean): void;
+  add(run: DayRun): void;
+}
+
+export class CalendarSelectMode {
+  #ticks?: CalendarTicks;
+
+  constructor(private readonly host: LitElement) {}
+
+  get ticks() {
+    return this.#ticks;
+  }
+
+  #set(dates?: readonly LocalDate[]) {
+    this.#ticks = dates && { dates, change: this.#change, add: this.#add };
+    this.host.requestUpdate();
+  }
+
+  #change = (date: LocalDate, checked: boolean) => {
+    const dates = this.ticks?.dates;
+    if (dates)
+      this.#set(checked ? [...new Set([...dates, date])].sort() : dates.filter((d) => d !== date));
+  };
+
+  #add = (run: DayRun) => {
+    if (this.ticks) this.#set([...new Set([...this.ticks.dates, ...datesIn(run)])].sort());
+  };
+
+  clear() {
+    if (this.ticks) this.#set([]);
+  }
+
+  toggle(closeBox: () => void) {
+    return html`<button
+      slot="calendar-selection"
+      class="select-days"
+      data-test="select-days"
+      type="button"
+      aria-pressed=${Boolean(this.ticks)}
+      @click=${() => {
+        if (!this.ticks) closeBox();
+        this.#set(this.ticks ? undefined : []);
+      }}
+    >
+      ${t(this.ticks ? "calendar.selecting_days" : "calendar.select_days")}
+    </button>`;
+  }
+
+  hint() {
+    return this.ticks
+      ? html`<p class="selection-hint">${t("calendar.selection_hint")}</p>`
+      : nothing;
+  }
+
+  bar(open: (dates: readonly LocalDate[]) => void) {
+    const ticks = this.ticks;
+    if (!ticks) return nothing;
+    const focus = () => this.host.renderRoot.querySelector<HTMLElement>(".select-days")?.focus();
+    return calendarSelection({
+      dates: ticks.dates,
+      clear: () => {
+        this.clear();
+        focus();
+      },
+      done: () => {
+        this.#set();
+        focus();
+      },
+      open: () => open(ticks.dates),
+    });
+  }
+}
+
+interface CalendarDateControl {
+  date: LocalDate;
+  body: TemplateResult | string;
+  name: string;
+  stop: boolean;
+  today?: boolean;
+  title?: string;
+  week?: boolean;
+}
+
+export function calendarDateControl(
+  ticks: CalendarTicks | undefined,
+  picker: DayPicker,
+  { date, body, name, stop, today, title, week }: CalendarDateControl,
+) {
+  if (!ticks)
+    return html`<button
+      type="button"
+      class="day"
+      tabindex=${stop ? 0 : -1}
+      aria-pressed=${picker.isPicked(date) ? "true" : "false"}
+      aria-label=${name || nothing}
+      title=${title || nothing}
+      aria-current=${today ? "date" : nothing}
+    >
+      ${body}
+    </button>`;
+  return html`<label
+    class=${week ? "calendar-tick week-tick" : "calendar-tick day"}
+    data-date=${date}
+    aria-current=${today ? "date" : nothing}
+  >
+    ${body}
+    <input
+      type="checkbox"
+      name="selectedDate"
+      value=${date}
+      aria-label=${name}
+      tabindex=${stop ? 0 : -1}
+      .checked=${live(ticks.dates.includes(date) || (picker.dragging && picker.isPicked(date)))}
+      @change=${(event: Event) => ticks.change(date, (event.target as HTMLInputElement).checked)}
+    />
+  </label>`;
+}
+
+export async function tickedSpecialDay(
+  api: OpeningHoursApi,
+  date: LocalDate,
+  month?: OpeningHoursMonth,
+  year?: OpeningHoursYear,
+) {
+  const matches = (day: { date: LocalDate }) => day.date === date;
+  const shown = month?.days.find(matches) ?? year?.days.find(matches);
+  const found = shown ?? (await api.readMonth(date.slice(0, 7))).days.find(matches);
+  return found?.specialDay?.id ?? null;
+}
+
 export function calendarSelection(options: {
   dates: readonly LocalDate[];
   clear: () => void;
   open: () => void;
+  done?: () => void;
 }) {
-  const { dates, clear, open } = options;
-  if (dates.length < 2) return nothing;
+  const { dates, clear, open, done } = options;
+  if (dates.length < (done ? 1 : 2)) return nothing;
+  const tooMany = Boolean(done) && dates.length > HOURS_RANGE_MAX_DAYS;
+  const count =
+    dates.length === 1
+      ? t("calendar.selection_count_one")
+      : format("calendar.selection_count", { count: String(dates.length) });
   const runs: [LocalDate, LocalDate][] = [];
   for (const date of dates) {
     const last = runs.at(-1);
@@ -49,16 +253,25 @@ export function calendarSelection(options: {
   return html`<div
     class="calendar-selection"
     data-test="selection-bar"
+    ?data-mode=${done !== undefined}
     role="region"
     aria-label=${t("calendar.selection")}
   >
     <span class="summary" aria-live="polite"
-      >${format("calendar.selection_count", { count: String(dates.length) })} · ${summary}</span
+      >${done ? html`<strong>${count}</strong>` : count} ·
+      ${tooMany ? format("calendar.selection_limit", { limit: String(HOURS_RANGE_MAX_DAYS) }) : summary}</span
     >
     <wt-button variant="secondary" data-test="clear-selection" @click=${clear}
       >${t("calendar.clear_selection")}</wt-button
     >
-    <wt-button variant="primary" data-test="open-selection" @click=${open}
+    ${
+      done
+        ? html`<wt-button variant="secondary" data-test="done-selection" @click=${done}
+            >${t("calendar.selection_done")}</wt-button
+          >`
+        : nothing
+    }
+    <wt-button variant="primary" data-test="open-selection" ?disabled=${tooMany} @click=${open}
       >${t("day.make_special")}</wt-button
     >
   </div>`;

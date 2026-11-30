@@ -42,7 +42,11 @@ If a station takes orders after a period ends, its row shows the longer hours. T
 
 ## Select days together {#select-days}
 
-In Year or Month, select a run with Shift-click and add separate dates with Cmd-click (Ctrl-click on Windows). On a phone, press and hold a date, then drag to pick a run. While the selection bar shows, tap dates to add or remove them, then choose **Make a special day**.
+Choose **Select days** in Year, Month or Week. Tick dates one at a time or drag across a run. On a phone, press and hold before dragging in Year or Month. In Week on a phone, swipe the day to move to the next one. Your ticks follow you as you move between views, months and years.
+
+Choose **Make a special day** to open one editor for your selection. **Clear** empties the selection so you can start again. **Done**, or pressing **Selecting days** again, exits and discards the ticks.
+
+In Year and Month you can still use Shift-click for a run or Cmd-click (Ctrl-click on Windows) for separate dates while Select days is off.
 
 When the dates have different business-day starts, read the time ruler beside each date as you paint. With **Every year**, use the shared ruler. If changing **Every year** names a department or zone and a date, clear or repaint its hours on that date before trying again. If **Copy to…** refuses a date, paint it separately.
 

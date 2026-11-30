@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { LitElement, html } from "lit";
-import { commands, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { setLocale, type CalendarViewHost, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens, captureAppLinks, LeaveController, NavigationGuard } from "@waitron/ui";
 import { isDashboardPath } from "@waitron/shared";
@@ -119,7 +119,12 @@ function request(recorded: Recorded): DashboardRequest {
       if (recorded.failing.includes(month[1]!)) throw { code: "connection.failed" };
       if (recorded.holding?.includes(month[1]!)) return new Promise(() => {});
       // The fixture's December 2026, moved to the month asked for.
-      return JSON.parse(JSON.stringify(monthModel()).replaceAll("2026-12", month[1]!));
+      const model = JSON.parse(JSON.stringify(monthModel()).replaceAll("2026-12", month[1]!));
+      if (month[1] === "2026-10")
+        model.days.find(({ date }: { date: LocalDate }) => date === "2026-10-20").holidays = [
+          holiday("2026-10-20", "Harvest day"),
+        ];
+      return model;
     }
     if (path.endsWith("/special-days")) return Object.values(days).map(summaryOf);
     const day = /\/special-days\/([^/?]+)$/.exec(path);
@@ -454,6 +459,116 @@ describe("Back and Forward under the app's leave guard", () => {
     } finally {
       guard.dispose();
     }
+  });
+});
+
+describe("Select days", () => {
+  const action = (el: Screen, name: string) =>
+    el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${name}"]`);
+  const toggle = (el: Screen) => action(el, "select-days")!;
+  const tick = (el: Screen, span: string, date: LocalDate) =>
+    el
+      .shadowRoot!.querySelector(`opening-hours-${span}`)
+      ?.shadowRoot?.querySelector<HTMLInputElement>(`[data-date="${date}"] input[type=checkbox]`);
+  async function choose(el: Screen, span: string, date: LocalDate) {
+    await expect.poll(() => tick(el, span, date)).toBeTruthy();
+    const checkbox = tick(el, span, date)!;
+    await userEvent.click(checkbox);
+    expect(checkbox.checked).toBe(true);
+  }
+  async function span(el: Screen, name: string) {
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLInputElement>(`[name=calendarSpan][value=${name}]`)!
+        .parentElement!,
+    );
+  }
+
+  it("keeps a run and separate ticks across views and years and opens those exact dates", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 800);
+    const { el, writes, months } = await mount("/opening-hours/view/year");
+    expect(toggle(el)?.textContent?.trim()).toBe("Select days");
+    await userEvent.click(toggle(el));
+    await choose(el, "year", "2026-10-20");
+    await span(el, "month");
+    await expect.poll(() => tick(el, "month", "2026-12-14")).toBeTruthy();
+    const run = ["2026-12-16", "2026-12-17", "2026-12-18"];
+    await commands.mouseDrag(run.map((date) => `opening-hours-month [data-date="${date}"] label`));
+    await span(el, "week");
+    await expect.poll(() => tick(el, "week", "2026-12-14")).toBeTruthy();
+    const week = el.shadowRoot!.querySelector("opening-hours-week")!;
+    expect(week.narrow).toBe(true);
+    await commands.touchGesture({
+      at: 'opening-hours-week [data-test="day-card"]',
+      moveBy: { x: -150, y: 0 },
+    });
+    await expect.poll(() => week.date).toBe("2026-12-15");
+    await choose(el, "week", "2026-12-15");
+    await span(el, "year");
+    const year = el.shadowRoot!.querySelector("opening-hours-year")!;
+    await userEvent.click(year.shadowRoot!.querySelector<HTMLElement>("[data-test=next-year]")!);
+    await expect.poll(() => year.model?.year).toBe(2027);
+    expect(el.shadowRoot!.querySelector("calendar-day-box")).toBeNull();
+    await userEvent.click(action(el, "open-selection")!);
+    const painter = await shownPainter(el);
+    expect(chips(painter)).toEqual(["2026-10-20", "2026-12-15", ...run]);
+    expect(months).toContain("2026-10");
+    expect(nameOf(painter)).toBe("Harvest day");
+    expect(writes).toEqual([]);
+    await cancel(painter);
+    await expect.poll(() => action(el, "selection-bar")?.textContent).toContain("5 days selected");
+  });
+
+  it("opens the stored special day for one tick and clears ticks on Save", async () => {
+    const { el, writes } = await mount("/opening-hours/view/year");
+    expect(toggle(el)).toBeTruthy();
+    await userEvent.click(toggle(el));
+    await choose(el, "year", "2026-12-14");
+    expect(action(el, "selection-bar")?.textContent).toContain("1 day selected");
+    await userEvent.click(action(el, "open-selection")!);
+    const painter = await shownPainter(el);
+    expect(location.pathname).toContain("/special-day/special-day/sd1");
+    painter.shadowRoot!.querySelector("wt-input[name=name]")!.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "Staff dinner" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await settle(painter);
+    frame(painter).shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+    await expect.poll(() => painterOf(el)).toBeNull();
+    expect(writes[0]?.slice(0, 2)).toEqual([
+      "/management-api/venue-service/special-days/sd1",
+      "PUT",
+    ]);
+    expect(action(el, "selection-bar")).toBeNull();
+    expect(tick(el, "year", "2026-12-14")?.checked).toBe(false);
+  });
+
+  it("Clear stays in selection mode and Done and the toolbar toggle discard the ticks", async () => {
+    const { el } = await mount("/opening-hours/view/year");
+    expect(toggle(el)).toBeTruthy();
+    await userEvent.click(toggle(el));
+    await choose(el, "year", "2026-12-14");
+    await userEvent.click(action(el, "clear-selection")!);
+    expect(el.shadowRoot!.activeElement).toBe(toggle(el));
+    expect(tick(el, "year", "2026-12-14")?.checked).toBe(false);
+    tick(el, "year", "2026-12-14")!.scrollIntoView({ block: "center" });
+    await commands.mouseDrag(
+      ["2026-12-14", "2026-12-16"].map((date) => `opening-hours-year [data-date="${date}"] label`),
+    );
+    await userEvent.click(action(el, "done-selection")!);
+    expect(el.shadowRoot!.activeElement).toBe(toggle(el));
+    expect(tick(el, "year", "2026-12-14")).toBeNull();
+    const year = el.shadowRoot!.querySelector("opening-hours-year")!;
+    expect(year.shadowRoot!.querySelector("[data-test=selection-bar]")).toBeNull();
+    await userEvent.click(toggle(el));
+    await choose(el, "year", "2026-12-14");
+    await userEvent.click(toggle(el));
+    await userEvent.click(toggle(el));
+    expect(tick(el, "year", "2026-12-14")?.checked).toBe(false);
   });
 });
 

@@ -21,7 +21,13 @@ import {
 import { seasonOn } from "../season-rules.js";
 import { seasonTints, seasonTintStyles } from "./season-tint.js";
 import { DayPicker } from "./day-picking.js";
-import { calendarSelection, calendarSelectionStyles } from "./calendar-selection.js";
+import {
+  calendarSelection,
+  calendarSelectionStyles,
+  calendarDateControl,
+  calendarTickStyles,
+  type CalendarTicks,
+} from "./calendar-selection.js";
 import type { CalendarDayOpen, CalendarDaysOpen } from "./opening-hours-month.js";
 import type { SpecialDaysApi } from "./special-days-client.js";
 import { t } from "./strings.js";
@@ -44,6 +50,7 @@ const A_MONDAY = "2024-01-01";
 export class OpeningHoursYearView extends LitElement {
   static override styles = [
     calendarSelectionStyles,
+    calendarTickStyles,
     baseStyles,
     seasonTintStyles,
     css`
@@ -247,6 +254,11 @@ export class OpeningHoursYearView extends LitElement {
       td {
         padding: 0;
       }
+      .calendar-tick.day {
+        display: grid;
+        place-items: end start;
+        padding: var(--wt-space-1);
+      }
       .day {
         display: block;
         width: 100%;
@@ -344,6 +356,7 @@ export class OpeningHoursYearView extends LitElement {
   @property({ type: Boolean }) readFailed = false;
   @property({ attribute: false }) areaApi?: HolidayAreaWrites;
   @property({ type: Boolean }) readOnly = false;
+  @property({ attribute: false }) selection?: CalendarTicks;
   @state() private areaError = "";
   @state() private areaBusy = false;
 
@@ -389,6 +402,7 @@ export class OpeningHoursYearView extends LitElement {
     button: (date) => this.#dayButton(date),
     canPick: () => !this.readOnly,
     multiple: true,
+    ranged: (run) => this.selection?.add(run),
     choose: (date) =>
       this.#emit<CalendarDayOpen>("calendar-day-open", {
         date,
@@ -406,6 +420,7 @@ export class OpeningHoursYearView extends LitElement {
   }
 
   protected override willUpdate(changes: PropertyValues<this>): void {
+    if (changes.has("selection")) this.#dayPicker.clear();
     if (!changes.has("model")) return;
     const before = changes.get("model") as OpeningHoursYear | undefined;
     if (before?.year !== this.model?.year) {
@@ -424,7 +439,7 @@ export class OpeningHoursYearView extends LitElement {
   }
 
   #dayButton(date: LocalDate): HTMLElement | null {
-    return this.renderRoot.querySelector<HTMLElement>(`td[data-date="${date}"] button`);
+    return this.renderRoot.querySelector<HTMLElement>(`td[data-date="${date}"] :is(button, input)`);
   }
 
   #month(
@@ -469,6 +484,15 @@ export class OpeningHoursYearView extends LitElement {
                   "",
                   currentLocale(),
                 );
+                const name = [
+                  formatLongDate(date),
+                  day?.specialDay?.name,
+                  holidayName,
+                  date === this.#today ? t("hours.today") : "",
+                  day?.closed ? t("hours.closed") : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ");
                 return html`<td
                   class=${
                     [
@@ -483,25 +507,14 @@ export class OpeningHoursYearView extends LitElement {
                   data-tone=${day?.tone ?? "standard"}
                   ?data-closed=${day?.closed ?? false}
                 >
-                  <button
-                    type="button"
-                    class="day"
-                    tabindex=${date === stop ? 0 : -1}
-                    aria-pressed=${this.#dayPicker.isPicked(date) ? "true" : "false"}
-                    aria-label=${[
-                      formatLongDate(date),
-                      day?.specialDay?.name,
-                      holidayName,
-                      date === this.#today ? t("hours.today") : "",
-                      day?.closed ? t("hours.closed") : "",
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                    title=${day?.specialDay?.name || holidayName || nothing}
-                    aria-current=${date === this.#today ? "date" : nothing}
-                  >
-                    ${Number(date.slice(8))}
-                  </button>
+                  ${calendarDateControl(this.selection, this.#dayPicker, {
+                    date,
+                    body: String(Number(date.slice(8))),
+                    name,
+                    stop: date === stop,
+                    title: day?.specialDay?.name || holidayName,
+                    today: date === this.#today,
+                  })}
                 </td>`;
               })}
             </tr>`;
@@ -686,12 +699,13 @@ export class OpeningHoursYearView extends LitElement {
         @click=${() => this.#emit("year-today", undefined)}
         >${t("hours.today")}</wt-button
       >
+      <slot name="calendar-selection"></slot>
       ${model && this.#today ? this.#todayLine(model, this.#today) : nothing}
     </div>`;
     return html`${head}<slot name="calendar-header"></slot>${
         model ? this.#body(model) : this.readFailed ? this.#monthList(shown) : nothing
       }${
-        model && !this.readOnly
+        model && !this.readOnly && !this.selection
           ? calendarSelection({
               dates: this.#dayPicker.dates,
               clear: () => {

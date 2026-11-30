@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, onTestFinished, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
 import { registerCatalogue, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
@@ -147,10 +147,18 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
     await expectNoA11yViolations(host);
   });
   test.each([
-    ["the Year's head", "/opening-hours/view/year", "opening-hours-year"],
-    ["the Month's toolbar", "/opening-hours/view/month/month/2026-12", "opening-hours-month"],
-    ["the Week toolbar", "/opening-hours/view/week/week/2026-12-02", "opening-hours-week"],
-  ] as const)("%s", async (_state, path, view) => {
+    ["the Year's head", "/opening-hours/view/year", "opening-hours-year", false],
+    [
+      "the Month's toolbar",
+      "/opening-hours/view/month/month/2026-12",
+      "opening-hours-month",
+      false,
+    ],
+    ["the Week toolbar", "/opening-hours/view/week/week/2026-12-02", "opening-hours-week", false],
+    ["the Year selection", "/opening-hours/view/year", "opening-hours-year", true],
+    ["the Month selection", "/opening-hours/view/month/month/2026-12", "opening-hours-month", true],
+    ["the Week selection", "/opening-hours/view/week/week/2026-12-02", "opening-hours-week", true],
+  ] as const)("%s", async (_state, path, view, selecting) => {
     setLocale("en");
     history.replaceState(null, "", path);
     const wrapper = await mountThemed("<div></div>", theme);
@@ -171,6 +179,18 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
     expect(
       screen.shadowRoot!.querySelector("[data-test=view-switch] input:checked"),
     ).not.toBeNull();
+    if (selecting) {
+      await userEvent.click(
+        screen.shadowRoot!.querySelector<HTMLElement>("[data-test=select-days]")!,
+      );
+      const date = screen
+        .shadowRoot!.querySelector(view)!
+        .shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox][tabindex='0']")!;
+      expect(date.getAttribute("aria-label")).toContain(String(date.value.slice(0, 4)));
+      await userEvent.click(date);
+      expect(date.checked).toBe(true);
+      expect(screen.shadowRoot!.querySelector("[data-test=selection-bar]")).not.toBeNull();
+    }
     await expectNoA11yViolations(host);
   });
   test.each([

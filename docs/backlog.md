@@ -532,7 +532,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   [Design](superpowers/specs/2026-11-24-last-orders-per-station-design.md)
 
 - **A1625. Calendar redesign: today, now, clear colours, one way around (owner, 29 November
-  2026).** Add Select days on every view, keyboard painting, keys for Month and Week (including
+  2026).** Add keyboard painting, keys for Month and Week (including
   the Week's striped zone closures), and the remaining phone layout and editor changes. The till's side of "which period is on" is A1624.
   [Design](superpowers/specs/2026-11-29-calendar-redesign-design.md)
 
