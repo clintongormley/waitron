@@ -69,8 +69,8 @@ import {
 } from "./form-fields.js";
 import type { DashboardApi, ExtraList } from "../api/client.js";
 import { stagedVariantDeleteWarning } from "./delete-extra-lists.js";
-import type { CategorySummary, ProductTakeawayVatRates } from "../api/catalog-api.js";
-import type { ProductModifierRef } from "@waitron/shared";
+import type { CategorySummary } from "../api/catalog-api.js";
+import type { ProductModifierRef, ProductTakeawayVatRates } from "@waitron/shared";
 import type { ExtraOfferUsage } from "@waitron/menu/src/extra-usage.js";
 import type {
   EditorVariant,
@@ -1375,7 +1375,7 @@ export class ProductEditor extends LitElement {
         inherited: this.inherited,
         takeawayVatRate: this.draft.takeawayVatRate,
         vatRates: this.vatRates,
-        schedule: this.#vatSchedule,
+        nextChange: this.#vatSchedule.nextChange,
       }),
       this.orderingSummary(),
     ]

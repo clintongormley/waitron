@@ -14,16 +14,13 @@ import type {
   ExtraListInput,
   ExtraListDependants,
   DeleteImpact,
+  ProductTakeawayVatRates,
 } from "@waitron/shared";
 import type { ProductItemsRoutingPreview, RoutingView } from "@waitron/venue-service/routing";
 import { MenuApi } from "./menu-api.js";
 
 export type ProductSaveBody = ProductEditorSaveBody;
 export type ProductEditorUpdate = ProductEditorValue & { declarationMenus: DeclarationMenu[] };
-export type ProductTakeawayVatRates = Pick<
-  ProductEditorValue,
-  "takeawayVatRate" | "takeawayVatRateWas" | "takeawayVatChanges"
->;
 // ── Menu-management types ──────────────────────────────────────────────────────────────────
 
 export type PricingUnit = "each" | "weight";

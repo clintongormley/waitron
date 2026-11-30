@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatCalendarDay } from "@waitron/dashboard-kit";
-import { isCalendarDate } from "@waitron/shared";
+import { isCalendarDate, type TakeawayVatChange } from "@waitron/shared";
 import {
   baseStyles,
   bottomMessage,
@@ -23,12 +23,6 @@ import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { vatRateText } from "../i18n/domain.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-
-/** What `takeaway-vat-save` carries; the host sends it and hands any refusal back through `refusal`. */
-export interface TakeawayVatChange {
-  readonly rate: string;
-  readonly from: string;
-}
 
 type Field = keyof TakeawayVatChange;
 

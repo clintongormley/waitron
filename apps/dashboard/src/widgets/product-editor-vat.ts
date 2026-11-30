@@ -1,18 +1,22 @@
 import { css, html, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
-import type { InheritedValues } from "@waitron/shared";
+import {
+  addDay,
+  type InheritedValues,
+  type ProductTakeawayVatRates,
+  type TakeawayVatChange,
+} from "@waitron/shared";
 import { formatCalendarDay } from "@waitron/dashboard-kit";
 import type { SummaryField } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { DashboardApi } from "../api/client.js";
-import type { ProductTakeawayVatRates } from "../api/catalog-api.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { GuideLink } from "../help-guide.js";
 import { vatRateNumber, vatRateText } from "../i18n/domain.js";
 import { inheritedOption } from "./product-editor-model.js";
-import type { TakeawayVatChange, TakeawayVatChangeDialog } from "./takeaway-vat-change-dialog.js";
+import type { TakeawayVatChangeDialog } from "./takeaway-vat-change-dialog.js";
 import "./takeaway-vat-change-dialog.js";
 
 /** What the product editor hands its VAT fields. */
@@ -83,13 +87,7 @@ interface ScheduleHost extends ReactiveControllerHost {
 
 type ScheduleView = Pick<VatFieldContext, "disabled" | "vatRates" | "today" | "productName">;
 
-const dayAfter = (day: string) => {
-  const next = new Date(`${day}T00:00:00Z`);
-  next.setUTCDate(next.getUTCDate() + 1);
-  return next.toISOString().slice(0, 10);
-};
-
-const changeWords = (change: { from: string; rate: string }) =>
+const changeWords = (change: TakeawayVatChange) =>
   fill("editor.takeaway_vat_change", {
     rate: vatRateText(change.rate),
     day: formatCalendarDay(change.from, currentLocale()),
@@ -99,10 +97,9 @@ const changeWords = (change: { from: string; rate: string }) =>
  * folds its product's, as its open field offers it; an own rate no longer offered folds nothing,
  * since saving refuses it. */
 export function takeawayVatSummary(
-  field: Pick<
-    VatFieldContext,
-    "takeawayVat" | "inherited" | "takeawayVatRate" | "vatRates" | "schedule"
-  >,
+  field: Pick<VatFieldContext, "takeawayVat" | "inherited" | "takeawayVatRate" | "vatRates"> & {
+    nextChange: TakeawayVatChange | undefined;
+  },
 ): SummaryField[] {
   if (!field.takeawayVat) return [];
   const label = t("editor.takeaway_vat");
@@ -112,10 +109,17 @@ export function takeawayVatSummary(
     return parentRate ? [{ label, value: vatRateText(parentRate), placeholder: true }] : [];
   }
   if (!field.vatRates.includes(ownRate)) return [];
-  const next = field.schedule.nextChange;
+  const next = field.nextChange;
   const value = vatRateText(ownRate);
   return [{ label, value: next ? `${value} · ${changeWords(next)}` : value }];
 }
+
+/** Only the three rate fields, so a whole editor read handed in keeps nothing else. */
+const ratesOf = (value: Partial<ProductTakeawayVatRates>): ProductTakeawayVatRates => ({
+  takeawayVatRate: value.takeawayVatRate ?? null,
+  takeawayVatRateWas: value.takeawayVatRateWas ?? null,
+  takeawayVatChanges: value.takeawayVatChanges ?? [],
+});
 
 /** A product's takeaway VAT changes on later days, each saved at once and never part of the
  * editor's draft (plan D8). `applied` hands every answer back so the editor can move its field. */
@@ -133,7 +137,7 @@ export class TakeawayVatSchedule {
     return this.#dialogOpen;
   }
 
-  get nextChange(): { from: string; rate: string } | undefined {
+  get nextChange(): TakeawayVatChange | undefined {
     return this.#rates?.takeawayVatChanges[0];
   }
 
@@ -146,14 +150,7 @@ export class TakeawayVatSchedule {
   reset(value: (Partial<ProductTakeawayVatRates> & { id?: string }) | null): void {
     this.#generation++;
     this.#productId = value?.id ?? null;
-    this.#rates =
-      value?.id === undefined
-        ? null
-        : {
-            takeawayVatRate: value.takeawayVatRate ?? null,
-            takeawayVatRateWas: value.takeawayVatRateWas ?? null,
-            takeawayVatChanges: value.takeawayVatChanges ?? [],
-          };
+    this.#rates = value?.id === undefined ? null : ratesOf(value);
     this.#busy = false;
     this.#dialogOpen = false;
     this.#refusal = null;
@@ -161,11 +158,7 @@ export class TakeawayVatSchedule {
   }
 
   #take(rates: ProductTakeawayVatRates): void {
-    this.#rates = {
-      takeawayVatRate: rates.takeawayVatRate,
-      takeawayVatRateWas: rates.takeawayVatRateWas,
-      takeawayVatChanges: rates.takeawayVatChanges,
-    };
+    this.#rates = ratesOf(rates);
     this.applied(this.#rates);
   }
 
@@ -215,7 +208,7 @@ export class TakeawayVatSchedule {
     return ok;
   }
 
-  #remove(change: { from: string; rate: string }): void {
+  #remove(change: TakeawayVatChange): void {
     void this.#run(
       (error, current) => this.#refusedUnderList(error, current),
       (api, id) => api.removeTakeawayVatChange(id, change.from, change.rate),
@@ -294,7 +287,7 @@ export class TakeawayVatSchedule {
         .busy=${this.#busy}
         .productName=${view.productName}
         .rates=${view.vatRates}
-        .earliest=${view.today === null ? null : dayAfter(view.today)}
+        .earliest=${view.today === null ? null : addDay(view.today, 1)}
         .refusal=${this.#refusal}
         @takeaway-vat-save=${(event: CustomEvent<TakeawayVatChange>) => void this.#schedule(event)}
         @takeaway-vat-close=${(event: Event) => {
