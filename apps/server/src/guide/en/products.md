@@ -614,8 +614,8 @@ its cereals or nuts, and its diet labels. An unreviewed dish says so in the wind
 order** to select the dish, or **Close** to return without adding it.
 
 Order lines show nutrition icons after the dish’s name. An unreviewed dish shows no icons; check its
-information window rather than treating the absence of icons as a declaration. Extras keep their
-own nutrition separate from the dish. When you choose a dish’s extras, each extra shows its own
+information window rather than treating the absence of icons as a declaration. On an order line,
+extras keep their own nutrition separate from the dish. When you choose a dish’s extras, each extra shows its own
 allergens before you add it. An unreviewed extra shows none, which does not
 establish that it is suitable. There is no separate Allergens screen or printed allergen sheet in
 the till.
