@@ -1,7 +1,7 @@
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import { setHelpMode } from "@waitron/ui/src/help-mode.js";
 import { CALENDAR_COLOURS } from "../hours-types.js";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtColourChooser } from "@waitron/ui/src/components/wt-colour-chooser.js";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -1356,13 +1356,17 @@ it.each([
     expect(moved.hideLabel).toBe(false);
     for (const choice of [groupingField(el), changesField(el), bumpField(el)]) {
       await choice.updateComplete;
-      const edge = choice.getBoundingClientRect().right;
-      for (const button of choice.shadowRoot!.querySelectorAll<HTMLElement>("button")) {
-        expect(button.scrollWidth, button.textContent!).toBeLessThanOrEqual(button.clientWidth + 1);
-        expect(button.getBoundingClientRect().right, button.textContent!).toBeLessThanOrEqual(
-          edge + 1,
-        );
-      }
+      await vi.waitFor(() => {
+        const edge = choice.getBoundingClientRect().right;
+        for (const button of choice.shadowRoot!.querySelectorAll<HTMLElement>("button")) {
+          expect(button.scrollWidth, button.textContent!).toBeLessThanOrEqual(
+            button.clientWidth + 1,
+          );
+          expect(button.getBoundingClientRect().right, button.textContent!).toBeLessThanOrEqual(
+            edge + 1,
+          );
+        }
+      });
     }
   } finally {
     await page.viewport(previous[0]!, previous[1]!);

@@ -134,6 +134,12 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
         "wt-switch[name=printMovedSlips]",
       )!;
       const printing = state === "moved slips print";
+      const tickets = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+        "wt-disclosure[data-test=tickets]",
+      )!;
+      tickets.open = true;
+      await tickets.whenSettled();
+      expect(moved.checkVisibility()).toBe(true);
       expect(moved.checked).toBe(printing);
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
