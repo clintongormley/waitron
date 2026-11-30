@@ -237,7 +237,7 @@ export class TakeawayVatSchedule {
           await this.#refusedUnderList(error, current);
         } else this.#refusal = error;
       },
-      (api, id) => api.scheduleTakeawayVatRate([id], sent.rate, sent.from, seen?.rate ?? null),
+      (api, id) => api.scheduleTakeawayVatRate(id, sent.rate, sent.from, seen?.rate ?? null),
     );
     dialog.busy = this.#busy;
     if (saved) dialog.closeSaved(sent);

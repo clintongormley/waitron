@@ -7472,7 +7472,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     const { el } = await mountScheduled(scheduled(), api);
     const { dialog, closed } = await scheduleIn(el, "4.00", "2998-03-01");
     expect(api.scheduleTakeawayVatRate).toHaveBeenCalledExactlyOnceWith(
-      ["coffee"],
+      "coffee",
       "4.00",
       "2998-03-01",
       null,
@@ -7494,7 +7494,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     const { el } = await mountScheduled(scheduled(), api);
     await scheduleIn(el, "4.00", "2999-01-01");
     expect(api.scheduleTakeawayVatRate).toHaveBeenCalledExactlyOnceWith(
-      ["coffee"],
+      "coffee",
       "4.00",
       "2999-01-01",
       "21.00",
