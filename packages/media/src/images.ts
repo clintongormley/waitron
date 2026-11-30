@@ -131,9 +131,10 @@ function normalizeTranslations(
   const result: Record<string, string> = {};
   for (const [key, text] of Object.entries(value)) {
     const language = contentLanguageCode(key);
-    if (typeof text !== "string" || text.length > maxLength || Object.hasOwn(result, language)) {
+    if (typeof text !== "string" || Object.hasOwn(result, language)) {
       throw new AppError("image.invalid_metadata", {});
     }
+    if (text.length > maxLength) throw new AppError("image.invalid_metadata", { language });
     result[language] = text.trim();
   }
   return result;

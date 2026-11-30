@@ -457,7 +457,7 @@ export async function listContentSuggestions(
     .limit(SUGGESTION_PAGE);
   const counts = await tx.execute<{ count: number }>(sql`
     select count(*) as count from content_suggestions s
-    join (${liveTranslationRows(kinds)}) live
+    join (${liveTranslationRows(kinds, settings)}) live
       on live.kind = s.kind and live.id = s.item_id
     where s.fix_field is not null or s.placeholder = 1
   `);

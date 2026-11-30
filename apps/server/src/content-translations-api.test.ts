@@ -11,6 +11,7 @@ import { eq, sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
   adjustmentReasons,
+  contentSuggestions,
   kitchenCourses,
   mediaImages,
   products,
@@ -31,6 +32,7 @@ import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import {
   createMenu,
   createProduct,
+  listContentSuggestions,
   writeContentLanguages,
   setProductVariants,
   addMember,
@@ -48,6 +50,7 @@ import type {
 } from "@waitron/menu/src/content-translation-types.js";
 type TranslationBatch = { edits: TranslationCellEdit[] };
 import { mountMenuApi } from "./menu-api.js";
+import { translationContextFor } from "./menu-api-deps.js";
 import { ALL_MODULE_PERMISSIONS, ALL_MODULES } from "./modules.js";
 import { systemClock } from "./till-backend.js";
 
@@ -224,6 +227,47 @@ it("counts an unnamed image in each base language and saves its translation as a
   expect(await missingCounts()).toEqual(
     before.map(({ language, count }) => ({ language, count: count + Number(language !== "es") })),
   );
+});
+
+it("counts an image placeholder in Review fixes", async () => {
+  const prepared = await samplePreparedImage({ width: 21 });
+  const { image } = await app((tx) =>
+    uploadImage(tx, { image: prepared, names: { es: "Dessert" } }),
+  );
+  await suite.db
+    .insert(contentSuggestions)
+    .values({ kind: "image", itemId: image.id, placeholder: true });
+  const context = translationContextFor({ venueLocale: "es-ES", modules: ALL_MODULES });
+
+  expect(await app((tx) => listContentSuggestions(tx, { fixesOnly: true }, context))).toMatchObject(
+    {
+      waitingFixes: 1,
+    },
+  );
+});
+
+it("reports the language of an image name that is too long in a mixed-language save", async () => {
+  const prepared = await samplePreparedImage({ width: 21 });
+  const { image } = await app((tx) =>
+    uploadImage(tx, { image: prepared, names: { es: "Dessert" } }),
+  );
+  const [row] = (await page(`?language=ca&language=en&target=image:${image.id}`)).rows;
+  const edits = ["ca", "en"].map((language) => ({
+    kind: "image",
+    id: image.id,
+    language,
+    field: "name",
+    expected: row!.cells.find((cell) => cell.language === language)!.expected,
+    text: language === "ca" ? "Cake" : "x".repeat(201),
+  }));
+  const response = await send("PUT", { edits });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    error: {
+      code: "content.translation_refused",
+      params: { kind: "image", id: image.id, language: "en", causeCode: "image.invalid_metadata" },
+    },
+  });
 });
 
 it("saves only the reason's translations and refuses a mixed batch after adjustment access is removed", async () => {

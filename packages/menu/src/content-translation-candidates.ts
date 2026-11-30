@@ -141,6 +141,9 @@ export function namedRows(
     );
   return sql.join([menu, ...contributed], sql` union all `);
 }
-export function liveTranslationRows(kinds: readonly TranslationGapKind[]): SQL {
-  return sql`select * from (${namedRows(undefined, kinds)}) where ${LIVE_CANDIDATE}`;
+export function liveTranslationRows(
+  kinds: readonly TranslationGapKind[],
+  sources?: TranslationCandidateSources,
+): SQL {
+  return sql`select * from (${namedRows(undefined, kinds, sources)}) where ${LIVE_CANDIDATE}`;
 }
