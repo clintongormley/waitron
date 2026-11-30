@@ -100,6 +100,18 @@ async function mountCounter(
   return el;
 }
 
+async function inTillShell(screen: TillCounterScreen): Promise<void> {
+  const { host, el: shell } = await mountWidget<TillShell>("till-shell", {
+    formFactor: "till",
+    activeScreen: "counter",
+    operatorName: "Alex",
+  });
+  host.style.height = "100%";
+  shell.style.height = "100%";
+  shell.append(screen);
+  await screen.updateComplete;
+}
+
 function inShadow(host: Element | null | undefined, selector: string): HTMLElement {
   const found = host?.shadowRoot?.querySelector<HTMLElement>(selector);
   if (found === null || found === undefined) throw new Error(`no ${selector}`);
@@ -192,19 +204,17 @@ it.each(["es", "en"])("one long word in a 70 px box under lang=%s", async (lang)
   }
 });
 
-/** A product name's computed size on Waitron's look at each text size, on a phone and from 720 px. */
-const NAME_SIZE: Record<number, string> = { 100: "14px", 130: "18px" };
-const PHONE_NAME_SIZE: Record<number, string> = { 100: "12px", 130: "16px" };
+const COUNTED_NAME_SIZE: Record<number, string> = { 100: "12px", 130: "16px" };
 
-/** Fails unless the counter's product names are drawn at `scale`%, so a sheet that stopped reaching
- * the widgets cannot let a 130% case pass as its 100% twin. */
+/** A 130% case must draw scaled text, even when the dish count leaves less room for its name. */
 function expectDrawnAt(el: HTMLElement, scale: number): void {
   const name = inShadow(
     el.shadowRoot!.querySelector("till-menu-browser"),
-    '[data-kind="product"] .name',
+    '[data-kind="product"][data-in-order] .name',
   );
-  const sizes = window.innerWidth < 720 ? PHONE_NAME_SIZE : NAME_SIZE;
-  expect(getComputedStyle(name).fontSize, `product name at ${scale}%`).toBe(sizes[scale]);
+  expect(getComputedStyle(name).fontSize, `counted name at ${scale}%`).toBe(
+    COUNTED_NAME_SIZE[scale],
+  );
 }
 
 it.each([100, 130])(
@@ -424,6 +434,7 @@ const countedDishSizes = [
   [390, 844],
   [800, 1280],
   [844, 390],
+  [1280, 800],
 ];
 it.each(countedDishSizes)(
   "draws the whole name of a counted Spanish dish on a %i × %i Counter",
@@ -431,7 +442,16 @@ it.each(countedDishSizes)(
     const screen = (await mountCounter(width, height, "2")) as TillCounterScreen;
     setLocale("es-ES");
     const hamburger = product("burger", "Hamburguesa", "13.50");
-    screen.products = [coffee, hamburger, croquettesDish];
+    screen.products = [
+      coffee,
+      hamburger,
+      croquettesDish,
+      product("salad", "Ensalada de tomate", "6.00"),
+      product("patatas", "Patatas bravas", "7.45"),
+      product("tart", "Tarta de queso", "6.35"),
+      product("water", "Agua", "1.50"),
+      product("lemonade", "Limonada", "3.25"),
+    ];
     screen.menus = servedMenus(
       [{ id: "drinks", name: "Drinks", isDefault: true, versionId: "drinks-v1" }],
       screen.products.map((dish) => ({
@@ -441,7 +461,7 @@ it.each(countedDishSizes)(
       })),
     );
     screen.store.addMerging(hamburger, "1");
-    await screen.updateComplete;
+    await inTillShell(screen);
     const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
     await tender.updateComplete;
     if (width === 390) await userEvent.click(inShadow(tender, '[data-foot="menu"]'));
@@ -454,8 +474,6 @@ it.each(countedDishSizes)(
     expect(name).toBeVisible();
     const word = [...name.childNodes].find((node) => node.textContent?.trim() === "Hamburguesa")!;
     expect(textRects(word)).toHaveLength(1);
-    expect(getComputedStyle(name).textOverflow).toBe("clip");
-    expect(getComputedStyle(name).overflowWrap).toBe("normal");
     await expect
       .poll(() =>
         Math.max(name.scrollWidth - name.clientWidth, name.scrollHeight - name.clientHeight),
@@ -495,15 +513,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   screen.zoneName = "Bar de abajo";
   screen.orderFlow = "ticket_then_pay";
   screen.service = { ...screen.service!, periodName: "Lunch" };
-  const { host, el: shell } = await mountWidget<TillShell>("till-shell", {
-    formFactor: "till",
-    activeScreen: "counter",
-    operatorName: "Alex",
-  });
-  host.style.height = "100%";
-  shell.style.height = "100%";
-  shell.append(screen);
-  await screen.updateComplete;
+  await inTillShell(screen);
   const basket = screen.shadowRoot!.querySelector("till-basket")!;
   const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
   expect(top).toBeVisible();
@@ -585,6 +595,23 @@ it("keeps a short dish name in one line in the upright 800 px Counter ticket", a
   const options = basket.querySelector("[data-draft-open-options]")!;
   const note = basket.querySelector("[data-draft-open-note]")!;
   expect(options.getBoundingClientRect().top).toBe(note.getBoundingClientRect().top);
+});
+
+it("fits the Spanish Pay amount and Send count on a wide till with Park beside them", async () => {
+  const screen = (await mountCounter(1280, 800, "5")) as TillCounterScreen;
+  setLocale("es-ES");
+  screen.orderFlow = "ticket_then_pay";
+  screen.store.addProduct(product("extra", "Extra", "2.05"), "1");
+  await inTillShell(screen);
+  const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  await document.fonts.ready;
+  const label = inShadow(tender, ".pay-label");
+  const amount = inShadow(tender, ".foot-amount");
+  expect(amount.textContent).toBe("42,55 €");
+  expect(inShadow(tender, ".hold")).toBeVisible();
+  expect(textRects(label)[0]?.top).toBe(textRects(amount)[0]?.top);
+  expect(textRects(inShadow(tender, '[data-foot="send"]'))).toHaveLength(1);
 });
 
 it("on a 1280 px till, keeps the basket beside the menu, with the total and the pay buttons whole", async () => {

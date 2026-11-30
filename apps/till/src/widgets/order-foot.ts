@@ -1,8 +1,7 @@
-import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 
 export interface OrderFoot {
   /** Draws Menu; the screen leaves it out while the menu is beside the order. */
@@ -67,7 +66,7 @@ export const orderFootStyles = css`
     align-self: center;
   }
 
-  @media ${unsafeCSS(LANDSCAPE_PHONE)}, (orientation: portrait) and (width <= 900px) {
+  @container counter-payment (inline-size <= 425px) {
     [data-counter-order-foot] {
       --wt-foot-action-font-size: var(--wt-font-size-md);
     }

@@ -117,6 +117,14 @@ export function customItemTile(host: EventTarget): TemplateResult {
 }
 
 export const compactDishNameStyles: CSSResult = css`
+  :host([wrap-dish-names]) [data-kind="product"][data-in-order] {
+    container-type: inline-size;
+  }
+
+  :host([wrap-dish-names]) [data-kind="product"][data-in-order] .name {
+    font-size: clamp(var(--wt-font-size-sm), 9cqi, var(--wt-font-size-md));
+  }
+
   @media ${unsafeCSS(PHONE_WIDTH)},
     ${unsafeCSS(LANDSCAPE_PHONE)},
     (orientation: portrait) and (width <= 900px) {
