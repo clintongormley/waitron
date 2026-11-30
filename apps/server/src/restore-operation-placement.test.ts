@@ -185,6 +185,9 @@ it("the admission check's folder holds the backup's node copy, not an empty node
 it.each(["superseded key", "host refusal"] as const)(
   "keeps the previous installation when a local disk backup restore has a %s",
   async (reason) => {
+    const typed = nodeKey;
+    const correctKey = reason === "host refusal";
+    if (!correctKey) nodeKey = (await mintMasterKey(suite.db)).secret;
     const f = await fixture(regime(async () => ({ report: "restored" })));
     const previousIdentity = "previous installation";
     await writeFile(join(f.deps.stateDir, "trading.env"), previousIdentity);
@@ -192,11 +195,10 @@ it.each(["superseded key", "host refusal"] as const)(
       throw new AppError("box_host.failed", { reason: "host_failed" });
     });
     const moving = vi.fn();
-    const correctKey = reason === "host refusal";
     await expect(
       writeValidated(f.validated, {
         ...f.deps,
-        enrolRestoreDiskKey: enrolRestoreDiskKey(write, correctKey ? nodeKey : WRONG_MASTER_KEY),
+        enrolRestoreDiskKey: enrolRestoreDiskKey(write, typed),
         beforeDatabaseMove: moving,
       }),
     ).rejects.toMatchObject({
