@@ -1636,7 +1636,8 @@ export class TillShell extends LitElement {
     const handheld = kindOfFormFactor(this.formFactor) === "handheld";
     const showFooter = !hasDrill && !this.#barless();
     const bottomFloor = showFooter && this.isNarrowFloor ? floor : null;
-    const counterFooter = showFooter && handheld && this.activeScreen === "counter";
+    const counterFooter =
+      showFooter && handheld && this.activeScreen === "counter" && this.counterZones.length > 0;
     const startingFooter = this.starting && this.isNarrowFloor && showFooter;
     if (floor) floor.useFloorFooter = Boolean(bottomFloor);
     const nameInMore = this.#nameInMore();

@@ -6947,8 +6947,8 @@ bill opens the finished sales, with a strip of unpaid bills and counter orders a
 refunds under way above that. Its Back returns to the device's home screen without replacing
 the basket, and reads "Back to counter" only where that home is Counter; elsewhere it reads "Back".
 The Pass, the station screen and My schedule label their Back the same way. Back from a transaction receipt
-reads again every page of sales shown, with the same search, days, staff and kind. On a device with no Counter (a
-handheld, or a till with no counter zones) a presented counter bill opens Find a bill's collecting
+reads again every page of sales shown, with the same search, days, staff and kind. On a handheld or
+a till with no counter zones, a presented counter bill opens Find a bill's collecting
 dialog on what it owes, and a parked one opens the pay window, on the whole bill on a handheld
 while none of it is paid and otherwise on an amount, emptying the basket when that window closes or
 settles the bill. The collecting dialog offers only the ways of paying the profile allows: cash

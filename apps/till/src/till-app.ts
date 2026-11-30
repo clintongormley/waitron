@@ -111,6 +111,7 @@ import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
 import type { DeviceZonesRefusal } from "./widgets/device-zones-dialog.js";
 import { deviceZoneNavigation } from "./state/device-zones.js";
+import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import {
   heldViews,
   lineCourseId,
@@ -5004,18 +5005,7 @@ export class TillApp extends LitElement {
         ((this.formFactor === "till" && !navigation?.counterZoneIds.length) ||
           (handheld && navigation?.home === null))
       ) {
-        this.#loadCounterOffers({
-          offers: [],
-          menus: [],
-          service: {
-            open: false,
-            zoneOpen: false,
-            periodName: null,
-            periodOccurrenceKey: null,
-            keepOpen: null,
-            closedZoneName: null,
-          },
-        });
+        this.#loadCounterOffers(emptyCounterOffers(false));
         if (handheld) this.profileServiceZones = [];
         this.counterServiceZoneId = "";
       } else {
@@ -5070,21 +5060,7 @@ export class TillApp extends LitElement {
         )
       )
         this.deviceZoneSelection = null;
-      this.#loadCounterOffers(
-        {
-          offers: [],
-          menus: [],
-          service: {
-            open: false,
-            zoneOpen: true,
-            periodName: null,
-            periodOccurrenceKey: null,
-            keepOpen: null,
-            closedZoneName: null,
-          },
-        },
-        false,
-      );
+      this.#loadCounterOffers(emptyCounterOffers(true), false);
       if (this.deviceZoneSelection === null) this.profileServiceZones = [];
       this.counterServiceZoneId = retainedZone ?? "";
     }
@@ -5512,13 +5488,6 @@ export class TillApp extends LitElement {
       this.#deviceZoneAllows(zoneId) &&
       this.#deviceNavigation()?.counterZoneIds.includes(zoneId) === true
     );
-  }
-
-  #onCounterZoneSelected(event: Event): void {
-    const { zoneId, counterFloor } = (
-      event as CustomEvent<{ zoneId: string; counterFloor?: boolean }>
-    ).detail;
-    void this.#selectCounterZone(zoneId, counterFloor);
   }
 
   async #selectCounterZone(
@@ -6155,7 +6124,7 @@ export class TillApp extends LitElement {
   }
 
   /**
-   * The refresh flow (D9), not through {@link #onCounterZoneSelected}, which discards an offers
+   * The refresh flow (D9), not through {@link #selectCounterZone}, which discards an offers
    * load while the basket has lines: reload the counter zone's offers, then compare the basket.
    */
   #refreshBasket(
@@ -8072,11 +8041,8 @@ export class TillApp extends LitElement {
       });
       if (!current()) return;
       const pending = this.#unansweredWholePayments.get(row.workingOrderId);
-      // With no counter screen to load it into, a presented counter bill is collected here.
       const presentedWithoutCounter =
-        this.#resolveScreen("counter") !== "counter" &&
-        row.orderStatus === "placed" &&
-        row.partyId === null;
+        !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
       if (row.collectionStatus !== null || pending !== undefined || presentedWithoutCounter) {
         if (pending === undefined && this.#paymentsPaused()) return;
         this.#collectionObservation = {
@@ -8152,7 +8118,7 @@ export class TillApp extends LitElement {
             if (!current() || this.#store.id !== row.workingOrderId) return;
             this.#onBackToCounter();
             const unpaid = row.state !== "part-paid";
-            if (!unpaid || this.#resolveScreen("counter") !== "counter") {
+            if (!unpaid || !this.#canLoadFoundCounterBill()) {
               // Only a handheld's pay window offers the whole bill as a way to pay.
               const whole = unpaid && this.handheldMode;
               await this.#openBillPaying(
@@ -10232,10 +10198,7 @@ export class TillApp extends LitElement {
       !this.#deviceNavigation()?.counterZoneIds.includes(this.counterServiceZoneId)
     ) {
       const zoneId = this.#deviceNavigation()?.counterZoneIds[0];
-      if (zoneId)
-        void this.#onCounterZoneSelected(
-          new CustomEvent("counter-zone-selected", { detail: { zoneId } }),
-        );
+      if (zoneId) void this.#selectCounterZone(zoneId);
     }
   }
 
@@ -22920,10 +22883,17 @@ export class TillApp extends LitElement {
     if (open.billId === this.activeTabId) this.#refreshOpenPayLines(open.billId);
   }
 
-  /** A device with no counter screen holds a counter bill only to pay it from Find a bill, so the
-   * basket lets it go when that pay window closes. */
+  #canLoadFoundCounterBill(): boolean {
+    return this.formFactor === "till" && this.#resolveScreen("counter") === "counter";
+  }
+
   #releaseFoundCounterBill(open: PayingOrder): void {
-    if (open.surface !== "counter" || this.#resolveScreen("counter") === "counter") return;
+    if (
+      open.surface !== "counter" ||
+      this.#activeTab() === "counter" ||
+      this.#canLoadFoundCounterBill()
+    )
+      return;
     this.#releaseCounterOrder(open.billId);
   }
 
@@ -24701,7 +24671,7 @@ export class TillApp extends LitElement {
         }}
         @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) =>
           this.#selectFilters(e.detail.filters)}
-        @counter-zone-selected=${(event: Event) => this.#requestLeave(() => this.#onCounterZoneSelected(event))}
+        @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#onMenuSelected(e)}
       >
         ${
