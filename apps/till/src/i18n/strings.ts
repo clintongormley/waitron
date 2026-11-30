@@ -1741,7 +1741,7 @@ export const en = {
   "discount_check.tip_not_kept": "Tip not kept: check the discount",
   "discount_check.tip_not_kept_many": "Tip not kept: check {n} discounts",
   "discount_check.placed_remove_only":
-    "A different discount cannot be given once the order is placed. Remove it, then take payment.",
+    "A different discount cannot be given once the order is sent. Remove it, then try again.",
   "cancel_below_paid.paid": "Cancelling this leaves the bill below the {amount} already paid.",
   "cancel_below_paid.unknown": "Cancelling this leaves the bill below what has already been paid.",
   "cancel_below_paid.remove_percent": "Remove the {value} off",
@@ -4595,7 +4595,7 @@ export const es: Record<StringKey, string> = {
   "discount_check.tip_not_kept": "No se ha dejado la propina: revisa el descuento",
   "discount_check.tip_not_kept_many": "No se ha dejado la propina: revisa {n} descuentos",
   "discount_check.placed_remove_only":
-    "Con el pedido ya enviado no se puede dar otro descuento. Quítalo y cobra.",
+    "Con el pedido ya enviado no se puede dar otro descuento. Quítalo y vuelve a intentarlo.",
   "cancel_below_paid.paid":
     "Si cancelas esto, la cuenta queda por debajo de los {amount} ya pagados.",
   "cancel_below_paid.unknown": "Si cancelas esto, la cuenta queda por debajo de lo ya pagado.",

@@ -2499,6 +2499,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
             .mockResolvedValue({ revision: 1, party: { id: "v1", revision: 4 } }),
         });
         api.splitTable!.mockResolvedValue({ partyId: "v-split", billIds: ["b9"] });
+        api.getSplitSources!.mockResolvedValue({ ...answered(), partyRevision: 4 });
 
         inSheet(el, "[data-check-remove]")[0]!.click();
         await vi.waitFor(() => expect(sheet(el)).toBeNull());
@@ -2508,6 +2509,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         await pressSplit(el);
 
         expect(api.splitTable).toHaveBeenCalledTimes(2);
+        expect(api.splitTable!.mock.calls[1]![3]).toBe(4);
       });
     });
 

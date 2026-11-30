@@ -1439,6 +1439,10 @@ discount given after a part payment that would take the bill below its money is 
   `adjustment.exceeds_amount`; PR 1's calculator gives 4.47 (`bill-discounts-filing.test.ts`). The same file's bill where
   splitting a bound pair would refile its extras higher ("keeps a bound pair at one price…") runs
   through the comp window too, and the invoice falls by what the bill shows.
+  _Note, 2026-11-30 (task 7a.5):_ as built, the further 4.48 off is refused
+  `adjustment.exceeds_amount`, not cut down: "The change" item 1 refuses a fixed amount the
+  working-out would cut down, as spec 6.3's owner line says ("a bill-wide amount can't exceed the
+  bill"); `bill-discounts-give.limits.test.ts`, "previews, shows and files 4.47 for 0.05 off…".
 
 **Changed test checks** (about 30; each listed in the pull request): the whole-bill groups of
 `adjustments-apply.test.ts` (`:813` "a bill discount with a weighed line", `:875`, `:928`, and the
@@ -1458,6 +1462,8 @@ and `bill-payments.ts`, `withPlacedOrderOpenForDiscounts` from `bill-discounts-c
 if any other file calls either). Each new case is proved by deletion (a third writer, and a call
 from another file, each turn it red) with the legitimate callers still served. Weaker than its name,
 as now: it reads literals and named calls, not a call through another name.
+_Note, 2026-11-30 (task 7a.5):_ `withSentOrderOpen`'s second caller is
+`bill-payment-settlement.ts`, not `bill-payments.ts`; the guard's list names it there.
 
 **Checks to run.** The touched suites; `receipt-adjustments.test.ts`, `free-items.test.ts`,
 `packages/adjustments/src/reports.test.ts`, `till-api.profile-actions.test.ts`; `pay-for-items.sent.test.ts`,

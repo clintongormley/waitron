@@ -1,5 +1,5 @@
 import { afterEach, describe, it } from "vitest";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { checkWords, type NoLongerApplies } from "../state/discount-check-words.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import "./discounts-check-dialog.js";
@@ -50,7 +50,7 @@ const states: [string, () => DiscountCheckView][] = [
       ...base,
       items: [item(tooBig)],
       withoutReplace: true,
-      removeOnly: "A different discount cannot be given once the order is placed.",
+      removeOnly: t("discount_check.placed_remove_only"),
     }),
   ],
   [

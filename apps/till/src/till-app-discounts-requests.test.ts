@@ -185,7 +185,7 @@ describe("keeping an overpayment as tip on a table's bill, refused because a dis
     await flush(el, 6);
     return el;
   }
-  const settled = {
+  const openBalance = {
     workingOrderId: "wo-4",
     status: "open",
     total: "12.00",
@@ -212,7 +212,7 @@ describe("keeping an overpayment as tip on a table's bill, refused because a dis
     const keepOverpaidAsTip = vi
       .fn()
       .mockRejectedValueOnce(refused(menuGone))
-      .mockResolvedValue(settled);
+      .mockResolvedValue(openBalance);
     const el = await keep({
       keepOverpaidAsTip,
       removeDiscount: vi.fn().mockResolvedValue(removed),
