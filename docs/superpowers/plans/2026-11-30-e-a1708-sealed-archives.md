@@ -1,12 +1,44 @@
 # A1708 PR 6c · Seal archive recovery files to the master key
 
-**Finish line.** A scheduled, downloaded or Cloud archive contains `sealed.wsp` in place of its plain recovery files. The archive key still opens the sales data. Restoring the recovery files requires the venue’s master key. On the box, enter it under the chosen Cloud copy using the existing recovery-pack field.
+**Finish line.** The archive key opens the sales data in a saved local or Cloud copy. The venue’s
+master key opens the recovery files. For Cloud restore, enter it under the chosen copy on the box.
+The owner asked for “one master key which unlocks everything” and decided to seal the box’s secrets.
+See [A1323](../../backlog/box.md#a1323-one-master-key-for-the-venue), PR 6c and Q5/D8/D21 in the 23 November
+design. #4796 supplies keyless verification and #4424 supplies copy selection. The owner lands 6c.
 
-**Source.** The owner asked on 4 November, “ideally we'd just have one master key which unlocks everything”. See [A1323 in the box backlog](../../backlog/box.md#a1323-one-master-key-for-the-venue), specifically the decision to seal secrets, and the 23 November design’s PR 6c, Q5, D5, D6, D8, D21 and D23. PR 6b landed as #4796 and PR 6e already supplies copy selection. The watcher assigned this slice. The owner lands it.
+- [ ] **Capture.** In `archive-entries.ts` and `backup-sweep.ts`, reuse the packet helpers in
+  `sealed-state.ts` and select the public key for the capture’s numbered backup key. Seal the required
+  recovery files and optional state in `sealed.wsp`. Keep `trading.env` and fiscal preparation evidence
+  in their current entries, pending the watcher’s decision on the draft’s `secrets/*` wording. They
+  supply box identity, environment and public evidence. Keep both outer frames and the bucket row.
+  Fail capture through the existing backup failure path if the named public key is missing. In
+  `backup-sweep-file.test.ts`, open a real capture with its outer key and check the database, packet
+  and absence of plain key files. Open the packet with the master key and check `secrets.env`.
+- [ ] **Check the data.** In `backup-verification-archive.ts`, `backup-verification.ts` and
+  `backup-verification-compatibility.ts`, check the packet’s id using `packetMasterKeyId`. Cloud’s
+  outer frame has no recipient id, so require a matching public key in the copy’s `master_keys`.
+  Report `sealed_key_mismatch` when none matches. Keep the existing identity, environment and module
+  checks. Let `admin-shutdown-backup.ts` and `backup-data-placement.ts` check and place the database
+  only. Compare the packet id to the local file header’s id. Cover a missing packet, a foreign key,
+  an older recorded key and successful shutdown read-back in the installed verifier and shutdown tests.
+- [ ] **Open and stage.** Thread the supplied master key through `setup-operation-routes.ts`,
+  `setup-recovery-preparation-api.ts`, `recovery-preparation.ts`, `recovery-backup-preview.ts` and
+  `restore-command.ts`. In `restore.ts` and `restore-request.ts`, open the packet while the request
+  holds the key. Use the existing stream-entry staging pattern to store the opened entries at mode
+  0600 alongside the derived authority and outer key. Bind them to the validated archive’s existing
+  source id and recheck it on restart. Reuse secret placement and cleanup, including Cloud’s
+  `backup.env` filter. Keep raw master-key and sealing private-key bytes out of staging and logs.
+  Prove incorrect keys refuse before staging, correct keys restore the certificate, and a restart
+  and emergency database-only copy both succeed. Start in `restore-artifact-file.test.ts`,
+  `setup-api.cloud-recovery.test.ts` and `handover-copy-from-backup.test.ts`.
+- [ ] **Use one field.** Reuse the master-key control in `recovery-copy.ts` under the selected copy in
+  `cloud-restore-screen.ts`. Send the same value to the box’s preview and restore routes through
+  `setup-app.ts` and `api/client.ts`, reusing it for the recovery review. Check field refusals and
+  two languages in `cloud-restore-screen.test.ts` and the running screen. Update the backup-recovery
+  guides and A1323. Update `cloud-backup-fixture.ts`, `cloud-recovery-client-fixture.ts` and the
+  installed verifier fixture. Tell Lane G about the verifier verdict and the master key needed for restore.
 
-- [ ] **Write the sealed packet.** In `archive-entries.ts` and `backup-sweep.ts`, use `@waitron/credentials`’ existing `sealPacket` and the public key for the numbered backup key selected for this capture. Use that assembly for the Cloud variant in `cloud-archive-target.ts`, retaining Cloud’s outer frame and key. Preserve the bucket row’s existing inner layout in `sealed-state.ts`. Move the fiscal preparation history that `backup-sources.ts` currently labels `secrets/module-evidence/` to `module-evidence/` in archives, as module state still needs to be readable by the verifier. Keep recovery-file collection and byte limits, including the packet overhead. Start in `backup-sweep-file.test.ts` and `backup-sweep.test.ts`. Read the archive with its outer key and assert a real database and a `sealed.wsp` entry, zero plain `secrets/*` entries and `secrets.env` only after opening with the master key. Exercise Cloud capture through `cloud-backup-fixture.ts` and `cloud-capture-client-fixture.ts` and the existing product verification entry.
-- [ ] **Check the archive’s outer data.** In `backup-verification-archive.ts`, `backup-verification.ts` and `backup-verification-compatibility.ts`, use the existing `packetMasterKeyId` reader. Compare the id with the current master-key public row in the copied database. Report `sealed_key_mismatch` when those disagree. Keep the source-node binding by checking `sourceNodeId` against the copy’s `node.db` box row and the venue’s `nodes` row, and keep the deployment and module checks using the manifest, database and public evidence. Update the fiscal verifier’s evidence entry name with its descriptor. Begin with the missing-packet, other-key and matching-copy cases in `backup-verification.installed.test.ts`. Validate the Cloud result/reason and target policy with their protocol suites and hand the change to Lane G.
-- [ ] **Restore with the master key.** Pass the key to the file, bucket-archive and Cloud preview and staging paths in `setup-operation-routes.ts`, `setup-recovery-preparation-api.ts`, `cloud-recovery.ts`, `recovery-backup-preview.ts` and `restore-command.ts`. In `restore.ts`, `restore-request.ts`, `backup-data-placement.ts`, `restore-secrets.ts` and `restore-stream.ts`, reuse the existing archive validation and durable staging turn. Open `sealed.wsp` through `openPacket` while the request holds the master key, validate the opened identity and recovery files, and stage the opened files and derived authority under the existing restore flow. Keep the staged archive binding and cleanup. The opening key for the outer archive still serves restart placement. Keep the typed master key and the sealing private key out of the staging folder, session record and logs. In `restore.test.ts`, `recovery-restore.test.ts` and `setup-api.cloud-recovery.test.ts`, see the old behavior fail the assertions, then show that the wrong key refuses before staging and the correct key places `secrets.env` and opens the AEAT certificate. Observe the actual staging folder before restart. The emergency-switch copy path should still read the database alone through `skipSecrets`.
-- [ ] **Wire the box screen.** Reuse the master-key field in `apps/setup/src/screens/recovery-copy.ts` beneath the selected copy in `cloud-restore-screen.ts`. Pass it to the box’s preview and restore routes through `setup-app.ts` and `api/client.ts`. Preserve copy selection, review, acknowledgement and field refusals. The Cloud service’s download request carries only its existing signed fields. Use `cloud-restore-screen.test.ts` for key entry, a refused key and the selected-copy request. Update the English and Spanish backup-recovery guides.
-
-**Ship together.** One archive layout before go-live, with the bucket stream and its sealed row, database-only takeover and existing Cloud selection kept. PR 6d owns Check a backup. Update A1323 in the backlog. Expect about 400 added program lines and 500 added test lines, plus fixture updates. Run the changed suites, the stream and restart restore cases, the scratch/staging/durable-write and guide guards, and the unedited fiscal write-path and `inmutabilidad` cases. Check the Cloud restore screen in English and Spanish, light and dark, on phone and desktop. Finish-branch runs two Claude reviews because this changes both restore and the Cloud contract.
+**Gate.** First see each new assertion fail. Expect about 400 added program lines and 500 added
+test lines, plus fixture changes. Run changed suites, restart and stream cases, scratch/staging,
+durable-write and guide guards, and the unedited fiscal write-path and `inmutabilidad` suites.
+Finish-branch runs two Claude reviews. PR 6d owns Check a backup.
