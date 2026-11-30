@@ -105,15 +105,16 @@ export function columnMenu(
 /** How far a popover is kept from the window's edges. */
 export const POPOVER_MARGIN = 8;
 
-/** Opens `popup` below `trigger`, lined up with its start or end edge, kept on screen; with
- *  `flipAbove`, a popup that does not fit below goes above `trigger`, else beside it, so that it
- *  covers `trigger` only when it fits none of those. */
+/** Opens below the trigger at its start, or at its end with `alignEnd`. `flipAbove` tries above or
+ *  beside it when the box will not fit. With a toolbar boundary, align to the start and use the
+ *  available height below or above. */
 export function placePopover(
   popup: HTMLElement,
   trigger: HTMLElement,
   alignEnd: boolean,
   flipAbove = false,
   point?: { x: number; y: number },
+  toolbarBottom?: number,
 ): void {
   if (!popup.matches(":popover-open")) popup.showPopover({ source: trigger });
   const rect = trigger.getBoundingClientRect();
@@ -126,10 +127,28 @@ export function placePopover(
       }
     : rect;
   const box = popup.getBoundingClientRect();
-  const clampTop = (top: number) =>
-    Math.max(POPOVER_MARGIN, Math.min(top, innerHeight - box.height - POPOVER_MARGIN));
   const clampLeft = (left: number) =>
     Math.max(POPOVER_MARGIN, Math.min(left, innerWidth - box.width - POPOVER_MARGIN));
+  if (toolbarBottom !== undefined) {
+    const upper = Math.max(POPOVER_MARGIN, toolbarBottom);
+    const lower = innerHeight - POPOVER_MARGIN;
+    const belowTop = Math.max(upper, anchor.bottom);
+    const aboveBottom = Math.min(lower, anchor.top);
+    const below = Math.max(lower - belowTop, 0);
+    const above = Math.max(aboveBottom - upper, 0);
+    const height = Math.max(
+      box.height,
+      popup.scrollHeight + popup.offsetHeight - popup.clientHeight,
+    );
+    const openAbove = height > below && above > below;
+    popup.style.maxHeight = `${openAbove ? above : below}px`;
+    const placedHeight = popup.getBoundingClientRect().height;
+    popup.style.top = `${openAbove ? aboveBottom - placedHeight : belowTop}px`;
+    popup.style.left = `${clampLeft(anchor.left)}px`;
+    return;
+  }
+  const clampTop = (top: number) =>
+    Math.max(POPOVER_MARGIN, Math.min(top, innerHeight - box.height - POPOVER_MARGIN));
   let left = clampLeft(alignEnd ? anchor.right - box.width : anchor.left);
   let top = clampTop(anchor.bottom);
   if (flipAbove && anchor.bottom + box.height > innerHeight - POPOVER_MARGIN) {

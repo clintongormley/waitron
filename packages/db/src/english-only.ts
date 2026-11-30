@@ -149,7 +149,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/venue-service/src/dashboard/opening-hours-day.test.ts": {
     reason: SPANISH_SCREEN_WORDING,
-    findings: 3,
+    findings: 2,
   },
   "packages/venue-service/src/dashboard/opening-hours-month.test.ts": {
     reason: SPANISH_SCREEN_WORDING,

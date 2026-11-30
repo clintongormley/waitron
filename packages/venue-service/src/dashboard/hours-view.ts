@@ -1,11 +1,26 @@
 import { currentLocale, dateTimeFormat } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
+import type { ClosedRange } from "../service-day.js";
+import type { Placed } from "../zone-own-hours.js";
 import { t } from "./strings.js";
 
 export function format(key: Parameters<typeof t>[0], values: Record<string, string> = {}): string {
   return t(key).replace(/\{(\w+)\}/g, (whole, name: string) =>
     Object.hasOwn(values, name) ? values[name]! : whole,
   );
+}
+
+export function zoneEdgeCaption(
+  remaining: readonly (ClosedRange & Placed)[],
+  closed: readonly Placed[],
+): string | undefined {
+  const first = remaining[0];
+  const last = remaining.at(-1);
+  if (first && closed.every(({ end }) => end <= first.start))
+    return format("painter.zone_opens", { time: first.startsAt });
+  if (last && closed.every(({ start }) => start >= last.end))
+    return format("painter.zone_closes", { time: last.endsAt });
+  return undefined;
 }
 
 export const formatLocale = (language = currentLocale()) =>

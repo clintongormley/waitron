@@ -25,12 +25,7 @@ import { fixedTitle, fixedTitleStyles } from "./fixed-title.js";
 import { SPECIAL_DAY_LINE, seasonTints, seasonTintStyles } from "./season-tint.js";
 import { t, VENUE_SERVICE_STRINGS } from "./strings.js";
 import { stationIcon } from "./station-icon.js";
-import {
-  calendarShowStyles,
-  showPicker,
-  stationExplanation,
-  type CalendarShow,
-} from "./calendar-show.js";
+import { calendarShowStyles, showPicker, type CalendarShow } from "./calendar-show.js";
 import { placedStationRanges, type ShowStation, type StationShow } from "./station-show.js";
 
 type Day = OpeningHoursMonth["days"][number];
@@ -524,7 +519,7 @@ export class OpeningHoursMonthView extends LitElement {
     const titles = Object.keys(VENUE_SERVICE_STRINGS).flatMap((language) =>
       Array.from({ length: 12 }, (_, index) => title(index + 1, language)),
     );
-    return html`<div class="head">
+    return html`<div class="head" data-calendar-toolbar>
         ${step(-1, "previous-month", "month.previous", "‹")}
         ${fixedTitle(html`<h2 data-test="month" aria-live="polite">${title(shown)}</h2>`, titles)}
         ${step(1, "next-month", "month.next", "›")}
@@ -537,7 +532,6 @@ export class OpeningHoursMonthView extends LitElement {
         ${model ? this.#tools(model, chosen, names) : nothing}
       </div>
       <slot name="calendar-header"></slot>
-      ${this.stations.length ? stationExplanation(this.readOnly) : nothing}
       ${model ? this.#body(model, chosen, names) : nothing}
       ${
         model && !this.readOnly && !this.station

@@ -3,7 +3,7 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { ClosedRange, ServiceRange } from "../service-day.js";
 import { joinPlacedRanges, zoneOwnHours } from "../zone-own-hours.js";
-import { format } from "./hours-view.js";
+import { format, zoneEdgeCaption } from "./hours-view.js";
 import { t } from "./strings.js";
 
 type Department = OpeningHoursModel["departments"][number];
@@ -16,14 +16,7 @@ interface ZoneDay {
 function dayCaption({ dayCutover, ranges, closures }: ZoneDay): string | undefined {
   const hours = zoneOwnHours(ranges, closures, { dayCutover, endMinute: 1440 });
   if (!hours.closed.length) return undefined;
-  const remaining = joinPlacedRanges(hours.ranges);
-  const first = remaining[0];
-  const last = remaining.at(-1);
-  if (first && hours.closed.every(({ end }) => end <= first.start))
-    return format("painter.zone_opens", { time: first.startsAt });
-  if (last && hours.closed.every(({ start }) => start >= last.end))
-    return format("painter.zone_closes", { time: last.endsAt });
-  return t("painter.zone_own");
+  return zoneEdgeCaption(joinPlacedRanges(hours.ranges), hours.closed) ?? t("painter.zone_own");
 }
 
 function zoneCaption(days: readonly ZoneDay[], department: string) {

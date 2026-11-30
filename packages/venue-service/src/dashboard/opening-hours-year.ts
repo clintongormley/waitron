@@ -676,7 +676,7 @@ export class OpeningHoursYearView extends LitElement {
         @click=${() => this.#emit("year-change", { year: (this.year || shown) + by })}
         >${glyph}</wt-button
       >`;
-    const head = html`<div class="head">
+    const head = html`<div class="head" data-calendar-toolbar>
       ${step(-1, "previous-year", "hours.calendar.previous_year", "‹")}
       <h2 data-test="year" aria-live="polite">${shown}</h2>
       ${step(1, "next-year", "hours.calendar.next_year", "›")}

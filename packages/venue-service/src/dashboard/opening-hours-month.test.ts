@@ -1113,7 +1113,7 @@ describe("Opening hours month, a station shown", () => {
     expect(closed.querySelector('[data-test="no-orders"]')).toBeNull();
   });
 
-  it("loading keeps the picker and explanation without dates", async () => {
+  it("loading keeps the picker without dates", async () => {
     const el = await mount(monthModel(), {
       stations: STATIONS,
       station: { id: "grill", state: "loading" },
@@ -1121,7 +1121,7 @@ describe("Opening hours month, a station shown", () => {
     expect(root(el).querySelector("table")).toBeNull();
     expect(testId(el, "always-open")).toBeNull();
     expect(root(el).querySelector(".head")).not.toBeNull();
-    expect(testId(el, "station-explanation")).not.toBeNull();
+    expect(testId(el, "station-explanation")).toBeNull();
     expect(show(el).value).toBe("station:grill");
   });
 

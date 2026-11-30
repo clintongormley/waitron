@@ -14,7 +14,6 @@ import {
   pageTitleStyles,
   decodePathSegment,
   leaveCoordinatorFor,
-  leftToBrowser,
   UrlStateController,
   navigationGuardFor,
 } from "@waitron/ui";
@@ -27,14 +26,21 @@ import { seasonDialogTemplate, type SeasonDialog } from "./season-dialog-templat
 import "./opening-hours-month.js";
 import type { CalendarDayOpen, CalendarDaysOpen } from "./opening-hours-month.js";
 import "./opening-hours-week.js";
-import { weekInRange, weekMonth, weekStationRows } from "./week-rows.js";
+import { weekInRange, weekMonth } from "./week-rows.js";
 import "./calendar-day-box.js";
-import { openingHoursDay } from "./opening-hours-day.js";
+import {
+  calendarDayBox,
+  dayBoxActionStyles,
+  daySource,
+  dayStationRows,
+  openingHoursDay,
+} from "./opening-hours-day.js";
 import {
   calendarViewPath,
   hoursPath,
   openingHoursPath,
   openingHoursPathFields,
+  periodsPath,
   closeLinkedPainter,
   keepPainterOrigin,
   seasonPainterPath,
@@ -60,7 +66,7 @@ import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import { businessDateToday } from "./business-date.js";
 import { daysBetween, isLocalDate, parseCalendarMonth, parseCalendarYear } from "../hours-rules.js";
-import { browserToday, format, formatDate } from "./hours-view.js";
+import { browserToday } from "./hours-view.js";
 import { CHANGES_LABELS, t } from "./strings.js";
 import { chosenSeasonId } from "./season-choice.js";
 import type { PrepStation } from "./routing-client.js";
@@ -71,7 +77,6 @@ import {
   type StationShow,
 } from "./station-show.js";
 import type { CalendarShow } from "./calendar-show.js";
-import { monthNames } from "./opening-hours-day.js";
 import type { StationServiceTimes, StationsServiceTimes } from "../station-service-times.js";
 
 const NO_STATIONS: readonly PrepStation[] = [];
@@ -119,6 +124,7 @@ export class OpeningHoursScreen extends LitElement {
     pageTitleStyles,
     segmentedStyles,
     calendarNowStyles,
+    dayBoxActionStyles,
     css`
       :host {
         display: block;
@@ -1338,9 +1344,10 @@ export class OpeningHoursScreen extends LitElement {
   }
   private async placeDayBox() {
     const open = this.dayBox;
-    await this.shadowRoot?.querySelector<LitElement>(
+    const calendar = this.shadowRoot?.querySelector<LitElement>(
       "opening-hours-month, opening-hours-year, opening-hours-week",
-    )?.updateComplete;
+    );
+    await calendar?.updateComplete;
     await this.shadowRoot?.querySelector("calendar-day-box")?.updateComplete;
     if (!this.isConnected || this.dayBox !== open || !open) return;
     const returnTo = open.returnTo();
@@ -1351,6 +1358,7 @@ export class OpeningHoursScreen extends LitElement {
       return;
     }
     if (this.dayBoxPlaced === open && !box.shown) return;
+    box.toolbar = calendar?.shadowRoot?.querySelector("[data-calendar-toolbar]") ?? undefined;
     box.show(anchor, open.point, returnTo);
     this.dayBoxPlaced = open;
   }
@@ -1364,13 +1372,10 @@ export class OpeningHoursScreen extends LitElement {
     this.afterDayBox = undefined;
     if (this.isConnected) act?.();
   }
-  /** What the day box says of `date`: from the month read holding its row, else, over the Year
-   *  while that read is pending, from the year read alone. */
   private dayBoxContent(date: LocalDate) {
     const year = this.view === "year" ? this.yearModel : undefined;
     const read = year ? this.boxMonth : this.monthModel;
-    // Over the Month and the Week, the screen's month-read-error alert already announces a failed
-    // reread.
+    // Month and Week announce their own read failures.
     const error = year ? this.boxMonthError : "";
     const day = read?.days.find((row) => row.date === date);
     if (day && read) {
@@ -1390,25 +1395,8 @@ export class OpeningHoursScreen extends LitElement {
             ? this.stationTimes.value
             : undefined;
         const stations = chosen ? [chosen] : this.stations;
-        const rows = stations.flatMap((station) => {
-          const value = times?.[station.id];
-          const planned = value && stationShowModel(read, value, station);
-          if (!planned) return [];
-          const names = monthNames(planned.departments);
-          const plannedDay = planned.model.days.find((row) => row.date === date)!;
-          return weekStationRows(plannedDay, names).map((row) => ({
-            name: row.name,
-            text: row.words,
-            station: true,
-          }));
-        });
         shown.rows.push(
-          {
-            name: t("nav.prep_stations"),
-            text: rows.length || this.stationReadError ? "" : t("day.loading"),
-            strong: true,
-          },
-          ...rows,
+          ...dayStationRows(read, day, stations, times, Boolean(this.stationReadError)),
         );
       }
       return {
@@ -1438,68 +1426,52 @@ export class OpeningHoursScreen extends LitElement {
     const specialDayId = day?.specialDay?.id ?? null;
     const season = content.seasons.find(({ id }) => id === day?.seasonId);
     const department = this.department();
+    const source = shown ?? daySource(day, season?.name);
     const act = (run: () => unknown) => () => {
       this.afterDayBox = run;
       this.shadowRoot?.querySelector("calendar-day-box")?.hide();
     };
-    return html`<calendar-day-box
-      .heading=${formatDate(open.date)}
-      .stationName=${this.shownStation()?.name ?? ""}
-      .name=${shown?.name ?? ""}
-      .nameKind=${shown?.nameKind ?? ""}
-      .line=${shown?.line ?? ""}
-      .linkedLine=${Boolean(season)}
-      .rows=${shown?.rows ?? []}
-      .sectioned=${true}
-      .message=${content.message}
-      .error=${content.error}
-      @calendar-day-box-close=${this.dayBoxClosed}
-    >
-      ${
-        this.readOnly
-          ? nothing
-          : specialDayId
-            ? html`<wt-button
-                variant="secondary"
-                data-test="special-edit"
-                @click=${act(() => this.openSpecialPainter({ specialDayId, date: null }))}
-                >${t("special.edit")}</wt-button
-              >`
-            : html`<wt-button
-                variant="secondary"
-                data-test="special-add"
-                @click=${act(() =>
-                  this.openSpecialPainter({ specialDayId: null, date: open.date }, holidays),
-                )}
-                >${t("day.make_special")}</wt-button
-              >`
-      }
-      ${
-        season
-          ? html`<a
-              data-test="edit-week"
-              slot="season-action"
-              href=${this.withCalendarOrigin(this.painterUrl({ seasonId: season.id, departmentId: department?.active ? department.id : "", zoneId: "" })).href}
-              @click=${(event: MouseEvent) => {
-                if (leftToBrowser(event)) return;
-                event.preventDefault();
-                act(() => this.openPainter(season.id))();
-              }}
-              >${shown?.line || format("day.standard", { season: season.name })}</a
-            >`
-          : nothing
-      }
-      ${
+    return calendarDayBox({
+      date: open.date,
+      source,
+      rows: shown?.rows ?? [],
+      message: content.message,
+      error: content.error,
+      readOnly: this.readOnly,
+      close: (event) => this.dayBoxClosed(event),
+      special:
+        !this.readOnly && specialDayId
+          ? {
+              name: day!.specialDay!.name,
+              open: act(() => this.openSpecialPainter({ specialDayId, date: null })),
+            }
+          : undefined,
+      season:
+        season && (this.readOnly || !specialDayId)
+          ? {
+              name: season.name,
+              href: this.withCalendarOrigin(
+                this.painterUrl({
+                  seasonId: season.id,
+                  departmentId: department?.active ? department.id : "",
+                  zoneId: "",
+                }),
+              ).href,
+              open: act(() => this.openPainter(season.id)),
+            }
+          : undefined,
+      addSpecial:
+        !this.readOnly && !specialDayId
+          ? act(() => this.openSpecialPainter({ specialDayId: null, date: open.date }, holidays))
+          : undefined,
+      openWeek:
         this.view === "year" || this.view === "month"
-          ? html`<wt-button
-              variant="secondary"
-              data-test="open-week"
-              @click=${act(() => this.openWeekFromBox(open.date))}
-              >${t("day.open_week")}</wt-button
-            >`
-          : nothing
-      }
-    </calendar-day-box>`;
+          ? act(() => this.openWeekFromBox(open.date))
+          : undefined,
+      openPeriods: this.stations?.length
+        ? act(() => this.writeAddress(new URL(periodsPath, location.href)))
+        : undefined,
+    });
   }
   /** Focus left on the page by the box's Open this week goes to the date's name in the Week, which
    *  draws its names only once its month read arrives. */

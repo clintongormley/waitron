@@ -1,4 +1,4 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import type { MonthNames } from "./opening-hours-day.js";
@@ -15,11 +15,6 @@ export const calendarShowStyles = css`
     max-inline-size: 100%;
   }
 `;
-
-export const stationExplanation = (readOnly: boolean) =>
-  html`<p data-test="station-explanation">
-    ${t("opening.station_hours")} ${readOnly ? nothing : t("opening.station_hours_edit")}
-  </p>`;
 
 export function showPicker(options: {
   model: OpeningHoursMonth;

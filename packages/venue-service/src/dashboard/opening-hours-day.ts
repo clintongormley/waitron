@@ -1,18 +1,76 @@
+import { css, html, nothing } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
+import { leftToBrowser } from "@waitron/ui";
+import type { LocalDate } from "../hours-types.js";
 import { holidayDateName } from "../holiday-naming.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import type { ClosedRange } from "../service-day.js";
+import type { StationsServiceTimes } from "../station-service-times.js";
 import { joinPlacedRanges, placeOnDay, zoneOwnHours, type Placed } from "../zone-own-hours.js";
 import type { DayBoxRow } from "./calendar-day-box.js";
-import { format } from "./hours-view.js";
+import { dateFormat, format, formatLocale, zoneEdgeCaption } from "./hours-view.js";
+import { periodsPath } from "./opening-hours-paths.js";
 import type { MonthDepartment } from "./opening-hours-month.js";
+import { stationShowModel, type ShowStation } from "./station-show.js";
 import { t } from "./strings.js";
 
+export const dayBoxActionStyles = css`
+  calendar-day-box a[slot="station-action"] {
+    display: inline-block;
+    max-inline-size: 100%;
+    font-weight: var(--wt-font-weight-bold);
+  }
+  calendar-day-box a.week-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-block-size: var(--wt-tap-min);
+    padding: var(--wt-space-2) var(--wt-space-4);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    color: var(--wt-color-text);
+    font-weight: var(--wt-font-weight-bold);
+    text-align: center;
+    text-decoration: none;
+  }
+  calendar-day-box a.week-action:hover {
+    border-color: var(--wt-color-primary-text);
+  }
+  calendar-day-box a.week-action[data-primary] {
+    background: var(--wt-color-primary);
+    color: var(--wt-color-on-primary);
+    border-color: transparent;
+  }
+  calendar-day-box a.week-action[data-primary]:hover {
+    background: var(--wt-color-primary-hover);
+  }
+`;
+
 type Day = OpeningHoursMonth["days"][number];
+type DaySource = Pick<Day, "date" | "holidays" | "seasonId"> & {
+  specialDay: { name: string } | null;
+};
+
+export function daySource(day: DaySource | undefined, season: string | undefined) {
+  const special = day?.specialDay?.name;
+  const holiday = day && holidayDateName(day.holidays, day.date, "", currentLocale());
+  const specialIsHoliday =
+    Boolean(special) &&
+    day?.holidays.some(
+      (fact) => fact.date === day.date && (fact.name === special || fact.englishName === special),
+    );
+  const name = specialIsHoliday ? "" : (holiday ?? "");
+  return {
+    name,
+    nameKind: name ? ("holiday" as const) : ("" as const),
+    line: special ?? (season ? format("day.standard", { season }) : ""),
+  };
+}
 
 export interface OpeningHoursDay {
   name: string;
-  nameKind: "special" | "holiday" | "";
+  nameKind: "holiday" | "";
   line: string;
   rows: DayBoxRow[];
 }
@@ -46,12 +104,12 @@ export function chosenDepartment(day: Day, departmentId: string): string {
 
 export interface DayNameLine {
   name: string;
-  kind: OpeningHoursDay["nameKind"];
+  kind: "special" | "holiday" | "";
 }
 
 /** A date's names as the Month and the Week write them: its special day's, left out when it is the
  *  holiday's, then its holiday's. */
-export function dayNameLines(day: Day): DayNameLine[] {
+export function dayNameLines(day: DaySource): DayNameLine[] {
   const holiday = holidayDateName(day.holidays, day.date, "", currentLocale());
   const special = day.specialDay?.name ?? "";
   const holidayNames = new Set([
@@ -64,60 +122,174 @@ export function dayNameLines(day: Day): DayNameLine[] {
   ];
 }
 
-/** What the day box shows for one date of a month read. `departmentId` "", or one the date's read
- *  does not carry, lists every department, each followed by its zones; a department id the read
- *  carries lists that department and its zones. */
 export function openingHoursDay(
   day: Day,
   seasons: OpeningHoursMonth["seasons"],
   departments: readonly MonthDepartment[],
   departmentId: string,
 ): OpeningHoursDay {
-  const holiday = holidayDateName(day.holidays, day.date, "", currentLocale());
-  const special = day.specialDay?.name ?? "";
   const season = seasons.find(({ id }) => id === day.seasonId)?.name;
-  const line = day.specialDay
-    ? season
-      ? format("day.replaces", { season })
-      : t("calendar.special_day")
-    : season
-      ? format("day.standard", { season })
-      : "";
   const names = monthNames(departments);
   const chosen = chosenDepartment(day, departmentId);
   const rows = day.departments
     .filter((d) => !chosen || d.departmentId === chosen)
     .flatMap((read) => {
-      const department = {
-        name: names.name(read.departmentId),
-        text: openHoursText(read.ranges.map(placeOnDay(day))),
-        strong: true,
-      };
-      return [
-        department,
-        ...read.zones.map((zone) => {
-          const own = zoneOwnHours(read.ranges, zone.closed, day);
-          return {
-            name: names.name(zone.zoneId),
-            text: openHoursText(own.ranges),
-            ...(!own.closed.length ? { inheritedFrom: department.name } : {}),
-          };
-        }),
+      const name = names.name(read.departmentId);
+      const rows: DayBoxRow[] = [
+        { name, text: openHoursText(read.ranges.map(placeOnDay(day))), strong: true },
       ];
+      const matching: string[] = [];
+      for (const zone of read.zones) {
+        const zoneName = names.name(zone.zoneId);
+        const own = zoneOwnHours(read.ranges, zone.closed, day);
+        if (own.closed.length) rows.push({ name: zoneName, text: zoneHoursText(own) });
+        else if (zoneName) matching.push(zoneName);
+      }
+      if (matching.length)
+        rows[0]!.note = format("day.matching_zones", {
+          zones: new Intl.ListFormat(formatLocale(), { type: "conjunction" }).format(matching),
+          department: name,
+        });
+      return rows;
     });
-  return {
-    name: special || holiday,
-    nameKind: special ? "special" : holiday ? "holiday" : "",
-    line,
-    rows,
-  };
+  return { ...daySource(day, season), rows };
 }
 
-export function openHoursText(ranges: readonly (ClosedRange & Placed)[]): string {
+function zoneHoursText(own: ReturnType<typeof zoneOwnHours>): string {
+  const ranges = joinPlacedRanges(own.ranges);
+  return zoneEdgeCaption(ranges, own.closed) ?? openHoursText(ranges);
+}
+
+export function dayStationRows(
+  month: OpeningHoursMonth,
+  day: Day,
+  stations: readonly ShowStation[],
+  times: StationsServiceTimes | undefined,
+  failed: boolean,
+): DayBoxRow[] {
+  const groups = new Map<string, string[]>();
+  let missing = false;
+  for (const station of stations) {
+    const value = times?.[station.id];
+    const planned = value && stationShowModel(month, value, station);
+    const row = planned?.model.days.find(({ date }) => date === day.date)?.departments[0];
+    if (!row) {
+      missing = true;
+      continue;
+    }
+    const text = openHoursText(row.ranges.map(placeOnDay(day)), t("month.no_orders"));
+    const names = groups.get(text) ?? [];
+    names.push(station.name);
+    groups.set(text, names);
+  }
+  return [
+    {
+      name: t("nav.prep_stations"),
+      strong: true,
+      station: true,
+      text: "",
+      ...(missing && !failed ? { note: t("day.loading") } : {}),
+    },
+    ...Array.from(groups, ([text, names]) => ({
+      name: names.join(" · "),
+      stationNames: names,
+      text,
+    })),
+  ];
+}
+
+export function openHoursText(
+  ranges: readonly (ClosedRange & Placed)[],
+  closed = t("hours.closed"),
+): string {
   const joined = joinPlacedRanges(ranges);
   return joined.length
     ? joined
         .map(({ startsAt, endsAt }) => format("day.open_range", { start: startsAt, end: endsAt }))
         .join(" · ")
-    : t("hours.closed");
+    : closed;
+}
+
+interface CalendarDayBoxView {
+  date: LocalDate;
+  source: ReturnType<typeof daySource>;
+  rows: readonly DayBoxRow[];
+  message: string;
+  error: string;
+  readOnly: boolean;
+  close: (event: Event) => void;
+  special?: { name: string; open: () => void };
+  season?: { name: string; href: string; open: () => void };
+  addSpecial?: () => void;
+  openWeek?: () => void;
+  openPeriods?: () => void;
+}
+
+function followDayLink(open: () => void) {
+  return (event: MouseEvent) => {
+    if (leftToBrowser(event)) return;
+    event.preventDefault();
+    open();
+  };
+}
+
+export function calendarDayBox(view: CalendarDayBoxView) {
+  const { source, special, season, readOnly, addSpecial, openWeek, openPeriods } = view;
+  const heading = dateFormat({ weekday: "long", day: "numeric", month: "long" }).format(
+    new Date(`${view.date}T00:00:00Z`),
+  );
+  return html`<calendar-day-box
+    .heading=${heading}
+    .name=${source.name}
+    .nameKind=${source.nameKind}
+    .line=${source.line}
+    .rows=${view.rows}
+    .sectioned=${true}
+    .message=${view.message}
+    .error=${view.error}
+    @calendar-day-box-close=${view.close}
+  >
+    ${
+      openPeriods
+        ? html`<a
+            slot="station-action"
+            data-own-click
+            href=${periodsPath}
+            @click=${followDayLink(openPeriods)}
+            >${t(readOnly ? "day.view_periods" : "day.edit_periods")}</a
+          >`
+        : nothing
+    }
+    ${
+      special
+        ? html`<wt-button variant="primary" data-test="special-edit" @click=${special.open}
+            >${format("day.edit_special", { name: special.name })}</wt-button
+          >`
+        : season
+          ? html`<a
+              class="week-action"
+              data-test="edit-week"
+              data-own-click
+              ?data-primary=${!readOnly}
+              href=${season.href}
+              @click=${followDayLink(season.open)}
+              >${format(readOnly ? "day.view_week" : "day.edit_week", { season: season.name })}</a
+            >`
+          : nothing
+    }
+    ${
+      addSpecial
+        ? html`<wt-button variant="secondary" data-test="special-add" @click=${addSpecial}
+            >${t("day.make_special")}</wt-button
+          >`
+        : nothing
+    }
+    ${
+      openWeek
+        ? html`<wt-button variant="secondary" data-test="open-week" @click=${openWeek}
+            >${t("day.open_week")}</wt-button
+          >`
+        : nothing
+    }
+  </calendar-day-box>`;
 }
