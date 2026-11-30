@@ -3519,10 +3519,12 @@ describe("till-app: service cancellation consent", () => {
     const inForm = <T extends Element = HTMLElement>(el: TillApp, selector: string) =>
       giving(el)!.shadowRoot!.querySelector<T>(selector);
     const gaveBack = () => vi.mocked(api.giveBack).mock.calls.map((call) => call[1]);
-    /** Presses Give back once the summary for what is on screen is shown. */
+    /** Presses Give back once the preview makes Refund ready. */
     async function giveBackNow(el: TillApp) {
       const form = giving(el)!;
-      await expect.poll(() => inForm(el, "[data-summary]")).not.toBeNull();
+      await expect
+        .poll(() => inForm<HTMLElementTagNameMap["wt-button"]>(el, "[data-submit]")?.variant)
+        .toBe("primary");
       await form.updateComplete;
       await userEvent.click(page.elementLocator(inForm(el, "[data-submit]")!));
       await flush(el);
@@ -4647,7 +4649,6 @@ describe("till-app: service cancellation consent", () => {
         const { el } = await mountApp(methods);
         await openTable4(el);
         await cancelWithPin(el);
-        expect(inForm(el, "[data-pin]")).toBeNull();
         await giveBackNow(el);
         await expect.poll(() => gaveBack()).toHaveLength(1);
         expect(gaveBack()[0]!.request).toMatchObject({
@@ -4676,7 +4677,6 @@ describe("till-app: service cancellation consent", () => {
         await openTable4(el);
         await cancelWithPin(el);
         await typeAmount(el, "3.35");
-        await expect.poll(() => inForm(el, "[data-pin]")).not.toBeNull();
         await giveBackNow(el);
         await approveIn(el, "1234");
         await expect.poll(() => gaveBack()).toHaveLength(1);
@@ -4696,7 +4696,6 @@ describe("till-app: service cancellation consent", () => {
         await cancelWithPin(el);
         emit(inForm(el, "wt-switch[name=extra]")!, "wt-change", { checked: true });
         await giving(el)!.updateComplete;
-        await expect.poll(() => inForm(el, "[data-pin]")).not.toBeNull();
         await giveBackNow(el);
         await approveIn(el, "1234");
         await expect.poll(() => gaveBack()).toHaveLength(1);
@@ -4755,7 +4754,6 @@ describe("till-app: service cancellation consent", () => {
         await giving(el)!.updateComplete;
         emit(inForm(el, "wt-combobox[name=reason]")!, "wt-change", { value: "r-unserved" });
         await giving(el)!.updateComplete;
-        await expect.poll(() => inForm(el, "[data-pin]")).not.toBeNull();
         await giveBackNow(el);
         await expect.poll(() => prompt(el)).not.toBeNull();
         expect(gaveBack()).toHaveLength(1);

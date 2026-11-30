@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "906cafe4-9ed5-463d-97e7-c4efc0a24eb4",
+  "id": "bd9ef297-d4ad-4db9-a44c-42699f458774",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -6594,6 +6594,13 @@
         },
         "line_ids": {
           "name": "line_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "allocation": {
+          "name": "allocation",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -5,18 +5,32 @@ import {
   refunds as refundRows,
   tenders as tenderRows,
   type Database,
+  type InvoiceCorrectionAllocation,
   type Transaction,
 } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import type { Authorization } from "@waitron/identity";
 import type { RefundRefusalReason } from "@waitron/payments";
-import { AppError, centsToDecimal, decimal, isUuid, type SaleId } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  decimal,
+  decimalToCents,
+  isUuid,
+  type SaleId,
+} from "@waitron/shared";
 import type { SentCorrective } from "./corrective-delivery.js";
 import { invalid } from "./bill-allocation.js";
-import { parseGiveBackRequest, type GiveBackPart, type GiveBackRequest } from "./give-back-plan.js";
-import { reasonOf, type GiveBackDeps, type WaitReason } from "./give-back-read.js";
+import {
+  parseDishAllocation,
+  parseGiveBackRequest,
+  pickedValue,
+  type GiveBackPart,
+  type GiveBackRequest,
+} from "./give-back-plan.js";
+import { readFacts, reasonOf, type GiveBackDeps, type WaitReason } from "./give-back-read.js";
 import { perDatabase } from "./live-in-process.js";
-import { readCorrectionLegs } from "./invoice-correction-legs.js";
+import { correctionSelection, readCorrectionLegs } from "./invoice-correction-legs.js";
 import {
   openInvoiceCorrection,
   previewInvoiceCorrection,
@@ -68,6 +82,7 @@ export interface ComparablePart {
   way: string;
   cancellationIds: string[] | null;
   lineIds: string[] | null;
+  allocation?: InvoiceCorrectionAllocation;
 }
 
 function sortedIds(value: unknown): string[] {
@@ -80,14 +95,25 @@ export function comparablePartsOf(value: unknown): ComparablePart[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 3) throw invalid("expected");
   return value.map((part: unknown) => {
     if (typeof part !== "object" || part === null) throw invalid("expected");
-    const { kind, amount, way, cancellationIds, lineIds } = part as Record<string, unknown>;
-    if (typeof kind !== "string" || typeof way !== "string") throw invalid("expected");
+    const { kind, amount, way, cancellationIds, lineIds, allocation } = part as Record<
+      string,
+      unknown
+    >;
+    if (
+      typeof kind !== "string" ||
+      typeof way !== "string" ||
+      (allocation !== undefined && kind !== "correction")
+    )
+      throw invalid("expected");
     return {
       kind,
       amount: moneyCents(amount, "expected"),
       way: way.toLowerCase(),
       cancellationIds: cancellationIds === undefined ? null : sortedIds(cancellationIds),
       lineIds: lineIds === undefined ? null : sortedIds(lineIds),
+      ...(allocation === undefined
+        ? {}
+        : { allocation: parseDishAllocation(allocation, "expected") }),
     };
   });
 }
@@ -219,11 +245,14 @@ function restOf(ask: GiveBackWrite, answer: GiveBackOutcome["parts"]): GiveBackR
       .reduce((total, part) => total + part.amount, 0);
   const amount = sum(["refund", "correction"]);
   const extra = sum(["extra"]);
-  const { purpose, lineIds, way, correctiveDelivery } = ask.request;
+  const { purpose, lineIds, way, correctiveDelivery, portionCounts } = ask.request;
+  const allocation = left.find((part) => part.kind === "correction")?.allocation;
   if (amount === 0) return { purpose: "extra", amount: centsToDecimal(extra), extra: "0.00", way };
   return {
     purpose,
     ...(lineIds === undefined ? {} : { lineIds }),
+    ...(portionCounts === undefined ? {} : { portionCounts }),
+    ...(allocation === undefined ? {} : { allocation }),
     ...(correctiveDelivery !== undefined && left.some((part) => part.kind === "correction")
       ? { correctiveDelivery }
       : {}),
@@ -319,8 +348,23 @@ export async function openCorrectionPart(
   part: GiveBackPart,
   actor: { personId: string; authorization: Authorization },
 ) {
-  const lineIds = part.kind === "correction" ? part.lineIds : [];
-  const selection = { gross: part.amount, ...(lineIds.length === 0 ? {} : { lineIds }) };
+  const lineIds = part.kind === "correction" && part.lineIds.length > 0 ? part.lineIds : null;
+  const allocation = part.kind === "correction" ? part.allocation : undefined;
+  if (allocation !== undefined) {
+    const { view } = await readFacts(tx, deps, cfg, reading, saleId, null, {
+      includeDishDetails: true,
+    });
+    for (const [id, { count, cents }] of Object.entries(allocation)) {
+      if (count === 0) continue;
+      const line = view.lines.find((line) => line.id === id);
+      const value = line === undefined ? undefined : pickedValue(line, count);
+      if (value === undefined || cents > value) throw new AppError("give_back.changed", { saleId });
+    }
+  }
+  const selection = correctionSelection(
+    { lineIds, allocation: allocation ?? null },
+    decimalToCents(decimal(part.amount)),
+  );
   const split = await previewInvoiceCorrection(tx, deps.backend, cfg, reading, saleId, selection);
   return openInvoiceCorrection(
     tx,
@@ -330,7 +374,8 @@ export async function openCorrectionPart(
     {
       submissionId: ask.ids.correction,
       gross: decimal(part.amount),
-      ...(lineIds.length === 0 ? {} : { lineIds }),
+      ...(lineIds === null ? {} : { lineIds }),
+      ...(allocation === undefined ? {} : { allocation }),
       reasonId: ask.reasonId,
       note: ask.note,
       expectedSplit: split.vatBreakdown.map(({ rate, base, tax }) => ({ rate, base, tax })),

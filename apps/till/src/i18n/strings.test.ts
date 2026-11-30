@@ -624,6 +624,7 @@ describe("Give money back's words", () => {
   // from naming what the receipt prints. D11: only what Waitron knows about a dish.
   it("keeps the approved words for the extra and the dishes, in both languages", () => {
     const keys = [
+      "give_back.what_for",
       "give_back.extra",
       "give_back.extra_hint",
       "give_back.extra_too",
@@ -632,10 +633,11 @@ describe("Give money back's words", () => {
       "give_back.cancelled_back",
     ] as const;
     expect(keys.map((key) => [en[key], es[key]])).toEqual([
-      ["Extra paid on top of the bill", "Lo pagado de más"],
+      ["What is the refund for?", "¿Qué se devuelve?"],
+      ["The tip", "La propina"],
       [
-        "Refund some or all of the {amount} paid on top of the bill, and nothing else. The receipt shows it as Tip.",
-        "Devuelve una parte o todos los {amount} pagados de más sobre la cuenta, y nada más. En el ticket figura como Propina.",
+        "Some or all of the {amount} paid on top of the bill.",
+        "Una parte o todos los {amount} pagados de más sobre la cuenta.",
       ],
       [
         "Refund the extra paid on top too ({amount})",
@@ -647,13 +649,13 @@ describe("Give money back's words", () => {
     ]);
   });
 
-  it("calls the extra a tip nowhere else", () => {
+  it("calls the extra a tip only on the choice", () => {
     const tipWords = Object.entries(en)
       .filter(([key]) => key.startsWith("give_back."))
-      .filter(([key, text]) => key !== "give_back.extra_hint" && /\btip\b/i.test(text));
+      .filter(([key, text]) => key !== "give_back.extra" && /\btip\b/i.test(text));
     const propina = Object.entries(es)
       .filter(([key]) => key.startsWith("give_back."))
-      .filter(([key, text]) => key !== "give_back.extra_hint" && /propina/i.test(text));
+      .filter(([key, text]) => key !== "give_back.extra" && /propina/i.test(text));
     expect([...tipWords, ...propina]).toEqual([]);
   });
 });

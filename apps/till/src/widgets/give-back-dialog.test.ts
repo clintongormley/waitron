@@ -116,30 +116,17 @@ const submit = (el: TillGiveBackDialog) =>
 const bottom = (el: TillGiveBackDialog) => root(el).querySelector("wt-form-actions")!.error;
 const way = (el: TillGiveBackDialog, id: string) =>
   root(el).querySelector<HTMLInputElement>(`input[name=way][value="${id}"]`);
-const summary = (el: TillGiveBackDialog) => root(el).querySelector("[data-summary]");
 
 describe("the choice", () => {
-  it("offers a dish, goodwill and the extra paid on top, the extra with its amount", async () => {
+  it("offers Dishes, An amount and The tip, with the tip amount", async () => {
     const { el, api } = await mount();
     expect(api.readGiveBack).toHaveBeenCalledWith("sale-1", expect.anything());
-    expect(text(root(el).querySelector("[data-what-for]"))).toBe("What is it for?");
+    expect(text(root(el).querySelector("[data-what-for]"))).toBe("What is the refund for?");
     const rows = [...root(el).querySelectorAll("wt-choice-row")];
     expect(rows.map((row) => [row.dataset.choice, row.heading, text(row)])).toEqual([
-      [
-        "dishes",
-        "A dish",
-        "Something they ordered never came, or was not right. You tick the dishes.",
-      ],
-      [
-        "goodwill",
-        "Goodwill or a complaint",
-        "Refund an amount you choose, for example for a complaint.",
-      ],
-      [
-        "extra",
-        "Extra paid on top of the bill",
-        "Refund some or all of the €3.00 paid on top of the bill, and nothing else. The receipt shows it as Tip.",
-      ],
+      ["dishes", "Dishes", "Something never came, or was not right."],
+      ["goodwill", "An amount", "For example, for a complaint."],
+      ["extra", "The tip", "Some or all of the €3.00 paid on top of the bill."],
     ]);
   });
 
@@ -165,7 +152,7 @@ describe("the choice", () => {
     await choose(el, "goodwill");
     expect(root(el).querySelector("[data-purpose]")).toBeNull();
     await choose(el, "extra");
-    expect(text(root(el).querySelector("[data-purpose]"))).toBe("Extra paid on top of the bill");
+    expect(text(root(el).querySelector("[data-purpose]"))).toBe("The tip");
   });
 
   it("on a full invoice, hands that on to Money back under way", async () => {
@@ -269,8 +256,8 @@ describe("the choice", () => {
   });
 });
 
-describe("A dish", () => {
-  it("fills exact shares with the stepper and sends the edited amount for one filed row", async () => {
+describe("Dishes", () => {
+  it("fills exact shares and sends the chosen count and edited amount", async () => {
     const { el, api } = await mount(withView({ lines: PORTION_LINES }));
     await choose(el, "dishes");
     await tick(el, "croquetas");
@@ -281,45 +268,94 @@ describe("A dish", () => {
     await el.updateComplete;
     expect(amountField(el).value).toBe("5.34");
     expect(dish(el, "croquetas")!.shadowRoot!.querySelector("input")!.indeterminate).toBe(true);
-    expect(dish(el, "paella")!.shadowRoot!.querySelector("input")!.disabled).toBe(true);
+    expect(dish(el, "paella")!.shadowRoot!.querySelector("input")!.disabled).toBe(false);
     expect(text(root(el))).not.toContain("Select all portions or clear this dish to pick others.");
+    api.previewGiveBack.mockResolvedValueOnce({
+      parts: [
+        {
+          kind: "correction",
+          amount: "5.00",
+          way: "cash",
+          lineIds: ["croquetas"],
+          allocation: { croquetas: { count: 2, cents: 500 } },
+        },
+      ],
+      leftUnderWay: "0.00",
+      needs: [],
+      manual: false,
+    });
     await type(el, "5.00");
-    expect(dish(el, "croquetas")!.portionAmount).toBe("€5.00");
+    await vi.waitFor(() => expect(dish(el, "croquetas")!.portionAmount).toBe("€5.00"));
     await reason(el, "complaint");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(1));
     expect(asksOf(el)[0]!.request).toEqual({
       purpose: "dishes",
       lineIds: ["croquetas"],
+      portionCounts: { croquetas: 2 },
       amount: "5.00",
       extra: "0.00",
       way: "cash",
     });
   });
 
-  it("unlocks other dishes after choosing the whole row or clearing a partial choice", async () => {
-    const { el } = await mount(withView({ lines: PORTION_LINES }));
+  it("keeps two selected rows' portion steppers independent", async () => {
+    const first = PORTION_LINES[0]!;
+    const second = {
+      ...first,
+      id: "burger",
+      descriptions: { en: "Burger" },
+      gross: "43.50",
+      left: "43.50",
+      portionAmounts: ["14.50", "14.50", "14.50"],
+    };
+    const { el, api } = await mount(withView({ lines: [first, second] }));
     await choose(el, "dishes");
     await tick(el, "croquetas");
-    const stepper = dish(el, "croquetas")!.querySelector("wt-stepper");
-    expect(stepper).not.toBeNull();
-    const [less, more] = stepper!.shadowRoot!.querySelectorAll("button");
-    await userEvent.click(page.elementLocator(less!));
-    await userEvent.click(page.elementLocator(more!));
-    expect(amountField(el).value).toBe("8.02");
-    await tick(el, "paella");
-    expect(amountField(el).value).toBe("28.02");
-    expect(dish(el, "croquetas")!.querySelector("wt-stepper")).toBeNull();
-    await tick(el, "paella");
-    await userEvent.click(
-      page.elementLocator(
-        dish(el, "croquetas")!.querySelector("wt-stepper")!.shadowRoot!.querySelector("button")!,
+    const stepper = (id: string) => dish(el, id)!.querySelector("wt-stepper")!;
+    const less = (id: string) =>
+      userEvent.click(page.elementLocator(stepper(id).shadowRoot!.querySelector("button")!));
+    await less("croquetas");
+    await tick(el, "burger");
+    const strip = dish(el, "croquetas")!.shadowRoot!.querySelector('[part="portion"]')!;
+    expect(dish(el, "burger")!.getBoundingClientRect().top).toBeGreaterThan(
+      strip.getBoundingClientRect().bottom,
+    );
+    expect(stepper("croquetas").value).toBe(2);
+    expect(stepper("burger").value).toBe(3);
+    await less("burger");
+    await less("burger");
+    expect(amountField(el).value).toBe("19.84");
+    await vi.waitFor(() =>
+      expect(api.previewGiveBack).toHaveBeenLastCalledWith(
+        "sale-1",
+        expect.objectContaining({
+          portionCounts: { croquetas: 2, burger: 1 },
+        }),
       ),
     );
     await tick(el, "croquetas");
-    await tick(el, "paella");
-    expect(amountField(el).value).toBe("20.00");
+    expect(amountField(el).value).toBe("14.50");
+    expect(stepper("burger").value).toBe(1);
+  });
+
+  it("shows the selected single dish's amount on its row and explains the editable total", async () => {
+    const drink = {
+      ...PORTION_LINES[0]!,
+      id: "water",
+      descriptions: { en: "Sparkling water" },
+      gross: "4.00",
+      quantity: "1.000",
+      left: "4.00",
+      portionAmounts: undefined,
+    };
+    const { el } = await mount(withView({ lines: [drink] }));
+    await choose(el, "dishes");
+    await tick(el, "water");
+    expect(dish(el, "water")!.amount).toBe("€4.00");
+    expect(dish(el, "water")!.portionLabel).toBe("");
+    expect(text(root(el).querySelector("[data-amount-change]"))).toBe("You can lower the amount.");
   });
 
   it("lists the dishes with only what Waitron knows, extras under their dish", async () => {
@@ -376,9 +412,9 @@ describe("A dish", () => {
     const row = dish(el, "croquetas")!;
     expect([row.label, row.quantity, row.amount, row.description]).toEqual([
       "Croquetas",
-      "",
+      "2",
       "€5.00",
-      "Already refunded: €3.00",
+      "Refunded €3.00",
     ]);
     expect(dish(el, "bread")).toBeNull();
     await tick(el, "croquetas");
@@ -435,7 +471,7 @@ describe("A dish", () => {
     await tick(el, "croquetas");
     await reason(el, "complaint");
     await type(el, "47.00");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", {
       purpose: "dishes",
       lineIds: ["croquetas"],
@@ -490,9 +526,7 @@ describe("A dish", () => {
         way: "card-1",
       }),
     );
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-summary-total]"))).toBe("€11.00"),
-    );
+    await vi.waitFor(() => expect(text(submit(el))).toBe("Refund €11.00"));
   });
 
   it("lists a dish given free's priced extras under it", async () => {
@@ -906,7 +940,7 @@ describe("How it goes back", () => {
     expect(way(el, "card-1")!.checked).toBe(true);
     await reason(el, "complaint");
     await type(el, "5");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(asksOf(el)).toHaveLength(1));
     expect(asksOf(el)[0]!.request.way).toBe("card-1");
@@ -933,73 +967,40 @@ describe("the extra paid on top", () => {
   });
 });
 
-describe("the summary", () => {
-  async function ready(api = fakeGiveBackApi()) {
-    const { el } = await mount(api);
-    await choose(el, "goodwill");
-    await reason(el, "complaint");
-    await type(el, "10");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
-    return el;
-  }
-
-  it("says what goes back in cash, with no PIN line when none is needed", async () => {
-    const el = await ready();
-    expect(text(root(el).querySelector("[data-summary-total]"))).toBe("€10.00");
-    expect(text(root(el).querySelector("[data-summary-way]"))).toBe(
-      "€10.00 is refunded in cash. The cash drawer opens: hand it over.",
-    );
-    expect(root(el).querySelector("[data-pin]")).toBeNull();
-    expect(root(el).querySelector("[data-summary-rest]")).toBeNull();
-    expect(text(submit(el))).toBe("Refund €10.00");
+describe("the refund preview", () => {
+  describe.each([
+    ["en-GB", "Refund €10.00"],
+    ["es-ES", "Devolver 10,00 €"],
+  ] as const)("in %s", (locale, label) => {
+    it.each([
+      { method: "cash", payment: CASH },
+      { method: "a connected reader", payment: CARD },
+      { method: "a separate terminal", payment: { ...CARD, manual: true } },
+    ])("puts the amount on Refund without a summary card for $method", async ({ payment }) => {
+      setLocale(locale);
+      const api = withView({ ways: [payment] });
+      api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
+        ...previewFor(request),
+        manual: payment.manual,
+      }));
+      const { el } = await mount(api);
+      await choose(el, "goodwill");
+      await reason(el, "complaint");
+      await type(el, "10");
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      expect(text(submit(el))).toBe(label);
+      expect(root(el).querySelector("[data-summary]")).toBeNull();
+    });
   });
 
-  it("names the card, the PIN step and what stays under way from the preview", async () => {
-    const api = fakeGiveBackApi();
-    api.previewGiveBack.mockImplementation(async (_saleId: string, request: GiveBackRequest) => ({
-      ...previewFor(request),
-      parts: [{ kind: "correction", amount: "7.00", way: request.way, lineIds: [] }],
-      leftUnderWay: "3.00",
-      needs: ["sale.rectify"],
-    }));
-    const el = await ready(api);
-    way(el, "card-1")!.click();
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-summary-way]"))).toBe(
-        "€7.00 is refunded to card ···4242 by the card reader.",
-      ),
-    );
-    expect(text(root(el).querySelector("[data-summary-rest]"))).toBe(
-      "€3.00 cannot be refunded this way: it stays under way for other payments.",
-    );
-    expect(text(root(el).querySelector("[data-pin]"))).toBe(
-      "If you cannot give refunds yourself, a supervisor or manager approves it with their PIN next.",
-    );
-  });
-
-  it("says a hand-keyed card goes back on the separate terminal", async () => {
-    const api = withView({ ways: [CASH, { ...CARD, manual: true }] });
-    api.previewGiveBack.mockImplementation(async (_saleId: string, request: GiveBackRequest) => ({
-      ...previewFor(request),
-      manual: true,
-    }));
-    const el = await ready(api);
-    way(el, "card-1")!.click();
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-summary-way]"))).toBe(
-        "€10.00 is refunded to card ···4242 on the separate card terminal.",
-      ),
-    );
-  });
-
-  it("puts a wait the preview finds at the bottom, and no summary", async () => {
+  it("puts a wait the preview finds at the bottom and keeps the Refund button quiet", async () => {
     const api = fakeGiveBackApi();
     api.previewGiveBack.mockRejectedValue({ code: "clock.unconfirmed" });
     const { el } = await mount(api);
     await choose(el, "goodwill");
     await type(el, "10");
     await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("clock.unconfirmed", "en")));
-    expect(summary(el)).toBeNull();
+    expect(submit(el).variant).toBe("secondary");
   });
 
   it("says a preview that could not reach the box could not be checked", async () => {
@@ -1057,7 +1058,6 @@ describe("Give back", () => {
     await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     expect(submit(el).disabled).toBe(false);
     await reason(el, "");
-    expect(summary(el)).not.toBeNull();
     expect(submit(el).variant).toBe("secondary");
     await reason(el, "complaint");
     expect(submit(el).variant).toBe("primary");
@@ -1074,7 +1074,6 @@ describe("Give back", () => {
     await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(submit(el).disabled).toBe(true));
-    expect(summary(el)).not.toBeNull();
     expect(submit(el).variant).toBe("secondary");
     await reason(el, "complaint");
     expect(submit(el).variant).toBe("primary");
@@ -1107,7 +1106,7 @@ describe("Give back", () => {
     await choose(el, "dishes");
     await tick(el, "paella");
     await reason(el, "complaint");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(asksOf(el)).toHaveLength(1));
     expect(asksOf(el)[0]).toEqual({
@@ -1140,7 +1139,7 @@ describe("Give back", () => {
     await tick(el, "croquetas");
     await type(el, "25");
     await reason(el, "complaint");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(asksOf(el)).toHaveLength(1));
     expect(asksOf(el)[0]!.expected).toEqual(parts);
@@ -1180,11 +1179,6 @@ describe("in Spanish", () => {
         .label.replace(/\s+/g, " "),
     ).toBe(said("give_back.extra_too", "3.00"));
     await tick(el, "croquetas");
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-summary-way]"))).toBe(
-        said("give_back.summary_card", "8.00", "···4242"),
-      ),
-    );
     expect(text(submit(el))).toBe(said("give_back.submit", "8.00"));
   });
 
@@ -1279,33 +1273,24 @@ describe("choosing and changing", () => {
     const api = withView({ ways: [{ ...CARD, last4: null }] });
     const { el } = await mount(api);
     await choose(el, "goodwill");
-    await type(el, "2");
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-summary-way]"))).toBe(
-        "€2.00 is refunded to card by the card reader.",
-      ),
-    );
+    expect(text(way(el, "card-1")!.closest("label"))).toBe("Card · up to €17.00");
   });
 
-  it("keeps an older preview's late answer off the screen", async () => {
+  it("keeps Refund ready when an older preview answers late", async () => {
     const api = fakeGiveBackApi();
-    let answerFirst: () => void = () => {};
-    api.previewGiveBack.mockImplementationOnce(
-      (_saleId: string, request: GiveBackRequest) =>
-        new Promise((resolve) => {
-          answerFirst = () => resolve({ ...previewFor(request), needs: ["sale.refund"] });
-        }),
-    );
+    const first = deferred<GiveBackPreview>();
+    api.previewGiveBack.mockReturnValueOnce(first.promise);
     const { el } = await mount(api);
     await choose(el, "goodwill");
+    await reason(el, "complaint");
     await type(el, "4");
+    await vi.waitFor(() => expect(api.previewGiveBack).toHaveBeenCalledOnce());
     await type(el, "5");
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-summary-total]"))).toBe("€5.00"),
-    );
-    answerFirst();
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+    first.resolve({ ...previewFor(api.previewGiveBack.mock.calls[0]![1]), needs: ["sale.refund"] });
+    await first.promise;
     await el.updateComplete;
-    expect(root(el).querySelector("[data-pin]")).toBeNull();
+    expect(submit(el).variant).toBe("primary");
   });
 });
 
@@ -1329,7 +1314,7 @@ describe("the reason", () => {
     expect(note().error).toBe(t("bill_refund.reason_long"));
     await fillNote("  Spilt wine  ");
     await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(asksOf(el)).toHaveLength(1));
     expect(asksOf(el)[0]!.note).toBe("Spilt wine");
@@ -1453,7 +1438,7 @@ describe("a fiscal conflict", () => {
     await choose(el, "goodwill");
     await reason(el, "complaint");
     await type(el, "5");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() =>
       expect(bottom(el)).toBe(`${t("recovery.issuance_stopped")} ${t("give_back.nothing_given")}`),
@@ -1472,7 +1457,7 @@ describe("a fiscal conflict", () => {
     await choose(el, "goodwill");
     await reason(el, "complaint");
     await type(el, "5");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() =>
       expect(text(root(el).querySelector("[data-outcome]"))).toContain(
@@ -1543,7 +1528,7 @@ describe("sending", () => {
     }
     await reason(el, "complaint");
     await type(el, amount);
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     return el;
   }
   const answering = (api: Api, over: Partial<GiveBackPreview>) =>
@@ -2506,13 +2491,16 @@ describe("sending", () => {
     const api = fakeGiveBackApi();
     api.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
     const el = await press(api);
-    answering(api, { parts: [{ kind: "refund", amount: "4.00", way: "cash" }] });
+    const updated = { kind: "refund", amount: "4.00", way: "cash" } as const;
+    answering(api, { parts: [updated] });
     await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("give_back.changed", "en")));
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-summary-way]"))).toContain("€4.00"),
-    );
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     expect(root(el).querySelector("[data-outcome]")).toBeNull();
     expect(new GiveBackSession(SCOPE, api).read("sale-1")).toBeNull();
+    expect(api.giveBack).toHaveBeenCalledOnce();
+    submit(el).click();
+    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(2));
+    expect(sent(api, 1).expected).toEqual([updated]);
   });
 
   it("shows a wait the read did not show at the bottom, and nothing moves", async () => {
@@ -3002,9 +2990,7 @@ describe("sending", () => {
     expect(bottom(el)).toBe(t("form.fix_fields"));
     expect(submit(el).disabled).toBe(false);
     await type(el, "4");
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-summary-way]"))).toContain("€4.00"),
-    );
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(root(el).querySelector("[data-lost]")).not.toBeNull());
     expect(text(root(el).querySelector("[data-lost]"))).toBe(said);
@@ -3022,9 +3008,7 @@ describe("sending", () => {
     const said = codeMessage("venue.time_zone_not_ready", "en", { reason: "missing" } as never);
     await vi.waitFor(() => expect(bottom(el)).toBe(said));
     await type(el, "4");
-    await vi.waitFor(() =>
-      expect(text(root(el).querySelector("[data-summary-way]"))).toContain("€4.00"),
-    );
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(root(el).querySelector("[data-lost]")).not.toBeNull());
     expect(text(root(el).querySelector("[data-lost]"))).toBe(said);
@@ -3099,7 +3083,7 @@ describe("opened filled in after a cancel (D9)", () => {
         .value,
     ).toBe("complaint");
     expect(radio(el, "cash").checked).toBe(true);
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", {
       purpose: "dishes",
       lineIds: ["paella"],
@@ -3108,12 +3092,11 @@ describe("opened filled in after a cancel (D9)", () => {
       way: "cash",
       fromCancel: ["cancel-1"],
     });
-    expect(root(el).querySelector("[data-pin]")).toBeNull();
   });
 
   it("gives the dish back sending the cancel's ids and asks for no PIN", async () => {
     const { el, api } = await mountFilled();
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
     expect(api.giveBack.mock.calls[0]![1]).toMatchObject({
@@ -3181,7 +3164,7 @@ describe("opened filled in after a cancel (D9)", () => {
     await choose(el, "dishes");
     await tick(el, "croquetas");
     await reason(el, "complaint");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({ lineIds: ["croquetas"] });
     expect(api.previewGiveBack.mock.lastCall![1]).not.toHaveProperty("fromCancel");
   });
@@ -3191,7 +3174,7 @@ describe("opened filled in after a cancel (D9)", () => {
     await choose(el, "dishes");
     await tick(el, "croquetas");
     await reason(el, "complaint");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     expect(api.previewGiveBack.mock.lastCall![1]).toMatchObject({ lineIds: ["croquetas"] });
     expect(api.previewGiveBack.mock.lastCall![1]).not.toHaveProperty("fromCancel");
   });
@@ -3344,7 +3327,7 @@ describe("pressing Give back", () => {
     await choose(el, "goodwill");
     await reason(el, "complaint");
     await type(el, "5");
-    await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+    await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     return { el, api };
   }
 
@@ -3450,11 +3433,12 @@ describe("layout and focus", () => {
     try {
       const { el } = await mount();
       await choose(el, "dishes");
+      await reason(el, "complaint");
       const window = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
       const widthBefore = window.getBoundingClientRect().width;
 
       await tick(el, "croquetas");
-      await vi.waitFor(() => expect(summary(el)).not.toBeNull());
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
 
       expect(window.getBoundingClientRect().width).toBe(widthBefore);
     } finally {

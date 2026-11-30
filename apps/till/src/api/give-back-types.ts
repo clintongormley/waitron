@@ -59,6 +59,8 @@ export interface GiveBackRequest {
   purpose: GiveBackPurpose;
   /** The ticked lines, for `dishes` only. */
   lineIds?: string[];
+  portionCounts?: Record<string, number>;
+  allocation?: GiveBackAllocation;
   /** The money to give back; for `extra`, the extra itself. */
   amount: string;
   /** The extra given back beside dishes or goodwill; "0.00" for `extra`. */
@@ -95,11 +97,19 @@ export interface CorrectiveChoice {
 
 export type GiveBackRight = "sale.refund" | "sale.rectify";
 
+export type GiveBackAllocation = Record<string, { count: number; cents: number }>;
+
 /** The write compares every field of each part, the ids included, with what it plans again. */
 export type GiveBackPart =
   | { kind: "refund"; amount: string; way: string; cancellationIds?: string[] }
   | { kind: "extra"; amount: string; way: string }
-  | { kind: "correction"; amount: string; way: string; lineIds: string[] };
+  | {
+      kind: "correction";
+      amount: string;
+      way: string;
+      lineIds: string[];
+      allocation?: GiveBackAllocation;
+    };
 
 /** `POST /api/transactions/:saleId/give-back/preview`. */
 export interface GiveBackPreview {

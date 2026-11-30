@@ -18,7 +18,11 @@ import {
   saleId,
   type Decimal,
 } from "@waitron/shared";
-import { readCorrectionMoney, readCorrectionRow } from "./invoice-correction-legs.js";
+import {
+  correctionSelection,
+  readCorrectionMoney,
+  readCorrectionRow,
+} from "./invoice-correction-legs.js";
 import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
@@ -182,10 +186,13 @@ export async function fileCorrectionAutomatically(
   let refusal: AppError | null;
   try {
     await authorizeApproval(deps.db, { personId: row.authorizedBy, permission: "sale.rectify" });
-    const filing = await previewOrRefusal(deps.db, deps.backend, cfg, row.originalSaleId, {
-      gross: centsToDecimal(completed),
-      ...(row.lineIds === null ? {} : { lineIds: row.lineIds }),
-    });
+    const filing = await previewOrRefusal(
+      deps.db,
+      deps.backend,
+      cfg,
+      row.originalSaleId,
+      correctionSelection(row, completed),
+    );
     refusal = "refusal" in filing && filing.closable ? filing.refusal : null;
     if (refusal === null)
       await withTransaction(deps.db, async (tx) => {

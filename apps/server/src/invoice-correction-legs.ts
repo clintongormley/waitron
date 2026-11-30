@@ -4,14 +4,21 @@ import {
   invoiceCorrections,
   refunds as refundRows,
   tenders,
+  type InvoiceCorrectionAllocation,
   type Transaction,
 } from "@waitron/db";
-import { previewCorrectionAmounts, type CorrectionPreview } from "@waitron/core";
+import {
+  previewCorrectionAmounts,
+  type CorrectionPreview,
+  type CorrectionSelection,
+} from "@waitron/core";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import {
   AppError,
   centsToDecimal,
+  decimalToCents,
+  shareByWeight,
   hasCode,
   type ErrorParams,
   type NodeId,
@@ -21,6 +28,29 @@ import { invalid } from "./bill-allocation.js";
 import "./errors.js";
 
 export type InvoiceCorrectionRow = typeof invoiceCorrections.$inferSelect;
+
+export function correctionSelection(
+  row: { lineIds: readonly string[] | null; allocation: InvoiceCorrectionAllocation | null },
+  completed: number,
+): CorrectionSelection {
+  const gross = centsToDecimal(completed);
+  const selection = { gross, ...(row.lineIds === null ? {} : { lineIds: row.lineIds }) };
+  if (row.allocation === null) return selection;
+  const entries = Object.entries(row.allocation).sort(([a], [b]) => a.localeCompare(b));
+  const shares = shareByWeight(
+    gross,
+    entries.map(([, approved]) => centsToDecimal(approved.cents)),
+  );
+  return {
+    ...selection,
+    lineAmounts: Object.fromEntries(
+      entries.flatMap(([id], index) => {
+        const cents = decimalToCents(shares[index]!);
+        return cents === 0 ? [] : [[id, cents]];
+      }),
+    ),
+  };
+}
 
 /** Asks core for whichever corrective the regime's admission says the invoice takes. */
 export const AS_ADMITTED = { fullInvoice: "as_admitted" } as const;
@@ -205,10 +235,7 @@ export async function checkLegFileable(
       fiscal.backend,
       correction.originalSaleId as SaleId,
       fiscal.nodeId,
-      {
-        gross: centsToDecimal(moneyBack),
-        ...(correction.lineIds === null ? {} : { lineIds: correction.lineIds }),
-      },
+      correctionSelection(correction, moneyBack),
       AS_ADMITTED,
     );
   } catch (error) {

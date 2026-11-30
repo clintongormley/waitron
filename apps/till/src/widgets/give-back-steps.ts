@@ -8,7 +8,6 @@ import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
 import type {
   GiveBackAsk,
   GiveBackOutcome,
-  GiveBackPreview,
   GiveBackRight,
   GiveBackSubmissionIds,
   GiveBackView,
@@ -588,32 +587,4 @@ export function approverRights(
     permission === "sale.refund" || permission === "sale.rectify" ? [permission] : [];
   const rights = [...new Set([...needs, ...named])];
   return rights.length > 0 ? rights : ["sale.refund"];
-}
-
-/** What Give back will do, from the preview's answer: the total, how it goes back, any rest left
- * under way, and whether a PIN is asked. */
-export function summaryOf(answer: GiveBackPreview, way: GiveBackWay, total: string) {
-  const now = money(sumOf(answer.parts.map((part) => part.amount)));
-  const card = way.last4 === null ? "" : `···${way.last4}`;
-  const said =
-    way.way === "cash"
-      ? t("give_back.summary_cash")
-      : t(answer.manual ? "give_back.summary_terminal" : "give_back.summary_card");
-  return html`<div class="summary" data-summary>
-    <p class="total" data-summary-total>${money(total)}</p>
-    <p data-summary-way>
-      ${said
-        .replace("{amount}", () => now)
-        .replace("{card}", () => card)
-        .replace(/\s+/g, " ")}
-    </p>
-    ${
-      positive(answer.leftUnderWay)
-        ? html`<p data-summary-rest>
-            ${t("give_back.summary_rest").replace("{amount}", () => money(answer.leftUnderWay))}
-          </p>`
-        : nothing
-    }
-    ${answer.needs.length > 0 ? html`<p class="muted" data-pin>${t("give_back.pin")}</p>` : nothing}
-  </div>`;
 }

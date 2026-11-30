@@ -219,6 +219,7 @@ const filedLines = (tx: Transaction, saleId: string) =>
       descriptions: saleLines.descriptions,
       quantity: saleLines.quantity,
       lineGross: saleLines.lineGross,
+      listGross: saleLines.listGross,
     })
     .from(saleLines)
     .where(

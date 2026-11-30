@@ -30,6 +30,8 @@ export type InvoiceCorrectionDelivery = (
   | { medium: "email"; recipient: string }
 ) & { byDefault?: true };
 
+export type InvoiceCorrectionAllocation = Record<string, { count: number; cents: number }>;
+
 export const invoiceCorrectionState = enumType(["open", "filed", "discarded", "closed"]);
 
 export const invoiceCorrections = table(
@@ -42,6 +44,8 @@ export const invoiceCorrections = table(
     gross: money("gross").notNull(),
     // Null when the correction names no lines.
     lineIds: labelList("line_ids"),
+    // Keyed by filed line id. A zero count allocates money without returning a portion.
+    allocation: json<InvoiceCorrectionAllocation>("allocation"),
     reason: label("reason").notNull(),
     requestedBy: id("requested_by").notNull(),
     authorizedBy: id("authorized_by").notNull(),

@@ -28469,7 +28469,11 @@ describe("A737 post-invoice refund integration", () => {
       await field.updateComplete;
       await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), "5");
       await window.updateComplete;
-      await vi.waitFor(() => expect(inWindow(el, "[data-summary]")).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(inWindow<HTMLElementTagNameMap["wt-button"]>(el, "[data-submit]")?.variant).toBe(
+          "primary",
+        ),
+      );
       await userEvent.click(page.elementLocator(inWindow(el, "[data-submit]")!));
       await flush(el);
       return window;

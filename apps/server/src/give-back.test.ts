@@ -190,6 +190,7 @@ const DISHES = [
   { name: "Cheesecake", customer: "Baked cheesecake", kitchen: "CAKE", price: "6.50" },
   { name: "Bread", customer: "Country bread", kitchen: "LOAF", price: "2.00" },
   { name: "Water", customer: "Still water", kitchen: "WATER", price: "3.00" },
+  { name: "Burger", customer: "Beef burger", kitchen: "BURGER", price: "14.50" },
 ] as const;
 type Dish = (typeof DISHES)[number]["name"];
 const customerOf = (name: Dish) => DISHES.find((dish) => dish.name === name)!.customer;
@@ -590,7 +591,7 @@ describe("readGiveBack: the lines", () => {
     expect(water).not.toHaveProperty("credited");
   });
 
-  it("offers only the remaining amount on a grouped row reduced by a filed refund", async () => {
+  it("keeps the grouped count and limits a previous money-only refund to the balance", async () => {
     const b = await tab([
       ["Croquetas", "3"],
       ["Bread", "2"],
@@ -605,7 +606,7 @@ describe("readGiveBack: the lines", () => {
       left: "8.00",
       credited: "4.00",
     });
-    expect(lineOf(view, "Croquetas").portionAmounts).toBeUndefined();
+    expect(lineOf(view, "Croquetas").portionAmounts).toEqual(["4.00", "4.00", "4.00"]);
     expect(lineOf(view, "Bread").portionAmounts).toEqual(["2.00", "2.00"]);
     expect(lineOf(view, "Bread")).not.toHaveProperty("credited");
 
@@ -1151,6 +1152,253 @@ const ask = (
   amount: string,
   more: Partial<GiveBackRequest> = {},
 ): GiveBackRequest => ({ purpose, amount, extra: "0.00", way: "cash", ...more });
+
+describe("planGiveBack: counted dishes", () => {
+  it("files the approved row amounts and replays only the same counts", async () => {
+    const saleId = await pay(await tab([["Burger", "3"], "Croquetas"]), [{ cash: "47.50" }]);
+    const view = await read(saleId);
+    const burger = lineOf(view, "Burger").id;
+    const snack = lineOf(view, "Croquetas").id;
+    const body = await giveBody(
+      saleId,
+      ask("dishes", "15.00", {
+        lineIds: [burger, snack],
+        portionCounts: { [burger]: 1, [snack]: 1 },
+      }),
+    );
+    const filed = await give(saleId, body);
+    expect(filed.status, JSON.stringify(filed.json)).toBe(200);
+    const credited = await venue.db
+      .select({ id: saleLines.correctsLineId, gross: saleLines.lineGross })
+      .from(saleLines)
+      .where(sql`${saleLines.correctsLineId} in (${burger}, ${snack})`);
+    expect(credited).toHaveLength(2);
+    expect(credited).toEqual(
+      expect.arrayContaining([
+        { id: burger, gross: -1176 },
+        { id: snack, gross: -324 },
+      ]),
+    );
+    expect((await read(saleId)).lines.find((line) => line.id === snack)).toBeUndefined();
+    const before = effects();
+    expect(
+      await give(saleId, {
+        ...body,
+        lineIds: [snack, burger],
+        portionCounts: { [snack]: 1, [burger]: 1 },
+      }),
+    ).toEqual(filed);
+    expectRefusedUnwritten(
+      await give(saleId, { ...body, portionCounts: { [burger]: 2, [snack]: 1 } }),
+      "submission.id_reused",
+      before,
+    );
+  });
+
+  it("files a short payment in proportion to the approved cents and keeps both returned counts", async () => {
+    const saleId = await pay(await tab([["Burger", "3"], "Croquetas"]), [
+      { cash: "5.00" },
+      { reader: "42.50" },
+    ]);
+    const view = await read(saleId);
+    const burger = lineOf(view, "Burger").id;
+    const snack = lineOf(view, "Croquetas").id;
+    const body = await giveBody(
+      saleId,
+      ask("dishes", "15.00", {
+        lineIds: [burger, snack],
+        portionCounts: { [burger]: 1, [snack]: 1 },
+      }),
+    );
+    const answer = await give(saleId, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { underWay } = await read(saleId);
+    expect(underWay).toMatchObject({
+      moneyBack: "5.00",
+      left: "10.00",
+      fileNow: { gross: "5.00" },
+    });
+    const file = underWay!.fileNow!;
+    if (!("vatBreakdown" in file)) throw new Error("Expected an available corrective");
+    const finished = await send(
+      venue.app,
+      adminCookie,
+      "POST",
+      `/api/invoice-corrections/${underWay!.id}/file`,
+      {
+        expectedSplit: file.vatBreakdown,
+      },
+    );
+    expect(finished.json, JSON.stringify(finished.json)).toMatchObject({
+      state: "filed",
+      moneyBack: "5.00",
+    });
+    const credited = await venue.db
+      .select({ id: saleLines.correctsLineId, gross: saleLines.lineGross })
+      .from(saleLines)
+      .where(sql`${saleLines.correctsLineId} in (${burger}, ${snack})`);
+    expect(credited).toEqual(
+      expect.arrayContaining([
+        { id: burger, gross: -392 },
+        { id: snack, gross: -108 },
+      ]),
+    );
+    const after = await read(saleId);
+    expect(after.lines.map(({ id, quantity }) => ({ id, quantity }))).toEqual([
+      { id: burger, quantity: "2.000" },
+    ]);
+  });
+
+  it("refuses a counted quote after another refund uses the last portion it needs", async () => {
+    const saleId = await pay(await tab([["Burger", "3"]]), [{ cash: "43.50" }]);
+    const burger = lineOf(await read(saleId), "Burger").id;
+    const old = await giveBody(
+      saleId,
+      ask("dishes", "43.50", {
+        lineIds: [burger],
+        portionCounts: { [burger]: 3 },
+      }),
+    );
+    await gaveCash(
+      saleId,
+      ask("dishes", "10.00", { lineIds: [burger], portionCounts: { [burger]: 1 } }),
+    );
+    const before = effects();
+    expectRefusedUnwritten(await give(saleId, old), "give_back.changed", before);
+  });
+
+  it("keeps the count of a returned burger separate from its credited money", async () => {
+    const saleId = await pay(await tab([["Burger", "3"]]), [{ cash: "43.50" }]);
+    const burger = lineOf(await read(saleId), "Burger").id;
+    const request = ask("dishes", "10.00", { lineIds: [burger], portionCounts: { [burger]: 1 } });
+    await gaveCash(saleId, request);
+    expect(lineOf(await read(saleId), "Burger")).toMatchObject({
+      quantity: "2.000",
+      left: "33.50",
+      portionAmounts: ["14.50", "14.50"],
+    });
+    expect(lineOf(await read(saleId), "Burger")).not.toHaveProperty("credited");
+    expect(
+      await preview(
+        saleId,
+        ask("dishes", "29.01", {
+          lineIds: [burger],
+          portionCounts: { [burger]: 2 },
+        }),
+      ),
+    ).toEqual(invalidField("amount"));
+  });
+
+  it("can refund one of three burgers after goodwill takes the price of one", async () => {
+    const saleId = await pay(await tab([["Burger", "3"]]), [{ cash: "43.50" }]);
+    await gaveCash(saleId, ask("goodwill", "14.50"));
+    const burger = lineOf(await read(saleId), "Burger");
+    expect(burger).toMatchObject({
+      quantity: "3.000",
+      left: "29.00",
+      credited: "14.50",
+      portionAmounts: ["14.50", "14.50", "14.50"],
+    });
+    await gaveCash(
+      saleId,
+      ask("dishes", "14.50", {
+        lineIds: [burger.id],
+        portionCounts: { [burger.id]: 1 },
+      }),
+    );
+    expect(lineOf(await read(saleId), "Burger")).toMatchObject({
+      quantity: "2.000",
+      left: "14.50",
+    });
+    await gaveCash(
+      saleId,
+      ask("dishes", "14.50", {
+        lineIds: [burger.id],
+        portionCounts: { [burger.id]: 1 },
+      }),
+    );
+    expect(lineOf(await read(saleId), "Burger")).toMatchObject({
+      available: false,
+      left: "0.00",
+      credited: "43.50",
+    });
+  });
+
+  it("refuses a total that gives the cancelled dish all the money and the counted dish nothing", async () => {
+    const bill = await tab(["Paella", "Cheesecake"]);
+    const saleId = await pay(bill, [{ cash: "25.00" }]);
+    await cancel(bill, "Paella", "1", true);
+    const view = await read(saleId);
+    const cake = lineOf(view, "Cheesecake").id;
+    expect(
+      await preview(
+        saleId,
+        ask("dishes", "18.50", {
+          lineIds: [lineOf(view, "Paella").id, cake],
+          portionCounts: { [cake]: 1 },
+        }),
+      ),
+    ).toEqual(invalidField("amount"));
+  });
+
+  it("refuses a reader press when another refund uses one of its portions before opening", async () => {
+    const bill = await tab([["Burger", "3"]]);
+    const saleId = await pay(bill, [{ cash: "14.50" }, { reader: "29.00" }]);
+    const burger = lineOf(await read(saleId), "Burger").id;
+    const old = await giveBody(
+      saleId,
+      ask("dishes", "10.00", {
+        lineIds: [burger],
+        portionCounts: { [burger]: 3 },
+        way: await tenderOf(saleId, "card"),
+      }),
+    );
+    let afterCash: ReturnType<typeof effects> | undefined;
+    beforeReader.run = async () => {
+      await gaveCash(
+        saleId,
+        ask("dishes", "14.50", { lineIds: [burger], portionCounts: { [burger]: 1 } }),
+      );
+      afterCash = effects();
+    };
+    onTestFinished(() => {
+      beforeReader.run = undefined;
+    });
+    const calls = cardCallsNow();
+    const answer = await give(saleId, old);
+    expect(afterCash).toBeDefined();
+    expectRefusedUnwritten(answer, "give_back.changed", afterCash!);
+    expect(cardCallsSince(calls).refunds).toEqual([]);
+  });
+
+  it("quotes a portion alongside another dish at their selected value or a lower amount", async () => {
+    const saleId = await pay(await tab([["Burger", "3"], "Croquetas"]), [{ cash: "47.50" }]);
+    const view = await read(saleId);
+    const burger = lineOf(view, "Burger").id;
+    const snack = lineOf(view, "Croquetas").id;
+    const picks = { lineIds: [burger, snack], portionCounts: { [burger]: 1, [snack]: 1 } };
+    for (const [amount, burgerCents, snackCents] of [
+      ["18.50", 1450, 400],
+      ["15.00", 1176, 324],
+    ] as const) {
+      expect(await preview(saleId, ask("dishes", amount, picks))).toEqual(
+        planned([
+          {
+            kind: "correction",
+            amount,
+            way: "cash",
+            lineIds: [burger, snack],
+            allocation: {
+              [burger]: { count: 1, cents: burgerCents },
+              [snack]: { count: 1, cents: snackCents },
+            },
+          },
+        ]),
+      );
+    }
+    expect(await preview(saleId, ask("dishes", "18.51", picks))).toEqual(invalidField("amount"));
+  });
+});
 
 describe("planGiveBack: cancelled and served dishes", () => {
   it("pays the paella's cancel back first, then corrects the cheesecake, naming no lines past what the ticked lines hold", async () => {
@@ -3224,48 +3472,79 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
     expect(discardFault.armed).toBe(false);
   });
 
-  it("gives a cancelled dish's money and then corrects a served dish, stopping with the correction as rest while the first is pending", async () => {
-    const b = await tab(FIVE);
-    const saleId = await pay(b, [{ reader: "34.00" }]);
-    const reader = await tenderOf(saleId, "card");
-    const cancelId = await cancel(b, "Paella", "1", true);
-    const view = await read(saleId);
-    const ticked = [lineOf(view, "Paella").id, lineOf(view, "Cheesecake").id];
-    const body = await giveBody(saleId, ask("dishes", "24.50", { lineIds: ticked, way: reader }));
-    expect(body.expected).toEqual([
-      { kind: "refund", amount: "18.50", way: reader, cancellationIds: [cancelId] },
-      { kind: "correction", amount: "6.00", way: reader, lineIds: [ticked[1]] },
-    ]);
-    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
-    const calls = cardCallsNow();
-    const answer = await give(saleId, body);
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(answer.json).toMatchObject({
-      parts: [
-        { kind: "refund", amount: "18.50", state: "pending" },
-        { kind: "correction", amount: "6.00", state: "not_started" },
-      ],
-      refusal: null,
-      rest: { purpose: "dishes", lineIds: ticked, amount: "6.00", extra: "0.00", way: reader },
-    });
-    expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
-    const refundId = (answer.json as { parts: { refundId: string }[] }).parts[0]!.refundId;
-    const retried = await send(
-      venue.app,
-      adminCookie,
-      "POST",
-      `/api/tender-refunds/${refundId}/retry`,
-      {},
-    );
-    expect(retried.json).toMatchObject({ state: "completed" });
-    const rest = (answer.json as { rest: GiveBackRequest }).rest;
-    const finished = await give(saleId, await giveBody(saleId, rest));
-    expect(finished.json).toMatchObject({
-      parts: [{ kind: "correction", amount: "6.00", state: "completed" }],
-      rest: null,
-    });
-    expect(cardCallsSince(calls).refunds).toEqual(["18.50", "18.50", "6.00"]);
-  });
+  it.each([{ counted: false }, { counted: true }])(
+    "keeps the correction as rest while the cancelled dish refund is pending (counted: $counted)",
+    async ({ counted }) => {
+      const b = await tab(FIVE);
+      const saleId = await pay(b, [{ reader: "34.00" }]);
+      const reader = await tenderOf(saleId, "card");
+      const cancelId = await cancel(b, "Paella", "1", true);
+      const view = await read(saleId);
+      const ticked = [lineOf(view, "Paella").id, lineOf(view, "Cheesecake").id];
+      const portionCounts = counted ? { [ticked[1]!]: 1 } : undefined;
+      const allocation = counted ? { [ticked[1]!]: { count: 1, cents: 600 } } : undefined;
+      const body = await giveBody(
+        saleId,
+        ask("dishes", "24.50", { lineIds: ticked, way: reader, portionCounts }),
+      );
+      expect(body.expected).toEqual([
+        { kind: "refund", amount: "18.50", way: reader, cancellationIds: [cancelId] },
+        {
+          kind: "correction",
+          amount: "6.00",
+          way: reader,
+          lineIds: [ticked[1]],
+          ...(allocation === undefined ? {} : { allocation }),
+        },
+      ]);
+      venue.card.scriptNextRefund({
+        made: false,
+        answer: { kind: "uncertain", reason: "network" },
+      });
+      const calls = cardCallsNow();
+      const answer = await give(saleId, body);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(answer.json).toMatchObject({
+        parts: [
+          { kind: "refund", amount: "18.50", state: "pending" },
+          { kind: "correction", amount: "6.00", state: "not_started" },
+        ],
+        refusal: null,
+        rest: {
+          purpose: "dishes",
+          lineIds: ticked,
+          amount: "6.00",
+          extra: "0.00",
+          way: reader,
+          ...(allocation === undefined ? {} : { allocation, portionCounts }),
+        },
+      });
+      expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
+      const refundId = (answer.json as { parts: { refundId: string }[] }).parts[0]!.refundId;
+      const retried = await send(
+        venue.app,
+        adminCookie,
+        "POST",
+        `/api/tender-refunds/${refundId}/retry`,
+        {},
+      );
+      expect(retried.json).toMatchObject({ state: "completed" });
+      const rest = (answer.json as { rest: GiveBackRequest }).rest;
+      if (counted) {
+        const changed = await routePreview(saleId, {
+          ...rest,
+          allocation: { [ticked[1]!]: { count: 1, cents: 599 } },
+        });
+        expect(changed).toMatchObject({ status: 409, json: { code: "give_back.changed" } });
+      }
+      const finished = await give(saleId, await giveBody(saleId, rest));
+      expect(finished.json).toMatchObject({
+        parts: [{ kind: "correction", amount: "6.00", state: "completed" }],
+        rest: null,
+      });
+      expect(cardCallsSince(calls).refunds).toEqual(["18.50", "18.50", "6.00"]);
+    },
+  );
 });
 
 describe("POST …/give-back on a card reader: fix round 2", () => {

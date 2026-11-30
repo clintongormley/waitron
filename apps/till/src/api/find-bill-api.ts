@@ -144,6 +144,8 @@ export class FindBillApi extends DrawerApi {
     const fields = {
       purpose: request.purpose,
       lineIds: request.lineIds,
+      portionCounts: request.portionCounts,
+      allocation: request.allocation,
       amount: request.amount,
       extra: request.extra,
       way: request.way,

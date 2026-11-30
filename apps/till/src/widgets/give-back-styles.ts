@@ -63,15 +63,6 @@ export const giveBackStyles = css`
     flex: none;
     accent-color: var(--wt-color-primary);
   }
-  .summary {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-2);
-    padding: var(--wt-space-3) var(--wt-space-4);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-lg);
-    background: var(--wt-color-surface);
-  }
   .error {
     color: var(--wt-color-danger);
     font-size: var(--wt-font-size-sm);
@@ -94,6 +85,15 @@ export const giveBackStyles = css`
 
 export const giveBackDialogStyles = css`
   ${giveBackStyles}
+
+  .lines > wt-dish-pick-row::part(portion) {
+    box-sizing: content-box;
+    min-block-size: var(--wt-tap-min);
+  }
+
+  .lines > wt-dish-pick-row:not(:last-child)::part(portion) {
+    margin-block-end: var(--wt-space-1);
+  }
 
   @media (width <= 480px) {
     .body {

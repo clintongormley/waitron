@@ -5,7 +5,7 @@ import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shar
 import {
   baseStyles,
   draftScopeFor,
-  focusFirstInvalid,
+  FormFeedback,
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
@@ -25,6 +25,7 @@ import type { AdjustmentReason } from "../api/payments-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type {
   GiveBackAsk,
+  GiveBackLine,
   GiveBackOutcome,
   GiveBackPreview,
   GiveBackPurpose,
@@ -41,6 +42,9 @@ import {
   PURPOSES,
   blank,
   comparable,
+  copyDraft,
+  pickedTotal,
+  refundLimit,
   positive,
   tickDish,
   usable,
@@ -90,7 +94,6 @@ import {
   sendRefusalOf,
   signInEnded,
   stillStarting,
-  summaryOf,
   terminalStep,
   waitReasonText,
   waitsForCard,
@@ -131,7 +134,7 @@ export class TillGiveBackDialog extends LitElement {
   @state() private preview:
     { key: string; answer: GiveBackPreview } | { key: string; refusal: Refusal } | null = null;
   @state() private active = true;
-  @state() private attempted = false;
+  readonly #feedback = new FormFeedback(this);
   @state() private confirming = false;
   @state() private changedWhileChecking = false;
   @state() private step: Step | null = null;
@@ -178,10 +181,10 @@ export class TillGiveBackDialog extends LitElement {
     const { scope, coordinator } = draftScopeFor<Draft>(this, {
       id: this,
       current: () => this.draft,
-      snapshot: (value) => ({ ...value, lineIds: [...value.lineIds] }),
+      snapshot: copyDraft,
       equal: (a, b) => JSON.stringify(comparable(a)) === JSON.stringify(comparable(b)),
       restore: (value) => {
-        this.draft = { ...value, lineIds: [...value.lineIds] };
+        this.draft = copyDraft(value);
       },
     });
     this.#scope = scope;
@@ -255,9 +258,8 @@ export class TillGiveBackDialog extends LitElement {
   #extraPaid(): string {
     return sumDecimals(this.view!.ways.map((way) => decimal(way.extraLeft)));
   }
-  #limit(): string {
-    if (this.purpose === "extra") return this.#way()?.extraLeft ?? "0.00";
-    return sumDecimals(this.view!.ways.map((way) => decimal(way.moneyLeft)));
+  #limit() {
+    return refundLimit(this.purpose, this.view!, this.#way(), this.draft);
   }
   #extra(): string {
     const way = this.#way();
@@ -293,7 +295,7 @@ export class TillGiveBackDialog extends LitElement {
     this.purpose = purpose;
     this.pendingStatus = "";
     this.amountTyped = false;
-    this.attempted = false;
+    this.#feedback.reset();
     this.changedWhileChecking = false;
     this.draft = {
       ...blank(),
@@ -330,11 +332,12 @@ export class TillGiveBackDialog extends LitElement {
     if (!("reasonId" in change) && !("note" in change) && !("corrective" in change))
       void this.#preview();
   }
-  #pickPortions(amounts: readonly string[], count: number): void {
+  #pickPortions(line: GiveBackLine, count: number): void {
     this.amountTyped = false;
+    const portionCounts = { ...this.draft.portionCounts, [line.id]: count };
     this.#set({
-      portionCount: count === amounts.length ? null : count,
-      amount: sumDecimals(amounts.slice(0, count).map(decimal)),
+      portionCounts,
+      amount: pickedTotal(this.view!.lines, { ...this.draft, portionCounts }),
     });
   }
   #chooseWay(way: GiveBackWay): void {
@@ -346,11 +349,13 @@ export class TillGiveBackDialog extends LitElement {
   #errors(): Map<Field, string> {
     const errors = new Map<Field, string>();
     const amount = typedMoney(this.draft.amount);
-    const limit = this.#limit();
+    const { amount: limit, forDishes } = this.#limit();
     if (amount === null || !positive(amount) || compareDecimal(decimal(amount), decimal(limit)) > 0)
       errors.set(
         "amount",
-        t("give_back.amount_invalid").replace("{amount}", () => this.#money(limit)),
+        t(forDishes ? "give_back.dish_limit" : "give_back.amount_invalid").replace("{amount}", () =>
+          this.#money(limit),
+        ),
       );
     const reason = this.reasons?.find((row) => row.id === this.draft.reasonId);
     if (!reason) errors.set("reason", t("adjust.reason_required"));
@@ -371,6 +376,9 @@ export class TillGiveBackDialog extends LitElement {
     return {
       purpose: this.purpose,
       ...(this.purpose === "dishes" ? { lineIds: [...this.draft.lineIds] } : {}),
+      ...(Object.keys(this.draft.portionCounts).length === 0
+        ? {}
+        : { portionCounts: { ...this.draft.portionCounts } }),
       amount: typedMoney(this.draft.amount)!,
       extra: this.#extra(),
       way: this.draft.way,
@@ -421,12 +429,11 @@ export class TillGiveBackDialog extends LitElement {
     return refusalWords(refusal, this.fullInvoice);
   }
   async #confirm(): Promise<void> {
-    this.attempted = true;
+    this.#feedback.press();
     this.changedWhileChecking = false;
     this.sendRefusal = null;
     if (this.#errors().size > 0) {
-      await this.updateComplete;
-      await focusFirstInvalid(this.shadowRoot!);
+      await this.#feedback.focus(this.shadowRoot!);
       return;
     }
     if (this.#answer() === null) {
@@ -714,7 +721,7 @@ export class TillGiveBackDialog extends LitElement {
       >`;
   }
   #form(view: GiveBackView, purpose: GiveBackPurpose) {
-    const own = this.attempted ? this.#errors() : new Map<Field, string>();
+    const own = this.#feedback.attempted ? this.#errors() : new Map<Field, string>();
     const errors = new Map(own);
     const refusal = this.#refusal();
     const sent = this.sendRefusal;
@@ -734,11 +741,11 @@ export class TillGiveBackDialog extends LitElement {
           ? dishLines(view, {
               namesLocale: this.namesLocale,
               ticked: this.draft.lineIds,
-              portionCount: this.draft.portionCount,
-              portionAmount: amount === null ? "" : this.#money(amount),
+              portionCounts: this.draft.portionCounts,
+              allocation: answer?.parts.find((part) => part.kind === "correction")?.allocation,
               onTick: (line, checked) =>
                 this.#set(tickDish(view.lines, this.draft, line, checked, this.amountTyped)),
-              onPortions: (amounts, count) => this.#pickPortions(amounts, count),
+              onPortions: (line, count) => this.#pickPortions(line, count),
               reasonText: this.#waitText,
             })
           : nothing
@@ -761,7 +768,7 @@ export class TillGiveBackDialog extends LitElement {
         purpose === "dishes"
           ? html`<p class="muted" data-amount-change>${t("give_back.amount_change")}</p>`
           : html`<p class="muted" data-up-to>
-              ${t("give_back.up_to").replace("{amount}", () => this.#money(this.#limit()))}
+              ${t("give_back.up_to").replace("{amount}", () => this.#money(this.#limit().amount))}
             </p>`
       }
       ${
@@ -800,11 +807,7 @@ export class TillGiveBackDialog extends LitElement {
         onChoose: (way) => this.#chooseWay(way),
         reasonText: this.#waitText,
       })}
-      ${
-        answer === null
-          ? nothing
-          : summaryOf(answer, way!, moneyPlus(typedMoney(this.draft.amount)!, this.#extra()))
-      }${correctiveLine(
+      ${correctiveLine(
         answer?.corrective,
         this.draft.corrective,
         this.#corrective,

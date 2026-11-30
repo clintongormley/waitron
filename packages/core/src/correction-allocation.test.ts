@@ -74,6 +74,18 @@ describe("correction amount allocation", () => {
     });
   });
 
+  it("uses the approved cents at each rate", () => {
+    expect(
+      allocateCorrectionAmounts(mixedRates(), {
+        gross: d("2.00"),
+        lineAmounts: { dish: 150, wine: 50 },
+      }).vatBreakdown,
+    ).toEqual([
+      { rate: "10.00", base: "1.36", tax: "0.14" },
+      { rate: "21.00", base: "0.41", tax: "0.09" },
+    ]);
+  });
+
   it("takes the stored final VAT cent after two one-cent reductions", () => {
     const history = smallBill("21", "0.03", "0.02", 1);
     const first = allocateCorrectionAmounts(history, { gross: d("0.01") });

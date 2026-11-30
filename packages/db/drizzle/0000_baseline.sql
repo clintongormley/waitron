@@ -1020,6 +1020,7 @@ CREATE TABLE `invoice_corrections` (
 	`fingerprint` text NOT NULL,
 	`gross` integer NOT NULL,
 	`line_ids` text,
+	`allocation` text,
 	`reason` text NOT NULL,
 	`requested_by` text NOT NULL,
 	`authorized_by` text NOT NULL,
@@ -3412,6 +3413,7 @@ BEGIN
     AND new.fingerprint IS old.fingerprint
     AND new.gross IS old.gross
     AND new.line_ids IS old.line_ids
+    AND new.allocation IS old.allocation
     AND new.reason IS old.reason
     AND new.requested_by IS old.requested_by
     AND new.authorized_by IS old.authorized_by

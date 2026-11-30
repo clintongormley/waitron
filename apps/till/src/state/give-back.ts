@@ -96,11 +96,34 @@ const FIRST_SEND_REFUSALS = new Set([
 
 function fingerprint(ask: GiveBackAsk): string {
   const { request } = ask;
+  const allocationKey = (allocation: GiveBackRequest["allocation"]) =>
+    allocation === undefined
+      ? null
+      : Object.keys(allocation)
+          .sort()
+          .map((id) => [id, allocation[id]!.count, allocation[id]!.cents]);
   return JSON.stringify([
-    { ...request, lineIds: request.lineIds === undefined ? null : [...request.lineIds].sort() },
+    {
+      ...request,
+      lineIds: request.lineIds === undefined ? null : [...request.lineIds].sort(),
+      ...(request.portionCounts === undefined
+        ? {}
+        : {
+            portionCounts: Object.entries(request.portionCounts).sort(([a], [b]) =>
+              a.localeCompare(b),
+            ),
+          }),
+      ...(request.allocation === undefined
+        ? {}
+        : { allocation: allocationKey(request.allocation) }),
+    },
     ask.reasonId,
     ask.note,
-    ask.expected,
+    ask.expected.map((part) =>
+      part.kind === "correction" && part.allocation !== undefined
+        ? { ...part, lineIds: [...part.lineIds].sort(), allocation: allocationKey(part.allocation) }
+        : part,
+    ),
     ask.manualConfirmed === true,
   ]);
 }

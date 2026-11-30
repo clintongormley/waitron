@@ -3,6 +3,7 @@ import type {
   CorrectiveDelivery,
   GiveBackLine,
   GiveBackPurpose,
+  GiveBackView,
   GiveBackWay,
 } from "../api/give-back-types.js";
 
@@ -10,7 +11,7 @@ import { typedMoney } from "../state/bill-payment.js";
 
 export type Draft = {
   lineIds: string[];
-  portionCount: number | null;
+  portionCounts: Record<string, number>;
   amount: string;
   extraOn: boolean;
   way: string;
@@ -29,7 +30,7 @@ export interface GiveBackFill {
 }
 export const blank = (): Draft => ({
   lineIds: [],
-  portionCount: null,
+  portionCounts: {},
   amount: "",
   extraOn: false,
   way: "",
@@ -48,14 +49,49 @@ export const AMOUNT_REFUSALS = new Set([
 export const usable = (way: GiveBackWay) => way.reason === null && way.allowedHere;
 export const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 /** What ticking `line` starts the amount at: a cancel's money still owed, otherwise what is left. */
-export const startOf = (line: GiveBackLine) =>
-  line.cancelled !== null && positive(line.cancelled.owed) ? line.cancelled.owed : line.left;
+export function startOf(line: GiveBackLine, count?: number): string {
+  if (line.cancelled !== null && positive(line.cancelled.owed)) return line.cancelled.owed;
+  if (count === undefined || line.portionAmounts === undefined) return line.left;
+  const parts = sumDecimals(line.portionAmounts.slice(0, count).map(decimal));
+  return compareDecimal(decimal(parts), decimal(line.left)) < 0 ? parts : line.left;
+}
+
+export function pickedTotal(
+  lines: readonly GiveBackLine[],
+  draft: Pick<Draft, "lineIds" | "portionCounts">,
+): string {
+  return sumDecimals(
+    lines
+      .filter((line) => draft.lineIds.includes(line.id))
+      .map((line) => decimal(startOf(line, draft.portionCounts[line.id]))),
+  );
+}
+
+export function copyDraft(value: Draft): Draft {
+  return { ...value, lineIds: [...value.lineIds], portionCounts: { ...value.portionCounts } };
+}
+
+export function refundLimit(
+  purpose: GiveBackPurpose | null,
+  view: GiveBackView,
+  way: GiveBackWay | undefined,
+  draft: Draft,
+): { amount: string; forDishes: boolean } {
+  if (purpose === "extra") return { amount: way?.extraLeft ?? "0.00", forDishes: false };
+  const left = sumDecimals(view.ways.map((way) => decimal(way.moneyLeft)));
+  if (purpose === "dishes" && Object.keys(draft.portionCounts).length > 0) {
+    const picked = pickedTotal(view.lines, draft);
+    if (compareDecimal(decimal(picked), decimal(left)) < 0)
+      return { amount: picked, forDishes: true };
+  }
+  return { amount: left, forDishes: false };
+}
 
 /** A draft as staff would compare it: dishes in any order, an amount however it was typed. */
 export function comparable(value: Draft) {
   return {
     lineIds: [...value.lineIds].sort(),
-    portionCount: value.portionCount,
+    portionCounts: Object.entries(value.portionCounts).sort(([a], [b]) => a.localeCompare(b)),
     amount: typedMoney(value.amount) ?? value.amount,
     extraOn: value.extraOn,
     way: value.way,
@@ -74,11 +110,13 @@ export function tickDish(
 ): Partial<Draft> {
   const others = draft.lineIds.filter((id) => id !== line.id);
   const lineIds = checked ? [...others, line.id] : others;
-  const change = { lineIds, portionCount: null };
+  const portionCounts = { ...draft.portionCounts };
+  delete portionCounts[line.id];
+  if (checked && line.cancelled === null) {
+    const count = line.portionAmounts?.length ?? (line.quantity === "1.000" ? 1 : 0);
+    if (count > 0) portionCounts[line.id] = count;
+  }
+  const change = { lineIds, portionCounts };
   if (amountTyped) return change;
-  const ticked = lines.filter((row) => lineIds.includes(row.id));
-  return {
-    ...change,
-    amount: ticked.length === 0 ? "" : sumDecimals(ticked.map((row) => decimal(startOf(row)))),
-  };
+  return { ...change, amount: lineIds.length === 0 ? "" : pickedTotal(lines, change) };
 }

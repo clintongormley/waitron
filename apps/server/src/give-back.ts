@@ -15,12 +15,13 @@ import {
   type PinAttempts,
   type SecretCheck,
 } from "@waitron/identity";
-import { AppError, centsToDecimal, type SaleId } from "@waitron/shared";
+import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
 import type { DeviceBinding } from "./device-session.js";
 import {
   cents,
+  orderedEntries,
   planWithRights,
   rightsFor,
   sameIds,
@@ -190,6 +191,20 @@ async function checkResend(
       if (
         row.gross !== part.amount ||
         JSON.stringify([...(row.lineIds ?? [])].sort()) !== JSON.stringify(part.lineIds ?? []) ||
+        (row.allocation === null ? undefined : JSON.stringify(orderedEntries(row.allocation))) !==
+          JSON.stringify(part.allocation) ||
+        (row.allocation !== null &&
+          JSON.stringify(
+            orderedEntries(
+              Object.fromEntries(
+                Object.entries(row.allocation)
+                  .filter(([, row]) => row.count > 0)
+                  .map(([id, row]) => [id, row.count]),
+              ),
+            ),
+          ) !== JSON.stringify(ask.request.portionCounts)) ||
+        (ask.request.allocation !== undefined &&
+          JSON.stringify(ask.request.allocation) !== JSON.stringify(part.allocation)) ||
         !sameCorrectiveDelivery(row.delivery, ask.request.correctiveDelivery)
       )
         throw new AppError("submission.id_reused", { submissionId: ask.ids.correction });
@@ -383,7 +398,16 @@ export async function giveBack(
     saleId,
     who.device,
     ask.request,
-  );
+  ).catch((error: unknown) => {
+    if (
+      ask.request.portionCounts !== undefined &&
+      error instanceof AppError &&
+      hasCode(error, "management.request_invalid") &&
+      ["amount", "lineIds", "portionCounts"].includes(String(error.params.field))
+    )
+      throw new AppError("give_back.changed", { saleId });
+    throw error;
+  });
   if (partsKey(comparablePartsOf(plan.parts)) !== partsKey(ask.expected))
     throw new AppError("give_back.changed", { saleId });
   const manual = manualFor(plan.manual);
