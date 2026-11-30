@@ -1,6 +1,6 @@
 # Till redesign, order screen PR 12: the menu and the order side by side
 
-**Status: plan, for the watcher; a fresh read's findings applied.** Lane C, item
+**Status: cleared by the watcher on 2026-11-30 at 02:57, with the default answer to all eight open questions; a fresh read's findings applied.** Lane C, item
 TILL-REDESIGN-ORDER-MENU. PR 12 of the [split](2026-11-26-till-handheld-redesign-pass-1.md): “See
 menu and ticket side by side from about 800 px. Keep tiles and foot above a real tablet's keyboard
 (A1563), with actions in the order column.” Design: [§8](../specs/2026-11-26-till-handheld-redesign-design.md#8-the-till-the-same-pieces-side-by-side),
