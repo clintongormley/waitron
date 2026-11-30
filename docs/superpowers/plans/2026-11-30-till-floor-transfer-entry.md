@@ -1,0 +1,11 @@
+# Move Transfers into More (Floor 5c.2)
+
+Open **More → Transfers** on the till to send a saved Counter bill, read outgoing history or withdraw a pending request. More shows how many transfers are pending. Incoming requests remain reachable from [Floor and the Counter queue](2026-11-30-till-floor-transfer-jobs.md).
+
+The watcher cleared this cut on 30 November at 20:41 in Lane F’s `questions.md`, after the Claude plan review recorded there. The watcher confirmed at 20:26 that Lane D had no bill-menu overlap. The approved 5c.1 pictures included a destination table picker, so keep it on acceptance. Retiring it waits for [a Floor cue for ready food on a bill without a table](../../backlog/till.md#counter-delivery-to-a-table-dropped-from-the-till-redesign-kept-for-later). The preflight used live Server routes to accept and pay open and sent bills without a table. Chromium opened those bills using fixture replies. In the separate ready-food probe, both kinds appeared on the All stations Ready board, but Floor displayed a delivery cue only when the bill had a table. The live checks and browser receipts are in Lane F’s `receipts/till-redesign-1/pr-5c2/`.
+
+- Move the existing `open-transfers` action beside Find a bill in the till’s More in `till-shell.ts`. Reuse the handheld More badge and its spoken label, and keep the live status outside the menu. Leave the narrow Floor menu and transfer dialog in place.
+- Remove the Transfers strip control and its wrap and logo measurement in `till-shell.ts` and `counter-header-styles.ts`. Keep Counter zone selection, Pass and the session controls reachable. Update both table-service guides and the backlog.
+- Chromium checks the till menu and keyboard path, the live count with the menu closed, logo and Counter layout, and the existing Floor, send, acceptance and withdrawal flows. Run the affected shell and app files and the guide guards. Capture the menu and the header at phone and till widths, upright and sideways, in both languages and themes. Compare with the [approved frames](../specs/2026-11-26-till-handheld-redesign-design.md#12-pictures) and identify the Transfers row the frames omit. Get Lane P’s picture review, then the owner’s decision through the watcher.
+
+Estimate about 35 added and 50 removed product lines and 60 added and 50 removed test lines. Run the behavior changes test-first.

@@ -4534,7 +4534,9 @@ describe("department transfers across operator lifetimes", () => {
     await flush(el);
   }
   const pendingCount = (el: TillApp) =>
-    shell(el)?.shadowRoot?.querySelector<HTMLElement>("[data-test=department-transfers]");
+    shell(el)?.shadowRoot?.querySelector<HTMLElement>(
+      "[data-test=department-transfers-status]:not(:empty)",
+    );
 
   const transferPanel = (el: TillApp) =>
     el.shadowRoot?.querySelector<HTMLElement>("till-department-transfers");
@@ -4575,15 +4577,10 @@ describe("department transfers across operator lifetimes", () => {
     ],
   };
   async function openTransfers(el: TillApp) {
+    await page.getByRole("button", { name: new RegExp(`^${t("shell.more")}(,|$)`) }).click();
     const button = shell(el)?.shadowRoot?.querySelector<HTMLElement>("[data-open-transfers]");
     expect(button).not.toBeNull();
-    const floorMenu = button!.closest("wt-row-actions.floor-menu");
-    if (floorMenu) {
-      await userEvent.click(floorMenu.shadowRoot!.querySelector("button")!);
-      await userEvent.click(button!.shadowRoot!.querySelector("button")!);
-    } else {
-      button!.click();
-    }
+    await userEvent.click(button!.shadowRoot!.querySelector("button")!);
     await vi.waitFor(() => expect(transferRoot(el)?.querySelector("wt-dialog")).not.toBeNull());
   }
 
@@ -5146,21 +5143,14 @@ describe("department transfers across operator lifetimes", () => {
             await flush(el);
             const pending =
               locale === "en-GB" ? "Transfers (1 pending)" : "Traspasos (pendientes: 1)";
-            await expect.element(pendingCount(el)!).toHaveAccessibleName(pending);
-            expect(pendingCount(el)?.textContent).toBe("1");
-            const status = shell(el)!.shadowRoot!.querySelector<HTMLElement>(
-              '[data-test="department-transfers"][role="status"]',
-            )!;
-            await expect.element(status).toHaveAccessibleName(pending);
-            expect(status.checkVisibility()).toBe(true);
-            const menu =
-              shell(el)!.shadowRoot!.querySelector<HTMLElement>('[data-test="more-menu"]');
-            if (menu?.contains(pendingCount(el)!)) {
-              await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-            }
-            await vi.waitFor(() => expect(pendingCount(el)!.checkVisibility()).toBe(true));
-            pendingCount(el)!.scrollIntoView({ inline: "nearest", block: "nearest" });
-            expect(pendingCount(el)!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+            const root = shell(el)!.shadowRoot!;
+            expect(pendingCount(el)?.textContent).toBe(pending);
+            expect(pendingCount(el)?.checkVisibility()).toBe(true);
+            const menu = root.querySelector<HTMLElement>('[data-test="more-menu"]')!;
+            const badge = menu.querySelector<HTMLElement>('wt-count-badge[slot="badge"]')!;
+            expect(badge.shadowRoot!.textContent?.trim()).toBe("1");
+            expect(badge.checkVisibility()).toBe(true);
+            expect(badge.getBoundingClientRect().right).toBeLessThanOrEqual(width);
             await expectNoA11yViolations(host);
             await page.screenshot({
               path: `../__screenshots__/w101-app-count/${locale}-${theme}-${width}.png`,

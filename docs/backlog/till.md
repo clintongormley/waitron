@@ -617,6 +617,10 @@ with the counter order as its party's first, paid bill, and a seated table's par
 more paid bill; when ready, the floor shows "Deliver to T3 · No. 44" under its station. Pictures
 `ae` and `al` in `~/waitron-campaign-shared/mockups/2026-11-26-till-handheld-redesign/`.
 
+Before retiring the transfer’s destination table picker, give Floor staff a way to see that food
+is ready for a bill without a table. The All stations Ready board is available only on devices
+with that board enabled.
+
 ## Bundle: For the owner's redesign of the table screens and review of the device screens
 
 **Designed on 2026-11-26 in the till redesign's pass 2**: where each one went (answered

@@ -78,9 +78,7 @@ function shown(el: TillShell): boolean {
   );
 }
 
-const stripItems = (el: TillShell) => [
-  ...strip(el).querySelectorAll(".tabs, [data-open-transfers], .expo"),
-];
+const stripItems = (el: TillShell) => [...strip(el).querySelectorAll(".tabs, .expo")];
 
 /** The span the strip's controls take, which a sideways scroll does not change. */
 function content(el: TillShell): number {
@@ -341,26 +339,26 @@ describe("the cash register's bar measures its room again", () => {
   it("a control appearing takes the logo out; its going brings it back", async () => {
     await atViewport(1280, 800, async () => {
       const { wStar } = await edge(QUIET);
-      const base = await baseline({ ...QUIET, transferAvailable: true }, wStar + 4);
+      const base = await baseline({ ...QUIET, affordances: ["expo"] }, wStar + 4);
       const el = await mountAt(QUIET, wStar + 4);
       expect(shown(el)).toBe(true);
-      el.transferAvailable = true;
+      el.affordances = ["expo"];
       await expect.poll(() => shown(el)).toBe(false);
       await settle(el);
       expect(strip(el).scrollWidth).toBe(base.scrollWidth);
       expect(strip(el).clientWidth).toBe(base.clientWidth);
-      el.transferAvailable = false;
+      el.affordances = [];
       await expect.poll(() => shown(el)).toBe(true);
     });
   });
 
-  it("leaves the logo out when Counter, Transfers and the session cannot share a landscape row", async () => {
+  it("leaves the logo out when the Counter bar and session leave no room in landscape", async () => {
     await atViewport(740, 390, async () => {
       const el = await mountWithLogo(BUSY, WIDE);
       await widthTo(el, 510);
       await expect.poll(() => shown(el)).toBe(false);
-      const transfer = head(el).querySelector("[data-open-transfers]")!.getBoundingClientRect();
-      expect(transfer.right).toBeLessThanOrEqual(strip(el).getBoundingClientRect().right + 0.5);
+      const session = head(el).querySelector(".session")!.getBoundingClientRect();
+      expect(session.right).toBeLessThanOrEqual(el.getBoundingClientRect().right + 0.5);
       el.affordances = [];
       el.counterZones = [];
       el.operatorName = "Ana";
@@ -369,15 +367,16 @@ describe("the cash register's bar measures its room again", () => {
     });
   });
 
-  it("a transfer count growing past the room takes the logo out", async () => {
+  it("keeps the logo and Counter in place when the pending count grows", async () => {
     await atViewport(1280, 800, async () => {
       const { wStar } = await edge(BUSY);
       const el = await mountAt(BUSY, wStar + 4);
       expect(shown(el)).toBe(true);
+      const left = strip(el).getBoundingClientRect().left;
       el.transferCount = 1000;
-      await expect.poll(() => shown(el)).toBe(false);
-      el.transferCount = 3;
-      await expect.poll(() => shown(el)).toBe(true);
+      await settle(el);
+      expect(shown(el)).toBe(true);
+      expect(strip(el).getBoundingClientRect().left).toBe(left);
     });
   });
 
@@ -529,7 +528,7 @@ describe("the logo is held while the zone menu is open", () => {
     await settle(el);
     const left = popup(el).getBoundingClientRect().left;
     const triggerLeft = zones(el).getBoundingClientRect().left;
-    el.transferCount = 1000;
+    el.operatorName = "María de los Ángeles Fernández-Villaverde";
     await settle(el);
     expect(shown(el)).toBe(true);
     expect(Math.abs(popup(el).getBoundingClientRect().left - left)).toBeLessThanOrEqual(0.5);

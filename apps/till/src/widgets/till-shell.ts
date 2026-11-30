@@ -23,7 +23,7 @@ import {
   type WtRowActions,
 } from "@waitron/ui";
 // `baseStyles` pulls `@waitron/ui`'s module graph, which registers `wt-button` as a side effect.
-import { countText, currentLocale, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import {
   floorBarStyles,
@@ -35,6 +35,8 @@ import {
   floorMoreSheet,
   measureFloorControls,
   restoreFloorZoneFocus,
+  transferMoreBadge,
+  transferMoreLabel,
   type FloorKitchenRow,
 } from "./floor-bar.js";
 import { floorClockStyles, floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
@@ -415,7 +417,7 @@ export class TillShell extends LitElement {
       /* A max-height set through ::part outranks the one wt-row-actions sets on its own popup, so
          it must never be taller than the room the menu places the popup in. A handheld's More opens
          under ☰ and scrolls rather than moving up over the bar. */
-      .head wt-row-actions[data-test="more-menu"]::part(popup) {
+      .head wt-row-actions[data-test="more-menu"]:not([data-till-menu])::part(popup) {
         max-height: calc(100dvh - var(--more-top, var(--wt-space-2)) - var(--wt-space-2));
       }
 
@@ -990,16 +992,8 @@ export class TillShell extends LitElement {
       rects.length === 0
         ? 0
         : Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left));
-    // Wrapping can give the strip a whole row; the logo must still fit beside the session.
     const stripWidth =
-      head.hasAttribute("data-counter-transfers") && style.flexWrap === "wrap"
-        ? head.clientWidth -
-          parseFloat(style.paddingInlineStart) -
-          parseFloat(style.paddingInlineEnd) -
-          session.getBoundingClientRect().width -
-          gap
-        : strip.getBoundingClientRect().width +
-          (box.hasAttribute("data-room") ? logoWidth + gap : 0);
+      strip.getBoundingClientRect().width + (box.hasAttribute("data-room") ? logoWidth + gap : 0);
     this.counterLogoRoom = logoWidth > 0 && content + logoWidth + gap <= stripWidth;
   }
 
@@ -1125,12 +1119,34 @@ export class TillShell extends LitElement {
       : t("department_transfer.open").replace("{count}", String(this.transferCount));
   }
 
-  /** While the transfers are in More the visible count sits in the closed menu, out of the
-   * accessibility tree, so this region is the one a screen reader hears. */
   #transferStatus(): TemplateResult {
     return html`<span class="visually-hidden" role="status" data-test="department-transfers-status"
       >${this.#transferText()}</span
     >`;
+  }
+
+  #transferButton(menu: "floor" | "handheld" | "till"): TemplateResult | typeof nothing {
+    if (!this.transferAvailable) return nothing;
+    const label = t("department_transfer.short");
+    const open = () => this.#emit("open-transfers");
+    const help = "help.more.transfers";
+    if (menu === "floor") {
+      return floorMoreRow(label, open, { value: this.transferCount, help, transfers: true });
+    }
+    return this.#withHelp(
+      html`<wt-button icon="menu-open" data-open-transfers @click=${open}
+        >${label}${
+          menu === "till"
+            ? html`<span class="transfer-menu-value">
+                ${this.transferCount ?? nothing}
+                <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+              </span>`
+            : nothing
+        }</wt-button
+      >`,
+      help,
+      label,
+    );
   }
 
   /** A handheld's More entries for the screens and settings. */
@@ -1153,20 +1169,16 @@ export class TillShell extends LitElement {
       type: string,
       label: string,
       help?: HelpKey,
-      opensTransfers = false,
     ): TemplateResult =>
       inFloorMenu
         ? floorMoreRow(label, () => this.#emit(type), {
             className: cls === nothing ? undefined : cls,
-            value: opensTransfers ? this.transferCount : undefined,
             help,
-            transfers: opensTransfers,
           })
         : this.#withHelp(
             html`<wt-button
               icon=${cls === "zones" || cls === "equipment" ? "menu-settings" : "menu-open"}
               class=${cls}
-              ?data-open-transfers=${opensTransfers}
               @click=${() => this.#emit(type)}
               >${label}</wt-button
             >`,
@@ -1189,15 +1201,7 @@ export class TillShell extends LitElement {
         this.transferCount !== undefined
           ? html`<span data-test="department-transfers">${this.#transferText()}</span>`
           : nothing,
-      "transfer-button": this.transferAvailable
-        ? button(
-            nothing,
-            "open-transfers",
-            t("department_transfer.short"),
-            "help.more.transfers",
-            true,
-          )
-        : nothing,
+      "transfer-button": this.#transferButton(inFloorMenu ? "floor" : "handheld"),
     };
   }
 
@@ -1345,27 +1349,14 @@ export class TillShell extends LitElement {
       items["transfer-count"],
       items["transfer-button"],
     ];
-    const pending = this.transferCount !== undefined && this.transferCount > 0;
     return html`<wt-row-actions
       icon="hamburger"
       align="end"
       data-test="more-menu"
       .iconSize=${"lg"}
-      label=${
-        pending
-          ? countText(this.transferCount!, "shell.more_transfers", "shell.more_transfers_one")
-          : t("shell.more")
-      }
+      label=${transferMoreLabel(this.transferCount)}
     >
-      ${
-        pending
-          ? html`<wt-count-badge
-              slot="badge"
-              tone="warning"
-              .count=${this.transferCount!}
-            ></wt-count-badge>`
-          : nothing
-      }
+      ${transferMoreBadge(this.transferCount)}
       ${
         nameInMore
           ? html`${this.#operatorName()}${this.#operatorActions(false)}
@@ -1478,10 +1469,12 @@ export class TillShell extends LitElement {
       icon="hamburger"
       align="end"
       data-test="more-menu"
+      data-till-menu
       .iconSize=${"lg"}
-      label=${t("shell.more")}
+      label=${transferMoreLabel(this.transferCount)}
     >
-      ${waiterFloatMenu(this.waiterFloat)}${this.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
+      ${transferMoreBadge(this.transferCount)}${waiterFloatMenu(this.waiterFloat)}${this.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
+      ${this.#transferButton("till")}
       ${this.affordances.includes("schedule") ? action("schedule", "show-schedule", t("schedule.open")) : nothing}
       ${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"))}
       ${this.canSwitchProfile ? action("profile", "open-profile", t("profile.open"), "help.more.profile") : nothing}
@@ -1648,8 +1641,8 @@ export class TillShell extends LitElement {
     const counterMenu =
       this.formFactor === "till" && this.showCounter && this.counterZones.length > 1;
     const counterOnPhone = this.phone && this.formFactor === "till" && activeScreen === "counter";
-    const hasShortcuts = this.transferAvailable || this.affordances.includes("expo");
-    const narrowCounter = counterOnPhone && this.showFloor && hasShortcuts;
+    const hasPass = this.affordances.includes("expo");
+    const narrowCounter = counterOnPhone && this.showFloor && (counterMenu || hasPass);
     const counterName =
       this.counterZones.find((zone) => zone.id === this.selectedCounterZoneId)?.name ?? "";
     const tabs = this.#primaryTabs(screens, activeScreen, counterMenu, counterName);
@@ -1678,8 +1671,7 @@ export class TillShell extends LitElement {
                 <header
                   class=${this.phone ? "head phone" : "head"}
                   ?data-narrow-counter=${narrowCounter}
-                  ?data-counter-transfers=${activeScreen === "counter" && this.transferAvailable}
-                  ?data-inline-counter=${counterOnPhone && !hasShortcuts}
+                  ?data-inline-counter=${counterOnPhone && !narrowCounter && !hasPass}
                 >
                   ${this.formFactor === "till" ? this.#counterLogo() : this.steps > 0 || this.phone ? nothing : this.#brandMark()}
                   ${
@@ -1690,8 +1682,7 @@ export class TillShell extends LitElement {
                             class=${narrowCounter ? "counter-shortcuts till-strip edge-fade" : "counter-shortcuts"}
                             @scroll=${this.#overflowFrame.schedule}
                           >
-                            ${this.transferAvailable ? html`<wt-button data-open-transfers variant="secondary" @click=${() => this.#emit("open-transfers")}>${t("department_transfer.short")}${this.transferCount === undefined ? nothing : html` <span role="status" data-test="department-transfers" aria-label=${this.#transferText()}>${this.transferCount}</span>`}</wt-button>` : nothing}
-                            ${this.affordances.includes("expo") ? html`<wt-button class="expo" variant="secondary" @click=${() => this.#emit("show-expo")}>${t("expo.open")}</wt-button>` : nothing}
+                            ${hasPass ? html`<wt-button class="expo" variant="secondary" @click=${() => this.#emit("show-expo")}>${t("expo.open")}</wt-button>` : nothing}
                           </div>
                         </div>`
                       : tabs
@@ -1702,7 +1693,7 @@ export class TillShell extends LitElement {
                 </header>
               `
         }
-        ${!this.#barless() && (bottomFloor || this.formFactor !== "till") ? this.#transferStatus() : nothing}
+        ${!this.#barless() ? this.#transferStatus() : nothing}
         ${this.#barless() ? nothing : html`<slot name="notices"></slot>`}
         <div class="region">
           <main class="body" ?inert=${hasDrill} @floor-footer-update=${() => this.requestUpdate()}>

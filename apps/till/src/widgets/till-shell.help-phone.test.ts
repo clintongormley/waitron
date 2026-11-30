@@ -97,8 +97,6 @@ const zones: Partial<TillShell> = {
   selectedCounterZoneId: "z1",
 };
 
-const COUNTER_STRIP_WIDTH: Record<number, number> = { 320: 296, 360: 336, 390: 366 };
-
 const widths = [320, 360, 390] as const;
 const locales = ["en-GB", "es-ES"] as const;
 const cases = widths.flatMap((width) => locales.map((locale) => [width, locale] as const));
@@ -164,13 +162,15 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
         );
         await expectTappable(moreOf(el)!);
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-        const strip = el.shadowRoot!.querySelector<HTMLElement>(".till-strip")!;
-        strip.scrollLeft = strip.scrollWidth;
-        const box = strip.getBoundingClientRect();
-        const last = strip.lastElementChild!.getBoundingClientRect();
-        expect(last.right).toBeLessThanOrEqual(box.right + 0.5);
-        // The session can wrap to give Counter and Transfers the full inner width.
-        expect(Math.abs(strip.clientWidth - COUNTER_STRIP_WIDTH[width]!)).toBeLessThanOrEqual(2);
+        const tabs = el.shadowRoot!.querySelector<HTMLElement>(".head .tabs")!;
+        const box = (tabs.closest(".till-strip") ?? tabs).getBoundingClientRect();
+        expect(tabs.children).toHaveLength(2);
+        for (const tab of tabs.children) {
+          const r = tab.getBoundingClientRect();
+          expect(r.width).toBeGreaterThanOrEqual(44);
+          expect(r.left).toBeGreaterThanOrEqual(box.left - 0.5);
+          expect(r.right).toBeLessThanOrEqual(box.right + 0.5);
+        }
       },
     );
   });

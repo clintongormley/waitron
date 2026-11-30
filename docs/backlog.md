@@ -594,8 +594,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Collected for all fully ready dishes at the table, with Undo. All zones brings those jobs from
   the device’s table zones into one list. A single room shows the most urgent job elsewhere.
   A narrow till with Counter can open a queue from its ready count. The wide job list remains.
-  Receiving desks can open incoming transfers from Floor and the Counter queue. Moving the
-  **Transfers** entry and removing the delivery picker remain open.
+  Receiving desks can open incoming transfers from Floor and the Counter queue. **More → Transfers**
+  handles sending, outgoing history and withdrawal. Retiring the delivery picker waits for a
+  [ready-food cue on Floor for bills without a table](backlog/till.md#counter-delivery-to-a-table-dropped-from-the-till-redesign-kept-for-later).
   The table order marks dishes whose kitchen ticket has yet to print. When it has a time, the Fire
   reminder sits above its held course.
   The wide floor bar, order, menu,

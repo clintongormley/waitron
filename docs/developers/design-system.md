@@ -3175,7 +3175,7 @@ to the owner in the backlog. Help goes off whenever the till shows its lock scre
 `till-app.ts`): logging out, the idle sign-out, a move to another server and boot all pass through
 it, and a new person signs in only from there, so the next person starts with help off; a profile
 switch and a change of tab keep it as it was. With help on, these menu options carry a badge through
-`wt-menu-row`: Profile (either More), Settings (a till's More), Pass, Transfers, Zones on this
+`wt-menu-row`: Profile and Transfers (either More), Settings (a till's More), Pass, Zones on this
 device and Equipment (a handheld's More) and Fix my hours (the person menu, or a handheld's More
 while the name is in it). A button on the bar carries none, because a till's tab strip scrolls and
 would cut off a badge hung over its corner. `till-shell`'s `:host` sets the till's badge to a 32 px
@@ -6824,8 +6824,8 @@ D5–D6.) A theme pick applies at once and never asks about unsaved work, unlike
 the till. The dashboard banner's lockup (`wt-waitron-lockup`) follows the choice through the theme's
 tokens.
 
-A till keeps Counter, Floor, Transfers and Pass on a horizontally scrollable strip, subject to
-the device and person's permissions. Transfers shows its pending count. Help, the operator and More
+A till keeps Counter, Floor and Pass on a horizontally scrollable strip, subject to
+the device and person's permissions. More shows the pending transfer count. Help, the operator and More
 stay reachable while the strip scrolls. Strip controls draw keyboard outlines inside their edges.
 While a venue logo is in use and has loaded, it is drawn first in the bar (`wt-venue-logo`,
 `size="bar"`, alt the legal name, no fallback) while every strip control fits beside it; otherwise
@@ -6837,7 +6837,7 @@ address changes while it shows (a new logo, or Light/Dark switching on a theme w
 the new image is 0 px wide until it loads, so the logo leaves the row and the strip shifts back, then
 forward once it loads. Cases: `apps/till/src/widgets/till-shell.counter-logo.test.ts`.
 
-On a till, More permanently holds Find a bill, My schedule, Profile when there is a profile choice,
+On a till, More holds Find a bill followed by Transfers where available, then My schedule, Profile when there is a profile choice,
 Language, Settings, About Waitron and Log out, then, while a venue logo is in use and has not failed, a rule and
 `wt-powered-by` with `login.powered_by` (A1096), last even when Testing shows. Settings holds Equipment and Zones on this device. The Stations entry appears
 only under Testing on Demo or Preparation installs with the existing station permission. Live tills
@@ -6949,10 +6949,9 @@ choose the starting zone. On the narrow floor, tap the zone and choose **Choose 
 phone…**. Elsewhere, open ☰ and find **Zones on this device** in Settings. These choices stay with the device and profile across operators and
 restarts. A display choice grants no permission. On a narrow till, the floor's zone chooser lists
 the selected counter zones by name beneath the table zones. A counter row opens Counter. The till header outside the narrow floor gives
-Counter one tab for one counter zone or a checked list for several. At phone width, keep Counter,
-Floor and the account controls in one row when there are no Transfers or Pass shortcuts. With
-shortcuts, Counter and Floor share the first row. The scrolling row fades at an edge with more
-buttons to reveal. Long counter names end in an ellipsis.
+Counter one tab for one counter zone or a checked list for several. At phone width on Counter, the
+Counter and Floor tabs share their own row when Counter has several zones or Pass is present.
+With one Counter zone and no Pass, the tabs and account controls share a row when they fit. Long counter names end in an ellipsis.
 The till's floor map and table list show the selected table zones. A handheld's Floor contains
 every selected zone, counter zones included. A handheld opens on its
 "Opens first" zone only once a choice is saved (the zones read's `saved`); before that it opens
