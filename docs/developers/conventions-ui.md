@@ -1102,10 +1102,10 @@ The shared package also runs `packages/ui-core/src/no-hardcoded-chrome.test.ts` 
 ## Inherited value wording
 
 The wording guard checks the English and Spanish phrases listed in the
-[inheritance design](../superpowers/specs/2026-11-24-inherited-values-design.md). It checks string
-literals in app and package translation files and code and alert tables. Text built with interpolation
-or joined from several literals can escape the check. The exceptions name the file, key, language
-and exact wording.
+[inheritance design](../superpowers/specs/2026-11-24-inherited-values-design.md). It reads individual
+string literals in TypeScript files under an app or package's `i18n` directory and in files matching
+`*strings.ts`, `codes.ts` or `alert-messages.ts`. Interpolation or concatenation can split a phrase
+across literals. The exceptions name the file, key, language and exact wording.
 
 ## No hardcoded chrome
 
