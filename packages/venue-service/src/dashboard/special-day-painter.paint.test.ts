@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens, setHelpMode } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import { painterFloorPlans } from "../testing/season-painter-fixture.js";
@@ -215,6 +215,7 @@ describe("the season under the paint", () => {
       "The season's hours could not be loaded.",
     );
     expect(grid(painter).underlay.size).toBe(0);
+    expect(part(painter, "zone-z2")!.querySelector(".zone-caption")).toBeNull();
     chip(painter, "paint-p2").click();
     await drag(painter, DEC_14, at("19:00"), at("22:00"));
     expect(grid(painter).days.get(DEC_14)).toEqual([dinner("19:00", "22:00")]);
@@ -588,7 +589,9 @@ describe("the department and zone picker", () => {
         "[name=department]",
       )!;
     const rows = part(painter, "owner-picker")!;
-    expect(rows.slot).toBe("row");
+    expect(rows.getBoundingClientRect().bottom).toBeLessThan(
+      part(painter, "paint-row")!.getBoundingClientRect().top,
+    );
     expect(department.value).toBe("d1");
     expect(department.options).toEqual([{ value: "d1", label: "Restaurant" }]);
     expect(part(painter, "zone-z1")?.textContent).toContain("Dining room");
@@ -596,6 +599,49 @@ describe("the department and zone picker", () => {
     expect(rows.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       grid(painter).getBoundingClientRect().top,
     );
+  });
+
+  it("keeps the paint brushes visible when a phone scrolls down to the grid", async () => {
+    const old = [window.innerWidth, window.innerHeight];
+    try {
+      await page.viewport(390, 844);
+      const { painter } = await mount();
+      painter.otherView = { label: "Staffing", open: () => {} };
+      await pick(painter, "zone:z2");
+      const scroller = painter.shadowRoot!.querySelector<HTMLElement>(".body")!;
+      scroller.scrollTop = scroller.scrollHeight;
+      expect(scroller.scrollTop).toBeGreaterThan(0);
+      const visible = scroller.getBoundingClientRect();
+      for (const key of ["paint-open", "paint-closed"]) {
+        const button = chip(painter, key).getBoundingClientRect();
+        expect(button.top).toBeGreaterThanOrEqual(visible.top);
+        expect(button.bottom).toBeLessThanOrEqual(visible.bottom);
+      }
+    } finally {
+      await page.viewport(old[0]!, old[1]!);
+    }
+  });
+
+  it("compares the Terrace caption with the department’s own painted hours", async () => {
+    const { painter } = await mount({
+      days: { sd1: storedDay({ dates: [{ date: DEC_14, closedAllDay: false }] }) },
+      season: () => ({
+        ranges: [dinner("20:00", "00:00")],
+        zones: { z2: [{ startsAt: "23:00", endsAt: "00:00" }] },
+      }),
+    });
+    expect(grid(painter).underlay.get(DEC_14)).toEqual([dinner("20:00", "00:00")]);
+    const terrace = part(painter, "zone-z2")!;
+    expect(terrace.textContent).toContain("closes 23:00");
+    await pick(painter, "zone:z2");
+    expect(grid(painter).underlay.get(DEC_14)).toEqual([
+      dinner("20:00", "23:00"),
+      closed("23:00", "00:00"),
+    ]);
+    await pick(painter, "d1");
+    await userEvent.click(chip(painter, "paint-closed"));
+    await drag(painter, DEC_14, at("23:00"), at("00:00"));
+    expect(terrace.textContent).toContain("as Restaurant");
   });
 
   it("shows an inherited late opening and updates it when Open lifts the closure", async () => {

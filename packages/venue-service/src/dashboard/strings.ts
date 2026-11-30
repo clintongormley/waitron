@@ -1262,7 +1262,7 @@ const es: Record<keyof typeof en, string> = {
   "painter.zone_opens": "abre a las {time}",
   "painter.zone_closes": "cierra a las {time}",
   "painter.zone_hint":
-    "Una zona abre con su departamento. Pinta {closed} sobre los tramos en los que la zona cierra antes o abre más tarde.",
+    "Una zona abre con su departamento. Pinta {closed} en las horas en que cierra antes o abre más tarde.",
   "painter.zone_shorter": "El horario de {zone} solo puede ser más corto que el de {department}.",
   "painter.paint": "Pintar:",
   "painter.new_period": "+ Nuevo periodo",

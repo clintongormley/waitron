@@ -496,6 +496,11 @@ it("the season steps and the picker are disabled while a save is in flight", asy
     painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       "[name=department]",
     )!;
+  const zones = () =>
+    [...painter.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.zone-choice")].map(
+      (zone) => zone.disabled,
+    );
+  expect(zones()).toEqual([false, false]);
   expect(steps()).toEqual([false, false]);
   expect(picker().disabled).toBe(false);
   saveButton(painter).click();
@@ -503,11 +508,13 @@ it("the season steps and the picker are disabled while a save is in flight", asy
   await settle(painter);
   expect(steps()).toEqual([true, true]);
   expect(picker().disabled).toBe(true);
+  expect(zones()).toEqual([true, true]);
   succeed();
   await expect.poll(() => frame(painter).busy).toBe(false);
   await settle(painter);
   expect(steps()).toEqual([false, false]);
   expect(picker().disabled).toBe(false);
+  expect(zones()).toEqual([false, false]);
 });
 
 it("after a save, the painting stays even though the last model refresh came before it", async () => {

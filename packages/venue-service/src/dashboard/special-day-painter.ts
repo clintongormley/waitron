@@ -41,6 +41,7 @@ import { paintRow, paintRowStyles } from "./paint-row.js";
 import {
   painterZonePicker,
   painterZonePickerStyles,
+  watchPainterZoneStrips,
   zoneBrushHint,
 } from "./painter-zone-picker.js";
 import { paintGridFill, painterViewSwitch, type PainterAlternate } from "./painter-parts.js";
@@ -261,10 +262,17 @@ export class SpecialDayPainter extends LitElement {
       :host {
         display: contents;
       }
-      .body {
+      .body,
+      .edit-layout {
         display: flex;
         gap: var(--wt-space-4);
         min-height: 0;
+      }
+      .body {
+        flex-direction: column;
+      }
+      .edit-layout {
+        flex: 1 1 0;
       }
       .panel {
         flex: none;
@@ -291,8 +299,11 @@ export class SpecialDayPainter extends LitElement {
       }
       @media (width < 720px) {
         .body {
-          flex-direction: column;
           overflow-y: auto;
+        }
+        .edit-layout {
+          flex: none;
+          flex-direction: column;
         }
         .panel {
           inline-size: auto;
@@ -402,6 +413,11 @@ export class SpecialDayPainter extends LitElement {
       }
     `,
   ];
+
+  constructor() {
+    super();
+    watchPainterZoneStrips(this);
+  }
 
   @property({ attribute: false }) api!: OpeningHoursApi;
   /** The host's live model; while nothing is edited, a save sends its clock revision. */
@@ -1884,10 +1900,12 @@ export class SpecialDayPainter extends LitElement {
             : nothing
         }
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
-        ${this.pickerFor()}
         <div class="body">
-          ${this.offered ? this.offer(this.offered) : this.panel(locked)}
-          <div class="dates">${this.paintArea(locked || this.offered !== undefined)}</div>
+          ${this.pickerFor()}
+          <div class="edit-layout">
+            ${this.offered ? this.offer(this.offered) : this.panel(locked)}
+            <div class="dates">${this.paintArea(locked || this.offered !== undefined)}</div>
+          </div>
         </div>
       </painter-frame>
       ${this.deleteDialog()}${this.periods.render()}`;

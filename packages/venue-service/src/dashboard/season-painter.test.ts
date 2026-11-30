@@ -189,12 +189,32 @@ it("shows each zone's hours and returns to the department with the keyboard", as
   await control.updateComplete;
   control.focus();
   expect(control.shadowRoot!.activeElement?.textContent).toContain("Restaurant");
+  const selectedDepartment = control.shadowRoot!.querySelector('[aria-checked="true"]')!;
+  const zone = name("z2")!;
+  expect(getComputedStyle(selectedDepartment).backgroundColor).toBe(
+    getComputedStyle(zone).backgroundColor,
+  );
   await userEvent.keyboard("{Enter}");
   await settle(painter);
   expect(name("z2")!.getAttribute("aria-pressed")).toBe("false");
   expect(grid(painter).chosen).toBe("p1");
   expect(painter.edited().zones).toEqual(["z2"]);
 });
+
+it.each([
+  { name: "first", from: 6 * 60, to: 10 * 60, caption: "opens 20:00" },
+  { name: "last", from: 14 * 60, to: 17 * 60, caption: "closes 16:00" },
+])(
+  "names the remaining hours when a zone skips the $name service",
+  async ({ from, to, caption }) => {
+    const model = withDays(painterModel(), "d1", {
+      1: [slot("p1", "12:00", "16:00"), slot("p2", "20:00", "23:00")],
+    });
+    const { painter } = await mount({ model, zoneId: "z2" });
+    await drag(painter, "1", from, to);
+    expect(chip(painter, "zone-z2")!.textContent).toContain(caption);
+  },
+);
 
 it("a department paints its periods with Closed erasing; a zone paints Closed over the department's week drawn faded", async () => {
   const { painter } = await mount();
@@ -1047,7 +1067,9 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
         const zoneStrip = ownerRows.querySelector<HTMLElement>('[role="group"]')!;
         const lastZone = chip(painter, "zone-z4")!;
         expect(zoneStrip.scrollWidth).toBeGreaterThan(zoneStrip.clientWidth);
+        picker(painter).focus();
         lastZone.focus();
+        expect(painter.shadowRoot!.activeElement).toBe(lastZone);
         expect(lastZone.getBoundingClientRect().right).toBeLessThanOrEqual(
           zoneStrip.getBoundingClientRect().right,
         );
@@ -1071,6 +1093,25 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
       await page.viewport(old[0]!, old[1]!);
     }
   });
+});
+
+it("on a phone reveals the chosen zone and signals more zones at the edge", async () => {
+  const old = [window.innerWidth, window.innerHeight];
+  try {
+    await page.viewport(390, 844);
+    const { painter } = await mount({ model: busyRestaurant(), zoneId: "z3" });
+    const strip = chip(painter, "zone-z3")!.parentElement!;
+    const visible = () => {
+      const chosen = chip(painter, "zone-z3")!.getBoundingClientRect();
+      const bounds = strip.getBoundingClientRect();
+      return chosen.left >= bounds.left && chosen.right <= bounds.right;
+    };
+    await expect.poll(visible).toBe(true);
+    expect(strip.scrollLeft).toBeGreaterThan(0);
+    expect(getComputedStyle(strip).maskImage).not.toBe("none");
+  } finally {
+    await page.viewport(old[0]!, old[1]!);
+  }
 });
 
 it("at 1280×900 the grid fills the space under the paint row, still showing the whole day", async () => {

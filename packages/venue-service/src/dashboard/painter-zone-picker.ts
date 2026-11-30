@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type LitElement } from "lit";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { ClosedRange, ServiceRange } from "../service-day.js";
@@ -16,14 +16,13 @@ interface ZoneDay {
 function dayCaption({ dayCutover, ranges, closures }: ZoneDay): string | undefined {
   const hours = zoneOwnHours(ranges, closures, { dayCutover, endMinute: 1440 });
   if (!hours.closed.length) return undefined;
-  const removed = joinPlacedRanges(hours.closed);
-  if (removed.length === 1 && hours.ranges.length) {
-    const cut = removed[0]!;
-    const first = hours.ranges[0]!;
-    const last = hours.ranges.at(-1)!;
-    if (cut.end === first.start) return format("painter.zone_opens", { time: first.startsAt });
-    if (cut.start === last.end) return format("painter.zone_closes", { time: last.endsAt });
-  }
+  const remaining = joinPlacedRanges(hours.ranges);
+  const first = remaining[0];
+  const last = remaining.at(-1);
+  if (first && hours.closed.every(({ end }) => end <= first.start))
+    return format("painter.zone_opens", { time: first.startsAt });
+  if (last && hours.closed.every(({ start }) => start >= last.end))
+    return format("painter.zone_closes", { time: last.endsAt });
   return t("painter.zone_own");
 }
 
@@ -34,6 +33,62 @@ function zoneCaption(days: readonly ZoneDay[], department: string) {
   return caption === undefined
     ? { differs: false, text: format("painter.zone_same", { department }) }
     : { differs: true, text: caption };
+}
+
+function markOwnerOverflow(strip: HTMLElement) {
+  strip.toggleAttribute("data-more-before", strip.scrollLeft > 1);
+  strip.toggleAttribute(
+    "data-more-after",
+    strip.scrollWidth - strip.clientWidth - strip.scrollLeft > 1,
+  );
+}
+
+export function watchPainterZoneStrips(host: LitElement) {
+  const observed = new Set<HTMLElement>();
+  const last = new WeakMap<HTMLElement, { button: HTMLElement; left: number; width: number }>();
+  function update(strip: HTMLElement, resized = false) {
+    if (!strip.clientWidth) return;
+    const button = strip.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (button) {
+      const { offsetLeft: left, offsetWidth: width } = button;
+      const before = last.get(strip);
+      if (resized || before?.button !== button || before.left !== left || before.width !== width) {
+        const bounds = strip.getBoundingClientRect();
+        const picked = button.getBoundingClientRect();
+        const padding = Number.parseFloat(getComputedStyle(strip).scrollPaddingRight);
+        if (picked.left < bounds.left + padding)
+          strip.scrollLeft += picked.left - bounds.left - padding;
+        else if (picked.right > bounds.right - padding)
+          strip.scrollLeft += picked.right - bounds.right + padding;
+        last.set(strip, { button, left, width });
+      }
+    } else last.delete(strip);
+    markOwnerOverflow(strip);
+  }
+  const observer = new ResizeObserver((entries) => {
+    for (const { target } of entries) update(target as HTMLElement, true);
+  });
+  host.addController({
+    hostUpdated() {
+      const strips = new Set(host.renderRoot.querySelectorAll<HTMLElement>(".owner-strip"));
+      for (const strip of observed) {
+        if (strips.has(strip)) continue;
+        observer.unobserve(strip);
+        observed.delete(strip);
+      }
+      for (const strip of strips) {
+        if (!observed.has(strip)) {
+          observer.observe(strip);
+          observed.add(strip);
+        }
+        update(strip);
+      }
+    },
+    hostDisconnected() {
+      observer.disconnect();
+      observed.clear();
+    },
+  });
 }
 
 export const painterZonePickerStyles = css`
@@ -53,10 +108,27 @@ export const painterZonePickerStyles = css`
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
   }
   .owner-strip {
+    position: relative;
     display: flex;
     gap: var(--wt-space-2);
     overflow-x: auto;
+    scroll-padding-inline: var(--wt-space-3);
     padding: var(--wt-field-line-width-active) var(--wt-space-1);
+  }
+  .owner-strip[data-more-before] {
+    --owner-fade-before: var(--wt-space-3);
+  }
+  .owner-strip[data-more-after] {
+    --owner-fade-after: var(--wt-space-3);
+  }
+  .owner-strip:is([data-more-before], [data-more-after]) {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      var(--wt-color-bg) var(--owner-fade-before, 0px),
+      var(--wt-color-bg) calc(100% - var(--owner-fade-after, 0px)),
+      transparent
+    );
   }
   .owner-strip > * {
     flex: none;
@@ -64,7 +136,13 @@ export const painterZonePickerStyles = css`
   .owner-strip wt-segmented-control {
     max-width: none;
   }
+  .owner-strip wt-segmented-control[data-zone] {
+    --wt-segmented-selected-fill: var(--wt-color-surface);
+    --wt-segmented-selected-ink: var(--wt-color-text);
+  }
   .zone-choice {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
     display: grid;
     align-content: center;
     min-inline-size: var(--wt-tap-min);
@@ -108,6 +186,7 @@ export const painterZonePickerStyles = css`
 export function painterZonePicker(options: {
   departments: readonly Department[];
   department: Department;
+  slot?: string;
   zoneId: string | undefined;
   disabled: boolean;
   readOnly: boolean;
@@ -116,16 +195,18 @@ export function painterZonePicker(options: {
 }) {
   const { departments, department, zoneId, disabled, readOnly, pick, zoneDays } = options;
   const [before, after] = t("painter.zone_hint").split("{closed}");
-  return html`<div slot="row" class="owner-picker" data-test="owner-picker">
+  const scroll = (event: Event) => markOwnerOverflow(event.currentTarget as HTMLElement);
+  return html`<div slot=${options.slot ?? nothing} class="owner-picker" data-test="owner-picker">
     <div class="owner-row">
       <span class="owner-label" aria-hidden="true">${t("painter.department")}</span>
-      <div class="owner-strip">
+      <div class="owner-strip" @scroll=${scroll}>
         <wt-segmented-control
           name="department"
           hide-label
           label=${t("painter.department")}
           .value=${department.id}
           .options=${departments.filter(({ active }) => active).map(({ id, name }) => ({ value: id, label: name }))}
+          ?data-zone=${zoneId !== undefined}
           ?reselect=${zoneId !== undefined}
           ?disabled=${disabled}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -139,7 +220,12 @@ export function painterZonePicker(options: {
       department.zones.length
         ? html`<div class="owner-row">
               <span class="owner-label" aria-hidden="true">${t("painter.zone")}</span>
-              <div class="owner-strip" role="group" aria-label=${t("painter.zone")}>
+              <div
+                class="owner-strip"
+                role="group"
+                aria-label=${t("painter.zone")}
+                @scroll=${scroll}
+              >
                 ${department.zones.map(({ id, name }) => {
                   const days = zoneDays(id);
                   const caption =

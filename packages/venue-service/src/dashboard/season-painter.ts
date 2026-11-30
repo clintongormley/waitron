@@ -34,6 +34,7 @@ import { paintRow, paintRowStyles } from "./paint-row.js";
 import {
   painterZonePicker,
   painterZonePickerStyles,
+  watchPainterZoneStrips,
   zoneBrushHint,
 } from "./painter-zone-picker.js";
 import {
@@ -160,6 +161,11 @@ export class SeasonPainter extends LitElement {
       }
     `,
   ];
+
+  constructor() {
+    super();
+    watchPainterZoneStrips(this);
+  }
 
   @property({ attribute: false }) api!: OpeningHoursApi;
   /** Refreshed by the host from its live watch; `refresh` says what an edited week keeps. */
@@ -602,6 +608,7 @@ export class SeasonPainter extends LitElement {
     return painterZonePicker({
       departments: this.model.departments,
       department,
+      slot: "row",
       zoneId: this.zone(department)?.id,
       disabled: this.saving,
       readOnly: this.readOnly,

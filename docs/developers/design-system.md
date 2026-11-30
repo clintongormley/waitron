@@ -7928,9 +7928,10 @@ deletion refreshes the Calendar and puts focus on Add season.
 ### Department and zone rows in the hours editors
 
 In a season’s standard week and a special day, the Department row keeps the owning department
-selected while you view a zone. Activate that department again to return to its brushes. The Zone
-row gives each choice a caption from the draft’s effective opening hours. Both rows scroll inside
-their own strip when space runs out. You can reach each option with the keyboard.
+selected for keyboard navigation while you view a zone, with an unfilled button. Activate that
+department again to return to its brushes. The Zone row gives each choice a caption from the draft’s
+effective opening hours. Both rows scroll inside their own strip when space runs out. A fade marks
+the edge with more choices, and the selected zone comes into view.
 
 ### Permanent department and zone Delete
 
