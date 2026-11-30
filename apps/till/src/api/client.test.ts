@@ -6670,6 +6670,13 @@ describe("a custom item's approval", () => {
     );
   });
 
+  it("approveCustomItem passes through its cancellation signal", async () => {
+    const signal = new AbortController().signal;
+    const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await new TillApi("", fetchStub).approveCustomItem("m-1", "1234", { signal });
+    expect(fetchStub.mock.calls[0]![1]).toMatchObject({ signal });
+  });
+
   it("listApprovers asks for the holders of order.custom_item", async () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse([]));
     await new TillApi("", fetchStub).listApprovers("order.custom_item");
