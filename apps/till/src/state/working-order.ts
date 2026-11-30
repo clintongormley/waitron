@@ -498,7 +498,8 @@ export class WorkingOrderStore {
     return this.#loadGeneration;
   }
 
-  /** Refuses staff edits until the basket is cleared or loaded again; releasing a
+  /** Refuses staff edits until the basket is cleared or loaded again, or {@link endEditsHold} ends
+   * it; releasing a
    * {@link lockEdits} lock does not end it. For a basket whose stored copy could not be read, or
    * whose card payment has no answer ({@link EditsHeldFor}). */
   holdEditsUntilLoad(why: EditsHeldFor = "unread"): void {

@@ -5937,8 +5937,9 @@ export class TillApp extends LitElement {
     this.basketStale = unsaved.some(
       (line) => line.blocked === undefined && isStale(line, versions, lookup),
     );
-    // A card-held basket cannot be reviewed. Its Pay saves no new lines: `#collectCard` sends only
-    // the matching resend, and `#syncIfDirty` refuses a changed basket before the payment window.
+    // A card-held basket cannot be reviewed. Its Pay sends nothing the unanswered payment did not:
+    // `#collectCard` sends only the matching resend, and `#syncIfDirty` refuses a changed basket
+    // before the payment window.
     this.basketHeld =
       this.#store.editsHeldFor !== "card_unanswered" &&
       unsaved.some((line) => line.blocked !== undefined || isStale(line, versions, lookup));
@@ -6926,8 +6927,9 @@ export class TillApp extends LitElement {
     this.errorKey = { billPayments: amountToPay(outstanding) };
   }
 
-  /** A held basket sends nothing until it is loaded again or cleared, except a placed order's payment
-   * and the identical retry of an unanswered card payment. */
+  /** A held basket sends nothing until it is loaded again or cleared, or a refused retry finds its
+   * order's revision unchanged, except a placed order's payment and the identical retry of an
+   * unanswered card payment. */
   #refuseUnreadBasket(collecting: boolean): boolean {
     if (!this.#store.editsHeld || collecting) return false;
     this.errorKey = heldRefusal(this.#store);
@@ -7146,7 +7148,8 @@ export class TillApp extends LitElement {
   #heldForCardAnswer?: { id: string; visit: number; payload: string };
 
   /** While a reader payment of the basket has no answer its lines keep no ids, so a custom line
-   * holds the basket until it is loaded again or cleared; that payment's retry still goes. */
+   * holds the basket until it is loaded again or cleared, or a refused retry finds its order's
+   * revision unchanged (`#afterRefusedCardResend`); that payment's retry still goes. */
   #holdForCardAnswer(id: string, session: number, visit: number, payload: string): void {
     if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
     if (!this.#store.persisted || !this.#store.holdsNewCustomLine) return;
