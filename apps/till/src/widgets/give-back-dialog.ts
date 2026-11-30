@@ -118,7 +118,6 @@ export class TillGiveBackDialog extends LitElement {
   @query("wt-dialog") private refundDialog?: WtDialog;
   @property({ attribute: false }) api!: GiveBackApi;
   @property({ attribute: false }) session!: GiveBackSession;
-  /** The under-way view's cash and card parts, each saved before it is sent. */
   @property({ attribute: false }) corrections!: InvoiceCorrectionSession;
   @property({ attribute: false }) refunds!: TenderRefundSession;
   @property({ attribute: false }) capabilities: readonly string[] = [];
@@ -165,7 +164,6 @@ export class TillGiveBackDialog extends LitElement {
   readonly #beforeClose = async (reason: LeaveReason) =>
     !this.#writing() &&
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
-  /** A send already in flight still reaches its outcome after the window closes. */
   #open(): boolean {
     return this.isConnected && this.active;
   }
@@ -243,7 +241,9 @@ export class TillGiveBackDialog extends LitElement {
     this.reasonsLoading = true;
     try {
       this.reasons = await this.api.listAdjustmentReasons();
-    } catch {}
+    } catch {
+      // The picker can retry this read.
+    }
     this.reasonsLoading = false;
   }
   #money(value: string): string {
@@ -500,7 +500,6 @@ export class TillGiveBackDialog extends LitElement {
       needs,
     );
   }
-  /** A press saved earlier whose answer was lost, or a rest still to follow, opens where it was. */
   #restore(): void {
     const { sent, rest } = this.#saved(true) ?? { sent: null, rest: null };
     if (sent) this.step = lostFor(sent);
@@ -513,6 +512,7 @@ export class TillGiveBackDialog extends LitElement {
       return;
     }
     const ask = { ...step.ask, manualConfirmed: true };
+    // Recording a separate-terminal refund always requires a PIN.
     const rights = [...new Set<GiveBackRight>([...step.needs, "sale.refund"])];
     await this.#askApprover(this.#submitting(ask, rights));
   }

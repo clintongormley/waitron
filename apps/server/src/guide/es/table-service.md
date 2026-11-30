@@ -488,7 +488,7 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
   úsalos para elegir cuántas porciones devolver. **A devolver** se rellena
   con el valor de lo que has marcado. Puedes reducirlo. Si quieres devolver más de lo que valen
   esos platos, elige **Un importe**. Al volver a abrir la devolución, comprueba qué porciones quedan.
-- **Un importe**. Escribe el **A devolver** que elijas, hasta el saldo que aparece.
+- **Un importe**. Escribe en **A devolver** el importe que elijas, hasta el saldo que aparece.
 - **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa

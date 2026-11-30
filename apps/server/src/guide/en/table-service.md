@@ -464,7 +464,7 @@ On a past receipt, choose **Refund**. **What is the refund for?** offers three c
   appear, use them to choose how many portions to return. **Refund** starts at the value of the
   dishes you picked. You can lower it. If you want to refund more than those dishes are worth,
   choose **An amount**. The next time you open Refund, check which portions are still listed.
-- **An amount**. Enter the **Refund** you choose, up to the balance shown.
+- **An amount**. Enter the amount in **Refund**, up to the balance shown.
 - **The tip**. Refund some or all of the money the guest paid on top of the bill.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.

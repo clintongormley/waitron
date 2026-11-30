@@ -678,7 +678,7 @@ describe("a card refund the box knows is waiting", () => {
     api.retryTenderRefund.mockResolvedValueOnce(refundAnswer({ state: "completed" }));
     api.readGiveBack.mockResolvedValueOnce(PENDING).mockResolvedValueOnce(VIEW);
     check(el)!.click();
-    await vi.waitFor(() => expect(status(el)).toBe("€5.00 is refunded to card ···4242."));
+    await vi.waitFor(() => expect(status(el)).toBe("€5.00 is refunded to card ··4242."));
     expect(choice(el, "goodwill")!.disabled).toBe(false);
     expect(check(el)).toBeNull();
     expect(api.retryTenderRefund).toHaveBeenCalledTimes(2);
@@ -755,7 +755,7 @@ describe("a card refund the box knows is waiting", () => {
     api.retryTenderRefund.mockResolvedValueOnce(refundAnswer({ state: "completed" }));
     api.readGiveBack.mockResolvedValueOnce(PENDING).mockResolvedValueOnce(VIEW);
     approve(el);
-    await vi.waitFor(() => expect(status(el)).toBe("€5.00 is refunded to card ···4242."));
+    await vi.waitFor(() => expect(status(el)).toBe("€5.00 is refunded to card ··4242."));
     expect(prompt(el)).toBeNull();
     const approver = { personId: "boss", pin: "1234" };
     expect(api.retryTenderRefund.mock.calls).toEqual([
@@ -851,7 +851,7 @@ describe("a card refund the box knows is waiting", () => {
 
     answer.resolve(refundAnswer({ state: "completed" }));
     api.readGiveBack.mockResolvedValueOnce(VIEW);
-    await vi.waitFor(() => expect(status(el)).toBe("€5.00 is refunded to card ···4242."));
+    await vi.waitFor(() => expect(status(el)).toBe("€5.00 is refunded to card ··4242."));
     expect(api.readGiveBack).toHaveBeenCalledTimes(3);
     expect(api.retryTenderRefund).toHaveBeenCalledOnce();
     expect(dialog.dismissible).toBe(true);
@@ -2186,7 +2186,7 @@ describe("sending", () => {
       ],
     }));
     const el = await press(api, "card-1");
-    await vi.waitFor(() => expect(outcomeText(el)).toContain("€2.00 is refunded to card ···4242."));
+    await vi.waitFor(() => expect(outcomeText(el)).toContain("€2.00 is refunded to card ··4242."));
     expect(outcomeText(el)).not.toContain("waiting");
     expect(root(el).querySelector("[data-check-again]")).toBeNull();
   });
@@ -2295,7 +2295,7 @@ describe("sending", () => {
     el.remove();
     release();
     // Check again marks the first refund back as its last step before it would send the rest.
-    await vi.waitFor(() => expect(outcomeText(el)).toContain("is refunded to card ···4242."));
+    await vi.waitFor(() => expect(outcomeText(el)).toContain("is refunded to card ··4242."));
     expect(api.giveBack).toHaveBeenCalledOnce();
   });
 
@@ -2518,7 +2518,7 @@ describe("sending", () => {
       await vi.waitFor(() => expect(api.retryTenderRefund).toHaveBeenCalledOnce());
       el.remove();
       answer.resolve(refundAnswer({ state: "completed" }));
-      await vi.waitFor(() => expect(outcomeText(el)).toContain("is refunded to card ···4242."));
+      await vi.waitFor(() => expect(outcomeText(el)).toContain("is refunded to card ··4242."));
       expect(api.giveBack).toHaveBeenCalledOnce();
       expect(new GiveBackSession(SCOPE, api).read("sale-1")?.rest?.request).toEqual(restRequest);
     });
@@ -2599,7 +2599,7 @@ describe("sending", () => {
       refusal: { code: "give_back.refund_failed", params: {} },
     }));
     const el = await press(api, "card-1");
-    await vi.waitFor(() => expect(outcomeText(el)).toContain("€2.00 is refunded to card ···4242."));
+    await vi.waitFor(() => expect(outcomeText(el)).toContain("€2.00 is refunded to card ··4242."));
     expect(outcomeText(el)).toContain(codeMessage("give_back.refund_failed", "en"));
     expect(root(el).querySelector("[data-check-again]")).toBeNull();
     expect(heading(el)).toBe("Partly refunded");
@@ -2651,7 +2651,7 @@ describe("sending", () => {
     const el = await press(api, "card-1");
     await vi.waitFor(() => expect(underWay(el)).not.toBeNull());
     expect(heading(el)).toBe(t("give_back.under_way"));
-    expect(outcomeText(el)).toContain("€5.00 is refunded to card ···4242.");
+    expect(outcomeText(el)).toContain("€5.00 is refunded to card ··4242.");
     expect(underWay(el)!.correction).toBe(UNDER_WAY);
     expect(root(el).querySelector("[data-check-again]")).toBeNull();
   });

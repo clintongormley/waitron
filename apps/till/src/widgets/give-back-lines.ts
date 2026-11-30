@@ -15,6 +15,7 @@ import type {
   GiveBackWay,
 } from "../api/give-back-types.js";
 import { startOf, usable } from "./give-back-draft.js";
+import { refundCardDigits } from "./give-back-steps.js";
 import { lineName } from "../screens/till-ticket-view.js";
 import { quantityText, unservedDishText } from "./dish-format.js";
 
@@ -196,8 +197,6 @@ export function wayLines(
     })}
   </fieldset>`;
 }
-
-export const refundCardDigits = (last4: string | null): string => (last4 ? `··${last4}` : "");
 
 /** One answer to "What is it for?", or why it must wait. */
 export function choiceRow(

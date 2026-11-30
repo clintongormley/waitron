@@ -193,6 +193,9 @@ export function terminalStep(
     </wt-form-actions>`;
 }
 
+export const refundCardDigits = (last4: string | null | undefined): string =>
+  last4 ? `··${last4}` : "";
+
 const cardBack = (amount: string, card: string) =>
   card === ""
     ? t("give_back.done_card_any").replace("{amount}", () => amount)
@@ -303,7 +306,7 @@ function outcomeLines(
   const complete = fullyRefunded(outcome);
   // An open correction's money is not with the card company: only refunds wait for it.
   const pending = amounts("pending", ["refund", "extra"]);
-  const card = way?.last4 ? `···${way.last4}` : "";
+  const card = refundCardDigits(way?.last4);
   const lines: string[] = [];
   if (positive(back))
     lines.push(
@@ -311,8 +314,8 @@ function outcomeLines(
         ? t("give_back.done_cash").replace("{amount}", () => money(back))
         : way?.manual
           ? t("give_back.done_terminal").replace("{amount}", () => money(back))
-          : complete && way?.last4
-            ? fill(t("give_back.refunded_card"), { amount: money(back), card: `··${way.last4}` })
+          : complete && card
+            ? fill(t("give_back.refunded_card"), { amount: money(back), card })
             : cardBack(money(back), card),
     );
   const corrected = outcome.parts.filter(
@@ -516,7 +519,7 @@ export function askedAgainText(refund: RefundAskedAgain): string {
   if (refund.state === "failed")
     return [t("tender_refund.failed"), ...balanceReason(refund.refusalReason)].join(" ");
   const back = money(sumOf([refund.appliedAmount, refund.tipAmount]));
-  return cardBack(back, refund.last4 === null ? "" : `···${refund.last4}`);
+  return cardBack(back, refundCardDigits(refund.last4));
 }
 
 /** Check again on the choices: reads the receipt and, while a card refund on it waits and the window

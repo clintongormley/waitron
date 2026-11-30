@@ -87,7 +87,6 @@ export function refundDetails(
         name="amount"
         fixed-unit
         hide-label
-        align-amount-end
         variant="outlined"
         .locale=${currentLocale()}
         .label=${label}
