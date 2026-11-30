@@ -1009,7 +1009,8 @@ device still use the folded row, `till-pay-equipment`.
 
 Place your `wt-button` actions in `wt-foot-button-bar`. It stacks them by default. Use `layout="row"`
 for buttons that sit side by side, such as the order buttons and Paid's foot on a phone held
-sideways. A ghost button in the `link` slot goes below the main actions. Set
+sideways; a row wraps a button that does not fit onto another line unless
+`--wt-foot-actions-wrap` is `nowrap`. A ghost button in the `link` slot goes below the main actions. Set
 `--wt-foot-padding-bottom` when the surrounding screen supplies its own bottom inset.
 Use the `footer` part to remove the top border when the buttons share the sheet's surface. Paid on
 a phone held sideways also uses it to put the link in a column beside the actions; that rule
@@ -1357,11 +1358,21 @@ the set-menu Bill view; beside the menu the bar is one row,
 **Menu** (outlined, an up chevron before the word; narrow only), **Pay** with the bill's amount
 (the amount tabular at medium weight; always outlined; absent where the bill is not paid on
 the sheet), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
-and reading "Send" with nothing to send. The box is `position: sticky` with `bottom: 0` and
+and reading "Send" with nothing to send. As the frames draw it, the foot pads 10 12 22 and its
+buttons' text is `(--wt-font-size-md + --wt-font-size-lg) / 2` (16 px), Menu padded 14 each side; the
+three stay on one row (`--wt-foot-actions-wrap: nowrap`), and a font or translation too wide for it
+breaks Pay's or Send's label between its words inside the button. The box is `position: sticky` with `bottom: 0` and
 `margin-block-start: auto`, so it sits at the window's foot under a short order too
-(`apps/till/src/screens/table-order-layout.ts`). Narrow, it is a child of the screen, not of the
+(`apps/till/src/screens/table-order-layout.ts`). It runs to the window's bottom and, narrow, to both
+sides: the shell's box holding the screen (`main.body`, or the drill box on a till) reaches over the
+page's padding while it holds the table order (`data-order-edge`, `apps/till/src/widgets/shell-edge.ts`) and
+sets `--wt-screen-edge`, which the screen pads itself back by; the dock reaches out again by that
+and the screen's own inline padding (`--order-end-reach`), and its draft bar and quiet sentence stay
+inside them. Narrow, it is a child of the screen, not of the
 order pane, since a sticky box cannot rise above its parent's top, and it is hidden on Menu. Side by
-side (`.beside`), it sits under the order column. The rest of the pay section (bill choices, the
+side (`.beside`), it sits under the order column, and the column, its sent rows and the dock run on
+to the window's end, their contents where they were; the column also reaches down through the
+screen's gap to the dock, so no band of the page shows between them. The rest of the pay section (bill choices, the
 part-payment amounts, Still to pay at this table while a second bill owes) stays in the flow above
 it. A device that cannot take payment draws no Pay and no pay section; it shows Pay's amount
 read-only as a "To pay" row of its own (`[data-order-amount]`) just above Still to pay at this
@@ -1370,12 +1381,17 @@ panel keep clear (`scroll-margin-block-end`), and also reports it to the app as
 `order-dock-resized` (0 when the box goes or the screen leaves). The app writes that into its own
 `--wt-order-dock-height`, kept apart from the floor's `--wt-floor-controls-height`, and the bottom
 messages (`.submitted-toast`: Served, Undo and the rest) sit `--wt-space-2` above the larger of the
-two (`apps/till/src/widgets/floor-bar.ts`). Guards: `till-table-order-screen.order-foot.test.ts`
+two (`apps/till/src/widgets/floor-bar.ts`); since the dock ends at the window's bottom, that is
+`--wt-space-2` above the dock. Guards: `till-table-order-screen.order-foot.test.ts`
 and `apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragraph: the screen
-cases use a stand-in for the shell's scroll area, and the messages case is checked at 390 × 844
-and 1024 × 768 only; its "on a handheld turned sideways" cases check the bar's one row and the room
-above the dock at 844 × 390, with and without a new dish, in English and Spanish in `PHONE_FONT`, and the one row again in
-Spanish with the buttons' letters spaced 0.1 em wider, where a label breaks inside its button.
+cases use a stand-in for the shell's scroll area; the app cases lay the page out as `index.html`
+does, and check the messages at 390 × 844, 844 × 390, 800 × 1280, 1024 × 768 and 1280 × 800, and the
+dock's edges at four of those sizes; the "on a phone held upright" cases check the foot's one row at
+390 × 844 with Pay at 59.00 and three dishes to send, in English and Spanish in `PHONE_FONT`, and in
+Spanish with the buttons' letters spaced 0.1 em wider; the "on a handheld turned sideways" cases
+check the bar's one row and the room above the dock at 844 × 390, with and without a new dish, in
+English and Spanish in `PHONE_FONT`, and the one row again in Spanish with the buttons' letters
+spaced 0.15 em wider, where a label breaks inside its button.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not

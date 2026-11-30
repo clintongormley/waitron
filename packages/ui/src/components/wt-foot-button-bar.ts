@@ -31,7 +31,7 @@ export class WtFootButtonBar extends LitElement {
 
       :host([layout="row"]) .actions {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: var(--wt-foot-actions-wrap, wrap);
       }
 
       ::slotted(wt-button) {

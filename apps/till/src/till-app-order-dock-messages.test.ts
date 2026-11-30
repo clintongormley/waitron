@@ -100,18 +100,22 @@ const toastBox = (el: TillApp, name: "served" | "submitted") =>
 describe("A1211 the bottom messages sit above the order's dock", () => {
   it.each([
     [390, 844, "phone-portrait"],
+    [844, 390, "phone-portrait"],
+    [800, 1280, "phone-portrait"],
     [1024, 768, "till"],
+    [1280, 800, "till"],
   ] as const)("at %ix%i the Served message covers none of the dock's buttons", async (...size) => {
     const [width, height, formFactor] = size;
     const oldWidth = innerWidth,
       oldHeight = innerHeight;
     await page.viewport(width, height);
     try {
-      const { el } = await mountApp({
+      const { el, host } = await mountApp({
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
         readCurrentOrders: vi.fn(async () => structuredClone(orders)),
         markServed: vi.fn().mockResolvedValue({ revision: 4 }),
       });
+      asPage(host, el);
       const order = await openPartyTable(el);
       order
         .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
@@ -126,6 +130,8 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       await expect
         .poll(() => toastBox(el, "served").bottom <= dock.getBoundingClientRect().top)
         .toBe(true);
+      // --wt-space-2 above the dock's top.
+      expect(Math.abs(dockTop - 8 - toastBox(el, "served").bottom)).toBeLessThanOrEqual(1);
       for (const selector of [
         '[data-foot="pay"]',
         '[data-foot="send"]',
@@ -186,9 +192,13 @@ const DRAFT_BUTTONS = [
   '[data-draft-action="fire-selected"]',
 ] as const;
 
-/** Text 0.1 em a letter wider than the font draws it, as a wider font or a longer word would be. */
-const widerLetters = new CSSStyleSheet();
-widerLetters.replaceSync("button { letter-spacing: 0.1em; text-rendering: geometricPrecision; }");
+/** Text `spacing` a letter wider than the font draws it, as a wider font or a longer word would be. */
+function lettersWiderBy(spacing: string): CSSStyleSheet {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(`button { letter-spacing: ${spacing}; text-rendering: geometricPrecision; }`);
+  return sheet;
+}
+const widerLetters = lettersWiderBy("0.15em");
 
 describe("on a handheld turned sideways, the order keeps room above its dock", () => {
   let font: FontFace | undefined;
@@ -278,7 +288,8 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     const { root, buttons, tops } = await sideways("es");
     for (const button of buttons) {
       const shadow = button.shadowRoot!;
-      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, widerLetters];
+      // At 0.1 em the bar, which now runs to the window's end, holds every label whole.
+      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, lettersWiderBy("0.15em")];
     }
     expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
     // A label broken between its words shows the widened labels did not fit the row whole.
@@ -297,4 +308,157 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       }
     }
   });
+});
+
+/** Lays `host` out as `index.html` lays out the page: the window's size, less the page's padding,
+ * which is narrower below 40rem. */
+function asPage(host: HTMLElement, el: TillApp): void {
+  const padding = innerWidth <= 640 ? "8px" : "24px";
+  Object.assign(host.style, { position: "fixed", inset: "0", boxSizing: "border-box", padding });
+  host.style.setProperty("--wt-page-padding", padding);
+  el.style.display = "block";
+  el.style.height = "100%";
+}
+
+const threeDishes: TillProduct = { ...dish, unitPrice: "15.00" };
+
+describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row", () => {
+  let font: FontFace | undefined;
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    if (font !== undefined) document.fonts.delete(font);
+    font = undefined;
+    setLocale("en");
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  /** A 390 × 844 phone in `locale`, its Pay at 59.00 and three dishes to send. */
+  async function upright(locale: "en" | "es") {
+    await page.viewport(390, 844);
+    font = await loadPhoneFont();
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getDeviceIdentity: vi
+        .fn()
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+      readCurrentOrders: vi.fn(async () => structuredClone(orders)),
+    });
+    asPage(host, el);
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    const order = await openPartyTable(el);
+    order
+      .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+      .store.addProduct(threeDishes, "3");
+    setLocale(locale);
+    await flush(el);
+    await expect
+      .poll(() => tableOrder(el)?.shadowRoot?.querySelector('[data-foot="send"]') ?? null)
+      .not.toBeNull();
+    await resized(tableOrder(el)!);
+    const root = tableOrder(el)!.shadowRoot!;
+    const buttons = (["menu", "pay", "send"] as const).map((kind) =>
+      root.querySelector<HTMLElement>(`[data-order-foot-bar] [data-foot="${kind}"]`)!,
+    );
+    const words = buttons.map((button) => button.textContent!.replace(/\s+/g, " ").trim());
+    expect(words).toEqual(
+      locale === "en" ? ["Menu", "Pay €59.00", "Send 3"] : ["Carta", "Cobrar 59,00 €", "Enviar 3"],
+    );
+    const tops = () => buttons.map((button) => button.getBoundingClientRect().top);
+    return { root, buttons, tops };
+  }
+
+  it.each(["en", "es"] as const)(
+    "in %s, each label whole on one line, in the frame's 16 px text",
+    async (locale) => {
+      const { buttons, tops } = await upright(locale);
+      expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
+      for (const button of buttons) {
+        const label = button.textContent!.trim();
+        expect(new Set(textRects(button).map((rect) => rect.top)).size, label).toBe(1);
+        expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize, label).toBe(
+          "16px",
+        );
+      }
+    },
+  );
+
+  it("in es with letters wider than a phone draws them, the three still share one row, each a whole tap target holding its label", async () => {
+    const { root, buttons, tops } = await upright("es");
+    for (const button of buttons) {
+      const shadow = button.shadowRoot!;
+      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, widerLetters];
+    }
+    expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
+    const bar = root.querySelector<HTMLElement>("[data-order-foot-bar]")!.getBoundingClientRect();
+    for (const button of buttons) {
+      const box = button.getBoundingClientRect();
+      const label = button.textContent!.trim();
+      expect(box.right, label).toBeLessThanOrEqual(bar.right);
+      expect(box.width, label).toBeGreaterThanOrEqual(44);
+      expect(box.height, label).toBeGreaterThanOrEqual(44);
+      for (const rect of textRects(button)) {
+        expect(rect.left, label).toBeGreaterThanOrEqual(box.left);
+        expect(rect.right, label).toBeLessThanOrEqual(box.right);
+        expect(rect.bottom, label).toBeLessThanOrEqual(box.bottom);
+      }
+    }
+  });
+});
+
+describe("the order's dock reaches the window's edges", () => {
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  // A handheld shows the order as a tab of the shell; a till opens it over the tab.
+  it.each([
+    [390, 844, "phone-portrait"],
+    [844, 390, "phone-portrait"],
+    [800, 1280, "phone-portrait"],
+    [1280, 800, "till"],
+  ] as const)(
+    "at %i × %i (%s), at the bottom and the sides narrow, and at the bottom and the end beside the menu",
+    async (width, height, formFactor) => {
+      await page.viewport(width, height);
+      const { el, host } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        readCurrentOrders: vi.fn(async () => sentRows(16)),
+      });
+      asPage(host, el);
+      const order = await openPartyTable(el);
+      order
+        .shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!
+        .store.addProduct(dish, "1");
+      await flush(el);
+      await resized(order);
+      const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
+      const scroller = order.assignedSlot!.parentElement!;
+      for (const top of [0, scroller.scrollHeight]) {
+        scroller.scrollTop = top;
+        await resized(order);
+        const box = dock.getBoundingClientRect();
+        expect(
+          Math.abs(box.bottom - innerHeight),
+          `bottom, scrolled to ${top}`,
+        ).toBeLessThanOrEqual(1);
+        expect(Math.abs(box.right - innerWidth), `end, scrolled to ${top}`).toBeLessThanOrEqual(1);
+        if (width < 720) expect(box.left, `start, scrolled to ${top}`).toBeLessThanOrEqual(0.5);
+        else {
+          const pane = order
+            .shadowRoot!.querySelector("[data-draft-pane]")!
+            .getBoundingClientRect();
+          expect(Math.abs(box.left - pane.left)).toBeLessThanOrEqual(1);
+          expect(Math.abs(pane.right - innerWidth)).toBeLessThanOrEqual(1);
+          // The column's surface runs on into the dock, with no band of the page between.
+          expect(pane.bottom, `column's foot, scrolled to ${top}`).toBeGreaterThanOrEqual(
+            box.top - 0.5,
+          );
+        }
+      }
+      expect(scroller.scrollTop).toBeGreaterThan(0);
+    },
+  );
 });

@@ -21,12 +21,21 @@ export interface OrderFoot {
 
 /** For the shadow root `renderOrderFoot` draws into. */
 export const orderFootStyles = css`
-  .foot-bar wt-button {
-    white-space: nowrap;
+  /* The frames' foot: 10 / 12 / 22 padding and 16 px text, on one row. A font or translation too
+     wide for the row breaks a label between its words inside its button. */
+  .foot-bar {
+    --wt-foot-padding-inline: var(--wt-space-3);
+    --wt-foot-padding-bottom: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+    --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    --wt-foot-actions-wrap: nowrap;
   }
 
   .foot-bar .send {
     flex: 1 1 auto;
+  }
+
+  .foot-bar [data-foot="menu"] {
+    --wt-button-padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
   }
 
   .foot-bar .foot-amount {
@@ -67,9 +76,11 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             variant="secondary"
             .disabled=${busy || payOff}
             @click=${run(() => foot.onPay?.(), payOff)}
-            >${t("action.pay")}
-            <span class="foot-amount"
-              >${formatMoney(decimal(foot.payAmount), currentLocale())}</span
+            ><span
+              >${t("action.pay")}
+              <span class="foot-amount"
+                >${formatMoney(decimal(foot.payAmount), currentLocale())}</span
+              ></span
             ></wt-button
           >`
     }${

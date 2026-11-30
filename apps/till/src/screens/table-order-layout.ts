@@ -48,8 +48,22 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-bg);
   }
 
+  /* The order column, its sent rows and its dock run on to the window's end; what they hold stays
+     where the screen's padding puts it. */
+  .side-by-side .draft-pane,
+  .side-by-side .draft-pane till-sent-orders {
+    margin-inline-end: calc(-1 * var(--order-end-reach));
+    padding-inline-end: var(--order-end-reach);
+  }
+
+  .screen {
+    --order-end-reach: calc(var(--screen-inline) + var(--wt-screen-edge, 0px));
+  }
+
+  /* Down through the screen's gap above the dock, so no band of the page shows between them. */
   .side-by-side .draft-pane {
     align-self: stretch;
+    margin-block-end: calc(-1 * var(--wt-space-4));
   }
 
   .layout > .ordering {
@@ -67,7 +81,21 @@ export const orderLayoutStyles = css`
     bottom: 0;
     z-index: 1;
     margin-block-start: auto;
+    margin-inline: calc(-1 * var(--order-end-reach));
     background: var(--wt-color-bg);
+  }
+
+  /* What the dock holds above the foot stays where the screen's padding puts it. */
+  .order-dock:not(.beside) .draft-bar {
+    padding-inline: var(--order-end-reach);
+  }
+
+  .order-dock:not(.beside) .pay-unsent {
+    margin-inline: var(--order-end-reach);
+  }
+
+  .order-dock.beside .pay-unsent {
+    margin-inline-end: var(--order-end-reach);
   }
 
   /* The dialogs after the order draw nothing while closed, so they take no gap under the dock. */
@@ -83,9 +111,10 @@ export const orderLayoutStyles = css`
      padding come before its 2 of the 5 shares of what the gap and they leave. */
   .order-dock.beside {
     align-self: flex-end;
+    margin-inline-start: 0;
     width: calc(
       var(--wt-space-1) + var(--wt-space-4) + (100% - 2 * var(--wt-space-4) - var(--wt-space-1)) *
-        2 / 5
+        2 / 5 + var(--order-end-reach)
     );
     border-inline-start: var(--wt-space-1) solid var(--wt-color-border);
     background: var(--wt-color-surface);

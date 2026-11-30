@@ -798,6 +798,7 @@ export class TillTableOrderScreen extends LitElement {
         display: flex;
         flex-direction: column;
         min-height: 100%;
+        padding-inline: var(--wt-screen-edge, 0px);
         isolation: isolate;
       }
 
@@ -810,16 +811,17 @@ export class TillTableOrderScreen extends LitElement {
       }
 
       .screen {
+        --screen-inline: var(--wt-space-4);
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-4);
         flex: 1 0 auto;
-        padding: var(--wt-space-4);
+        padding: var(--wt-space-4) var(--screen-inline);
       }
 
       @media ${unsafeCSS(PHONE_WIDTH)} {
         .screen {
-          padding-inline: 0;
+          --screen-inline: 0px;
         }
       }
 

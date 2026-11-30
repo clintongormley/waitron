@@ -61,6 +61,7 @@ import "@waitron/ui/src/components/wt-venue-logo.js";
 import "@waitron/ui/src/components/wt-powered-by.js";
 import { PHONE_WIDTH, chooserStyles } from "./chooser-styles.js";
 import { counterHeaderStyles, counterStripItems } from "./counter-header-styles.js";
+import { orderEdge, shellEdgeStyles } from "./shell-edge.js";
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { themeChooser, themeLabels } from "./theme-chooser.js";
 import "./guide-sheet.js";
@@ -467,6 +468,7 @@ export class TillShell extends LitElement {
       }
     `,
     counterHeaderStyles,
+    shellEdgeStyles,
   ];
 
   @property() formFactor: FormFactor = "till";
@@ -1627,6 +1629,7 @@ export class TillShell extends LitElement {
 
   override render(): TemplateResult {
     const hasDrill = this.floorKitchenOpen || this.drillNodes?.length > 0;
+    this.dataset.orderEdge = orderEdge([...this.children], this.drillNodes ?? []);
     const phoneApprovalOpen =
       this.phone &&
       this.drillNodes?.some((node) => node.localName === "till-hours-approval-screen");
