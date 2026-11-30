@@ -689,6 +689,8 @@ export class FiscalFilingScreen extends LitElement {
   @state() private attempted = false;
   @state() private sending = false;
   @state() private refusal = "";
+  /** The refusal's `params.reason`, read only beside `refusal`. */
+  private refusalReason: unknown;
   @state() private caseChanged = false;
   @state() private replacementIssued = false;
 
@@ -834,7 +836,7 @@ export class FiscalFilingScreen extends LitElement {
   #bottom(problem: string): string {
     // A refused day is said under its field.
     const unsaid = this.refusal === "" || this.refusal === DAY_REFUSED;
-    const key = unsaid ? undefined : refusalKey(this.refusal);
+    const key = unsaid ? undefined : refusalKey(this.refusal, this.refusalReason);
     const said = unsaid ? "" : key ? t(key) : codeMessage(this.refusal);
     const replaces = this.#replaces();
     const marked = replaces ? this.#dayError(problem) : this.#descriptionError();
@@ -928,6 +930,7 @@ export class FiscalFilingScreen extends LitElement {
       }
       if (!sameOpening()) return;
       this.sending = false;
+      this.refusalReason = (error as { params?: { reason?: unknown } } | null)?.params?.reason;
       this.refusal = code;
       return;
     }

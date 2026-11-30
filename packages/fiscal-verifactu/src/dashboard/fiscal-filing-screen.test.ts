@@ -1714,10 +1714,6 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     ],
     ["series.no_corrective_for_node", "This box has no series for corrective receipts"],
     ["series.no_full_corrective_for_node", "This box has no series for corrective invoices"],
-    [
-      "sale.correction_not_admitted",
-      "This record is itself a correction, and a correction is not corrected again, so nothing was sent. The case stays open.",
-    ],
   ] as const)("says what %s means under the actions, keeping Send", async (code, words) => {
     const request = replacementServer(futureCase("2026-11-03"), async () => {
       throw refusal(code);
@@ -1730,6 +1726,37 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     expect(bottomMessage(details)).toBe(t(REFUSAL_WORDS[code]));
     expect(dateField(details).error).toBe("");
     expect(action(details).disabled).toBe(false);
+  });
+});
+
+describe("refusing to replace a record whose sale is itself a correction", () => {
+  async function refusedFor(reason: string) {
+    const request = replacementServer(futureCase("2026-11-03"), async () => {
+      throw Object.assign(new Error("sale.correction_not_admitted"), {
+        code: "sale.correction_not_admitted",
+        params: { reason },
+      });
+    });
+    const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
+    const details = await openDetails(screen);
+    await pick(screen, details, "2026-11-02");
+    action(details).click();
+    await vi.waitFor(() => expect(bottomMessage(details)).not.toBe(""));
+    return details;
+  }
+
+  it("says the record is itself a correction when the reason is not_simplified, keeping Send", async () => {
+    const details = await refusedFor("not_simplified");
+    expect(bottomMessage(details)).toBe(
+      "This record is itself a correction, which cannot be replaced, so nothing was sent and nothing can be done here; the case stays open.",
+    );
+    expect(dateField(details).error).toBe("");
+    expect(action(details).disabled).toBe(false);
+  });
+
+  it("does not say the record is a correction for another reason", async () => {
+    const details = await refusedFor("credit");
+    expect(bottomMessage(details)).toBe("Something went wrong, try again");
   });
 });
 
