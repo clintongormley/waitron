@@ -431,7 +431,7 @@ export class TillCounterScreen extends LitElement {
           <till-basket
             stacked
             .store=${this.store}
-            .readKitchenNoteInset=${() =>
+            .readBillNoteMenuInset=${() =>
               this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
                 ? 0
                 : (this.renderRoot.querySelector(".basket-cell")?.getBoundingClientRect().left ??

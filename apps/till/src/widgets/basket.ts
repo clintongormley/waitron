@@ -849,10 +849,11 @@ export class TillBasket extends LitElement {
   }
 
   @property({ type: Boolean }) hideKitchenNote = false;
-  @property({ attribute: false }) readKitchenNoteInset?: () => number;
+  @property({ attribute: false }) readBillNoteMenuInset?: () => number;
 
   readonly #placeKitchenNote = () => {
-    const inset = this.readKitchenNoteInset?.() ?? 0;
+    const inset = this.readBillNoteMenuInset?.();
+    if (inset === undefined) return;
     placeOrderSheet(this.renderRoot.querySelector("wt-row-actions"), inset);
     const editor = this.renderRoot.querySelector("till-order-kitchen-note");
     if (editor?.editorOpen) editor.panelInset = inset;
@@ -862,12 +863,15 @@ export class TillBasket extends LitElement {
     if (this.hideKitchenNote) return nothing;
     const store = this.store;
     const busy = store.sending || store.editsLocked || this.orderInFlight;
-    const label = store.label || t("floor.unsent_bill_unnumbered");
+    const readMenuInset = this.readBillNoteMenuInset;
+    const label = readMenuInset ? store.label || t("floor.unsent_bill_unnumbered") : "";
     const editor = html`<till-order-kitchen-note
-      .hideHeading=${true}
+      .hideHeading=${readMenuInset !== undefined}
       .billLabel=${label}
-      .readPanelInset=${this.readKitchenNoteInset}
-      .focusMenu=${() => this.renderRoot.querySelector("wt-row-actions")?.focus()}
+      .readPanelInset=${readMenuInset}
+      .focusMenu=${
+        readMenuInset ? () => this.renderRoot.querySelector("wt-row-actions")?.focus() : undefined
+      }
       .scopeKey=${store.kitchenNoteScopeKey}
       .note=${store.kitchenNote}
       .revision=${store.kitchenNoteRevision}
@@ -881,6 +885,7 @@ export class TillBasket extends LitElement {
           store.kitchenNote = detail.note;
       }}
     ></till-order-kitchen-note>`;
+    if (!readMenuInset) return editor;
     const menu = billNoteMenu(label, store.kitchenNote, busy, this.#placeKitchenNote, () =>
       this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
     );
