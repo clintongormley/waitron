@@ -2,6 +2,7 @@ import { css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
+import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type {
@@ -34,8 +35,10 @@ const SHOWN = {
 export class TillChangedDishDialog extends DiscountSheet {
   static override styles = [
     ...DiscountSheet.styles,
+    formMessageStyles,
     css`
-      section > .refusal {
+      section > .refusal,
+      section > .form-message {
         margin-block-start: var(--wt-space-4);
       }
       wt-price-input {
@@ -112,11 +115,12 @@ export class TillChangedDishDialog extends DiscountSheet {
           ? nothing
           : html`<p class="refusal" role="alert" data-check-refusal>${refusal}</p>`
       }
+      ${formMessage(items.some((item) => item.error !== null) ? t("form.fix_fields") : "")}
       ${
         confirm
           ? html`<wt-button
               data-changed-confirm
-              variant="primary"
+              variant=${ready ? "primary" : "secondary"}
               ?disabled=${!ready}
               @click=${() => this.emit("changed-dish-confirm")}
               >${t("discount_check.confirm")}</wt-button

@@ -122,6 +122,66 @@ describe("till-changed-dish-dialog", () => {
     expect(one<Button>(el, "[data-changed-confirm]").variant).toBe("primary");
   });
 
+  it("draws Confirm quiet while it waits for an answer or a valid amount, teal once it can be pressed", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({ items: [item(burger), item(soup)], confirm: true }),
+    });
+    const confirm = () => one<Button>(el, "[data-changed-confirm]");
+    const state = () => [confirm().variant, confirm().disabled];
+
+    expect(state()).toEqual(["secondary", true]);
+
+    el.view = viewOf({
+      items: [item(burger, { choice: "keep" }), item(soup, { choice: "remove" })],
+      confirm: true,
+      ready: true,
+    });
+    await el.updateComplete;
+    expect(state()).toEqual(["primary", false]);
+
+    el.view = viewOf({
+      items: [item(burger, { choice: "edit", value: "9", error: "Enter no more" })],
+      confirm: true,
+    });
+    await el.updateComplete;
+    expect(state()).toEqual(["secondary", true]);
+  });
+
+  it("an invalid amount is said under its field and once above Confirm, in English and Spanish", async () => {
+    const invalid = viewOf({
+      items: [item(burger, { choice: "edit", value: "9", error: "Enter no more" })],
+      confirm: true,
+    });
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: invalid,
+    });
+    const messages = () => all(el, "[data-error]");
+
+    expect(one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input").error).toBe(
+      "Enter no more",
+    );
+    expect(messages().map(text)).toEqual(["Correct the highlighted fields to continue."]);
+    expect(messages()[0]!.getAttribute("role")).toBe("alert");
+    expect(messages()[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      one(el, "[data-changed-confirm]").getBoundingClientRect().top,
+    );
+
+    setLocale("es");
+    el.view = { ...invalid };
+    await el.updateComplete;
+    expect(messages().map(text)).toEqual(["Corrige los campos marcados para continuar."]);
+    setLocale("en");
+
+    el.view = viewOf({
+      items: [item(burger, { choice: "edit", value: "1.50" })],
+      confirm: true,
+      ready: true,
+    });
+    await el.updateComplete;
+    expect(one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input").error).toBe("");
+    expect(messages()).toEqual([]);
+  });
+
   it("draws Confirm as tall as Keep, Change amount and Remove, at least 44", async () => {
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: viewOf({

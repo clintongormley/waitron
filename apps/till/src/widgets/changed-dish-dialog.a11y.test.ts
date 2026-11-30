@@ -57,6 +57,16 @@ const states: [string, () => ChangedDishView][] = [
     }),
   ],
   [
+    "two discounts answered, Confirm ready",
+    () => ({
+      ...base,
+      heading: "Not saved: check 2 discounts",
+      items: [item(burger, { choice: "keep" }), item(soup, { choice: "remove" })],
+      confirm: true,
+      ready: true,
+    }),
+  ],
+  [
     "two discounts, one chosen",
     () => ({
       ...base,
