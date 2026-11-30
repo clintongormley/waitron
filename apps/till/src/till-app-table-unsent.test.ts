@@ -34,9 +34,12 @@ it("keeps Still to pay at this table counting a bill's unsent dishes after switc
     getTablesState: vi
       .fn()
       .mockResolvedValue([table("t4", "4", party({ billCount: 2, outstanding: "44.00" }))]),
-    // The box prices a bill's saved draft in its bills read: one Steak at 5.00 on wo-4.
-    getPartyBills: vi.fn(async () => [
-      server.edit("wo-4").draftId === null ? tabBill : { ...tabBill, unsentAmount: "5.00" },
+    // The box prices a bill's saved draft in its bills read, unless the asking till names it as
+    // the bill on screen: one Steak at 5.00 on wo-4.
+    getPartyBills: vi.fn(async (_partyId: string, shownBillId?: string) => [
+      server.edit("wo-4").draftId === null || shownBillId === "wo-4"
+        ? tabBill
+        : { ...tabBill, unsentAmount: "5.00" },
       checkBill,
     ]),
   });
@@ -56,9 +59,36 @@ it("keeps Still to pay at this table counting a bill's unsent dishes after switc
   await flush(el);
 
   expect(order.orderId).toBe("wo-check");
+  expect(api.getPartyBills).toHaveBeenLastCalledWith(party().id, "wo-check");
   await expect(api.getPartyBills!.mock.results.at(-1)!.value).resolves.toContainEqual({
     ...tabBill,
     unsentAmount: "5.00",
   });
+  expect(stillToPay()).toBe(formatMoney("49.00", "en"));
+});
+
+it("reads the table's bills again once a bill switch has saved the bill left, live connection down", async () => {
+  const { el } = await mountApp({
+    readLiveEvents: liveReadFixture().read,
+    getTablesState: vi
+      .fn()
+      .mockResolvedValue([table("t4", "4", party({ billCount: 2, outstanding: "44.00" }))]),
+    getPartyBills: vi.fn(async (_partyId: string, shownBillId?: string) => [
+      server.edit("wo-4").draftId === null || shownBillId === "wo-4"
+        ? tabBill
+        : { ...tabBill, unsentAmount: "5.00" },
+      checkBill,
+    ]),
+  });
+  const order = await openTable(el);
+  const stillToPay = () => order.shadowRoot!.querySelector("[data-party-outstanding]")?.textContent;
+  await addDish(el);
+  expect(stillToPay()).toBe(formatMoney("49.00", "en"));
+
+  await switchToBill(order, "wo-check");
+  await flush(el);
+
+  expect(order.orderId).toBe("wo-check");
+  expect(api.saveDraft).toHaveBeenCalled();
   expect(stillToPay()).toBe(formatMoney("49.00", "en"));
 });

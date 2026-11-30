@@ -470,9 +470,13 @@ export class FloorApi extends InvoiceDeliveryApi {
     );
   }
 
-  /** Every bill of a party, merged parties' included → `GET /api/parties/:partyId/bills`. */
-  getPartyBills(partyId: string): Promise<PartyBill[]> {
-    return this.#request<PartyBill[]>(`/api/parties/${partyId}/bills`, "GET");
+  /** Every bill of a party, merged parties' included → `GET /api/parties/:partyId/bills`.
+   * `shownBillId`, the bill on this device's screen, comes back without `unsentAmount`: the device
+   * counts that bill's unsent dishes from its own copy. */
+  getPartyBills(partyId: string, shownBillId?: string): Promise<PartyBill[]> {
+    const shown =
+      shownBillId === undefined ? "" : `?shownBillId=${encodeURIComponent(shownBillId)}`;
+    return this.#request<PartyBill[]>(`/api/parties/${partyId}/bills${shown}`, "GET");
   }
   readPartyAllergy(partyId: string, options: ReadOptions = {}): Promise<PartyAllergyRead> {
     return this.#request(`/api/parties/${partyId}/allergy`, "GET", undefined, options.signal);

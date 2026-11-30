@@ -29,6 +29,7 @@ import { joinMergeMembers, writeMerge } from "./floor-today-merges.js";
 import { ensureToday, todayReconciliationDue } from "./floor-today-store.js";
 import { zoneOfTable, refuseTakenOff } from "./floor-today-table.js";
 import { sendingCfg } from "./made-here.js";
+import { requireUuidParam } from "./menu-request-fields.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type SlipsLater, withMovedSlips } from "./moved-slips.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -582,10 +583,14 @@ export function mountTillTableRoutes(
       const session = await requireSession(deps, c);
       const cfg = requestCfg(deps.cfg, session);
       const partyId = requirePartyParam(c.req.param("id"));
+      const shown = c.req.query("shownBillId");
+      const shownBillId =
+        shown === undefined ? undefined : requireUuidParam(shown, "WorkingOrderId");
       const bills = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
         await checkZones(tx, session, [{ partyId }]);
-        return withUnsentAmounts(tx, cfg, partyId, await readPartyBills(tx, partyId, log));
+        const read = await readPartyBills(tx, partyId, log);
+        return withUnsentAmounts(tx, cfg, log, partyId, read, shownBillId);
       });
       return c.json(bills);
     }),

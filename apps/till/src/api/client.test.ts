@@ -4870,6 +4870,17 @@ describe("TillApi: a seated party", () => {
     );
   });
 
+  it("getPartyBills names the bill on screen, which the box leaves unpriced", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse([]));
+
+    await new TillApi("", fetchStub).getPartyBills("v1", "wo 1");
+
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/parties/v1/bills?shownBillId=wo%201",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
   const groups = [
     {
       allergy: null,

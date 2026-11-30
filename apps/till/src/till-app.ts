@@ -13811,7 +13811,7 @@ export class TillApp extends LitElement {
     const refusal = this.#splitRefusalReading;
     try {
       const bills = await this.#splitRefusalRead(
-        () => this.api.getPartyBills(party.id),
+        () => this.api.getPartyBills(party.id, this.activeTabId),
         undefined,
         splitRead,
       );
@@ -19901,7 +19901,7 @@ export class TillApp extends LitElement {
       if (!live()) return;
       if (sends > 1) {
         try {
-          const bills = await asked.api.getPartyBills(party.id);
+          const bills = await asked.api.getPartyBills(party.id, this.activeTabId);
           if (!live()) return;
           if (
             bills.some(
@@ -20716,14 +20716,16 @@ export class TillApp extends LitElement {
 
   /** Saves the draft of the bill on screen, then shows the bill chosen last, unless the waiter left
    * the table or the bill on screen changed while the save was out. True when it showed a bill, whose
-   * lines and balance the caller reads. */
+   * lines and balance the caller reads; leaving unsent dishes re-reads bills for Still to pay. */
   async #switchToBill(workingOrderId: string): Promise<boolean> {
     this.#switchTo = workingOrderId;
+    const unsent = this.#draftSync?.ownEditWaiting || !!this.#draftSync?.store.lines.length;
     if (!(await this.#flushBeforeSwitch())) return false;
     const chosen = this.#switchTo;
     this.#switchTo = undefined;
     if (chosen === undefined) return false;
     this.#showBill(chosen);
+    if (unsent && this.partyBills.length > 1) void this.#rereadBillsOnTimer();
     return true;
   }
 
@@ -20737,8 +20739,7 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Slice 11, D4: the floor read carries the bill just left's unsent dishes into the switcher's
-   * marks, on a till as on a handheld. */
+  /** The floor read carries the bill just left's unsent dishes into the switcher's marks. */
   #showBill(workingOrderId: string): void {
     this.errorKey = undefined;
     this.finishRefused = false;
