@@ -242,7 +242,10 @@ export async function readCorrectionAmountHistory(
   return (await readCorrectionHistorySources(tx, saleId)).history;
 }
 
-type StoredFigures = Pick<typeof sales.$inferSelect, "id" | "total" | "vatBreakdown">;
+type StoredFigures = Pick<
+  typeof sales.$inferSelect,
+  "id" | "total" | "vatBreakdown" | "restatedTotal" | "restatedVatBreakdown"
+>;
 
 /** The invoice's and its earlier corrections' stored figures and lines (`earlierCorrectionsOf`);
  * refused when the sale is unknown or is itself a correction other than a replacement. */
@@ -254,7 +257,13 @@ async function readStored(
   corrections: StoredFigures[];
   earlierLines: EarlierCorrections["lines"];
 }> {
-  const figures = { id: sales.id, total: sales.total, vatBreakdown: sales.vatBreakdown };
+  const figures = {
+    id: sales.id,
+    total: sales.total,
+    vatBreakdown: sales.vatBreakdown,
+    restatedTotal: sales.restatedTotal,
+    restatedVatBreakdown: sales.restatedVatBreakdown,
+  };
   const [sale] = await tx
     .select({
       ...figures,
@@ -272,7 +281,7 @@ async function readStored(
 
 /**
  * Refuses unless the regime reads each sale's newest filed figures and they equal the stored
- * ones: the same total, and at each rate, the same base and VAT.
+ * ones (a restatement's restated ones): the same total, and at each rate, the same base and VAT.
  */
 async function refuseMovedFigures(
   tx: Transaction,
@@ -294,10 +303,14 @@ async function refuseMovedFigures(
           [decimalToCents(decimal(line.base)), decimalToCents(decimal(line.tax))].join(),
         ]),
       );
-    const storedSplit = splitOf(sale.vatBreakdown);
+    const own =
+      sale.restatedTotal === null || sale.restatedVatBreakdown === null
+        ? sale
+        : { total: sale.restatedTotal, vatBreakdown: sale.restatedVatBreakdown };
+    const storedSplit = splitOf(own.vatBreakdown);
     const filedSplit = splitOf(newest.vatBreakdown);
     if (
-      decimalToCents(newest.total) !== sale.total ||
+      decimalToCents(newest.total) !== own.total ||
       storedSplit.size !== filedSplit.size ||
       [...storedSplit].some(([rate, amounts]) => filedSplit.get(rate) !== amounts)
     ) {

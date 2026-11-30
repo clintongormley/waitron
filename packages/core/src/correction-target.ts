@@ -39,7 +39,7 @@ export async function replacementOrSelf(tx: Transaction, saleId: SaleId): Promis
 export interface EarlierCorrections {
   corrections: Pick<
     typeof sales.$inferSelect,
-    "id" | "total" | "vatBreakdown" | "restatesSaleId"
+    "id" | "total" | "vatBreakdown" | "restatesSaleId" | "restatedTotal" | "restatedVatBreakdown"
   >[];
   lines: Pick<
     typeof saleLines.$inferSelect,
@@ -73,6 +73,8 @@ export async function earlierCorrectionsOf(
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
       restatesSaleId: sales.restatesSaleId,
+      restatedTotal: sales.restatedTotal,
+      restatedVatBreakdown: sales.restatedVatBreakdown,
     })
     .from(sales)
     .where(ofTarget);

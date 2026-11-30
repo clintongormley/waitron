@@ -182,7 +182,7 @@ function correctionInput(
   saleId: SaleId,
   total: string,
   lines: RecordSaleLine[],
-  how: { wholeInvoice?: true } = {},
+  how: { wholeInvoice?: true; byRestatement?: true } = {},
 ): RecordCorrectionInput {
   return {
     operationDescription: "Sale on premises",
@@ -877,6 +877,31 @@ it.each<[name: string, whose: "invoice" | "corrective", figures: FiledFigures, r
   expect(await captureError(() => preview(saleId))).toMatchObject({
     code: "sale.correction_not_admitted",
     params: { reason },
+  });
+});
+
+it("admits a further correction after a restatement whose filed figures are its restated ones", async () => {
+  const { saleId, ids } = await sellSteak();
+  await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")], {
+    byRestatement: true,
+  });
+
+  expect(await preview(saleId)).toMatchObject({
+    gross: "6.05",
+    vatBreakdown: [{ rate: "21.00", base: "5.00", tax: "1.05" }],
+  });
+});
+
+it("refuses when a restatement's filed figures are not its restated ones", async () => {
+  const { saleId, ids } = await sellSteak();
+  const restatement = await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")], {
+    byRestatement: true,
+  });
+  backend.setFiledFigures(restatement.saleId, filed("5.00", ["21.00", "4.13", "0.87"]));
+
+  expect(await captureError(() => preview(saleId))).toMatchObject({
+    code: "sale.correction_not_admitted",
+    params: { reason: CHANGED },
   });
 });
 
