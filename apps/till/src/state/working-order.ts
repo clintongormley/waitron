@@ -499,7 +499,8 @@ export class WorkingOrderStore {
   }
 
   /** Refuses staff edits until the basket is cleared or loaded again; releasing a
-   * {@link lockEdits} lock does not end it. For a basket whose stored copy could not be read. */
+   * {@link lockEdits} lock does not end it. For a basket whose stored copy could not be read, or
+   * whose card payment has no answer ({@link EditsHeldFor}). */
   holdEditsUntilLoad(why: EditsHeldFor = "unread"): void {
     this.#heldFor = why;
     this.emit("changed");

@@ -6912,7 +6912,8 @@ export class TillApp extends LitElement {
     this.errorKey = { billPayments: amountToPay(outstanding) };
   }
 
-  /** A held basket sends no lines until it is loaded again. */
+  /** A held basket sends nothing until it is loaded again or cleared, except a placed order's payment
+   * and the identical retry of an unanswered card payment. */
   #refuseUnreadBasket(collecting: boolean): boolean {
     if (!this.#store.editsHeld || collecting) return false;
     this.errorKey = heldRefusal(this.#store);
