@@ -6,6 +6,7 @@ import { setLocale } from "./i18n/t.js";
 import type { HeldOrder } from "./api/orders-api.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillChangedDishDialog } from "./widgets/changed-dish-dialog.js";
+import { TillApi } from "./api/client.js";
 import {
   emit,
   flush,
@@ -218,6 +219,66 @@ describe("the counter's save, refused because it changes the price of a dish hol
     ]);
   });
 
+  it.each([
+    [
+      "another discount's reason",
+      { discounts: [{ discountId: "d-half", reasonId: "r-small", takes: "7.00", over: "1.00" }] },
+    ],
+    ["the bill", { billLimit: "6.00" }],
+  ])(
+    "keeps asking, saying why, when the box refuses Remove as taking %s past its limit, and saves Keep",
+    async (_, past) => {
+      const updateWorkingOrder = vi
+        .fn()
+        .mockRejectedValueOnce(changed)
+        .mockRejectedValueOnce({
+          code: "adjustment.approval_required",
+          status: 403,
+          approval: "limit",
+          ...past,
+        })
+        .mockResolvedValue({ revision: 5 });
+      const el = await editedCounter({ updateWorkingOrder });
+      save(el);
+      await flush(el, 6);
+      await choose(el, "remove");
+
+      expect(shown(el)).toEqual({ heading: "Not saved: check the discount", sentences: [said] });
+      expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
+        "Removing or changing it takes the bill's discounts past their limit. Keep it to carry on, or go back.",
+      ]);
+      await choose(el, "keep");
+
+      expect(answersSent(updateWorkingOrder)).toEqual([
+        undefined,
+        [{ discountId: "d-burger", choice: "remove" }],
+        [{ discountId: "d-burger", choice: "keep" }],
+      ]);
+      expect(sheet(el)).toBeNull();
+    },
+  );
+
+  it("a re-tap after the answered save's response was lost reloads the order the box saved", async () => {
+    const updateWorkingOrder = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce({ code: "working_order.out_of_date", status: 409 });
+    const retrieveWorkingOrder = vi.fn().mockResolvedValue(held);
+    const el = await editedCounter({ updateWorkingOrder, retrieveWorkingOrder });
+    save(el);
+    await flush(el, 6);
+    await choose(el, "keep");
+    expect(retrieveWorkingOrder).toHaveBeenCalledOnce();
+
+    save(el);
+    await flush(el, 6);
+
+    expect(updateWorkingOrder.mock.calls.map(([, request]) => request.revision)).toEqual([4, 4, 4]);
+    expect(retrieveWorkingOrder).toHaveBeenCalledTimes(2);
+    expect(sheet(el)).toBeNull();
+  });
+
   it("closes when the person signs out", async () => {
     const el = await editedCounter({ updateWorkingOrder: vi.fn().mockRejectedValue(changed) });
     save(el);
@@ -311,6 +372,56 @@ describe("the counter's payment, refused because it changes the price of a dish 
       (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error,
     ).toBe("Enter an amount above zero and no more than €1.00");
   });
+});
+
+describe("an answered counter payment whose response was lost", () => {
+  const refusalOf = (status: number, code: string, params: Record<string, unknown>) =>
+    Response.json({ error: { code, params } }, { status });
+  const changedRefusal = () =>
+    refusalOf(409, changed.code, { workingOrderId: "wo-9", discounts: changed.discounts });
+  const paid = () =>
+    Response.json({
+      outcome: "received",
+      balance: { status: "settled" },
+      invoice: invoiceOf("24.00"),
+    });
+  const bodies = (fetch: ReturnType<typeof vi.fn>) =>
+    fetch.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+  const taps = {
+    cash: ["confirm-payment", { method: "cash", amount: "30" }],
+    "hand-keyed card": ["confirm-payment", { method: "card", amount: "24.00" }],
+    reader: ["collect-card", {}],
+  } as const;
+
+  it.each(Object.keys(taps) as (keyof typeof taps)[])(
+    "a %s re-tap repeats the answered request, its submission and its answers",
+    async (method) => {
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(changedRefusal())
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue(paid());
+      const real = new TillApi("", fetch);
+      const el = await editedCounter({
+        recordSale: real.recordSale.bind(real),
+        pay: real.pay.bind(real),
+      });
+      const [event, detail] = taps[method];
+      emit(counter(el), event, detail);
+      await flush(el, 6);
+      await choose(el, "keep");
+
+      emit(counter(el), event, detail);
+      await flush(el, 6);
+
+      const [refused, answered, again] = bodies(fetch);
+      expect(refused.basket).not.toHaveProperty("changedDishDiscounts");
+      expect(answered.basket.changedDishDiscounts).toEqual([
+        { discountId: "d-burger", choice: "keep" },
+      ]);
+      expect(again).toEqual(answered);
+    },
+  );
 });
 
 describe("a sent dish's change, refused because it changes the price of a dish holding an amount off", () => {

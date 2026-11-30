@@ -1793,6 +1793,8 @@ export const en = {
   "discount_check.confirm": "Confirm",
   "discount_check.not_permitted":
     "You may not change or remove discounts. Keep it to carry on, or go back.",
+  "discount_check.past_limit":
+    "Removing or changing it takes the bill's discounts past their limit. Keep it to carry on, or go back.",
   "cancel_below_paid.paid": "Cancelling this leaves the bill below the {amount} already paid.",
   "cancel_below_paid.unknown": "Cancelling this leaves the bill below what has already been paid.",
   "cancel_below_paid.remove_percent": "Remove the {value} off",
@@ -4734,6 +4736,8 @@ export const es: Record<StringKey, string> = {
   "discount_check.confirm": "Confirmar",
   "discount_check.not_permitted":
     "No puedes cambiar ni quitar descuentos. Mantenlo para seguir o vuelve atrás.",
+  "discount_check.past_limit":
+    "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite. Mantenlo para seguir o vuelve atrás.",
   "cancel_below_paid.paid":
     "Si cancelas esto, la cuenta queda por debajo de los {amount} ya pagados.",
   "cancel_below_paid.unknown": "Si cancelas esto, la cuenta queda por debajo de lo ya pagado.",

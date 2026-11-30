@@ -179,6 +179,44 @@ describe("the question about an amount off a dish whose price changed", () => {
     expect(sent.at(-1)).toEqual([{ discountId: "d-burger", choice: "keep" }]);
   });
 
+  it.each([
+    [
+      "en",
+      "Removing or changing it takes the bill's discounts past their limit. Keep it to carry on, or go back.",
+    ],
+    [
+      "es",
+      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite. Mantenlo para seguir o vuelve atrás.",
+    ],
+  ] as const)(
+    "asks again, keeping the answers, when the box says they take discounts past their limit (%s)",
+    (locale, words) => {
+      const { question, request, sent, fire } = setUp(locale);
+      question.ask(refusal(burger, soup), request());
+      fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+      fire("changed-dish-choose", { discountId: "d-soup", choice: "edit" });
+      fire("changed-dish-amount", { discountId: "d-soup", value: "1.00" });
+      fire("changed-dish-confirm");
+
+      expect(
+        question.ask({ code: "adjustment.approval_required", approval: "limit" }, request()),
+      ).toBe(true);
+      const view = question.view!;
+      expect(view.refusal).toBe(words);
+      expect(view.items.map(({ choice, value }) => [choice, value])).toEqual([
+        ["remove", ""],
+        ["edit", "1.00"],
+      ]);
+
+      fire("changed-dish-choose", { discountId: "d-burger", choice: "keep" });
+      fire("changed-dish-confirm");
+      expect(sent.at(-1)).toEqual([
+        { discountId: "d-burger", choice: "keep" },
+        { discountId: "d-soup", choice: "edit", amount: "1.00" },
+      ]);
+    },
+  );
+
   it("does not ask again about a refusal of a request that carried no answers", () => {
     const { question, request, fire } = setUp();
     question.ask(refusal(burger), request());

@@ -138,6 +138,8 @@ export class TillApi extends FindBillApi {
       person: SessionPerson | null;
       key: string;
       menuIds: string | undefined;
+      /** The answers about changed dishes the request carried: a later send without any repeats it. */
+      answers: string | undefined;
       needsZoneAnswer?: true;
       request: BillPaymentRequest | CounterPaymentRequest;
     }
@@ -525,10 +527,16 @@ export class TillApi extends FindBillApi {
     options: { onSubmission?: (id: string) => void; closeZero?: true } = {},
   ): Promise<WholeBillResult> {
     const person = this.#personSource?.() ?? null;
-    const { lateSend, closedZoneId, ...basketFields }: Partial<CounterPaymentBasket> = basket ?? {};
+    const {
+      lateSend,
+      closedZoneId,
+      changedDishDiscounts,
+      ...basketFields
+    }: Partial<CounterPaymentBasket> = basket ?? {};
     // As in the server's fingerprint, the approval does not make two payments different.
     delete basketFields.customItemApproval;
     const menuIds = JSON.stringify(lateSend?.menuIds);
+    const answers = JSON.stringify(changedDishDiscounts);
     const key = JSON.stringify([
       status,
       tender.method,
@@ -550,6 +558,7 @@ export class TillApi extends FindBillApi {
     const matched =
       pending?.person === person &&
       pending.key === key &&
+      (answers === undefined || pending.answers === answers) &&
       (pending.menuIds === menuIds ||
         pending.needsZoneAnswer ||
         ("basket" in pending.request && pending.request.basket.closedZoneId !== undefined))
@@ -597,7 +606,14 @@ export class TillApi extends FindBillApi {
       };
     }
 
-    const sent = { person, key, menuIds, request };
+    const sent = {
+      person,
+      key,
+      menuIds,
+      answers:
+        "basket" in request ? JSON.stringify(request.basket.changedDishDiscounts) : undefined,
+      request,
+    };
     options.onSubmission?.(request.submissionId);
     try {
       const result = await this.#request<WholeBillResult>(

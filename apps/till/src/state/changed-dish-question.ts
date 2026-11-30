@@ -82,8 +82,14 @@ interface Draft {
 interface Asked extends ChangedDishRequest {
   discounts: readonly ChangedDish[];
   drafts: Map<string, Draft>;
-  refusal: "not_permitted" | null;
+  refusal: keyof typeof REFUSALS | null;
 }
+
+/** What the sheet says when the box refuses the answers as a whole. */
+const REFUSALS = {
+  "authorization.not_permitted": "discount_check.not_permitted",
+  "adjustment.approval_required": "discount_check.past_limit",
+} as const;
 
 const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
 
@@ -173,7 +179,8 @@ export class ChangedDishQuestion implements ReactiveController {
 
   /**
    * Opens the sheet when `error` is the refusal it asks about; when the request carried answers,
-   * asks again on `adjustment.exceeds_amount` (beside the amount) or `authorization.not_permitted`.
+   * asks again on `adjustment.exceeds_amount` (beside the amount), or with the answers as they were
+   * on `authorization.not_permitted` or `adjustment.approval_required`.
    * False, leaving the refusal to its usual words, for any other.
    */
   ask(error: unknown, request: ChangedDishRequest): boolean {
@@ -193,8 +200,8 @@ export class ChangedDishQuestion implements ReactiveController {
     }
     if (carried === null) return false;
     const code = (error as { code?: unknown } | null | undefined)?.code;
-    if (code === "authorization.not_permitted") {
-      this.#open({ ...carried, ...request, refusal: "not_permitted" });
+    if (code === "authorization.not_permitted" || code === "adjustment.approval_required") {
+      this.#open({ ...carried, ...request, refusal: code });
       return true;
     }
     if (code === "adjustment.exceeds_amount") {
@@ -273,7 +280,7 @@ export class ChangedDishQuestion implements ReactiveController {
       items,
       confirm: !single || items[0]!.choice === "edit",
       ready: this.#answersOf(asked) !== null,
-      refusal: asked.refusal === null ? null : t("discount_check.not_permitted"),
+      refusal: asked.refusal === null ? null : t(REFUSALS[asked.refusal]),
     };
     this.#view = { asked, locale, view };
     return view;

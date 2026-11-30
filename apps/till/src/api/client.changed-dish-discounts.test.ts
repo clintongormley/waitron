@@ -21,6 +21,23 @@ const refusal = () =>
 const bodies = (fetch: ReturnType<typeof vi.fn>) =>
   fetch.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
 
+const cashPay = (api: TillApi, changedDishDiscounts?: ChangedDishAnswer[]) =>
+  api.recordSale(
+    [{ menuItemId: "mi-p", quantity: "1" }],
+    { method: "cash", amount: "5.00" },
+    "wo1",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    null,
+    "eat_in",
+    null,
+    undefined,
+    { revision: 4, ...(changedDishDiscounts === undefined ? {} : { changedDishDiscounts }) },
+  );
+
 describe("TillApi: answers about an amount off a dish whose price changed", () => {
   it("updateWorkingOrder sends the answers, and no field when none are given", async () => {
     const fetch = vi.fn(async () => Response.json({ revision: 3 }));
@@ -81,6 +98,42 @@ describe("TillApi: answers about an amount off a dish whose price changed", () =
     expect(refused.basket).not.toHaveProperty("changedDishDiscounts");
     expect(answered.basket.changedDishDiscounts).toEqual(answers);
     expect(answered.submissionId).not.toBe(refused.submissionId);
+  });
+
+  it("a counter payment whose answered send got no answer is repeated, answers and all, by a send without them", async () => {
+    const ticket = { invoiceNumber: "A/1", tender: { method: "cash", change: "0.00" } };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(refusal())
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(Response.json({ outcome: "received", invoice: ticket }));
+    const api = new TillApi("", fetch);
+
+    await expect(cashPay(api)).rejects.toMatchObject({ code: "adjustment.amount_on_changed_dish" });
+    await expect(cashPay(api, answers)).rejects.toBeInstanceOf(TypeError);
+    await expect(cashPay(api)).resolves.toEqual(ticket);
+
+    const [, answered, again] = bodies(fetch);
+    expect(again).toEqual(answered);
+  });
+
+  it("a counter payment whose answered send was refused is not repeated by a send without the answers", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(refusal())
+      .mockResolvedValueOnce(
+        Response.json({ error: { code: "sale.refused", params: {} } }, { status: 409 }),
+      )
+      .mockResolvedValueOnce(refusal());
+    const api = new TillApi("", fetch);
+
+    await expect(cashPay(api)).rejects.toMatchObject({ code: "adjustment.amount_on_changed_dish" });
+    await expect(cashPay(api, answers)).rejects.toMatchObject({ code: "sale.refused" });
+    await expect(cashPay(api)).rejects.toMatchObject({ code: "adjustment.amount_on_changed_dish" });
+
+    const [, answered, fresh] = bodies(fetch);
+    expect(fresh.basket).not.toHaveProperty("changedDishDiscounts");
+    expect(fresh.submissionId).not.toBe(answered.submissionId);
   });
 
   it("a card-reader payment sends the answers in its basket under a new submission", async () => {
