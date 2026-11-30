@@ -334,8 +334,8 @@ export const draftRowStyles = css`
     cursor: default;
   }
   ${rowTextStyles}
-  /* The grip reaches out over the box's margin, so the grip and selection box keep the closed
-     rows' columns. */
+  /* The grip reaches out over the box's margin, so the grip and selection box move only by the
+     box's border. */
   :host .draft-row[data-open] > .draft-row-grip {
     margin-inline-start: calc(-1 * ${OPEN_MARGIN});
   }
@@ -358,8 +358,8 @@ export const draftRowStyles = css`
     grid-column: 1 / -1;
   }
   /* The order panel beside the menu, where the grip and the tick box would leave a one-word name
-     no line of its own; a held row still drags there. The grip comes back when 9d removes the tick
-     box. The basket's own breakpoint for that panel (basket-styles.ts). */
+     no line of its own; a held row still drags there. The basket's own breakpoint for that panel
+     (basket-styles.ts). */
   @container (width < 360px) {
     :host .order-lines > .entry.draft-row {
       grid-template-columns: ${LEAD_WIDTH} minmax(0, 1fr) var(--wt-tap-min);

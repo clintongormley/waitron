@@ -666,7 +666,7 @@ the menu. **Move to…**, **Remove** and **Fire** appear above **Pay** and **Sen
 dish in **New order**.
 
 On a phone or tablet, to move a dish in **New order**, take its row by the dots at its left edge
-and drag it onto another course, onto a held course already sent, or onto **+ New course** at the
+(where a row has none, press and hold it) and drag it onto another course, onto a held course already sent, or onto **+ New course** at the
 end, then lift your finger. The course under your finger lights up.
 
 Tap the menu's name at the top of the menu to see which period is on now and which comes next, and

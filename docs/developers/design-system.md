@@ -2448,7 +2448,8 @@ view. `DragEdgeScroll` (`packages/ui/src/drag-edge-scroll.ts`) follows the neare
 across shadow roots, using `--wt-tap-min` for the edge band; the closer you hold to the edge, the faster it
 scrolls. Each scroll refreshes the drop target. Leaving the band, releasing, cancelling or pressing
 Escape ends the scrolling loop. Products, Menu Structure, shared reorder tables, the Customise
-column list and the Home page tab's shortcut preview use this helper. Shared reorder tables keep
+column list, the Home page tab's shortcut preview and the till's new dishes on a table's order use
+this helper. Shared reorder tables keep
 the moves already made when the system cancels the pointer, and put the row back when Escape
 cancels a drag. Menu Structure and the shortcut preview apply their move on release. A valid
 Products drop opens the Move dialog.
@@ -2922,7 +2923,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 The `inherit` arrow is built in. Importing `@waitron/ui` also registers the shared icons in
 `packages/ui/src/components/wt-icon.ts`: `MENU_ICONS`, `check`, `home`, `chevron-left`,
-`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `menu-section` and `menu-filter`. Register other icons in the consuming app using
+`chevron-up`, `chevron-right`, `search`, `card`, `cash`, `undo`, `close`, `pencil`, `choice-check`, `dropdown-chevron`, `padlock`, `column-grip`, `menu-section` and `menu-filter`. Register other icons in the consuming app using
 `registerIcons`; a name an app registers again replaces the shared drawing there, as the
 dashboard's `search`, `undo`, `close` and `pencil` do.
 
@@ -7132,7 +7133,7 @@ drawn by `till-basket` with `compactRows`, which only the table order screen set
 left (`column-grip` in `--wt-color-text-muted`, in a column `--wt-space-6` + `--wt-space-1` wide,
 hidden from assistive technology and not focusable; none while the order is locked, and not drawn
 while the basket is under 360px wide, as in the order panel beside the menu, where a held row still
-drags, until 9d removes the selection box), then a selection box
+drags), then a selection box
 in a `--wt-tap-min` square (drawn 24 square, radius 6, a 2px `--wt-color-text-muted`
 border; ticked, the brand colour with a white `check`), then one button holding the quantity (`lg`,
 bold), the name (`lg`, medium), a muted `sm` second line of extras, each option's answer without its
@@ -7146,7 +7147,8 @@ the light theme. A tap opens the row in place, and a second tap closes it; one r
 `--wt-color-primary` edge, `--wt-radius-md`, on `--wt-color-surface`, inset `--wt-space-1` above and
 below and `--wt-space-2` at the sides, its grip column narrowed by that side inset so the selection
 box, quantity and name move only by the edge's width, while the grip reaches over the inset to keep
-its full width; on a row whose period ended, the amber `--wt-space-1` stripe is drawn inside that edge and the line keeps every opened row's inset. Its line keeps a closed row's height. On a row of more than
+its full width (where the grip is not drawn, the selection box reaches over the inset instead, its
+square drawn `--wt-space-1` right of its column's centre to clear the edge); on a row whose period ended, the amber `--wt-space-1` stripe is drawn inside that edge and the line keeps every opened row's inset. Its line keeps a closed row's height. On a row of more than
 one, the split control keeps its full `--wt-tap-min` width and, with the price, the closed rows'
 column, reaching over the box's side margin and border while its arrow stays inside; on a row of one, the price ends `--wt-space-2` in from the box's edge, as frame `g` 3
 draws it. Opening a row whose box would end under the order's dock scrolls the list until the box's

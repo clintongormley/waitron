@@ -709,7 +709,7 @@ derecha de la carta. **Mover a…**, **Quitar** y **Marchar** aparecen encima de
 **Enviar** en cuanto marcas un plato de **Nuevo pedido**.
 
 En un móvil o una tableta, para mover un plato de **Nuevo pedido**, coge su fila por los puntos
-de su borde izquierdo y arrástrala a otro orden del plato, a un orden del plato en espera ya
+de su borde izquierdo (si la fila no los tiene, mantenla pulsada) y arrástrala a otro orden del plato, a un orden del plato en espera ya
 enviado o a **+ Nuevo orden del plato**, al final, y levanta el dedo. El orden del plato que tienes
 bajo el dedo se ilumina.
 

@@ -109,7 +109,6 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) compactRows = false;
   @property({ type: Boolean }) counterTicket = false;
   @property({ attribute: false }) counterBack?: () => void;
-  /** The compact rows held ready to drag. */
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
   @property({ attribute: false }) openedLine?: OrderLine;
   @property({ type: Boolean }) readOnly = false;
