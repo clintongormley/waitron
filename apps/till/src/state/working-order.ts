@@ -27,7 +27,7 @@ import type { EndedPeriod } from "./late-send.js";
 import type { HeldExtra } from "../api/orders-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import { menuOfferToTillProduct, type TillProduct, type ZoneDining } from "../api/menu-api.js";
-import type { KitchenNoteSnapshot } from "../api/order-types.js";
+import type { CustomLine, KitchenNoteSnapshot } from "../api/order-types.js";
 import { productUnit } from "../widgets/product-name.js";
 import { lineCourseId, type DraftPlacement, type Place, type placeFor } from "./draft-place.js";
 
@@ -103,6 +103,8 @@ export interface OrderLine {
   optionSnapshots?: OptionSnapshot[];
   /** A kitchen instruction; ABSENT (never `""`) when none. */
   note?: string;
+  /** A custom item, sold under a stand-in {@link product} that names no menu item. */
+  custom?: CustomLine | true;
   /** The waiter's course override on a table draft; ABSENT means the product's default course. */
   courseId?: string;
   /** Course metadata from a restored draft or the waiter's pick, never sent on a write. */
@@ -609,6 +611,27 @@ export class WorkingOrderStore {
     this.#changedLines();
   }
 
+  /** One portion of an item not on the menu. No menu period limits it, and nothing merges into
+   * it: its stand-in product names no menu item. `makeAt` null sends it nowhere. */
+  addCustomItem(custom: CustomLine, makeAt: string | null): void {
+    if (this.#refusesEdits) return;
+    const product: TillProduct = {
+      id: newRowId(),
+      name: custom.name,
+      pricingUnit: "each",
+      unitPrice: custom.unitPriceGross,
+      category: null,
+      allergens: null,
+    };
+    const line: OrderLine = { product, quantity: "1", custom: { ...custom } };
+    if (makeAt !== null) line.makeAt = makeAt;
+    if (this.#passesLimit(ZERO, lineGross(line))) return;
+    this.#lines.push(line);
+    this.#lastAdded = line;
+    this.#lastAddition++;
+    this.#changedLines();
+  }
+
   #changedLines(): void {
     this.#invalidatePricing();
     this.#markDirty();
@@ -634,7 +657,11 @@ export class WorkingOrderStore {
     });
     const product = withVariantOf(line, update.product);
     const change = compareDecimal(decimal(update.quantity), decimal(line.quantity));
-    if ((change > 0 || product !== line.product) && this.#refusesSelection(product, line.setMenuId))
+    if (
+      line.custom === undefined &&
+      (change > 0 || product !== line.product) &&
+      this.#refusesSelection(product, line.setMenuId)
+    )
       return false;
     const candidate: OrderLine = { ...line, product, quantity: update.quantity };
     replaceLineSelection(candidate, update.selection);
@@ -685,7 +712,7 @@ export class WorkingOrderStore {
     }
     const line = this.#lines[index]!;
     if (compareDecimal(decimal(quantity), decimal(line.quantity)) > 0) {
-      if (this.#refusesSelection(line.product)) return;
+      if (line.custom === undefined && this.#refusesSelection(line.product)) return;
       if (
         line.notOfferedExtras?.some((extra) => extra.listId !== null && extra.productId !== null)
       ) {

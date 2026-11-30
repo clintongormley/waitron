@@ -1,0 +1,314 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { WtCombobox } from "@waitron/ui";
+import type { TillApp } from "./till-app.js";
+import "./till-app.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import type { TillCustomItemDialog } from "./widgets/custom-item-dialog.js";
+import type { TillApi } from "./api/client.js";
+import type { ZoneOffers } from "./api/menu-api.js";
+import type { Station } from "./api/kitchen-api.js";
+import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
+import {
+  emit,
+  flush,
+  invoiceOf,
+  lock,
+  offers,
+  openTable,
+  resetBillPayDrafts,
+  stubApi,
+  text,
+  till,
+} from "../test/bill-pay-app.js";
+
+const KITCHEN: Station = {
+  id: "11111111-1111-4111-8111-111111111111",
+  name: "Kitchen",
+  isDefault: true,
+  active: true,
+  open: true,
+  byHand: null,
+  sendsTo: null,
+  why: "default",
+};
+const RATES = ["0.00", "4.00", "10.00", "21.00"];
+
+let previous = currentLocale();
+beforeEach(() => {
+  previous = currentLocale();
+  setLocale("en");
+  resetBillPayDrafts();
+});
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(previous);
+});
+
+async function counterApp(
+  options: { permissions?: string[]; offers?: ZoneOffers; api?: Record<string, unknown> } = {},
+) {
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue({ ...till, takeawayVat: true, takeawayVatRates: RATES }),
+    listStations: vi.fn().mockResolvedValue([KITCHEN]),
+    listDefaultZoneOffers: vi.fn().mockResolvedValue(options.offers ?? offers),
+    recordSale: vi.fn().mockResolvedValue(invoiceOf("12.50")),
+    parkOrder: vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 }),
+    ...options.api,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await flush(el);
+  emit(lock(el), "logged-in", {
+    personId: "p1",
+    displayName: "Alex",
+    permissions: options.permissions ?? ["order.custom_item"],
+  });
+  await flush(el);
+  const counter = () => el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  await startCounterBasket(el);
+  emit(counter(), "menu-selected", { id: "cat-default" });
+  await flush(el);
+  return { el, api: api as TillApi, counter };
+}
+
+const browser = (counter: TillCounterScreen) =>
+  counter.shadowRoot!.querySelector("till-menu-browser");
+const tile = (host: Element | null | undefined) =>
+  host?.shadowRoot?.querySelector<HTMLElement>('[data-kind="custom_item"]') ?? null;
+const windowOf = (counter: TillCounterScreen) =>
+  counter.shadowRoot!.querySelector<TillCustomItemDialog>("till-custom-item-dialog");
+
+async function openWindow(el: TillApp, counter: TillCounterScreen): Promise<TillCustomItemDialog> {
+  tile(browser(counter))!.click();
+  await flush(el);
+  const dialog = windowOf(counter)!;
+  await dialog.updateComplete;
+  await dialog.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+  return dialog;
+}
+
+async function fillIn(
+  el: TillApp,
+  dialog: TillCustomItemDialog,
+  item: { name: string; price: string; rate?: string; station?: string },
+): Promise<void> {
+  const name = dialog
+    .shadowRoot!.querySelector('wt-input[name="name"]')!
+    .shadowRoot!.querySelector("input")!;
+  name.value = item.name;
+  name.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await dialog.updateComplete;
+  const choose = async (field: string, value: string) => {
+    dialog
+      .shadowRoot!.querySelector<WtCombobox>(`wt-combobox[name="${field}"]`)!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+    await dialog.updateComplete;
+  };
+  for (const key of item.price) {
+    dialog
+      .shadowRoot!.querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!
+      .click();
+    await dialog.updateComplete;
+  }
+  if (item.rate !== undefined) await choose("takeawayRate", item.rate);
+  if (item.station !== undefined) await choose("makeAt", item.station);
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-custom-add]")!.click();
+  await flush(el);
+}
+
+const cake = { name: "Birthday cake", unitPriceGross: "12.50", takeawayRateBp: null };
+
+describe("the Counter's custom item tile", () => {
+  it("is on the Counter for a person who holds the permission", async () => {
+    const { counter } = await counterApp();
+    expect(tile(browser(counter()))).not.toBeNull();
+  });
+
+  it("is not drawn for a person without the permission", async () => {
+    const { counter } = await counterApp({ permissions: [] });
+    expect(browser(counter())).not.toBeNull();
+    expect(tile(browser(counter()))).toBeNull();
+  });
+
+  it("is not on a table's order screen", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const order = await openTable(el, ["order.custom_item"]);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    await order.updateComplete;
+    const menu = order.shadowRoot!.querySelector("till-menu-browser");
+    expect(menu).not.toBeNull();
+    expect(tile(menu)).toBeNull();
+  });
+});
+
+describe("adding a custom item at the Counter", () => {
+  it("a holder fills it in; the window closes and the basket shows its name and price", async () => {
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    expect(dialog.takeaway).toBe(false);
+    expect(dialog.stations.map(({ id }) => id)).toEqual([KITCHEN.id]);
+    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50", station: KITCHEN.id });
+
+    expect(windowOf(counter())).toBeNull();
+    expect(counter().store.lines).toHaveLength(1);
+    expect(counter().store.lines[0]).toMatchObject({ custom: cake, makeAt: KITCHEN.id });
+    const basket = counter().shadowRoot!.querySelector("till-basket")!;
+    await basket.updateComplete;
+    const rows = basket.shadowRoot!.querySelectorAll(".line");
+    expect(rows).toHaveLength(1);
+    const shown = text(rows[0]);
+    expect(shown).toContain("Birthday cake");
+    expect(shown).toContain("€12.50");
+  });
+
+  it("closes the window as Add is handled, so a second Add in the same moment adds nothing more", async () => {
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    const add = () =>
+      dialog.dispatchEvent(
+        new CustomEvent("custom-item-add", {
+          detail: { ...cake, makeAt: null },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    add();
+    add();
+    await flush(el);
+    expect(windowOf(counter())).toBeNull();
+    expect(counter().store.lines).toHaveLength(1);
+  });
+
+  it("Cancel closes the window and adds nothing", async () => {
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    const cancelled = new Promise((resolve) =>
+      dialog.addEventListener("custom-item-cancel", resolve, { once: true }),
+    );
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-custom-cancel]")!.click();
+    await cancelled;
+    await flush(el);
+    expect(windowOf(counter())).toBeNull();
+    expect(counter().store.lines).toEqual([]);
+  });
+
+  it("nothing merges into the line: the same item twice is two lines", async () => {
+    const { el, counter } = await counterApp();
+    await fillIn(el, await openWindow(el, counter()), { name: "Birthday cake", price: "12.50" });
+    await fillIn(el, await openWindow(el, counter()), { name: "Birthday cake", price: "12.50" });
+    expect(counter().store.lines.map((line) => line.quantity)).toEqual(["1", "1"]);
+  });
+
+  it("shows its allergens as not recorded, never as containing none", async () => {
+    const { el, counter } = await counterApp();
+    await fillIn(el, await openWindow(el, counter()), { name: "Birthday cake", price: "12.50" });
+    const basket = counter().shadowRoot!.querySelector("till-basket")!;
+    basket.openLineDetails(counter().store.lines[0]!);
+    await basket.updateComplete;
+    const picker = basket.shadowRoot!.querySelector("till-modifier-picker")!;
+    await picker.updateComplete;
+    const words = text(picker.shadowRoot!.querySelector("[data-line-nutrition]"));
+    expect(words).toContain(t("product_info.not_reviewed"));
+    expect(words).not.toContain(t("allergens.as_served_none"));
+  });
+});
+
+describe("what the Counter sends for a custom item", () => {
+  it("Pay sends the typed name, price and no rate eaten here, and no menu dish", async () => {
+    const { el, api, counter } = await counterApp();
+    await fillIn(el, await openWindow(el, counter()), {
+      name: "Birthday cake",
+      price: "12.50",
+      station: KITCHEN.id,
+    });
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    await flush(el);
+    expect(api.recordSale).toHaveBeenCalledOnce();
+    const [lines, , , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
+    expect(dining).toBe("eat_in");
+    expect(lines).toEqual([{ custom: cake, quantity: "1", makeAt: KITCHEN.id }]);
+  });
+
+  it("Park sends the same shape", async () => {
+    const { el, api, counter } = await counterApp();
+    await fillIn(el, await openWindow(el, counter()), { name: "Birthday cake", price: "12.50" });
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+    expect(api.parkOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dining: "eat_in",
+        lines: [{ custom: cake, quantity: "1", makeAt: null }],
+      }),
+    );
+  });
+
+  it("a takeaway order asks the rate and sends it in basis points", async () => {
+    const { el, api, counter } = await counterApp({
+      offers: {
+        ...offers,
+        context: { ...offers.context, dining: { policy: "takeaway", startsAs: "takeaway" } },
+      },
+    });
+    expect(counter().store.dining).toBe("takeaway");
+    const dialog = await openWindow(el, counter());
+    expect(dialog.takeaway).toBe(true);
+    expect(dialog.rates).toEqual(RATES);
+    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50", rate: "10.00" });
+    emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+    await flush(el);
+    const [lines, , , , , , , , , dining] = vi.mocked(api.recordSale).mock.calls[0]!;
+    expect(dining).toBe("takeaway");
+    expect(lines).toEqual([
+      { custom: { ...cake, takeawayRateBp: 1000 }, quantity: "1", makeAt: null },
+    ]);
+  });
+
+  it("a saved bill eaten here, now on the Counter of a takeaway-only department, opens the window with no rate choice and sends `takeawayRateBp: null`", async () => {
+    const saved = {
+      zoneId: null,
+      id: "wo-1",
+      orderNumber: 5,
+      revision: 2,
+      label: null,
+      expectedEdit: null,
+      invoiceType: "F2",
+      dining: "eat_in",
+      diningChoice: "none",
+      kitchenNote: { scope: { workingOrderId: "wo-1" }, note: null, revision: 0, ownerRevision: 0 },
+      lines: [],
+    };
+    const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 3 });
+    const { el, counter } = await counterApp({
+      offers: {
+        ...offers,
+        context: { ...offers.context, dining: { policy: "takeaway", startsAs: "takeaway" } },
+      },
+      api: { retrieveWorkingOrder: vi.fn().mockResolvedValue(saved), updateWorkingOrder },
+    });
+    emit(counter(), "retrieve-order", { id: "wo-1" });
+    await flush(el);
+    expect(counter().store.persisted).toBe(true);
+    expect(counter().store.dining).toBe("eat_in");
+    expect(counter().store.diningStart?.startsAs).toBe("takeaway");
+
+    const dialog = await openWindow(el, counter());
+    expect(dialog.takeaway).toBe(false);
+    expect(dialog.shadowRoot!.querySelector('wt-combobox[name="takeawayRate"]')).toBeNull();
+    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" });
+    emit(counter(), "park-order", { label: undefined });
+    await flush(el);
+
+    expect(updateWorkingOrder).toHaveBeenCalledWith(
+      "wo-1",
+      expect.objectContaining({
+        dining: "eat_in",
+        lines: [{ custom: cake, quantity: "1", makeAt: null }],
+      }),
+    );
+  });
+});

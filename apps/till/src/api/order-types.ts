@@ -26,6 +26,15 @@ export interface SaleLine {
   options?: OptionSelection[];
   note?: string;
   makeAt?: string | null;
+  /** A custom item: a new line's typed name, VAT-included price and takeaway rate (null eaten
+   * here), or `true` for a stored one, which may not send them again. Names no menu dish. */
+  custom?: CustomLine | true;
+}
+
+export interface CustomLine {
+  name: string;
+  unitPriceGross: string;
+  takeawayRateBp: number | null;
 }
 /** What every group command sends: its submission id, and the party's revision as last read. */
 export interface GroupCommand {

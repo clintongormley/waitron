@@ -228,7 +228,12 @@ import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import { trimQuantity } from "./widgets/dish-format.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore } from "./state/working-order.js";
-import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "./state/order-line.js";
+import {
+  toWireCustomLine,
+  toWireLineExtras,
+  toWireModifiers,
+  toWireProductIdentity,
+} from "./state/order-line.js";
 import { basketLinesOf } from "./state/held-order.js";
 import {
   DRAFT_REFUSALS,
@@ -2834,6 +2839,7 @@ export class TillApp extends LitElement {
   /** Defaults to `"none"`, so an unresolved boot never shows the integrated-card controls. */
   @state() private cardProvider: TillInfo["cardProvider"] = "none";
   @state() private tipsEnabled = false;
+  @state() private takeawayVatRates: string[] = [];
   @state() private sumUpConnected = false;
 
   @state() private activeReaders: TillActiveReader[] = [];
@@ -6883,6 +6889,7 @@ export class TillApp extends LitElement {
   /** Never carries a price: the server re-prices. */
   #currentSaleLines(): SaleLine[] {
     return this.#store.lines.map((line) => {
+      if (line.custom !== undefined) return toWireCustomLine(line);
       const saleLine: SaleLine = {
         ...toWireProductIdentity(line.product),
         quantity: line.quantity,
@@ -10494,6 +10501,7 @@ export class TillApp extends LitElement {
     this.cardProvider = till.cardProvider;
     this.sumUpConnected = till.sumUpConnected === true;
     this.tipsEnabled = till.tipsEnabled;
+    this.takeawayVatRates = till.takeawayVatRates ?? [];
     // A server too old to send it sets no limit.
     this.#simplifiedInvoiceLimit = till.simplifiedInvoiceLimit ?? null;
     this.#store.simplifiedInvoiceLimit = this.#simplifiedInvoiceLimit;
@@ -23587,6 +23595,8 @@ export class TillApp extends LitElement {
         .nutritionLines=${this.counterLines}
         .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}
         .makeAtStations=${this.stations}
+        .customItem=${this.permissions.includes("order.custom_item")}
+        .takeawayVatRates=${this.takeawayVatRates}
         .orderInFlight=${this.#counterOrderInFlight()}
         .discounts=${this.#counterDiscounts(this.#billDiscounts.counterFor(this.#store.id), this.counterLines?.lines, this.#billDiscounts.removing, true)}
       ></till-counter-screen>`;

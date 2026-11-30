@@ -4004,3 +4004,25 @@ describe("typing a weighed dish's weight with a keyboard", () => {
     expect(pad().value).toBe("");
   });
 });
+
+describe("the custom item tile", () => {
+  it("is not drawn unless asked for", async () => {
+    const { el } = await mount();
+    expect(root(el).querySelector('[data-kind="custom_item"]')).toBeNull();
+  });
+
+  it("is drawn last on Home, dashed, and a tap asks for the window", async () => {
+    const { el, store } = await mount({ customItem: true });
+    const tiles = entries(el, "structure");
+    const tile = tiles.at(-1)!;
+    expect(tile.dataset.kind).toBe("custom_item");
+    expect(tile.querySelector(".name")!.textContent!.trim()).toBe("Custom item");
+    expect(tile.querySelector('wt-icon[name="plus"]')).not.toBeNull();
+    expect(getComputedStyle(tile.shadowRoot!.querySelector("button")!).borderStyle).toBe("dashed");
+    let asked = 0;
+    el.addEventListener("custom-item-open", () => asked++);
+    await tap(el, tile);
+    expect(asked).toBe(1);
+    expect(store.lines).toEqual([]);
+  });
+});

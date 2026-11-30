@@ -246,7 +246,8 @@ export class TillCustomItemDialog extends LitElement {
     const nameError = this.attempted ? this.#nameError() : "";
     const priceError = this.attempted ? this.#priceError() : "";
     const marked = nameError !== "" || priceError !== "";
-    const canAdd = this.#ready() && !marked;
+    const { unchanged } = saveActionState(this.#scope);
+    const canAdd = this.#ready() && !marked && !unchanged;
     const pressAdd = () => pressIfEnabled(this.renderRoot.querySelector("[data-custom-add]"));
     return html`<wt-dialog
       ${trackDialog()}
@@ -326,7 +327,7 @@ export class TillCustomItemDialog extends LitElement {
         </wt-button>
         <wt-button
           data-custom-add
-          variant=${this.#ready() ? "primary" : "secondary"}
+          variant=${this.#ready() && !unchanged ? "primary" : "secondary"}
           ?disabled=${!canAdd}
           @click=${() => void this.#add()}
         >

@@ -2144,3 +2144,71 @@ describe("the way an order sells (A1522)", () => {
     expect(store.dining).toBe("eat_in");
   });
 });
+
+describe("WorkingOrderStore.addCustomItem", () => {
+  const cake = { name: "Birthday cake", unitPriceGross: "12.50", takeawayRateBp: null };
+  const offered: TillProduct = { ...coffee, id: "p-cafe", menuItemId: "mi-cafe" };
+
+  it("adds one portion under a stand-in product: the typed name and price, sold each, no menu item, allergens not recorded", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, "kitchen");
+    expect(store.lines).toHaveLength(1);
+    const line = store.lines[0]!;
+    expect(line.custom).toEqual(cake);
+    expect(line.quantity).toBe("1");
+    expect(line.makeAt).toBe("kitchen");
+    expect(line.product).toMatchObject({
+      name: "Birthday cake",
+      unitPrice: "12.50",
+      pricingUnit: "each",
+      allergens: null,
+      category: null,
+    });
+    expect(line.product.menuItemId).toBeUndefined();
+    expect(line.product.unit).toBeUndefined();
+    expect(store.lastAdded).toBe(line);
+    expect(store.total.toString()).toBe("12.50");
+  });
+
+  it("sends nowhere when no station is given", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, null);
+    expect(Object.hasOwn(store.lines[0]!, "makeAt")).toBe(false);
+  });
+
+  it("merges with nothing: the same item twice is two lines, and a menu dish starts its own", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, null);
+    store.addCustomItem(cake, null);
+    store.addMerging(offered, "1");
+    store.addMerging(offered, "1");
+    expect(store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
+      ["Birthday cake", "1"],
+      ["Birthday cake", "1"],
+      ["Café", "2"],
+    ]);
+    expect(store.lines[0]!.product.id).not.toBe(store.lines[1]!.product.id);
+  });
+
+  it("takes more portions whatever the menu's periods say: it is on no menu", () => {
+    const store = new WorkingOrderStore();
+    store.canSelectProduct = () => false;
+    store.addCustomItem(cake, null);
+    store.setLineQuantity(0, "3");
+    expect(store.lines[0]!.quantity).toBe("3");
+    expect(store.setLineDetails(0, { quantity: "4", note: "No candles", selection: {} })).toBe(
+      true,
+    );
+    expect(store.lines[0]).toMatchObject({ quantity: "4", note: "No candles", custom: cake });
+  });
+
+  it("is refused past the simplified-invoice limit, leaving the basket as it was", () => {
+    const store = new WorkingOrderStore();
+    store.simplifiedInvoiceLimit = "10.00";
+    const refused: unknown[] = [];
+    store.on("refused", (payload) => refused.push(payload));
+    store.addCustomItem(cake, null);
+    expect(store.lines).toEqual([]);
+    expect(refused).toMatchObject([{ code: "sale.total_exceeds_simplified_limit" }]);
+  });
+});

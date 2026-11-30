@@ -195,6 +195,20 @@ describe("till-custom-item-dialog a second tap", () => {
     addButton(el).click();
     expect(added).toHaveLength(1);
   });
+
+  it("after an Add left open, Add is quiet and disabled until the draft changes", async () => {
+    const { el, added } = await mountDialog();
+    await typeName(el, "Cake");
+    await pressPad(el, "5");
+    addButton(el).click();
+    await el.updateComplete;
+    expect(added).toHaveLength(1);
+    expect(addButton(el).disabled).toBe(true);
+    expect(addButton(el).variant).toBe("secondary");
+    await pressPad(el, "0");
+    expect(addButton(el).disabled).toBe(false);
+    expect(addButton(el).variant).toBe("primary");
+  });
 });
 
 describe("till-custom-item-dialog errors", () => {

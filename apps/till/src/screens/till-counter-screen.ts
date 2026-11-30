@@ -46,6 +46,8 @@ import "../widgets/total.js";
 import "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import "../widgets/diet-filter.js";
+import "../widgets/custom-item-dialog.js";
+import type { CustomItemDetail } from "../widgets/custom-item-dialog.js";
 import { diningControl, diningShown } from "../widgets/dining-choice.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -211,6 +213,11 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) nutritionLines: StoredLines | null = null;
   @property({ attribute: false }) stationMoveLines: StoredLines | null = null;
   @property({ attribute: false }) makeAtStations: Station[] = [];
+  /** Whether the person may add an item not on the menu (`order.custom_item`). */
+  @property({ type: Boolean }) customItem = false;
+  /** The area's takeaway VAT rates, which the custom item window offers on a takeaway order. */
+  @property({ attribute: false }) takeawayVatRates: readonly string[] = [];
+  @state() private customItemOpen = false;
   /** A pay, place or hold of {@link store}'s order is out; see the basket's own. */
   @property({ type: Boolean }) orderInFlight = false;
   @property({ attribute: false }) products: TillProduct[] = [];
@@ -338,6 +345,10 @@ export class TillCounterScreen extends LitElement {
       .store=${this.store}
       .inOrder=${this.#inOrder(this.store.lines)}
       countWords="items"
+      .customItem=${this.customItem && this.stage === "order"}
+      @custom-item-open=${() => {
+        this.customItemOpen = true;
+      }}
     >
       ${hasMenuBox ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
       ${
@@ -350,6 +361,28 @@ export class TillCounterScreen extends LitElement {
             ></till-diet-filter>`
       }
     </till-menu-browser>`;
+  }
+
+  /** Closed before the line is added, so a second Add in the same moment finds it shut. */
+  #addCustomItem(detail: CustomItemDetail): void {
+    if (!this.customItemOpen) return;
+    this.customItemOpen = false;
+    const { makeAt, ...custom } = detail;
+    this.store.addCustomItem(custom, makeAt);
+  }
+
+  #customItemWindow(): TemplateResult | typeof nothing {
+    if (!this.customItemOpen) return nothing;
+    // The order's own way decides, never its department's: a saved bill keeps its way.
+    return html`<till-custom-item-dialog
+      .takeaway=${this.store.dining === "takeaway"}
+      .stations=${this.makeAtStations.filter((station) => station.active)}
+      .rates=${this.takeawayVatRates}
+      @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event.detail)}
+      @custom-item-cancel=${() => {
+        this.customItemOpen = false;
+      }}
+    ></till-custom-item-dialog>`;
   }
 
   #setMenuPrices() {
@@ -546,7 +579,7 @@ export class TillCounterScreen extends LitElement {
             </div>`
           : nothing
       }
-      ${this.#gridBody()}
+      ${this.#gridBody()} ${this.#customItemWindow()}
     </div>`;
   }
 }
