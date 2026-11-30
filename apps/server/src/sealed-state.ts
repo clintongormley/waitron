@@ -81,10 +81,14 @@ export async function readSealingKeyFrom(
   base: NodeJS.ProcessEnv,
 ): Promise<SealingPublicKey | null> {
   const named = loadNumberedBackupKey(await loadBoxEnv(base, stateDir))?.masterKeyId;
-  if (named === undefined) return null;
-  const publicKey = (await readMasterKeyPublicKeys(db)).find(
-    (key) => masterKeyId(key).toString("hex") === named,
-  );
+  return named === undefined ? null : readSealingKeyById(db, Buffer.from(named, "hex"));
+}
+
+export async function readSealingKeyById(
+  db: Database,
+  id: Uint8Array,
+): Promise<SealingPublicKey | null> {
+  const publicKey = (await readMasterKeyPublicKeys(db)).find((key) => masterKeyId(key).equals(id));
   return publicKey === undefined ? null : sealingPublicKeyFrom(publicKey);
 }
 

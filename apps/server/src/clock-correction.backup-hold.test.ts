@@ -1,3 +1,4 @@
+import { useBackupCaptureDb } from "./testing/backup-capture-db.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
 import { HELD_BACKUP_FRAME } from "./testing/recovery-key.js";
 // A backup run while the box sets its own clock, with the real correction and the real run.
@@ -5,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Database, Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import type { ClockStep, ClockStepRecorded, TrustedReading } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
 import type { BackupManifest } from "./backup-manifest.js";
@@ -18,6 +19,8 @@ import { RECOVERY_FILES } from "./state-secrets.js";
 import type { StorageBackend, StoredObject } from "./storage-backend.js";
 import { STUB_NODE } from "./testing/node-copy.js";
 import { startClockState } from "./start-clock-check.js";
+
+const capture = useBackupCaptureDb();
 
 const DAY = 86_400_000;
 const START_MS = Date.parse("2026-09-05T00:00:00.000Z");
@@ -141,7 +144,7 @@ function box(options: { seatFails?: number } = {}) {
     runOnce({
       nodeId: BACKUP_NODE_ID,
       backends: [backend],
-      db: {} as Database,
+      db: capture.db,
       node: STUB_NODE,
       modules: ALL_MODULES,
       environment: "preproduction",

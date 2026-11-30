@@ -1,4 +1,4 @@
-import { NODE_FILE } from "@waitron/store";
+import { NODE_FILE, TRADING_ENV_FILE } from "@waitron/store";
 import type { ArchiveReadBudget } from "./archive-read-budget.js";
 import type { WaitronModule } from "@waitron/module";
 import type { ArchiveEntry } from "./backup-archive.js";
@@ -82,28 +82,31 @@ export function snapshotNodeDatabase(
   };
 }
 
-/**
- * The archive's entries in their one order; a null `dump` leaves out `db.dump`. Optional state goes
- * under `secrets/` too, because the restore writes every `secrets/` entry back under the state folder.
- */
+/** A null `dump` leaves out `db.dump`. The bucket row seals all of these entries together. */
 export function assembleArchiveEntries(
   manifest: BackupManifest,
   dump: Uint8Array | null,
   parts: StateParts,
+  sealRecovery?: (entries: ArchiveEntry[]) => Uint8Array,
 ): ArchiveEntry[] {
-  return [
+  const stateEntries = Object.entries({ ...parts.secrets, ...parts.optionalState }).map(
+    ([name, contents]) => ({ name: `secrets/${name}`, bytes: Buffer.from(contents) }),
+  );
+  const entries = [
     { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
     ...(dump === null ? [] : [{ name: "db.dump", bytes: dump }]),
     // Not copied with db.dump: a change spanning both files between the two copies is in only one.
     { name: "node.dump", bytes: parts.nodeDump },
     ...parts.nonDbState,
-    ...Object.entries(parts.secrets).map(([path, contents]) => ({
-      name: `secrets/${path}`,
-      bytes: Buffer.from(contents),
-    })),
-    ...Object.entries(parts.optionalState).map(([name, contents]) => ({
-      name: `secrets/${name}`,
-      bytes: Buffer.from(contents),
-    })),
+  ];
+  if (sealRecovery === undefined) return [...entries, ...stateEntries];
+  const trading = `secrets/${TRADING_ENV_FILE}`;
+  return [
+    ...entries,
+    ...stateEntries.filter(({ name }) => name === trading),
+    {
+      name: "sealed.wsp",
+      bytes: sealRecovery(stateEntries.filter(({ name }) => name !== trading)),
+    },
   ];
 }

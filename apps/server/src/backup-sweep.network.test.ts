@@ -1,10 +1,10 @@
+import { useBackupCaptureDb } from "./testing/backup-capture-db.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
 import { HELD_BACKUP_FRAME } from "./testing/recovery-key.js";
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Database } from "@waitron/db";
 import { STUB_NODE } from "./testing/node-copy.js";
 import { AppError } from "@waitron/shared";
 import { runOnce } from "./backup-sweep.js";
@@ -16,6 +16,8 @@ vi.mock("node:fs/promises", async (original) => {
   const actual = await original<typeof import("node:fs/promises")>();
   return { ...actual, rm: vi.fn(actual.rm) };
 });
+
+const capture = useBackupCaptureDb();
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -39,7 +41,7 @@ function deps(f: Awaited<ReturnType<typeof fixture>>, backends: StorageBackend[]
     nodeId: BACKUP_NODE_ID,
     ...f,
     backends,
-    db: {} as Database,
+    db: capture.db,
     node: STUB_NODE,
     modules: [],
     environment: "preproduction" as const,
