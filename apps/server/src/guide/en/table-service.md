@@ -940,10 +940,11 @@ choose **Save**. Your department remains
 responsible until the receiving desk accepts. While the request is pending, you can choose
 **Withdraw request**.
 
-To receive a bill, open **Transfers** and choose **View current tab** beside the incoming request.
-Check **Ordered items** and **Outstanding station work** before choosing **Accept transfer**.
-Choose the **Destination zone** and, if needed, a **Destination table**, then **Save**. To refuse
-it, choose **Decline transfer**, enter the **Reason for declining** and choose **Save**.
+To review an incoming bill, tap **Accept transfer** on **Floor** or in the **Counter** queue. You can
+also open **Transfers** and choose **View current tab** beside the incoming request. Check
+**Ordered items** and **Outstanding station work**, then choose **Accept transfer**. Confirm or
+choose the **Destination zone** and, if needed, a **Destination table**, then tap **Save**.
+To refuse it, choose **Decline transfer**, enter the **Reason for declining** and tap **Save**.
 
 ## Sell food eaten here or taken away {#eat-here-or-take-away}
 
@@ -1024,6 +1025,9 @@ In **Other jobs**, check the course and dish count on the row, then tap **Fire**
 dishes. Answer the allergy prompt if one appears. Tap **Pay** to open payment for the first bill
 still owing. Tap the rest of a row to open the table, or a count with an arrow to find a seated or
 free table.
+
+Tap an **Accept transfer** row to review the request. On the map it appears above the tables.
+In the list, find it under **Other jobs**.
 
 If you cover several rooms, choose **All zones** in the zone menu to see their jobs together.
 Tap a table to open it, then return to **Floor** to pick up the same list. On a till that serves

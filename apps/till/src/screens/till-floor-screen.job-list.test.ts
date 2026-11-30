@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { held, seated, table, zone } from "../../test/party-app-fixture.js";
 import { noOrderWarning } from "../../test/table-warning.js";
+import { pendingTransfer } from "../../test/department-transfer.js";
 import type { TableSignal } from "@waitron/shared";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import {
@@ -31,6 +32,98 @@ const ready: TableSignal = {
     },
   ],
 };
+
+it("shows the incoming transfer on the phone Map and once after collection in All zones", async () => {
+  await pageAt(390, 844);
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    zones: [
+      { ...zone, hasPlan: true },
+      { ...zone, id: "z2", name: "Terrace" },
+    ],
+    tables: [
+      seated({
+        signals: [ready],
+        today: {
+          placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+          seats: 4,
+          fixed: false,
+          takenOff: false,
+          joinId: null,
+          joinSeats: null,
+          zoneRevision: 0,
+        },
+      }),
+    ],
+    tablesAnswered: true,
+    handheld: true,
+    useFloorFooter: true,
+    now,
+  });
+  Object.assign(el, { incomingTransfers: [pendingTransfer] });
+  const root = el.shadowRoot!;
+  const job = page.getByRole("button", { name: "Incoming tab transfer 2 min", exact: true });
+  await expect.element(job, { timeout: 2000 }).toBeVisible();
+  const map = root.querySelector<HTMLElement>("[data-floor-map]")!;
+  const row = job.element().closest("li")!;
+  map.style.color = "var(--wt-color-table-seated)";
+  expect(getComputedStyle(row).borderInlineStartColor).toBe(getComputedStyle(map).color);
+  map.style.color = "var(--wt-color-text-muted)";
+  expect(getComputedStyle(row.querySelector(".floor-job-time")!).color).toBe(
+    getComputedStyle(map).color,
+  );
+  expect(map.getBoundingClientRect().top - row.getBoundingClientRect().bottom).toBeCloseTo(12);
+  expect(getComputedStyle(row).borderRadius).toBe(getComputedStyle(map).borderRadius);
+  el.allZones = true;
+  await el.updateComplete;
+  await expect.element(job, { timeout: 2000 }).toBeVisible();
+  expect(job.all()).toHaveLength(1);
+  expect(job.element().closest("ul")?.previousElementSibling?.textContent?.trim()).toBe(
+    "Other jobs",
+  );
+  expect(root.querySelector('[data-job="ready"]')!.compareDocumentPosition(job.element())).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});
+
+it("ticks a transfer's wait even when there are no table jobs", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(now - 1_000);
+  try {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tablesAnswered: true,
+      useFloorFooter: true,
+      incomingTransfers: [pendingTransfer],
+    });
+    const title = () =>
+      el.shadowRoot!.querySelector(".transfer-jobs .floor-job-title")!.textContent;
+    expect(title()).toContain("1 min");
+    await vi.advanceTimersByTimeAsync(1_000);
+    await el.updateComplete;
+    expect(title()).toContain("2 min");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([true, false])(
+  "opens the only All zones job without choosing a room (tables answered: %s)",
+  async (tablesAnswered) => {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tables: [table()],
+      tablesAnswered,
+      allZones: true,
+      useFloorFooter: true,
+      incomingTransfers: [pendingTransfer],
+    });
+    const opened: unknown[] = [];
+    el.addEventListener("open-transfers", (event) => opened.push((event as CustomEvent).detail));
+    expect(el.shadowRoot!.querySelector("[data-floor-calm]")).toBeNull();
+    await userEvent.click(page.getByRole("button", { name: "Incoming tab transfer" }));
+    expect(opened).toEqual([{ requestId: pendingTransfer.id, zoneId: undefined }]);
+  },
+);
 
 it("keeps opening the table and collecting its dishes on separate keyboard targets", async () => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });

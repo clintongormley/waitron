@@ -993,11 +993,12 @@ destino** y pulsa **Guardar**. Tu departamento sigue
 siendo responsable hasta que el mostrador receptor acepte. Mientras la solicitud esté pendiente,
 puedes elegir **Retirar solicitud**.
 
-Para recibir una cuenta, abre **Traspasos** y elige **Ver cuenta actual** junto a la solicitud
-entrante. Revisa **Productos pedidos** y **Trabajo pendiente en la estación** antes de elegir **Aceptar
-traspaso**. Elige la **Zona de destino** y, si hace falta, una **Mesa de destino**, y pulsa
-**Guardar**. Para rechazarla, elige **Rechazar traspaso**, introduce el **Motivo del rechazo**
-y pulsa **Guardar**.
+Para revisar una cuenta entrante, toca **Aceptar traspaso** en **Sala** o en la cola de
+**Mostrador**. También puedes abrir **Traspasos** y elegir **Ver cuenta actual** junto a la
+solicitud. Revisa **Productos pedidos** y **Trabajo pendiente en la estación**, y elige
+**Aceptar traspaso**. Confirma o elige la **Zona de destino** y, si hace falta, una **Mesa de
+destino**, y toca **Guardar**. Para rechazarla, elige **Rechazar traspaso**, introduce el
+**Motivo del rechazo** y toca **Guardar**.
 
 ## Vender para tomar aquí o para llevar {#eat-here-or-take-away}
 
@@ -1087,6 +1088,9 @@ marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por 
 el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.
+
+Toca una fila de **Aceptar traspaso** para revisar la solicitud. En el mapa aparece encima de las
+mesas. En la lista, búscala en **Otras tareas**.
 
 Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas para ver sus tareas juntas.
 Toca una mesa para abrirla y vuelve a **Sala** para seguir en la misma lista. Si tu TPV también

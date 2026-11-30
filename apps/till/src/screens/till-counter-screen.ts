@@ -1,6 +1,7 @@
 import { servicePeriod, servicePeriodStyles } from "../widgets/service-period.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
+import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { billMoneyNoticeStyles, overpaidNotice } from "./bill-money-notice.js";
 import { amountToPay, overpaidOf } from "../state/bill-state.js";
@@ -232,6 +233,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) serviceZones: ServiceZoneSummary[] = [];
   @property() selectedServiceZoneId = "";
   @property({ type: Boolean }) counterFloor = false;
+  @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) refreshFloorOrders?: () => void;
   @state() private floorBasket = false;
@@ -521,6 +523,7 @@ export class TillCounterScreen extends LitElement {
         .tables=${this.tables}
         .zones=${this.zones}
         .waiting=${this.counterWaiting}
+        .incomingTransfers=${this.incomingTransfers}
         .ordersAnswered=${this.ordersAnswered}
         .canEditKitchenNote=${this.canEditKitchenNote}
         .canMoveStation=${this.canMoveStation}

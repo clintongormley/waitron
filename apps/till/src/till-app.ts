@@ -223,7 +223,7 @@ import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import type { KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
-import { quantityText, trimQuantity } from "./widgets/dish-format.js";
+import { trimQuantity } from "./widgets/dish-format.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "./state/order-line.js";
@@ -280,9 +280,8 @@ import type { FloorJoinRefusal, FloorRefreshDetail } from "./screens/till-floor-
 import "./screens/till-table-order-screen.js";
 import { offeredReceiptLanguage, shownReceiptLanguage } from "./widgets/receipt-language.js";
 import "./widgets/station-choice-dialog.js";
-import "./widgets/department-transfers.js";
+import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
 import { lineProductName } from "./widgets/product-name.js";
-import { optionAnswers } from "./widgets/option-snapshot.js";
 import type {
   InvoiceEmailRefusal,
   InvoiceEmailSendDetail,
@@ -1402,7 +1401,7 @@ export class TillApp extends LitElement {
   #tablesJson = "[]";
   #counterRetrievals = new Map<object, string>();
   @state() private transferSnapshot?: TransferSnapshot;
-  @state() private transferQueueOpen = false;
+  @state() private transferQueue: boolean | TransferEntry = false;
   @state() private transferLocalCopies: { label: string; lines: OrderLine[] }[] = [];
 
   #keepTransferLocalCopy(store: WorkingOrderStore, label: string): void {
@@ -1415,49 +1414,13 @@ export class TillApp extends LitElement {
     ];
   }
 
-  #renderTransferLocalCopy() {
-    const copy = this.transferLocalCopies[0];
-    if (copy === undefined || !this.#inShell()) return nothing;
-    return html`<wt-dialog
-      ${trackDialog()}
-      data-transfer-local-copy
-      .open=${true}
-      .dismissible=${false}
-      .heading=${t("department_transfer.local_copy")}
-    >
-      <p>${t("department_transfer.local_copy_message")}</p>
-      <p>${copy.label}</p>
-      <ul>
-        ${copy.lines.map(
-          (line) =>
-            html`<li data-local-line>
-              ${quantityText(line.quantity)} × ${lineProductName(line.product)}
-              ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<div>${answer}</div>`)}
-              ${(line.extras ?? []).map((extra) => html`<div>${extra.quantity} × ${extra.name}</div>`)}
-              ${(line.notOfferedExtras ?? []).map((extra) => html`<div>${extra.quantity} × ${extra.name}</div>`)}
-              ${line.note ? html`<div>${line.note}</div>` : nothing}
-            </li>`,
-        )}
-      </ul>
-      <wt-form-actions slot="footer"
-        ><wt-button
-          data-dismiss-local-copy
-          @click=${() => {
-            this.transferLocalCopies = this.transferLocalCopies.slice(1);
-          }}
-          >${t("department_transfer.dismiss_local_copy")}</wt-button
-        ></wt-form-actions
-      >
-    </wt-dialog>`;
-  }
-
   #stopDepartmentTransfers(): void {
     this.#transferViewRead++;
     this.#departmentTransfers?.stop();
     this.#departmentTransfers = undefined;
     this.#transferApi = undefined;
     this.transferSnapshot = undefined;
-    this.transferQueueOpen = false;
+    this.transferQueue = false;
   }
 
   #syncDepartmentTransfers(): void {
@@ -23585,6 +23548,8 @@ export class TillApp extends LitElement {
   };
 
   #tabBody(tab: BuiltInScreen): TemplateResult | typeof nothing {
+    const transfers =
+      this.transferSnapshot?.receivingAllowed === true ? this.transferSnapshot.incoming : undefined;
     if (tab === "counter") {
       const bill = this.#currentCounterSetMenuBill;
       const copies = this.#counterOffers.ordering(bill);
@@ -23618,6 +23583,7 @@ export class TillApp extends LitElement {
         .counterWaiting=${this.counterWaiting}
         .ordersAnswered=${this.#counterListsAnswered.size === 2 && this.refreshRetries.held === undefined && this.refreshRetries.waiting === undefined}
         .counterFloor=${this.showCounterFloor}
+        .incomingTransfers=${transfers ?? []}
         .live=${this.#live}
         .refreshFloorOrders=${this.#refreshCounterFloorOrders}
         .tables=${this.tables}
@@ -23677,6 +23643,7 @@ export class TillApp extends LitElement {
             ) ?? []);
       return html`<till-floor-screen
         .counterReady=${counterReadyZones(counters, this.counterWaiting)}
+        .incomingTransfers=${transfers ?? []}
         .refreshCounterWaiting=${counters.length === 0 ? undefined : this.#refreshFloorCounterWaiting}
         .allZones=${this.floorAllZones}
         .setAllZones=${this.#setFloorAllZones}
@@ -24337,9 +24304,17 @@ export class TillApp extends LitElement {
       return html`<p class="error" role="alert">${said}</p>`;
     };
     const conflicts = this.billEditConflicts;
+    const transferCopy = this.transferLocalCopies[0];
     const mealEndError = this.#mealEndErrorShown();
     return html`
-      ${this.leaveConfirmation()} ${this.#renderTransferLocalCopy()}
+      ${this.leaveConfirmation()}
+      ${
+        transferCopy && this.#inShell()
+          ? transferLocalCopy(transferCopy, () => {
+              this.transferLocalCopies = this.transferLocalCopies.slice(1);
+            })
+          : nothing
+      }
       ${this.#renderWaitingKitchenNote()} ${this.#renderAttendanceEditors()}
       ${renderClockOutSheet(
         this.api,
@@ -25089,8 +25064,8 @@ export class TillApp extends LitElement {
                           .canCloseDrawer=${this.deviceEquipment?.drawerPrinterId != null}
                           .waiterFloat=${signingIn ? undefined : { api: this.api, session: this.#operatorSession, canMove: this.#mayOpenDrawer }}
                           .transferAvailable=${this.transferSnapshot !== undefined}
-                          @open-transfers=${() => {
-                            this.transferQueueOpen = true;
+                          @open-transfers=${(event: CustomEvent<TransferEntry | null>) => {
+                            this.transferQueue = event.detail ?? true;
                           }}
                           .transferCount=${this.transferSnapshot?.receivingAllowed === true ? this.transferSnapshot.incoming.length : undefined}
                           .loadLocales=${this.#loadLocales}
@@ -25130,9 +25105,10 @@ export class TillApp extends LitElement {
                                   .api=${this.api}
                                   .snapshot=${this.transferSnapshot}
                                   .showLateSendPrompt=${this.#presentLateSend}
-                                  .open=${this.transferQueueOpen}
+                                  .open=${this.transferQueue !== false}
+                                  .entry=${typeof this.transferQueue === "object" ? this.transferQueue : undefined}
                                   @close-transfers=${() => {
-                                    this.transferQueueOpen = false;
+                                    this.transferQueue = false;
                                   }}
                                   @dismiss-transfer=${(
                                     event: CustomEvent<{ requestId: string }>,

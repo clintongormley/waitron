@@ -21,6 +21,7 @@ import {
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { ServiceZoneSummary, TillProduct, TillZoneMenu } from "../api/menu-api.js";
+import { pendingTransfer } from "../../test/department-transfer.js";
 
 const coffee: TillProduct = {
   id: "p1",
@@ -104,6 +105,53 @@ const waitingOrder = {
   serviceMode: null,
   movableDishes: [],
 };
+
+it.each([
+  ["Lunch", undefined, "Lunch"],
+  [null, undefined, "Tab 12"],
+  ["Alex", "Patio today", "Patio today · Alex"],
+])(
+  "shows the incoming bill (%s) between ready handovers and New order",
+  async (tabLabel, tableLabel, bill) => {
+    const { el, host } = await mount({
+      counterFloor: true,
+      selectedServiceZoneId: "zone-counter",
+      counterWaiting: [waitingOrder],
+      incomingTransfers: [
+        {
+          ...pendingTransfer,
+          createdAt: new Date(Date.now() - 150_000).toISOString(),
+          summary: {
+            orderNumber: 12,
+            tabLabel,
+            ...(tableLabel === undefined ? { counter: true as const } : { tableLabel }),
+            sourceDepartmentName: "Terrace bar by the side entrance",
+            destinationDepartmentName: "Restaurant",
+          },
+        },
+      ],
+    });
+    host.style.inlineSize = "390px";
+    const job = page.getByRole("button", { name: /from Terrace bar.* 2 min/ });
+    await expect.element(job, { timeout: 2000 }).toBeVisible();
+    const title = job.element().querySelector(".floor-job-title")!;
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    const firstLine = text.getClientRects()[0]!;
+    expect(title.getBoundingClientRect().height).toBeGreaterThan(firstLine.height * 1.5);
+    const chevron = job.element().querySelector("wt-icon")!.getBoundingClientRect();
+    expect
+      .soft(Math.abs(chevron.top + chevron.height / 2 - (firstLine.top + firstLine.height / 2)))
+      .toBeLessThan(1.5);
+    expect(job.element().querySelector("strong")?.textContent).toBe(bill);
+    expect(waitingList(el).compareDocumentPosition(job.element())).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(job.element().compareDocumentPosition(floor(el).querySelector(".new-order")!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  },
+);
 
 async function mountZones(serviceZones: ServiceZoneSummary[], selectedCounterZoneId: string) {
   return mountWidget<TillShell>("till-shell", {

@@ -595,6 +595,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Collected for all fully ready dishes at the table, with Undo. All zones brings those jobs from
   the device’s table zones into one list. A single room shows the most urgent job elsewhere.
   A narrow till with Counter can open a queue from its ready count. The wide job list remains.
+  Receiving desks can open incoming transfers from Floor and the Counter queue. Moving the
+  **Transfers** entry and removing the delivery picker remain open.
   The wide floor bar, order, menu,
   table-move and bill action panels, and Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.

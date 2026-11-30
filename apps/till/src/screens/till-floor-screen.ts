@@ -133,7 +133,6 @@ import {
 import {
   nextReadyBarChange,
   readyBar,
-  readyByStation,
   readyTables,
   signalOf,
   tableWarning,
@@ -156,8 +155,14 @@ import {
 } from "../state/table-precedence.js";
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 
-import { floorJobList, floorJobListStyles, floorStationRow } from "./floor-job-list.js";
-import { floorJobs } from "../state/floor-jobs.js";
+import {
+  floorJobList,
+  floorJobListStyles,
+  floorStationSummary,
+  transferJobs,
+} from "./floor-job-list.js";
+import type { DepartmentTransfer } from "../api/department-transfers-api.js";
+import { floorJobs, nextTransferJobMinute } from "../state/floor-jobs.js";
 import {
   FloorJobActions,
   type FloorOrderOpen,
@@ -1037,6 +1042,7 @@ export class TillFloorScreen extends LitElement {
   @property({ type: Boolean }) allZones = false;
   @property({ attribute: false }) setAllZones?: (all: boolean) => void;
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
+  @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) refreshCounterWaiting?: () => void;
   #counterWatch?: { stop(): void };
 
@@ -1107,7 +1113,7 @@ export class TillFloorScreen extends LitElement {
   #watchReminders(): void {
     clearTimeout(this.#reminderTimer);
     if (this.now !== undefined || !this.isConnected) return;
-    let next = this.#jobChange;
+    let next = nextTransferJobMinute(this.incomingTransfers, this.#drawnAt, this.#jobChange);
     const zone = this.#zone;
     const mapIds = zone?.view === "map" ? new Set(zone.onMap.map((table) => table.id)) : undefined;
     const cueZones = this.useFloorFooter ? new Set(zone?.tabs.map(({ key }) => key)) : undefined;
@@ -2376,6 +2382,7 @@ export class TillFloorScreen extends LitElement {
   override render() {
     const { tabs, marks, refusedZone, activeKey, planned, view, listed, onMap, unplaced } =
       this.#zone;
+    const transferZoneId = this.#showAllZones ? undefined : activeKey;
     const firstRead = this.firstRead;
     const knownZone =
       this.knownZones?.find(({ id }) => id === this.activeZone) ?? this.knownZones?.[0];
@@ -2399,6 +2406,7 @@ export class TillFloorScreen extends LitElement {
         ? floorJobs(listed, this.#drawnAt)
         : null;
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
+    const showMap = firstRead === undefined && empty === nothing && view === "map";
     return html`
       <section
         class="screen"
@@ -2474,7 +2482,17 @@ export class TillFloorScreen extends LitElement {
               </div>`
             : nothing;
         })()}
-        ${this.#showAllZones ? nothing : this.#stationSummary()}
+        ${
+          this.handheld || this.#showAllZones
+            ? nothing
+            : floorStationSummary(
+                this.tables,
+                this.canOpenStation && !this.useFloorFooter
+                  ? (id) => this.#emit("show-station", { stationId: id })
+                  : undefined,
+              )
+        }
+        ${jobs === null && !showMap ? transferJobs(this.incomingTransfers, this.#drawnAt, transferZoneId) : nothing}
         ${
           firstRead !== undefined
             ? firstFloorRead(
@@ -2501,6 +2519,8 @@ export class TillFloorScreen extends LitElement {
                       card: (table) => this.#card(table),
                       allZones: this.#showAllZones,
                       counters: this.#showAllZones ? this.counterReady : [],
+                      transfers: this.incomingTransfers,
+                      zoneId: transferZoneId,
                       openCounter: (zoneId) =>
                         this.#emit("counter-zone-selected", { zoneId, counterFloor: true }),
                       collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
@@ -2531,6 +2551,7 @@ export class TillFloorScreen extends LitElement {
   ): TemplateResult {
     return html`
       <div class="map">
+        ${transferJobs(this.incomingTransfers, this.#drawnAt, activeKey)}
         <wt-floor-map
           data-floor-map
           .tables=${onMap}
@@ -3067,27 +3088,6 @@ export class TillFloorScreen extends LitElement {
       } else marks.push({ kind, mark: renderFloorChips([chip])[0]! });
     }
     return marks;
-  }
-
-  /** Every zone's tables, not only the zone on screen: a station serves the whole floor. A handheld
-   * draws the Ready bar instead. */
-  #stationSummary(): TemplateResult | typeof nothing {
-    if (this.handheld) return nothing;
-    const stations = readyByStation(this.tables);
-    if (stations.length === 0) return nothing;
-    return html`<section class="stations" data-station-summary aria-labelledby="stations-title">
-      <h2 id="stations-title">${t("floor.ready_title")}</h2>
-      <ul>
-        ${stations.map((station) =>
-          floorStationRow(
-            station,
-            this.canOpenStation && !this.useFloorFooter
-              ? (stationId) => this.#emit("show-station", { stationId })
-              : undefined,
-          ),
-        )}
-      </ul>
-    </section>`;
   }
 
   #readyEntries(): ReadyTable[] {

@@ -1,3 +1,7 @@
+import type { OrderLine } from "../state/working-order.js";
+import { quantityText } from "./dish-format.js";
+import { lineProductName } from "./product-name.js";
+import { optionAnswers } from "./option-snapshot.js";
 import { orderLabel } from "./order-label.js";
 import { staffPresentationName } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
@@ -39,6 +43,44 @@ const statusKeys = {
   declined: "department_transfer.declined",
   withdrawn: "department_transfer.withdrawn",
 } as const;
+
+export interface TransferEntry {
+  requestId: string;
+  zoneId?: string;
+}
+
+export function transferLocalCopy(
+  copy: { label: string; lines: OrderLine[] },
+  dismiss: () => void,
+) {
+  return html`<wt-dialog
+    ${trackDialog()}
+    data-transfer-local-copy
+    .open=${true}
+    .dismissible=${false}
+    .heading=${t("department_transfer.local_copy")}
+  >
+    <p>${t("department_transfer.local_copy_message")}</p>
+    <p>${copy.label}</p>
+    <ul>
+      ${copy.lines.map(
+        (line) =>
+          html`<li data-local-line>
+            ${quantityText(line.quantity)} × ${lineProductName(line.product)}
+            ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map((answer) => html`<div>${answer}</div>`)}
+            ${(line.extras ?? []).map((extra) => html`<div>${extra.quantity} × ${extra.name}</div>`)}
+            ${(line.notOfferedExtras ?? []).map((extra) => html`<div>${extra.quantity} × ${extra.name}</div>`)}
+            ${line.note ? html`<div>${line.note}</div>` : nothing}
+          </li>`,
+      )}
+    </ul>
+    <wt-form-actions slot="footer"
+      ><wt-button data-dismiss-local-copy @click=${dismiss}
+        >${t("department_transfer.dismiss_local_copy")}</wt-button
+      ></wt-form-actions
+    >
+  </wt-dialog>`;
+}
 
 @customElement("till-department-transfers")
 export class TillDepartmentTransfers extends LitElement {
@@ -97,6 +139,7 @@ export class TillDepartmentTransfers extends LitElement {
   @property({ attribute: false }) snapshot!: TransferSnapshot;
   @property({ attribute: false }) serviceZones: ServiceZoneSummary[] = [];
   @property({ type: Boolean }) open = false;
+  @property({ attribute: false }) entry?: TransferEntry;
   @property({ attribute: false }) currentTabId?: string;
   @property() currentTabLabel = "";
   @state() private selected?: string;
@@ -181,6 +224,10 @@ export class TillDepartmentTransfers extends LitElement {
     if (action === "request") this.#clearDetail();
     this.#resetAction();
     this.action = action;
+    if (action === "accept" && this.entry && this.entry.requestId === this.selected) {
+      this.zoneId = this.entry.zoneId ?? "";
+      if (!this.#validZone()) this.zoneId = "";
+    }
     this.#leave = leaveCoordinatorFor(this);
     this.#scope = this.#leave?.register<string[]>({
       id: this,
@@ -388,6 +435,15 @@ export class TillDepartmentTransfers extends LitElement {
     ) {
       this.#clearDetail();
     }
+    const entry = this.entry;
+    if (
+      this.open &&
+      entry !== undefined &&
+      (changed.has("entry") || changed.has("open")) &&
+      this.snapshot?.receivingAllowed === true &&
+      this.snapshot.incoming.some(({ id }) => id === entry.requestId)
+    )
+      void this.#view(entry.requestId);
   }
 
   override disconnectedCallback(): void {
@@ -693,6 +749,7 @@ export class TillDepartmentTransfers extends LitElement {
   override render() {
     const snapshot = this.snapshot;
     if (snapshot === undefined) return nothing;
+    const fromJob = this.entry !== undefined && this.entry.requestId === this.selected;
     return html`
       ${
         snapshot.notifications.length === 0
@@ -730,6 +787,7 @@ export class TillDepartmentTransfers extends LitElement {
               }}
             >
               ${snapshot.error === undefined ? nothing : html`<p role="alert" class="error">${t("department_transfer.read_failed")}</p>`}
+              ${fromJob ? this.#currentTab() : nothing}
               ${
                 snapshot.receivingAllowed !== true
                   ? nothing
@@ -739,7 +797,7 @@ export class TillDepartmentTransfers extends LitElement {
                       </ul>
                       ${snapshot.incoming.length === 0 ? html`<p>${t("department_transfer.empty")}</p>` : nothing}`
               }
-              ${this.#currentTab()}
+              ${fromJob ? nothing : this.#currentTab()}
               ${
                 this.action === "request"
                   ? this.#actionForm()

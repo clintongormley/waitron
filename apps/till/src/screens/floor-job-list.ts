@@ -2,6 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { formatMoney } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
+import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
@@ -11,8 +12,14 @@ import {
   type FloorOrderOpen,
 } from "../state/floor-job-actions.js";
 import { collectedMinutes, type floorJobs } from "../state/floor-jobs.js";
-import { tableWarning, type StationReady, type TableWarning } from "../state/table-signals.js";
+import {
+  readyByStation,
+  tableWarning,
+  type StationReady,
+  type TableWarning,
+} from "../state/table-signals.js";
 import { quantityText } from "../widgets/dish-format.js";
+import { orderLabel } from "../widgets/order-label.js";
 import { unsentText } from "../widgets/table-details-sheet.js";
 
 interface ListActions {
@@ -21,6 +28,8 @@ interface ListActions {
   allZones: boolean;
   counters: readonly CounterReadyZone[];
   openCounter: (zoneId: string) => void;
+  transfers: readonly DepartmentTransfer[];
+  zoneId?: string;
   collect?: FloorJobActions;
   canFire: boolean;
   canPay: boolean;
@@ -123,6 +132,7 @@ export function floorJobList(
     jobs.stations.length === 0 &&
     jobs.other.length === 0 &&
     actions.counters.length === 0 &&
+    actions.transfers.length === 0 &&
     collectedName === undefined;
   const seated = countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one");
   const free = countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one");
@@ -218,64 +228,107 @@ export function floorJobList(
               )}
             </ul>`
     }
+    ${jobs.other.length || actions.transfers.length ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
+    ${transferJobs(actions.transfers, now, actions.zoneId)}
     ${
       jobs.other.length === 0
         ? nothing
-        : html`
-            <h2 class="floor-job-section">${t("floor.job_other")}</h2>
-            <ul>
-              ${repeat(
-                jobs.other,
-                ({ kind, table }) => `${kind}:${table.id}`,
-                ({ table, kind, name, text, time }) => {
-                  const label = tableJobName(table, name);
-                  const warning =
-                    kind === "table-warning" ? tableWarning(table.signals) : undefined;
-                  const direct = floorOrderAction(table, kind);
-                  const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
-                  const button =
-                    direct && shortcut
-                      ? action(
-                          t(direct.kind === "fire" ? "table.group_fire" : "action.pay"),
-                          label,
-                          () => actions.open(table, { floorAction: direct }),
-                        )
-                      : kind === "clearing"
-                        ? action(t("floor.job_cleared"), label, () => actions.clear(table))
-                        : kind === "moving" && actions.move
-                          ? action(
-                              t("floor.mark_moved"),
-                              label,
-                              () => actions.move!(table),
-                              actions.moving(table),
+        : html`<ul>
+            ${repeat(
+              jobs.other,
+              ({ kind, table }) => `${kind}:${table.id}`,
+              ({ table, kind, name, text, time }) => {
+                const label = tableJobName(table, name);
+                const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
+                const direct = floorOrderAction(table, kind);
+                const shortcut = direct?.kind === "fire" ? actions.canFire : actions.canPay;
+                const button =
+                  direct && shortcut
+                    ? action(
+                        t(direct.kind === "fire" ? "table.group_fire" : "action.pay"),
+                        label,
+                        () => actions.open(table, { floorAction: direct }),
+                      )
+                    : kind === "clearing"
+                      ? action(t("floor.job_cleared"), label, () => actions.clear(table))
+                      : kind === "moving" && actions.move
+                        ? action(
+                            t("floor.mark_moved"),
+                            label,
+                            () => actions.move!(table),
+                            actions.moving(table),
+                          )
+                        : warning && actions.snooze
+                          ? action(t("floor.snooze_warning"), label, () =>
+                              actions.snooze!(table, warning),
                             )
-                          : warning && actions.snooze
-                            ? action(t("floor.snooze_warning"), label, () =>
-                                actions.snooze!(table, warning),
-                              )
-                            : nothing;
-                  return row(
-                    table,
-                    kind,
-                    text,
-                    tableDetails(table, label, kind),
-                    time,
-                    actions.open,
-                    button,
-                  );
-                },
-              )}
-            </ul>
-          `
+                          : nothing;
+                return row(
+                  table,
+                  kind,
+                  text,
+                  tableDetails(table, label, kind),
+                  time,
+                  actions.open,
+                  button,
+                );
+              },
+            )}
+          </ul> `
     }
     ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
 
-export function floorStationRow(
-  station: StationReady,
-  open?: (id: string) => void,
-): TemplateResult {
+export function transferJobs(rows: readonly DepartmentTransfer[], now: number, zoneId?: string) {
+  if (rows.length === 0) return nothing;
+  return html`<ul class="transfer-jobs" aria-label=${t("department_transfer.incoming")}>
+    ${repeat(
+      rows,
+      ({ id }) => id,
+      ({ id, summary, createdAt }) => {
+        const since = Date.parse(createdAt);
+        const time = Number.isFinite(since)
+          ? fill(t("floor.job_minutes"), { m: String(collectedMinutes(since, now)) })
+          : undefined;
+        return html`<li class="floor-job" data-transfer-job=${id}>
+          <button
+            class="floor-job-open"
+            type="button"
+            @click=${(event: Event) => {
+              event.currentTarget!.dispatchEvent(
+                new CustomEvent("open-transfers", {
+                  detail: { requestId: id, zoneId },
+                  bubbles: true,
+                  composed: true,
+                }),
+              );
+            }}
+          >
+            <span class="floor-job-title"
+              >${summary === undefined ? t("department_transfer.incoming_notice") : fill(t("department_transfer.accept_from"), { department: summary.sourceDepartmentName })}${time === undefined ? nothing : html` <span class="floor-job-time">${time}</span>`}</span
+            >
+            <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
+            ${summary === undefined ? nothing : html`<span class="floor-job-detail"><strong>${orderLabel({ label: summary.tabLabel, tableLabel: summary.tableLabel }) ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })}</strong></span>`}
+          </button>
+        </li>`;
+      },
+    )}
+  </ul>`;
+}
+
+export function floorStationSummary(tables: TableState[], open?: (id: string) => void) {
+  const stations = readyByStation(tables);
+  if (stations.length === 0) return nothing;
+  return html`<section class="stations" data-station-summary aria-labelledby="stations-title">
+    <h2 id="stations-title">${t("floor.ready_title")}</h2>
+    <ul>
+      ${stations.map((station) => floorStationRow(station, open))}
+    </ul>
+  </section>`;
+}
+
+function floorStationRow(station: StationReady, open?: (id: string) => void): TemplateResult {
   const tables = station.parties
     .map(({ name, count }) => fill(t("floor.station_table"), { table: name, n: String(count) }))
     .join(", ");
@@ -318,7 +371,8 @@ export const floorJobListStyles = css`
     color: var(--wt-color-text-muted);
     font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
-  .floor-jobs ul {
+  .floor-jobs ul,
+  .transfer-jobs {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -389,7 +443,7 @@ export const floorJobListStyles = css`
   .floor-job[data-job="bill"] {
     --job-color: var(--wt-color-table-bill);
   }
-  .floor-job:is([data-job="not-sent"], [data-job="delivery"]) {
+  .floor-job:is([data-job="not-sent"], [data-job="delivery"], [data-transfer-job]) {
     --job-color: var(--wt-color-table-seated);
   }
   .floor-job[data-job="table-warning"] > wt-button {
@@ -411,6 +465,18 @@ export const floorJobListStyles = css`
     outline: 1px solid var(--wt-color-focus);
     outline-offset: -1px;
   }
+  [data-transfer-job] > button {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--wt-space-2);
+  }
+  [data-transfer-job] wt-icon {
+    align-self: start;
+    font-size: var(--wt-menu-row-label-size);
+    margin-block-start: calc((1lh - var(--wt-font-size-lg)) / 2);
+  }
   .floor-job-title {
     display: block;
     font-size: var(--wt-menu-row-label-size);
@@ -422,6 +488,10 @@ export const floorJobListStyles = css`
     font-size: var(--wt-font-size-md);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  [data-transfer-job] .floor-job-time {
+    color: var(--wt-color-text-muted);
+    margin-inline-start: 0;
   }
   .floor-job-detail {
     display: block;

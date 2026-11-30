@@ -55,7 +55,8 @@ export const floorToastStyles = css`
 `;
 
 export const floorScreenLayoutStyles = css`
-  wt-floor-map {
+  wt-floor-map,
+  .map [data-transfer-job] {
     border-radius: var(--wt-radius-md);
     outline: 1px solid var(--wt-color-border);
     outline-offset: -1px;
@@ -89,11 +90,20 @@ export const floorScreenLayoutStyles = css`
   .screen[data-floor-footer] .map {
     flex: 1;
   }
+  .map > .transfer-jobs {
+    display: grid;
+    gap: var(--wt-space-3);
+  }
+  .screen[data-floor-footer] .map > .transfer-jobs {
+    padding-block-start: var(--wt-space-1);
+  }
   .screen[data-floor-footer] wt-floor-map {
     flex: 1;
     inline-size: 100%;
     aspect-ratio: auto;
     min-block-size: calc(var(--wt-tap-min) * 3);
+  }
+  .screen[data-floor-footer] :is(wt-floor-map, .map [data-transfer-job]) {
     border-radius: calc((var(--wt-radius-md) + var(--wt-radius-lg)) / 2);
   }
   wt-floor-map {
