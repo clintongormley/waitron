@@ -168,16 +168,13 @@ export class OpeningHoursScreen extends LitElement {
   @state() private model?: OpeningHoursModel;
   @state() private departmentId = "";
   @state() private view: View = "year";
-  /** The address's year, or 0 for the venue's current one. */
   @state() private requestedYear = 0;
   @state() private pickedDate: LocalDate = "";
   @state() private yearModel?: OpeningHoursYear;
   @state() private yearReadError = "";
   private yearDetach?: () => void;
   private watchedYear = 0;
-  /** The address's month, or "" for the venue's current one. */
   @state() private requestedMonth = "";
-  /** The address's `week` date, or "" for the venue's today. */
   @state() private requestedWeekDate = "";
   @state() private monthModel?: OpeningHoursMonth;
   @state() private monthReadError = "";
@@ -528,33 +525,31 @@ export class OpeningHoursScreen extends LitElement {
   private switchSpan(span: View) {
     const shown = this.shownWeekDate();
     const week = this.shadowRoot?.querySelector("opening-hours-week");
-    return this.openSpan(
-      span,
-      shown
-        ? dateFromWeek(
-            span,
-            shown,
-            !!week?.narrow,
-            this.pickedDate,
-            this.requestedWeekDate,
-            this.civilToday(),
-          )
-        : dateInSpan(
-            this.view === "year" ? String(this.shownYear()).padStart(4, "0") : this.shownMonth(),
-            this.pickedDate,
-            this.civilToday(),
-          ),
-    );
+    const date = shown
+      ? dateFromWeek(
+          span,
+          shown,
+          !!week?.narrow,
+          this.pickedDate,
+          this.requestedWeekDate,
+          this.civilToday(),
+        )
+      : dateInSpan(
+          this.view === "year" ? String(this.shownYear()).padStart(4, "0") : this.shownMonth(),
+          this.pickedDate,
+          this.civilToday(),
+        );
+    return this.openSpan(span, date, date === this.pickedDate ? date : "");
   }
-  private async openSpan(span: View, date: LocalDate) {
+  private async openSpan(span: View, date: LocalDate, picked: LocalDate = "") {
     const before = this.followedHref;
     await this.url.write({
       dashboard: "opening-hours",
       view: span,
       year: span === "year" ? date.slice(0, 4) : null,
-      month: span === "month" ? date.slice(0, 7) : null,
+      month: span === "week" ? null : date.slice(0, 7),
       week: span === "week" ? date : null,
-      date: span === "week" ? null : date,
+      date: picked || null,
       ...(span === "year" ? { station: null } : {}),
       to: null,
       dates: null,
@@ -1338,6 +1333,16 @@ export class OpeningHoursScreen extends LitElement {
     event.stopPropagation();
     this.afterDayBox = undefined;
     this.pickedDate = event.detail.date;
+    void this.url.write(
+      {
+        date: this.pickedDate,
+        year: this.shownYear() ? String(this.shownYear()).padStart(4, "0") : null,
+        month: this.view === "year" ? this.requestedMonth || null : this.shownMonth() || null,
+        week: this.shownWeekDate() || null,
+      },
+      true,
+    );
+    this.followUrl();
     this.dayBox = event.detail;
   }
   private async placeDayBox() {
@@ -1676,7 +1681,7 @@ export class OpeningHoursScreen extends LitElement {
         @week-today=${this.jumpToToday}
         @week-change=${(event: CustomEvent<{ date: string }>) => {
           event.stopPropagation();
-          this.writeChanges({ view: "week", week: event.detail.date });
+          this.writeChanges({ view: "week", week: event.detail.date, date: null });
         }}
         @week-department-change=${this.departmentChanged}
         @week-station-change=${this.stationChanged}
@@ -1701,7 +1706,7 @@ export class OpeningHoursScreen extends LitElement {
                   .readFailed=${this.yearReadError !== ""}
                   .areaApi=${this.areaWrites}
                   .scrollOnEntry=${true}
-                  .scrollMonth=${this.url.read("date")?.slice(0, 7) ?? ""}
+                  .scrollMonth=${this.requestedMonth || this.pickedDate.slice(0, 7)}
                   .readOnly=${this.readOnly}
                   @calendar-day-open=${this.openDayBox}
                   @calendar-days-open=${this.openDays}
@@ -1713,6 +1718,7 @@ export class OpeningHoursScreen extends LitElement {
                         view: "year",
                         year: String(event.detail.year).padStart(4, "0"),
                         date: null,
+                        month: null,
                       }),
                     ).then(() => this.followUrl());
                   }}

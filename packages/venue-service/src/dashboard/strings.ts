@@ -658,6 +658,7 @@ const en = {
   "hours.clock_unreadable":
     "The venue's time zone or day cutover cannot be read, so opening hours are not applied.",
   "hours.today": "Today",
+  "year.today_is": "Today is {date}",
   "year.this_month": "This month",
   "year.public_holiday": "Public holiday",
   "year.closed_all_day": "Closed all day",
@@ -1201,7 +1202,7 @@ const es: Record<keyof typeof en, string> = {
   "calendar.week": "Semana",
   "calendar.now": "Ahora, {day} {time}",
   "calendar.until": "hasta las {time}",
-  "calendar.then": "después",
+  "calendar.then": "luego",
   "calendar.opens": "cerrado, abre a las {time}",
   "calendar.closed_today": "cerrado hoy",
   "opening.show": "Mostrar",
@@ -1676,6 +1677,7 @@ const es: Record<keyof typeof en, string> = {
   "hours.clock_unreadable":
     "No se puede leer la zona horaria o el cambio de día del establecimiento, así que los horarios de apertura no se aplican.",
   "hours.today": "Hoy",
+  "year.today_is": "Hoy es {date}",
   "year.this_month": "Este mes",
   "year.public_holiday": "Festivo",
   "year.closed_all_day": "Cerrado todo el día",

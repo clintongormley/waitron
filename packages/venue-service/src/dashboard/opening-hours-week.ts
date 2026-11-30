@@ -145,6 +145,10 @@ export class OpeningHoursWeekView extends LitElement {
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface);
       }
+      section[aria-current="date"] {
+        margin-inline: calc(-1 * var(--wt-space-2));
+        padding: var(--wt-space-2);
+      }
       .today {
         margin-inline-start: var(--wt-space-1);
         padding: 0 var(--wt-space-2);

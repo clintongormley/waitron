@@ -589,7 +589,9 @@ describe("a run picked on the Year", () => {
     await userEvent.dblClick(dayButton(el, "2026-10-22"));
     await shownPainter(el);
     history.back();
-    await expect.poll(() => location.pathname).toBe(address);
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/opening-hours/view/year/date/2026-10-22/year/2026");
     await expect.poll(() => painterOf(el)).toBeNull();
     expect(drawnView(el)).toBe("year");
   });
@@ -785,7 +787,9 @@ describe("after the painter writes", () => {
     await expect.poll(() => painterOf(el)).toBeNull();
     expect(back).toHaveBeenCalledTimes(1);
     expect(replaced).not.toHaveBeenCalled();
-    await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2026");
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/opening-hours/view/year/date/2026-12-14/year/2026");
     expect(writes.map(([path, method]) => [path, method])).toEqual([
       ["/management-api/venue-service/special-days/sd1", "DELETE"],
     ]);
@@ -844,7 +848,9 @@ describe("Save closes the special-day editor", () => {
     expect(back).toHaveBeenCalledTimes(1);
     expect(specialPaths(replaced.mock.calls)).toEqual([]);
     expect(pushed()).toEqual([]);
-    await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/opening-hours/view/month/date/2026-12-04/month/2026-12");
     await expect.poll(() => drawnView(el)).toBe("month");
     back.mockRestore();
     history.back();
@@ -941,7 +947,9 @@ describe("Save closes the special-day editor", () => {
       await rename(painter, "Staff party");
       saveButton(painter).click();
       await expect.poll(() => painterOf(el)).toBeNull();
-      await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+      await expect
+        .poll(() => location.pathname)
+        .toBe("/opening-hours/view/month/date/2026-12-03/month/2026-12");
       await new Promise((resolve) => setTimeout(resolve, 50));
       clearInterval(sampler);
       expect(asked.length).toBeGreaterThan(0);
@@ -1044,7 +1052,9 @@ describe("links into the special-day painter", () => {
     expect(nameOf(painter)).toBe("Christmas dinners");
     expect(el.shadowRoot!.querySelector("opening-hours-year")!.year).toBe(2026);
     await cancel(painter);
-    await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2026");
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/opening-hours/view/year/date/2026-12-14/year/2026");
     await expect.poll(() => painterOf(el)).toBeNull();
   });
 
@@ -1071,7 +1081,9 @@ describe("links into the special-day painter", () => {
       .poll(() => location.pathname)
       .toBe("/opening-hours/view/special-day/special-day/company");
     await cancel(await shownPainter(el));
-    await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/opening-hours/view/month/date/2026-12-14/month/2026-12");
     await expect.poll(() => painterOf(el)).toBeNull();
     await monthBox(el, "2026-12-08", "special-add");
     await expect

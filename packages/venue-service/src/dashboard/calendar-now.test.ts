@@ -26,6 +26,8 @@ class NowTestView extends LitElement {
   api!: OpeningHoursApi;
   model = model;
   visible = true;
+  read = month;
+  refuse = false;
   department = "";
   stationsOnly = false;
 
@@ -34,7 +36,7 @@ class NowTestView extends LitElement {
       this.api,
       this.model,
       this.visible ? month.month : "",
-      this.visible ? month : undefined,
+      this.visible ? this.read : undefined,
     );
     return this.now.render(this.model, this.department, this.stationsOnly);
   }
@@ -51,6 +53,7 @@ function mount(at: string, configure?: (view: NowTestView) => void) {
   view.api = new OpeningHoursApi((async (path, _method, _body, options) => {
     const asked = new URL(path, location.href).searchParams.get("month");
     reads.push({ month: asked, passive: options?.passive });
+    if (view.refuse) throw new Error("Offline");
     return { ...month, month: asked };
   }) as DashboardRequest);
   configure?.(view);
@@ -80,6 +83,30 @@ describe("Calendar Now", () => {
     expect(reads).toEqual([]);
   });
 
+  it.each([
+    ["en", "Restaurant: Lunch until 16:00, then Dinner"],
+    ["es", "Restaurant: Lunch hasta las 16:00, luego Dinner"],
+  ] as const)("names an adjacent period in %s", async (locale, expected) => {
+    const { view } = mount("2026-12-02T13:20:00Z", (mounted) => {
+      mounted.department = "rest";
+      mounted.read = {
+        ...month,
+        days: month.days.map((day) => ({
+          ...day,
+          departments: day.departments.map((department) => ({
+            ...department,
+            ranges: department.ranges.map((range) =>
+              range.periodId === "dinner" ? { ...range, startsAt: "16:00" } : range,
+            ),
+          })),
+        })),
+      };
+    });
+    setLocale(locale);
+    await view.updateComplete;
+    expect(services(view)).toBe(expected);
+  });
+
   it("uses a passive month read and advances it when a new business month begins", async () => {
     const { view, reads } = mount("2026-12-01T00:30:00Z", (view) => (view.visible = false));
     await expect.poll(() => services(view)).toContain("Bar: All day until 02:00");
@@ -100,6 +127,17 @@ describe("Calendar Now", () => {
     await view.updateComplete;
     expect(line(view)?.querySelector("strong")?.textContent).toBe("Now, Wed 14:00");
     expect(services(view)).toBe("");
+  });
+
+  it("says when the passive month read cannot supply the current hours", async () => {
+    const { view, reads } = mount("2026-12-02T13:00:00Z", (view) => {
+      view.visible = false;
+      view.refuse = true;
+    });
+    await expect
+      .poll(() => services(view))
+      .toBe("Opening hours could not be loaded. It will be tried again.");
+    expect(reads).toEqual([{ month: "2026-12", passive: true }]);
   });
 
   it("hides the line and mark when the venue clock cannot be read", async () => {

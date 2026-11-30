@@ -11,12 +11,14 @@ import type { OpeningHoursYear, OpeningHoursYearDay } from "../opening-hours-cal
 import { MONTHS, monthGrid } from "./calendar-grid.js";
 import { areaAddress, nationalCoverage } from "./holiday-coverage-text.js";
 import {
+  dateAroundDay,
   format,
   formatLongDate,
   formatMonthName,
   formatShortDate,
   formatWeekday,
 } from "./hours-view.js";
+import { seasonOn } from "../season-rules.js";
 import { seasonTints, seasonTintStyles } from "./season-tint.js";
 import { DayPicker } from "./day-picking.js";
 import { calendarSelection, calendarSelectionStyles } from "./calendar-selection.js";
@@ -56,14 +58,24 @@ export class OpeningHoursYearView extends LitElement {
         gap: var(--wt-space-2);
         margin-block-end: var(--wt-space-2);
       }
+      .today-line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-1);
+        align-items: baseline;
+      }
+      .today-line span,
       .key,
       .mark-detail {
         color: var(--wt-color-text-muted);
       }
+      .head h2,
+      .today-line strong {
+        font-size: calc((var(--wt-font-size-lg) + var(--wt-font-size-xl)) / 2);
+      }
       .head h2 {
         margin: 0;
         font-variant-numeric: tabular-nums;
-        font-size: calc((var(--wt-font-size-lg) + var(--wt-font-size-xl)) / 2);
       }
       .note {
         margin: 0 0 var(--wt-space-2);
@@ -674,6 +686,7 @@ export class OpeningHoursYearView extends LitElement {
         @click=${() => this.#emit("year-today", undefined)}
         >${t("hours.today")}</wt-button
       >
+      ${model && this.#today ? this.#todayLine(model, this.#today) : nothing}
     </div>`;
     return html`${head}<slot name="calendar-header"></slot>${
         model ? this.#body(model) : this.readFailed ? this.#monthList(shown) : nothing
@@ -715,6 +728,16 @@ export class OpeningHoursYearView extends LitElement {
         return html`<li data-month=${key}>${this.#monthName(key)}</li>`;
       })}
     </ul>`;
+  }
+
+  #todayLine(model: OpeningHoursYear, today: LocalDate) {
+    const date = dateAroundDay(today, { weekday: "long", day: "numeric", month: "long" });
+    const season = seasonOn(model.seasons, today);
+    const label = `${date.before}${Number(today.slice(8))}${date.after}`.replace(",", "");
+    return html`<div class="today-line">
+      <strong>${format("year.today_is", { date: label })}</strong>
+      ${season ? html`<span>· ${season.name}</span>` : nothing}
+    </div>`;
   }
 
   #body(model: OpeningHoursYear) {

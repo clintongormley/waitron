@@ -40,6 +40,7 @@ export const calendarNowStyles = [
   periodColourStyles,
   css`
     .now-line {
+      container: calendar-now / inline-size;
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
@@ -65,10 +66,23 @@ export const calendarNowStyles = [
       background: var(--wt-color-primary);
       box-shadow: 0 0 0 var(--wt-field-line-width-active) var(--wt-color-row-selected);
     }
+    .now-period {
+      display: inline-flex;
+      align-items: baseline;
+      gap: var(--wt-space-1);
+    }
     .now-services > span + span::before {
       content: "·" / "";
       margin-inline: var(--wt-space-2);
       color: var(--wt-color-text-muted);
+    }
+    @container calendar-now (width < 560px) {
+      .now-services > span {
+        display: block;
+      }
+      .now-services > span + span::before {
+        display: none;
+      }
     }
   `,
 ];
@@ -105,6 +119,7 @@ export class CalendarNow implements ReactiveController {
   #api?: OpeningHoursApi;
   #watched = "";
   #month?: OpeningHoursMonth;
+  #failed = false;
   #moment?: Moment;
   #day?: Day;
   mark?: NowMark;
@@ -163,14 +178,19 @@ export class CalendarNow implements ReactiveController {
     this.#api = api;
     this.#watched = month;
     this.#month = undefined;
+    this.#failed = false;
     if (!api || !month) return;
     this.#detach = api.watchMonth(
       month,
       (model) => {
         this.#month = model;
+        this.#failed = false;
         this.host.requestUpdate();
       },
-      () => {},
+      () => {
+        this.#failed = true;
+        this.host.requestUpdate();
+      },
       () => {},
     );
   }
@@ -190,11 +210,15 @@ export class CalendarNow implements ReactiveController {
       >
       <span class="now-services" role="status">
         ${
-          stationsOnly || !this.#day || !this.mark
+          stationsOnly
             ? nothing
-            : departments.map((department) =>
-                this.#service(department, this.#day!, this.mark!.minute),
-              )
+            : this.#day && this.mark
+              ? departments.map((department) =>
+                  this.#service(department, this.#day!, this.mark!.minute),
+                )
+              : this.#failed
+                ? t("opening.load_error")
+                : nothing
         }
       </span>
     </div>`;
@@ -211,15 +235,19 @@ export class CalendarNow implements ReactiveController {
       return span.start < span.end && (end == null ? span.start > minute : span.start === end);
     });
     const nextPeriod = department.periods.find(({ id }) => id === next?.periodId);
-    const swatch = (colour: string) =>
-      html`<span class="now-swatch" data-colour=${colour} aria-hidden="true"></span>`;
+    const namedPeriod = (entry: NonNullable<typeof period>, active: boolean) =>
+      html`<span class="now-period">
+        <span class="now-swatch" data-colour=${entry.colour} aria-hidden="true"></span>
+        ${active ? html`<strong>${entry.name}</strong>` : entry.name}
+      </span>`;
     return html`<span
       >${department.name}:
       ${
         running && period
-          ? html`${swatch(period.colour)}
-              <strong>${period.name}</strong> ${format("calendar.until", { time: running.endsAt })}
-              ${nextPeriod ? html`${t("calendar.then")} ${swatch(nextPeriod.colour)} ${nextPeriod.name}` : nothing}`
+          ? html`${namedPeriod(period, true)}
+            ${format("calendar.until", { time: running.endsAt })}${
+              nextPeriod ? html`, ${t("calendar.then")} ${namedPeriod(nextPeriod, false)}` : nothing
+            }`
           : next
             ? format("calendar.opens", { time: next.startsAt })
             : t("calendar.closed_today")

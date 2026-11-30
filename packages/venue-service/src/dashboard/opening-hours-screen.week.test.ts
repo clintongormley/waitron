@@ -500,25 +500,20 @@ describe("from the Week to the Month, the Year and the day box", () => {
   const twoYears = "/opening-hours/view/week/department/rest/week/2027-01-02";
 
   it.each([
-    [false, "2026-12", "2026-12-28"],
-    [true, "2027-01", "2027-01-02"],
-  ])(
-    "switches a New Year week to its shown month (phone: %s) and back",
-    async (phone, month, date) => {
-      if (phone) await toPhone();
-      const { el } = await mount(twoYears);
-      if (phone) await expect.poll(() => week(el)?.narrow).toBe(true);
-      await chooseSpan(el, "month");
-      await expect.poll(() => monthView(el)?.month).toBe(month);
-      expect(location.pathname).toBe(
-        `/opening-hours/view/month/department/rest/date/${date}/month/${month}`,
-      );
-      history.back();
-      await expect.poll(() => week(el)?.date).toBe("2027-01-02");
-      history.forward();
-      await expect.poll(() => monthView(el)?.month).toBe(month);
-    },
-  );
+    [false, "2026-12"],
+    [true, "2027-01"],
+  ])("switches a New Year week to its shown month (phone: %s) and back", async (phone, month) => {
+    if (phone) await toPhone();
+    const { el } = await mount(twoYears);
+    if (phone) await expect.poll(() => week(el)?.narrow).toBe(true);
+    await chooseSpan(el, "month");
+    await expect.poll(() => monthView(el)?.month).toBe(month);
+    expect(location.pathname).toBe(`/opening-hours/view/month/department/rest/month/${month}`);
+    history.back();
+    await expect.poll(() => week(el)?.date).toBe("2027-01-02");
+    history.forward();
+    await expect.poll(() => monthView(el)?.month).toBe(month);
+  });
 
   it("switches a New Year week to the year of its picked day", async () => {
     const { el } = await mount(twoYears);
@@ -527,7 +522,7 @@ describe("from the Week to the Month, the Year and the day box", () => {
     await chooseSpan(el, "year");
     await expect.poll(() => yearView(el)?.model?.year).toBe(2027);
     expect(location.pathname).toBe(
-      "/opening-hours/view/year/department/rest/date/2027-01-01/year/2027",
+      "/opening-hours/view/year/department/rest/date/2027-01-01/year/2027/month/2027-01",
     );
   });
 
@@ -600,7 +595,7 @@ describe("from the Week to the Month, the Year and the day box", () => {
     await close;
     await expect
       .poll(() => location.pathname)
-      .toBe("/opening-hours/view/week/department/rest/week/2026-12-09");
+      .toBe("/opening-hours/view/week/department/rest/date/2026-12-09/week/2026-12-09");
     await expect.poll(() => painter(el)).toBeNull();
     expect(week(el)!.date).toBe("2026-12-09");
   });
@@ -765,7 +760,7 @@ describe("Open this week from the day box", () => {
     await close;
     await expect.poll(() => asked).toBe(1);
     await settled(el);
-    expect(location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+    expect(location.pathname).toBe("/opening-hours/view/month/date/2026-12-10/month/2026-12");
     guard.dispose();
     // A later arrival at that week by another way must not take the refused hand-off's focus.
     history.pushState(null, "", "/opening-hours/view/week/week/2026-12-10");
@@ -896,9 +891,7 @@ describe("a prep station in the Calendar", () => {
     const pushed = pushedPaths();
     await chooseSpan(el, "month");
     await expect.poll(() => monthView(el)?.station?.state).toBe("ready");
-    expect(pushed()).toEqual([
-      "/opening-hours/view/month/station/s1/date/2026-12-07/month/2026-12",
-    ]);
+    expect(pushed()).toEqual(["/opening-hours/view/month/station/s1/month/2026-12"]);
     await monthView(el)!.updateComplete;
     expect(monthView(el)!.shadowRoot!.querySelector("wt-combobox")!.value).toBe("station:s1");
     expect(timesReads(paths)).toEqual([
@@ -1090,7 +1083,9 @@ describe("a prep station in the Calendar", () => {
       const close = closed(shown, "painter-close");
       await press(frame(shown).shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!);
       await close;
-      await expect.poll(() => location.pathname).toBe(combined);
+      await expect
+        .poll(() => location.pathname)
+        .toBe("/opening-hours/view/week/show/all/date/2026-12-09/week/2026-12-09");
       await expect.poll(() => painter(el)).toBeNull();
       expect(week(el)!.station?.state).toBe("ready");
     },
@@ -1460,9 +1455,9 @@ it.each([
   const pushed = pushedPaths();
   await chooseSpan(el, "year");
   await expect.poll(() => yearView(el)?.model).toBeDefined();
-  expect(location.pathname).toBe("/opening-hours/view/year/date/2026-12-09/year/2026");
+  expect(location.pathname).toBe("/opening-hours/view/year/year/2026/month/2026-12");
   expect(location.search).toBe("");
-  expect(pushed().at(-1)).toBe("/opening-hours/view/year/date/2026-12-09/year/2026");
+  expect(pushed().at(-1)).toBe("/opening-hours/view/year/year/2026/month/2026-12");
   history.back();
   await expect.poll(() => week(el)?.model).toBeDefined();
   history.forward();
@@ -1476,5 +1471,5 @@ it.each([
   );
   await expect.poll(() => monthView(el)?.model).toBeDefined();
   expect(monthView(el)!.station).toBeUndefined();
-  expect(location.pathname).toBe("/opening-hours/view/month/date/2026-12-01/month/2026-12");
+  expect(location.pathname).toBe("/opening-hours/view/month/month/2026-12");
 });

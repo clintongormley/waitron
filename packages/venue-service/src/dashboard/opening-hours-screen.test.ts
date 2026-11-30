@@ -1414,9 +1414,7 @@ describe("Year view", () => {
     const { el, view } = await yearMount("/opening-hours/view/year/year/2027");
     await expect.poll(() => view()?.model?.year).toBe(2027);
     view()!.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=month-name]")[2]!.click();
-    await expect
-      .poll(() => location.pathname)
-      .toBe("/opening-hours/view/month/date/2027-03-01/month/2027-03");
+    await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2027-03");
     await expect
       .poll(() => el.shadowRoot!.querySelector("opening-hours-month")?.month)
       .toBe("2027-03");
@@ -1466,9 +1464,7 @@ describe("Year view", () => {
     expect(box.width).toBeGreaterThan(0);
     expect(box.height).toBeGreaterThan(0);
     names[4]!.click();
-    await expect
-      .poll(() => location.pathname)
-      .toBe("/opening-hours/view/month/date/2026-05-01/month/2026-05");
+    await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2026-05");
     await expect
       .poll(() => el.shadowRoot!.querySelector("opening-hours-month")?.month)
       .toBe("2026-05");
@@ -1623,7 +1619,7 @@ describe("Month view", () => {
     await chooseSpan(el, "year");
     await expect
       .poll(() => location.pathname)
-      .toBe("/opening-hours/view/year/date/2026-12-01/year/2026");
+      .toBe("/opening-hours/view/year/year/2026/month/2026-12");
     await expect.poll(view).toBeNull();
     expect(months).toEqual(["2026-10", "2026-12", "2027-01", "2026-12"]);
   });
@@ -1704,7 +1700,7 @@ describe("Month view", () => {
       el.remove();
       await closed;
       await el.updateComplete;
-      expect(location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+      expect(location.pathname).toBe("/opening-hours/view/month/date/2026-12-10/month/2026-12");
       expect(el.shadowRoot!.querySelector("special-day-painter")).toBeNull();
       expect(el.shadowRoot!.querySelector("season-painter")).toBeNull();
       expect(writes).toEqual([]);
@@ -1731,7 +1727,7 @@ describe("Month view", () => {
       el.remove();
       await closed;
       await el.updateComplete;
-      expect(location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+      expect(location.pathname).toBe("/opening-hours/view/month/date/2026-12-10/month/2026-12");
       expect(el.shadowRoot!.querySelector("special-day-painter")).toBeNull();
       expect(el.shadowRoot!.querySelector("season-painter")).toBeNull();
       expect(writes).toEqual([]);
@@ -1894,7 +1890,7 @@ describe("Month view", () => {
     }
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("special-day-painter")).toBeNull();
-    expect(location.pathname).toBe("/opening-hours/view/month/month/2026-12");
+    expect(location.pathname).toBe("/opening-hours/view/month/date/2026-12-14/month/2026-12");
   });
 
   it("a viewer's box offers only Winter standard hours, which opens the read-only painter", async () => {
@@ -2015,6 +2011,40 @@ describe("Month view", () => {
         `[data-month="${month}"] [data-test=month-name]`,
       ) ?? null;
 
+    it("remembers a picked day after changing department and reloading", async () => {
+      const { el, view } = await monthMount("/opening-hours/view/month/month/2026-12");
+      const month = await shown(view);
+      await userEvent.click(dateButton(month, "2026-12-17"));
+      await expect.poll(() => boxOpen(el)).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => boxOpen(el)).toBe(false);
+      month
+        .shadowRoot!.querySelector("wt-combobox")!
+        .dispatchEvent(
+          new CustomEvent("wt-change", { detail: { value: "bar" }, bubbles: true, composed: true }),
+        );
+      await expect.poll(() => month.departmentId).toBe("bar");
+      const saved = location.pathname;
+      el.remove();
+      const reloaded = await monthMount(saved);
+      await shown(reloaded.view);
+      await chooseSpan(reloaded.el, "week");
+      await expect
+        .poll(() => reloaded.el.shadowRoot!.querySelector("opening-hours-week")?.date)
+        .toBe("2026-12-17");
+    });
+
+    it("uses Today after a fallback used only to locate the shown Month in Year", async () => {
+      const { el, view } = await monthMount("/opening-hours/view/month/month/2026-12");
+      await shown(view);
+      await chooseSpan(el, "year");
+      await expect.poll(() => year(el)?.model?.year).toBe(2026);
+      await chooseSpan(el, "week");
+      await expect
+        .poll(() => el.shadowRoot!.querySelector("opening-hours-week")?.date)
+        .toBe("2026-10-12");
+    });
+
     it("opens the Year of the shown Month, keeping the department and query", async () => {
       const { el, view } = await monthMount(
         "/opening-hours/view/month/department/bar/month/2027-03?keep=yes",
@@ -2024,7 +2054,7 @@ describe("Month view", () => {
       await chooseSpan(el, "year");
       await expect.poll(() => year(el)?.model?.year).toBe(2027);
       expect(location.pathname).toBe(
-        "/opening-hours/view/year/department/bar/date/2027-03-01/year/2027",
+        "/opening-hours/view/year/department/bar/year/2027/month/2027-03",
       );
       expect(location.search).toBe("?keep=yes");
       expect(view()).toBeNull();

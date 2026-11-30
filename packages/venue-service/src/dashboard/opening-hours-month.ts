@@ -217,10 +217,11 @@ export class OpeningHoursMonthView extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       .today {
+        margin-inline-start: var(--wt-space-1);
         padding: 0 var(--wt-space-1);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
+        border-radius: var(--wt-radius-full);
+        background: var(--wt-color-row-selected);
+        color: var(--wt-color-primary-text);
         white-space: nowrap;
       }
       .name,
