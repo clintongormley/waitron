@@ -188,7 +188,7 @@ describe("writeCustomerMenuStyle", () => {
         throw new Error("The bundled menu font must be accepted as an upload");
       })!;
     const reference = { hash: menuFontHash, name: menuFontName };
-    await app((tx) =>
+    const saved = await app((tx) =>
       writeCustomerMenuStyle(tx, f.menuId, f.terraceId, {
         headingFontFile: upload(menuFontName),
         textFontFile: upload("The same font.woff2"),
@@ -196,11 +196,13 @@ describe("writeCustomerMenuStyle", () => {
     );
     const appearance = () => app((tx) => customerMenuAppearanceFor(tx, f.menuId));
     const bytes = () => app((tx) => readCustomerMenuFont(tx, menuFontHash));
-    expect(await appearance()).toEqual({
+    const uploadedAppearance = {
       logoImage: terraceLogo,
       headingFontFile: reference,
       textFontFile: reference,
-    });
+    };
+    expect(saved.appearance).toEqual(uploadedAppearance);
+    expect(await appearance()).toEqual(uploadedAppearance);
 
     await app((tx) => writeCustomerMenuStyle(tx, f.menuId, f.terraceId, { [cleared]: null }));
 

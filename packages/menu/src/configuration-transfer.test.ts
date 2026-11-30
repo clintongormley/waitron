@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { menuFontBytes, menuFontHash, menuFontName } from "../test/customer-menu-font.js";
 import { validateMenuConfiguration } from "./configuration-transfer.js";
@@ -20,6 +21,7 @@ describe("validateMenuConfiguration: uploaded customer menu fonts", () => {
     hash: menuFontHash,
     bytes: `\\x${menuFontBytes.toString("hex")}`,
   };
+  const nonFont = Buffer.from("bad");
   const style = {
     name: "Default",
     name_key: "default",
@@ -52,8 +54,17 @@ describe("validateMenuConfiguration: uploaded customer menu fonts", () => {
   it.each([
     ["a second row for the same hash", [font, { ...font, name: "Copy.woff2" }]],
     ["a filename containing a directory", [{ ...font, name: "nested/menu.woff2" }]],
-    ["invalid hex bytes", [{ ...font, bytes: "\\x0g" }]],
-    ["non-font bytes", [{ ...font, bytes: "\\x626164" }]],
+    ["trailing junk after valid hex bytes", [{ ...font, bytes: `${font.bytes}zz` }]],
+    [
+      "non-font bytes with their correct hash",
+      [
+        {
+          ...font,
+          hash: createHash("sha256").update(nonFont).digest("hex"),
+          bytes: `\\x${nonFont.toString("hex")}`,
+        },
+      ],
+    ],
   ])("refuses %s before importing a font", (_description, rows) => {
     expect(() => validateMenuConfiguration({ media_fonts: rows })).toThrowError(
       invalidField("media_fonts"),
