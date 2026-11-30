@@ -96,6 +96,9 @@ export class CalendarDayBox extends LitElement {
       dl.sectioned {
         grid-template-columns: minmax(0, 1fr) auto;
       }
+      section[data-stations] dl.sectioned {
+        grid-template-columns: minmax(0, 1fr) fit-content(50%);
+      }
       dl.sectioned dt {
         color: var(--wt-color-text);
       }
