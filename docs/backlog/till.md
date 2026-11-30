@@ -1741,7 +1741,7 @@ the button **Options** followed by the dish name (`apps/till/src/widgets/basket.
 [implementation plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-19-a738-counter-cleanup.md). The original boards
 and dated requirements below remain as a design record. Later owner amendments preserve the
 optional name and order number on Park, replacing the generated timestamp name described below.
-The custom-item residual above and A739 remain open. (2026-11-30: the custom item is built, A1564.)
+The custom-item residual and A739 remain open. (2026-11-30: the custom item is built, A1564.)
 
 Board 1 is the target; board 2 the windows.
 
@@ -1788,7 +1788,9 @@ Board 1 is the target; board 2 the windows.
 - **Custom item** (board 2d): name, price, VAT rate (required, the invoice needs it) and where to
   send it (nowhere, or a station). Nothing like it exists today; the nearest is a weighed item. It
   likely needs its own permission, since a typed price is a way to under-charge. **Open:** whether
-  it needs a product behind it for reports and the invoice line.
+  it needs a product behind it for reports and the invoice line. _2026-11-30: built as A1564: the
+  rate is asked only on a takeaway order, and a hidden product stands behind each line
+  ([design](../superpowers/specs/2026-11-21-counter-custom-item-design.md))._
 
 **Added 2026-10-16 (owner):**
 

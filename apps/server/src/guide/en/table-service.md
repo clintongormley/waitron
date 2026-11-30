@@ -58,10 +58,11 @@ the bill or open it from the menu. To remove it, tap **Clear**, then **Save**.
 
 ## Ring up something not on the menu {#counter-custom-item}
 
-On **Counter**, choose **Custom item** on the menu's first page to sell something that is not on the
-menu. Enter its **Name** and **Price**, choose the station that makes it in **Send to**, or
+On **Counter**, choose **Custom item** on the menu's **Home** page to sell something that is not
+on the menu. Enter its **Name** and **Price**, choose the station that makes it in **Send to**, or
 **Nowhere**, then choose **Add**. On a takeaway order, also choose its **Takeaway VAT**. If you
-change the order to **Take away** afterwards, the till asks for it then.
+change the order to **Take away** afterwards, the till asks for it before it saves the order or
+takes payment.
 
 You need **Add custom items**, which supervisors and managers have by default. Without it, someone
 who has it enters their PIN.
