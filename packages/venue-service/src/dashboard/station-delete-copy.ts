@@ -120,23 +120,30 @@ export function stationDeleteCopy(
         count === 1 ? "prep.delete_screen_reason_one" : "prep.delete_screen_reason",
         { count: String(count) },
       );
-      return format(isDefault ? "prep.delete_default_and_screens" : "prep.delete_screen_only", {
-        station: name,
-        screens,
-      });
+      const key =
+        count === 1 ? "prep.delete_default_and_screens_one" : "prep.delete_default_and_screens";
+      return format(isDefault ? key : "prep.delete_screen_only", { station: name, screens });
     },
     summary: (impact) => {
       if (impact.refusals.length) return { sentence: "", ends: [] };
       const paragraphs = (preview?.routes ?? []).map(routeLine);
       const settings: string[] = [];
       const work: string[] = [];
+      let profiles = "";
       for (const item of impact.removes) {
         if (item.key === "station_unsent_lines" || item.key === "station_draft_lines")
           work.push(workLine(item));
+        else if (item.key === "station_profile_screens") profiles = settingLine(item);
         else settings.push(settingLine(item));
       }
-      if (settings.length)
-        paragraphs.push(format("prep.delete_settings", { settings: listOf(settings) }));
+      if (settings.length || profiles) {
+        const other = settings.length
+          ? format("prep.delete_other_settings", { settings: listOf(settings) })
+          : "";
+        paragraphs.push(
+          format("prep.delete_settings", { settings: listOf([other, profiles].filter(Boolean)) }),
+        );
+      }
       if (work.length) paragraphs.push(work.join(" "));
       const [sentence = "", ...remaining] = paragraphs;
       return {

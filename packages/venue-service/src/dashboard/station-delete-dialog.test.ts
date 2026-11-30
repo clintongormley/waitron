@@ -40,7 +40,6 @@ it("shows the new destination, removed settings, and unsent work before Delete",
         fromOtherStation: false,
       },
     ],
-    ends: [],
     removes: [
       counted("station_unsent_lines", 3),
       counted("station_draft_lines", 2),
@@ -48,7 +47,7 @@ it("shows the new destination, removed settings, and unsent work before Delete",
       named("station_made_here", "Counter till"),
       counted("station_routing_cells", 4),
       counted("station_routing_periods", 5),
-      named("station_profile_screens", "Kitchen profile"),
+      named("station_profile_screens", "Kitchen"),
       counted("station_daily_states", 2),
       named("station_daily_destinations", "Terrace station"),
     ],
@@ -66,16 +65,11 @@ it("shows the new destination, removed settings, and unsent work before Delete",
   expect(lines[0]).toBe(
     "Coffee, Drinks, Lunch, Snacks and 2 more go to Kitchen instead, where dishes with no route go.",
   );
-  expect(lines[1]).toContain("Thermal printer");
-  for (const setting of [
-    "Counter till",
-    "4 normal routing rules",
-    "5 period routing rules",
-    "Kitchen profile",
-    "2 daily station settings",
-    "Terrace station",
-  ])
-    expect(lines[1]).toContain(setting);
+  expect(lines[1]).toBe(
+    "It comes off Thermal printer, Made here on Counter till, 4 normal routing rules, " +
+      "5 period routing rules, 2 daily station settings and today’s closed-station route from " +
+      "Terrace station and off the Kitchen profile.",
+  );
   expect(lines.slice(2)).toEqual([
     "3 unsent order lines return to normal routing. 2 draft lines return to normal routing.",
     "This cannot be undone.",
@@ -148,6 +142,9 @@ it("links blocked devices to their profile and opens the default Routes editor",
     });
     const dialog = await openDelete(screen);
     await ready(dialog);
+    expect(dialog.shadowRoot!.querySelector(".summary")?.textContent).toBe(
+      "Bar is where dishes with no route go, and 2 station screens show it.",
+    );
     const [routes, ...devices] = dialog.shadowRoot!.querySelectorAll<HTMLAnchorElement>("li a");
     expect(devices.map((link) => [link.textContent, link.pathname])).toEqual([
       ["Pass", "/device-profiles/profile/shared/view/kitchen"],
