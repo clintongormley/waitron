@@ -1750,12 +1750,10 @@ describe("a custom item's approval at Pay", () => {
       },
     );
 
-    it("a sign-in or a menu review while the reader has not answered leaves the basket as sent, so the same payment still goes", async () => {
-      const pay = vi
-        .fn()
-        .mockResolvedValueOnce({ outcome: "timeout" })
-        .mockResolvedValue({ outcome: "declined" });
-      const { el, api, counter } = await pinApp({
+    /** A basket of a custom item and a dish of menu version v1, held by a reader payment `pay`
+     * leaves unanswered; then a sign-in reads the menu's version v2. */
+    async function heldAcrossNewerMenu(pay: ReturnType<typeof vi.fn>) {
+      const app = await pinApp({
         offers: tostadaMenu("v1"),
         api: {
           pay,
@@ -1764,6 +1762,7 @@ describe("a custom item's approval at Pay", () => {
           listZoneOffers: vi.fn().mockResolvedValue(tostadaMenu("v1")),
         },
       });
+      const { el, api, counter } = app;
       await fillIn(el, await approvedWindow(el, counter()), {
         name: "Birthday cake",
         price: "12.50",
@@ -1771,24 +1770,111 @@ describe("a custom item's approval at Pay", () => {
       counter().store.addProduct(menuOfferToTillProduct(tostadaOffer(), "v1"), "1");
       await collect(el, counter());
       expect(counter().store.editsHeldFor).toBe("card_unanswered");
-      const versions = () => counter().store.lines.map((line) => line.product.menuVersionId);
-      expect(versions()).toEqual([undefined, "v1"]);
       vi.mocked(api.listDefaultZoneOffers).mockResolvedValue(tostadaMenu("v2"));
       vi.mocked(api.listZoneOffers).mockResolvedValue(tostadaMenu("v2"));
       emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
       await flush(el);
       emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
       await flush(el, 8);
-      expect(versions()).toEqual([undefined, "v1"]);
+      return app;
+    }
+    const versions = (counter: TillCounterScreen) =>
+      counter.store.lines.map((line) => line.product.menuVersionId);
+    const tenderButton = (counter: TillCounterScreen, selector: string) =>
+      counter
+        .shadowRoot!.querySelector("till-tender-pay")!
+        .shadowRoot!.querySelector<HTMLButtonElement>(selector)!;
+
+    it("a sign-in or a menu review while the reader has not answered leaves the basket as sent, and Retry sends the same payment", async () => {
+      const pay = vi
+        .fn()
+        .mockResolvedValueOnce({ outcome: "timeout" })
+        .mockResolvedValue({ outcome: "declined" });
+      const { el, counter } = await heldAcrossNewerMenu(pay);
+      expect(versions(counter())).toEqual([undefined, "v1"]);
 
       el.shadowRoot!.querySelector<HTMLElement>("[data-menu-review]")!.click();
       await flush(el, 8);
-      expect(versions()).toEqual([undefined, "v1"]);
+      expect(versions(counter())).toEqual([undefined, "v1"]);
       expect(counter().store.dirty).toBe(false);
       expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
-      await collect(el, counter());
+      tenderButton(counter(), "wt-button.retry").click();
+      await flush(el, 6);
       expect(pay).toHaveBeenCalledTimes(2);
       expect(sentLines(pay, 1)).toEqual(sentLines(pay, 0));
+    });
+
+    it("after a reader payment with no answer, a sign-in that reads a newer menu leaves Pay open", async () => {
+      const pay = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      const { el, counter } = await heldAcrossNewerMenu(pay);
+      expect(versions(counter())).toEqual([undefined, "v1"]);
+      const payButton = tenderButton(counter(), "wt-button[data-counter-pay]");
+      expect(payButton.disabled).toBe(false);
+      payButton.click();
+      await flush(el, 8);
+      expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
+    });
+
+    const definite = [
+      ["the reader is not set up", { code: "device.forbidden_action", action: "pay", status: 403 }],
+      ["the menu has changed", { code: "menu.version_changed", status: 409, menus: [] }],
+    ] as const;
+
+    it.each(definite)(
+      "a resent reader payment refused because %s reads the order back, freeing the basket",
+      async (_, refusal) => {
+        const pay = vi
+          .fn()
+          .mockResolvedValueOnce({ outcome: "timeout" })
+          .mockRejectedValueOnce(refusal);
+        const { el, counter } = await readerBasket(pay);
+        await collect(el, counter());
+        expect(counter().store.editsHeldFor).toBe("card_unanswered");
+        await collect(el, counter());
+        expect(pay).toHaveBeenCalledTimes(2);
+        expect(stored.getTabLines).toHaveBeenCalled();
+        expect(counter().store.lines.map((line) => line.workingOrderLineId)).toEqual(["l1"]);
+        expect(counter().store.editsLocked).toBe(false);
+        expect(text(el.shadowRoot!.querySelector(".error"))).not.toContain(
+          t("held.card_unanswered"),
+        );
+      },
+    );
+
+    it.each(definite)(
+      "a resent reader payment refused because %s, whose order then cannot be read, holds the basket as unread",
+      async (_, refusal) => {
+        const pay = vi
+          .fn()
+          .mockResolvedValueOnce({ outcome: "timeout" })
+          .mockRejectedValueOnce(refusal);
+        const { el, counter } = await readerBasket(pay);
+        await collect(el, counter());
+        stored.retrieveWorkingOrder.mockRejectedValue({ code: "server.internal", status: 500 });
+        stored.getTabLines.mockRejectedValue({ code: "server.internal", status: 500 });
+        await collect(el, counter());
+        expect(counter().store.editsHeldFor).toBe("unread");
+        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+        await collect(el, counter());
+        expect(pay).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it("a resent reader payment refused because the first is still in progress keeps the basket waiting for the reader", async () => {
+      const pay = vi
+        .fn()
+        .mockResolvedValueOnce({ outcome: "timeout" })
+        .mockRejectedValueOnce({ code: "order.payment_in_flight", status: 409 })
+        .mockResolvedValue({ outcome: "declined" });
+      const { el, counter } = await readerBasket(pay);
+      await collect(el, counter());
+      await collect(el, counter());
+      expect(counter().store.editsHeldFor).toBe("card_unanswered");
+      expect(stored.getTabLines).not.toHaveBeenCalled();
+      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("sale.payment_in_flight"));
+      await collect(el, counter());
+      expect(pay).toHaveBeenCalledTimes(3);
+      expect(sentLines(pay, 2)).toEqual(sentLines(pay, 0));
     });
 
     it("a basket changed while the reader has not answered sends no payment, saying the reader has not answered", async () => {

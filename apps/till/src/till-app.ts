@@ -5937,9 +5937,10 @@ export class TillApp extends LitElement {
     this.basketStale = unsaved.some(
       (line) => line.blocked === undefined && isStale(line, versions, lookup),
     );
-    this.basketHeld = unsaved.some(
-      (line) => line.blocked !== undefined || isStale(line, versions, lookup),
-    );
+    // The box answers a card-held basket's resend from its first attempt's record, unpriced.
+    this.basketHeld =
+      this.#store.editsHeldFor !== "card_unanswered" &&
+      unsaved.some((line) => line.blocked !== undefined || isStale(line, versions, lookup));
   }
 
   #onMenuState(zoneId: string, state: MenuStateAnswer): void {
@@ -6812,6 +6813,7 @@ export class TillApp extends LitElement {
       // `apps/server/src/till-sale.ts`), which is what `sale.refused`'s refund sentence is for.
       const unknown = reachedFiscal && this.#saleSendEnded(id, error);
       if (session !== this.#operatorSession || basketVisit !== this.#store.loadGeneration) return;
+      const heldByCard = this.#store.editsHeldFor === "card_unanswered";
       if (
         askCounterClosedZone(
           error,
@@ -6844,7 +6846,7 @@ export class TillApp extends LitElement {
         (await this.#reloadRefusedCounterPaymentEdit(id, error, basketVisit))
       ) {
         return;
-      } else if (isVersionRefusal(error)) refreshed = await this.#refreshBasket();
+      } else if (isVersionRefusal(error) && !heldByCard) refreshed = await this.#refreshBasket();
       else if (unknown) this.errorKey = "sale.unconfirmed";
       else if (this.#dropChangedChoice(id, error)) {
         this.errorKey = { code: "invoice.choice_changed" };
@@ -6866,7 +6868,11 @@ export class TillApp extends LitElement {
       if (reachedFiscal && isNetworkFailure(error) && !this.#store.persisted)
         await this.#adoptCreatedCounterNote(id, basketVisit, session, "reader-unconfirmed");
       if (unknown) this.#holdForCardAnswer(id, session, basketVisit, payload);
-      else this.#heldForCardAnswer = undefined;
+      // The first attempt is still pending at the box, so the hold waits for its answer.
+      else if (!(heldByCard && isPaymentInFlight(error))) {
+        this.#heldForCardAnswer = undefined;
+        if (heldByCard && reachedFiscal) await this.#readCustomLineIds(id, session);
+      }
       paidMeanwhile = isPaymentsReceived(error);
     } finally {
       this.submitting = false;
