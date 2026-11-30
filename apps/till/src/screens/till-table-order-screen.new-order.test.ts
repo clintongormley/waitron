@@ -825,6 +825,30 @@ describe("New order: course headings", () => {
     ).toHaveLength(0);
   });
 
+  it("draws a mixed course's dishes as one list, with no gap between its courses", async () => {
+    const { el } = await mount({ courses });
+    const draft = store(el);
+    draft.addProduct({ ...flan, courseId: "dessert" }, "1");
+    draft.addProduct(dish("Steak", "mains"), "1");
+    draft.addProduct(dish("Fish", "mains"), "1");
+    draft.setLinePlaces([0, 1, 2], { kind: "new", slot: 1 });
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true, scripted: true });
+    const entries = [];
+    for (const basket of group(el, "new:1")!.querySelectorAll<TillBasket>("till-basket")) {
+      await basket.updateComplete;
+      entries.push(...basket.shadowRoot!.querySelectorAll<HTMLElement>(".entry.draft-row"));
+    }
+    const boxes = entries.map((entry) => entry.getBoundingClientRect());
+
+    expect(group(el, "new:1")!.querySelectorAll("[data-draft-section]")).toHaveLength(2);
+    expect(boxes).toHaveLength(3);
+    expect(boxes.every((box) => box.height > 0)).toBe(true);
+    for (let at = 1; at < boxes.length; at++) {
+      expect(Math.abs(boxes[at]!.top - boxes[at - 1]!.bottom)).toBeLessThanOrEqual(1);
+    }
+  });
+
   it("names two Mains courses apart in Move to, each with its pill", async () => {
     const { el } = await mount({ courses });
     const draft = store(el);

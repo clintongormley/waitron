@@ -1082,6 +1082,11 @@ export class TillTableOrderScreen extends LitElement {
         gap: var(--wt-space-2);
       }
 
+      .draft-group-rows {
+        display: flex;
+        flex-direction: column;
+      }
+
       .draft-row-select,
       [data-draft-drag-heading] {
         touch-action: none;
@@ -4527,34 +4532,36 @@ export class TillTableOrderScreen extends LitElement {
                 ?data-draft-dragging=${this.draftDragging && this.#draftPress?.group?.key === group.key}
                 >${name}</wt-course-heading
               >
-              ${repeat(
-                group.sections,
-                (section) => section.course?.id ?? "",
-                (section) =>
-                  html`<section
-                    class="draft-section"
-                    data-draft-section=${section.course?.id ?? ""}
-                  >
-                    <till-basket
-                      .hideKitchenNote=${true}
-                      .lineDetails=${true}
-                      .compactRows=${true}
-                      .draftParent=${this}
-                      .courses=${this.courses}
-                      .orderInFlight=${this.groupCommandBusy}
-                      .openedLine=${this.#openRow.line(store)}
-                      .draggedLines=${this.draftDragging && this.#draftPress?.group === undefined ? this.#draftPress?.chosen : undefined}
-                      stacked
-                      .store=${store}
-                      .revealAdded=${this.wide || this.view === "order"}
-                      @reveal-added=${this.#sizeDockBeforeReveal}
-                      .lineIndexes=${section.indexes}
-                      .coursePrices=${this.#setMenuDisplay?.draft}
+              <div class="draft-group-rows">
+                ${repeat(
+                  group.sections,
+                  (section) => section.course?.id ?? "",
+                  (section) =>
+                    html`<section
+                      class="draft-section"
+                      data-draft-section=${section.course?.id ?? ""}
                     >
-                      ${section.indexes.map((index) => this.#draftLine(store, store.lines[index]!, index))}
-                    </till-basket>
-                  </section>`,
-              )}
+                      <till-basket
+                        .hideKitchenNote=${true}
+                        .lineDetails=${true}
+                        .compactRows=${true}
+                        .draftParent=${this}
+                        .courses=${this.courses}
+                        .orderInFlight=${this.groupCommandBusy}
+                        .openedLine=${this.#openRow.line(store)}
+                        .draggedLines=${this.draftDragging && this.#draftPress?.group === undefined ? this.#draftPress?.chosen : undefined}
+                        stacked
+                        .store=${store}
+                        .revealAdded=${this.wide || this.view === "order"}
+                        @reveal-added=${this.#sizeDockBeforeReveal}
+                        .lineIndexes=${section.indexes}
+                        .coursePrices=${this.#setMenuDisplay?.draft}
+                      >
+                        ${section.indexes.map((index) => this.#draftLine(store, store.lines[index]!, index))}
+                      </till-basket>
+                    </section>`,
+                )}
+              </div>
             </section>`;
         },
       )}
