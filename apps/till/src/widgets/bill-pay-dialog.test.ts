@@ -284,12 +284,23 @@ it("leaves a tip entered for another card machine out of the opening amount when
 it.each([true, false])(
   "opens separate-machine entry from the main Card button (handheld: %s)",
   async (handheld) => {
-    const el = await mount({ quiet: true, way: "whole", handheld, takesManualCard: true });
+    const el = await mount({
+      quiet: true,
+      way: "whole",
+      handheld,
+      cardReader: "none",
+      takesReaderCard: false,
+      takesCash: true,
+      takesManualCard: true,
+    });
     const card = button(el, "[data-quiet-pay-manual]");
+    const cash = button(el, "[data-quiet-pay-cash]");
     expect(text(card)).toBe("Card");
     expect(card.getAttribute("variant")).toBe("primary");
     expect(card.slot).toBe("");
-    expect(card.nextElementSibling).toBe(button(el, "[data-quiet-pay-cash]"));
+    expect(card.firstElementChild?.matches('wt-icon[name="pay-card"]')).toBe(true);
+    expect(card.nextElementSibling).toBe(cash);
+    expect(cash.getAttribute("variant")).toBe("secondary");
 
     await click(el, "[data-quiet-pay-manual]");
     expect(field(el, "externalRef")).not.toBeNull();
@@ -299,7 +310,15 @@ it.each([true, false])(
 it.each([true, false])(
   "fills Cash when it is the only permitted tender (handheld: %s)",
   async (handheld) => {
-    const el = await mount({ quiet: true, way: "whole", handheld });
+    const el = await mount({
+      quiet: true,
+      way: "whole",
+      handheld,
+      cardReader: "none",
+      takesReaderCard: false,
+      takesCash: true,
+      takesManualCard: false,
+    });
     const cash = button(el, "[data-quiet-pay-cash]");
     expect(cash.getAttribute("variant")).toBe("primary");
     expect(cash.parentElement!.querySelectorAll("wt-button:not([slot])")).toHaveLength(1);
@@ -4056,6 +4075,7 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
     ].map((selector) => box(el, selector));
     expect([cash!.top, cash!.left >= charge!.right]).toEqual([charge!.top, true]);
     expect([other!.left >= cash!.right, other!.top < cash!.bottom]).toEqual([true, true]);
+    expect(text(root(el).querySelector("[data-quiet-pay-manual]"))).toBe("Other card machine");
     const view = root(el)
       .querySelector("wt-full-screen-panel")!
       .shadowRoot!.querySelector('[part="body"]')!

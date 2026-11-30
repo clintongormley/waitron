@@ -7728,9 +7728,9 @@ action while sending. The server queues one original for the payment. Use Print 
 Table bills open a full-screen Pay panel from the foot. To pay leads with the amount, with the bill
 and tip shown separately. Whole bill starts selected. Split equally, Items and An amount are
 stacked choices with a hint each and a help-mode badge linked to the payment guide. Charge is a
-large, filled action for a reader. Card takes its place when a separate machine is the device’s
-only card option. With a reader, Other card machine is a text action when offered. Cash is large
-and is filled when it is the only permitted tender. On a phone held sideways, the large actions
+large, filled action for a reader. Card takes its place, with the same icon, when a separate
+machine is the device’s only card option. When shown separately, Other card machine is a text
+action. Cash is large and is filled when it is the only permitted tender. On a phone held sideways, the large actions
 sit side by side with space for the text action, leaving more room for the stacked choices.
 Each choice's name keeps to one line; its hint wraps first,
 then moves under the name. Below the stacked choices, Pay offers

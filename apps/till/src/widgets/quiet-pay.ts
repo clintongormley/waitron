@@ -118,7 +118,7 @@ export const quietPayStyles = css`
     padding-inline: var(--wt-space-4);
   }
 
-  [data-quiet-pay-card] wt-icon {
+  :is([data-quiet-pay-card], [data-quiet-pay-manual]) wt-icon {
     inline-size: var(--wt-font-size-xl);
     block-size: var(--wt-font-size-xl);
     color: inherit;
@@ -210,6 +210,7 @@ export function quietTenderActions(
   row: boolean,
   { card, cash, manual }: Partial<Record<"card" | "cash" | "manual", QuietTenderAction>>,
 ): TemplateResult {
+  const cardIcon = busy ? nothing : html`<wt-icon name="pay-card"></wt-icon>`;
   const manualButton =
     manual === undefined
       ? nothing
@@ -219,7 +220,9 @@ export function quietTenderActions(
           variant=${manual.primary ? "primary" : "ghost"}
           .disabled=${busy || manual.disabled === true}
           @click=${manual.run}
-          >${t(manual.primary ? "tender.card" : "bill_pay.method_other_terminal")}</wt-button
+          >${manual.primary ? cardIcon : nothing}${t(
+            manual.primary ? "tender.card" : "bill_pay.method_other_terminal",
+          )}</wt-button
         >`;
   return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
     >${
@@ -231,7 +234,7 @@ export function quietTenderActions(
             .loading=${busy}
             .disabled=${busy || card.disabled === true}
             @click=${card.run}
-            >${busy ? nothing : html`<wt-icon name="pay-card"></wt-icon>`}${fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
+            >${cardIcon}${fill(t("bill_pay.charge_on_reader"), { amount })}</wt-button
           >`
     }
     ${manual?.primary ? manualButton : nothing}
