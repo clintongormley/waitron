@@ -3096,7 +3096,7 @@ leave in the brand colour. The shared controls use these marks:
   full strength rather than faded, except that an ON switch's thumb stays `HighlightText`; and a keyboard-focused switch is ringed in
   `Highlight`;
 - `wt-tabs` underlines only the selected tab, in `Highlight`;
-- `wt-course-heading` draws its Sent mark with a `CanvasText` border at `--wt-field-line-width`, taking that width off its padding so the mark keeps its size;
+- `wt-course-heading` draws its Sent, sends-now and held marks with a `CanvasText` border at `--wt-field-line-width`, taking that width off its padding so the mark keeps its size;
 - `wt-help-switch` fills its pressed icon in `Highlight` with `HighlightText`;
 - `wt-combobox` keeps the field's `Highlight` outline while a non-search list is open,
   and outlines the search box when focused; its boxed look keeps its border on every side and
