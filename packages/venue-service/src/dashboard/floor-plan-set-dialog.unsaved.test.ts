@@ -13,7 +13,7 @@ class SetLeaveApp extends LitElement {
     return html`<dashboard-floor-plan-set-dialog
         .open=${true}
         .mode=${this.mode}
-        .departments=${casaMarina().departments}
+        .department=${casaMarina().departments[0]}
         .set=${{ id: "dinner", name: "Dinner" }}
       ></dashboard-floor-plan-set-dialog
       >${this.leave.render({ heading: "Unsaved changes", message: "Discard unsaved changes?", keepLabel: "Keep editing", discardLabel: "Discard changes" })}`;
@@ -66,7 +66,8 @@ async function choose(decision: "keep" | "discard") {
 it("asks before closing a changed new set; Keep keeps it, Discard closes", async () => {
   const el = await mount("add");
   expect(unload()).toBe(false);
-  await change(el, "departmentId", "restaurant");
+  await change(el, "fromSetId", "dinner");
+  expect(unload()).toBe(true);
   await change(el, "name", "Brunch");
   expect(unload()).toBe(true);
   const kept = modal(el).requestClose("escape");

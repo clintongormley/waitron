@@ -1035,9 +1035,12 @@ Use **Floor plans** in the dashboard to arrange the same tables for different se
 keep the terrace clear in your Standard set and open it in a Summer terrace set. Choose a zone
 under a set to place its tables. A table you leave off the plan is spare.
 
-Choose **Add set** beside the department, then open each zone you want to arrange.
+Choose **Add set** beside the department. If it already has sets, choose one to copy, then open
+each zone you want to arrange.
 Each period uses its department's default set unless you choose another in **Periods**.
 Select a period's name on a set to open that period.
+When periods follow the default, **Make default…** shows which will move to the new set and which
+will keep their chosen sets. Confirm when you're ready.
 
 ## Reset a zone to today's plan {#zone-reset}
 

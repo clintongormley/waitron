@@ -18,6 +18,7 @@ import type {
   FloorPlanSetSave,
 } from "./floor-plan-set-dialog.js";
 import "./floor-plan-set-dialog.js";
+import "./floor-plan-default-confirmation.js";
 import type {
   FloorPlanSetDeleteConfirm,
   FloorPlanSetDeleteDialog,
@@ -34,9 +35,8 @@ import { t } from "./strings.js";
 type Department = FloorPlanSetsModel["departments"][number];
 type FloorPlanSet = Department["sets"][number];
 type Zone = Department["zones"][number];
-type Deletion = {
-  departmentId: string;
-  setId: string;
+type SetTarget = { departmentId: string; setId: string };
+type Deletion = SetTarget & {
   /** The latest impact read; an answer to an earlier one is ignored. */
   generation: number;
   impact?: FloorPlanSetDeleteImpact;
@@ -364,11 +364,13 @@ export class FloorPlansScreen extends LitElement {
   @state() private editing?: {
     mode: FloorPlanSetMode;
     set?: { id: string; name: string };
-    departmentId?: string;
+    departmentId: string;
   };
   @state() private narrow?: boolean;
   private sizeObserver?: ResizeObserver;
   @state() private busy = false;
+  @state() private confirmingDefault?: SetTarget;
+  @state() private defaultError = "";
   @state() private deleting?: Deletion;
   @state() private actionError = "";
   private detach?: () => void;
@@ -385,7 +387,11 @@ export class FloorPlansScreen extends LitElement {
     this.detach = this.api.watchFloorPlanSets(
       (model) => {
         this.model = model;
-        if (this.deleting && !this.liveDeletion(model, this.deleting)) this.deleting = undefined;
+        if (this.deleting && !this.liveSet(model, this.deleting)) this.deleting = undefined;
+        if (this.confirmingDefault) {
+          const live = this.liveSet(model, this.confirmingDefault);
+          if (!live || live.set.isDefault) this.confirmingDefault = undefined;
+        }
       },
       () => {
         this.readError = t("floor_plans.load_error");
@@ -557,7 +563,7 @@ export class FloorPlansScreen extends LitElement {
                 size="sm"
                 icon="menu-add"
                 data-test="add-set"
-                @click=${() => this.edit("add", undefined, department.id)}
+                @click=${() => this.edit("add", department.id)}
                 >${t("floor_plans.add_set")}</wt-button
               >`
             : nothing
@@ -599,10 +605,16 @@ export class FloorPlansScreen extends LitElement {
       })}
       align="end"
     >
-      <wt-button icon="menu-rename" data-test="rename-set" @click=${() => this.edit("rename", set)}
+      <wt-button
+        icon="menu-rename"
+        data-test="rename-set"
+        @click=${() => this.edit("rename", department.id, set)}
         >${t("floor_plans.rename")}</wt-button
       >
-      <wt-button icon="menu-copy" data-test="copy-set" @click=${() => this.edit("copy", set)}
+      <wt-button
+        icon="menu-copy"
+        data-test="copy-set"
+        @click=${() => this.edit("copy", department.id, set)}
         >${t("floor_plans.copy")}</wt-button
       >
       ${
@@ -611,7 +623,7 @@ export class FloorPlansScreen extends LitElement {
           : html`<wt-button
                 icon="menu-default"
                 data-test="make-default-set"
-                @click=${() => void this.makeDefault(set.id)}
+                @click=${() => this.askDefault({ departmentId: department.id, setId: set.id })}
                 >${t("floor_plans.make_default")}</wt-button
               >${rowActionTail(true, [
                 html`<wt-button
@@ -626,33 +638,83 @@ export class FloorPlansScreen extends LitElement {
     </wt-row-actions>`;
   }
 
-  private async makeDefault(setId: string) {
-    if (this.readOnly || this.busy) return;
-    this.busy = true;
+  private askDefault(target: SetTarget) {
+    if (
+      !this.model ||
+      this.readOnly ||
+      this.busy ||
+      this.editing ||
+      this.deleting ||
+      this.confirmingDefault
+    )
+      return;
+    const live = this.liveSet(this.model, target);
+    if (!live || live.set.isDefault) return;
     this.actionError = "";
+    if (live.department.sets.some(({ usedBy }) => usedBy.some((period) => period.followsDefault))) {
+      this.defaultError = "";
+      this.confirmingDefault = target;
+    } else {
+      void this.makeDefault(target);
+    }
+  }
+
+  private async makeDefault(target: SetTarget, confirmed = false) {
+    if (this.readOnly || this.busy || !this.isConnected) return;
+    if (confirmed && this.confirmingDefault !== target) return;
+    this.busy = true;
+    this.defaultError = "";
     try {
-      await this.api.makeDefaultFloorPlanSet(setId);
+      await this.api.makeDefaultFloorPlanSet(target.setId);
     } catch (error) {
-      this.actionError =
+      const message =
         refusalOf(error).code === "floor_plan_set.not_found"
           ? t("floor_plans.set_gone")
           : t("menu.save_error");
+      if (!confirmed) this.actionError = message;
+      else if (this.confirmingDefault === target) this.defaultError = message;
       return;
     } finally {
       this.busy = false;
     }
+    if (this.confirmingDefault === target) this.confirmingDefault = undefined;
     this.api.rereadFloorPlanSets();
   }
 
-  /** The deletion's department and set as the latest read has them, or undefined once either is gone. */
-  private liveDeletion(model: FloorPlanSetsModel, deletion: Deletion) {
-    const department = model.departments.find(({ id }) => id === deletion.departmentId);
-    const set = department?.sets.find(({ id }) => id === deletion.setId);
+  private renderDefaultConfirmation() {
+    const target = this.confirmingDefault;
+    const live = target && this.model && this.liveSet(this.model, target);
+    if (!target || !live) return nothing;
+    const periods = live.department.sets.flatMap(({ usedBy }) => usedBy);
+    return html`<dashboard-floor-plan-default-confirmation
+      .setName=${live.set.name}
+      .followers=${periods.filter((period) => period.followsDefault).map(({ name }) => name)}
+      .assigned=${periods.filter((period) => !period.followsDefault).map(({ name }) => name)}
+      .busy=${this.busy}
+      .error=${this.defaultError}
+      @floor-plan-default-confirm=${() => void this.makeDefault(target, true)}
+      @floor-plan-default-cancel=${() => {
+        if (this.confirmingDefault === target && !this.busy) this.confirmingDefault = undefined;
+      }}
+    ></dashboard-floor-plan-default-confirmation>`;
+  }
+
+  private liveSet(model: FloorPlanSetsModel, target: SetTarget) {
+    const department = model.departments.find(({ id }) => id === target.departmentId);
+    const set = department?.sets.find(({ id }) => id === target.setId);
     return department && set ? { department, set } : undefined;
   }
 
   private askDelete(departmentId: string, setId: string) {
-    if (this.readOnly || !this.isConnected || this.editing || this.deleting) return;
+    if (
+      this.readOnly ||
+      !this.isConnected ||
+      this.busy ||
+      this.editing ||
+      this.deleting ||
+      this.confirmingDefault
+    )
+      return;
     this.actionError = "";
     const deletion: Deletion = { departmentId, setId, generation: 0, readError: "", busy: false };
     this.deleting = deletion;
@@ -702,7 +764,7 @@ export class FloorPlansScreen extends LitElement {
 
   private renderDeletion() {
     const deletion = this.deleting;
-    const live = deletion && this.model && this.liveDeletion(this.model, deletion);
+    const live = deletion && this.model && this.liveSet(this.model, deletion);
     if (!deletion || !live) return nothing;
     const sets = live.department.sets;
     const defaultSet = sets.find(({ isDefault }) => isDefault);
@@ -732,8 +794,16 @@ export class FloorPlansScreen extends LitElement {
     );
   }
 
-  private edit(mode: FloorPlanSetMode, set?: { id: string; name: string }, departmentId?: string) {
-    if (this.readOnly || !this.model || this.editing || this.deleting) return;
+  private edit(mode: FloorPlanSetMode, departmentId: string, set?: { id: string; name: string }) {
+    if (
+      this.readOnly ||
+      !this.model ||
+      this.busy ||
+      this.editing ||
+      this.deleting ||
+      this.confirmingDefault
+    )
+      return;
     this.actionError = "";
     this.editing = { mode, set, departmentId };
   }
@@ -769,6 +839,10 @@ export class FloorPlansScreen extends LitElement {
   private renderDialog() {
     const editing = this.editing;
     if (!editing || !this.model) return nothing;
+    const department = this.model.departments.find(
+      ({ id, zones }) =>
+        id === editing.departmentId && (editing.mode !== "add" || zones.length > 0),
+    );
     return keyed(
       editing,
       html`<dashboard-floor-plan-set-dialog
@@ -776,13 +850,7 @@ export class FloorPlansScreen extends LitElement {
         .busy=${this.busy}
         .mode=${editing.mode}
         .set=${editing.set}
-        .departments=${
-          editing.departmentId === undefined
-            ? this.model.departments
-            : this.model.departments.filter(
-                ({ id, zones }) => id === editing.departmentId && zones.length > 0,
-              )
-        }
+        .department=${department}
         @floor-plan-set-save=${(event: CustomEvent<FloorPlanSetSave>) => void this.save(event)}
         @floor-plan-set-close=${(event: Event) => {
           event.stopPropagation();
@@ -862,6 +930,7 @@ export class FloorPlansScreen extends LitElement {
             : this.loading()
       }
       ${this.readOnly ? nothing : this.renderDialog()}
+      ${this.readOnly ? nothing : this.renderDefaultConfirmation()}
       ${this.readOnly ? nothing : this.renderDeletion()}`;
   }
 }

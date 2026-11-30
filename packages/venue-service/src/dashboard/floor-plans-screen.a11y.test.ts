@@ -37,6 +37,12 @@ async function mount(state: string, theme: "light" | "dark") {
     }[state] ?? "table";
   await expect.poll(() => screen.shadowRoot!.querySelector(done)).not.toBeNull();
   await screen.updateComplete;
+  if (state === "confirmation") {
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=make-default-set]")!.click();
+    await expect
+      .element(page.getByRole("dialog", { name: "Make Dinner the default?" }))
+      .toBeVisible();
+  }
   return wrapper;
 }
 
@@ -48,6 +54,7 @@ describe.each(["light", "dark"] as const)("Floor plans (%s)", (theme) => {
     "load-failed",
     "loading",
     "phone",
+    "confirmation",
     "no-table-service",
     "spanish",
   ])("%s", async (state) => {

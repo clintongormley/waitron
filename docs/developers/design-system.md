@@ -7793,14 +7793,19 @@ from its chip or change how orders start for a department with no table-service 
 failure appears above the last available data and offers **Try now**.
 
 **Add set** starts from the selected department. Rename… and Copy… start from the set's menu.
-All three open `floor-plan-set-dialog.ts`. Add preselects the department and asks for a name.
-A department with existing sets also shows **Start from** to choose a set to copy. Rename and Copy
-ask for the name. Save follows the draft
-(Forms, the list below). Delete… opens `floor-plan-set-delete-dialog.ts`, "Delete {set}?", which
-says which periods use the set, that the tables stay and, where any do, which zones keep today's
-layout until Update layout. When periods use it, Replace with offers Inherit with the current
-default's name, then the department's other sets. It takes no draft scope: Replace with is a confirmation's choice, not
-staged input. Cases: the `floor-plans-screen*.test.ts`, `floor-plan-set-dialog*.test.ts` and
+All three open `floor-plan-set-dialog.ts`. The Add heading names the department, and the form asks
+for a name. A department with existing sets also shows **Start as a copy of**, with the current
+default preselected and a hint about shared tables. The **Add set** button stays quiet until you
+enter a name. Rename names the department in its heading. Rename and Copy use **Save** and follow
+the draft (Forms).
+
+**Make default…** asks for confirmation when any periods follow the default. It names which
+periods move and which keep their choices. A failed confirmation shows its message inside the
+dialog. When no periods follow the default, the action saves at once and a failure appears on the
+page. **Delete…** lists the periods that use the set, says the tables stay and names any zones
+that keep today's layout until **Update layout**. When periods use the set, **Replace with**
+offers **Inherit** with the current default's name and then the department's other sets. The replacement is a confirmation
+choice. Cases: the `floor-plans-screen*.test.ts`, `floor-plan-set-dialog*.test.ts` and
 `floor-plan-set-delete-dialog*.test.ts` files.
 
 ### Periods page

@@ -29,18 +29,14 @@ export type FloorPlanSetSave =
 type Department = Pick<FloorPlanSetsModel["departments"][number], "id" | "name"> & {
   sets: readonly { id: string; name: string; isDefault: boolean }[];
 };
-type Draft = { departmentId: string; name: string; fromSetId: string };
+type Draft = { name: string; fromSetId: string };
 type Field = keyof Draft;
 
-const fields: readonly Field[] = ["departmentId", "name", "fromSetId"];
-const same = (a: Draft, b: Draft) =>
-  a.departmentId === b.departmentId && a.name === b.name && a.fromSetId === b.fromSetId;
+const fields: readonly Field[] = ["name", "fromSetId"];
+const same = (a: Draft, b: Draft) => a.name === b.name && a.fromSetId === b.fromSetId;
 const defaultSetOf = (department?: Department) =>
   (department?.sets.find(({ isDefault }) => isDefault) ?? department?.sets[0])?.id ?? "";
 
-/** Asks what a new set, a renamed set or a copy is called; a new set also asks its department
- *  and, once that department has a set, which one it starts as a copy of. Sends
- *  `floor-plan-set-save`; the page sends the request and hands any refusal back. */
 @customElement("dashboard-floor-plan-set-dialog")
 export class FloorPlanSetDialog extends LitElement {
   static override styles = [
@@ -54,17 +50,22 @@ export class FloorPlanSetDialog extends LitElement {
         gap: var(--wt-space-4);
         padding-block: var(--wt-space-3);
       }
+      .copy-hint {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        margin: var(--wt-space-1) 0 0;
+      }
     `,
   ];
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) busy = false;
   @property() mode: FloorPlanSetMode = "add";
-  @property({ attribute: false }) departments: readonly Department[] = [];
+  @property({ attribute: false }) department?: Department;
   /** The set a Rename or a Copy is of. */
   @property({ attribute: false }) set?: { id: string; name: string };
   @property({ attribute: false }) refusal?: Refusal;
   @property({ attribute: false }) draftParent?: object;
-  @state() private draft: Draft = { departmentId: "", name: "", fromSetId: "" };
+  @state() private draft: Draft = { name: "", fromSetId: "" };
   private readonly feedback = new FormFeedback(this);
   private scope?: DraftScope<Draft>;
   private leave?: LeaveCoordinator;
@@ -95,7 +96,7 @@ export class FloorPlanSetDialog extends LitElement {
       this.generation = {};
       return;
     }
-    const opened = `${this.mode}:${this.set?.id ?? ""}`;
+    const opened = `${this.mode}:${this.set?.id ?? this.department?.id ?? ""}`;
     if (this.opened !== opened) {
       this.scope?.dispose();
       this.scope = undefined;
@@ -103,12 +104,9 @@ export class FloorPlanSetDialog extends LitElement {
       this.opened = opened;
       this.identity = {};
       this.generation = {};
-      const only =
-        this.mode === "add" && this.departments.length === 1 ? this.departments[0] : undefined;
       this.draft = {
-        departmentId: only?.id ?? "",
         name: this.mode === "rename" ? (this.set?.name ?? "") : "",
-        fromSetId: defaultSetOf(only),
+        fromSetId: this.mode === "add" ? defaultSetOf(this.department) : "",
       };
       this.baseline = { ...this.input };
       this.feedback.reset();
@@ -134,24 +132,18 @@ export class FloorPlanSetDialog extends LitElement {
   private get input(): Draft {
     return { ...this.draft, name: this.draft.name.trim() };
   }
-  private get department(): Department | undefined {
-    return this.departments.find(({ id }) => id === this.draft.departmentId);
-  }
   private get asksStartFrom(): boolean {
     return this.mode === "add" && (this.department?.sets.length ?? 0) > 0;
   }
   private get ownErrors(): Partial<Record<Field, string>> {
     const errors: Partial<Record<Field, string>> = {};
-    if (this.mode === "add" && !this.department)
-      errors.departmentId = t("period.department_required");
     if (!this.input.name) errors.name = t("menu.name_required");
     if (this.asksStartFrom && !this.department!.sets.some(({ id }) => id === this.draft.fromSetId))
       errors.fromSetId = t("floor_plans.start_from_required");
     return errors;
   }
   private get shownFields(): readonly Field[] {
-    if (this.mode !== "add") return ["name"];
-    return this.asksStartFrom ? fields : ["departmentId", "name"];
+    return this.asksStartFrom ? fields : ["name"];
   }
   private refusalField(): Field | undefined {
     const refusal = this.refusal;
@@ -176,14 +168,14 @@ export class FloorPlanSetDialog extends LitElement {
   }
   private changed(field: Field, value: string) {
     this.draft = { ...this.draft, [field]: value };
-    if (field === "departmentId")
-      this.draft = { ...this.draft, fromSetId: defaultSetOf(this.department) };
     if (this.refusalField() === field) this.refusal = undefined;
     this.scope?.changed();
   }
   private save() {
     if (!this.open || !this.isConnected || this.busy || saveActionState(this.scope).unchanged)
       return;
+    const adding = this.mode === "add";
+    if (adding && (!this.department || !this.input.name)) return;
     this.feedback.press();
     this.refusal = undefined;
     if (Object.keys(this.ownErrors).length) {
@@ -192,10 +184,15 @@ export class FloorPlanSetDialog extends LitElement {
     }
     this.submittedGeneration = this.generation;
     this.submitted = { ...this.input };
-    const { departmentId, name, fromSetId } = this.submitted;
+    const { name, fromSetId } = this.submitted;
     const detail: FloorPlanSetSave =
       this.mode === "add"
-        ? { mode: "add", departmentId, name, ...(this.asksStartFrom ? { fromSetId } : {}) }
+        ? {
+            mode: "add",
+            departmentId: this.department!.id,
+            name,
+            ...(this.asksStartFrom ? { fromSetId } : {}),
+          }
         : { mode: this.mode, setId: this.set!.id, name };
     this.dispatchEvent(
       new CustomEvent("floor-plan-set-save", { detail, bubbles: true, composed: true }),
@@ -217,33 +214,19 @@ export class FloorPlanSetDialog extends LitElement {
     return this.isConnected && generation === this.generation && outcome === "proceeded";
   };
   private get heading(): string {
-    if (this.mode === "add") return t("floor_plans.add_heading");
-    return format(
-      this.mode === "rename" ? "floor_plans.rename_heading" : "floor_plans.copy_heading",
-      {
-        set: this.set?.name ?? "",
-      },
-    );
-  }
-  private combobox(field: Field, label: string, options: { value: string; label: string }[]) {
-    const generation = this.generation;
-    return html`<wt-combobox
-      name=${field}
-      label=${label}
-      required
-      .value=${this.draft[field]}
-      .options=${options}
-      .error=${this.error(field)}
-      ?disabled=${this.busy}
-      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-        event.stopPropagation();
-        if (generation === this.generation && !this.busy) this.changed(field, event.detail.value);
-      }}
-    ></wt-combobox>`;
+    const department = this.department?.name ?? "";
+    if (this.mode === "add") return format("floor_plans.add_heading", { department });
+    const set = this.set?.name ?? "";
+    return this.mode === "rename"
+      ? format("floor_plans.rename_heading", { set, department })
+      : format("floor_plans.copy_heading", { set });
   }
   override render(): unknown {
     if (!this.open) return nothing;
     const s = saveActionState(this.scope);
+    const adding = this.mode === "add";
+    const copyHint = t("floor_plans.start_from_hint");
+    const waitingForName = adding && (!this.department || !this.input.name);
     const marked = this.shownFields.some((field) => this.error(field));
     const bottom =
       this.refusal && this.refusalField() === undefined
@@ -254,7 +237,6 @@ export class FloorPlanSetDialog extends LitElement {
     const generation = this.generation;
     const current = () =>
       generation === this.generation && this.isConnected && this.open && !this.busy;
-    const toOption = ({ id, name }: { id: string; name: string }) => ({ value: id, label: name });
     return keyed(
       generation,
       html`<wt-modal
@@ -277,14 +259,10 @@ export class FloorPlanSetDialog extends LitElement {
         }}
       >
         <div class="form">
-          ${
-            this.mode === "add"
-              ? this.combobox("departmentId", t("menu.department"), this.departments.map(toOption))
-              : nothing
-          }
           <wt-input
             name="name"
             label=${t("floor_plans.name")}
+            placeholder=${adding ? t("floor_plans.name_placeholder") : ""}
             required
             .value=${this.draft.name}
             .error=${this.error("name")}
@@ -296,11 +274,23 @@ export class FloorPlanSetDialog extends LitElement {
           ></wt-input>
           ${
             this.asksStartFrom
-              ? this.combobox(
-                  "fromSetId",
-                  t("floor_plans.start_from"),
-                  this.department!.sets.map(toOption),
-                )
+              ? html`<div>
+                  <wt-combobox
+                    name="fromSetId"
+                    label=${t("floor_plans.start_from")}
+                    hint=${copyHint}
+                    required
+                    .value=${this.draft.fromSetId}
+                    .options=${this.department!.sets.map(({ id, name }) => ({ value: id, label: name }))}
+                    .error=${this.error("fromSetId")}
+                    ?disabled=${this.busy}
+                    @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                      event.stopPropagation();
+                      if (current()) this.changed("fromSetId", event.detail.value);
+                    }}
+                  ></wt-combobox>
+                  <p class="copy-hint" aria-hidden="true">${copyHint}</p>
+                </div>`
               : nothing
           }
         </div>
@@ -320,13 +310,13 @@ export class FloorPlanSetDialog extends LitElement {
           >
           <wt-button
             data-test="save-set"
-            variant=${s.variant}
-            ?disabled=${s.unchanged || this.busy || (this.feedback.attempted && Object.keys(this.ownErrors).length > 0)}
+            variant=${waitingForName ? "secondary" : s.variant}
+            ?disabled=${waitingForName || s.unchanged || this.busy || (this.feedback.attempted && Object.keys(this.ownErrors).length > 0)}
             ?loading=${this.busy}
             @click=${() => {
               if (current()) this.save();
             }}
-            >${t("menu.save")}</wt-button
+            >${t(adding ? "floor_plans.add_set" : "menu.save")}</wt-button
           >
         </wt-form-actions>
       </wt-modal>`,

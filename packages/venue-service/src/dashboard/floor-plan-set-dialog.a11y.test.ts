@@ -18,7 +18,7 @@ describe.each(["light", "dark"] as const)("Floor plan set dialog (%s)", (theme) 
         "<dashboard-floor-plan-set-dialog></dashboard-floor-plan-set-dialog>",
         theme,
       )) as FloorPlanSetDialog;
-      el.departments = casaMarina().departments;
+      el.department = casaMarina().departments[state === "add" ? 2 : 0]!;
       el.set = { id: "dinner", name: "Dinner" };
       el.mode =
         state === "rename" || state === "refused" ? "rename" : state === "copy" ? "copy" : "add";
@@ -30,18 +30,17 @@ describe.each(["light", "dark"] as const)("Floor plan set dialog (%s)", (theme) 
         );
         await el.updateComplete;
       };
-      if (state === "add-start-from" || state === "saving")
-        await change("departmentId", "restaurant");
       if (state === "add-start-from")
         expect(el.shadowRoot!.querySelector("[name=fromSetId]")).not.toBeNull();
       if (state === "invalid") {
         await change("name", "Brunch");
+        await change("fromSetId", "");
         el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-set]")!.click();
         await el.updateComplete;
         expect(
-          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=departmentId]")!
+          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=fromSetId]")!
             .error,
-        ).toBe("Choose a department.");
+        ).toBe("Choose a set to start from.");
       }
       if (state === "refused") {
         await change("name", "Standard");
