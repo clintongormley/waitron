@@ -1352,7 +1352,7 @@ line revealed as the screen first draws.
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
 one box, `[data-order-dock]`: the draft bar while the New order has a dish, at every width (never on
 the set-menu Bill view; at every width the bar is one row of normal-size buttons, 44 px tall, so
-the dock leaves the order its room: 146 px tall at 390 × 844 in English and Spanish with new dishes),
+the dock leaves the order its room),
 then the sentence a quiet Pay shows, then the foot
 (`renderOrderFoot`, `apps/till/src/widgets/order-foot.ts`, drawn in the screen's own shadow root as a
 `wt-foot-button-bar layout="row"`):
@@ -1389,11 +1389,12 @@ and `apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragr
 cases use a stand-in for the shell's scroll area; the app cases lay the page out as `index.html`
 does, and check the messages at 390 × 844, 844 × 390, 800 × 1280, 1024 × 768 and 1280 × 800, and the
 dock's edges at four of those sizes; the "on a phone held upright" cases check the foot's one row at
-390 × 844 with Pay at 59.00 and three dishes to send, in English and Spanish in `PHONE_FONT`, and in
-Spanish with the buttons' letters spaced 0.1 em wider; the "on a handheld turned sideways" cases
+390 × 844 with Pay at 59.00 and three dishes to send, that Pay's word and amount stand 8 px apart,
+and that Move to…, Remove and Fire share one row at the normal button size, in English and Spanish
+in `PHONE_FONT`, and in Spanish with the buttons' letters spaced 0.15 em wider; the "on a handheld turned sideways" cases
 check the bar's one row and the room above the dock at 844 × 390, with and without a new dish, in
 English and Spanish in `PHONE_FONT`, and the one row again in Spanish with the buttons' letters
-spaced 0.15 em wider, where a label breaks inside its button.
+spaced 0.2 em wider, where a label breaks inside its button.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
@@ -1558,7 +1559,8 @@ order header to open its bottom sheet at every width. The status pin opens table
 The bill picker and its actions sit together before the Eat here / Take away control.
 
 - **The switcher** is a `wt-row-actions` drawn whenever the screen has a party. The outlined trigger
-  has a 44 px minimum height, a bold bill name, a muted amount or payment status, and a smaller
+  has a 44 px minimum height, a bold bill name, a muted amount (on the bill on screen, Pay's amount,
+  its unsent dishes counted; on another bill, what the box says it owes) or payment status, and a smaller
   muted position before the down chevron. The position counts the visible bills in number order.
   A settled bill shows “Paid” with an `aria-hidden` ✓, or “Deferred payment” if it was deferred.
   An unnumbered bill reads “Bill”. With no bill on screen, the label reads “Bills”.
@@ -1592,7 +1594,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
   and ends at the display’s right edge. The whole display dims while the sheet is open.
 - **Bill actions** open in the shared menu sheet from the ⋮ beside the switcher. The 44 px square
   button uses the large icon size. The grab handle and heading stay visible while the rows scroll.
-  The heading names the current bill and its balance or status. The rows are Print the bill, Full invoice,
+  The heading names the current bill and its balance (Pay's amount) or status. The rows are Print the bill, Full invoice,
   Move dishes, Merge bills, Move this bill, Name this bill, Comp the bill and Record unpaid
   departure, as the bill's state allows. Receipt copy appears near the top when offered. Nothing
   was served and Reopen bill appear at the end when offered. Print the bill and Receipt copy
@@ -1617,7 +1619,8 @@ The bill picker and its actions sit together before the Eat here / Take away con
   its total, "Paid €5.00 more than this bill comes to" with Refund €5.00 and, where the venue takes
   tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip;
   on a device that cannot take payment, the To pay row with Pay's amount;
-  "Still to pay at this table", what the table's bills still owe, only with a party and while a
+  "Still to pay at this table", what the table's bills still owe (another bill counted without its
+  unsent dishes), only with a party and while a
   second bill owes; then the pay section. The bill's Full invoice choice (with a saved customer's name and identifier
   below it) and its receipt language when several are offered sit in the flow; Pay itself is in the
   order's foot (see "The order foot" above). A part-paid bill also shows what it has received and still

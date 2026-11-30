@@ -202,8 +202,16 @@ describe("the bill actions below Sent and New order", () => {
       if (open) {
         await openPartyMenu(el);
         await userEvent.click(q(el, '[data-party-menu] [data-action="move"]')!);
-      } else
-        await userEvent.click(panelBackButton(q(el, "[data-action-panel] [data-action-back]")!));
+      } else {
+        const panel = q(el, "[data-action-panel]")!;
+        const closed = new Promise<void>((resolve) =>
+          panel.addEventListener("wt-close", () => resolve(), { once: true }),
+        );
+        await userEvent.click(
+          panelBackButton(panel.querySelector<HTMLElement>("[data-action-back]")!),
+        );
+        await closed;
+      }
       await el.updateComplete;
       expect(q(el, "[data-action-panel]") !== null).toBe(open);
       expect(el.shadowRoot!.querySelectorAll("[data-pay-sheet]")).toHaveLength(1);

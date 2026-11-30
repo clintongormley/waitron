@@ -559,8 +559,7 @@ describe("opening a row near the window's foot", () => {
 
   it("where the box is taller than the list shows, its foot wins over its line", async () => {
     setLocale("es");
-    // Tall enough to leave the order's foot a strip of list above it; the box is still taller.
-    const { el, host } = await inWindow(844, 340);
+    const { el, host } = await inWindow(844, 240);
     await lastShowing(el, host, 8);
     await tapRow(el, 8);
     await scrollSettled(host);
