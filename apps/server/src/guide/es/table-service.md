@@ -1115,8 +1115,10 @@ Arrastra una zona por su asa en **Departamentos y zonas** para cambiar el orden 
 ## Ver una zona como mapa o lista {#floor-view}
 
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y
-su tiempo debajo del nombre de la mesa, cuando haya espacio. El mapa usa el nombre corto de la mesa
-cuando cabe mejor. Abre los detalles de la mesa para ver las demás tareas.
+su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala
+para abrir su menú en el **Mapa** o la **Lista**. Consulta las demás tareas y elige
+**Abrir el pedido** o **Sentar a un grupo**. Con un toque, puedes abrir el pedido, sentar a los
+comensales o confirmar que la mesa está recogida.
 
 En una pantalla estrecha, abre **Lista** para ver las tareas de la zona. **Para recoger** agrupa las
 mesas por estación de preparación y muestra primero la que más lleva esperando. Cuando hayas servido
@@ -1159,12 +1161,12 @@ el panel.
 
 ## Unir y separar mesas {#join-tables}
 
-Una mesa unida guardada empieza como sus mesas reales juntas en un grupo con nombre. Para añadir una mesa, abre sus detalles en el mapa y elige **Unir con…**. Para separar mesas, abre el grupo, elige **Separar mesas…**, marca las mesas que quieres sacar y confirma **Separar**. Usa **Unir con…** para volver a añadir una mesa al grupo.
+Una mesa unida guardada empieza como sus mesas reales juntas en un grupo con nombre. Para añadir una mesa, mantén pulsada la mesa y suéltala, y elige **Unir mesas**. Para separar mesas, abre el grupo, elige **Separar mesas…**, marca las mesas que quieres sacar y confirma **Separar**. Usa **Unir mesas** para volver a añadir una mesa al grupo.
 
-Cuando unes mesas para sentar a clientes, **Unir con…** deja fuera cualquier mesa que esté por recoger o por mover hasta que la marques como recogida o movida.
+Cuando unes mesas para sentar a clientes, **Unir mesas** deja fuera cualquier mesa que esté por recoger o por mover hasta que la marques como recogida o movida.
 
 Si un pedido sin enviar impide unir mesas desde el mapa, elige **Tomar el pedido** en cada cuenta
-indicada. Cierra el aviso y vuelve a arrastrar la mesa o a elegir **Unir con…**.
+indicada. Cierra el aviso y vuelve a arrastrar la mesa o a elegir **Unir mesas**.
 
 ## Conjuntos de planos de sala {#floor-plan-sets}
 

@@ -1,0 +1,136 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { floorMapFillStyles } from "@waitron/ui";
+import { formatMoney } from "@waitron/shared";
+import type { TableState } from "../api/floor-api.js";
+import { clockTime, countText, currentLocale, fill, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
+import { mapLook } from "../state/floor-look.js";
+import { needsMovingToday } from "../state/floor-today.js";
+import { seatsFor } from "../state/floor-map.js";
+
+export interface FloorMenuPrimary {
+  label: StringKey;
+  run(): void;
+}
+
+export function floorMenuHeading(table: TableState, heading: string): string {
+  const name = table.party?.name;
+  return name && name !== heading ? `${heading} · ${name}` : heading;
+}
+
+function summary(table: TableState): string {
+  const { party, today } = table;
+  if (party !== null) {
+    return [
+      party.guestCount === null
+        ? null
+        : countText(party.guestCount, "table.menu_guests", "table.menu_guest"),
+      formatMoney(party.outstanding, currentLocale()),
+      countText(party.billCount, "floor.menu_bills", "floor.menu_bill"),
+      party.openedAt === undefined
+        ? null
+        : fill(t("floor.menu_seated_at"), { time: clockTime(Date.parse(party.openedAt)) }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  const seats = seatsFor(table);
+  const shape = today?.placement?.shape;
+  const state =
+    table.condition === "needs_clearing"
+      ? "floor.needs_clearing"
+      : needsMovingToday(table)
+        ? "floor.needs_moving"
+        : "floor.free";
+  return [
+    t(state),
+    seats === null ? null : countText(seats, "floor.seats", "floor.seats_one"),
+    shape === undefined ? null : t(shape === "round" ? "floor.menu_round" : "floor.menu_rect"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function floorTableHeader(table: TableState, heading: string, now: number): TemplateResult {
+  return html`<header class="table-menu-header">
+    <span class="table-menu-swatch" data-fill=${mapLook([table], now).fill} aria-hidden="true"
+      >${table.shortName}</span
+    >
+    <div>
+      <h2>${heading}</h2>
+      <p data-table-summary>${summary(table)}</p>
+    </div>
+  </header>`;
+}
+
+export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, close: () => void) {
+  return primary === undefined
+    ? nothing
+    : html`<wt-button
+        class="table-menu-primary"
+        ?data-mark-cleared=${primary.label === "floor.mark_cleared"}
+        variant="primary"
+        @click=${() => {
+          close();
+          primary.run();
+        }}
+        >${t(primary.label)}</wt-button
+      >`;
+}
+
+export const floorTableMenuStyles = css`
+  ${floorMapFillStyles}
+
+  .floor-table-menu::part(trigger) {
+    display: none;
+  }
+  .floor-table-menu::part(sheet) {
+    justify-self: center;
+    inline-size: min(100%, var(--wt-form-max-width));
+  }
+  .table-menu-header {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-3);
+    padding: var(--wt-space-1) var(--wt-space-4) var(--wt-space-2);
+  }
+  .table-menu-header h2,
+  .table-menu-header p {
+    margin: 0;
+  }
+  .table-menu-header h2 {
+    font-size: var(--wt-font-size-lg);
+  }
+  .table-menu-header p {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .table-menu-swatch {
+    display: grid;
+    place-items: center;
+    min-inline-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+    border-radius: var(--wt-radius-md);
+    font-size: var(--wt-font-size-xl);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .table-menu-primary {
+    display: block;
+    inline-size: auto;
+    margin: 0 var(--wt-space-4) var(--wt-space-2);
+  }
+  .table-menu-primary::part(button) {
+    inline-size: 100%;
+  }
+  .floor-table-menu .table-menu-jobs {
+    padding: var(--wt-space-2) var(--wt-space-4);
+  }
+  .floor-table-menu [data-today-action] {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+    text-align: start;
+  }
+`;

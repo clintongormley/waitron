@@ -145,25 +145,20 @@ it("a pen tap on a table asks to open it, at once", async () => {
   expect(taps).toEqual([{ tableId: "t1" }]);
 });
 
-it("a mouse click on a table waits for a second click", async () => {
+it("a mouse click on a table asks to open it at once", async () => {
   const el = await map([t1]);
   tapAt(el, 300, 150, { pointerType: "mouse" });
-  expect(taps).toEqual([]);
-  vi.advanceTimersByTime(299);
-  expect(taps).toEqual([]);
-  vi.advanceTimersByTime(1);
   expect(taps).toEqual([{ tableId: "t1" }]);
   expect(details).toEqual([]);
 });
 
-it("a mouse double-click on a table asks for its details instead", async () => {
+it("a mouse double-click on a table opens it once and leaves the menu closed", async () => {
   const el = await map([t1]);
   tapAt(el, 300, 150, { pointerType: "mouse" });
   vi.advanceTimersByTime(100);
   tapAt(el, 300, 150, { pointerType: "mouse" });
-  expect(details).toEqual([{ tableId: "t1" }]);
-  vi.advanceTimersByTime(300);
-  expect(taps).toEqual([]);
+  expect(details).toEqual([]);
+  expect(taps).toEqual([{ tableId: "t1" }]);
 });
 
 it("a touch double tap on the table just tapped sends nothing more", async () => {
@@ -200,8 +195,6 @@ it("a mouse double-click across two tables opens each", async () => {
   tapAt(el, ...a, { pointerType: "mouse" });
   vi.advanceTimersByTime(100);
   tapAt(el, ...b, { pointerType: "mouse" });
-  expect(taps).toEqual([{ tableId: "a" }]);
-  vi.advanceTimersByTime(300);
   expect(taps).toEqual([{ tableId: "a" }, { tableId: "b" }]);
   expect(details).toEqual([]);
 });
@@ -476,14 +469,14 @@ it("a second finger during a hold cancels it", async () => {
   expect(taps).toEqual([]);
 });
 
-it("a click waiting for a second click is dropped when the map is removed", async () => {
+it("removing the map after a mouse click sends no second action", async () => {
   const el = await map([t1]);
   const heard: Event[] = [];
   el.addEventListener("wt-table-tap", (e) => heard.push(e));
   tapAt(el, 300, 150, { pointerType: "mouse" });
   el.remove();
   vi.advanceTimersByTime(300);
-  expect(heard).toEqual([]);
+  expect(heard).toHaveLength(1);
 });
 
 it("a held table is unmarked when the map is removed", async () => {

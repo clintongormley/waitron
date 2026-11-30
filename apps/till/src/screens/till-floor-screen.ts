@@ -22,7 +22,7 @@ import {
   nothing,
   unsafeCSS,
 } from "lit";
-import { floorMapStyles } from "./floor-map-styles.js";
+import { floorMapStyles, floorZoneTabStyles } from "./floor-map-styles.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "../widgets/edge-fade.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
@@ -35,6 +35,7 @@ import {
 } from "../widgets/first-read-notice.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
+import { FloorTablePress, floorTablePressStyles } from "./floor-table-press.js";
 import {
   baseStyles,
   UrlStateController,
@@ -56,10 +57,12 @@ import type {
   FloorPulse,
   FloorRing,
   FloorTable,
+  WtFloorMap,
   ZoneTab,
 } from "@waitron/ui";
 import { decimal, formatMoney, isZeroDecimal, partyTablesName } from "@waitron/shared";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
+import type { FloorMenuPrimary } from "../widgets/floor-table-menu.js";
 import "../widgets/seat-dialog.js";
 import "../widgets/today-seats-dialog.js";
 import "../widgets/join-with-dialog.js";
@@ -322,8 +325,10 @@ export class TillFloorScreen extends LitElement {
     floorTrayStyles,
     floorScreenLayoutStyles,
     floorJobListStyles,
+    floorTablePressStyles,
     firstReadNoticeStyles,
     floorMapStyles,
+    floorZoneTabStyles,
     floorRingStyles,
     signalChipStyles,
     stepChipStyles,
@@ -394,69 +399,6 @@ export class TillFloorScreen extends LitElement {
 
       .layout-due p {
         margin: 0;
-      }
-
-      .tabs {
-        display: flex;
-        min-width: 0;
-        overflow-x: auto;
-        flex-wrap: nowrap;
-        gap: var(--wt-space-2);
-        padding: calc(var(--wt-space-1) * 1.5);
-        scroll-padding-inline: calc(var(--wt-space-1) * 1.5);
-      }
-      /* While the tabs overflow, the first and last can scroll clear of an edge laid over each end. */
-      .tabs[data-overflows] {
-        padding-inline: calc(var(--wt-tap-min) + var(--wt-space-1) * 1.5);
-        scroll-padding-inline: calc(var(--wt-tap-min) + var(--wt-space-1) * 1.5);
-      }
-      .tabs > * {
-        flex: none;
-        white-space: nowrap;
-      }
-
-      .zone-tab {
-        position: relative;
-        display: inline-flex;
-        border-radius: var(--wt-radius-md);
-      }
-
-      /* Each family sets its tint and bar once; a zone's tab reads them. */
-      [data-zone-state="forgotten"],
-      [data-zone-state="overdue"] {
-        --zone-tint: var(--wt-color-tab-danger-tint);
-        --zone-bar: var(--wt-color-danger);
-      }
-
-      [data-zone-state="unavailable"],
-      [data-zone-state="fire"],
-      [data-zone-state="table-warning"],
-      [data-zone-state="waiting"],
-      [data-zone-state="clearing"],
-      [data-zone-state="moving"] {
-        --zone-tint: var(--wt-color-tab-warning-tint);
-        --zone-bar: var(--wt-color-warning);
-      }
-
-      [data-zone-state="bill"] {
-        --zone-tint: var(--wt-color-tab-bill-tint);
-        --zone-bar: var(--wt-color-table-bill);
-      }
-
-      [data-zone-state="ready"] {
-        --zone-tint: var(--wt-color-tab-ready-tint);
-        --zone-bar: var(--wt-color-success);
-      }
-
-      [data-zone-state="delivery"],
-      [data-zone-state="not-sent"] {
-        --zone-tint: var(--wt-color-tab-seated-tint);
-        --zone-bar: var(--wt-color-table-seated);
-      }
-
-      .zone-tab[data-zone-state] wt-button::part(button) {
-        background: var(--zone-tint);
-        box-shadow: inset 0 calc(var(--wt-space-1) * -1) 0 var(--zone-bar);
       }
 
       [data-tabs-edge] {
@@ -893,7 +835,7 @@ export class TillFloorScreen extends LitElement {
   /** The table tapped that needs moving. */
   @state() private moving: TableState | null = null;
   /** The table whose details sheet is open, read afresh from `tables` on each render. */
-  @state() private details: { tableId: string } | null = null;
+  @state() private details: { tableId: string; restoreFocus?: () => void } | null = null;
   /** The floor's last refusal, in its code's words. */
   @state() private refusal: string | null = null;
   /** A table's Leave it here or Mark moved being sent; any other press for it is ignored meanwhile. */
@@ -962,6 +904,15 @@ export class TillFloorScreen extends LitElement {
   #rereadTimer?: { stop(): void };
 
   readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+
+  constructor() {
+    super();
+    new FloorTablePress(
+      this,
+      (id) => this.tables.find((table) => table.id === id)?.party?.id,
+      (tableId, restoreFocus) => this.#showDetails(tableId, restoreFocus),
+    );
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -1203,8 +1154,13 @@ export class TillFloorScreen extends LitElement {
 
   #onDetails(event: Event): void {
     event.stopPropagation();
-    const { tableId } = (event as CustomEvent<{ tableId: string }>).detail;
-    if (this.tables.some((table) => table.id === tableId)) this.details = { tableId };
+    const tableId = (event as CustomEvent<{ tableId: string }>).detail.tableId;
+    const opener = (event.currentTarget as WtFloorMap).tableOpener(tableId);
+    this.#showDetails(tableId, () => opener?.focus({ preventScroll: true }));
+  }
+
+  #showDetails(tableId: string, restoreFocus?: () => void): void {
+    if (this.tables.some((table) => table.id === tableId)) this.details = { tableId, restoreFocus };
   }
 
   /** The tables of the merge `table` is drawn in, or null for a table drawn on its own. */
@@ -1284,7 +1240,10 @@ export class TillFloorScreen extends LitElement {
     if (details === null) return nothing;
     const table = this.tables.find((candidate) => candidate.id === details.tableId)!;
     return html`<till-table-details-sheet
+      ${trackDialog()}
       .table=${table}
+      floorMenu
+      .primary=${this.#detailsPrimary(table)}
       .heading=${this.#detailsHeading(table)}
       .savedName=${this.#savedName(table)}
       .now=${this.#drawnAt}
@@ -1296,8 +1255,21 @@ export class TillFloorScreen extends LitElement {
       @details-close=${(event: Event) => {
         event.stopPropagation();
         this.details = null;
+        details.restoreFocus?.();
       }}
     ></till-table-details-sheet>`;
+  }
+
+  #detailsPrimary(table: TableState): FloorMenuPrimary | undefined {
+    if (needsClearing(table))
+      return { label: "floor.mark_cleared", run: () => this.#markCleared(table) };
+    if (needsMovingToday(table))
+      return this.canChangeToday
+        ? { label: "floor.mark_moved", run: () => this.#markMoved(table) }
+        : undefined;
+    if (table.party !== null || table.hasOpenTab)
+      return { label: "floor.menu_open", run: () => this.#openTable(table) };
+    if (this.canChangeToday) return { label: "floor.menu_seat", run: () => this.#openTable(table) };
   }
 
   #offersJoinWith(table: TableState): boolean {
@@ -2582,6 +2554,7 @@ export class TillFloorScreen extends LitElement {
     return html`<button
       class="tray-item"
       data-tray-table=${table.id}
+      data-floor-table=${table.id}
       @click=${() => this.#openTable(table, null, undefined, this.useFloorFooter ? { draft: true } : undefined)}
     >
       <wt-table-token
@@ -2887,6 +2860,7 @@ export class TillFloorScreen extends LitElement {
               slot="footer"
               ?data-mark-cleared=${clear}
               ?data-mark-moved=${!clear}
+              data-floor-table=${table.id}
               variant="primary"
               @click=${() => this.#markWaiting(kind, table)}
             >
@@ -2995,6 +2969,7 @@ export class TillFloorScreen extends LitElement {
           type="button"
           class="card-open"
           data-card-open
+          data-floor-table=${table.id}
           aria-label=${`${this.#spokenName(table)}, ${mapLook([table], this.#drawnAt).description}`}
         ></button>
         ${this.#cardBody(table, ring, moving, top)}
@@ -3004,6 +2979,7 @@ export class TillFloorScreen extends LitElement {
       class="card state-${table.state}${edge}${calm}"
       data-table=${table.id}
       data-top=${top ?? nothing}
+      data-floor-table=${table.id}
       @click=${() => this.#openTable(table)}
     >
       ${this.#cardBody(table, ring, moving, top)}

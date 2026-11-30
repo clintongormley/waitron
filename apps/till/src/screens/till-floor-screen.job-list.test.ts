@@ -149,6 +149,62 @@ it("keeps opening the table and collecting its dishes on separate keyboard targe
   expect(opened).toHaveBeenCalledOnce();
 });
 
+async function tableOnList() {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [seated({ signals: [ready] })],
+    zones: [zone],
+    useFloorFooter: true,
+    now,
+  });
+  const opener = page.getByRole("button", { name: /Table 4.*2 Lager/ });
+  await expect.element(opener).toBeVisible();
+  return { el, opener: opener.element() as HTMLButtonElement };
+}
+
+it.each([0, 20])("releases a held List row after moving %i px", async (dy) => {
+  const { el, opener } = await tableOnList();
+  const opened = vi.fn();
+  el.addEventListener("open-table", opened);
+  const menu = page.getByRole("dialog", { name: /Table 4/ });
+  const { x, y } = opener.getBoundingClientRect();
+  const pointer = (target: EventTarget, type: string, delta = 0) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        pointerId: 1,
+        pointerType: "touch",
+        clientX: x + 12,
+        clientY: y + 12 + delta,
+      }),
+    );
+
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    pointer(opener, "pointerdown");
+    vi.advanceTimersByTime(500);
+    await el.updateComplete;
+    expect(menu.query()).toBeNull();
+    if (dy) pointer(window, "pointermove", dy);
+    pointer(window, "pointerup", dy);
+    opener.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 }));
+  } finally {
+    vi.useRealTimers();
+  }
+  if (dy) expect(menu.query()).toBeNull();
+  else await expect.element(menu).toBeVisible();
+  expect(opened).not.toHaveBeenCalled();
+});
+
+it("opens a List table menu with Shift+F10 and returns focus on Escape", async () => {
+  const { el, opener } = await tableOnList();
+  opener.focus();
+  await userEvent.keyboard("{Shift>}{F10}{/Shift}");
+  await expect.element(page.getByRole("dialog", { name: /Table 4/ })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(opener);
+});
+
 it("ticks the minutes of a second job even when collection leads the same table", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
   vi.setSystemTime(now);

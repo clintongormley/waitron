@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setLocale } from "../i18n/t.js";
-import { userEvent } from "vitest/browser";
+import { clockTime, setLocale } from "../i18n/t.js";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
@@ -109,6 +109,66 @@ afterEach(() => {
 });
 
 describe("till-floor-screen's details sheet", () => {
+  it("shows one line of party details in a bottom sheet with an Open the order button", async () => {
+    const openedAt = "2026-10-10T18:24:00.000Z";
+    const el = await mount([
+      table("t4", {
+        ...seated,
+        label: "4",
+        party: party({ name: "Ana", guestCount: 3, billCount: 2, openedAt }),
+      }),
+    ]);
+    const opened = vi.fn();
+    el.addEventListener("open-table", opened);
+    const sheet = await askDetails(el, "t4");
+    expect(sheet.shadowRoot!.querySelector("wt-row-actions")?.bottomSheet).toBe(true);
+    const menu = page.getByRole("dialog", { name: "Table 4 · Ana" });
+    await expect.element(menu, { timeout: 2000 }).toBeVisible();
+    expect(sheetText(sheet, "[data-table-summary]")).toBe(
+      `3 guests · €10.00 · 2 bills · seated ${clockTime(new Date(openedAt))}`,
+    );
+    await page.getByRole("button", { name: "Open the order", exact: true }).click();
+    expect(opened.mock.calls.map(([event]) => event.detail)).toEqual([
+      { tableId: "t4", seated: true },
+    ]);
+    await el.updateComplete;
+    expect(sheetOf(el)).toBeNull();
+  });
+
+  it("seats from a free table menu and offers Back to saved place only on a moved table", async () => {
+    const free = table("t4", { label: "4" });
+    const el = await mount([free]);
+    el.canChangeToday = true;
+    const sheet = await askDetails(el, "t4");
+    const seat = page.getByRole("button", { name: "Seat a party", exact: true });
+    const back = page.getByRole("button", { name: "Back to saved place", exact: true });
+    await expect.element(seat, { timeout: 2000 }).toBeVisible();
+    expect(back.query()).toBeNull();
+    el.tables = [{ ...free, today: today({ movedFromSaved: true }) }];
+    await el.updateComplete;
+    await sheet.updateComplete;
+    await expect.element(back, { timeout: 2000 }).toBeVisible();
+    await seat.click();
+    await expect.element(page.getByRole("dialog", { name: "Seat table 4" })).toBeVisible();
+  });
+
+  it("leaves layout edits out of an occupied table's menu", async () => {
+    const el = await mount([
+      table("t4", {
+        ...seated,
+        party: party(),
+        today: today({ movedFromSaved: true }),
+      }),
+    ]);
+    el.canChangeToday = true;
+    const sheet = await askDetails(el, "t4");
+    expect(
+      [...sheet.shadowRoot!.querySelectorAll<HTMLElement>("[data-today-action]")].map(
+        (action) => action.dataset["todayAction"],
+      ),
+    ).toEqual(["join-with"]);
+  });
+
   it("opens the sheet on the map's request, headed as the map draws the table", async () => {
     const el = await mount([
       table("t4", { today: today({ joinId: "j1", joinSeats: 6 }) }),
@@ -248,15 +308,14 @@ describe("till-floor-screen's details sheet", () => {
     }
   });
 
-  it("Close in the sheet closes it, and the request goes no further", async () => {
+  it("Escape closes the sheet, and the request goes no further", async () => {
     const el = await mount([table("t4", { ...seated, party: party() })]);
     const outside = vi.fn();
     document.addEventListener("details-close", outside);
     try {
-      const sheet = await askDetails(el, "t4");
-      sheet.shadowRoot!.querySelector<HTMLElement>("[data-details-close]")!.click();
-      await el.updateComplete;
-      expect(sheetOf(el)).toBeNull();
+      await askDetails(el, "t4");
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => sheetOf(el)).toBeNull();
       expect(outside).not.toHaveBeenCalled();
     } finally {
       document.removeEventListener("details-close", outside);

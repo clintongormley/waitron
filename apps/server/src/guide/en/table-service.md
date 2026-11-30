@@ -1046,8 +1046,9 @@ Drag a zone by its handle in **Departments and zones** to change the order you s
 ## Show a zone as a map or a list {#floor-view}
 
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
-and its time, where there is room. The map uses the table's short name when it fits better. Open
-the table's details to see its other jobs.
+and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.
+From there, check the table's other jobs, then choose **Open the order** or **Seat a party**.
+A tap opens the order, asks you to seat the guests or asks you to mark the table cleared.
 
 On a narrow screen, open **List** to see the room's jobs. **To collect** groups the tables by prep
 station and puts the longest wait first. When you've served all the table's ready dishes, tap
@@ -1088,12 +1089,12 @@ before you confirm. To change a zone's hours for the day, use **Calendar** in th
 
 ## Join and split tables {#join-tables}
 
-A saved joined table starts as its real tables together in a named group. To add a table, open its details on the map and choose **Join with…**. To separate tables, open the group, choose **Split tables…**, tick the tables to take out and confirm **Split**. Use **Join with…** to put a table back in the group.
+A saved joined table starts as its real tables together in a named group. To add a table, hold the table and let go, then choose **Join tables**. To separate tables, open the group, choose **Split tables…**, tick the tables to take out and confirm **Split**. Use **Join tables** to put a table back in the group.
 
-When you join tables to seat guests, **Join with…** leaves out any table that needs clearing or moving until you mark it cleared or moved.
+When you join tables to seat guests, **Join tables** leaves out any table that needs clearing or moving until you mark it cleared or moved.
 
 If an unsent order blocks a join from the map, choose **Take over draft** for each bill listed.
-Close the message and drag again or use **Join with…** again.
+Close the message and drag again or use **Join tables** again.
 
 ## Floor plan sets {#floor-plan-sets}
 

@@ -1297,8 +1297,10 @@ its most urgent state's icon and words (“Bill requested”, “2 ready”, “
 held course without its countdown, and it does not pulse. A single-table details
 heading says "Table 9" / "Mesa 9", or the table's name for today with "Saved as {saved name}" /
 "Guardada como …" beneath it; a named group's heading is its name, with the tapped table's saved name beneath it; a list-view card shows today's name with the saved name small after
-it; Guests has no placeholder. Rename, after Change seats on the details sheet, opens the Rename
-window (`apps/till/src/widgets/today-name-dialog.ts`), which names a table, or its group when it is
+it. On Floor, hold a table on Map or List and release to open its bottom sheet. The sheet shows
+the table summary and jobs. Its main button opens the order, seats a party, marks the table
+cleared or marks it moved. Escape or a tap outside closes the sheet and returns focus to the
+table. The Name row for a free table opens the Rename window (`apps/till/src/widgets/today-name-dialog.ts`), which names a table, or its group when it is
 in one, for today. Clear the field to inherit the normal name ("Bar+Window"). The inherited name is
 shortened where it does not fit to as many whole table names as fit, then "+…"; when not even the first
 name and "+…" fit, to as much of the first name as fits, then "…" (`apps/till/src/widgets/fit-placeholder.ts`), and
@@ -1861,10 +1863,10 @@ The host isolates its stacking
 The button's accessible name appends `copy.allergy`; the mark itself is hidden from screen readers.
 The till sets it when the seated party has at least one recorded allergic guest and refreshes it
 with the floor read. The flag describes the party; it makes no claim about a dish's ingredients. A table's id in an event is its button's `data-table-id`, so a merge sends its first
-member's. A touch or pen tap on a table, and Enter or Space on a focused one, send `wt-table-tap` at
-once; a mouse click waits 300 ms and sends it unless a second click on the same table makes a
-double-click, which sends `wt-table-details`. A second tap on a different table counts as a tap on
-it. A press held 500 ms marks its table `data-held`. Each of its shapes' edges is drawn in
+member's. A click, touch or pen tap on a table sends `wt-table-tap` immediately, as do Enter
+and Space on a focused table. A second tap within the double-tap window on the same table sends
+no action, and a tap on a different table opens that table. Two taps on empty map space fit the
+view. A press held 500 ms marks its table `data-held`. Each of its shapes' edges is drawn in
 `--wt-color-primary`, except that a `clearing` outline keeps its `--wt-color-warning` dashes with a
 1 px `--wt-color-primary` line inside them. `--wt-selected-ring` is drawn `--wt-focus-offset` outside
 a single table's edge, or once around a merge's whole box, and the held table is drawn above every

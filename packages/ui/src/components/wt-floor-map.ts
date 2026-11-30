@@ -4,7 +4,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { groupStep, partyTablesName } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
-import { DOUBLE_TAP_MS, type GesturePoint, Gestures } from "../gestures.js";
+import { type GesturePoint, Gestures } from "../gestures.js";
 import {
   type FloorMapCue,
   type FloorMapFill,
@@ -528,9 +528,6 @@ export class WtFloorMap extends LitElement {
 
   #gestures: Gestures | null = null;
 
-  /** A mouse click on a table, held back DOUBLE_TAP_MS in case a second click makes it a double. */
-  #pendingTap: { tableId: string; timer: ReturnType<typeof setTimeout> } | null = null;
-
   #lastTapId: string | null = null;
 
   #held: HTMLElement | null = null;
@@ -595,21 +592,14 @@ export class WtFloorMap extends LitElement {
     this.#observer.disconnect();
     this.#gestures!.disconnect();
     this.#gestures = null;
-    this.#dropPendingTap();
     this.#endDrag();
     cancelAnimationFrame(this.#refitFrame);
   }
 
   readonly #onTap = (at: GesturePoint): void => {
-    this.#flushPendingTap();
     const id = idOf(at.target);
     this.#lastTapId = id;
-    if (id === null) return;
-    if (at.pointerType !== "mouse") {
-      this.#send("wt-table-tap", id);
-      return;
-    }
-    this.#pendingTap = { tableId: id, timer: setTimeout(this.#flushPendingTap, DOUBLE_TAP_MS) };
+    if (id !== null) this.#send("wt-table-tap", id);
   };
 
   readonly #onDoubleTap = (at: GesturePoint): void => {
@@ -620,27 +610,8 @@ export class WtFloorMap extends LitElement {
       this.requestUpdate();
       return;
     }
-    if (id !== this.#lastTapId) {
-      this.#onTap(at);
-      return;
-    }
-    // A touch or pen tap already opened this table; only a mouse's first click is still waiting.
-    const pending = this.#pendingTap;
-    if (pending === null) return;
-    this.#dropPendingTap();
-    this.#send("wt-table-details", pending.tableId);
+    if (id !== this.#lastTapId) this.#onTap(at);
   };
-
-  readonly #flushPendingTap = (): void => {
-    const pending = this.#pendingTap;
-    this.#dropPendingTap();
-    if (pending !== null) this.#send("wt-table-tap", pending.tableId);
-  };
-
-  #dropPendingTap(): void {
-    clearTimeout(this.#pendingTap?.timer);
-    this.#pendingTap = null;
-  }
 
   #clearHeld(): void {
     this.#held?.removeAttribute("data-held");
@@ -895,7 +866,15 @@ export class WtFloorMap extends LitElement {
   }
 
   #buttonOf(id: string): HTMLElement {
-    return this.shadowRoot!.querySelector<HTMLElement>(`[part="table"][data-table-id="${id}"]`)!;
+    return this.tableOpener(id)!;
+  }
+
+  tableOpener(id: string): HTMLElement | null {
+    return (
+      this.shadowRoot?.querySelector<HTMLElement>(
+        `[part="table"][data-table-id="${CSS.escape(id)}"]`,
+      ) ?? null
+    );
   }
 
   readonly #onFocusIn = (e: Event): void => {

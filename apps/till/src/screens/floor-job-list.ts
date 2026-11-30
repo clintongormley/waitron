@@ -67,6 +67,7 @@ function row(
   >
     <button
       class="floor-job-open"
+      data-floor-table=${table.id}
       type="button"
       @click=${() => open(table, kind === "not-sent" ? { draft: true } : undefined)}
     >

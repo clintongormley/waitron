@@ -14,6 +14,13 @@ import { signalOf, tableWarning } from "../state/table-signals.js";
 import { chipState, signalChipStyles, signalChips } from "./signal-chips.js";
 import { snoozeWarningDetail, warningChip, stepChipStyles } from "./step-chip.js";
 import { trackDialog } from "./track-dialog.js";
+import {
+  type FloorMenuPrimary,
+  floorMenuHeading,
+  floorTableHeader,
+  floorTableMenuPrimary,
+  floorTableMenuStyles,
+} from "./floor-table-menu.js";
 
 export function unsentText({ billNumber, ownerName, lineCount }: UnsentDraft): string {
   const bill =
@@ -63,6 +70,14 @@ const ACTION_LABELS = {
   "take-off": "floor.take_off",
 } as const satisfies Record<SheetAction, string>;
 
+const MENU_ACTION_LABELS = {
+  ...ACTION_LABELS,
+  "join-with": "table.action_join",
+  seats: "floor.seats_label",
+  rename: "floor.rename_label",
+  "take-off": "floor.menu_take_off",
+} as const;
+
 /**
  * Everything the floor knows about one table, in a dialog. It saves nothing.
  *
@@ -77,6 +92,7 @@ export class TillTableDetailsSheet extends LitElement {
     baseStyles,
     signalChipStyles,
     stepChipStyles,
+    floorTableMenuStyles,
     css`
       .lines {
         display: flex;
@@ -137,6 +153,19 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) offersJoinWith = true;
   /** The device's profile allows `take-orders`, so a warning can be snoozed. */
   @property({ attribute: false }) canSnoozeWarnings = false;
+  @property({ type: Boolean }) floorMenu = false;
+  @property({ attribute: false }) primary?: FloorMenuPrimary;
+
+  get open(): boolean {
+    return this.table !== null;
+  }
+
+  protected override async firstUpdated(): Promise<void> {
+    const menu = this.renderRoot.querySelector("wt-row-actions");
+    if (menu === null) return;
+    await menu.updateComplete;
+    menu.show();
+  }
 
   #emit(type: string, detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
@@ -158,10 +187,28 @@ export class TillTableDetailsSheet extends LitElement {
   }
 
   #todayActions(table: TableState): TemplateResult | typeof nothing {
+    const occupied = table.party !== null || table.hasOpenTab;
     const offered = this.actions
-      ? sheetActions(table).filter((action) => this.offersJoinWith || action !== "join-with")
+      ? sheetActions(table).filter(
+          (action) =>
+            (this.offersJoinWith || action !== "join-with") &&
+            (!this.floorMenu || !occupied || action === "join-with" || action === "split-off") &&
+            (!this.floorMenu || action !== "back" || table.today?.movedFromSaved === true),
+        )
       : [];
     if (offered.length === 0) return nothing;
+    if (this.floorMenu)
+      return html`${offered.map(
+        (action) =>
+          html`<button
+            type="button"
+            data-today-action=${action}
+            ?data-keep-open=${action === "rotate"}
+            @click=${() => this.#todayAction(table, action)}
+          >
+            <wt-menu-row label=${t(MENU_ACTION_LABELS[action])} chevron divider></wt-menu-row>
+          </button>`,
+      )}`;
     return html`<div class="today-actions">
       ${offered.map(
         (action) =>
@@ -179,7 +226,7 @@ export class TillTableDetailsSheet extends LitElement {
   #lines(table: TableState, chipCount: number): TemplateResult[] {
     const party = table.party;
     const lines: TemplateResult[] = [];
-    if (party !== null) {
+    if (party !== null && !this.floorMenu) {
       if (party.name !== null && party.name !== this.heading)
         lines.push(html`<li data-party-name>${party.name}</li>`);
       if (party.guestCount !== null)
@@ -214,14 +261,14 @@ export class TillTableDetailsSheet extends LitElement {
       lines.push(
         html`<li data-delivery>${table.pendingDeliveries} ${t("floor.pending_delivery")}</li>`,
       );
-    if (table.condition === "needs_clearing")
+    if (table.condition === "needs_clearing" && !this.floorMenu)
       lines.push(html`<li data-needs-clearing>${t("floor.needs_clearing")}</li>`);
-    if (lines.length === 0 && chipCount === 0)
+    if (lines.length === 0 && chipCount === 0 && !this.floorMenu)
       lines.push(html`<li data-free>${t("floor.free")}</li>`);
     return lines;
   }
 
-  #body(table: TableState): TemplateResult {
+  #body(table: TableState): TemplateResult | typeof nothing {
     const seats = seatsFor(table);
     const now = this.now ?? Date.now();
     const party = table.party;
@@ -234,34 +281,43 @@ export class TillTableDetailsSheet extends LitElement {
       (chip) => chipState(chip, table.signals),
     );
     const lines = this.#lines(table, chips.length + (warning === undefined ? 0 : 1));
-    if (seats !== null)
+    if (seats !== null && !this.floorMenu)
       lines.unshift(
         html`<li data-seats>${countText(seats, "floor.seats", "floor.seats_one")}</li>`,
       );
+    if (
+      lines.length === 0 &&
+      warning === undefined &&
+      chips.length === 0 &&
+      this.savedName === null
+    )
+      return nothing;
     return html`${
-        this.savedName === null
-          ? nothing
-          : html`<p class="saved-name" data-saved-name>
-              ${t("floor.saved_as").replace("{name}", () => this.savedName!)}
-            </p>`
-      }
-      ${
-        lines.length === 0
-          ? nothing
-          : html`<ul class="lines">
-              ${lines}
-            </ul>`
-      }
-      ${
-        warning === undefined
-          ? nothing
-          : html`<div class="step">
-              ${warningChip(warning, now, () => this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning)))}
-            </div>`
-      }
-      ${chips.length === 0 ? nothing : html`<div class="chips">${renderFloorChips(chips)}</div>`}
-      ${this.#todayActions(table)}
-      <wt-button
+      this.savedName === null
+        ? nothing
+        : html`<p class="saved-name" data-saved-name>
+            ${t("floor.saved_as").replace("{name}", () => this.savedName!)}
+          </p>`
+    }
+    ${
+      lines.length === 0
+        ? nothing
+        : html`<ul class="lines">
+            ${lines}
+          </ul>`
+    }
+    ${
+      warning === undefined
+        ? nothing
+        : html`<div class="step">
+            ${warningChip(warning, now, () => this.#emit("table-warning-snooze", snoozeWarningDetail(table, warning)))}
+          </div>`
+    }
+    ${chips.length === 0 ? nothing : html`<div class="chips">${renderFloorChips(chips)}</div>`}`;
+  }
+
+  #dialogFooter(table: TableState): TemplateResult {
+    return html` <wt-button
         slot="footer"
         data-details-close
         variant="secondary"
@@ -285,13 +341,33 @@ export class TillTableDetailsSheet extends LitElement {
 
   override render() {
     const table = this.table;
+    if (this.floorMenu && table !== null) {
+      const heading = floorMenuHeading(table, this.heading);
+      const details = this.#body(table);
+      return html`<wt-row-actions
+        class="floor-table-menu"
+        bottom-sheet
+        sheet-variant="menu"
+        panel
+        sheet-label=${heading}
+        @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+          event.stopPropagation();
+          if (!event.detail.open && this.isConnected) this.#emit("details-close");
+        }}
+      >
+        ${floorTableHeader(table, heading, this.now ?? Date.now())}
+        ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
+        ${details === nothing ? nothing : html`<div class="table-menu-jobs">${details}</div>`}
+        ${this.#todayActions(table)}
+      </wt-row-actions>`;
+    }
     return html`<wt-dialog
       ${trackDialog()}
       .open=${table !== null}
       .heading=${this.heading}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      ${table === null ? nothing : this.#body(table)}
+      ${table === null ? nothing : html`${this.#body(table)} ${this.#todayActions(table)} ${this.#dialogFooter(table)}`}
     </wt-dialog>`;
   }
 }

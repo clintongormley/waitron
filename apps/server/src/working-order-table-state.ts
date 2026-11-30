@@ -4,6 +4,7 @@ import {
   tableInService,
   diningTables,
   tableMerges,
+  floorResetTables,
   floorZones,
   needsMoving,
   partyTables,
@@ -43,6 +44,7 @@ export interface TableParty {
   kitchenNote: KitchenNoteSnapshot;
   revision: number;
   guestCount: number | null;
+  openedAt: string;
   state: "open" | "closed";
   /** The name staff gave the party, or null. */
   name: string | null;
@@ -100,6 +102,7 @@ export interface TableToday {
   joinName: string | null;
   /** A reset left its change waiting for someone to move the table. */
   needsMoving: boolean;
+  movedFromSaved?: true;
 }
 /** One row of the occupancy read-model. */
 export interface TableState {
@@ -352,10 +355,16 @@ async function readTodayTables(tx: Transaction): Promise<Map<string, TableToday>
       name: diningTables.todayName,
       joinName: tableMerges.name,
       needsMoving: needsMoving(diningTables.id).mapWith(Boolean),
+      movedFromSaved: sql`not ${floorResetTables.remove} and (
+        ${diningTables.todayX} <> ${floorResetTables.x} or
+        ${diningTables.todayY} <> ${floorResetTables.y} or
+        ${diningTables.todayRotation} <> ${floorResetTables.rotation}
+      )`.mapWith(Boolean),
     })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
     .leftJoin(tableMerges, eq(tableMerges.id, diningTables.mergeId))
+    .leftJoin(floorResetTables, eq(floorResetTables.tableId, diningTables.id))
     .where(eq(diningTables.onFloor, true));
   return new Map(
     rows.map((row) => [
@@ -371,6 +380,7 @@ async function readTodayTables(tx: Transaction): Promise<Map<string, TableToday>
         name: row.name,
         joinName: row.joinName,
         needsMoving: row.needsMoving,
+        ...(row.movedFromSaved && !row.takenOff ? { movedFromSaved: true as const } : {}),
       },
     ]),
   );
@@ -396,6 +406,7 @@ async function readSeatedParties(
       partyId: parties.id,
       revision: parties.revision,
       guestCount: parties.guestCount,
+      openedAt: parties.openedAt,
       state: parties.state,
       name: parties.name,
       billRequestedAt: parties.billRequestedAt,
@@ -441,6 +452,7 @@ async function readSeatedParties(
       },
       revision: member.revision,
       guestCount: member.guestCount,
+      openedAt: member.openedAt,
       state: member.state,
       name: member.name,
       displayName: partyDisplayName(member.name, labels.get(member.partyId)!),

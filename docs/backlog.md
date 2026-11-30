@@ -574,6 +574,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   The zone and More sheets dock against that bar, and More uses shared action rows.
   While you're working, More shows when your shift started, with the clock actions below your name.
   The table name opens the shared action sheet with Finish table at the end.
+  Hold a table in Map or List and release to see its summary and jobs, open its order or seat a
+  party. Floor still needs the Order table actions in that menu (5d.2).
   The ⋮ beside the bill picker opens the current bill's actions. Merge bills and Move this bill
   open with Back above the list of choices.
   Table Pay uses the
