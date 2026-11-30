@@ -34,7 +34,8 @@ export interface InvoiceRecipientDetail {
   delivery?: InvoiceDeliveryChoice;
 }
 
-/** `receipt` (receipt paper on the device's own receipt printer), `email`, `saved` (which sends
+/** `receipt` (receipt paper with no printer named, listed only when none of the device's own
+ * printers is offered by name), `email`, `saved` (which sends
  * {@link TillInvoiceDetailsScreen.savedDelivery} back as it is), {@link OWN_A4}, or another A4
  * printer's or a receipt printer's id. */
 type DeliveryMedium = string;
@@ -102,6 +103,9 @@ export class TillInvoiceDetailsScreen extends LitElement {
     operation: CloudAddressOperation,
     signal: AbortSignal,
   ) => Promise<CloudAddressReply>;
+  /** This device's id from the till's identity read, so a printer another device saved is told
+   * apart when the options could not be read. */
+  @property({ attribute: false }) deviceId?: string;
   /** Words its own printers as this phone's rather than this till's. */
   @property({ attribute: false }) handheld = false;
   /** The save's words; "" for Use full invoice. */
@@ -177,9 +181,8 @@ export class TillInvoiceDetailsScreen extends LitElement {
    * prints on its own invoice printer, so the screen starts where this device would print it. */
   #saved(): InvoiceDeliveryChoice | undefined {
     const saved = this.savedDelivery;
-    return saved !== undefined && savedElsewhere(saved, this.deliveryOptions?.deviceId)
-      ? undefined
-      : saved;
+    const here = this.deliveryOptions?.deviceId ?? this.deviceId;
+    return saved !== undefined && savedElsewhere(saved, here) ? undefined : saved;
   }
 
   #emailAvailable() {
@@ -283,7 +286,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   #delivery(send: InvoiceSend | undefined): InvoiceDeliveryChoice | undefined {
-    if (!this.#sendOffered()) return this.savedDelivery;
+    if (!this.#sendOffered()) return this.savedDelivery ?? this.#ownInvoiceReceiptPrinter();
     if (send?.by === "saved") return this.#savedUnoffered();
     const printer = send?.by === "print" ? this.#a4Printer(send.printer) : undefined;
     if (printer !== undefined) return { medium: "a4", pagePrinterId: printer.id };
@@ -291,6 +294,13 @@ export class TillInvoiceDetailsScreen extends LitElement {
     if (receipt !== undefined) return { medium: "receipt", printerId: receipt.id };
     if (send?.by === "email") return { medium: "email", recipient: send.address };
     return { medium: "receipt" };
+  }
+
+  /** Its own invoice printer when that is a receipt printer: with nothing else to choose there is
+   * no list, and without it named the server would print on its ordinary receipt printer. */
+  #ownInvoiceReceiptPrinter(): InvoiceDeliveryChoice | undefined {
+    const own = this.#receiptPrinters().find((printer) => printer.own === "invoice");
+    return own === undefined ? undefined : { medium: "receipt", printerId: own.id };
   }
 
   writeCompletion(): () => boolean {

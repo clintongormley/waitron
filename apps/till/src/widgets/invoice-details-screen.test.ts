@@ -383,13 +383,13 @@ describe("till-invoice-details-screen's printer list", () => {
         handheld: true,
         locale: "es",
         invoice: es["invoice.own_printer_phone"],
-        receipt: "La impresora de tickets de este móvil",
+        receipt: es["invoice.own_receipt_printer_phone"],
       },
       {
         handheld: false,
         locale: "es",
         invoice: es["invoice.own_printer_till"],
-        receipt: "La impresora de tickets de esta caja",
+        receipt: es["invoice.own_receipt_printer_till"],
       },
     ] as const)(
       "lists its own receipt printer first under Receipt printers, then the others by name ($locale, handheld: $handheld)",
@@ -499,6 +499,56 @@ describe("till-invoice-details-screen's printer list", () => {
       await el.updateComplete;
       expect(sent.map((detail) => detail.delivery)).toEqual([saved]);
     });
+
+    it("saves its own invoice printer, a receipt printer, when it is the only choice and no list is shown", async () => {
+      const el = await mount({
+        deliveryOptions: { ...listed, printers: [{ ...bar, own: "invoice" }] },
+      });
+      const sent = confirmations(el);
+      expect(named(el, "printer")).toBeNull();
+      await fillValid(el);
+      saveButton(el).click();
+      await el.updateComplete;
+      expect(sent.map((detail) => detail.delivery)).toEqual([
+        { medium: "receipt", printerId: "p-bar" },
+      ]);
+    });
+
+    it("sends a saved choice back as saved when its own invoice printer is the only choice and no list is shown", async () => {
+      const saved = { medium: "receipt", deviceId: "phone" } as const;
+      const el = await mount({
+        deliveryOptions: { ...listed, deviceId: "phone", printers: [{ ...bar, own: "invoice" }] },
+        staged: true,
+        savedDelivery: saved,
+      });
+      const sent = confirmations(el);
+      expect(named(el, "printer")).toBeNull();
+      await fillValid(el);
+      saveButton(el).click();
+      await el.updateComplete;
+      expect(sent.map((detail) => detail.delivery)).toEqual([saved]);
+    });
+
+    it.each([
+      { medium: "receipt", printerId: "p-bar", deviceId: "phone" },
+      { medium: "a4", pagePrinterId: "pp-cellar", deviceId: "phone" },
+    ] as const)(
+      "treats a printer another device saved as elsewhere when the options cannot be read but this device's id is known ($medium)",
+      async (saved) => {
+        const el = await mount({
+          deliveryOptions: null,
+          deviceId: "till",
+          staged: true,
+          savedDelivery: saved,
+        });
+        const sent = confirmations(el);
+        expect(printerField(el).value).toBe("receipt");
+        await fillValid(el);
+        saveButton(el).click();
+        await el.updateComplete;
+        expect(sent.map((detail) => detail.delivery)).toEqual([{ medium: "receipt" }]);
+      },
+    );
   });
 
   it("says under Printer that this device can no longer print invoices on the printer", async () => {
