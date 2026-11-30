@@ -19,6 +19,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   dineInVatRateAt,
   followParentTakeawayVatRate,
+  readOwnTakeawayVatSchedules,
   readTakeawayVatChanges,
   readTakeawayVatSchedules,
   readVenueVatRates,
@@ -523,6 +524,36 @@ describe("readTakeawayVatSchedules", () => {
     const schedules = await app((tx) => readTakeawayVatSchedules(tx, [bare, rated]));
     expect([...schedules.keys()]).toEqual([rated]);
     expect((await app((tx) => readTakeawayVatSchedules(tx, []))).size).toBe(0);
+  });
+});
+
+describe("readOwnTakeawayVatSchedules", () => {
+  it("reads more products than a statement can bind values in one read", async () => {
+    const parent = await product();
+    const following = await product(parent);
+    await seedTakeawayVatRate(suite.db, parent, { rate: 400 });
+    await seedTakeawayVatRate(suite.db, parent, { startsOn: FAR_OFF, rate: 2100 });
+    // One more id than SQL_VARIABLE_LIMIT in `@waitron/store`; none of these exist.
+    const absent = Array.from({ length: 32_767 }, () => crypto.randomUUID());
+    const { schedules, reads } = await app(async (tx) => {
+      const counted = countingReadsOf(tx, productTakeawayVatRates);
+      return {
+        schedules: await readOwnTakeawayVatSchedules(counted.tx, [parent, following, ...absent]),
+        reads: counted.reads(),
+      };
+    });
+    expect(reads).toBe(1);
+    expect(schedules).toEqual(
+      new Map([
+        [
+          parent,
+          [
+            { from: null, rate: "4.00" },
+            { from: FAR_OFF, rate: "21.00" },
+          ],
+        ],
+      ]),
+    );
   });
 });
 

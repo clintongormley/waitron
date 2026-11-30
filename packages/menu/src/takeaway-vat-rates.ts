@@ -466,7 +466,12 @@ export async function readOwnTakeawayVatSchedules(
       rate: productTakeawayVatRates.rate,
     })
     .from(productTakeawayVatRates)
-    .where(inArray(productTakeawayVatRates.productId, [...productIds]))
+    .where(
+      inArray(
+        productTakeawayVatRates.productId,
+        sql`(select value from json_each(${JSON.stringify(productIds)}))`,
+      ),
+    )
     .orderBy(asc(productTakeawayVatRates.startsOn));
   for (const row of rows) {
     const list = schedules.get(row.productId) ?? [];
