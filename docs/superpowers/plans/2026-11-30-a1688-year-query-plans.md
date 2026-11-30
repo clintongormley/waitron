@@ -4,16 +4,17 @@ Keep the pass board and its coverage warning responsive as collected kitchen tic
 
 ## What the box SQLite measured
 
-Replayed product-test SQL and binds from `cb7611b423` on `node:26-slim` (`v26.13.1`, SQLite `3.54.1`, STAT4 off, no planner statistics). The scratch database copied the table and index definitions and each test's live rows, then added 360 synthetic days with 250 collected bills per day, 450,000 lines with extras and 360,000 fired tickets where the fixture had kitchen tickets. Each figure is the median of 31 warm statement executions in memory. Each candidate returned the same rows.
+Replayed product-test SQL and binds on `node:26-slim` (`v26.13.1`, SQLite `3.54.1`, STAT4 off, no planner statistics). The scratch database copied the table and index definitions and each test's live rows, then added 360 synthetic days with 250 collected bills per day, 450,000 lines with extras and 360,000 fired tickets where the fixture had kitchen tickets. Each figure is the median of 31 warm statement executions in memory. The table uses the implemented SQL with and without the new bill filter and index pin. Both versions returned the same rows.
 
-| Statement | Current year | Candidate year |
+| Statement | Before | After |
 | --- | ---: | ---: |
-| Pass board, every station | 113.2 ms | 0.027 ms, uncollected bills |
-| Pass board, one station | 58.4 ms | 0.026 ms, uncollected bills and named ticket lookup index |
-| Pass board, two stations | 118.7 ms | 0.024 ms, same lookup |
-| Pass coverage, requested dishes | 27.2 ms | 0.034 ms, uncollected bills |
+| Pass board, every station | 113.55 ms | 0.025 ms |
+| Pass board, one station | 59.78 ms | 0.025 ms |
+| Pass board, multiple stations | 173.85 ms | 0.027 ms |
+| Pass coverage, requested dishes | 24.73 ms | 0.032 ms |
+| Dark-pass warning, recent dishes | 25.91 ms | 0.026 ms |
 
-A requested-only index gave 0.031 ms for coverage. The board also needs fired dishes. Its second statement, for a mixed set of group and bill cards, used both existing line indexes and took 0.099 ms. Fire already starts from one group or bill (under 0.1 ms). The station-output warning's recent-dishes statement is separate and still scanned tickets (26.0 ms).
+In the planning replay at `cb7611b423`, a requested-only index gave 0.031 ms for coverage. The board also needs fired dishes. Its second statement, for a mixed set of group and bill cards, used both existing line indexes and took 0.099 ms. Fire already starts from one group or bill (under 0.1 ms).
 
 `listOrderGroups` used party and group indexes (0.026 ms). Serving and Send used line or bill IDs (0.001–0.014 ms). Both `move-bill` reads used bill IDs (under 0.012 ms), Finish used bill IDs (0.007 ms), and the allergy tick used line IDs (0.003 ms). Removing the unary plus in `listOrderGroups` made SQLite choose the parent index and took 99.8 ms. Keep the existing predicates and leave the unnamed top-level reads open in the bundle.
 

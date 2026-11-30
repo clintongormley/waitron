@@ -659,9 +659,10 @@ the day figures from recorded transactions. No removal was missed. `recovery_pac
 
 2 entries, size M.
 
-- **Measure the remaining top-level-dish reads (A1370 follow-up).** Replay the reads in
-  `order-group-transfer`, `order-group-release`, `order-group-edits`, `meal-end`,
-  `dish-discount-ending`, `working-order-counter` and `order-group-records` with a year of history.
+- **Measure the remaining top-level-dish reads (A1370 follow-up).** Replay the remaining reads across
+  the server and venue-service with a year of history, including `order-group-transfer`,
+  `order-group-release`, `order-group-edits`, `meal-end`, `dish-discount-ending`,
+  `working-order-counter`, `order-group-records`, `find-bill-bills` and `table-warnings`.
   On the box's SQLite, A1688 found that `listOrderGroups` uses the party and group indexes,
   `working-order` uses bill or line lookups, `move-bill` and `finish-party-service` use bill lookups,
   and `party-allergy` uses a line lookup. Each took under 0.03 ms in the statement replay.
