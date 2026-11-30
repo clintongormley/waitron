@@ -957,7 +957,7 @@ invoice has none: both read the receipt's for it, settled when the receipt is.
 
 As built (2026-11-30, PR 5b): the two labels follow `replacesInvoiceInFull`, not the template
 above: the heading on its own, then the number and the date and time (receipt paper: a line of
-their own; A4: "heading number · date"). The owner decides the shape in the PR. Both documents
+their own; A4: "heading number · date"). The owner kept this shape on 2026-11-30 17:31. Both documents
 name the replacement only when it was recorded before the credit, by `rowid`. That holds on the
 box that issued the pair. A box that takes the rows in by handover return writes them by issue
 time, so after a clock stepped back it can name a replacement recorded after the swap. The full
