@@ -23,7 +23,9 @@ function inside(element: Element, bounds: DOMRect) {
 }
 async function expectWholeLabels(control: HTMLElementTagNameMap["wt-segmented-control"]) {
   await control.updateComplete;
-  for (const button of control.shadowRoot!.querySelectorAll("button")) {
+  const buttons = control.shadowRoot!.querySelectorAll("button");
+  expect(buttons.length).toBeGreaterThan(1);
+  for (const button of buttons) {
     const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
     let label = walker.nextNode();
     while (label && !label.textContent?.trim()) label = walker.nextNode();

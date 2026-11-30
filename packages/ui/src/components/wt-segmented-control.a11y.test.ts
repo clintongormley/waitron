@@ -10,10 +10,8 @@ describe.each(["light", "dark"] as const)("%s", (theme) => {
       '<wt-segmented-control label="Service" inherited-suffix="inherited"></wt-segmented-control>',
       theme,
     )) as HTMLElementTagNameMap["wt-segmented-control"];
-    el.options = [
-      { value: "", label: "Inherit", inherited: true },
-      { value: "table", label: "Table service" },
-    ];
+    const inherit = { value: "", label: "Inherit", inherited: true } as const;
+    el.options = [inherit, { value: "table", label: "Table service" }];
     el.inheritedValue = "table";
     await el.updateComplete;
     await expectNoA11yViolations(host);

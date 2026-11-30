@@ -152,6 +152,7 @@ describe.each([
       const control = box(el, field);
       expect(control.value).toBe("");
       expect(control.hint).toBe("");
+      expect(control.inheritedSuffix).toBe(suffix);
       expect(control.options[0]).toEqual({
         value: "",
         label: inheritLabel,

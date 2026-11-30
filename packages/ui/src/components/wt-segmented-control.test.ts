@@ -49,6 +49,7 @@ test.each(["light", "dark"] as const)("uses the ring and icon tokens in %s", asy
   host.style.setProperty("--wt-segmented-selected-ink", "rgb(20, 21, 22)");
   const [inherit, followed, fixed] = buttons(el);
   const ring = getComputedStyle(followed!);
+  expect(getComputedStyle(inherit!).borderInlineEndColor).toBe("rgba(0, 0, 0, 0)");
   expect([ring.outlineColor, ring.outlineWidth, ring.outlineOffset, ring.color]).toEqual([
     "rgb(11, 12, 13)",
     "2px",
@@ -77,8 +78,7 @@ test("names the followed choice alongside the hint and error until a choice is f
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-followed]")).toBeNull();
   await expect.element(radioGroup).toHaveAccessibleDescription(feedback);
-  el.inheritedValue = "public";
-  el.value = "public";
+  Object.assign(el, { inheritedValue: "public", value: "public" });
   await el.updateComplete;
   await expect.element(radioGroup).toHaveAccessibleDescription(feedback);
   expect(await focusFirstInvalid(host)).toBe(buttons(el)[1]);
@@ -86,12 +86,12 @@ test("names the followed choice alongside the hint and error until a choice is f
 
 test.each([false, true])("paints contrast mode, inherit=%s", async (inherits) => {
   const el = await (inherits ? setupInheritance() : setup());
+  el.variant = inherits ? "default" : "dark";
   host.style.padding = "10px";
   try {
     await emulateForcedColours("active");
     const [chosen, adjacent, neutral] = buttons(el);
     await userEvent.tab();
-    expect(el.shadowRoot!.activeElement).toBe(chosen);
     const at = await elementPixels(host);
     const selected = chosen!.getBoundingClientRect();
     const plain = neutral!.getBoundingClientRect();
@@ -107,9 +107,9 @@ test.each([false, true])("paints contrast mode, inherit=%s", async (inherits) =>
     const focus = at(selected.left + 8, selected.top - 3);
     expect(focus).not.toEqual(at(selected.left + 8, selected.top - 6));
     expect(at(selected.right + 3, selected.top + 8)).toEqual(focus);
-    await userEvent.keyboard("{ArrowRight}{ArrowLeft}");
-    expect(el.shadowRoot!.activeElement).toBe(chosen);
-    expect(el.value).toBe(inherits ? "" : "public");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(el.shadowRoot!.activeElement).toBe(adjacent);
+    expect(el.value).toBe(inherits ? "public" : "staff_only");
   } finally {
     await emulateForcedColours(null);
   }

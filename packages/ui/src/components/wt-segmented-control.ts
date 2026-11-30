@@ -139,7 +139,6 @@ export class WtSegmentedControl extends LitElement {
       @media (forced-colors: active) {
         button[aria-checked="true"],
         :host([variant="dark"]) button[aria-checked="true"] {
-          forced-color-adjust: none;
           background: Highlight;
           color: HighlightText;
         }
