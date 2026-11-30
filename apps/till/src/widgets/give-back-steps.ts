@@ -265,8 +265,9 @@ function correctiveLines(
 export const sentCorrectiveLines = (corrective: SentCorrective): string[] =>
   correctiveLines([corrective], "give_back.print_later_invoice");
 
-/** What went back, what waits, and why anything did not, from the write's answer. A receipt's cash
- * correction prints its own receipt; any other says where to print it (D14), unless the box is
+/** What went back, what waits, and why anything did not, from the write's answer. A receipt's own
+ * cash correction (an R5) prints its own receipt. Any other, including a receipt's correction filed
+ * against the full invoice it was made into, says where to print it (D14), unless the box is
  * sending or has sent its corrective invoice. */
 function outcomeLines(
   outcome: GiveBackOutcome,
@@ -297,11 +298,14 @@ function outcomeLines(
   const corrected = outcome.parts.filter(
     (part) => part.kind === "correction" && part.state === "completed",
   );
+  // An answer carries `corrective` only for a filed full invoice's corrective (`SentCorrective`),
+  // which a receipt made a full invoice gets although staff opened the receipt.
+  const filedInvoice = fullInvoice || corrected.some((part) => part.corrective !== undefined);
   if (corrected.length > 0)
     lines.push(
       ...correctiveLines(
         corrected.map((part) => part.corrective),
-        fullInvoice
+        filedInvoice
           ? "give_back.print_later_invoice"
           : way?.way === "cash"
             ? null

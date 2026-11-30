@@ -41,6 +41,7 @@ function refused(
     heldBehind: 0,
     cancelledNeverHeld: false,
     receiptCredit: false,
+    madeFromReceipt: null,
   };
 }
 
@@ -100,6 +101,52 @@ describe("putRightFor, the credit that cancelled a receipt made a full invoice (
   it("says not yet for a credit's case that is not a refusal", () => {
     expect(
       putRightFor({ ...refused(1112), cause: "fiscal.huella_divergente", receiptCredit: true }),
+    ).toEqual({ kind: "none", why: "not-yet" });
+  });
+});
+
+describe("putRightFor, a full invoice made from a receipt (N16)", () => {
+  const madeFrom = (found: FilingCaseView): FilingCaseView => ({
+    ...found,
+    record: { ...found.record, tipoFactura: "F1" },
+    madeFromReceipt: "FS/123",
+  });
+  const REISSUED = { kind: "none", why: "reissued" };
+
+  it("names the receipt for a refusal of a future date while full-invoice replacement is off", () => {
+    expect(putRightFor(madeFrom(refused(1112)))).toEqual(REISSUED);
+  });
+  it("offers the replacement corrective for a future date once full-invoice replacement is on", () => {
+    expect(putRightFor(madeFrom(refused(1112)), { fullInvoiceReplacement: true })).toEqual({
+      kind: "replacement-invoice",
+    });
+  });
+  it("names the receipt for any other refusal Waitron cannot put right", () => {
+    expect(putRightFor(madeFrom(refused(1105)))).toEqual(REISSUED);
+    expect(
+      putRightFor(
+        madeFrom(refused(1100, { mensajeError: "Valor o tipo incorrecto del campo: NombreRazon" })),
+      ),
+    ).toEqual(REISSUED);
+  });
+  it("offers the description fix for a refusal of its description", () => {
+    expect(putRightFor(madeFrom(refused(1100, { mensajeError: DESCRIPTION_MESSAGE })))).toEqual({
+      kind: "record-correction",
+    });
+  });
+  it("says not yet for a case that is not a refusal", () => {
+    expect(putRightFor({ ...madeFrom(refused(1105)), cause: "fiscal.huella_divergente" })).toEqual({
+      kind: "none",
+      why: "not-yet",
+    });
+  });
+  it("says not yet once the latest delivery is no longer the refusal", () => {
+    const found = madeFrom(refused(1112));
+    expect(
+      putRightFor({ ...found, submission: { ...found.submission!, estado: "pendiente" } }),
+    ).toEqual({ kind: "none", why: "not-yet" });
+    expect(
+      putRightFor({ ...found, submission: { ...found.submission!, codigoError: "1105" } }),
     ).toEqual({ kind: "none", why: "not-yet" });
   });
 });

@@ -20,7 +20,7 @@ import type { IncidentSeverity } from "./incidents.js";
 import { storedCounterparty } from "./counterparty.js";
 import { requireCorrectiveSeries } from "./corrective-series.js";
 import { refuseCreditCorrection, requireTaxpayerDomicile } from "./correction-eligibility.js";
-import { correctionTargetFor } from "./correction-target.js";
+import { replacementOrSelf } from "./correction-target.js";
 
 export interface RecordReplacementInput {
   origin: SaleOrigin;
@@ -104,7 +104,7 @@ export async function recordReplacement(
           override: input.authz.override,
         });
 
-  if ((await correctionTargetFor(tx, input.correctsSaleId)) !== input.correctsSaleId) {
+  if ((await replacementOrSelf(tx, input.correctsSaleId)) !== input.correctsSaleId) {
     throw new AppError("sale.replacement_not_first", { saleId: input.correctsSaleId });
   }
 

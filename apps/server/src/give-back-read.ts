@@ -1,3 +1,4 @@
+import { refuseCreditCorrection } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import {
@@ -332,6 +333,7 @@ export async function readFacts(
   device: DeviceBinding | null,
   { includeDishDetails = false }: { includeDishDetails?: boolean } = {},
 ): Promise<GiveBackFacts> {
+  await refuseCreditCorrection(tx, saleId);
   const correctable = await readCorrectableNow(tx, deps.backend, cfg, reading, saleId, () => false);
   const openCorrectionId = await openCorrectionOf(tx, saleId);
   let unchecked: Promise<boolean> | undefined;

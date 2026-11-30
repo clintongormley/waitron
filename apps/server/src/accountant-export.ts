@@ -75,6 +75,8 @@ export interface AccountantInvoice {
   customerAddress: string | null;
   total: Decimal;
   vatBreakdown: { rate: string; base: string; tax: string }[];
+  /** The "Original invoice id" column: the invoice a corrective or replacement corrects, the one a
+   * minus row voids, or the receipt a receipt's credit cancels (`sales.credits_sale_id`). */
   correctsSaleId: string | null;
   originalInvoiceNumber: string | null;
   voidedAt: string | null;
@@ -486,6 +488,8 @@ export async function readAccountantInvoices(
   const replacement = alias(sales, "replacement_invoice");
   const civilDate = stampDate(sales.issuedAt, sales.issuedOffsetMinutes);
   const voidDay = stampDate(saleVoids.voidedAt, sales.issuedOffsetMinutes);
+  // A receipt's credit (`credits_sale_id`) names the receipt in the original-invoice columns.
+  const originalId = sql<string | null>`coalesce(${sales.correctsSaleId}, ${sales.creditsSaleId})`;
   // The day the workbook lists the sale under: a replacement goes with the original it repeats.
   const periodDay = sql<string>`case when ${sales.replacesOriginal} = 1
     then ${saleVatDay({
@@ -518,6 +522,7 @@ export async function readAccountantInvoices(
         total: sales.total,
         vatBreakdown: sales.vatBreakdown,
         correctsSaleId: sales.correctsSaleId,
+        originalId,
         replacesOriginal: sales.replacesOriginal,
         originalCode: originalSeries.code,
         originalNumber: original.invoiceNumber,
@@ -526,7 +531,7 @@ export async function readAccountantInvoices(
       })
       .from(sales)
       .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-      .leftJoin(original, eq(original.id, sales.correctsSaleId))
+      .leftJoin(original, eq(original.id, originalId))
       .leftJoin(originalSeries, eq(originalSeries.id, original.seriesId))
       .leftJoin(saleVoids, eq(saleVoids.saleId, sales.id))
       .leftJoin(
@@ -576,9 +581,11 @@ export async function readAccountantInvoices(
     replacesOriginal,
     supplyDay,
     listedDay,
+    originalId,
     ...row
   }: Row): AccountantInvoice => ({
     ...row,
+    correctsSaleId: originalId,
     ...(listedDay === null ? {} : { listedDay }),
     ...(supplyDay !== null && supplyDay < row.issueDate ? { saleDate: supplyDay } : {}),
     invoiceNumber: formatInvoiceNumber(code, number),

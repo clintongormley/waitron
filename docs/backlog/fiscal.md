@@ -1443,7 +1443,8 @@ invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 20
 given back or a credit files at once; the replacement carries the receipt's whole amount and the
 corrective keeps counting.) (2026-11-30, full invoice for a receipt, PR 3b: not offered for the credit that
 cancelled a receipt made a full invoice, plan N10; the remedy route refuses it with
-`fiscal.remedy_invalid`.) Answers A–D (owner, relayed 2026-11-14 09:50): rectified amounts 0.00, the real
+`fiscal.remedy_invalid`.) (2026-11-30, PR 4c: offered for a receipt made a full invoice like any
+other receipt, plan N8; a later refund still goes on its full invoice.) Answers A–D (owner, relayed 2026-11-14 09:50): rectified amounts 0.00, the real
 day as its operation date, the printed copy says it replaces the invoice in full with a 0,00 €
 rectification, and a later refund names the replacement. E: the sale counts in its real day's VAT
 period (owner, 2026-11-14 17:20). The replacement is dated today (watcher, 11:54); the real day is

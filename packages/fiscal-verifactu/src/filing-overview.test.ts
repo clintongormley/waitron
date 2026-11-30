@@ -440,6 +440,7 @@ describe("readFilingOverview", () => {
         "heldBehind",
         "cancelledNeverHeld",
         "receiptCredit",
+        "madeFromReceipt",
       ],
       ".cases[].evidence": ["codigo", "mensaje", "csv"],
       ".cases[].record": [

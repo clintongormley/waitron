@@ -69,6 +69,7 @@ export function conflictCase(registroId: string, openedAt: string): FilingCaseVi
     heldBehind: 3,
     cancelledNeverHeld: false,
     receiptCredit: false,
+    madeFromReceipt: null,
   };
 }
 

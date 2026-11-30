@@ -299,6 +299,8 @@ const en = {
     "AEAT never held the invoice this cancels, so there is nothing to send or correct. The case stays open.",
   "fiscal_filing.put_right.none.credit":
     "This is the credit that cancelled a receipt when it was made a full invoice. Waitron cannot issue a replacement for it with the right date; your tax adviser decides what to issue. The case stays open.",
+  "fiscal_filing.put_right.none.reissued":
+    "The tax agency refused full invoice {invoice}, made from receipt {receipt}. Waitron cannot put it right; your tax adviser decides what to issue.",
   "fiscal_filing.refused.signed_out": "You are signed out. Sign in again, then send again.",
   "fiscal_filing.refused.admin":
     "Only an administrator can put this right. Sign in as one with the button below.",
@@ -702,6 +704,8 @@ const es: Record<AeatCertificateKey, string> = {
     "La AEAT nunca tuvo la factura que esta anula, así que no hay nada que enviar ni corregir. El caso sigue abierto.",
   "fiscal_filing.put_right.none.credit":
     "Este es el abono que anuló un tique al convertirlo en factura completa. Waitron no puede emitir un rectificativo que lo sustituya con la fecha correcta; tu asesor fiscal decide qué emitir. El caso sigue abierto.",
+  "fiscal_filing.put_right.none.reissued":
+    "La Agencia Tributaria rechazó la factura {invoice}, hecha a partir del tique {receipt}. Waitron no puede corregirla; tu asesor fiscal decide qué emitir.",
   "fiscal_filing.refused.signed_out":
     "Se ha cerrado tu sesión. Vuelve a iniciarla y envía de nuevo.",
   "fiscal_filing.refused.admin":
