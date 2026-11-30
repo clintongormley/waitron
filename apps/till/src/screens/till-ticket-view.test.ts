@@ -253,32 +253,40 @@ describe("till-ticket-view", () => {
     expect(el.result.invoiceNumber).toBe("A/1");
   });
 
+  const deletedPrinterEn =
+    "The printer was deleted. Waitron won't retry printing the original there.";
+  const deletedPrinterEs =
+    "Se eliminó la impresora. Waitron no volverá a intentar imprimir el original en ella.";
+
   it.each([
-    ["en-GB", "The printer was deleted, so this job will not be retried.", "Automatic retry"],
-    [
-      "es-ES",
-      "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
-      "reintento automático",
-    ],
-  ])(
-    "says a failed original's printer was deleted, with no retry, in %s",
-    async (locale, message, autoRetry) => {
+    ["F1", "en-GB", deletedPrinterEn, "Automatic retry"],
+    ["F1", "es-ES", deletedPrinterEs, "reintento automático"],
+    ["F2", "en-GB", deletedPrinterEn, "Automatic retry"],
+    ["F2", "es-ES", deletedPrinterEs, "reintento automático"],
+  ] as const)(
+    "says where a failed %s original will not be retried in %s",
+    async (invoiceType, locale, message, autoRetry) => {
       setLocale(locale);
       const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
-        result: { ...result, invoiceType: "F1" },
+        result: { ...result, invoiceType },
+        historical: invoiceType === "F2",
+        historicalDelivery: invoiceType === "F2",
         originalReceiptPrint: {
           status: "failed",
           jobId: "original",
           canRetry: false,
           failureCode: "printer.deleted",
         },
-        originalReceiptAvailable: true,
+        originalReceiptAvailable: invoiceType === "F1",
       });
       const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!.textContent!;
       expect(status).toContain(message);
       expect(status).not.toContain(autoRetry);
-      for (const name of ["print-receipt", "retry-receipt", "reprint"]) {
+      for (const name of ["print-receipt", "retry-receipt"]) {
         expect(el.shadowRoot!.querySelector(`[data-test=${name}]`)).toBeNull();
+      }
+      if (invoiceType === "F1") {
+        expect(el.shadowRoot!.querySelector("[data-test=reprint]")).toBeNull();
       }
       expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
     },

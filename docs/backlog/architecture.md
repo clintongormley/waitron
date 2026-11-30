@@ -312,16 +312,6 @@ Keep the current `CLAUDE.md` rule and ignore settings until go-live day. Finishe
 The separate [A760 procedure](../operations/a760-migration-squash.md) retains its own freeze,
 reset and operator gates; this entry does not start that job.
 
-## Loose ends left by A435's printer, reader and device delete (steps 2 to 4)
-
-- The till's status for an original whose printer was deleted uses the error code's sentence
-  ("…this job will not be retried."), where its neighbours speak of "the original". Owner to
-  choose the wording.
-- Shorter printer-delete copy was offered to the owner during the build: for the till's
-  deleted-printer sentence, the Spanish heading over ending work (now "Trabajo que finaliza"; a
-  shorter "Lo que se detendrá" was offered, which in the present tense reads "Lo que se
-  detiene"), and one dialog line per inherited default.
-
 ## Loose ends left by A483 (#1544)
 
 OPEN.
@@ -669,13 +659,6 @@ the day figures from recorded transactions. No removal was missed. `recovery_pac
   [A1690 measurements](../superpowers/plans/2026-11-30-a1690-counter-waiting-history.md)
   [Earlier Mac measurement](https://github.com/clintongormley/waitron/pull/4058)
 
-
-## Bundle: Printer, reader and device delete wording
-
-1 entry, size M. Its text is unchanged from the index it came from (backlog review, 2026-11-06).
-
-- **Loose ends left by A435's printer, reader and device delete (steps 2 to 4).**
-  [Detail](architecture.md#loose-ends-left-by-a435s-printer-reader-and-device-delete-steps-2-to-4).
 
 ## Decisions and deliberate limits
 
