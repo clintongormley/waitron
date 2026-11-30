@@ -27,6 +27,11 @@ import { VENUE_SERVICE } from "./modules.js";
 import { inTx, seatedWith } from "./testing/bill-venue.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
+import {
+  RECEIPT_CARD_LAST4,
+  REISSUE_CUSTOMER,
+  seedReissuedReceipt,
+} from "./testing/reissued-receipt.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
   collect,
@@ -914,5 +919,77 @@ describe("Find Transactions amount search", () => {
       orderNumber: 4321,
       zoneName: zone!.name,
     });
+  });
+});
+
+describe("Find a bill after a receipt is made a full invoice", () => {
+  const inCounter = (id: ReturnType<typeof sql>) =>
+    VENUE_SERVICE.orderInZones(id, [venue.counterZone]);
+  const inNone = (id: ReturnType<typeof sql>) => VENUE_SERVICE.orderInZones(id, []);
+  const listIn = (zones: typeof inCounter) =>
+    inTx(venue, (tx) => readFindTransactions(tx, query(), zones));
+
+  it("lists the receipt, its credit `receipt-credit` and the full invoice, all in the receipt's zones only", async () => {
+    const billId = await parked(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, billId);
+    const rows = (await list()).rows;
+    expect(rows.find((r) => r.transactionId === `sale:${swap.receipt.saleId}`)).toMatchObject({
+      type: "sale",
+      invoiceNumber: swap.receipt.number,
+      amount: "9.00",
+      scopeOrderIds: [billId],
+    });
+    expect(rows.find((r) => r.transactionId === `sale:${swap.credit.saleId}`)).toMatchObject({
+      type: "receipt-credit",
+      invoiceNumber: swap.credit.number,
+      amount: "-9.00",
+      workingOrderId: null,
+      scopeOrderIds: [billId],
+    });
+    expect(rows.find((r) => r.transactionId === `sale:${swap.fullInvoice.saleId}`)).toMatchObject({
+      type: "full-invoice",
+      invoiceNumber: swap.fullInvoice.number,
+      customerName: REISSUE_CUSTOMER.legalName,
+      amount: "9.00",
+      workingOrderId: null,
+      scopeOrderIds: [billId],
+    });
+    const three = new Set([swap.receipt.saleId, swap.credit.saleId, swap.fullInvoice.saleId]);
+    expect(new Set((await listIn(inCounter)).rows.map((r) => r.saleId))).toEqual(three);
+    expect((await listIn(inNone)).rows).toEqual([]);
+    for (const { saleId } of [swap.credit, swap.fullInvoice])
+      expect(await inTx(venue, (tx) => resolveTransactionScope(tx, saleId))).toEqual({
+        workingOrderIds: [billId],
+      });
+    expect((await list({ type: "receipt-credit" })).rows.map((r) => r.saleId)).toEqual([
+      swap.credit.saleId,
+    ]);
+    expect((await list({ type: "corrective" })).rows.map((r) => r.saleId)).toEqual([
+      swap.credit.saleId,
+    ]);
+  });
+
+  it("attaches a refund of the receipt to the receipt, never to its credit", async () => {
+    const billId = await parked(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, billId, { refundBeer: true });
+    const rows = (await list()).rows;
+    expect(rows.filter((r) => r.refundId === swap.beerRefund!.refundId)).toMatchObject([
+      {
+        saleId: swap.receipt.saleId,
+        invoiceNumber: swap.receipt.number,
+        amount: "-3.00",
+        methods: [{ method: "card", last4: RECEIPT_CARD_LAST4 }],
+      },
+    ]);
+    expect(rows.find((r) => r.transactionId === `sale:${swap.credit.saleId}`)).toMatchObject({
+      type: "receipt-credit",
+      amount: "-6.00",
+    });
+    expect(rows.find((r) => r.transactionId === `sale:${swap.fullInvoice.saleId}`)?.amount).toBe(
+      "6.00",
+    );
+    expect(
+      (await listIn(inNone)).rows.filter((r) => r.refundId === swap.beerRefund!.refundId),
+    ).toEqual([]);
   });
 });

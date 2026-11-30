@@ -942,6 +942,18 @@ it.each([
     expect([tag("c"), tag("r"), tag("f")]).toEqual([correction, replacement, invoice]);
   },
 );
+it.each([
+  ["en-GB", "Credit of a receipt"],
+  ["es-ES", "Abono de factura simplificada"],
+] as const)("in %s, labels a receipt's credit %s", async (language, credit) => {
+  const { el } = await mount(
+    answering([transactionRow({ transactionId: "k", type: "receipt-credit", amount: "-9.00" })]),
+  );
+  setLocale(language);
+  await ready(el);
+  await el.updateComplete;
+  expect(words(row(el, "k").querySelector("[data-tag]"))).toBe(credit);
+});
 it("sets the amount alone on a lifted background when the row matched by its amount", async () => {
   const source = answering([
     transactionRow({ transactionId: "amount", amountMatch: "amount", amount: "80.52" }),

@@ -38,6 +38,12 @@ function scopeRelation(saleId?: string | SQL): SQL {
     union
     select g.sale_id, s.corrects_sale_id from invoice_scope g join sales s on s.id = g.source_sale_id
       where s.corrects_sale_id is not null
+    union
+    select g.sale_id, s.credits_sale_id from invoice_scope g join sales s on s.id = g.source_sale_id
+      where s.credits_sale_id is not null
+    union
+    select g.sale_id, r.original_sale_id from invoice_scope g
+      join sale_reissues r on r.invoice_sale_id = g.source_sale_id
   ), scope_orders as (
     select g.sale_id, s.working_order_id as order_id from invoice_scope g
       join sales s on s.id = g.source_sale_id where s.working_order_id is not null
@@ -56,8 +62,8 @@ function scopeCondition(inZones?: OrderZoneCondition): SQL {
 
 /**
  * True when `inZones` admits every order of the sale `saleId` names, as Find a bill decides it: the
- * sale's own bill, the bill an advance's payment is on, and those of the invoices it corrects or
- * replaces.
+ * sale's own bill, the bill an advance's payment is on, and those of the invoices it corrects,
+ * replaces or credits, or the receipt a full invoice was made from.
  */
 export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL {
   return sql`not exists(${scopeRelation(saleId)}
@@ -81,7 +87,8 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
   ), invoices as (
     select s.id, s.working_order_id, s.issued_at,
       sr.code || '/' || s.invoice_number as invoice_number,
-      case when s.replaces_original = 1 then 'replacement'
+      case when s.credits_sale_id is not null then 'receipt-credit'
+        when s.replaces_original = 1 then 'replacement'
         when s.corrects_sale_id is not null and s.counterparty_tax_id is not null
           then 'full-correction'
         when s.corrects_sale_id is not null then 'correction'
@@ -99,6 +106,7 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
         (select method,last4 from tender_methods where sale_id = s.id order by method,last4) m) as methods,
       (select group_concat(m.last4,' ') from tender_methods m where m.sale_id = s.id) as card_search,
       (s.corrects_sale_id is not null or s.counterparty_tax_id is not null
+        or s.credits_sale_id is not null
         or exists(select 1 from sale_settlements ss where ss.sale_id = s.id)) as listed
     from sales s join invoice_series sr on sr.id = s.series_id
     left join persons person on person.id = s.operator_id
@@ -111,7 +119,8 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition): SQL {
   ), refund_rows as (
     select r.*, coalesce(r.sale_id, (
       select i.id from invoices i where i.working_order_id = bp.working_order_id
-        and i.type not in ('correction', 'full-correction') order by i.issued_at desc, i.id desc limit 1
+        and i.type not in ('correction', 'full-correction', 'receipt-credit')
+        order by i.issued_at desc, i.id desc limit 1
     )) as invoice_id, (select p.card_last4 from payments p
       where p.provider = r.provider and p.payment_ref = r.provider_payment_ref) as last4
     from refunds r left join bill_payments bp on bp.id = r.bill_payment_id
@@ -135,7 +144,7 @@ function filtered(query: TransactionsQuery, dates: DateWindow): SQL {
   if (dates !== null)
     clauses.push(sql`r.issued_at >= ${dates.startAt} and r.issued_at < ${dates.endAt}`);
   if (query.type === "corrective")
-    clauses.push(sql`r.type in ('correction', 'full-correction', 'replacement')`);
+    clauses.push(sql`r.type in ('correction', 'full-correction', 'replacement', 'receipt-credit')`);
   else if (query.type !== undefined) clauses.push(sql`r.type = ${query.type}`);
   if (query.staffId !== undefined) clauses.push(sql`r.operator_id = ${query.staffId}`);
   return sql.join(clauses, sql` and `);
