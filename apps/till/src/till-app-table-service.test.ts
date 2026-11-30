@@ -3392,13 +3392,6 @@ describe("till-app table ordering: the guests the receipt prints", () => {
     return el;
   }
 
-  async function stepUp(el: TillApp): Promise<void> {
-    const stepper = guests(el)!;
-    await stepper.updateComplete;
-    stepper.shadowRoot!.querySelector<HTMLElement>('button[data-step="1"]')!.click();
-    await flush(el);
-  }
-
   async function payCash(el: TillApp): Promise<void> {
     const panel = pay(el);
     if (panel.localName === "till-bill-pay-dialog")
@@ -3452,10 +3445,10 @@ describe("till-app table ordering: the guests the receipt prints", () => {
     },
   );
 
-  it("a placed bill of a table of 4 is collected with the count changed to 5 beside a bare tender", async () => {
+  it("a placed bill of a table of 4 draws no guests field at Pay and is collected with no guests beside a bare tender", async () => {
     const el = await openTableWith(tableWith(4, 1), [bill({ status: "placed" })]);
-    expect(guests(el)!.value).toBe("4");
-    await stepUp(el);
+    expect(pay(el).localName).toBe("till-presented-pay-dialog");
+    expect(guests(el)).toBeNull();
 
     await payCash(el);
 
@@ -3463,7 +3456,7 @@ describe("till-app table ordering: the guests the receipt prints", () => {
     const call = vi.mocked(api.collectOrder).mock.calls[0]!;
     expect(call[0]).toBe("wo-7");
     expect(call[1]).toStrictEqual({ method: "cash", amount: "5" });
-    expect(call[3]).toBe(5);
+    expect(call[3]).toBeUndefined();
   });
 
   it("a bill with a full invoice shows no field and sends no guests", async () => {

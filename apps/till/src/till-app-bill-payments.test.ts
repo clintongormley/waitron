@@ -178,17 +178,6 @@ const anaGarcia: [string, string][] = [
   ["province", "Madrid"],
 ];
 
-async function typeGuests(el: TillApp, value: string): Promise<void> {
-  const stepper = inDialog(el, '[name="guests"]') as unknown as HTMLElement & {
-    updateComplete: Promise<unknown>;
-  };
-  await stepper.updateComplete;
-  const input = stepper.shadowRoot!.querySelector("input")!;
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await flush(el);
-}
-
 beforeEach(() => {
   setLocale("en");
   resetBillPayDrafts();
@@ -5634,29 +5623,6 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(dialog(el)).not.toBeNull();
   });
 
-  it("sends no guests line when paying the rest from Find bill with the guests field untouched", async () => {
-    const takeBillPayment = vi
-      .fn()
-      .mockResolvedValue(
-        takenOf(
-          { applied: "70.00", tendered: "70.00" },
-          { workingOrderId: "wo-1", received: "120.00", outstanding: "0.00", status: "settled" },
-          invoiceOf("120.00"),
-        ),
-      );
-    const el = await foundCounterBill({ takeBillPayment });
-    await type(el, "amount", "70");
-    await type(el, "tendered", "70");
-    await press(el, "[data-pay-continue]");
-    const field = inDialog(el, '[name="guests"]') as unknown as { value: string } | null;
-    expect(field?.value).toBe("");
-
-    await press(el, "[data-pay-confirm]");
-
-    expect(sent()).toHaveLength(1);
-    expect(sent()[0]).toHaveProperty("guestCount", null);
-  });
-
   it("lets a Counter order go and reads the held list again when the payment it got no answer for settled it but its receipt cannot be read", async () => {
     let settled = false;
     const getBillBalance = vi.fn(async () =>
@@ -5704,7 +5670,7 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(vi.mocked(api.listWorkingOrders).mock.calls.length).toBeGreaterThan(listReads);
   });
 
-  it("retries the same Counter payment from Find bill after the guests count changed", async () => {
+  it("retries the same Counter payment from Find bill, drawing no guests field and sending no guests", async () => {
     const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     const el = await foundCounterBill({ takeBillPayment });
     await type(el, "amount", "70");
@@ -5715,7 +5681,7 @@ describe("till-app: a partly paid order at the counter", () => {
       .toBe(t("bill_pay.unconfirmed"));
     const first = takeBillPayment.mock.calls.length;
 
-    await typeGuests(el, "3");
+    expect(inDialog(el, '[name="guests"]')).toBeNull();
     takeBillPayment.mockResolvedValueOnce(
       takenOf(
         { applied: "70.00", tendered: "70.00" },
@@ -5727,12 +5693,7 @@ describe("till-app: a partly paid order at the counter", () => {
 
     await expect.poll(() => takeBillPayment.mock.calls.length).toBe(first + 1);
     expect(new Set(sent().map((request) => request.submissionId)).size).toBe(1);
-    expect(
-      sent()
-        .slice(0, first)
-        .map((request) => request.guestCount),
-    ).toEqual(Array(first).fill(null));
-    expect(sent()[first]).toHaveProperty("guestCount", null);
+    for (const request of sent()) expect(request).not.toHaveProperty("guestCount");
     expect(sent()[first]).toEqual(sent()[0]);
   });
 
@@ -7873,7 +7834,6 @@ describe("till-app: giving back a bill payment", () => {
         applied: "0.00",
         tip: "0.00",
         dining: "eat_in",
-        guestCount: 4,
         expectedEdit: expect.any(Object),
         submissionId: expect.any(String),
         shownInvoice: null,

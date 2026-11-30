@@ -48,25 +48,4 @@ describe("an open bill's Pay amount is the box's figure", () => {
     await el.updateComplete;
     expect(tenderOf(el)!.store.total).toBe("0.00");
   });
-
-  it("keeps the tender's guest count through a bills read that changes nothing it charges", async () => {
-    const { el } = await mountFooter({ revision: 7, bills: [zeroBill] });
-    const guests = () =>
-      tenderOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
-        '[name="guests"]',
-      )!;
-    await guests().updateComplete;
-    expect(guests().value).toBe("3");
-    guests().shadowRoot!.querySelector<HTMLElement>('button[data-step="1"]')!.click();
-    await tenderOf(el)!.updateComplete;
-    expect(guests().value).toBe("4");
-    el.bills = [{ ...zeroBill }];
-    await el.updateComplete;
-    await tenderOf(el)!.updateComplete;
-    expect(guests().value).toBe("4");
-    el.lines = [...el.lines];
-    await el.updateComplete;
-    await tenderOf(el)!.updateComplete;
-    expect(guests().value, "a lines read starts the tender again, as it always has").toBe("3");
-  });
 });

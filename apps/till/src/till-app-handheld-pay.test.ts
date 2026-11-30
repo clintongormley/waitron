@@ -661,8 +661,6 @@ describe("a presented bill on a handheld", () => {
     expect(sheet!.open).toBe(true);
     expect(sheet!.amount).toBe("120.00");
     expect(sheet!.tableName).toBe(t("floor.table_title").replace("{table}", "4"));
-    expect(sheet!.asksGuests).toBe(true);
-    expect(sheet!.receiptGuests).toBe(4);
     expect(sheet!.takesReaderCard).toBe(true);
     expect(sheet!.takesCash).toBe(true);
     expect(sheet!.takesManualCard).toBe(true);
@@ -935,7 +933,6 @@ describe("a presented bill on a handheld", () => {
       expectedEdit: editOfBill,
       id: "wo-4",
       lines: [],
-      guestCount: 4,
       shownInvoice: null,
     });
     expect(presented(el)).toBeNull();
@@ -953,7 +950,6 @@ describe("a presented bill on a handheld", () => {
       id: "wo-4",
       lines: [],
       readerId: "r2",
-      guestCount: 4,
       shownInvoice: null,
     });
     expect(vi.mocked(api.takeBillPayment)).not.toHaveBeenCalled();

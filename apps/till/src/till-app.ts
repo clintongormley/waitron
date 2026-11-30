@@ -11028,7 +11028,6 @@ export class TillApp extends LitElement {
         .credited=${billNoticeText(open.credited)}
         .cardReader=${this.#cardReader()}
         .takesCash=${this.#takesCash()}
-        .asksGuests=${this.#billPayingAsksGuests(open)}
         .receiptGuests=${pending?.unconfirmed === true ? (pending.request.guestCount ?? null) : open.surface === "table" ? defaultReceiptGuestCount(this.orderParty) : null}
         .handheld=${this.handheldMode}
         .notice=${this.nfcNotice}
@@ -11826,8 +11825,6 @@ export class TillApp extends LitElement {
       .takesCash=${this.#takesCash()}
       .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
       .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
-      .asksGuests=${bill.invoiceType !== "F1"}
-      .receiptGuests=${defaultReceiptGuestCount(this.orderParty)}
       .equipment=${this.deviceEquipment}
       .canScan=${canFilm()}
       .notice=${this.nfcNotice}
@@ -11905,11 +11902,6 @@ export class TillApp extends LitElement {
 
   #fixedPayReader(): FixedReader | null {
     return this.cardProvider === "simulator" ? { name: t("card.instant_simulator") } : null;
-  }
-
-  #billPayingAsksGuests(open: BillPaying): boolean {
-    if (open.surface === "table") return false;
-    return !open.counterPayPanel && this.invoiceChoice?.orderId !== open.billId;
   }
 
   /** The refund dialog and, over it, its approver's PIN prompt, whose events stop here so the
@@ -23613,8 +23605,6 @@ export class TillApp extends LitElement {
         .receiptLanguages=${this.receiptLanguages}
         .fullInvoices=${this.fullInvoices}
         .receiptLanguage=${this.#receiptLanguageShown(this.#store.id)}
-        .asksGuests=${this.invoiceChoice?.orderId !== this.#store.id}
-        .receiptGuests=${null}
         .storedLines=${this.#basketStoredLines()}
         .nutritionLines=${this.counterLines}
         .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}

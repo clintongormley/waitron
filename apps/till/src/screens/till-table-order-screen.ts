@@ -233,7 +233,6 @@ import {
   type SubmitGroup,
 } from "../state/draft-layout.js";
 import { billRequestOf } from "../state/table-signals.js";
-import { defaultReceiptGuestCount } from "../state/receipt-guests.js";
 import {
   detailsHeading,
   groupName,
@@ -5182,8 +5181,6 @@ export class TillTableOrderScreen extends LitElement {
           .parks=${false}
           .invoices=${false}
           .payQuiet=${this.#payQuiet("tender")}
-          .asksGuests=${shown?.invoiceType !== "F1"}
-          .receiptGuests=${defaultReceiptGuestCount(this.party)}
           .confirmation=${this.paymentConfirmation}
         ></till-tender-pay>
         ${this.paymentConfirmation === undefined ? html`${this.#billChoices(shown)}` : nothing}

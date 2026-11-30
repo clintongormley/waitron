@@ -2677,17 +2677,20 @@ describe("till-app counter: the guests the receipt prints", () => {
     return { el, c };
   }
 
-  it("a zero-total completion with the field untouched sends no guests line beside a bare tender", async () => {
+  it("a zero-total completion draws no guests field and sends no guests beside a bare tender", async () => {
     const { el, c } = await counterWithCoffee();
-    expect(guests(el)!.value).toBe("");
+    expect(guests(el)).toBeNull();
 
-    await payCash(el);
+    pane(el).shadowRoot!.querySelector<HTMLElement>(".pay")!.click();
+    await vi.waitFor(() => expect(pane(el).shadowRoot!.querySelector(".confirm")).not.toBeNull());
+    pane(el).shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+    await flush(el);
 
     const call = vi.mocked(api.recordSale).mock.calls[0]!;
-    expect(call[1]).toStrictEqual({ method: "cash", amount: "5" });
+    expect(call[1]).toStrictEqual({ method: "cash", amount: "0" });
+    expect(call[7]).toBeUndefined();
     expect(call[2]).toBe(c.store.id);
     expect(call.slice(11)).toStrictEqual([undefined, undefined]);
-    expect(call[7]).toBeNull();
   });
 
   it("identifies a zero-total Counter completion as having no table editor", async () => {
