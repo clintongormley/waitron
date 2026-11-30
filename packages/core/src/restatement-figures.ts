@@ -40,25 +40,33 @@ export function restate(replaced: Figures, change: Figures): Figures {
   };
 }
 
+/** A stored VAT split, as `sales.vat_breakdown` and `sales.restated_vat_breakdown` hold it. */
+export type StoredSplit = readonly { rate: string; base: string; tax: string }[];
+
+/** The columns a version of an invoice is read with to find what it files (`filedVersionOf`). */
+export const versionFigureColumns = {
+  id: sales.id,
+  total: sales.total,
+  vatBreakdown: sales.vatBreakdown,
+  restatedTotal: sales.restatedTotal,
+  restatedVatBreakdown: sales.restatedVatBreakdown,
+};
+
+/** What {@link versionFigureColumns} reads. */
+export type VersionFigures = Pick<
+  typeof sales.$inferSelect,
+  "id" | "total" | "vatBreakdown" | "restatedTotal" | "restatedVatBreakdown"
+>;
+
 /**
  * The figures a version of an invoice files: a restatement's restated ones, else its own. Refuses
  * an unknown sale with `sale.not_found`.
  */
 export async function figuresOfVersion(tx: Transaction, saleId: SaleId): Promise<Figures> {
-  const [row] = await tx
-    .select({
-      total: sales.total,
-      vatBreakdown: sales.vatBreakdown,
-      restatedTotal: sales.restatedTotal,
-      restatedVatBreakdown: sales.restatedVatBreakdown,
-    })
-    .from(sales)
-    .where(eq(sales.id, saleId));
+  const [row] = await tx.select(versionFigureColumns).from(sales).where(eq(sales.id, saleId));
   if (row === undefined) throw new AppError("sale.not_found", { saleId });
   return storedFigures(filedVersionOf(row));
 }
-
-type StoredSplit = readonly { rate: string; base: string; tax: string }[];
 
 /** A stored version's filed total in whole cents and split: a restatement's restated ones, else its own. */
 export function filedVersionOf(row: {
@@ -73,10 +81,7 @@ export function filedVersionOf(row: {
 }
 
 /** Figures from a stored total in whole cents and a stored VAT split. */
-export function storedFigures(row: {
-  total: number;
-  vatBreakdown: readonly { rate: string; base: string; tax: string }[];
-}): Figures {
+export function storedFigures(row: { total: number; vatBreakdown: StoredSplit }): Figures {
   return {
     total: centsToDecimal(row.total),
     vatBreakdown: row.vatBreakdown.map((group) => ({
@@ -85,4 +90,26 @@ export function storedFigures(row: {
       tax: decimal(group.tax),
     })),
   };
+}
+
+/**
+ * Whether two sets of figures agree: the same total, and at each rate the same base and VAT, in
+ * whole cents and in any rate order. Keyed by rate, so of two lines one set holds at one rate,
+ * only the last is compared.
+ */
+export function sameFigures(a: Figures, b: Figures): boolean {
+  const splitOf = (figures: Figures) =>
+    new Map(
+      figures.vatBreakdown.map((line) => [
+        decimalToBasisPoints(line.rate),
+        [decimalToCents(line.base), decimalToCents(line.tax)].join(),
+      ]),
+    );
+  const left = splitOf(a);
+  const right = splitOf(b);
+  return (
+    decimalToCents(a.total) === decimalToCents(b.total) &&
+    left.size === right.size &&
+    [...left].every(([rate, amounts]) => right.get(rate) === amounts)
+  );
 }

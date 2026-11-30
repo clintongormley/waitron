@@ -9,7 +9,6 @@ import {
   centsToDecimal,
   compareDecimal,
   decimal,
-  decimalToBasisPoints,
   decimalToCents,
   localCalendarDate,
   negateDecimal,
@@ -47,7 +46,15 @@ import {
   latestVersionOf,
   type EarlierCorrections,
 } from "./correction-target.js";
-import { figuresOfVersion, restate, storedFigures, type Figures } from "./restatement-figures.js";
+import {
+  filedVersionOf,
+  restate,
+  sameFigures,
+  storedFigures,
+  versionFigureColumns,
+  type Figures,
+  type VersionFigures,
+} from "./restatement-figures.js";
 import {
   checkPartialCorrectionBreakdown,
   checkPartialCorrectionHistory,
@@ -198,9 +205,9 @@ export async function recordCorrection(
   // The corrective inherits the original's `locale` and `invoiceLocales`.
   const [original] = await tx
     .select({
+      ...versionFigureColumns,
       locale: sales.locale,
       invoiceLocales: sales.invoiceLocales,
-      total: sales.total,
       counterpartyTaxId: sales.counterpartyTaxId,
       counterpartyLegalName: sales.counterpartyLegalName,
       counterpartyCountryCode: sales.counterpartyCountryCode,
@@ -209,7 +216,6 @@ export async function recordCorrection(
       counterpartyAddress: sales.counterpartyAddress,
       correctsSaleId: sales.correctsSaleId,
       replacesOriginal: sales.replacesOriginal,
-      vatBreakdown: sales.vatBreakdown,
       supplyDay: sales.supplyDay,
       issuedAt: sales.issuedAt,
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
@@ -354,7 +360,7 @@ export async function recordCorrection(
   const rectifiesSaleId = await latestVersionOf(tx, correctsSaleId);
   const restatement =
     input.byRestatement === true && earlier.corrections.every((row) => row.restatesSaleId !== null)
-      ? await restatementFigures(tx, rectifiesSaleId, original, earlier.corrections, {
+      ? restatementFigures(rectifiesSaleId, original, earlier.corrections, {
           total: correction,
           vatBreakdown,
         })
@@ -383,13 +389,13 @@ export async function recordCorrection(
     pending.push({ error: now.warning, severity: "warning" });
   }
 
-  const operationDay =
-    original.supplyDay ??
-    localCalendarDate(new Date(original.issuedAt), original.issuedOffsetMinutes);
-  const supplyDay =
-    restatement !== undefined && operationDay < localCalendarDate(now.instant, now.offsetMinutes)
-      ? operationDay
-      : null;
+  let supplyDay: string | null = null;
+  if (restatement !== undefined) {
+    const operationDay =
+      original.supplyDay ??
+      localCalendarDate(new Date(original.issuedAt), original.issuedOffsetMinutes);
+    if (operationDay < localCalendarDate(now.instant, now.offsetMinutes)) supplyDay = operationDay;
+  }
 
   const invoiceNumber = await allocateInvoiceNumber(tx, input.seriesId);
 
@@ -478,18 +484,22 @@ export async function recordCorrection(
 
 /**
  * The figures a restatement replaces, those of the invoice's latest version, and those it files.
- * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
- * own plus every correction of it, total and rate by rate; a plain `Error` when the restated
- * total is not above zero, its split does not add up to it, or a rate's base or VAT is below zero.
+ * `latest` is the invoice or one of `corrections`: a restatement names its invoice or another
+ * restatement of it (`sales_restatement_names_latest`). Refused with
+ * `sale.correction_history_unusable` when it is neither, or unless the replaced figures are the
+ * invoice's own plus every correction of it, total and rate by rate; a plain `Error` when the
+ * restated total is not above zero, its split does not add up to it, or a rate's base or VAT is
+ * below zero.
  */
-async function restatementFigures(
-  tx: Transaction,
+function restatementFigures(
   latest: SaleId,
-  invoice: { total: number; vatBreakdown: { rate: string; base: string; tax: string }[] },
+  invoice: VersionFigures,
   corrections: EarlierCorrections["corrections"],
   change: Figures,
-): Promise<{ replaced: Figures; restated: Figures }> {
-  const replaced = await figuresOfVersion(tx, latest);
+): { replaced: Figures; restated: Figures } {
+  const version = latest === invoice.id ? invoice : corrections.find((row) => row.id === latest);
+  if (version === undefined) throw new AppError("sale.correction_history_unusable", {});
+  const replaced = storedFigures(filedVersionOf(version));
   const none: Figures = { total: ZERO, vatBreakdown: [] };
   const recorded = [invoice, ...corrections].reduce(
     (sum, row) => restate(sum, storedFigures(row)),
@@ -518,21 +528,6 @@ async function restatementFigures(
     throw new Error("recordCorrection: a restatement must leave no rate below zero");
   }
   return { replaced, restated };
-}
-
-/** Whether two sets of `restate`d figures agree, total and rate by rate, in any rate order. */
-function sameFigures(a: Figures, b: Figures): boolean {
-  const key = (figures: Figures) =>
-    [
-      String(decimalToCents(figures.total)),
-      ...figures.vatBreakdown
-        .map(
-          (group) =>
-            `${decimalToBasisPoints(group.rate)}:${decimalToCents(group.base)}:${decimalToCents(group.tax)}`,
-        )
-        .sort(),
-    ].join("|");
-  return key(a) === key(b);
 }
 
 /**

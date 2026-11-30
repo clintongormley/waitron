@@ -863,15 +863,39 @@ const filed = (total: string, ...split: (readonly [string, string, string])[]) =
 const AT_21 = ["21.00", "10.00", "2.10"] as const;
 const CHANGED = "filed_figures_changed";
 
-it.each<[name: string, whose: "invoice" | "corrective", figures: FiledFigures, reason: string]>([
+it.each<
+  [
+    name: string,
+    whose: "invoice" | "corrective" | "restatement",
+    figures: FiledFigures,
+    reason: string,
+  ]
+>([
   ["an extra rate", "invoice", filed("12.10", AT_21, ["10.00", "0.00", "0.00"]), CHANGED],
   ["another base and VAT", "invoice", filed("12.10", ["21.00", "10.01", "2.09"]), CHANGED],
   ["another total alone", "invoice", filed("12.11", AT_21), CHANGED],
   ["another split", "corrective", filed("-1.05", ["21.00", "-0.88", "-0.17"]), CHANGED],
   ["nothing readable", "corrective", { readable: false }, "filed_figures_unreadable"],
+  [
+    "figures other than its restated ones",
+    "restatement",
+    filed("5.00", ["21.00", "4.13", "0.87"]),
+    CHANGED,
+  ],
+  [
+    "its restated total with another split",
+    "restatement",
+    filed("11.05", ["21.00", "9.14", "1.91"]),
+    CHANGED,
+  ],
 ])("refuses when the filed figures show %s for the %s", async (_name, whose, figures, reason) => {
   const { saleId, ids } = await sellSteak();
-  const corrective = await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")]);
+  const corrective = await correct(
+    saleId,
+    "-1.05",
+    [steakTaken(1, ids[0]!, "-0.87", "-1.05")],
+    whose === "restatement" ? { byRestatement: true } : {},
+  );
   backend.setFiledFigures(whose === "invoice" ? saleId : corrective.saleId, figures);
 
   expect(await captureError(() => preview(saleId))).toMatchObject({
@@ -889,32 +913,6 @@ it("admits a further correction after a restatement whose filed figures are its 
   expect(await preview(saleId)).toMatchObject({
     gross: "6.05",
     vatBreakdown: [{ rate: "21.00", base: "5.00", tax: "1.05" }],
-  });
-});
-
-it("refuses when a restatement's filed figures are not its restated ones", async () => {
-  const { saleId, ids } = await sellSteak();
-  const restatement = await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")], {
-    byRestatement: true,
-  });
-  backend.setFiledFigures(restatement.saleId, filed("5.00", ["21.00", "4.13", "0.87"]));
-
-  expect(await captureError(() => preview(saleId))).toMatchObject({
-    code: "sale.correction_not_admitted",
-    params: { reason: CHANGED },
-  });
-});
-
-it("refuses when a restatement's filed total is its restated one but its split is not", async () => {
-  const { saleId, ids } = await sellSteak();
-  const restatement = await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")], {
-    byRestatement: true,
-  });
-  backend.setFiledFigures(restatement.saleId, filed("11.05", ["21.00", "9.14", "1.91"]));
-
-  expect(await captureError(() => preview(saleId))).toMatchObject({
-    code: "sale.correction_not_admitted",
-    params: { reason: CHANGED },
   });
 });
 

@@ -3,6 +3,7 @@ import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
+import { versionFigureColumns } from "./restatement-figures.js";
 
 /**
  * The invoice a correction of `saleId` is filed against. A receipt made a full invoice
@@ -68,14 +69,7 @@ export async function earlierCorrectionsOf(
       : null;
   const ofTarget = correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`);
   const corrections = await tx
-    .select({
-      id: sales.id,
-      total: sales.total,
-      vatBreakdown: sales.vatBreakdown,
-      restatesSaleId: sales.restatesSaleId,
-      restatedTotal: sales.restatedTotal,
-      restatedVatBreakdown: sales.restatedVatBreakdown,
-    })
+    .select({ ...versionFigureColumns, restatesSaleId: sales.restatesSaleId })
     .from(sales)
     .where(ofTarget);
   const lines = await tx
