@@ -326,7 +326,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **VAT rates per product, eaten in or taken away (was: VAT at line add, M7v, A68).** Under the
   [design](superpowers/specs/2026-11-21-vat-rates-design.md), each product has its own dated
   takeaway rate, everything eaten here files at the one dine-in rate, and a set menu has no VAT of
-  its own. Left: scheduled and bulk rate changes (piece C). Drinks served
+  its own. Left: changing many products' rates at once (piece C, PR C3). Drinks served
   without food may take 21%: unsettled, and the adviser will come back on it. [Detail](backlog/fiscal.md#vat-rates-per-product-eaten-in-or-taken-away-was-vat-at-line-add-m7v-a68)
 
 - **Offer 2%, 5% and 7.5% taken away once modelo 303 can report them.** Spain's pick list for a

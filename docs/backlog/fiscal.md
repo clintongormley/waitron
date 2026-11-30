@@ -911,9 +911,11 @@ An edit to a product's takeaway rate is dated from the venue's day it is made, o
 so a meal whose day is before the edit's day keeps its rate and a meal on the edit's day takes the
 new one (the plan's D1); a save that would write a rate is refused while the box waits for its time
 (D14), and a stale editor draft is refused rather than overwriting a dated rate (D2) (piece C's
-first pull request, [plan](../superpowers/plans/2026-11-28-vat-rates-c.md)). Left:
+first pull request, [plan](../superpowers/plans/2026-11-28-vat-rates-c.md)). A manager can schedule
+a product's takeaway rate to change from a later day, see each scheduled change under the field, and
+remove one, from the product editor (piece C's second pull request). Left:
 
-- **Piece C**: a scheduled change for one product (PR C2) and changing many products at once (PR C3).
+- **Piece C**: changing many products' takeaway rates at once, from the product list (PR C3).
 
 From M7v, owner rulings
 at landing (2026-09-27): invoice-first issues at placing, so it takes the placing day's rate; a
