@@ -168,10 +168,7 @@ it("saves Works in and shows a painted-place refusal beside that choice", async 
           code: "staff_role.areas_in_use",
           params: {
             role: "Cook",
-            places: [
-              { name: "Dining", kind: "department" },
-              { name: "Dining", kind: "station" },
-            ],
+            places: [{ name: "Dining", kind: "station" }],
           },
         };
       },
@@ -193,7 +190,7 @@ it("saves Works in and shows a painted-place refusal beside that choice", async 
   dialog().shadowRoot!.querySelector<HTMLElement>("[data-test=save-staff-role]")!.click();
   await vi.waitFor(() =>
     expect(places.error).toBe(
-      "Cook still has staffing painted in Dining (department) and Dining (prep station). Remove it there first, then take those places off.",
+      "Cook still has staffing painted in Dining (prep station). Remove it there first, then take those places off.",
     ),
   );
   expect(mode.error).toBe("");
@@ -213,20 +210,21 @@ it("names the selected places in the Spanish dialog", async () => {
     { area: { kind: "department" as const, id: "deli" }, name: "Deli" },
     { area: { kind: "station" as const, id: "kitchen" }, name: "Kitchen" },
   ];
+  let finishAreas!: (answer: { areas: typeof areas }) => void;
+  const loading = new Promise<{ areas: typeof areas }>((resolve) => (finishAreas = resolve));
   await mount(
     fakeRequest(() => [{ ...cook, worksIn: areas.map(({ area }) => area) }], {
-      "GET /management-api/staffing/areas": () => ({ areas }),
+      "GET /management-api/staffing/areas": () => loading,
     }),
   );
   await choose("edit-role-c");
   const places = dialog().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
     "wt-combobox[name=places]",
   )!;
-  await vi.waitFor(() =>
-    expect(places.shadowRoot!.querySelector('[part="value"]')!.textContent?.trim()).toBe(
-      "Deli, Kitchen",
-    ),
-  );
+  const value = () => places.shadowRoot!.querySelector('[part="value"]')!.textContent?.trim();
+  expect(value()).toBe("2 seleccionados");
+  finishAreas({ areas });
+  await vi.waitFor(() => expect(value()).toBe("Deli, Kitchen"));
 });
 
 it("puts Delete under the divider after the ordinary role actions", async () => {

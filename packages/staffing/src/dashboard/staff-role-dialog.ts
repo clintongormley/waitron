@@ -235,9 +235,9 @@ export class StaffRoleDialog extends LitElement {
     if (refusal?.code === "staff_role.areas_in_use") {
       const { role, places } = refusal.params as ErrorParams["staff_role.areas_in_use"];
       const labels = places.map(({ name, kind }) => {
-        const sharedName =
-          places.some((other) => other.name === name && other.kind !== kind) ||
-          this.areas?.some((other) => other.name === name && other.area.kind !== kind);
+        const sharedName = this.areas?.some(
+          (other) => other.name === name && other.area.kind !== kind,
+        );
         return sharedName ? tf(`staffing.role.place_${kind}`, { name }) : name;
       });
       return {
