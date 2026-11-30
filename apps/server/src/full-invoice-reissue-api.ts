@@ -50,13 +50,13 @@ export interface FullInvoiceReissueAnswer {
   invoiceNumber: string;
   creditSaleId: string;
   creditNumber: string;
-  /** How the full invoice went; null when nothing was asked, or sending it failed. */
+  /** How the full invoice went; null when no delivery was recorded. */
   delivery: InvoiceDeliveryAttempt | null;
 }
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 
-/** Make it a full invoice: its preview, which writes nothing, and its write. */
+/** Make it a full invoice: its preview, which files nothing, and its write. */
 export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Logger): void {
   const run = createErrorBoundary(
     {
@@ -70,7 +70,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
     "till.failed",
   );
 
-  /** The clock first, so a box waiting for its time reads nothing; then the receipt's orders. */
+  /** The clock first, so a box waiting for its time reads no sale; then the receipt's orders. */
   async function admit(tx: Transaction, session: Session, id: SaleId): Promise<void> {
     await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
     const { workingOrderIds } = await resolveTransactionScope(tx, id);
@@ -165,9 +165,8 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
 /**
  * Sends the full invoice the way chosen, under request key `reissue:<invoice sale id>`: on receipt
  * paper, the full invoice then the credit at the device's receipt printer; on A4, the full invoice
- * to the office printer and the credit at the device's receipt printer; by email, the full invoice
- * only. Receipt paper prints only where the device's profile may print receipts. A failure omits
- * every part of it, keeping the filing.
+ * to the chosen A4 printer and the credit at the device's receipt printer; by email, the full invoice
+ * only. Receipt paper prints only where the device's profile may print receipts.
  */
 async function deliver(
   tx: Transaction,

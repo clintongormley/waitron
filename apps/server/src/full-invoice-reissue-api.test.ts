@@ -165,7 +165,7 @@ async function receipt(): Promise<{ saleId: SaleId; billId: string }> {
   return { saleId: brandSaleId(await fixture.saleOf(venue, billId)), billId };
 }
 
-/** Everything a press could write. */
+/** The fiscal and delivery rows a press could write. */
 function written() {
   const count = (table: string) =>
     venue.db.all<{ n: number }>(sql.raw(`select count(*) as n from ${table}`))[0]!.n;
@@ -285,7 +285,7 @@ async function tenderOf(saleId: string) {
   return row!;
 }
 
-/** Each refusal reason a venue can meet, with the sale whose press meets it. */
+/** Refusal reasons, each with the sale whose press meets it. */
 const REFUSALS: [reason: string, make: () => Promise<SaleId>][] = [
   [
     "is_credit",
