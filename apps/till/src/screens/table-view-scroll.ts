@@ -74,8 +74,12 @@ function firstDrawn(parent: Element): Element | undefined {
   return undefined;
 }
 
-/** Where the dock would cover the order's first row, Order opens with the order's top at the top
- * of the scroll area rather than the screen's. */
+function orderAreaTop(root: ParentNode, scroller: Element): number {
+  const bar = root.querySelector("[data-order-top-bar]");
+  return areaTop(scroller) + (bar?.getBoundingClientRect().height ?? 0);
+}
+
+/** Where the dock would cover the order's first row, Order opens with the dishes just below Back. */
 export function clearOrderTopOfDock(screen: Element, root: ParentNode): void {
   const dock = root.querySelector("[data-order-dock]");
   const pane = root.querySelector("[data-draft-pane]");
@@ -83,12 +87,11 @@ export function clearOrderTopOfDock(screen: Element, root: ParentNode): void {
   if (dock === null || pane === null || firstBox === undefined) return;
   if (firstBox.getBoundingClientRect().bottom <= dock.getBoundingClientRect().top) return;
   const scroller = scrollAreaOf(screen);
-  scroller.scrollTop += pane.getBoundingClientRect().top - areaTop(scroller);
+  scroller.scrollTop += pane.getBoundingClientRect().top - orderAreaTop(root, scroller);
 }
 
 /** Order opens on the dishes just added: the New order's last row is scrolled clear of the bar
- * stuck at the foot (the dock), as far as the order's top can rise to the top of the scroll area
- * and no further. */
+ * stuck at the foot (the dock), as far as the order's top can rise below Back. */
 export function revealLastNewRow(screen: Element, root: ParentNode): void {
   const dock = root.querySelector("[data-order-dock]");
   const top = root.querySelector("[data-draft-pane]");
@@ -98,6 +101,6 @@ export function revealLastNewRow(screen: Element, root: ParentNode): void {
   if (dock === null || top === null || last === undefined) return;
   const scroller = scrollAreaOf(screen);
   const below = last.getBoundingClientRect().bottom - dock.getBoundingClientRect().top;
-  const room = top.getBoundingClientRect().top - areaTop(scroller);
+  const room = top.getBoundingClientRect().top - orderAreaTop(root, scroller);
   if (below > 0 && room > 0) scroller.scrollTop += Math.min(below, room);
 }

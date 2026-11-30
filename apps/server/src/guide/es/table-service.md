@@ -674,10 +674,9 @@ pantalla estrecha, **Carta** abre los platos y **Pedido** vuelve a la cuenta.
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
 En una pantalla estrecha, toca una mesa en **Mapa** o su fila **Sin enviar** en **Lista** para
-volver a tus platos sin enviar. Busca **✎** en la barra superior si la sala no está a la vista,
-si los platos solo están guardados en este dispositivo o si Sala no se pudo actualizar. Tu
-pedido abierto también tiene un acceso directo. En una pantalla de mano ancha, usa **✎** para
-volver a cualquier mesa donde tengas platos sin enviar.
+volver a tus platos sin enviar. Busca **✎** en la barra superior de Sala si la sala no está a la vista,
+si los platos solo están guardados en este dispositivo o si Sala no se pudo actualizar.
+En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde tengas platos sin enviar.
 
 ## Abrir el plano o la carta cuando el servidor tarda {#floor-first-read}
 
@@ -806,10 +805,11 @@ Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y aba
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
 Escape cierra la lista.
 
-Toca **Sala** en la parte superior del pedido para volver. Si lo abriste desde el mostrador, toca
-**Mostrador**. En la sala, usa **Sin enviar** o el
-acceso directo de una mesa para retomar otro pedido. En la parte superior del pedido ves el nombre
-de la mesa, el número de comensales y el nombre del grupo.
+Si la carta está abierta en el dispositivo de mano, toca primero **Pedido**. Toca **Sala** en la
+parte superior del pedido para volver. Si lo abriste desde el mostrador, toca **Mostrador**.
+En la sala, usa **Sin enviar** o el acceso directo de una mesa para retomar otro
+pedido. En la parte superior del pedido ves el nombre de la mesa, el número de comensales y el
+nombre del grupo.
 
 Toca el nombre de la mesa para ver las acciones que afectan a todo el grupo. Puedes consultar
 **Alergias**, cambiar **Comensales** o **Poner nombre a los clientes**, y activar o desactivar

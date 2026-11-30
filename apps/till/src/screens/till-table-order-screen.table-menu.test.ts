@@ -303,6 +303,17 @@ describe("Table and bill actions", () => {
       expect(title.getBoundingClientRect().left).toBeGreaterThan(0);
       await userEvent.keyboard("{Escape}");
       expect(focusOnMenu(el, sheet)).toBe(true);
+      expect(trigger.matches(":focus-visible")).toBe(true);
+      const clip = el
+        .shadowRoot!.querySelector("wt-top-bar")!
+        .shadowRoot!.querySelector(".title")!
+        .getBoundingClientRect();
+      const button = trigger.getBoundingClientRect();
+      const { outlineWidth, outlineOffset } = getComputedStyle(trigger);
+      expect(parseFloat(outlineWidth)).toBeGreaterThan(0);
+      const extension = parseFloat(outlineWidth) + parseFloat(outlineOffset);
+      expect(button.top - extension).toBeGreaterThanOrEqual(clip.top);
+      expect(button.bottom + extension).toBeLessThanOrEqual(clip.bottom);
       await expect.poll(() => getComputedStyle(title).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     } finally {
       await page.viewport(1280, 900);
@@ -405,6 +416,24 @@ describe("Table and bill actions", () => {
 
     await userEvent.click(trigger);
     expect(control.checked).toBe(true);
+  });
+
+  it("keeps the bill controls in place when the bill-request notice closes", async () => {
+    const el = await mountScreen({ requested: true });
+    const actions = el.shadowRoot!.querySelector(".head-actions")!;
+    const status = actions.querySelector("till-table-status")!.shadowRoot!;
+    const notice = status.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast")!;
+    await notice.updateComplete;
+    expect(notice.open).toBe(true);
+    const controls = actions.querySelector(".head-bill-controls")!;
+    const top = controls.getBoundingClientRect().top;
+    const noticeTop = notice.getBoundingClientRect().top;
+
+    await userEvent.click(notice.shadowRoot!.querySelector("button")!);
+    await notice.updateComplete;
+    expect(notice.open).toBe(false);
+    expect(controls.getBoundingClientRect().top).toBe(top);
+    expect(noticeTop).toBeGreaterThanOrEqual(controls.getBoundingClientRect().bottom);
   });
 
   it.each([false, true])(

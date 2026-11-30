@@ -181,6 +181,9 @@ export const tablePartyMenuStyles = css`
     font-weight: var(--wt-font-weight-bold);
     padding: 0;
   }
+  .party-menu::part(trigger):focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
   .party-menu [slot="trigger"] {
     display: flex;
     align-items: center;

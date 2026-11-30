@@ -8,6 +8,7 @@ import type { TillApp } from "./till-app.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { setLocale, t } from "./i18n/t.js";
 import {
+  orderBackButton,
   orderScroller,
   resized,
   scrollSettled,
@@ -624,6 +625,19 @@ describe("the order's dock reaches the window's edges", () => {
   });
 
   // A handheld shows the order as a tab of the shell; a till opens it over the tab.
+  it("shows Back when a handheld opens an order with twelve sent dishes", async () => {
+    await page.viewport(390, 844);
+    const { el, host } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      readCurrentOrders: vi.fn(async () => sentRows(12)),
+    });
+    asPage(host, el);
+    const order = await openPartyTable(el);
+    await resized(order);
+    expect(orderRows(order)).toHaveLength(12);
+    expect(orderBackIsReachable(order)).toBe(true);
+  });
+
   it.each([
     [390, 844, "phone-portrait"],
     [844, 390, "phone-portrait"],
@@ -635,7 +649,7 @@ describe("the order's dock reaches the window's edges", () => {
       await page.viewport(width, height);
       const { el, host } = await mountApp({
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
-        readCurrentOrders: vi.fn(async () => sentRows(16)),
+        readCurrentOrders: vi.fn(async () => sentRows(30)),
       });
       asPage(host, el);
       const order = await openPartyTable(el);
@@ -692,6 +706,7 @@ describe("the order's dock reaches the window's edges", () => {
         }
       }
       expect(scroller.scrollTop).toBeGreaterThan(0);
+      expect(orderBackIsReachable(order), "Back is in reach at the end of the order").toBe(true);
       expect(shell(el).getAttribute("data-order-edge")).toBe(
         formFactor === "till" ? "drill" : "body",
       );
@@ -702,6 +717,13 @@ describe("the order's dock reaches the window's edges", () => {
     },
   );
 });
+
+function orderBackIsReachable(order: NonNullable<ReturnType<typeof tableOrder>>): boolean {
+  const back = orderBackButton(order);
+  const box = back.getBoundingClientRect();
+  const control = (back.getRootNode() as ShadowRoot).host;
+  return within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), control);
+}
 
 /** The order's rows as drawn, the sent ones and then the New order's, through the shadow roots that
  * draw them. */

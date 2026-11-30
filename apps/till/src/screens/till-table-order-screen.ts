@@ -817,6 +817,7 @@ export class TillTableOrderScreen extends LitElement {
       }
 
       .head-actions {
+        position: relative;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -2286,6 +2287,7 @@ export class TillTableOrderScreen extends LitElement {
     const opened = this.hasUpdated ? changed.get("loading") === true : true;
     if (opened && !this.loading) this.#opening.opened();
     if (opened && !this.loading && !this.wide) {
+      // The menu sheet covers Back, so an Order address without a table starts on Order.
       this.view =
         this.lines.length > 0 || (this.embedded && this.activeTableId === undefined)
           ? "order"

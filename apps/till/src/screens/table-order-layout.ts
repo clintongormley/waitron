@@ -28,6 +28,9 @@ export const orderLayoutStyles = css`
   }
 
   [data-order-top-bar] {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
     margin-block-start: calc(-1 * var(--wt-space-4));
     margin-inline: calc(-1 * var(--order-end-reach));
   }

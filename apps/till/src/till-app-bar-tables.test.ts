@@ -1081,14 +1081,15 @@ function holdNextSave(): (answer?: SaveAnswer) => void {
   return (answer = "saved") => release(answer);
 }
 
-/** Holds the next floor read until the returned function lets it answer `tables`. */
-function holdNextTablesRead(tables: TableState[]): () => void {
+/** Holds floor reads until the returned function lets them answer `tables`. */
+function holdNextTablesRead(tables: TableState[], count = 1): () => void {
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
-  api.getTablesState!.mockImplementationOnce(async () => {
+  const read = async () => {
     await held;
     return tables;
-  });
+  };
+  for (let i = 0; i < count; i += 1) api.getTablesState!.mockImplementationOnce(read);
   return release;
 }
 
@@ -1106,7 +1107,7 @@ describe("till-app: a table left for another keeps its button", () => {
   }
 
   async function openT9(el: TillApp): Promise<void> {
-    emit(tableOrder(el)!, "open-table", { tableId: "t9", seated: true });
+    await openFloorDraft(el, "t9");
     await flush(el, 1);
   }
 
@@ -1129,10 +1130,10 @@ describe("till-app: a table left for another keeps its button", () => {
     await openT9(el);
     await flush(el, 6);
     const reads = api.getTablesState!.mock.calls.length;
-    const answerRead = holdNextTablesRead([table4With("p1"), table9WithAnas]);
+    const answerRead = holdNextTablesRead([table4With("p1"), table9WithAnas], 2);
     answer();
     await flush(el, 6);
-    expect(api.getTablesState).toHaveBeenCalledTimes(reads + 1);
+    expect(api.getTablesState).toHaveBeenCalledTimes(reads + 2);
     expect(shortcuts(el)).toContain("✎ T4");
     answerRead();
     await flush(el, 6);
@@ -1203,10 +1204,17 @@ describe("till-app: a table left for another keeps its button", () => {
     await openT9(el);
     await flush(el, 6);
     const reads = api.getTablesState!.mock.calls.length;
-    const answerRead = holdNextTablesRead([table4With("p2"), table9WithAnas]);
+    const answerRead = holdNextTablesRead([table4With("p2"), table9WithAnas], 2);
+    // The recovery read sees the takeover that caused the refusal.
+    const [partyId, save] = server.saveDraft.mock.calls.at(-1)!;
+    server.personId = "p2";
+    server.personName = "Sam";
+    server.save(partyId, save);
+    server.personId = "p1";
+    server.personName = "Ana";
     answer({ code: "draft.taken_over", ownerName: "Sam" });
     await flush(el, 6);
-    expect(api.getTablesState).toHaveBeenCalledTimes(reads + 1);
+    expect(api.getTablesState).toHaveBeenCalledTimes(reads + 2);
     expect(shortcuts(el).some((tab) => tab.includes("T4"))).toBe(false);
     answerRead();
     await flush(el, 6);
@@ -1326,13 +1334,13 @@ describe("till-app: a table left for another keeps its button", () => {
     await openT9(el);
     await flush(el, 6);
     const answerBefore = holdNextTablesRead([table4, table9WithAnas]);
-    const answerAfter = holdNextTablesRead([table4, table9WithAnas]);
+    const answerAfter = holdNextTablesRead([table4, table9WithAnas], 2);
     const reads = api.getTablesState!.mock.calls.length;
     await toFloor(el);
     expect(api.getTablesState).toHaveBeenCalledTimes(reads + 1);
     answer();
     await flush(el, 6);
-    expect(api.getTablesState).toHaveBeenCalledTimes(reads + 2);
+    expect(api.getTablesState).toHaveBeenCalledTimes(reads + 3);
 
     answerBefore();
     await flush(el, 6);

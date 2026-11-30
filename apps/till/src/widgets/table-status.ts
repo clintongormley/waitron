@@ -68,12 +68,9 @@ export class TillTableStatus extends LitElement {
 
       .flash-notice {
         position: absolute;
-      }
-
-      .flash-notice[open] {
-        position: static;
-        flex-basis: 100%;
-        order: -1;
+        inset-inline: 0;
+        inset-block-start: calc(100% + var(--wt-space-2));
+        z-index: 1;
       }
     `,
   ];
