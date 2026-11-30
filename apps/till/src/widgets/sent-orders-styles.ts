@@ -58,14 +58,6 @@ export const sentOrdersStyles = [
         var(--wt-course-heading-padding-bottom);
       margin-block: calc(-1 * var(--wt-space-3)) calc(-1 * var(--wt-course-heading-padding-bottom));
     }
-    .held-later {
-      border-radius: var(--wt-radius-full);
-      padding: var(--wt-space-1) var(--wt-space-2);
-      background: var(--wt-color-surface-sunken);
-      color: var(--wt-color-text);
-      font-size: var(--wt-font-size-sm);
-      font-weight: var(--wt-font-weight-bold);
-    }
     .reminder {
       display: grid;
       grid-template-columns: var(--wt-space-5) minmax(0, 1fr);

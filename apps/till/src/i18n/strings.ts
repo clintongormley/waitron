@@ -1655,7 +1655,7 @@ export const en = {
   "table.fire_group_title": "Fire this group?",
   "table.fire_group_body": "It goes to the station now: {summary}",
   "table.move_line": "Move to…",
-  "table.move_new_group": "New group",
+  "table.new_course": "New course",
   "table.split_group_line": "Split quantity",
   "table.select_line": "Select",
   // Per-line kitchen actions
@@ -4564,7 +4564,7 @@ export const es: Record<StringKey, string> = {
   "table.fire_group_title": "¿Marchar este grupo?",
   "table.fire_group_body": "Pasa a la estación ahora: {summary}",
   "table.move_line": "Mover a…",
-  "table.move_new_group": "Grupo nuevo",
+  "table.new_course": "Nuevo orden del plato",
   "table.split_group_line": "Separar cantidad",
   "table.select_line": "Seleccionar",
   "table.change_dish": "Cambiar plato",

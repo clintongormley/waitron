@@ -92,6 +92,7 @@ import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js"
 import { byFiringOrder, sentPanel, type SentSlice, waitsForFire } from "../state/sent-panel.js";
 import { type SentWindowCount, partlyServed, sentWindowShare } from "../state/sent-window.js";
 import { sentLineNet } from "../state/sent-window.js";
+import "@waitron/ui/src/components/wt-course-heading.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   conjunctionList,
@@ -226,6 +227,7 @@ import type { DraftGroup } from "../state/draft-groups.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { segmentedOptionStyles } from "../widgets/segmented-control-styles.js";
 import type { Place } from "../state/draft-place.js";
+import { fireGroupNames } from "../state/fire-group-name.js";
 import {
   draftLayout,
   fireGroups,
@@ -1080,14 +1082,6 @@ export class TillTableOrderScreen extends LitElement {
         gap: var(--wt-space-2);
       }
 
-      .draft-group-name {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin: 0;
-        font-size: var(--wt-font-size-md);
-      }
-
       .draft-row-select,
       [data-draft-drag-heading] {
         touch-action: none;
@@ -1105,23 +1099,6 @@ export class TillTableOrderScreen extends LitElement {
 
       [data-draft-drag-active] .draft-drop-gap {
         border-block-end: 2px dashed var(--wt-color-primary);
-      }
-
-      .draft-group-select {
-        flex: 1;
-        min-width: 0;
-        text-align: start;
-        min-height: var(--wt-tap-min);
-        overflow-wrap: anywhere;
-      }
-
-      .draft-section-name {
-        margin: 0;
-        padding: var(--wt-space-2);
-        background: var(--wt-color-surface-raised);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-normal);
       }
 
       [data-move-price-preview] p {
@@ -2185,9 +2162,7 @@ export class TillTableOrderScreen extends LitElement {
         .some(
           (node) =>
             node instanceof HTMLElement &&
-            (node.hasAttribute("data-draft-select") ||
-              node.hasAttribute("data-draft-row") ||
-              node.hasAttribute("data-draft-group-select")),
+            (node.hasAttribute("data-draft-select") || node.hasAttribute("data-draft-row")),
         )
     ) {
       event.preventDefault();
@@ -2259,7 +2234,7 @@ export class TillTableOrderScreen extends LitElement {
       const from = slots.findIndex((group) => group.key === press.group!.key);
       let to = slots.findIndex((entry) => entry.key === group?.key);
       if (to >= 0 && target !== undefined) {
-        const rect = target.querySelector("h3")!.getBoundingClientRect();
+        const rect = target.querySelector("[data-draft-group-name]")!.getBoundingClientRect();
         if (y >= rect.y + rect.height / 2) to++;
       } else if (gap !== undefined) {
         to =
@@ -2276,36 +2251,7 @@ export class TillTableOrderScreen extends LitElement {
         gap.dataset.draftGap === "end"
           ? layout.length
           : layout.findIndex((group) => group.key === gap.dataset.draftGap);
-      const previous = layout[next - 1];
-      const first = layout[next];
-      const sourcePlace =
-        previous === undefined
-          ? undefined
-          : press.store.lines[previous.sections[0]!.indexes[0]!]!.place;
-      const afterGroupId =
-        previous?.kind === "join"
-          ? previous.groupId!
-          : sourcePlace?.kind === "new"
-            ? sourcePlace.afterGroupId
-            : undefined;
-      const slot =
-        previous?.kind === "new"
-          ? previous.slot! + 1
-          : previous?.kind === "join"
-            ? Math.max(0, ...layout.map((group) => group.slot ?? 0)) + 1
-            : first?.kind === "new"
-              ? first.slot!
-              : 1;
-      if (next >= 0)
-        press.store.setLinePlaces(
-          indexes,
-          {
-            kind: "new",
-            slot,
-            ...(afterGroupId === undefined ? {} : { afterGroupId }),
-          },
-          { from: slot },
-        );
+      if (next >= 0) this.#placeInGap(press.store, layout, next, indexes);
     } else if (group !== undefined && !group.invalidTarget) {
       const place = press.store.lines[group.sections[0]!.indexes[0]!]!.place ?? { kind: "fire" };
       press.store.setLinePlaces(indexes, place);
@@ -2316,6 +2262,38 @@ export class TillTableOrderScreen extends LitElement {
       press.store.setLinePlaces(indexes, { kind: "join", groupId: held.dataset.heldGroup! });
     }
     this.#endDraftDrag();
+  }
+
+  /** Puts the lines in a new held group in the gap before `layout[next]`, or at the end. */
+  #placeInGap(
+    store: WorkingOrderStore,
+    layout: readonly LayoutGroup[],
+    next: number,
+    indexes: number[],
+  ): void {
+    const previous = layout[next - 1];
+    const first = layout[next];
+    const sourcePlace =
+      previous === undefined ? undefined : store.lines[previous.sections[0]!.indexes[0]!]!.place;
+    const afterGroupId =
+      previous?.kind === "join"
+        ? previous.groupId!
+        : sourcePlace?.kind === "new"
+          ? sourcePlace.afterGroupId
+          : undefined;
+    const slot =
+      previous?.kind === "new"
+        ? previous.slot! + 1
+        : previous?.kind === "join"
+          ? Math.max(0, ...layout.map((group) => group.slot ?? 0)) + 1
+          : first?.kind === "new"
+            ? first.slot!
+            : 1;
+    store.setLinePlaces(
+      indexes,
+      { kind: "new", slot, ...(afterGroupId === undefined ? {} : { afterGroupId }) },
+      { from: slot },
+    );
   }
   #routingRows = new WeakMap<
     OrderLine,
@@ -4520,127 +4498,36 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
-  #draftGroupName(group: LayoutGroup): string {
-    const target =
-      group.kind === "join" ? this.groups.find((held) => held.id === group.groupId) : undefined;
-    const number =
-      target === undefined ? String(group.displayNumber ?? "?") : groupNumberText(target);
-    const name =
-      group.kind === "fire"
-        ? t("table.destination_fire_now")
-        : t(group.kind === "join" ? "table.draft_joins_group" : "table.group_n").replace(
-            "{n}",
-            () => number,
-          );
-    return [name, ...group.courseNames].join(" · ");
-  }
-
-  #draftGroupMenu(store: WorkingOrderStore, group: LayoutGroup) {
-    const slots = this.#draftLayout(store).filter((group) => group.kind === "new");
-    const index = slots.findIndex((slot) => slot.key === group.key);
-    if (index < 0 || slots.length < 2 || store.editsLocked) return nothing;
-    const epoch = this.#draftEpoch;
-    const scope = this.#draftArrangementScope();
-    const groups = this.#draftDragGroups();
-    const api = this.api;
-    const move = (by: number) => {
-      if (
-        !this.#canDragDraft(store) ||
-        epoch !== this.#draftEpoch ||
-        scope !== this.#draftArrangementScope() ||
-        groups !== this.#draftDragGroups() ||
-        api !== this.api
-      )
-        return;
-      const target = slots[index + by];
-      if (target !== undefined) store.moveSlot(group.slot!, target.slot!);
-    };
-    return keyed(
-      JSON.stringify([epoch, scope, groups]),
-      html`<wt-row-actions
-        data-draft-group-more=${group.key}
-        label=${`${t("shell.more")} · ${this.#draftGroupName(group)}`}
-        align="end"
-      >
-        ${
-          index === 0
-            ? nothing
-            : html`<wt-button
-                icon="menu-up"
-                data-draft-earlier
-                ?disabled=${!this.#canDragDraft(store)}
-                @click=${() => move(-1)}
-                >${t("table.group_earlier")}</wt-button
-              >`
-        }
-        ${
-          index === slots.length - 1
-            ? nothing
-            : html`<wt-button
-                icon="menu-down"
-                data-draft-later
-                ?disabled=${!this.#canDragDraft(store)}
-                @click=${() => move(1)}
-                >${t("table.group_later")}</wt-button
-              >`
-        }
-      </wt-row-actions>`,
-    );
+  #draftNames(store: WorkingOrderStore, layout: readonly LayoutGroup[]) {
+    const names = fireGroupNames(layout, store.lines, this.groups);
+    return new Map(layout.map((group, index) => [group.key, names[index]!]));
   }
 
   #draftSections(store: WorkingOrderStore): TemplateResult {
+    const layout = this.#draftLayout(store);
+    const names = this.#draftNames(store, layout);
     return html`<div
       class="draft-sections"
       data-draft-sections
       ?data-draft-drag-active=${this.draftDragging}
     >
       ${repeat(
-        this.#draftLayout(store),
+        layout,
         (group) => group.key,
         (group) => {
-          const indexes = group.sections.flatMap((section) => section.indexes);
-          const selected = indexes.filter((index) =>
-            this.#selected.has(store.lines[index]!),
-          ).length;
-          const checked = selected === 0 ? "false" : selected === indexes.length ? "true" : "mixed";
-          const name = this.#draftGroupName(group);
+          const { name, mark, markLabel } = names.get(group.key)!;
           return html`${group.kind === "fire" ? nothing : html`<div class="draft-drop-gap" data-draft-gap=${group.key} aria-hidden="true"></div>`}
             <section class="draft-group" data-draft-group=${group.key} aria-label=${name}>
-              <h3
-                class="draft-group-name"
+              <wt-course-heading
+                level="3"
+                mark=${mark}
+                mark-label=${markLabel}
                 data-draft-group-name
                 data-draft-drag-heading=${group.kind === "new" ? group.key : nothing}
                 @contextmenu=${group.kind === "new" ? preventTouchContextMenu : nothing}
                 ?data-draft-dragging=${this.draftDragging && this.#draftPress?.group?.key === group.key}
+                >${name}</wt-course-heading
               >
-                ${
-                  store.editsLocked
-                    ? name
-                    : html`<button
-                        type="button"
-                        class="option draft-group-select"
-                        role="checkbox"
-                        data-draft-group-select=${group.key}
-                        aria-checked=${checked}
-                        ?disabled=${store.sending || this.groupCommandBusy}
-                        @click=${() => {
-                          if (store.editsLocked || store.sending || this.groupCommandBusy) return;
-                          for (const index of indexes) {
-                            const line = store.lines[index]!;
-                            if (checked === "true") this.#selected.delete(line);
-                            else this.#selected.add(line);
-                          }
-                          this.requestUpdate();
-                        }}
-                      >
-                        <span aria-hidden="true"
-                          >${checked === "true" ? "☑" : checked === "mixed" ? "▣" : "☐"}</span
-                        >
-                        ${name}
-                      </button>`
-                }
-                ${this.#draftGroupMenu(store, group)}
-              </h3>
               ${repeat(
                 group.sections,
                 (section) => section.course?.id ?? "",
@@ -4649,11 +4536,6 @@ export class TillTableOrderScreen extends LitElement {
                     class="draft-section"
                     data-draft-section=${section.course?.id ?? ""}
                   >
-                    ${
-                      section.heading && section.course !== null
-                        ? html`<h4 class="draft-section-name">${section.course.name}</h4>`
-                        : nothing
-                    }
                     <till-basket
                       .hideKitchenNote=${true}
                       .lineDetails=${true}
@@ -5004,46 +4886,7 @@ export class TillTableOrderScreen extends LitElement {
       return;
     if (target === "new") {
       const layout = this.#draftLayout(store);
-      const newlyHeld = layout.filter((group) => group.kind === "new");
-      const anchorOf = (group: LayoutGroup): string | undefined => {
-        const index = group.sections[0]!.indexes[0]!;
-        const place = store.lines[index]!.place;
-        return place?.kind === "new" ? place.afterGroupId : undefined;
-      };
-      const heldIds = new Set(this.#heldInOrder.map((group) => group.id));
-      const inFiringOrder = [
-        ...layout.filter((group) => group.kind === "fire"),
-        ...this.#heldInOrder.flatMap((held) => [
-          ...layout.filter((group) => group.groupId === held.id),
-          ...newlyHeld.filter((group) => anchorOf(group) === held.id),
-        ]),
-        ...newlyHeld.filter((group) => !heldIds.has(anchorOf(group) ?? "")),
-        ...layout.filter((group) => group.kind === "join" && !heldIds.has(group.groupId!)),
-      ];
-      const chosen = new Set(indexes);
-      const source = inFiringOrder
-        .reverse()
-        .find((group) =>
-          group.sections.some((section) => section.indexes.some((index) => chosen.has(index))),
-        );
-      if (source === undefined) return;
-      const afterGroupId = source.kind === "join" ? source.groupId! : anchorOf(source);
-      const slot =
-        source.kind === "new"
-          ? source.slot! + 1
-          : source.kind === "fire"
-            ? 1
-            : (newlyHeld.find((group) => anchorOf(group) === afterGroupId)?.slot ??
-              Math.max(0, ...newlyHeld.map((group) => group.slot!)) + 1);
-      store.setLinePlaces(
-        indexes,
-        {
-          kind: "new",
-          slot,
-          ...(afterGroupId === undefined ? {} : { afterGroupId }),
-        },
-        { from: slot },
-      );
+      this.#placeInGap(store, layout, layout.length, indexes);
     } else {
       if (target.kind === "join" && !this.#heldGroupIds?.has(target.groupId)) return;
       if (
@@ -5065,6 +4908,11 @@ export class TillTableOrderScreen extends LitElement {
   #draftMoveDialog(store: WorkingOrderStore): TemplateResult {
     const opening = this.#draftMoveOpening;
     const layout = this.#draftLayout(store);
+    const names = this.#draftNames(store, layout);
+    const named = (key: string, fallback: string) => {
+      const name = names.get(key);
+      return name === undefined ? fallback : `${name.name} · ${name.markLabel}`;
+    };
     const option = (key: string, label: string, place: Place | "new") =>
       html`<wt-button
         variant="secondary"
@@ -5086,21 +4934,24 @@ export class TillTableOrderScreen extends LitElement {
       }}
     >
       <div class="action-options">
-        ${option("fire", t("table.destination_fire_now"), { kind: "fire" })}
+        ${option("fire", named("fire", t("table.destination_fire_now")), { kind: "fire" })}
         ${layout
           .filter((group) => group.kind === "new")
           .map((group) => {
             const place = store.lines[group.sections[0]!.indexes[0]!]!.place!;
-            return option(group.key, this.#draftGroupName(group), place);
+            return option(group.key, named(group.key, ""), place);
           })}
         ${this.#heldInOrder.map((group) =>
           option(
             `join:${group.id}`,
-            t("table.draft_joins_group").replace("{n}", groupNumberText(group)),
+            named(
+              `join:${group.id}`,
+              t("table.draft_joins_group").replace("{n}", groupNumberText(group)),
+            ),
             { kind: "join", groupId: group.id },
           ),
         )}
-        ${option("new", `+ ${t("table.move_new_group")}`, "new")}
+        ${option("new", `+ ${t("table.new_course")}`, "new")}
       </div>
       <wt-button
         slot="footer"

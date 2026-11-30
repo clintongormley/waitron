@@ -288,7 +288,9 @@ it("clears a partial family selection when folding so Fire cannot select extra u
 
 it("keeps the folded line selected when every expanded unit was ticked", async () => {
   const { el, draft } = await expandedUnits();
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-group-select]")!);
+  const ticks = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-select]")];
+  expect(ticks).toHaveLength(3);
+  for (const tick of ticks) await userEvent.click(tick);
   await el.updateComplete;
   expect(fold(el)).not.toBeNull();
   await userEvent.click(fold(el)!);

@@ -725,9 +725,7 @@ export class TillSentOrders extends LitElement {
     const group = section.group!;
     const index = expected.ids.indexOf(group.id);
     const fireAction = fireInReminder
-      ? html`<span class="held-later" slot="end" data-held-later
-          >${t("table.group_held_later")}</span
-        >`
+      ? nothing
       : html`<wt-button
           slot="end"
           variant="secondary"
@@ -800,6 +798,7 @@ export class TillSentOrders extends LitElement {
   ): TemplateResult {
     const id = section.group?.id ?? "";
     const held = isHeld(section);
+    const label = held && fireInReminder ? t("table.group_held_later") : undefined;
     const released = servable(section.rows);
     const now = this.#displayNow();
     const opening = this.#opening;
@@ -810,7 +809,7 @@ export class TillSentOrders extends LitElement {
       data-held-group=${held ? id : nothing}
       ?data-dragging=${held && this.dragging === id}
     >
-      <wt-course-heading level="3">
+      <wt-course-heading level="3" mark=${label ? "held" : nothing} mark-label=${label ?? nothing}>
         ${
           held
             ? html`<span
