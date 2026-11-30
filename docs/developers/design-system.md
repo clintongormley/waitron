@@ -7642,9 +7642,10 @@ the link becomes the muted text "Slip printed", which does nothing; a failed pri
 and shows the alert. On a phone held sideways the tick and amount sit beside what the host slots.
 
 After a guest of Split equally on a table pays, on a phone or a till, Pay shows the Paid screen
-while guests are left: "Guest n paid", the share plus its tip, and where the receipt went (on the
-bill's receipt or full invoice at the end, or the guest's own receipt sent to the device's receipt
-printer, not printed for want of one switched on, or waiting for the card), over the share list
+while guests are left: "Guest n paid", what the bill's record of the payment took (amount and
+tip), and where the receipt went (on the bill's receipt or full invoice at the end, or the guest's
+own receipt sent to the receipt printer the device had when the payment was received, not printed
+for want of one switched on, or waiting for the card), over the share list
 with the next guest `current` and detailed "next", then Change the number of guests, which opens
 Split equally with the count kept. The foot's next step names the next guest and their share. A
 till whose share card is left at the reader ends the split and shows Pay's form; Counter, An

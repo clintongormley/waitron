@@ -19,8 +19,8 @@ export interface PaidShare {
   readonly paymentId?: string;
   /** The guest asked for a receipt of their own. */
   readonly ownReceipt?: true;
-  /** The device's receipt printer when the payment was answered; unset while its equipment was
-   * not read. */
+  /** The device's receipt printer when the payment was received, or for a card still at the
+   * reader when it was answered; unset if its equipment was not read then. */
   readonly printer?: PayPrinter;
 }
 
@@ -104,11 +104,14 @@ export class ShareRun {
     if (taken.pending !== undefined) this.#cards.set(taken, entry);
   }
 
-  /** A card the run counted while in progress was charged. */
-  received(taken: ShareTaken): void {
+  /** A card the run counted while in progress was charged, the device's receipt printer by then
+   * `printer`, as the box chooses the printer only once the card goes through. */
+  received(taken: ShareTaken, printer: PayPrinter | null): void {
     const entry = this.#cards.get(taken);
     if (entry === undefined) return;
     entry.state = "received";
+    if (printer === null) delete entry.printer;
+    else entry.printer = printer;
     this.#cards.delete(taken);
   }
 

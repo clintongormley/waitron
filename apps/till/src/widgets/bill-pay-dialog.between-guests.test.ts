@@ -393,7 +393,8 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(paid(el)!.receiptLine).toBe("Own receipt sent to Bar");
   });
 
-  it("on a phone, the own receipt waits beside a card at the reader, then names the printer it had", async () => {
+  /** A phone's Paid for Guest 1, own receipt Yes, its card still at the reader. */
+  async function cardAtReader() {
     const { el, quotes } = await started(true, {
       ownReceiptOffered: true,
       equipment: { roles: [roleOf("receipt", equipmentItem("p1", "Bar"), [])] },
@@ -412,6 +413,24 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       { change: null, paymentId: "p1", pending: "24.44" },
       'input[name="ownReceipt"][value="yes"]',
     );
+    return el;
+  }
+
+  /** The card goes through, the device's receipt printer by then `printer`. */
+  async function cardThrough(el: TillBillPayDialog, printer: ReturnType<typeof equipmentItem>) {
+    el.equipment = { roles: [roleOf("receipt", printer, [])] };
+    await settle(el);
+    el.balance = balanceOf({
+      received: "24.44",
+      outstanding: "48.86",
+      payments: [payment("p1", "24.44")],
+    });
+    el.taken = { change: null, settled: true };
+    await settle(el);
+  }
+
+  it("on a phone, the own receipt waits beside a card at the reader", async () => {
+    const el = await cardAtReader();
 
     const waiting = "Own receipt prints when the card goes through";
     const line = [...paid(el)!.shadowRoot!.querySelectorAll("div")].find(
@@ -420,16 +439,19 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(line?.checkVisibility()).toBe(true);
     expect(text(inPaid(el, "wt-amount-block"))).toBe(`Guest 1 paid ${waiting}`);
     expect(inPaid(el, "[data-paid-tick]")?.checkVisibility() ?? false).toBe(false);
+  });
 
-    el.equipment = { roles: [roleOf("receipt", equipmentItem("p2", "Kitchen"), [])] };
-    el.balance = balanceOf({
-      received: "24.44",
-      outstanding: "48.86",
-      payments: [payment("p1", "24.44")],
-    });
-    el.taken = { change: null, settled: true };
-    await settle(el);
-    expect(paid(el)!.receiptLine).toBe("Own receipt sent to Bar");
+  // The box picks the printer when the card goes through, not when it reached the reader.
+  it("on a phone, a card that goes through later names the printer the device has then", async () => {
+    const el = await cardAtReader();
+    await cardThrough(el, equipmentItem("p2", "Kitchen"));
+    expect(paid(el)!.receiptLine).toBe("Own receipt sent to Kitchen");
+  });
+
+  it("on a phone, a card that goes through after the printer was switched off says it was not printed", async () => {
+    const el = await cardAtReader();
+    await cardThrough(el, equipmentItem("p1", "Bar", { available: false }));
+    expect(paid(el)!.receiptLine).toBe(t("paid.own_receipt_no_printer"));
   });
 
   it("Check again keeps the guest's own receipt, which the request sent again still asks for", async () => {

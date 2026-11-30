@@ -113,6 +113,8 @@ generated files.
   answer's change (`taken.change`, set from `result.payment.change`, `till-app.ts:22619`); none
   when the change is zero. So €30.00 handed over for a €24.43 share with no tip reads "€24.43 in
   cash", "Give €5.57 in change" (question 3).
+  (2026-11-30: the sentence now uses the bill's record of the payment, amount and tip, as review
+  asked; see the PR.)
 - **The list** (`wt-share-list`, lane O's, unchanged): 12 px in from the sides by its own
   `margin: 0 var(--wt-space-3)` (`packages/ui/src/components/wt-share-list.ts:29`), 10 px above and
   below from the host, as `split-equally.ts:61-63`. Paid guests `paid` with "card · tip €2.44" or

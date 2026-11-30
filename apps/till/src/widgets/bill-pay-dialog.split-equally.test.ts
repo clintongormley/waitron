@@ -679,7 +679,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     },
   );
 
-  it("a paid guest's share refunded elsewhere under the next-guest sheet leaves Take the next with no count", async () => {
+  it("a paid guest's share refunded elsewhere while Paid shows leaves Take the next with no count", async () => {
     const el = await onPhone();
     const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
     el.quoteContext = "table bill";

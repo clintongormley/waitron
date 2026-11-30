@@ -42,8 +42,8 @@ export interface SharePaid {
 }
 
 /** Only what the till knows: the server issues an own receipt once the card is received, and
- * queues it on the device's receipt printer only if that printer is switched on. Before the
- * device's equipment is read the till cannot tell, so it says nothing. */
+ * queues it on the device's receipt printer only if that printer is switched on then. If the
+ * device's equipment was not read when the payment was received, it says nothing. */
 function receiptLine(share: PaidShare, fullInvoice: boolean): string {
   if (share.ownReceipt !== true)
     return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");

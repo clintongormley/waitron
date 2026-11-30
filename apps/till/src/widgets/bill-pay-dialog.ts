@@ -598,7 +598,7 @@ export class TillBillPayDialog extends LitElement {
         this.#endRun();
     }
     if (changed.has("taken") && this.taken?.settled === true)
-      this.#run.received(changed.get("taken") as PayTaken);
+      this.#run.received(changed.get("taken") as PayTaken, this.#printer());
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
       this.#takenForItems = asked?.choice.kind === "items";
@@ -634,8 +634,8 @@ export class TillBillPayDialog extends LitElement {
     this.#accept(null);
   }
 
-  /** Whether the sheet still shows the payment last taken as it was answered: Take the next not
-   * pressed, and nothing changed in the form since. */
+  /** Whether the sheet still shows the payment last taken as it was answered: neither Take the
+   * next nor Paid's Next pressed, and nothing changed in the form since. */
   get showsTaken(): boolean {
     return (
       this.taken !== null &&
@@ -650,7 +650,7 @@ export class TillBillPayDialog extends LitElement {
   cardEnded(taken: PayTaken, charged: boolean): void {
     if (!this.#run.counts(taken)) return;
     this.requestUpdate();
-    if (charged) return this.#run.received(taken);
+    if (charged) return this.#run.received(taken, this.#printer());
     this.#shareLost();
   }
 
@@ -690,11 +690,15 @@ export class TillBillPayDialog extends LitElement {
    * holds one fewer, and the next guest is offered while money is owing (on a till, only while the
    * split has guests left). A card in progress that is then received was counted already. */
   #offerNext(taken: PayTaken): void {
-    this.#run.taken(taken, this.equipment === null ? null : payPrinterOf(this.equipment));
+    this.#run.taken(taken, this.#printer());
     if (!this.handheld && !(this.#owing() && this.#run.left > 0)) return this.#run.end();
     const left = this.#sharesLeft();
     if (left > 0) this.people = String(left);
     this.nextOffered = this.#owing();
+  }
+
+  #printer() {
+    return this.equipment === null ? null : payPrinterOf(this.equipment);
   }
 
   #owing(): boolean {

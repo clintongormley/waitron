@@ -134,12 +134,20 @@ describe("sharePaidScreen", () => {
     );
   });
 
-  it("names the printer the device had when the guest paid once their card goes through", () => {
+  it("names the printer the device has when the guest's card goes through", () => {
     const taken: ShareTaken = { pending: "24.44" };
     const run = recorded({ ownReceipt: true, taken });
-    run.received(taken);
+    run.received(taken, { kind: "ready", id: "p2", name: "Kitchen" });
 
-    expect(drawn(run).receiptLine).toBe("Own receipt sent to Bar");
+    expect(drawn(run).receiptLine).toBe("Own receipt sent to Kitchen");
+  });
+
+  it("says nothing of where the receipt went when the equipment was not read as the card went through", () => {
+    const taken: ShareTaken = { pending: "24.44" };
+    const run = recorded({ ownReceipt: true, taken });
+    run.received(taken, null);
+
+    expect(drawn(run).receiptLine).toBe("");
   });
 
   it("refuses above the foot's buttons with the shared form message", async () => {
