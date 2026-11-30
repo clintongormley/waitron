@@ -11,7 +11,7 @@ import {
 } from "@waitron/shared";
 import type { Decimal, DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
-import type { TrustedClock, VatBreakdownLine } from "@waitron/fiscal";
+import type { VatBreakdownLine } from "@waitron/fiscal";
 import {
   CORE_MIGRATIONS,
   captureError,
@@ -24,13 +24,20 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { eq } from "drizzle-orm";
-import { previewCorrectionAmounts } from "./correction-history.js";
-import { recordCorrection } from "./record-correction.js";
 import { recordReplacement } from "./record-replacement.js";
 import { recordSale } from "./record-sale.js";
 import type { RecordSaleLine } from "./record-sale.js";
 import { readReceiptStanding } from "./receipt-standing.js";
-import { seedBareSale, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import {
+  beerAndChips,
+  cashSale,
+  clockAt,
+  giveBack,
+  seedBareSale,
+  seedCorrectiveSeries,
+  seedTaxpayer,
+  type SaleSeat,
+} from "../test/fixtures.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -38,53 +45,7 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
-function clockAt(iso: string): TrustedClock {
-  return {
-    now: () => ({
-      instant: new Date(iso),
-      offsetMinutes: 60,
-      confident: true,
-      confidence: "anchored",
-      anchorAgeSeconds: 0,
-    }),
-    anchor: () => {
-      throw new Error("not used");
-    },
-    currentAnchor: () => null,
-  };
-}
-
-const clock = clockAt("2026-03-01T13:05:00+01:00");
-
-// The spec's receipt: 1 beer 3.00 and 2 chips 6.00, both at 10%: 8.18 + 0.82.
-function beerAndChips(): RecordSaleLine[] {
-  return [
-    {
-      lineNo: 1,
-      name: "Beer",
-      descriptions: { "es-ES": "Beer" },
-      quantity: "1",
-      unitPrice: "2.73",
-      vatRate: "10.00",
-      lineTotal: "2.73",
-      lineGross: "3.00",
-    },
-    {
-      lineNo: 2,
-      name: "Chips",
-      descriptions: { "es-ES": "Chips" },
-      quantity: "2",
-      unitPrice: "2.73",
-      vatRate: "10.00",
-      lineTotal: "5.45",
-      lineGross: "6.00",
-      listGross: "6.00",
-      listUnitPriceGross: "3.00",
-      category: "Sides",
-      productId: "product-chips",
-    },
-  ];
-}
+const clock = clockAt("2026-03-01T13:05:00+01:00", 60);
 
 let backend: FakeFiscalBackend;
 let deviceId: DeviceId;
@@ -92,6 +53,7 @@ let nodeId: NodeId;
 let seriesId: SeriesId;
 let rectSeriesId: SeriesId;
 let sessionId: string;
+let seat: SaleSeat;
 
 beforeEach(async () => {
   ({ deviceId, nodeId, seriesId } = await seedTaxpayer(suite.db));
@@ -109,6 +71,17 @@ beforeEach(async () => {
   ).id;
   backend = new FakeFiscalBackend(suite.db);
   await withTransaction(suite.db, (tx) => backend.registerNode(tx, nodeId));
+  seat = {
+    db: suite.db,
+    backend,
+    deviceId,
+    nodeId,
+    seriesId,
+    correctiveSeriesId: rectSeriesId,
+    sessionId,
+    saleClock: clock,
+    refundClock: clock,
+  };
 });
 
 async function sell(
@@ -117,24 +90,7 @@ async function sell(
   extra: Partial<Parameters<typeof recordSale>[2]> = {},
 ) {
   const { saleId } = await withTransaction(suite.db, (tx) =>
-    recordSale(tx, backend, {
-      operationDescription: "Sale on premises",
-      origin: deviceOrigin(deviceId),
-      nodeId,
-      seriesId,
-      locale: "es-ES",
-      invoiceLocales: ["es-ES"],
-      total,
-      lines,
-      settlement: {
-        kind: "immediate",
-        tenders: [
-          { method: "cash", amount: total, tipAmount: "0", settledAt: clock.now().instant },
-        ],
-      },
-      clock,
-      ...extra,
-    }),
+    recordSale(tx, backend, { ...cashSale(seat, lines, total), ...extra }),
   );
   return { saleId, ids: (await rowsOf(saleId)).map((row) => row.id) };
 }
@@ -145,33 +101,6 @@ function rowsOf(saleId: SaleId) {
     .from(saleLines)
     .where(eq(saleLines.saleId, saleId))
     .orderBy(saleLines.lineNo);
-}
-
-/** Gives `gross` back as `fileCorrectionIn` files it: the preview, then its lines and split. */
-async function giveBack(saleId: SaleId, gross: string, lineIds?: string[]) {
-  return withTransaction(suite.db, async (tx) => {
-    const preview = await previewCorrectionAmounts(tx, backend, saleId, nodeId, {
-      gross: decimal(gross),
-      ...(lineIds === undefined ? {} : { lineIds }),
-    });
-    await recordCorrection(tx, backend, {
-      operationDescription: "Sale on premises",
-      origin: deviceOrigin(deviceId),
-      nodeId,
-      seriesId: rectSeriesId,
-      correctsSaleId: saleId,
-      total: negateDecimal(preview.gross),
-      lines: preview.lines,
-      partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
-        rate,
-        base: negateDecimal(base),
-        tax: negateDecimal(tax),
-      })),
-      authz: { sessionId },
-      clock,
-    });
-    return preview;
-  });
 }
 
 function standing(saleId: SaleId) {
@@ -249,7 +178,7 @@ it("reads an untouched receipt as itself: its number, issue, day, lines and spli
 
 it("drops the beer refunded whole, keeping the chips at their own line number", async () => {
   const { saleId, ids } = await sell();
-  await giveBack(saleId, "3.00", [ids[0]!]);
+  await giveBack(seat, saleId, "3.00", [ids[0]!]);
 
   const found = await standing(saleId);
 
@@ -269,7 +198,7 @@ it("drops the beer refunded whole, keeping the chips at their own line number", 
 
 it("keeps two chips at their list price, charged what is left, after one chips' worth is given back", async () => {
   const { saleId, ids } = await sell();
-  await giveBack(saleId, "3.00", [ids[1]!]);
+  await giveBack(seat, saleId, "3.00", [ids[1]!]);
 
   const found = await standing(saleId);
 
@@ -288,7 +217,7 @@ it("keeps two chips at their list price, charged what is left, after one chips' 
 
 it("takes €1.00 of goodwill off the chips' charge and their split", async () => {
   const { saleId, ids } = await sell();
-  await giveBack(saleId, "1.00", [ids[1]!]);
+  await giveBack(seat, saleId, "1.00", [ids[1]!]);
 
   const found = await standing(saleId);
 
@@ -338,7 +267,7 @@ it("sums exactly after a partial refund of a receipt whose free item holds a sha
       ],
     },
   );
-  const preview = await giveBack(saleId, "5.00");
+  const { preview } = await giveBack(seat, saleId, "5.00");
 
   const found = await standing(saleId);
 
@@ -406,7 +335,7 @@ const dividedSetMenuSplit = {
 /** Files `found` as a sale of its own and gives it back whole, as a refund of that sale would. */
 async function sellAndGiveBackWhole(found: Awaited<ReturnType<typeof standing>>) {
   const { saleId } = await sell(found.lines, found.total, { vatBreakdown: found.vatBreakdown });
-  const preview = await giveBack(saleId, found.total);
+  const { preview } = await giveBack(seat, saleId, found.total);
   expect(preview.gross).toBe(found.total);
   const after = await standing(saleId);
   expect(after.total).toBe("0.00");
@@ -463,7 +392,7 @@ it("reads an untouched divided set menu as the receipt's own lines, its 0.00 row
 
 it("sums exactly after a partial refund of a divided set menu, its parts still netting to nothing", async () => {
   const { saleId } = await sell(dividedSetMenu(), "14.00", dividedSetMenuSplit);
-  await giveBack(saleId, "7.00");
+  await giveBack(seat, saleId, "7.00");
 
   const found = await standing(saleId);
 
@@ -483,7 +412,7 @@ it("sums exactly after a partial refund of a divided set menu, its parts still n
 
 it("keeps a 0.00 rate in the split while the set menu's row still stands at it", async () => {
   const { saleId, ids } = await sell(dividedSetMenu(), "14.00", dividedSetMenuSplit);
-  await giveBack(saleId, "10.42", [ids[2]!]);
+  await giveBack(seat, saleId, "10.42", [ids[2]!]);
 
   const found = await standing(saleId);
 
@@ -501,7 +430,7 @@ it("keeps a 0.00 rate in the split while the set menu's row still stands at it",
 
 it("drops a divided set menu's row once every dish's share of its price has been given back", async () => {
   const { saleId } = await sell(dividedSetMenu(), "14.00", dividedSetMenuSplit);
-  await giveBack(saleId, "14.00");
+  await giveBack(seat, saleId, "14.00");
 
   const found = await standing(saleId);
 
@@ -542,7 +471,7 @@ it("keeps the parts netting to nothing across two divided set menus after one's 
       ],
     },
   );
-  await giveBack(saleId, "7.00", [ids[4]!, ids[5]!]);
+  await giveBack(seat, saleId, "7.00", [ids[4]!, ids[5]!]);
 
   const found = await standing(saleId);
 
@@ -561,7 +490,7 @@ it("refuses a divided set menu whose dishes carried more of its price than it ha
     "14.00",
     dividedSetMenuSplit,
   );
-  await giveBack(saleId, "14.00");
+  await giveBack(seat, saleId, "14.00");
 
   const error = await captureError(() => standing(saleId));
   expect(error).toMatchObject({ code: "sale.correction_history_unusable" });
@@ -580,7 +509,7 @@ it("keeps a line filed at 0.00 that nothing was given back from", async () => {
     listGross: "1.00",
   };
   const { saleId, ids } = await sell([...beerAndChips(), bread]);
-  await giveBack(saleId, "3.00", [ids[0]!]);
+  await giveBack(seat, saleId, "3.00", [ids[0]!]);
 
   const found = await standing(saleId);
 
@@ -639,8 +568,8 @@ it("keeps the lines' bases on the split after refunds whose rounding moved a cen
     "6.47",
     { vatBreakdown: [{ rate: decimal("10.00"), base: decimal("5.88"), tax: decimal("0.59") }] },
   );
-  await giveBack(saleId, "0.73", [ids[2]!]);
-  await giveBack(saleId, "3.27", [ids[0]!]);
+  await giveBack(seat, saleId, "0.73", [ids[2]!]);
+  await giveBack(seat, saleId, "3.27", [ids[0]!]);
 
   const found = await standing(saleId);
 
@@ -684,7 +613,7 @@ it("keeps each line's own base at a rate nothing was given back from", async () 
       ],
     },
   );
-  await giveBack(saleId, "1.50", [ids[3]!]);
+  await giveBack(seat, saleId, "1.50", [ids[3]!]);
 
   const found = await standing(saleId);
 
@@ -708,11 +637,11 @@ it("stands as the receipt's replacement: its number, issue and day, with what wa
       correctsSaleId: saleId,
       operationDate: "2026-02-27",
       authz: { sessionId },
-      clock: clockAt("2026-03-02T10:00:00+01:00"),
+      clock: clockAt("2026-03-02T10:00:00+01:00", 60),
     }),
   );
   const copies = await rowsOf(replacementId);
-  await giveBack(saleId, "3.00", [copies[0]!.id]);
+  await giveBack(seat, saleId, "3.00", [copies[0]!.id]);
 
   const found = await standing(saleId);
 
@@ -738,7 +667,7 @@ it("takes its operation day from a receipt issued the next day for the day befor
 
 it("reads a receipt given back whole as nothing left", async () => {
   const { saleId } = await sell();
-  await giveBack(saleId, "9.00");
+  await giveBack(seat, saleId, "9.00");
 
   const found = await standing(saleId);
 
@@ -754,7 +683,7 @@ it("refuses an unknown sale", async () => {
 
 it("refuses a corrective invoice, whose history cannot be read as a receipt's", async () => {
   const { saleId } = await sell();
-  await giveBack(saleId, "1.00");
+  await giveBack(seat, saleId, "1.00");
   const [corrective] = await suite.db
     .select({ id: sales.id })
     .from(sales)

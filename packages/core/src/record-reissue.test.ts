@@ -4,7 +4,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 import {
   decimal,
   deviceOrigin,
-  negateDecimal,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
 } from "@waitron/shared";
@@ -29,8 +28,6 @@ import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDevice, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
-import { previewCorrectionAmounts } from "./correction-history.js";
-import { recordCorrection } from "./record-correction.js";
 import { recordReplacement } from "./record-replacement.js";
 import { previewReissue, recordReissue } from "./record-reissue.js";
 import { readReceiptStanding } from "./receipt-standing.js";
@@ -38,7 +35,16 @@ import type { ReissueRefusal, RecordReissueInput } from "./record-reissue.js";
 import { recordSale } from "./record-sale.js";
 import { settleSale } from "./settle-sale.js";
 import type { RecordSaleInput, RecordSaleLine } from "./record-sale.js";
-import { seedBareSale, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
+import {
+  beerAndChips,
+  cashSale,
+  clockAt,
+  giveBack,
+  seedBareSale,
+  seedCorrectiveSeries,
+  seedTaxpayer,
+  type SaleSeat,
+} from "../test/fixtures.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -46,54 +52,9 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
-function clockAt(iso: string, offsetMinutes = 120): TrustedClock {
-  return {
-    now: () => ({
-      instant: new Date(iso),
-      offsetMinutes,
-      confident: true,
-      confidence: "anchored",
-      anchorAgeSeconds: 0,
-    }),
-    anchor: () => {
-      throw new Error("not used");
-    },
-    currentAnchor: () => null,
-  };
-}
-
-const saleClock = clockAt("2026-09-30T11:05:00Z");
-const refundClock = clockAt("2026-10-01T09:00:00Z");
-const swapClock = clockAt("2026-10-02T08:30:00Z");
-
-// §4's receipt: 1 beer 3.00 and 2 chips 6.00, both at 10%: 8.18 + 0.82.
-function beerAndChips(): RecordSaleLine[] {
-  return [
-    {
-      lineNo: 1,
-      name: "Beer",
-      descriptions: { "es-ES": "Beer" },
-      quantity: "1",
-      unitPrice: "2.73",
-      vatRate: "10.00",
-      lineTotal: "2.73",
-      lineGross: "3.00",
-    },
-    {
-      lineNo: 2,
-      name: "Chips",
-      descriptions: { "es-ES": "Chips" },
-      quantity: "2",
-      unitPrice: "2.73",
-      vatRate: "10.00",
-      lineTotal: "5.45",
-      lineGross: "6.00",
-      listGross: "6.00",
-      listUnitPriceGross: "3.00",
-      productId: "product-chips",
-    },
-  ];
-}
+const saleClock = clockAt("2026-09-30T11:05:00Z", 120);
+const refundClock = clockAt("2026-10-01T09:00:00Z", 120);
+const swapClock = clockAt("2026-10-02T08:30:00Z", 120);
 
 const acme = { taxId: "12345678Z", legalName: "Acme SL", countryCode: "ES" };
 const acmeAddress = "Calle Mayor 2, 28013 Madrid";
@@ -106,6 +67,7 @@ let rectSeriesId: SeriesId;
 let fullSeriesId: SeriesId;
 let personId: string;
 let sessionId: string;
+let seat: SaleSeat;
 
 beforeEach(async () => {
   ({ deviceId, nodeId, seriesId } = await seedTaxpayer(suite.db));
@@ -132,27 +94,23 @@ beforeEach(async () => {
   ).id;
   backend = new FakeFiscalBackend(suite.db);
   await withTransaction(suite.db, (tx) => backend.registerNode(tx, nodeId));
+  seat = {
+    db: suite.db,
+    backend,
+    deviceId,
+    nodeId,
+    seriesId,
+    correctiveSeriesId: rectSeriesId,
+    sessionId,
+    saleClock,
+    refundClock,
+  };
 });
 
 async function sell(extra: Partial<RecordSaleInput> = {}): Promise<SaleId> {
-  const total = extra.total ?? "9.00";
   const { saleId } = await withTransaction(suite.db, (tx) =>
     recordSale(tx, backend, {
-      operationDescription: "Sale on premises",
-      origin: deviceOrigin(deviceId),
-      nodeId,
-      seriesId,
-      locale: "es-ES",
-      invoiceLocales: ["es-ES"],
-      total,
-      lines: beerAndChips(),
-      settlement: {
-        kind: "immediate",
-        tenders: [
-          { method: "cash", amount: total, tipAmount: "0", settledAt: saleClock.now().instant },
-        ],
-      },
-      clock: saleClock,
+      ...cashSale(seat, beerAndChips(), extra.total ?? "9.00"),
       receipt: {
         guestCount: 2,
         departmentId: null,
@@ -172,33 +130,6 @@ async function lineIdsOf(saleId: SaleId): Promise<string[]> {
     .where(eq(saleLines.saleId, saleId))
     .orderBy(saleLines.lineNo);
   return rows.map((row) => row.id);
-}
-
-/** Gives `gross` back as `fileCorrectionIn` files it. */
-async function giveBack(saleId: SaleId, gross: string, lineIds?: string[]): Promise<SaleId> {
-  return withTransaction(suite.db, async (tx) => {
-    const preview = await previewCorrectionAmounts(tx, backend, saleId, nodeId, {
-      gross: decimal(gross),
-      ...(lineIds === undefined ? {} : { lineIds }),
-    });
-    const { saleId: correctionId } = await recordCorrection(tx, backend, {
-      operationDescription: "Sale on premises",
-      origin: deviceOrigin(deviceId),
-      nodeId,
-      seriesId: rectSeriesId,
-      correctsSaleId: saleId,
-      total: negateDecimal(preview.gross),
-      lines: preview.lines,
-      partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
-        rate,
-        base: negateDecimal(base),
-        tax: negateDecimal(tax),
-      })),
-      authz: { sessionId },
-      clock: refundClock,
-    });
-    return correctionId;
-  });
 }
 
 function inputFor(receiptSaleId: SaleId): RecordReissueInput {
@@ -281,7 +212,7 @@ async function expectRefused(
 it("credits what §4's receipt stands at on the receipt series, then issues the full invoice for it", async () => {
   const receipt = await sell();
   const [beer] = await lineIdsOf(receipt);
-  await giveBack(receipt, "3.00", [beer!]);
+  await giveBack(seat, receipt, "3.00", [beer!]);
   const credits = vi.spyOn(backend, "recordCredit");
   const files = vi.spyOn(backend, "recordSale");
 
@@ -491,7 +422,7 @@ it("keeps a 0.00 VAT group a free line still stands at, on the credit and the fu
     ],
   });
   const [beer] = await lineIdsOf(receipt);
-  await giveBack(receipt, "3.00", [beer!]);
+  await giveBack(seat, receipt, "3.00", [beer!]);
 
   const { creditSaleId, invoiceSaleId } = await swap(receipt);
 
@@ -515,7 +446,7 @@ it("files no sale day on either document when the swap is on the receipt's own d
   const { creditSaleId, invoiceSaleId } = await swap(
     receipt,
     backend,
-    clockAt("2026-09-30T18:00:00Z"),
+    clockAt("2026-09-30T18:00:00Z", 120),
   );
 
   expect((await saleRow(creditSaleId)).supplyDay).toBeNull();
@@ -567,7 +498,7 @@ it("previews and saves a kept extra of a line refunded whole as a line of its ow
     lines: [...beerAndChips(), extra(3, "Lemon", 1), extra(4, "Ketchup", 2)],
   });
   const [beer] = await lineIdsOf(receipt);
-  await giveBack(receipt, "3.00", [beer!]);
+  await giveBack(seat, receipt, "3.00", [beer!]);
 
   const { standing } = await withTransaction(suite.db, (tx) =>
     previewReissue(tx, backend, receipt),
@@ -668,7 +599,7 @@ it("refuses a full invoice, a sale naming a customer", async () => {
 it("refuses a corrective by differences", async () => {
   const receipt = await sell();
   const [beer] = await lineIdsOf(receipt);
-  const correction = await giveBack(receipt, "3.00", [beer!]);
+  const { correctionId: correction } = await giveBack(seat, receipt, "3.00", [beer!]);
   await expectRefused(correction, "not_simplified");
 });
 
@@ -933,7 +864,7 @@ it("refuses a receipt that stands at 0.00 while a 0.00 line still stands on it",
       },
     ],
   });
-  await giveBack(receipt, "9.00");
+  await giveBack(seat, receipt, "9.00");
   const standing = await withTransaction(suite.db, (tx) => readReceiptStanding(tx, receipt));
   expect(standing.total).toBe("0.00");
   expect(standing.lines.map((line) => [line.name, line.lineGross])).toEqual([["Bread", "0.00"]]);
@@ -942,7 +873,7 @@ it("refuses a receipt that stands at 0.00 while a 0.00 line still stands on it",
 
 it("refuses a receipt given back whole, on its total", async () => {
   const receipt = await sell();
-  await giveBack(receipt, "9.00");
+  await giveBack(seat, receipt, "9.00");
   await expectRefused(receipt, "nothing_left");
 });
 

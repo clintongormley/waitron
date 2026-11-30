@@ -1,9 +1,20 @@
-import { readSettings, VENUE_SETTINGS } from "@waitron/db";
-import { saleId as brandSaleId, seriesId as brandSeriesId, stringToCents } from "@waitron/shared";
+import { readSettings, VENUE_SETTINGS, withTransaction } from "@waitron/db";
+import {
+  decimal,
+  deviceOrigin,
+  negateDecimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  stringToCents,
+} from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
+import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { invoiceSeries, sales, taxpayer } from "@waitron/db";
 import type { Database } from "@waitron/db";
 import { seedDevice, seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { previewCorrectionAmounts } from "../src/correction-history.js";
+import { recordCorrection } from "../src/record-correction.js";
+import type { RecordSaleInput, RecordSaleLine } from "../src/record-sale.js";
 
 export interface SeededTaxpayer {
   deviceId: DeviceId;
@@ -112,4 +123,119 @@ export async function seedBareSale(
     })
     .returning({ id: sales.id });
   return brandSaleId(row!.id);
+}
+
+/** A confident clock that always reads `iso`, at `offsetMinutes` from UTC. */
+export function clockAt(iso: string, offsetMinutes: number): TrustedClock {
+  return {
+    now: () => ({
+      instant: new Date(iso),
+      offsetMinutes,
+      confident: true,
+      confidence: "anchored",
+      anchorAgeSeconds: 0,
+    }),
+    anchor: () => {
+      throw new Error("not used");
+    },
+    currentAnchor: () => null,
+  };
+}
+
+/** A receipt of 1 beer 3.00 and 2 chips 6.00, both at 10%: 8.18 + 0.82. */
+export function beerAndChips(): RecordSaleLine[] {
+  return [
+    {
+      lineNo: 1,
+      name: "Beer",
+      descriptions: { "es-ES": "Beer" },
+      quantity: "1",
+      unitPrice: "2.73",
+      vatRate: "10.00",
+      lineTotal: "2.73",
+      lineGross: "3.00",
+    },
+    {
+      lineNo: 2,
+      name: "Chips",
+      descriptions: { "es-ES": "Chips" },
+      quantity: "2",
+      unitPrice: "2.73",
+      vatRate: "10.00",
+      lineTotal: "5.45",
+      lineGross: "6.00",
+      listGross: "6.00",
+      listUnitPriceGross: "3.00",
+      category: "Sides",
+      productId: "product-chips",
+    },
+  ];
+}
+
+/** Where {@link cashSale} sells and {@link giveBack} gives back. */
+export interface SaleSeat {
+  db: Database;
+  backend: FiscalBackend;
+  deviceId: DeviceId;
+  nodeId: NodeId;
+  seriesId: SeriesId;
+  correctiveSeriesId: SeriesId;
+  /** A supervisor's session, which a correction is authorised by. */
+  sessionId: string;
+  saleClock: TrustedClock;
+  refundClock: TrustedClock;
+}
+
+/** A sale of `lines` for `total` on the seat's series, paid in cash at its sale clock. */
+export function cashSale(seat: SaleSeat, lines: RecordSaleLine[], total: string): RecordSaleInput {
+  return {
+    operationDescription: "Sale on premises",
+    origin: deviceOrigin(seat.deviceId),
+    nodeId: seat.nodeId,
+    seriesId: seat.seriesId,
+    locale: "es-ES",
+    invoiceLocales: ["es-ES"],
+    total,
+    lines,
+    settlement: {
+      kind: "immediate",
+      tenders: [
+        {
+          method: "cash",
+          amount: total,
+          tipAmount: "0",
+          settledAt: seat.saleClock.now().instant,
+        },
+      ],
+    },
+    clock: seat.saleClock,
+  };
+}
+
+/** Gives `gross` back from `saleId` as `fileCorrectionIn` files it: the preview, then its lines and
+ * split, at the seat's refund clock. */
+export async function giveBack(seat: SaleSeat, saleId: SaleId, gross: string, lineIds?: string[]) {
+  return withTransaction(seat.db, async (tx) => {
+    const preview = await previewCorrectionAmounts(tx, seat.backend, saleId, seat.nodeId, {
+      gross: decimal(gross),
+      ...(lineIds === undefined ? {} : { lineIds }),
+    });
+    const { saleId: correctionId } = await recordCorrection(tx, seat.backend, {
+      operationDescription: "Sale on premises",
+      origin: deviceOrigin(seat.deviceId),
+      nodeId: seat.nodeId,
+      seriesId: seat.correctiveSeriesId,
+      correctsSaleId: saleId,
+      total: negateDecimal(preview.gross),
+      lines: preview.lines,
+      partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
+        rate,
+        base: negateDecimal(base),
+        tax: negateDecimal(tax),
+      })),
+      authz: { sessionId: seat.sessionId },
+      clock: seat.refundClock,
+    });
+    return { preview, correctionId };
+  });
 }
