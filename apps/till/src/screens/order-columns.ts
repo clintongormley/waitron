@@ -88,8 +88,7 @@ export class TickedRowKept implements ReactiveController {
     const tick = event
       .composedPath()
       .find(
-        (node): node is Element =>
-          node instanceof Element && node.matches("[data-draft-select], [data-draft-group-select]"),
+        (node): node is Element => node instanceof Element && node.matches("[data-draft-select]"),
       );
     // Only a row showing when ticked, even in part: one the bar would cover, not one out of view.
     const pane = this.host.renderRoot.querySelector("[data-draft-pane]");
@@ -179,7 +178,7 @@ export class AllergyTabStop implements ReactiveController {
   }
 }
 
-/** A ticked row's box: a row's tick is slotted into its basket entry; a group's is its heading. */
+/** A ticked row's box: its tick is slotted into its basket entry. */
 function rowOf(tick: Element): Element {
   return (tick as HTMLElement).assignedSlot?.closest("[part~=entry]") ?? tick;
 }
