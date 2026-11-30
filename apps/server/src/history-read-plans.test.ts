@@ -232,7 +232,7 @@ describe("current service reads with collected history", () => {
     );
   });
 
-  it("counts pending table deliveries through the uncollected bill index", () => {
+  it("keeps the uncollected bill index available to the pending-delivery filter", () => {
     const plan = suite.db.all<{ detail: string }>(sql`
       explain query plan select delivery_table_id, count(*)
       from ${workingOrders}

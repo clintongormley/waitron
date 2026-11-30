@@ -264,7 +264,7 @@ describe("working_orders state machine (enforce_transition)", () => {
     );
   });
 
-  it("settles a placed bill only with its kitchen membership unchanged", async () => {
+  it("permits open → placed, placed → settled, and open → open (label edit)", async () => {
     const id = await open();
     // open → open. Not a Spanish label: english-only.ts's SPANISH_WORDS scans string literals in
     // this file too.
@@ -274,13 +274,6 @@ describe("working_orders state machine (enforce_transition)", () => {
     await inTx((tx) =>
       tx.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, id)),
     );
-    const error = await captureError(() =>
-      suite.db
-        .update(workingOrders)
-        .set({ status: "settled", settledAt: AT, kitchenTicketed: true })
-        .where(eq(workingOrders.id, id)),
-    );
-    expect(engineErrorMessage(error)).toBe(TRANSITION_REFUSAL);
     await inTx((tx) =>
       tx
         .update(workingOrders)
@@ -288,6 +281,18 @@ describe("working_orders state machine (enforce_transition)", () => {
         .where(eq(workingOrders.id, id)),
     );
     expect(await statusOf(id)).toBe("settled");
+  });
+
+  it("refuses adding kitchen membership while settling an unticketed bill", async () => {
+    const id = await open();
+    await suite.db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, id));
+    const error = await captureError(() =>
+      suite.db
+        .update(workingOrders)
+        .set({ status: "settled", settledAt: AT, kitchenTicketed: true })
+        .where(eq(workingOrders.id, id)),
+    );
+    expect(engineErrorMessage(error)).toBe(TRANSITION_REFUSAL);
   });
 
   it("permits open → placed → abandoned", async () => {
