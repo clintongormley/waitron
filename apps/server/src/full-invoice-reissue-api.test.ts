@@ -150,7 +150,6 @@ const write = (saleId: string, body: unknown, cookie = adminCookie, app = venue.
 const request = (delivery?: unknown, recipient: unknown = CUSTOMER) => ({
   recipient,
   ...(delivery === undefined ? {} : { delivery }),
-  requestKey: randomUUID(),
 });
 
 /** A receipt paid in cash for one Small beer (3.00, line 1) and two more on one line (6.00, line
@@ -430,6 +429,18 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       expect(written()).toEqual(before);
     },
   );
+
+  it("refuses a second press on a receipt it made a full invoice, writing nothing", async () => {
+    const { saleId } = await receipt();
+    const first = await write(saleId, request({ medium: "receipt" }));
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const before = written();
+    expect(await write(saleId, request({ medium: "receipt" }))).toEqual({
+      status: 409,
+      json: { code: "sale.reissue_not_admitted", params: { saleId, reason: "already_reissued" } },
+    });
+    expect(written()).toEqual(before);
+  });
 
   it("refuses a sale that does not exist with sale.not_found", async () => {
     const missing = randomUUID();

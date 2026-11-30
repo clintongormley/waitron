@@ -12,7 +12,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { prepareIssueClock } from "@waitron/fiscal";
-import { createErrorBoundary, readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
+import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
@@ -106,7 +106,6 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       const cfg = requestCfg(deps.cfg, session);
       const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
-      requireBodyUuid(body.requestKey, "requestKey");
       const result = await withTransaction(deps.db, async (tx) => {
         await admit(tx, session, id);
         await requireEconomicWrite(tx, cfg, deps.admission);
