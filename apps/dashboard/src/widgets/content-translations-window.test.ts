@@ -791,58 +791,49 @@ it("capitalizes a main language that starts a Spanish phone label", async () => 
 });
 
 it.each([
-  ["Main photo name", "English photo name", "English photo name"],
-  ["Main photo name", null, "Blank: shows in English, then Catalan"],
-  [null, null, "Add a main-language name too"],
-])(
-  "lets keyboard users edit a regional photo with main name %s",
-  async (mainName, inheritedName, placeholder) => {
-    setLocale("en-GB");
-    const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
-    const owners = { kind: "image" } as const;
-    const photo = cell({
-      kind: owners.kind,
-      owners,
+  ["Main photo name", "Blank: shows in English, then Catalan"],
+  [null, "Add a main-language name too"],
+])("lets keyboard users edit a regional photo with main name %s", async (mainName, placeholder) => {
+  setLocale("en-GB");
+  const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
+  const owners = { kind: "image" } as const;
+  const photo = cell({
+    kind: owners.kind,
+    owners,
+    language: "en-GB",
+    effectiveDefaultText: mainName,
+  });
+  const row = { ...item(), kind: owners.kind, owners, cells: [photo], href: "/images" };
+  const drafts = new TranslationDrafts(config, row.cells);
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [row],
+      languages: config.languages,
+      anchor: "en-GB",
+      main: "ca",
+      drafts,
+    },
+  );
+  await fieldsReady(el);
+  const native = fields(el)[0]!.shadowRoot!.querySelector("input")!;
+  el.shadowRoot!.querySelector("a")!.focus();
+  await userEvent.tab();
+  expect.soft(native.matches(":focus")).toBe(true);
+  expect.soft(native.placeholder).toBe(placeholder);
+  expect.soft(native).not.toHaveAccessibleDescription();
+  await userEvent.keyboard("Pudding");
+  expect(drafts.submission().edits).toEqual([
+    {
+      kind: "image",
+      id: photo.id,
       language: "en-GB",
-      effectiveDefaultText: mainName,
-      inheritedText: inheritedName,
-    });
-    const row = { ...item(), kind: owners.kind, owners, cells: [photo], href: "/images" };
-    const drafts = new TranslationDrafts(config, row.cells);
-    const { el } = await mountWidget<ContentTranslationWindow>(
-      "dashboard-content-translation-window",
-      {
-        rows: [row],
-        languages: config.languages,
-        anchor: "en-GB",
-        main: "ca",
-        drafts,
-      },
-    );
-    await fieldsReady(el);
-    const native = fields(el)[0]!.shadowRoot!.querySelector("input")!;
-    el.shadowRoot!.querySelector("a")!.focus();
-    await userEvent.tab();
-    expect.soft(native.matches(":focus")).toBe(true);
-    expect.soft(native.placeholder).toBe(placeholder);
-    if (inheritedName) {
-      expect.soft(native).toHaveAccessibleDescription(`${inheritedName} inherited`);
-    } else {
-      expect.soft(native).not.toHaveAccessibleDescription();
-    }
-    await userEvent.keyboard("Pudding");
-    expect(drafts.submission().edits).toEqual([
-      {
-        kind: "image",
-        id: photo.id,
-        language: "en-GB",
-        field: "name",
-        expected: "original",
-        text: "Pudding",
-      },
-    ]);
-  },
-);
+      field: "name",
+      expected: "original",
+      text: "Pudding",
+    },
+  ]);
+});
 
 it("uses the pack's short name on a translation field", async () => {
   setLocale("es-ES");

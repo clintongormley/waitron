@@ -422,7 +422,7 @@ export class ContentTranslationWindow extends LitElement {
                                       ? t("translations.enter_image_name")
                                       : (cell.staffText ?? ""));
                             const showsFallback = baseName
-                              ? !needsMainImageName && Boolean(regionalName)
+                              ? Boolean(regionalName)
                               : !secondaryLanguage && !unnamedImage && cell.text === null;
                             const inherited = showsFallback
                               ? inheritedValue(placeholder, hideLabel)
