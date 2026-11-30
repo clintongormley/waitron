@@ -254,23 +254,26 @@ describe("till-ticket-view", () => {
   });
 
   const deletedPrinterEn =
-    "The printer was deleted. Waitron won't retry printing the original there.";
+    "The printer was deleted. Waitron won't retry the original there. Use “Print/Reprint” to choose another printer.";
   const deletedPrinterEs =
-    "Se eliminó la impresora. Waitron no volverá a intentar imprimir el original en ella.";
+    "Se eliminó la impresora. Waitron no reintentará el original en ella. Usa «Imprimir/Reimprimir» para elegir otra impresora.";
 
   it.each([
     ["F1", "en-GB", deletedPrinterEn, "Automatic retry"],
     ["F1", "es-ES", deletedPrinterEs, "reintento automático"],
     ["F2", "en-GB", deletedPrinterEn, "Automatic retry"],
     ["F2", "es-ES", deletedPrinterEs, "reintento automático"],
+    ["R1", "en-GB", deletedPrinterEn, "Automatic retry"],
+    ["R1", "es-ES", deletedPrinterEs, "reintento automático"],
   ] as const)(
-    "says where a failed %s original will not be retried in %s",
+    "points staff to Print/Reprint after a printer was deleted for a failed %s original in %s",
     async (invoiceType, locale, message, autoRetry) => {
       setLocale(locale);
       const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
         result: { ...result, invoiceType },
-        historical: invoiceType === "F2",
-        historicalDelivery: invoiceType === "F2",
+        historical: invoiceType !== "F1",
+        historicalDelivery: invoiceType !== "F1",
+        invoicePrintersEnabled: true,
         originalReceiptPrint: {
           status: "failed",
           jobId: "original",
@@ -281,6 +284,7 @@ describe("till-ticket-view", () => {
       });
       const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!.textContent!;
       expect(status).toContain(message);
+      expect(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")).not.toBeNull();
       expect(status).not.toContain(autoRetry);
       for (const name of ["print-receipt", "retry-receipt"]) {
         expect(el.shadowRoot!.querySelector(`[data-test=${name}]`)).toBeNull();
