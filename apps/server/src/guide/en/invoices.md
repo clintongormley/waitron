@@ -62,9 +62,9 @@ your adviser. Its first two sheets list what was recorded in the period for earl
   **Issued after its sale's period**), its invoice number, the invoice it corrects and the period
   it belongs to.
 
-Its **Given free** sheet lists each item given free and each discount to zero on the bills opened in the
-period, one row per dish or for a whole bill, with its **Invoice number**, **Menu price (EUR)** and
-**Estimated cost (EUR)**. A row counts only what is still on a bill, so a dish taken off the bill is
+On the **Given free** sheet, you can see which dishes and whole bills were given free or discounted
+to zero. It covers bills opened in the period and shows the **Invoice number**, **Menu price (EUR)**
+and **Estimated cost (EUR)** for each row. A row counts only what is still on a bill, so a dish taken off the bill is
 not listed. The estimated cost is the menu price without VAT less the department's estimated margin,
 and stays blank when the department has none.
 
