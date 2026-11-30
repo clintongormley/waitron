@@ -32,7 +32,7 @@ describe("DASHBOARD_MODULES honesty", () => {
     expect(adjustments?.settingsPanels).toBeUndefined();
   });
 
-  it("puts the AEAT certificate on Venue details for system.manage, readable with fiscal.view", () => {
+  it("puts the AEAT certificate on Business for system.manage, readable with fiscal.view", () => {
     const verifactu = DASHBOARD_MODULES.find((c) => c.module === "fiscal-verifactu");
     expect(
       verifactu?.settingsPanels?.map((panel) => [

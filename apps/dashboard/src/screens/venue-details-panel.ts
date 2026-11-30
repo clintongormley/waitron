@@ -247,7 +247,7 @@ export class VenueDetailsPanel extends LitElement {
     super.connectedCallback();
     this.#generation += 1;
     this.#retries = new AbortController();
-    if (this.section === "venue") this.#registerDraft();
+    this.#registerDraft();
     void this.#load();
   }
   override disconnectedCallback(): void {
@@ -615,7 +615,7 @@ export class VenueDetailsPanel extends LitElement {
       const result = await this.api.patchVenueDetails({ changes: patch, expected: this.#expected });
       this.#show(place, result.model);
       if (draft === this.draft) this.#cancel();
-      if (result.changed) this.api.liveData?.invalidate([{ type: "settings.venue" }]);
+      this.api.liveData?.invalidate([{ type: "settings.venue" }]);
     } catch (error) {
       if (draft !== this.draft) return;
       const code = codeOf(error);

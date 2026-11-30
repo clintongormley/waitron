@@ -4,7 +4,7 @@ import { createRequest } from "@waitron/dashboard-kit";
 import { VERIFACTU_DASHBOARD } from "./index.js";
 
 describe("VERIFACTU_DASHBOARD", () => {
-  it("the contribution puts one panel on Venue details for system.manage, readable with fiscal.view", () => {
+  it("the contribution puts one panel on Business for system.manage, readable with fiscal.view", () => {
     expect(VERIFACTU_DASHBOARD.module).toBe("fiscal-verifactu");
     expect(VERIFACTU_DASHBOARD.screen).toBeUndefined();
     expect(

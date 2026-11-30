@@ -1367,3 +1367,21 @@ it("uses the newly saved Venue address in Business while the live stream is down
     .poll(() => changeTaxpayerDomicile.mock.calls[0]?.[0].taxpayerDomicile)
     .toBe("Different street, 28001 Madrid, Madrid");
 });
+
+it("shows an accepted Venue address while its follow-up read is still waiting", async () => {
+  let reads = 0;
+  const { app } = await mount("/venue-settings/view/venue", "en-GB", "light", {
+    getVenueDetails: async () => {
+      if (++reads <= 2) return venueDetailsFixture();
+      return new Promise<never>(() => {});
+    },
+    patchVenueDetails: async ({ changes }) => ({
+      changed: true,
+      model: venueDetailsFixture(changes),
+    }),
+  });
+  const { panel } = await draftVenueDetails(app);
+  panel.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
+  await expect.poll(() => inViewMode(panel)).toBe(true);
+  expect(savedStreet(panel)).toBe("Different street");
+});

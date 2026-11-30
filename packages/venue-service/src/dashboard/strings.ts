@@ -804,13 +804,13 @@ const en = {
   "holidays.address_one":
     "Local holidays for {city}: up to 1 date a year. They are your own entries, not checked against an official list.",
   "holidays.unsupported": "Local holidays cannot be entered for a venue in this country.",
-  "holidays.needs_city": "Local holidays need the venue's city. Add it in Venue details.",
+  "holidays.needs_city": "Local holidays need the venue's city. Add it in Venue settings → Venue.",
   "holidays.needs_city_area":
-    "Local holidays and the holiday area need the venue's city. Add it in Venue details.",
+    "Local holidays and the holiday area need the venue's city. Add it in Venue settings → Venue.",
   "holidays.needs_province":
-    "Local holidays need a recognised province. Correct it in Venue details.",
+    "Local holidays need a recognised province. Correct it in Venue settings → Venue.",
   "holidays.needs_address":
-    "Local holidays need the venue's city and a recognised province. Set them in Venue details.",
+    "Local holidays need the venue's city and a recognised province. Set them in Venue settings → Venue.",
   "holidays.allowance": "{year}: {count} of {limit} local holidays entered.",
   "holidays.allowance_one": "{year}: {count} of 1 local holiday entered.",
   "holidays.empty": "No local holidays entered.",
@@ -839,11 +839,12 @@ const en = {
   "holidays.area_chosen": "Holiday area: {name}",
   "holidays.area_none": "Holiday area: not chosen",
   "holidays.area_refused": "Choose one of the areas offered.",
-  "holidays.area_needs_city": "The holiday area needs the venue's city. Add it in Venue details.",
+  "holidays.area_needs_city":
+    "The holiday area needs the venue's city. Add it in Venue settings → Venue.",
   "holidays.area_needs_province":
-    "The holiday area needs a recognised province. Correct it in Venue details.",
+    "The holiday area needs a recognised province. Correct it in Venue settings → Venue.",
   "holidays.area_needs_address":
-    "The holiday area needs the venue's city and a recognised province. Set them in Venue details.",
+    "The holiday area needs the venue's city and a recognised province. Set them in Venue settings → Venue.",
   "holidays.area_unsupported": "Holiday areas are unavailable for this country.",
   "nav.menu_timetable": "Menu timetable",
   "venue.set_up_periods": "Set up periods",
@@ -1887,13 +1888,13 @@ const es: Record<keyof typeof en, string> = {
     "Festivos locales de {city}: hasta 1 fecha al año. Los introduces tú y no se comprueban con ninguna lista oficial.",
   "holidays.unsupported": "No se pueden introducir festivos locales para un local de este país.",
   "holidays.needs_city":
-    "Los festivos locales necesitan la ciudad del local. Añádela en Datos del local.",
+    "Los festivos locales necesitan la ciudad del local. Añádela en Ajustes del local → Local.",
   "holidays.needs_city_area":
-    "Los festivos locales y la zona de festivos necesitan la ciudad del local. Añádela en Datos del local.",
+    "Los festivos locales y la zona de festivos necesitan la ciudad del local. Añádela en Ajustes del local → Local.",
   "holidays.needs_province":
-    "Los festivos locales necesitan una provincia reconocida. Corrígela en Datos del local.",
+    "Los festivos locales necesitan una provincia reconocida. Corrígela en Ajustes del local → Local.",
   "holidays.needs_address":
-    "Los festivos locales necesitan la ciudad y una provincia reconocida. Indícalas en Datos del local.",
+    "Los festivos locales necesitan la ciudad y una provincia reconocida. Indícalas en Ajustes del local → Local.",
   "holidays.allowance": "{year}: {count} de {limit} festivos locales introducidos.",
   "holidays.allowance_one": "{year}: {count} de 1 festivo local introducido.",
   "holidays.empty": "No hay festivos locales introducidos.",
@@ -1924,11 +1925,11 @@ const es: Record<keyof typeof en, string> = {
   "holidays.area_none": "Zona de festivos: sin elegir",
   "holidays.area_refused": "Elige una de las zonas ofrecidas.",
   "holidays.area_needs_city":
-    "La zona de festivos necesita la ciudad del local. Añádela en Datos del local.",
+    "La zona de festivos necesita la ciudad del local. Añádela en Ajustes del local → Local.",
   "holidays.area_needs_province":
-    "La zona de festivos necesita una provincia reconocida. Corrígela en Datos del local.",
+    "La zona de festivos necesita una provincia reconocida. Corrígela en Ajustes del local → Local.",
   "holidays.area_needs_address":
-    "La zona de festivos necesita la ciudad y una provincia reconocida. Indícalas en Datos del local.",
+    "La zona de festivos necesita la ciudad y una provincia reconocida. Indícalas en Ajustes del local → Local.",
   "holidays.area_unsupported": "No hay zonas de festivos para este país.",
   "nav.menu_timetable": "Horario de cartas",
   "venue.set_up_periods": "Configura los periodos",

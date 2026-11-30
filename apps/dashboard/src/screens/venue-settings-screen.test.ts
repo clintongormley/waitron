@@ -1,3 +1,4 @@
+import { es } from "../i18n/strings.js";
 import { html } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -268,15 +269,21 @@ describe("the Venue settings page", () => {
     expect(el.shadowRoot!.querySelector("h1")!.textContent!.trim()).toBe("Ajustes del local");
     const strip = [...tabs(el)!.shadowRoot!.querySelectorAll('[role="tab"]')];
     expect(strip).toHaveLength(3);
-    await expect.element(page.elementLocator(strip[0]!)).toHaveAccessibleName("Negocio");
-    await expect.element(page.elementLocator(strip[1]!)).toHaveAccessibleName("Local");
-    await expect.element(page.elementLocator(strip[2]!)).toHaveAccessibleName("Idiomas");
+    await expect
+      .element(page.elementLocator(strip[0]!))
+      .toHaveAccessibleName(es["venue_settings.card.business"]);
+    await expect
+      .element(page.elementLocator(strip[1]!))
+      .toHaveAccessibleName(es["venue_settings.card.venue"]);
+    await expect
+      .element(page.elementLocator(strip[2]!))
+      .toHaveAccessibleName(es["venue_languages.title"]);
   });
 });
 
 it.each([
   ["en-GB", "Business"],
-  ["es-ES", "Negocio"],
+  ["es-ES", es["venue_settings.card.business"]],
 ])("opens Business first in %s while preserving explicit Venue links", async (locale, label) => {
   setLocale(locale);
   navigate("/venue-settings");
