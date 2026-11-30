@@ -1069,6 +1069,10 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
       (chip) => chip.textContent!.trim(),
     );
   };
+  const notReviewed = (picker: TillModifierPicker) =>
+    [
+      ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] [data-extras-not-reviewed]"),
+    ].map((line) => line.textContent!.trim());
   async function openUnsent(allergens: TillProduct["allergens"]) {
     const store = new WorkingOrderStore();
     store.addProduct({ ...dish, allergens, offeredModifiers: [breads] }, "1", {
@@ -1116,26 +1120,22 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
     await el.updateComplete;
     const picker = pickerOf(el)!;
     await picker.updateComplete;
-    const pending = () =>
-      [
-        ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] [data-extras-not-reviewed]"),
-      ].map((line) => line.textContent!.trim());
     expect(contains(picker)).toEqual(["Fish"]);
-    expect(pending()).toEqual(["Not yet reviewed: Bread"]);
+    expect(notReviewed(picker)).toEqual(["Not yet reviewed: Bread"]);
     await userEvent.click(extraStepButton(picker, "pick-breads-butter"));
     await picker.updateComplete;
-    expect(pending()).toEqual(["Not yet reviewed: Bread and Butter"]);
+    expect(notReviewed(picker)).toEqual(["Not yet reviewed: Bread and Butter"]);
     setLocale("es");
     picker.requestUpdate();
     await picker.updateComplete;
-    expect(pending()).toEqual([
+    expect(notReviewed(picker)).toEqual([
       fill(t("allergens.extras_not_reviewed", "es"), { extras: "Bread y Butter" }),
     ]);
     setLocale("en");
     await userEvent.click(extraStepButton(picker, "pick-breads-bread", -1));
     await userEvent.click(extraStepButton(picker, "pick-breads-butter", -1));
     await picker.updateComplete;
-    expect(pending()).toEqual([]);
+    expect(notReviewed(picker)).toEqual([]);
     expect(contains(picker)).toEqual(["Fish"]);
   });
 
@@ -1165,11 +1165,7 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
     await userEvent.click(extraStepButton(picker, "pick-sides-bread"));
     await picker.updateComplete;
     expect(extraCount(picker, "pick-sides-bread")).toBe(1);
-    expect(
-      [
-        ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] [data-extras-not-reviewed]"),
-      ].map((line) => line.textContent!.trim()),
-    ).toEqual(["Not yet reviewed: Bread"]);
+    expect(notReviewed(picker)).toEqual(["Not yet reviewed: Bread"]);
   });
 
   it("keeps a dish whose allergens are not reviewed as not reviewed, whatever its extras carry", async () => {
@@ -1325,17 +1321,8 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
     await picker.updateComplete;
     expect(picker.readOnly).toBe(true);
     expect(recordedGroups(picker)).toContainEqual(["Breads", "Bread"]);
-    expect(
-      [
-        ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] [data-extras-not-reviewed]"),
-      ].map((line) => line.textContent!.trim()),
-    ).toEqual(["Not yet reviewed: Bread and Butter"]);
+    expect(notReviewed(picker)).toEqual(["Not yet reviewed: Bread and Butter"]);
   });
-
-  const notReviewed = (picker: TillModifierPicker) =>
-    [
-      ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] [data-extras-not-reviewed]"),
-    ].map((line) => line.textContent!.trim());
 
   it("names a sent row's extra whose recorded line carries no allergen information", async () => {
     const unrecorded = { ...sentRows.lines[1]! };

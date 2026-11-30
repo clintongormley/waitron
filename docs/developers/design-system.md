@@ -1468,8 +1468,8 @@ sold in whole units whose row count is not whole, “Quantity”), course (label
 tools, one `--wt-space-3` gap apart; boxed fields and buttons line up with the note, 12 px in, and a
 line of text there starts 16 px in, where the headings' text does. Last come the declarations
 (`widgets/dish-options-recorded.ts`): “Contains” as a group heading over one line of the tiles'
-allergen pills (the dish's own, with those of the extras picked), then, when a picked extra's
-allergens are unreviewed, a line naming each one, “Not yet reviewed: Bread and Butter”; then
+allergen pills (the dish's own, with those of the extras picked), then, when the till has no
+reviewed allergens for a picked extra, a line naming each one, “Not yet reviewed: Bread and Butter”; then
 “Dietary” the same way, for the dish alone. A dish nobody has reviewed shows “Allergens not yet
 reviewed” in place of Contains, with no heading. A flagged row's Remove and Keep sit under one
 line: ⚠, the badge the order row shows, then, for a sold-out dish, “Bravas sold out after it was
