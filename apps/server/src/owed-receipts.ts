@@ -48,7 +48,7 @@ import {
 } from "./receipt-print.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { savedElsewhere } from "./staged-invoice-printer.js";
+import { savedElsewhere, usedInvoiceDelivery } from "./staged-invoice-printer.js";
 import { queueOwedOriginal } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -289,8 +289,8 @@ async function originalsPrinter(
  * Queues the original of each owed till sale (a bill's invoice as the till's close request does, an
  * advance's ticket as its payment does) issued at least 10 minutes ago on its device's receipt
  * printer, or, for a full invoice another device saved, on the device's receipt-style invoice
- * printer, and says when the next sale will be due. A sale its device cannot print is left until
- * the device changes.
+ * printer, or, for one the device saved on a receipt printer, there while it can take it, and says
+ * when the next sale will be due. A sale its device cannot print is left until the device changes.
  */
 export async function printOwedTickets(
   deps: { db: Database; backend: FiscalBackend; cfg: TradingContext; log: Logger },
@@ -302,6 +302,7 @@ export async function printOwedTickets(
   const queued: string[] = [];
   let next: number | null = null;
   const printing = new Map<string, "receipt" | "invoice" | null>();
+  const chosenOn = new Map<string, boolean>();
   for (const { saleId, deviceId, workingOrderId, issuedAt, recipient, delivery } of candidates) {
     if (signal?.aborted) return { queued, nextDueAt: null };
     const due = Date.parse(issuedAt) + ROUND_AFTER_MS;
@@ -314,12 +315,25 @@ export async function printOwedTickets(
       // owe every sale of the day.
       if (!printing.has(deviceId)) printing.set(deviceId, await originalsPrinter(db, deviceId));
       const printer = printing.get(deviceId);
-      if (printer === null) continue;
-      if (
-        printer === "invoice" &&
-        (recipient === null || delivery === null || !savedElsewhere(delivery, deviceId))
-      )
-        continue;
+      const skip =
+        printer === null ||
+        (printer === "invoice" &&
+          (recipient === null || delivery === null || !savedElsewhere(delivery, deviceId)));
+      if (skip) {
+        if (
+          recipient === null ||
+          delivery?.medium !== "receipt" ||
+          delivery.printerId === undefined ||
+          savedElsewhere(delivery, deviceId)
+        )
+          continue;
+        const key = `${deviceId}\n${delivery.printerId}`;
+        if (!chosenOn.has(key)) {
+          const used = await usedInvoiceDelivery(db, delivery, deviceId);
+          chosenOn.set(key, used.medium === "receipt" && used.printer !== undefined);
+        }
+        if (!chosenOn.get(key)) continue;
+      }
       // The candidate and the device's profile are read again under the write lock: either may have
       // changed while this pass waited for it.
       const made = await withTransaction(db, async (tx) => {

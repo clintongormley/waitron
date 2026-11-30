@@ -118,7 +118,8 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
             personId: session.personId,
             emailAvailable: (await deps.invoiceEmailAvailable?.(tx)) === true,
           },
-          printers: () => readInvoicePrinterChoices(tx, cfg.origin),
+          printers: async () =>
+            (await readInvoicePrinterChoices(tx, cfg.origin)).filter(({ kind }) => kind === "a4"),
         });
         const [receipt] = await tx
           .select({ locale: sales.locale, invoiceLocales: sales.invoiceLocales })

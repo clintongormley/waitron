@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
+import { createPrinter } from "@waitron/printing";
 import {
   billPayments,
   devices,
@@ -991,6 +992,43 @@ describe("Print the bill's receipt", () => {
       { printerId: office, kind: "a4", copy: null, page: "invoice" },
     ]);
     expect(await deliveriesOf(saleId)).toEqual([{ medium: "a4" }]);
+  });
+
+  it("prints a full invoice saved on a receipt printer switched off since on the pressing device's receipt printer, and names both", async () => {
+    const party = await seatedWith(venue, "Red wine bottle");
+    expect((await choose(party.tabId, "F1")).status).toBe(200);
+    const bar = await inTx(venue, async (tx) => {
+      const { id } = await createPrinter(tx, {
+        name: "Bar",
+        transport: "cloud_poll",
+        pollId: `poll-${randomUUID()}`,
+      });
+      await tx
+        .update(workingOrders)
+        .set({
+          invoiceDelivery: {
+            medium: "receipt",
+            printerId: id,
+            deviceId: venue.cfg.origin.deviceId,
+          },
+        })
+        .where(eq(workingOrders.id, party.tabId));
+      await tx.update(printers).set({ active: false }).where(eq(printers.id, id));
+      return id;
+    });
+    await serveAll(party);
+    const own = await venuePrinterId();
+    const [{ name }] = await inTx(venue, (tx) =>
+      tx.select({ name: printers.name }).from(printers).where(eq(printers.id, own)),
+    );
+    expect(own).not.toBe(bar);
+
+    const answer = await end(party);
+
+    expect(answer.fallback).toEqual({ chosen: "Bar", printer: name });
+    expect(await jobsOf(answer.saleId)).toEqual([
+      { printerId: own, kind: "document", copy: false, page: null },
+    ]);
   });
 
   it("refuses a full invoice staged for email whose delivery cannot be queued, issuing nothing", async () => {

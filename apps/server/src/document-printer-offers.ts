@@ -14,7 +14,7 @@ import { readVisibleOrder } from "./orders-detail.js";
 import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import { expireInvoiceDeliveryClaims } from "./invoice-delivery.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
-import { ownInvoicePrinter } from "./receipt-print.js";
+import { deviceMayPrintReceipts, ownInvoicePrinter } from "./receipt-print.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -267,8 +267,9 @@ export type InvoicePrinterChoice = DocumentOffers["printers"][number] & {
   own: "invoice" | "receipt" | null;
 };
 
-/** The A4 printers a full invoice staged on `origin`'s device may go to, by name: those its profile
- * lists for invoices, and its own invoice printer even when the profile does not list it. */
+/** The printers a full invoice staged on `origin`'s device may go to, by name: those its profile
+ * lists for invoices, its own invoice printer even when the profile does not list it, and its own
+ * receipt printer; no receipt printer when its profile may not print receipts. */
 export async function readInvoicePrinterChoices(
   tx: Transaction,
   origin: Origin,
@@ -278,19 +279,23 @@ export async function readInvoicePrinterChoices(
   const equipment = await readPrinterEquipment(tx, [deviceId], { lists: true });
   const device = equipment.devices.find((candidate) => candidate.id === deviceId);
   if (device === undefined) return [];
-  const choices = offeredOn(equipment, deviceId, device.profileId, "invoice").filter(
-    (printer) => printer.kind === "a4",
-  );
-  const printer = ownInvoicePrinter(equipment, deviceId);
-  const own = printer?.kind === "a4" ? printer : undefined;
-  if (own !== undefined && !choices.some((choice) => choice.id === own.id)) {
-    choices.push({ id: own.id, name: own.name, kind: own.kind });
-    choices.sort(byName);
+  const receipts = await deviceMayPrintReceipts(tx, deviceId);
+  const offered = (printer: { kind: "a4" | "receipt" } | undefined) =>
+    printer !== undefined && (printer.kind === "a4" || receipts);
+  const choices = offeredOn(equipment, deviceId, device.profileId, "invoice").filter(offered);
+  const own = ownInvoicePrinter(equipment, deviceId);
+  const receiptId = equipment.roles
+    .get(deviceId)!
+    .find(({ role }) => role === "receipt")!.resolvedId;
+  const receipt = receiptId === null ? undefined : equipment.printers.get(receiptId);
+  for (const printer of [own, receipt?.active === true ? receipt : undefined]) {
+    if (offered(printer) && !choices.some((choice) => choice.id === printer!.id))
+      choices.push({ id: printer!.id, name: printer!.name, kind: printer!.kind });
   }
-  return choices.map(({ id, name, kind }) => ({
+  return choices.sort(byName).map(({ id, name, kind }) => ({
     id,
     name,
     kind,
-    own: id === own?.id ? "invoice" : null,
+    own: id === own?.id ? "invoice" : id === receipt?.id ? "receipt" : null,
   }));
 }

@@ -30,7 +30,7 @@ export async function checkedInvoiceChoiceDelivery(
     invoiceType: "F1" | "F2";
     source: InvoiceEmailContactSource;
     context: InvoiceChoiceDeliveryContext | undefined;
-    /** The A4 printers the staging device may choose (`readInvoicePrinterChoices`); empty, or absent, when no device stages the choice, so A4 is refused. */
+    /** The printers the staging device may choose (`readInvoicePrinterChoices`); empty, or absent, when no device stages the choice, so a named printer is refused. */
     printers?: () => Promise<readonly InvoicePrinterChoice[]>;
     deviceId?: string | null;
   },
@@ -39,7 +39,14 @@ export async function checkedInvoiceChoiceDelivery(
   if (delivery === undefined) return null;
   if (!object(delivery)) invalid("delivery");
   const saving = typeof input.deviceId === "string" ? { deviceId: input.deviceId } : {};
-  if (delivery.medium === "receipt") return { medium: "receipt", ...saving };
+  if (delivery.medium === "receipt") {
+    if (delivery.printerId === undefined) return { medium: "receipt", ...saving };
+    if (input.invoiceType !== "F1") invalid("delivery.medium");
+    if (typeof delivery.printerId !== "string") invalid("delivery.printerId");
+    const printer = (await input.printers?.())?.find(({ id }) => id === delivery.printerId);
+    if (printer?.kind !== "receipt") throw new AppError("invoice_delivery.printer_invalid", {});
+    return { medium: "receipt", printerId: printer.id, ...saving };
+  }
   if (delivery.medium !== "email" && delivery.medium !== "a4") invalid("delivery.medium");
   if (input.invoiceType !== "F1") invalid("delivery.medium");
   if (delivery.medium === "a4") {

@@ -16,7 +16,7 @@ import { loadKeyRing, deleteCredential } from "@waitron/credentials";
 import { resolveMailDeliveryIn } from "./email-delivery.js";
 import { adjustments, createAdjustmentReason } from "@waitron/adjustments";
 import { Hono } from "hono";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -2466,6 +2466,72 @@ describe("the invoice at full payment (design §8 test 8)", () => {
           ...noEmail,
         },
       });
+    });
+
+    it("answers the receipt printers a device that may print receipts may choose, by name, with its own receipt and invoice printers marked, and none to a device that may not", async () => {
+      const receipt = (name: string) =>
+        inTx((tx) =>
+          createPrinter(tx, { name, transport: "cloud_poll", pollId: `poll-${randomUUID()}` }),
+        );
+      const bar = await receipt("Bar");
+      const belt = await receipt("Belt");
+      await suite.db
+        .update(printers)
+        .set({
+          portable: true,
+          heldByDeviceId: venue.handheldDeviceId,
+          heldAt: new Date().toISOString(),
+        })
+        .where(eq(printers.id, belt.id));
+      const kitchen = await receipt("Kitchen pass");
+      const terrace = await receipt("Terrace");
+      for (const id of [bar.id, belt.id])
+        await inTx((tx) =>
+          listInvoicePrinter(tx, { profileId: venue.profileId, printerId: id, isDefault: false }),
+        );
+      const office = await pagePrinter({ name: "Office", onTill: true });
+      suite.db.run(
+        sql`update devices set invoice_printer_id = ${kitchen.id}, receipt_printer_id = ${terrace.id} where id = ${venue.deviceId}`,
+      );
+      const [profile] = await suite.db
+        .select({ capabilities: deviceProfiles.capabilities })
+        .from(deviceProfiles)
+        .where(eq(deviceProfiles.id, venue.profileId));
+      try {
+        expect(await options()).toEqual({
+          status: 200,
+          json: { printers: [{ id: office, name: "Office", kind: "a4", own: null }], ...noEmail },
+        });
+        await suite.db
+          .update(deviceProfiles)
+          .set({ capabilities: [...(profile!.capabilities as string[]), "print-receipt"] })
+          .where(eq(deviceProfiles.id, venue.profileId));
+        expect(await options()).toEqual({
+          status: 200,
+          json: {
+            printers: [
+              { id: bar.id, name: "Bar", kind: "receipt", own: null },
+              { id: belt.id, name: "Belt", kind: "receipt", own: null },
+              { id: kitchen.id, name: "Kitchen pass", kind: "receipt", own: "invoice" },
+              { id: office, name: "Office", kind: "a4", own: null },
+              { id: terrace.id, name: "Terrace", kind: "receipt", own: "receipt" },
+            ],
+            ...noEmail,
+          },
+        });
+      } finally {
+        await suite.db
+          .update(deviceProfiles)
+          .set({ capabilities: profile!.capabilities })
+          .where(eq(deviceProfiles.id, venue.profileId));
+        suite.db.run(
+          sql`update devices set receipt_printer_id = ${venue.printerId} where id = ${venue.deviceId}`,
+        );
+        await suite.db
+          .update(printers)
+          .set({ active: false })
+          .where(inArray(printers.id, [bar.id, belt.id, kitchen.id, terrace.id]));
+      }
     });
 
     it("answers whether invoice email can be sent, as staging an email choice decides it", async () => {

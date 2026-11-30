@@ -42,8 +42,8 @@ export type InvoiceDeliveryMedium = "email" | "a4" | "receipt";
 export interface InvoiceDeliveryOptions {
   /** The asking device, which tells a choice saved here from one saved on another device. */
   deviceId?: string;
-  /** The A4 printers the device may send the invoice to, in name order; `own: "invoice"` marks
-   * the device's own invoice printer. */
+  /** The printers the device may send the invoice to (`readInvoicePrinterChoices`,
+   * `apps/server/src/document-printer-offers.ts`). */
   printers: InvoicePrinterChoice[];
   /** The box has mail set up, and the bill's department receipt, or the default department's, has
    * a contact email. */

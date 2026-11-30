@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   billAdvances,
@@ -57,6 +57,7 @@ import { printSaleReceipt } from "./till-sale.js";
 import { setOrderInvoiceChoice } from "./working-order-invoice.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { readBillEditState } from "./bill-editing.js";
+import { listInvoicePrinter } from "./testing/invoice-printer.js";
 import {
   cashPayment,
   provisionBillVenue,
@@ -1210,6 +1211,90 @@ describe("printOwedTickets", () => {
     expect((await pass(cfg, at, { db })).queued).toEqual([]);
     expect(state.ran).toBe(false);
     expect(await shape(sale.id)).toEqual([]);
+  });
+
+  /** A till, its own receipt printer unless `printer` is false, listing the receipt printer "Bar"
+   * (not its default), and a full invoice the till saved on Bar and was paid for in cash. */
+  async function billSavedOnBar({ printer = true }: { printer?: boolean } = {}) {
+    const made = await till({ printer });
+    const { venue, cfg, operatorId } = made;
+    await suite.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+    const bar = await withTransaction(suite.db, async (tx) => {
+      const { id } = await createPrinter(tx, {
+        name: "Bar",
+        transport: "network_tcp",
+        host: `bar-${randomUUID()}.test`,
+      });
+      const [device] = await tx
+        .select({ profileId: devices.deviceProfileId })
+        .from(devices)
+        .where(eq(devices.id, venue.deviceId));
+      await listInvoicePrinter(tx, {
+        profileId: device!.profileId,
+        printerId: id,
+        isDefault: false,
+      });
+      return id;
+    });
+    const orderId = await tabWith(venue, "Croquettes");
+    const device = { ...cfg, origin: deviceOrigin(venue.deviceId) };
+    await setOrderInvoiceChoice(venue.db, venue.backend, device, orderId, {
+      revision: (await billRow(venue, orderId)).revision,
+      invoiceType: "F1",
+      recipient: ACME,
+      delivery: { medium: "receipt", printerId: bar },
+      operatorId,
+      expectedEdit: await withTransaction(suite.db, (tx) => readBillEditState(tx, orderId)),
+    });
+    expect((await cashPayment(venue, venue.cookie, orderId, "10.00")).status).toBe(200);
+    const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, orderId));
+    return { ...made, bar, sale: sale! };
+  }
+
+  it.each([
+    ["switched on", false],
+    ["switched off, with the device's own receipt printer switched off too", true],
+  ] as const)(
+    "queues the owed original of a full invoice saved on the receipt printer Bar, %s",
+    async (_name, off) => {
+      const { cfg, printerId, bar, sale } = await billSavedOnBar();
+      if (off)
+        await suite.db
+          .update(printers)
+          .set({ active: false })
+          .where(inArray(printers.id, [bar, printerId!]));
+      expect((await pass(cfg, after({ issuedAt: Date.parse(sale.issuedAt) }, 11))).queued).toEqual([
+        sale.id,
+      ]);
+      expect(await shape(sale.id)).toEqual([
+        { printerId: off ? printerId : bar, receiptCopy: false, status: "queued" },
+      ]);
+    },
+  );
+
+  it("queues the owed original of a full invoice saved on Bar by a till with no receipt printer of its own", async () => {
+    const { cfg, bar, sale } = await billSavedOnBar({ printer: false });
+    expect((await pass(cfg, after({ issuedAt: Date.parse(sale.issuedAt) }, 11))).queued).toEqual([
+      sale.id,
+    ]);
+    expect(await shape(sale.id)).toEqual([
+      { printerId: bar, receiptCopy: false, status: "queued" },
+    ]);
+  });
+
+  it("leaves the original of a full invoice saved on a switched-off Bar by a till with no receipt printer, without asking for the write lock, until the till gets one", async () => {
+    const { cfg, bar, sale, newPrinter } = await billSavedOnBar({ printer: false });
+    await suite.db.update(printers).set({ active: false }).where(eq(printers.id, bar));
+    const at = after({ issuedAt: Date.parse(sale.issuedAt) }, 11);
+    const { db, state } = changedBeforeWrite(async () => {});
+    expect(await owedAt(cfg, at)).toEqual([sale.id]);
+    expect(await pass(cfg, at, { db })).toEqual({ queued: [], nextDueAt: null });
+    expect(state.ran).toBe(false);
+    expect(warnings).toEqual([]);
+    expect(await shape(sale.id)).toEqual([]);
+    const printerId = await newPrinter();
+    expect((await pass(cfg, at)).queued).toEqual([sale.id]);
+    expect(await shape(sale.id)).toEqual([{ printerId, receiptCopy: false, status: "queued" }]);
   });
 
   it("prints the same bytes as the close request", async () => {

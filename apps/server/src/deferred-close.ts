@@ -442,7 +442,10 @@ function normalised(backend: FiscalBackend, request: CloseDeferredRequest): Clos
  * saved it is left out, so a copy held before the save still matches. */
 function normalisedDelivery(delivery: BillInvoiceDelivery | null): BillInvoiceDelivery | null {
   if (delivery === null) return null;
-  if (delivery.medium === "receipt") return { medium: "receipt" };
+  if (delivery.medium === "receipt")
+    return delivery.printerId === undefined
+      ? { medium: "receipt" }
+      : { medium: "receipt", printerId: delivery.printerId.toLowerCase() };
   if (delivery.medium === "a4")
     return { medium: "a4", pagePrinterId: delivery.pagePrinterId.toLowerCase() };
   return { medium: "email", recipient: delivery.recipient.trim() };

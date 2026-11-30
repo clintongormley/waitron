@@ -278,6 +278,80 @@ describe("invoice-choice A4 staging", () => {
   });
 });
 
+describe("invoice-choice receipt printer staging", () => {
+  const office: InvoicePrinterChoice = { kind: "a4", id: randomUUID(), name: "Office", own: null };
+  const bar: InvoicePrinterChoice = { kind: "receipt", id: randomUUID(), name: "Bar", own: null };
+  const terrace: InvoicePrinterChoice = {
+    kind: "receipt",
+    id: randomUUID(),
+    name: "Terrace",
+    own: "receipt",
+  };
+  const deviceId = randomUUID();
+  async function staged(
+    printerId: unknown,
+    printers?: readonly InvoicePrinterChoice[],
+    invoiceType: "F1" | "F2" = "F1",
+  ) {
+    const f = await fixture();
+    return withTransaction(suite.db, (tx) =>
+      checkedInvoiceChoiceDelivery(tx, {
+        delivery: { medium: "receipt", printerId },
+        invoiceType,
+        context,
+        source: { kind: "order", orderId: f.orderId },
+        ...(printers !== undefined && { printers: async () => printers, deviceId }),
+      }),
+    );
+  }
+
+  it.each([
+    ["a listed receipt printer", bar],
+    ["the device's own receipt printer", terrace],
+  ] as const)("stores %s with its id", async (_name, printer) => {
+    expect(await staged(printer.id, [office, bar, terrace])).toEqual({
+      medium: "receipt",
+      printerId: printer.id,
+      deviceId,
+    });
+  });
+
+  it.each([
+    ["a printer not in the list", randomUUID(), [office, bar]],
+    ["an A4 printer's id", office.id, [office, bar]],
+    ["no staging device", bar.id, undefined],
+  ] as const)("refuses receipt paper on %s", async (_name, printerId, printers) => {
+    await expect(staged(printerId, printers)).rejects.toMatchObject({
+      code: "invoice_delivery.printer_invalid",
+      params: {},
+    });
+  });
+
+  it.each([
+    ["a number", 123],
+    ["null", null],
+  ] as const)(
+    "refuses a printer id that is %s as a malformed request",
+    async (_name, printerId) => {
+      await expect(staged(printerId, [office, bar])).rejects.toMatchObject({
+        code: "management.request_invalid",
+        params: { field: "delivery.printerId" },
+      });
+    },
+  );
+
+  it("refuses receipt paper naming a printer for a simplified invoice", async () => {
+    await expect(staged(bar.id, [office, bar], "F2")).rejects.toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "delivery.medium" },
+    });
+  });
+
+  it("accepts unnamed receipt paper for a simplified invoice", async () => {
+    expect(await staged(undefined, [office, bar], "F2")).toEqual({ medium: "receipt", deviceId });
+  });
+});
+
 describe("usedInvoiceDelivery", () => {
   it("keeps the saved choice for a sale no device issued", async () => {
     const saved = {
