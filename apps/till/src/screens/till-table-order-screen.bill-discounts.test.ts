@@ -289,38 +289,39 @@ it("shows no figure in Pay, the switcher, the ⋮ heading or Still to pay while 
   expect(stillToPay()).toBe("€53.20");
 });
 
-it("keeps the switcher at its width while the box's quote is out, though the box's figure differs from the till's, so ⋮ beside it does not move, its held figure hidden from sight and from screen readers", async () => {
+it("keeps the switcher, its chevron and ⋮ where they are while the box's quote is out and once its figure arrives, with more digits than the till's, drawing no amount meanwhile", async () => {
   let answer!: () => void;
   const answered = new Promise<void>((resolve) => {
     answer = resolve;
   });
-  const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
+  const { el, getDraftPreview } = await screenWithNewBeer([tenPercent], "40.50", "143.20", {
     answered,
   });
   const root = el.shadowRoot!;
   const switcher = root.querySelector<HTMLElement>("[data-bill-switcher]")!;
   const actions = root.querySelector<HTMLElement>("[data-table-menu]")!;
+  const chevron = switcher.querySelector<HTMLElement>('[slot="trigger"] .dropdown-box-chevron')!;
+  const places = () => [
+    switcher.getBoundingClientRect().x,
+    switcher.offsetWidth,
+    chevron.getBoundingClientRect().x,
+    actions.getBoundingClientRect().x,
+  ];
   let pending: number[];
   try {
     await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce());
     await el.updateComplete;
 
     expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount")).toBeNull();
-    const held = root.querySelector<HTMLElement>(
-      "[data-bill-switcher] .bill-switcher-amount-held",
-    )!;
-    expect(held.textContent!.trim()).toBe("€43.50");
-    expect(held.checkVisibility({ visibilityProperty: true })).toBe(false);
-    expect(held.getAttribute("aria-hidden")).toBe("true");
+    expect(switcher.querySelector('[slot="trigger"]')!.textContent!.trim()).toBe("Bill 1");
     expect(switcher.getAttribute("label")).toBe("Bill 1");
-    pending = [switcher.offsetWidth, actions.getBoundingClientRect().x];
+    pending = places();
   } finally {
     answer();
   }
 
-  await vi.waitFor(() => expect(switcherAmount(el)).toBe("€43.20"), { timeout: 2000 });
-  expect(root.querySelector("[data-bill-switcher] .bill-switcher-amount-held")).toBeNull();
-  expect([switcher.offsetWidth, actions.getBoundingClientRect().x]).toEqual(pending);
+  await vi.waitFor(() => expect(switcherAmount(el)).toBe("€143.20"), { timeout: 2000 });
+  expect(places()).toEqual(pending);
 });
 
 it("shows a bill with no discounts or set menus at its amount as soon as a dish is added, asking the box nothing", async () => {

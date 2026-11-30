@@ -1360,11 +1360,10 @@ then the sentence a quiet Pay shows, then the foot
 (the amount tabular at medium weight, 8 px (`--wt-space-2`) after the word as the frames draw it;
 always outlined; absent where the bill is not paid on
 the sheet; while set menus or discounts could reprice the unsent dishes and the box has not
-priced them (as the menu's Order button leaves out its rise), Pay shows its word alone and the
-bill switcher its bill's name alone, each keeping the amount's room (the room matches while the till's
-figure and the box's have as many digits: in one browser measurement on a Mac, the box's €99.90
-after the till's €100.20 narrowed Pay by about 10 px and the switcher by about 11 px, moving Send
-and ⋮ with them), and the ⋮ heading, To pay and
+priced them (as the menu's Order button leaves out its rise), Pay shows its word alone, keeping the amount's room
+(the room matches while the till's figure and the box's have as many digits: in one browser
+measurement on a Mac, the box's €99.90 after the till's €100.20 narrowed Pay by about 10 px,
+moving Send with it), the bill switcher its bill's name alone, and the ⋮ heading, To pay and
 Still to pay at this table show no amount; a refused price read is asked once more 3 seconds later, or once a read still out
 then is refused, and again when Pay is pressed while no amount is in and none is being asked; Pay
 still opens as it would), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
@@ -1396,9 +1395,8 @@ messages (`.submitted-toast`: Served, Undo and the rest) sit `--wt-space-2` abov
 two (`apps/till/src/widgets/floor-bar.ts`); since the dock ends at the window's bottom, that is
 `--wt-space-2` above the dock. Guards: `till-table-order-screen.order-foot.test.ts`,
 `till-table-order-screen.bill-discounts.test.ts` and `apps/till/src/state/table-draft-preview.test.ts`
-(Pay's missing amount; the bill switcher keeping its width meanwhile, for figures of as many digits,
-its check of equal-width digits failing only in a font whose digits differ in width, such as a Mac's
-system font; and the price read asked again), and
+(Pay's missing amount; the bill switcher, its chevron and ⋮ staying put meanwhile and when a
+figure of more digits arrives; and the price read asked again), and
 `apps/till/src/till-app-order-dock-messages.test.ts`, weaker than the paragraph: the screen
 cases use a stand-in for the shell's scroll area; the app cases lay the page out as `index.html`
 does, and check the messages at 390 × 844, 844 × 390, 800 × 1280, 1024 × 768 and 1280 × 800, and the
@@ -1584,9 +1582,11 @@ order header to open its bottom sheet at every width. The status pin opens table
 The bill picker and its actions sit together before the Eat here / Take away control.
 
 - **The switcher** is a `wt-row-actions` drawn whenever the screen has a party. The outlined trigger
-  has a 44 px minimum height, a bold bill name, a muted amount (on the bill on screen, Pay's amount,
-  its unsent dishes counted, and none while Pay shows none, the till's own figure drawn unseen in its place, so the switcher keeps its width while the two figures have as many digits; on another bill, what the box says it owes) or payment status, and a smaller
-  muted position before the down chevron. The position counts the visible bills in number order.
+  fills its row up to ⋮, 8 px (`--wt-space-2`) before it, as frame `af` draws it, at every width;
+  the row takes at least a menu's width plus ⋮ before the Eat here / Take away control may share
+  its line. The trigger has a 44 px minimum height, a bold bill name, a muted amount (on the bill on screen, Pay's amount,
+  its unsent dishes counted, and none while Pay shows none; on another bill, what the box says it owes) or payment status, and, at the trailing end, a smaller
+  muted position (with two or more bills) before the down chevron. The position counts the visible bills in number order.
   A settled bill shows “Paid” with an `aria-hidden` ✓, or “Deferred payment” if it was deferred.
   An unnumbered bill reads “Bill”. With no bill on screen, the label reads “Bills”.
   Below the side-by-side width, the list opens in the shared menu sheet with its table or party

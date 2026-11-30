@@ -3793,7 +3793,8 @@ describe("till-table-order-screen", () => {
         expect([pin, tab, back].map(linesOf)).toEqual([1, 1, 1]);
         const pinBox = pin.getBoundingClientRect();
         const tabBox = tab.getBoundingClientRect();
-        expect(tabBox.top < pinBox.bottom && pinBox.top < tabBox.bottom).toBe(true);
+        // Frame af's bill row is a row of its own, so the long pin leaves it the next line.
+        expect(tabBox.top).toBeGreaterThanOrEqual(pinBox.bottom);
       } finally {
         setLocale(locale);
         await page.viewport(414, 896);

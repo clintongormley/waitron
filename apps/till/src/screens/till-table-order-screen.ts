@@ -848,9 +848,12 @@ export class TillTableOrderScreen extends LitElement {
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
-        max-width: 100%;
+        /* A basis free of the bill's amount, so its arrival never wraps the dining choice. */
+        flex: 1 1 calc(var(--wt-row-menu-min-width) + var(--wt-space-2) + var(--wt-tap-min));
+        min-width: 0;
       }
       .head-bill-controls .bill-switcher {
+        flex: 1;
         min-width: 0;
       }
 
@@ -6804,7 +6807,6 @@ export class TillTableOrderScreen extends LitElement {
         billId: this.orderId,
         personId: this.personId,
         shownOwes: this.#payQuoteOut(this.#draftStore) ? null : owes,
-        heldOwes: owes,
         newBillBusy: this.newBillBusy,
         onSwitch: (workingOrderId) =>
           this.#leavingActions(() => this.#dispatch("switch-bill", { workingOrderId })),

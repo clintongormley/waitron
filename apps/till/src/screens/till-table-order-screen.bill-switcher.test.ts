@@ -694,3 +694,74 @@ describe("A797 slice 11: the switcher marks another bill holding this person's u
     });
   });
 });
+
+describe("the closed switcher fills its row up to ⋮, as frame af draws it", () => {
+  registerIcons({
+    kebab:
+      "M6.7 3a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0M6.7 8a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0M6.7 13a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0",
+  });
+  afterEach(() => resetPage());
+
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+  ] as const) {
+    it(`${width} × ${height}: the box starts at the row's start and ends 8 px before ⋮, ⋮ at the row's end, the chevron at the box's end`, async () => {
+      await pageAt(width, height);
+      const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
+        products: [],
+        lines: [],
+        orderId: "wo-1",
+        party: switcherParty,
+        bills: [partyBill("wo-1", 1, "73.20"), partyBill("wo-2", 2, "12.00")],
+        embedded: true,
+        handheld: width < 600,
+      });
+      await leaveMenuSheet(el);
+      await document.fonts.ready;
+      const root = el.shadowRoot!;
+      const box = (node: Element) => node.getBoundingClientRect();
+      const picker = switcher(el)!;
+      const chip = box(picker.shadowRoot!.querySelector('[part="trigger"]')!);
+      const menu = box(root.querySelector("[data-table-menu]")!);
+      const row = box(root.querySelector(".head-actions")!);
+      const chevron = box(picker.querySelector('[slot="trigger"] .dropdown-box-chevron')!);
+      const position = picker.querySelector<HTMLElement>(".bill-switcher-position")!;
+
+      expect(position.textContent).toBe("1 of 2");
+      expect(menu.left - chip.right).toBe(8);
+      expect(menu.right).toBe(row.right);
+      expect(chip.left).toBe(row.left);
+      expect(chip.right - chevron.right).toBe(
+        parseFloat(getComputedStyle(picker).getPropertyValue("--dropdown-box-padding-end")) + 1,
+      );
+      expect(box(position).right).toBeLessThan(chevron.left);
+      expect(chevron.left - box(position).right).toBe(8);
+    });
+  }
+
+  it("with one bill, no position, and the chevron still at the box's end", async () => {
+    await pageAt(390, 844);
+    const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
+      products: [],
+      lines: [],
+      orderId: "wo-1",
+      party: switcherParty,
+      bills: one,
+      embedded: true,
+      handheld: true,
+    });
+    await leaveMenuSheet(el);
+    const picker = switcher(el)!;
+    const chip = picker.shadowRoot!.querySelector('[part="trigger"]')!.getBoundingClientRect();
+    const chevron = picker
+      .querySelector('[slot="trigger"] .dropdown-box-chevron')!
+      .getBoundingClientRect();
+
+    expect(picker.querySelector(".bill-switcher-position")).toBeNull();
+    expect(chip.right - chevron.right).toBe(
+      parseFloat(getComputedStyle(picker).getPropertyValue("--dropdown-box-padding-end")) + 1,
+    );
+  });
+});
