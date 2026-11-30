@@ -36,7 +36,7 @@ import {
   type AllergyConfirmDetail,
   type AllergyFieldRefusal,
 } from "./widgets/party-allergy-dialog.js";
-import type { BillUnsent, Tender } from "./api/payments-api.js";
+import type { BillUnsent } from "./api/payments-api.js";
 import type { BillEditExpected, BillEditState } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
 import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
@@ -410,7 +410,6 @@ import {
   type CancelCreditContinue,
   type CancelCreditDone,
   type CancelCreditMode,
-  type CancelCreditRefusal,
   type TillCancelCreditDialog,
 } from "./widgets/cancel-credit-dialog.js";
 import {
@@ -429,11 +428,8 @@ import {
   refusalOf,
   submissionFor,
   unansweredAfter,
-  type DialogRefusal,
   type RefundAsk,
   type RefundSubmission,
-  type Confirmation,
-  type Submission,
 } from "./state/bill-payment.js";
 import { CounterOverpaidRead } from "./state/counter-overpaid.js";
 import {
@@ -716,21 +712,37 @@ import type {
   ParkOrderDetail,
 } from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
+import type {
+  AskedBill,
+  BillRefunding,
+  CancelCrediting,
+  CounterRelocation,
+  DeferredSend,
+  Drill,
+  MealEndAnswer,
+  MealEndPress,
+  MealEndSaid,
+  OpenedDraft,
+  OwnBillsHold,
+  PendingBillPayment,
+  PendingReread,
+  PreparedTableAllergy,
+  PresentedPaying,
+  PressedBill,
+  RefreshList,
+  RefreshRetry,
+  Reread,
+  Screen,
+  ServedCommand,
+  SettlementDocument,
+  SplitRefusalReads,
+  SplitSent,
+  TableAllergyRead,
+  TableRelocation,
+  UnansweredPrint,
+  WholePayment,
+} from "./state/till-app-types.js";
 export { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
-
-type Screen = "lock" | "counter" | "floor" | "station";
-
-type SettlementDocument = {
-  surface: "counter" | "table";
-  cashChange: string | null;
-  slipPaymentId?: string;
-  /** Set when the document is a bill of items paid from a table bill: the bill shown at close. */
-  returnTo?: string;
-  /** Set when the document is not the basket's order, so closing it leaves the basket. */
-  keepsBasket?: true;
-};
-
-type Drill = { kind: "table-order" | "ticket" | TillDestination; fromFloorChooser?: boolean };
 
 const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 // One object each, so a boot's reset of state still at rest schedules no update.
@@ -739,29 +751,6 @@ const NO_REFRESH_RETRIES: Partial<Record<RefreshList, RefreshRetry>> = Object.fr
 /** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
 function quietPayOf(open: BillPaying): boolean {
   return open.surface === "table" || open.counterPayPanel === true;
-}
-
-type RefreshList = "held" | "waiting";
-
-interface SplitRefusalReads {
-  partyId: string;
-  /** The runs of reads under way, which a refusal and the panel it reopens can both have. */
-  running: number;
-  /** A refusal saying the table was reloaded is waiting on the read that brings the panel's rows. */
-  rowsOwed: boolean;
-  ended: AbortController;
-}
-
-/** How reading an adjusted order again ended. */
-type Reread = "read" | "unread" | "gone";
-
-interface RefreshRetry {
-  /** What the retry notice says: what the write before the failed refresh achieved, or, when no write
-   * came before it, only that the list could not refresh. */
-  messageKey: StringKey;
-  failures: number;
-  secondsLeft: number;
-  inFlight: boolean;
 }
 
 const REFRESH_RETRY_SECONDS = [5, 10, 30] as const;
@@ -801,17 +790,6 @@ registerIcons({
 /** The most dishes one move request may name (`POST /api/working-orders/:id/lines/move-station`). */
 const MOVE_STATION_MAX_LINES = 100;
 
-interface TableAllergyRead {
-  api: TillApi;
-  partyId: string;
-  billId: string | undefined;
-  session: number;
-  visit: number;
-  current: () => boolean;
-  controller?: AbortController;
-  timer?: ReturnType<typeof setTimeout>;
-  live?: { stop(): void };
-}
 function allergyFieldRefusal(error: unknown): AllergyFieldRefusal | undefined {
   if (
     typeof error !== "object" ||
@@ -828,21 +806,7 @@ function allergyFieldRefusal(error: unknown): AllergyFieldRefusal | undefined {
     ? { guestIndex, field, message: codeMessage(asRefusal(error)?.refused ?? "allergy.invalid") }
     : undefined;
 }
-interface PreparedTableAllergy {
-  patch?: AllergyPatch;
-  revision: number;
-  key: string;
-  current: () => boolean;
-  api: TillApi;
-  /** The party's allergies as last read, a review in the dialog included. */
-  read: () => PartyAllergyRead | undefined;
-}
-
 const dishesKey = (view: PartyAllergyRead) => JSON.stringify(view.dishes);
-
-/** A draft opened for the order: `sync` is undefined for an order with no party, and `read` false
- * when its read failed. Undefined when the operator session it was opened in has ended. */
-type OpenedDraft = { sync: DraftSync | undefined; read: boolean } | undefined;
 
 const PRESENTED_CARD_REFUSALS = {
   declined: "declined",
@@ -857,59 +821,6 @@ function guestField(count: number | null): string {
 function heldOrderLoadRefusal(error: unknown): CounterError {
   if (isOrderGone(error)) return "held.stale";
   return profileZoneRefusal(error) ?? "held.open_failed";
-}
-
-interface AskedBill {
-  api: TillApi;
-  expectedEdit: BillEditExpected;
-  revision: number;
-  partyId: string;
-  session: number;
-}
-
-/** A Print the bill send with no confirmed answer. The server replays its recorded answer for the
- * same id, person and `printAnyway`, so a press matching all three is sent under this id again.
- * `submissionId` is null once the server has said the id belongs to another request. */
-interface UnansweredPrint {
-  submissionId: string | null;
-  personId: string;
-  printAnyway: boolean;
-}
-
-/** The press an answer of Print the bill belongs to. `number` orders presses by when they were made. */
-type MealEndPress = Pick<BillComposition, "api" | "session" | "sent" | "partyId" | "billId"> & {
-  number: number;
-};
-
-type PressedBill = BillComposition & MealEndPress;
-
-/** What a press of Print the bill was answered: words for the banner, or what the bill's panel
- * shows. A not-served list holds the party revision it describes: once the party moves past it, the
- * list is taken down, and Print anyway sends that revision, so the server refuses it for a table
- * changed since. */
-type MealEndSaid = { error: CounterError } | { shown: MealEndShown; revision?: number };
-
-type MealEndAnswer = { press: MealEndPress; said: MealEndSaid; seen: boolean };
-
-interface TableRelocation {
-  source: BillComposition;
-  destination: BillEditExpected[];
-  expectedEdits: BillEditExpected[];
-  target: SeatedRead;
-}
-
-interface CounterRelocation {
-  api: TillApi;
-  session: number;
-  generation: number;
-  basket: string;
-  orderId: string;
-  tableId: string;
-  target: SeatedRead;
-  expectedEdits: BillEditExpected[];
-  screen: Screen;
-  tab: BuiltInScreen | undefined;
-  drill: Drill | undefined;
 }
 
 function sameFinishContext(
@@ -940,88 +851,6 @@ function sameFinishContext(
   return JSON.stringify(values(a)) === JSON.stringify(values(b));
 }
 
-interface PresentedPaying {
-  id: number;
-  billId: string;
-  visit: number;
-  session: number;
-  refusal: PayRefusal | null;
-}
-
-interface WholePayment {
-  presented: boolean;
-  /** The way the screen showed the bill; sent with an open bill's sale. */
-  dining?: Dining;
-  invoiced: boolean;
-  outstanding: string;
-  bill: BillLookupRow | null;
-  tender: Tender;
-  expectedEdit: BillEditExpected | null;
-  closeZeroOnReader?: true;
-  shownInvoice: ShownInvoice;
-}
-
-interface PendingBillPayment extends Submission<Confirmation & { shownInvoice: ShownInvoice }> {
-  pendingRefusal?: PayRefusal;
-  shown: {
-    asked: PayRequest;
-    preview: AllocationPreview;
-    expectedEdit: BillEditExpected | null;
-  };
-}
-
-/** The timed re-read of the card payments dialog `dialogId` sent that are still pending, each
- * with the `taken` that showed it in progress, and whether a tick is out. */
-interface PendingReread {
-  dialogId: number;
-  /** The bill read when it is not the dialog's: Pay for items' new bill. */
-  billId?: string;
-  pending: Map<string, PayTaken>;
-  timer: ReturnType<typeof setInterval>;
-  out: boolean;
-}
-
-/** One confirm of the window asking before a deferred close: what it was sent with, and whether
- * the till is still where it was. */
-interface DeferredSend {
-  api: TillApi;
-  party: TableParty | null;
-  sent: Sent;
-  /** The same server and the same signed-in session. */
-  same: () => boolean;
-  /** As `same`, and the bill is still the one on screen. */
-  live: () => boolean;
-}
-
-/** A refund of one payment, opened from the bill payment dialog `payId`: what was asked, and
- * whether staff are to give a card back on its terminal first. */
-interface BillRefunding extends PayingOrder {
-  id: number;
-  payId: number;
-  payment: BillPaymentView;
-  /** An amount to offer as the part given back: the excess a refused move named. */
-  suggested: string | null;
-  terminal: boolean;
-  asked: RefundAsk | null;
-  refusal: DialogRefusal | null;
-  busy: boolean;
-  reasons: AdjustmentReason[] | null;
-  reasonsLoading: boolean;
-}
-
-interface CancelCrediting {
-  id: number;
-  mode: CancelCreditMode;
-  partyId: string;
-  workingOrderId: string;
-  invoiceNumber: string | null;
-  /** The reason last pressed, which an approver's PIN is sent with. */
-  reason: string;
-  refusal: CancelCreditRefusal | null;
-  busy: boolean;
-  done: CancelCreditDone | null;
-}
-
 /** Refusals the server can raise before it looks the submission id up (`resolvePayReader`,
  * `apps/server/src/till-card-collector.ts`). */
 const READER_REFUSED_BEFORE_LOOKUP: ReadonlySet<unknown> = new Set([
@@ -1045,29 +874,6 @@ const CANCEL_MAY_HAVE_LANDED = new Set(["network", "working_order.not_placed"]);
 
 /** Refusals about the reason chosen, after which the reasons are read again. */
 const REASON_REFUSALS = new Set(["adjustment.action_not_allowed", "adjustment_reason.not_found"]);
-
-interface ServedCommand {
-  api: TillApi;
-  partyId: string;
-  billId: string;
-  visit: number;
-  session: number;
-  expiresAt: number;
-  items: ServeLinesDetail["items"];
-  names: string[];
-}
-
-interface SplitSent {
-  tableId: string;
-  guestCounts: SplitTableDetail["guestCounts"];
-  prompt: object | undefined;
-  selection: SplitSelection;
-}
-
-interface OwnBillsHold {
-  take: () => void;
-  release: () => void;
-}
 
 /** A read of the party's bills: the party it was for (null when there was none), the bills (null
  * when the read failed), and its generation, current until a later read starts or
