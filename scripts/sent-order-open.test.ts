@@ -123,22 +123,26 @@ function openingWrites(source: string): number[] {
   return [...lines].sort((a, b) => a - b);
 }
 
-/** The name of each function declaration in `source` holding one of `lines`. */
+const OUTSIDE = "<outside a named function>";
+
+/**
+ * For each of `lines`, the name of the innermost function declaration holding it, or
+ * {@link OUTSIDE} for a line no named function declaration holds (an arrow function or a function
+ * expression held in a variable, or top-level code).
+ */
 function functionsHolding(source: string, lines: number[]): string[] {
   const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest, true);
   const lineAt = (position: number) => file.getLineAndCharacterOfPosition(position).line + 1;
-  const names = new Set<string>();
-  const visit = (node: ts.Node, holder: string | undefined) => {
-    const name =
-      ts.isFunctionDeclaration(node) && node.name !== undefined ? node.name.text : holder;
-    if (name !== undefined && node !== file) {
+  const holders = new Map<number, string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isFunctionDeclaration(node) && node.name !== undefined) {
       const [from, to] = [lineAt(node.getStart(file)), lineAt(node.getEnd())];
-      for (const line of lines) if (line >= from && line <= to && name !== holder) names.add(name);
+      for (const line of lines) if (line >= from && line <= to) holders.set(line, node.name.text);
     }
-    ts.forEachChild(node, (child) => visit(child, name));
+    ts.forEachChild(node, visit);
   };
-  visit(file, undefined);
-  return [...names].sort();
+  visit(file);
+  return [...new Set(lines.map((line) => holders.get(line) ?? OUTSIDE))].sort();
 }
 
 /** The product files that call `name` directly. */

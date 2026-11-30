@@ -10,7 +10,8 @@ import { businessDayAt, businessDayBounds } from "@waitron/shared";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
 import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
-import { REASONS, type AdjustmentVenue } from "./testing/adjustment-venue.js";
+import { endMeal } from "./meal-end.js";
+import { lineIdOf, REASONS, type AdjustmentVenue } from "./testing/adjustment-venue.js";
 import { cutDownOn, discountsHeldOn, holdDiscount, salesOf } from "./testing/bill-discounts.js";
 import {
   cashPayment,
@@ -206,6 +207,48 @@ function closeDay(billId: string) {
   );
 }
 
+/** Pay for items in cash for line `lineNo` of `billId`, paying exactly what the till asks. */
+async function payForItemInCash(billId: string, lineNo: number, applied: string) {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/item-payments`, {
+    submissionId: randomUUID(),
+    picks: [{ lineId: await lineIdOf(venue, billId, lineNo) }],
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+    method: "cash",
+    tendered: applied,
+    applied,
+    tip: "0.00",
+  });
+}
+
+/** Print the bill through its own function, as a till does. */
+async function printTheBill(partyId: string, billId: string) {
+  const { editorVersion, draftId, draftRevision } = await inTx(venue, (tx) =>
+    readBillEditState(tx, billId),
+  );
+  return inTx(venue, (tx) =>
+    endMeal(
+      tx,
+      {
+        admission: testTradingAdmission(),
+        db: venue.db,
+        backend: venue.backend,
+        clock: venue.clock,
+      },
+      venue.cfg,
+      partyId,
+      {
+        billId,
+        expectedPartyRevision: revisionOfParty(partyId),
+        expectedEdits: [{ billId, editorVersion, draftId, draftRevision }],
+        submissionId: randomUUID(),
+        printAnyway: true,
+      },
+      venue.operatorId,
+      null,
+    ),
+  );
+}
+
 describe("a Counter order placed in a pay-after-sending zone keeps its discount removable until it is paid", () => {
   it("files 10% given before Place when the guest pays in cash, and ends settled with no held row", async () => {
     const id = await parked(payAfterSendingZone);
@@ -256,6 +299,26 @@ describe("a Counter order placed in a pay-after-sending zone keeps its discount 
     expect(await salesOf(venue, id)).toEqual([{ total: 1530 }]);
     expect(await reductionsOf(id)).toEqual([270]);
     expect(heldIds(id)).toEqual([]);
+  });
+
+  it("files each bill's share of the 10% when the guest pays for one dish alone, then the rest", async () => {
+    const id = await parked(payAfterSendingZone, "Steak", "Tarta");
+    expect((await give(id, tenPercent)).status).toBe(200);
+    await place(id);
+
+    const alone = await payForItemInCash(id, 1, "22.50");
+    expect(alone.status, JSON.stringify(alone.json)).toBe(200);
+    const newBill = (alone.json as { billId: string }).billId;
+    const rest = await payInCash(id);
+
+    expect(rest.status, JSON.stringify(rest.json)).toBe(200);
+    expect(await salesOf(venue, newBill)).toEqual([{ total: 2250 }]);
+    expect(await reductionsOf(newBill)).toEqual([250]);
+    expect(await salesOf(venue, id)).toEqual([{ total: 1620 }]);
+    expect(await reductionsOf(id)).toEqual([180]);
+    expect([...heldIds(newBill), ...heldIds(id)]).toEqual([]);
+    expect(await statusOf(venue, newBill)).toBe("settled");
+    expect(await statusOf(venue, id)).toBe("settled");
   });
 
   it("refuses a new discount after Place", async () => {
@@ -315,6 +378,13 @@ describe("a placed order outside a pay-after-sending zone files the 10% it holds
     const departed = await departUnpaid(party.partyId, id);
     expect(departed.status, JSON.stringify(departed.json)).toBe(200);
     await expectFiledTenPercent(id);
+  });
+
+  it("a placed Counter order moved to a table, invoiced by Print the bill", async () => {
+    const { party, id } = await movedToATable();
+    await printTheBill(party.partyId, id);
+    await expectFiledTenPercent(id);
+    expect(await statusOf(venue, id)).toBe("placed");
   });
 
   it("a placed Counter order moved to a table, invoiced by the close of day", async () => {

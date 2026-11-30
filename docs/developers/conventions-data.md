@@ -7551,7 +7551,8 @@ its invoice, and crystallising them (`crystalliseBillDiscounts`,
 an open order. `withPlacedOrderOpenForDiscounts` switches such an order to `open` for those writes
 and back to `placed` after them; crystallising calls it after its question to staff is answered, so
 a refusal comes before the order opens, and every invoice path (a payment, unpaid departure, the
-close of day, Print the bill) reaches it through that one call. The trigger's second placed-to-open
+close of day, the deferred close, Print the bill, and the source bill's invoice after Pay for items)
+reaches it through that one call. The trigger's second placed-to-open
 branch allows it as a status-only update, with the same columns held as the first branch, of an
 order no `sales` row names that has a `bill_discounts` row on the order or on one of its lines,
 whatever its party and mode. The owner's words (2026-11-27): "changing a discount changes what is
@@ -7561,7 +7562,10 @@ able to reopen it".
 What the database cannot tell is which caller reopens. Pay for items' move on a party's placed
 order holding a held discount would pass the second branch, so Pay for items stays held to the
 orders the first branch describes by its own check (`sentCounterOrderWithoutReceipt`) and by the
-guard's caller list.
+guard's caller list. The second branch accepts any placed order with no sale that something
+has first written a held discount row on, so it rests on the write-path guard
+(`scripts/write-path-tables.test.ts`, which reads text only) keeping those writes to
+`packages/adjustments/src/pending-discounts.ts`.
 
 `scripts/sent-order-open.test.ts` reads literals. It finds a `status` property set to the literal
 `"open"` inside a `.set(…)` call or a `set: {…}` object, and `status = 'open'` in one string or
