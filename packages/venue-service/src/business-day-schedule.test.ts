@@ -1530,6 +1530,42 @@ describe("a waiting change checks the hours written while it waits", () => {
       expect(await stored(v)).toEqual([]);
     });
   });
+
+  it("keeps the period and special-day paint when its closure would cross a waiting start", async () => {
+    const v = await fixture([]);
+    await waiting(v);
+    await withTransaction(suite.db, async (tx) => {
+      const [period] = await tx.select().from(menuPeriods).where(eq(menuPeriods.id, v.periodId));
+      await saveMenuPeriod(tx, v.departmentId, {
+        name: "Other",
+        menuId: period!.menuId,
+        staffMenuIds: [],
+      });
+      await paintedDay(tx, v, {
+        name: "Festival",
+        date: "2026-11-20",
+        ranges: [{ periodId: v.periodId, ...range("22:00", "04:30") }],
+      });
+    });
+    await expect(
+      withTransaction(suite.db, (tx) => deletePeriod(tx, v.periodId, null, at, 2)),
+    ).rejects.toMatchObject({
+      code: "hours.clock_change_conflict",
+      params: { conflictCount: 1, conflicts: [{ startsAt: "22:00", endsAt: "04:30" }] },
+    });
+    expect(
+      await suite.db
+        .select({ id: menuPeriods.id })
+        .from(menuPeriods)
+        .where(eq(menuPeriods.id, v.periodId)),
+    ).toEqual([{ id: v.periodId }]);
+    expect(
+      await suite.db
+        .select({ periodId: openingHours.periodId, kind: openingHours.kind })
+        .from(openingHours)
+        .where(eq(openingHours.departmentId, v.departmentId)),
+    ).toEqual([{ periodId: v.periodId, kind: "period" }]);
+  });
 });
 
 describe("settledClock", () => {

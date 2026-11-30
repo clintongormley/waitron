@@ -66,12 +66,6 @@ export interface DepartmentService {
   } | null;
 }
 
-/** A routing cell with a line for a period; `zoneName: null` is Every zone. */
-export type PeriodRoutingUse = (
-  | { rowKind: "all" | "no_category"; rowLabel: null }
-  | { rowKind: "category" | "product"; rowLabel: string }
-) & { zoneName: string | null };
-
 export interface OpeningHoursModel extends BusinessDayScheduleStatus {
   timeZone: string;
   clockReadable: boolean;

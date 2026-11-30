@@ -43,6 +43,7 @@ import "./period-delete-dialog.js";
 type Department = OpeningHoursModel["departments"][number];
 type Period = Department["periods"][number];
 type ListedPeriod = Period & { kind: "period"; departmentId: string; hours: PeriodHours[] };
+type DepartmentPeriods = { department: Department; periods: ListedPeriod[] };
 export type PeriodRow = ({ kind: "department" } & Department) | ListedPeriod;
 
 type Deletion = {
@@ -553,7 +554,7 @@ export class PeriodsList extends LitElement {
         }
       </div>
       ${model && !this.readOnly ? this.periods.render() : nothing}
-      ${model && !this.readOnly ? this.renderDeletion() : nothing}`;
+      ${model && !this.readOnly ? this.renderDeletion(groups, season?.name) : nothing}`;
   }
 
   /** Closes the delete dialog once its period is gone, else reads what deleting it changes again
@@ -645,14 +646,22 @@ export class PeriodsList extends LitElement {
     this.api.rereadWatches();
   }
 
-  private renderDeletion(): unknown {
+  private renderDeletion(groups: DepartmentPeriods[], season: string | undefined): unknown {
     const deletion = this.deleting;
     if (!deletion) return nothing;
+    const group = groups.find(({ periods }) => periods.some(({ id }) => id === deletion.period.id));
+    if (!group) return nothing;
     return keyed(
       deletion,
       html`<period-delete-dialog
         .open=${true}
         .period=${deletion.period}
+        .schedule=${{
+          department: group.department.name,
+          season,
+          seasonCount: this.model!.seasons.length,
+          hours: group.periods.find(({ id }) => id === deletion.period.id)!.hours,
+        }}
         .impact=${deletion.impact}
         .readError=${deletion.readError}
         .busy=${deletion.busy}

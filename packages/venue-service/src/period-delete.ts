@@ -1,8 +1,10 @@
-import { and, asc, eq, gte, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import {
   openingHours,
+  kitchenStations,
   menuPeriods,
   readVenueClock,
+  routingCellPeriods,
   seasons,
   specialDayDates,
   specialDays,
@@ -11,8 +13,7 @@ import {
 import { AppError, cutoverForBusinessDay, type BusinessDayClock } from "@waitron/shared";
 import { writeHours, readBusinessDayScheduleRevision } from "./business-day-schedule.js";
 import type { LocalDate } from "./hours-types.js";
-import { readRoutingUses, requirePeriod } from "./menu-timetable.js";
-import type { PeriodRoutingUse } from "./menu-timetable-types.js";
+import { requirePeriod } from "./menu-timetable.js";
 import { joinTouching } from "./season-weeks.js";
 import { rangeSpan, serviceMomentAt } from "./service-day.js";
 import { inForceClock } from "./service-day-context.js";
@@ -24,9 +25,9 @@ export interface PaintedIn {
 }
 
 export interface PeriodDeleteImpact {
-  seasons: number;
+  seasons: string[];
   specialDays: number;
-  routingUses: PeriodRoutingUse[];
+  routing: { stations: string[]; noPreparation: boolean };
   /** The department's other periods. */
   replacements: { id: string; name: string }[];
   /** The revision this impact was read under, for the delete to send back. */
@@ -115,27 +116,36 @@ export async function readPaintedIn(
   return paintedIn(tx, await businessDayAt(tx, at), periodId);
 }
 
-/** What the delete dialog shows for `periodId`: seasons and special days counted as Painted in
- *  lists them. */
+/** What the delete dialog shows for `periodId`, using the same dates as Painted in. */
 export async function periodDeleteImpact(
   tx: Transaction,
   periodId: string,
   at: Date,
-  language?: string,
 ): Promise<PeriodDeleteImpact> {
   const period = await requirePeriod(tx, periodId);
   const today = await businessDayAt(tx, at);
   const painted = (await paintedIn(tx, today, periodId)).get(periodId)!;
-  const routingUses = (await readRoutingUses(tx, periodId, language)).get(periodId) ?? [];
+  const targets = await tx
+    .selectDistinct({
+      station: kitchenStations.name,
+      noPreparation: routingCellPeriods.noPreparation,
+    })
+    .from(routingCellPeriods)
+    .leftJoin(kitchenStations, eq(kitchenStations.id, routingCellPeriods.stationId))
+    .where(eq(routingCellPeriods.periodId, periodId))
+    .orderBy(asc(kitchenStations.name));
   const replacements = await tx
     .select({ id: menuPeriods.id, name: menuPeriods.name })
     .from(menuPeriods)
     .where(and(eq(menuPeriods.departmentId, period.departmentId), ne(menuPeriods.id, periodId)))
     .orderBy(asc(menuPeriods.name), asc(menuPeriods.id));
   return {
-    seasons: painted.seasons.length,
+    seasons: painted.seasons.map(({ name }) => name),
     specialDays: painted.specialDays.length,
-    routingUses,
+    routing: {
+      stations: targets.flatMap(({ station }) => (station === null ? [] : [station])),
+      noPreparation: targets.some(({ noPreparation }) => noPreparation),
+    },
     replacements,
     clockRevision: await readBusinessDayScheduleRevision(tx),
   };
@@ -177,7 +187,32 @@ export async function deletePeriod(
       .from(openingHours)
       .where(eq(openingHours.periodId, periodId));
     if (replacementId === null) {
-      await tx.delete(openingHours).where(eq(openingHours.periodId, periodId));
+      const specialDays = dayKeys.filter((day) => day.specialDayDateId !== null);
+      const [otherPeriod] = specialDays.length
+        ? await tx
+            .select({ id: menuPeriods.id })
+            .from(menuPeriods)
+            .where(
+              and(eq(menuPeriods.departmentId, period.departmentId), ne(menuPeriods.id, periodId)),
+            )
+            .limit(1)
+        : [];
+      await tx
+        .delete(openingHours)
+        .where(
+          and(
+            eq(openingHours.periodId, periodId),
+            otherPeriod ? isNull(openingHours.specialDayDateId) : undefined,
+          ),
+        );
+      if (otherPeriod) {
+        // A gap on a special day exposes its season's hours.
+        await tx
+          .update(openingHours)
+          .set({ periodId: null, kind: "closed" })
+          .where(eq(openingHours.periodId, periodId));
+        await joinTouchingRanges(tx, period.departmentId, specialDays, clock, at);
+      }
     } else {
       await tx
         .update(openingHours)

@@ -8,16 +8,11 @@ import {
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import {
   menus,
-  categories,
   floorPlanSets,
   departments,
-  floorZones,
   kitchenStations,
   menuPeriods,
-  products,
   readVenueClock,
-  routingCellPeriods,
-  routingCells,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -27,15 +22,9 @@ import {
   readLiveDocuments,
   refuseSetMenu,
 } from "@waitron/menu";
-import {
-  AppError,
-  createLabelComparator,
-  type BusinessDayClock,
-  type MenuDeletePeriod,
-} from "@waitron/shared";
+import { AppError, type BusinessDayClock, type MenuDeletePeriod } from "@waitron/shared";
 import { starterName, type StarterStaffLanguage } from "@waitron/country-packs";
 
-import { rowKey, visibleRoutingRows } from "./routing.js";
 import { occurrenceKey } from "./floor-layout-due.js";
 import {
   parseServiceDayWithPositions,
@@ -59,7 +48,6 @@ import type {
   LastOrderAdjustment,
   OpeningHoursModel,
   MenuPeriodInput,
-  PeriodRoutingUse,
 } from "./menu-timetable-types.js";
 import { assertDepartment, resolveZoneContext } from "./operations.js";
 import { readZoneClosedTimes } from "./zone-closed-times.js";
@@ -662,93 +650,6 @@ export async function stageMenuWeek(
         seasonWeek,
       ),
   };
-}
-
-/** Each period's routing cells that hold a line for it, in the Routing tab's row order, then by
- * zone (Every zone first); `periodId`'s alone when given. */
-export async function readRoutingUses(
-  tx: Transaction,
-  periodId?: string,
-  language?: string,
-): Promise<Map<string, PeriodRoutingUse[]>> {
-  const rows = await tx
-    .select({
-      periodId: routingCellPeriods.periodId,
-      noCategory: routingCells.noCategory,
-      categoryId: routingCells.categoryId,
-      productId: routingCells.productId,
-      zoneName: floorZones.name,
-      zoneOrder: floorZones.displayOrder,
-    })
-    .from(routingCellPeriods)
-    .innerJoin(routingCells, eq(routingCells.id, routingCellPeriods.cellId))
-    .leftJoin(floorZones, eq(floorZones.id, routingCells.zoneId))
-    .where(periodId === undefined ? undefined : eq(routingCellPeriods.periodId, periodId));
-  if (rows.length === 0) return new Map();
-  const folders = await tx
-    .select({ id: categories.id, name: categories.name, parentId: categories.parentId })
-    .from(categories)
-
-    .orderBy(asc(categories.name), asc(categories.id));
-  const productRows = await tx
-    .select({ id: products.id, name: products.name, categoryId: products.categoryId })
-    .from(products)
-    .where(
-      inArray(
-        products.id,
-        rows.flatMap((row) => (row.productId === null ? [] : [row.productId])),
-      ),
-    )
-    .orderBy(asc(products.name), asc(products.id));
-  const traversal = visibleRoutingRows(
-    {
-      categories: folders,
-      products: productRows,
-      cells: rows.map((row) => ({
-        row:
-          row.categoryId !== null
-            ? { kind: "category" as const, categoryId: row.categoryId }
-            : row.productId !== null
-              ? { kind: "product" as const, productId: row.productId }
-              : { kind: row.noCategory ? ("no_category" as const) : ("all" as const) },
-        zoneId: null,
-        target: { kind: "no_preparation" as const },
-      })),
-    },
-    new Set(folders.map(({ id }) => id)),
-    createLabelComparator(language),
-  );
-  const places = new Map(traversal.map((entry, index) => [rowKey(entry.row), { entry, index }]));
-  const placed = rows.map((row) => {
-    const rowAddress =
-      row.categoryId !== null
-        ? { kind: "category" as const, categoryId: row.categoryId }
-        : row.productId !== null
-          ? { kind: "product" as const, productId: row.productId }
-          : { kind: row.noCategory ? ("no_category" as const) : ("all" as const) };
-    const { entry, index: slot } = places.get(rowKey(rowAddress))!;
-    const use: PeriodRoutingUse = {
-      ...(rowAddress.kind === "category" || rowAddress.kind === "product"
-        ? { rowKind: rowAddress.kind, rowLabel: [...entry.path, entry.name].join(" › ") }
-        : { rowKind: rowAddress.kind, rowLabel: null }),
-      zoneName: row.zoneName,
-    };
-    return {
-      periodId: row.periodId,
-      use,
-      slot,
-      zoneOrder: row.zoneOrder,
-    };
-  });
-  placed.sort(
-    (a, b) =>
-      a.slot - b.slot ||
-      (a.zoneOrder ?? -1) - (b.zoneOrder ?? -1) ||
-      (a.use.zoneName ?? "").localeCompare(b.use.zoneName ?? ""),
-  );
-  const uses = new Map<string, PeriodRoutingUse[]>();
-  for (const { periodId, use } of placed) uses.set(periodId, [...(uses.get(periodId) ?? []), use]);
-  return uses;
 }
 
 /** The venue's active departments, the default first. */

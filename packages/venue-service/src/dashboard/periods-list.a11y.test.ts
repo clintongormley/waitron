@@ -4,7 +4,11 @@ import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { mountThemed, expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
-import { OpeningHoursApi, type PaintedInRow } from "./opening-hours-client.js";
+import {
+  OpeningHoursApi,
+  type PaintedInRow,
+  type PeriodDeleteImpact,
+} from "./opening-hours-client.js";
 import type { PeriodsList } from "./periods-list.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "./periods-list.js";
@@ -99,23 +103,20 @@ async function mount(state: string, theme: "light" | "dark", inWindow = false) {
   const wrapper = await mountThemed("<div></div>", theme);
   const screen = document.createElement("periods-list") as PeriodsList;
   screen.api = new OpeningHoursApi((async (path: string, method: string) => {
-    if (path.split("?")[0]!.endsWith("/delete-impact"))
+    if (path.endsWith("/delete-impact"))
       return {
-        seasons: 4,
+        seasons: ["Spring", "Summer", "Autumn", "Winter"],
         specialDays: 1,
-        routingUses:
-          state === "delete"
-            ? []
-            : [
-                { rowKind: "category", rowLabel: "Cocktails", zoneName: null },
-                { rowKind: "all", rowLabel: null, zoneName: "Terrace" },
-              ],
+        routing: {
+          stations: state === "delete" ? [] : ["Kitchen", "Bar"],
+          noPreparation: false,
+        },
         replacements: [
           { id: "p1", name: "Breakfast" },
           { id: "p5", name: "Christmas set menu" },
         ],
         clockRevision: 0,
-      };
+      } satisfies PeriodDeleteImpact;
     if (method === "POST") throw { code: "hours.clock_changed" };
     if (path.endsWith("/menu-periods/painted-in")) {
       if (state === "painted-in-failed") throw new Error("offline");
@@ -171,11 +172,17 @@ async function mount(state: string, theme: "light" | "dark", inWindow = false) {
       dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
         "[data-test=confirm-delete]",
       )!;
-    await expect.poll(() => confirm().disabled).toBe(false);
+    await expect.poll(() => dialog.impact).toBeDefined();
+    await dialog.updateComplete;
+    expect(confirm().disabled).toBe(true);
     const body = dialog.shadowRoot!.querySelector("[data-test=body]")!.textContent!;
-    if (state === "delete-routing") expect(body).toContain("Named in 2 routing cells");
-    if (state === "delete") expect(body).not.toContain("routing cell");
+    if (state === "delete-routing")
+      expect(body).toContain("Its prep-station routing (Bar and Kitchen) is removed either way.");
+    if (state === "delete") expect(body).not.toContain("prep-station routing");
     if (state === "delete-refused") {
+      dialog.shadowRoot!.querySelector<HTMLInputElement>("#close-hours")!.click();
+      await dialog.updateComplete;
+      expect(confirm().disabled).toBe(false);
       confirm().click();
       await expect
         .poll(() => dialog.shadowRoot!.querySelector("wt-form-actions")!.error)

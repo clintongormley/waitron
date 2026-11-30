@@ -1,19 +1,10 @@
-import { VENUE_SERVICE_STRINGS } from "./dashboard/strings.js";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 import { beforeEach, beforeAll, describe, expect, it } from "vitest";
-import {
-  createProduct,
-  buildMenuDocument,
-  createMenu,
-  menuDocumentHash,
-  publishMenu,
-} from "@waitron/menu";
+import { buildMenuDocument, createMenu, menuDocumentHash, publishMenu } from "@waitron/menu";
 import {
   CORE_MIGRATIONS,
-  products,
-  floorZones,
   openingHours,
   insertInChunks,
   specialDays,
@@ -31,13 +22,11 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
-import { visibleRoutingRows, rowKey } from "./routing.js";
-import { AppError, createLabelComparator } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import { resolveDepartmentDays } from "./day-resolver.js";
 import { localTimeOccurrences } from "./hours-occurrences.js";
-import { readRoutingUses, replaceMenuWeek, saveMenuPeriod } from "./menu-timetable.js";
+import { replaceMenuWeek, saveMenuPeriod } from "./menu-timetable.js";
 import type { MenuSlot } from "./menu-timetable-types.js";
-import { routingModel } from "./routing-store.js";
 import { createDepartment } from "./operations.js";
 import { deletePeriod, periodDeleteImpact, readPaintedIn } from "./period-delete.js";
 import { ensureDefaultSeasons } from "./seasons.js";
@@ -132,7 +121,7 @@ const specialDay = (
   v: Venue,
   name: string,
   dates: string[],
-  paint: MenuSlot[],
+  paint: { periodId: string | null; startsAt: string; endsAt: string }[],
   repeatsYearly = false,
 ) =>
   scoped(
@@ -400,149 +389,51 @@ describe("where a period is painted", () => {
 });
 
 describe("what deleting a period touches", () => {
-  it("counts what Painted in lists, names the routing that names it and offers the department's other periods by name", async () => {
+  it("lists season names and unique routing targets of the period, with its department's replacements", async () => {
     const v = await venue();
     const lunch = [slot(v.lunch, "13:00", "16:00")];
     await specialDay(v, "Past celebration", ["2026-09-01"], lunch);
     await specialDay(v, "Christmas", ["2025-12-25"], lunch, true);
     await specialDay(v, "Anniversary", ["2026-10-20"], lunch);
+    const [bar] = await db
+      .insert(kitchenStations)
+      .values({ name: "Bar" })
+      .returning({ id: kitchenStations.id });
     const [cell] = await db
       .insert(routingCells)
       .values({ stationId: v.stationId, noCategory: true })
       .returning({ id: routingCells.id });
-    await db
-      .insert(routingCellPeriods)
-      .values({ cellId: cell!.id, periodId: v.lunch, stationId: v.stationId });
-    await db
-      .insert(routingCellPeriods)
-      .values({ cellId: cell!.id, periodId: v.dinner, stationId: v.stationId });
+    const [drinks, snacks] = await db
+      .insert(categories)
+      .values([{ name: "Drinks" }, { name: "Snacks" }])
+      .returning();
+    const [duplicate, withoutPrep] = await db
+      .insert(routingCells)
+      .values([
+        { stationId: v.stationId, categoryId: drinks!.id },
+        { stationId: v.stationId, categoryId: snacks!.id },
+      ])
+      .returning({ id: routingCells.id });
+    await db.insert(routingCellPeriods).values([
+      { cellId: cell!.id, periodId: v.lunch, stationId: bar!.id },
+      { cellId: cell!.id, periodId: v.dinner, stationId: v.stationId },
+      { cellId: duplicate!.id, periodId: v.lunch, stationId: bar!.id },
+      { cellId: withoutPrep!.id, periodId: v.lunch, stationId: null, noPreparation: true },
+    ]);
 
     const impact = await scoped((tx) => periodDeleteImpact(tx, v.lunch, AT));
-    const routing = await scoped((tx) => readRoutingUses(tx));
-    const lunchRouting = await scoped((tx) => readRoutingUses(tx, v.lunch));
-
-    expect([...routing.keys()].sort()).toEqual([v.lunch, v.dinner].sort());
-    expect(lunchRouting).toEqual(new Map([[v.lunch, routing.get(v.lunch)]]));
 
     expect(impact).toEqual({
-      seasons: 2,
+      seasons: [starterSeasonName("Summer", "es"), starterSeasonName("Autumn", "es")],
       specialDays: 2,
-      routingUses: [{ rowKind: "no_category", rowLabel: null, zoneName: null }],
+      routing: { stations: ["Bar"], noPreparation: true },
       replacements: [
         { id: v.afternoon, name: "Afternoon" },
         { id: v.dinner, name: "Dinner" },
       ],
       clockRevision: 1,
     });
-    expect(impact.routingUses).toEqual(routing.get(v.lunch));
   });
-
-  it.each(["en-GB", "es-ES"])(
-    "orders warning rows like the expanded Routes model in %s, including cycles and tied product names",
-    async (language) => {
-      const v = await venue();
-      await scoped(async (tx) => {
-        const localizedName = VENUE_SERVICE_STRINGS.es["prep.tomorrow"];
-        const folders = await tx
-          .insert(categories)
-          .values([
-            { name: "manner" },
-            { name: localizedName },
-            { name: "Cycle A" },
-            { name: "Cycle B" },
-          ])
-          .returning();
-        await tx
-          .update(categories)
-          .set({ parentId: folders[3]!.id })
-          .where(eq(categories.id, folders[2]!.id));
-        await tx
-          .update(categories)
-          .set({ parentId: folders[2]!.id })
-          .where(eq(categories.id, folders[3]!.id));
-        const first = await createProduct(tx, {
-          name: "First",
-          categoryId: folders[0]!.id,
-          pricingUnit: "each",
-          unitPrice: "1",
-        });
-        const second = await createProduct(tx, {
-          name: "Second",
-          categoryId: folders[0]!.id,
-          pricingUnit: "each",
-          unitPrice: "1",
-        });
-        await tx.update(products).set({ name: "Same" }).where(eq(products.id, first.id));
-        await tx.update(products).set({ name: "Same" }).where(eq(products.id, second.id));
-        const zones = await tx
-          .insert(floorZones)
-          .values([
-            { name: "Zone A", departmentId: v.restaurant, displayOrder: 1 },
-            { name: "Zone B", departmentId: v.restaurant, displayOrder: 2 },
-          ])
-          .returning();
-        for (const address of [
-          ...folders.map(({ id }) => ({ categoryId: id })),
-          ...[first, second]
-            .sort((a, b) => a.id.localeCompare(b.id))
-            .flatMap(({ id }) => zones.map((zone) => ({ productId: id, zoneId: zone.id }))),
-        ]) {
-          const [cell] = await tx
-            .insert(routingCells)
-            .values({ ...address, stationId: v.stationId })
-            .returning();
-          await tx
-            .insert(routingCellPeriods)
-            .values({ cellId: cell!.id, periodId: v.lunch, stationId: v.stationId });
-        }
-        const impact = await periodDeleteImpact(tx, v.lunch, AT, language);
-        const names = impact.routingUses.map(({ rowLabel, zoneName }) => [rowLabel, zoneName]);
-        const nuts = [
-          ["manner", null],
-          ["manner › Same", "Zone A"],
-          ["manner › Same", "Zone B"],
-          ["manner › Same", "Zone A"],
-          ["manner › Same", "Zone B"],
-        ];
-        expect(names).toEqual([
-          ...(language === "es-ES"
-            ? [...nuts, [localizedName, null]]
-            : [[localizedName, null], ...nuts]),
-          ["Cycle A", null],
-          ["Cycle A › Cycle B", null],
-        ]);
-        const model = await routingModel(tx, AT);
-        const expanded = visibleRoutingRows(
-          model,
-          new Set(model.categories.map(({ id }) => id)),
-          createLabelComparator(language),
-        );
-        const expected = expanded.flatMap((entry) =>
-          model.cells
-            .filter(
-              (cell) =>
-                rowKey(cell.row) === rowKey(entry.row) &&
-                cell.periods?.some(({ periodId }) => periodId === v.lunch),
-            )
-            .sort(
-              (a, b) =>
-                model.zones.findIndex(({ id }) => id === a.zoneId) -
-                model.zones.findIndex(({ id }) => id === b.zoneId),
-            )
-            .map((cell) => ({
-              rowKind: entry.row.kind,
-              rowLabel: [...entry.path, entry.name].join(" › "),
-              zoneName: model.zones.find(({ id }) => id === cell.zoneId)?.name ?? null,
-            })),
-        );
-        expect(impact.routingUses).toEqual(expected);
-        await tx.update(products).set({ active: false }).where(eq(products.id, second.id));
-        expect((await periodDeleteImpact(tx, v.lunch, AT, language)).routingUses).toEqual(
-          impact.routingUses,
-        );
-      });
-    },
-  );
 
   it("names no routing for a period no cell names", async () => {
     const v = await venue();
@@ -550,9 +441,9 @@ describe("what deleting a period touches", () => {
     const impact = await scoped((tx) => periodDeleteImpact(tx, v.afternoon, AT));
 
     expect(impact).toEqual({
-      seasons: 0,
+      seasons: [],
       specialDays: 0,
-      routingUses: [],
+      routing: { stations: [], noPreparation: false },
       replacements: [
         { id: v.dinner, name: "Dinner" },
         { id: v.lunch, name: "Lunch" },
@@ -749,29 +640,6 @@ describe("deleting a period", () => {
         ["Cocktails Afternoon Kitchen", "Cocktails Dinner Kitchen"].sort(),
       );
     });
-
-    it("deletes as many routing lines, of the same row kinds, as the impact read listed before the delete", async () => {
-      const v = await deleteVenue();
-      const before = (await stored(v)).routing;
-      const impact = await scoped((tx) => periodDeleteImpact(tx, v.lunch, AT));
-      const afternoonUses = async () =>
-        (await scoped((tx) => readRoutingUses(tx, v.afternoon))).get(v.afternoon);
-      const afternoonBefore = await afternoonUses();
-
-      await remove(v.lunch, v.afternoon);
-
-      const lunchLines = before.filter((line) => line.includes(" Lunch "));
-      expect(lunchLines).toHaveLength(2);
-      expect(impact.routingUses.map((use) => use.rowKind).sort()).toEqual([
-        "category",
-        "no_category",
-      ]);
-      expect(impact.routingUses).toHaveLength(lunchLines.length);
-      expect((await stored(v)).routing).toEqual(
-        before.filter((line) => !lunchLines.includes(line)),
-      );
-      expect(await afternoonUses()).toEqual(afternoonBefore);
-    });
   });
 
   describe("without a replacement", () => {
@@ -789,14 +657,18 @@ describe("deleting a period", () => {
       expect(after.periods).toEqual(["Afternoon", "Dinner"]);
     });
 
-    it("takes the period's paint off a special day, so the season shows through on that date", async () => {
+    it("closes the deleted period's special-day hours even where the season would open", async () => {
       const v = await deleteVenue();
       const date = "2026-10-14";
       await specialDay(
         v,
         "Festival",
         [date],
-        [slot(v.afternoon, "12:00", "14:00"), slot(v.lunch, "18:00", "23:00")],
+        [
+          slot(v.afternoon, "12:00", "14:00"),
+          { periodId: null, startsAt: "17:00", endsAt: "18:00" },
+          slot(v.lunch, "18:00", "21:00"),
+        ],
       );
 
       await remove(v.lunch, null);
@@ -807,9 +679,12 @@ describe("deleting a period", () => {
       expect(resolved.get(date)).toEqual({
         businessDay: date,
         seasonId: v.seasons.autumn,
-        ranges: [slot(v.afternoon, "12:00", "14:00"), slot(v.dinner, "20:00", "23:00")],
+        ranges: [slot(v.afternoon, "12:00", "14:00"), slot(v.dinner, "21:00", "23:00")],
       });
-      expect((await stored(v)).specialDays).toEqual([`${date} Afternoon 12:00-14:00`]);
+      expect((await stored(v)).specialDays).toEqual([
+        `${date} Afternoon 12:00-14:00`,
+        `${date} Closed 17:00-21:00`,
+      ]);
     });
 
     it("drops the routing lines naming the period and keeps the rest", async () => {
@@ -822,7 +697,7 @@ describe("deleting a period", () => {
       );
     });
 
-    it("leaves no day row on a special day whose only paint was the period, so the day reads as its season's", async () => {
+    it("keeps a special day closed when the deleted period was its only paint", async () => {
       const v = await deleteVenue();
       const date = "2026-10-14";
       const plainWednesday = "2026-10-21";
@@ -830,20 +705,15 @@ describe("deleting a period", () => {
 
       await remove(v.lunch, null);
 
-      const dayRows = await db
-        .select({ id: openingHours.id })
-        .from(openingHours)
-        .innerJoin(specialDayDates, eq(specialDayDates.id, openingHours.specialDayDateId))
-        .where(eq(openingHours.departmentId, v.restaurant));
-      expect(dayRows).toEqual([]);
       const resolved = await scoped(async (tx) =>
         resolveDepartmentDays(tx, v.restaurant, [date, plainWednesday], await readVenueClock(tx)),
       );
-      expect(resolved.get(date)!.ranges).toEqual([slot(v.dinner, "20:00", "23:00")]);
-      expect(resolved.get(date)!.ranges).toEqual(resolved.get(plainWednesday)!.ranges);
+      expect(resolved.get(date)!.ranges).toEqual([]);
+      expect(resolved.get(plainWednesday)!.ranges).toEqual([slot(v.dinner, "20:00", "23:00")]);
+      expect((await stored(v)).specialDays).toEqual([`${date} Closed 18:00-23:00`]);
     });
 
-    it("takes the period's paint off a past one-off special day too", async () => {
+    it("closes a past one-off special day's hours too", async () => {
       const v = await deleteVenue();
       await specialDay(
         v,
@@ -854,7 +724,26 @@ describe("deleting a period", () => {
 
       await remove(v.lunch, null);
 
-      expect((await stored(v)).specialDays).toEqual(["2026-09-01 Afternoon 16:00-17:00"]);
+      expect((await stored(v)).specialDays).toEqual([
+        "2026-09-01 Closed 13:00-16:00",
+        "2026-09-01 Afternoon 16:00-17:00",
+      ]);
+    });
+
+    it("removes special-day paint when deleting the department's last period", async () => {
+      const v = await venue();
+      await specialDay(
+        { ...v, restaurant: v.deli },
+        "Festival",
+        ["2026-10-14"],
+        [slot(v.deliLunch, "12:00", "16:00")],
+      );
+
+      await remove(v.deliLunch, null);
+
+      expect(
+        await db.select().from(openingHours).where(eq(openingHours.departmentId, v.deli)),
+      ).toEqual([]);
     });
   });
 

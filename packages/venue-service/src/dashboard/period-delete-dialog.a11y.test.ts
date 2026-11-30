@@ -13,9 +13,9 @@ afterEach(() => {
 });
 
 const impactOf = (overrides: Partial<PeriodDeleteImpact> = {}): PeriodDeleteImpact => ({
-  seasons: 0,
+  seasons: [],
   specialDays: 0,
-  routingUses: [],
+  routing: { stations: [], noPreparation: false },
   replacements: [
     { id: "p2", name: "Lunch" },
     { id: "p3", name: "Brunch" },
@@ -24,9 +24,9 @@ const impactOf = (overrides: Partial<PeriodDeleteImpact> = {}): PeriodDeleteImpa
   ...overrides,
 });
 const painted = impactOf({
-  seasons: 4,
+  seasons: ["Spring", "Summer", "Autumn", "Winter"],
   specialDays: 2,
-  routingUses: [{ rowKind: "category", rowLabel: "Cocktails", zoneName: null }],
+  routing: { stations: ["Kitchen"], noPreparation: true },
 });
 const confirm = (el: PeriodDeleteDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=confirm-delete]")!;
@@ -37,43 +37,62 @@ async function mount(theme: "light" | "dark") {
     theme,
   )) as PeriodDeleteDialog;
   el.period = { id: "p1", name: "Dinner" };
+  el.schedule = { department: "Restaurant", season: "Winter", seasonCount: 4, hours: [] };
   el.open = true;
   return el;
 }
 
 describe.each(["light", "dark"] as const)("Period delete dialog (%s)", (theme) => {
-  test.each(["loading", "read-failed", "painted", "routing", "replaced", "refused", "nowhere"])(
-    "%s",
-    async (state) => {
-      const el = await mount(theme);
-      if (state === "read-failed") el.readError = "The deletion impact could not be loaded.";
-      if (state === "painted" || state === "replaced" || state === "refused") el.impact = painted;
-      if (state === "routing") el.impact = impactOf({ routingUses: painted.routingUses });
-      if (state === "nowhere") el.impact = impactOf();
-      await el.updateComplete;
-      const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-        "[name=replacementPeriodId]",
+  test.each([
+    "loading",
+    "read-failed",
+    "painted",
+    "closed",
+    "routing",
+    "replaced",
+    "refused",
+    "only-period",
+    "nowhere",
+  ])("%s", async (state) => {
+    const el = await mount(theme);
+    if (state === "read-failed") el.readError = "The deletion impact could not be loaded.";
+    if (["painted", "closed", "replaced", "refused"].includes(state)) el.impact = painted;
+    if (state === "only-period") el.impact = { ...painted, replacements: [] };
+    if (state === "routing") el.impact = impactOf({ routing: painted.routing });
+    if (state === "nowhere") el.impact = impactOf();
+    await el.updateComplete;
+    const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "[name=replacementPeriodId]",
+    );
+    if (state === "replaced" || state === "refused") {
+      picker!.dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value: "p2" }, bubbles: true, composed: true }),
       );
-      if (state === "replaced" || state === "refused") {
-        picker!.dispatchEvent(
-          new CustomEvent("wt-change", { detail: { value: "p2" }, bubbles: true, composed: true }),
-        );
-        await el.updateComplete;
-      }
-      if (state === "refused") {
-        el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
-        await el.updateComplete;
-        expect(picker!.error).toBe("Choose another period.");
-      }
-      if (state === "loading")
-        expect(el.shadowRoot!.querySelector("[role=status] wt-spinner")).not.toBeNull();
-      if (state === "read-failed")
-        expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
-      if (state === "painted") expect(picker).not.toBeNull();
-      if (state === "routing" || state === "nowhere") expect(picker).toBeNull();
-      await expectNoA11yViolations(host);
-    },
-  );
+      await el.updateComplete;
+    }
+    if (state === "closed") {
+      el.shadowRoot!.querySelector<HTMLInputElement>("#close-hours")!.click();
+      await el.updateComplete;
+      expect(confirm(el).disabled).toBe(false);
+    }
+    if (state === "refused") {
+      el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
+      await el.updateComplete;
+      expect(picker!.error).toBe("Choose another period.");
+    }
+    if (state === "loading")
+      expect(el.shadowRoot!.querySelector("[role=status] wt-spinner")).not.toBeNull();
+    if (state === "read-failed")
+      expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
+    if (state === "painted") {
+      expect(picker).not.toBeNull();
+      const radios = Array.from(el.shadowRoot!.querySelectorAll("input[type=radio]"));
+      expect(radios.map((radio) => radio.getBoundingClientRect().width)).toEqual([20, 20]);
+    }
+    if (state === "routing" || state === "nowhere" || state === "only-period")
+      expect(picker).toBeNull();
+    await expectNoA11yViolations(host);
+  });
 });
 
 describe.each(["en", "es"] as const)("At phone width (%s)", (locale) => {

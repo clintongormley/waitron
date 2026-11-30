@@ -1147,14 +1147,6 @@ class DeletingApp extends PainterApp {
     method: string,
     body: unknown,
   ) => {
-    if (method === "GET" && path.split("?")[0]!.endsWith("/menu-periods/p1/delete-impact"))
-      return {
-        seasons: 1,
-        specialDays: 0,
-        routingUses: [],
-        replacements: [],
-        clockRevision: 4,
-      };
     if (method === "POST" && path.endsWith("/menu-periods/p1/delete")) {
       this.writes.push([path, method, body]);
       const next = structuredClone(this.model);
@@ -1179,14 +1171,6 @@ class ReplacingApp extends PainterApp {
     method: string,
     body: unknown,
   ) => {
-    if (method === "GET" && path.split("?")[0]!.endsWith("/menu-periods/p1/delete-impact"))
-      return {
-        seasons: 1,
-        specialDays: 0,
-        routingUses: [],
-        replacements: [{ id: "p2", name: "Dinner" }],
-        clockRevision: 4,
-      };
     if (method === "POST" && path.endsWith("/menu-periods/p1/delete")) {
       this.writes.push([path, method, body]);
       const replacement = (body as { replacementPeriodId: string | null }).replacementPeriodId;
