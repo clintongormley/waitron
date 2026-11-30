@@ -21,6 +21,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { stringToBasisPoints } from "@waitron/shared";
 import { t } from "../i18n/t.js";
+import { money } from "../state/discount-check-words.js";
 import { takeawayRateOptions } from "./custom-item-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -28,6 +29,8 @@ import { trackDialog } from "./track-dialog.js";
 export interface RateItem {
   key: string;
   name: string;
+  /** VAT included, as a dot-decimal string; tells apart two items staff named alike. */
+  price?: string;
 }
 
 /** The rate chosen for each item, by its key, in basis points. */
@@ -159,11 +162,12 @@ export class TillCustomItemRatesDialog extends LitElement {
       <p class="prompt">${t("custom_item.rates_prompt")}</p>
       <div class="fields">
         ${this.items.map(
-          ({ key, name }) =>
+          ({ key, name, price }) =>
             html`<wt-combobox
               name="takeawayRate"
               data-item=${key}
               label=${name}
+              hint=${price === undefined ? "" : money(price)}
               search="never"
               preserve-order
               required

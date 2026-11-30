@@ -48,20 +48,26 @@ export function basketRateQuestion(
     );
     const key = index < 0 ? `line:${id}` : `row:${index}`;
     if (question.lineIds[key] === undefined) {
-      question.items.push({ key, name: index < 0 ? fallbackName : lines[index]!.product.name });
+      const row = lines[index];
+      question.items.push(
+        row === undefined
+          ? { key, name: fallbackName }
+          : { key, name: row.product.name, price: row.product.unitPrice },
+      );
       question.lineIds[key] = [];
     }
     question.lineIds[key]!.push(id);
   }
   for (const line of unratedCustomLines(lines, "takeaway")) {
     const key = `new:${lines.indexOf(line)}`;
-    question.items.push({ key, name: line.product.name });
+    question.items.push({ key, name: line.product.name, price: line.product.unitPrice });
     question.unsaved[key] = line;
   }
   return question;
 }
 
-/** Items for a table bill: one per name and price, so the portions of one item share a rate. */
+/** Items for a table bill: one per name and list price, so the portions of one item share a rate,
+ * a comped portion included. */
 export function tableRateQuestion(
   lineIds: readonly string[],
   lines: readonly TabLine[],
@@ -70,10 +76,14 @@ export function tableRateQuestion(
   const question: RateQuestion = { items: [], lineIds: {}, unsaved: {} };
   for (const id of lineIds) {
     const line = lines.find((each) => each.id === id);
-    const key =
-      line === undefined ? `line:${id}` : JSON.stringify([line.name, line.unitPriceGross]);
+    const price = line?.listUnitPriceGross ?? line?.unitPriceGross;
+    const key = line === undefined ? `line:${id}` : JSON.stringify([line.name, price]);
     if (question.lineIds[key] === undefined) {
-      question.items.push({ key, name: line?.name ?? fallbackName });
+      question.items.push(
+        line === undefined
+          ? { key, name: fallbackName }
+          : { key, name: line.name ?? fallbackName, price: price! },
+      );
       question.lineIds[key] = [];
     }
     question.lineIds[key]!.push(id);
@@ -87,7 +97,7 @@ export function tableRateQuestion(
  * staff cancel or `live` no longer holds. Any other refusal is thrown as it came.
  */
 export async function switchAskingRates<T>(
-  send: (...rates: [customItemRates?: CustomItemRate[]]) => Promise<T>,
+  send: (customItemRates?: CustomItemRate[]) => Promise<T>,
   question: (lineIds: string[]) => RateQuestion,
   ask: AskRates,
   live: () => boolean,

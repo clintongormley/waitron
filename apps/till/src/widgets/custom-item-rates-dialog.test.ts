@@ -6,6 +6,7 @@ import { setLocale, t } from "../i18n/t.js";
 import {
   CustomItemRatesAsk,
   type CustomItemRates,
+  type RateItem,
   type TillCustomItemRatesDialog,
 } from "./custom-item-rates-dialog.js";
 
@@ -21,7 +22,7 @@ const ITEMS = [
   { key: "b", name: "Bottle of Rioja" },
 ];
 
-async function mountDialog(items = ITEMS) {
+async function mountDialog(items: readonly RateItem[] = ITEMS) {
   const { el } = await mountWidget<TillCustomItemRatesDialog>("till-custom-item-rates-dialog", {
     items,
     rates: RATES,
@@ -67,6 +68,15 @@ describe("till-custom-item-rates-dialog", () => {
       expect(field.value).toBe("");
       expect(field.options.map(({ label }) => label)).toEqual(["21%", "10%", "4%", "0%"]);
     }
+  });
+
+  it("tells two items of one name apart by their price, as each field's hint", async () => {
+    const { el } = await mountDialog([
+      { key: "a", name: "Cake", price: "5.00" },
+      { key: "b", name: "Cake", price: "7.50" },
+      { key: "c", name: "Custom item" },
+    ]);
+    expect(fields(el).map((field) => field.hint)).toEqual(["€5.00", "€7.50", ""]);
   });
 
   it("keeps Choose disabled and quiet until every item has a rate, then sends them in basis points once", async () => {

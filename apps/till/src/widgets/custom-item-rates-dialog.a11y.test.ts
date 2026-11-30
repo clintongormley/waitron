@@ -10,8 +10,8 @@ afterEach(() => {
 });
 
 const ITEMS = [
-  { key: "a", name: "Tarta de cumpleaños" },
-  { key: "b", name: "Botella de Rioja" },
+  { key: "a", name: "Birthday cake" },
+  { key: "b", name: "Bottle of Rioja" },
 ];
 const RATES = ["0.00", "4.00", "10.00", "21.00"];
 

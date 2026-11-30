@@ -70,6 +70,23 @@ describe("the questions", () => {
   });
 });
 
+describe("a comped portion", () => {
+  it("on a table, stays with its item, asked by its list price", () => {
+    const lines = [
+      { id: "a", name: "Cake", unitPriceGross: "5.00" },
+      { id: "b", name: "Cake", unitPriceGross: "0.00", listUnitPriceGross: "5.00" },
+    ] as TabLine[];
+    const question = tableRateQuestion(["a", "b"], lines, "Custom item");
+    expect(question.items).toEqual([{ key: expect.any(String), name: "Cake", price: "5.00" }]);
+    expect(Object.values(question.lineIds)).toEqual([["a", "b"]]);
+  });
+
+  it("in the basket, is asked by its own price", () => {
+    const question = basketRateQuestion([], [unsaved("Cake")], "Custom item");
+    expect(question.items).toEqual([{ key: "new:0", name: "Cake", price: "5.00" }]);
+  });
+});
+
 describe("switchAskingRates", () => {
   const question = (lineIds: string[]) => tableRateQuestion(lineIds, [], "Custom item");
 
