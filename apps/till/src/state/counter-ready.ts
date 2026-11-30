@@ -1,0 +1,62 @@
+import type { TillLiveConnection } from "../api/live-connection.js";
+import type { CounterWaitingOrder } from "../api/orders-api.js";
+import { countText } from "../i18n/t.js";
+import { liveGate } from "./live-gate.js";
+
+export function readyToHandOver({ status, canHandOver, counts }: CounterWaitingOrder): boolean {
+  return (
+    status === "settled" &&
+    canHandOver &&
+    counts.ordered > 0 &&
+    counts.waiting === 0 &&
+    counts.held === 0 &&
+    counts.unsent === 0
+  );
+}
+
+export interface CounterReadyZone {
+  id: string;
+  name: string;
+  words: string;
+}
+
+export function counterReadyZones(
+  zones: readonly { id: string; name: string }[],
+  orders: readonly CounterWaitingOrder[],
+): CounterReadyZone[] {
+  const counts = new Map<string, number>();
+  for (const order of orders) {
+    const id = order.zoneId;
+    if (id !== null && readyToHandOver(order)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return zones.flatMap(({ id, name }) => {
+    const count = counts.get(id);
+    return count === undefined
+      ? []
+      : [
+          {
+            id,
+            name,
+            words: countText(count, "floor.counter_ready_count", "floor.counter_ready_one"),
+          },
+        ];
+  });
+}
+
+export function watchCounterOrders(live: TillLiveConnection | undefined, run: () => void) {
+  return liveGate(live, {
+    types: [
+      "working_orders",
+      "working_order_lines",
+      "ticket_items",
+      "line_service_cancellations",
+      "order_groups",
+      "order_drafts",
+      "order_draft_lines",
+      "bill_payments",
+    ],
+    intervalMs: 15_000,
+    quietWhileConnected: true,
+    run,
+  });
+}

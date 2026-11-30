@@ -73,6 +73,7 @@ import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
 import { newestOpeningParty, type FloorServeSettled } from "./state/floor-job-actions.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
+import { counterReadyZones } from "./state/counter-ready.js";
 import {
   rememberedFloorPlan,
   rememberedFloorZone,
@@ -2246,6 +2247,7 @@ export class TillApp extends LitElement {
   @state() private openingTableId?: string;
   /** D12: the zone of the table a handheld last held; its Floor opens there while it shows it. */
   @state() private floorReturnZoneId?: string;
+  @state() private floorAllZones = false;
   /** The last floor read that answered: a failed {@link #reloadTables} empties `tables`, not the bar. */
   @state() private barFloor: TableState[] = [];
   /** Kept while its contents are unchanged: a new array makes the shell step back and refit. */
@@ -3601,7 +3603,9 @@ export class TillApp extends LitElement {
     if (from === "floor" && this.activeTabKey !== "floor") this.#stopFirstFloorRead();
     // Only a move onto the Floor from another tab: on the Floor, the address holds the zone shown.
     const returnZone =
-      this.activeTabKey === "floor" && from !== "floor" ? this.#floorReturnZone() : undefined;
+      this.activeTabKey === "floor" && from !== "floor" && !this.floorAllZones
+        ? this.#floorReturnZone()
+        : undefined;
     if (key !== undefined)
       this.#writeUrl(
         {
@@ -3616,7 +3620,8 @@ export class TillApp extends LitElement {
   /** Also called where a table is opened: reopening the table still held across a sign-in changes
    * no `activeTableId`, and sign-out clears the return zone. */
   #rememberFloorReturnZone(): void {
-    if (this.activeTableId === undefined || this.formFactor === "till") return;
+    if (this.activeTableId === undefined || this.formFactor === "till" || this.floorAllZones)
+      return;
     this.floorReturnZoneId =
       this.barFloor.find((table) => table.id === this.activeTableId)?.zoneId ?? undefined;
   }
@@ -5720,6 +5725,12 @@ export class TillApp extends LitElement {
   /** The URL is written only once the open completes, so a failed open leaves no history entry.
    * `openingTableId` is the table the bar marks while it loads; a resume after sign-in marks none. */
   #showOrderScreen(openingTableId?: string): void {
+    if (
+      this.activeTabKey === "floor" &&
+      this.floorAllZones &&
+      this.shadowRoot?.querySelector("till-shell")?.isNarrowFloor === false
+    )
+      this.floorAllZones = false;
     this.#openedFrom = this.activeTabKey;
     const orderTabKey = this.#tableOrderTabKey();
     if (orderTabKey !== undefined) this.activeTabKey = this.#resolveScreen(orderTabKey);
@@ -10791,6 +10802,7 @@ export class TillApp extends LitElement {
   }
 
   async #enterSwitchedProfile(session: number): Promise<void> {
+    this.floorAllZones = false;
     try {
       const asked = ++this.#setupAsked;
       const till = await this.api.getTill();
@@ -21093,6 +21105,7 @@ export class TillApp extends LitElement {
   }
 
   #endOperatorSession(): void {
+    this.floorAllZones = false;
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
     this.#counterRefreshRequest++;
     this.#basketRefreshing = undefined;
@@ -23578,8 +23591,16 @@ export class TillApp extends LitElement {
     return this.formFactor === "till" && this.counterServiceZoneId !== "";
   }
 
-  readonly #refreshCounterFloorOrders = (): void => {
+  readonly #setFloorAllZones = (all: boolean): void => {
+    this.floorAllZones = all;
+  };
+
+  readonly #refreshFloorCounterWaiting = (): void => {
     void this.#refreshList("waiting", "refresh.waiting", TABLE_REQUEST_LIMIT_MS);
+  };
+
+  readonly #refreshCounterFloorOrders = (): void => {
+    this.#refreshFloorCounterWaiting();
     void this.#refreshList("held", "refresh.held", TABLE_REQUEST_LIMIT_MS);
   };
 
@@ -23668,7 +23689,17 @@ export class TillApp extends LitElement {
       const knownZones = this.deviceZoneSelection?.zones.filter(({ id }) =>
         navigation?.floorZoneIds.includes(id),
       );
+      const counters =
+        signingIn || this.formFactor !== "till"
+          ? []
+          : (this.deviceZoneSelection?.zones.filter(({ id }) =>
+              navigation?.counterZoneIds.includes(id),
+            ) ?? []);
       return html`<till-floor-screen
+        .counterReady=${counterReadyZones(counters, this.counterWaiting)}
+        .refreshCounterWaiting=${counters.length === 0 ? undefined : this.#refreshFloorCounterWaiting}
+        .allZones=${this.floorAllZones}
+        .setAllZones=${this.#setFloorAllZones}
         .live=${this.#live}
         .zones=${
           signingIn

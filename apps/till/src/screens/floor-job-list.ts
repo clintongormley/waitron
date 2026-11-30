@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
+import type { CounterReadyZone } from "../state/counter-ready.js";
 import type { FloorJobActions } from "../state/floor-job-actions.js";
 import { collectedMinutes, type floorJobs } from "../state/floor-jobs.js";
 import { tableWarning, type TableWarning } from "../state/table-signals.js";
@@ -13,6 +14,9 @@ import { unsentText } from "../widgets/table-details-sheet.js";
 interface ListActions {
   open: (table: TableState) => void;
   card: (table: TableState) => TemplateResult;
+  allZones: boolean;
+  counters: readonly CounterReadyZone[];
+  openCounter: (zoneId: string) => void;
   collect?: FloorJobActions;
   clear: (table: TableState) => void;
   move?: (table: TableState) => void;
@@ -56,6 +60,12 @@ function row(
   </li>`;
 }
 
+function tableJobName(table: TableState, name: string): string {
+  return table.party?.name == null && /^\d+$/.test(name)
+    ? fill(t("floor.table_title"), { table: name })
+    : name;
+}
+
 function tableDetails(table: TableState, name: string, kind: string): TemplateResult {
   const { party } = table;
   const guests =
@@ -90,6 +100,19 @@ export function floorJobList(
 ): TemplateResult {
   const collect = actions.collect;
   const collectedName = collect?.undoName;
+  const calm =
+    actions.allZones &&
+    jobs.stations.length === 0 &&
+    jobs.other.length === 0 &&
+    actions.counters.length === 0 &&
+    collectedName === undefined;
+  const seated = countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one");
+  const free = countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one");
+  if (calm)
+    return html`<div class="floor-jobs" data-floor-job-list data-floor-calm>
+      <h2>${t("floor.job_nothing_to_do")}</h2>
+      <p>${seated}. ${free}.</p>
+    </div>`;
   return html`<div class="floor-jobs" data-floor-job-list>
     <div class="floor-job-undo">
       <span role="status"
@@ -117,7 +140,8 @@ export function floorJobList(
                     rows,
                     ({ table }) => table.id,
                     (job) => {
-                      const { table, station, since, name } = job;
+                      const { table, station, since } = job;
+                      const label = tableJobName(table, job.name);
                       const [first, ...rest] =
                         station.collection?.dishes.map(
                           ({ name, quantity }) => `${quantityText(quantity)} ${name}`,
@@ -132,7 +156,7 @@ export function floorJobList(
                       return row(
                         table,
                         "ready",
-                        name,
+                        label,
                         detail,
                         minutes === undefined
                           ? undefined
@@ -141,8 +165,8 @@ export function floorJobList(
                         collect && station.collection?.items?.length
                           ? action(
                               t("floor.job_collected"),
-                              name,
-                              () => collect.collect(job),
+                              label,
+                              () => collect.collect({ ...job, name: label }),
                               collect.busy,
                             )
                           : nothing,
@@ -156,6 +180,27 @@ export function floorJobList(
           `
     }
     ${
+      actions.counters.length === 0
+        ? nothing
+        : html`<h2 class="floor-job-section">${t("counter.floor_ready")}</h2>
+            <ul>
+              ${actions.counters.map(
+                ({ id, name, words }) =>
+                  html`<li class="floor-job" data-job="ready">
+                    <button
+                      class="floor-job-open"
+                      type="button"
+                      @click=${() => actions.openCounter(id)}
+                    >
+                      <span class="floor-job-title">${name}</span>
+                      <span class="floor-job-detail">${words}</span>
+                    </button>
+                    <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
+                  </li>`,
+              )}
+            </ul>`
+    }
+    ${
       jobs.other.length === 0
         ? nothing
         : html`
@@ -165,20 +210,21 @@ export function floorJobList(
                 jobs.other,
                 ({ kind, table }) => `${kind}:${table.id}`,
                 ({ table, kind, name, text, time }) => {
+                  const label = tableJobName(table, name);
                   const warning =
                     kind === "table-warning" ? tableWarning(table.signals) : undefined;
                   const button =
                     kind === "clearing"
-                      ? action(t("floor.job_cleared"), name, () => actions.clear(table))
+                      ? action(t("floor.job_cleared"), label, () => actions.clear(table))
                       : kind === "moving" && actions.move
                         ? action(
                             t("floor.mark_moved"),
-                            name,
+                            label,
                             () => actions.move!(table),
                             actions.moving(table),
                           )
                         : warning && actions.snooze
-                          ? action(t("floor.snooze_warning"), name, () =>
+                          ? action(t("floor.snooze_warning"), label, () =>
                               actions.snooze!(table, warning),
                             )
                           : nothing;
@@ -186,7 +232,7 @@ export function floorJobList(
                     table,
                     kind,
                     text,
-                    tableDetails(table, name, kind),
+                    tableDetails(table, label, kind),
                     time,
                     actions.open,
                     button,
@@ -196,14 +242,29 @@ export function floorJobList(
             </ul>
           `
     }
-    ${tableCount(jobs.calm, countText(jobs.calm.length, "floor.job_seated_count", "floor.job_seated_one"), actions.card)}
-    ${tableCount(jobs.free, countText(jobs.free.length, "floor.job_free_count", "floor.job_free_one"), actions.card)}
+    ${tableCount(jobs.calm, seated, actions.card)} ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
 
 export const floorJobListStyles = css`
   .screen[data-floor-footer]:has(> .floor-jobs) {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  .floor-jobs[data-floor-calm] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
+  [data-floor-calm] h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-xl);
+  }
+  [data-floor-calm] p {
+    margin: var(--wt-space-3) var(--wt-space-4) 0;
+    color: var(--wt-color-text-muted);
+    font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
   .floor-jobs ul {
     list-style: none;
@@ -278,6 +339,9 @@ export const floorJobListStyles = css`
   }
   .floor-job:is([data-job="not-sent"], [data-job="delivery"]) {
     --job-color: var(--wt-color-table-seated);
+  }
+  .floor-job[data-job="table-warning"] > wt-button {
+    --wt-button-padding-inline: var(--wt-space-2);
   }
   .floor-job-open {
     align-self: stretch;

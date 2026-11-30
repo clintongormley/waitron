@@ -1011,7 +1011,12 @@ On a narrow screen, open **List** to see the room's jobs. **To collect** groups 
 station and puts the longest wait first. When you've served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
 Tap **Undo** if you pressed it by mistake. Tap the row to open the table.
-Use **Other jobs** for the rest, or expand the seated or free count to find a table.
+Use **Other jobs** for the rest. Tap a count with an arrow to find a seated or free table.
+
+If you cover several rooms, choose **All zones** in the zone menu to see their jobs together.
+Tap a table to open it, then return to **Floor** to pick up the same list. On a till that serves
+Counter, tap a ready Counter row to open its queue. When you’re looking at one room, tap the job
+above the bottom bar to go to the zone that needs you next.
 
 Tap **List** or **Map** to change the view. On a narrow floor, find the button at the bottom. The device keeps your choice for each zone, so the zone opens the same way
 next time, and switching one zone leaves the others as they were. A zone you have not switched

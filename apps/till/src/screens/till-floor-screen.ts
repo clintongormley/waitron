@@ -10,6 +10,7 @@ import {
 } from "../widgets/floor-bar.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { liveGate } from "../state/live-gate.js";
+import { watchCounterOrders, type CounterReadyZone } from "../state/counter-ready.js";
 import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import {
@@ -957,6 +958,7 @@ export class TillFloorScreen extends LitElement {
     if (this.hasUpdated) {
       this.#watchReminders();
       this.#watchFloor();
+      this.requestUpdate();
       this.#watchTabs();
       this.#watchReadyStrip();
     }
@@ -969,6 +971,8 @@ export class TillFloorScreen extends LitElement {
     clearTimeout(this.#reminderTimer);
     this.#rereadTimer?.stop();
     this.#rereadTimer = undefined;
+    this.#counterWatch?.stop();
+    this.#counterWatch = undefined;
     this.#stopWatchingTabs();
     this.#stopWatchingReadyStrip();
   }
@@ -1023,6 +1027,15 @@ export class TillFloorScreen extends LitElement {
   }
 
   @property({ attribute: false }) useFloorFooter = false;
+  @property({ type: Boolean }) allZones = false;
+  @property({ attribute: false }) setAllZones?: (all: boolean) => void;
+  @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
+  @property({ attribute: false }) refreshCounterWaiting?: () => void;
+  #counterWatch?: { stop(): void };
+
+  get #showAllZones(): boolean {
+    return this.useFloorFooter && this.allZones;
+  }
   #footerZone?: ZoneOnScreen;
   #shownZone?: FloorZone;
 
@@ -1033,7 +1046,10 @@ export class TillFloorScreen extends LitElement {
     );
     if (
       this.useFloorFooter &&
-      (this.#footerZone !== this.#zone || changed.has("firstRead") || changed.has("knownZones"))
+      (this.#footerZone !== this.#zone ||
+        changed.has("firstRead") ||
+        changed.has("knownZones") ||
+        changed.has("counterReady"))
     )
       this.dispatchEvent(new Event("floor-footer-update", { bubbles: true }));
     this.#footerZone = this.useFloorFooter ? this.#zone : undefined;
@@ -1045,6 +1061,12 @@ export class TillFloorScreen extends LitElement {
     this.toggleAttribute("ready-bar", this.shadowRoot!.querySelector("[data-ready-bar]") !== null);
     this.#watchReminders();
     this.#watchFloor();
+    if (changed.has("live") || changed.has("refreshCounterWaiting") || !this.useFloorFooter) {
+      this.#counterWatch?.stop();
+      this.#counterWatch = undefined;
+    }
+    if (this.isConnected && this.useFloorFooter && this.refreshCounterWaiting)
+      this.#counterWatch ??= watchCounterOrders(this.live, this.refreshCounterWaiting);
     this.#watchTabs();
     this.#watchReadyStrip();
     this.#restStrip();
@@ -1081,14 +1103,19 @@ export class TillFloorScreen extends LitElement {
     let next = this.#jobChange;
     const zone = this.#zone;
     const mapIds = zone?.view === "map" ? new Set(zone.onMap.map((table) => table.id)) : undefined;
+    const cueZones = this.useFloorFooter ? new Set(zone?.tabs.map(({ key }) => key)) : undefined;
     for (const table of this.tables) {
+      const hasCue = table.zoneId !== null && cueZones?.has(table.zoneId);
       next = Math.min(
         next,
         nextMapJobMinute(table, this.#drawnAt, "table-warning"),
-        table.zoneId === zone?.activeKey && table.party?.reminder?.courseName !== undefined
+        (hasCue || table.zoneId === zone?.activeKey) &&
+          table.party?.reminder?.courseName !== undefined
           ? nextMapJobMinute(table, this.#drawnAt, "fire")
           : Number.POSITIVE_INFINITY,
-        mapIds?.has(table.id) ? nextMapJobMinute(table, this.#drawnAt) : Number.POSITIVE_INFINITY,
+        hasCue || mapIds?.has(table.id)
+          ? nextMapJobMinute(table, this.#drawnAt)
+          : Number.POSITIVE_INFINITY,
       );
       const dueAt = reminderDueAt(table.party?.reminder);
       if (dueAt <= this.#drawnAt || dueAt === Number.POSITIVE_INFINITY) continue;
@@ -1173,11 +1200,17 @@ export class TillFloorScreen extends LitElement {
 
   /** The tables of the merge `table` is drawn in, or null for a table drawn on its own. */
   #mergeOf(table: TableState): TableState[] | null {
-    const joinId = table.today?.joinId ?? null;
+    const joinId = table.today?.joinId;
+    if (joinId == null) return null;
+    if (this.#showAllZones && table.zoneId !== this.#zone.activeKey) {
+      if (!onTodaysPlan(table)) return null;
+      return this.tables.filter(
+        (each) =>
+          each.zoneId === table.zoneId && each.today?.joinId === joinId && onTodaysPlan(each),
+      );
+    }
     const ids = new Set(
-      joinId === null
-        ? []
-        : this.#zone.onMap.filter((drawn) => drawn.joinId === joinId).map((drawn) => drawn.id),
+      this.#zone.onMap.filter((drawn) => drawn.joinId === joinId).map((drawn) => drawn.id),
     );
     return ids.has(table.id) ? this.#zone.visible.filter((each) => ids.has(each.id)) : null;
   }
@@ -1314,9 +1347,11 @@ export class TillFloorScreen extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  #selectZone(key: string): void {
+  #selectZone(key: string | null): void {
     this.refusedZoneId = null;
     this.refusal = null;
+    this.setAllZones?.(key === null);
+    if (key === null) return;
     this.#revealDue = false;
     this.activeZone = key;
     this.#url.write({ "till-tab": this.#url.read("till-tab") ?? "floor", "till-zone": key });
@@ -2072,13 +2107,6 @@ export class TillFloorScreen extends LitElement {
     this.#requestFloorRefresh();
   }
 
-  /**
-   * Every action is a write through a `take-orders` route, so the menu needs `canChangeToday`. A zone
-   * whose department has a set and no tables is offered it too, since only a reset brings in tables its
-   * plan has gained. `planned` covers a zone list read before its department had a set: a floor refresh re-reads
-   * the tables, not the zones. On a phone the menu also holds List or Map, so it shows whenever the floor
-   * does.
-   */
   #zoneMenu(
     planned: boolean,
     activeKey: string | undefined,
@@ -2215,6 +2243,7 @@ export class TillFloorScreen extends LitElement {
       this.zones,
       this.activeZone,
       this.useFloorFooter,
+      this.allZones,
       this.canChangeToday,
       this.refusedZoneId,
       this.viewOverride,
@@ -2240,20 +2269,29 @@ export class TillFloorScreen extends LitElement {
       tabs,
       this.useFloorFooter ? undefined : activeKey,
       this.#drawnAt,
+      this.useFloorFooter,
     );
     const visible = this.tables.filter((table): table is ZonedTable => table.zoneId === activeKey);
     const planned = visible.some((table) => table.today !== null);
-    const listed = listedTables(visible);
+    const roomKeys = this.#showAllZones
+      ? new Set(this.zones.filter(seatsGuests).map(({ id }) => id))
+      : null;
+    const listed = listedTables(
+      roomKeys === null
+        ? visible
+        : this.tables.filter(({ zoneId }) => zoneId !== null && roomKeys.has(zoneId)),
+    );
     const pending = new Map<string, TodayPlacement>();
     for (const drop of this.#drops) for (const [id, place] of drop.places) pending.set(id, place);
     const drawn = pending.size === 0 ? visible : visible.map((table) => placedAt(table, pending));
     const onMap = mapTables(drawn, this.#drawnAt);
     const mapIds = new Set(onMap.map((table) => table.id));
     const unplaced = listed.filter((table) => !mapIds.has(table.id));
-    const view =
-      this.viewOverride.get(activeKey) ??
-      (activeKey === undefined ? undefined : this.viewMemory?.read(activeKey)) ??
-      (onMap.length > 0 ? "map" : "list");
+    const view = this.#showAllZones
+      ? "list"
+      : (this.viewOverride.get(activeKey) ??
+        (activeKey === undefined ? undefined : this.viewMemory?.read(activeKey)) ??
+        (onMap.length > 0 ? "map" : "list"));
     return {
       tabs,
       marks,
@@ -2283,18 +2321,29 @@ export class TillFloorScreen extends LitElement {
     return floorZoneControls(
       tabs,
       marks,
-      activeKey,
-      view,
-      (key) => this.#selectZone(key),
-      () => this.#toggleView(view),
+      {
+        active: activeKey,
+        view,
+        allZones: this.#showAllZones,
+        select: (key) => this.#selectZone(key),
+        selectAll: this.setAllZones === undefined ? undefined : () => this.#selectZone(null),
+        toggle: () => this.#toggleView(view),
+        pending: pendingFloorControls(this, this.activeZone),
+      },
       actions,
-      pendingFloorControls(this, this.activeZone),
     );
   }
-  otherZoneLine() {
-    if (!this.#zone) return nothing;
+  otherZoneLine(openCounter: FloorChooserActions["openCounter"]) {
+    if (!this.#zone || this.#showAllZones) return nothing;
     const { tabs, marks, activeKey } = this.#zone;
-    return floorOtherZone(tabs, marks, activeKey, (key) => this.#selectZone(key));
+    return floorOtherZone(
+      tabs,
+      marks,
+      activeKey,
+      (key) => this.#selectZone(key),
+      this.counterReady,
+      openCounter,
+    );
   }
 
   zonePlanRows() {
@@ -2317,7 +2366,7 @@ export class TillFloorScreen extends LitElement {
     const shapes = knownZone === undefined ? undefined : this.rememberedPlan?.get(knownZone.id);
     const remembered = firstRead !== undefined && !!shapes?.length;
     const empty =
-      listed.length === 0 && onMap.length === 0
+      listed.length === 0 && onMap.length === 0 && !(this.#showAllZones && this.tablesAnswered)
         ? floorEmptyState(
             this.tablesAnswered && activeKey !== undefined,
             this.#zone.visible.length > 0,
@@ -2326,7 +2375,11 @@ export class TillFloorScreen extends LitElement {
           )
         : nothing;
     const jobs =
-      this.useFloorFooter && view === "list" && firstRead === undefined && empty === nothing
+      this.useFloorFooter &&
+      view === "list" &&
+      firstRead === undefined &&
+      empty === nothing &&
+      (!this.#showAllZones || this.tablesAnswered)
         ? floorJobs(listed, this.#drawnAt)
         : null;
     this.#jobChange = jobs?.nextChange ?? Number.POSITIVE_INFINITY;
@@ -2379,7 +2432,7 @@ export class TillFloorScreen extends LitElement {
             )}
           </div>
         </div>
-        ${this.#layoutBanner(activeKey)}
+        ${this.#showAllZones ? nothing : this.#layoutBanner(activeKey)}
         ${
           refusedZone === undefined
             ? nothing
@@ -2393,7 +2446,7 @@ export class TillFloorScreen extends LitElement {
         }
         ${this.refusal === null ? nothing : html`<p data-floor-refusal role="status">${this.refusal}</p>`}
         ${(() => {
-          const zone = this.zones.find((z) => z.id === activeKey);
+          const zone = this.#showAllZones ? undefined : this.zones.find((z) => z.id === activeKey);
           return zone?.closesAt
             ? html`<div class="service-period" data-zone-control>
                 <p role="status">
@@ -2405,7 +2458,7 @@ export class TillFloorScreen extends LitElement {
               </div>`
             : nothing;
         })()}
-        ${this.#stationSummary()}
+        ${this.#showAllZones ? nothing : this.#stationSummary()}
         ${
           firstRead !== undefined
             ? firstFloorRead(
@@ -2430,6 +2483,10 @@ export class TillFloorScreen extends LitElement {
                   : floorJobList(jobs, this.#drawnAt, {
                       open: (table) => this.#openTable(table),
                       card: (table) => this.#card(table),
+                      allZones: this.#showAllZones,
+                      counters: this.#showAllZones ? this.counterReady : [],
+                      openCounter: (zoneId) =>
+                        this.#emit("counter-zone-selected", { zoneId, counterFloor: true }),
                       collect: this.canCollectFloorJobs ? this.#jobActions : undefined,
                       clear: (table) => this.#markCleared(table),
                       move: this.canChangeToday ? (table) => this.#markMoved(table) : undefined,

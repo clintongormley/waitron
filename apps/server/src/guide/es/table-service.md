@@ -1074,8 +1074,13 @@ En una pantalla estrecha, abre **Lista** para ver las tareas de la zona. **Para 
 mesas por estación de preparación y muestra primero la que más lleva esperando. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
 marca esos platos como recogidos en todas las estaciones. Si lo has pulsado por error, toca
-**Deshacer**. Toca la fila para abrir la mesa. Consulta **Otras tareas** o despliega uno de los
-recuentos para encontrar una mesa ocupada o libre.
+**Deshacer**. Toca la fila para abrir la mesa. Consulta **Otras tareas** para ver las demás. Toca
+un recuento con una flecha para encontrar una mesa ocupada o libre.
+
+Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas para ver sus tareas juntas.
+Toca una mesa para abrirla y vuelve a **Sala** para seguir en la misma lista. Si tu TPV también
+atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir su cola. Cuando veas
+una sola sala, toca la tarea encima de la barra inferior para ir a la zona que necesita tu atención.
 
 Toca **Lista** o **Mapa** para cambiar la vista. En una pantalla estrecha, el botón está abajo. El dispositivo guarda tu elección para cada zona, así
 que la zona se abre igual la próxima vez, y cambiar una zona no cambia las demás. Una zona que no

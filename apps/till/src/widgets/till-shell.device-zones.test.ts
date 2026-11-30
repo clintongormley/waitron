@@ -9,7 +9,7 @@ import {
 } from "./test-helpers.js";
 import type { TillClockState } from "../api/attendance-api.js";
 import type { ShellAffordance, TillShell } from "./till-shell.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./till-shell.js";
 import "../screens/till-floor-screen.js";
 
@@ -497,6 +497,8 @@ it.each([
       const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
       await vi.waitFor(() => expect(more()).not.toBeNull());
       await userEvent.click(more().shadowRoot!.querySelector("button")!);
+      const hours = page.getByRole("region", { name: t("floor.menu_time") });
+      await expect.element(hours.getByRole("button", { name: t("hours.mine") })).toBeVisible();
       const start = page.getByText(label, { exact: true });
       expect(start.elements(), `visible clock-in label: ${label}`).toHaveLength(1);
       await expect.element(start).toBeVisible();
@@ -758,6 +760,8 @@ it.each([
         const lastRow = menu.querySelector<HTMLElement>(
           selector === ".floor-menu" ? ".logout" : "[data-open-device-zones]",
         )!;
+        if (selector === ".floor-menu")
+          expect(menu.querySelector('section[aria-label="Your time"]')).toBeNull();
         expect(lastRow.getBoundingClientRect().width).toBe(width);
         expect([
           selector,

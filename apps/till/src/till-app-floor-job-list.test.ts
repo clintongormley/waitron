@@ -49,8 +49,8 @@ async function phone(
   return el;
 }
 
-const collect = () => page.getByRole("button", { name: "Collected · 4", exact: true });
-const undo = () => page.getByRole("button", { name: "Undo · 4", exact: true });
+const collect = () => page.getByRole("button", { name: "Collected · Table 4", exact: true });
+const undo = () => page.getByRole("button", { name: "Undo · Table 4", exact: true });
 
 it("collects the table across stations and restores both rows with one Undo", async () => {
   let revision = 3;
@@ -90,6 +90,7 @@ it("collects the table across stations and restores both rows with one Undo", as
   ]);
   await expect.element(page.getByText("1.5 Lager", { exact: true })).not.toBeInTheDocument();
   await expect.element(page.getByText("1 Bravas", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText("Collected for Table 4", { exact: true })).toBeVisible();
   const scroller = shell(el).shadowRoot!.querySelector("main")!;
   scroller.scrollTop = scroller.scrollHeight;
   expect(scroller.scrollTop).toBeGreaterThan(0);

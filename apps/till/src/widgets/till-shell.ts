@@ -516,6 +516,11 @@ export class TillShell extends LitElement {
 
   @state() private phone = false;
   @state() private narrowFloor = false;
+
+  get isNarrowFloor(): boolean {
+    return this.narrowFloor;
+  }
+
   #floorControls?: HTMLElement;
   #phoneWidth?: MediaQueryList;
   readonly #onPhoneWidth = (event: MediaQueryListEvent) => {
@@ -1403,7 +1408,7 @@ export class TillShell extends LitElement {
         </section>
         ${floor.zonePlanRows()}
         ${floorMenuSection("floor.menu_bills_cash", html`${items["find-bill"]}${this.#drawerItem("cash", true)}${this.#drawerItem("close", true)}${items["transfer-button"]}`)}
-        ${floorMenuSection("floor.menu_time", html`${this.#operatorHours(true)}${items.schedule}`)}
+        ${this.clockAvailable || items.schedule !== nothing ? floorMenuSection("floor.menu_time", html`${this.#operatorHours(true)}${items.schedule}`) : nothing}
         ${floorMenuSection(
           "floor.menu_device",
           html`

@@ -5,20 +5,9 @@ import type { TillLiveConnection } from "../api/live-connection.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import { t } from "../i18n/t.js";
-import { liveGate } from "../state/live-gate.js";
+import { readyToHandOver, watchCounterOrders } from "../state/counter-ready.js";
 import "../widgets/counter-waiting.js";
 import "../widgets/held-orders.js";
-
-function readyToHandOver({ status, canHandOver, counts }: CounterWaitingOrder): boolean {
-  return (
-    status === "settled" &&
-    canHandOver &&
-    counts.ordered > 0 &&
-    counts.waiting === 0 &&
-    counts.held === 0 &&
-    counts.unsent === 0
-  );
-}
 
 @customElement("till-counter-floor")
 export class TillCounterFloor extends LitElement {
@@ -86,21 +75,7 @@ export class TillCounterFloor extends LitElement {
     if (!this.isConnected || (this.#watch !== undefined && !changed.has("live"))) return;
     this.#watch?.stop();
     const run = () => this.refresh?.();
-    this.#watch = liveGate(this.live, {
-      types: [
-        "working_orders",
-        "working_order_lines",
-        "ticket_items",
-        "line_service_cancellations",
-        "order_groups",
-        "order_drafts",
-        "order_draft_lines",
-        "bill_payments",
-      ],
-      intervalMs: 15_000,
-      quietWhileConnected: true,
-      run,
-    });
+    this.#watch = watchCounterOrders(this.live, run);
     if (!this.live?.up) run();
   }
 
