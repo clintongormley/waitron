@@ -120,11 +120,13 @@ async function mount(
   api: Api = fakeApi(),
   capabilities = EVERY_METHOD,
   refunds = new TenderRefundSession(SCOPE, api),
+  { saleId = "sale-1", fullInvoice = false }: { saleId?: string; fullInvoice?: boolean } = {},
 ) {
   const close = vi.fn();
   const { el } = await mountWidget<TillGiveBackUnderWay>("till-give-back-under-way", {
     api,
-    saleId: "sale-1",
+    saleId,
+    fullInvoice,
     correction,
     corrections: new InvoiceCorrectionSession(SCOPE, api),
     refunds,
@@ -976,21 +978,9 @@ describe("a card on a receipt's full invoice, whose payments the receipt holds",
     );
     return api;
   }
-  async function mountOnFullInvoice(api: Api) {
-    const { el } = await mountWidget<TillGiveBackUnderWay>("till-give-back-under-way", {
-      api,
-      saleId: "invoice-1",
-      fullInvoice: true,
-      correction: OPEN,
-      corrections: new InvoiceCorrectionSession(SCOPE, api),
-      refunds: new TenderRefundSession(SCOPE, api),
-      capabilities: EVERY_METHOD,
-      close: vi.fn(),
-    });
-    await vi.waitFor(() => expect(root(el).querySelector("[data-choice=check]")).not.toBeNull());
-    await el.updateComplete;
-    return el;
-  }
+  /** The window on the full invoice "invoice-1", whose correction "sale-1" names. */
+  const mountOnFullInvoice = async (api: Api, refunds = new TenderRefundSession(SCOPE, api)) =>
+    (await mount(OPEN, api, EVERY_METHOD, refunds, { saleId: "invoice-1", fullInvoice: true })).el;
   const saved = (saleId: string) => new TenderRefundSession(SCOPE, fakeApi()).read(saleId);
 
   it("takes the box's answer on the receipt as this refund's, keeping nothing saved", async () => {
@@ -1025,6 +1015,59 @@ describe("a card on a receipt's full invoice, whose payments the receipt holds",
     expect(api.getTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1");
     expect(api.refundTransaction).toHaveBeenCalledOnce();
     expect([saved("invoice-1"), saved("sale-1")]).toEqual([null, null]);
+  });
+
+  it("sends a refund whose answer was lost again on the receipt, under the same submission id", async () => {
+    const api = receiptsApi();
+    api.refundTransaction.mockRejectedValueOnce(lost());
+    const el = await mountOnFullInvoice(api);
+    press(el, "card");
+    await vi.waitFor(() => expect(root(el).querySelector("[data-send-again]")).not.toBeNull());
+    expect(text(root(el).querySelector("[data-lost]"))).toBe(t("give_back.lost"));
+    expect(saved("sale-1")).not.toBeNull();
+    api.getInvoiceCorrection.mockResolvedValue({ ...OPEN, moneyBack: "6.05", left: "0.00" });
+
+    root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+    await vi.waitFor(() => expect(text(root(el).querySelector("[data-left]"))).toContain("€0.00"));
+    expect(bottom(el)).toBe("");
+    expect(api.refundTransaction).toHaveBeenCalledTimes(2);
+    const [first, second] = api.refundTransaction.mock.calls;
+    expect(second).toEqual(["sale-1", first![1]]);
+    expect([saved("invoice-1"), saved("sale-1")]).toEqual([null, null]);
+  });
+
+  it("forgets a refund refused for a right when the window closes during the sign-in", async () => {
+    const api = receiptsApi();
+    api.refundTransaction.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.refund" }),
+    );
+    const el = await mountOnFullInvoice(api);
+    press(el, "card");
+    await pinDialog(el);
+    expect(saved("sale-1")).not.toBeNull();
+
+    el.remove();
+
+    expect([saved("invoice-1"), saved("sale-1")]).toEqual([null, null]);
+  });
+
+  it("words a refund saved on the receipt that only refusals answered as refused", async () => {
+    const api = receiptsApi();
+    const refunds = new TenderRefundSession(SCOPE, api);
+    api.refundTransaction.mockRejectedValueOnce(
+      refused("authorization.not_permitted", { permission: "sale.refund" }),
+    );
+    await refunds
+      .submit("sale-1", {
+        tenderId: "card-1",
+        appliedAmount: "1.00",
+        tipAmount: "0.00",
+        reason: "Overcharged",
+      })
+      .catch(() => {});
+    const el = await mountOnFullInvoice(api, refunds);
+
+    expect(text(root(el).querySelector("[data-lost]"))).toBe(t("give_back.uw_card_refused"));
   });
 });
 
