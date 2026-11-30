@@ -749,7 +749,7 @@ async function counterPay(
       receiptLanguages: ["es", "en"],
       capabilities: [...till.capabilities, "close-deferred"] as CapabilityFlag[],
     }),
-    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ invoicePrinter: null }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [] }),
     setOrderInvoiceChoice: vi.fn().mockResolvedValue({ revision: 1 }),
     parkOrder: vi.fn(async (request: { id: string }) => {
       id = request.id;

@@ -755,7 +755,7 @@ it("a parked Counter order with an invoice choice reads its dishes once across t
     getTill: vi
       .fn()
       .mockResolvedValue({ ...till, orderFlow: "ticket_then_pay", fullInvoices: true }),
-    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ invoicePrinter: null }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [] }),
     retrieveWorkingOrder: vi.fn(async () => ({
       zoneId: null,
       serviceMode: "ticket_then_pay",
@@ -831,7 +831,7 @@ it("keeps charging the box's total once Pay saves only the invoice choice of a r
     getTill: vi
       .fn()
       .mockResolvedValue({ ...till, orderFlow: "ticket_then_pay", fullInvoices: true }),
-    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ invoicePrinter: null }),
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [] }),
     retrieveWorkingOrder: vi.fn(async () => ({
       zoneId: null,
       serviceMode: "ticket_then_pay",

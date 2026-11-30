@@ -99,12 +99,12 @@ describe("the till opens the full invoice as a full screen", () => {
     const getInvoiceDeliveryOptions = vi
       .fn()
       .mockResolvedValueOnce({
-        invoicePrinter: OFFICE,
+        printers: [OFFICE],
         emailAvailable: false,
         emailNeedsReceiptContact: false,
       })
       .mockResolvedValue({
-        invoicePrinter: { id: "pp-bar", name: "Bar" },
+        printers: [{ id: "pp-bar", name: "Bar", kind: "a4", own: "invoice" }],
         emailAvailable: false,
         emailNeedsReceiptContact: false,
       });
@@ -125,13 +125,15 @@ describe("the till opens the full invoice as a full screen", () => {
     )!;
     expect(printer.error).toBe(t("invoice.delivery_printer_changed"));
     expect(
-      (printer as unknown as { options: { label: string }[] }).options.map((o) => o.label),
+      (printer as unknown as { options: { label: string; valueLabel?: string }[] }).options.map(
+        (o) => o.valueLabel ?? o.label,
+      ),
     ).toContain(t("invoice.printer_a4").replace("{printer}", "Bar"));
   });
   it("names a changed printer above the foot when Email it was chosen while the save was sent", async () => {
     let refuse!: (error: unknown) => void;
     const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({
-      invoicePrinter: OFFICE,
+      printers: [OFFICE],
       emailAvailable: true,
       emailNeedsReceiptContact: false,
     });
@@ -184,7 +186,7 @@ describe("the till opens the full invoice as a full screen", () => {
   it("clears a refused email address when staff switch to Print it", async () => {
     const { el, order } = await openTableWith({
       getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-        invoicePrinter: OFFICE,
+        printers: [OFFICE],
         emailAvailable: true,
         emailNeedsReceiptContact: false,
       }),
@@ -238,7 +240,7 @@ describe("the Counter's Full invoice gets focus back", () => {
       getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
       recordSale: vi.fn().mockResolvedValue(invoiceOf("30.00")),
       getInvoiceDeliveryOptions: vi.fn(
-        () => new Promise((resolve) => setTimeout(() => resolve({ invoicePrinter: null }), 50)),
+        () => new Promise((resolve) => setTimeout(() => resolve({ printers: [] }), 50)),
       ),
     });
     const { el } = await mountWidget<TillApp>("till-app", { api });

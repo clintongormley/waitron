@@ -70,7 +70,7 @@ const equipment = {
 };
 const options = {
   getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-    invoicePrinter: OFFICE,
+    printers: [OFFICE],
     emailAvailable: false,
     emailNeedsReceiptContact: false,
   }),
@@ -812,7 +812,7 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
 
     read.resolve({
-      invoicePrinter: OFFICE,
+      printers: [OFFICE],
       emailAvailable: false,
       emailNeedsReceiptContact: false,
     });

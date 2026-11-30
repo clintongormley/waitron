@@ -195,10 +195,10 @@ En el mostrador, elige **Factura completa**, o **Factura completa en su lugar** 
 emite la factura. Tramitar un pedido de mostrador por sí solo no emite una factura.
 
 En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el
-correo, solo aparece **Impresora**. Para una factura completa
-nueva, **Impresora** empieza en tu impresora de facturas A4 si tu caja tiene una; elige
-**Impresora de tickets** si necesitas la factura en papel de tickets. **Enviarla por correo** pide
-el correo electrónico del cliente.
+correo, solo aparece **Impresora**. **Impresora** muestra por su nombre las impresoras A4 de tu
+dispositivo. Para una factura completa nueva, empieza en la impresora de facturas A4 de tu
+dispositivo si tiene una; elige otra impresora A4, o **Impresora de tickets** si necesitas la
+factura en papel de tickets. **Enviarla por correo** pide el correo electrónico del cliente.
 
 Una impresora A4 o un correo envía el original por sí solo al emitirse la factura. Con **Impresora
 de tickets**, la factura se imprime al elegir **Imprimir la cuenta**; si no, se imprime al cerrar

@@ -327,7 +327,7 @@ class DeliveryLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   saved?: InvoiceRecipientDetail["delivery"];
   options: InvoiceDeliveryOptions = {
-    invoicePrinter: { id: "pp-office", name: "Office HP" },
+    printers: [{ id: "pp-office", name: "Office HP", kind: "a4", own: "invoice" }],
     emailAvailable: false,
     emailNeedsReceiptContact: false,
   };
@@ -426,8 +426,8 @@ it("a saved A4 opened on the current printer instead counts as a change: Escape 
   expect(app.closes).toBe(0);
 });
 
-const emailOptions = {
-  invoicePrinter: { id: "pp-office", name: "Office HP" },
+const emailOptions: InvoiceDeliveryOptions = {
+  printers: [{ id: "pp-office", name: "Office HP", kind: "a4", own: "invoice" }],
   emailAvailable: true,
   emailNeedsReceiptContact: false,
 };

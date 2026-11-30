@@ -34,7 +34,7 @@ afterEach(cleanupWidgets);
 
 const options = (over: Record<string, unknown> = {}) => ({
   getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-    invoicePrinter: null,
+    printers: [],
     emailAvailable: false,
     emailNeedsReceiptContact: false,
     ...over,
@@ -59,7 +59,7 @@ const savedBill = (invoiceDelivery: unknown) => ({
 
 describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", () => {
   it("receipt paper", async () => {
-    const { el, api, form } = await openBillInvoice(options({ invoicePrinter: OFFICE }));
+    const { el, api, form } = await openBillInvoice(options({ printers: [OFFICE] }));
     await fill(form, { ...SPANISH_CUSTOMER, delivery: "receipt" });
     await useFullInvoice(el, form);
     expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
@@ -82,7 +82,7 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
   });
 
   it("the device's A4 invoice printer", async () => {
-    const { el, api, form } = await openBillInvoice(options({ invoicePrinter: OFFICE }));
+    const { el, api, form } = await openBillInvoice(options({ printers: [OFFICE] }));
     await fill(form, SPANISH_CUSTOMER);
     await useFullInvoice(el, form);
     expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
@@ -101,6 +101,47 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
           delivery: { medium: "a4", pagePrinterId: "pp-office" },
         },
       ],
+    ]);
+  });
+
+  it("another A4 printer the device's profile lists", async () => {
+    const annex = { id: "pp-annex", name: "Annex", kind: "a4", own: null };
+    const { el, api, form } = await openBillInvoice(options({ printers: [annex, OFFICE] }));
+    await fill(form, { ...SPANISH_CUSTOMER, delivery: annex.id });
+    await useFullInvoice(el, form);
+    expect(
+      vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, body]) => body.delivery),
+    ).toEqual([{ medium: "a4", pagePrinterId: "pp-annex" }]);
+  });
+
+  it("its own A4 invoice printer after another A4 printer was refused and is no longer listed", async () => {
+    const annex = { id: "pp-annex", name: "Annex", kind: "a4", own: null };
+    const getInvoiceDeliveryOptions = vi
+      .fn()
+      .mockResolvedValueOnce({
+        printers: [annex, OFFICE],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      })
+      .mockResolvedValue({
+        printers: [OFFICE],
+        emailAvailable: false,
+        emailNeedsReceiptContact: false,
+      });
+    const setOrderInvoiceChoice = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "invoice_delivery.printer_invalid" })
+      .mockResolvedValue({ revision: 1 });
+    const { el, form } = await openBillInvoice({
+      getInvoiceDeliveryOptions,
+      setOrderInvoiceChoice,
+    });
+    await fill(form, { ...SPANISH_CUSTOMER, delivery: annex.id });
+    await useFullInvoice(el, form);
+    await useFullInvoice(el, form);
+    expect(setOrderInvoiceChoice.mock.calls.map(([, body]) => body.delivery)).toEqual([
+      { medium: "a4", pagePrinterId: "pp-annex" },
+      { medium: "a4", pagePrinterId: "pp-office" },
     ]);
   });
 
@@ -282,12 +323,12 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
     const getInvoiceDeliveryOptions = vi
       .fn()
       .mockResolvedValueOnce({
-        invoicePrinter: OFFICE,
+        printers: [OFFICE],
         emailAvailable: false,
         emailNeedsReceiptContact: false,
       })
       .mockResolvedValue({
-        invoicePrinter: { id: "pp-bar", name: "Bar" },
+        printers: [{ id: "pp-bar", name: "Bar", kind: "a4", own: "invoice" }],
         emailAvailable: false,
         emailNeedsReceiptContact: false,
       });
@@ -340,7 +381,7 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
 
 describe("the Counter's choice", () => {
   it("is passed with a walk-up sale (POST /api/working-orders/:id/payments)", async () => {
-    const { el, api, form, id } = await openCounterSaleInvoice(options({ invoicePrinter: OFFICE }));
+    const { el, api, form, id } = await openCounterSaleInvoice(options({ printers: [OFFICE] }));
     await fill(form, SPANISH_CUSTOMER);
     await useFullInvoice(el, form);
     await payCash(el);
@@ -377,7 +418,7 @@ describe("the Counter's choice", () => {
     const expectedEdit = { billId: "wo-1", editorVersion: 2, draftId: null, draftRevision: null };
     const { el, api, form } = await openRetrievedCounterInvoice(
       expectedEdit,
-      options({ invoicePrinter: OFFICE }),
+      options({ printers: [OFFICE] }),
     );
     await fill(form, { ...SPANISH_CUSTOMER, delivery: "receipt" });
     await useFullInvoice(el, form);
@@ -407,7 +448,7 @@ describe("Pay's invoice choice", () => {
   const expectedEdit = { billId: "wo-1", editorVersion: 2, draftId: null, draftRevision: null };
 
   it("a table's Use full invoice from Pay", async () => {
-    const { el, api } = await openTablePay(options({ invoicePrinter: OFFICE }));
+    const { el, api } = await openTablePay(options({ printers: [OFFICE] }));
     const form = await openPayInvoice(el);
     await fill(form, { ...SPANISH_CUSTOMER, delivery: "a4" });
     await useFullInvoice(el, form);
@@ -450,10 +491,7 @@ describe("Pay's invoice choice", () => {
   });
 
   it("the Counter's Use full invoice from Pay, saved at once, then Receipt instead", async () => {
-    const { el, api } = await retrievedCounterOrder(
-      expectedEdit,
-      options({ invoicePrinter: OFFICE }),
-    );
+    const { el, api } = await retrievedCounterOrder(expectedEdit, options({ printers: [OFFICE] }));
     await openCounterPay(el);
     const form = await openPayInvoice(el);
     await fill(form, { ...SPANISH_CUSTOMER, delivery: "receipt" });

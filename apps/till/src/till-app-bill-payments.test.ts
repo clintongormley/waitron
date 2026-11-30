@@ -1671,7 +1671,7 @@ describe("A803 LOOK F7: focus goes back to what opened Full invoice", () => {
     const getPartyBills = vi.fn().mockResolvedValue([billOf({ revision: 7 })]);
     const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 8 });
     const getInvoiceDeliveryOptions = vi.fn(
-      () => new Promise((resolve) => setTimeout(() => resolve({ invoicePrinter: null }), 50)),
+      () => new Promise((resolve) => setTimeout(() => resolve({ printers: [] }), 50)),
     );
     const { el } = await mountApp({
       ...fullInvoicesOn(),
@@ -9157,7 +9157,12 @@ function updateBar(el: TillApp): HTMLElement | null {
 }
 
 describe("till-app: a bill's full invoice offers A4 on the device's invoice printer", () => {
-  const officePrinter = { id: "pp-office", name: "Office HP" };
+  const officePrinter = {
+    id: "pp-office",
+    name: "Office HP",
+    kind: "a4" as const,
+    own: "invoice" as const,
+  };
   const recipient = {
     taxId: "12345678Z",
     legalName: "Ana García",
@@ -9167,7 +9172,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
   const recipientDialog = (el: TillApp) => invoiceScreen(el);
 
   it("reads the delivery options before opening, and sends the chosen A4 with the choice", async () => {
-    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ invoicePrinter: officePrinter });
+    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ printers: [officePrinter] });
     const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 8 });
     const getPartyBills = vi.fn().mockResolvedValue([billOf({ revision: 7 })]);
     const { el } = await mountApp({
@@ -9186,7 +9191,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     await flush(el);
     const dialog = recipientDialog(el)!;
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
-    expect(dialog.deliveryOptions).toEqual({ invoicePrinter: officePrinter });
+    expect(dialog.deliveryOptions).toEqual({ printers: [officePrinter] });
     expect(dialog.savedDelivery).toBeUndefined();
 
     emit(dialog, "invoice-recipient-confirm", {
@@ -9209,7 +9214,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     ["a saved A4", { medium: "a4", pagePrinterId: "pp-office" }, "a4"],
     ["no saved delivery", undefined, "receipt"],
   ] as const)("reopens a staged table invoice with %s", async (_, invoiceDelivery, expected) => {
-    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ invoicePrinter: officePrinter });
+    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ printers: [officePrinter] });
     const getPartyBills = vi.fn().mockResolvedValue([
       billOf({
         invoiceType: "F1",
@@ -9236,7 +9241,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
 
   it("puts a refused email address under the dialog's email field, and unavailable email at the bottom", async () => {
     const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({
-      invoicePrinter: null,
+      printers: [],
       emailAvailable: true,
       emailNeedsReceiptContact: false,
     });
@@ -9306,7 +9311,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
   });
 
   it("shows a refused invoice printer under Printer and keeps the A4 choice retryable", async () => {
-    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ invoicePrinter: officePrinter });
+    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ printers: [officePrinter] });
     const setOrderInvoiceChoice = vi
       .fn()
       .mockRejectedValueOnce({ code: "invoice_delivery.printer_invalid" })
@@ -9383,14 +9388,19 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     expect(recipientDialog(el)).toBeNull();
     emit(order, "logout");
     await flush(el);
-    answer({ invoicePrinter: officePrinter });
+    answer({ printers: [officePrinter] });
     await flush(el);
     expect(recipientDialog(el)).toBeNull();
   });
 });
 
 describe("till-app: a bill's full invoice keeps its saved delivery and re-reads its printer", () => {
-  const officePrinter = { id: "pp-office", name: "Office HP" };
+  const officePrinter = {
+    id: "pp-office",
+    name: "Office HP",
+    kind: "a4" as const,
+    own: "invoice" as const,
+  };
   const recipient = {
     taxId: "12345678Z",
     legalName: "Ana García",
@@ -9454,7 +9464,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
   });
 
   it("names the bill in each options read, so Email is offered only where the bill can be emailed", async () => {
-    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ invoicePrinter: officePrinter });
+    const getInvoiceDeliveryOptions = vi.fn().mockResolvedValue({ printers: [officePrinter] });
     const setOrderInvoiceChoice = vi
       .fn()
       .mockRejectedValueOnce({ code: "invoice_delivery.printer_invalid" });
@@ -9488,8 +9498,10 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
   it("re-reads the options after a refused invoice printer, so the retry names the current one", async () => {
     const getInvoiceDeliveryOptions = vi
       .fn()
-      .mockResolvedValueOnce({ invoicePrinter: officePrinter })
-      .mockResolvedValueOnce({ invoicePrinter: { id: "pp-new", name: "New HP" } });
+      .mockResolvedValueOnce({ printers: [officePrinter] })
+      .mockResolvedValueOnce({
+        printers: [{ id: "pp-new", name: "New HP", kind: "a4", own: "invoice" }],
+      });
     const setOrderInvoiceChoice = vi
       .fn()
       .mockRejectedValueOnce({ code: "invoice_delivery.printer_invalid" })
@@ -9516,14 +9528,16 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
     await field.updateComplete;
     const label = field.options.find((option) => option.value === "a4")!.label;
     [...field.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")]
-      .find((option) => option.textContent!.trim() === label)!
+      .find((option) => option.querySelector(".option-label")!.textContent!.trim() === label)!
       .click();
     await form.updateComplete;
     await fillAndSave(el);
 
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2);
     expect(recipientDialog(el)).toBe(form);
-    expect(form.deliveryOptions).toEqual({ invoicePrinter: { id: "pp-new", name: "New HP" } });
+    expect(form.deliveryOptions).toEqual({
+      printers: [{ id: "pp-new", name: "New HP", kind: "a4", own: "invoice" }],
+    });
     expect(form.refusal).toBe(t("invoice.delivery_printer_changed"));
     form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
     await flush(el);
@@ -9536,7 +9550,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
   it("keeps the dialog's options when the re-read after a refused printer fails", async () => {
     const getInvoiceDeliveryOptions = vi
       .fn()
-      .mockResolvedValueOnce({ invoicePrinter: officePrinter })
+      .mockResolvedValueOnce({ printers: [officePrinter] })
       .mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const setOrderInvoiceChoice = vi
       .fn()
@@ -9559,7 +9573,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
     const form = recipientDialog(el)!;
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2);
     expect(form.refusal).toBe(t("invoice.delivery_printer_changed"));
-    expect(form.deliveryOptions).toEqual({ invoicePrinter: officePrinter });
+    expect(form.deliveryOptions).toEqual({ printers: [officePrinter] });
   });
 
   it("holds Full invoice quiet while the options are read, and opens as after a failed read when the read outlasts its limit", async () => {
@@ -9621,7 +9635,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
     await flush(el);
     expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
     answer({
-      invoicePrinter: officePrinter,
+      printers: [officePrinter],
       emailAvailable: true,
       emailNeedsReceiptContact: false,
     });

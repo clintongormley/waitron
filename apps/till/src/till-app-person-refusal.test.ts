@@ -206,7 +206,7 @@ function tillServer() {
       }),
     ],
     ["GET /api/working-orders/wo-4/lines", () => ({ lines: [], revision: 0 })],
-    ["GET /api/invoice-delivery-options", () => ({ invoicePrinter: null })],
+    ["GET /api/invoice-delivery-options", () => ({ printers: [] })],
   ]);
 
   const fetchImpl: FetchLike = async (input, init) => {

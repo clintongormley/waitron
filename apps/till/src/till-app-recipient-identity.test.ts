@@ -163,7 +163,7 @@ async function placeCounter(overrides: Record<string, unknown> = {}) {
     retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder(4)),
     getTabLines: vi.fn().mockResolvedValue(listing(4)),
     getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-      invoicePrinter: null,
+      printers: [],
       emailAvailable: false,
       emailNeedsReceiptContact: false,
     }),
@@ -281,7 +281,7 @@ it("reopens a retrieved full-invoice order on its saved customer and A4 delivery
       invoiceDelivery: { medium: "a4", pagePrinterId: "pp-office" },
     }),
     getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-      invoicePrinter: { id: "pp-office", name: "Office HP" },
+      printers: [{ id: "pp-office", name: "Office HP", kind: "a4", own: "invoice" }],
       emailAvailable: false,
       emailNeedsReceiptContact: false,
     }),
@@ -362,7 +362,7 @@ it.each([
     const el = await placeCounter({
       ...server,
       getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
-        invoicePrinter: { id: "pp-office", name: "Office HP" },
+        printers: [{ id: "pp-office", name: "Office HP", kind: "a4", own: "invoice" }],
         emailAvailable: true,
         emailNeedsReceiptContact: false,
       }),

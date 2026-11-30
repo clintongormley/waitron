@@ -48,8 +48,12 @@ export type InvoiceRecipient = RecipientIdentifier & {
 export type InvoiceSend =
   { by: "print"; printer: string } | { by: "email"; address: string } | { by: "saved" };
 
-/** A printer's `value` must not be `receipt`, `email` or `saved`, which the list's own choices use. */
-export type InvoicePrinterOption = Pick<ComboboxOption, "value" | "label">;
+/** A Printer choice; `receipt` is receipt paper, and no value may be `email` or `saved`, which the
+ * block's own choices use. */
+export type InvoicePrinterOption = Pick<
+  ComboboxOption,
+  "value" | "label" | "group" | "description" | "valueLabel"
+>;
 
 /** Address fields as typed, with the address line they sent. */
 export interface RememberedAddress {
@@ -111,7 +115,16 @@ function provinceName(area: AdministrativeArea): string {
 function samePrinters(a: InvoicePrinterOption[], b: InvoicePrinterOption[] = []): boolean {
   return (
     a.length === b.length &&
-    a.every((option, index) => option.value === b[index]!.value && option.label === b[index]!.label)
+    a.every((option, index) => {
+      const other = b[index]!;
+      return (
+        option.value === other.value &&
+        option.label === other.label &&
+        option.group === other.group &&
+        option.description === other.description &&
+        option.valueLabel === other.valueLabel
+      );
+    })
   );
 }
 
@@ -181,6 +194,8 @@ export class TillInvoiceDetailsFields extends LitElement {
       !samePrinters(value, old),
   })
   printers: InvoicePrinterOption[] = [];
+  /** The printer Print it takes when none chosen earlier is still offered; one of {@link printers}. */
+  @property({ attribute: false }) startPrinter = "receipt";
   @property({ attribute: false }) emailOffered = false;
   /** Shown under the send choice, such as why Email is not offered. */
   @property({ attribute: false }) emailNote = "";
@@ -288,11 +303,10 @@ export class TillInvoiceDetailsFields extends LitElement {
     };
   }
 
-  /** The Printer field's choices: the printers, receipt paper, then the saved choice. */
+  /** The Printer field's choices: the printers, in the order given, then the saved choice. */
   #printerChoices(): InvoicePrinterOption[] {
     return [
       ...this.printers,
-      { value: "receipt", label: t("invoice.delivery_receipt") },
       ...(this.unconfirmedLabel === "" ? [] : [{ value: "saved", label: this.unconfirmedLabel }]),
     ];
   }
@@ -636,7 +650,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     this.medium =
       event.detail.value === "email"
         ? "email"
-        : ((kept ? this.#printMedium : undefined) ?? this.printers[0]?.value ?? "receipt");
+        : ((kept ? this.#printMedium : undefined) ?? this.startPrinter);
     this.#changed();
     this.#edited("printer");
     this.#edited("email");
@@ -704,6 +718,7 @@ export class TillInvoiceDetailsFields extends LitElement {
           : html`<wt-combobox
               name="printer"
               search="never"
+              ?preserve-order=${true /* The opener's order: its own invoice printer first, then the server's name order. */}
               .label=${t("invoice.printer")}
               .options=${this.#printerChoices()}
               .value=${this.medium}

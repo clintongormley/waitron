@@ -8,10 +8,16 @@ import type { TillInvoiceDetailsFields } from "./invoice-details-fields.js";
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
 
+/** The opener passes receipt paper's row with the printers. */
+const printers = () => [
+  { value: "office", label: "Office HP (A4)" },
+  { value: "receipt", label: t("invoice.delivery_receipt") },
+];
+
 async function mount(props: Partial<TillInvoiceDetailsFields> = {}) {
   return (
     await mountWidget<TillInvoiceDetailsFields>("till-invoice-details-fields", {
-      printers: [{ value: "office", label: "Office HP (A4)" }],
+      printers: printers(),
       emailOffered: true,
       offerSend: true,
       ...props,
@@ -121,7 +127,7 @@ it("keeps the chosen send when given an equal but new printer list", async () =>
   await edit(el, "email", "ana@example.com");
   const changes = vi.fn();
   el.addEventListener("invoice-details-change", changes);
-  el.printers = [{ value: "office", label: "Office HP (A4)" }];
+  el.printers = printers();
   await el.updateComplete;
   expect(changes).not.toHaveBeenCalled();
   await fill(el);

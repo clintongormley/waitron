@@ -1879,7 +1879,6 @@ describe("a Restaurant profile in its own zones", () => {
         ).toEqual({
           status: 200,
           body: {
-            invoicePrinter: { id, name: `Invoices ${profile}` },
             printers: [{ id, name: `Invoices ${profile}`, kind: "a4", own: "invoice" }],
             emailAvailable: false,
             emailNeedsReceiptContact: false,
@@ -1904,7 +1903,6 @@ describe("a Restaurant profile in its own zones", () => {
     ).toEqual({
       status: 200,
       body: {
-        invoicePrinter: null,
         printers: [],
         emailAvailable: false,
         emailNeedsReceiptContact: false,

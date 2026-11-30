@@ -1232,7 +1232,7 @@ describe("TillApi", () => {
   it("getInvoiceDeliveryOptions names the service zone a bill not saved yet would be saved in", async () => {
     const fetchStub = vi
       .fn()
-      .mockResolvedValue(jsonResponse({ invoicePrinter: null, emailAvailable: false }));
+      .mockResolvedValue(jsonResponse({ printers: [], emailAvailable: false }));
     const api = new TillApi("", fetchStub);
     api.setServiceZone("counter 1");
 

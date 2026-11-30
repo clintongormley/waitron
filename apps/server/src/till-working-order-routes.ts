@@ -372,7 +372,6 @@ export function mountTillWorkingOrderRoutes(
         );
         const origin = requestCfg(deps.cfg, session).origin;
         const printers = await readInvoicePrinterChoices(tx, origin);
-        const own = printers.find((printer) => printer.own === "invoice");
         const transport = await readEmailTransport(tx);
         const emailAvailable = await canEmailInvoice(
           tx,
@@ -382,8 +381,6 @@ export function mountTillWorkingOrderRoutes(
           transport,
         );
         return {
-          // Only A4 printers are offered at payment; a receipt invoice printer is reached from the sale.
-          invoicePrinter: own === undefined ? null : { id: own.id, name: own.name },
           printers,
           emailAvailable,
           emailNeedsReceiptContact: transport && !emailAvailable,

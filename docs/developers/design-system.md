@@ -962,6 +962,10 @@ margins, as the party name panel's fields are. Its fields come from the block `t
 (`apps/till/src/widgets/invoice-details-fields.ts`), which saves nothing itself: it checks the
 fields and hands them to the screen, which sends them on. It is a block of its own so another screen can reuse it. Under Send the invoice, Print it and
 Email it are a `wt-segmented-control` with `variant="dark"`, shown only when email is offered.
+Its Printer dropdown lists the A4 printers under "A4 printers", the device's own invoice printer
+first with "This till's invoice printer" (or "This phone's…") as its second line, then the others
+in the server's name order, and receipt paper under "Receipt printers"; each A4 row reads closed
+as "{name} (A4)", and the dropdown keeps that order (`preserve-order`).
 
 Set `rising` to make the panel a sheet risen from the bottom of the screen: rounded top corners
 edged with a border-coloured line, a border-coloured handle above the header, so both show in

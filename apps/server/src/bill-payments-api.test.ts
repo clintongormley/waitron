@@ -2350,12 +2350,12 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       await pagePrinter({ name: "Office" });
       expect(await options()).toEqual({
         status: 200,
-        json: { invoicePrinter: null, printers: [], ...noEmail },
+        json: { printers: [], ...noEmail },
       });
       await pagePrinter({ name: "Back office", active: false, onTill: true });
       expect(await options()).toEqual({
         status: 200,
-        json: { invoicePrinter: null, printers: [], ...noEmail },
+        json: { printers: [], ...noEmail },
       });
     });
 
@@ -2365,7 +2365,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       expect(await options()).toEqual({
         status: 200,
         json: {
-          invoicePrinter: { id, name: "Invoices" },
           printers: [{ id, name: "Invoices", kind: "a4", own: "invoice" }],
           ...noEmail,
         },
@@ -2394,7 +2393,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       expect(await options()).toEqual({
         status: 200,
         json: {
-          invoicePrinter: null,
           printers: [{ id: a4, name: "Invoices", kind: "a4", own: null }],
           ...noEmail,
         },
@@ -2403,7 +2401,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       expect(await options()).toEqual({
         status: 200,
         json: {
-          invoicePrinter: { id: a4, name: "Invoices" },
           printers: [{ id: a4, name: "Invoices", kind: "a4", own: "invoice" }],
           ...noEmail,
         },
@@ -2432,7 +2429,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       expect(await options()).toEqual({
         status: 200,
         json: {
-          invoicePrinter: { id: office, name: "Office" },
           printers: [
             { id: annex, name: "Annex", kind: "a4", own: null },
             { id: office, name: "Office", kind: "a4", own: "invoice" },
@@ -2446,7 +2442,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       expect(await options()).toEqual({
         status: 200,
         json: {
-          invoicePrinter: { id: desk, name: "Desk" },
           printers: [
             { id: annex, name: "Annex", kind: "a4", own: null },
             { id: desk, name: "Desk", kind: "a4", own: "invoice" },
@@ -2471,7 +2466,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
             expect(await options()).toEqual({
               status: 200,
               json: {
-                invoicePrinter: null,
                 printers: [],
                 emailAvailable,
                 emailNeedsReceiptContact: false,
@@ -2503,7 +2497,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         expect(await options(`orderId=${billId}`)).toEqual({
           status: 200,
           json: {
-            invoicePrinter: null,
             printers: [],
             emailAvailable: false,
             emailNeedsReceiptContact: true,
@@ -2515,7 +2508,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         expect(await options(`orderId=${billId}`)).toEqual({
           status: 200,
           json: {
-            invoicePrinter: null,
             printers: [],
             emailAvailable: true,
             emailNeedsReceiptContact: false,
@@ -2553,13 +2545,11 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         return { departmentId: department.id, zoneId: zone.id };
       });
       const withEmail = {
-        invoicePrinter: null,
         printers: [],
         emailAvailable: true,
         emailNeedsReceiptContact: false,
       };
       const withoutEmail = {
-        invoicePrinter: null,
         printers: [],
         emailAvailable: false,
         emailNeedsReceiptContact: true,
@@ -2632,7 +2622,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         expect(await answer).toEqual({
           status: 200,
           json: {
-            invoicePrinter: null,
             printers: [],
             emailAvailable: false,
             emailNeedsReceiptContact: true,
@@ -2654,7 +2643,6 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         expect(await options()).toEqual({
           status: 200,
           json: {
-            invoicePrinter: { id, name: "Invoices" },
             printers: [{ id, name: "Invoices", kind: "a4", own: "invoice" }],
             ...noEmail,
           },

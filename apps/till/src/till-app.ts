@@ -21013,6 +21013,7 @@ export class TillApp extends LitElement {
       refusal: this.invoiceRecipientRefusal,
       refusalField: this.invoiceRecipientRefusalField,
       offerSimplified: this.#invoiceScreenOffersReceipt(),
+      handheld: this.handheldMode,
       simplified: (form) => {
         if (!this.#invoiceScreenOffersReceipt()) return;
         void this.#saveBillInvoiceChoice(
