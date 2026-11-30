@@ -7292,7 +7292,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     code: "product.takeaway_vat_change_gone",
     params: { productId: "coffee", from: "2999-01-01", reason: "changed" },
   };
-  const goneRefusal = "Someone else changed the takeaway VAT for that day meanwhile.";
+  const goneRefusal = "The takeaway VAT for that day changed meanwhile.";
   const goneWords = `${goneRefusal} The product's rates are shown again.`;
   const answer = (changes: { from: string; rate: string }[]) => ({
     takeawayVatRate: "10.00",
@@ -7575,7 +7575,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(dialog.open).toBe(false);
     expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
     expect(listMessage(el)).toBe(
-      "Someone else changed the takeaway VAT for that day meanwhile. The rates shown may be out of date; open the product again to load them.",
+      "The takeaway VAT for that day changed meanwhile. The rates shown may be out of date; open the product again to load them.",
     );
     expect(listMessage(el)).not.toContain("shown again");
     expect(listed(el)).toEqual([]);
@@ -7583,7 +7583,7 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     el.requestUpdate();
     await el.updateComplete;
     expect(listMessage(el)).toBe(
-      `Otra persona ha cambiado el IVA para llevar de ese día mientras tanto. ${es["editor.takeaway_vat_changes_stale"]}`,
+      `El IVA para llevar de ese día ha cambiado mientras tanto. ${es["editor.takeaway_vat_changes_stale"]}`,
     );
   });
 

@@ -1239,8 +1239,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
   },
   // `codeMessage` words the `started` reason.
   "product.takeaway_vat_change_gone": {
-    en: "Someone else changed the takeaway VAT for that day meanwhile.",
-    es: "Otra persona ha cambiado el IVA para llevar de ese día mientras tanto.",
+    en: "The takeaway VAT for that day changed meanwhile.",
+    es: "El IVA para llevar de ese día ha cambiado mientras tanto.",
   },
   // `codeMessage` words each reason the refusal carries.
   "product.takeaway_vat_history": {

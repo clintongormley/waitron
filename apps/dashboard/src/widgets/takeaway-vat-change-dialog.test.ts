@@ -273,7 +273,7 @@ it("words a From refusal as a missing day when there is no earliest day", async 
 it.each([
   [
     { code: "product.takeaway_vat_change_gone", params: { reason: "changed" } },
-    "Someone else changed the takeaway VAT for that day meanwhile.",
+    "The takeaway VAT for that day changed meanwhile.",
   ],
   [
     { code: "product.takeaway_vat_change_gone", params: { reason: "started" } },
