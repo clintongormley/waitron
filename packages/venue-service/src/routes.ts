@@ -3,7 +3,6 @@ import { and, eq, max } from "drizzle-orm";
 import { readDepartmentDeleteImpact, deleteDepartment } from "./service-delete.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import {
-  isSupportedLocale,
   AppError,
   DINING_POLICIES,
   DININGS,
@@ -1048,15 +1047,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const periodId = requireUuidParam(c.req.param("periodId"), "MenuPeriodId");
         return c.json(
-          await viewed(sessionId, (tx) => {
-            const language = c.req.query("language");
-            return periodDeleteImpact(
-              tx,
-              periodId,
-              new Date(),
-              isSupportedLocale(language) ? language : undefined,
-            );
-          }),
+          await viewed(sessionId, (tx) => periodDeleteImpact(tx, periodId, new Date())),
         );
       }),
     );

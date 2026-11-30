@@ -158,11 +158,9 @@ export const QUERY_DEPENDENCIES = {
     "settings.venue",
     "day_cutover_changes",
     "floor_zones",
-    // PeriodsList follows the next four dependencies to refresh an open delete warning.
-    "routing_cells",
+    // An open period delete dialog follows these routing targets.
     "routing_cell_periods",
-    "categories",
-    "products",
+    "kitchen_stations",
     "seasons",
     "opening_hours",
     "special_days",

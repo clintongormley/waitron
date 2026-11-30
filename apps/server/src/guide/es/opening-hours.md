@@ -79,6 +79,8 @@ Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige
 
 La columna de horario muestra la semana estándar de la temporada actual. Elige una temporada o un día especial en **Abierto en** para consultar su horario.
 
+Cuando elimines un periodo, revisa las temporadas y los días especiales que lo usan. Para mantener ese horario, elige otro periodo. Se aplicarán sus cartas y sus últimos pedidos. Elige **Cerrar** para dejar de tomar pedidos en ese horario, también en los días especiales. Si es el único periodo del departamento, añade otro primero para mantenerlo abierto.
+
 Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual con ese periodo seleccionado. Arrastra por la semana para marcar su horario y pulsa **Guardar**. Si sales de la semana sin fijar el horario, elige **Poner horario** en la fila del periodo para volver.
 
 En **Últimos pedidos**, elige cuándo deja de aceptar pedidos cada estación de preparación para ese periodo. Por ejemplo, selecciona **15 minutos antes del final** para Cocina y **1 hora después del final** para Barra. Abre **Estaciones de preparación** para cambiar adónde van los platos.

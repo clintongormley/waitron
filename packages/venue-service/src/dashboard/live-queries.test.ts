@@ -63,11 +63,8 @@ it("refreshes Opening hours from its periods, ranges, dates, menu names and the 
     "settings.venue",
     "day_cutover_changes",
     "floor_zones",
-    "routing_cells",
     "routing_cell_periods",
-    "categories",
-
-    "products",
+    "kitchen_stations",
     "seasons",
     "opening_hours",
     "special_days",

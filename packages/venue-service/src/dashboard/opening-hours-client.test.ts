@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { currentLocale, setLocale, LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
+import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
@@ -75,9 +75,10 @@ describe("OpeningHoursApi", () => {
   it("reads where periods are painted and a delete's impact, and sends a delete with its replacement and clock revision", async () => {
     const painted = [{ periodId: "p/1", seasons: [], specialDays: [] }];
     const impact = {
-      seasons: 1,
+      seasons: ["Winter"],
       specialDays: 0,
-      routingUses: [],
+      routing: { stations: [], noPreparation: false },
+      clockRevision: 4,
       replacements: [{ id: "p/2", name: "Dinner" }],
     };
     const request = vi.fn(async (path: string, method: string) =>
@@ -90,7 +91,7 @@ describe("OpeningHoursApi", () => {
     await api.deletePeriod("p/1", null, 4);
     expect(request.mock.calls).toEqual([
       [`${base}/menu-periods/painted-in?periodId=p%2F1`, "GET"],
-      [`${base}/menu-periods/p%2F1/delete-impact?language=en-GB`, "GET", undefined, undefined],
+      [`${base}/menu-periods/p%2F1/delete-impact`, "GET", undefined, undefined],
       [
         `${base}/menu-periods/p%2F1/delete`,
         "POST",
@@ -104,26 +105,6 @@ describe("OpeningHoursApi", () => {
     ]);
   });
 
-  it.each(["en-GB", "es-ES"])(
-    "sends the active %s locale for the delete warning",
-    async (locale) => {
-      const previous = currentLocale();
-      const request = vi.fn(async () => ({}));
-      try {
-        setLocale(locale);
-        await new OpeningHoursApi(request as DashboardRequest).readPeriodDeleteImpact("p1");
-        expect(request).toHaveBeenCalledWith(
-          `${base}/menu-periods/p1/delete-impact?language=${locale}`,
-          "GET",
-          undefined,
-          undefined,
-        );
-      } finally {
-        setLocale(previous);
-      }
-    },
-  );
-
   it("reads a delete's impact passively only when asked to, passing the options straight through", async () => {
     const request = vi.fn(async () => ({}));
     const api = new OpeningHoursApi(request as DashboardRequest);
@@ -131,19 +112,9 @@ describe("OpeningHoursApi", () => {
     await api.readPeriodDeleteImpact("p/1", { passive: false });
     await api.readPeriodDeleteImpact("p/1");
     expect(request.mock.calls).toStrictEqual([
-      [
-        `${base}/menu-periods/p%2F1/delete-impact?language=en-GB`,
-        "GET",
-        undefined,
-        { passive: true },
-      ],
-      [
-        `${base}/menu-periods/p%2F1/delete-impact?language=en-GB`,
-        "GET",
-        undefined,
-        { passive: false },
-      ],
-      [`${base}/menu-periods/p%2F1/delete-impact?language=en-GB`, "GET", undefined, undefined],
+      [`${base}/menu-periods/p%2F1/delete-impact`, "GET", undefined, { passive: true }],
+      [`${base}/menu-periods/p%2F1/delete-impact`, "GET", undefined, { passive: false }],
+      [`${base}/menu-periods/p%2F1/delete-impact`, "GET", undefined, undefined],
     ]);
   });
 
@@ -388,11 +359,8 @@ describe("OpeningHoursApi", () => {
           "settings.venue",
           "day_cutover_changes",
           "floor_zones",
-          "routing_cells",
           "routing_cell_periods",
-          "categories",
-
-          "products",
+          "kitchen_stations",
           "seasons",
           "opening_hours",
           "special_days",
@@ -411,7 +379,7 @@ describe("OpeningHoursApi", () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
-  it.each(["routing_cell_periods", "routing_cells", "categories", "products", "floor_zones"])(
+  it.each(["routing_cell_periods", "kitchen_stations", "floor_zones"])(
     "re-reads opening hours when %s changes, applying the latest model",
     async (type) => {
       const live = new LiveData();

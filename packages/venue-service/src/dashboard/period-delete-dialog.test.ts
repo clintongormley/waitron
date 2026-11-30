@@ -23,9 +23,9 @@ const replacements = [
 ];
 function impactOf(overrides: Partial<PeriodDeleteImpact> = {}): PeriodDeleteImpact {
   return {
-    seasons: 0,
+    seasons: [],
     specialDays: 0,
-    routingUses: [],
+    routing: { stations: [], noPreparation: false },
     replacements,
     clockRevision: 0,
     ...overrides,
@@ -34,6 +34,7 @@ function impactOf(overrides: Partial<PeriodDeleteImpact> = {}): PeriodDeleteImpa
 async function mount(impact?: PeriodDeleteImpact) {
   const el = document.createElement("period-delete-dialog");
   el.period = { id: "p1", name: "Lunch" };
+  el.schedule = { department: "Restaurant", season: "Winter", seasonCount: 4, hours: [] };
   el.impact = impact;
   el.open = true;
   applyTokens(el);
@@ -68,36 +69,57 @@ function listen(el: PeriodDeleteDialog, name: string) {
   return seen;
 }
 
-it("says where the period is painted and which routing cells name it, as counted", async () => {
+it("names affected seasons and special days, and labels the hours with their season", async () => {
   const el = await mount(
     impactOf({
-      seasons: 4,
+      seasons: ["Spring", "Summer", "Autumn", "Winter"],
       specialDays: 2,
-      routingUses: [{ rowKind: "category", rowLabel: "Cocktails", zoneName: null }],
+      routing: { stations: ["Kitchen"], noPreparation: false },
     }),
   );
-  const text = body(el);
-  expect(text).toContain("Painted in 4 seasons.");
-  expect(text).toContain("Painted on 2 special days.");
-  expect(text).toContain("Named in 1 routing cell: Cocktails · Every zone.");
+  el.schedule = {
+    ...el.schedule,
+    hours: [
+      { start: 1, end: 4, spans: ["20:00–23:00"] },
+      { start: 5, end: 6, spans: ["20:00–00:30"] },
+    ],
+  };
+  await el.updateComplete;
+  expect(body(el)).toContain("Lunch is open in all four seasons and on 2 special days.");
+  expect(body(el)).toContain("Winter: Mon–Thu 20:00–23:00 and Fri–Sat 20:00–00:30");
+  expect(body(el)).toContain("Its prep-station routing (Kitchen) is removed either way.");
   expect(heading(el)).toBe("Delete Lunch?");
 });
 
-it("counts one season, one special day and several cells in the singular and plural", async () => {
+it("names a single season and special day, and condenses a week with more than three runs", async () => {
   const el = await mount(
     impactOf({
-      seasons: 1,
+      seasons: ["Winter"],
       specialDays: 1,
-      routingUses: [
-        { rowKind: "product", rowLabel: "Gin", zoneName: "Terrace" },
-        { rowKind: "all", rowLabel: null, zoneName: null },
-      ],
+      routing: { stations: ["Kitchen", "Bar"], noPreparation: true },
     }),
   );
-  const text = body(el);
-  expect(text).toContain("Painted in 1 season.");
-  expect(text).toContain("Painted on 1 special day.");
-  expect(text).toContain("Named in 2 routing cells: Gin · Terrace, All categories · Every zone.");
+  el.schedule = {
+    ...el.schedule,
+    hours: [1, 3, 5, 7].map((day) => ({ start: day, end: day, spans: ["12:00–14:00"] })),
+  };
+  await el.updateComplete;
+  expect(body(el)).toContain("Lunch is open in Winter and on 1 special day.");
+  expect(body(el)).toContain("Winter: Varies by day");
+  expect(body(el)).not.toContain("12:00");
+  expect(body(el)).toContain("Kitchen, Bar and No preparation");
+});
+
+it("warns that deleting the only painted period closes the department every day", async () => {
+  const el = await mount(impactOf({ seasons: ["Winter"], replacements: [] }));
+  expect(body(el)).toContain("Lunch is the only period for Restaurant.");
+  expect(el.shadowRoot!.querySelector(".body strong")!.textContent).toBe(
+    "Deleting it closes Restaurant every day of the year",
+  );
+  expect(body(el)).toContain("To keep Restaurant open, add another period for it first.");
+  expect(confirm(el).textContent!.trim()).toBe("Close Restaurant and delete Lunch");
+  expect(confirm(el).disabled).toBe(false);
+  expect(picker(el)).toBeNull();
 });
 
 it("a period painted nowhere and named nowhere says only that no hours change", async () => {
@@ -109,116 +131,105 @@ it("a period painted nowhere and named nowhere says only that no hours change", 
 });
 
 it("a period named only in routing says its lines are deleted and offers no replacement", async () => {
-  const el = await mount(
-    impactOf({ routingUses: [{ rowKind: "category", rowLabel: "Cocktails", zoneName: null }] }),
-  );
+  const el = await mount(impactOf({ routing: { stations: ["Kitchen"], noPreparation: false } }));
   const text = body(el);
-  expect(text).toContain("Its routing lines are deleted.");
-  expect(text).not.toContain("painted time");
+  expect(text).toContain("Its prep-station routing (Kitchen) is removed.");
+  expect(text).toContain("No hours change.");
   expect(picker(el)).toBeNull();
 });
 
-it("without a replacement it says the time closes and the routing lines are deleted; choosing one says that period takes the time, and still that the lines are deleted", async () => {
-  const el = await mount(
-    impactOf({
-      seasons: 2,
-      routingUses: [{ rowKind: "category", rowLabel: "Cocktails", zoneName: null }],
-    }),
-  );
-  const closes =
-    "Its painted time becomes closed in the seasons, and the season shows through on special days.";
-  expect(body(el)).toContain(closes);
-  expect(body(el)).toContain("Its routing lines are deleted.");
-  expect(body(el)).toContain("To keep the hours, pick a period to take its place.");
-  await choose(el, "p2");
-  expect(body(el)).toContain("Dinner takes its painted time.");
-  expect(body(el)).not.toContain(closes);
-  expect(body(el)).toContain("Its routing lines are deleted.");
-  await choose(el, "");
-  expect(body(el)).toContain(closes);
-});
-
-it("the replacement offers None then the department's other periods, and Confirm sends the choice", async () => {
-  const el = await mount(impactOf({ seasons: 1 }));
+it("requires an explicit choice and sends the chosen replacement or closure", async () => {
+  const el = await mount(impactOf({ seasons: ["Winter"] }));
+  expect(confirm(el).disabled).toBe(true);
+  const choices = el.shadowRoot!.querySelectorAll<HTMLInputElement>("input[type=radio]");
+  expect([...choices].map((choice) => choice.checked)).toEqual([false, false]);
   const field = picker(el)!;
   expect(field.label).toBe("Replace with");
-  expect(field.showEmptyOption).toBe(true);
+  expect(field.showEmptyOption).toBe(false);
   expect(field.value).toBe("");
   expect(field.options).toEqual([
-    { value: "", label: "None" },
     { value: "p2", label: "Dinner" },
     { value: "p3", label: "Brunch" },
   ]);
   const confirmed = listen(el, "period-delete-confirm");
   confirm(el).click();
+  choices[0]!.click();
+  await el.updateComplete;
+  expect(confirm(el).disabled).toBe(true);
   await choose(el, "p2");
   expect(field.value).toBe("p2");
+  expect(choices[0]!.checked).toBe(true);
+  expect(body(el)).toContain("Dinner’s menus and last orders apply then instead.");
+  confirm(el).click();
+  choices[1]!.click();
+  await el.updateComplete;
+  expect(body(el)).toContain("No orders can be taken then.");
   confirm(el).click();
   expect(confirmed).toEqual([
-    { periodId: "p1", replacementPeriodId: null },
     { periodId: "p1", replacementPeriodId: "p2" },
+    { periodId: "p1", replacementPeriodId: null },
   ]);
 });
 
 it("the Replace-with choice resets when another period is shown", async () => {
-  const el = await mount(impactOf({ seasons: 1 }));
+  const el = await mount(impactOf({ seasons: ["Winter"] }));
   await choose(el, "p2");
   el.period = { id: "p9", name: "Tea" };
-  el.impact = impactOf({ seasons: 1 });
+  el.impact = impactOf({ seasons: ["Winter"] });
   await el.updateComplete;
   expect(picker(el)!.value).toBe("");
-  expect(body(el)).toContain("Its painted time becomes closed");
+  expect(confirm(el).disabled).toBe(true);
 });
 
-it("a new impact replaces the cells and counts shown, keeps a refusal, and drops a replacement it no longer lists", async () => {
+it("a new impact replaces the stations and seasons shown, keeps a refusal, and drops a replacement it no longer lists", async () => {
   const el = await mount(
     impactOf({
-      seasons: 4,
-      routingUses: [{ rowKind: "category", rowLabel: "Cocktails", zoneName: null }],
+      seasons: ["Spring", "Summer", "Autumn", "Winter"],
+      routing: { stations: ["Kitchen"], noPreparation: false },
     }),
   );
   await choose(el, "p2");
   el.refusal = { code: "hours.clock_changed" };
   await el.updateComplete;
   el.impact = impactOf({
-    seasons: 3,
-    routingUses: [{ rowKind: "category", rowLabel: "Wine", zoneName: "Bar" }],
+    seasons: ["Summer", "Autumn", "Winter"],
+    routing: { stations: ["Bar"], noPreparation: false },
     replacements: [{ id: "p3", name: "Brunch" }],
   });
   await el.updateComplete;
   const text = body(el);
-  expect(text).toContain("Painted in 3 seasons.");
-  expect(text).not.toContain("Painted in 4 seasons.");
-  expect(text).toContain("Named in 1 routing cell: Wine · Bar.");
-  expect(text).not.toContain("Cocktails");
+  expect(text).toContain("in Summer, Autumn and Winter.");
+  expect(text).not.toContain("all four seasons");
+  expect(text).toContain("Its prep-station routing (Bar) is removed either way.");
+  expect(text).not.toContain("Kitchen");
   expect(picker(el)!.value).toBe("");
-  expect(text).toContain("Its painted time becomes closed");
+  expect(confirm(el).disabled).toBe(true);
   expect(bottom(el)).toBe(
     "The business-day start changed. Check what deleting it changes, then delete it again.",
   );
   const confirmed = listen(el, "period-delete-confirm");
   confirm(el).click();
-  expect(confirmed).toEqual([{ periodId: "p1", replacementPeriodId: null }]);
+  expect(confirmed).toEqual([]);
 });
 
 it("a new impact that still lists the chosen replacement keeps it", async () => {
-  const el = await mount(impactOf({ seasons: 4 }));
+  const el = await mount(impactOf({ seasons: ["Spring", "Summer", "Autumn", "Winter"] }));
   await choose(el, "p3");
-  el.impact = impactOf({ seasons: 2 });
+  el.impact = impactOf({ seasons: ["Summer", "Winter"] });
   await el.updateComplete;
   expect(picker(el)!.value).toBe("p3");
 });
 
 it("keeps the Replace-with choice while the impact is read again, and while the new impact lists it", async () => {
-  const el = await mount(impactOf({ seasons: 4 }));
+  const el = await mount(impactOf({ seasons: ["Spring", "Summer", "Autumn", "Winter"] }));
   await choose(el, "p3");
   el.impact = undefined;
   await el.updateComplete;
   expect(confirm(el).disabled).toBe(true);
-  el.impact = impactOf({ seasons: 2 });
+  el.impact = impactOf({ seasons: ["Summer", "Winter"] });
   await el.updateComplete;
   expect(picker(el)!.value).toBe("p3");
-  expect(body(el)).toContain("Brunch takes its painted time.");
+  expect(body(el)).toContain("Brunch’s menus and last orders apply then instead.");
   const confirmed = listen(el, "period-delete-confirm");
   confirm(el).click();
   expect(confirmed).toEqual([{ periodId: "p1", replacementPeriodId: "p3" }]);
@@ -242,13 +253,14 @@ it("a failed read is shown at the bottom over a refusal, with Try again, and the
 });
 
 it("a failed re-read beside a shown impact keeps a refusal's sentence at the bottom, and offers Try again", async () => {
-  const el = await mount(impactOf({ seasons: 2 }));
+  const el = await mount(impactOf({ seasons: ["Summer", "Winter"] }));
+  await choose(el, "p2");
   el.refusal = clockChangeConflict;
   el.readError = "What deleting it changes could not be read.";
   await el.updateComplete;
   expect(bottom(el)).toBe(clockChangeConflictSentence);
   expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).not.toBeNull();
-  expect(body(el)).toContain("Painted in 2 seasons.");
+  expect(body(el)).toContain("in Summer and Winter.");
   expect(confirm(el).disabled).toBe(false);
 
   el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
@@ -259,9 +271,9 @@ it("a failed re-read beside a shown impact keeps a refusal's sentence at the bot
 });
 
 it("a Replace-with choice is dropped when a new impact no longer offers the picker", async () => {
-  const el = await mount(impactOf({ seasons: 1 }));
+  const el = await mount(impactOf({ seasons: ["Winter"] }));
   await choose(el, "p2");
-  expect(body(el)).toContain("Dinner takes its painted time.");
+  expect(body(el)).toContain("Dinner’s menus and last orders apply then instead.");
   el.impact = impactOf();
   await el.updateComplete;
   expect(picker(el)).toBeNull();
@@ -272,7 +284,7 @@ it("a Replace-with choice is dropped when a new impact no longer offers the pick
 });
 
 it("a replacement refusal marks Replace with and the bottom asks to correct it; Confirm stays enabled", async () => {
-  const el = await mount(impactOf({ seasons: 1 }));
+  const el = await mount(impactOf({ seasons: ["Winter"] }));
   await choose(el, "p2");
   el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
   await el.updateComplete;
@@ -282,7 +294,8 @@ it("a replacement refusal marks Replace with and the bottom asks to correct it; 
 });
 
 it("any other refusal shows one sentence at the bottom and keeps Confirm", async () => {
-  const el = await mount(impactOf({ seasons: 1 }));
+  const el = await mount(impactOf({ seasons: ["Winter"] }));
+  await choose(el, "p2");
   const cases: [Record<string, unknown>, string][] = [
     [
       { code: "hours.clock_changed" },
@@ -303,7 +316,7 @@ it("any other refusal shows one sentence at the bottom and keeps Confirm", async
 });
 
 it("choosing another replacement clears a refusal that named Replace with", async () => {
-  const el = await mount(impactOf({ seasons: 1 }));
+  const el = await mount(impactOf({ seasons: ["Winter"] }));
   el.refusal = { code: "menu_period.invalid", params: { field: "replacementPeriodId" } };
   await el.updateComplete;
   await choose(el, "p3");
@@ -311,25 +324,21 @@ it("choosing another replacement clears a refusal that named Replace with", asyn
   expect(bottom(el)).toBe("");
 });
 
-it("Spanish: the delete heading, the routing cell it names and the replacement picker", async () => {
+it("Spanish: the delete heading, routing and replacement picker", async () => {
   setLocale("es");
   const el = await mount(
     impactOf({
-      seasons: 2,
-      routingUses: [{ rowKind: "no_category", rowLabel: null, zoneName: "Terrace" }],
+      seasons: ["Summer", "Winter"],
+      routing: { stations: ["Bar"], noPreparation: true },
     }),
   );
   expect(heading(el)).toBe("¿Eliminar Lunch?");
   expect(confirm(el).textContent!.trim()).toBe("Eliminar Lunch");
   const text = body(el);
-  expect(text).toContain("Pintado en 2 temporadas.");
-  expect(text).toContain("Nombrado en 1 celda de asignación: Sin categoría · Terrace.");
-  expect(text).toContain(VENUE_SERVICE_STRINGS.es["period.delete_routing"]);
+  expect(text).toContain("Lunch abre en Summer y Winter.");
+  expect(text).toContain(`(Bar y ${VENUE_SERVICE_STRINGS.es["prep.no_preparation"]})`);
   expect(picker(el)!.label).toBe(VENUE_SERVICE_STRINGS.es["period.replace_with"]);
-  expect(picker(el)!.options[0]).toEqual({
-    value: "",
-    label: VENUE_SERVICE_STRINGS.es["period.replace_none"],
-  });
+  expect(picker(el)!.placeholder).toBe(VENUE_SERVICE_STRINGS.es["period.replace_pick"]);
   el.impact = impactOf();
   await el.updateComplete;
   expect(body(el)).toBe(VENUE_SERVICE_STRINGS.es["period.delete_nothing"]);
@@ -382,12 +391,13 @@ it("the loading line is spoken by changing the text of a status line already in 
 });
 
 it("a failed re-read while an earlier impact is on screen shows the error and Retry, and keeps the impact", async () => {
-  const el = await mount(impactOf({ seasons: 2 }));
+  const el = await mount(impactOf({ seasons: ["Summer", "Winter"] }));
+  await choose(el, "p2");
   expect(el.shadowRoot!.querySelector("[data-test=retry-delete]")).toBeNull();
   el.readError = "What deleting it changes could not be read.";
   await el.updateComplete;
   expect(bottom(el)).toBe("What deleting it changes could not be read.");
-  expect(body(el)).toContain("Painted in 2 seasons.");
+  expect(body(el)).toContain("in Summer and Winter.");
   const retries = listen(el, "period-delete-retry");
   const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-test=retry-delete]");
   expect(retry, "Retry beside a shown impact").not.toBeNull();
@@ -404,7 +414,7 @@ it("Cancel and the modal's close emit period-delete-close", async () => {
 });
 
 it("busy blocks Cancel, close and a second confirm", async () => {
-  const el = await mount(impactOf({ seasons: 1 }));
+  const el = await mount(impactOf({ seasons: ["Winter"] }));
   el.busy = true;
   await el.updateComplete;
   const closes = listen(el, "period-delete-close");

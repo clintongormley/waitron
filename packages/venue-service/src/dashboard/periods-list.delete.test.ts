@@ -52,9 +52,9 @@ function model(periods: Period[] = [lunch()]): OpeningHoursModel {
 }
 function impactOf(overrides: Partial<PeriodDeleteImpact> = {}): PeriodDeleteImpact {
   return {
-    seasons: 0,
+    seasons: [],
     specialDays: 0,
-    routingUses: [],
+    routing: { stations: [], noPreparation: false },
     replacements: [],
     clockRevision: 0,
     ...overrides,
@@ -63,7 +63,7 @@ function impactOf(overrides: Partial<PeriodDeleteImpact> = {}): PeriodDeleteImpa
 
 const PAINTED_IN = "/management-api/venue-service/menu-periods/painted-in";
 const isImpactRead = (path: string, method: string) =>
-  method === "GET" && path.split("?")[0]!.endsWith("/delete-impact");
+  method === "GET" && path.endsWith("/delete-impact");
 
 /** Answers the list's reads from `data`, each impact read from `impact`, and every write with `write`. */
 function fake(options: {
@@ -149,13 +149,12 @@ const body = (dialog: PeriodDeleteDialog) =>
 const bottom = (dialog: PeriodDeleteDialog) =>
   dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")
     ?.error ?? "";
-/** The routing cells the body's "Named in …" sentence lists, in order. */
-function cells(dialog: PeriodDeleteDialog) {
-  const match = /Named in \d+ routing cells?: (.*?)\./.exec(body(dialog));
-  return match ? match[1]!.split(", ") : [];
-}
 async function impactShown(dialog: PeriodDeleteDialog) {
-  await expect.poll(() => confirm(dialog).disabled).toBe(false);
+  await expect.poll(() => body(dialog)).not.toBe("");
+}
+async function chooseClose(dialog: PeriodDeleteDialog) {
+  dialog.shadowRoot!.querySelector<HTMLInputElement>("#close-hours")!.click();
+  await dialog.updateComplete;
 }
 async function choose(dialog: PeriodDeleteDialog, value: string) {
   dialog
@@ -188,9 +187,7 @@ it("asks before deleting, reads the impact, sends the delete with no replacement
   const dialog = await removePeriod(el);
   expect(heading(dialog)).toBe("Delete Lunch?");
   await impactShown(dialog);
-  expect(impactReads).toEqual([
-    "/management-api/venue-service/menu-periods/p1/delete-impact?language=en",
-  ]);
+  expect(impactReads).toEqual(["/management-api/venue-service/menu-periods/p1/delete-impact"]);
   expect(writes).toEqual([]);
   expect(body(dialog)).not.toContain("routing");
   confirm(dialog).click();
@@ -214,8 +211,8 @@ it("a replacement chosen is sent, and the dialog says the routing lines go", asy
       data: () => model([lunch(), dinner()]),
       impact: () =>
         impactOf({
-          seasons: 1,
-          routingUses: [{ rowKind: "category", rowLabel: "Cocktails", zoneName: null }],
+          seasons: ["Winter"],
+          routing: { stations: ["Kitchen"], noPreparation: false },
           replacements: [{ id: "p2", name: "Dinner" }],
         }),
       write: (path, method, sent) => {
@@ -225,10 +222,11 @@ it("a replacement chosen is sent, and the dialog says the routing lines go", asy
   );
   const dialog = await removePeriod(el);
   await impactShown(dialog);
-  expect(body(dialog)).toContain("Its routing lines are deleted.");
+  expect(confirm(dialog).disabled).toBe(true);
+  expect(body(dialog)).toContain("Its prep-station routing (Kitchen) is removed either way.");
   await choose(dialog, "p2");
-  expect(body(dialog)).toContain("Dinner takes its painted time.");
-  expect(body(dialog)).toContain("Its routing lines are deleted.");
+  expect(body(dialog)).toContain("Dinner’s menus and last orders apply then instead.");
+  expect(body(dialog)).toContain("Its prep-station routing (Kitchen) is removed either way.");
   confirm(dialog).click();
   await expect
     .poll(() => writes)
@@ -242,15 +240,12 @@ it("a replacement chosen is sent, and the dialog says the routing lines go", asy
   await expect.poll(() => deleteDialog(el)).toBeNull();
 });
 
-it("lists each routing cell from the impact, keeps the list current, and deletes on confirming", async () => {
+it("shows the routing targets from the impact, keeps them current, and deletes on confirming", async () => {
   const writes: unknown[] = [];
-  let uses: PeriodDeleteImpact["routingUses"] = [
-    { rowKind: "all", rowLabel: null, zoneName: "Terrace" },
-    { rowKind: "category", rowLabel: "Cocktails", zoneName: null },
-  ];
+  let routing = { stations: ["Kitchen", "Bar"], noPreparation: true };
   const el = await mount(
     fake({
-      impact: () => impactOf({ routingUses: uses }),
+      impact: () => impactOf({ routing }),
       write: (path, method, sent) => {
         writes.push({ path, method, body: sent });
       },
@@ -259,14 +254,13 @@ it("lists each routing cell from the impact, keeps the list current, and deletes
   const dialog = await removePeriod(el);
   expect(heading(dialog)).toBe("Delete Lunch?");
   await impactShown(dialog);
-  expect(body(dialog)).toContain("Named in 2 routing cells:");
-  expect(cells(dialog)).toEqual(["All categories · Terrace", "Cocktails · Every zone"]);
+  expect(body(dialog)).toContain(
+    "Its prep-station routing (Kitchen, Bar and No preparation) is removed.",
+  );
 
-  uses = [{ rowKind: "product", rowLabel: "Mojito", zoneName: "Bar" }];
+  routing = { stations: ["Pass"], noPreparation: false };
   el.api.rereadWatches();
-  await expect.poll(() => cells(dialog)).toEqual(["Mojito · Bar"]);
-  expect(body(dialog)).toContain("Named in 1 routing cell:");
-  expect(body(dialog)).toContain("Its routing lines are deleted.");
+  await expect.poll(() => body(dialog)).toContain("Its prep-station routing (Pass) is removed.");
 
   confirm(dialog).click();
   await expect
@@ -294,21 +288,21 @@ it("ignores an impact read that answers after a newer one, and keeps the shown i
   );
   const dialog = await removePeriod(el);
   await expect.poll(() => answers.length).toBe(1);
-  answers[0]!(impactOf({ seasons: 1 }));
+  answers[0]!(impactOf({ seasons: ["Winter"] }));
   await impactShown(dialog);
-  expect(body(dialog)).toContain("Painted in 1 season.");
+  expect(body(dialog)).toContain("in Winter.");
   el.api.rereadWatches();
   await expect.poll(() => answers.length).toBe(3);
   el.api.rereadWatches();
   await expect.poll(() => answers.length).toBe(5);
   await dialog.updateComplete;
-  expect(body(dialog)).toContain("Painted in 1 season.");
-  answers[4]!(impactOf({ seasons: 3 }));
-  await expect.poll(() => body(dialog)).toContain("Painted in 3 seasons.");
-  for (const answer of answers.slice(1, 4)) answer(impactOf({ seasons: 2 }));
+  expect(body(dialog)).toContain("in Winter.");
+  answers[4]!(impactOf({ seasons: ["Winter", "Spring", "Summer"] }));
+  await expect.poll(() => body(dialog)).toContain("in Winter, Spring and Summer.");
+  for (const answer of answers.slice(1, 4)) answer(impactOf({ seasons: ["Winter", "Spring"] }));
   await new Promise((done) => setTimeout(done, 0));
   await dialog.updateComplete;
-  expect(body(dialog)).toContain("Painted in 3 seasons.");
+  expect(body(dialog)).toContain("in Winter, Spring and Summer.");
 });
 
 it("a failed impact read shows Retry, and Retry reads it again; a failed re-read keeps the shown impact and offers Retry", async () => {
@@ -319,7 +313,7 @@ it("a failed impact read shows Retry, and Retry reads it again; a failed re-read
       impact: () => {
         reads++;
         if (fail) throw new Error("offline");
-        return impactOf({ seasons: reads });
+        return impactOf({ specialDays: reads });
       },
     }),
   );
@@ -330,21 +324,21 @@ it("a failed impact read shows Retry, and Retry reads it again; a failed re-read
   retry(dialog)!.click();
   await impactShown(dialog);
   expect(reads).toBe(2);
-  expect(body(dialog)).toContain("Painted in 2 seasons.");
+  expect(body(dialog)).toContain("on 2 special days.");
   expect(bottom(dialog)).toBe("");
   expect(retry(dialog)).toBeNull();
 
   fail = true;
   el.api.rereadWatches();
   await expect.poll(() => bottom(dialog)).toBe("What deleting it changes could not be read.");
-  expect(body(dialog)).toContain("Painted in 2 seasons.");
+  expect(body(dialog)).toContain("on 2 special days.");
   expect(confirm(dialog).disabled).toBe(false);
   fail = false;
   const before = reads;
   retry(dialog)!.click();
   await expect.poll(() => bottom(dialog)).toBe("");
   expect(reads).toBe(before + 1);
-  expect(body(dialog)).toContain(`Painted in ${before + 1} seasons.`);
+  expect(body(dialog)).toContain(`on ${before + 1} special days.`);
 });
 
 it("a failed then recovered list read leaves the delete dialog's refusal in place", async () => {
@@ -394,7 +388,7 @@ it("a failed re-read after a refused delete keeps the refusal at the bottom, the
     fake({
       impact: () => {
         if (failImpact) throw new Error("offline");
-        return impactOf({ seasons: 2 });
+        return impactOf({ seasons: ["Winter", "Spring"] });
       },
       write: () => {
         throw clockChangeConflict;
@@ -410,7 +404,7 @@ it("a failed re-read after a refused delete keeps the refusal at the bottom, the
   el.api.rereadWatches();
   await expect.poll(() => retry(dialog)).not.toBeNull();
   expect(bottom(dialog)).toBe(conflict);
-  expect(body(dialog)).toContain("Painted in 2 seasons.");
+  expect(body(dialog)).toContain("in Winter and Spring.");
   expect(confirm(dialog).disabled).toBe(false);
 });
 
@@ -421,7 +415,7 @@ async function clockScreen(server: { revision: number; hold: boolean; failImpact
   const answers: ((impact: PeriodDeleteImpact) => void)[] = [];
   const shown = () =>
     impactOf({
-      seasons: 1,
+      seasons: ["Winter"],
       replacements: [{ id: "p2", name: "Dinner" }],
       clockRevision: server.revision,
     });
@@ -480,7 +474,7 @@ it("a delete refused for a changed clock keeps Delete quiet and disabled until t
   await expect.poll(() => confirm(dialog).disabled).toBe(false);
   expect(confirm(dialog).variant).toBe("danger");
   expect(bottom(dialog), "the refusal stays until Delete is pressed again").toBe(CLOCK_CHANGED);
-  expect(body(dialog)).toContain("Dinner takes its painted time.");
+  expect(body(dialog)).toContain("Dinner’s menus and last orders apply then instead.");
   confirm(dialog).click();
   await expect
     .poll(() => sent)
@@ -494,6 +488,7 @@ it("a delete refused for a changed clock keeps Delete quiet and disabled until t
 it("a second clock change after a recovered refusal recovers the same way", async () => {
   const server = { revision: 3, hold: false };
   const { el, dialog, sent } = await clockScreen(server);
+  await chooseClose(dialog);
   for (const revision of [4, 5]) {
     server.revision = revision;
     confirm(dialog).click();
@@ -518,6 +513,7 @@ it("a second clock change after a recovered refusal recovers the same way", asyn
 it("when the impact read after a changed-clock refusal fails, the dialog says so and offers Try again, which makes Delete usable with the new revision", async () => {
   const server = { revision: 3, hold: false, failImpact: false };
   const { el, dialog, sent } = await clockScreen(server);
+  await chooseClose(dialog);
   server.revision = 4;
   server.failImpact = true;
   confirm(dialog).click();
@@ -544,6 +540,7 @@ it("when the impact read after a changed-clock refusal fails, the dialog says so
 it("an impact read already on its way when a changed-clock refusal arrives does not make Delete usable", async () => {
   const server = { revision: 3, hold: false };
   const { el, dialog, sent, answers, shown } = await clockScreen(server);
+  await chooseClose(dialog);
   server.hold = true;
   el.api.rereadWatches();
   await expect.poll(() => answers.length).toBe(2);
@@ -608,8 +605,8 @@ it("reads the impact actively for Delete… and Retry, and passively when a live
 it("refreshes deletion counts when a later Painted in answer follows an earlier impact", async () => {
   let holdPainted = false;
   let releasePainted!: () => void;
-  let seasons = 0;
-  const base = fake({ impact: () => impactOf({ seasons }) });
+  let specialDays = 0;
+  const base = fake({ impact: () => impactOf({ specialDays }) });
   const request = (async (path, method, data, options) => {
     if (path === PAINTED_IN && holdPainted) {
       await new Promise<void>((done) => {
@@ -623,15 +620,15 @@ it("refreshes deletion counts when a later Painted in answer follows an earlier 
   const dialog = await removePeriod(el);
   await impactShown(dialog);
   holdPainted = true;
-  seasons = 1;
+  specialDays = 1;
   el.api.rereadWatches();
-  await expect.poll(() => body(dialog)).toContain("Painted in 1 season.");
-  seasons = 2;
+  await expect.poll(() => body(dialog)).toContain("on 1 special day.");
+  specialDays = 2;
   releasePainted();
   await expect
     .poll(() => table(el)!.shadowRoot!.querySelector("[data-painted-in]")?.textContent?.trim())
     .toBe("Winter");
-  await expect.poll(() => body(dialog)).toContain("Painted in 2 seasons.");
+  await expect.poll(() => body(dialog)).toContain("on 2 special days.");
 });
 
 it("with live data, reads the impact again when a day range it counts changes, and not on a change the impact does not read", async () => {
@@ -641,7 +638,7 @@ it("with live data, reads the impact again when a day range it counts changes, a
     fake({
       impact: () => {
         reads++;
-        return impactOf({ seasons: reads });
+        return impactOf({ specialDays: reads });
       },
     }),
     document.body,
@@ -649,17 +646,20 @@ it("with live data, reads the impact again when a day range it counts changes, a
   );
   const dialog = await removePeriod(el);
   await impactShown(dialog);
-  expect(body(dialog)).toContain("Painted in 1 season.");
+  expect(body(dialog)).toContain("on 1 special day.");
   liveData.invalidate([{ type: "printers" }]);
   await new Promise((done) => setTimeout(done, 50));
   expect(reads).toBe(1);
 
   liveData.invalidate([{ type: "opening_hours" }]);
-  await expect.poll(() => body(dialog)).toContain("Painted in 3 seasons.");
+  await expect.poll(() => body(dialog)).toContain("on 3 special days.");
   expect(reads).toBe(3);
   liveData.invalidate([{ type: "routing_cell_periods" }]);
-  await expect.poll(() => body(dialog)).toContain("Painted in 4 seasons.");
+  await expect.poll(() => body(dialog)).toContain("on 4 special days.");
   expect(reads).toBe(4);
+  liveData.invalidate([{ type: "kitchen_stations" }]);
+  await expect.poll(() => body(dialog)).toContain("on 5 special days.");
+  expect(reads).toBe(5);
 });
 
 it("with live data, an impact answer that arrives while the list is detached is shown once it is back, and Delete sends its revision", async () => {
@@ -702,11 +702,11 @@ it("with live data, an impact answer that arrives while the list is detached is 
   liveData.invalidate([{ type: "opening_hours" }]);
   await expect.poll(() => reads).toBe(3);
   el.remove();
-  currentImpact = impactOf({ seasons: 2, clockRevision: 4 });
+  currentImpact = impactOf({ seasons: ["Winter", "Spring"], clockRevision: 4 });
   held(currentImpact);
   await new Promise((done) => setTimeout(done, 0));
   document.body.append(el);
-  await expect.poll(() => body(dialog)).toContain("Painted in 2 seasons.");
+  await expect.poll(() => body(dialog)).toContain("in Winter and Spring.");
   await new Promise((done) => setTimeout(done, 50));
   expect(reads, "both reattached watches refresh the impact").toBe(5);
   confirm(dialog).click();

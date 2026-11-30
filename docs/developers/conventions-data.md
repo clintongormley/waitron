@@ -1053,6 +1053,13 @@ malformed id is refused as `shared.invalid_id`.
 transaction with `readBusinessDayScheduleRevision`, the reader the delete's own check uses; the
 delete dialog sends it back as `expectedClockRevision`.
 
+**2026-11-30, A1669 slice 3.** The delete impact names the affected seasons and prep stations,
+reports whether any routing line is set to No preparation, and counts the relevant special days.
+Close removes the period's season ranges. With another period in the department, it stores Closed
+over the period's special-day ranges so the season's hours cannot reopen those times. Adjacent
+Closed ranges join. Deleting the department's last period removes its special-day ranges, so they
+cannot hide the hours of a future period. The same clock check covers the resulting ranges.
+
 A configuration transfer carries both tables (`VENUE_SERVICE_CONFIGURATION_TRANSFER`). The import refuses, as `setup.request_invalid` naming
 the field, a bundle the writer could not have stored: two special-day dates on one date; a
 special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted) or overlapping; paint at a time the clocks skip, a repeating date checked at its

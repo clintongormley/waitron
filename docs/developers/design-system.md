@@ -7998,22 +7998,19 @@ addresses return to the list after loading; a period removed from live data clos
 The Calendar painters retain their period pop-ups pending the owner’s answer to the watcher’s
 2026-11-15 A1545 question. Their pencils, New period and Add-and-paint retain the painted draft.
 
-The delete dialog (`period-delete-dialog.ts`) asks "Delete {name}?" and reads what the delete
-changes: how many seasons and repeating or still-to-come special days paint the period, and the
-routing cells that name it. When it changes none of these, it says the period is painted nowhere
-and no hours change. When the period is painted and the department has another period, a Replace
-with choice offers them, with None first. The delete button names the period.
-It is its own `wt-modal`, not `wt-delete-dialog`, which has no place for Replace with. A failed
-re-read keeps the impact last shown and leaves Delete usable, except for the read that follows a
-changed-clock refusal, below. Delete sends the clock revision the
-impact on screen was read under. A delete refused because the business-day start changed has its
-own sentence, "The business-day start changed. Check what deleting it changes, then delete it
-again.", not the shared "Reload hours.": the dialog reads what deleting it changes again by itself,
-keeping the Replace with choice while the new answer still offers it, and Delete stays quiet and disabled until that read answers. If
-that read fails, the bottom says the impact could not be read, in place of the refusal, and offers
-Try again. Like any refusal that names no field, the sentence stays until Delete is pressed again.
-It takes no draft scope: Replace with
-is a confirmation's choice, not staged input.
+The compact delete dialog (`period-delete-dialog.ts`) asks “Delete {name}?” It shows the
+current season's standard-week hours when the period has them, names the seasons, counts repeating
+or still-to-come special days and lists the prep-station routing targets that are removed.
+If another period can take over, the manager first chooses between transferring the hours and
+closing them. The two radio choices open clear. Delete stays disabled until the manager chooses
+Close or selects a replacement in the picker. If the period has no hours, show “Not painted
+anywhere. No hours change.” If it is the department's only painted period and there are no other
+periods, explain that deleting it closes the department and name the department in the button.
+
+A failed re-read keeps the last impact and preserves a valid choice. After a changed-clock refusal,
+Delete stays disabled while the dialog reads the impact again. The dialog sends the revision from
+the latest displayed impact. If the read fails, offer Try again. The refusal returns when the read
+succeeds and stays until Delete is pressed again.
 Cases: the `periods-list*.test.ts`, `period-dialog*.test.ts` and `period-delete-dialog*.test.ts`
 files.
 

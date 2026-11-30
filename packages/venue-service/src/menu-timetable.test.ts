@@ -11,7 +11,6 @@ import {
   requireMenuRoot,
   buildMenuDocument,
   createMenu,
-  createCategory,
   createProduct,
   menuDocumentHash,
   NO_LIVE_FIELDS,
@@ -43,7 +42,6 @@ import { CALENDAR_COLOURS } from "./hours-types.js";
 import { localTimeOccurrences } from "./hours-occurrences.js";
 import {
   replaceDeletedPeriodMenus,
-  readRoutingUses,
   placeOpenPeriod,
   readOpeningHoursModel,
   readMenuDeletePeriods,
@@ -2867,7 +2865,7 @@ describe("department service periods", () => {
 });
 
 describe("the routing that names a period", () => {
-  it("lists each cell with a line for the period, and deleting the period takes only those lines", async () => {
+  it("deleting a period takes only its routing lines", async () => {
     const v = await timed();
     const { periods } = v;
     const [kitchen] = await db
@@ -2906,25 +2904,6 @@ describe("the routing that names a period", () => {
     await line(await cell({ noCategory: true }), periods.mornings);
     await cell({ categoryId: cocktails!.id, zoneId: v.bar });
 
-    const uses = async () => {
-      const routing = await scoped((tx) => readRoutingUses(tx));
-      return new Map(Object.values(periods).map((id) => [id, routing.get(id) ?? []]));
-    };
-    const before = await uses();
-    expect(before.get(periods.supper)).toEqual([
-      { rowKind: "all", rowLabel: null, zoneName: "Dining room" },
-      { rowKind: "category", rowLabel: "Cocktails", zoneName: null },
-      { rowKind: "category", rowLabel: "Cocktails", zoneName: "Dining room" },
-      { rowKind: "product", rowLabel: "Cocktails › Mojito", zoneName: "Terrace" },
-    ]);
-    expect(before.get(periods.noon)).toEqual([
-      { rowKind: "category", rowLabel: "Cocktails", zoneName: null },
-    ]);
-    expect(before.get(periods.mornings)).toEqual([
-      { rowKind: "no_category", rowLabel: null, zoneName: null },
-    ]);
-    expect(before.get(periods.lateNight)).toEqual([]);
-
     await scoped(async (tx) => {
       await replaceMenuWeek(
         tx,
@@ -2942,69 +2921,10 @@ describe("the routing that names a period", () => {
         .where(eq(routingCellPeriods.cellId, cocktailsEverywhere)),
     ).toEqual([{ periodId: periods.noon }]);
     expect(await db.select().from(routingCells)).toHaveLength(6);
-    expect((await uses()).get(periods.noon)).toEqual([
-      { rowKind: "category", rowLabel: "Cocktails", zoneName: null },
-    ]);
-  });
-
-  it("names each row by its path and lists the cells in the Routing tab's order", async () => {
-    const v = await timed();
-    const { periods } = v;
-    await db.update(floorZones).set({ displayOrder: 5 }).where(eq(floorZones.id, v.diningRoom));
-    const [kitchen] = await db
-      .select({ id: kitchenStations.id })
-      .from(kitchenStations)
-      .where(sql`true`);
-    const { drinksCocktails, brunchCocktails, mojito, bread } = await scoped(async (tx) => {
-      const drinks = (await createCategory(tx, { name: "Drinks" })).id;
-      const brunch = (await createCategory(tx, { name: "Brunch" })).id;
-      const product = async (name: string, categoryId: string | null) =>
-        (
-          await createProduct(tx, {
-            categoryId,
-            name,
-            pricingUnit: "each",
-            unitPrice: "9.00",
-          })
-        ).id;
-      const drinksCocktails = (await createCategory(tx, { name: "Cocktails", parentId: drinks }))
-        .id;
-      return {
-        drinksCocktails,
-        brunchCocktails: (await createCategory(tx, { name: "Cocktails", parentId: brunch })).id,
-        mojito: await product("Mojito", drinksCocktails),
-        bread: await product("Bread", null),
-      };
-    });
-    for (const values of [
-      { productId: bread },
-      { noCategory: true },
-      { productId: mojito, zoneId: v.terrace },
-      { categoryId: drinksCocktails, zoneId: v.diningRoom },
-      { categoryId: drinksCocktails, zoneId: v.terrace },
-      { categoryId: drinksCocktails },
-      { categoryId: brunchCocktails },
-      { zoneId: v.diningRoom },
-    ]) {
-      const [cell] = await db
-        .insert(routingCells)
-        .values({ stationId: kitchen!.id, ...values })
-        .returning({ id: routingCells.id });
-      await db
-        .insert(routingCellPeriods)
-        .values({ cellId: cell!.id, periodId: periods.supper, stationId: kitchen!.id });
-    }
-    const routing = await scoped((tx) => readRoutingUses(tx, periods.supper));
-    expect(routing.get(periods.supper)).toEqual([
-      { rowKind: "all", rowLabel: null, zoneName: "Dining room" },
-      { rowKind: "category", rowLabel: "Brunch › Cocktails", zoneName: null },
-      { rowKind: "category", rowLabel: "Drinks › Cocktails", zoneName: null },
-      { rowKind: "category", rowLabel: "Drinks › Cocktails", zoneName: "Terrace" },
-      { rowKind: "category", rowLabel: "Drinks › Cocktails", zoneName: "Dining room" },
-      { rowKind: "product", rowLabel: "Drinks › Cocktails › Mojito", zoneName: "Terrace" },
-      { rowKind: "no_category", rowLabel: null, zoneName: null },
-      { rowKind: "product", rowLabel: "Bread", zoneName: null },
-    ]);
+    expect(
+      await db.select({ periodId: routingCellPeriods.periodId }).from(routingCellPeriods),
+    ).toEqual(expect.arrayContaining([{ periodId: periods.noon }, { periodId: periods.mornings }]));
+    expect(await db.select().from(routingCellPeriods)).toHaveLength(2);
   });
 });
 
