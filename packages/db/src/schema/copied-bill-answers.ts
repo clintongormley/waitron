@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey } from "drizzle-orm/sqlite-core";
-import { enumCheck, enumType, id, label, table, tsString } from "./columns.js";
+import { check, foreignKey, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { count, enumCheck, enumType, id, label, newId, table, tsString } from "./columns.js";
 import { persons } from "./identity/persons.js";
 import { workingOrders } from "./orders.js";
 import { sales } from "./sales.js";
@@ -11,7 +11,9 @@ export const copiedBillAnswer = enumType(["normal", "paid_on_old_box"]);
 export const copiedBillAnswers = table(
   "copied_bill_answers",
   {
-    workingOrderId: id("working_order_id").primaryKey(),
+    id: id("id").primaryKey().$defaultFn(newId),
+    workingOrderId: id("working_order_id").notNull(),
+    billRevision: count("bill_revision").notNull(),
     answer: copiedBillAnswer("answer").notNull(),
     oldInvoiceNumber: label("old_invoice_number"),
     saleId: id("sale_id"),
@@ -19,6 +21,7 @@ export const copiedBillAnswers = table(
     answeredAt: tsString("answered_at").notNull(),
   },
   (t) => [
+    uniqueIndex("copied_bill_answers_bill_revision_key").on(t.workingOrderId, t.billRevision),
     foreignKey({
       columns: [t.workingOrderId],
       foreignColumns: [workingOrders.id],

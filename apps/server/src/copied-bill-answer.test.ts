@@ -275,6 +275,34 @@ describe("answerCopiedBill", () => {
     expect((await bill(paid)).status).toBe("abandoned");
   });
 
+  describe("a bill answered normal and copied again is asked again", () => {
+    for (const printed of [false, true])
+      for (const choice of [
+        { answer: "normal" },
+        { answer: "paid_on_old_box", oldInvoiceNumber: null },
+      ] as const)
+        it(`${printed ? "a printed" : "an open"} bill answered ${choice.answer}`, async () => {
+          const billId = await copiedBill({ printed });
+          await ask(billId, { answer: "normal" });
+          await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx));
+          const before = await bill(billId);
+          expect(before.beforeRestore).toBe(true);
+
+          await ask(billId, choice);
+
+          const after = await bill(billId);
+          expect(after.revision).toBe(before.revision + 1);
+          if (choice.answer === "normal") {
+            expect(after.beforeRestore).toBe(false);
+            expect(after.status).toBe(printed ? "placed" : "open");
+          } else expect(after.status).toBe("abandoned");
+          expect((await answerRow(billId)).map((row) => row.answer)).toEqual([
+            "normal",
+            choice.answer,
+          ]);
+        });
+  });
+
   describe("a copied card payment waiting for a manager survives both answers", () => {
     for (const printed of [false, true])
       it(printed ? "on a printed bill" : "on an open bill", async () => {

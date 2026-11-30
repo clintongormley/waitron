@@ -62,9 +62,13 @@ export async function answerCopiedBill(
   const answeredAt = nowIso();
 
   if (request.answer === "normal") {
-    await tx
-      .insert(copiedBillAnswers)
-      .values({ workingOrderId: billId, answer: "normal", personId, answeredAt });
+    await tx.insert(copiedBillAnswers).values({
+      workingOrderId: billId,
+      billRevision: order.revision,
+      answer: "normal",
+      personId,
+      answeredAt,
+    });
     // Two updates: the trigger lets a placed bill drop its mark only with every other column unchanged.
     await tx
       .update(workingOrders)
@@ -85,6 +89,7 @@ export async function answerCopiedBill(
     .limit(1);
   await tx.insert(copiedBillAnswers).values({
     workingOrderId: billId,
+    billRevision: order.revision,
     answer: "paid_on_old_box",
     oldInvoiceNumber: number,
     saleId: sale?.id ?? null,

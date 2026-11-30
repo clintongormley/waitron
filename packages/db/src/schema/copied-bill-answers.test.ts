@@ -1,8 +1,9 @@
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "../client.js";
-import { checkFailed, triggerRaised } from "../constraint-target.js";
+import { checkFailed, refusalOn, triggerRaised } from "../constraint-target.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
+import { UNIQUE_VIOLATION } from "../sql-state.js";
 import { captureError } from "../testing/errors.js";
 import { seedPerson, seedWorkingOrder } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
@@ -33,6 +34,7 @@ describe("copied_bill_answers and clearing a printed bill's mark", () => {
   function answer(values: Partial<typeof copiedBillAnswers.$inferInsert> = {}) {
     return db.insert(copiedBillAnswers).values({
       workingOrderId: billId,
+      billRevision: 0,
       answer: "normal",
       personId: PERSON,
       answeredAt: AT,
@@ -91,6 +93,40 @@ describe("copied_bill_answers and clearing a printed bill's mark", () => {
     );
     expect(triggerRaised(withRevision, REFUSED)).toBe(true);
     expect(await mark()).toBe(true);
+  });
+
+  it("a mark set again after an answer clears only on an answer at the bill's current revision", async () => {
+    await answer();
+    await clearMark();
+    await db
+      .update(workingOrders)
+      .set({ revision: sql`${workingOrders.revision} + 1` })
+      .where(eq(workingOrders.id, billId));
+    await db.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, billId));
+
+    const earlier = await captureError(() => clearMark());
+    expect(triggerRaised(earlier, REFUSED)).toBe(true);
+    expect(await mark()).toBe(true);
+
+    await answer({ billRevision: 1 });
+    await clearMark();
+    expect(await mark()).toBe(false);
+  });
+
+  it("a bill has one answer at each revision", async () => {
+    await answer();
+    const error = await captureError(() =>
+      answer({ answer: "paid_on_old_box", oldInvoiceNumber: "T1-1" }),
+    );
+    expect(
+      refusalOn(error, UNIQUE_VIOLATION, {
+        table: "copied_bill_answers",
+        columns: ["working_order_id", "bill_revision"],
+      }),
+    ).toBe(true);
+    expect(await db.select().from(copiedBillAnswers)).toEqual([
+      expect.objectContaining({ workingOrderId: billId, billRevision: 0, answer: "normal" }),
+    ]);
   });
 
   it("an answer is never changed or deleted", async () => {

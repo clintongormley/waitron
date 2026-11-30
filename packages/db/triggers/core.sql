@@ -1170,7 +1170,8 @@ BEGIN
         AND new.kitchen_ticketed IS old.kitchen_ticketed
         AND old.before_restore = 1 AND new.before_restore = 0
         AND EXISTS (SELECT 1 FROM copied_bill_answers
-                    WHERE working_order_id = old.id AND answer = 'normal')
+                    WHERE working_order_id = old.id AND bill_revision = old.revision
+                      AND answer = 'normal')
         AND new.trusted_opened_at IS old.trusted_opened_at
         AND new.id IS old.id
         AND new.source IS old.source

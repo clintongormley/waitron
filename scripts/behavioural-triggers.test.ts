@@ -1489,7 +1489,7 @@ describe("working_orders_enforce_transition's exception for a restore's mark on 
     },
   );
 
-  it("refuses clearing a placed order's restore mark, and settling it with the mark cleared", () => {
+  it("refuses clearing a placed order's restore mark when no normal answer is recorded, and settling it with the mark cleared", () => {
     placedCounterOrder("wo-restore-kept");
     connection.exec(`update working_orders set before_restore = 1 where id = 'wo-restore-kept'`);
     expect(
@@ -1513,6 +1513,44 @@ describe("working_orders_enforce_transition's exception for a restore's mark on 
       ),
     ).toBeUndefined();
   });
+});
+
+/** A placed order marked by a restore, with a `normal` answer recorded at its current revision. */
+function answeredMarkedOrder(id) {
+  placedCounterOrder(id);
+  connection.exec(`update working_orders set before_restore = 1 where id = '${id}'`);
+  connection.exec(
+    `insert into copied_bill_answers (id, working_order_id, bill_revision, answer, person_id, ` +
+      `answered_at) values ('answer-${id}', '${id}', ` +
+      `(select revision from working_orders where id = '${id}'), 'normal', 'person', '${STAMP}')`,
+  );
+}
+
+describe("working_orders_enforce_transition's exception for clearing an answered placed order's restore mark", () => {
+  it("accepts clearing the mark alone", () => {
+    answeredMarkedOrder("wo-restore-clear-alone");
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set before_restore = 0 where id = 'wo-restore-clear-alone'`,
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each(FROZEN_RESTORE_MARK_COLUMNS)(
+    "refuses clearing the mark when %s changes with it",
+    (column) => {
+      const id = `wo-restore-clear-with-${column}`;
+      answeredMarkedOrder(id);
+      expect(
+        refusalFor(
+          connection,
+          `update working_orders set before_restore = 0, ${column} = 'changed' ` +
+            `where id = '${id}'`,
+        ),
+      ).toBe(TRANSITION_REFUSAL);
+    },
+  );
 });
 
 /** The two columns a finished delivery order's table release changes. */
