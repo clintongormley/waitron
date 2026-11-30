@@ -86,7 +86,7 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
 | N2 (owner) | Money | The receipt keeps its payments and stays the one place a payment, refund or debt is recorded. The credit and the full invoice moved no money: no "owed", "waiting for payment" or outstanding reader lists either. Correctives of the full invoice count against the receipt, as a replacement's do today (`correctives-of.ts:16-21`). §4 works the reason through |
 | N3 | Daily reports (sales, VAT summary, top sellers, categories, counts) | Leave both out. They net to zero by construction (the credit is the exact negative of the full invoice), so totals are unchanged, and items are not counted three times. The full invoice's later correctives are counted, as a replacement's are (`business-day.ts:210-217`) |
 | N4 | VAT return, corrections list, accountant workbook, tax-office list | Count both, each on the receipt's day (§6). These list every record AEAT holds |
-| N5 | Standing lines | From the stored figures: each receipt line (its replacement's, if any) plus every corrective line naming it, **at the receipt's own line numbers** (gaps allowed: `sale_lines_line_no_ck` is only `>= 1`, `sales.ts:321`), so `correctionTargetLines`' pairing by line number (`cancelled-lines.ts:215-226`) holds for the full invoice as it does for a replacement. The money left on each line comes from `readCorrectionAmountHistory` and `remainingLines` (`correction-allocation.ts:189`), the readers refunds already use. **Quantity:** no corrective stores units returned: every real give-back writes the whole line's quantity with the money taken ("an amount correction's quantity is the scope shown, never units returned", `correction-history.ts:446-448`), and the dish cancels `cancelsAndFreeByLine` reads (`cancelled-lines.ts:167`) are not read for a unit count here. So a line keeps its quantity and is charged what is left, printing like a discount; a line that refunds took down to nothing is left off, while a line stored at €0.00 stays (a free item, or a divided set menu's own row until none of its price is left on its dishes). **Base:** at each rate refunds touched, the base the split has left is shared over the lines still standing by what is left of each, so the bases add up to the split (taking each line's base less its own refunds was a cent off after some refunds, and the refund reader then refused it); a rate nothing was taken from keeps each line's own base. After one of two chips is given back, the full invoice prints "2 × chips", list €6.00, charged €3.00. The owner sees that in PR 6's pictures. VAT breakdown: the filed breakdowns summed per rate, passed to `recordSale` explicitly |
+| N5 | Standing lines | From the stored figures: each receipt line (its replacement's, if any) plus every corrective line naming it, **at the receipt's own line numbers** (gaps allowed: `sale_lines_line_no_ck` is only `>= 1`, `sales.ts:321`), so `correctionTargetLines`' pairing by line number (`cancelled-lines.ts:215-226`) holds for the full invoice as it does for a replacement. The money left on each line comes from `readCorrectionAmountHistory` and `remainingLines` (`correction-allocation.ts:189`), the readers refunds already use. **Quantity:** no corrective stores units returned: every real give-back writes the whole line's quantity with the money taken ("an amount correction's quantity is the scope shown, never units returned", `correction-history.ts:446-448`), and the dish cancels `cancelsAndFreeByLine` reads (`cancelled-lines.ts:167`) are not read for a unit count here. So a line keeps its quantity and is charged what is left, printing like a discount; a line with nothing left is left off. After one of two chips is given back, the full invoice prints "2 × chips", list €6.00, charged €3.00. The owner sees that in PR 6's pictures. VAT breakdown: the filed breakdowns summed per rate, passed to `recordSale` explicitly |
 | N6 (adviser) | Delivering the credit | Print: the full invoice, then the credit, on the chosen printer's device's receipt printer. Email: the full invoice only; the credit stays printable from Find a bill. Asked whether the customer must be given the credit |
 | N7 | What the paper names | Full invoice: «Sustituye a la factura simplificada FS/123 de 30/09/2026» and the sale's day (already printed when it differs, `invoice-typing.ts:63-68`). Credit: «Abono de la factura simplificada FS/123 de 30/09/2026». Where a replacement exists, they name the replacement's number and date, the document AEAT holds in the receipt's place (`correction-target.ts:7-11`) |
 | N8 | AEAT refuses the receipt after the swap (it was still queued) | No refusal is added for it: the credit and FF/12 already filed stay as they are, and later corrections still go on FF/12, since `correctionTargetFor` answers FF/12 for the receipt (Task 2.2). Today the Fiscal filing page's replacement of a reissued receipt is still refused, as `fiscal.remedy_invalid`, because `correctionTargetFor` no longer answers the receipt itself (`applyCorrectiveInvoice`, `record-remedy-corrective.ts`). PR 4c removes that half of the check, so such a receipt can still be put right (the watcher's 2026-11-30 00:28 entry, applying the owner's 2026-11-29 rule); the credit half of the same check stays (N10) |
@@ -606,36 +606,22 @@ export interface ReceiptStanding {
 }
 export async function readReceiptStanding(tx: Transaction, receiptId: SaleId): Promise<ReceiptStanding>;
 ```
-Lines (N5): read the history with `readCorrectionHistorySources(tx, standsAs)` (`correction-history.ts`,
-the history refunds use plus the stored lines, figures and set-menu parts it was read from, so
-nothing is read twice) and `remainingLines(history)` (`correction-allocation.ts:189`): each line's
-gross left. Both refuse a history they cannot read (`sale.correction_history_unusable`).
-- **Which lines stay:** a line stored above €0.00 is dropped once its gross left is 0. A line stored
-  at €0.00 stays, except a divided set menu's own row once none of its price is left on its dishes.
-- **Base:** at a rate nothing was taken from, each line keeps its own base. At any other rate, the
-  base the split has left (the split's base less every allocation's base at that rate) is shared
-  over that rate's standing lines by their gross left with `shareByWeight`, as the refund
-  allocator shares a base, so the bases add up to the split (`remainingLines` has already refused a
-  base left outside 0..the gross left at the rate).
-- **Set-menu parts:** a dish keeps its `setMenuPart` less what corrective lines took of it
-  (`partsTaken`). A dish row does not record which set menu it belongs to, so the total taken is
-  shared over the divided set menus' own rows by price (as `top-sellers.ts` shares it) and each
-  row's part goes down by its share: the parts still add up to nothing. A part that would end up
-  above 0 is refused.
-- Otherwise a line keeps its stored quantity, `unitPrice`, and as `listGross` its own `listGross`,
-  else its `lineGross`; `lineGross` is what is left. Each line keeps its `lineNo`; `parentLineNo`
-  keeps naming the parent's number, and a child whose parent was dropped keeps it too. The credit's
-  lines are the same rows negated, at the same numbers.
-- A stored split carrying a surcharge is refused: no writer stores one, and this reader does not
-  carry it forward.
-- **Split:** a rate whose base and VAT net to nothing is left out, unless a standing line holds
-  that rate, in which case it stays at €0.00/€0.00, since a sale whose line holds a rate its split
-  lacks cannot be refunded.
-
-`operationDay` uses the same expression as `saleVatDay` (`accountant-export.ts:446-454`). The full
-invoice copies the lines and breakdown as they stand; its total and breakdown equal the standing
-ones by construction. A receipt already reissued stands as its full invoice
-(`correctionTargetFor`), so the caller refuses it first (Task 3.3, `already_reissued`).
+Lines (N5): read `readCorrectionAmountHistory(tx, standsAs)` (`correction-history.ts:221`) and
+`remainingLines(history)` (`correction-allocation.ts:189`): each line's gross left. That function
+cuts only the gross (`correction-allocation.ts:232-243`), so each line's base left is its `base` less
+the `base` of `history.consumed` allocations for that line, the same allocations. Both refuse a
+history they cannot read (`sale.correction_history_unusable`). On top, only the quantity rule: gross
+left 0, the line is dropped; otherwise it keeps its stored quantity, `unitPrice`, and as `listGross`
+its own `listGross`, else its `lineGross`; `lineGross` and `lineTotal` are what is left; its
+`setMenuPart` less what corrective lines took of it (`partsTaken`, which `readHistory` builds, `correction-history.ts:379-385`).
+Each line keeps its `lineNo`;
+`parentLineNo` keeps naming the parent's number, and a child whose parent was dropped keeps it too
+(the parent's row is still the receipt's). The credit's lines are the same rows negated, at the same
+numbers. `operationDay` uses the same
+expression as `saleVatDay` (`accountant-export.ts:446-454`). No check ties the lines to the breakdown: a
+receipt's own breakdown may be supplied rather than derived from its lines (`record-sale.ts:84-90`),
+and the full invoice copies both as they stand; its total and breakdown equal the standing ones by
+construction.
 
 - [ ] **Step 1: Failing tests** (receipts seeded with `recordSale`; every corrective written as the
   real give-back writes it, through `previewCorrectionAmounts` then `recordCorrection` with the
