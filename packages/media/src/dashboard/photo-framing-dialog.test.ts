@@ -180,6 +180,9 @@ it("a failed source can retry and a late old image cannot paint over a replaceme
   const failedAgain = vi.fn();
   frame.addEventListener("photo-error", failedAgain, { once: true });
   root.querySelector<HTMLElement>("[role=alert] wt-button")!.click();
+  await el.updateComplete;
+  expect(root.querySelector("[role=alert]")).toBeNull();
+  expect(root.querySelector("[role=status]")?.textContent?.trim()).toBe("Loading photo…");
   await vi.waitFor(() => expect(failedAgain).toHaveBeenCalledOnce());
   await el.updateComplete;
   expect(root.querySelector("[role=alert]")).not.toBeNull();

@@ -420,7 +420,7 @@ it("asks the server nothing when the sort already shown is chosen again", async 
 });
 
 it.each([
-  ["search", 'No photos match "octopus".', "Clear search"],
+  ["search", 'No photos match "octopus $&".', "Clear search"],
   ["unused", "No photos are unused.", "Clear filter"],
   ["low_resolution", "No photos have low resolution.", "Clear filter"],
 ] as const)(
@@ -429,7 +429,7 @@ it.each([
     const client = await mount();
     client.listImages.mockResolvedValueOnce({ images: [], total: 0, unusedTotal: 0 });
     const root = el.shadowRoot!;
-    if (filter === "search") field("image-search", "octopus");
+    if (filter === "search") field("image-search", "octopus $&");
     else await chooseOption(root.querySelector("wt-combobox[name=image-show]")!, filter);
     await expect.poll(() => root.querySelector(".empty-results p")?.textContent).toBe(message);
     const clear = root.querySelector<HTMLElement>("[data-test=clear-image-filters]")!;
@@ -1862,6 +1862,10 @@ it("keeps the library's search, sort, filter and page when following an image us
   expect(handled).toBe(false);
   expect(location.pathname).toBe("/images");
   expect(replace).not.toHaveBeenCalled();
+  link.addEventListener("click", (event) => event.preventDefault(), { capture: true, once: true });
+  link.click();
+  expect(location.pathname).toBe("/images");
+  expect(replace).not.toHaveBeenCalled();
   await userEvent.click(link);
   expect(location.pathname).toBe("/products/product/toast");
   const savedView =
@@ -1890,26 +1894,33 @@ it("keeps the library's search, sort, filter and page when following an image us
   );
 });
 
-it("opens the library with defaults when the saved view is invalid", async () => {
-  const address = location.href;
-  const state: unknown = history.state;
-  const query = new URLSearchParams({
-    "image-search": "x".repeat(501),
-    "image-show": "unknown",
-    "image-sort": "constructor",
-    "image-page": "1.5",
-  });
-  history.replaceState(null, "", `/images?${query}`);
-  onTestFinished(() => history.replaceState(state, "", address));
-  const client = await mount();
-  expect(client.listImages).toHaveBeenCalledExactlyOnceWith({
-    language: "en-GB",
-    search: "",
-    sort: "relevance",
-    offset: 0,
-    limit: 24,
-  });
-});
+it.each([
+  [501, "1.5", ""],
+  [500, "1", "x".repeat(500)],
+  [1, "1e20", "x"],
+])(
+  "restores a saved view with %i search characters and page %s",
+  async (length, pageNumber, search) => {
+    const address = location.href;
+    const state: unknown = history.state;
+    const query = new URLSearchParams({
+      "image-search": "x".repeat(length),
+      "image-show": "unknown",
+      "image-sort": "constructor",
+      "image-page": pageNumber,
+    });
+    history.replaceState(null, "", `/images?${query}`);
+    onTestFinished(() => history.replaceState(state, "", address));
+    const client = await mount();
+    expect(client.listImages).toHaveBeenCalledExactlyOnceWith({
+      language: "en-GB",
+      search,
+      sort: "relevance",
+      offset: 0,
+      limit: 24,
+    });
+  },
+);
 
 it("opens framing directly from the photo's tile menu", async () => {
   await mount();
