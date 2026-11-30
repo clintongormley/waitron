@@ -1,8 +1,12 @@
+import { html, nothing, render } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyTokens } from "@waitron/ui-core/tokens";
 import { baseStyles } from "./base-styles.js";
 import { readableTextColor } from "./category-color.js";
+import { menuPath, menuPathStyles } from "./menu-path.js";
+import { menuSearch, menuSearchStyles } from "./menu-search.js";
+import { menuDishFace, menuHome, menuHomeStyles, menuSectionTile } from "./menu-tiles.js";
 import { menuTilePaint, menuTileStyles } from "./menu-tile-styles.js";
 
 vi.mock("./category-color.js", async (importOriginal) => {
@@ -17,16 +21,92 @@ afterEach(() => {
   host = undefined;
 });
 
-async function drawTile(width: number): Promise<HTMLElement> {
-  await page.viewport(width, 800);
+function menuRoot(): ShadowRoot {
   host = document.createElement("div");
   document.body.append(host);
   applyTokens(host);
   const root = host.attachShadow({ mode: "open" });
-  root.adoptedStyleSheets = [baseStyles.styleSheet!, menuTileStyles.styleSheet!];
-  root.innerHTML = `<div class="grid"><div class="tile"><span class="label"><span class="name">Bravas</span></span></div></div>`;
+  root.adoptedStyleSheets = [
+    baseStyles,
+    menuTileStyles,
+    menuHomeStyles,
+    menuPathStyles,
+    menuSearchStyles,
+  ].map((style) => style.styleSheet!);
+  return root;
+}
+
+async function drawTile(width: number): Promise<HTMLElement> {
+  await page.viewport(width, 800);
+  const root = menuRoot();
+  render(
+    menuHome(
+      "menu_first",
+      { menu: "Full menu", shortcuts: "Shortcuts" },
+      [],
+      [html`<div class="tile">${menuDishFace({ name: "Bravas", price: "€5.00" })}</div>`],
+    ),
+    root,
+  );
   return root.querySelector<HTMLElement>(".tile")!;
 }
+
+it("keeps the vacant shortcut slot and divides the menu from shortcuts", async () => {
+  const root = menuRoot();
+  const open = vi.fn();
+  const labels = { menu: "Full menu", shortcuts: "Shortcuts" };
+  const members = [menuSectionTile("Drinks", "Section", undefined, "Filtered out")];
+  render(
+    menuHome("home_first", labels, [nothing, menuSectionTile("Coffee", "Section", open)], members),
+    root,
+  );
+  expect(root.querySelector('[data-region="shortcuts"] .slot')?.getAttribute("aria-hidden")).toBe(
+    "true",
+  );
+  expect(root.querySelector('[data-region="structure"] .divider')?.textContent).toBe("Full menu");
+  expect(root.querySelector('[data-kind="section"][disabled] .kind')?.textContent).toBe(
+    "Filtered out",
+  );
+  root.querySelector<HTMLElement>('[data-region="shortcuts"] .tile')!.click();
+  expect(open).toHaveBeenCalledOnce();
+  render(menuHome("menu_first", labels, [], members, html`<button>Add shortcuts</button>`), root);
+  expect(
+    root.querySelector('[data-region="shortcuts"] .grid[data-editing] button')?.textContent,
+  ).toBe("Add shortcuts");
+});
+
+it("renders the menu's search and path with their supplied words and actions", async () => {
+  const root = menuRoot();
+  const search = vi.fn();
+  const goHome = vi.fn();
+  const goDrinks = vi.fn();
+  render(
+    html`<div data-menu-head>
+      <div data-region="search">
+        ${menuSearch({ name: "menu-search", value: "Tea", label: "Search", placeholder: "Search the menu", onChange: search })}
+      </div>
+      ${menuPath(goHome, [{ name: "Drinks", open: goDrinks }], "Tea", { landmark: "Menu path", home: "Home" }, true)}
+    </div>`,
+    root,
+  );
+  const field = root.querySelector("wt-input")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  expect(input.value).toBe("Tea");
+  expect(input.placeholder).toBe("Search the menu");
+  input.value = "Mint";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  expect(search.mock.calls[0]?.[0].detail.value).toBe("Mint");
+  const path = root.querySelector<HTMLElement>('nav[aria-label="Menu path"][inert]')!;
+  expect(path.querySelector('[aria-current="location"]')?.textContent).toBe("Tea");
+  path.inert = false;
+  const [home, drinks] = path.querySelectorAll("wt-button");
+  expect(home?.getAttribute("aria-label")).toBe("Home");
+  home!.click();
+  drinks!.click();
+  expect(goHome).toHaveBeenCalledOnce();
+  expect(goDrinks).toHaveBeenCalledOnce();
+});
 
 describe("menu tile styles", () => {
   it.each([

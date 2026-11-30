@@ -387,6 +387,9 @@ Open **Device home page** on the menu you want to change. Choose **Add shortcuts
 products and sections staff need close at hand. Move a shortcut by dragging the grip in its
 top left corner, or remove it using the bin in its top right corner. Under **Shown first**, choose **Shortcuts** or **Full menu**.
 
+Try the layout in the preview by opening a section or searching for a product. Use the house icon
+to return to the home page.
+
 Choose **Save** to keep all your changes. Then publish the menu to send them to every till and
 handheld that uses it.
 

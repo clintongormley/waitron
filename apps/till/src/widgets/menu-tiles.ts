@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { currentContentLanguages, menuTilePaint } from "@waitron/ui";
+import { menuDishFace, menuTilePaint } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-count-badge.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { countedName } from "./counted-name.js";
@@ -60,8 +60,10 @@ export function dishTile(
       else onTap(event.currentTarget as HTMLElement);
     }}
   >
-    <span class="label">
-      ${
+    ${menuDishFace({
+      name: productName(product),
+      price: productTilePrice(product),
+      before:
         counted > 0
           ? html`<wt-count-badge
               class="in-order"
@@ -70,41 +72,15 @@ export function dishTile(
               aria-hidden="true"
               .count=${counted}
             ></wt-count-badge>`
-          : nothing
-      }
-      <span class="name" lang=${currentContentLanguages().defaultLanguage}
-        >${counted > 0 ? html`<span class="name-start" ${countedName()}></span>` : nothing}${productName(
-          product,
-        )}</span
-      >
-      <span class="price">${productTilePrice(product)}</span>
-      ${sellable ? nothing : html`<span class="sold-out">${t("menu.sold_out")}</span>`}
+          : nothing,
+      nameStart: counted > 0 ? html`<span class="name-start" ${countedName()}></span>` : nothing,
+      after: html`${sellable ? nothing : html`<span class="sold-out">${t("menu.sold_out")}</span>`}
       ${
         counted > 0
           ? html`<span class="in-order-words">, ${countText(counted, ...COUNT_WORDS[words])}</span>`
           : nothing
-      }
-    </span>
-  </wt-button>`;
-}
-
-/** A section's tile, never painted in the section's colour. Without `onTap` it is a section the
- * diet filter emptied: greyed and not openable. */
-export function sectionTile(name: string, onTap?: () => void): TemplateResult {
-  const filtered = onTap === undefined;
-  return html`<wt-button
-    class="tile"
-    data-kind="section"
-    ?data-filtered=${filtered}
-    ?disabled=${filtered}
-    @click=${onTap ?? nothing}
-  >
-    <span class="label">
-      <wt-icon name="menu-section" aria-hidden="true"></wt-icon>
-      <span class="name">${name}</span>
-      <span class="section-kind">${t("menu.section")}</span>
-      ${filtered ? html`<span class="kind">${t("menu.filtered_out")}</span>` : nothing}
-    </span>
+      }`,
+    })}
   </wt-button>`;
 }
 

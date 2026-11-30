@@ -7,6 +7,15 @@ import {
   ContentLanguageController,
   currentContentLanguages,
   baseStyles,
+  menuDishFace,
+  menuGrid,
+  menuHome,
+  menuHomeStyles,
+  menuSectionTile,
+  menuPath,
+  menuPathStyles,
+  menuSearch,
+  menuSearchStyles,
   menuTilePaint,
   menuTileStyles,
   reorder,
@@ -20,11 +29,9 @@ import {
 } from "@waitron/ui/src/reorder-table.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import "@waitron/ui/src/components/wt-input.js";
 import {
   foldForSearch,
   searchFor,
-  arrangeHome,
   indexDocument,
   openedSection,
   sectionTrail,
@@ -99,6 +106,9 @@ export class DeviceHomePreview extends LitElement {
   static override styles = [
     baseStyles,
     menuTileStyles,
+    menuHomeStyles,
+    menuPathStyles,
+    menuSearchStyles,
     css`
       :host {
         display: block;
@@ -123,8 +133,7 @@ export class DeviceHomePreview extends LitElement {
         }
       }
 
-      section,
-      [data-region="search"] {
+      section {
         display: grid;
         gap: var(--wt-space-2);
         min-width: 0;
@@ -141,49 +150,6 @@ export class DeviceHomePreview extends LitElement {
 
       [data-region="results"] h2 {
         ${visuallyHiddenStyles}
-      }
-
-      .divider {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-3);
-        margin: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-normal);
-      }
-
-      .divider::before,
-      .divider::after {
-        content: "";
-        flex: 1;
-        border-block-start: 1px solid var(--wt-color-border);
-      }
-
-      .breadcrumb ol {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-1);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .breadcrumb li {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        overflow-wrap: anywhere;
-      }
-
-      .breadcrumb [aria-current] {
-        font-weight: var(--wt-font-weight-bold);
-        padding-inline: var(--wt-space-2);
-      }
-
-      .sep {
-        color: var(--wt-color-text-muted);
       }
 
       .grid[data-editing] {
@@ -659,10 +625,6 @@ export class DeviceHomePreview extends LitElement {
     return localizedName(section.names) || section.internalName;
   }
 
-  #grid(content: unknown, editing = false): TemplateResult {
-    return html`<div class="grid" ?data-editing=${editing}>${content}</div>`;
-  }
-
   #productTile(offer: FrozenOffer): TemplateResult {
     const locale = currentLocale();
     const unit =
@@ -677,27 +639,14 @@ export class DeviceHomePreview extends LitElement {
       style=${paint ?? nothing}
       ?data-painted=${paint !== undefined}
     >
-      <span class="label">
-        <span class="name">${offer.name}</span>
-        <span class="price">${price}</span>
-      </span>
+      ${menuDishFace({ name: offer.name, price })}
     </div>`;
   }
 
   #sectionTile(section: SectionNode, opens: SectionStep[]): TemplateResult {
-    return html`<wt-button
-      class="tile"
-      data-kind="section"
-      @click=${() => {
-        this.path = opens;
-      }}
-    >
-      <span class="label">
-        <wt-icon name="menu-section" aria-hidden="true"></wt-icon>
-        <span class="name">${this.#sectionName(section)}</span>
-        <span class="section-kind">${t("home.tile_section")}</span>
-      </span>
-    </wt-button>`;
+    return menuSectionTile(this.#sectionName(section), t("home.tile_section"), () => {
+      this.path = opens;
+    });
   }
 
   /** The tile for a section or product the index holds, else nothing; `opens` is the path a
@@ -737,66 +686,36 @@ export class DeviceHomePreview extends LitElement {
     );
     const members = this.#listTiles(index.home, [], index);
     const editing = this.shortcuts;
-    const { blocks, divider } = arrangeHome(
+    return menuHome(
       this.order ?? document.home.order,
-      editing !== null || shortcuts.some((cell) => cell !== nothing),
-      members.some((cell) => cell !== nothing),
+      { shortcuts: t("home.block_shortcuts"), menu: t("home.block_menu") },
+      shortcuts,
+      members,
+      editing === null ? undefined : this.#editCells(editing, index, placed),
     );
-    return html`${blocks.map((block, place) => {
-      const shortcutBlock = block === "shortcuts";
-      const label = t(shortcutBlock ? "home.block_shortcuts" : "home.block_menu");
-      const cells = !shortcutBlock
-        ? members
-        : editing !== null
-          ? this.#editCells(editing, index, placed)
-          : shortcuts.map((cell) =>
-              cell === nothing ? html`<span class="slot" aria-hidden="true"></span>` : cell,
-            );
-      const region = shortcutBlock ? "shortcuts" : "structure";
-      return place === 1 && divider
-        ? html`<section data-region=${region} aria-labelledby=${`${region}-divider`}>
-            <h2 class="divider" id=${`${region}-divider`}><span>${label}</span></h2>
-            ${this.#grid(cells, shortcutBlock && editing !== null)}
-          </section>`
-        : html`<section data-region=${region} aria-label=${label}>
-            ${this.#grid(cells, shortcutBlock && editing !== null)}
-          </section>`;
-    })}`;
   }
 
   #sectionView(trail: SectionNode[], index: PreviewIndex): TemplateResult {
     const current = trail.at(-1)!;
     return html`<section data-region="section">
-      <nav class="breadcrumb" aria-label=${t("home.breadcrumb")}>
-        <ol>
-          <li>
-            <wt-button
-              variant="ghost"
-              @click=${() => {
-                this.path = [];
-              }}
-              >${t("home.breadcrumb_home")}</wt-button
-            >
-            <span class="sep" aria-hidden="true">›</span>
-          </li>
-          ${trail.slice(0, -1).map(
-            (section, position) =>
-              html`<li>
-                <wt-button
-                  variant="ghost"
-                  @click=${() => {
-                    this.path = this.path.slice(0, position + 1);
-                  }}
-                  >${this.#sectionName(section)}</wt-button
-                >
-                <span class="sep" aria-hidden="true">›</span>
-              </li>`,
-          )}
-          <li><span aria-current="location">${this.#sectionName(current)}</span></li>
-        </ol>
-      </nav>
-      ${this.#grid(this.#listTiles(shownMembers(current.members), this.path, index))}
+      ${menuGrid(this.#listTiles(shownMembers(current.members), this.path, index))}
     </section>`;
+  }
+
+  #path(trail: SectionNode[]): TemplateResult {
+    return menuPath(
+      () => {
+        this.path = [];
+      },
+      trail.slice(0, -1).map((section, position) => ({
+        name: this.#sectionName(section),
+        open: () => {
+          this.path = this.path.slice(0, position + 1);
+        },
+      })),
+      this.#sectionName(trail.at(-1)!),
+      { landmark: t("home.breadcrumb"), home: t("home.breadcrumb_home") },
+    );
   }
 
   #results(names: [FrozenOffer, string][]): TemplateResult {
@@ -806,7 +725,7 @@ export class DeviceHomePreview extends LitElement {
       ${
         found.length === 0
           ? html`<p class="empty">${t("home.no_results")}</p>`
-          : this.#grid(found.map((offer) => this.#productTile(offer)))
+          : menuGrid(found.map((offer) => this.#productTile(offer)))
       }
     </section>`;
   }
@@ -817,21 +736,27 @@ export class DeviceHomePreview extends LitElement {
     const { index, names, placed } = this.#index(document);
     const trail = this.#trailShown;
     let view: TemplateResult;
+    let path: TemplateResult | typeof nothing = nothing;
     if (this.query.trim() !== "") view = this.#results(names);
-    else if (trail.length > 0) view = this.#sectionView(trail, index);
-    else view = this.#home(document, index, placed);
+    else if (trail.length > 0) {
+      view = this.#sectionView(trail, index);
+      path = this.#path(trail);
+    } else view = this.#home(document, index, placed);
     return html`<div class="frame">
-      <div data-region="search">
-        <wt-input
-          type="search"
-          name="home-preview-search"
-          label=${t("home.search")}
-          .value=${this.query}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            this.query = event.detail.value;
-          }}
-        ></wt-input>
+      <div data-menu-head>
+        <div data-region="search">
+          ${menuSearch({
+            name: "home-preview-search",
+            value: this.query,
+            label: t("home.search"),
+            placeholder: t("home.search_placeholder"),
+            onChange: (event) => {
+              event.stopPropagation();
+              this.query = event.detail.value;
+            },
+          })}
+        </div>
+        ${path}
       </div>
       ${view}
       ${

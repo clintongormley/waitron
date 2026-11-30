@@ -1,6 +1,6 @@
 import { css, html, unsafeCSS, type TemplateResult } from "lit";
-import { MENU_WIDE_SCREEN, menuNamePhoneSize } from "@waitron/ui";
-import { t } from "../i18n/t.js";
+import "./components/wt-button.js";
+import { MENU_WIDE_SCREEN, menuNamePhoneSize } from "./menu-tile-styles.js";
 
 export interface MenuPathStep {
   name: string;
@@ -8,6 +8,17 @@ export interface MenuPathStep {
 }
 
 export const menuPathStyles = css`
+  [data-menu-head] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--wt-space-2);
+  }
+
+  /* The path's tap height supplies some of the space between the header and first tile row. */
+  [data-menu-head]:has(> .breadcrumb) {
+    margin-block-end: calc(-1 * (var(--wt-space-3) + var(--wt-space-1) / 2));
+  }
+
   .breadcrumb {
     --wt-action-font-size: ${menuNamePhoneSize};
     font-size: var(--wt-action-font-size);
@@ -66,18 +77,14 @@ export function menuPath(
   home: () => void,
   earlier: readonly MenuPathStep[],
   current: string,
-  inert: boolean,
+  labels: { landmark: string; home: string },
+  inert = false,
 ): TemplateResult {
   const separator = html`<span class="sep" aria-hidden="true">›</span>`;
-  return html`<nav class="breadcrumb" aria-label=${t("menu.breadcrumb")} ?inert=${inert}>
+  return html`<nav class="breadcrumb" aria-label=${labels.landmark} ?inert=${inert}>
     <ol>
       <li>
-        <wt-button
-          variant="ghost"
-          icon="home"
-          aria-label=${t("menu.home")}
-          @click=${home}
-        ></wt-button>
+        <wt-button variant="ghost" icon="home" aria-label=${labels.home} @click=${home}></wt-button>
         ${separator}
       </li>
       ${earlier.map(

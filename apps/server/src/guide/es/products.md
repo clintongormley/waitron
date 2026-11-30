@@ -418,6 +418,9 @@ acceso, arrastra el tirador de su esquina superior izquierda. Para quitarlo, pul
 de su esquina superior derecha. En **Se muestra primero**, elige
 **Accesos directos** o **Carta completa**.
 
+Prueba la disposición en la vista previa. Abre una sección o busca un producto y pulsa el icono
+de la casa para volver a la pantalla inicial.
+
 Pulsa **Guardar** para conservar todos los cambios. Después publica la carta para enviarlos a todas
 las cajas y dispositivos de mano que la usan.
 
