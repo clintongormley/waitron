@@ -21,6 +21,33 @@ function inside(element: Element, bounds: DOMRect) {
   expect(rect.left).toBeGreaterThanOrEqual(bounds.left - 1);
   expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
 }
+async function expectWholeLabels(control: HTMLElementTagNameMap["wt-segmented-control"]) {
+  await control.updateComplete;
+  const buttons = [...control.shadowRoot!.querySelectorAll("button")];
+  expect(buttons.length).toBeGreaterThan(1);
+  for (const button of buttons) {
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    let label = walker.nextNode();
+    while (label && !label.textContent?.trim()) label = walker.nextNode();
+    const range = document.createRange();
+    range.selectNodeContents(label!);
+    expect(range.getClientRects().length, label!.textContent!).toBeLessThanOrEqual(2);
+    const icon = button.querySelector("wt-icon");
+    if (icon) {
+      const arrow = icon.getBoundingClientRect();
+      const words = range.getBoundingClientRect();
+      expect(arrow.right).toBeLessThan(words.left);
+      expect(arrow.bottom).toBeGreaterThan(words.top);
+      expect(arrow.top).toBeLessThan(words.bottom);
+    }
+    for (const word of label!.textContent!.matchAll(/\S+/g)) {
+      range.setStart(label!, word.index);
+      range.setEnd(label!, word.index + word[0].length);
+      expect(range.getClientRects().length, word[0]).toBe(1);
+    }
+  }
+}
+
 describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme) => {
   it.each(["en", "es"] as const)("the department heading and fields fit (%s)", async (locale) => {
     const old = [window.innerWidth, window.innerHeight];
@@ -30,6 +57,7 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
       const { el, form, modal } = await mountDepartmentEditor(undefined, theme);
       el.model = structuredClone(el.model);
       el.model.departments[0]!.name = "Restaurante".repeat(20);
+      el.model.takeawayVat = true;
       el.requestUpdate();
       await el.updateComplete;
       await modal.updateComplete;
@@ -49,8 +77,15 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
       await fields.updateComplete;
       for (const field of form.shadowRoot!.querySelectorAll("wt-input")) inside(field, bounds);
       await selectDepartmentTab(form, "service");
-      for (const field of fields.shadowRoot!.querySelectorAll("wt-combobox, wt-switch"))
+      for (const field of fields.shadowRoot!.querySelectorAll("wt-segmented-control, wt-switch"))
         inside(field, bounds);
+      if (locale === "es") {
+        const dining = fields.shadowRoot!.querySelector<
+          HTMLElementTagNameMap["wt-segmented-control"]
+        >("wt-segmented-control[name=dining]");
+        expect(dining).not.toBeNull();
+        await expectWholeLabels(dining!);
+      }
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     } finally {
       await page.viewport(old[0]!, old[1]!);
@@ -123,13 +158,16 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
         inside(el.shadowRoot!.querySelector("wt-input")!, bounds);
         const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
         await fields.updateComplete;
-        const controls = [...fields.shadowRoot!.querySelectorAll("wt-combobox")];
+        const controls = [...fields.shadowRoot!.querySelectorAll("wt-segmented-control")];
         expect(controls.map((control) => control.name)).toEqual([
           "orderStart",
           "paidWhen",
           "collectionNumber",
         ]);
-        for (const field of controls) inside(field, bounds);
+        for (const field of controls) {
+          inside(field, bounds);
+          if (locale === "es") await expectWholeLabels(field);
+        }
         for (const action of el.shadowRoot!.querySelector("wt-form-actions")!.children)
           inside(action, bounds);
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);

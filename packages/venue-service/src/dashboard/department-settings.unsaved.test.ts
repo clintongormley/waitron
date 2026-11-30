@@ -908,8 +908,8 @@ it("choosing how the department sells dirties the form, choosing the stored way 
   await selectDepartmentTab(el, "service");
   const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
   const box = (name: string) =>
-    fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      `wt-combobox[name=${name}]`,
+    fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      `wt-segmented-control[name=${name}]`,
     );
   await expect.poll(() => box("dining")).not.toBeNull();
   const choose = async (name: string, value: string) => {

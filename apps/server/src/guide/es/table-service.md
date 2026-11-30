@@ -1111,6 +1111,9 @@ de mesas en **Sala** cuando atiendas a clientes sentados y la zona de recogida e
 **Mostrador** cuando entregues pedidos.
 Arrastra una zona por su asa en **Departamentos y zonas** para cambiar el orden en la caja.
 
+Al editar una zona, elige **Heredar** en cada ajuste de servicio que quieras seguir del
+departamento. El botón con borde indica la opción del departamento.
+
 ## Ver una zona como mapa o lista {#floor-view}
 
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y

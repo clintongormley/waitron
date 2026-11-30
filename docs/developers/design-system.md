@@ -1040,7 +1040,10 @@ tile's thicker border never makes it taller or shifts what it holds.
 `wt-segmented-control` shows a short single-choice list as joined buttons. Give it `name`,
 `label`, `options` (`{ value, label }`), and `value`. Use `hide-label` in a labelled table column;
 the group keeps its accessible name. Set `equal-width` to fill the available row with equal
-segments. Use the `label` and `button` parts to adjust their spacing.
+segments. Use the `label` and `button` parts to adjust their spacing. To let the group follow
+a value, give it a first option with `value: ""` and `inherited: true`, the current
+`inheritedValue`, and a localised `inherited-suffix`. While Inherit is selected, the
+followed choice has an inset ring and the group description names that choice.
 The chosen button reads `--wt-segmented-selected-fill` and `--wt-segmented-selected-ink`.
 The default is the primary colour with `--wt-color-on-primary` words. The dashboard sets the
 pair to `--wt-color-text` and `--wt-color-surface`. `variant="dark"` uses that text and surface
@@ -4330,8 +4333,8 @@ dropdown or joined buttons offering yes and no. A setting that picks one of two 
 ways is a `wt-segmented-control`, so every choice shows without opening anything. A `wt-combobox`
 is for a longer list, or one that grows with the venue's data, such as printers or stations
 (owner, 2026-11-30). The station editor follows all three, pinned by the "draws yes/no settings as
-switches…" case in `station-editor.test.ts`; nothing checks other screens, and older forms, such as
-a department's Service tab, still offer some short choices as dropdowns.
+switches…" case in `station-editor.test.ts`; nothing checks other screens, and
+older forms still offer some short choices as dropdowns.
 
 #### The field box
 
@@ -4461,6 +4464,11 @@ The row stays first during search. Enter picks the active match or Add action. I
 available, move to the Inherit row with the arrow keys and press Enter, or click it. The closed
 trigger shows the arrow unless `inTable` is set and adds `inheritedSuffix` to the accessible
 description if supplied.
+
+In a `wt-segmented-control`, give the empty-string Inherit button a localised label without the
+followed choice's name. It shows the arrow. While Inherit is selected, the followed button
+stays unchecked and gets a ring. The group description says the followed value and the
+localised suffix. Choosing any of the other buttons fixes the value and removes the ring.
 
 In Devices, equipment cells show choices fixed on each device. Where equipment applies, a blank
 cell follows that device's profile. Equipment columns sort by the resolved name. Where equipment

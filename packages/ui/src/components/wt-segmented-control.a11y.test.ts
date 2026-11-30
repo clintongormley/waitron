@@ -5,6 +5,19 @@ import "./wt-segmented-control.js";
 
 afterEach(cleanup);
 describe.each(["light", "dark"] as const)("%s", (theme) => {
+  test("an inherited choice with the followed value outlined", async () => {
+    const el = (await mountThemed(
+      '<wt-segmented-control label="Service" inherited-suffix="inherited"></wt-segmented-control>',
+      theme,
+    )) as HTMLElementTagNameMap["wt-segmented-control"];
+    el.options = [
+      { value: "", label: "Inherit", inherited: true },
+      { value: "table", label: "Table service" },
+    ];
+    el.inheritedValue = "table";
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
   test("hidden visible label keeps the radio group named", async () => {
     const el = (await mountThemed(
       '<wt-segmented-control label="On the till: Starters" hide-label></wt-segmented-control>',

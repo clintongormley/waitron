@@ -1,6 +1,13 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
-import { cleanup, host, mount, mountInShadowRoot } from "../test-helpers.js";
+import { page, userEvent } from "vitest/browser";
+import {
+  cleanup,
+  elementPixels,
+  emulateForcedColours,
+  host,
+  mount,
+  mountInShadowRoot,
+} from "../test-helpers.js";
 import "../index.js";
 
 afterEach(cleanup);
@@ -21,6 +28,86 @@ async function setup(shadow = false) {
 function buttons(el: HTMLElement) {
   return [...(el.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? [])];
 }
+
+async function setupInheritance() {
+  const el = await setup();
+  el.options = [{ value: "", label: "Inherit", inherited: true }, ...options];
+  el.inheritedValue = "public";
+  el.inheritedSuffix = "inherited";
+  el.value = "";
+  await el.updateComplete;
+  return el;
+}
+
+test.each(["light", "dark"] as const)("uses the ring and icon tokens in %s", async (theme) => {
+  const el = await setupInheritance();
+  host.dataset.theme = theme;
+  host.style.setProperty("--wt-color-primary", "rgb(11, 12, 13)");
+  host.style.setProperty("--wt-color-primary-text", "rgb(14, 15, 16)");
+  host.style.setProperty("--wt-color-text-muted", "rgb(17, 18, 19)");
+  host.style.setProperty("--wt-segmented-selected-ink", "rgb(20, 21, 22)");
+  const [inherit, followed, fixed] = buttons(el);
+  const ring = getComputedStyle(followed!);
+  expect([ring.outlineColor, ring.outlineWidth, ring.outlineOffset, ring.color]).toEqual([
+    "rgb(11, 12, 13)",
+    "2px",
+    "-2px",
+    "rgb(14, 15, 16)",
+  ]);
+  expect(ring.backgroundColor).toBe(getComputedStyle(fixed!).backgroundColor);
+  expect(followed!.getAttribute("aria-checked")).toBe("false");
+  const icon = inherit!.querySelector('wt-icon[name="inherit"][size="sm"]')!;
+  expect(icon).not.toBeNull();
+  expect(getComputedStyle(icon).color).toBe("rgb(20, 21, 22)");
+  await userEvent.click(followed!);
+  expect(ring.outlineStyle).toBe("none");
+  expect(getComputedStyle(icon).color).toBe("rgb(17, 18, 19)");
+  delete host.dataset.theme;
+});
+
+test("names the followed choice alongside the hint and error until a choice is fixed", async () => {
+  const el = await setupInheritance();
+  el.hint = "Controls ordering.";
+  el.error = "Check your choice.";
+  await el.updateComplete;
+  const radioGroup = page.elementLocator(group(el));
+  const feedback = "Controls ordering. Check your choice.";
+  await expect.element(radioGroup).toHaveAccessibleDescription(`${feedback} Anyone, inherited`);
+  await expect.element(page.elementLocator(buttons(el)[0]!)).toHaveAccessibleName("Inherit");
+  el.inheritedValue = "missing";
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-followed]")).toBeNull();
+  await expect.element(radioGroup).toHaveAccessibleDescription(feedback);
+  el.inheritedValue = "public";
+  el.value = "public";
+  await el.updateComplete;
+  await expect.element(radioGroup).toHaveAccessibleDescription(feedback);
+});
+
+test("keyboard focus and the inherited ring stay visible in a Windows contrast theme", async () => {
+  const el = await setupInheritance();
+  host.style.padding = "10px";
+  try {
+    await emulateForcedColours("active");
+    const [inherit, followed, neutral] = buttons(el);
+    await userEvent.tab();
+    expect(el.shadowRoot!.activeElement).toBe(inherit);
+    const at = await elementPixels(host);
+    const selected = inherit!.getBoundingClientRect();
+    const ringed = followed!.getBoundingClientRect();
+    const plain = neutral!.getBoundingClientRect();
+    expect(at(selected.left + 5, selected.top + 6)).not.toEqual(at(plain.left + 5, plain.top + 6));
+    expect(at(ringed.left + 10, ringed.top + 1)).not.toEqual(at(ringed.left + 10, ringed.top + 5));
+    const focus = at(selected.left + 8, selected.top - 3);
+    expect(focus).not.toEqual(at(selected.left + 8, selected.top - 6));
+    expect(at(selected.right + 3, selected.top + 8)).toEqual(focus);
+    await userEvent.keyboard("{ArrowRight}{ArrowLeft}");
+    expect(el.shadowRoot!.activeElement).toBe(inherit);
+    expect(el.value).toBe("");
+  } finally {
+    await emulateForcedColours(null);
+  }
+});
 
 test("presents one selected option and a single Tab stop in a named radio group", async () => {
   const el = await setup();

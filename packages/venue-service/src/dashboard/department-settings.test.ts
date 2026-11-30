@@ -1056,7 +1056,9 @@ it.each([
     await expect.poll(() => service.errors[refused]).toBe(message);
     await service.updateComplete;
     await chooseOption(
-      service.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(`[name=${other}]`)!,
+      service.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+        `[name=${other}]`,
+      )!,
       value,
     );
     await el.updateComplete;
@@ -1077,7 +1079,7 @@ it.each([
       );
     } else {
       await chooseOption(
-        service.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        service.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
           `[name=${refused}]`,
         )!,
         corrected,
@@ -1226,8 +1228,8 @@ it.each([
         box.shadowRoot!.querySelector<HTMLInputElement>("input")!.click();
       } else
         await chooseOption(
-          fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-            `wt-combobox[name=${name}]`,
+          fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+            `wt-segmented-control[name=${name}]`,
           )!,
           value,
         );
@@ -1255,8 +1257,8 @@ it("choosing the saved paid option sends no write or reload and contains raw cha
   const { el, writes, reads } = await mount();
   const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
   await fields.updateComplete;
-  const box = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    "wt-combobox[name=paidWhen]",
+  const box = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+    "wt-segmented-control[name=paidWhen]",
   )!;
   const before = [...reads];
   const raw: Event[] = [];
@@ -1741,7 +1743,9 @@ it("hides each switch's visible hint from screen readers, which hear it as the s
 function diningBox(el: DepartmentSettings, name: "dining" | "diningStartsAs") {
   return el
     .shadowRoot!.querySelector("dashboard-service-settings-fields")!
-    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(`wt-combobox[name=${name}]`);
+    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      `wt-segmented-control[name=${name}]`,
+    );
 }
 async function chooseDining(
   el: DepartmentSettings,
