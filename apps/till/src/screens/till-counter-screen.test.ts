@@ -543,8 +543,32 @@ describe("till-counter-screen", () => {
         store.lines.map((line) => [line.quantity, line.workingOrderLineId, line.portionLineIds]),
       ).toEqual([["2", savedIds?.[0], savedIds]]);
       expect(store.total).toBe("3.00");
+      if (parked) {
+        await userEvent.click(basket.querySelector<HTMLElement>("[data-split-draft-line]")!);
+        store.setLineQuantity(0, "2");
+        await el.updateComplete;
+        expect(basket.querySelector("[data-fold-draft-family]")).toBeNull();
+        store.foldSplitFamily(store.lines[0]!);
+        expect(store.lines.map((line) => [line.workingOrderLineId, line.quantity])).toEqual([
+          ["cup-one", "2"],
+          ["cup-two", "1"],
+        ]);
+      }
     },
   );
+
+  it("keeps a saved group with just one id together", async () => {
+    const product = { ...coffee, menuItemId: "offer-coffee" };
+    const store = new WorkingOrderStore();
+    store.loadFrom("parked", [{ product, quantity: "3", workingOrderLineId: "cup-one" }]);
+    const { el } = await mount({ store });
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    expect(basket.querySelector("[data-split-draft-line]")).toBeNull();
+    store.splitLine(0);
+    expect(store.lines.map((line) => [line.workingOrderLineId, line.quantity])).toEqual([
+      ["cup-one", "3"],
+    ]);
+  });
 
   it("marks a placed collect dish sent without offering dish edits or Send", async () => {
     const store = new WorkingOrderStore();
