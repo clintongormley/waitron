@@ -454,7 +454,12 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
 
   const footViews: Record<
     string,
-    { setup: () => Promise<{ el: TillPresentedPayDialog }>; button: string | null }
+    {
+      setup: () => Promise<{ el: TillPresentedPayDialog }>;
+      button: string | null;
+      /** A view built from tall() is shown on a short screen, so its body has to scroll. */
+      tall?: true;
+    }
   > = {
     "form-reader-unknown": {
       setup: async () => {
@@ -468,6 +473,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
         return mounted;
       },
       button: "[data-presented-pay-take]",
+      tall: true,
     },
     locked: {
       setup: () =>
@@ -480,6 +486,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
           },
         }),
       button: "[data-presented-pay-resend]",
+      tall: true,
     },
     "card-waiting": {
       setup: async () => {
@@ -506,7 +513,8 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     "looks right with the buttons at the sheet's foot: %s at 390 px",
     async (view) => {
       const viewport = { width: window.innerWidth, height: window.innerHeight };
-      await page.viewport(390, 900);
+      const tallView = footViews[view]!.tall === true;
+      await page.viewport(390, tallView ? 600 : 900);
       const stop = blankCamera();
       try {
         expect(window.innerWidth).toBe(390);
@@ -527,6 +535,8 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
         const shown =
           selector === null ? null : el.shadowRoot!.querySelector<HTMLElement>(selector)!;
         const button = shown?.getBoundingClientRect();
+        const bodyScrolls = body.scrollHeight > body.clientHeight;
+        const buttonInFooter = shown?.closest("wt-form-actions")?.assignedSlot?.name === "footer";
         const shot = `__screenshots__/look/a796-26f-presented-${view}-${theme}-390`;
         await page.screenshot({
           element: panel,
@@ -536,17 +546,23 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
           `src/widgets/${shot}.json`,
           JSON.stringify({
             innerWidth: window.innerWidth,
+            innerHeight: window.innerHeight,
             panelWidth: box.width,
             panelTop: box.top,
             panelBottom: box.bottom,
-            bodyScrolls: body.scrollHeight > body.clientHeight,
-            buttonInFooter: shown?.closest("wt-form-actions")?.assignedSlot?.name === "footer",
+            bodyScrolls,
+            buttonInFooter,
             buttonTop: button?.top ?? null,
             buttonBottom: button?.bottom ?? null,
             footerMessages: dialog.shadowRoot!.querySelectorAll(".footer > .form-message").length,
             background,
           }),
         );
+        if (tallView) {
+          expect(bodyScrolls).toBe(true);
+          expect(buttonInFooter).toBe(true);
+          expect(button!.bottom).toBeLessThanOrEqual(box.bottom);
+        }
       } finally {
         stop();
         await page.viewport(viewport.width, viewport.height);

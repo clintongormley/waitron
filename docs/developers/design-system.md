@@ -3179,9 +3179,7 @@ width), `till-app.help-mode.test.ts` (off on lock) and `till-shell.menu-help.tes
 badges).
 
 The till's screens carry badges too, each built by `helpBadge` (`apps/till/src/widgets/help-badge.ts`)
-with its text from `apps/till/src/i18n/help-strings.ts`. Counter: Park, the Guests field, and the
-Parked orders and Waiting orders headings (the Waiting heading, and so its badge, is not drawn while
-the list is empty). Counter and Order: the dishes' search field, whose box links to the Products
+with its text from `apps/till/src/i18n/help-strings.ts`. Counter: Park. Counter and Order: the dishes' search field, whose box links to the Products
 guide. Floor: the tables toolbar (its text follows the map or list view and whether today's floor
 may be changed), whose box links to the Table service guide's Take the order section; the layout
 banner; the Needs moving window when it offers Leave it here; and, on a handheld, the Ready bar,
@@ -3192,7 +3190,7 @@ room on their trailing side for half the badge, whether help is on or off, so a 
 the window and turning help on moves nothing; the layout banner is only as wide as its words and
 Update layout, so while they fit on one line its badge hangs on that button's corner. On a till wider than a phone, Counter's
 dishes and order lists scroll in a box that keeps half the badge's target clear at its top, so the
-search field's and the list headings' badges are whole
+search field's badge is whole
 (`till-counter-screen.help-clip.test.ts`, `till-floor-screen.help-place.test.ts`). Tests: the `*.help.test.ts` file beside each of
 `till-counter-screen.ts`, `till-floor-screen.ts` and `till-table-order-screen.ts` (Counter and Floor
 keep their axe cases in a `*.help.a11y.test.ts` beside it), and `menu-browser.help.test.ts`.
@@ -7756,8 +7754,7 @@ Other card machine opens its own fields before confirmation. A presented bill us
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
 Counter, retained whole-payment confirmations and zero-total completion use their existing windows.
 
-Whole bill asks the server for one share of the current balance. The checked amount is used for
-the guest-count prompt when a receipt needs one.
+Whole bill asks the server for one share of the current balance.
 Items groups matching whole portions with the bill screen's grouping key and a count control;
 the request carries the selected members' line ids (`ItemPick.lineId`), and Pay for items moves
 them to a bill of their own; on a printed bill the server first reopens it, crediting its receipt,

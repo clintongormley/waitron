@@ -223,3 +223,8 @@ Build: "The change, only if the owner chooses B" above, with the watcher's test 
 - **Untouched:** the five Split equally tests named in step 1, the presented-bill Pay and the
   Counter's own payment panel (the owner's words may reach them; asked of the watcher separately),
   and the server, which still accepts a count from the paths that send one.
+
+2026-11-30 13:53, the watcher (`~/waitron-campaign-o/questions.md:615`): «The owner's words cover
+every Pay: guests are asked only when splitting equally», with the same test rule. So the
+presented-bill Pay, the Counter's payment panel, a zero bill in the order panel and Find a bill also
+stop asking; the "Untouched" line above no longer holds for them.

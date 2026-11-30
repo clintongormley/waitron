@@ -521,9 +521,6 @@ describe("Split a table's panel", () => {
         expect(stepper(el, side).placeholder).toBe("");
         expect(nativeInput(el, side).hasAttribute("placeholder")).toBe(false);
       }
-      expect(q(el, "[data-split-pick]")!.textContent).not.toContain(
-        t("receipt.guests_none", locale),
-      );
     },
   );
 

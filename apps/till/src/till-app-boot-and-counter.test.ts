@@ -2643,7 +2643,7 @@ describe("till-app simplified-invoice limit", () => {
   });
 });
 
-describe("till-app counter: the guests the receipt prints", () => {
+describe("till-app counter: what Pay sends", () => {
   type Pane = HTMLElement & { updateComplete: Promise<unknown> };
   const cashTill = {
     ...till,
@@ -2719,7 +2719,7 @@ describe("till-app counter: the guests the receipt prints", () => {
     expect(el.shadowRoot!.querySelector("till-ticket-view")).toBeNull();
   });
 
-  it("a zero-total completion with a full invoice chosen shows no field and sends no guests", async () => {
+  it("a zero-total completion with a full invoice chosen sends the invoice and its shown tax number", async () => {
     const { el, c } = await counterWithCoffee();
     emit(c, "choose-invoice");
     await flush(el);
@@ -2734,7 +2734,6 @@ describe("till-app counter: the guests the receipt prints", () => {
     };
     emit(invoiceScreen(el)!, "invoice-recipient-confirm", invoice);
     await flush(el);
-    expect(guests(el)).toBeNull();
 
     await payCash(el);
 

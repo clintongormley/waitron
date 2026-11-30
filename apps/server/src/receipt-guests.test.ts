@@ -434,8 +434,8 @@ describe("the guests stored when a sale is recorded", () => {
 });
 
 /**
- * The guests the till's payment screen fills in for the party seated at `tableId`, as the floor read
- * hands it over, beside the guests stored for a simplified sale of `billId` paid with no count sent.
+ * The count `defaultGuestCount` gives the party seated at `tableId`, as the floor read hands it over,
+ * beside the guests stored for a simplified sale of `billId` paid with no count sent.
  */
 async function tillAndStoredDefaults(
   tableId: string,
@@ -449,7 +449,7 @@ async function tillAndStoredDefaults(
   return { till, stored: row?.guests };
 }
 
-describe("the default the till shows and the default stored for a sale paid with none", () => {
+describe("the party's default from the floor read, and the default stored for a sale paid with none", () => {
   it("are both the party's count on its one bill", async () => {
     const table = await v.table("Same 1");
     const { partyId, tabId } = await seat(v, table, 4);

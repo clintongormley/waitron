@@ -5668,7 +5668,7 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(sent()[first]).toEqual(sent()[0]);
   });
 
-  it("asks no guests and sends no guestCount key on a counter order with a full invoice chosen", async () => {
+  it("saves a counter order's full invoice choice and sends one payment", async () => {
     const takeBillPayment = vi
       .fn()
       .mockResolvedValue(
@@ -5701,7 +5701,6 @@ describe("till-app: a partly paid order at the counter", () => {
     await flush(el);
     await type(el, "tendered", "70");
     await press(el, "[data-pay-continue]");
-    expect(inDialog(el, '[name="guests"]')).toBeNull();
 
     await press(el, "[data-pay-confirm]");
 
@@ -5713,8 +5712,8 @@ describe("till-app: a partly paid order at the counter", () => {
       }),
     );
     expect(sent()).toHaveLength(1);
-    expect(sent()[0]).not.toHaveProperty("guestCount");
   });
+
   it("keeps a retrieved table bill's editing observation when paying it at the Counter", async () => {
     const el = await retrieved({});
     const expectedEdit = { billId: "wo-1", editorVersion: 7, draftId: null, draftRevision: null };
@@ -5735,8 +5734,8 @@ describe("till-app: a partly paid order at the counter", () => {
   });
 });
 
-describe("till-app: the guests the receipt of a bill paid in parts prints", () => {
-  function twoContributions(bill: Partial<PartyBill> = {}) {
+describe("till-app: paying a bill in parts", () => {
+  function twoContributions() {
     let latest = balanceOf();
     const answers = [
       takenOf({ applied: "50.00", tendered: "50.00" }, { received: "50.00", outstanding: "70.00" }),
@@ -5762,7 +5761,6 @@ describe("till-app: the guests the receipt of a bill paid in parts prints", () =
       getBillBalance: vi.fn(async () => latest),
       getPartyBills: vi.fn(async () => [
         billOf({
-          ...bill,
           outstanding: latest.outstanding,
           hasPayments: latest.received !== "0.00",
         }),
@@ -5779,11 +5777,8 @@ describe("till-app: the guests the receipt of a bill paid in parts prints", () =
   const guestsField = (el: TillApp) =>
     inDialog(el, '[name="guests"]') as unknown as { value: string } | null;
 
-  it("asks no guests and sends no guestCount key on a bill with a full invoice chosen", async () => {
-    const { el } = await mountApp({
-      ...fullInvoicesOn(),
-      ...twoContributions({ invoiceType: "F1" }),
-    });
+  it("the contribution that completes the bill draws no guests field and sends no guestCount key", async () => {
+    const { el } = await mountApp(twoContributions());
     await openTable(el);
     await openDialog(el, "contribution");
 

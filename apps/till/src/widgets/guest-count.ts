@@ -1,4 +1,4 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { isValidGuestCount, MAX_GUEST_COUNT } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-number-stepper.js";
@@ -31,7 +31,6 @@ function canonical(value: string): string {
 }
 
 export const guestsStepperStyles = css`
-  /* Room for the empty field's placeholder between the two buttons. */
   .guests {
     --wt-stepper-field-width: calc(var(--wt-tap-min) * 3);
   }
@@ -44,10 +43,6 @@ export function guestsStepper(field: {
   onChange: (event: Event) => void;
   name?: string;
   label?: string;
-  /** What the empty field says; by default that the receipt prints no guests line. */
-  placeholder?: string;
-  /** A help badge, placed in the stepper's `help` slot. */
-  help?: TemplateResult;
 }): TemplateResult {
   return html`<wt-number-stepper
     name=${field.name ?? "guests"}
@@ -56,13 +51,11 @@ export function guestsStepper(field: {
     .min=${1}
     .max=${MAX_GUEST_COUNT}
     .label=${field.label ?? t("seat.guest_count")}
-    .placeholder=${field.placeholder ?? t("receipt.guests_none")}
     .decreaseLabel=${(label: string) => t("action.decrease").replace("{label}", label)}
     .increaseLabel=${(label: string) => t("action.increase").replace("{label}", label)}
     .value=${live(field.text)}
     .disabled=${field.disabled}
     .error=${field.error}
     @wt-change=${field.onChange}
-    >${field.help ?? nothing}</wt-number-stepper
-  >`;
+  ></wt-number-stepper>`;
 }

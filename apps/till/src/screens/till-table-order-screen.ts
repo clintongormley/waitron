@@ -6410,7 +6410,6 @@ export class TillTableOrderScreen extends LitElement {
       name: `${side}Guests`,
       label: fill(t("table.split_guests_at"), { table }),
       text,
-      placeholder: "",
       disabled: this.busy,
       error: this.#splitCountError(text) || refused,
       onChange: (event) => {

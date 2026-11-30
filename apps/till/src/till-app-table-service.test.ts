@@ -3315,7 +3315,7 @@ describe("till-app table ordering: paying the tab", () => {
   });
 });
 
-describe("till-app table ordering: the guests the receipt prints", () => {
+describe("till-app table ordering: what Pay sends", () => {
   type Stepper = HTMLElement & { value: string; updateComplete: Promise<unknown> };
   const tableWith = (guestCount: number, billCount: number): TableState => ({
     ...openTable,
@@ -3457,7 +3457,7 @@ describe("till-app table ordering: the guests the receipt prints", () => {
     expect(call[1]).toStrictEqual({ method: "cash", amount: "5" });
   });
 
-  it("a bill with a full invoice shows no field and sends no guests", async () => {
+  it("a bill with a full invoice sends its shown invoice with the payment", async () => {
     const el = await openTableWith(tableWith(4, 1), [
       bill({
         invoiceType: "F1",
@@ -3469,7 +3469,6 @@ describe("till-app table ordering: the guests the receipt prints", () => {
         },
       }),
     ]);
-    expect(guests(el)).toBeNull();
 
     await payCash(el);
 

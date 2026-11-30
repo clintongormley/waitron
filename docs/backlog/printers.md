@@ -466,7 +466,8 @@ around A4 printing).
   read by `readPrintedGuests`, `apps/server/src/receipt-guests.ts`). No payment screen on the till
   asks for it any more (owner, 2026-11-30: «we only ask for the number of guests when splitting
   equally»), so the till sends no count and the box records the default at that moment
-  (`saleReceiptFacts`): the party's count while the party has exactly one bill, otherwise no line.
+  (`saleReceiptFacts`): the party's count while the party has exactly one bill and the count is from 1 to 999, otherwise no
+  line.
   Split equally still asks for its own count, to divide the bill. Every later copy of that receipt
   prints the same number; the owner, 2026-10-16: «it should remain the same otherwise it isn't a
   true duplicate». The rule below now holds only for a full invoice and for a sale recorded before
