@@ -225,7 +225,6 @@ export interface InheritedValues {
   dietaryDeclarations: DietaryLabel[];
 }
 
-/** A takeaway rate a product's own rows hold from `from` on. */
 export interface TakeawayVatChange {
   from: string;
   rate: string;

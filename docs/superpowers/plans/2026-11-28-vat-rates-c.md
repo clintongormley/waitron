@@ -234,7 +234,8 @@ at once (VAT rates, piece C)". No reset in any.
   run by the read), so the dialog checks the day itself and shows the inline error; the shared
   primitive is not changed.
   _2026-11-30, C2 review fix: a request naming `seen` (the editor's) is refused the same way for
-  today too, since the editor's "tomorrow" comes from a day it read before the venue's midnight._
+  today too, since the editor works "tomorrow" out from a day it read earlier, which can be today once
+  the venue's midnight has passed._
 - **D8. A scheduled change is saved at once, from its own small dialog,** never staged in the product
   editor's draft, so no editor draft carries scheduled rows. **The editor's request names what it
   showed on that day**: `seen: string | null`, the rate of the change it listed on that day, or null
@@ -516,7 +517,7 @@ Review: FULL (fiscal), two Codex angles. PR body: D6, D7, D8.
   product (count the statements if the store offers a hook; otherwise assert one read of own rows
   and the writes going through `batches`); one deleted among them refuses the whole request and writes nothing;
   a custom-item product refused `product.not_found`; a variant following its product refused; yesterday
-  refused `product.invalid { field: "takeawayVatFrom" }`; today allowed (the same row as an edit);
+  refused `product.invalid { field: "takeawayVatFrom" }`; today allowed (the same row as an edit) _(2026-11-30: without `seen` only; see D7)_;
   with `seen: null` on a day that now holds another manager's 10% row: refused `changed`, row kept;
   with `seen: "10.00"` on that day: replaced; without `seen` (bulk): replaced (D6); removing
   `2999-01-01 21%` deletes it; removing it as `10%` refused `changed`; removing a row that starts today
