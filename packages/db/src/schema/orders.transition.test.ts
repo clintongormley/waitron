@@ -6,7 +6,7 @@ import type { Transaction } from "../client.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { OPEN_PARENT_REFUSAL, TRANSITION_REFUSAL } from "../trigger-refusals.js";
 import { captureError, engineErrorMessage } from "../testing/errors.js";
-import { seedDevice, seedNode, seedVenue, seedZone } from "../testing/seed.js";
+import { seedDevice, seedKitchenStation, seedNode, seedVenue, seedZone } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { withTransaction } from "../tenancy.js";
 import { products } from "./menus.js";
@@ -14,6 +14,7 @@ import { workingOrderLines, workingOrders } from "./orders.js";
 import { parties } from "./parties.js";
 import { invoiceSeries } from "./series.js";
 import { sales } from "./sales.js";
+import { ticketItems } from "./ticket-items.js";
 import { departments } from "./venue-service/service.js";
 
 // A trigger's refusal carries its `RAISE(ABORT, …)` text and nothing else — no table, no column,
@@ -139,6 +140,60 @@ describe("working_orders state machine (enforce_transition)", () => {
     productA = product!.id;
   });
 
+  it("indexes the first ticket added after payment without stamping handover", async () => {
+    const id = await open();
+    await insertLine(id, 1);
+    const [line] = await suite.db
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, id));
+    const stationId = await seedKitchenStation(suite.db, { name: "Late preparation" });
+    await suite.db
+      .update(workingOrders)
+      .set({ status: "settled", settledAt: AT })
+      .where(eq(workingOrders.id, id));
+    await suite.db.insert(ticketItems).values({ workingOrderLineId: line!.id, stationId });
+    const [bill] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, id));
+    expect(bill).toMatchObject({ status: "settled", collectedAt: null, kitchenTicketed: true });
+  });
+
+  it.each(["ticket", "line"] as const)(
+    "removes index membership after deleting the last %s",
+    async (removed) => {
+      const id = await open();
+      await insertLine(id, 1);
+      await insertLine(id, 2);
+      const lines = await suite.db
+        .select()
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, id));
+      const stationId = await seedKitchenStation(suite.db, {
+        name: `Removal by ${removed}`,
+        isDefault: false,
+      });
+      await suite.db
+        .insert(ticketItems)
+        .values(lines.map((line) => ({ workingOrderLineId: line.id, stationId })));
+      if (removed === "ticket") {
+        await suite.db
+          .update(workingOrders)
+          .set({ status: "settled", settledAt: AT })
+          .where(eq(workingOrders.id, id));
+      }
+      const read = async () =>
+        (await suite.db.select().from(workingOrders).where(eq(workingOrders.id, id)))[0]!
+          .kitchenTicketed;
+      for (const [index, line] of lines.entries()) {
+        if (removed === "ticket") {
+          await suite.db.delete(ticketItems).where(eq(ticketItems.workingOrderLineId, line.id));
+        } else {
+          await suite.db.delete(workingOrderLines).where(eq(workingOrderLines.id, line.id));
+        }
+        expect(await read()).toBe(index === 0);
+      }
+    },
+  );
+
   describe("a bill's service context", () => {
     let zoneId: string;
     let departmentId: string;
@@ -226,6 +281,18 @@ describe("working_orders state machine (enforce_transition)", () => {
         .where(eq(workingOrders.id, id)),
     );
     expect(await statusOf(id)).toBe("settled");
+  });
+
+  it("refuses adding kitchen membership while settling an unticketed bill", async () => {
+    const id = await open();
+    await suite.db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, id));
+    const error = await captureError(() =>
+      suite.db
+        .update(workingOrders)
+        .set({ status: "settled", settledAt: AT, kitchenTicketed: true })
+        .where(eq(workingOrders.id, id)),
+    );
+    expect(engineErrorMessage(error)).toBe(TRANSITION_REFUSAL);
   });
 
   it("permits open → placed → abandoned", async () => {

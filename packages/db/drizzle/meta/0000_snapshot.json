@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "72258448-9519-47eb-ba32-8d1e0bb69d5a",
+  "id": "67f97534-0392-42df-986f-5895e228fd1f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1446,6 +1446,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "kitchen_ticketed": {
+          "name": "kitchen_ticketed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {
@@ -1471,7 +1479,7 @@
             "id"
           ],
           "isUnique": false,
-          "where": "\"working_orders\".\"collected_at\" is null and \"working_orders\".\"status\" <> 'abandoned'"
+          "where": "\"working_orders\".\"collected_at\" is null and \"working_orders\".\"status\" <> 'abandoned' and \"working_orders\".\"kitchen_ticketed\" = 1"
         },
         "working_orders_status_idx": {
           "name": "working_orders_status_idx",

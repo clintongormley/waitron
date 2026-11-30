@@ -22,6 +22,7 @@ import { OPERATOR } from "./testing/party-venue.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { setCourseWarningMinutes } from "./testing/release-reminder.js";
 import {
+  createOfferedOrder,
   fireNewOrder,
   setupSplitExtrasVenue,
   useSplitExtrasDb,
@@ -30,6 +31,7 @@ import { listOrderGroups, readHeldCounts, readReleaseReminders } from "./order-g
 import { startGroup } from "./order-group-records.js";
 import { firedPassDishes, readScopedPassBoard } from "./pass-board.js";
 import { readPassCoverage } from "./pass-coverage.js";
+import { foodOnItsWay } from "./delivery-release.js";
 import { listCounterWaiting } from "./working-order-counter.js";
 import { listStationQueues, stationHasWork } from "./working-order-station-queue.js";
 
@@ -104,6 +106,7 @@ async function history(tx: Transaction, billId: string, count = 256, leaveOpen =
       status: "open" as const,
       settledAt: null,
       collectedAt: null,
+      kitchenTicketed: false,
     })),
   );
   await insertInChunks(
@@ -208,24 +211,35 @@ describe("current service reads with collected history", () => {
     )!;
     const plan = discovery.details.join("\n");
     expect(plan).not.toMatch(/SCAN working_order_lines\b/);
+    expect(plan).not.toContain("CORRELATED SCALAR SUBQUERY");
     expect(plan).not.toMatch(
       /SCAN working_orders\b(?! USING INDEX working_orders_uncollected_idx)/,
     );
     expectLiveTicketLookup(discovery.details);
   });
 
-  it("finds uncollected, non-abandoned bills through their own index", () => {
+  it("finds ticketed, uncollected bills through their own index", () => {
     const plan = suite.db.all<{ detail: string }>(sql`
       explain query plan select id from working_orders
-      where collected_at is null and status <> ${"abandoned"}
+      where collected_at is null and status <> ${"abandoned"} and kitchen_ticketed = 1
     `);
     expect(plan.map((row) => row.detail).join("\n")).toContain("working_orders_uncollected_idx");
     const control = suite.db.all<{ detail: string }>(sql`
-      explain query plan select id from working_orders where status <> ${"abandoned"}
+      explain query plan select id from working_orders where collected_at is null and status <> ${"abandoned"}
     `);
     expect(control.map((row) => row.detail).join("\n")).not.toContain(
       "working_orders_uncollected_idx",
     );
+  });
+
+  it("keeps the uncollected bill index available to the pending-delivery filter", () => {
+    const plan = suite.db.all<{ detail: string }>(sql`
+      explain query plan select delivery_table_id, count(*)
+      from ${workingOrders}
+      where ${foodOnItsWay()}
+      group by delivery_table_id
+    `);
+    expect(plan.map((row) => row.detail).join("\n")).toContain("working_orders_uncollected_idx");
   });
 
   it("looks up the requested parties and groups before their dishes", async () => {
@@ -338,6 +352,14 @@ describe("current service reads with collected history", () => {
       expect(before.get(venue.stations.fryer)).toHaveLength(1);
       expect(before.get(venue.stations.bar)).toEqual([]);
       await history(tx, venue.party.tabId);
+      const unticketed = randomUUID();
+      await createOfferedOrder(tx, venue.cfg, unticketed, [
+        { productId: venue.products.water, quantity: "1" },
+      ]);
+      await tx
+        .update(workingOrders)
+        .set({ status: "settled", settledAt: "2025-01-01T12:00:00.000Z" })
+        .where(eq(workingOrders.id, unticketed));
       const after = await capture(async () => ({
         queues: await listStationQueues(tx, stationIds),
         work: await stationHasWork(tx, venue.stations.grill),

@@ -1554,6 +1554,7 @@ it("batches pending refund recovery anchors and preserves receiver progress on r
     nodeId: source.nodeId,
     status: "settled",
     settledAt: "2026-07-20T17:21:00.000Z",
+    kitchenTicketed: true,
   });
   await suite.db.insert(tenders).values({
     id: "pending-tender",
@@ -1605,7 +1606,10 @@ it("batches pending refund recovery anchors and preserves receiver progress on r
   await expect(receive(invalidOrder)).rejects.toMatchObject({ code: "fiscal.return_invalid" });
   expect(await receive()).toEqual({ complete: true });
   expect(receiver.db.all<ReturnRow>(sql`select * from payments`)).toEqual(batch!.captures);
-  expect(receiver.db.all<ReturnRow>(sql`select * from working_orders`)).toEqual(batch!.orders);
+  expect(batch!.orders[0]!.kitchen_ticketed).toBe(1);
+  expect(receiver.db.all<ReturnRow>(sql`select * from working_orders`)).toEqual([
+    { ...batch!.orders[0], kitchen_ticketed: 0 },
+  ]);
   const conflicting = structuredClone(batch!);
   conflicting.refunds[0]!.id = "another-refund";
   conflicting.refunds[0]!.submission_id = "another-submission";

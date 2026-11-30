@@ -58,7 +58,8 @@ export type StagedInvoiceDelivery =
  * drafts and rectifying records that were never sales.
  *
  * The transition trigger pins every column except party, bill number, bill name and editor
- * on a settled bill; its separate handover branch only adds the first collection stamp.
+ * on a settled bill. The remaining exceptions record the first handover stamp or update the
+ * derived kitchen-ticket flag without changing the bill.
  * Each exception names the columns it holds unchanged, including newly added columns.
  *
  * `dining` is fixed earlier still, while the order is open: once a line has been
@@ -128,6 +129,7 @@ export const workingOrders = table(
     // On the bill Reopen bill opened: the printed bill it reopened. An update sets it once
     // (core.sql's working_orders_reopened_from_* triggers); a received payment may move only along it.
     reopenedFrom: id("reopened_from"),
+    kitchenTicketed: flag("kitchen_ticketed").notNull().default(false),
   },
   (t) => [
     uniqueIndex("working_orders_party_bill_number_key")
@@ -149,7 +151,9 @@ export const workingOrders = table(
     uniqueIndex("working_orders_order_number_key").on(t.orderNumber),
     index("working_orders_uncollected_idx")
       .on(t.id)
-      .where(sql`${t.collectedAt} is null and ${t.status} <> 'abandoned'`),
+      .where(
+        sql`${t.collectedAt} is null and ${t.status} <> 'abandoned' and ${t.kitchenTicketed} = 1`,
+      ),
     index("working_orders_status_idx").on(t.status),
     index("working_orders_opened_at_idx").on(t.openedAt),
     index("working_orders_trusted_opened_at_idx").on(t.trustedOpenedAt),

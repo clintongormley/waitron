@@ -21,7 +21,7 @@ const suite = useVenueDb({
   },
 });
 
-it("keeps only the named party and allergy guards on the floor and kitchen tables", () => {
+it("keeps only the named triggers for floor and kitchen tables", () => {
   const tables = [
     "floor_zones",
     "floor_plan_tables",
@@ -59,6 +59,11 @@ it("keeps only the named party and allergy guards on the floor and kitchen table
     "parties_last_bill_number_no_decrease",
     "party_allergy_guests_need_answer_insert",
     "party_allergy_guests_need_answer_update",
+    "ticket_items_index_bill_delete",
+    "ticket_items_index_bill_insert",
+    "working_order_lines_index_bill_delete",
+    "working_order_lines_index_bill_move",
     "working_orders_dining_fixed",
+    "working_orders_enforce_transition",
   ]);
 });

@@ -3593,6 +3593,23 @@ for (const locale of ["en", "es"] as const) {
         (column) => column.name !== "payment_attempt_at",
       );
       for (const row of Object.values(retainedOrders.rows)) delete row.payment_attempt_at;
+      retainedOrders.columns.push({
+        name: "kitchen_ticketed",
+        type: "INTEGER",
+        notnull: 1,
+        dflt_value: "false",
+        pk: 0,
+      });
+      const ticketLines = new Set(
+        Object.values(ticketTable.rows).map((row) => row.working_order_line_id),
+      );
+      const ticketBills = new Set(
+        Object.values(expected[phase].tables.working_order_lines!.rows)
+          .filter((row) => ticketLines.has(row.id))
+          .map((row) => row.working_order_id),
+      );
+      for (const row of Object.values(retainedOrders.rows))
+        row.kitchen_ticketed = ticketBills.has(row.id) ? 1 : 0;
       // Every top-level product has one takeaway rate from the beginning of time: the deli's cheeses
       // 4%, the drinks it lists 21%, and the rest the area's 10%.
       const takeawayRates = expected[phase].tables.product_takeaway_vat_rates!;

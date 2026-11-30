@@ -34,11 +34,11 @@ export function kitchenWork(): SQL | undefined {
   );
 }
 
-/** Bounds ticket lookups by bill. Keep the subquery at least as inclusive as kitchenWork's bill tests. */
+/** Bounds the ticket joins by bills that have a ticket and are still awaiting handover. */
 export function onUncollectedBill(): SQL {
   return inArray(
     workingOrderLines.workingOrderId,
-    sql`(select ${workingOrders.id} from ${workingOrders} where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> ${"abandoned"})`,
+    sql`(select ${workingOrders.id} from ${workingOrders} where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> ${"abandoned"} and ${workingOrders.kitchenTicketed} = 1)`,
   );
 }
 

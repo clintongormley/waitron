@@ -1082,7 +1082,7 @@ describe("Cancel item service command", () => {
       await cancel(order, await askFor(order, "keep_charge", "3"));
       const after = await snapshot(order);
       expect(after.lines).toEqual(billed.lines);
-      expect(after.bill).toEqual(billed.bill);
+      expect(after.bill).toEqual([{ ...billed.bill[0]!, kitchenTicketed: false }]);
       expect(after.tickets).toEqual([]);
       expect(after.cancellations[0]!).toMatchObject({ quantity: 3000, wasStarted: false });
       expect(await money()).toEqual(before);
