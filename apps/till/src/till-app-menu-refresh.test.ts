@@ -1,4 +1,4 @@
-import { idleLiveReadFor } from "./widgets/test-helpers.js";
+import { idleLiveReadFor, showCounterMenu } from "./widgets/test-helpers.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
@@ -2918,6 +2918,7 @@ it.each([
     await poll(el);
   }
   const screen = kind === "counter" ? counter(el) : tableScreen(el);
+  if (kind === "counter") await showCounterMenu(screen);
   const browser = screen.shadowRoot!.querySelector("till-menu-browser")!;
   const dish = [...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"]')].find(
     (row) => row.textContent!.includes("Burger"),

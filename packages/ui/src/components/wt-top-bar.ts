@@ -108,6 +108,7 @@ export class WtTopBar extends LitElement {
   @property() heading = "";
   @property() subtitle: string | null = "";
   @property({ attribute: "back-label" }) backLabel: string | null = "";
+  @property({ attribute: "back-accessible-label" }) backAccessibleLabel: string | null = null;
   /** Draws an icon-only close in place of Back, named by this label; it sends the same `wt-back`. */
   @property({ attribute: "close-label" }) closeLabel: string | null = "";
   @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
@@ -136,7 +137,11 @@ export class WtTopBar extends LitElement {
               ></wt-button>`
             : backLabel === ""
               ? nothing
-              : html`<wt-button variant="ghost" .disabled=${this.backDisabled} @click=${this.back}
+              : html`<wt-button
+                  variant="ghost"
+                  aria-label=${this.backAccessibleLabel ?? nothing}
+                  .disabled=${this.backDisabled}
+                  @click=${this.back}
                   ><wt-icon name="chevron-left"></wt-icon
                   ><span class="back-label" part="back-label">${backLabel}</span></wt-button
                 >`

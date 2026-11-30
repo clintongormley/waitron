@@ -2350,7 +2350,11 @@ describe("till-app simplified-invoice limit", () => {
     c.store.addProduct(c.products[0]!, "2");
     await flush(el);
     const basket = deepFind(el, "till-basket")!;
-    basket.shadowRoot!.querySelector<HTMLElement>(".step-inc")!.click();
+    basket.shadowRoot!.querySelector<HTMLElement>("[data-draft-row]")!.click();
+    await flush(el);
+    const stepper = basket.querySelector("wt-stepper")!;
+    await stepper.updateComplete;
+    stepper.shadowRoot!.querySelector<HTMLButtonElement>('[data-step="1"]')!.click();
     await flush(el);
     expect(c.store.lines[0]!.quantity).toBe("2");
     expect(said(el)).toContain("3,00 €");
@@ -6146,13 +6150,26 @@ describe("till-app when the server reports another build", () => {
     const reload = vi.fn();
     let answer!: () => void;
     const placeOrder = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
+    const offers = zoneOffers(
+      { menus: [defaultMenu], products: [coffee] },
+      "zone-counter",
+      "ticket_then_pay",
+    );
     const { el } = await mountApp(
-      { parkOrder: vi.fn().mockResolvedValue(undefined), placeOrder },
+      {
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(offers)),
+        listDefaultZoneOffers: vi.fn().mockResolvedValue(offers),
+        parkOrder: vi.fn().mockResolvedValue(undefined),
+        placeOrder,
+      },
       { reload },
     );
     const c = await toCounter(el);
-    c.store.addProduct(c.products[0]!, "1");
-    emit(c, "place-order", {});
+    c.store.addProduct(c.products[0]!, "2");
+    await flush(el);
+    const send = deepFind(c, '[data-foot="send"]')! as HTMLElement;
+    expect(send.textContent?.trim()).toBe("Enviar 2");
+    await userEvent.click(send);
     await flush(el);
     expect(placeOrder).toHaveBeenCalledOnce();
     updated();

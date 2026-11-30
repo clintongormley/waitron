@@ -1,5 +1,5 @@
 import axe from "axe-core";
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { beforeEach, expect, vi, type Mock } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
 import { normaliseDraftLines, DEFAULT_HOME_ORDER } from "@waitron/shared";
@@ -27,6 +27,13 @@ import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { png } from "@waitron/ui/test/venue-logo-fixture.js";
 import indexHtml from "../../index.html?raw";
 import type { TillShell } from "./till-shell.js";
+
+export async function showCounterMenu(screen: HTMLElement): Promise<void> {
+  const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  const menu = tender.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]');
+  if (menu) await userEvent.click(menu);
+}
 
 export const quantityButton = (stepper: Element, step: -1 | 1 = 1) =>
   stepper.shadowRoot!.querySelector<HTMLButtonElement>(`button[data-step="${step}"]`)!;

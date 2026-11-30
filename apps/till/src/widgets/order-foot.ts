@@ -12,6 +12,10 @@ export interface OrderFoot {
    * figure has as many digits as the till's. */
   readonly payAmountPending?: boolean;
   readonly payDisabled?: boolean;
+  readonly payPrimary?: boolean;
+  readonly payLoading?: boolean;
+  readonly counter?: boolean;
+  readonly extraAction?: TemplateResult | typeof nothing;
   /** The dishes Send will send; with none it reads "Send", quiet and disabled; `null` draws no
    * Send. */
   readonly sendCount: number | null;
@@ -33,7 +37,8 @@ export const orderFootStyles = css`
     --wt-foot-actions-wrap: nowrap;
   }
 
-  .foot-bar .send {
+  .foot-bar .send,
+  [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {
     flex: 1 1 auto;
   }
 
@@ -57,6 +62,28 @@ export const orderFootStyles = css`
     font-weight: var(--wt-font-weight-medium);
   }
 
+  [data-counter-order-foot] .help-anchor {
+    align-self: center;
+  }
+
+  @container counter-payment (inline-size <= 425px) {
+    [data-counter-order-foot] {
+      --wt-foot-action-font-size: var(--wt-font-size-md);
+    }
+    [data-counter-order-foot] wt-button {
+      --wt-action-padding: 0 var(--wt-space-1);
+    }
+    [data-counter-order-foot] .pay-label {
+      column-gap: var(--wt-space-1);
+    }
+  }
+
+  @media (width <= 440px) {
+    [data-counter-order-foot] {
+      --wt-foot-padding-inline: var(--wt-space-2);
+    }
+  }
+
   .foot-bar .foot-amount-held {
     visibility: hidden;
   }
@@ -74,7 +101,13 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     () => {
       if (!busy && !off) action();
     };
-  return html`<wt-foot-button-bar class="foot-bar" data-order-foot-bar layout="row">
+  return html`<wt-foot-button-bar
+    class="foot-bar"
+    data-order-foot-bar
+    ?data-counter-order-foot=${foot.counter}
+    layout="row"
+  >
+    ${foot.extraAction ?? nothing}
     ${
       foot.menu
         ? html`<wt-button
@@ -92,7 +125,9 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
         : html`<wt-button
             data-foot="pay"
             data-pay-sheet
-            variant="secondary"
+            ?data-counter-pay=${foot.counter}
+            variant=${foot.payPrimary && (!payOff || foot.payLoading) ? "primary" : "secondary"}
+            .loading=${foot.payLoading === true}
             .disabled=${busy || payOff}
             @click=${run(() => foot.onPay?.(), payOff)}
             ><span class="pay-label"

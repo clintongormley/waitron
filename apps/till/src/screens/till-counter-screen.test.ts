@@ -9,6 +9,7 @@ import {
   pageAt,
   resetPage,
   servedMenus,
+  showCounterMenu,
 } from "../widgets/test-helpers.js";
 import { TillCounterScreen } from "./till-counter-screen.js";
 import {
@@ -22,6 +23,7 @@ import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { ServiceZoneSummary, TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import { pendingTransfer } from "../../test/department-transfer.js";
+import { line as tabLine } from "../../test/bill-pay-app.js";
 
 const coffee: TillProduct = {
   id: "p1",
@@ -186,10 +188,12 @@ it.each(["en", "es"] as const)(
         locale === "en" ? "Basket is empty" : "La cesta está vacía",
       );
       expect(
-        pay.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".pay")!.disabled,
+        pay.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-foot="pay"]')!
+          .disabled,
       ).toBe(true);
       expect(
-        pay.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(".place")!.disabled,
+        pay.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-foot="send"]')!
+          .disabled,
       ).toBe(true);
     } finally {
       setLocale(previous);
@@ -213,6 +217,7 @@ it("draws the box for one counter menu on that is not chosen yet, so staff can c
         closedZoneName: null,
       },
     });
+    await showCounterMenu(el);
     expect(menuBrowser(el)).not.toBeNull();
     expect(menuBrowser(el).menu).toBeUndefined();
     const switcher = menuBrowser(el).querySelector("till-menu-switcher")!;
@@ -251,6 +256,7 @@ it("keeps the first counter menu choice focused, on its own line above Search wi
     const switcher = el.shadowRoot!.querySelector("till-menu-switcher")!;
     const field = menuBox(switcher);
     const trigger = menuBoxTrigger(switcher);
+    await showCounterMenu(el);
     el.addEventListener("menu-selected", (event) => {
       el.selectedMenuId = (event as CustomEvent<{ id: string }>).detail.id;
     });
@@ -462,14 +468,148 @@ describe("till-counter-screen", () => {
     expect(store.lines.map((line) => [line.product.id, line.quantity])).toEqual([["p1", "1"]]);
   });
 
-  it("renders the fixed menu, basket, total and tender controls", async () => {
+  it("adds repeated menu taps to one basket row", async () => {
+    const dish = { ...coffee, productId: coffee.id, menuItemId: "mi-coffee", menuVersionId: "v1" };
+    const { el } = await mount({
+      products: [dish],
+      menus: servedMenus(
+        [{ id: "cat-default", name: "Drinks", isDefault: true, versionId: "v1" }],
+        [{ id: dish.menuItemId, menuId: "cat-default", productId: dish.id }],
+        { shortcuts: true },
+      ),
+    });
+    await showCounterMenu(el);
+    const browser = menuBrowser(el);
+    await browser.updateComplete;
+    const tile = browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!;
+    await userEvent.click(tile);
+    await userEvent.click(tile);
+    expect(el.store.lines.map((line) => line.quantity)).toEqual(["2"]);
+  });
+
+  it("opens a dish for quantity, Options and Note and removes it with the bin", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "2");
+    const { el } = await mount({ store });
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    await basket.updateComplete;
+    const row = basket.shadowRoot!.querySelector<HTMLButtonElement>("[data-draft-row]");
+    expect(row).toBeVisible();
+    await userEvent.click(row!);
+    const controls = basket.querySelector("[data-draft-open]")!;
+    const stepper = controls.querySelector("wt-stepper")!;
+    expect(stepper.value).toBe(2);
+    expect(controls.querySelector("[data-draft-open-options]")).toBeVisible();
+    expect(controls.querySelector("[data-draft-open-note]")).toBeVisible();
+
+    await stepper.updateComplete;
+    await userEvent.click(stepper.shadowRoot!.querySelector("button")!);
+    expect(el.store.lines[0]!.quantity).toBe("1");
+    await userEvent.click(
+      controls.querySelector("wt-stepper")!.shadowRoot!.querySelector("button")!,
+    );
+    expect(el.store.lines).toHaveLength(0);
+  });
+
+  it.each([false, true])(
+    "unfolds and folds an editable Counter row (parked %s)",
+    async (parked) => {
+      const product = { ...coffee, menuItemId: "offer-coffee" };
+      const store = new WorkingOrderStore();
+      const savedIds = parked ? ["cup-one", "cup-two"] : undefined;
+      if (savedIds === undefined) store.addProduct(product, "2");
+      else
+        store.loadFrom("parked", [
+          { product, quantity: "2", workingOrderLineId: savedIds[0], portionLineIds: savedIds },
+        ]);
+      const { el } = await mount({ store });
+      const basket = el.shadowRoot!.querySelector("till-basket")!;
+      const split = basket.querySelector<HTMLElement>("[data-split-draft-line]");
+      expect(split).toBeVisible();
+      await userEvent.click(split!);
+      expect(
+        store.lines.map((line) => [line.quantity, line.workingOrderLineId, line.portionLineIds]),
+      ).toEqual([
+        ["1", savedIds?.[0], undefined],
+        ["1", savedIds?.[1], undefined],
+      ]);
+      expect(store.total).toBe("3.00");
+      await basket.updateComplete;
+      expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(2);
+      const fold = basket.querySelector<HTMLElement>("[data-fold-draft-family]");
+      expect(fold).toBeVisible();
+      await userEvent.click(fold!);
+      expect(
+        store.lines.map((line) => [line.quantity, line.workingOrderLineId, line.portionLineIds]),
+      ).toEqual([["2", savedIds?.[0], savedIds]]);
+      expect(store.total).toBe("3.00");
+      if (parked) {
+        await userEvent.click(basket.querySelector<HTMLElement>("[data-split-draft-line]")!);
+        store.setLineQuantity(0, "2");
+        await el.updateComplete;
+        expect(basket.querySelector("[data-fold-draft-family]")).toBeNull();
+        store.foldSplitFamily(store.lines[0]!);
+        expect(store.lines.map((line) => [line.workingOrderLineId, line.quantity])).toEqual([
+          ["cup-one", "2"],
+          ["cup-two", "1"],
+        ]);
+      }
+    },
+  );
+
+  it("keeps a saved group with just one id together", async () => {
+    const product = { ...coffee, menuItemId: "offer-coffee" };
+    const store = new WorkingOrderStore();
+    store.loadFrom("parked", [{ product, quantity: "3", workingOrderLineId: "cup-one" }]);
+    const { el } = await mount({ store });
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    expect(basket.querySelector("[data-split-draft-line]")).toBeNull();
+    store.splitLine(0);
+    expect(store.lines.map((line) => [line.workingOrderLineId, line.quantity])).toEqual([
+      ["cup-one", "3"],
+    ]);
+  });
+
+  it("marks a placed collect dish sent without offering dish edits or Send", async () => {
+    const store = new WorkingOrderStore();
+    const tea = { ...coffee, id: "tea", name: "Tea" };
+    store.loadFrom("placed", [
+      { product: coffee, quantity: "1", workingOrderLineId: "coffee" },
+      { product: tea, quantity: "1", workingOrderLineId: "tea" },
+    ]);
+    const { el } = await mount({
+      store,
+      stage: "collect",
+      orderFlow: "ticket_then_pay",
+      paymentWindow: true,
+      nutritionLines: {
+        orderId: "placed",
+        revision: 0,
+        lines: [
+          tabLine({ id: "coffee", name: coffee.name }),
+          tabLine({ id: "tea", name: tea.name }),
+        ],
+      },
+    });
+    const basket = el.shadowRoot!.querySelector("till-basket")!;
+    await basket.updateComplete;
+    const sent = basket.shadowRoot!.querySelectorAll("[data-counter-sent]");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.textContent).toContain("Sent");
+    expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(2);
+    expect(basket.shadowRoot!.querySelector("wt-stepper, .remove")).toBeNull();
+    const pay = tender(el);
+    await pay.updateComplete;
+    expect(pay.shadowRoot!.querySelector('[data-foot="send"]')).toBeNull();
+  });
+
+  it("renders the fixed menu, basket and tender controls", async () => {
     const { el } = await mount();
     const grid = body(el)!;
     expect(grid).not.toBeNull();
     await grid.updateComplete;
     expect(grid.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull();
     expect(grid.shadowRoot!.querySelector("till-basket")).not.toBeNull();
-    expect(grid.shadowRoot!.querySelector("till-total")).not.toBeNull();
     expect(grid.shadowRoot!.querySelector("till-tender-pay")).not.toBeNull();
   });
 
@@ -525,10 +665,10 @@ describe("till-counter-screen", () => {
     expect(heldList(el).tables).toBe(tables);
   });
 
-  it("coordinates menu, basket, total and payment through the same store", async () => {
+  it("coordinates menu, basket and payment through the same store", async () => {
     const store = new WorkingOrderStore();
     const { el } = await mount({ store });
-    for (const tag of ["till-menu-browser", "till-basket", "till-total", "till-tender-pay"])
+    for (const tag of ["till-menu-browser", "till-basket", "till-tender-pay"])
       expect(
         (el.shadowRoot!.querySelector(tag) as HTMLElement & { store: WorkingOrderStore }).store,
       ).toBe(store);
@@ -614,6 +754,7 @@ describe("till-counter-screen", () => {
 
   it("shows the diet filter when some product carries a diet, and narrows the grid to the picked lens", async () => {
     const { el } = await mount({ products: [veganDish, meatDish] });
+    await showCounterMenu(el);
     const filter = el.shadowRoot!.querySelector("till-diet-filter")!;
     expect(filter).not.toBeNull();
     // Both dishes are shown before a lens is selected.
@@ -891,7 +1032,7 @@ it("Counter gives names at 1280 at least the room they get at 1024", async () =>
     const basket = el.shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
     await measured();
-    const name = basket.shadowRoot!.querySelector<HTMLElement>(".line .name")!;
+    const name = basket.shadowRoot!.querySelector<HTMLElement>(".row-text")!;
     const narrow = name.getBoundingClientRect().width;
     await pageAt(1280, 768);
     await measured();

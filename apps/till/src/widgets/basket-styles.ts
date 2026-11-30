@@ -1,6 +1,7 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { billNoteMenuStyles } from "./bill-note-menu.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { dietBadgeStyles } from "./diet-badges.js";
 import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
@@ -25,6 +26,27 @@ export const basketStyles = [
 
     :host([line-details]) wt-button::part(button) {
       min-height: var(--wt-tap-min);
+    }
+
+    wt-top-bar {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+    }
+
+    @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+      wt-top-bar::part(back-label) {
+        font-size: var(--wt-font-size-sm);
+      }
+    }
+
+    .counter-sent-heading {
+      grid-column: 1 / -1;
+      margin: 0;
+      padding: var(--wt-space-2) var(--wt-space-3);
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+      font-weight: var(--wt-font-weight-bold);
     }
 
     .line-tools:not([hidden]) {

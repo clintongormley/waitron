@@ -3,7 +3,13 @@ import { userEvent } from "vitest/browser";
 import { pointerElementsAt } from "@waitron/ui/src/reorder-table.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { WorkingOrderStore } from "../state/working-order.js";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  resetPage,
+  showCounterMenu,
+} from "../widgets/test-helpers.js";
 import { beer, ham, menuOf } from "./till-table-order-screen.test-helpers.js";
 import "./till-counter-screen.js";
 import "./till-table-order-screen.js";
@@ -41,15 +47,14 @@ it.each(["counter", "table"] as const)(
             );
       host.style.height = "100vh";
       host.style.overflowY = "auto";
+      if (surface === "counter") await showCounterMenu(el);
       const menu = el.shadowRoot!.querySelector("till-menu-browser")!;
       await menu.updateComplete;
       const tile = menu.shadowRoot!.querySelectorAll<HTMLElement>(
         'wt-button[data-kind="product"]',
       )[3]!;
       await userEvent.click(tile);
-      const panel = (surface === "counter" ? el.shadowRoot : menu.shadowRoot)!.querySelector(
-        "till-tender-pay",
-      )!;
+      const panel = menu.shadowRoot!.querySelector("till-tender-pay")!;
       await panel.updateComplete;
       const field = panel.shadowRoot!.querySelector("wt-price-input")!;
       await field.updateComplete;

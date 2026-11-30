@@ -62,7 +62,7 @@ test.each([
 
 test("Back emits one composed event from the bar", async () => {
   const bar = await mountInShadowRoot(
-    '<wt-top-bar heading="Pay" back-label="Table 4"></wt-top-bar>',
+    '<wt-top-bar heading="Pay" back-label="Table 4" back-accessible-label="Back to Table 4"></wt-top-bar>',
   );
   const heading = bar.shadowRoot!.querySelector("h2")!;
   expect([...heading.children].map((element) => element.textContent)).toEqual(["Pay"]);
@@ -72,7 +72,8 @@ test("Back emits one composed event from the bar", async () => {
   document.addEventListener("click", original);
   try {
     const back = bar.shadowRoot?.querySelector("wt-button")?.shadowRoot?.querySelector("button");
-    expect(back).toBeInstanceOf(HTMLButtonElement);
+    expect(bar.shadowRoot!.querySelector(".back-label")?.textContent).toBe("Table 4");
+    expect(page.getByRole("button", { name: "Back to Table 4", exact: true }).query()).toBe(back);
     await userEvent.click(back!);
     expect(listener).toHaveBeenCalledOnce();
     expect(listener.mock.calls[0]![0]).toMatchObject({ bubbles: true, composed: true, detail: {} });

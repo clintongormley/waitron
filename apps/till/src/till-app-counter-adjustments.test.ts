@@ -288,6 +288,21 @@ async function press(el: TillApp, target: HTMLElement): Promise<void> {
   await flush(el);
 }
 
+async function pressIncrease(el: TillApp, index = 0): Promise<void> {
+  const row = inBasket(el, `[data-draft-row="${index}"]`);
+  if (row === null) {
+    const entry = basket(el).shadowRoot!.querySelectorAll(".entry")[index]!;
+    await press(el, entry.querySelector<HTMLElement>(".step-inc")!);
+    return;
+  }
+  if (row.getAttribute("aria-expanded") !== "true") await press(el, row);
+  const stepper = basket(el).querySelector(`wt-stepper`);
+  if (stepper) {
+    await stepper.updateComplete;
+    await press(el, stepper.shadowRoot!.querySelector<HTMLButtonElement>('[data-step="1"]')!);
+  } else expect((row as HTMLButtonElement).disabled).toBe(true);
+}
+
 async function counterMoveAction(el: TillApp): Promise<HTMLElement | null> {
   basket(el).openLineDetails(counter(el).store.lines[0]!);
   await flush(el);
@@ -675,16 +690,14 @@ describe("till-app: counter station choice", () => {
     await flush(el);
     emit(chooser, "close");
     await flush(el);
-    inBasket(el, ".line .step-inc")!.click();
-    await flush(el);
+    await pressIncrease(el);
     expect(counter(el).store.lines[0]!.quantity).toBe("1");
     expect(counter(el).store.dirty).toBe(false);
     answer.resolve({ revision: 6 });
     await flush(el);
     expect(counter(el).store.lines[0]!.makeAt).toBe("grill");
     expect(counter(el).store.revision).toBe(6);
-    inBasket(el, ".line .step-inc")!.click();
-    await flush(el);
+    await pressIncrease(el);
     expect(counter(el).store.lines[0]!.quantity).toBe("2");
   });
 
@@ -743,8 +756,7 @@ describe("till-app: counter station choice", () => {
     await flush(el);
     emit(counter(el), "retrieve-order", { id: "wo-9" });
     await flush(el);
-    inBasket(el, ".line .step-inc")!.click();
-    await flush(el);
+    await pressIncrease(el);
     expect(counter(el).store.lines[0]!.quantity).toBe("2");
     answer.resolve({ revision: 6 });
     await flush(el);
@@ -921,8 +933,7 @@ describe("till-app: counter station choice", () => {
     expect(await counterMoveAction(el)).not.toBeNull();
     emit(inBasket(el, "till-modifier-picker")!, "wt-modifier-cancel");
     await flush(el);
-    inBasket(el, ".line .step-inc")!.click();
-    await flush(el);
+    await pressIncrease(el);
     emit(counter(el), "park-order", {});
     await flush(el);
     const sent = vi.mocked(api.updateWorkingOrder).mock.calls[0]![1];
@@ -1364,7 +1375,12 @@ describe("till-app: comping a stored counter order", () => {
 
     expect(counter(el).store.lines).toHaveLength(2);
     expect(offered(el)).toBe(0);
-    expect(basket(el).shadowRoot!.querySelectorAll(".line .remove")).toHaveLength(2);
+    for (const index of [1, 0]) {
+      await press(el, inBasket(el, `[data-draft-row="${index}"]`)!);
+      const stepper = basket(el).querySelector("wt-stepper")!;
+      await stepper.updateComplete;
+      expect(stepper.shadowRoot!.querySelector("[data-remove]")).not.toBeNull();
+    }
     expect(banner(el)).toBeNull();
   });
 
@@ -1604,8 +1620,7 @@ describe("till-app: comping a stored counter order", () => {
     emit(counter(el), "place-order");
     await flush(el);
     expect(banner(el)?.textContent).toContain(t("place.unconfirmed"));
-    const increase = inBasket(el, ".line .step-inc")!;
-    const button = increase.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
+    const button = inBasket(el, "[data-draft-row]")! as HTMLButtonElement;
     button.click();
     await flush(el);
 
@@ -1771,7 +1786,7 @@ describe("till-app: comping a stored counter order", () => {
         expect(store.dirty).toBe(false);
         const send = counter(el)
           .shadowRoot!.querySelector("till-tender-pay")!
-          .shadowRoot!.querySelector("wt-button.place")!
+          .shadowRoot!.querySelector('wt-button[data-foot="send"]')!
           .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
         expect(send.disabled).toBe(false);
         await userEvent.click(send);
@@ -1994,7 +2009,7 @@ describe("till-app: comping a stored counter order", () => {
             const send = () =>
               counter(el)
                 .shadowRoot!.querySelector("till-tender-pay")!
-                .shadowRoot!.querySelector("wt-button.place")!
+                .shadowRoot!.querySelector('wt-button[data-foot="send"]')!
                 .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
             expect(send().disabled).toBe(false);
             await userEvent.click(send());
@@ -2034,11 +2049,11 @@ describe("till-app: comping a stored counter order", () => {
     expect(dialog(el)).toBeNull();
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(counter(el).store.revision).toBe(5);
-    const draughtBeer = basket(el).shadowRoot!.querySelectorAll(".line")[1]!;
-    expect(draughtBeer.querySelector(".line-total s")!.textContent).toBe(
+    const draughtBeer = inBasket(el, '[data-draft-row="1"]')!;
+    expect(draughtBeer.querySelector(".row-price s")?.textContent).toBe(
       formatMoney("2.50", currentLocale()),
     );
-    expect(draughtBeer.querySelector(".line-total")!.textContent).toContain(
+    expect(draughtBeer.querySelector(".row-price")!.textContent).toContain(
       formatMoney("0.00", currentLocale()),
     );
     expect(banner(el)).toBeNull();
@@ -2072,7 +2087,7 @@ describe("till-app: comping a stored counter order", () => {
         .mockResolvedValue(heldOrder(5)),
       getTabLines: vi.fn().mockResolvedValueOnce(listing(4)).mockResolvedValue(startedListing()),
     });
-    const raise = (el: TillApp) => press(el, inBasket(el, ".line .step-inc")!);
+    const raise = (el: TillApp) => pressIncrease(el);
 
     const extraStarted = (lines: TabLines): TabLines => {
       const dish = { ...lines.lines[0]!, sentAt: null, firedAt: null, state: null };
@@ -3233,11 +3248,6 @@ describe("till-app: no adjustment while the order is being paid, placed or held"
 });
 
 describe("till-app: the basket while the order is loaded again", () => {
-  const plus = (el: TillApp, index: number) =>
-    basket(el)
-      .shadowRoot!.querySelectorAll<HTMLElement>(".line")
-      [index]!.querySelector<HTMLElement>(".step-inc")!;
-
   it("takes no edit until the order given away is loaded again, and takes edits after", async () => {
     const reload = deferred<HeldOrder>();
     const el = await retrieved({
@@ -3250,7 +3260,7 @@ describe("till-app: the basket while the order is loaded again", () => {
     await press(el, inDialog(el, "[data-adjust-confirm]"));
     expect(dialog(el)).toBeNull();
 
-    await press(el, plus(el, 1));
+    await pressIncrease(el, 1);
     expect(counter(el).store.lines[1]!.quantity).toBe("1");
     expect(counter(el).store.dirty).toBe(false);
     expect(offered(el)).toBe(0);
@@ -3258,7 +3268,7 @@ describe("till-app: the basket while the order is loaded again", () => {
     reload.resolve(heldOrder(5, "0.00"));
     await flush(el);
     expect(counter(el).store.revision).toBe(5);
-    await press(el, plus(el, 1));
+    await pressIncrease(el, 1);
     expect(counter(el).store.lines[1]!.quantity).toBe("2");
   });
 
@@ -3275,13 +3285,13 @@ describe("till-app: the basket while the order is loaded again", () => {
     await press(el, inDialog(el, "[data-adjust-confirm]"));
     expect(dialog(el)).toBeNull();
 
-    await press(el, plus(el, 1));
+    await pressIncrease(el, 1);
     expect(counter(el).store.dirty).toBe(false);
 
     reload.resolve(heldOrder(6));
     await flush(el);
     expect(counter(el).store.revision).toBe(6);
-    await press(el, plus(el, 1));
+    await pressIncrease(el, 1);
     expect(counter(el).store.dirty).toBe(true);
   });
 
@@ -3301,7 +3311,7 @@ describe("till-app: the basket while the order is loaded again", () => {
     emit(counter(el), "retrieve-order", { id: "wo-9" });
     await flush(el);
     expect(counter(el).store.revision).toBe(5);
-    await press(el, plus(el, 1));
+    await pressIncrease(el, 1);
     expect(counter(el).store.lines[1]!.quantity).toBe("2");
 
     reload.resolve(heldOrder(5, "0.00"));

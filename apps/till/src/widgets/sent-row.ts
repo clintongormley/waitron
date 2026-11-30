@@ -220,10 +220,6 @@ export const sentRowStyles = [
       outline: var(--wt-focus-ring);
       outline-offset: calc(-1 * var(--wt-focus-offset));
     }
-    .sent-row .row-qty,
-    .sent-row .row-name {
-      font-weight: var(--wt-font-weight-normal);
-    }
     .sent-row :is(.row-ready, .row-not-printed) {
       color: var(--wt-color-warning);
       font-weight: var(--wt-font-weight-bold);

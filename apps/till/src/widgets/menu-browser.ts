@@ -39,7 +39,7 @@ import "./modifier-picker.js";
 import "./tender-pay.js";
 import type { ModifierConfirmDetail } from "./modifier-picker.js";
 import { menuOfferToTillProduct, type TillProduct, type TillZoneMenu } from "../api/menu-api.js";
-import type { WorkingOrderStore } from "../state/working-order.js";
+import type { LineSelection, WorkingOrderStore } from "../state/working-order.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { descriptionFor } from "./dish-format.js";
@@ -51,6 +51,7 @@ import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
   customItemTileStyles,
+  compactDishNameStyles,
   dishTile,
   setMenuTile,
   type CountWords,
@@ -117,6 +118,7 @@ export class TillMenuBrowser extends LitElement {
     menuHomeStyles,
     customItemTileStyles,
     countedNameStyles,
+    compactDishNameStyles,
     menuPathStyles,
     menuSearchStyles,
     css`
@@ -469,11 +471,29 @@ export class TillMenuBrowser extends LitElement {
     if (trail.isConnected) trail.scrollIntoView({ block: "nearest" });
   }
 
+  @property({ type: Boolean }) mergeUnitDishes = false;
+
+  #addDish(product: TillProduct, quantity: string, selection?: LineSelection): void {
+    if (this.mergeUnitDishes && soldByTheUnit(product))
+      this.store.addMerging(
+        product,
+        quantity,
+        selection,
+        (line) => line.workingOrderLineId === undefined,
+      );
+    else this.store.addProduct(product, quantity, selection);
+  }
+
   #pick(product: TillProduct): void {
     this.notFound = false;
-    pickProduct(product, this.store, (picked) => {
-      this.pickerProduct = picked;
-    });
+    pickProduct(
+      product,
+      this.store,
+      (picked) => {
+        this.pickerProduct = picked;
+      },
+      (picked) => this.#addDish(picked, "1"),
+    );
   }
 
   #onSearch(event: CustomEvent<{ value: string }>): void {
@@ -507,7 +527,7 @@ export class TillMenuBrowser extends LitElement {
     this.#pickerSetMenu = undefined;
     this.pickerProduct = undefined;
     if (setMenu !== undefined) this.#pickSetMenu(setMenu, detail);
-    else this.store.addProduct(detail.product, detail.quantity ?? "1", detail);
+    else this.#addDish(detail.product, detail.quantity ?? "1", detail);
   }
 
   #sectionName(section: SectionNode): string {

@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
 import type { WtHelpTooltip } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  servedMenus,
+  showCounterMenu,
+} from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -79,8 +84,10 @@ const parts: Part[] = [
 ];
 
 async function mount(over: Partial<TillCounterScreen>) {
+  const store = new WorkingOrderStore();
+  store.addProduct(coffee, "1");
   const { el, host } = await mountWidget<TillCounterScreen>("till-counter-screen", {
-    store: new WorkingOrderStore(),
+    store,
     products: [coffee],
     menus: servedMenus(
       [{ id: "cat-default", name: "Carta", isDefault: true, versionId: "v1" }],
@@ -102,6 +109,7 @@ describe("Counter's badges are whole", () => {
       async (_name, part) => {
         await page.viewport(width, 800);
         const el = await mount(part.over);
+        if (part.label === "menu.search") await showCounterMenu(el);
         const owner = part.owner(el) as Element & { updateComplete: Promise<unknown> };
         await owner.updateComplete;
         const badge = owner.shadowRoot!.querySelector<WtHelpTooltip>(

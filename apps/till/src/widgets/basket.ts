@@ -2,6 +2,7 @@ import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { type BillDiscountsView, discountFoot, discountsUnder } from "./bill-discount-row.js";
 import "./modifier-picker.js";
 import "./order-kitchen-note.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { basketStyles } from "./basket-styles.js";
@@ -108,6 +109,8 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "line-details" }) lineDetails = false;
   /** Each unsent line as one compact row (`draft-row.ts`); sent lines keep the full row. */
   @property({ type: Boolean }) compactRows = false;
+  @property({ type: Boolean }) counterTicket = false;
+  @property({ attribute: false }) counterBack?: () => void;
   /** The compact rows held ready to drag. */
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
   @property({ attribute: false }) openedLine?: OrderLine;
@@ -549,6 +552,16 @@ export class TillBasket extends LitElement {
     ></till-order-kitchen-note>`;
   }
 
+  #compactSavedActions(line: OrderLine, index: number, listed: TabLine, adjustable: StoredLines) {
+    return html`${this.#lineActions(line, index, listed, false, adjustable)}
+    ${line.extras?.map((extra, i) => {
+      const extraRow = this.#listedExtra(listed, extra);
+      return extraRow === undefined
+        ? nothing
+        : this.#extraActions(line, extra, `${index}-${i}`, extraRow, false, adjustable);
+    })}`;
+  }
+
   override render() {
     const store = this.store;
     const lines = store.lines;
@@ -563,7 +576,20 @@ export class TillBasket extends LitElement {
             this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
           )
         : nothing;
-    const beforeLines = billLabel ? noteMenu : kitchenNote;
+    const beforeLines = this.counterTicket
+      ? html`<wt-top-bar
+            .backLabel=${this.counterBack ? t("tab.counter") : null}
+            .backAccessibleLabel=${this.counterBack ? t("counter.floor_back") : null}
+            .backDisabled=${this.orderInFlight}
+            @wt-back=${this.counterBack}
+          >
+            <slot name="counter-title" slot="title"></slot>
+            <div slot="action">${noteMenu}</div>
+          </wt-top-bar>
+          <slot name="counter-status"></slot>`
+      : billLabel
+        ? noteMenu
+        : kitchenNote;
     const afterLines = billLabel ? kitchenNote : nothing;
     if (lines.length === 0) {
       return html`${beforeLines} ${this.#pausedNote()}
@@ -581,19 +607,46 @@ export class TillBasket extends LitElement {
     const adjustable = this.readOnly
       ? null
       : adjustableListing(this.store, listing, this.orderInFlight);
+    const rows = shown.map(([line, index]) => {
+      const listed = this.#listed(line, listing);
+      const sent = listed !== undefined && (listed.sentAt !== null || listed.firedAt !== null);
+      return {
+        line,
+        index,
+        listed,
+        sent,
+        counterSent: this.counterTicket && (sent || this.#sentLine(line) !== undefined),
+      };
+    });
+    const sentRows = rows.filter((row) => row.counterSent);
+    const ordered =
+      sentRows.length === 0 ? rows : [...sentRows, ...rows.filter((row) => !row.counterSent)];
     return html`
       ${beforeLines} ${this.#pausedNote()}
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
-        ${shown.map(([line, index]) => {
-          const listed = this.#listed(line, listing);
+        ${sentRows.length === 0 ? nothing : html`<h3 class="counter-sent-heading" data-counter-sent>${t("table.sent_title")}</h3>`}
+        ${ordered.map(({ line, index, listed, sent, counterSent }) => {
           const setMenuPrice = line.setMenuId === undefined ? undefined : this.placedPrice?.(line);
-          const sent = listed !== undefined && (listed.sentAt !== null || listed.firedAt !== null);
           const ended = line.blocked === undefined ? line.endedPeriod : undefined;
-          if (this.compactRows && !sent)
-            return draftRow({
+          const compactSent = counterSent && this.readOnly;
+          if (
+            line.custom === undefined &&
+            (!this.counterTicket || line.setMenuId === undefined) &&
+            ((this.compactRows && !sent && !counterSent) || compactSent)
+          ) {
+            const previousUnit = listed?.listUnitPriceGross;
+            const row = draftRow({
               line,
               index,
               price: draftLinePrice(line, this.placedPrice),
+              priceBefore:
+                previousUnit === undefined || line.setMenuId !== undefined
+                  ? undefined
+                  : draftLinePrice({
+                      ...line,
+                      product: { ...line.product, unitPrice: previousUnit },
+                    }),
+              sent: compactSent,
               coursePrice: this.coursePrices?.get(line),
               nutrition: this.#nutrition(line),
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),
@@ -601,14 +654,27 @@ export class TillBasket extends LitElement {
               opened: this.openedLine === line,
               dragging: this.draggedLines?.includes(line) ?? false,
               disabled: this.#rowBlocked(),
+              below:
+                adjustable !== null && listed !== undefined
+                  ? this.#compactSavedActions(line, index, listed, adjustable)
+                  : nothing,
               // A click can arrive before a lock or send has redrawn the row disabled.
               open: () => {
-                if (!this.#rowBlocked()) this.dispatchEvent(draftRowTap(this.store, line, index));
+                if (this.#rowBlocked()) return;
+                if (compactSent) this.openLineDetails(line);
+                else this.dispatchEvent(draftRowTap(this.store, line, index));
               },
             });
+            return this.discounts === null
+              ? row
+              : html`${row}${discountsUnder(this.discounts, line.portionLineIds ?? [line.workingOrderLineId ?? ""], compactSent)}`;
+          }
           return html`
             <slot name=${`before-${index}`}></slot>
-            <div class=${ended === undefined ? "entry" : "entry period-ended-entry"} part="entry">
+            <div
+              class=${ended === undefined ? "entry" : "entry period-ended-entry"}
+              part=${counterSent ? "entry sent-entry" : "entry"}
+            >
               <div class="entry-body">
                 <div
                   class="line"
@@ -651,7 +717,7 @@ export class TillBasket extends LitElement {
                       ></slot
                     >${setMenuTag(setMenuPrice)}${this.#nutrition(line)}${lineMarks(line)}</span
                   >
-                  ${this.#quantityCell(line, index, sent)}
+                  ${this.#quantityCell(line, index, sent || counterSent)}
                   ${this.#dishTotal(line, listed, line.setMenuId === undefined ? undefined : (setMenuPrice ?? this.ungroupedSetMenuPrice?.(line) ?? "0.00"))}
                   ${
                     this.lineDetails

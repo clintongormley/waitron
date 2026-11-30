@@ -35,6 +35,7 @@ import {
   type,
 } from "../test/bill-pay-app.js";
 import type { TillApp } from "./till-app.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { DraftPreview } from "./api/drafts-api.js";
 import type { BillPaymentAsk } from "./api/payments-api.js";
@@ -54,6 +55,7 @@ import {
   mountWidget,
   PHONE_FONT,
   partyBillOf,
+  showCounterMenu,
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 
@@ -92,8 +94,15 @@ async function openCounterTakeaway(copy = daily, overrides: Record<string, unkno
   return { api, el, counter };
 }
 
+function counterPay(counter: TillCounterScreen) {
+  return counter
+    .shadowRoot!.querySelector("till-tender-pay")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!;
+}
+
 it("shows the counter its set-menu folders on a takeaway order, with no count", async () => {
   const { counter } = await openCounterTakeaway();
+  await showCounterMenu(counter);
   await expect
     .element(page.elementLocator(counter).getByRole("button", { name: /Daily menu/ }))
     .toBeInTheDocument();
@@ -197,10 +206,8 @@ it.each(["fresh", "parked"])(
     const basket = page.elementLocator(counter.shadowRoot!.querySelector("till-basket")!);
     const price = (amount: string) =>
       expect.element(basket.getByText(money(amount), { exact: true }), { timeout: 1500 });
-    const total = () => counter.shadowRoot!.querySelector("till-total")!.shadowRoot!.textContent;
-    const pay = page
-      .elementLocator(counter)
-      .getByRole("button", { name: t("action.pay"), exact: true });
+    const total = () => counterPay(counter).textContent;
+    const pay = () => page.elementLocator(counterPay(counter));
     if (fromPark) {
       emit(counter, "retrieve-order", { id: "parked-takeaway" });
       await vi.waitFor(() => expect(counter.store.id).toBe("parked-takeaway"));
@@ -211,19 +218,20 @@ it.each(["fresh", "parked"])(
       counter.store.addProduct(setMenuProduct({ ...folder, offer: soup }), "1", {
         setMenu: { id: copy.menuId },
       });
-      await expect.element(pay, { timeout: 1500 }).toBeEnabled();
+      await expect.element(pay(), { timeout: 1500 }).toBeEnabled();
       counter.store.removeLine(0);
       counter.store.addProduct(product, "1", { setMenu: { id: copy.menuId }, extras: [extra] });
       await price("24.00").toBeVisible();
       expect(total()).toContain(money("26.00"));
     }
-    await price("2.00").toBeVisible();
+    await price(fromPark ? "25.00" : "2.00").toBeVisible();
+    if (fromPark) await expect.element(basket.getByText(extra.name)).toBeVisible();
     const id = counter.store.id;
-    await userEvent.click(pay);
+    await userEvent.click(pay());
     await expect
       .poll(() => inDialog(el, "[data-quiet-pay-amount]")?.textContent ?? "")
       .toContain(money(amount));
-    await price(fromPark ? "23.00" : "5.00").toBeInTheDocument();
+    await price(fromPark ? "25.00" : "5.00").toBeInTheDocument();
     expect(total()).toContain(money(amount));
     const save = fromPark ? api.updateWorkingOrder : api.parkOrder;
     expect(vi.mocked(save).mock.lastCall?.at(-1)).toMatchObject({
@@ -300,14 +308,12 @@ async function reopenedSetMenu(total?: string) {
 
 it("renders a reopened set-menu dish from the recorded offer and saved price", async () => {
   const counter = await reopenedSetMenu();
-  expect(counter.shadowRoot!.querySelector("till-total")!.shadowRoot!.textContent).toContain(
-    "€19.00",
-  );
+  expect(counterPay(counter).textContent).toContain("€19.00");
 });
 
 it("shows the box's total for a reopened set-menu order, not its lines added up", async () => {
   const counter = await reopenedSetMenu("17.10");
-  const shown = counter.shadowRoot!.querySelector("till-total")!.shadowRoot!.textContent;
+  const shown = counterPay(counter).textContent;
   expect(shown).toContain("€17.10");
   expect(shown).not.toContain("€19.00");
 });

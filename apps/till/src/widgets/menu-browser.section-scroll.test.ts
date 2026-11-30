@@ -15,6 +15,7 @@ import {
   pageAt,
   resetPage,
   servedMenus,
+  showCounterMenu,
 } from "./test-helpers.js";
 import type { TillMenuBrowser } from "./menu-browser.js";
 import "./till-shell.js";
@@ -74,10 +75,7 @@ async function openLastSection(
   await browser.updateComplete;
   await measured();
   const crumb = browser.shadowRoot!.querySelector("nav.breadcrumb")!.getBoundingClientRect();
-  const box =
-    scroller === document.scrollingElement
-      ? { top: 0, bottom: innerHeight }
-      : scroller.getBoundingClientRect();
+  const box = scroller.getBoundingClientRect();
   return { crumb, view: { top: Math.max(box.top, 0), bottom: Math.min(box.bottom, innerHeight) } };
 }
 
@@ -93,10 +91,11 @@ it("on a phone, the counter screen shows the breadcrumb after opening a section 
     menus,
     products,
   });
+  await showCounterMenu(el);
   const browser = el.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!;
   await browser.updateComplete;
 
-  const { crumb, view } = await openLastSection(browser, document.scrollingElement!);
+  const { crumb, view } = await openLastSection(browser, menuSheetBody(el)!);
 
   expect(crumb.top).toBeGreaterThanOrEqual(view.top);
   expect(crumb.bottom).toBeLessThanOrEqual(view.bottom);

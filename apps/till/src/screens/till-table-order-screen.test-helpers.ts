@@ -293,7 +293,7 @@ export function viewToggles(): Element[] {
 }
 
 /** The shown menu sheet's scroller, or null where no sheet is shown. */
-export function menuSheetBody(el: TillTableOrderScreen): HTMLElement | null {
+export function menuSheetBody(el: HTMLElement): HTMLElement | null {
   return (
     el
       .shadowRoot!.querySelector("[data-menu-sheet]:not([hidden])")

@@ -604,9 +604,8 @@ To check a sent dish's allergens and diet labels, tap its row, press **More** (�
 
 Each weighed dish goes on its own line and moves to another bill whole. For a measure such as
 juice sold by the ml, tap the dish, type the amount into its field or use the till keypad,
-then choose **Add**. For example, 250 ml goes on one line. Before sending, tap its amount at the
-counter to edit it, or at a table tap its row and choose **Options**. Once it is sent, **Serve** in
-its open row serves the whole amount.
+then choose **Add**. For example, 250 ml goes on one line. Before sending, tap its row and choose
+**Options** to edit the amount. At a table, **Serve** in the sent row serves the whole amount.
 
 At a table or at the counter you can add up to 99 portions of one dish at a time.
 
@@ -619,8 +618,12 @@ take dishes off, tick their boxes and tap **Remove** in the bar under the order.
 Use **Note for the kitchen** in the dish’s options for instructions such as “Sauce on the side”.
 Look for the speech bubble below the dish’s options to read its note on the order.
 
-At the counter, an order you park and open again shows its 2 × Burger as one row while none of it
-is paid.
+On **Counter**, adding the same dish with the same choices adds to its row. Tap the row to change
+the quantity or open **Options** or **Note**. To give two portions different notes, tap the
+chevron beside the row and open each portion separately. Use **Pay** as soon as the guest is ready
+to pay, or **Send** to start preparation first if your counter offers it. Open the sent order
+from **Waiting** when the guest comes to pay. On a narrow screen, **Menu** opens the dishes and
+**Order** brings you back to the ticket.
 
 ## Get back to your tables with unsent dishes {#unsent-tables}
 

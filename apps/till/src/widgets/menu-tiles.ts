@@ -1,4 +1,5 @@
-import { css, html, nothing, type CSSResult, type TemplateResult } from "lit";
+import { css, html, nothing, unsafeCSS, type CSSResult, type TemplateResult } from "lit";
+import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { menuDishFace, menuTilePaint } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-count-badge.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -114,6 +115,36 @@ export function customItemTile(host: EventTarget): TemplateResult {
     </span></wt-button
   >`;
 }
+
+export const compactDishNameStyles: CSSResult = css`
+  :host([wrap-dish-names]) [data-kind="product"][data-in-order] {
+    container-type: inline-size;
+  }
+
+  :host([wrap-dish-names]) [data-kind="product"][data-in-order] .name {
+    font-size: clamp(var(--wt-font-size-sm), 9cqi, var(--wt-font-size-md));
+  }
+
+  @media ${unsafeCSS(PHONE_WIDTH)},
+    ${unsafeCSS(LANDSCAPE_PHONE)},
+    (orientation: portrait) and (width <= 900px) {
+    :host([wrap-dish-names]) [data-kind="product"] .name {
+      --name-ellipsis-room: 0px;
+      display: flow-root;
+      overflow: visible;
+      overflow-wrap: normal;
+      text-overflow: clip;
+      font-size: var(--wt-font-size-md);
+    }
+
+    :host([wrap-dish-names]) [data-kind="product"][data-in-order] .name {
+      font-size: var(--wt-font-size-sm);
+    }
+    :host([wrap-dish-names]) [data-kind="product"]::part(button) {
+      padding-inline: calc(var(--wt-space-1) / 2);
+    }
+  }
+`;
 
 export const customItemTileStyles: CSSResult = css`
   .tile[data-kind="custom_item"]::part(button) {

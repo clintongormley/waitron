@@ -26,6 +26,7 @@ import {
   rowTextStyles,
 } from "./row-text.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
+import { lineTotal } from "./price-was.js";
 import { coursePriceText } from "./set-menu-presentation.js";
 
 registerIcons(DROPDOWN_ICONS);
@@ -93,6 +94,8 @@ export interface DraftRowView {
   line: OrderLine;
   index: number;
   price: Decimal;
+  priceBefore?: Decimal;
+  sent?: boolean;
   coursePrice?: CoursePrice;
   /** The dish's own allergen and diet icons. */
   nutrition: TemplateResult | typeof nothing;
@@ -105,6 +108,7 @@ export interface DraftRowView {
   /** Held ready to drag: the row is outlined. */
   dragging: boolean;
   disabled: boolean;
+  below?: TemplateResult | typeof nothing;
   open: () => void;
 }
 
@@ -179,7 +183,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
   const ended = line.blocked === undefined && line.endedPeriod !== undefined;
   return html`<slot name=${`before-${index}`}></slot>
     <div
-      class=${ended ? "entry draft-row period-ended-entry" : "entry draft-row"}
+      class=${`entry draft-row${ended ? " period-ended-entry" : ""}${view.sent ? " sent-row" : ""}`}
       part=${view.opened ? "entry opened-entry" : "entry"}
       ?data-last-added=${view.lastAdded}
       ?data-open=${view.opened}
@@ -204,15 +208,21 @@ export function draftRow(view: DraftRowView): TemplateResult {
             >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line)}</span
           >${rowMore(more)}${rowNote(line.note)}</span
         >
-        <span
-          class="row-price"
-          ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
-          >${price}</span
-        >
+        ${
+          view.priceBefore === undefined
+            ? html`<span
+                class="row-price"
+                ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
+                >${price}</span
+              >`
+            : lineTotal(view.priceBefore, view.price, "row-price")
+        }
       </button>
       <slot class="draft-row-end" name=${`end-${index}`}></slot>
       <slot class="draft-row-opened" name=${`opened-${index}`}></slot>
-      <div class="line-after draft-row-after"><slot name=${`after-${index}`}></slot></div>
+      <div class="line-after draft-row-after">
+        <slot name=${`after-${index}`}></slot>${view.below ?? nothing}
+      </div>
     </div>`;
 }
 
@@ -222,6 +232,13 @@ const LEAD_WIDTH = css`var(--wt-tap-min)`;
 export const draftRowStyles = css`
   [data-course-prices] .row-price {
     font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
+  }
+  .row-price .list-total {
+    display: block;
+    text-align: end;
+  }
+  :host .draft-row.sent-row > .draft-row-open {
+    color: var(--wt-color-text-muted);
   }
   .row-price[data-in-menu] {
     color: var(--wt-color-text-muted);

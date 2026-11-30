@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { UNDECLARED_DIET } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget, pickerCancel, servedMenus } from "../widgets/test-helpers.js";
@@ -305,6 +305,9 @@ describe("the Pay entry while the basket's pay controls are held", () => {
 });
 
 it("adds a chosen variant at the entered litre amount while payment is held", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(1280, 800);
   const previous = currentLocale();
   setLocale("es-ES");
   try {
@@ -395,10 +398,11 @@ it("adds a chosen variant at the entered litre amount while payment is held", as
     ]);
     const basket = el.shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
-    expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
-    const lineAmount = basket.shadowRoot!.querySelector<HTMLElement>("wt-button[data-edit-amount]");
-    expect(lineAmount?.textContent?.trim()).toBe("0,125 L");
-    await userEvent.click(lineAmount!);
+    const row = basket.shadowRoot!.querySelector<HTMLElement>("[data-draft-row]")!;
+    expect(row.querySelector(".row-qty")?.textContent?.trim()).toBe("0,125 L");
+    await userEvent.click(row);
+    expect(basket.querySelector("wt-stepper")).toBeNull();
+    await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
     const editor = basket.shadowRoot!.querySelector("till-modifier-picker")!;
     await editor.updateComplete;
     expect(editor.shadowRoot!.querySelector("wt-price-input")?.value).toBe("0.125");
@@ -421,6 +425,9 @@ it("forwards active exclusions to the menu browser and counter weighing panel", 
 });
 
 it("keeps Add disabled if a filter chosen during weighing excludes every size", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(1280, 800);
   const unit = {
     id: "kg",
     staffName: "Kilograms",

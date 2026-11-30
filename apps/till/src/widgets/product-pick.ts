@@ -22,6 +22,7 @@ export function pickProduct(
   product: TillProduct,
   store: WorkingOrderStore,
   openModifiers: (product: TillProduct) => void,
+  addUnit: (product: TillProduct) => void = (picked) => store.addProduct(picked, "1"),
 ): void {
   if (!hasSomethingToSell(product)) return;
   if (!soldByTheUnit(product)) {
@@ -29,7 +30,7 @@ export function pickProduct(
   } else if (needsModifierPicker(product)) {
     openModifiers(product);
   } else {
-    store.addProduct(product, "1");
+    addUnit(product);
   }
 }
 

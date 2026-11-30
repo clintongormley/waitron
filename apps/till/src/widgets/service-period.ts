@@ -19,27 +19,37 @@ export function servicePeriod(
   receiptEquipment?: RoleEquipment["resolved"],
 ) {
   if (!service) return nothing;
+  return html`<div class="service-period">
+    ${serviceStatus(service, departmentName, zoneName)}
+    ${zoneName ? html`<span data-service-zone>${zoneName}</span>` : nothing}
+    ${receiptStatus(receiptEquipment)}
+  </div>`;
+}
+
+export function serviceStatus(
+  service: MenuState["service"] | null,
+  departmentName: string,
+  zoneName: string,
+) {
+  if (!service) return nothing;
+  if (!service.zoneOpen || !service.open) return serviceClosed(service, departmentName, zoneName);
   const subject = service.keepOpen;
   const line = subject
     ? t("service.open_until").replace("{time}", () => subject.endsAt)
     : t("service.open");
-  return html`<div class="service-period">
-    ${
-      service.zoneOpen && service.open
-        ? html`<p
-            role="status"
-            ?data-service-period=${service.periodName !== null}
-            data-service-open
-          >
-            ${line}
-          </p>`
-        : serviceClosed(service, departmentName, zoneName)
-    }
-    ${zoneName ? html`<span data-service-zone>${zoneName}</span>` : nothing}
-    <span data-receipt-status role="status"
-      >${receiptEquipment === undefined ? t("service.printer_unknown") : receiptEquipment === null ? t("service.printer_none") : t(receiptEquipment.available ? "service.printer_available" : "service.printer_unavailable").replace("{name}", () => receiptEquipment.name)}</span
-    >
-  </div>`;
+  return html`<p
+    role="status"
+    ?data-service-period=${service.periodName !== null}
+    data-service-open
+  >
+    ${line}
+  </p>`;
+}
+
+export function receiptStatus(receiptEquipment?: RoleEquipment["resolved"]) {
+  return html`<span data-receipt-status role="status"
+    >${receiptEquipment === undefined ? t("service.printer_unknown") : receiptEquipment === null ? t("service.printer_none") : t(receiptEquipment.available ? "service.printer_available" : "service.printer_unavailable").replace("{name}", () => receiptEquipment.name)}</span
+  >`;
 }
 
 /** The closed zone's or department's line; nothing while both are open. */
