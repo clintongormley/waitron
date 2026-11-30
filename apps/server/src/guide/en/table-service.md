@@ -853,6 +853,9 @@ For a payment listed under **Bill payments and refunds awaiting a card provider*
 choose **Check with provider** there. Once it is recorded, reopen the bill to see what remains
 to pay. Waitron also retries these payments automatically. If recording keeps failing, keep
 the order and payment details and do not charge again; this is a fault in Waitron or this box.
+Waitron does not settle a card payment shown with **No provider record** on a bill this box found
+open after an emergency switch or a restore: check it in the card provider's own dashboard, then
+choose **Record confirmed outcome** beside it.
 
 If a payment was partly returned before its invoice was recorded, do not charge again.
 In **Check card payments** under **Sales and tax**, check the charged, refunded and still-held amounts. Choose **Retain on this

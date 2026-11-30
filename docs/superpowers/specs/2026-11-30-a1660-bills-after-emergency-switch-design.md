@@ -45,6 +45,7 @@ claims below were checked again on `main` at `b20f7230f9`.
 - **A card payment caught mid-way can be marked failed while the card was charged.** The spare's
   payment checker fails any pending payment with no card-reader row (`apps/server/src/bill-payments-loop.ts:72-78`),
   a rule written for one box. After a switch, the reader's row may simply not have reached the copy.
+  _(2026-11-30: piece 1 changed this; such a payment on a marked bill now waits for a manager.)_
 - **How much the spare can miss:** normally 1 to 2 seconds of work, reasoned from Litestream's
   one-second defaults, never measured on a crash. Nobody is warned until the copy is over 60 seconds
   behind (`apps/server/src/alert-sources.ts:137`, research Part 2).

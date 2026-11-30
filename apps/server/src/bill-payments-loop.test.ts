@@ -12,6 +12,7 @@ import {
   incidents,
   printJobs,
   sales,
+  workingOrders,
   type SingletonRole,
   type Transaction,
 } from "@waitron/db";
@@ -559,6 +560,29 @@ describe("a pending card with no provider row (design §8 test 16)", () => {
     expect(pass).toMatchObject({ failed: 1 });
     expect(await stateOf(id)).toBe("failed");
     expect((await balance(billId)).json).toMatchObject({ reserved: "0.00", outstanding: "35.00" });
+  });
+
+  it("stays pending on a bill from a copy: the reader's row may not have reached it", async () => {
+    const billId = await tabWith(venue, "Seafood rice");
+    const id = await strandedPending(venue, billId, 2000);
+    await inTx(venue, (tx) =>
+      tx.update(workingOrders).set({ beforeRestore: true }).where(eq(workingOrders.id, billId)),
+    );
+    const [before] = await inTx(venue, (tx) =>
+      tx.select().from(billPayments).where(eq(billPayments.id, id)),
+    );
+    const pendingBefore = venue.db.all<{ n: number }>(
+      sql`select count(*) as n from bill_payments where state = 'pending'`,
+    )[0]!.n;
+
+    const pass = await settle();
+
+    expect(pass).toMatchObject({ failed: 0, pending: pendingBefore });
+    const [after] = await inTx(venue, (tx) =>
+      tx.select().from(billPayments).where(eq(billPayments.id, id)),
+    );
+    expect(after).toEqual(before);
+    expect((await balance(billId)).json).toMatchObject({ reserved: "20.00" });
   });
 
   it("stays pending when its provider row says failed: that word is not trusted", async () => {

@@ -1,7 +1,7 @@
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
 import { eq, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { billPayments, withTransaction } from "@waitron/db";
+import { billPayments, withTransaction, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { codeOf } from "@waitron/server-kit";
@@ -39,11 +39,12 @@ const PAYMENT_CHECK = jobOrigin("payment_check");
 export const CHARGED = new Set(["captured"]);
 
 /** What {@link settleFromProviderRow} did; `left` names the provider row's state, or `pending` for a
- * payment no longer pending or live in this process. */
+ * payment no longer pending or live in this process; `copied` marks one with no provider row on a
+ * bill from a copy. */
 export type SettledFromRow =
   | { settled: "received"; invoice: TillSaleResult | null }
   | { settled: "failed" }
-  | { settled: "left"; providerState: string };
+  | { settled: "left"; providerState: string; copied?: true };
 
 /**
  * Settle one pending card bill payment nothing in this process drives, from its provider's row
@@ -70,11 +71,18 @@ export async function settleFromProviderRow(
   };
   const provided = await findPaymentByBillPayment(tx, billPaymentId);
   if (provided === undefined) {
-    // The server's reader providers commit their row before any network call (`collect` in
-    // `packages/payments-stripe/src/provider.ts` and `packages/payments-sumup/src/provider.ts`
-    // runs `insertAttempting` first) and the simulator charges nothing real, so no row means no
-    // reader was asked to charge. The on-device provider writes its row after the money moves, and
-    // nothing under `apps/` builds it (design §5.4).
+    // On one box no row means no reader was asked: the server's reader providers commit theirs
+    // before any network call (`insertAttempting` in `collect`); the on-device provider, which
+    // nothing under `apps/` builds, writes its row after charging (design §5.4). On a bill from a
+    // copy (an emergency switch or a restore) the reader's row may not have reached it, so a
+    // manager decides. The mark is on the bill, so a payment started here after the switch waits too.
+    const [order] = await tx
+      .select({ beforeRestore: workingOrders.beforeRestore })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, payment.workingOrderId));
+    if (order?.beforeRestore === true) {
+      return { settled: "left", providerState: "pending", copied: true };
+    }
     return failed();
   }
   if (provided.state === "refunded") {
@@ -104,8 +112,8 @@ export async function settleFromProviderRow(
 /**
  * One pass: a pending card payment not live in this process whose provider row is charged for its
  * actual amount is completed as the live attempt's P3 would have (the invoice included); one with no
- * provider row or with an automatic confirmed noncharge is failed; any other stays pending for a
- * manager. Each payment has its own transaction. Once `stopSignal` is aborted the pass starts
+ * provider row (unless its bill came from a copy) or with an automatic confirmed noncharge is failed;
+ * any other stays pending for a manager. Each payment has its own transaction. Once `stopSignal` is aborted the pass starts
  * settling no further payment: it checks before each payment and at the start of each payment's
  * transaction, and every payment it has not started settling stays pending.
  */

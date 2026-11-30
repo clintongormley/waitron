@@ -997,11 +997,12 @@ declare module "@waitron/shared" {
      * What became of a pending card bill payment is not confirmed, so nothing was recorded and the
      * payment stays pending. `reason`: `unreachable` (the provider could not be asked), `ambiguous`
      * (the provider's answer, or its row's state named by `providerStatus`, does not settle it),
-     * `attempting` (the provider row is still attempting, so the card may yet be charged).
+     * `attempting` (the provider row is still attempting, so the card may yet be charged),
+     * `copied` (no provider row on a bill from a copy: the reader's row may not have reached it).
      */
     "bill.payment_outcome_unconfirmed": {
       paymentId: string;
-      reason: "unreachable" | "ambiguous" | "attempting";
+      reason: "unreachable" | "ambiguous" | "attempting" | "copied";
       providerStatus?: string;
     };
     /**

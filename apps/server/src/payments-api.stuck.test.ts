@@ -1210,6 +1210,35 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     expect((await billPaymentOf(id)).state).toBe("failed");
   });
 
+  it.each([
+    ["failed", "failed"],
+    ["received", "received"],
+  ] as const)(
+    "refuses copied for a payment with no provider row on a bill from a copy, which a manager then records %s",
+    async (outcome, state) => {
+      const v = await setup();
+      const orderId = await openOrder(v);
+      const id = await strandBillPayment(v, orderId, { kind: "none" });
+      await suite.db
+        .update(workingOrders)
+        .set({ beforeRestore: true })
+        .where(eq(workingOrders.id, orderId));
+
+      const res = await send(v, "POST", billResolvePath(id));
+      const pendingAfterResolve = (await billPaymentOf(id)).state;
+      const attested = await post(v, attestPath(id), { outcome, note: "n", pin: "1234" });
+
+      expect(res.status).toBe(409);
+      expect(await errorOf(res)).toEqual({
+        code: "bill.payment_outcome_unconfirmed",
+        params: { paymentId: id, reason: "copied" },
+      });
+      expect(pendingAfterResolve).toBe("pending");
+      expect(attested.status).toBe(200);
+      expect((await billPaymentOf(id)).state).toBe(state);
+    },
+  );
+
   it("refuses not_stuck for a payment whose card is at a reader in this process", async () => {
     const v = await setup();
     const orderId = await openOrder(v);
