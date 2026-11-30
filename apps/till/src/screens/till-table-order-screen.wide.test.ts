@@ -737,7 +737,7 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
     },
   );
 
-  it("at 1280 × 800 keeps the name and the bill lines put as the order scrolls, the no-allergy line and the dining and back controls moving with the rows", async () => {
+  it("at 1280 × 800 keeps the name and the bill lines staying put as the order scrolls, the no-allergy line and the dining and back controls moving with the rows", async () => {
     const long = dishesOf(24);
     const { el } = await inWideShell(1280, 800, {
       handheld,
@@ -799,7 +799,7 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
     },
   );
 
-  it("at 1280 × 800 pins a kitchen printing problem in the head under the bill line, across the column, put as the order scrolls", async () => {
+  it("at 1280 × 800 pins a kitchen printing problem in the head under the bill line, across the column, staying put as the order scrolls", async () => {
     const long = dishesOf(24);
     const { el } = await inWideShell(1280, 800, {
       handheld,
@@ -889,8 +889,8 @@ const sentDishes = (count: number) =>
     state: "queued" as const,
   }));
 
-/* Side by side the draft bar comes in only once a new row is ticked, and the order opens on its
-   newest dish. */
+/* Side by side the draft bar comes in only once a new row is ticked; the order opens on the New
+   order's heading when its rows fit, otherwise on the dish added last. */
 describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_, handheld) => {
   const bar = (el: TillTableOrderScreen) => root(el).querySelector<HTMLElement>(".draft-bar");
   const footBar = (el: TillTableOrderScreen) =>

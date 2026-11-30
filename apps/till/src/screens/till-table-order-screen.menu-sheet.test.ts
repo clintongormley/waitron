@@ -1454,7 +1454,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
   });
 
   /** An 844 × 390 phone on its side, Now and Next and three menus on now; the menu has a column of
-   * its own beside the order there (till redesign 12a). */
+   * its own beside the order there. */
   async function onItsSide(offered = products, lateName = "Late", height = 390) {
     await page.viewport(844, height);
     const { el, notice } = await inShell(offered, height);

@@ -3081,7 +3081,7 @@ export class TillTableOrderScreen extends LitElement {
     const columns = this.wide && draft !== null;
     return html`
       <section
-        class=${this.wide && draft !== null ? "screen columns" : "screen"}
+        class=${columns ? "screen columns" : "screen"}
         data-order-id=${this.orderId ?? nothing}
         aria-label=${t("table.title")}
       >
@@ -3171,7 +3171,7 @@ export class TillTableOrderScreen extends LitElement {
   });
 
   #allergyLine(): HTMLElement {
-    render(this.#allergyHeading(), this.#allergyBox);
+    render(this.#allergyHeading(), this.#allergyBox, { host: this });
     return this.#allergyBox;
   }
 

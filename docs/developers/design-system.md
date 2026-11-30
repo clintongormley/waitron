@@ -1438,10 +1438,11 @@ has brought the draft bar up, and a set-menu dish added at 844 × 390 in
 order column, 420 px wide, or 400 px when the window is upright (`--order-column-width`). The order
 column holds, from the top, its head (under 500 px tall, the first part of the order pane; below), the order pane and the dock. The head is frame m's two
 lines, the table's name with the status pin at its end, then the bill box filling its line up to ⋮,
-and under them a recorded allergy (no "Table order" title). Everything else the narrow head holds
-leads the order pane, above the sent rows and the New order, and scrolls with them: first a
-kitchen printing problem (`[data-print-problem]`), a band across the column flush with what
-follows it, then the dining choice, a till's Back to floor, the bill notice (`[data-bill-gone]`)
+and under them a kitchen printing problem (`[data-print-problem]`), a band across the column, then
+a recorded allergy, with a 1 px `--wt-color-border` line across the column under the head (no
+"Table order" title). A printing problem stays in view because the kitchen may not have the ticket
+(watcher, 2026-11-30 19:54). Everything else the narrow head holds leads the order pane, above the
+sent rows and the New order, and scrolls with them: the dining choice, a till's Back to floor, the bill notice (`[data-bill-gone]`)
 and the "No allergies" line (watcher, 2026-11-30
 12:57). A till keeps Back to floor because it is not the header's Floor: a table opened from
 Counter goes back to Counter. The allergy line is one element moved between the head and the pane,
@@ -1459,11 +1460,13 @@ in the pane, and which the arriving bar would cover, is brought back `--wt-space
 hangs on the top trailing corner of the foot's Send instead, inside the column's end; a tick moves
 it to Fire. When the bar goes while one of its
 buttons has focus, focus goes to the New order's heading (`DraftBarFocus`). A table opened side by
-side shows the row of the dish added last, as an add leaves it, `--wt-space-2` above the dock
+side starts with the New order's heading at the top of the pane when every new row fits under it;
+otherwise it shows the row of the dish added last `--wt-space-2` above the dock
 (`OrderOpensOnNewest`; once, at opening, and not after the order was scrolled): the line the store
 last added or grew, or, when the store holds no such line, the order's last line. The New order draws its
 rows by course and then by name, so that row need not be its last. With no new row it opens at the
-order's top. While the table's first read is out, the loading screen draws the order column at
+order's top, or, under 500 px tall, on the last sent row a small space above the dock (watcher,
+2026-11-30 20:04). While the table's first read is out, the loading screen draws the order column at
 the same `--order-column-width`, with the same 1 px divider, so the column's edge stays put when
 the order arrives. In a window under
 500 px tall (a phone on its side) the head is drawn inside the order pane as its first part, so it
@@ -1477,16 +1480,19 @@ puts the focus back. `.layout` and
 width crosses. Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
 the real `till-shell` on a till and on a tablet in landscape, and checks the column's width and
 edges at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the head staying in place with the
-order scrolled, the head's two lines at 1280 × 800 in English and Spanish (at most 125 px, against
-frame m's about 122), what stays and what scrolls with the rows, the gap under an opened last row at 1280 × 800 and 844 × 390 and under an added
+order scrolled, the head's two lines at 1280 × 800 in English and Spanish (with the line under them, at most 126 px,
+against frame m's about 122), the printing problem pinned under the bill line across the column and
+the line under the head, what stays and what scrolls with the rows, the gap under an opened last row at 1280 × 800 and 844 × 390 and under an added
 dish at 1280 × 800 and 800 × 1280 (and at 844 × 390, with a row ticked and without), the draft bar
 absent with no row ticked and brought in and taken away by a tick at 1280 × 800 and 844 × 390,
 the newest row ticked at opening, and a row the pane's foot clips by 4 px ticked with a real click,
-kept above the arriving bar, focus kept when the bar goes, the newest of three new rows under three sent ones shown at opening
-at 1280 × 800 and 844 × 390, and, under fourteen sent rows at the same two sizes, the line the
+kept above the arriving bar, focus kept when the bar goes, the New order's heading at the pane's
+top with every new row whole when they fit, at 1280 × 800 and 844 × 390 in English and Spanish,
+and, under fourteen sent rows at the same two sizes, the line the
 store grew last shown at opening though it is neither the order's last line nor its last row, and
 the order's last line shown at opening, though the New order draws it first, when the store holds
-no line it added, an order of sent rows alone opening at its top, the loading
+no line it added, an order of sent rows alone opening at its top at 1280 × 800 and on its last
+sent row at 844 × 390, the loading
 screen's order column's width, divider and far edge at 1280 × 800 and 800 × 1280 and its left
 edge matching the loaded column's, the foot's button
 heights at 1280 × 800 and 390 × 844, a tap on Pay and Send at 1280 × 800, 800 × 1280 and

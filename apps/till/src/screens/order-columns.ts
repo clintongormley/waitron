@@ -5,7 +5,7 @@ import type { WorkingOrderStore } from "../state/working-order.js";
 const SHORT_WINDOW = "(max-height: 499.98px)";
 
 /** Whether the window is under 500 px tall, where the side-by-side order draws its head inside the
- * order's pane so the head scrolls away with the rows (watcher, 2026-11-30, 12a). Moving the head
+ * order's pane so the head scrolls away with the rows (watcher, 2026-11-30). Moving the head
  * takes it out of the page for a moment, which closes a `wt-row-actions` menu open in it and drops
  * focus inside it; both are put back. */
 export class ShortWindow implements ReactiveController {
@@ -465,7 +465,7 @@ export const orderColumnStyles = css`
   }
 
   /* Under 500 px tall the head is drawn inside the pane, as its first part, so it scrolls with the
-     rows; Pay and Send stay at the foot (watcher, 2026-11-30, 12a). The pane's gap does not
+     rows; Pay and Send stay at the foot (watcher, 2026-11-30). The pane's gap does not
      follow it, as none does at the column's top when the head is above the pane. */
   .columns .draft-pane > .screen-head {
     flex: none;

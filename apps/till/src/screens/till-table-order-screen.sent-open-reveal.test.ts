@@ -192,8 +192,7 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
   const noted = notedWith(
     "no onions, sauce on the side, well done please, the chips on a separate plate, no salt on anything, a little extra lemon, and the dressing apart",
   );
-  // A narrow row is the window's width, wider than the 9a order column the first note was sized
-  // for, so its note needs more words to run past the strip.
+  // A narrow row is the window's width, so its note needs more words to run past the strip.
   const notedNarrow = notedWith(
     "no onions, sauce on the side, well done please, the chips on a separate plate, no salt on anything, a little extra lemon, the dressing apart, the bread toasted, butter on the side, no pepper",
   );

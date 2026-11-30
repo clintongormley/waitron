@@ -260,8 +260,8 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     }
     const root = tableOrder(el)!.shadowRoot!;
     if (!withDish) return { el, root, buttons: [], tops: () => [] };
-    // Side by side the order opens on its newest dish and the draft bar comes with a ticked row;
-    // these cases read the order from its top with the bar up.
+    // Side by side the draft bar comes with a ticked row, and the order may open scrolled; these
+    // cases read the order from its top with the bar up.
     await tickedForBarWhenWide(tableOrder(el)!);
     const pane = root.querySelector<HTMLElement>("[data-draft-pane]")!;
     if (tableOrder(el)!.wide) {
@@ -765,7 +765,7 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       const order = tableOrder(el)!;
       const store = order.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!.store;
       await resized(order);
-      // Side by side the order scrolls in its own column, above the dock (till redesign 12a).
+      // Side by side the order scrolls in its own column, above the dock.
       const scroller = orderScroller(order, order.assignedSlot!.parentElement!);
       expect(scroller === order.assignedSlot!.parentElement).toBe(width < 720);
       if (start === "second") {
@@ -805,7 +805,7 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
         Math.max(header.getBoundingClientRect().bottom, scroller.getBoundingClientRect().top) - 0.5,
       );
       // Reading higher up, the list moves only far enough to show the dish, not to its top: in the
-      // order's own column, to `--wt-space-2` above the dock, as 12a's other reveals do.
+      // order's own column, to `--wt-space-2` above the dock, as the column's other reveals do.
       if (start === "reading") {
         const entryBottom = row.closest(".entry")!.getBoundingClientRect().bottom;
         if (width < 720) expect(entryBottom).toBeGreaterThanOrEqual(dockTop - 1);
