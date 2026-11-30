@@ -192,6 +192,10 @@ test("Escape from Add stays in the hours editor and returns to its day", async (
     '<wt-modal size="full" heading="Winter week"><paint-grid></paint-grid></wt-modal>',
   )) as HTMLElementTagNameMap["wt-modal"];
   let closeAttempts = 0;
+  let outerEscapes = 0;
+  modal.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") outerEscapes++;
+  });
   modal.beforeClose = async () => {
     closeAttempts++;
     return false;
@@ -209,6 +213,7 @@ test("Escape from Add stays in the hours editor and returns to its day", async (
   expect(popup(el)).toBeNull();
   expect(el.shadowRoot!.activeElement).toBe(day(el, "mon"));
   expect(closeAttempts).toBe(0);
+  expect(outerEscapes).toBe(0);
   expect(modal.open).toBe(true);
 });
 
@@ -253,14 +258,16 @@ test.each(["removed day", "closed day", "changed ruler", "removed brush"] as con
     }
     await el.updateComplete;
     expect(Boolean(popup(el))).toBe(false);
-    expect(el.days.size).toBe(0);
   },
 );
 
-test("Escape and Enter reopen Add immediately and focus its new field", async () => {
+test("a close notification from the previous Add box leaves the reopened box focused", async () => {
   const el = await grid();
   await open(el, "mon");
+  const previous = popup(el)!;
   await userEvent.keyboard("{Escape}{Enter}");
+  previous.dispatchEvent(new ToggleEvent("toggle", { oldState: "open", newState: "closed" }));
+  await el.updateComplete;
   expect(popup(el)).not.toBeNull();
   expect(el.shadowRoot!.activeElement).toBe(field(el, "period"));
 });

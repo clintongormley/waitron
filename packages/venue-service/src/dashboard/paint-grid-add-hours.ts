@@ -163,6 +163,7 @@ export class AddHours {
       @keydown=${(event: KeyboardEvent) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         event.preventDefault();
+        event.stopPropagation();
         this.close(true);
       }}
     >
