@@ -1082,7 +1082,7 @@ export class TillBillPayDialog extends LitElement {
     const paying = list?.shares.findIndex(({ state }) => state === "current") ?? -1;
     if (paying === this.#shownPaying) return;
     this.#shownPaying = paying;
-    if (paying < 0 || !matchMedia(LANDSCAPE_PHONE).matches) return;
+    if (paying < 0 || !this.#landscape.matches) return;
     void list!.updateComplete.then(() =>
       list!.shadowRoot!.querySelector('li[aria-current="step"]')?.scrollIntoView({
         block: "nearest",

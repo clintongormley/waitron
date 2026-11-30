@@ -512,17 +512,18 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     expect(body().scrollTop).toBe(0);
 
     const paid: BillPaymentView[] = [];
-    for (const n of [1, 2, 3, 4]) {
+    for (const [n, received, outstanding] of [
+      [1, "14.66", "58.64"],
+      [2, "29.32", "43.98"],
+      [3, "43.98", "29.32"],
+      [4, "58.64", "14.66"],
+    ] as const) {
       paid.push({ ...payment(`p${n}`, "14.66"), shareOf: 5 });
       await chargeThenNext(
         el,
         quotes,
         "14.66",
-        {
-          received: (14.66 * n).toFixed(2),
-          outstanding: (73.3 - 14.66 * n).toFixed(2),
-          payments: [...paid],
-        },
+        { received, outstanding, payments: [...paid] },
         { change: null, paymentId: `p${n}` },
       );
     }

@@ -4026,7 +4026,7 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
       "[data-quiet-pay-manual]",
     ].map((selector) => box(el, selector));
     expect([cash!.top, cash!.left >= charge!.right]).toEqual([charge!.top, true]);
-    expect(other!.top < charge!.bottom || other!.left >= cash!.right).toBe(true);
+    expect([other!.left >= cash!.right, other!.top < cash!.bottom]).toEqual([true, true]);
     const view = root(el)
       .querySelector("wt-full-screen-panel")!
       .shadowRoot!.querySelector('[part="body"]')!
@@ -4044,28 +4044,40 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
   });
 
   it.each([
-    [390, 844],
-    [667, 390],
-  ])("keeps each way's name on one line in Spanish at %i by %i", async (width, height) => {
-    setLocale("es");
-    await pageAt(width, height);
-    onTestFinished(resetPage);
-    const face = await loadPhoneFont();
-    onTestFinished(() => void document.fonts.delete(face));
-    const el = await phonePay();
-    el.style.setProperty("--wt-font-family", PHONE_FONT);
-    await el.updateComplete;
-    const ways = [...root(el).querySelectorAll("[data-quiet-pay-way]")];
-    const part = (way: Element, name: string) =>
-      way.shadowRoot!.querySelector(`[part="${name}"]`)!.getBoundingClientRect();
-    const heights = ways.map((way) => part(way, "label").height);
-    expect(heights.every((height) => height === heights[0])).toBe(true);
-    const column = root(el).querySelector(".quiet-pay-controls")!.getBoundingClientRect();
-    expect(ways.map((way) => part(way, "button").right <= column.right)).toEqual([
-      true,
-      true,
-      true,
-      true,
-    ]);
-  });
+    [390, 844, 100],
+    [667, 390, 100],
+    [390, 844, 130],
+    [667, 390, 130],
+  ])(
+    "keeps each way's name on one line in Spanish at %i by %i, text at %i per cent",
+    async (width, height, scale) => {
+      setLocale("es");
+      await pageAt(width, height, scale);
+      onTestFinished(resetPage);
+      const face = await loadPhoneFont();
+      onTestFinished(() => void document.fonts.delete(face));
+      const el = await phonePay();
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      await el.updateComplete;
+      const ways = [...root(el).querySelectorAll("[data-quiet-pay-way]")];
+      const part = (way: Element, name: string) =>
+        way.shadowRoot!.querySelector(`[part="${name}"]`)!.getBoundingClientRect();
+      const label = (way: Element) => way.shadowRoot!.querySelector('[part="label"]')!;
+      expect(
+        ways.map(
+          (way) =>
+            label(way).getBoundingClientRect().height <
+            2 * parseFloat(getComputedStyle(label(way)).fontSize),
+        ),
+      ).toEqual([true, true, true, true]);
+      const column = root(el).querySelector(".quiet-pay-controls")!.getBoundingClientRect();
+      expect(
+        ways.map(
+          (way) =>
+            part(way, "label").right <= part(way, "button").right &&
+            part(way, "button").right <= column.right,
+        ),
+      ).toEqual([true, true, true, true]);
+    },
+  );
 });

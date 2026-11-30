@@ -92,7 +92,8 @@ export const quietPayStyles = css`
       grid-row: 2;
     }
 
-    /* Charge and Cash share a row with the link beside them, or the foot hides the ways to pay. */
+    /* Charge and Cash share a row with the link beside them, and the foot's bottom padding
+       matches its top, or the foot hides the last way to pay. */
     .quiet-pay-footer wt-foot-button-bar::part(footer) {
       grid-auto-flow: column;
       grid-template-columns: minmax(0, 2fr);
