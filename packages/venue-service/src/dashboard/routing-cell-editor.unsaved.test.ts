@@ -149,7 +149,7 @@ it("restoring the opened values makes Save quiet and closes without asking", asy
 });
 
 it("closes an untouched inherited cell without asking, though its Save is ready", async () => {
-  const el = await mount({ ...STORED, inheritedFrom: "Every zone" });
+  const el = await mount({ ...STORED, inherited: true });
   expect(save(el).disabled).toBe(false);
   expect(unload()).toBe(false);
   expect(await modal(el).requestClose("cancel")).toBe(true);

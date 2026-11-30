@@ -29,7 +29,10 @@ export interface RoutingCellEditorCell {
   target: RouteTarget | null;
   periods?: readonly (PeriodLine & { notOffered?: true })[];
   /** Where an inherited choice comes from; absent for a stored cell. */
-  inheritedFrom?: string;
+  inherited?: boolean;
+  place?: string;
+  fallback?: { station: string; reason: string } | { station: null };
+  disabledNotice?: string;
 }
 
 export type RoutingCellSave = { target: RouteTarget; periods: PeriodLine[] };
@@ -66,6 +69,9 @@ export class RoutingCellEditor extends LitElement {
       :host {
         display: block;
       }
+      wt-modal {
+        --wt-modal-compact-width: calc(var(--wt-space-6) * 20);
+      }
       .form {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
@@ -94,7 +100,8 @@ export class RoutingCellEditor extends LitElement {
         grid-column: 1 / 3;
       }
       .form > .note,
-      .form > .add {
+      .form > .add,
+      .revert {
         grid-column: 1 / -1;
       }
       .note,
@@ -108,8 +115,13 @@ export class RoutingCellEditor extends LitElement {
         grid-column: 1 / -1;
         color: var(--wt-color-warning);
       }
-      .add {
+      .add,
+      .revert wt-button {
         justify-self: start;
+      }
+      .revert {
+        border-block-start: 1px solid var(--wt-color-border);
+        padding-block-start: var(--wt-space-3);
       }
     `,
   ];
@@ -256,7 +268,11 @@ export class RoutingCellEditor extends LitElement {
   }
 
   private get inherited(): boolean {
-    return this.cell?.inheritedFrom !== undefined;
+    return this.cell?.inherited === true;
+  }
+
+  private get defaultRoute(): boolean {
+    return this.cell?.address.row.kind === "all" && this.cell.address.zoneId === null;
   }
 
   private periodById(): Map<string, RoutingPeriod> {
@@ -384,7 +400,8 @@ export class RoutingCellEditor extends LitElement {
       this.stations
         .filter((station) => station.active)
         .map((station) => ({ value: stationKey(station.id), label: station.name }));
-    options.push({ value: NO_PREPARATION, fixed: true, label: t("prep.no_preparation") });
+    if (!this.defaultRoute)
+      options.push({ value: NO_PREPARATION, fixed: true, label: t("prep.no_preparation") });
     return options;
   }
 
@@ -527,6 +544,42 @@ export class RoutingCellEditor extends LitElement {
     });
   }
 
+  private routeExplanation(cell: RoutingCellEditorCell) {
+    if (cell.disabledNotice !== undefined)
+      return html`<p class="warning" data-test="route-explanation">${cell.disabledNotice}</p>`;
+    const target = cell.target;
+    const station =
+      target === null
+        ? t("routing.no_station")
+        : target.kind === "no_preparation"
+          ? t("prep.no_preparation")
+          : (this.stations.find((s) => s.id === target.stationId)?.name ?? target.stationId);
+    if (this.defaultRoute && target === null)
+      return html`<p class="note" data-test="route-explanation">
+        ${t("routing.default_missing")}
+      </p>`;
+    if (this.defaultRoute)
+      return html`<p class="note" data-test="route-explanation">
+        ${t("prep.default_destination")} <strong>${station}</strong>.
+      </p>`;
+    const { place, fallback } = cell;
+    if (place === undefined || fallback === undefined) return nothing;
+    if (this.inherited && fallback.station === null)
+      return html`<p class="note" data-test="route-explanation">
+        ${t("prep.no_replacement_ask")}
+      </p>`;
+    const ending =
+      fallback.station === null
+        ? t("routing.editor_clear_ask")
+        : format(this.inherited ? "routing.editor_following" : "routing.editor_set", {
+            fallback: fallback.station,
+            reason: fallback.reason,
+          });
+    return html`<p class="note" data-test="route-explanation">
+      ${format("routing.editor_to", { place })}<strong>${station}</strong>${ending}
+    </p>`;
+  }
+
   override render(): unknown {
     if (!this.open || this.cell === undefined) return nothing;
     const s = this.saveState;
@@ -543,14 +596,14 @@ export class RoutingCellEditor extends LitElement {
     const generation = this.generation;
     const current = () =>
       generation === this.generation && this.isConnected && this.open && !this.busy;
-    const stored = !this.inherited;
+    const canClear = !this.inherited && !this.defaultRoute;
+    const fallbackStation = this.cell.fallback?.station;
     const repeated = this.repeatedNames();
     return keyed(
       generation,
       html`<wt-modal
         open
-        size="standard"
-        height="medium"
+        size="compact"
         heading=${this.cell.label}
         .dismissible=${!this.busy}
         .beforeClose=${this.beforeClose}
@@ -564,13 +617,7 @@ export class RoutingCellEditor extends LitElement {
         }}
       >
         <div class="form">
-          ${
-            this.inherited
-              ? html`<p class="note" data-test="inherited-from">
-                  ${format("routing.editor_from", { source: this.cell.inheritedFrom! })}
-                </p>`
-              : nothing
-          }
+          ${this.routeExplanation(this.cell)}
           ${repeat(
             this.draft.lines,
             (line) => line.id,
@@ -651,12 +698,12 @@ export class RoutingCellEditor extends LitElement {
             }}
           ></wt-combobox>
           ${
-            this.zoneWithoutDepartment
+            this.zoneWithoutDepartment || this.defaultRoute
               ? nothing
               : html`<wt-button
                   class="add"
                   data-test="add-line"
-                  variant="ghost"
+                  variant="link"
                   ?disabled=${this.busy}
                   @click=${() => {
                     if (current())
@@ -683,6 +730,28 @@ export class RoutingCellEditor extends LitElement {
               ? html`<p class="note" data-test="not-copied">${this.leftOutText()}</p>`
               : nothing
           }
+          ${
+            canClear
+              ? html`<div class="revert">
+                  <wt-button
+                    data-test="clear-cell"
+                    variant="secondary"
+                    ?disabled=${this.busy}
+                    @click=${() => {
+                      if (current())
+                        this.dispatchEvent(
+                          new CustomEvent("routing-cell-clear", { bubbles: true, composed: true }),
+                        );
+                    }}
+                    >${
+                      fallbackStation == null
+                        ? t("routing.editor_clear")
+                        : format("routing.editor_revert", { station: fallbackStation })
+                    }</wt-button
+                  >
+                </div>`
+              : nothing
+          }
         </div>
         <wt-form-actions
           slot="footer"
@@ -699,24 +768,6 @@ export class RoutingCellEditor extends LitElement {
             }}
             >${t("prep.cancel")}</wt-button
           >
-          ${
-            stored
-              ? html`<wt-button
-                  slot="cancel"
-                  data-test="clear-cell"
-                  variant="danger"
-                  ?disabled=${this.busy}
-                  @click=${() => {
-                    if (current())
-                      this.dispatchEvent(
-                        new CustomEvent("routing-cell-clear", { bubbles: true, composed: true }),
-                      );
-                  }}
-                  >${t("routing.clear")}</wt-button
-                >`
-              : nothing
-          }
-
           <wt-button
             data-test="save-cell"
             variant=${s.variant}
@@ -725,7 +776,7 @@ export class RoutingCellEditor extends LitElement {
             @click=${() => {
               if (current()) this.save();
             }}
-            >${t("prep.save")}</wt-button
+            >${t(this.inherited ? "routing.editor_pin" : "prep.save")}</wt-button
           >
         </wt-form-actions>
       </wt-modal>`,

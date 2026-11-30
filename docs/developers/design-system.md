@@ -414,8 +414,8 @@ background); and that `SPECIAL_DAY_LINE` is 3:1 or more from `--wt-color-surface
 `--wt-color-surface-raised` and `--wt-color-bg`. On Opening hours Month, the special day’s name also appears in purple.
 
 A prep station's colour (`STATION_COLOURS`, `packages/shared/src/station-colours.ts`) paints its
-Routes cells and its key swatch with `--wt-color-station-<colour>` and its period-line dots with
-`--wt-color-station-<colour>-dot`. There is no text colour per station: a cell's text keeps
+Routes cells with `--wt-color-station-<colour>` for choices set in that cell and
+`--wt-color-station-<colour>-pale` for cells that follow another setting. The key and period-line dots use `--wt-color-station-<colour>-dot`. There is no text colour per station: a cell's text keeps
 `--wt-color-text`, `--wt-color-text-muted`, `--wt-color-warning` or `--wt-color-danger`.
 
 | Fill                         | Light     | Dot       | Dark      | Dot       |
@@ -442,7 +442,8 @@ from every fill and from `--wt-color-surface`, that `--wt-color-focus` is 3:1 or
 and on `--wt-color-surface-lifted`, that the fills differ and so do the dots, and that
 the `prefers-color-scheme` blocks give the same values as the explicit themes. A further case holds
 that every pair of dark fills is at least as far apart, by CIEDE2000 colour difference, as the
-closest pair of light fills.
+closest pair of light fills. The pale-fill check measures muted text at 4.5:1 and the focus ring at
+3:1 against the pale fill.
 
 The till's table map paints a table's fill, and its text, from the pair of tokens each fill names,
 through `floorMapFillStyles` (`packages/ui/src/floor-map-fills.ts`), a Lit stylesheet that styles an
@@ -5837,17 +5838,17 @@ as a row; opening a category lists all its children, and closing one closes the 
 category inside it, so a product that only inherits is hidden at every depth below it
 (`visibleRoutingRows` and `collapseCategory`, `routing-grid-model.ts`). A refresh that moves an open
 category under a closed one closes it the same way (`pruneExpanded`).
-Below 40rem the row-label column is at most 96 px and table cells pad by `--wt-space-1`, so a 390 px
+Below 40rem the row-label column is at most 128 px and table cells pad by `--wt-space-1`, so a 390 px
 window shows the labels, Every zone and one zone column without scrolling (the "at phone width"
-cases in `routing-grid.test.ts`).
+cases in `routing-grid.test.ts`). The first heading reads Category. Zone headings and the first
+column stay visible while you scroll. A fade marks the right edge while there are more zones beyond it.
 
-Each cell is a borderless button that fills its table cell, except All categories × Every zone,
-which shows the default as plain text for everyone. Warnings and refusals stay inside editable cells.
-The default cell keeps its repair note when no default station is active. Every table cell, blank ones
-included, is filled with `--wt-color-station-<colour>` of the station it sends to (for a blank cell, the
-one it inherits), and a choice waiting to be saved paints as it will be saved; a cell stays plain when it sends nowhere (No
-preparation, no station), sends to a disabled or deleted station, or its station's stored colour is
-not in the shared palette. A painted cell beside another cell is parted from it by a 2px line in
+An editable cell is a borderless button that fills its table cell. All categories × Every zone
+shows the default station. Open it to change the default if you can configure the venue. The repair note above
+the table appears when there is no active default. Each destination sets the cell's colour, including
+a blank cell that follows a route. A choice waiting to be saved uses the colour of its pending station.
+A cell stays plain when it sends nowhere, sends to a disabled or deleted station, or its station's
+stored colour is outside the shared palette. A painted cell beside another cell is parted from it by a 2px line in
 `--wt-color-surface` on its start edge, drawn as an inset shadow so the button still covers the
 whole cell. Pointing at a cell draws the focus outline just inside its edges and shows a hand
 pointer; a painted cell keeps its fill, and a plain one is tinted with `--wt-color-surface-lifted`
@@ -5863,7 +5864,7 @@ starting with a small dot in its station's `-dot` colour, hidden from screen rea
 preparation or a disabled station has no dot.
 Under a line the cell stores whose period's menus offer none of the row's active products, the grid
 shows "Not on Lunch menus" in the warning colour; the editor shows it under that saved line until
-the line's periods or station change, and it does not change Save. Under the grid a list named
+the line's periods or station change, and it does not change Save. Above the grid a list named
 "Station colours" shows a swatch and the name of the default station and of every active station a
 stored cell or line names, in the model's station order; a search does not narrow it, and it is not
 drawn when empty.
@@ -5901,17 +5902,17 @@ labelled "Station" while there are no period routes, and "Any other time, and af
 one. Each route splits Periods and Station evenly beside Remove, and the fallback field ends
 where the route's Station field ends. "+ Add route" adds a line of periods with a station. A zone column offers only its
 department's periods, and none when the zone has no department; a line offers only periods whose
-menus include the row's products, or one the cell already stores with the same choice as that line, a station or No preparation. An inherited cell opens holding
-what it inherits, with Save ready so it can be pinned, and names the inherited periods it did not
-copy. The default cell (All categories × Every zone) has no editor or period lines. A category, All
-categories or No category choice that moves products opens a notice before anything is saved: a
-first sentence naming the change with each side's period lines ("Food, Every zone: this changes Bar
-to Bar (Lunch: Kitchen)."), then one sentence per zone, periods, from and to with a product count
-("Food, Terrace: 14 products move from Kitchen to Bar during Lunch.") — a variant counted under its
-product, an extra once per sentence — and the full list under a closed "Show products", where a
-variant reads "Product (Variant)" beside its product. A product's own choice, and a choice that
-moves nothing, saves at once. A cell with a saved choice of its own offers Clear setting, red,
-at the left of the bottom row after Cancel; Save stands alone on the right.
+menus include the row's products, or one the cell already stores with the same choice as that line, a station or No preparation. A following cell opens with the station it follows and explains where that choice
+comes from. **Set here** saves the same choice in the open cell. A cell with its own route explains
+where dishes would go after clearing it. **Go back to {station}** clears the cell's choice.
+**A different station at certain times** adds a period route. The default cell offers a required
+active station, with Save enabled after a change.
+
+A category, All categories or No category choice that moves products opens a notice before it is
+saved. The notice names the change, lists how many products move by zone and time, and shows the
+products under **Show products**. A variant appears beside its product in the list and counts under
+that product. The default station uses this same notice. A product's own choice or a choice that
+moves nothing saves at once.
 The station editor (`station-editor.ts`) has four sections. Station holds name, Colour, Ticket printers,
 print-moved slips, ticket grouping, advance held printing and Changes after sending. When it is closed
 holds "When closed for the day, send its dishes to", with a help bubble and a normal-text "Ask each time"
@@ -5934,8 +5935,6 @@ square beside its name; both squares use the station dot colour. On Add, the sha
 any ticket printers every active station uses and the first colour no active station has, or Red
 when all palette colours are taken. Edit and Delete belong to the Stations row menu, in an Actions column pinned to the end;
 stations appear in Spanish alphabetical order without drag grips. Add a station is the primary action.
-Routes starts with "Dishes with no route go to", an active-station combobox that saves through `setDefaultStation`.
-It shows the missing-default repair wording or a read-only name/note as appropriate to `canMakeDefault`.
 The page is offered only to
 someone with `venue.configure`; a supervisor is not offered it.
 

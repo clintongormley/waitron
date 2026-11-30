@@ -967,6 +967,37 @@ describe("routing previews", () => {
   const storedCells = (tx: Transaction) => tx.select().from(routingCells).orderBy(routingCells.id);
   const allCategories = { kind: "all" as const };
 
+  it.each([true, false])(
+    "previews only work whose destination changes (active zone: %s)",
+    async (active) =>
+      scoped(async (tx) => {
+        const f = await fixture(tx);
+        if (!active)
+          await tx.update(floorZones).set({ active }).where(eq(floorZones.id, f.terrace));
+        await setCategoryCell(tx, f.drinks, station(f.bar));
+        const before = await storedCells(tx);
+        const moves = await previewRoutingChange(tx, {
+          kind: "default",
+          address: { row: { kind: "all" }, zoneId: null },
+          target: { kind: "station", stationId: f.terraceBar },
+        });
+        expect(moves).toEqual([
+          {
+            productId: f.bread,
+            productName: "Bread",
+            zoneId: active ? f.terrace : null,
+            zoneName: active ? "Terrace" : null,
+            from: station(f.bar),
+            to: station(f.terraceBar),
+            toNoReplacement: false,
+            periodIds: null,
+          },
+        ]);
+        expect(await storedCells(tx)).toEqual(before);
+        expect((await loadRoutingRules(tx, null)).defaultStationId).toBe(f.bar);
+      }),
+  );
+
   it("marks a disabled-station preview as no replacement when no default remains", async () =>
     scoped(async (tx) => {
       const f = await fixture(tx);

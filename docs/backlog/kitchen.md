@@ -3,11 +3,9 @@
 The open entries are listed in [the backlog](../backlog.md), under "The kitchen and preparation". This file holds
 their full text.
 
-## Prep stations Routes and Delete (A1668)
+## Delete a prep station (A1668)
 
-- **Routes:** bring back destination colours, show inherited destinations with a paler fill, move the
-  default station into the first cell and update the cell editor wording.
-- **Delete:** show where dishes go, and use the shorter shared delete heading.
+Show where dishes go and use the shorter shared delete heading.
 
 [Design](../superpowers/specs/2026-11-29-prep-stations-design.md#6-how-to-build-it).
 

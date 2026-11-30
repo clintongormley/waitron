@@ -314,7 +314,7 @@ it("a different cell starts without the previous cell's validation marks", async
 });
 
 it("requires a station for any other time", async () => {
-  const el = await mount({ target: null, inheritedFrom: "Every zone" });
+  const el = await mount({ target: null, inherited: true });
   const saves = events(el, "routing-cell-save");
   await click(el, "save-cell");
   expect(saves).toEqual([]);
@@ -326,25 +326,25 @@ it("offers Clear only for a stored cell, and Clear asks the screen to clear it",
   const clears = events(stored, "routing-cell-clear");
   await click(stored, "clear-cell");
   expect(clears).toHaveLength(1);
-  const inherited = await mount({ inheritedFrom: "Every zone" });
+  const inherited = await mount({ inherited: true });
   expect(button(inherited, "clear-cell")).toBeNull();
 });
 
-it("puts Clear setting on the left after Cancel, still red, with Save alone on the right", async () => {
-  const el = await mount();
-  const cancel = button(el, "cancel-cell")!;
+it("offers Go back to the fallback above the footer and sends the clear", async () => {
+  const el = await mount({
+    place: "Cocktails on the Terrace",
+    fallback: { station: "Downstairs", reason: "the station chosen for Cocktails in all zones" },
+  });
+  const clears = events(el, "routing-cell-clear");
   const clear = button(el, "clear-cell")!;
-  const save = button(el, "save-cell")!;
-  expect(clear.variant).toBe("danger");
-  const group = cancel.parentElement!;
-  expect(group.localName).toBe("wt-form-actions");
-  expect(cancel.slot).toBe("cancel");
-  expect(clear.slot).toBe("cancel");
-  expect([...group.querySelectorAll('[slot="cancel"]')]).toEqual([cancel, clear]);
-  expect(save.slot).toBe("");
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  expect(clear.getBoundingClientRect().left).toBeGreaterThan(cancel.getBoundingClientRect().right);
-  expect(clear.getBoundingClientRect().right).toBeLessThan(save.getBoundingClientRect().left);
+  expect(clear.variant).toBe("secondary");
+  expect(clear.textContent!.trim()).toBe("Go back to Downstairs");
+  expect(clear.closest("wt-form-actions")).toBeNull();
+  expect(one(el, "[data-test=route-explanation]")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
+    "Cocktails on the Terrace go to Upstairs. Without this choice they would go to Downstairs, the station chosen for Cocktails in all zones.",
+  );
+  await click(el, "clear-cell");
+  expect(clears).toEqual([null]);
 });
 
 it.each(["en", "es"] as const)(
@@ -399,7 +399,7 @@ it("drops a line's period the model no longer lists, without counting it as a ch
   expect(linePeriods(el).map((field) => field.values)).toEqual([["lunch"]]);
   expect(button(el, "save-cell")!.disabled).toBe(true);
   const inherited = await mount({
-    inheritedFrom: "Every zone",
+    inherited: true,
     periods: [{ periodId: "deleted", target: down }],
   });
   expect(linePeriods(inherited)).toEqual([]);
@@ -477,11 +477,14 @@ it("puts a refusal naming no shown line at the bottom", async () => {
   expect(bottom(el)).toBe("This station is disabled. Choose an active station.");
 });
 
-it("opens a standard-width modal at the medium height", async () => {
+it("opens a content-sized editor at 640 px on a wide display", async () => {
+  await page.viewport(1280, 800);
   const el = await mount();
   const modal = one<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!;
-  expect(modal.getAttribute("size")).toBe("standard");
-  expect(modal.getAttribute("height")).toBe("medium");
+  await modal.updateComplete;
+  const dialog = modal.shadowRoot!.querySelector("dialog")!;
+  expect(dialog.getBoundingClientRect().width).toBeCloseTo(640, 0);
+  expect(dialog.getBoundingClientRect().height).toBeLessThan(400);
 });
 
 it("Cancel closes and tells the screen", async () => {
@@ -497,17 +500,28 @@ it("Cancel closes and tells the screen", async () => {
   await expect.poll(() => el.open).toBe(false);
 });
 
-it("names where an inherited choice comes from", async () => {
-  const el = await mount({ inheritedFrom: "Every zone" });
-  expect(one(el, "[data-test=inherited-from]")!.textContent!.trim()).toBe("From Every zone");
-  const stored = await mount();
-  expect(one(stored, "[data-test=inherited-from]")).toBeNull();
+it("names the destination and why it is used before offering Set here", async () => {
+  const el = await mount({
+    inherited: true,
+    place: "Cocktails on the Terrace",
+    fallback: { station: "Upstairs", reason: "the station chosen for Cocktails in all zones" },
+  });
+  expect(one(el, "[data-test=route-explanation]")!.textContent!.trim()).toBe(
+    "Cocktails on the Terrace go to Upstairs, the station chosen for Cocktails in all zones.",
+  );
+  expect(one(el, "[data-test=route-explanation] strong")?.textContent).toBe("Upstairs");
+  expect(button(el, "save-cell")!.textContent!.trim()).toBe("Set here");
+  expect(button(el, "save-cell")!.disabled).toBe(false);
+  expect(button(el, "add-line")!.textContent!.trim()).toBe(
+    "+ A different station at certain times",
+  );
+  expect(button(el, "add-line")!.variant).toBe("link");
 });
 
 it("a Terrace cell inheriting two departments' Lunches keeps only its department's", async () => {
   const el = await mount(
     {
-      inheritedFrom: "Every zone",
+      inherited: true,
       periods: [
         { periodId: "lunch", target: down },
         { periodId: "bar-lunch", target: down },
@@ -526,7 +540,7 @@ it("a Terrace cell inheriting two departments' Lunches keeps only its department
 
 it("offers a zone that serves no department no period lines, and copies none it inherits", async () => {
   const el = await mount(
-    { inheritedFrom: "Every zone", periods: [{ periodId: "lunch", target: down }] },
+    { inherited: true, periods: [{ periodId: "lunch", target: down }] },
     { zoneWithoutDepartment: true },
   );
   expect(button(el, "add-line")).toBeNull();
@@ -541,7 +555,7 @@ it("offers a zone that serves no department no period lines, and copies none it 
 
 it("leaves out an inherited period whose menus dropped the row's products", async () => {
   const el = await mount({
-    inheritedFrom: "Every zone",
+    inherited: true,
     periods: [
       { periodId: "lunch", target: down },
       { periodId: "brunch", target: down },
@@ -561,7 +575,7 @@ it("leaves out a category's Lunch from a product row Lunch does not offer, and n
     {
       address: { row: { kind: "product", productId: "daiquiri" }, zoneId: "terrace" },
       label: "Daiquiri, Terrace",
-      inheritedFrom: "Cocktails",
+      inherited: true,
       periods: [
         { periodId: "lunch", target: down },
         { periodId: "breakfast", target: up },
@@ -581,7 +595,7 @@ it("leaves out a category's Lunch from a product row Lunch does not offer, and n
 
 it("shows no left-out line when every inherited period is kept", async () => {
   const el = await mount({
-    inheritedFrom: "Every zone",
+    inherited: true,
     periods: [{ periodId: "lunch", target: down }],
   });
   expect(one(el, "[data-test=not-copied]")).toBeNull();
@@ -589,14 +603,28 @@ it("shows no left-out line when every inherited period is kept", async () => {
 
 it("speaks Spanish", async () => {
   setLocale("es");
-  const el = await mount({ inheritedFrom: "Todas las zonas" });
+  const words = VENUE_SERVICE_STRINGS.es;
+  const place = words["routing.editor_zone"]
+    .replace("{row}", "Cocktails")
+    .replace("{zone}", "Terrace");
+  const reason = words["routing.editor_reason_category_zone"]
+    .replace("{row}", "Drinks")
+    .replace("{zone}", "Terrace");
+  const el = await mount({
+    inherited: true,
+    place,
+    fallback: { station: "Upstairs", reason },
+  });
   expect(one<Combobox>(el, "[name=target]")!.label).toBe(
     VENUE_SERVICE_STRINGS.es["routing.line_station"],
   );
   expect(button(el, "add-line")!.textContent!.trim()).toBe(
     VENUE_SERVICE_STRINGS.es["routing.add_line"],
   );
-  expect(one(el, "[data-test=inherited-from]")!.textContent!.trim()).toBe("De Todas las zonas");
+  expect(one(el, "[data-test=route-explanation]")!.textContent!.trim()).toBe(
+    `${place} van a Upstairs, ${reason}.`,
+  );
+  expect(button(el, "save-cell")!.textContent!.trim()).toBe(words["routing.editor_pin"]);
 });
 
 it("keeps the draft and a refusal when handed a new object for the same cell, and starts afresh for another cell", async () => {
@@ -694,7 +722,7 @@ it("names each line's Remove by its periods, or by its place while it has none",
 it("says in Spanish which inherited periods were not copied", async () => {
   setLocale("es");
   const el = await mount({
-    inheritedFrom: "Todas las zonas",
+    inherited: true,
     periods: [{ periodId: "brunch", target: down }],
   });
   expect(one(el, "[data-test=not-copied]")!.textContent!.trim()).toBe(
@@ -825,7 +853,7 @@ describe("a stored line whose period's menus no longer offer the row", () => {
 
   it("notes nothing on a line the cell inherits", async () => {
     const el = await mount({
-      inheritedFrom: "Every zone",
+      inherited: true,
       periods: [{ periodId: "lunch", target: down, notOffered: true }],
     });
     expect(linePeriods(el).map((field) => field.values)).toEqual([["lunch"]]);
@@ -856,7 +884,9 @@ it.each(
       el.setAttribute("data-theme", theme);
       await el.updateComplete;
       expect(button(el, "add-line")!.textContent!.trim()).toBe(
-        locale === "en" ? "+ Add route" : VENUE_SERVICE_STRINGS.es["routing.add_line"],
+        locale === "en"
+          ? "+ A different station at certain times"
+          : VENUE_SERVICE_STRINGS.es["routing.add_line"],
       );
       await page.screenshot({
         path: `__screenshots__/look/a457-route-editor-${locale}-${theme}-${width}.png`,

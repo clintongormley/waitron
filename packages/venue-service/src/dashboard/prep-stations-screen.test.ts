@@ -177,6 +177,41 @@ async function routingGrid(el: PrepStationsScreen) {
   await grid?.updateComplete;
   return grid;
 }
+async function openDefaultEditor(el: PrepStationsScreen) {
+  const grid = (await routingGrid(el))!;
+  gridCombo(grid, "all", "every")!.button().click();
+  await grid.updateComplete;
+  const editor = grid.shadowRoot!.querySelector("routing-cell-editor")!;
+  await editor.updateComplete;
+  return editor;
+}
+async function saveDefault(el: PrepStationsScreen, stationId: string) {
+  const editor = await openDefaultEditor(el);
+  editor.shadowRoot!.querySelector('wt-combobox[name="target"]')!.dispatchEvent(
+    new CustomEvent("wt-change", {
+      detail: { value: `station:${stationId}` },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await editor.updateComplete;
+  editor.shadowRoot!.querySelector<HTMLElement>('[data-test="save-cell"]')!.click();
+  await settle(el);
+}
+const withTerraceStation = (): PrepStationsView => ({
+  ...view,
+  routing: {
+    ...view.routing,
+    stations: [
+      ...view.routing.stations,
+      { id: "terrace", name: "Terrace", active: true, colour: "red" },
+    ],
+  },
+  stations: [
+    ...view.stations,
+    { ...view.stations[0]!, id: "terrace", name: "Terrace", isDefault: false },
+  ],
+});
 const containing = (words: string) => new RegExp(words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 /** What a routing cell draws: its button's target and accessible name, and its refusal. */
 function gridCombo(grid: HTMLElement, row: string, zone: string) {
@@ -1148,24 +1183,6 @@ it("the station editor opens on the station's colour and names the other active 
       .map(({ value, usedBy }) => [value, usedBy]),
   ).toEqual([["orange", ["Station 1"]]]);
 });
-it("makes a nondefault station the default", async () => {
-  const changed = {
-    ...view,
-    stations: [
-      ...view.stations,
-      { ...view.stations[0]!, id: "terrace", name: "Terrace", isDefault: false, displayOrder: 2 },
-    ],
-  };
-  const a = api({ load: vi.fn().mockResolvedValue(changed) });
-  const el = await mount(a);
-  const field = q(el, 'wt-combobox[name="defaultStation"]') as WtCombobox;
-  expect(field.label).toBe("Dishes with no route go to");
-  expect(field.value).toBe("bar");
-  expect(field.options.map(({ value }) => value)).toEqual(["bar", "terrace"]);
-  await editSaveField(el, field, "terrace");
-  expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("terrace");
-  expect(q(el, '[data-test="make-default-terrace"]')).toBeNull();
-});
 it("saves station name and thresholds together through the editor", async () => {
   const next = withUpstairs({ open: true, why: "open" });
   const a = api({ load: vi.fn().mockResolvedValue(next) });
@@ -1697,13 +1714,7 @@ it("reports an initial routing load failure and recovers when live data refreshe
 it("keeps a failed save's message through a later failed refresh and the recovery", async () => {
   setLocale("en");
   const liveData = new LiveData();
-  const withTerrace = {
-    ...view,
-    stations: [
-      ...view.stations,
-      { ...view.stations[0]!, id: "terrace", name: "Terrace", isDefault: false, displayOrder: 2 },
-    ],
-  };
+  const withTerrace = withTerraceStation();
   const load = vi.fn().mockResolvedValue(withTerrace);
   const a = api({
     liveData,
@@ -1716,10 +1727,9 @@ it("keeps a failed save's message through a later failed refresh and the recover
   await vi.waitFor(() =>
     expect(q(el, '[role="alert"]')?.textContent).toContain("could not be loaded"),
   );
-  await editSaveField(el, q(el, 'wt-combobox[name="defaultStation"]')!, "terrace");
-  await vi.waitFor(() =>
-    expect(q(el, '[role="alert"]')?.textContent).toContain("could not be saved"),
-  );
+  await saveDefault(el, "terrace");
+  const cell = gridCombo((await routingGrid(el))!, "all", "every")!;
+  expect(cell.error).toContain("could not be saved");
   liveData.refresh();
   await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(3));
   await settle(el);
@@ -1727,7 +1737,7 @@ it("keeps a failed save's message through a later failed refresh and the recover
   liveData.refresh();
   await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(4));
   await settle(el);
-  expect(q(el, '[role="alert"]')?.textContent).toContain("could not be saved");
+  expect(cell.error).toContain("could not be saved");
 });
 
 it("Delete ignores a stored inactive fallback and makes one request without changing its mapping", async () => {
@@ -2226,7 +2236,8 @@ it.each([
   },
 ])(
   "uses category and Delete wording without deleted stations ($locale)",
-  async ({ locale, heading, disable }) => {
+  async ({ locale, heading, field, disable }) => {
+    await page.viewport(1280, 800);
     setLocale(locale);
     // A cell's name is read from what it draws, so the grid's tab is the one shown.
     history.replaceState(null, "", "/prep-stations/view/routing");
@@ -2237,12 +2248,16 @@ it.each([
       }),
     );
     const grid = (await routingGrid(el))!;
-    expect(grid.shadowRoot!.querySelector("thead th")!.textContent!.trim()).toBe(heading);
+    expect(grid.shadowRoot!.querySelector<HTMLTableCellElement>("thead th")!.innerText.trim()).toBe(
+      heading,
+    );
     expect(q(el, '[data-test="delete-bar"]')!.textContent!.trim()).toBe(disable);
     expect(q(el, '[data-test="enable-upstairs"]')).toBeNull();
-    expect(
-      grid.shadowRoot!.querySelector('td[data-row="all"][data-zone="every"]')!.textContent!.trim(),
-    ).toBe("Bar");
+    const defaultCell = gridCombo(grid, "all", "every")!;
+    expect(defaultCell.shown).toBe("Bar");
+    await defaultCell
+      .named()
+      .toHaveAccessibleName(new RegExp(containing(field).source.replaceAll(", ", " ?, ")));
   },
 );
 
@@ -3427,13 +3442,6 @@ describe("Routing grid", () => {
     );
   /** Opens the cell's editor and saves `label` as its station, or presses Clear setting. */
   async function chooseCell(el: PrepStationsScreen, row: string, zone: string, label: string) {
-    if (row === "all" && zone === "every") {
-      const box = q(el, 'wt-combobox[name="defaultStation"]') as WtCombobox;
-      const option = box.options.find((option) => option.label === label)!;
-      box.value = option.value;
-      await editSaveField(el, box, option.value);
-      return;
-    }
     cellCombo(el, row, zone).button().click();
     await gridOf(el).updateComplete;
     const editor = cellEditor(el)!;
@@ -3474,12 +3482,17 @@ describe("Routing grid", () => {
       expect(routing.querySelector(old)).toBeNull();
   });
 
-  it("the route-change notice opens a wide modal at the medium height", async () => {
+  it("the route-change notice fits its content within 640 px", async () => {
+    await page.viewport(1280, 800);
     const { el } = await mountGrid({ preview: vi.fn().mockResolvedValue([breadMove]) });
     await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    const preview = q(el, '[data-test="routing-preview"]')!;
-    expect(preview.getAttribute("size")).toBe("wide");
-    expect(preview.getAttribute("height")).toBe("medium");
+    const preview = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+      '[data-test="routing-preview"]',
+    )!;
+    await preview.updateComplete;
+    const dialog = preview.shadowRoot!.querySelector("dialog")!;
+    expect(dialog.getBoundingClientRect().width).toBeCloseTo(640, 0);
+    expect(dialog.getBoundingClientRect().height).toBeLessThan(400);
   });
 
   it("choosing a cell value previews the moves and saves only after confirmation", async () => {
@@ -4122,27 +4135,61 @@ describe("Routing grid", () => {
       );
     });
 
-    it("saves the Routes default choice without opening a cell editor", async () => {
+    it("opens the default in the first cell and saves directly when nobody moves", async () => {
       const { a, el } = await mountGrid({
         setDefaultStation: vi.fn().mockResolvedValue(undefined),
       });
+      expect(q(el, '[data-test="default-setting"]')).toBeNull();
       await chooseCell(el, "all", "every", "Kitchen");
+      expect(a.preview).toHaveBeenCalledExactlyOnceWith({
+        kind: "default",
+        address: { row: { kind: "all" }, zoneId: null },
+        target: kitchenTarget,
+      });
       expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
+      expect(a.setCell).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(cellEditor(el)).toBeNull());
     });
-
-    it("shows a refused Routes default choice at the selector and on the page", async () => {
-      const { el } = await mountGrid({
-        setDefaultStation: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    it("shows a refused default write in the cell and its open editor", async () => {
+      const { a, el } = await mountGrid({
+        setDefaultStation: vi
+          .fn()
+          .mockRejectedValue({ code: "station.not_found", params: { stationId: "kitchen" } }),
       });
       await chooseCell(el, "all", "every", "Kitchen");
-      expect((q(el, 'wt-combobox[name="defaultStation"]') as WtCombobox).error).toBe(
-        "The change could not be saved.",
-      );
-      expect(cellEditor(el)).toBeNull();
-      expect((q(el, 'wt-combobox[name="defaultStation"]') as WtCombobox).value).toBe("bar");
-      expect(q(el, '[role="alert"]')!.textContent!.trim()).toBe("The change could not be saved.");
+      expect(cellCombo(el, "all", "every").error).toBe("The change could not be saved.");
+      expect(cellCombo(el, "all", "every").value).toBe("station:bar");
+      expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
+      expect(a.setCell).not.toHaveBeenCalled();
+      const actions = cellEditor(el)!.shadowRoot!.querySelector("wt-form-actions")!;
+      expect(actions.error).toBe("The change could not be saved.");
     });
+  });
+
+  it("reviews the default change before saving and restores the old cell on cancel", async () => {
+    const { a, el } = await mountGrid({ preview: vi.fn().mockResolvedValue([breadMove]) });
+    await chooseCell(el, "all", "every", "Kitchen");
+    const preview = q(el, '[data-test="routing-preview"]')!;
+    expect(preview.textContent).toContain(
+      "All categories, Every zone: this changes Bar to Kitchen.",
+    );
+    expect(preview.textContent).toContain("Bread");
+    expect(
+      preview.querySelector("wt-button[data-test=confirm-routing]")!.getAttribute("variant"),
+    ).toBe("primary");
+    expect(cellCombo(el, "all", "every").shown).toBe("Kitchen");
+    expect(a.setDefaultStation).not.toHaveBeenCalled();
+    q(el, '[data-test="cancel-routing"]')!.click();
+    await settle(el);
+    expect(cellCombo(el, "all", "every").shown).toBe("Bar");
+    expect(a.setDefaultStation).not.toHaveBeenCalled();
+    expect(cellEditor(el)).not.toBeNull();
+    cellEditor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-test="save-cell"]')!.click();
+    await settle(el);
+    q(el, '[data-test="confirm-routing"]')!.click();
+    await settle(el);
+    expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
+    expect(a.setCell).not.toHaveBeenCalled();
   });
 
   it("a preview refused for a disabled station shows in the cell without opening confirmation or writing", async () => {
@@ -4259,6 +4306,7 @@ describe("Routing grid", () => {
     expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved.");
     expect(formActions(el).error).toBe("Drinks, Terrace: The change could not be saved.");
 
+    vi.mocked(a.preview).mockResolvedValueOnce([]);
     await chooseCell(el, "all", "every", "Kitchen");
     expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
     await settle(el);
@@ -4278,22 +4326,6 @@ describe("Routing grid", () => {
     await gridOf(el).updateComplete;
     expect(cellCombo(el, "c:drinks", "terrace").error).toBe("");
     expect(formActions(el).error).toBe("");
-  });
-
-  it("The Routes selector calls the default route and maps its refusal", async () => {
-    const { a, el } = await mountGrid({
-      setDefaultStation: vi.fn().mockRejectedValue({
-        code: "station.not_found",
-        params: { stationId: "kitchen" },
-      }),
-    });
-    await chooseCell(el, "all", "every", "Kitchen");
-    expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
-    expect(a.preview).not.toHaveBeenCalled();
-    expect(a.setCell).not.toHaveBeenCalled();
-    await vi.waitFor(() =>
-      expect(q(el, '[role="alert"]')?.textContent?.trim()).toBe("The change could not be saved."),
-    );
   });
 
   const foodTerrace = { row: { kind: "category", categoryId: "food" }, zoneId: "terrace" };
@@ -4376,7 +4408,6 @@ describe("Routing grid", () => {
       load,
       preview: vi.fn().mockResolvedValue([breadMove]),
       setCell: vi.fn().mockRejectedValue({ code: "service_zone.not_found" }),
-      setDefaultStation: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     const pageAlert = () => q(el, '[role="alert"]')?.textContent?.trim() ?? "";
     const reread = async (outcome: "fails" | "succeeds") => {
@@ -4398,12 +4429,11 @@ describe("Routing grid", () => {
     await vi.waitFor(() =>
       expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved."),
     );
-    await chooseCell(el, "all", "every", "Kitchen");
-    await vi.waitFor(() => expect(pageAlert()).toBe("The change could not be saved."));
     await reread("fails");
-    expect(pageAlert()).toBe("The change could not be saved.");
+    expect(pageAlert()).toContain("could not be loaded");
+    expect(formActions(el).error).toBe("Drinks, Terrace: The change could not be saved.");
     await reread("succeeds");
-    expect(pageAlert()).toBe("The change could not be saved.");
+    expect(pageAlert()).toBe("");
     expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved.");
     expect(formActions(el).error).toBe("Drinks, Terrace: The change could not be saved.");
   });
@@ -6172,20 +6202,14 @@ describe("A773 station policy: the pass coverage warning", () => {
 
   it("A773 station policy: changing the Routes default does not read the coverage again", async () => {
     const a = api({
-      load: vi.fn().mockResolvedValue({
-        ...view,
-        stations: [
-          ...view.stations,
-          { ...view.stations[0]!, id: "terrace", name: "Terrace", isDefault: false },
-        ],
-      }),
+      load: vi.fn().mockResolvedValue(withTerraceStation()),
       setDefaultStation: vi.fn().mockResolvedValue(undefined),
     });
     const el = await mount(a);
     await settle(el);
     const coverage = passCoverageCalls(a);
     const loads = vi.mocked(a.load).mock.calls.length;
-    await editSaveField(el, q(el, 'wt-combobox[name="defaultStation"]')!, "terrace");
+    await saveDefault(el, "terrace");
     await vi.waitFor(() => expect(vi.mocked(a.load).mock.calls.length).toBe(loads + 1));
     await settle(el);
     expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("terrace");
@@ -6287,22 +6311,28 @@ describe("A773 station policy: the pass coverage warning", () => {
 it("Routes repairs a missing default using active stations only, and respects read-only access", async () => {
   const next = structuredClone(view);
   next.routing.defaultStationId = null;
-  next.stations.push({ ...next.stations[0]!, id: "gone", name: "Gone", active: false });
+  next.routing.stations.push({ id: "gone", name: "Gone", active: false, colour: "blue" });
   const a = api({ load: vi.fn().mockResolvedValue(next) });
   const el = await mount(a);
-  const field = q(el, 'wt-combobox[name="defaultStation"]') as WtCombobox;
+  const editor = await openDefaultEditor(el);
+  const field = editor.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="target"]')!;
+  expect(field.required).toBe(true);
+  expect(
+    editor.shadowRoot!.querySelector('[data-test="route-explanation"]')?.textContent?.trim(),
+  ).toBe("No default prep station is active.");
+  expect(editor.shadowRoot!.querySelector('[data-test="add-line"]')).toBeNull();
+  expect(editor.shadowRoot!.querySelector('[data-test="clear-cell"]')).toBeNull();
   expect(field.value).toBe("");
-  expect(field.options.map(({ value }) => value)).toEqual(["bar"]);
+  expect(field.options.map(({ value }) => value)).toEqual(["station:bar"]);
   expect(q(el, '[data-test="default-repair"]')!.textContent).toContain(
-    "No default prep station is active",
+    "Choose one so dishes with no route have a station to go to.",
   );
-  await editSaveField(el, field, "bar");
+  await saveDefault(el, "bar");
   expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("bar");
   next.routing.canMakeDefault = false;
   const readOnly = await mount(api({ load: vi.fn().mockResolvedValue(next) }));
-  expect(q(readOnly, 'wt-combobox[name="defaultStation"]')).toBeNull();
-  expect(q(readOnly, '[data-test="default-setting"]')!.textContent).toContain(
-    "Only someone who can configure the venue",
+  expect(gridCombo((await routingGrid(readOnly))!, "all", "every")).toBeNull();
+  expect(q(readOnly, '[data-test="default-repair"]')?.textContent?.trim()).toBe(
+    "No default prep station is active.",
   );
-  expect(q(readOnly, '[data-test="default-repair"]')).not.toBeNull();
 });

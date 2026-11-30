@@ -43,10 +43,12 @@ see inside the page's components. Each point below was checked in the source:
 2. **"Late" replaces "Waiting" for the first late flag** (shown in frame 2 and approved with it).
 3. **The Routes table colours every cell by where its dishes go**: full colour and a bold name
    where the cell is set, a paler shade of the same colour where it follows another setting, and
-   a grey name where that differs from the cell to its left (frames 3, 4 and 10). The owner first
+   a grey name in a following zone cell when its destination or period choices differ from the
+   row's saved Every zone settings (frames 3, 4 and 10). The owner first
    chose plain unset cells, then, shown the consequence: "keep names in grey and i think we should
    add back background colours, it makes it easier to see for each cell which destination it goes
-   to". Then, shown the paler shade: "Yes, this look".
+   to". Then, shown the paler shade: "Yes, this look". On 30 November, after seeing the built
+   table beside frame 3, the owner confirmed the comparison: "Every zone rule, land".
 4. **The separate "Dishes with no route go to" field is removed.** The default station is changed
    by opening the top-left cell, with the same preview as every other cell (frame 7: "Remove the
    field").
@@ -92,9 +94,9 @@ it sits in." The table:
 - a cell **set** in itself: the station's full fill (`--wt-color-station-<colour>`), its name in
   bold `--wt-color-text`;
 - a cell that **follows** another setting: a paler fill of its destination's colour (new tokens,
-  §4b), no name when it goes where the cell to its left goes, or the destination's name in
-  `--wt-color-text-muted` when it differs (Mojito and Negroni on the Terrace in the frame); the
-  Every zone column's following cells always show the name in muted text, as today;
+  §4b). A following zone cell hides the name when it matches the row's saved Every zone settings.
+  When it differs, it shows the destination in `--wt-color-text-muted` (Mojito and Negroni on the
+  Terrace in the frame). Following cells in the Every zone column show the name in muted text.
 - the top-left cell reads "All categories" with a second muted line, "and dishes with no route";
 - the header row and the first column stay in place while the table scrolls, the first column
   with a soft shadow on its right edge; the last column is reached by scrolling sideways.
@@ -169,6 +171,11 @@ a red "Delete Downstairs bar prep".
   become `position: sticky`, the first column with a right-edge shadow.
 - At narrow widths the first column's heading uses a shorter string ("Category" / "Categoría") and
   names wrap at spaces (`overflow-wrap: normal`, no `word-break`).
+
+**29 November 2026, watcher clearance for slice 2.** Use the row's saved Every zone destination
+for the muted-name comparison. Frame 3 shows Mojito's blank Downstairs bar zone cell after its
+named Terrace cell. The two zone cells send to different stations, and the blank cell matches
+Every zone.
 
 ### 4c. The default station lives in the top-left cell
 

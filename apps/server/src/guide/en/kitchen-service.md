@@ -354,7 +354,7 @@ one by one.
 
 ## A dish sent after its period ended {#after-period}
 
-To set when each station takes its last orders for a period, open [Periods](opening-hours.md#periods). In **Prep stations** → **Routes**, add a period route. Then use **Any other time, and after last orders** to choose the station for times outside the listed periods.
+To set when each station takes its last orders for a period, open [Periods](opening-hours.md#periods). In **Prep stations**, open **Routes**, choose a cell and select **A different station at certain times**. Then use **Any other time, and after last orders** to choose the station for times outside the listed periods.
 
 On the till, an unsent dish whose period ended earlier the same business day shows a warning sign
 and **Lunch ended**. When you send it from a table, or pay for, send or park the order at the
@@ -475,8 +475,12 @@ instructions and selects their recorded English or Spanish wording to match its 
 
 ## Choose where unrouted dishes go {#default-station}
 
-In **Prep stations**, open **Routes** and choose **Dishes with no route go to**.
-This station receives dishes no route places. To delete it, choose another default here first.
+In **Prep stations**, open **Routes** and select the station in the first row, under **Every zone**.
+Choose where dishes with no route should go and select **Save**. If a review opens, check which
+dishes move and select **Confirm**. To delete the default station, choose another one here first.
+
+Bold names show stations chosen in that cell. Paler cells follow another setting. Open a cell
+to see where its choice comes from or to choose a different station there.
 
 On **Stations**, select a row to edit its settings. Follow a name under **Shown on** to edit
 that device. For a station other than the default, open **When it is closed**. Choose the station

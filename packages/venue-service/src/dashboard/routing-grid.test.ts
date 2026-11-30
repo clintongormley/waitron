@@ -107,7 +107,9 @@ async function mount(
 const root = (el: RoutingGrid) => el.shadowRoot!;
 const bodyRows = (el: RoutingGrid) => [...root(el).querySelectorAll("tbody tr")];
 const rowLabels = (el: RoutingGrid) =>
-  bodyRows(el).map((row) => row.querySelector("th")!.textContent!.replace(/\s+/g, " ").trim());
+  bodyRows(el).map((row) =>
+    row.querySelector("th .toggle, th .name")!.textContent!.replace(/\s+/g, " ").trim(),
+  );
 const cell = (el: RoutingGrid, row: string, zone: string) =>
   root(el).querySelector<HTMLElement>(`td[data-row="${row}"][data-zone="${zone}"]`)!;
 type Combo = HTMLElementTagNameMap["wt-combobox"];
@@ -404,12 +406,18 @@ describe("venue-routing-grid", () => {
   });
 
   it("orders columns Every zone then zones, and rows All then the tree then No category", async () => {
+    await page.viewport(1280, 800);
     const { el } = await mount();
-    const headers = [...root(el).querySelectorAll("thead th")].map((th) => th.textContent!.trim());
+    const headers = [...root(el).querySelectorAll<HTMLTableCellElement>("thead th")].map((th) =>
+      th.innerText.trim(),
+    );
     expect(headers).toEqual(["Category or product", "Every zone", "Terrace", "Inside"]);
     for (const th of root(el).querySelectorAll("thead th"))
       expect(th.getAttribute("scope")).toBe("col");
-    expect(root(el).querySelector("table")).not.toBeNull();
+    const table = root(el).querySelector("table")!;
+    const scroller = table.parentElement!;
+    expect(scroller.getAttribute("aria-label")).toBe("Route table scroll area");
+    expect(scroller.getAttribute("aria-label")).not.toBe(table.getAttribute("aria-label"));
     const order = bodyRows(el).map((row) => row.querySelector("th")!.getAttribute("scope"));
     expect(order[0]).toBe("row");
     expect(rowLabels(el)[0]).toBe("All categories");
@@ -505,6 +513,9 @@ describe("venue-routing-grid", () => {
     expect(old.dataset.target).toBe("station:old");
     const editor = await openEditor(el, old);
     const box = field(editor, "target");
+    expect(
+      editor.shadowRoot!.querySelector('[data-test="route-explanation"]')!.textContent!.trim(),
+    ).toContain("Disabled. Its work goes to Kitchen.");
     expect(box.value).toBe("station:old");
     expect(
       box.options.map((option) => [option.label, option.value === box.value, !!option.disabled]),
@@ -521,6 +532,51 @@ describe("venue-routing-grid", () => {
     expect(emitted.changes).toEqual([]);
     expect(old.dataset.target).toBe("station:old");
     expect(shown(old)).toEqual({ text: "Old kitchen (Disabled)", muted: false });
+  });
+
+  it("names the replacement when clearing a cell would leave it following a disabled station", async () => {
+    const { el } = await mount(
+      routing({
+        cells: [
+          { row: { kind: "category", categoryId: "food" }, zoneId: null, target: station("old") },
+          {
+            row: { kind: "product", productId: "burger" },
+            zoneId: "inside",
+            target: station("bar"),
+          },
+        ],
+      }),
+    );
+    const editor = await openEditor(el, combo(el, "p:burger", "inside")!);
+    expect(
+      editor.shadowRoot!.querySelector('[data-test="route-explanation"]')?.textContent,
+    ).toContain("Without this choice they would go to Kitchen, because Old kitchen is disabled.");
+    expect(editor.shadowRoot!.querySelector('[data-test="clear-cell"]')?.textContent?.trim()).toBe(
+      "Go back to Kitchen",
+    );
+  });
+
+  it("explains that clearing leaves the till to ask when there is no replacement", async () => {
+    const { el } = await mount(
+      routing({
+        defaultStationId: null,
+        cells: [
+          { row: { kind: "category", categoryId: "food" }, zoneId: null, target: station("old") },
+          {
+            row: { kind: "product", productId: "burger" },
+            zoneId: "inside",
+            target: station("bar"),
+          },
+        ],
+      }),
+    );
+    const editor = await openEditor(el, combo(el, "p:burger", "inside")!);
+    expect(
+      editor.shadowRoot!.querySelector('[data-test="route-explanation"]')?.textContent,
+    ).toContain("Without this choice the till will ask where to send its dishes.");
+    expect(editor.shadowRoot!.querySelector('[data-test="clear-cell"]')?.textContent?.trim()).toBe(
+      "Clear this route",
+    );
   });
 
   it("a saved disabled station is drawn with its Spanish disabled wording", async () => {
@@ -685,6 +741,7 @@ describe("venue-routing-grid", () => {
   });
 
   it("removing a zone destroys its open editor instead of handing it to the neighbouring zone", async () => {
+    await page.viewport(1280, 800);
     const { el, emitted } = await mount();
     const box = combo(el, "c:drinks", "terrace")!;
     const editor = await openEditor(el, box);
@@ -696,7 +753,9 @@ describe("venue-routing-grid", () => {
     expect(editorOf(el)).toBeNull();
     expect(combo(el, "c:drinks", "inside")).not.toBe(box);
     expect(root(el).querySelector('td[data-zone="terrace"]')).toBeNull();
-    const headers = [...root(el).querySelectorAll("thead th")].map((th) => th.textContent!.trim());
+    const headers = [...root(el).querySelectorAll<HTMLTableCellElement>("thead th")].map((th) =>
+      th.innerText.trim(),
+    );
     expect(headers).toEqual(["Category or product", "Every zone", "Inside"]);
     // A save in the departed editor reaches nobody.
     editorButton(editor, "save-cell")!.click();
@@ -751,12 +810,12 @@ describe("venue-routing-grid", () => {
     expect(shown(button)).toEqual({ text: "Bar", muted: false });
   });
 
-  it("All × Every zone shows the default without an editing action, or No station", async () => {
-    const { el } = await mount();
+  it("All × Every zone shows the default without an editing action in a read-only view", async () => {
+    const { el } = await mount(routing({ canMakeDefault: false }));
     const fixed = cell(el, "all", "every");
     expect(fixed.textContent!.trim()).toBe("Kitchen");
     expect(fixed.querySelector("button")).toBeNull();
-    const repair = await mount(routing({ defaultStationId: null }));
+    const repair = await mount(routing({ defaultStationId: null, canMakeDefault: false }));
     expect(cell(repair.el, "all", "every").textContent!.trim()).toBe("No station");
     expect(cell(repair.el, "all", "every").querySelector("button")).toBeNull();
   });
@@ -966,12 +1025,13 @@ describe("venue-routing-grid", () => {
       );
     });
 
-    it("the All categories × Every zone cell shows only the default station for both permissions", async () => {
-      for (const canMakeDefault of [true, false]) {
-        const { el } = await mount(routing({ canMakeDefault }));
-        expect(cell(el, "all", "every").textContent!.trim()).toBe("Kitchen");
-        expect(cell(el, "all", "every").querySelector("button")).toBeNull();
-      }
+    it("names the editable default cell and shows only the station", async () => {
+      const { el } = await mount(routing({ canMakeDefault: true }));
+      const initial = combo(el, "all", "every")!;
+      expect(shown(initial)).toEqual({ text: "Kitchen", muted: false });
+      await named(initial).toHaveAccessibleName(
+        spoken("All categories, Every zone: Kitchen, the default station."),
+      );
     });
 
     it("says none of it in Spanish either", async () => {
@@ -1012,7 +1072,7 @@ describe("venue-routing-grid", () => {
     const { el } = await mount();
     const scroller = root(el).querySelector<HTMLElement>('[data-test="grid-scroll"]')!;
     const first = root(el).querySelector("thead th")!.getBoundingClientRect().width;
-    expect(first).toBeLessThanOrEqual(96);
+    expect(first).toBeLessThanOrEqual(128);
     expect(first).toBeLessThan(scroller.clientWidth / 2);
     // A long label wraps instead of widening the column.
     const long = await mount(
@@ -1026,7 +1086,7 @@ describe("venue-routing-grid", () => {
     const label = [...root(long.el).querySelectorAll("tbody th")].find((th) =>
       th.textContent!.includes("A very long"),
     )!;
-    expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(96);
+    expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(128);
   });
 
   it("at phone width the Every zone column and the first zone column fit without scrolling", async () => {
@@ -1037,6 +1097,8 @@ describe("venue-routing-grid", () => {
     const visibleEnd =
       scroller.getBoundingClientRect().left + scroller.clientLeft + scroller.clientWidth;
     const [label, every, first] = [...root(el).querySelectorAll("thead th")];
+    expect((label as HTMLElement).innerText.trim()).toBe("Category");
+    expect(bodyRows(el)[0]!.querySelector("th")!.textContent).toContain("and dishes with no route");
     expect(every!.textContent).toContain("Every zone");
     expect(first!.textContent).toContain("Terrace");
     expect(every!.getBoundingClientRect().right).toBeLessThanOrEqual(visibleEnd);
@@ -1063,6 +1125,75 @@ describe("venue-routing-grid", () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(label.getBoundingClientRect().left).toBeCloseTo(
       scroller.getBoundingClientRect().left + scroller.clientLeft,
+      0,
+    );
+  });
+
+  it("fits Charcuterie and Lunch mains on one line at 390 px", async () => {
+    await page.viewport(390, 800);
+    const { el } = await mount(
+      routing({
+        categories: routing().categories.map((category) => ({
+          ...category,
+          name:
+            category.id === "drinks"
+              ? "Charcuterie"
+              : category.id === "food"
+                ? "Lunch mains"
+                : category.name,
+        })),
+      }),
+    );
+    for (const row of ["c:drinks", "c:food"]) {
+      const label = rowHeader(el, row).querySelector<HTMLElement>(".name")!;
+      expect(label.scrollWidth, row).toBeLessThanOrEqual(label.clientWidth);
+      expect(boxes(texts(label)[0]!), row).toHaveLength(1);
+    }
+  });
+
+  it("fades the right edge while there are more zones to scroll to", async () => {
+    await page.viewport(390, 800);
+    const { el } = await mount(routing(), { model: null });
+    el.model = routing();
+    await el.updateComplete;
+    const scroll = root(el).querySelector<HTMLElement>(".scroll")!;
+    await vi.waitFor(() => expect(getComputedStyle(scroll).maskImage).toContain("linear-gradient"));
+    scroll.focus();
+    expect(scroll.matches(":focus-visible")).toBe(true);
+    expect(parseFloat(getComputedStyle(scroll).outlineOffset)).toBeLessThan(0);
+    scroll.scrollLeft = scroll.scrollWidth;
+    await vi.waitFor(() => expect(getComputedStyle(scroll).maskImage).toBe("none"));
+  });
+
+  it("keeps long category names inside their own column on a phone", async () => {
+    await page.viewport(390, 800);
+    const { el } = await mount(
+      routing({
+        categories: routing().categories.map((category) =>
+          category.id === "drinks"
+            ? { ...category, name: "Extraordinarylongsinglewordcategory" }
+            : category,
+        ),
+      }),
+    );
+    const button = root(el).querySelector<HTMLButtonElement>('button[data-category="drinks"]')!;
+    const label = button.querySelector<HTMLElement>(".name")!;
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+    expect(getComputedStyle(label).overflowX).toBe("hidden");
+    await named(button).toHaveAccessibleName("Extraordinarylongsinglewordcategory");
+  });
+
+  it("keeps the zone headers in view when the table scrolls down", async () => {
+    await page.viewport(390, 800);
+    const { el } = await mount();
+    const scroller = root(el).querySelector<HTMLElement>('[data-test="grid-scroll"]')!;
+    scroller.style.maxBlockSize = "80px";
+    const header = root(el).querySelectorAll("thead th")[1]!;
+    scroller.scrollTop = 100;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(scroller.scrollTop).toBeGreaterThan(0);
+    expect(header.getBoundingClientRect().top).toBeCloseTo(
+      scroller.getBoundingClientRect().top + scroller.clientTop,
       0,
     );
   });
@@ -1211,7 +1342,9 @@ describe("venue-routing-grid", () => {
         const name = boxes(texts(rowHeader(el, row))[0]!);
         expect(name, row).toHaveLength(1);
         const height = rowHeader(el, row).closest("tr")!.getBoundingClientRect().height;
-        expect(height, row).toBeLessThanOrEqual(tap + 1.5);
+        const noteHeight =
+          rowHeader(el, row).querySelector(".all-note")?.getBoundingClientRect().height ?? 0;
+        expect(height, row).toBeLessThanOrEqual(tap + noteHeight + 1.5);
         const station = boxes(texts(cell(el, row, "every").querySelector(".station")!)[0]!);
         expect(Math.abs(name[0]!.top - station[0]!.top), row).toBeLessThanOrEqual(2);
       }
@@ -1403,6 +1536,9 @@ describe("venue-routing-grid", () => {
       expect(own.cell).toEqual({
         address: drinks,
         label: "Drinks, Every zone",
+        place: "Drinks in all zones",
+        inherited: false,
+        fallback: { station: "Kitchen", reason: "where dishes with no route go" },
         target: station("bar"),
         periods: [{ periodId: "lunch", target: station("kitchen") }],
       });
@@ -1418,16 +1554,24 @@ describe("venue-routing-grid", () => {
         label: "Drinks › Cola, Terrace",
         target: station("bar"),
         periods: [{ periodId: "lunch", target: station("kitchen") }],
-        inheritedFrom: "Drinks, Every zone",
+        inherited: true,
+        place: "Orders for Cola on the Terrace",
+        fallback: { station: "Bar", reason: "the station chosen for Drinks" },
       });
       expect(cola.rowProductIds).toEqual(["cola"]);
       expect(cola.zoneDepartmentId).toBe("dining");
       expect(cola.zoneWithoutDepartment).toBe(false);
 
       const burger = await openEditor(el, combo(el, "p:burger", "terrace")!);
-      expect(burger.cell!.inheritedFrom).toBe("Every zone");
+      expect(burger.cell!.fallback).toEqual({
+        station: "Kitchen",
+        reason: "the station chosen for Burger in all zones",
+      });
       const bread = await openEditor(el, combo(el, "p:bread", "every")!);
-      expect(bread.cell!.inheritedFrom).toBe("the default station");
+      expect(bread.cell!.fallback).toEqual({
+        station: "Kitchen",
+        reason: "where dishes with no route go",
+      });
       expect(bread.cell!.periods).toEqual([]);
       const none = await openEditor(el, combo(el, "no_category", "inside")!);
       expect(none.rowProductIds).toEqual(["bread"]);
@@ -1844,16 +1988,20 @@ describe("station colours", () => {
       }),
     );
     await expanded(el);
+    expect(styleOf(combo(el, "p:cola", "terrace")!)).toBe("differs");
     expect(styleOf(combo(el, "p:cola", "inside")!)).toBe("blank");
     expect(colourOf(el, "p:cola", "inside")).toBe("blue");
     expect(getComputedStyle(cell(el, "p:cola", "inside")).backgroundColor).toBe(
-      fill(el, "--wt-color-station-blue"),
+      fill(el, "--wt-color-station-blue-pale"),
     );
     expect(colourOf(el, "c:drinks", "terrace")).toBe("orange");
     expect(getComputedStyle(cell(el, "c:drinks", "terrace")).backgroundColor).toBe(
       fill(el, "--wt-color-station-orange"),
     );
     expect(colourOf(el, "c:drinks", "every")).toBe("blue");
+    expect(getComputedStyle(cell(el, "p:cola", "terrace")).backgroundColor).toBe(
+      fill(el, "--wt-color-station-orange-pale"),
+    );
   });
 
   it("paints the default cell, read-only as well", async () => {
@@ -1896,7 +2044,7 @@ describe("station colours", () => {
     const { el } = await mount();
     const td = cell(el, "c:food", "every");
     expect(colourOf(el, "c:food", "every")).toBe("orange");
-    const orange = fill(el, "--wt-color-station-orange");
+    const orange = fill(el, "--wt-color-station-orange-pale");
     const box = combo(el, "c:food", "every")!;
     await userEvent.hover(box);
     expect(box.matches(":hover")).toBe(true);
@@ -2006,7 +2154,7 @@ describe("station colours", () => {
     );
   });
 
-  it("lists each station the grid sends to once in a key under the grid", async () => {
+  it("lists each station the grid sends to once in a key above the grid", async () => {
     const keyNames = (el: RoutingGrid) =>
       [...root(el).querySelectorAll(".key li")].map((item) => item.textContent!.trim());
     const { el } = await mount(
@@ -2020,13 +2168,16 @@ describe("station colours", () => {
     const key = root(el).querySelector<HTMLElement>("ul.key")!;
     expect(key.getAttribute("aria-label")).toBe("Station colours");
     expect(key.compareDocumentPosition(root(el).querySelector(".scroll")!)).toBe(
-      Node.DOCUMENT_POSITION_PRECEDING,
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
+    expect(key.nextElementSibling!.textContent).toContain("Paler: follows its row");
     expect(keyNames(el)).toEqual(["Kitchen", "Bar", "Terrace bar"]);
     const swatch = key.querySelector<HTMLElement>("li .swatch")!;
     expect(swatch.getAttribute("aria-hidden")).toBe("true");
     expect(swatch.dataset.stationColour).toBe("orange");
-    expect(getComputedStyle(swatch).backgroundColor).toBe(fill(el, "--wt-color-station-orange"));
+    expect(getComputedStyle(swatch).backgroundColor).toBe(
+      fill(el, "--wt-color-station-orange-dot"),
+    );
     const search = root(el).querySelector<HTMLElement>('wt-input[name="search"]')!;
     await userEvent.fill(search.shadowRoot!.querySelector("input")!, "bread");
     await el.updateComplete;
@@ -2563,6 +2714,9 @@ describe("one period", () => {
     expect(editor.cell).toEqual({
       address: { row: { kind: "category", categoryId: "pizzas" }, zoneId: null },
       label: "PIZZAS, Every zone",
+      place: "PIZZAS in all zones",
+      inherited: false,
+      fallback: { station: "Kitchen", reason: "where dishes with no route go" },
       target: station("kitchen"),
       periods: [
         { periodId: "lunch", target: station("oven") },
