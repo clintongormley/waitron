@@ -1897,12 +1897,16 @@ describe("a printing problem whose dishes move to another bill", () => {
       stationName: "Kitchen",
       since: await createdAtOf(failed),
     };
-    expect(await problemsOf(table4.partyId)).toEqual([
-      { workingOrderId: table4.tabId, ...problem },
-    ]);
-    expect(await problemsOf(table5.partyId)).toEqual([
-      { workingOrderId: table5.tabId, ...problem },
-    ]);
+    for (const { partyId, tabId } of [table4, table5]) {
+      const [burger] = await db
+        .select({ id: workingOrderLines.id })
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, tabId));
+      const { printProblems } = await inTx((tx) => listPrintProblems(tx, partyId));
+      expect(printProblems).toMatchObject([
+        { workingOrderId: tabId, ...problem, lineIds: [burger!.id] },
+      ]);
+    }
 
     await reprintPrinted(v, table5.tabId);
     expect(await problemsOf(table5.partyId)).toEqual([]);
