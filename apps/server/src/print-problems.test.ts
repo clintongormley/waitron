@@ -284,7 +284,15 @@ async function waitingAt(printerId: string): Promise<number> {
 }
 
 const problemsOf = (partyId: string, now?: Date) =>
-  inTx((tx) => listPrintProblems(tx, partyId, now));
+  inTx(async (tx) => {
+    const { printProblems } = await listPrintProblems(tx, partyId, now);
+    return printProblems.map(({ workingOrderId, stationId, stationName, since }) => ({
+      workingOrderId,
+      stationId,
+      stationName,
+      since,
+    }));
+  });
 
 async function stationCard(stationId: string, orderId: string) {
   const cards = await inTx((tx) => listStationQueue(tx, stationId));
@@ -411,6 +419,43 @@ describe("a printing problem on the table and the station (Review Focus 6)", () 
     expect("printProblem" in (await stationCard(v.kitchenStationId, table4.tabId))).toBe(false);
     await setJob(job, { createdAt: new Date(Date.now() - JOBS_WAITING_MS - 60_000).toISOString() });
     expect((await stationCard(v.kitchenStationId, table4.tabId)).printProblem).toBe(true);
+  });
+
+  it("keeps reprinting visible until paper prints, and offers Reprint again when it fails or times out", async () => {
+    const v = await setupVenue();
+    const table = await firedTable(v, "Table 4");
+    const job = await jobFor(table.tabId, v.kitchenPrinterId);
+    const createdAt = await createdAtOf(job);
+    const waitingEnds = Date.parse(createdAt) + JOBS_WAITING_MS;
+    const read = (at: number) => inTx((tx) => listPrintProblems(tx, table.partyId, new Date(at)));
+    const warning = {
+      workingOrderId: table.tabId,
+      stationId: v.kitchenStationId,
+      stationName: "Kitchen",
+      since: createdAt,
+      printerIds: [v.kitchenPrinterId],
+    };
+    const snapshot = (printProblems: unknown[], nextPrintCheckInMs: number | null = null) => ({
+      printProblems,
+      nextPrintCheckInMs,
+    });
+    expect(await read(waitingEnds)).toEqual(snapshot([], 1));
+    expect(await read(waitingEnds + 1)).toEqual(snapshot([warning]));
+    await setJob(job, exhausted);
+
+    await inTx((tx) => reprintOrderTickets(tx, v.cfg, table.tabId));
+    const [, replacement] = await jobsAt(v.kitchenPrinterId);
+    const { id } = replacement!;
+    const resentAt = Date.parse(await createdAtOf(id));
+    const reprinting = snapshot([{ ...warning, reprinting: true }], JOBS_WAITING_MS + 1);
+    expect(await read(resentAt)).toEqual(reprinting);
+    await setJob(id, { status: "printing" });
+    expect(await read(resentAt)).toEqual(reprinting);
+    expect(await read(resentAt + JOBS_WAITING_MS + 1)).toEqual(snapshot([warning]));
+    await setJob(id, exhausted);
+    expect(await read(resentAt)).toEqual(snapshot([warning]));
+    await setJob(id, { status: "done" });
+    expect(await read(resentAt)).toEqual(snapshot([]));
   });
 
   it("still accepts a new round on Table 4 while the problem stands, and reads the order as before", async () => {

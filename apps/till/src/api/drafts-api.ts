@@ -1,7 +1,13 @@
 import type { AllergyPatch } from "@waitron/module";
 import type { OptionSelection, ExtraSelection, Dining, ServedSetMenuCopy } from "@waitron/shared";
 import type { TillCourse } from "./device-session-api.js";
-import type { GroupLine, GroupRelease, OrderGroup, TabLine, PrintProblem } from "./kitchen-api.js";
+import type {
+  GroupLine,
+  GroupRelease,
+  OrderGroup,
+  TabLine,
+  PrintProblemRead,
+} from "./kitchen-api.js";
 import type { GroupCommand, BillEditExpected, BillEditState, SaleLine } from "./order-types.js";
 import {
   type TillSaleResult,
@@ -236,7 +242,7 @@ export class DraftsApi extends PaymentsApi {
   listGroups(
     partyId: string,
     options: ReadOptions = {},
-  ): Promise<{ revision: number; groups: OrderGroup[]; printProblems: PrintProblem[] }> {
+  ): Promise<{ revision: number; groups: OrderGroup[] } & PrintProblemRead> {
     return this.#request(`/api/parties/${partyId}/groups`, "GET", undefined, options.signal);
   }
   submitGroups(

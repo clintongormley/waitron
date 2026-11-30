@@ -20,6 +20,7 @@ import "./errors.js";
 // what counts as a problem is pinned in `print-problems.test.ts`.
 let venue: BillVenue;
 let stationId: string;
+let printerId: string;
 
 useVenueDb({
   resetPerTest: false,
@@ -32,11 +33,11 @@ useVenueDb({
         .select({ id: kitchenStations.id })
         .from(kitchenStations)
         .where(eq(kitchenStations.isDefault, true));
-      const { id: printerId } = await createPrinter(tx, {
+      ({ id: printerId } = await createPrinter(tx, {
         name: "Cocina",
         transport: "cloud_poll",
         pollId: `poll-${randomUUID()}`,
-      });
+      }));
       await attachPrinterToStation(tx, {
         stationId: station!.id,
         printerId,
@@ -131,6 +132,7 @@ describe("GET /api/parties/:id/groups printProblems", () => {
         stationId,
         stationName: expect.any(String),
         since: table.since,
+        printerIds: [printerId],
       },
     ]);
   });
@@ -146,7 +148,10 @@ describe("GET /api/parties/:id/groups printProblems", () => {
     );
 
     expect(answer.status).toBe(200);
-    expect((answer.json as { printProblems?: unknown }).printProblems).toEqual([]);
+    expect(answer.json).toMatchObject({
+      printProblems: [],
+      nextPrintCheckInMs: expect.any(Number),
+    });
   });
 });
 

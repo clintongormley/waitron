@@ -148,6 +148,13 @@ export interface PrintProblem {
   stationId: string;
   stationName: string;
   since: string;
+  printerIds: string[];
+  reprinting?: true;
+}
+
+export interface PrintProblemRead {
+  printProblems: PrintProblem[];
+  nextPrintCheckInMs: number | null;
 }
 /** The kitchen state a ticket item advances through: `queued → preparing → ready`. */
 export type TicketState = "queued" | "preparing" | "ready";

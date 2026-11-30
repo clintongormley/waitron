@@ -81,6 +81,7 @@ export const TILL_LIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
     "settings.venue",
   ],
   tableOrder: [...ORDER_AMOUNT_TYPES, "bill_payments", "refunds", "tenders", "sales"],
+  tablePrint: ["print_jobs"],
   billDraft: [
     ...DEVICE_TYPES,
     ...ORDER_TYPES,

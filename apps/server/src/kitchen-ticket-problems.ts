@@ -11,11 +11,17 @@ import {
   parties,
 } from "@waitron/db";
 import { compareStationNames, AppError } from "@waitron/shared";
-import { sql, eq, and, type SQL, ne, or, inArray } from "drizzle-orm";
+import { sql, eq, and, type SQL, ne, or, inArray, gte, not } from "drizzle-orm";
 import { inIds } from "./in-ids.js";
 import { readReprintTargets } from "./kitchen-ticket-reprint.js";
 import { partyFamily } from "./parties.js";
-import { printedOrResent, printJobInTrouble } from "./print-job-trouble.js";
+import {
+  JOBS_WAITING_MS,
+  givenUpJob,
+  UNPRINTED_STATUSES,
+  printedOrResent,
+  printJobInTrouble,
+} from "./print-job-trouble.js";
 
 /** A kitchen ticket for a bill and station not printed after `JOBS_WAITING_MS`, or given up on. */
 export interface PrintProblem {
@@ -24,7 +30,10 @@ export interface PrintProblem {
   stationName: string;
   /** When the oldest such ticket was queued. */
   since: string;
+  printerIds: string[];
+  reprinting?: true;
 }
+
 interface KitchenProblemLink {
   printJobId: string;
   workingOrderId: string;
@@ -105,8 +114,15 @@ async function printedMovedDishes(tx: Transaction, links: readonly { printJobId:
 /**
  * Same-bill coverage uses link order; moved-dish coverage uses original job order.
  */
-async function readPrintProblems(tx: Transaction, scope: SQL, now: Date): Promise<PrintProblem[]> {
+async function readPrintProblems(tx: Transaction, scope: SQL, now: Date, includeWaiting = false) {
+  const clock = now.getTime();
   const troubled = printJobInTrouble(now);
+  const printedReprint = and(eq(kitchenPrintJobs.reprint, true), printedOrResent(printJobs));
+  const fresh = and(
+    inArray(printJobs.status, UNPRINTED_STATUSES),
+    not(givenUpJob),
+    gte(printJobs.createdAt, new Date(clock - JOBS_WAITING_MS).toISOString()),
+  );
   const rows = await tx
     .select({
       workingOrderId: kitchenPrintJobs.workingOrderId,
@@ -117,6 +133,9 @@ async function readPrintProblems(tx: Transaction, scope: SQL, now: Date): Promis
       createdAt: printJobs.createdAt,
       queued: sql<number>`${kitchenPrintJobs}.rowid`,
       troubled: sql<number>`${troubled}`,
+      printed: sql<number>`${printedReprint}`,
+      reprint: kitchenPrintJobs.reprint,
+      status: printJobs.status,
     })
     .from(kitchenPrintJobs)
     .innerJoin(printJobs, eq(printJobs.id, kitchenPrintJobs.printJobId))
@@ -126,7 +145,7 @@ async function readPrintProblems(tx: Transaction, scope: SQL, now: Date): Promis
       and(
         scope,
         ne(workingOrders.status, "abandoned"),
-        or(troubled, and(eq(kitchenPrintJobs.reprint, true), printedOrResent(printJobs))),
+        or(troubled, printedReprint, includeWaiting ? fresh : undefined),
       ),
     );
 
@@ -135,17 +154,27 @@ async function readPrintProblems(tx: Transaction, scope: SQL, now: Date): Promis
   const printerKey = (row: { workingOrderId: string; stationId: string; printerId: string }) =>
     `${key(row)}|${row.printerId}`;
   const lastReprinted = new Map<string, number>();
+  const lastReprinting = new Map<string, number>();
+  let deadline = Infinity;
   for (const row of rows) {
     if (row.troubled) continue;
-    const seen = lastReprinted.get(printerKey(row));
-    if (seen === undefined || row.queued > seen) lastReprinted.set(printerKey(row), row.queued);
+    const match = printerKey(row);
+    if (row.printed) {
+      lastReprinted.set(match, Math.max(lastReprinted.get(match) ?? 0, row.queued));
+      continue;
+    }
+    // Trouble starts strictly after JOBS_WAITING_MS.
+    deadline = Math.min(deadline, Date.parse(row.createdAt) + JOBS_WAITING_MS + 1);
+    if (row.reprint && (row.status === "queued" || row.status === "printing"))
+      lastReprinting.set(match, Math.max(lastReprinting.get(match) ?? 0, row.queued));
   }
+  const nextPrintCheckInMs = Number.isFinite(deadline) ? deadline - clock : null;
   const uncleared = rows.filter((row) => {
     if (!row.troubled) return false;
     const reprinted = lastReprinted.get(printerKey(row));
     return reprinted === undefined || reprinted <= row.queued;
   });
-  if (uncleared.length === 0) return [];
+  if (uncleared.length === 0) return { printProblems: [], nextPrintCheckInMs };
   const movedPaperPrinted = await printedMovedDishes(tx, uncleared);
   const targets = await readReprintTargets(tx, [
     ...new Set(uncleared.map((row) => row.workingOrderId)),
@@ -154,22 +183,30 @@ async function readPrintProblems(tx: Transaction, scope: SQL, now: Date): Promis
   for (const row of uncleared) {
     if (movedPaperPrinted(row)) continue;
     if (!targets.get(row.workingOrderId)!.has(`${row.printerId}|${row.stationId}`)) continue;
-    const known = problems.get(key(row));
-    if (known === undefined || row.createdAt < known.since) {
-      problems.set(key(row), {
+    const reprinting = (lastReprinting.get(printerKey(row)) ?? 0) > row.queued;
+    const problemKey = `${key(row)}|${reprinting}`;
+    const known = problems.get(problemKey);
+    if (known === undefined) {
+      problems.set(problemKey, {
         workingOrderId: row.workingOrderId,
         stationId: row.stationId,
         stationName: row.stationName,
         since: row.createdAt,
+        printerIds: [row.printerId],
+        ...(reprinting ? { reprinting: true } : {}),
       });
+    } else {
+      if (row.createdAt < known.since) known.since = row.createdAt;
+      if (!known.printerIds.includes(row.printerId)) known.printerIds.push(row.printerId);
     }
   }
-  return [...problems.values()].sort(
+  const printProblems = [...problems.values()].sort(
     (a, b) =>
       a.since.localeCompare(b.since) ||
       compareStationNames(a.stationName, b.stationName) ||
       a.workingOrderId.localeCompare(b.workingOrderId),
   );
+  return { printProblems, nextPrintCheckInMs };
 }
 /** Return the IDs of jobs the printer alert can omit. A correction can still be resent
  * after its station card disappears. Jobs without a kitchen link keep their own alert.
@@ -261,15 +298,11 @@ export async function kitchenJobsNotWaiting(
  * The printing problems on a seated party's bills, the bills of every party merged into it
  * included. A party that does not exist is `party.not_open`, as on the other party reads.
  */
-export async function listPrintProblems(
-  tx: Transaction,
-  partyId: string,
-  now: Date = new Date(),
-): Promise<PrintProblem[]> {
+export async function listPrintProblems(tx: Transaction, partyId: string, now: Date = new Date()) {
   const [party] = await tx.select({ id: parties.id }).from(parties).where(eq(parties.id, partyId));
   if (party === undefined) throw new AppError("party.not_open", { partyId });
   const family = await partyFamily(tx, partyId);
-  return readPrintProblems(tx, inArray(workingOrders.partyId, family), now);
+  return readPrintProblems(tx, inArray(workingOrders.partyId, family), now, true);
 }
 /** Which of `orderIds` have a printing problem at `stationId`. */
 export async function ordersWithPrintProblem(
@@ -289,7 +322,7 @@ export async function stationOrdersWithPrintProblem(
 ): Promise<Map<string, Set<string>>> {
   const found = new Map(stationIds.map((id) => [id, new Set<string>()]));
   if (stationIds.length === 0 || orderIds.length === 0) return found;
-  const problems = await readPrintProblems(
+  const { printProblems } = await readPrintProblems(
     tx,
     and(
       inArray(kitchenPrintJobs.stationId, [...stationIds]),
@@ -297,6 +330,6 @@ export async function stationOrdersWithPrintProblem(
     )!,
     now,
   );
-  for (const problem of problems) found.get(problem.stationId)!.add(problem.workingOrderId);
+  for (const problem of printProblems) found.get(problem.stationId)!.add(problem.workingOrderId);
   return found;
 }

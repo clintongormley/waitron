@@ -572,6 +572,15 @@ Toca **Servir todo** en el encabezado de un grupo enviado cuando hayas servido t
 Busca **Marchar platos principales** u otro orden de platos en espera en Sala. Abre el pedido
 de la mesa y toca **Marchar** para enviarlo a cocina o **Posponer 5 min** para volver más tarde.
 
+## Reimprimir una comanda de cocina {#kitchen-ticket-reprint}
+
+Cuando veas **Comanda de cocina sin imprimir** en el pedido o arriba de la carta, revisa la
+impresora y pulsa **Reimprimir**. Se vuelven a imprimir los platos marchados de la cuenta para
+todas las estaciones y las comandas de platos en espera que ya se enviaron, marcadas **EN ESPERA**.
+
+La línea se pone azul mientras se envían las comandas a la impresora. Si vuelve a salir el aviso,
+revisa la impresora antes de pulsar **Reimprimir** otra vez.
+
 ## Cada plato es su propia línea {#portions}
 
 Cuando tomas un pedido de 2 × Hamburguesa con queso, en una mesa o en el mostrador, la cuenta tiene

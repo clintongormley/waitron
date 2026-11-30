@@ -55,7 +55,7 @@ export function mountTillGroupRoutes(
         await checkZones(tx, session, [{ partyId }]);
         return {
           ...(await listOrderGroups(tx, partyId)),
-          printProblems: await listPrintProblems(tx, partyId),
+          ...(await listPrintProblems(tx, partyId)),
         };
       });
       return c.json(groups);

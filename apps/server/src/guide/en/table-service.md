@@ -543,6 +543,15 @@ Use **Serve all** on a sent group's heading once you have served all its dishes.
 **Fire the mains** or another held course on the floor. Open the table's order and tap **Fire**
 to send the group or **Snooze 5 min** to come back to it.
 
+## Reprint a kitchen ticket {#kitchen-ticket-reprint}
+
+When you see **Kitchen ticket not printed** in the order or at the top of the menu, check the
+printer and tap **Reprint**. This prints the bill’s fired dishes again for every station, along with
+any tickets already sent for held dishes, marked **HOLD**.
+
+While the tickets are on their way to the printer, the row turns blue. If the warning comes back,
+check the printer again before tapping **Reprint**.
+
 ## Each dish is its own line {#portions}
 
 When you take an order of 2 × Burger with cheese, at a table or at the counter, the bill holds two

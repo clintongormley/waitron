@@ -1,3 +1,6 @@
+import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
+import type { TillNoticeStrip } from "./widgets/notice-strip.js";
+import { liveReadFixture } from "../test/live-connection.js";
 import { openOrderAddress } from "../test/order-address.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
@@ -8414,6 +8417,7 @@ describe("till-app: submitting the draft", () => {
               revision: 4,
               groups: [firedGroup("g1", "1 × Beer")],
               printProblems: [],
+              nextPrintCheckInMs: null,
             });
             return { ...drafts.apply(...args), tabId: "wo-4", revision: 4, groups: [] };
           }),
@@ -8686,18 +8690,21 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
       workingOrderId: "wo-4",
       stationId: "st-1",
       stationName: "Cocina",
+      printerIds: ["p-kitchen"],
       since: "2026-09-27T10:00:00Z",
     },
     {
       workingOrderId: "wo-4",
       stationId: "st-2",
       stationName: "Barra",
+      printerIds: ["p-bar"],
       since: "2026-09-27T10:01:00Z",
     },
     {
       workingOrderId: "wo-check",
       stationId: "st-1",
       stationName: "Cocina",
+      printerIds: ["p-kitchen"],
       since: "2026-09-27T10:02:00Z",
     },
   ];
@@ -8705,15 +8712,56 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
     revision: 3,
     groups: [],
     printProblems,
+    nextPrintCheckInMs: null,
   });
 
-  it("reads them with the order and gives them to the screen", async () => {
+  it("an open table checks for an overdue ticket on time even with live updates connected", async () => {
+    const stream = liveReadFixture();
+    const listGroups = vi.fn().mockResolvedValue({ ...groupsWith([]), nextPrintCheckInMs: 120 });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { el } = await mountApp({ listGroups, readLiveEvents: stream.read });
+      await flush(el);
+      stream.event("ready");
+      const order = await openPartyTable(el);
+      const reads = listGroups.mock.calls.length;
+      listGroups.mockResolvedValue({ ...groupsWith(problems), nextPrintCheckInMs: null });
+      await vi.advanceTimersByTimeAsync(119);
+      expect(listGroups).toHaveBeenCalledTimes(reads);
+      await vi.advanceTimersByTimeAsync(1);
+      await flush(el);
+      expect(order.printProblems).toEqual(problems);
+      listGroups.mockResolvedValue({ ...groupsWith([]), nextPrintCheckInMs: null });
+      stream.event("change", JSON.stringify([{ type: "print_jobs" }]));
+      await flush(el);
+      expect(order.printProblems).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the order and menu sheet hide only the matching printer notice", async () => {
+    const printerNotice = (printerId: string) => ({
+      owner: "box",
+      key: `printer.ticket_failed:${printerId}`,
+      code: "printer.ticket_failed",
+      severity: "warning",
+      params: { printer: "Kitchen", printerId },
+    });
+    const notices = [printerNotice("p-kitchen"), printerNotice("p-other")];
     const { el } = await mountApp({
-      listGroups: vi.fn().mockResolvedValue(groupsWith(problems)),
+      getDeviceEquipment: vi.fn().mockResolvedValue({ ...NFC_EQUIPMENT, notices }),
+      listGroups: vi.fn().mockResolvedValue(groupsWith(problems.slice(0, 1))),
     });
     const order = await openPartyTable(el);
-    expect(api.listGroups).toHaveBeenCalledWith("v1");
-    expect(order.printProblems).toEqual(problems);
+    const visible = () =>
+      el.shadowRoot!.querySelector<TillNoticeStrip>("till-notice-strip")!.notices;
+    expect(visible()).toEqual([notices[1]]);
+    await showView(order, "menu", { ifShown: true });
+    expect(visible()).toEqual([notices[1]]);
+    emit(order, "back-to-floor");
+    await flush(el);
+    expect(visible()).toEqual(notices);
   });
 
   it("takes them from the groups read and makes no separate printing-problems request", async () => {
@@ -8801,27 +8849,39 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
     expect(vi.mocked(api.reprintOrder).mock.calls).toEqual([["wo-4"]]);
   });
 
-  it("while the server still reports them, the bills sent again show as sent and offer no Reprint", async () => {
+  it("shows the queued reprint after a press and after reopening the table", async () => {
+    const resent = problems.map((problem) => ({ ...problem, reprinting: true as const }));
+    const listGroups = vi
+      .fn()
+      .mockResolvedValueOnce(groupsWith(problems))
+      .mockResolvedValue(groupsWith(resent));
     const { el } = await mountApp({
-      listGroups: vi.fn().mockResolvedValue(groupsWith(problems)),
+      listGroups,
       reprintOrder: vi.fn().mockResolvedValue(undefined),
     });
     const order = await openPartyTable(el);
-    expect(order.reprintSent).toEqual([]);
+    expect(reprintButton(order)).not.toBeNull();
     emit(order, "reprint-kitchen-tickets", { workingOrderIds: ["wo-4", "wo-check"] });
     await flush(el);
-    expect(order.printProblems).toEqual(problems);
-    expect(order.reprintSent).toEqual(["wo-4", "wo-check"]);
-    await order.updateComplete;
+    expect(order.printProblems).toEqual(resent);
     expect(reprintButton(order)).toBeNull();
-    expect(order.shadowRoot!.querySelector("[data-print-problem]")!.textContent).toContain(
-      t("table.print_problem_sent").replace("{stations}", "Cocina, Barra"),
-    );
+    emit(order, "back-to-floor");
+    await flush(el);
+    emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
+    await flush(el);
+    expect(reprintButton(tableOrder(el)!)).toBeNull();
+    expect(tableOrder(el)!.printProblems).toEqual(resent);
   });
 
-  it("a Reprint refused part way marks only the bills that were sent", async () => {
+  it("a Reprint refused part way leaves the refused bill actionable", async () => {
+    const partial = problems.map((problem) =>
+      problem.workingOrderId === "wo-4" ? { ...problem, reprinting: true as const } : problem,
+    );
     const { el } = await mountApp({
-      listGroups: vi.fn().mockResolvedValue(groupsWith(problems)),
+      listGroups: vi
+        .fn()
+        .mockResolvedValueOnce(groupsWith(problems))
+        .mockResolvedValue(groupsWith(partial)),
       reprintOrder: vi
         .fn()
         .mockResolvedValueOnce(undefined)
@@ -8830,30 +8890,8 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
     const order = await openPartyTable(el);
     emit(order, "reprint-kitchen-tickets", { workingOrderIds: ["wo-4", "wo-check"] });
     await flush(el);
-    expect(order.reprintSent).toEqual(["wo-4"]);
-    await order.updateComplete;
+    expect(order.printProblems).toEqual(partial);
     expect(reprintButton(order)).not.toBeNull();
-  });
-
-  it("opening the table again reads the problems afresh and offers Reprint again", async () => {
-    const { el } = await mountApp({
-      listGroups: vi.fn().mockResolvedValue(groupsWith(problems)),
-      reprintOrder: vi.fn().mockResolvedValue(undefined),
-    });
-    const order = await openPartyTable(el);
-    emit(order, "reprint-kitchen-tickets", { workingOrderIds: ["wo-4", "wo-check"] });
-    await flush(el);
-    expect(order.reprintSent).toEqual(["wo-4", "wo-check"]);
-    const reads = vi.mocked(api.listGroups).mock.calls.length;
-    emit(order, "back-to-floor");
-    await flush(el);
-    emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
-    await flush(el);
-    const reopened = tableOrder(el)!;
-    expect(api.listGroups).toHaveBeenCalledTimes(reads + 1);
-    expect(reopened.reprintSent).toEqual([]);
-    await reopened.updateComplete;
-    expect(reprintButton(reopened)).not.toBeNull();
   });
 
   it("a Reprint that fails with no code says so in general words", async () => {
