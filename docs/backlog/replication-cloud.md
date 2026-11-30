@@ -755,7 +755,8 @@ The fixture-only mismatch does not authorise a build.
 The watcher’s 2026-11-09 20:11 note records the owner’s choice of inserts into fiscal records,
 sales, devices, chain heads, delivery outcomes, tenders, settlements, voids and substitutions,
 using existing source metadata and dead registrations for absent devices (2026-11-28: substitutions
-dropped from the return with the F3, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md) D9). This supersedes the
+dropped from the return with the F3, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md) D9; 2026-11-30: the return copies a
+receipt's `sale_reissues` row, the link to its credit and full invoice, full-invoice plan PR 4b). This supersedes the
 18:59 records-only boundary; it does not replay drawer, printing, stock or other live effects.
 The watcher’s 2026-11-10 15:40 note records the owner’s “Approve all three (Recommended)” for
 bounded batches of at most 100 and exact-clash acceptance. The owner then said “Split it into two
