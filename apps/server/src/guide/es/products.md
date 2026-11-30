@@ -471,7 +471,7 @@ del nombre de la carta. En **Nombres de los platos** y **Líneas** puedes probar
 y las líneas entre platos.
 Elige una letra incluida o sube un archivo WOFF2 de hasta 256 KiB para los títulos, el texto o ambos.
 Comprueba que su licencia permite usarla en línea, incrustarla en PDF y exportarla con la configuración.
-Pruébala en **Teléfono**, **Ordenador** y **Papel**. Elige una letra incluida para volver a usarla.
+Pruébala en **Móvil**, **Ordenador** y **Papel**. Elige una letra incluida para volver a usarla.
 Antes de pulsar **Guardar estilo**, comprueba qué otras cartas
 comparten el estilo. Si elegiste otro estilo, guarda la pestaña para aplicarlo. Elige **Guardar
 como estilo nuevo…** para dar un nombre a otro estilo y aplicarlo a esta carta en el momento.
