@@ -297,11 +297,14 @@ function outcomeLines(
   const corrected = outcome.parts.filter(
     (part) => part.kind === "correction" && part.state === "completed",
   );
+  // An answer carries `corrective` only for a filed full invoice's corrective (`SentCorrective`),
+  // which a receipt made a full invoice gets although staff opened the receipt.
+  const filedInvoice = fullInvoice || corrected.some((part) => part.corrective !== undefined);
   if (corrected.length > 0)
     lines.push(
       ...correctiveLines(
         corrected.map((part) => part.corrective),
-        fullInvoice
+        filedInvoice
           ? "give_back.print_later_invoice"
           : way?.way === "cash"
             ? null

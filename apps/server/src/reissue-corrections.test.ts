@@ -17,7 +17,7 @@ import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, type Part } from "./testing/full-invoice-give-back.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
-import { reissue } from "./testing/reissued-receipt.js";
+import { REISSUE_CUSTOMER, reissue } from "./testing/reissued-receipt.js";
 
 let venue: BillVenue;
 let reasonId: string;
@@ -134,8 +134,21 @@ describe("a refund after the swap", () => {
   it("pressed on FS/123, files an R1 naming FF/12, pays from the receipt's card, and leaves FS/123 owing 3.00", async () => {
     const { saleId, way, invoiceSaleId } = await swapped();
 
-    await givenBack(saleId, ask("goodwill", "3.00", { way }));
+    const answer = await give(saleId, await giveBody(saleId, ask("goodwill", "3.00", { way })));
 
+    // The till words its print instructions for a corrective invoice from this `corrective`.
+    expect(answer).toMatchObject({
+      status: 200,
+      json: {
+        parts: [
+          {
+            kind: "correction",
+            state: "completed",
+            corrective: { customerName: REISSUE_CUSTOMER.legalName },
+          },
+        ],
+      },
+    });
     expect(correctivesNaming(invoiceSaleId)).toEqual([
       expect.objectContaining({ total: -300, kind: "R1", names: filedNumberOf(invoiceSaleId) }),
     ]);
