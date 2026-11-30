@@ -586,7 +586,7 @@ function invoicePrinterRead(id: string) {
     (PRINTER_INFO_READ.test(sql) && params.includes(id));
 }
 const RECEIPT_ORIGINAL_READ =
-  /^select "print_jobs"\."sale_id", .* from "print_jobs" inner join "printers"/;
+  /^select "print_jobs"\."sale_id", .* from "print_jobs" inner join "printers"/s;
 
 /** `act`'s answer, and how many statements matching `pattern` the venue database prepared for it. */
 async function readsDuring<T>(
