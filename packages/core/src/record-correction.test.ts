@@ -2303,6 +2303,60 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     expect(backend.requests[0]?.operationDate).toBe("2026-02-28");
   });
 
+  it("takes the receipt's local day, not its UTC day, as the day of operation", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    // 00:30 on 28 February in Spain is still 27 February in UTC.
+    const { saleId: receiptId } = await sell(
+      backend,
+      nineEuroReceipt({
+        clock: fixedClock(() => ({
+          instant: new Date("2026-02-28T00:30:00+01:00"),
+          offsetMinutes: 60,
+          confident: true,
+          confidence: "anchored",
+          anchorAgeSeconds: 0,
+        })),
+      }),
+    );
+
+    const { saleId } = await correct(backend, receiptId, { ...threeOff, byRestatement: true });
+
+    expect((await stored(saleId)).supplyDay).toBe("2026-02-28");
+    expect(backend.requests[0]?.operationDate).toBe("2026-02-28");
+  });
+
+  it("compares with the correction's local day, not its UTC day", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(
+      backend,
+      nineEuroReceipt({
+        clock: fixedClock(() => ({
+          instant: new Date("2026-02-28T13:05:00+01:00"),
+          offsetMinutes: 60,
+          confident: true,
+          confidence: "anchored",
+          anchorAgeSeconds: 0,
+        })),
+      }),
+    );
+
+    // 00:30 on 1 March in Spain is still 28 February, the receipt's day, in UTC.
+    const { saleId } = await correct(backend, receiptId, {
+      ...threeOff,
+      byRestatement: true,
+      clock: fixedClock(() => ({
+        instant: new Date("2026-03-01T00:30:00+01:00"),
+        offsetMinutes: 60,
+        confident: true,
+        confidence: "anchored",
+        anchorAgeSeconds: 0,
+      })),
+    });
+
+    expect((await stored(saleId)).supplyDay).toBe("2026-02-28");
+    expect(backend.requests[0]?.operationDate).toBe("2026-02-28");
+  });
+
   it("stores and files no day of operation when the receipt was issued the same day", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
