@@ -231,6 +231,7 @@ import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import { trimQuantity } from "./widgets/dish-format.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore } from "./state/working-order.js";
+import { heldRefusal } from "./state/held-refusal.js";
 import {
   toWireCustomLine,
   toWireLineExtras,
@@ -6911,10 +6912,10 @@ export class TillApp extends LitElement {
     this.errorKey = { billPayments: amountToPay(outstanding) };
   }
 
-  /** A basket held after its stored copy could not be read sends no lines until it is loaded again. */
+  /** A held basket sends no lines until it is loaded again. */
   #refuseUnreadBasket(collecting: boolean): boolean {
     if (!this.#store.editsHeld || collecting) return false;
-    this.errorKey = "held.reread_failed";
+    this.errorKey = heldRefusal(this.#store);
     return true;
   }
 
@@ -7113,7 +7114,7 @@ export class TillApp extends LitElement {
   #holdForCardAnswer(id: string, session: number, visit: number, payload: string): void {
     if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
     if (!this.#store.persisted || !this.#store.holdsNewCustomLine) return;
-    this.#store.holdEditsUntilLoad();
+    this.#store.holdEditsUntilLoad("card_unanswered");
     this.#heldForCardAnswer = { id, visit, payload };
   }
 

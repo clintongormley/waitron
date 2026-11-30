@@ -330,6 +330,17 @@ describe("when the Counter may not take the custom item", () => {
     );
   });
 
+  it("an add refused while the basket waits on a card reader's answer says to take the card again", async () => {
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" }, false);
+    counter().store.holdEditsUntilLoad("card_unanswered");
+    await pressAdd(el, dialog);
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      t("held.card_unanswered"),
+    );
+  });
+
   it("an add refused while edits are paused says the order can't be changed right now", async () => {
     const { el, counter } = await counterApp();
     const dialog = await openWindow(el, counter());
@@ -1671,6 +1682,39 @@ describe("a custom item's approval at Pay", () => {
         emit(counter(), "park-order", { label: undefined });
         await flush(el, 8);
         expect(updateWorkingOrder).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(unanswered)(
+      "a reader payment that %s: cash and Place are refused, saying the reader has not answered",
+      async (_, payOf) => {
+        const pay = payOf();
+        const recordSale = vi.fn().mockResolvedValue(invoiceOf("12.50"));
+        const placeOrder = vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" });
+        const { el, counter } = await pinApp({
+          api: {
+            pay,
+            getTill: readerTill,
+            ...stored,
+            recordSale,
+            placeOrder,
+            askSaleDeadEnds: noDeadEnds,
+            getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
+          },
+        });
+        await fillIn(el, await approvedWindow(el, counter()), {
+          name: "Birthday cake",
+          price: "12.50",
+        });
+        await collect(el, counter());
+        emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+        await flush(el, 6);
+        expect(recordSale).not.toHaveBeenCalled();
+        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
+        emit(counter(), "place-order");
+        await flush(el, 6);
+        expect(placeOrder).not.toHaveBeenCalled();
+        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
       },
     );
 

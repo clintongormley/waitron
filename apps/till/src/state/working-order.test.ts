@@ -533,6 +533,18 @@ describe("WorkingOrderStore", () => {
       store.clear();
       expect(store.editsLocked).toBe(false);
     });
+
+    it("says why it holds: the latest cause, and none once it ends", () => {
+      const store = new WorkingOrderStore();
+      expect(store.editsHeldFor).toBeNull();
+      store.holdEditsUntilLoad("card_unanswered");
+      expect(store.editsHeldFor).toBe("card_unanswered");
+      store.holdEditsUntilLoad();
+      expect(store.editsHeldFor).toBe("unread");
+      store.holdEditsUntilLoad("card_unanswered");
+      store.loadFrom("held-1", []);
+      expect(store.editsHeldFor).toBeNull();
+    });
   });
 
   it("notifies subscribers on add and on clear, then empties the lines", () => {

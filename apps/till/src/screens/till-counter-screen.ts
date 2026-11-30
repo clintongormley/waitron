@@ -73,6 +73,7 @@ import type {
   TillZoneMenu,
 } from "../api/menu-api.js";
 import type { BasketRefusal, WorkingOrderStore } from "../state/working-order.js";
+import { heldRefusal } from "../state/held-refusal.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
@@ -405,7 +406,7 @@ export class TillCounterScreen extends LitElement {
       refusal?.code === "sale.total_exceeds_simplified_limit"
         ? overLimitText(refusal.limit)
         : this.store.editsHeld
-          ? t("held.reread_failed")
+          ? t(heldRefusal(this.store))
           : this.store.sending
             ? t("custom_item.order_sending")
             : this.store.editsLocked

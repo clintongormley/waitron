@@ -267,6 +267,10 @@ function replaceLineSelection(line: OrderLine, selection: LineSelection): void {
   if (kept?.length) line.notOfferedExtras = kept;
 }
 
+/** A basket held because its stored copy could not be read, or because a card reader has not
+ * answered a payment of it. */
+export type EditsHeldFor = "unread" | "card_unanswered";
+
 export class WorkingOrderStore {
   protected placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
   protected firstOrderPlacement?: () => DraftPlacement | undefined;
@@ -299,7 +303,7 @@ export class WorkingOrderStore {
   /** An operation holding the sending lock without submitting the order. */
   busyAction?: "cancel";
   #editLock: object | null = null;
-  #heldUntilLoad = false;
+  #heldFor: EditsHeldFor | null = null;
   #loadGeneration = 0;
   #kitchenNote: string | null = null;
   #savedKitchenNote: string | null = null;
@@ -496,18 +500,23 @@ export class WorkingOrderStore {
 
   /** Refuses staff edits until the basket is cleared or loaded again; releasing a
    * {@link lockEdits} lock does not end it. For a basket whose stored copy could not be read. */
-  holdEditsUntilLoad(): void {
-    this.#heldUntilLoad = true;
+  holdEditsUntilLoad(why: EditsHeldFor = "unread"): void {
+    this.#heldFor = why;
     this.emit("changed");
   }
 
   /** Whether {@link holdEditsUntilLoad} holds the basket. */
   get editsHeld(): boolean {
-    return this.#heldUntilLoad;
+    return this.#heldFor !== null;
+  }
+
+  /** Why {@link holdEditsUntilLoad} holds the basket, as its latest call said; null when it does not. */
+  get editsHeldFor(): EditsHeldFor | null {
+    return this.#heldFor;
   }
 
   get editsLocked(): boolean {
-    return this.#editLock !== null || this.#heldUntilLoad;
+    return this.#editLock !== null || this.#heldFor !== null;
   }
 
   /** Only {@link lockEdits}' lock, which a subclass's wider {@link editsLocked} does not change. */
@@ -1088,7 +1097,7 @@ export class WorkingOrderStore {
   clear(): void {
     this.#loadGeneration++;
     this.#editLock = null;
-    this.#heldUntilLoad = false;
+    this.#heldFor = null;
     this.#lines.length = 0;
     this.#id = newRowId();
     this.#fullInvoiceOrderId = undefined;
@@ -1143,7 +1152,7 @@ export class WorkingOrderStore {
     this.#persisted = true;
     this.#dirty = false;
     this.#editLock = null;
-    this.#heldUntilLoad = false;
+    this.#heldFor = null;
     this.#loadGeneration++;
     this.emit("changed");
   }
