@@ -79,15 +79,11 @@ describe("till-custom-item-rates-dialog", () => {
     expect(fields(el).map((field) => field.hint)).toEqual(["€5.00", "€7.50", ""]);
   });
 
-  it("shows the price once, in the hint, and asks for a rate in the empty field", async () => {
+  it("shows the price in the empty field, since a combobox's hint paragraph is drawn hidden", async () => {
     const { el } = await mountDialog([{ key: "a", name: "Cake", price: "5.00" }]);
     const [field] = fields(el);
     await field!.updateComplete;
-    expect(field!.placeholder).toBe(t("custom_item.rate_placeholder"));
-    expect(field!.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe(
-      t("custom_item.rate_placeholder"),
-    );
-    expect(field!.shadowRoot!.querySelector("[data-hint]")!.textContent).toBe("€5.00");
+    expect(field!.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe("€5.00");
   });
 
   it("with no rates to choose from says so above the buttons, and Cancel still goes back", async () => {

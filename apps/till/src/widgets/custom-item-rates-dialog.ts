@@ -167,7 +167,6 @@ export class TillCustomItemRatesDialog extends LitElement {
               name="takeawayRate"
               data-item=${key}
               label=${name}
-              placeholder=${t("custom_item.rate_placeholder")}
               hint=${price === undefined ? "" : money(price)}
               search="never"
               preserve-order
