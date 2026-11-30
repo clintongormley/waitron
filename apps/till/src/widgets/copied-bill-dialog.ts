@@ -115,6 +115,7 @@ export class TillCopiedBillDialog extends LitElement {
   @state() private number = "";
 
   #answered = false;
+  #numberFilled = false;
 
   #answer(detail: CopiedBillAnswer | null): void {
     if (this.#answered) return;
@@ -164,10 +165,19 @@ export class TillCopiedBillDialog extends LitElement {
   }
 
   async #toNumber(): Promise<void> {
-    this.number = this.bill.invoiceNumber ?? "";
+    if (!this.#numberFilled) {
+      this.number = this.bill.invoiceNumber ?? "";
+      this.#numberFilled = true;
+    }
     this.step = "number";
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>("wt-input")!.focus();
+  }
+
+  async #toQuestion(): Promise<void> {
+    this.step = "question";
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>("[data-copied-paid]")!.focus();
   }
 
   #closePaid(): void {
@@ -226,18 +236,19 @@ export class TillCopiedBillDialog extends LitElement {
         @click=${() => this.#answer({ answer: "paid_on_old_box", oldInvoiceNumber: null })}
         >${t("copied_bill.unknown")}</wt-button
       >
-      <wt-button data-copied-back variant="ghost" @click=${() => (this.step = "question")}
+      <wt-button data-copied-back variant="ghost" @click=${() => void this.#toQuestion()}
         >${t("action.back")}</wt-button
       >`;
   }
 
   override render() {
     const heading = t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
+    const name = `${heading} — ${this.bill.label}`;
     return html`<wt-dialog
       ${trackDialog()}
       open
       full-screen
-      aria-label=${heading}
+      aria-label=${name}
       @pointerdown=${(event: PointerEvent) => this.#pressed(event)}
       @pointerup=${(event: PointerEvent) => this.#released(event)}
       @pointercancel=${() => (this.#press = undefined)}
@@ -247,7 +258,7 @@ export class TillCopiedBillDialog extends LitElement {
         this.#answer(null);
       }}
     >
-      <wt-full-screen-panel rising body-label=${heading}>
+      <wt-full-screen-panel rising body-label=${name}>
         <section>
           <div class="top"><h2 data-copied-heading>${heading}</h2></div>
           ${this.step === "question" ? this.#question() : this.#numberStep()}

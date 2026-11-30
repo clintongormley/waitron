@@ -39,6 +39,18 @@ async function ask(bill: { label: string; invoiceNumber?: string } = { label: "T
   return { host, sheet, answer, one, press };
 }
 
+function deepActive(): Element | null {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+
+const accessibleName = (sheet: TillCopiedBillDialog) =>
+  sheet
+    .shadowRoot!.querySelector("wt-dialog")!
+    .shadowRoot!.querySelector("dialog")!
+    .getAttribute("aria-label");
+
 async function type(field: Input, value: string) {
   await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
 }
@@ -87,6 +99,64 @@ describe("askIfPaid", () => {
       answer: "paid_on_old_box",
       oldInvoiceNumber: "T1-000416",
     });
+  });
+
+  it("names the sheet by its heading and the bill, on both steps", async () => {
+    const { sheet, press } = await ask({ label: "Bill 1" });
+    expect(accessibleName(sheet)).toBe("Has this table paid? — Bill 1");
+    await press("[data-copied-paid]");
+    expect(accessibleName(sheet)).toBe("Paid on the old box — Bill 1");
+  });
+
+  it("puts focus in the field when the number step opens", async () => {
+    const { one, press } = await ask();
+    await press("[data-copied-paid]");
+    expect(deepActive()).toBe(one<Input>("wt-input").shadowRoot!.querySelector("input"));
+  });
+
+  it("Enter in the field sends the typed number, trimmed", async () => {
+    const { one, press, answer } = await ask();
+    await press("[data-copied-paid]");
+    await type(one<Input>("wt-input"), "  T1-000416 ");
+    await userEvent.keyboard("{Enter}");
+    await expect(answer).resolves.toEqual({
+      answer: "paid_on_old_box",
+      oldInvoiceNumber: "T1-000416",
+    });
+  });
+
+  it("Enter in an empty field, or one of spaces, sends nothing", async () => {
+    const { sheet, one, press, answer } = await ask();
+    const settled = vi.fn();
+    void answer.then(settled);
+    await press("[data-copied-paid]");
+    await userEvent.keyboard("{Enter}");
+    await type(one<Input>("wt-input"), "   ");
+    await userEvent.keyboard("{Enter}");
+    await sheet.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(settled).not.toHaveBeenCalled();
+    expect(one("wt-input")).not.toBeNull();
+  });
+
+  it("keeps a typed number across Back and Paid on the old box again", async () => {
+    const { sheet, one, press } = await ask({ label: "Table 9", invoiceNumber: "T1-000415" });
+    await press("[data-copied-paid]");
+    await type(one<Input>("wt-input"), "T1-000499");
+    await sheet.updateComplete;
+    await press("[data-copied-back]");
+    await press("[data-copied-paid]");
+    expect(one<Input>("wt-input").value).toBe("T1-000499");
+  });
+
+  it("Back from the number puts focus on Paid on the old box", async () => {
+    const { one, press } = await ask();
+    await press("[data-copied-paid]");
+    await press("[data-copied-back]");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const paid = one<Button>("[data-copied-paid]");
+    const active = deepActive();
+    expect(active === paid || paid.shadowRoot!.contains(active)).toBe(true);
   });
 
   it("keeps Close as paid quiet until a number is typed, spaces not counting", async () => {
@@ -150,7 +220,7 @@ describe("askIfPaid", () => {
     const { one, press } = await ask();
     expect(text(one("[data-copied-heading]"))).toBe("¿Ha pagado esta mesa?");
     expect(text(one("[data-copied-body]"))).toBe(
-      "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado en el servidor anterior después. Pregunta a los clientes.",
+      "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior. Pregunta a los clientes.",
     );
     expect(text(one("[data-copied-normal]"))).toBe("No ha pagado: tratar como una cuenta normal");
     expect(text(one("[data-copied-paid]"))).toBe("Pagada en el servidor anterior");

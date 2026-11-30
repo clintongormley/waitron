@@ -4736,7 +4736,7 @@ export const es: Record<StringKey, string> = {
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
   "copied_bill.heading": "¿Ha pagado esta mesa?",
   "copied_bill.body":
-    "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado en el servidor anterior después. Pregunta a los clientes.",
+    "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior. Pregunta a los clientes.",
   "copied_bill.normal": "No ha pagado: tratar como una cuenta normal",
   "copied_bill.paid": "Pagada en el servidor anterior",
   "copied_bill.back": "Volver a la cuenta",
