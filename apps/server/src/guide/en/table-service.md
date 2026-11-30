@@ -194,8 +194,8 @@ before a full invoice's customer would change.
 When a customer who was given a receipt asks for a full invoice afterwards, open the receipt in
 **Find a bill** and choose **Make it a full invoice**. Enter the customer's details, choose how
 to send it under **Send the invoice**, and choose **Make it a full invoice** again. Waitron issues
-a credit for the receipt and the full invoice in its place, and opens it. A refund made afterwards goes on
-the full invoice.
+a credit for the receipt, then the full invoice in its place, and opens the full invoice. A refund
+made afterwards goes on the full invoice.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
 instead**, or choose **Receipt instead** under the customer's name on **Pay**. Once the bill is printed or has taken a payment, it stays a full invoice; a part payment that
@@ -291,8 +291,8 @@ asks for its language when more than one is available; cancelling prints nothing
 save, choose **Retry**; use **Refresh** if the list could not load.
 
 For an older full invoice with no bill, or a corrective invoice, open it in **Find a bill** and choose
-**Invoice**. A corrective invoice, or a full invoice made from a receipt, can also go by email from there: choose **Send by email**, or
-**Send the email again** after a failed one.
+**Invoice**. A corrective invoice, or a full invoice made from a receipt, can also go by email from
+there: choose **Send by email**, or **Send the email again** after a failed one.
 Use **Receipt** for a compact copy once an original has completed. A corrective invoice that has not
 reached its customer can also go to the receipt printer. While it is still queued for the office
 printer or email, press **Print on {printer} instead**, which names the receipt printer. If its

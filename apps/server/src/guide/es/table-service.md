@@ -206,8 +206,8 @@ cambiar el cliente de una factura completa.
 Cuando un cliente al que se dio un ticket pide después una factura completa, abre el ticket en
 **Buscar cuenta** y elige **Pasar a factura completa**. Introduce los datos del cliente, elige cómo
 enviarla en **Enviar la factura** y vuelve a elegir **Pasar a factura completa**. Waitron emite un
-abono del ticket y la factura completa en su lugar, y la abre. Una devolución posterior va en la factura
-completa.
+abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Una
+devolución posterior va en la factura completa.
 
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
 **Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa o tiene un pago, sigue
@@ -308,8 +308,9 @@ La copia sigue preguntando el idioma cuando hay más de uno; cancelar no imprime
 elección no se ha guardado, pulsa **Reintentar**; usa **Actualizar** si no se pudieron cargar las impresoras.
 
 Para una factura completa antigua sin cuenta, o una factura rectificativa, ábrela en **Buscar cuenta** y
-elige **Factura**. Una factura rectificativa, o una factura completa hecha a partir de un ticket, también puede salir por correo desde ahí: elige
-**Enviar por correo electrónico**, o **Volver a enviar el correo** si falló.
+elige **Factura**. Una factura rectificativa, o una factura completa hecha a partir de un ticket,
+también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o **Volver a
+enviar el correo** si falló.
 Usa **Ticket** para una copia compacta cuando se haya completado un original. Una factura
 rectificativa que no ha llegado a su cliente también puede salir por la impresora de tickets.
 Mientras siga en cola para la impresora de oficina o el correo, pulsa
