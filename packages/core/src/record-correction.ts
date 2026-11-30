@@ -118,8 +118,8 @@ export interface RecordCorrectionInput {
    * Files the correction as a restatement of the invoice's latest version: `total`, `lines` and
    * the stored breakdown stay the change, while the record files the invoice's figures after it.
    * Ignored, filing by differences, when the invoice already holds a correction by differences.
-   * A plain `Error` beside `wholeInvoice`, or when the restated total would not be above zero:
-   * no route sends it yet.
+   * A plain `Error` beside `wholeInvoice`, or when the restated total would not be above zero,
+   * its split would not add up to it, or a rate would be left below zero: no route sends it yet.
    */
   byRestatement?: true;
   /** Checked by `recordCorrection` itself; the authorizer is recorded on `sales.authorized_by`.
@@ -480,7 +480,7 @@ export async function recordCorrection(
  * The figures a restatement replaces, those of the invoice's latest version, and those it files.
  * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
  * own plus every correction of it, total and rate by rate; a plain `Error` when the restated
- * total is not above zero.
+ * total is not above zero, its split does not add up to it, or a rate's base or VAT is below zero.
  */
 async function restatementFigures(
   tx: Transaction,
@@ -499,8 +499,23 @@ async function restatementFigures(
     throw new AppError("sale.correction_history_unusable", {});
   }
   const restated = restate(replaced, change);
-  if (decimalToCents(restated.total) <= 0) {
+  const restatedCents = decimalToCents(restated.total);
+  if (restatedCents <= 0) {
     throw new Error("recordCorrection: a restatement must leave the invoice above zero");
+  }
+  const splitCents = restated.vatBreakdown.reduce(
+    (sum, group) => sum + decimalToCents(group.base) + decimalToCents(group.tax),
+    0,
+  );
+  if (splitCents !== restatedCents) {
+    throw new Error("recordCorrection: a restatement's VAT split must add up to its total");
+  }
+  if (
+    restated.vatBreakdown.some(
+      (group) => decimalToCents(group.base) < 0 || decimalToCents(group.tax) < 0,
+    )
+  ) {
+    throw new Error("recordCorrection: a restatement must leave no rate below zero");
   }
   return { replaced, restated };
 }

@@ -2365,6 +2365,90 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     expect(backend.requests).toHaveLength(0);
   });
 
+  /** The refusal `recordCorrection` throws for `overrides` against `receiptId`, rolled back. */
+  async function refusalOf(
+    backend: FiscalBackend,
+    receiptId: SaleId,
+    overrides: Partial<RecordCorrectionInput>,
+  ): Promise<unknown> {
+    let refusal: unknown;
+    await withTransaction(suite.db, async (tx) => {
+      refusal = await recordCorrection(tx, backend, correctionInput(receiptId, overrides)).catch(
+        (error: unknown) => error,
+      );
+    });
+    return refusal;
+  }
+
+  it("throws, writing nothing and taking no number, when the restated split would not add up to the restated total", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    // 14.41: 10.00 and 2.10 at 21%, 2.10 and 0.21 at 10%.
+    const { saleId: receiptId } = await sell(backend);
+    const salesBefore = await salesCount();
+
+    // Its lines derive 1.00 and 0.21, which add up to 1.21, not the 1.00 it states.
+    const refusal = await refusalOf(backend, receiptId, {
+      ...credit("1.00", "-1.00"),
+      byRestatement: true,
+    });
+
+    expect(refusal).toBeInstanceOf(Error);
+    expect(refusal).not.toBeInstanceOf(AppError);
+    expect((refusal as Error).message).toMatch(/split must add up to its total/);
+    expect(await rectSeriesNext()).toBe(1);
+    expect(await salesCount()).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it("throws, writing nothing and taking no number, when the restatement would leave a rate below zero", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend);
+    const salesBefore = await salesCount();
+
+    for (const change of [
+      // 2.10 and 0.21 at 10%; 4.40 off there would leave -1.90 and -0.19.
+      credit("4.00", "-4.40", "10.00"),
+      // No 0% on the receipt: 1.00 off there would leave -1.00 and no VAT.
+      credit("1.00", "-1.00", "0.00"),
+    ]) {
+      const refusal = await refusalOf(backend, receiptId, { ...change, byRestatement: true });
+
+      expect(refusal).toBeInstanceOf(Error);
+      expect(refusal).not.toBeInstanceOf(AppError);
+      expect((refusal as Error).message).toMatch(/leave no rate below zero/);
+    }
+    expect(await rectSeriesNext()).toBe(1);
+    expect(await salesCount()).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(0);
+  });
+
+  it("throws when rounding would leave a rate's VAT below zero above a positive base", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend);
+    // Each takes 0.95 and 0.10 at 10%, leaving 0.20 and 0.01 there after both.
+    for (let i = 0; i < 2; i++) {
+      await correct(backend, receiptId, {
+        ...credit("0.95", "-1.05", "10.00"),
+        byRestatement: true,
+      });
+    }
+    const salesBefore = await salesCount();
+    const nextBefore = await rectSeriesNext();
+
+    // 0.15 and 0.02 would leave 0.05 and -0.01.
+    const refusal = await refusalOf(backend, receiptId, {
+      ...credit("0.15", "-0.17", "10.00"),
+      byRestatement: true,
+    });
+
+    expect(refusal).toBeInstanceOf(Error);
+    expect(refusal).not.toBeInstanceOf(AppError);
+    expect((refusal as Error).message).toMatch(/leave no rate below zero/);
+    expect(await rectSeriesNext()).toBe(nextBefore);
+    expect(await salesCount()).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(2);
+  });
+
   it("throws, writing nothing and taking no number, beside wholeInvoice", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());

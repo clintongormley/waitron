@@ -747,7 +747,9 @@ full invoice's R1 "I").
 
 The rule: a restatement when the invoice names nobody (`!fullInvoice`), it is not `wholeInvoice`, the
 target holds no correction by differences, and the restated total is above zero; otherwise by
-differences. Every caller is unchanged (S8).
+differences. Every caller is unchanged (S8). The rule also says what a correction files when its
+restated figures would not reconcile (the split not adding up to the restated total, or a rate left
+below zero), presumably by differences: PR 1b's seam refuses it with a plain `Error`.
 
 The full-invoice swap (#4704, #4728) knows only a Q37 replacement as a receipt's later version:
 `replacementOrSelf`, and with it `ReceiptStanding.standsAs` (`packages/core/src/receipt-standing.ts`),
