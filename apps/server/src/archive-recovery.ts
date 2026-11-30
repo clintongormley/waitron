@@ -1,4 +1,5 @@
-import { packetMasterKeyId } from "@waitron/credentials";
+import { masterKeyId, packetMasterKeyId } from "@waitron/credentials";
+import { openBackupQuery, type BackupQuery } from "@waitron/store";
 import { AppError, decodeMasterKeyCode, hasCode, isAppError } from "@waitron/shared";
 import { TRADING_ENV_ENTRY } from "./archive-entries.js";
 import { OPTIONAL_BACKUP_STATE } from "./backup-optional-state.js";
@@ -21,12 +22,33 @@ export const SEALED_NAMES = new Set([
   ...OPTIONAL_BACKUP_STATE.map((name) => `secrets/${name}`),
 ]);
 
-export function openArchiveRecovery(
+export async function archiveMasterKey(copy: BackupQuery, recipient: Buffer) {
+  for await (const row of copy.rows("select name, public_key from master_keys")) {
+    if (row.public_key instanceof Uint8Array && masterKeyId(row.public_key).equals(recipient))
+      return row;
+  }
+}
+
+async function archivedKeyName(
+  databasePath: string,
+  recipient: Buffer,
+): Promise<string | undefined> {
+  const copy = await openBackupQuery(databasePath, { immutable: true });
+  try {
+    const name = (await archiveMasterKey(copy.query, recipient))?.name;
+    return typeof name === "string" && name !== "" ? name : undefined;
+  } finally {
+    await copy.close();
+  }
+}
+
+export async function openArchiveRecovery(
   packet: Uint8Array,
   outerMasterKeyId: Buffer | undefined,
   sourceId: string,
+  databasePath: string,
   deps: Pick<ValidationFileDeps, "masterKey" | "openedRecovery" | "skipSecrets">,
-): OpenedArchiveRecovery | undefined {
+): Promise<OpenedArchiveRecovery | undefined> {
   if (deps.openedRecovery !== undefined && deps.openedRecovery.sourceId !== sourceId)
     throw new AppError("backup.artifact_invalid", { reason: "staged_source_changed" });
   let recipient: Buffer;
@@ -39,13 +61,16 @@ export function openArchiveRecovery(
   if (outerMasterKeyId !== undefined && !recipient.equals(outerMasterKeyId))
     throw new AppError("backup.artifact_invalid", { reason: "sealed_key_mismatch" });
   if (deps.skipSecrets) return undefined;
-  const wrongKey = () =>
-    new AppError("promotion.break_glass_invalid", {
+  const wrongKey = async () => {
+    const keyName = await archivedKeyName(databasePath, recipient).catch(() => undefined);
+    return new AppError("promotion.break_glass_invalid", {
       masterKeyId: recipient.toString("hex"),
+      ...(keyName === undefined ? {} : { keyName }),
     });
+  };
   let entries = deps.openedRecovery?.entries;
   if (entries === undefined) {
-    if (deps.masterKey === undefined) throw wrongKey();
+    if (deps.masterKey === undefined) throw await wrongKey();
     try {
       entries = unsealNodeState(packet, decodeMasterKeyCode(deps.masterKey));
     } catch (error) {
@@ -55,7 +80,7 @@ export function openArchiveRecovery(
           (hasCode(error, "backup.artifact_invalid") &&
             error.params.reason === "sealed_packet.other_master_key"))
       )
-        throw wrongKey();
+        throw await wrongKey();
       throw error;
     }
   }

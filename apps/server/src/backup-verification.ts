@@ -12,7 +12,8 @@ import {
   type BackupVerificationContribution,
   type WaitronModule,
 } from "@waitron/module";
-import { masterKeyId, packetMasterKeyId } from "@waitron/credentials";
+import { packetMasterKeyId } from "@waitron/credentials";
+import { archiveMasterKey } from "./archive-recovery.js";
 import { isAppError } from "@waitron/shared";
 import {
   openBackupQuery,
@@ -110,11 +111,8 @@ async function emptyOwner(
   return true;
 }
 async function checkSealedRecipient(copy: BackupQuery, packet: Uint8Array): Promise<void> {
-  const recipient = packetMasterKeyId(packet);
-  for await (const { public_key: publicKey } of copy.rows("select public_key from master_keys")) {
-    if (publicKey instanceof Uint8Array && masterKeyId(publicKey).equals(recipient)) return;
-  }
-  refuse("invalid", "sealed_key_mismatch");
+  if ((await archiveMasterKey(copy, packetMasterKeyId(packet))) === undefined)
+    refuse("invalid", "sealed_key_mismatch");
 }
 function classify(error: unknown): Verdict {
   if (error instanceof Refusal) return error.verdict;

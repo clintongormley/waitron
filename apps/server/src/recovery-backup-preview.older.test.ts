@@ -130,7 +130,8 @@ it("previews a backup with an older venue schema by migrating only its private s
     expect(preview.venueName).toBe("Earlier venue");
     expect(await readFile(source)).toEqual(sourceBytes);
     expect(suite.node.all(sql`pragma table_info(box)`)).toEqual([]);
-    expect(await readdir(scratch)).toEqual(["source.db"]);
+    expect((await readdir(scratch)).sort()).toEqual(["source.db", "tls"]);
+    expect(await readdir(join(scratch, "tls"))).toEqual([]);
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }

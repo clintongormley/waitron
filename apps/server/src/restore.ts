@@ -932,10 +932,17 @@ export async function validateArtifactFile(
       throw new AppError("restore.archive_incomplete", { missing: SEALED_RECOVERY_ENTRY });
     const plain = secretEntries.find(({ name }) => SEALED_NAMES.has(name));
     if (plain !== undefined) throw new AppError("restore.unexpected_entry", { name: plain.name });
-    const openedRecovery = openArchiveRecovery(sealedRecovery, outerMasterKeyId, sourceId, deps);
+    const databasePath = join(scratch, VENUE_FILE);
+    const openedRecovery = await openArchiveRecovery(
+      sealedRecovery,
+      outerMasterKeyId,
+      sourceId,
+      databasePath,
+      deps,
+    );
     if (openedRecovery !== undefined)
       await checkArchiveDestinations([...openedRecovery.entries, ...secretEntries], deps);
-    await writeStagedNodeCopy(join(scratch, VENUE_FILE), nodeDump);
+    await writeStagedNodeCopy(databasePath, nodeDump);
     return {
       manifest,
       secretEntries:
@@ -944,7 +951,7 @@ export async function validateArtifactFile(
           : [...secretEntries, ...openedRecovery.entries],
       sealedRecovery,
       openedRecovery,
-      databasePath: join(scratch, VENUE_FILE),
+      databasePath,
       nodeDump,
       discard,
       sourceId,

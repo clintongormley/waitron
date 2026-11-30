@@ -176,7 +176,8 @@ it("the backup preview names the copy's master key, not the live venue's newer o
     taxpayer: { legalName: "Old venue", taxId: "89890001K" },
     venueName: "Old venue",
   });
-  expect(await readdir(scratch)).toEqual(["selected.db"]);
+  expect((await readdir(scratch)).sort()).toEqual(["selected.db", "tls"]);
+  expect(await readdir(join(scratch, "tls"))).toEqual([]);
 });
 
 it("a validated archive's staged folder holds its node copy beside its venue copy", async () => {
