@@ -1000,7 +1000,9 @@ export class FiscalFilingScreen extends LitElement {
         ${
           found.madeFromReceipt !== null &&
           (fix.why === "full-invoice" ||
-            (fix.why === "not-yet" && found.cause === "fiscal.registro_rechazado"))
+            (fix.why === "not-yet" &&
+              found.cause === "fiscal.registro_rechazado" &&
+              found.submission?.estado === "rechazado"))
             ? t("fiscal_filing.put_right.none.reissued", {
                 invoice: found.record.numSerieFactura,
                 receipt: found.madeFromReceipt,

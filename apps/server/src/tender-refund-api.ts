@@ -3,11 +3,12 @@ import { eq } from "drizzle-orm";
 import { refunds, receiptReprints, withTransaction, type Transaction } from "@waitron/db";
 import type { PinThrottle, Override } from "@waitron/identity";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
-import { AppError, centsToDecimal, isUuid } from "@waitron/shared";
+import { AppError, centsToDecimal, isUuid, saleId as brandSaleId } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { asObject } from "./bill-payments-api.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { assertDeviceCapability } from "./device-session.js";
+import { correctionSaleOf } from "./invoice-corrections.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
 import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
@@ -130,8 +131,9 @@ export function mountTenderRefundApi(
   app.get("/api/transactions/:saleId/refundable-tenders", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { passive: true });
-      const id = pathId(c.req.param("saleId"), "sale");
+      const opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const result = await withTransaction(deps.db, async (tx) => {
+        const id = await correctionSaleOf(tx, opened);
         await checkAccess(tx, session, id);
         return readRefundableTenders(tx, id);
       });
@@ -143,8 +145,11 @@ export function mountTenderRefundApi(
       const session = await requireSession(deps, c);
       await assertRequestDevice(deps, c, session);
       const cfg = requestCfg(deps.cfg, session),
-        id = pathId(c.req.param("saleId"), "sale");
+        opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const req = parseRequest(asObject(await readRawJsonBody<unknown>(c)));
+      // A receipt's full invoice never changes (`sale_reissues` is append-only), so it is read in
+      // a transaction of its own.
+      const id = await withTransaction(deps.db, (tx) => correctionSaleOf(tx, opened));
       return c.json(
         await refundSettledTender(commandDeps, cfg, id, req, {
           personId: session.personId,

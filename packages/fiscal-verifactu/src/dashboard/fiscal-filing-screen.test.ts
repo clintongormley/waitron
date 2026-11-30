@@ -1053,7 +1053,7 @@ describe("putting a case right", () => {
     expect(flat(spanish.querySelector("[data-test=put-right-none]"))).toBe(words());
   });
 
-  it("names the receipt for any refusal Waitron cannot fix yet, and not for a case AEAT did not refuse", async () => {
+  it("names the receipt for any refusal Waitron cannot fix yet, and not for a case AEAT did not refuse or whose latest delivery is not the refusal", async () => {
     const madeFrom = (found: FilingCaseView): FilingCaseView => ({
       ...found,
       record: { ...found.record, tipoFactura: "F1", numSerieFactura: "FF/12" },
@@ -1072,6 +1072,9 @@ describe("putting a case right", () => {
     expect(await shown({ ...refused, cause: "fiscal.huella_divergente" })).toBe(
       t("fiscal_filing.put_right.none.not-yet"),
     );
+    expect(
+      await shown({ ...refused, submission: { ...refused.submission!, estado: "pendiente" } }),
+    ).toBe(t("fiscal_filing.put_right.none.not-yet"));
   });
 
   it("keeps the usual words for a refused full invoice made from no receipt", async () => {

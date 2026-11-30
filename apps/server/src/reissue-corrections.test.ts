@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
@@ -107,14 +108,14 @@ function linesOf(saleId: string) {
 
 /** A receipt for one Small beer (3.00, line 1) and two Small beers on one line (6.00, line 2) —
  * §4's beer and chips — paid with `part`. */
-async function receipt(part: Part = { reader: "9.00" }) {
+async function receipt(part: Part = { reader: "9.00" }, ...more: Part[]) {
   const billId = await tabWith(venue, "Small beer");
   await inTx(venue, (tx) =>
     addTabRound(tx, venue.cfg, billId, [
       { menuItemId: venue.offerFor("Small beer"), quantity: "2" },
     ]),
   );
-  await fixture.payPart(venue, billId, part);
+  for (const each of [part, ...more]) await fixture.payPart(venue, billId, each);
   const saleId = brandSaleId(await fixture.saleOf(venue, billId));
   return { billId, saleId };
 }
@@ -176,7 +177,65 @@ describe("a correction opened from FF/12 itself", () => {
     expect(correctivesNaming(invoiceSaleId)).toEqual([
       expect.objectContaining({ total: -300, kind: "R1", names: filedNumberOf(invoiceSaleId) }),
     ]);
-    expect(refundsOf(saleId)).toHaveLength(2);
+    expect(refundsOf(saleId)).toEqual([
+      { applied: 300, method: "card", state: "completed", cancel: null },
+      { applied: 300, method: "card", state: "completed", cancel: null },
+    ]);
+  });
+});
+
+describe("the payment routes the Give back window calls with FF/12's id", () => {
+  /** The receipt paid 4.00 in cash and 5.00 on the reader, made a full invoice. */
+  async function paidTwoWays() {
+    const sold = await receipt({ cash: "4.00" }, { reader: "5.00" });
+    const { invoiceSaleId } = await reissue(venue, sold.saleId);
+    return { ...sold, invoiceSaleId, card: fixture.tenderOf(venue, sold.saleId, "card") };
+  }
+
+  it("reads the receipt's payments as refundable", async () => {
+    const { saleId, invoiceSaleId } = await paidTwoWays();
+    const read = (id: string) =>
+      send(venue.app, adminCookie, "GET", `/api/transactions/${id}/refundable-tenders`);
+    const fromReceipt = await read(saleId);
+    expect(fromReceipt.status, JSON.stringify(fromReceipt.json)).toBe(200);
+    expect(await read(invoiceSaleId)).toEqual(fromReceipt);
+  });
+
+  it("pays a correction's card leg from the receipt's card", async () => {
+    const { saleId, invoiceSaleId, card } = await paidTwoWays();
+    const opened = await give(
+      invoiceSaleId,
+      await giveBody(invoiceSaleId, ask("goodwill", "6.00")),
+    );
+    expect(opened.status, JSON.stringify(opened.json)).toBe(200);
+    const correctionId = (opened.json as { parts: { correctionId?: string }[] }).parts.find(
+      (part) => part.correctionId !== undefined,
+    )!.correctionId!;
+
+    const leg = await send(
+      venue.app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${invoiceSaleId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: card,
+        appliedAmount: "2.00",
+        tipAmount: "0.00",
+        reason: "Goodwill",
+        invoiceCorrectionId: correctionId,
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+
+    expect(leg).toMatchObject({ status: 200, json: { state: "completed", appliedAmount: "2.00" } });
+    expect(refundsOf(saleId)).toEqual([
+      { applied: 400, method: "cash", state: "completed", cancel: null },
+      { applied: 200, method: "card", state: "completed", cancel: null },
+    ]);
+    expect(correctivesNaming(invoiceSaleId)).toEqual([
+      expect.objectContaining({ total: -600, kind: "R1" }),
+    ]);
   });
 });
 
