@@ -178,7 +178,8 @@ describe("till-menu-switcher", () => {
     // The frame's 15 px text at its 1.35 line height (20.25), and 6 between the rows.
     expect(now!.height).toBeCloseTo(20.25, 1);
     expect(next!.top - now!.top).toBeCloseTo(26.25, 0);
-    expect(menuBoxPanel(el).getBoundingClientRect().height).toBeCloseTo(131, 0);
+    // Within a pixel: CI's fonts drew 130.5 where a Mac draws 131.
+    expect(Math.abs(menuBoxPanel(el).getBoundingClientRect().height - 131)).toBeLessThanOrEqual(1);
   });
 
   it("lists only menus on now, guests first, each with its For line, and ticks the chosen one", async () => {

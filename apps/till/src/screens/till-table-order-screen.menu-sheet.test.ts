@@ -1480,7 +1480,8 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     scroller.style.paddingBlockEnd = `${innerHeight}px`;
     scroller.scrollTop += menuBox(switcher).getBoundingClientRect().top - top;
     await new Promise((done) => requestAnimationFrame(() => done(null)));
-    expect(menuBox(switcher).getBoundingClientRect().top).toBeCloseTo(top, 0);
+    // A scroll offset is whole pixels, so the box lands within a pixel of a fractional `top`.
+    expect(Math.abs(menuBox(switcher).getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
   }
 
   const partsOf = (switcher: TillMenuSwitcher) => [

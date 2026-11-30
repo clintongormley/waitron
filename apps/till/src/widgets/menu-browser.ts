@@ -642,7 +642,8 @@ export class TillMenuBrowser extends LitElement {
     if (!panel) return;
     requestAnimationFrame(() => {
       if (!tile.isConnected || panel.offsetHeight === 0) return;
-      tile.style.scrollMarginBlockEnd = `${panel.getBoundingClientRect().height}px`;
+      // One more than the keypad's height: the scroll lands on a whole pixel and may round down.
+      tile.style.scrollMarginBlockEnd = `${panel.getBoundingClientRect().height + 1}px`;
       tile.scrollIntoView({ block: "end" });
       tile.style.removeProperty("scroll-margin-block-end");
     });
