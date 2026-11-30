@@ -35,9 +35,9 @@ export function translationParent(
 }
 
 export const LIVE_CANDIDATE = sql`active = 1 and owner_active = 1 and child_active = 1 and root_matched = 1
-      and (kind not in ('product', 'variant', 'menu', 'section', 'included_menu') or
+      and (kind not in ('product', 'variant', 'menu', 'set_menu', 'section', 'included_menu') or
         (kind = 'product' and role = 'product') or (kind = 'variant' and role = 'variant') or
-        (kind = 'menu' and role = 'menu_root') or (kind = 'section' and role = 'section') or
+        (kind in ('menu', 'set_menu') and role = 'menu_root') or (kind = 'section' and role = 'section') or
         (kind = 'included_menu' and role = 'menu_root' and parent_role in ('menu_root', 'section')))`;
 export const POSITION = sql`case kind ${sql.join(
   KINDS.map((kind, index) => sql`when ${kind} then ${index}`),
@@ -60,8 +60,11 @@ export function blankIn(path: SQL): SQL {
 export const ABSENT = sql`kind <> 'included_menu' and kind <> 'unit'
   and (names is null or names = '{}')`;
 
-export function translationGapsQuery(config: ContentLanguages): SQL {
-  return sql`with candidates as materialized (${namedRows()}), gaps as (
+export function translationGapsQuery(
+  config: ContentLanguages,
+  kinds: readonly TranslationGapKind[] = KINDS,
+): SQL {
+  return sql`with candidates as materialized (${namedRows(undefined, kinds)}), gaps as (
     select candidates.*, language.value as language from candidates
       cross join json_each(${JSON.stringify(mainContentLanguages(config.languages))}) as language
     where ${LIVE_CANDIDATE} and ${blankIn(sql`'$."' || language.value || '"'`)})`;
@@ -95,12 +98,13 @@ export function namedRows(
     union all select 'extra_list', l.id, l.name, l.customer_name, null, null, null,
       null, null, null, null, l.active, 1, 1, null, 1, null, null
     from extra_lists l where ${filter("extra_list", sql`l.id`)}
-    union all select 'menu', s.id, coalesce(s.internal_name, c.name), s.names, null, s.owner_menu_id, c.name,
+    union all select case when c.kind = 'set_menu' then 'set_menu' else 'menu' end, s.id, coalesce(s.internal_name, c.name), s.names, null, s.owner_menu_id, c.name,
       null, null, null, s.role, 1, coalesce(c.active, 0), (s.role = 'menu_root'), null, 1, null, nullif(c.kind, 'menu')
     from sections s left join menus c on c.id = s.owner_menu_id
-      where ${filter("menu", sql`s.id`)}
+      where (c.kind is not 'set_menu' and ${filter("menu", sql`s.id`)})
+         or (c.kind = 'set_menu' and ${filter("set_menu", sql`s.id`)})
     union all select 'section', s.id, coalesce(s.internal_name, c.name), s.names, null, s.owner_menu_id, c.name,
-      null, null, null, s.role, 1, coalesce(c.active, 0), (c.id is not null), null, 1, null, null
+      null, null, null, s.role, 1, coalesce(c.active, 0), (c.id is not null), null, 1, null, nullif(c.kind, 'menu')
     from sections s left join menus c on c.id = s.owner_menu_id where ${filter("section", sql`s.id`)}
     union all select 'included_menu', m.id, coalesce(s.internal_name, a.name), m.folder_names,
       s.names, l.owner_menu_id, c.name, m.section_id, m.child_section_id, s.owner_menu_id,
@@ -113,6 +117,9 @@ export function namedRows(
     union all select 'unit', u.id, u.staff_name, u.name, null, null, null,
       null, null, null, null, 1, 1, 1, null, 1, u.abbreviation, null
     from units u where ${filter("unit", sql`u.id`)}
+    union all select 'course', c.id, c.name, c.customer_names, null, null, null,
+      null, null, null, null, c.active, 1, 1, null, 1, null, null
+    from kitchen_courses c where ${filter("course", sql`c.id`)}
   `;
 }
 export function liveTranslationRows(kinds: readonly TranslationGapKind[]): SQL {

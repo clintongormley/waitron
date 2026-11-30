@@ -1,8 +1,9 @@
 import type { RequiredContentLanguageNote } from "@waitron/country";
 import type { Database } from "@waitron/db";
+import { holds, type PersonAuthority } from "@waitron/identity";
 import type { TrustedClock } from "@waitron/fiscal";
 import type { TranslationContext } from "@waitron/menu";
-import { type ContentLanguageRules, FALLBACK_LOCALE } from "@waitron/shared";
+import { type ContentLanguageRules, FALLBACK_LOCALE, TRANSLATION_GAP_KINDS } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
 
 /** Menu and content-language routes. One taxpayer per database, so nothing filters by one. */
@@ -29,4 +30,10 @@ export function translationContextFor(
     fallbackLanguage: deps.venueLocale ?? FALLBACK_LOCALE,
     required: deps.contentLanguageRules?.required ?? [],
   };
+}
+
+const MENU_TRANSLATION_KINDS = TRANSLATION_GAP_KINDS.filter((kind) => kind !== "course");
+
+export function translationKindsFor(authority: PersonAuthority) {
+  return holds(authority, "venue.configure") ? TRANSLATION_GAP_KINDS : MENU_TRANSLATION_KINDS;
 }

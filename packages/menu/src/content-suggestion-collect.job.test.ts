@@ -6,6 +6,7 @@ import {
   CORE_MIGRATIONS,
   menus,
   extraLists,
+  kitchenCourses,
   optionLabels,
   optionLists,
   products,
@@ -435,6 +436,47 @@ describe("the job body", () => {
   it("returns null when nothing is missing", async () => {
     await inVenue(async (tx) => {
       expect(await buildSuggestionJob(tx, context, new Set())).toBeNull();
+    });
+  });
+
+  it("pairs a set-menu section with its single root and collects each course as its own family", async () => {
+    await inVenue(async (tx) => {
+      await tx.insert(kitchenCourses).values({
+        id: "first",
+        name: "STAFF First course",
+        customerNames: { ca: "First in Catalan", es: "First in Spanish" },
+      });
+      const menu = await createMenu(tx, {
+        name: "Lunch special",
+        kind: "set_menu",
+        setPrice: "12.00",
+        names: LUNCH_NAMES,
+      });
+      const root = await rootOf(tx, menu.id);
+      const mains = await section(tx, menu.id, "Mains", { ca: "Mains", es: "Mains in Spanish" });
+      const draft = await buildSuggestionJob(tx, context, new Set());
+      const items = parsed(draft).items;
+      expect(items.map(({ ref, kind, family, missing }) => [ref, kind, family, missing])).toEqual([
+        [`set_menu:${root}`, "menu", `set_menu:${root}`, []],
+        [`section:${mains}`, "section", `set_menu:${root}`, ["en"]],
+        ["course:first", "course", "course:first", ["en"]],
+      ]);
+      expect(
+        parsed(draft).houseStyle.find(({ staffName }) => staffName === "Lunch special"),
+      ).toEqual({
+        kind: "menu",
+        staffName: "Lunch special",
+        names: LUNCH_NAMES,
+      });
+      expect(items[2]).toEqual({
+        ref: "course:first",
+        family: "course:first",
+        kind: "course",
+        category: null,
+        staffName: "STAFF First course",
+        existing: { ca: "First in Catalan", es: "First in Spanish" },
+        missing: ["en"],
+      });
     });
   });
 

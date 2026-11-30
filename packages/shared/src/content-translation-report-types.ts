@@ -10,9 +10,11 @@ export type TranslationGapKind =
   | "option_label"
   | "extra_list"
   | "menu"
+  | "set_menu"
   | "section"
   | "included_menu"
-  | "unit";
+  | "unit"
+  | "course";
 
 export type TranslationGapReason = "partial" | "absent";
 

@@ -135,6 +135,10 @@ function productOf(target: TranslationTarget): string | null {
   return owners.kind === "variant" ? owners.parentId : null;
 }
 
+function cloudKind(kind: TranslationGapKind): TranslationGapKind {
+  return kind === "set_menu" ? "menu" : kind;
+}
+
 function familyOf(target: TranslationTarget, roots: ReadonlyMap<string, string>): string {
   const owners = target.owners!;
   switch (owners.kind) {
@@ -143,7 +147,7 @@ function familyOf(target: TranslationTarget, roots: ReadonlyMap<string, string>)
     case "option_label":
       return suggestionRef({ kind: "option_list", id: owners.listId });
     case "section":
-      return suggestionRef({ kind: "menu", id: roots.get(owners.menuId)! });
+      return suggestionRef({ kind: target.parent?.kind ?? "menu", id: roots.get(owners.menuId)! });
     default:
       return suggestionRef(target);
   }
@@ -189,7 +193,8 @@ async function describeItems(
     const effective = effectiveNames(entry);
     items.push({
       ref: suggestionRef(entry.target),
-      kind: entry.target.kind,
+      // Cloud echoes the ref, so the result keeps its local kind even with the older wire name.
+      kind: cloudKind(entry.target.kind),
       family: familyOf(entry.target, roots),
       category: category !== null && !blankName(category) ? category : null,
       staffName: entry.target.name,
@@ -293,7 +298,7 @@ export async function readHouseStyle(
         .map((language) => [language, saved[language]!]),
     );
     if (Object.keys(names).length === 0) continue;
-    group.push({ kind: row.kind, staffName: row.staff_name, names });
+    group.push({ kind: cloudKind(row.kind), staffName: row.staff_name, names });
     groups.set(key, group);
   }
   const lists = [...groups.values()];

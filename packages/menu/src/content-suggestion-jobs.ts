@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { AppError, type TranslationGapKind } from "@waitron/shared";
 import {
   buildSuggestionJob,
   pruneSuggestions,
@@ -55,6 +55,7 @@ export async function startSuggestionRun(
   tx: Transaction,
   context: TranslationContext,
   now: Date = new Date(),
+  visibleKinds?: readonly TranslationGapKind[],
 ): Promise<SuggestionRunView | null> {
   if (await readActiveSuggestionJob(tx)) throw new AppError("content.suggestion_job_running", {});
   const settings = await readTranslationSettings(tx, context);
@@ -75,7 +76,7 @@ export async function startSuggestionRun(
     runTotal: Object.keys(draft.sent).length + draft.remaining,
     createdAt: now.toISOString(),
   });
-  return readSuggestionRun(tx);
+  return readSuggestionRun(tx, visibleKinds);
 }
 
 export async function recordSuggestionJobSubmitted(
@@ -178,7 +179,10 @@ function outcome(
   return { code: null, fits: null };
 }
 
-export async function readSuggestionRun(tx: Transaction): Promise<SuggestionRunView | null> {
+export async function readSuggestionRun(
+  tx: Transaction,
+  kinds?: readonly TranslationGapKind[],
+): Promise<SuggestionRunView | null> {
   const rows = await tx
     .select({ job: jobs, active: sql<number>`${ACTIVE}` })
     .from(jobs)
@@ -191,7 +195,9 @@ export async function readSuggestionRun(tx: Transaction): Promise<SuggestionRunV
   const [counted] = await tx
     .select({ waiting: sql<number>`count(*)` })
     .from(contentSuggestions)
-    .where(isNotNull(contentSuggestions.text));
+    .where(
+      and(isNotNull(contentSuggestions.text), kinds && inArray(contentSuggestions.kind, kinds)),
+    );
   let state: SuggestionRunState;
   if (active?.state === "submitting") state = "sending";
   else if (active && active.state !== "failed") state = "running";

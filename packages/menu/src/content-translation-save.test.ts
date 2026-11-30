@@ -9,6 +9,7 @@ import {
   menus,
   contentSuggestions,
   extraLists,
+  kitchenCourses,
   optionLabels,
   optionLists,
   products,
@@ -24,6 +25,7 @@ import { createMenu, createProduct } from "./operations.js";
 import { writeContentLanguages } from "./content-languages.js";
 import { resolveTranslationCells } from "./content-translation-cells.js";
 import { saveContentTranslations } from "./content-translations.js";
+import { requireMenuRoot } from "./menu-structure.js";
 import { addMember } from "./sections.js";
 import type { TranslationCellEdit, TranslationCellRef } from "./content-translation-types.js";
 
@@ -221,6 +223,62 @@ describe("atomic multilingual cell saves", () => {
       expect(row!.customerName).toEqual(kind === "product" ? { fr: "CLIENT pain" } : null);
     }
   });
+  it("saves course and set-menu customer names together without changing course settings", async () => {
+    await fixture();
+    const root = await app(async (tx) => {
+      await tx.insert(kitchenCourses).values({
+        id: "first",
+        name: "STAFF First",
+        customerNames: { es: "Primero", fr: "First course in French" },
+        heldUntilFired: true,
+        warnMinutes: 23,
+      });
+      const menu = await createMenu(tx, {
+        name: "Lunch special",
+        kind: "set_menu",
+        setPrice: "12.00",
+        names: { es: "Lunch in Spanish" },
+      });
+      return requireMenuRoot(tx, menu.id);
+    });
+    const batch = { edits: await edits([ref("course", "first"), ref("set_menu", root)]) };
+
+    expect((await save(batch)).saved.map(({ kind, text }) => [kind, text])).toEqual([
+      ["course", "New text"],
+      ["set_menu", "New text"],
+    ]);
+    const [course] = await suite.db
+      .select()
+      .from(kitchenCourses)
+      .where(eq(kitchenCourses.id, "first"));
+    expect(course).toMatchObject({
+      name: "STAFF First",
+      heldUntilFired: true,
+      warnMinutes: 23,
+      customerNames: { es: "Primero", fr: "First course in French", en: "New text" },
+    });
+    const [menu] = await suite.db.select().from(sections).where(eq(sections.id, root));
+    expect(menu?.names).toEqual({ es: "Lunch in Spanish", en: "New text" });
+  });
+
+  it("refuses a mixed batch if its course was disabled since the draft opened", async () => {
+    const { product } = await fixture();
+    await app(async (tx) => {
+      await tx.insert(kitchenCourses).values({ id: "first", name: "STAFF First" });
+    });
+    const batch = { edits: await edits([ref("product", product), ref("course", "first")]) };
+    await app(async (tx) => {
+      await tx.update(kitchenCourses).set({ active: false }).where(eq(kitchenCourses.id, "first"));
+    });
+
+    await expect(save(batch)).rejects.toMatchObject({
+      code: "content.translation_unavailable",
+      params: { kind: "course", id: "first", language: "en", field: "name" },
+    });
+    const [row] = await suite.db.select().from(products).where(eq(products.id, product));
+    expect(row?.customerName?.en).toBe("CLIENT bread");
+  });
+
   it("groups both unit fields into one row replacement, preserving precision, staff and unedited languages", async () => {
     const ids = await fixture();
     const batch = {

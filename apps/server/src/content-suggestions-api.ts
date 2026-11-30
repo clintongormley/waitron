@@ -19,6 +19,7 @@ import {
   type TranslationContext,
 } from "@waitron/menu";
 import type { CloudConnection } from "./cloud-client.js";
+import { translationKindsFor } from "./menu-api-deps.js";
 import type { Logger } from "./logger.js";
 import "@waitron/menu/src/errors.js";
 import "./errors.js";
@@ -108,10 +109,10 @@ export function mountContentSuggestionsApi(
           invalid();
         const available = await service();
         const started = await withTransaction(deps.db, async (tx) => {
-          await authorize(tx, sessionId);
+          const { authority } = await authorize(tx, sessionId);
           if (available !== "on") throw new AppError("cloud.not_configured", {});
           if (!deps.isPrimary()) throw new AppError("cloud.not_primary", {});
-          return startSuggestionRun(tx, deps.context);
+          return startSuggestionRun(tx, deps.context, undefined, translationKindsFor(authority));
         });
         if (started) deps.wake();
         return c.json({ run: started });
@@ -124,9 +125,9 @@ export function mountContentSuggestionsApi(
       const { preview, ...query } = pageQuery(c);
       const available = await service();
       const page = await withTransaction(deps.db, async (tx) => {
-        await authorize(tx, sessionId);
+        const { authority } = await authorize(tx, sessionId);
         if (!preview && deps.isPrimary()) await markSuggestionRunOpened(tx);
-        return listContentSuggestions(tx, query, deps.context);
+        return listContentSuggestions(tx, query, deps.context, translationKindsFor(authority));
       });
       const reply: ContentSuggestionRead = {
         ...page,
@@ -142,8 +143,8 @@ export function mountContentSuggestionsApi(
       const sessionId = requireManagementSession(c);
       const id = c.req.param("id");
       await withTransaction(deps.db, async (tx) => {
-        await authorize(tx, sessionId);
-        await discardContentSuggestion(tx, id);
+        const { authority } = await authorize(tx, sessionId);
+        await discardContentSuggestion(tx, id, translationKindsFor(authority));
       });
       return c.json({ deleted: id });
     }),

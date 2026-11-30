@@ -301,6 +301,7 @@ export class TranslationPages {
         query
           ? this.api.items(query)
           : Promise.resolve({
+              ...this.page,
               config: this.#config,
               required: this.page?.required ?? [],
               configuration: this.page?.configuration ?? "",

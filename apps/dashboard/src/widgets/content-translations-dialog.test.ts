@@ -492,13 +492,17 @@ describe("staged translation dialog", () => {
       "option_label",
       "extra_list",
       "menu",
+      "set_menu",
       "section",
       "included_menu",
       "unit",
+      "course",
     ]);
     expect(kinds.options.find(({ value }) => value === "included_menu")!.label).toBe(
       "Carpeta de carta incluida",
     );
+    expect(kinds.options.find(({ value }) => value === "set_menu")!.label).toBe("Menú");
+    expect(kinds.options.find(({ value }) => value === "course")!.label).toBe("Orden de plato");
     expect([kinds.searchPlaceholder, kinds.noResultsLabel]).toEqual(["Buscar", "Sin resultados"]);
   });
   it("opens product and variant editors inside the dashboard while modifier and modified links retain browser handling", async () => {
@@ -719,6 +723,64 @@ describe("staged translation dialog", () => {
       ],
     });
   });
+  it("keeps Kind choices unavailable while the first page is pending", async () => {
+    let resolvePage!: (value: TranslationItemPage) => void;
+    const response = new Promise<TranslationItemPage>((resolve) => {
+      resolvePage = resolve;
+    });
+    const api = {
+      getContentSuggestions: vi.fn(async () => suggestions()),
+      getContentTranslationTargets: vi.fn(() => response),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<ContentTranslationsDialog>(
+      "dashboard-content-translations-dialog",
+      { api, open: true, language: "es", config },
+    );
+    try {
+      await vi.waitFor(() => expect(q(el, "[data-test=loading]")).not.toBeNull());
+      const filter = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!;
+      expect(filter.options.map(({ value }) => value)).toEqual([""]);
+    } finally {
+      resolvePage({ ...result([target()]), kinds: ["product"] });
+    }
+    await vi.waitFor(() =>
+      expect(
+        q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")?.options.map(
+          ({ value }) => value,
+        ),
+      ).toEqual(["", "product"]),
+    );
+  });
+
+  it("shows the kinds offered by the server and links course and set-menu rows to their screens", async () => {
+    setLocale("en-GB");
+    const course = target("first", { kind: "course", name: "First course" });
+    const set = target("root", {
+      kind: "set_menu",
+      name: "Lunch special",
+      parent: { id: "lunch", name: "Lunch special", kind: "set_menu" },
+    });
+    const read = vi.fn(async (query: TranslationQuery) => ({
+      ...result("kind" in query && query.kind === "course" ? [course] : [course, set]),
+      kinds: ["course", "set_menu"] as const,
+    }));
+    const { el } = await mount([], { getContentTranslationTargets: read });
+    const filter = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!;
+    expect(filter.options.slice(1)).toEqual([
+      { value: "course", label: "Course" },
+      { value: "set_menu", label: "Set menu" },
+    ]);
+    for (const [name, href] of [
+      ["First course", "/courses"],
+      ["Lunch special", "/set-menus/menu/lunch"],
+    ]) {
+      const link = windowFor(el)!.shadowRoot!.querySelector(`a[href="${href}"]`);
+      expect(link?.getAttribute("aria-label")).toBe(`Open ${name}`);
+    }
+    await select(el, "kind", "course");
+    expect(windowFor(el)?.rows.map(({ id }) => id)).toEqual(["first"]);
+  });
+
   it("filters kind, Missing in and context before paging without losing hidden edits; Show staged reveals them", async () => {
     const label = target("label", {
       kind: "option_label",

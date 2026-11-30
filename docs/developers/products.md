@@ -413,8 +413,9 @@ and no customer-facing text appears once under each enabled main language.
 Null, empty, whitespace-only and disabled-language-only maps all leave those languages missing.
 Changing the default remains independent of completeness.
 
-The report covers products, variants, options lists, options labels, extras lists, menu roots,
-owned sections, included-menu folders and units. A unit is missing a language when either its
+The report covers products, variants, options lists, options labels, extras lists, menu and
+set-menu roots, owned sections, included-menu folders, units and active courses. In the
+dashboard, course counts and edits require permission to configure the venue. A unit is missing a language when either its
 name or its abbreviation is blank, and counts once when both are missing. Its row uses its
 separate staff name. The staff pair never becomes translated text. Categories carry a plain
 staff name and have no translated field to report.

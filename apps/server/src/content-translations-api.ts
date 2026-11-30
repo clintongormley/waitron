@@ -1,6 +1,7 @@
 import { managementOriginFor } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import type { Transaction } from "@waitron/db";
+import { holds, type PersonAuthority } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import {
@@ -15,13 +16,14 @@ import type {
   TranslationQuery,
   TranslationRef,
 } from "@waitron/menu/src/content-translation-types.js";
+import { translationKindsFor } from "./menu-api-deps.js";
 import type { Logger } from "./logger.js";
 import "@waitron/menu/src/errors.js";
 
 export type GatedWork = <T>(
   c: Context,
   sessionId: string,
-  fn: (tx: Transaction, personId: string) => Promise<T>,
+  fn: (tx: Transaction, personId: string, authority: PersonAuthority) => Promise<T>,
 ) => Promise<T>;
 
 const run = createErrorBoundary(
@@ -138,6 +140,11 @@ async function body(c: Context): Promise<{ edits: TranslationCellEdit[] }> {
   }
 }
 
+function requireCoursePermission(authority: PersonAuthority, kinds: readonly unknown[]): void {
+  if (kinds.includes("course") && !holds(authority, "venue.configure"))
+    throw new AppError("authorization.not_permitted", { permission: "venue.configure" });
+}
+
 export function mountContentTranslationsApi(
   app: Hono,
   gated: GatedWork,
@@ -150,14 +157,31 @@ export function mountContentTranslationsApi(
     run(c, log, async () => {
       const session = requireManagementSession(c);
       const input = cells(c);
-      return c.json(await gated(c, session, (tx) => resolveTranslationCells(tx, input, context)));
+      return c.json(
+        await gated(c, session, (tx, _personId, authority) => {
+          requireCoursePermission(
+            authority,
+            input.map(({ kind }) => kind),
+          );
+          return resolveTranslationCells(tx, input, context);
+        }),
+      );
     }),
   );
   app.get(path, (c) =>
     run(c, log, async () => {
       const session = requireManagementSession(c);
       const input = query(c);
-      return c.json(await gated(c, session, (tx) => listTranslationItems(tx, input, context)));
+      return c.json(
+        await gated(c, session, async (tx, _personId, authority) => {
+          requireCoursePermission(
+            authority,
+            "targets" in input ? input.targets.map(({ kind }) => kind) : [input.kind],
+          );
+          const kinds = translationKindsFor(authority);
+          return { ...(await listTranslationItems(tx, input, context, kinds)), kinds };
+        }),
+      );
     }),
   );
   app.put(path, (c) =>
@@ -169,7 +193,16 @@ export function mountContentTranslationsApi(
       )
         return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
       const input = await body(c);
-      return c.json(await gated(c, session, (tx) => saveContentTranslations(tx, input, context)));
+      return c.json(
+        await gated(c, session, (tx, _personId, authority) => {
+          if (Array.isArray(input?.edits))
+            requireCoursePermission(
+              authority,
+              input.edits.map((edit) => edit?.kind),
+            );
+          return saveContentTranslations(tx, input, context);
+        }),
+      );
     }),
   );
 }

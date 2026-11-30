@@ -1,9 +1,9 @@
 import { setImmediate } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import type { TranslationTarget } from "./content-translation-targets.js";
-import { and, asc, eq, gt, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
-import { AppError, TRANSLATION_GAP_KINDS } from "@waitron/shared";
+import { AppError, TRANSLATION_GAP_KINDS, type TranslationGapKind } from "@waitron/shared";
 import { batches } from "./batches.js";
 import {
   blankName,
@@ -403,8 +403,12 @@ async function projectSuggestions(
 export async function countOfferedSuggestions(
   tx: Transaction,
   settings: TranslationSettings,
+  kinds: readonly TranslationGapKind[] = TRANSLATION_GAP_KINDS,
 ): Promise<number> {
-  const rows = await tx.select().from(contentSuggestions).where(isNotNull(contentSuggestions.text));
+  const rows = await tx
+    .select()
+    .from(contentSuggestions)
+    .where(and(inArray(contentSuggestions.kind, kinds), isNotNull(contentSuggestions.text)));
   let count = 0;
   for (const batch of batches(rows)) {
     count += (await projectSuggestions(tx, batch, settings)).filter(
@@ -419,6 +423,7 @@ export async function listContentSuggestions(
   tx: Transaction,
   query: ContentSuggestionQuery,
   context: TranslationContext,
+  kinds: readonly TranslationGapKind[] = TRANSLATION_GAP_KINDS,
 ): Promise<ContentSuggestionPage> {
   if (
     query === null ||
@@ -442,12 +447,17 @@ export async function listContentSuggestions(
   const rows = await tx
     .select()
     .from(contentSuggestions)
-    .where(query.after === undefined ? undefined : gt(contentSuggestions.id, query.after))
+    .where(
+      and(
+        inArray(contentSuggestions.kind, kinds),
+        query.after === undefined ? undefined : gt(contentSuggestions.id, query.after),
+      ),
+    )
     .orderBy(asc(contentSuggestions.id))
     .limit(SUGGESTION_PAGE);
   const counts = await tx.execute<{ count: number }>(sql`
     select count(*) as count from content_suggestions s
-    join (${liveTranslationRows(TRANSLATION_GAP_KINDS)}) live
+    join (${liveTranslationRows(kinds)}) live
       on live.kind = s.kind and live.id = s.item_id
     where s.fix_field is not null or s.placeholder = 1
   `);
@@ -455,9 +465,9 @@ export async function listContentSuggestions(
   const suggestions = projected
     .filter(({ view }) => !query.fixesOnly || view.fix !== null || view.placeholder)
     .map(({ view }) => view);
-  const run = query.after === undefined ? await readSuggestionRun(tx) : undefined;
+  const run = query.after === undefined ? await readSuggestionRun(tx, kinds) : undefined;
   if (run && run.state !== "sending" && run.state !== "running" && run.waiting > 0)
-    run.waiting = await countOfferedSuggestions(tx, settings);
+    run.waiting = await countOfferedSuggestions(tx, settings, kinds);
   return {
     config,
     required,
@@ -469,10 +479,14 @@ export async function listContentSuggestions(
   };
 }
 
-export async function discardContentSuggestion(tx: Transaction, id: string): Promise<void> {
+export async function discardContentSuggestion(
+  tx: Transaction,
+  id: string,
+  kinds: readonly TranslationGapKind[] = TRANSLATION_GAP_KINDS,
+): Promise<void> {
   const deleted = await tx
     .delete(contentSuggestions)
-    .where(eq(contentSuggestions.id, id))
+    .where(and(eq(contentSuggestions.id, id), inArray(contentSuggestions.kind, kinds)))
     .returning({ id: contentSuggestions.id });
   if (deleted.length === 0)
     throw new AppError("content.suggestion_not_found", { suggestionId: id });

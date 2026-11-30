@@ -943,10 +943,12 @@ describe("bounded multilingual translation reads", () => {
 
   it("shows an empty staged selection without requesting an unbounded empty target query", async () => {
     const { reader, api } = setup();
+    api.items.mockResolvedValue({ ...items(), kinds: ["product"] });
     await reader.open();
     await reader.select({ staged: true });
     await reader.next();
     expect(reader.page?.rows).toEqual([]);
+    expect(reader.page?.kinds).toEqual(["product"]);
     expect(reader.page?.total).toBe(0);
     expect(reader.hiddenCount).toBe(0);
     expect(api.items).toHaveBeenCalledTimes(1);

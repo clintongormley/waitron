@@ -80,6 +80,7 @@ it("says menú in Spanish only for an on-screen menu or a set menu, never a rest
     .map(([key]) => key);
   expect(saysMenu.sort()).toEqual([
     "appearance.colour.surface-raised",
+    "content_gaps.kind_set_menu",
     "customer_menu.set_unpublished",
     "kitchen.delete_course_set_menu_lines",
     "kitchen.delete_course_set_menu_lines_one",

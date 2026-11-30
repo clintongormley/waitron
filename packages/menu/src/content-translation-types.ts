@@ -53,6 +53,7 @@ export interface TranslationCellPage {
   cells: TranslationCell[];
 }
 export interface TranslationItemPage {
+  kinds?: readonly TranslationGapKind[];
   config: ContentLanguages;
   required: string[];
   configuration: string;
@@ -63,9 +64,9 @@ export interface TranslationItemPage {
 export type TranslationOwners =
   | { kind: "product"; parentId: null }
   | { kind: "variant"; parentId: string }
-  | { kind: "option_list" | "extra_list" | "unit" }
+  | { kind: "option_list" | "extra_list" | "unit" | "course" }
   | { kind: "option_label"; listId: string }
-  | { kind: "menu"; menuId: string; rootId: string }
+  | { kind: "menu" | "set_menu"; menuId: string; rootId: string }
   | { kind: "section"; menuId: string }
   | {
       kind: "included_menu";

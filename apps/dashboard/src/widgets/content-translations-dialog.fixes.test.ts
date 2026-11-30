@@ -803,7 +803,7 @@ it.each([
   ["option_label", "/options/list/owner%20id"],
   ["extra_list", "/extras/list/off-page"],
   ["menu", "/menus/menu/owner%20id/view/structure"],
-  ["menu", "/set-menus/menu/owner%20id", "set_menu"],
+  ["set_menu", "/set-menus/menu/owner%20id", "set_menu"],
   ["section", "/menus/menu/owner%20id/view/structure"],
   ["included_menu", "/menus/menu/owner%20id/view/structure"],
   ["unit", "/units"],

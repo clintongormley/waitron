@@ -112,11 +112,11 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   let sequence = 0;
   const gated: GatedWork = (c, sessionId, fn) =>
     withTransaction(deps.db, async (tx) => {
-      const { authorizedBy } = await authorizeManager(tx, {
+      const { authorizedBy, authority } = await authorizeManager(tx, {
         managementSessionId: sessionId,
         permission: MENU_WRITE_PERMISSION,
       });
-      const result = await fn(tx, authorizedBy);
+      const result = await fn(tx, authorizedBy, authority);
       if (c.req.method !== "GET") sequence++;
       c.header("x-waitron-menu-revision", JSON.stringify({ epoch, sequence }));
       return result;
