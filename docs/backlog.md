@@ -941,7 +941,6 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   official language, is off hold (owner, 2026-11-08). Extend the setup working-language choices and
   starter translations beyond English and Spanish here. [Detail](backlog/languages.md#bundle-regional-languages)
 
-- **Regional image names.** Add editing for regional versions such as English (United Kingdom), which stay read-only in the [A1678 plan](superpowers/plans/2026-11-30-a1678-regional-translations.md).
 
 ### Alerts, logging and diagnostics
 

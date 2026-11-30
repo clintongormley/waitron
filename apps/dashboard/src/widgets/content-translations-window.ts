@@ -175,27 +175,6 @@ export class ContentTranslationWindow extends LitElement {
         color: var(--wt-color-text-muted);
         overflow-wrap: anywhere;
       }
-      .language:has(.photo-hint) {
-        row-gap: var(--wt-space-1);
-      }
-      wt-input[readonly]::part(field) {
-        background: var(--wt-color-field-fill-disabled);
-      }
-      .photo-hint {
-        margin: 0;
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text-muted);
-        overflow-wrap: anywhere;
-      }
-      :host([width="desktop"][main]:not([main=""])) .row:has(.photo-hint),
-      :host([width="desktop"][main]:not([main=""])) .row:has(.photo-hint) .fields {
-        align-items: start;
-      }
-      :host([width="desktop"][main]:not([main=""])) .row:has(.photo-hint) .main-reference {
-        display: grid;
-        align-content: center;
-        min-block-size: var(--wt-tap-min);
-      }
     `,
   ];
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
@@ -421,32 +400,29 @@ export class ContentTranslationWindow extends LitElement {
                             const secondaryLanguage = this.main && language !== this.main;
                             const base = regionalBases.get(language);
                             const baseName = base && columnName(base, false);
-                            const photoHint =
-                              cell.unavailableReason === "read_only" && baseName
-                                ? fill("translations.image_base_only", { language: baseName })
-                                : "";
                             const hideLabel =
                               Boolean(this.main) && this.width === "desktop" && row.kind !== "unit";
+                            const needsMainImageName = secondaryLanguage && unnamedImage;
                             const regionalName = cell.inheritedText?.trim();
-                            const placeholder = baseName
-                              ? regionalName ||
-                                (base === this.drafts.defaultLanguage
-                                  ? fill("translations.blank", { language: baseName })
-                                  : fill("translations.blank_regional", {
-                                      base: baseName,
-                                      main: mainName,
-                                    }))
-                              : secondaryLanguage
-                                ? unnamedImage
-                                  ? t("translations.add_main_image_name")
-                                  : fill("translations.blank", { language: mainName })
-                                : cell.effectiveText?.trim() ||
-                                  cell.effectiveDefaultText?.trim() ||
-                                  (unnamedImage
-                                    ? t("translations.enter_image_name")
-                                    : (cell.staffText ?? ""));
+                            const placeholder = needsMainImageName
+                              ? t("translations.add_main_image_name")
+                              : baseName
+                                ? regionalName ||
+                                  (base === this.drafts.defaultLanguage
+                                    ? fill("translations.blank", { language: baseName })
+                                    : fill("translations.blank_regional", {
+                                        base: baseName,
+                                        main: mainName,
+                                      }))
+                                : secondaryLanguage
+                                  ? fill("translations.blank", { language: mainName })
+                                  : cell.effectiveText?.trim() ||
+                                    cell.effectiveDefaultText?.trim() ||
+                                    (unnamedImage
+                                      ? t("translations.enter_image_name")
+                                      : (cell.staffText ?? ""));
                             const showsFallback = baseName
-                              ? Boolean(regionalName)
+                              ? !needsMainImageName && Boolean(regionalName)
                               : !secondaryLanguage && !unnamedImage && cell.text === null;
                             const inherited = showsFallback
                               ? inheritedValue(placeholder, hideLabel)
@@ -461,16 +437,14 @@ export class ContentTranslationWindow extends LitElement {
                               <div class="translation-field">
                                 <wt-input
                                   name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
-                                  lang=${photoHint ? currentLocale() : language}
+                                  lang=${language}
                                   ?hide-label=${hideLabel}
                                   label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
                                   placeholder=${inherited ? "" : placeholder}
                                   .inherited=${inherited}
-                                  hint=${photoHint}
                                   .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
                                   .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
-                                  ?readonly=${Boolean(photoHint)}
-                                  ?disabled=${this.disabled || (!cell.eligible && !photoHint) || (overflow && !active && !photoHint)}
+                                  ?disabled=${this.disabled || !cell.eligible || (overflow && !active)}
                                   @focusin=${() => this.#focus(row, cell)}
                                   @focusout=${() => this.#blur()}
                                   @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
@@ -510,20 +484,11 @@ export class ContentTranslationWindow extends LitElement {
                                 }
                               </div>
                               ${
-                                photoHint
-                                  ? html`<p
-                                      class="photo-hint"
-                                      data-unavailable=${key}
-                                      lang=${currentLocale()}
-                                      aria-hidden="true"
-                                    >
-                                      ${photoHint}
+                                !cell.eligible
+                                  ? html`<p data-unavailable=${key}>
+                                      ${t("translations.unavailable")}
                                     </p>`
-                                  : !cell.eligible
-                                    ? html`<p data-unavailable=${key}>
-                                        ${t("translations.unavailable")}
-                                      </p>`
-                                    : nothing
+                                  : nothing
                               }`;
                           },
                         )

@@ -1,4 +1,4 @@
-import { AppError, contentLanguageCode, resolveContentText } from "@waitron/shared";
+import { AppError, contentLanguageCode } from "@waitron/shared";
 import { normalizeImageMetadata, type ImageMetadataInput } from "./images.js";
 import { imageFilename } from "./stored-filename.js";
 import { validateFraming } from "./framing.js";
@@ -75,13 +75,14 @@ export function validateMediaConfiguration(
         invalid();
       referenced.add(image.source_hash);
     }
-    const metadata = normalizeImageMetadata({
-      names: parsedJson(image.names),
-    } as ImageMetadataInput);
+    const input = { names: parsedJson(image.names) } as ImageMetadataInput;
+    const { names } = normalizeImageMetadata(input);
+    // Import inserts the raw JSON, so its keys must already be canonical.
+    if (Object.keys(input.names).some((key) => !Object.hasOwn(names, key))) invalid();
     const defaultLanguage = bundle?.contentLanguages?.defaultLanguage;
     if (typeof defaultLanguage !== "string") invalid();
     const language = contentLanguageCode(defaultLanguage);
-    if (resolveContentText(metadata.names, language, language) === "") invalid();
+    if (!names[language]) invalid();
     if (
       !positiveInteger(image.revision) ||
       !positiveInteger(image.width) ||

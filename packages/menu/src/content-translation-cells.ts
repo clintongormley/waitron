@@ -3,7 +3,6 @@ import {
   AppError,
   contentLanguageCode,
   contentLanguageTag,
-  isRegionalContentLanguage,
   TRANSLATION_GAP_KINDS,
 } from "@waitron/shared";
 import { sql } from "drizzle-orm";
@@ -111,9 +110,7 @@ function cellOf(row: CellRow, settings: TranslationSettings): TranslationCell {
   ).target;
   const unavailableReason = !settings.config.languages.includes(row.language)
     ? "language_disabled"
-    : row.kind === "image" && isRegionalContentLanguage(row.language)
-      ? "read_only"
-      : target.unavailableReason;
+    : target.unavailableReason;
   return {
     kind: row.kind,
     id: row.id,
