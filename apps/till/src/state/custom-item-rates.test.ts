@@ -6,6 +6,7 @@ import { WorkingOrderStore } from "./working-order.js";
 import {
   askBasketRates,
   basketRateQuestion,
+  basketRatesChosen,
   rateRefusalLineIds,
   switchAskingRates,
   tableRateQuestion,
@@ -165,6 +166,51 @@ describe("askBasketRates", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(retry).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "cleared",
+      (store: WorkingOrderStore) => {
+        store.clear();
+        store.setDining("takeaway");
+      },
+    ],
+    [
+      "loaded again",
+      (store: WorkingOrderStore) =>
+        store.loadFrom(store.id, [], undefined, 0, undefined, "takeaway"),
+    ],
+  ])("does not retry, nor rate anything, once the basket that asked was %s", async (_, move) => {
+    const store = new WorkingOrderStore();
+    store.setDining("takeaway");
+    store.addCustomItem({ name: "Pie", unitPriceGross: "5.00", takeawayRateBp: null }, null);
+    const retry = vi.fn();
+    let answer!: (rates: Record<string, number>) => void;
+    const ask = () => new Promise<Record<string, number>>((resolve) => (answer = resolve));
+    expect(askBasketRates(store, ask, retry)).toBe(true);
+    move(store);
+    store.addCustomItem({ name: "Wine", unitPriceGross: "9.00", takeawayRateBp: null }, null);
+    answer({ "new:0": 2100 });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(retry).not.toHaveBeenCalled();
+    expect(store.lines[0]!.custom).toMatchObject({ name: "Wine", takeawayRateBp: null });
+  });
+});
+
+describe("basketRatesChosen", () => {
+  it("answers false, rating nothing, once the basket that asked was cleared", async () => {
+    const store = new WorkingOrderStore();
+    store.setDining("takeaway");
+    store.addCustomItem({ name: "Pie", unitPriceGross: "5.00", takeawayRateBp: null }, null);
+    const chosen = basketRatesChosen(store, async () => {
+      store.clear();
+      store.setDining("takeaway");
+      store.addCustomItem({ name: "Wine", unitPriceGross: "9.00", takeawayRateBp: null }, null);
+      return { "new:0": 2100 };
+    });
+    expect(await chosen).toBe(false);
+    expect(store.lines[0]!.custom).toMatchObject({ name: "Wine", takeawayRateBp: null });
   });
 });
 

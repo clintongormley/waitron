@@ -124,13 +124,15 @@ export async function switchAskingRates<T>(
   }
 }
 
-/** Asks a takeaway basket's unrated custom lines' rates and gives them; false when staff cancel. */
+/** Asks a takeaway basket's unrated custom lines' rates and gives them; false when staff cancel or
+ * the basket was cleared or loaded again meanwhile. */
 export async function basketRatesChosen(store: WorkingOrderStore, ask: AskRates): Promise<boolean> {
   const unrated = unratedCustomLines(store.lines, store.dining);
   if (unrated.length === 0) return true;
+  const [id, generation] = [store.id, store.loadGeneration];
   const asked = basketRateQuestion([], store.lines, "");
   const chosen = await ask(asked.items);
-  if (chosen === null) return false;
+  if (chosen === null || id !== store.id || generation !== store.loadGeneration) return false;
   store.rateCustomLines(
     new Map(Object.entries(asked.unsaved).map(([key, line]) => [line, chosen[key]!])),
   );

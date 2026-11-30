@@ -495,3 +495,35 @@ describe("switching a table's bill to takeaway with a custom item whose rate nob
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
   });
 });
+
+describe("a rate question whose basket was replaced before staff answered", () => {
+  async function replacedWhileAsked(el: TillApp, counter: () => TillCounterScreen) {
+    const dialog = await ratesReady(el);
+    counter().store.clear();
+    addCake(counter(), wine);
+    await flush(el);
+    return dialog;
+  }
+
+  it("Park's answer parks neither basket", async () => {
+    const { el, api, counter } = await counterApp();
+    addCake(counter());
+    await takeAway(el, counter());
+    emit(counter(), "park-order", { label: undefined });
+    await chooseRates(el, await replacedWhileAsked(el, counter), ["10.00"]);
+    expect(api.parkOrder).not.toHaveBeenCalled();
+    expect(counter().store.lines[0]!.custom).toEqual(wine);
+  });
+
+  it("the answer before a tender lets neither basket on to it", async () => {
+    const { el, api, counter } = await counterApp();
+    addCake(counter());
+    await takeAway(el, counter());
+    const answers: boolean[] = [];
+    checkBeforeTender(counter(), answers);
+    await chooseRates(el, await replacedWhileAsked(el, counter), ["10.00"]);
+    expect(answers).toEqual([false]);
+    expect(api.askSaleDeadEnds).not.toHaveBeenCalled();
+    expect(counter().store.lines[0]!.custom).toEqual(wine);
+  });
+});
