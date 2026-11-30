@@ -199,18 +199,18 @@ it.each([
   setLocale("en");
   const checks: Array<[string, unknown]> = [];
   const registration = {
-    venueId: "venue",
-    installationId: "new-installation",
+    venueId: "44444444-4444-4444-8444-444444444444",
+    installationId: "55555555-5555-4555-8555-555555555555",
     organisationId,
     legalBusinessId,
   };
   const replacement: NonNullable<CloudConnectionStatus["replacement"]> = {
     state: "awaiting_owner",
     requestId,
-    pointId: "backup-point",
+    pointId: "66666666-6666-4666-8666-666666666666",
     venueId: registration.venueId,
-    oldInstallationId: "old-installation",
-    nodeId: "restored-box",
+    oldInstallationId: "77777777-7777-4777-8777-777777777777",
+    nodeId: "88888888-8888-4888-8888-888888888888",
     environment: "test",
     publicKey: "restored-public-key",
     peerPublicKey: "cloud-public-key",
