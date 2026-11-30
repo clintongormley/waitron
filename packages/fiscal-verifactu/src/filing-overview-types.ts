@@ -102,6 +102,9 @@ export interface FilingCaseView {
   /** The record's sale is the credit that cancelled a receipt made a full invoice
    * (`sales.credits_sale_id`), which no corrective invoice corrects or replaces. */
   receiptCredit: boolean;
+  /** For a full invoice made from a receipt (`sale_reissues`), the number AEAT holds that receipt
+   * under; otherwise null. */
+  madeFromReceipt: string | null;
 }
 
 export interface ActiveConflictView {

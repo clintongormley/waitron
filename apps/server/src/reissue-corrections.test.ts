@@ -1,0 +1,312 @@
+import { sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
+import { recordReplacement } from "@waitron/core";
+import { readLiveSeriesIdTx } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { loginWithPin } from "@waitron/identity";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { computeDailyClose, currentBusinessDay } from "@waitron/reporting";
+import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
+import type { GiveBackRequest } from "./give-back-plan.js";
+import type { GiveBackView } from "./give-back-read.js";
+import { REASONS } from "./testing/adjustment-venue.js";
+import * as fixture from "./testing/full-invoice-give-back.js";
+import { ask, type Part } from "./testing/full-invoice-give-back.js";
+import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import { addTabRound } from "./testing/order-writer-fixture.js";
+import { reissue } from "./testing/reissued-receipt.js";
+
+let venue: BillVenue;
+let reasonId: string;
+let voidReasonId: string;
+/** The administrator, holding every right, signed in on the first till. */
+let adminCookie: string;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionBillVenue(db);
+    await inTx(venue, async (tx) => {
+      reasonId = (await listAdjustmentReasons(tx))[0]!.id;
+      voidReasonId = (await createAdjustmentReason(tx, REASONS.houseVoid)).id;
+      adminCookie = await fixture.adminTillCookie(tx, venue);
+    });
+  },
+});
+
+const readGiveBack = (saleId: string) =>
+  send(venue.app, adminCookie, "GET", `/api/transactions/${saleId}/give-back`);
+
+const giveBody = (saleId: string, request: GiveBackRequest) =>
+  fixture.giveBackBody(venue, adminCookie, saleId, request, reasonId);
+
+const give = (saleId: string, body: unknown) =>
+  send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/give-back`, body);
+
+async function givenBack(saleId: string, request: GiveBackRequest) {
+  const answer = await give(saleId, await giveBody(saleId, request));
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect(answer.json).toMatchObject({ parts: [{ kind: "correction", state: "completed" }] });
+}
+
+async function giveBackView(saleId: string): Promise<GiveBackView> {
+  const read = await readGiveBack(saleId);
+  expect(read.status, JSON.stringify(read.json)).toBe(200);
+  return read.json as unknown as GiveBackView;
+}
+
+/** Every corrective filed against `saleId`, oldest first: its total in cents, the invoice kind it
+ * was filed as, and the number of the invoice its record names as rectified. */
+function correctivesNaming(saleId: string) {
+  return venue.db.all<{ id: string; total: number; kind: string; names: string }>(sql`
+    select s.id as id, s.total as total, r.tipo_factura as kind,
+           json_extract(r.facturas_rectificadas, '$.IDFacturaRectificada[0].NumSerieFactura') as names
+    from sales s join verifactu_records r on r.sale_id = s.id and r.tipo_registro = 'alta'
+    where s.corrects_sale_id = ${saleId} and s.replaces_original = 0
+    order by s.issued_at, s.invoice_number`);
+}
+
+/** The number AEAT holds `saleId`'s invoice under. */
+function filedNumberOf(saleId: string): string {
+  return venue.db.all<{ n: string }>(
+    sql`select num_serie_factura as n from verifactu_records
+        where sale_id = ${saleId} and tipo_registro = 'alta'`,
+  )[0]!.n;
+}
+
+/** Every refund paid from `saleId`'s payments, in cents, oldest first, with the payment method
+ * and the cancel it pays. */
+function refundsOf(saleId: string) {
+  return venue.db.all<{ applied: number; method: string; state: string; cancel: string | null }>(
+    sql`
+    select r.applied_amount as applied, t.method as method, r.state as state,
+           (select a.adjustment_id from adjustment_refunds a where a.refund_id = r.id) as cancel
+    from refunds r join tenders t on t.id = r.tender_id
+    where r.sale_id = ${saleId} order by r.created_at`,
+  );
+}
+
+/** How many sales, records, bills and voids there are: what a Cancel or a Reopen would add to. */
+const written = () =>
+  venue.db.all(sql`
+    select (select count(*) from sales) as sales,
+           (select count(*) from verifactu_records) as records,
+           (select count(*) from working_orders) as bills,
+           (select count(*) from sale_voids) as voids`)[0];
+
+/** The sale's lines as stored: line number, quantity in thousandths, and gross in cents. */
+function linesOf(saleId: string) {
+  return venue.db.all<{ lineNo: number; quantity: number; gross: number }>(sql`
+    select line_no as lineNo, quantity, line_gross as gross from sale_lines
+    where sale_id = ${saleId} order by line_no`);
+}
+
+/** A receipt for one Small beer (3.00, line 1) and two Small beers on one line (6.00, line 2) —
+ * §4's beer and chips — paid with `part`. */
+async function receipt(part: Part = { reader: "9.00" }) {
+  const billId = await tabWith(venue, "Small beer");
+  await inTx(venue, (tx) =>
+    addTabRound(tx, venue.cfg, billId, [
+      { menuItemId: venue.offerFor("Small beer"), quantity: "2" },
+    ]),
+  );
+  await fixture.payPart(venue, billId, part);
+  const saleId = brandSaleId(await fixture.saleOf(venue, billId));
+  return { billId, saleId };
+}
+
+/** §4: the receipt, its beer given back through Give back, then made a full invoice. */
+async function swapped(part: Part = { reader: "9.00" }) {
+  const sold = await receipt(part);
+  const way = "reader" in part ? fixture.tenderOf(venue, sold.saleId, "card") : "cash";
+  const [beer] = (await giveBackView(sold.saleId)).lines;
+  await givenBack(sold.saleId, ask("dishes", "3.00", { way, lineIds: [beer!.id] }));
+  const { creditSaleId, invoiceSaleId } = await reissue(venue, sold.saleId);
+  return { ...sold, way, creditSaleId, invoiceSaleId };
+}
+
+describe("a refund after the swap", () => {
+  it("pressed on FS/123, files an R1 naming FF/12, pays from the receipt's card, and leaves FS/123 owing 3.00", async () => {
+    const { saleId, way, invoiceSaleId } = await swapped();
+
+    await givenBack(saleId, ask("goodwill", "3.00", { way }));
+
+    expect(correctivesNaming(invoiceSaleId)).toEqual([
+      expect.objectContaining({ total: -300, kind: "R1", names: filedNumberOf(invoiceSaleId) }),
+    ]);
+    expect(refundsOf(saleId)).toEqual([
+      { applied: 300, method: "card", state: "completed", cancel: null },
+      { applied: 300, method: "card", state: "completed", cancel: null },
+    ]);
+    const left = (await giveBackView(saleId)).lines.map((line) => line.left);
+    expect(left).toEqual(["3.00"]);
+  });
+});
+
+describe("the credit", () => {
+  it("refuses Give back on FS/140, its read and its preview, with reason credit", async () => {
+    const { creditSaleId } = await swapped({ cash: "9.00" });
+    const refused = {
+      status: 409,
+      json: { code: "sale.correction_not_admitted", params: { reason: "credit" } },
+    };
+    expect(await readGiveBack(creditSaleId)).toEqual(refused);
+    expect(
+      await send(
+        venue.app,
+        adminCookie,
+        "POST",
+        `/api/transactions/${creditSaleId}/give-back/preview`,
+        ask("goodwill", "1.00"),
+      ),
+    ).toEqual(refused);
+  });
+});
+
+describe("a correction opened from FF/12 itself", () => {
+  it("is accepted and files an R1 paid from the receipt's payments", async () => {
+    const { saleId, way, invoiceSaleId } = await swapped();
+
+    await givenBack(invoiceSaleId, ask("goodwill", "3.00", { way }));
+
+    expect(correctivesNaming(invoiceSaleId)).toEqual([
+      expect.objectContaining({ total: -300, kind: "R1", names: filedNumberOf(invoiceSaleId) }),
+    ]);
+    expect(refundsOf(saleId)).toHaveLength(2);
+  });
+});
+
+describe("the full invoice after one of two chips was given back", () => {
+  it("reads 2 × chips, charged 3.00", async () => {
+    const sold = await receipt({ cash: "9.00" });
+    const [, chips] = (await giveBackView(sold.saleId)).lines;
+    await givenBack(sold.saleId, ask("dishes", "3.00", { lineIds: [chips!.id] }));
+
+    const { invoiceSaleId } = await reissue(venue, sold.saleId);
+
+    expect(linesOf(invoiceSaleId)).toEqual([
+      { lineNo: 1, quantity: 1000, gross: 300 },
+      { lineNo: 2, quantity: 2000, gross: 300 },
+    ]);
+  });
+});
+
+describe("Cancel and Reopen of FS/123's bill after the swap", () => {
+  const cancelAndReopen = async (billId: string) => ({
+    cancel: await send(venue.app, adminCookie, "POST", `/api/working-orders/${billId}/cancel`, {
+      reason: "Wrong table",
+    }),
+    reopen: await send(
+      venue.app,
+      adminCookie,
+      "POST",
+      `/api/working-orders/${billId}/split-after-print`,
+      {},
+    ),
+  });
+
+  // A paid bill is neither cancelled nor reopened, whatever its invoice: the swap needs a paid
+  // receipt, so its bill is refused before any invoice is read.
+  it("refuses both as working_order.not_placed, as for a paid full invoice's bill and a paid receipt's, writing nothing", async () => {
+    const swappedBill = (await swapped({ cash: "9.00" })).billId;
+    const fullBill = (await fixture.fullInvoice(venue, { cash: "37.00" })).billId;
+    const receiptBill = (await receipt({ cash: "9.00" })).billId;
+    const before = written();
+    const notPlaced = (billId: string) => ({
+      status: 409,
+      json: { code: "working_order.not_placed", params: { workingOrderId: billId } },
+    });
+    for (const billId of [swappedBill, fullBill, receiptBill])
+      expect(await cancelAndReopen(billId)).toEqual({
+        cancel: notPlaced(billId),
+        reopen: notPlaced(billId),
+      });
+    expect(written()).toEqual(before);
+  });
+});
+
+describe("a dish of FS/123 cancelled after the swap", () => {
+  it("is paired with its line on FF/12 by line number, and its money goes back on the R1 for that line", async () => {
+    const { billId, saleId, invoiceSaleId } = await swapped({ cash: "9.00" });
+    const cancelId = await fixture.refundableCancelFor(venue, billId, 2, voidReasonId);
+    const [chips] = venue.db.all<{ id: string }>(
+      sql`select id from sale_lines where sale_id = ${invoiceSaleId} and line_no = 2`,
+    );
+
+    const { lines } = await giveBackView(saleId);
+    expect(lines).toEqual([
+      expect.objectContaining({
+        id: chips!.id,
+        cancelIds: [cancelId],
+        cancelled: expect.objectContaining({ owed: "3.00" }),
+      }),
+    ]);
+
+    await givenBack(
+      saleId,
+      ask("dishes", "3.00", { lineIds: [chips!.id], fromCancel: [cancelId] }),
+    );
+
+    expect(correctivesNaming(invoiceSaleId)).toEqual([
+      expect.objectContaining({ total: -300, kind: "R1", names: filedNumberOf(invoiceSaleId) }),
+    ]);
+    const [r1] = correctivesNaming(invoiceSaleId);
+    expect(
+      venue.db.all(sql`select corrects_line_id as line from sale_lines where sale_id = ${r1!.id}`),
+    ).toEqual([{ line: chips!.id }]);
+    expect(refundsOf(saleId)).toEqual([
+      { applied: 300, method: "cash", state: "completed", cancel: null },
+      { applied: 300, method: "cash", state: "completed", cancel: cancelId },
+    ]);
+  });
+});
+
+describe("FS/123 replaced after the swap, AEAT having refused it", () => {
+  /** The day's close for this box: its VAT summary and counts. */
+  const close = (businessDay: string) =>
+    inTx(venue, (tx) =>
+      computeDailyClose(tx, {
+        cutoverChanges: [],
+        nodeIds: [venue.cfg.nodeId],
+        businessDay,
+        timeZone: "Europe/Madrid",
+        dayCutover: "05:00",
+      }),
+    ).then(({ vat, counts }) => ({ vat, counts }));
+
+  it("leaves the day's report counting the meal once", async () => {
+    const businessDay = currentBusinessDay({
+      timeZone: "Europe/Madrid",
+      dayCutover: "05:00",
+      cutoverChanges: [],
+    });
+    const before = await close(businessDay);
+    const { saleId } = await swapped({ cash: "9.00" });
+    const swappedDay = await close(businessDay);
+    expect(swappedDay.vat.grossTotal).toBe(String((Number(before.vat.grossTotal) + 6).toFixed(2)));
+
+    await inTx(venue, async (tx) => {
+      await refusedByAeat(tx, saleId);
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      await recordReplacement(tx, venue.backend, {
+        operationDescription: "Restaurante",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+        correctsSaleId: saleId,
+        authz: { sessionId: session.id },
+        clock: venue.clock,
+      });
+    });
+
+    expect(await close(businessDay)).toEqual(swappedDay);
+  });
+});

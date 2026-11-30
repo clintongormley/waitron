@@ -476,6 +476,60 @@ describe("a refund after the swap", () => {
   });
 });
 
+describe("FF/12's filing case (N16)", () => {
+  it("names the receipt FF/12 was made from by the number AEAT holds it under, and FS/123's names none", async () => {
+    const { fs123, invoiceSaleId: ff12 } = await swappedFs123();
+    const ff12Record = await refused(ff12);
+    const fs123Record = await refused(fs123);
+
+    expect((await filingCase(ff12Record)).madeFromReceipt).toBe(
+      (await altaOf(fs123)).IDFactura.NumSerieFactura,
+    );
+    expect((await filingCase(fs123Record)).madeFromReceipt).toBeNull();
+  });
+});
+
+describe("the receipt refused after the swap (N8)", () => {
+  it("is offered the replacement any refused receipt gets, which the Fiscal filing page files, and a refund opened from FS/123 still files an R1 naming FF/12", async () => {
+    const { fs123, beerBack, invoiceSaleId: ff12 } = await swappedFs123();
+    const fs123Record = await refused(fs123);
+    expect(putRightFor(await filingCase(fs123Record))).toEqual({ kind: "replacement-invoice" });
+
+    const answer = await replaceThroughFilingPage(fs123Record);
+    const replaced = (await answer.json()) as { saleId: string };
+    expect(answer.status, JSON.stringify(replaced)).toBe(200);
+    const r5 = await altaOf(replaced.saleId);
+    expect({
+      tipo: r5.TipoFactura,
+      modo: r5.TipoRectificativa,
+      total: r5.ImporteTotal,
+      names: r5.FacturasRectificadas?.IDFacturaRectificada[0]?.NumSerieFactura,
+    }).toEqual({
+      tipo: "R5",
+      modo: "S",
+      total: "9.00",
+      names: (await altaOf(fs123)).IDFactura.NumSerieFactura,
+    });
+
+    const chipsBack = await giveBack(fs123, "3.00", CHIPS_BACK);
+
+    const [stored] = await suite.db
+      .select({ correctsSaleId: sales.correctsSaleId })
+      .from(sales)
+      .where(eq(sales.id, chipsBack));
+    expect(stored!.correctsSaleId).toBe(ff12);
+    const r1 = await altaOf(chipsBack);
+    expect(r1.TipoFactura).toBe("R1");
+    expect(r1.FacturasRectificadas?.IDFacturaRectificada[0]?.NumSerieFactura).toBe(
+      (await altaOf(ff12)).IDFactura.NumSerieFactura,
+    );
+    expect(await correctivesCounted(fs123)).toEqual([
+      { id: beerBack, total: -300 },
+      { id: chipsBack, total: -300 },
+    ]);
+  });
+});
+
 describe("a refused credit (N10)", () => {
   it("refuses recordReplacement of FS/140 refused 1112 as a credit, writing nothing", async () => {
     const { creditSaleId: fs140 } = await swappedFs123();

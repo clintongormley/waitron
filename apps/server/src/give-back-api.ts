@@ -10,6 +10,7 @@ import { planGiveBack } from "./give-back-plan.js";
 import { readGiveBackOutcome, type GiveBackWriteDeps } from "./give-back-press.js";
 import { readGiveBack } from "./give-back-read.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
+import { correctionSaleOf } from "./invoice-corrections.js";
 import type { Logger } from "./logger.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
@@ -86,8 +87,9 @@ export function mountGiveBackApi(
     run(c, log, async () => {
       const session = await requireSession(deps, c, { passive: true });
       const cfg = requestCfg(deps.cfg, session),
-        id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
+        opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const result = await withTransaction(deps.db, async (tx) => {
+        const id = await correctionSaleOf(tx, opened);
         const device = await checkAccess(tx, session, id);
         return readGiveBack(tx, giveBackDeps, cfg, deps.clock.now(), id, device);
       });
@@ -100,9 +102,10 @@ export function mountGiveBackApi(
       // As the write: a preview answers what pressing would.
       await assertRequestDevice(deps, c, session);
       const cfg = requestCfg(deps.cfg, session),
-        id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
+        opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
       const result = await withTransaction(deps.db, async (tx) => {
+        const id = await correctionSaleOf(tx, opened);
         const device = await checkAccess(tx, session, id);
         const authority = await readPersonAuthority(tx, session.personId);
         return planGiveBack(
@@ -123,7 +126,7 @@ export function mountGiveBackApi(
       const session = await requireSession(deps, c);
       await assertRequestDevice(deps, c, session);
       const cfg = requestCfg(deps.cfg, session),
-        id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
+        opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
@@ -137,6 +140,7 @@ export function mountGiveBackApi(
       );
       const result = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
         withTransaction(deps.db, async (tx) => {
+          const id = await correctionSaleOf(tx, opened);
           const device = await checkAccess(tx, session, id);
           const authority = await readPersonAuthority(tx, session.personId);
           return giveBack(
@@ -166,8 +170,8 @@ export function mountGiveBackApi(
         });
       });
       return c.json(
-        await withTransaction(deps.db, (tx) =>
-          readGiveBackOutcome(tx, giveBackDeps, cfg, id, body),
+        await withTransaction(deps.db, async (tx) =>
+          readGiveBackOutcome(tx, giveBackDeps, cfg, await correctionSaleOf(tx, opened), body),
         ),
       );
     }),

@@ -41,6 +41,7 @@ function refused(
     heldBehind: 0,
     cancelledNeverHeld: false,
     receiptCredit: false,
+    madeFromReceipt: null,
   };
 }
 

@@ -8,12 +8,12 @@ export { recordVoid } from "./record-void.js";
 export { recordCorrection } from "./record-correction.js";
 export type { RecordCorrectionInput } from "./record-correction.js";
 export { recordReplacement } from "./record-replacement.js";
-export { correctionTargetFor } from "./correction-target.js";
+export { correctionTargetFor, replacementOrSelf } from "./correction-target.js";
 export { readReceiptStanding } from "./receipt-standing.js";
 export { previewReissue, recordReissue } from "./record-reissue.js";
 export type { RecordReissueInput, ReissueRefusal } from "./record-reissue.js";
 export type { ReceiptStanding } from "./receipt-standing.js";
-export { requireSupportedCorrection } from "./correction-eligibility.js";
+export { refuseCreditCorrection, requireSupportedCorrection } from "./correction-eligibility.js";
 export type { RecordReplacementInput } from "./record-replacement.js";
 export {
   admittedAsFullInvoice,

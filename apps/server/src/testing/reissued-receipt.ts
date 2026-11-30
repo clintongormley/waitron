@@ -143,12 +143,24 @@ export async function seedReissuedReceipt(
   const beerRefund =
     options.refundBeer === true ? await refundBeer(venue, receiptId, billId) : undefined;
 
+  const { creditSaleId, invoiceSaleId } = await reissue(venue, receiptId);
+  return inTx(venue, async (tx) => ({
+    receipt: await numbered(tx, receiptId),
+    credit: await numbered(tx, creditSaleId),
+    fullInvoice: await numbered(tx, invoiceSaleId),
+    ...(beerRefund === undefined ? {} : { beerRefund }),
+  }));
+}
+
+/** Core's `recordReissue` of the paid receipt `receiptId`, naming {@link REISSUE_CUSTOMER}, after
+ * giving the taxpayer a domicile if it has none. */
+export function reissue(venue: BillVenue, receiptId: SaleId) {
   return inTx(venue, async (tx) => {
     await tx
       .update(taxpayer)
       .set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" })
       .where(isNull(taxpayer.taxpayerDomicile));
-    const { creditSaleId, invoiceSaleId } = await recordReissue(tx, venue.backend, {
+    return recordReissue(tx, venue.backend, {
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,
       receiptSaleId: receiptId,
@@ -166,12 +178,6 @@ export async function seedReissuedReceipt(
       invoiceLocales: [venue.cfg.locale],
       operationDescription: "Restaurante",
     });
-    return {
-      receipt: await numbered(tx, receiptId),
-      credit: await numbered(tx, creditSaleId),
-      fullInvoice: await numbered(tx, invoiceSaleId),
-      ...(beerRefund === undefined ? {} : { beerRefund }),
-    };
   });
 }
 

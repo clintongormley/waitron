@@ -343,6 +343,14 @@ export async function openFilingCases(tx: Transaction, limit: number | null) {
           select 1 from sales credit
           where credit.id = ${verifactuRecords.saleId} and credit.credits_sale_id is not null
         )`.mapWith(Boolean),
+      madeFromReceipt: sql<string | null>`(
+          select receipt.num_serie_factura
+          from sale_reissues reissue
+          join verifactu_records receipt indexed by verifactu_records_sale_idx
+            on receipt.sale_id = reissue.original_sale_id and receipt.tipo_registro = 'alta'
+          where reissue.invoice_sale_id = ${verifactuRecords.saleId}
+          limit 1
+        )`,
     })
     .from(cases)
     .innerJoin(verifactuRecords, eq(verifactuRecords.id, cases.registroId))

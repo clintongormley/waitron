@@ -87,6 +87,7 @@ export async function readFilingOverview(
       heldBehind: heldByCase.get(found.registroId) ?? 0,
       cancelledNeverHeld: found.cancelledNeverHeld,
       receiptCredit: found.receiptCredit,
+      madeFromReceipt: found.madeFromReceipt,
     })),
     totalCases: total,
     heldWithoutCase,

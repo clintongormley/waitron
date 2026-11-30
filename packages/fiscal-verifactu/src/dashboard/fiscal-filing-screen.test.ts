@@ -1028,6 +1028,61 @@ describe("putting a case right", () => {
     );
   });
 
+  it("names the receipt a refused full invoice was made from, where Waitron cannot put it right, in English and Spanish", async () => {
+    const refused = refusedCase(1112, "Fecha superior a la actual");
+    const request = server({
+      ...refused,
+      record: { ...refused.record, tipoFactura: "F1", numSerieFactura: "FF/12" },
+      madeFromReceipt: "FS/123",
+    });
+    const words = () =>
+      t("fiscal_filing.put_right.none.reissued", { invoice: "FF/12", receipt: "FS/123" });
+    const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
+    const details = await openDetails(screen);
+    expect(words()).toBe(
+      "The tax agency refused full invoice FF/12, made from receipt FS/123. Waitron cannot put it right; your tax adviser decides what to issue.",
+    );
+    expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(words());
+    expect(action(details)).toBeNull();
+
+    setLocale("es");
+    const spanish = await openDetails((await mount(request)).screen);
+    expect(words()).not.toBe(
+      "The tax agency refused full invoice FF/12, made from receipt FS/123. Waitron cannot put it right; your tax adviser decides what to issue.",
+    );
+    expect(flat(spanish.querySelector("[data-test=put-right-none]"))).toBe(words());
+  });
+
+  it("names the receipt for any refusal Waitron cannot fix yet, and not for a case AEAT did not refuse", async () => {
+    const madeFrom = (found: FilingCaseView): FilingCaseView => ({
+      ...found,
+      record: { ...found.record, tipoFactura: "F1", numSerieFactura: "FF/12" },
+      madeFromReceipt: "FS/123",
+    });
+    const refused = madeFrom(refusedCase(1105, "Otro error"));
+    const shown = async (found: FilingCaseView) =>
+      flat(
+        (await openDetails((await mount(server(found))).screen)).querySelector(
+          "[data-test=put-right-none]",
+        ),
+      );
+    expect(await shown(refused)).toBe(
+      t("fiscal_filing.put_right.none.reissued", { invoice: "FF/12", receipt: "FS/123" }),
+    );
+    expect(await shown({ ...refused, cause: "fiscal.huella_divergente" })).toBe(
+      t("fiscal_filing.put_right.none.not-yet"),
+    );
+  });
+
+  it("keeps the usual words for a refused full invoice made from no receipt", async () => {
+    const refused = refusedCase(1112, "Fecha superior a la actual");
+    const request = server({ ...refused, record: { ...refused.record, tipoFactura: "F1" } });
+    const details = await openDetails((await mount(request)).screen);
+    expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(
+      t("fiscal_filing.put_right.none.full-invoice"),
+    );
+  });
+
   it("says a cancellation set aside for an invoice AEAT never held needs nothing sent, in English and Spanish", async () => {
     const base = refusedCase(1100, NAMES_DESCRIPTION);
     const setAside: FilingCaseView = {
