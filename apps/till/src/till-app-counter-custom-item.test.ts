@@ -8,6 +8,7 @@ import type { TillApi } from "./api/client.js";
 import type { ZoneOffers } from "./api/menu-api.js";
 import type { Station } from "./api/kitchen-api.js";
 import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
+import { deviceZonesFixture } from "../test/device-zones.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import {
   emit,
@@ -91,6 +92,7 @@ async function fillIn(
   el: TillApp,
   dialog: TillCustomItemDialog,
   item: { name: string; price: string; rate?: string; station?: string },
+  add = true,
 ): Promise<void> {
   const name = dialog
     .shadowRoot!.querySelector('wt-input[name="name"]')!
@@ -115,6 +117,10 @@ async function fillIn(
   }
   if (item.rate !== undefined) await choose("takeawayRate", item.rate);
   if (item.station !== undefined) await choose("makeAt", item.station);
+  if (add) await pressAdd(el, dialog);
+}
+
+async function pressAdd(el: TillApp, dialog: TillCustomItemDialog): Promise<void> {
   dialog.shadowRoot!.querySelector<HTMLElement>("[data-custom-add]")!.click();
   await flush(el);
 }
@@ -215,6 +221,56 @@ describe("adding a custom item at the Counter", () => {
     const words = text(picker.shadowRoot!.querySelector("[data-line-nutrition]"));
     expect(words).toContain(t("product_info.not_reviewed"));
     expect(words).not.toContain(t("allergens.as_served_none"));
+  });
+});
+
+describe("when the Counter may not take the custom item", () => {
+  it("an add refused while the order is being sent keeps the window, the typed name and says why", async () => {
+    const { el, counter } = await counterApp();
+    const dialog = await openWindow(el, counter());
+    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" }, false);
+    counter().store.sending = true;
+    await pressAdd(el, dialog);
+
+    expect(counter().store.lines).toEqual([]);
+    expect(windowOf(counter())).toBe(dialog);
+    const name =
+      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="name"]')!;
+    expect(name.value).toBe("Birthday cake");
+    expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+      t("custom_item.order_sending"),
+    );
+
+    counter().store.sending = false;
+    await pressAdd(el, dialog);
+    expect(windowOf(counter())).toBeNull();
+    expect(counter().store.lines).toHaveLength(1);
+  });
+
+  it("closes the window when the Counter moves on to collecting", async () => {
+    const { el, counter } = await counterApp();
+    await openWindow(el, counter());
+    counter().stage = "collect";
+    await flush(el);
+    counter().stage = "order";
+    await flush(el);
+    expect(windowOf(counter())).toBeNull();
+  });
+
+  it("a device that does not serve the Counter's zone has no tile and cannot add one", async () => {
+    const { el, counter } = await counterApp({
+      api: {
+        getDeviceZones: vi.fn().mockResolvedValue({
+          ...deviceZonesFixture(undefined, ["z1"]),
+          selectedZoneIds: ["zone-counter"],
+        }),
+      },
+    });
+    expect(browser(counter())).not.toBeNull();
+    expect(tile(browser(counter()))).toBeNull();
+    counter().store.addCustomItem(cake, null);
+    await flush(el);
+    expect(counter().store.lines).toEqual([]);
   });
 });
 

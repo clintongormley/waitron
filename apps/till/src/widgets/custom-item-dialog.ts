@@ -106,6 +106,8 @@ export class TillCustomItemDialog extends LitElement {
   @property({ attribute: false }) stations: readonly Pick<Station, "id" | "name">[] = [];
   /** The area's takeaway VAT rates as decimal strings (`"21.00"`), from the start read. */
   @property({ attribute: false }) rates: readonly string[] = [];
+  /** Why the parent refused the last Add, shown above the buttons. */
+  @property() refusal = "";
 
   @state() private draft: Draft = { ...EMPTY };
   @state() private attempted = false;
@@ -200,14 +202,16 @@ export class TillCustomItemDialog extends LitElement {
       takeawayRateBp: this.takeaway ? stringToBasisPoints(rate) : null,
       makeAt: this.draft.makeAt === NOWHERE ? null : this.draft.makeAt,
     };
-    this.#scope?.commit({ ...this.draft });
-    this.dispatchEvent(
+    // A listener that refuses the item cancels the event, and the draft stays unsaved.
+    const taken = this.dispatchEvent(
       new CustomEvent<CustomItemDetail>("custom-item-add", {
         detail,
         bubbles: true,
         composed: true,
+        cancelable: true,
       }),
     );
+    if (taken) this.#scope?.commit({ ...this.draft });
   }
 
   #cancel(): void {
@@ -316,7 +320,7 @@ export class TillCustomItemDialog extends LitElement {
           ></till-numeric-pad>
         </div>
       </div>
-      <wt-form-actions slot="footer" .error=${marked ? t("form.fix_fields") : ""}>
+      <wt-form-actions slot="footer" .error=${marked ? t("form.fix_fields") : this.refusal}>
         <wt-button
           slot="cancel"
           data-custom-cancel

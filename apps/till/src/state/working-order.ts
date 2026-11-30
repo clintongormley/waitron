@@ -313,6 +313,8 @@ export class WorkingOrderStore {
   /** Whether staff chose this unsaved draft's way, which a till-choice department keeps. */
   #diningChosen = false;
   canSelectProduct: ((product: TillProduct, setMenuId?: string) => boolean) | undefined;
+  /** Whether this till may add custom items or raise one; no menu period applies to them. */
+  canAddCustomItem: (() => boolean) | undefined;
 
   #refusesSelection(product: TillProduct, setMenuId?: string): boolean {
     if (this.canSelectProduct?.(product, setMenuId) !== false) return false;
@@ -612,9 +614,10 @@ export class WorkingOrderStore {
   }
 
   /** One portion of an item not on the menu. No menu period limits it, and nothing merges into
-   * it: its stand-in product names no menu item. `makeAt` null sends it nowhere. */
-  addCustomItem(custom: CustomLine, makeAt: string | null): void {
-    if (this.#refusesEdits) return;
+   * it: its stand-in product names no menu item. `makeAt` null sends it nowhere. Answers whether
+   * it was added. */
+  addCustomItem(custom: CustomLine, makeAt: string | null): boolean {
+    if (this.#refusesEdits || this.canAddCustomItem?.() === false) return false;
     const product: TillProduct = {
       id: newRowId(),
       name: custom.name,
@@ -625,11 +628,18 @@ export class WorkingOrderStore {
     };
     const line: OrderLine = { product, quantity: "1", custom: { ...custom } };
     if (makeAt !== null) line.makeAt = makeAt;
-    if (this.#passesLimit(ZERO, lineGross(line))) return;
+    if (this.#passesLimit(ZERO, lineGross(line))) return false;
     this.#lines.push(line);
     this.#lastAdded = line;
     this.#lastAddition++;
     this.#changedLines();
+    return true;
+  }
+
+  #refusesRaise(line: OrderLine, product: TillProduct, setMenuId?: string): boolean {
+    return line.custom === undefined
+      ? this.#refusesSelection(product, setMenuId)
+      : this.canAddCustomItem?.() === false;
   }
 
   #changedLines(): void {
@@ -658,9 +668,8 @@ export class WorkingOrderStore {
     const product = withVariantOf(line, update.product);
     const change = compareDecimal(decimal(update.quantity), decimal(line.quantity));
     if (
-      line.custom === undefined &&
       (change > 0 || product !== line.product) &&
-      this.#refusesSelection(product, line.setMenuId)
+      this.#refusesRaise(line, product, line.setMenuId)
     )
       return false;
     const candidate: OrderLine = { ...line, product, quantity: update.quantity };
@@ -712,7 +721,7 @@ export class WorkingOrderStore {
     }
     const line = this.#lines[index]!;
     if (compareDecimal(decimal(quantity), decimal(line.quantity)) > 0) {
-      if (line.custom === undefined && this.#refusesSelection(line.product)) return;
+      if (this.#refusesRaise(line, line.product)) return;
       if (
         line.notOfferedExtras?.some((extra) => extra.listId !== null && extra.productId !== null)
       ) {

@@ -5663,6 +5663,7 @@ export class TillApp extends LitElement {
           this.counterService?.periodOccurrenceKey !== zoneOffers.service.periodOccurrenceKey)) &&
       (this.#store.lines.length > 0 || this.#requestsOut());
     this.#counterOffers.load(zoneOffers, loaded);
+    this.#store.canAddCustomItem = () => this.#deviceZoneAllows(this.counterServiceZoneId);
     this.#store.canSelectProduct = (product, setMenuId) => {
       if (!this.#deviceZoneAllows(this.counterServiceZoneId)) return false;
       if (setMenuId !== undefined) {
@@ -23595,7 +23596,7 @@ export class TillApp extends LitElement {
         .nutritionLines=${this.counterLines}
         .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}
         .makeAtStations=${this.stations}
-        .customItem=${this.permissions.includes("order.custom_item")}
+        .customItem=${this.permissions.includes("order.custom_item") && this.#deviceZoneAllows(this.counterServiceZoneId)}
         .takeawayVatRates=${this.takeawayVatRates}
         .orderInFlight=${this.#counterOrderInFlight()}
         .discounts=${this.#counterDiscounts(this.#billDiscounts.counterFor(this.#store.id), this.counterLines?.lines, this.#billDiscounts.removing, true)}

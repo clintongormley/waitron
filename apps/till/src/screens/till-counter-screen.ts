@@ -17,7 +17,7 @@ import {
 } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, floorChipStyles } from "@waitron/ui";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, overLimitText, t } from "../i18n/t.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
@@ -62,7 +62,7 @@ import type {
   TillProduct,
   TillZoneMenu,
 } from "../api/menu-api.js";
-import type { WorkingOrderStore } from "../state/working-order.js";
+import type { BasketRefusal, WorkingOrderStore } from "../state/working-order.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
@@ -218,6 +218,7 @@ export class TillCounterScreen extends LitElement {
   /** The area's takeaway VAT rates, which the custom item window offers on a takeaway order. */
   @property({ attribute: false }) takeawayVatRates: readonly string[] = [];
   @state() private customItemOpen = false;
+  @state() private customItemRefusal = "";
   /** A pay, place or hold of {@link store}'s order is out; see the basket's own. */
   @property({ type: Boolean }) orderInFlight = false;
   @property({ attribute: false }) products: TillProduct[] = [];
@@ -345,7 +346,7 @@ export class TillCounterScreen extends LitElement {
       .store=${this.store}
       .inOrder=${this.#inOrder(this.store.lines)}
       countWords="items"
-      .customItem=${this.customItem && this.stage === "order"}
+      .customItem=${this.#takesCustomItems()}
       @custom-item-open=${() => {
         this.customItemOpen = true;
       }}
@@ -363,12 +364,42 @@ export class TillCounterScreen extends LitElement {
     </till-menu-browser>`;
   }
 
-  /** Closed before the line is added, so a second Add in the same moment finds it shut. */
-  #addCustomItem(detail: CustomItemDetail): void {
-    if (!this.customItemOpen) return;
-    this.customItemOpen = false;
-    const { makeAt, ...custom } = detail;
-    this.store.addCustomItem(custom, makeAt);
+  /** Closed as soon as the line is added, so a second Add in the same moment finds it shut. A
+   * refused item cancels the event, which keeps the window and what was typed. */
+  #addCustomItem(event: CustomEvent<CustomItemDetail>): void {
+    if (!this.customItemOpen) return event.preventDefault();
+    const { name, unitPriceGross, takeawayRateBp, makeAt } = event.detail;
+    let refusal: BasketRefusal | undefined;
+    const stopListening = this.store.on("refused", (payload) => {
+      refusal = payload as BasketRefusal;
+    });
+    const added = this.store.addCustomItem({ name, unitPriceGross, takeawayRateBp }, makeAt);
+    stopListening();
+    if (added) {
+      this.customItemOpen = false;
+      this.customItemRefusal = "";
+      return;
+    }
+    event.preventDefault();
+    this.customItemRefusal =
+      refusal?.code === "sale.total_exceeds_simplified_limit"
+        ? overLimitText(refusal.limit)
+        : this.store.sending || this.store.editsLocked
+          ? t("custom_item.order_sending")
+          : "";
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("counterFloor") || changed.has("selectedServiceZoneId"))
+      this.floorBasket = false;
+    if (this.customItemOpen && !this.#takesCustomItems()) {
+      this.customItemOpen = false;
+      this.customItemRefusal = "";
+    }
+  }
+
+  #takesCustomItems(): boolean {
+    return this.customItem && this.stage === "order";
   }
 
   #customItemWindow(): TemplateResult | typeof nothing {
@@ -378,9 +409,11 @@ export class TillCounterScreen extends LitElement {
       .takeaway=${this.store.dining === "takeaway"}
       .stations=${this.makeAtStations.filter((station) => station.active)}
       .rates=${this.takeawayVatRates}
-      @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event.detail)}
+      .refusal=${this.customItemRefusal}
+      @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event)}
       @custom-item-cancel=${() => {
         this.customItemOpen = false;
+        this.customItemRefusal = "";
       }}
     ></till-custom-item-dialog>`;
   }
@@ -528,11 +561,6 @@ export class TillCounterScreen extends LitElement {
         </div>
       </div>
     </div>`;
-  }
-
-  override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("counterFloor") || changed.has("selectedServiceZoneId"))
-      this.floorBasket = false;
   }
 
   override render() {

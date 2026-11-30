@@ -2202,6 +2202,26 @@ describe("WorkingOrderStore.addCustomItem", () => {
     expect(store.lines[0]).toMatchObject({ quantity: "4", note: "No candles", custom: cake });
   });
 
+  it("is refused, and takes no more portions, where the till may not add one", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, null);
+    store.canAddCustomItem = () => false;
+    expect(store.addCustomItem(cake, null)).toBe(false);
+    store.setLineQuantity(0, "2");
+    expect(store.setLineDetails(0, { quantity: "3", note: "", selection: {} })).toBe(false);
+    expect(store.lines.map((line) => line.quantity)).toEqual(["1"]);
+    store.setLineQuantity(0, "1");
+    expect(store.lines).toHaveLength(1);
+  });
+
+  it("answers whether it added the line", () => {
+    const store = new WorkingOrderStore();
+    expect(store.addCustomItem(cake, null)).toBe(true);
+    store.sending = true;
+    expect(store.addCustomItem(cake, null)).toBe(false);
+    expect(store.lines).toHaveLength(1);
+  });
+
   it("is refused past the simplified-invoice limit, leaving the basket as it was", () => {
     const store = new WorkingOrderStore();
     store.simplifiedInvoiceLimit = "10.00";

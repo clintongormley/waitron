@@ -2865,6 +2865,7 @@ export const en = {
   "custom_item.send_to": "Send to",
   "custom_item.nowhere": "Nowhere",
   "custom_item.rate": "Takeaway VAT",
+  "custom_item.order_sending": "The order is being sent. Add the item again once it has gone.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -5728,6 +5729,8 @@ export const es: Record<StringKey, string> = {
   "custom_item.send_to": "Enviar a",
   "custom_item.nowhere": "A ningún sitio",
   "custom_item.rate": "IVA para llevar",
+  "custom_item.order_sending":
+    "Se está enviando el pedido. Vuelve a añadir el artículo cuando termine.",
 };
 
 // `en` is its own catalogue, so an explicit English request resolves directly rather than through
