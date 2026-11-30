@@ -1741,7 +1741,7 @@ the button **Options** followed by the dish name (`apps/till/src/widgets/basket.
 [implementation plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-19-a738-counter-cleanup.md). The original boards
 and dated requirements below remain as a design record. Later owner amendments preserve the
 optional name and order number on Park, replacing the generated timestamp name described below.
-The custom-item residual above and A739 remain open.
+The custom-item residual above and A739 remain open. (2026-11-30: the custom item is built, A1564.)
 
 Board 1 is the target; board 2 the windows.
 
