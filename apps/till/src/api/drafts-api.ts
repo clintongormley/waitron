@@ -196,6 +196,7 @@ export interface LateSend {
 /** A submission of lines of the draft at `draftRevision`, each group naming that revision's line
  * ids, in the order the groups go in the party's sequence. */
 export interface DraftSubmission extends GroupCommand {
+  intent?: "pay-and-send";
   allergy?: AllergyPatch;
   expectedEdit: BillEditExpected;
   draftRevision: number;

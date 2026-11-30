@@ -1193,10 +1193,18 @@ invoices already stored stay unchanged.
 If the card was already charged, do not charge it again. Keep the bill and payment details so the
 manager can recover the payment after the fault is fixed.
 
+## Pay and send at a table {#pay-and-send}
+
+For a table in a zone with **Pay before sending** on, add the round and choose **Pay and send**.
+The round stays on the bill if you go back from Pay. The kitchen gets the dishes when the bill is
+paid. If a guest pays for specific items, the kitchen gets just those dishes.
+
+For another round at the same seat, choose **+ New bill**. Use **Finish table** when the guests leave.
+
 ## Take a whole or part payment {#pay-window}
 
-To collect a bill, open **Pay** at the Counter or on the table's bill. On a table, send or remove
-any unsent items first. **To pay** shows the amount at the top of the Pay screen.
+To collect a bill, open **Pay** at the Counter or on the table's bill. In ordinary table service,
+send or remove any unsent items first. **To pay** shows the amount at the top of the Pay screen.
 For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
 Items paid on their own with **Items** get a receipt of their own, not a full invoice.
 

@@ -640,6 +640,7 @@ export const en = {
   "unsaved.discard": "Discard changes",
   // Primary actions
   "action.pay": "Pay",
+  "action.pay_and_send": "Pay and send",
   "action.confirm_payment": "Confirm payment",
   "action.new_sale": "New sale",
   "mode.demo": "Demo",
@@ -3613,6 +3614,7 @@ export const es: Record<StringKey, string> = {
   "unsaved.keep": "Seguir editando",
   "unsaved.discard": "Descartar cambios",
   "action.pay": "Cobrar",
+  "action.pay_and_send": "Cobrar y enviar",
   "action.confirm_payment": "Confirmar cobro",
   "action.new_sale": "Nueva venta",
   "mode.demo": "Demostración",

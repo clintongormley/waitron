@@ -10,8 +10,12 @@ import {
   refunds,
   billPayments,
   incidents,
+  floorZones,
+  kitchenStations,
   printJobs,
   sales,
+  ticketItems,
+  workingOrderLines,
   workingOrders,
   type SingletonRole,
   type Transaction,
@@ -29,6 +33,8 @@ import { startClockState, type StartClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { printSaleReceipt } from "./till-sale.js";
+import { insertTabRound, priceTabRound } from "./working-order-open.js";
+import { printOrderForTest } from "./testing/issue-order.js";
 import type { Logger } from "./logger.js";
 
 import {
@@ -36,6 +42,7 @@ import {
   inTx,
   paymentRows,
   provisionBillVenue,
+  seatedWith,
   fiscalRecordCount,
   send,
   statusOf,
@@ -171,6 +178,86 @@ async function mismatchedPending(billId: string, device?: { deviceId: string }):
 }
 
 describe("recovery after a crash (design §8 test 13)", () => {
+  it.each([true, false])(
+    "settles a captured table round when the kitchen is available: %s",
+    async (available) => {
+      const { tabId } = await seatedWith(venue);
+      const [station] = await inTx(venue, async (tx) => {
+        await tx
+          .update(floorZones)
+          .set({ tablePayFirst: true })
+          .where(eq(floorZones.id, venue.zoneId));
+        const round = await priceTabRound(tx, venue.cfg, tabId, [
+          {
+            menuItemId: venue.offerFor("Seafood rice"),
+            quantity: "1",
+          },
+        ]);
+        await insertTabRound(tx, venue.cfg, round, round.rows);
+        return tx
+          .select({ id: kitchenStations.id })
+          .from(kitchenStations)
+          .where(eq(kitchenStations.isDefault, true));
+      });
+      const setStationActive = (active: boolean) =>
+        inTx(venue, (tx) =>
+          tx.update(kitchenStations).set({ active }).where(eq(kitchenStations.id, station!.id)),
+        );
+      try {
+        if (available)
+          await printOrderForTest(
+            {
+              db: venue.db,
+              backend: venue.backend,
+              clock: venue.clock,
+              admission: testTradingAdmission(),
+            },
+            venue.cfg,
+            tabId,
+            venue.operatorId,
+          );
+        const paymentId = await capturedPendingPayment(venue, tabId, 3500);
+        if (!available) await setStationActive(false);
+        const read = () =>
+          inTx(venue, (tx) =>
+            tx
+              .select({ stamp: workingOrderLines.sentAt, ticket: ticketItems.id })
+              .from(workingOrderLines)
+              .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+              .where(eq(workingOrderLines.workingOrderId, tabId)),
+          );
+        expect(await read()).toEqual([{ stamp: null, ticket: null }]);
+        expect(await settle()).toMatchObject({ received: 1 });
+        expect(await settle()).toMatchObject({ received: 0 });
+        expect(await stateOf(paymentId)).toBe("received");
+        expect(await statusOf(venue, tabId)).toBe("settled");
+        expect(fiscalRecordCount(venue, tabId)).toBe(1);
+        expect(await read()).toEqual([
+          available
+            ? { stamp: expect.any(String), ticket: expect.any(String) }
+            : { stamp: null, ticket: null },
+        ]);
+        const missed = await inTx(venue, (tx) =>
+          tx
+            .select({ params: incidents.params })
+            .from(incidents)
+            .where(eq(incidents.code, "route.dish_not_sent")),
+        );
+        expect(missed.filter(({ params }) => params.workingOrderId === tabId)).toHaveLength(
+          available ? 0 : 1,
+        );
+      } finally {
+        if (!available) await setStationActive(true);
+        await inTx(venue, (tx) =>
+          tx
+            .update(floorZones)
+            .set({ tablePayFirst: false })
+            .where(eq(floorZones.id, venue.zoneId)),
+        );
+      }
+    },
+  );
+
   it("finalises a card the provider captured, once, issuing the invoice it completes", async () => {
     const billId = await tabWith(venue, "Seafood rice");
     venue.card.crashNextCollect("captured");

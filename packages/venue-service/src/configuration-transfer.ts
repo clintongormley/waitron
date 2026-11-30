@@ -635,6 +635,10 @@ function validateVenueServiceConfiguration(
   },
 ): void {
   validateOrderStarts(tables);
+  for (const { table_pay_first: payFirst } of tables.floor_zones ?? []) {
+    if (payFirst !== undefined && payFirst !== 0 && payFirst !== 1)
+      refuse("floor_zones.table_pay_first");
+  }
   validateDepartmentSettings(tables);
   validateServiceHierarchy(tables);
   validateCounterTables(tables);

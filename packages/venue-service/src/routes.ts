@@ -100,6 +100,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "department.last_active": 409,
   "zone.table_in_use": 409,
   "zone.counter_has_tables": 409,
+  "zone.table_payment_waiting": 409,
   "table.booked": 409,
   "table.delivery_in_progress": 409,
   "zone.order_in_progress": 409,
@@ -183,7 +184,11 @@ function requireSalePolicyField(field: string, value: unknown, zone: boolean) {
 }
 
 function zoneSettingsBody(body: Record<string, unknown>): ZoneServiceSettingsInput {
+  const { tablePayFirst } = body;
+  if (tablePayFirst !== undefined && typeof tablePayFirst !== "boolean")
+    throw new AppError("management.request_invalid", { field: "tablePayFirst" });
   return {
+    ...(tablePayFirst === undefined ? {} : { tablePayFirst }),
     orderStart: requireSalePolicyField(
       "orderStart",
       body.orderStart,
@@ -724,7 +729,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const zoneId = requireUuidParam(c.req.param("zoneId"), "ServiceZoneId");
         const body = await readJsonBody<Record<string, unknown>>(c);
-        onlyKeys(body, ["name", "orderStart", "paidWhen", "collectionNumber"]);
+        onlyKeys(body, ["name", "orderStart", "paidWhen", "collectionNumber", "tablePayFirst"]);
         const name = requireName(body.name, "name");
         const policy = zoneSettingsBody(body);
         await gated(sessionId, async (tx) => {
@@ -746,7 +751,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const zoneId = requireUuidParam(c.req.param("zoneId"), "ServiceZoneId");
         const body = await readJsonBody<Record<string, unknown>>(c);
-        onlyKeys(body, ["orderStart", "paidWhen", "collectionNumber"]);
+        onlyKeys(body, ["orderStart", "paidWhen", "collectionNumber", "tablePayFirst"]);
         const input = zoneSettingsBody(body);
         await gated(sessionId, (tx) => saveZoneServiceSettings(tx, zoneId, input));
         return c.body(null, 204);

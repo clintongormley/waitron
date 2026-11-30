@@ -14042,7 +14042,7 @@ export class TillApp extends LitElement {
     answered?: AnsweredAllergy,
     closed?: { zoneId: string; submissionId: string },
   ): Promise<void> {
-    const { groups, joinGroupId, billId, store, sent, draft } = detail;
+    const { groups, joinGroupId, billId, store, sent, draft, intent } = detail;
     const tabId = this.activeTabId;
     const tableId = this.activeTableId;
     let party = this.orderParty;
@@ -14100,7 +14100,7 @@ export class TillApp extends LitElement {
         tabId,
         party,
         sync,
-        { groups, joinGroupId, billId },
+        { groups, joinGroupId, billId, intent },
         sent,
         live,
         false,
@@ -14157,7 +14157,8 @@ export class TillApp extends LitElement {
       return;
     }
     const onSentTable = () => this.activeTabId === tabId && this.activeTableId === tableId;
-    if (followUp !== "find-tab" && draft !== undefined) this.#tally(draft, groups, joinGroupId);
+    if (intent === undefined && followUp !== "find-tab" && draft !== undefined)
+      this.#tally(draft, groups, joinGroupId);
     if (followUp === "find-tab" && onSentTable()) {
       await this.#retakePartyFromFloor();
       if (!live()) return;
@@ -14173,6 +14174,11 @@ export class TillApp extends LitElement {
     if (this.orderParty !== null) await this.#loadPartyBills();
     if (!live() || store.lineCount > 0 || draft === undefined) return;
     if (followUp === "find-tab" || this.activeTableId !== tableId) return;
+    if (intent === "pay-and-send") {
+      if (!this.#hasLeftOrder(tabId, visit))
+        await this.#openBillPaying("whole", this.#payLinesOnScreen());
+      return;
+    }
     this.#sayDone(submittedText(draft.tally));
     // Leaving re-read the floor, where the table's still-to-pay figure comes from; staying reads
     // it here.
@@ -14369,7 +14375,7 @@ export class TillApp extends LitElement {
     tabId: string,
     party: TableParty,
     sync: DraftSync,
-    submission: Pick<SubmitDraftDetail, "groups" | "joinGroupId" | "billId">,
+    submission: Pick<SubmitDraftDetail, "groups" | "joinGroupId" | "billId" | "intent">,
     sent: readonly OrderLine[],
     live: () => boolean,
     retried: boolean,
@@ -14377,7 +14383,7 @@ export class TillApp extends LitElement {
     answered?: AnsweredAllergy,
     closed?: { zoneId: string; submissionId: string },
   ): Promise<DraftFollowUp> {
-    const { groups, joinGroupId, billId } = submission;
+    const { groups, joinGroupId, billId, intent } = submission;
     this.errorKey = undefined;
     const saving = limited(TABLE_REQUEST_LIMIT_MS);
     let submitted: SubmittedDraft;
@@ -14420,6 +14426,7 @@ export class TillApp extends LitElement {
         ...(closed === undefined ? {} : { closedZoneId: closed.zoneId }),
         draftRevision: sync.revision,
         groups: draftSubmissionGroups(groups, ids),
+        ...(intent === undefined ? {} : { intent }),
         ...(joinGroupId === undefined ? {} : { joinGroupId }),
         ...(billId === undefined ? {} : { billId }),
         ...(lateSend === undefined ? {} : { lateSend }),
@@ -14525,6 +14532,7 @@ export class TillApp extends LitElement {
     if (submitted.invoice !== undefined) {
       this.result = submitted.invoice;
       this.#showTicket(submitted.tabId, true, { surface: "table", cashChange: null });
+      if (intent === "pay-and-send") return;
     }
     return submitted.tabId === tabId ? "read-tab" : { landedOn: submitted.tabId };
   }
@@ -23716,6 +23724,7 @@ export class TillApp extends LitElement {
       .api=${this.api}
       .zoneId=${this.#tableZoneId ?? ""}
       .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
+      .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
       .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
       .productSelectable=${this.#tableProductSelectable}
       .setMenuCopies=${this.#tableSetMenuCopies()}
@@ -23952,6 +23961,7 @@ export class TillApp extends LitElement {
           .api=${this.api}
           .zoneId=${this.#tableZoneId ?? ""}
           .orderingAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "")}
+          .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
           .draftActionsAllowed=${this.#deviceZoneAllows(this.#tableZoneId ?? "", true)}
           .productSelectable=${this.#tableProductSelectable}
           .setMenuCopies=${this.#tableSetMenuCopies()}

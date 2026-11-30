@@ -1274,10 +1274,18 @@ ninguna factura ni consume su número; las facturas ya guardadas no cambian.
 Si la tarjeta ya se ha cobrado, no vuelvas a cobrarla. Conserva los datos de la cuenta y del pago
 para que el responsable pueda recuperar el pago una vez reparado el fallo.
 
+## Cobra y envía desde una mesa {#pay-and-send}
+
+Si la mesa está en una zona con **Cobrar antes de enviar** activado, añade la ronda y elige **Cobrar y enviar**.
+Si vuelves atrás desde Cobrar, la ronda se queda en la cuenta. La cocina recibe los platos al cobrar
+la cuenta. Si un cliente paga solo algunos artículos, la cocina recibe solo esos platos.
+
+Para otra ronda en el mismo sitio, elige **+ Cuenta nueva**. Usa **Cerrar mesa** cuando se vayan los clientes.
+
 ## Cobra toda la cuenta o una parte {#pay-window}
 
-Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En una mesa, envía o quita
-primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
+Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En el servicio de mesa
+habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
 Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).
 Los artículos cobrados aparte con **Artículos** llevan un ticket propio, no una factura completa.
 

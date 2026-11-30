@@ -16,9 +16,12 @@ import {
 import type { VenueServiceApi, VenueServiceView, ZoneEditInput } from "./client.js";
 import type { ServiceSettingsValue } from "./service-settings-fields.js";
 import { t } from "./strings.js";
-import { counterZoneRefusal } from "./refusal.js";
+import { format } from "./hours-view.js";
+import { effectiveOrderStart } from "../zone-order-start.js";
+import { counterZoneRefusal, refusalOf } from "./refusal.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "./service-settings-fields.js";
@@ -28,7 +31,8 @@ const equal = (a: ZoneEditInput, b: ZoneEditInput) =>
   a.name.trim() === b.name.trim() &&
   a.orderStart === b.orderStart &&
   a.paidWhen === b.paidWhen &&
-  a.collectionNumber === b.collectionNumber;
+  a.collectionNumber === b.collectionNumber &&
+  a.tablePayFirst === b.tablePayFirst;
 type Field = keyof ZoneEditInput;
 const policyFields = ["orderStart", "paidWhen", "collectionNumber"] as const;
 export const zoneSettingFields = [
@@ -36,6 +40,7 @@ export const zoneSettingFields = [
   { name: "orderStart", labelKey: "venue.order_start" },
   { name: "paidWhen", labelKey: "venue.counter_paid_when" },
   { name: "collectionNumber", labelKey: "venue.print_collection_ticket" },
+  { name: "tablePayFirst", labelKey: "venue.table_pay_first" },
 ] as const;
 
 export function zoneIsEditable(
@@ -130,6 +135,7 @@ export class ZoneEditDialog extends LitElement {
       orderStart: policy?.orderStart ?? null,
       paidWhen: policy?.paidWhen ?? null,
       collectionNumber: policy?.collectionNumber ?? null,
+      tablePayFirst: policy?.tablePayFirst ?? false,
     };
     if (this.opened !== row.id) {
       this.scope?.dispose();
@@ -220,7 +226,11 @@ export class ZoneEditDialog extends LitElement {
     const submitted = { ...this.draft!, name: this.draft!.name.trim() };
     this.busy = true;
     try {
-      await this.api.saveZoneSettings(id, submitted);
+      const { tablePayFirst, ...fields } = submitted;
+      await this.api.saveZoneSettings(id, {
+        ...fields,
+        ...(tablePayFirst === this.baseline?.tablePayFirst ? {} : { tablePayFirst }),
+      });
       if (!this.current(id, generation)) return;
       this.baseline = copy(submitted);
       this.scope?.commit(submitted);
@@ -237,6 +247,14 @@ export class ZoneEditDialog extends LitElement {
       if (!this.current(id, generation)) return;
       const { code, params } = (error ?? {}) as { code?: string; params?: { field?: Field } };
       if (code === "zone.name_taken" && this.draft?.name.trim() !== submitted.name) return;
+      if (code === "zone.table_payment_waiting") {
+        const details = refusalOf(error).params;
+        this.failure =
+          typeof details?.tableName === "string"
+            ? format("venue.table_payment_waiting", { tableName: details.tableName })
+            : format("venue.bill_payment_waiting", { orderNumber: String(details?.orderNumber) });
+        return;
+      }
       const counter = counterZoneRefusal(error, "orderStart");
       if (counter !== undefined && this.draft?.orderStart !== submitted.orderStart) return;
       const field =
@@ -245,7 +263,7 @@ export class ZoneEditDialog extends LitElement {
           : code === "zone.name_taken"
             ? "name"
             : code === "management.request_invalid" &&
-                ["name", ...policyFields].includes(params?.field ?? "")
+                ["name", ...policyFields, "tablePayFirst"].includes(params?.field ?? "")
               ? params!.field
               : undefined;
       if (field) {
@@ -318,7 +336,7 @@ export class ZoneEditDialog extends LitElement {
             }}
           ></wt-input>
           <dashboard-service-settings-fields
-            .value=${this.draft}
+            .value=${{ name: this.draft.name, orderStart: this.draft.orderStart, paidWhen: this.draft.paidWhen, collectionNumber: this.draft.collectionNumber }}
             .follows=${follows}
             .errors=${errors}
             @service-settings-change=${(event: CustomEvent<{ value: ServiceSettingsValue }>) => {
@@ -327,8 +345,30 @@ export class ZoneEditDialog extends LitElement {
               for (const field of policyFields)
                 if (this.draft![field] !== event.detail.value[field])
                   this.changed(field, event.detail.value[field]);
+              if (
+                this.draft!.tablePayFirst &&
+                effectiveOrderStart(this.draft!.orderStart, follows.orderStart) === "counter"
+              )
+                this.changed("tablePayFirst", false);
             }}
           ></dashboard-service-settings-fields>
+          ${
+            effectiveOrderStart(this.draft.orderStart, follows.orderStart) === "table"
+              ? html`<wt-switch
+                    name="tablePayFirst"
+                    label=${t("venue.table_pay_first")}
+                    .checked=${this.draft.tablePayFirst === true}
+                    ?disabled=${this.busy || this.refreshing}
+                    .description=${errors.tablePayFirst ?? ""}
+                    aria-invalid=${errors.tablePayFirst ? "true" : nothing}
+                    @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+                      event.stopPropagation();
+                      if (current()) this.changed("tablePayFirst", event.detail.checked);
+                    }}
+                  ></wt-switch>
+                  ${errors.tablePayFirst ? html`<p data-field-error="tablePayFirst">${errors.tablePayFirst}</p>` : nothing}`
+              : nothing
+          }
           <wt-form-actions
             .error=${bottomMessage(this.failure, Object.keys(errors).length ? t("venue.fix_fields") : "")}
           >

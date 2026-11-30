@@ -92,6 +92,23 @@ async function submitted(el: TillTableOrderScreen, button: HTMLElement) {
 }
 
 describe("the order foot's Send", () => {
+  it("offers one Pay and send action for the whole draft in a pay-first table zone", async () => {
+    const draftStore = new DraftStore();
+    draftStore.appendLines([
+      { product: beer, quantity: "1" },
+      { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
+    ]);
+    const { el } = await mountFooter({ draftStore, tablePayFirst: true, takesPayment: true });
+    expect(foot(el, "send")).toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-draft-action="fire-selected"]')).toBeNull();
+    expect(words(foot(el, "pay")!)).toContain("Pay and send");
+    const round = (await submitted(el, foot(el, "pay")!))!;
+    expect(round.detail).toMatchObject({
+      intent: "pay-and-send",
+      groups: [{ release: "fire", lineIndexes: [0, 1] }],
+    });
+  });
+
   it("sends every dish of the New order, a held group held", async () => {
     const lines = [
       { product: beer, quantity: "2", place: { kind: "fire" as const } },

@@ -9,12 +9,14 @@ import { describe, expect, it } from "vitest";
 import {
   billPayments,
   devices,
+  floorZones,
   kitchenStations,
   orderDraftLines,
   orderDrafts,
   orderGroups,
   parties,
   products,
+  printJobs,
   serviceCommands,
   ticketItems,
   withTransaction,
@@ -29,6 +31,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder, seedActivityActor } from "@waitron/db/testing/seed.js";
 import { createTable } from "./testing/live-table.js";
 import {
+  cashPayment,
   fiscalRecordCount,
   inTx,
   provisionBillVenue,
@@ -1120,6 +1123,96 @@ describe("POST /api/parties/:id/drafts/:did/take-over", () => {
 });
 
 describe("POST /api/parties/:id/drafts/:did/submit", () => {
+  it("saves the entire pay-and-send round without giving the kitchen any dishes before payment", async () => {
+    await inTx(venue, (tx) =>
+      tx.update(floorZones).set({ tablePayFirst: true }).where(eq(floorZones.id, venue.zoneId)),
+    );
+    try {
+      const party = await seated();
+      const draft = await newDraft(admin, party.partyId, [dish("Octopus"), dish("Croquettes")]);
+      const path = `/api/parties/${party.partyId}/drafts/${draft.id}/submit`;
+      const body = await submitBody(party.partyId, draft);
+      const before = await inTx(venue, (tx) => tx.select({ id: printJobs.id }).from(printJobs));
+
+      expect(await admin("POST", path, body)).toMatchObject({
+        status: 409,
+        json: { code: "bill.pay_before_send" },
+      });
+      const staged = await admin("POST", path, { ...body, intent: "pay-and-send" });
+      expect(staged.status).toBe(200);
+      expect(staged.json).toMatchObject({ tabId: party.tabId, groups: [], draft: null });
+      const savedLines = () =>
+        inTx(venue, (tx) =>
+          tx
+            .select({
+              groupId: workingOrderLines.groupId,
+              sentAt: workingOrderLines.sentAt,
+              ticket: ticketItems.id,
+            })
+            .from(workingOrderLines)
+            .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+            .where(eq(workingOrderLines.workingOrderId, party.tabId)),
+        );
+      const lines = await savedLines();
+      expect(lines).toEqual([
+        { groupId: null, sentAt: null, ticket: null },
+        { groupId: null, sentAt: null, ticket: null },
+      ]);
+      expect(await inTx(venue, (tx) => tx.select({ id: printJobs.id }).from(printJobs))).toEqual(
+        before,
+      );
+      expect((await admin("POST", path, { ...body, intent: "pay-and-send" })).json).toEqual(
+        staged.json,
+      );
+      const part = await rawGroupSend(
+        venue.app,
+        adminCookie,
+        "POST",
+        `/api/working-orders/${party.tabId}/payments`,
+        {
+          submissionId: randomUUID(),
+          kind: "contribution",
+          amount: "10.00",
+          method: "cash",
+          tendered: "10.00",
+          applied: "10.00",
+          tip: "0.00",
+        },
+      );
+      expect(part.json).toMatchObject({ outcome: "received", balance: { outstanding: "20.00" } });
+      expect(await savedLines()).toEqual(lines);
+
+      const paid = await cashPayment(venue, adminCookie, party.tabId, "20.00");
+      expect(paid.json).toMatchObject({ outcome: "received", invoice: { total: "30.00" } });
+      const tickets = await inTx(venue, (tx) =>
+        tx
+          .select({ sentAt: workingOrderLines.sentAt, ticket: ticketItems.id })
+          .from(workingOrderLines)
+          .innerJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+          .where(eq(workingOrderLines.workingOrderId, party.tabId)),
+      );
+      expect(tickets).toEqual([
+        { sentAt: expect.any(String), ticket: expect.any(String) },
+        { sentAt: expect.any(String), ticket: expect.any(String) },
+      ]);
+      expect(
+        await inTx(venue, (tx) =>
+          tx.select({ state: parties.state }).from(parties).where(eq(parties.id, party.partyId)),
+        ),
+      ).toEqual([{ state: "open" }]);
+      const next = await admin("POST", `/api/parties/${party.partyId}/bills`, {
+        expectedPartyRevision: await revisionOf(party.partyId),
+      });
+      expect(next.status).toBe(200);
+      expect(next.json.billId).toEqual(expect.any(String));
+      expect(next.json.billId).not.toBe(party.tabId);
+    } finally {
+      await inTx(venue, (tx) =>
+        tx.update(floorZones).set({ tablePayFirst: false }).where(eq(floorZones.id, venue.zoneId)),
+      );
+    }
+  });
+
   it("sends the named lines as groups, answers the groups and the draft left, and replays a retry with the first answer", async () => {
     const party = await seated();
     const annas = await newDraft(anna, party.partyId, [dish("Small beer"), dish("Octopus")]);

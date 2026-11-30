@@ -584,6 +584,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Counter orders use the table ticket's dish rows and action bar. Opening permitted counter zones
   on handhelds remains open (9b.2).
   Demo bar seats have their own table zone and the dashboard offers floor plans for table zones.
+  In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen
+  when it is paid. **+ New bill** starts another round at the same seat.
   **Kitchen-entry counts** still need board
   data for dishes to send out and dishes cooking. The kitchen boards need
   station titles, upright-phone controls and the shared Back treatment.

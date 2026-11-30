@@ -819,6 +819,7 @@ export async function discardDraft(
 }
 
 export interface SubmitDraftInput extends PartyCommandArgs {
+  intent?: "pay-and-send";
   allergy?: AllergyPatch;
   expectedEdit: BillEditExpected;
   draftRevision: number;
@@ -869,7 +870,16 @@ export async function submitDraft(
     { kind: "party", partyId },
     input.submissionId,
     "draft.submit",
-    { partyId, draftId: id, operatorId, groups, joinGroupId, expectedEdit, allergy: allergyPatch },
+    {
+      partyId,
+      draftId: id,
+      operatorId,
+      groups,
+      joinGroupId,
+      expectedEdit,
+      allergy: allergyPatch,
+      intent: input.intent,
+    },
     async () => {
       const draft = await draftOnParty(tx, id, partyId);
       const billId = uuid(draft.billId, "billId");
@@ -887,6 +897,7 @@ export async function submitDraft(
         if (!known.has(lineId) || named.has(lineId)) throw invalid("groups");
         named.add(lineId);
       }
+      if (input.intent === "pay-and-send" && named.size !== lines.length) throw invalid("groups");
       if (allergyPatch !== undefined) {
         const changes = await applyPartyAllergyPatch(
           tx,
@@ -937,6 +948,7 @@ export async function submitDraft(
           expectedEdit,
           lateSend: input.lateSend,
           zoneConfirmation: input.zoneConfirmation,
+          intent: input.intent,
           sourceDraftLineIds: freshGroups.flatMap((lines) => lines.map((line) => line.id)),
           draftAddTimes: stored.flatMap(({ line, addedAt }) =>
             named.has(line.id) ? [addedAt] : [],

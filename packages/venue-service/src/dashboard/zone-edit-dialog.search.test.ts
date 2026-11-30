@@ -34,6 +34,10 @@ it.each(["en-GB", "es-ES"])(
       }
     };
     await collect(el.shadowRoot!);
+    expect(el.shadowRoot!.querySelector("wt-switch[name=tablePayFirst]")).toBeNull();
+    el.zoneId = "z2";
+    await el.updateComplete;
+    await collect(el.shadowRoot!);
     const declarations = Reflect.get(settings, "zoneSettingFields") as
       readonly { name: string; labelKey: Parameters<typeof t>[0] }[] | undefined;
     expect(declarations, "zone editor publishes searchable controls").toBeDefined();

@@ -20,9 +20,11 @@ import {
   floorPlanTables,
   kitchenCourses,
   kitchenStations,
+  parties,
   routingCells,
   saveVenueFields,
   withTransaction,
+  workingOrderLines,
   workingOrders,
   type Database,
 } from "@waitron/db";
@@ -288,6 +290,72 @@ async function rawSettingsSnapshot() {
 }
 
 describe("whole service settings saves", () => {
+  it("keeps pay before sending on while a named table has a round waiting", async () => {
+    const fx = await settingsFixture();
+    await withTransaction(db, async (tx) => {
+      await tx.update(floorZones).set({ tablePayFirst: true }).where(eq(floorZones.id, fx.zoneId));
+      const [waiter] = await seedPersons(tx, {
+        displayName: "Waiting table operator",
+        role: "staff",
+      });
+      const [party] = await tx
+        .insert(parties)
+        .values({ openedBy: waiter!.id, tableNames: ["Terrace 4"] })
+        .returning();
+      const order = await seedWorkingOrder(tx, {
+        partyId: party!.id,
+        zoneId: fx.zoneId,
+        departmentId: fx.departmentId,
+        serviceMode: "table_tab",
+        billNumber: 1,
+      });
+      await tx.insert(workingOrderLines).values({
+        workingOrderId: order.id,
+        lineNo: 1,
+        name: "Soup",
+        descriptions: { "en-GB": "Soup" },
+        quantity: 1000,
+        unitPriceGross: 500,
+        lineTotal: 500,
+      });
+    });
+    const before = await settingsSnapshot(fx);
+    const switched = await send(fx.app, "PUT", fx.zonePath, fx.managerCookie, {
+      orderStart: "table",
+      paidWhen: null,
+      collectionNumber: null,
+      tablePayFirst: false,
+    });
+    expect(switched.status).toBe(409);
+    expect(await switched.json()).toMatchObject({
+      error: {
+        code: "zone.table_payment_waiting",
+        params: { tableName: "Terrace 4" },
+      },
+    });
+    expect(await settingsSnapshot(fx)).toEqual(before);
+  });
+
+  it("keeps a table zone's pay-before-send setting after a reload", async () => {
+    const fx = await settingsFixture();
+    const readPolicy = async () => {
+      const { model } = await settingsSnapshot(fx);
+      return model.salePolicies.zones.find((row: { zoneId: string }) => row.zoneId === fx.zoneId);
+    };
+    expect(await readPolicy()).toMatchObject({ tablePayFirst: false });
+    const response = await send(fx.app, "PUT", fx.zonePath, fx.managerCookie, {
+      orderStart: "table",
+      paidWhen: null,
+      collectionNumber: null,
+      tablePayFirst: true,
+    });
+    expect(response.status).toBe(204);
+    expect(await readPolicy()).toMatchObject({
+      tablePayFirst: true,
+      effective: { orderStart: "table", tablePayFirst: true },
+    });
+  });
+
   it("answers with the stored department settings", async () => {
     const fx = await settingsFixture();
     const saved = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
@@ -622,7 +690,12 @@ describe("whole service settings saves", () => {
       expect((await send(fx.app, "PUT", fx.zonePath, fx.managerCookie, input)).status).toBe(204);
       const { model } = await settingsSnapshot(fx);
       expect(model.salePolicies.zones).toEqual([
-        { zoneId: fx.zoneId, ...input, effective: { ...effective, printTradingName: true } },
+        {
+          zoneId: fx.zoneId,
+          ...input,
+          tablePayFirst: false,
+          effective: { ...effective, printTradingName: true, tablePayFirst: false },
+        },
       ]);
       const [stored] = await db
         .select({
@@ -656,6 +729,8 @@ describe("whole service settings saves", () => {
     { paidWhen: ["prepay"] },
     { orderStart: "table_tab" },
     { collectionNumber: true },
+    { tablePayFirst: null },
+    { tablePayFirst: "false" },
   ])("refuses invalid zone settings without writes (%j)", async (patch) => {
     const fx = await settingsFixture();
     const before = await settingsSnapshot(fx);

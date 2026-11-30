@@ -44,6 +44,37 @@ const button = (id: string) =>
     id === "cancel-editor" ? "wt-button[slot=cancel]" : `[data-test=${id}]`,
   )!;
 const fields = () => el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
+it("saves Pay before sending for an inheriting table zone and leaves counter zones alone", async () => {
+  await mount("z1");
+  expect(el.shadowRoot!.querySelector("wt-switch[name=tablePayFirst]")).toBeNull();
+  el.zoneId = "z2";
+  await el.updateComplete;
+  const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "wt-switch[name=tablePayFirst]",
+  )!;
+  expect(control).not.toBeNull();
+  await control.updateComplete;
+  const writes: unknown[] = [];
+  el.api = settingsApi((async (_path, _method, body) => {
+    writes.push(body);
+  }) as DashboardRequest);
+  await userEvent.click(control.shadowRoot!.querySelector("input")!);
+  await el.updateComplete;
+  expect(button("save-editor").disabled).toBe(false);
+  button("save-editor").click();
+  await expect
+    .poll(() => writes)
+    .toEqual([
+      {
+        name: "Bar",
+        orderStart: null,
+        paidWhen: null,
+        collectionNumber: null,
+        tablePayFirst: true,
+      },
+    ]);
+});
+
 async function change(value: Partial<import("./service-settings-fields.js").ServiceSettingsValue>) {
   fields().dispatchEvent(
     new CustomEvent("service-settings-change", {
@@ -105,6 +136,26 @@ it("shows the inherited row values, clears to null and saves the service setting
   button("save-editor").click();
   expect(writes).toHaveLength(1);
 });
+it("keeps a table-only switch out of a save that changes the draft to counter service", async () => {
+  await mount("z2");
+  const writes: unknown[] = [];
+  el.api = settingsApi((async (_path, _method, body) => {
+    writes.push(body);
+  }) as DashboardRequest);
+  const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "wt-switch[name=tablePayFirst]",
+  )!;
+  await control.updateComplete;
+  await userEvent.click(control.shadowRoot!.querySelector("input")!);
+  expect(control.checked).toBe(true);
+  await change({ orderStart: "counter" });
+  expect(el.shadowRoot!.querySelector("wt-switch[name=tablePayFirst]")).toBeNull();
+  button("save-editor").click();
+  await expect
+    .poll(() => writes)
+    .toEqual([{ name: "Bar", orderStart: "counter", paidWhen: null, collectionNumber: null }]);
+});
+
 it("renders inherited Print from a refreshed department", async () => {
   await mount();
   el.model!.salePolicies.departments[0]!.collectionNumber = "numbered";

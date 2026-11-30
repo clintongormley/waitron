@@ -336,6 +336,7 @@ export { DRAFT_SIDE_BY_SIDE_MIN_WIDTH };
 
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
 export interface SubmitDraftDetail {
+  intent?: "pay-and-send";
   lines: GroupLine[];
   groups: (DraftGroup & Pick<SubmitGroup, "joinGroupId" | "afterGroupId">)[];
   joinGroupId?: string;
@@ -1265,6 +1266,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) orderingAllowed = true;
   /** Send, Fire, moving and changing New order lines; unset, they follow `orderingAllowed`. */
   @property({ attribute: false }) draftActionsAllowed?: boolean;
+  @property({ type: Boolean }) tablePayFirst = false;
   @property({ attribute: false }) productSelectable?: (product: TillProduct) => boolean;
   @property() departmentName = "";
   @property({ attribute: false })
@@ -3300,19 +3302,30 @@ export class TillTableOrderScreen extends LitElement {
 
   /** `sendHelp` while the bar that carries Send's help is not drawn (side by side, nothing ticked). */
   #foot(store: WorkingOrderStore | null, pays: boolean, sendHelp: boolean): TemplateResult {
+    const payAndSend = this.tablePayFirst && store !== null && store.lineCount > 0;
     return renderOrderFoot({
       help: sendHelp ? this.#sendHelp() : undefined,
       menu: store !== null && !this.wide,
-      payAmount: pays ? this.#payEstimate(store) : null,
+      payAndSend,
+      payAmount: (payAndSend ? this.#payOffered() : pays) ? this.#payEstimate(store) : null,
       payAmountPending: this.#payQuoteOut(store),
-      payDisabled: this.busy,
+      payDisabled:
+        this.busy ||
+        (payAndSend &&
+          (!this.takesPayment ||
+            this.#draftActionsBusy(store) ||
+            !store.lines.every((line) => this.#draftSendable(line)))),
       sendCount:
-        store === null
+        store === null || this.tablePayFirst
           ? null
           : newOrderItems(store.lines.filter((line) => this.#draftSendable(line))),
       sendDisabled: store !== null && this.#sendAllDisabled(store),
       onMenu: () => void this.#showMenu(),
       onPay: () => {
+        if (payAndSend) {
+          this.#submitArrangement(store, false);
+          return;
+        }
         if (this.#payQuoteOut(store)) this.#draftPreview.askAgain();
         this.openPay();
       },
@@ -4810,21 +4823,26 @@ export class TillTableOrderScreen extends LitElement {
       store.sending ||
       store.editsLocked ||
       this.groupCommandBusy ||
-      !(this.draftActionsAllowed ?? this.orderingAllowed)
+      !(this.draftActionsAllowed ?? this.orderingAllowed) ||
+      (this.tablePayFirst && (selectedOnly || !this.takesPayment || !this.#payOffered()))
     )
       return false;
     const lines = this.#draftLayout(store).flatMap((group) =>
       group.sections.flatMap((section) => section.indexes.map((index) => store.lines[index]!)),
     );
     const sendable = (index: number) => this.#draftSendable(lines[index]!);
-    const groups = selectedOnly
-      ? fireGroups(lines, this.#selectedIndexes(lines), sendable)
-      : sendAllGroups(lines, this.groups, sendable);
+    if (this.tablePayFirst && !lines.every((line) => this.#draftSendable(line))) return false;
+    const groups = this.tablePayFirst
+      ? [{ release: "fire" as const, indexes: lines.map((_, index) => index) }]
+      : selectedOnly
+        ? fireGroups(lines, this.#selectedIndexes(lines), sendable)
+        : sendAllGroups(lines, this.groups, sendable);
     const indexes = groups.flatMap((group) => group.indexes);
     if (indexes.length === 0) return false;
     const sent = indexes.map((index) => lines[index]!);
     const positions = new Map(indexes.map((index, position) => [index, position]));
     const detail: SubmitDraftDetail = {
+      ...(this.tablePayFirst ? { intent: "pay-and-send" } : {}),
       lines: sent.map((line) => ({
         ...toWireProductIdentity(line.product),
         quantity: line.quantity,
@@ -4865,17 +4883,21 @@ export class TillTableOrderScreen extends LitElement {
       <div class="draft-edits">
         ${this.#draftMoveButton(store)}${this.#draftRemoveButton(store)}
       </div>
-      <div class="draft-actions help-anchor">
-        <wt-button
-          class="draft-action"
-          data-draft-action="fire-selected"
-          variant=${fireOff ? "secondary" : "primary"}
-          ?disabled=${fireOff}
-          @click=${() => this.#submitArrangement(store, true)}
-          >${t("table.group_fire")}</wt-button
-        >
-        ${this.#sendHelp()}
-      </div>
+      ${
+        this.tablePayFirst
+          ? nothing
+          : html`<div class="draft-actions help-anchor">
+              <wt-button
+                class="draft-action"
+                data-draft-action="fire-selected"
+                variant=${fireOff ? "secondary" : "primary"}
+                ?disabled=${fireOff}
+                @click=${() => this.#submitArrangement(store, true)}
+                >${t("table.group_fire")}</wt-button
+              >
+              ${this.#sendHelp()}
+            </div>`
+      }
     </div>`;
   }
 

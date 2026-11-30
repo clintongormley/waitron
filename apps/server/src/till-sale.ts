@@ -10,7 +10,14 @@ import { cardOf } from "./card-details.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { replayPrepayMadeHere, storePrepayMadeHere } from "./made-here.js";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
-import { AppError, centsToDecimal, saleId as brandSaleId, subtractDecimal } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  diskFullIn,
+  isAppError,
+  saleId as brandSaleId,
+  subtractDecimal,
+} from "@waitron/shared";
 import {
   billPayments,
   invoiceSeries,
@@ -433,6 +440,7 @@ export async function fireDishesAtPayment(
   partyId?: string | null,
 ): Promise<DishesNotSent | null> {
   const serviceContext = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
+  if (serviceContext?.tablePayFirst === true) return releasePaidTableRound(tx, cfg, workingOrderId);
   if ((serviceContext?.serviceMode ?? "prepay") !== "prepay") {
     if (!paysAfterSending(serviceContext?.serviceMode)) return null;
     const party =
@@ -455,6 +463,49 @@ export async function fireDishesAtPayment(
   });
   await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
   return unrouted.length === 0 ? null : { productIds: unrouted.map((line) => line.productId!) };
+}
+
+/** Keep an already recorded payment if a kitchen refusal rolls back the release. */
+export async function releasePaidTableRound(
+  tx: Transaction,
+  cfg: TradingContext,
+  workingOrderId: string,
+): Promise<DishesNotSent | null> {
+  const lines = await unsentDishLines(tx, workingOrderId, "ungrouped");
+  if (lines.length === 0) return null;
+  const madeHereSink = new Set<string>();
+  let bodyError: unknown;
+  try {
+    await tx.transaction(async () => {
+      try {
+        const routing = routingOnce(tx, new Date());
+        await lateUnsentDishes(tx, workingOrderId, lines, "mark", routing);
+        await fireLines(
+          tx,
+          { ...cfg, madeHereSink },
+          workingOrderId,
+          lines.map((line) => ({ ...line, release: true })),
+          { routing, paymentRelease: true },
+        );
+      } catch (error) {
+        bodyError = error;
+        throw error;
+      }
+    });
+  } catch (error) {
+    if (
+      error !== bodyError ||
+      !isAppError(error) ||
+      diskFullIn(error) ||
+      !["station.no_default", "station.no_replacement", "allergy.unanswered"].includes(error.code)
+    )
+      throw error;
+    return {
+      productIds: lines.flatMap(({ productId }) => (productId === null ? [] : [productId])),
+    };
+  }
+  for (const id of madeHereSink) cfg.madeHereSink?.add(id);
+  return null;
 }
 
 /** Close a bill whose issued sale owes nothing without taking a tender. */

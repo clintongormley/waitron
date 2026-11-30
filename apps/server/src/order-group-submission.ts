@@ -31,7 +31,12 @@ import {
 import type { OriginConfig } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { refusePaymentInFlight, bumpRevision } from "./working-order-edit-state.js";
-import { fireableLineColumns, routingOnce, fireLines } from "./working-order-kitchen-fire.js";
+import {
+  assertSendable,
+  fireableLineColumns,
+  routingOnce,
+  fireLines,
+} from "./working-order-kitchen-fire.js";
 import { type TabRoundLine, priceTabRound, insertTabRound } from "./working-order-open.js";
 import { recordOrderedPeriods } from "./ordered-periods.js";
 
@@ -144,6 +149,7 @@ export type PlaceGroupsInput = Pick<
   "joinGroupId" | "operatorId" | "billId" | "expectedEdit" | "lateSend"
 > & {
   zoneConfirmation?: ClosedZoneConfirmation;
+  intent?: "pay-and-send";
   groups: (SubmitGroupsInput["groups"][number] & { existingLineIds?: string[] })[];
   /** Draft ids in the same order as the input dishes, before extras become child rows. */
   sourceDraftLineIds?: readonly string[];
@@ -170,6 +176,11 @@ export async function placeGroups(
   await requireBillOfParty(tx, partyId, tabId);
   await refusePaymentInFlight(tx, [tabId]);
   await requireBillEditor(tx, tabId, operatorId, expectedEdit);
+  const payAndSend = input.intent === "pay-and-send";
+  const payFirst = (await VENUE_SERVICE.findOrderContext(tx, tabId))?.tablePayFirst === true;
+  if (!payAndSend && payFirst) throw new AppError("bill.pay_before_send", {});
+  if (payAndSend && !payFirst)
+    throw new AppError("management.request_invalid", { field: "intent" });
   if (input.groups.length === 0) {
     throw new AppError("management.request_invalid", { field: "groups" });
   }
@@ -234,17 +245,25 @@ export async function placeGroups(
       ? null
       : { ...priced, rows: expanded.rows, lineContexts: expanded.lineContexts };
   const requestOfRow = expanded?.requestOfRow ?? [];
+  if (
+    payAndSend &&
+    (input.joinGroupId !== undefined ||
+      groups.some((group) => group.joinGroupId !== undefined || group.afterGroupId !== undefined))
+  )
+    throw new AppError("management.request_invalid", { field: "groups" });
   const groupIds: string[] = [];
   const insertedAfter = new Map<string, string>();
-  const fireKind = groups.some(
-    (group) =>
-      group.release === "fire" &&
-      group.joinGroupId === undefined &&
-      group.afterGroupId === undefined,
-  )
-    ? await nextFireKind(tx, partyId)
-    : undefined;
-  for (const group of groups) {
+  const fireKind =
+    !payAndSend &&
+    groups.some(
+      (group) =>
+        group.release === "fire" &&
+        group.joinGroupId === undefined &&
+        group.afterGroupId === undefined,
+    )
+      ? await nextFireKind(tx, partyId)
+      : undefined;
+  for (const group of payAndSend ? [] : groups) {
     let groupId: string;
     if (group.joinGroupId !== undefined) groupId = group.joinGroupId;
     else if (group.afterGroupId !== undefined) {
@@ -268,7 +287,7 @@ export async function placeGroups(
   const groupOfLine = input.groups.flatMap((group, i) => group.lines.map(() => groupIds[i]!));
   const rows = (round?.rows ?? []).map((row, i) => ({
     ...row,
-    groupId: groupOfLine[requestOfRow[i]!]!,
+    groupId: payAndSend ? null : groupOfLine[requestOfRow[i]!]!,
     creditedTo: operatorId,
   }));
   const inserted = round === null ? [] : await insertTabRound(tx, cfg, round, rows);
@@ -311,6 +330,15 @@ export async function placeGroups(
     );
   }
   await beforeOutput?.(portionsOfLine);
+  if (payAndSend) {
+    await assertSendable(
+      tx,
+      inserted.map((line) => line.id),
+    );
+    await fireLines(tx, cfg, tabId, inserted, { routing, checkOnly: true });
+    await bumpRevision(tx, [tabId]);
+    return { tabId, revision: await currentRevision(tx, partyId), groups: [] };
+  }
   for (const [i, group] of groups.entries()) {
     const groupId = groupIds[i]!;
     const fire = group.release === "fire";

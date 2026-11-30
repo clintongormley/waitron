@@ -76,6 +76,7 @@ import {
   settleIssuedOrder,
   readSettledTicket,
   fireDishesAtPayment,
+  releasePaidTableRound,
   readTenderBlock,
   receiptQr,
 } from "./till-sale.js";
@@ -313,6 +314,21 @@ async function issueOrSettleWhenFullyPaid(
       undefined,
     );
   if (issued !== undefined) {
+    const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
+    if (context?.tablePayFirst === true) {
+      const notSent = await releasePaidTableRound(tx, cfg, workingOrderId);
+      await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
+      if (notSent !== null)
+        await raiseDishesNotSent(
+          tx,
+          cfg,
+          issued.saleId,
+          workingOrderId,
+          notSent,
+          deps.clock.now().instant,
+          deps.log,
+        );
+    }
     const settledAt = zero ? deps.clock.now().instant : new Date(lastReceipt!);
     await settleIssuedOrder(
       tx,

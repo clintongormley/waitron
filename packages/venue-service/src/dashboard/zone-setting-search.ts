@@ -14,6 +14,7 @@ export const zoneSettingSearchDestinations: readonly DashboardSettingSearchDesti
       const model = await new VenueServiceApi(ctx.request, ctx.liveData).background.load();
       return model.zones
         .filter((zone) => zoneIsEditable(model, zone))
+        .filter((zone) => field.name !== "tablePayFirst" || zone.serviceMode === "table_tab")
         .map((zone) => ({
           id: zone.id,
           label: `${model.departments.find((department) => department.id === zone.departmentId)!.name} / ${zone.name}`,

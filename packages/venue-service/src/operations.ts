@@ -7,7 +7,7 @@ import type { LocalDate } from "./hours-types.js";
 import { closedZoneIdsIn, zoneClosureDays } from "./zone-closed-times.js";
 import { setDepartmentTransferSettings } from "./department-transfers.js";
 import { withdrawPendingDepartmentTransfers } from "./department-transfer-lifecycle.js";
-import { and, asc, desc, eq, inArray, isNotNull, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql, type SQL } from "drizzle-orm";
 import {
   openingHours,
   menus,
@@ -19,6 +19,9 @@ import {
   routingCells,
   UNIQUE_VIOLATION,
   kitchenStations,
+  lineServiceCancellations,
+  parties,
+  ticketItems,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
@@ -40,6 +43,7 @@ import type {
   LateSendMark,
   LineContextColumns,
   LineContextInput,
+  OrderServiceContext,
   PreparedServiceDay,
   ServiceMode,
   ZoneMenuState,
@@ -108,6 +112,7 @@ export async function listServiceZones(
       departmentOrderStart: departments.orderStart,
       zonePaidWhen: floorZones.paidWhen,
       departmentPaidWhen: departments.paidWhen,
+      tablePayFirst: floorZones.tablePayFirst,
       active: floorZones.active,
     })
     .from(floorZones)
@@ -120,6 +125,7 @@ export async function listServiceZones(
       departmentOrderStart,
       zonePaidWhen,
       departmentPaidWhen,
+      tablePayFirst,
       active,
       ...row
     }) => {
@@ -132,6 +138,7 @@ export async function listServiceZones(
         ...row,
         ...(options.withActiveFlag ? { active } : {}),
         serviceMode,
+        ...(serviceMode === "table_tab" && tablePayFirst ? { tablePayFirst } : {}),
       };
     },
   );
@@ -500,17 +507,13 @@ export async function createServiceZone(
 export async function resolveZoneContext(
   tx: Transaction,
   zoneId: string,
-): Promise<{
-  zoneId: string;
-  departmentId: string;
-  departmentName: string;
-  serviceMode: ServiceMode;
-}> {
+): Promise<OrderServiceContext & { departmentName: string }> {
   const [row] = await tx
     .select({
       zoneId: floorZones.id,
       departmentId: departments.id,
       departmentName: departments.name,
+      tablePayFirst: floorZones.tablePayFirst,
       zoneOrderStart: floorZones.orderStart,
       departmentOrderStart: departments.orderStart,
       zonePaidWhen: floorZones.paidWhen,
@@ -522,14 +525,13 @@ export async function resolveZoneContext(
       and(eq(floorZones.id, zoneId), eq(departments.active, true), eq(floorZones.active, true)),
     );
   if (row === undefined) throw new AppError("service_zone.not_found", { zoneId });
+  const table = effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table";
   return {
     zoneId: row.zoneId,
     departmentId: row.departmentId,
     departmentName: row.departmentName,
-    serviceMode:
-      effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table"
-        ? "table_tab"
-        : (row.zonePaidWhen ?? row.departmentPaidWhen ?? "prepay"),
+    serviceMode: table ? "table_tab" : (row.zonePaidWhen ?? row.departmentPaidWhen ?? "prepay"),
+    tablePayFirst: table && row.tablePayFirst,
   };
 }
 
@@ -628,6 +630,7 @@ export async function listSalePolicies(tx: Transaction) {
       orderStart: floorZones.orderStart,
       paidWhen: floorZones.paidWhen,
       collectionNumber: floorZones.collectionNumber,
+      tablePayFirst: floorZones.tablePayFirst,
     })
     .from(floorZones)
     .where(and(eq(floorZones.active, true), inArray(floorZones.id, [...zoneIds])));
@@ -641,12 +644,15 @@ export async function listSalePolicies(tx: Transaction) {
         orderStart: null,
         paidWhen: null,
         collectionNumber: null,
+        tablePayFirst: false,
       };
       const inherited = departmentsById.get(zone.departmentId);
+      const orderStart = effectiveOrderStart(raw.orderStart, inherited?.orderStart);
       return {
         ...raw,
         effective: {
-          orderStart: effectiveOrderStart(raw.orderStart, inherited?.orderStart),
+          orderStart,
+          tablePayFirst: orderStart === "table" && raw.tablePayFirst,
           paidWhen: raw.paidWhen ?? inherited?.paidWhen ?? "prepay",
           collectionNumber: raw.collectionNumber ?? inherited?.collectionNumber ?? "none",
           printTradingName: inherited?.printTradingName ?? false,
@@ -732,7 +738,7 @@ export async function saveDepartmentEditSettings(
     await setDepartmentTransferSettings(tx, departmentId, input.transfers);
 }
 
-export type ZoneServiceSettingsInput = ZonePolicyField;
+export type ZoneServiceSettingsInput = ZonePolicyField & { tablePayFirst?: boolean };
 
 export type ZoneEditInput = ZoneServiceSettingsInput & { name: string };
 
@@ -769,6 +775,45 @@ export async function saveZoneServiceSettings(
   await setZoneSalePolicyOverride(tx, zoneId, "orderStart", input.orderStart);
   await setZoneSalePolicyOverride(tx, zoneId, "paidWhen", input.paidWhen);
   await setZoneSalePolicyOverride(tx, zoneId, "collectionNumber", input.collectionNumber);
+  if (input.tablePayFirst === undefined) return;
+  if (!input.tablePayFirst) await assertNoTablesWaitingForPayment(tx, zoneId);
+  if (input.tablePayFirst && (await resolveZoneContext(tx, zoneId)).serviceMode !== "table_tab")
+    throw new AppError("management.request_invalid", { field: "tablePayFirst" });
+  await tx
+    .update(floorZones)
+    .set({ tablePayFirst: input.tablePayFirst })
+    .where(eq(floorZones.id, zoneId));
+}
+
+async function assertNoTablesWaitingForPayment(tx: Transaction, zoneId: string): Promise<void> {
+  const [waiting] = await tx
+    .select({ tableNames: parties.tableNames, orderNumber: workingOrders.orderNumber })
+    .from(workingOrders)
+    .innerJoin(floorZones, eq(floorZones.id, workingOrders.zoneId))
+    .innerJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
+    .leftJoin(parties, eq(parties.id, workingOrders.partyId))
+    .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+    .leftJoin(lineServiceCancellations, eq(lineServiceCancellations.lineId, workingOrderLines.id))
+    .where(
+      and(
+        eq(workingOrders.zoneId, zoneId),
+        eq(floorZones.tablePayFirst, true),
+        eq(workingOrders.serviceMode, "table_tab"),
+        inArray(workingOrders.status, ["open", "placed"]),
+        isNull(workingOrderLines.parentLineId),
+        isNull(workingOrderLines.groupId),
+        isNull(workingOrderLines.sentAt),
+        isNull(ticketItems.id),
+        sql`${workingOrderLines.quantity} > coalesce(${lineServiceCancellations.quantity}, 0)`,
+      ),
+    )
+    .orderBy(workingOrders.orderNumber)
+    .limit(1);
+  if (waiting !== undefined)
+    throw new AppError("zone.table_payment_waiting", {
+      tableName: waiting.tableNames?.join(" / ") || null,
+      orderNumber: waiting.orderNumber,
+    });
 }
 
 async function zoneMenuIdsByZone(tx: Transaction): Promise<Map<string, string[]>> {
@@ -1204,7 +1249,7 @@ export async function retargetOrderServiceContext(
 export async function getOrderServiceContext(
   tx: Transaction,
   workingOrderId: string,
-): Promise<{ zoneId: string; departmentId: string; serviceMode: ServiceMode }> {
+): Promise<OrderServiceContext> {
   const row = await findOrderServiceContext(tx, workingOrderId);
   if (row === null) throw new AppError("order.service_context_missing", { workingOrderId });
   return row;
@@ -1213,20 +1258,23 @@ export async function getOrderServiceContext(
 export async function findOrderServiceContext(
   tx: Transaction,
   workingOrderId: string,
-): Promise<{ zoneId: string; departmentId: string; serviceMode: ServiceMode } | null> {
+): Promise<OrderServiceContext | null> {
   const [row] = await tx
     .select({
       zoneId: workingOrders.zoneId,
       departmentId: workingOrders.departmentId,
       serviceMode: workingOrders.serviceMode,
+      tablePayFirst: floorZones.tablePayFirst,
     })
     .from(workingOrders)
+    .leftJoin(floorZones, eq(floorZones.id, workingOrders.zoneId))
     .where(eq(workingOrders.id, workingOrderId));
   if (row?.zoneId == null || row.departmentId === null || row.serviceMode === null) return null;
   return {
     zoneId: row.zoneId,
     departmentId: row.departmentId,
     serviceMode: row.serviceMode as ServiceMode,
+    tablePayFirst: row.serviceMode === "table_tab" && row.tablePayFirst === true,
   };
 }
 

@@ -32,10 +32,12 @@ import { billsHoldingMoney } from "./bill-payment-rows.js";
 import { checkedInvoiceRecipient, storedRecipientIdentifier } from "./invoice-selection.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { unsentDishLines } from "./working-order-kitchen-fire.js";
 import { refuseForDiskStop, type DiskFullState } from "./disk-full-state.js";
 import { finishPartyService, readPartyFinishReadiness } from "./finish-party-service.js";
 import { pinnedAt } from "./issue-moment.js";
 import type { Logger } from "./logger.js";
+import { VENUE_SERVICE } from "./modules.js";
 import {
   billInvoiceDelivery,
   canonicalJson,
@@ -128,6 +130,11 @@ export async function closeBillDeferredTx(
     expectedEdit: request.expectedEdit,
   });
   await assertBillHasNoUnsent(tx, billId);
+  if (
+    (await VENUE_SERVICE.findOrderContext(tx, billId))?.tablePayFirst === true &&
+    (await unsentDishLines(tx, billId, "ungrouped")).length > 0
+  )
+    throw new AppError("bill.pay_before_send", {});
   await refusePendingPartPayment(tx, [billId], "any");
   const sold = await chargedForASale(tx, billId);
   if (sold !== undefined)

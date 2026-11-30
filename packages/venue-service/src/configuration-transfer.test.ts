@@ -943,6 +943,19 @@ describe("service-period configuration", () => {
 });
 
 describe("configuration order starts", () => {
+  it("accepts a stored zero or one for table payment timing and refuses other kinds", () => {
+    const tables = (value: unknown) => ({
+      departments: [{ id: RESTAURANT, order_start: "table" }],
+      floor_zones: [{ id: "seating", department_id: RESTAURANT, table_pay_first: value }],
+    });
+    for (const value of [undefined, 0, 1])
+      expect(() => VENUE_SERVICE_CONFIGURATION_TRANSFER.validate(tables(value))).not.toThrow();
+    for (const value of [null, "1", true, 2])
+      expect(() => VENUE_SERVICE_CONFIGURATION_TRANSFER.validate(tables(value))).toThrowError(
+        refusal("floor_zones.table_pay_first"),
+      );
+  });
+
   it("refuses a saved spare in an imported counter zone and accepts a table override", () => {
     const validate = VENUE_SERVICE_CONFIGURATION_TRANSFER.validate!;
     const zone = { id: "seating", department_id: RESTAURANT, order_start: null as string | null };
