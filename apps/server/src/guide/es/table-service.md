@@ -902,7 +902,10 @@ Para un pago que aparezca en **Pagos de cuentas y devoluciones pendientes del pr
 de tarjetas**, elige **Consultar al proveedor** allí. Una vez registrado, vuelve a abrir la cuenta
 para ver cuánto queda por pagar. Waitron también reintenta estos pagos automáticamente. Si el
 registro sigue fallando, conserva los datos del pedido y del cobro y no vuelvas a cobrar; es un
-fallo de Waitron o de este servidor.
+fallo de Waitron o de este servidor. Un cobro con tarjeta sin registro del lector, en una cuenta que
+este servidor encontró abierta tras un traspaso de emergencia o una restauración, no se reintenta:
+compruébalo en el panel del propio proveedor de pagos y elige **Registrar resultado confirmado** en
+**Comprobar pagos con tarjeta**.
 
 Si se devolvió parte de un pago antes de registrar su factura, no vuelvas a cobrar.
 En **Comprobar pagos con tarjeta**, en **Ventas e impuestos**, comprueba los importes cobrados, devueltos y aún retenidos. Elige

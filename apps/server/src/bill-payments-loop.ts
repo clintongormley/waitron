@@ -72,8 +72,10 @@ export async function settleFromProviderRow(
   const provided = await findPaymentByBillPayment(tx, billPaymentId);
   if (provided === undefined) {
     // On one box no row means no reader was asked: the server's reader providers commit theirs
-    // before any network call (`insertAttempting` in `collect`). On a bill from a copy (an
-    // emergency switch or a restore) the reader's row may not have reached it, so a manager decides.
+    // before any network call (`insertAttempting` in `collect`); the on-device provider, which
+    // nothing under `apps/` builds, writes its row after charging (design §5.4). On a bill from a
+    // copy (an emergency switch or a restore) the reader's row may not have reached it, so a
+    // manager decides. The mark is on the bill, so a payment started here after the switch waits too.
     const [order] = await tx
       .select({ beforeRestore: workingOrders.beforeRestore })
       .from(workingOrders)
@@ -110,8 +112,8 @@ export async function settleFromProviderRow(
 /**
  * One pass: a pending card payment not live in this process whose provider row is charged for its
  * actual amount is completed as the live attempt's P3 would have (the invoice included); one with no
- * provider row or with an automatic confirmed noncharge is failed; any other stays pending for a
- * manager. Each payment has its own transaction. Once `stopSignal` is aborted the pass starts
+ * provider row (unless its bill came from a copy) or with an automatic confirmed noncharge is failed;
+ * any other stays pending for a manager. Each payment has its own transaction. Once `stopSignal` is aborted the pass starts
  * settling no further payment: it checks before each payment and at the start of each payment's
  * transaction, and every payment it has not started settling stays pending.
  */

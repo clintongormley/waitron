@@ -565,6 +565,8 @@ A pending bill payment is resolved from the provider's row, never from its age:
   row only after the money moves** (Stripe's on-device Tap to Pay,
   `packages/payments-stripe/src/device-provider.ts:46-48`) would break it: a pending bill payment
   with no row goes to M7b2's manager action if that provider is ever used for a bill.
+  _(2026-11-30, A1660 piece 1: on a bill marked `before_restore` the loop leaves it pending for a
+  manager instead; see `2026-11-30-a1660-bills-after-emergency-switch-design.md`.)_
 - **A Stripe payment a crash left `attempting`** stays pending, keeps its reservation, and keeps the
   bill locked, because `resolvePending` does nothing. **M7b2's manager action** resolves it against
   Stripe's own record. With several payments on one bill, the action lists the bill's pending

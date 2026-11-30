@@ -249,8 +249,8 @@ export async function collectBegunReaderPayment(
   if (deps.disk?.noted() === true) {
     // A source the items stay off is issued here if its own payments cover it: no later payment or
     // End meal is taken on a bill with nothing outstanding. If the disk refuses this transaction,
-    // the payment stays pending, and the recovery loop fails it as one no reader was asked to
-    // charge (`settleFromProviderRow`).
+    // the payment stays pending, and the recovery loop (`settleFromProviderRow`) fails it as one no
+    // reader was asked to charge, or leaves it for a manager on a bill from a copy.
     await withIssuanceTransaction(
       deps.db,
       (tx) => failBillPayment(tx, deps, cfg, payment.id, deps.clock.now().instant),

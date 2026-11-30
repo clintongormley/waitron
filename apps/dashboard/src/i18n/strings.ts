@@ -3765,7 +3765,7 @@ export const en = {
   "payments.bill.payment_ambiguous":
     "The provider's answer does not settle this payment. Check its transaction or ask provider support before recording an outcome.",
   "payments.bill.payment_copied":
-    "This payment was started before the box's copy was taken, and the card reader's record of it did not reach this box. Check the payment in the card provider's own dashboard, then record the outcome it shows.",
+    "This box has no card reader record for this payment, and its bill was carried over from before an emergency switch or a restore, so the card may have been charged. Check the payment in the card provider's own dashboard before recording an outcome.",
   "payments.bill.refund_pending":
     "The provider has not finished this refund. The bill stays locked; check again after it completes.",
   "payments.bill.refund_not_found":
@@ -9003,7 +9003,7 @@ export const es: Record<StringKey, string> = {
   "payments.bill.payment_ambiguous":
     "La respuesta del proveedor no resuelve este pago. Revisa la operación o consulta con el soporte del proveedor antes de registrar un resultado.",
   "payments.bill.payment_copied":
-    "Este pago se inició antes de que se tomara la copia del servidor, y el registro del lector de tarjetas no llegó a este servidor. Comprueba el pago en el panel del proveedor de pagos y registra el resultado que muestre.",
+    "Este servidor no tiene registro del lector de tarjetas para este pago, y su cuenta viene de antes de un traspaso de emergencia o una restauración, así que puede que se haya cobrado la tarjeta. Comprueba el pago en el panel del propio proveedor de pagos antes de registrar un resultado.",
   "payments.bill.refund_pending":
     "El proveedor aún no ha completado esta devolución. La cuenta sigue bloqueada; vuelve a consultarla cuando termine.",
   "payments.bill.refund_not_found":
