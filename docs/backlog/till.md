@@ -312,8 +312,7 @@ may predate that branch:
 
 ## Build good screens for each kind of device, and retire canvases (A182, owner 2026-10-01)
 
-What remains of A182 part 1 is the Counter's custom item,
-[A738 residual](#custom-item-on-the-counter-a738-residual), and the payment window,
+What remains of A182 part 1 is the payment window,
 [A739](#a739-paying-hold--pay-and-one-payment-window); the screen designer was retired in
 [#1800](https://github.com/clintongormley/waitron/pull/1800) without redesigning them. A737 Part 2
 adds the separate durable post-invoice payment-refund path.
@@ -988,8 +987,7 @@ Held, Fire and the table's Send controls retain their own meanings.
 
 Use the existing modifiers window for line details. (2026-11-29, TILL-REDESIGN-ORDER-MENU 11b: line details now open the full-screen dish options panel, redesign §4 and §14.4 “Options”.) Sent extras and notes remain read-only; moving
 a sent unpaid Counter dish uses its separate current movement facts. A739 owns the payment-window
-redesign. Sent-dish removal uses Cancel item. The custom item's permission and identity are decided:
-see [its entry](#custom-item-on-the-counter-a738-residual).
+redesign. Sent-dish removal uses Cancel item.
 
 
 ### Installed modules release removed tables (A894, owner decision 2026-10-19)
@@ -1697,7 +1695,7 @@ The manager can set an idle timeout on the profile.
 ## A737–A740: the counter till redesigned (owner, 2026-10-15)
 
 2026-10-20: the Counter cleanup has a current [UI contract](../developers/design-system.md#counter-basket-and-payment-space).
-Custom items are [decided and being built](#custom-item-on-the-counter-a738-residual); A739 remains
+Custom items are built (A1564); A739 remains
 separate. The dated source record below
 describes the earlier starting point.
 
@@ -1736,16 +1734,6 @@ order off a short screen.
 2026-11-29, A1649. The information button beside a line opens its details. A screen reader calls
 the button **Options** followed by the dish name (`apps/till/src/widgets/basket.ts`).
 
-### Custom item on the Counter (A738 residual)
-
-A1564. Decided by the owner on 2026-11-21; three of four pull requests, the data and the reports, a
-moved bill keeping its way, and the server's custom lines, are built (what that leaves is in the
-index entry):
-[design](../superpowers/specs/2026-11-21-counter-custom-item-design.md) and
-[plan](../superpowers/plans/2026-11-21-counter-custom-item.md). A hidden product per takeaway VAT
-rate, or one whose rate nobody chose, sits behind each line; the permission `order.custom_item` can be given to anyone, and
-supervisors and managers hold it by default. The plan's last task deletes this entry.
-
 ### A738. The counter screen: fewer distractions
 
 2026-10-20: the executable cleanup is described in the current
@@ -1753,7 +1741,7 @@ supervisors and managers hold it by default. The plan's last task deletes this e
 [implementation plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-19-a738-counter-cleanup.md). The original boards
 and dated requirements below remain as a design record. Later owner amendments preserve the
 optional name and order number on Park, replacing the generated timestamp name described below.
-The custom-item residual above and A739 remain open.
+A739 remains open. (2026-11-30: the custom-item residual is built, A1564.)
 
 Board 1 is the target; board 2 the windows.
 
@@ -1800,7 +1788,9 @@ Board 1 is the target; board 2 the windows.
 - **Custom item** (board 2d): name, price, VAT rate (required, the invoice needs it) and where to
   send it (nowhere, or a station). Nothing like it exists today; the nearest is a weighed item. It
   likely needs its own permission, since a typed price is a way to under-charge. **Open:** whether
-  it needs a product behind it for reports and the invoice line.
+  it needs a product behind it for reports and the invoice line. _2026-11-30: built as A1564: the
+  rate is asked only on a takeaway order, and a hidden product stands behind each line
+  ([design](../superpowers/specs/2026-11-21-counter-custom-item-design.md))._
 
 **Added 2026-10-16 (owner):**
 

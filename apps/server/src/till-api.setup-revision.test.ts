@@ -321,6 +321,26 @@ describe("the till's setup revision", () => {
     }
   });
 
+  it("the start read lists the area's takeaway VAT rates, and none where the area charges no takeaway VAT (A1564)", async () => {
+    const till = await setupTill();
+    const before = await sendAsTill(till, "GET", "/api/till");
+    expect(before.body.takeawayVatRates).toEqual(["0.00", "4.00", "10.00", "21.00"]);
+    await suite.db.execute(sql`update taxpayer set country = 'GB'`);
+    await suite.db.execute(
+      sql`update settings set doc = json_set(doc, '$.fiscalTerritory', 'GB-vat') where module = 'venue'`,
+    );
+    try {
+      const after = await sendAsTill(till, "GET", "/api/till");
+      expect(after.status).toBe(200);
+      expect(after.body.takeawayVatRates).toEqual([]);
+    } finally {
+      await suite.db.execute(sql`update taxpayer set country = 'ES'`);
+      await suite.db.execute(
+        sql`update settings set doc = json_set(doc, '$.fiscalTerritory', 'ES-common') where module = 'venue'`,
+      );
+    }
+  });
+
   it("two devices on different profiles name different revisions, which meet once the profiles match", async () => {
     const first = await setupTill();
     const second = await secondDeviceOnOwnProfile(first);

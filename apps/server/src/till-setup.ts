@@ -2,12 +2,19 @@ import { venueCredentials } from "@waitron/credentials";
 import { createHash } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { tillProviderForReader, type TillReaderProvider } from "@waitron/shared";
-import { kitchenCourses, readSettings, readTaxpayer, type Transaction } from "@waitron/db";
+import { chargesTakeawayVat, vatRatesFor } from "@waitron/country-packs";
+import {
+  kitchenCourses,
+  readSettings,
+  readTaxpayer,
+  readVenueSettings,
+  type Transaction,
+} from "@waitron/db";
 import { getDeviceProfile } from "@waitron/layouts";
 import type { CapabilityFlag, NavigationScreen } from "@waitron/layouts";
 import { cardReaders, readPaymentsSettings, resolveDeviceReaderId } from "@waitron/payments";
 import type { DeviceBinding } from "./device-session.js";
-import { MODULES_SETTINGS, VENUE_SERVICE } from "./modules.js";
+import { MODULES_SETTINGS } from "./modules.js";
 import { readCourseFireNowZones } from "./kitchen.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
@@ -113,6 +120,11 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     deps.paymentsEnabled !== false &&
     (await readSettings(tx, MODULES_SETTINGS)).doc.modules.payments !== false &&
     paymentSettings.providers.sumup !== false;
+  const territory = (await readVenueSettings(tx)).doc.fiscalTerritory;
+  const takeawayVat = chargesTakeawayVat(taxpayer.country, territory);
+  const takeawayVatRates = takeawayVat
+    ? [...(vatRatesFor(taxpayer.country, territory)?.pickable ?? [])]
+    : [];
   return {
     locale: deps.venueLocale,
     clockingAvailable: deps.workforceEnabled === true,
@@ -140,7 +152,8 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     // So the basket refuses an order over it as it is entered, not at the pay step.
     simplifiedInvoiceLimit: deps.cfg.simplifiedInvoiceLimit,
     fullInvoices: true as const,
-    takeawayVat: await VENUE_SERVICE.venueChargesTakeawayVat(tx),
+    takeawayVat,
+    takeawayVatRates,
   };
 }
 

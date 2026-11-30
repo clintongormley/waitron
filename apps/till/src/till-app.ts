@@ -36,7 +36,7 @@ import {
   type AllergyConfirmDetail,
   type AllergyFieldRefusal,
 } from "./widgets/party-allergy-dialog.js";
-import type { BillUnsent, Tender } from "./api/payments-api.js";
+import type { BillUnsent } from "./api/payments-api.js";
 import type { BillEditExpected, BillEditState } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
 import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
@@ -76,6 +76,9 @@ import {
   type EndedPeriod,
   type LateSendAsked,
 } from "./state/late-send.js";
+import { asksCustomItemPin, isCustomItemRefusal } from "./state/custom-item-refusal.js";
+import * as customRates from "./state/custom-item-rates.js";
+import { CustomItemRatesAsk } from "./widgets/custom-item-rates-dialog.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
 import {
@@ -228,7 +231,13 @@ import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import { trimQuantity } from "./widgets/dish-format.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore } from "./state/working-order.js";
-import { toWireLineExtras, toWireModifiers, toWireProductIdentity } from "./state/order-line.js";
+import { heldRefusal } from "./state/held-refusal.js";
+import {
+  toWireCustomLine,
+  toWireLineExtras,
+  toWireModifiers,
+  toWireProductIdentity,
+} from "./state/order-line.js";
 import { basketLinesOf } from "./state/held-order.js";
 import {
   DRAFT_REFUSALS,
@@ -401,7 +410,6 @@ import {
   type CancelCreditContinue,
   type CancelCreditDone,
   type CancelCreditMode,
-  type CancelCreditRefusal,
   type TillCancelCreditDialog,
 } from "./widgets/cancel-credit-dialog.js";
 import {
@@ -420,11 +428,8 @@ import {
   refusalOf,
   submissionFor,
   unansweredAfter,
-  type DialogRefusal,
   type RefundAsk,
   type RefundSubmission,
-  type Confirmation,
-  type Submission,
 } from "./state/bill-payment.js";
 import { CounterOverpaidRead } from "./state/counter-overpaid.js";
 import {
@@ -626,7 +631,7 @@ import type {
   ZoneDining,
   ZoneOffers,
 } from "./api/menu-api.js";
-import type { GroupCommand, SaleLine } from "./api/order-types.js";
+import type { CustomItemApproval, GroupCommand, SaleLine } from "./api/order-types.js";
 import {
   mergeInvoiceChoice,
   mergeInvoiceNames,
@@ -707,21 +712,37 @@ import type {
   ParkOrderDetail,
 } from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
+import type {
+  AskedBill,
+  BillRefunding,
+  CancelCrediting,
+  CounterRelocation,
+  DeferredSend,
+  Drill,
+  MealEndAnswer,
+  MealEndPress,
+  MealEndSaid,
+  OpenedDraft,
+  OwnBillsHold,
+  PendingBillPayment,
+  PendingReread,
+  PreparedTableAllergy,
+  PresentedPaying,
+  PressedBill,
+  RefreshList,
+  RefreshRetry,
+  Reread,
+  Screen,
+  ServedCommand,
+  SettlementDocument,
+  SplitRefusalReads,
+  SplitSent,
+  TableAllergyRead,
+  TableRelocation,
+  UnansweredPrint,
+  WholePayment,
+} from "./state/till-app-types.js";
 export { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
-
-type Screen = "lock" | "counter" | "floor" | "station";
-
-type SettlementDocument = {
-  surface: "counter" | "table";
-  cashChange: string | null;
-  slipPaymentId?: string;
-  /** Set when the document is a bill of items paid from a table bill: the bill shown at close. */
-  returnTo?: string;
-  /** Set when the document is not the basket's order, so closing it leaves the basket. */
-  keepsBasket?: true;
-};
-
-type Drill = { kind: "table-order" | "ticket" | TillDestination; fromFloorChooser?: boolean };
 
 const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 // One object each, so a boot's reset of state still at rest schedules no update.
@@ -730,29 +751,6 @@ const NO_REFRESH_RETRIES: Partial<Record<RefreshList, RefreshRetry>> = Object.fr
 /** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
 function quietPayOf(open: BillPaying): boolean {
   return open.surface === "table" || open.counterPayPanel === true;
-}
-
-type RefreshList = "held" | "waiting";
-
-interface SplitRefusalReads {
-  partyId: string;
-  /** The runs of reads under way, which a refusal and the panel it reopens can both have. */
-  running: number;
-  /** A refusal saying the table was reloaded is waiting on the read that brings the panel's rows. */
-  rowsOwed: boolean;
-  ended: AbortController;
-}
-
-/** How reading an adjusted order again ended. */
-type Reread = "read" | "unread" | "gone";
-
-interface RefreshRetry {
-  /** What the retry notice says: what the write before the failed refresh achieved, or, when no write
-   * came before it, only that the list could not refresh. */
-  messageKey: StringKey;
-  failures: number;
-  secondsLeft: number;
-  inFlight: boolean;
 }
 
 const REFRESH_RETRY_SECONDS = [5, 10, 30] as const;
@@ -792,17 +790,6 @@ registerIcons({
 /** The most dishes one move request may name (`POST /api/working-orders/:id/lines/move-station`). */
 const MOVE_STATION_MAX_LINES = 100;
 
-interface TableAllergyRead {
-  api: TillApi;
-  partyId: string;
-  billId: string | undefined;
-  session: number;
-  visit: number;
-  current: () => boolean;
-  controller?: AbortController;
-  timer?: ReturnType<typeof setTimeout>;
-  live?: { stop(): void };
-}
 function allergyFieldRefusal(error: unknown): AllergyFieldRefusal | undefined {
   if (
     typeof error !== "object" ||
@@ -819,21 +806,7 @@ function allergyFieldRefusal(error: unknown): AllergyFieldRefusal | undefined {
     ? { guestIndex, field, message: codeMessage(asRefusal(error)?.refused ?? "allergy.invalid") }
     : undefined;
 }
-interface PreparedTableAllergy {
-  patch?: AllergyPatch;
-  revision: number;
-  key: string;
-  current: () => boolean;
-  api: TillApi;
-  /** The party's allergies as last read, a review in the dialog included. */
-  read: () => PartyAllergyRead | undefined;
-}
-
 const dishesKey = (view: PartyAllergyRead) => JSON.stringify(view.dishes);
-
-/** A draft opened for the order: `sync` is undefined for an order with no party, and `read` false
- * when its read failed. Undefined when the operator session it was opened in has ended. */
-type OpenedDraft = { sync: DraftSync | undefined; read: boolean } | undefined;
 
 const PRESENTED_CARD_REFUSALS = {
   declined: "declined",
@@ -848,59 +821,6 @@ function guestField(count: number | null): string {
 function heldOrderLoadRefusal(error: unknown): CounterError {
   if (isOrderGone(error)) return "held.stale";
   return profileZoneRefusal(error) ?? "held.open_failed";
-}
-
-interface AskedBill {
-  api: TillApi;
-  expectedEdit: BillEditExpected;
-  revision: number;
-  partyId: string;
-  session: number;
-}
-
-/** A Print the bill send with no confirmed answer. The server replays its recorded answer for the
- * same id, person and `printAnyway`, so a press matching all three is sent under this id again.
- * `submissionId` is null once the server has said the id belongs to another request. */
-interface UnansweredPrint {
-  submissionId: string | null;
-  personId: string;
-  printAnyway: boolean;
-}
-
-/** The press an answer of Print the bill belongs to. `number` orders presses by when they were made. */
-type MealEndPress = Pick<BillComposition, "api" | "session" | "sent" | "partyId" | "billId"> & {
-  number: number;
-};
-
-type PressedBill = BillComposition & MealEndPress;
-
-/** What a press of Print the bill was answered: words for the banner, or what the bill's panel
- * shows. A not-served list holds the party revision it describes: once the party moves past it, the
- * list is taken down, and Print anyway sends that revision, so the server refuses it for a table
- * changed since. */
-type MealEndSaid = { error: CounterError } | { shown: MealEndShown; revision?: number };
-
-type MealEndAnswer = { press: MealEndPress; said: MealEndSaid; seen: boolean };
-
-interface TableRelocation {
-  source: BillComposition;
-  destination: BillEditExpected[];
-  expectedEdits: BillEditExpected[];
-  target: SeatedRead;
-}
-
-interface CounterRelocation {
-  api: TillApi;
-  session: number;
-  generation: number;
-  basket: string;
-  orderId: string;
-  tableId: string;
-  target: SeatedRead;
-  expectedEdits: BillEditExpected[];
-  screen: Screen;
-  tab: BuiltInScreen | undefined;
-  drill: Drill | undefined;
 }
 
 function sameFinishContext(
@@ -931,88 +851,6 @@ function sameFinishContext(
   return JSON.stringify(values(a)) === JSON.stringify(values(b));
 }
 
-interface PresentedPaying {
-  id: number;
-  billId: string;
-  visit: number;
-  session: number;
-  refusal: PayRefusal | null;
-}
-
-interface WholePayment {
-  presented: boolean;
-  /** The way the screen showed the bill; sent with an open bill's sale. */
-  dining?: Dining;
-  invoiced: boolean;
-  outstanding: string;
-  bill: BillLookupRow | null;
-  tender: Tender;
-  expectedEdit: BillEditExpected | null;
-  closeZeroOnReader?: true;
-  shownInvoice: ShownInvoice;
-}
-
-interface PendingBillPayment extends Submission<Confirmation & { shownInvoice: ShownInvoice }> {
-  pendingRefusal?: PayRefusal;
-  shown: {
-    asked: PayRequest;
-    preview: AllocationPreview;
-    expectedEdit: BillEditExpected | null;
-  };
-}
-
-/** The timed re-read of the card payments dialog `dialogId` sent that are still pending, each
- * with the `taken` that showed it in progress, and whether a tick is out. */
-interface PendingReread {
-  dialogId: number;
-  /** The bill read when it is not the dialog's: Pay for items' new bill. */
-  billId?: string;
-  pending: Map<string, PayTaken>;
-  timer: ReturnType<typeof setInterval>;
-  out: boolean;
-}
-
-/** One confirm of the window asking before a deferred close: what it was sent with, and whether
- * the till is still where it was. */
-interface DeferredSend {
-  api: TillApi;
-  party: TableParty | null;
-  sent: Sent;
-  /** The same server and the same signed-in session. */
-  same: () => boolean;
-  /** As `same`, and the bill is still the one on screen. */
-  live: () => boolean;
-}
-
-/** A refund of one payment, opened from the bill payment dialog `payId`: what was asked, and
- * whether staff are to give a card back on its terminal first. */
-interface BillRefunding extends PayingOrder {
-  id: number;
-  payId: number;
-  payment: BillPaymentView;
-  /** An amount to offer as the part given back: the excess a refused move named. */
-  suggested: string | null;
-  terminal: boolean;
-  asked: RefundAsk | null;
-  refusal: DialogRefusal | null;
-  busy: boolean;
-  reasons: AdjustmentReason[] | null;
-  reasonsLoading: boolean;
-}
-
-interface CancelCrediting {
-  id: number;
-  mode: CancelCreditMode;
-  partyId: string;
-  workingOrderId: string;
-  invoiceNumber: string | null;
-  /** The reason last pressed, which an approver's PIN is sent with. */
-  reason: string;
-  refusal: CancelCreditRefusal | null;
-  busy: boolean;
-  done: CancelCreditDone | null;
-}
-
 /** Refusals the server can raise before it looks the submission id up (`resolvePayReader`,
  * `apps/server/src/till-card-collector.ts`). */
 const READER_REFUSED_BEFORE_LOOKUP: ReadonlySet<unknown> = new Set([
@@ -1036,29 +874,6 @@ const CANCEL_MAY_HAVE_LANDED = new Set(["network", "working_order.not_placed"]);
 
 /** Refusals about the reason chosen, after which the reasons are read again. */
 const REASON_REFUSALS = new Set(["adjustment.action_not_allowed", "adjustment_reason.not_found"]);
-
-interface ServedCommand {
-  api: TillApi;
-  partyId: string;
-  billId: string;
-  visit: number;
-  session: number;
-  expiresAt: number;
-  items: ServeLinesDetail["items"];
-  names: string[];
-}
-
-interface SplitSent {
-  tableId: string;
-  guestCounts: SplitTableDetail["guestCounts"];
-  prompt: object | undefined;
-  selection: SplitSelection;
-}
-
-interface OwnBillsHold {
-  take: () => void;
-  release: () => void;
-}
 
 /** A read of the party's bills: the party it was for (null when there was none), the bills (null
  * when the read failed), and its generation, current until a later read starts or
@@ -2013,8 +1828,9 @@ export class TillApp extends LitElement {
     this.#store.on("refused", (payload) => {
       const refusal = payload as BasketRefusal;
       if (
-        refusal.code === "menu_period.not_running" &&
-        !this.#deviceZoneAllows(this.counterServiceZoneId)
+        (refusal.code === "sale.total_exceeds_simplified_limit" && refusal.customItem) ||
+        (refusal.code === "menu_period.not_running" &&
+          !this.#deviceZoneAllows(this.counterServiceZoneId))
       )
         return;
       this.errorKey =
@@ -2834,6 +2650,12 @@ export class TillApp extends LitElement {
   /** Defaults to `"none"`, so an unresolved boot never shows the integrated-card controls. */
   @state() private cardProvider: TillInfo["cardProvider"] = "none";
   @state() private tipsEnabled = false;
+  @state() private takeawayVatRates: string[] = [];
+  #rates = new CustomItemRatesAsk(
+    this,
+    () => this.takeawayVatRates,
+    () => this.#operatorSession,
+  );
   @state() private sumUpConnected = false;
 
   @state() private activeReaders: TillActiveReader[] = [];
@@ -5211,7 +5033,7 @@ export class TillApp extends LitElement {
           : "place.unconfirmed"
         : offerLoadFailed;
     if (!clocking) this.#configureSessionActivity();
-    if (!offerLoadFailed) this.#reconcileBasket();
+    if (!offerLoadFailed && !this.#store.editsHeld) this.#reconcileBasket();
     this.#menuPoll.start();
     void this.#readIdentity();
     this.#stopPinScreenPoll();
@@ -5400,11 +5222,12 @@ export class TillApp extends LitElement {
     });
   }
 
+  /** A custom line keeps its station, as in {@link #askCounterDeadEnds}. */
   #clearUnlistedCounterStations(): void {
     if (!this.#stationsLoaded) return;
     const available = new Set(this.stations.map((station) => station.id));
     this.#store.lines.forEach((line, index) => {
-      if (line.makeAt !== undefined && !available.has(line.makeAt))
+      if (line.custom === undefined && line.makeAt !== undefined && !available.has(line.makeAt))
         this.#store.setLineMakeAt(index, undefined);
     });
   }
@@ -5657,6 +5480,7 @@ export class TillApp extends LitElement {
           this.counterService?.periodOccurrenceKey !== zoneOffers.service.periodOccurrenceKey)) &&
       (this.#store.lines.length > 0 || this.#requestsOut());
     this.#counterOffers.load(zoneOffers, loaded);
+    this.#store.canAddCustomItem = () => this.#deviceZoneAllows(this.counterServiceZoneId);
     this.#store.canSelectProduct = (product, setMenuId) => {
       if (!this.#deviceZoneAllows(this.counterServiceZoneId)) return false;
       if (setMenuId !== undefined) {
@@ -5919,9 +5743,12 @@ export class TillApp extends LitElement {
     this.basketStale = unsaved.some(
       (line) => line.blocked === undefined && isStale(line, versions, lookup),
     );
-    this.basketHeld = unsaved.some(
-      (line) => line.blocked !== undefined || isStale(line, versions, lookup),
-    );
+    // A card-held basket cannot be reviewed. Its Pay sends nothing the unanswered payment did not:
+    // `#collectCard` sends only the matching resend, and `#syncIfDirty` refuses a changed basket
+    // before the payment window.
+    this.basketHeld =
+      this.#store.editsHeldFor !== "card_unanswered" &&
+      unsaved.some((line) => line.blocked !== undefined || isStale(line, versions, lookup));
   }
 
   #onMenuState(zoneId: string, state: MenuStateAnswer): void {
@@ -6246,6 +6073,12 @@ export class TillApp extends LitElement {
           this.#counterOffersDue = true;
           return "failed";
         }
+        // A held basket changes only by loading it again: a card retry is matched on what it sent.
+        if (this.#store.editsHeld) {
+          this.#counterOffersDue = true;
+          this.errorKey = heldRefusal(this.#store);
+          return "failed";
+        }
         this.#counterOffersDue = false;
         this.#loadCounterOffers(zoneOffers);
         this.#rereadCounterSetMenuCopies();
@@ -6420,6 +6253,7 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     // Single-flight (see `submitting`): set before the first await.
     if (this.submitting || this.#refusePaidInPart()) return;
+    if (this.#refuseUnreadBasket(this.stage === "collect" && !this.#store.dirty)) return;
     if (this.#store.lines.some((line) => line.blocked === "period_ended")) {
       this.errorKey = "menu.last_orders_ended";
       return;
@@ -6433,6 +6267,7 @@ export class TillApp extends LitElement {
         HTMLElementTagNameMap["till-tender-pay"] | undefined);
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onConfirmPayment(event, false, confirmed ?? lateSend, form, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
     this.submitting = true;
@@ -6466,6 +6301,13 @@ export class TillApp extends LitElement {
       reachedFiscal = true;
       const invoice = this.invoiceChoice?.orderId === id ? this.invoiceChoice.invoice : undefined;
       const language = this.#chosenReceiptLanguage(id);
+      const { customItemApproval } = this.#customItemApproval();
+      const trailing: [closedZoneId?: string, approval?: CustomItemApproval] =
+        customItemApproval !== undefined
+          ? [closedZoneId, customItemApproval]
+          : closedZoneId === undefined
+            ? []
+            : [closedZoneId];
       const result = await this.api.recordSale(
         basket,
         tender,
@@ -6479,7 +6321,7 @@ export class TillApp extends LitElement {
         this.#shownInvoiceOf(id),
         lateSend,
         edit,
-        ...(closedZoneId === undefined ? [] : ([closedZoneId] as const)),
+        ...trailing,
       );
       this.#saleSendEnded(id);
       if (session !== this.#operatorSession) return;
@@ -6524,6 +6366,7 @@ export class TillApp extends LitElement {
       // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !retried &&
         ["station.no_replacement", "route.station_inactive"].includes(
@@ -6636,6 +6479,7 @@ export class TillApp extends LitElement {
     closedZoneId?: string,
   ): Promise<void> {
     if (this.submitting || this.#refusePaidInPart()) return;
+    if (this.#refuseUnreadBasket(this.stage === "collect" || this.#retriesUnansweredCard())) return;
     const placed = this.stage === "collect";
     const storedChoice = this.#counterStoredInvoice;
     const savedFullInvoice =
@@ -6648,6 +6492,7 @@ export class TillApp extends LitElement {
     }
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onCollectCard(event, confirmed ?? lateSend, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
     this.submitting = true;
@@ -6702,12 +6547,14 @@ export class TillApp extends LitElement {
               ...(detail.readerId === undefined ? {} : { readerId: detail.readerId }),
               ...(lateSend === undefined ? {} : { lateSend }),
               ...(closedZoneId === undefined ? {} : { closedZoneId }),
+              ...this.#customItemApproval(),
             },
             () => id === this.#store.id,
           ),
         id,
       );
       this.#saleSendEnded(id);
+      this.#heldForCardAnswer = undefined;
       if (session !== this.#operatorSession) return;
       if (out.outcome !== "captured" && out.outcome !== "partial") {
         this.#cardOutcomes.set(id, { outcome: { ...out }, detail });
@@ -6765,12 +6612,16 @@ export class TillApp extends LitElement {
                   : "open",
           };
         }
+        // A timeout's resend is matched on the basket it sent, so its lines keep no ids until then.
+        if (out.outcome === "timeout") this.#holdForCardAnswer(id, session, basketVisit, payload);
+        else if (this.#store.persisted) await this.#readCustomLineIds(id, session);
       }
     } catch (error) {
       // The terminal may already have captured before the fiscal record was refused (`finalizeCapture`,
       // `apps/server/src/till-sale.ts`), which is what `sale.refused`'s refund sentence is for.
       const unknown = reachedFiscal && this.#saleSendEnded(id, error);
       if (session !== this.#operatorSession || basketVisit !== this.#store.loadGeneration) return;
+      const heldByCard = this.#store.editsHeldFor === "card_unanswered";
       if (
         askCounterClosedZone(
           error,
@@ -6789,6 +6640,7 @@ export class TillApp extends LitElement {
       // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !retried &&
         ["station.no_replacement", "route.station_inactive"].includes(
@@ -6802,7 +6654,7 @@ export class TillApp extends LitElement {
         (await this.#reloadRefusedCounterPaymentEdit(id, error, basketVisit))
       ) {
         return;
-      } else if (isVersionRefusal(error)) refreshed = await this.#refreshBasket();
+      } else if (isVersionRefusal(error) && !heldByCard) refreshed = await this.#refreshBasket();
       else if (unknown) this.errorKey = "sale.unconfirmed";
       else if (this.#dropChangedChoice(id, error)) {
         this.errorKey = { code: "invoice.choice_changed" };
@@ -6823,6 +6675,13 @@ export class TillApp extends LitElement {
                     : counterError(error, "sale.error"));
       if (reachedFiscal && isNetworkFailure(error) && !this.#store.persisted)
         await this.#adoptCreatedCounterNote(id, basketVisit, session, "reader-unconfirmed");
+      if (unknown) this.#holdForCardAnswer(id, session, basketVisit, payload);
+      // The first attempt is still pending at the box, so the hold waits for its answer.
+      else if (!(heldByCard && isPaymentInFlight(error))) {
+        this.#heldForCardAnswer = undefined;
+        if (heldByCard && reachedFiscal)
+          await this.#afterRefusedCardResend(id, session, edit?.revision);
+      }
       paidMeanwhile = isPaymentsReceived(error);
     } finally {
       this.submitting = false;
@@ -6874,15 +6733,31 @@ export class TillApp extends LitElement {
     this.errorKey = { billPayments: amountToPay(outstanding) };
   }
 
+  /** A held basket sends nothing until it is loaded again or cleared, or a refused retry finds its
+   * order's revision unchanged, except a placed order's payment and the identical retry of an
+   * unanswered card payment. */
+  #refuseUnreadBasket(collecting: boolean): boolean {
+    if (!this.#store.editsHeld || collecting) return false;
+    this.errorKey = heldRefusal(this.#store);
+    return true;
+  }
+
   #refusePaidInPart(): boolean {
     const held = this.#basketPaidInPart();
     if (held !== undefined) this.#sayBillPayments(held.outstanding);
     return held !== undefined;
   }
 
+  /** For a park, save or payment of the basket; see {@link WorkingOrderStore.customItemApproval}. */
+  #customItemApproval(): { customItemApproval?: CustomItemApproval } {
+    const override = this.#store.customItemApproval;
+    return override === undefined ? {} : { customItemApproval: { override } };
+  }
+
   /** Never carries a price: the server re-prices. */
   #currentSaleLines(): SaleLine[] {
     return this.#store.lines.map((line) => {
+      if (line.custom !== undefined) return toWireCustomLine(line, this.#store.dining);
       const saleLine: SaleLine = {
         ...toWireProductIdentity(line.product),
         quantity: line.quantity,
@@ -6946,9 +6821,10 @@ export class TillApp extends LitElement {
     if (answer === undefined) return proceedWithoutAnswer;
     if (clearInactiveChoices) {
       // The question lists only unresolved routes, so an invalid explicit choice can have no row.
+      // A custom line keeps its station: cleared, it would go Nowhere instead of normal routing.
       const available = new Set(answer.stations.map((station) => station.id));
       this.#store.lines.forEach((line, index) => {
-        if (line.makeAt !== undefined && !available.has(line.makeAt))
+        if (line.custom === undefined && line.makeAt !== undefined && !available.has(line.makeAt))
           this.#store.setLineMakeAt(index, undefined);
       });
     }
@@ -7027,7 +6903,90 @@ export class TillApp extends LitElement {
     const tender = event.target as HTMLElement & { store?: WorkingOrderStore };
     if (tender.store !== this.#store || this.stage !== "order") return;
     event.preventDefault();
-    void this.#askCounterDeadEnds("pay").then(resolve);
+    const asks = asksCustomItemPin(this.#store, this.permissions);
+    void (asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true))
+      .then((approved) => approved && customRates.basketRatesChosen(this.#store, this.#rates.ask))
+      .then((rated) => rated && this.#askCounterDeadEnds("pay"))
+      .then(resolve);
+  }
+
+  /** Asks through the Counter's PIN dialog; false when the Counter is not on screen. */
+  #askCustomItemApproval(prompt: StringKey): Promise<boolean> {
+    const counter = this.renderRoot.querySelector("till-counter-screen");
+    if (counter !== null) return counter.askCustomItemApproval(prompt);
+    this.errorKey = "custom_item.approval_off_screen";
+    return Promise.resolve(false);
+  }
+
+  /** A stored order's custom line with no id is read back. Unread, edits are held until the basket is
+   * loaded again or cleared, so no save from it sends the line as new. */
+  async #readCustomLineIds(id: string, session: number): Promise<boolean> {
+    if (this.#hasLeftCounterOrder(id, session) || !this.#store.holdsNewCustomLine) return true;
+    const visit = this.#store.loadGeneration;
+    const read = (await this.#reloadCounterOrder(id, session)) === "read";
+    if (this.#hasLeftCounterOrder(id, session)) return false;
+    if (!read) this.#holdUnreadCustomLine(id, session, visit);
+    return read;
+  }
+
+  /** A refused resend of a card-held basket. An edit it carried from `edited` was saved only if the
+   * order's revision moved; otherwise the box never held its lines, which stay as new. */
+  async #afterRefusedCardResend(
+    id: string,
+    session: number,
+    edited: number | undefined,
+  ): Promise<void> {
+    if (edited !== undefined) {
+      const visit = this.#store.loadGeneration;
+      let revision: number;
+      try {
+        revision = (await this.api.retrieveWorkingOrder(id)).revision;
+      } catch {
+        return this.#holdUnreadCustomLine(id, session, visit);
+      }
+      if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
+      if (revision === edited) return this.#store.endEditsHold();
+    }
+    await this.#readCustomLineIds(id, session);
+  }
+
+  /** A basket held while a reader payment of it has no answer, whose retry alone goes on as sent. */
+  #heldForCardAnswer?: { id: string; visit: number; payload: string };
+
+  /** While a reader payment of the basket has no answer its lines keep no ids, so a custom line
+   * holds the basket until it is loaded again or cleared, or a refused retry finds its order's
+   * revision unchanged (`#afterRefusedCardResend`); that payment's retry still goes. */
+  #holdForCardAnswer(id: string, session: number, visit: number, payload: string): void {
+    if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
+    if (!this.#store.persisted || !this.#store.holdsNewCustomLine) return;
+    this.#store.holdEditsUntilLoad("card_unanswered");
+    this.#heldForCardAnswer = { id, visit, payload };
+  }
+
+  #retriesUnansweredCard(): boolean {
+    const held = this.#heldForCardAnswer;
+    return (
+      held?.id === this.#store.id &&
+      held.visit === this.#store.loadGeneration &&
+      held.payload === this.#basketPayload()
+    );
+  }
+
+  /** For a basket whose lines were just stored and could not be read back: a custom line with no id
+   * holds it until it is loaded again or cleared, so no save from it sends the line as new. */
+  #holdUnreadCustomLine(id: string, session: number, visit: number): void {
+    if (this.#hasLeftCounterOrder(id, session) || visit !== this.#store.loadGeneration) return;
+    if (!this.#store.persisted || !this.#store.holdsNewCustomLine) return;
+    this.#store.holdEditsUntilLoad();
+    this.errorKey = "held.reread_failed";
+  }
+
+  /** The approval held for the refused send is dropped; a right PIN sends it again. */
+  async #customItemPinAgain(retry: () => Promise<void>): Promise<void> {
+    const session = this.#operatorSession;
+    this.#store.customItemApproval = undefined;
+    if (!(await this.#askCustomItemApproval("custom_item.approval_refused"))) return;
+    if (session === this.#operatorSession) await retry();
   }
 
   async #adoptCreatedCounterNote(
@@ -7559,6 +7518,7 @@ export class TillApp extends LitElement {
   ): Promise<boolean> {
     if (!(await this.#flushCounterKitchenNote())) return false;
     if (!(this.#store.persisted && this.#store.dirty)) return true;
+    if (this.#refuseUnreadBasket(false)) return false;
     const session = this.#operatorSession;
     const visit = this.#store.loadGeneration;
     const movedOn = () => session !== this.#operatorSession || visit !== this.#store.loadGeneration;
@@ -7573,6 +7533,7 @@ export class TillApp extends LitElement {
         dining: this.#store.dining,
         ...(lateSend === undefined ? {} : { lateSend }),
         ...(closedZoneId === undefined ? {} : { closedZoneId }),
+        ...this.#customItemApproval(),
       });
       if (movedOn()) return false;
       this.#store.markSaved(saved.revision);
@@ -7664,6 +7625,8 @@ export class TillApp extends LitElement {
     }
     if (order === undefined || zone === undefined) {
       this.#store.markPersisted();
+      this.#store.holdEditsUntilLoad();
+      unlock();
       this.errorKey = "held.reread_failed";
       return false;
     }
@@ -7728,16 +7691,17 @@ export class TillApp extends LitElement {
     lateSend?: LateSend,
     closedZoneId?: string,
   ): Promise<void> {
-    if (this.placing) return;
+    if (this.placing || this.#refuseUnreadBasket(false)) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onPlaceOrder(false, false, false, confirmed, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
     this.placing = true;
     this.#counterSends++;
     const session = this.#operatorSession;
     const id = this.#store.id;
-    const basketVisit = this.#store.loadGeneration;
+    let basketVisit = this.#store.loadGeneration;
     const api = this.api;
     const current = () =>
       session === this.#operatorSession &&
@@ -7807,11 +7771,15 @@ export class TillApp extends LitElement {
             ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
             ...(lateSend === undefined ? {} : { lateSend }),
             ...(closedZoneId === undefined ? {} : { closedZoneId }),
+            ...this.#customItemApproval(),
           });
           if (!current()) return;
           this.#setSavedCounterFlow(parked?.serviceMode);
-          if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park"))) return;
+          if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park")))
+            return this.#holdUnreadCustomLine(id, session, basketVisit);
           this.#commitBasket(payload);
+          if (!(await this.#readCustomLineIds(id, session))) return;
+          basketVisit = this.#store.loadGeneration;
         }
         const choiceRevision = await this.#saveInvoiceChoice(id, null, api);
         if (choiceRevision !== undefined) {
@@ -7866,6 +7834,7 @@ export class TillApp extends LitElement {
       // Awaited before `finally` so `placing` stays set while the managers are read.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !refusalRetry &&
         ["station.no_replacement", "route.station_inactive"].includes(
@@ -8417,13 +8386,17 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     this.#diningSwitching = true;
     try {
-      const { revision } = await this.api.switchDining(
-        id,
-        dining,
-        store.revision,
-        this.#counterExpectedEdit(id),
+      const edit = this.#counterExpectedEdit(id);
+      const switched = await customRates.switchAskingRates(
+        (...rates) => this.api.switchDining(id, dining, store.revision, edit, ...rates),
+        (lineIds) => customRates.basketRateQuestion(lineIds, store.lines, t("custom_item.title")),
+        this.#rates.ask,
+        current,
+        store,
       );
       if (!current()) return;
+      if (switched === undefined) return this.#redrawDining();
+      const { revision } = switched;
       store.adoptSwitchedDining(dining, revision);
       if (dining === "takeaway" && !store.dirty) await this.#reloadCounterOrder(id, session);
     } catch (error) {
@@ -8465,7 +8438,12 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     this.#diningSwitching = true;
     try {
-      await this.api.switchDining(billId, dining, bill.revision, expectedEdit);
+      await customRates.switchAskingRates(
+        (...rates) => this.api.switchDining(billId, dining, bill.revision, expectedEdit, ...rates),
+        (lineIds) => customRates.tableRateQuestion(lineIds, this.tabLines, t("custom_item.title")),
+        this.#rates.ask,
+        live,
+      );
     } catch (error) {
       if (!live()) return;
       const refused = asRefusal(error);
@@ -8763,6 +8741,7 @@ export class TillApp extends LitElement {
     if (this.parking) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onParkOrder(event, false, confirmed, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (
       this.counterService?.zoneOpen !== false &&
       this.#askLateSendAtCounter(lateSend, retry, "save")
@@ -8831,6 +8810,7 @@ export class TillApp extends LitElement {
           ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
           ...(lateSend === undefined ? {} : { lateSend }),
           ...(closedZoneId === undefined ? {} : { closedZoneId }),
+          ...this.#customItemApproval(),
         });
       }
       if (session !== this.#operatorSession) return;
@@ -8862,6 +8842,7 @@ export class TillApp extends LitElement {
       // Awaited before `finally` so `parking` stays set while the managers are read.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !retried &&
         ["station.no_replacement", "route.station_inactive"].includes(
@@ -10496,6 +10477,7 @@ export class TillApp extends LitElement {
     this.cardProvider = till.cardProvider;
     this.sumUpConnected = till.sumUpConnected === true;
     this.tipsEnabled = till.tipsEnabled;
+    this.takeawayVatRates = till.takeawayVatRates ?? [];
     // A server too old to send it sets no limit.
     this.#simplifiedInvoiceLimit = till.simplifiedInvoiceLimit ?? null;
     this.#store.simplifiedInvoiceLimit = this.#simplifiedInvoiceLimit;
@@ -21097,6 +21079,7 @@ export class TillApp extends LitElement {
     this.#invoiceRecipientAsk = {};
     this.invoiceRecipientReading = false;
     this.settlementDocument = null;
+    this.#store.customItemApproval = undefined;
     this.#operatorSession++;
   }
 
@@ -21619,6 +21602,7 @@ export class TillApp extends LitElement {
     if (this.#askInvoiceRecipientForLargeBill()) return;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.#onCounterBillPay(event, false, confirmed ?? lateSend, zoneId);
+    if (customRates.askBasketRates(this.#store, this.#rates.ask, retry)) return;
     if (this.counterService?.zoneOpen !== false && this.#askLateSendAtCounter(lateSend, retry))
       return;
     this.#counterSends++;
@@ -21640,12 +21624,14 @@ export class TillApp extends LitElement {
           ...(this.#store.kitchenNote === null ? {} : { kitchenNote: this.#store.kitchenNote }),
           ...(lateSend === undefined ? {} : { lateSend }),
           ...(closedZoneId === undefined ? {} : { closedZoneId }),
+          ...this.#customItemApproval(),
         });
         if (this.#hasLeftCounterOrder(id, session) || basketVisit !== this.#store.loadGeneration)
           return;
         this.#store.markPersisted();
         await this.#saveUnsavedReceiptLanguage(id);
-        if ((await this.#reloadCounterOrder(id, session)) !== "read") return;
+        if ((await this.#reloadCounterOrder(id, session)) !== "read")
+          return this.#holdUnreadCustomLine(id, session, basketVisit);
       } else if (
         !(await this.#syncIfDirty(
           id,
@@ -21701,6 +21687,7 @@ export class TillApp extends LitElement {
         // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
         if (approval !== undefined)
           return await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+        if (isCustomItemRefusal(error)) return void this.#customItemPinAgain(() => retry(lateSend));
         this.errorKey = counterError(error, "sale.error");
       }
       const code = (error as { code?: string }).code ?? "";
@@ -23589,6 +23576,10 @@ export class TillApp extends LitElement {
         .nutritionLines=${this.counterLines}
         .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}
         .makeAtStations=${this.stations}
+        .customItem=${this.#deviceZoneAllows(this.counterServiceZoneId)}
+        .customItemAsks=${!this.permissions.includes("order.custom_item")}
+        @custom-item-error=${(event: CustomEvent<StringKey>) => (this.errorKey = event.detail)}
+        .takeawayVatRates=${this.takeawayVatRates}
         .orderInFlight=${this.#counterOrderInFlight()}
         .discounts=${this.#counterDiscounts(this.#billDiscounts.counterFor(this.#store.id), this.counterLines?.lines, this.#billDiscounts.removing, true)}
       ></till-counter-screen>`;
@@ -24828,7 +24819,8 @@ export class TillApp extends LitElement {
         ${this.movingStation === null ? nothing : this.#renderMoveStationDialog(this.movingStation)}
         ${this.makingAt === null ? nothing : this.#renderMakeAtDialog(this.makingAt)}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
-        ${this.#renderMergeInvoiceQuestion()} ${this.#renderInvoiceDetails()}
+        ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
+        ${this.#renderInvoiceDetails()}
         ${
           this.deadEndsQuestion === null
             ? nothing

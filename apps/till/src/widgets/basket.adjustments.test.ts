@@ -261,6 +261,32 @@ describe("till-basket: a stored counter order", () => {
     expect(heard).toEqual([2]);
   });
 
+  it("tells a custom item kept at a station no longer listed apart from one sent nowhere", async () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem({ name: "Cake", unitPriceGross: "12.50", takeawayRateBp: null }, "gone");
+    store.addCustomItem({ name: "Candles", unitPriceGross: "2.00", takeawayRateBp: null }, null);
+    const station = (id: string, name: string) => ({
+      id,
+      name,
+      isDefault: id === "grill",
+      active: true,
+      open: true,
+      byHand: null,
+      sendsTo: null,
+      why: "open" as const,
+    });
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store,
+      makeAtStations: [station("bar", "Bar"), station("grill", "Grill")],
+    });
+    expect(within(el, 0, "data-make-at")!.textContent!.trim()).toBe(
+      t("move_station.make_at_unlisted"),
+    );
+    expect(within(el, 1, "data-make-at")!.textContent!.trim()).toBe(
+      `${t("move_station.make_at")}…`,
+    );
+  });
+
   it("offers Move to station for a movable sent dish, and omits a started dish", async () => {
     const el = await mount(storedOrder(), {
       ...stored,

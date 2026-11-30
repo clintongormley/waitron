@@ -8,6 +8,7 @@ import {
   offeredListsOf,
   quantityLabel,
   quantityPlaces,
+  toWireCustomLine,
   toWireLineExtras,
   toWireModifiers,
   toWireProductIdentity,
@@ -345,5 +346,68 @@ describe("offeredListsOf", () => {
     const each: TillProduct = { ...coffee, offeredModifiers: [extrasList, optionsList] };
     delete each.unit;
     expect(offeredListsOf(each)).toEqual([extrasList, optionsList]);
+  });
+});
+
+describe("toWireCustomLine", () => {
+  const custom = { name: "Birthday cake", unitPriceGross: "12.50", takeawayRateBp: 1000 };
+  const product: TillProduct = {
+    id: "custom-1",
+    name: "Birthday cake",
+    pricingUnit: "each",
+    unitPrice: "12.50",
+    category: null,
+    allergens: null,
+  };
+
+  it("sends a new line's typed name, price and rate, and nothing that names a menu dish", () => {
+    const line: OrderLine = {
+      product,
+      quantity: "2",
+      custom,
+      makeAt: "kitchen",
+      note: "No candles",
+    };
+    expect(toWireCustomLine(line, "takeaway")).toEqual({
+      custom,
+      quantity: "2",
+      makeAt: "kitchen",
+      note: "No candles",
+    });
+  });
+
+  it("sends Nowhere as null", () => {
+    expect(toWireCustomLine({ product, quantity: "1", custom }, "takeaway")).toEqual({
+      custom,
+      quantity: "1",
+      makeAt: null,
+    });
+  });
+
+  it("sends a stored line by its id alone, never echoing its name or price", () => {
+    for (const stored of [custom, true as const]) {
+      const line: OrderLine = { product, quantity: "1", custom: stored, workingOrderLineId: "l-1" };
+      expect(toWireCustomLine(line, "takeaway")).toEqual({
+        workingOrderLineId: "l-1",
+        custom: true,
+        quantity: "1",
+        makeAt: null,
+      });
+    }
+  });
+
+  it("eaten here, sends no rate, whatever the line remembers from a takeaway basket", () => {
+    expect(toWireCustomLine({ product, quantity: "1", custom }, "eat_in")).toEqual({
+      custom: { ...custom, takeawayRateBp: null },
+      quantity: "1",
+      makeAt: null,
+    });
+    expect(custom.takeawayRateBp).toBe(1000);
+  });
+
+  it("refuses a stored line that has lost its id: the server takes no such line", () => {
+    expect(() => toWireCustomLine({ product, quantity: "1", custom: true }, "eat_in")).toThrow(
+      /stored custom line/,
+    );
   });
 });

@@ -19,7 +19,8 @@ export interface VatBreakdownEntry {
   base: string;
   tax: string;
 }
-type ApproverRight = "adjustment.approve" | "sale.refund" | "sale.rectify" | "node.manage";
+type ApproverRight =
+  "adjustment.approve" | "sale.refund" | "sale.rectify" | "node.manage" | "order.custom_item";
 /** The party a bill belongs to, at its revision after a void or line edit on the bill; null for a
  * bill with no party. */
 export type BillParty = { id: string; revision: number } | null;

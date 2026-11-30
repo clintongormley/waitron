@@ -63,6 +63,7 @@ import {
   writeProductModifiers,
 } from "@waitron/menu";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
+import { SimulatorPaymentProvider } from "@waitron/payments";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { loginWithPin } from "@waitron/identity";
 import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hashes.js";
@@ -508,6 +509,60 @@ describe("a basket that spans a publish (Review Focus 2)", () => {
     expect(await behind.json()).toMatchObject({
       error: { params: { menus: [{ menuId: v.menuId, liveVersionId: v4 }] } },
     });
+  });
+
+  it("answers the resend of an unanswered reader payment from its record, though its version is no longer live", async () => {
+    const v = await setupLunch();
+    const v1 = await publish(v.menuId);
+    await suite.db.execute(sql`
+      update device_profiles set capabilities = ${JSON.stringify([
+        ...BASIC_ACTIONS,
+        "integrated-card-payment",
+      ])} where id = ${v.profileId}`);
+    const reader = new Hono();
+    mountTillApi(
+      reader,
+      {
+        admission: testTradingAdmission(),
+        db: suite.db,
+        backend,
+        clock,
+        cfg: v.cfg,
+        secureCookies: false,
+        venueLocale: LOCALE,
+        cardProvider: new SimulatorPaymentProvider(suite.db),
+      },
+      () => {},
+    );
+    const id = randomUUID();
+    const path = `/api/working-orders/${id}/payments`;
+    const body = {
+      submissionId: randomUUID(),
+      dining: "eat_in",
+      method: "card",
+      entry: "reader",
+      kind: "share",
+      shareOf: 1,
+      simulationOutcome: "attempting",
+      basket: { zoneId: v.zoneId, lines: [lemonadeLine(v, v1)] },
+    };
+    const first = await send({ ...v, app: reader }, "POST", path, body);
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ outcome: "timeout" });
+    await withTransaction(suite.db, (tx) =>
+      updateMenuItem(tx, v.menuId, v.lemonade.offerId, { grossPrice: "2.50" }),
+    );
+    await publish(v.menuId);
+
+    const resent = await send({ ...v, app: reader }, "POST", path, body);
+    expect(resent.status).toBe(200);
+    expect(await resent.json()).toMatchObject({ outcome: "pending" });
+    const another = await send({ ...v, app: reader }, "POST", path, {
+      ...body,
+      submissionId: randomUUID(),
+    });
+    expect(another.status).toBe(409);
+    expect(await another.json()).toMatchObject({ error: { code: "order.payment_in_flight" } });
   });
 
   it("prices a line with no asserted version from the live version", async () => {

@@ -56,6 +56,17 @@ To give the kitchen one instruction for the bill you have open, tap **⋮** abov
 choose **Note for the kitchen**. Write the note and tap **Save**. To edit it, tap the note below
 the bill or open it from the menu. To remove it, tap **Clear**, then **Save**.
 
+## Ring up something not on the menu {#counter-custom-item}
+
+On **Counter**, choose **Custom item** on the menu's **Home** page to sell something that is not
+on the menu. Enter its **Name** and **Price**, choose the station that makes it in **Send to**, or
+**Nowhere**, then choose **Add**. On a takeaway order, also choose its **Takeaway VAT**. If you
+change the order to **Take away** afterwards, the till asks for it: straight away on a saved
+order, otherwise before it saves the order or takes payment.
+
+You need **Add custom items**, which supervisors and managers have by default. Without it, someone
+who has it enters their PIN.
+
 ## Record cash in or out {#drawer-cash-entry}
 
 When you top up change or take cash out, open **More** and choose **Cash in or out** on a till
@@ -961,6 +972,8 @@ order starts eaten here. Orders already open keep their way when you change this
 
 On the till, tap **Eat here** or **Take away** above the order before you send it to the kitchen
 or take a payment; after that the order keeps its way.
+A bill keeps its way when it moves to another table or department, so ring up anything to take away
+from a meal eaten here on a takeaway bill of its own.
 
 ## Name a bill {#bill-names}
 

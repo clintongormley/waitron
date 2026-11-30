@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type CSSResult, type TemplateResult } from "lit";
 import { menuDishFace, menuTilePaint } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-count-badge.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -101,3 +101,30 @@ export function setMenuTile(
     </span></wt-button
   >`;
 }
+
+/** The Counter's tile for an item not on the menu: dashed, so it does not read as a dish. A tap
+ * emits `custom-item-open` from `host`. */
+export function customItemTile(host: EventTarget): TemplateResult {
+  const onTap = () =>
+    host.dispatchEvent(new CustomEvent("custom-item-open", { bubbles: true, composed: true }));
+  return html`<wt-button class="tile" data-kind="custom_item" @click=${onTap}
+    ><span class="label">
+      <wt-icon name="plus" aria-hidden="true"></wt-icon>
+      <span class="name">${t("custom_item.title")}</span>
+    </span></wt-button
+  >`;
+}
+
+export const customItemTileStyles: CSSResult = css`
+  .tile[data-kind="custom_item"]::part(button) {
+    border-style: dashed;
+    background: transparent;
+  }
+
+  .tile[data-kind="custom_item"] wt-icon {
+    width: var(--wt-font-size-xl);
+    height: var(--wt-font-size-xl);
+    margin-block-end: var(--wt-space-1);
+    color: var(--wt-color-text-muted);
+  }
+`;

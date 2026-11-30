@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WorkingOrderStore } from "./working-order.js";
 import { DraftStore } from "./draft-sync.js";
 import { lineGross, productAsVariant, toWireProductIdentity } from "./order-line.js";
@@ -507,6 +507,46 @@ describe("WorkingOrderStore", () => {
     expect(product).toEqual(before);
   });
 
+  describe("a hold on edits until the basket is loaded again", () => {
+    it("outlasts a short lock's release, and refuses additions", () => {
+      const store = new WorkingOrderStore();
+      store.loadFrom("held-1", [{ product: coffee, quantity: "1" }]);
+      store.holdEditsUntilLoad();
+      const unlock = store.lockEdits();
+      unlock();
+      expect(store.editsLocked).toBe(true);
+      expect(store.addProduct(coffee, "1")).toBeFalsy();
+      expect(store.lines).toHaveLength(1);
+    });
+
+    it("ends when the basket is loaded again", () => {
+      const store = new WorkingOrderStore();
+      store.loadFrom("held-1", [{ product: coffee, quantity: "1" }]);
+      store.holdEditsUntilLoad();
+      store.loadFrom("held-1", [{ product: coffee, quantity: "1" }]);
+      expect(store.editsLocked).toBe(false);
+    });
+
+    it("ends when the basket is cleared", () => {
+      const store = new WorkingOrderStore();
+      store.holdEditsUntilLoad();
+      store.clear();
+      expect(store.editsLocked).toBe(false);
+    });
+
+    it("says why it holds: the latest cause, and none once it ends", () => {
+      const store = new WorkingOrderStore();
+      expect(store.editsHeldFor).toBeNull();
+      store.holdEditsUntilLoad("card_unanswered");
+      expect(store.editsHeldFor).toBe("card_unanswered");
+      store.holdEditsUntilLoad();
+      expect(store.editsHeldFor).toBe("unread");
+      store.holdEditsUntilLoad("card_unanswered");
+      store.loadFrom("held-1", []);
+      expect(store.editsHeldFor).toBeNull();
+    });
+  });
+
   it("notifies subscribers on add and on clear, then empties the lines", () => {
     const s = new WorkingOrderStore();
     let n = 0;
@@ -961,6 +1001,22 @@ describe("WorkingOrderStore", () => {
   });
 
   describe("a basket refreshed against a new menu version", () => {
+    it("endEditsHold ends a hold without loading, notifying only when it held", () => {
+      const s = new WorkingOrderStore();
+      s.addProduct(coffee, "1");
+      const changed = vi.fn();
+      s.subscribe(changed);
+      s.endEditsHold();
+      expect(changed).not.toHaveBeenCalled();
+      s.holdEditsUntilLoad("card_unanswered");
+      changed.mockClear();
+      s.endEditsHold();
+      expect(s.editsHeld).toBe(false);
+      expect(s.editsLocked).toBe(false);
+      expect(changed).toHaveBeenCalledOnce();
+      expect(s.lines).toHaveLength(1);
+    });
+
     it("adoptLines replaces the named lines, re-prices the total, marks dirty and notifies", () => {
       const s = new WorkingOrderStore();
       s.addProduct(coffee, "2");
@@ -2142,5 +2198,126 @@ describe("the way an order sells (A1522)", () => {
     store.loadFrom("held", [], undefined, 1, undefined, "eat_in");
     expect(() => store.setDining("takeaway")).toThrow(/saved order/);
     expect(store.dining).toBe("eat_in");
+  });
+});
+
+describe("WorkingOrderStore.addCustomItem", () => {
+  const cake = { name: "Birthday cake", unitPriceGross: "12.50", takeawayRateBp: null };
+  const offered: TillProduct = { ...coffee, id: "p-cafe", menuItemId: "mi-cafe" };
+
+  it("adds one portion under a stand-in product: the typed name and price, sold each, no menu item, allergens not recorded", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, "kitchen");
+    expect(store.lines).toHaveLength(1);
+    const line = store.lines[0]!;
+    expect(line.custom).toEqual(cake);
+    expect(line.quantity).toBe("1");
+    expect(line.makeAt).toBe("kitchen");
+    expect(line.product).toMatchObject({
+      name: "Birthday cake",
+      unitPrice: "12.50",
+      pricingUnit: "each",
+      allergens: null,
+      category: null,
+    });
+    expect(line.product.menuItemId).toBeUndefined();
+    expect(line.product.unit).toBeUndefined();
+    expect(store.lastAdded).toBe(line);
+    expect(store.total.toString()).toBe("12.50");
+  });
+
+  it("sends nowhere when no station is given", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, null);
+    expect(Object.hasOwn(store.lines[0]!, "makeAt")).toBe(false);
+  });
+
+  it("merges with nothing: the same item twice is two lines, and a menu dish starts its own", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, null);
+    store.addCustomItem(cake, null);
+    store.addMerging(offered, "1");
+    store.addMerging(offered, "1");
+    expect(store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
+      ["Birthday cake", "1"],
+      ["Birthday cake", "1"],
+      ["Café", "2"],
+    ]);
+    expect(store.lines[0]!.product.id).not.toBe(store.lines[1]!.product.id);
+  });
+
+  it("takes more portions whatever the menu's periods say: it is on no menu", () => {
+    const store = new WorkingOrderStore();
+    store.canSelectProduct = () => false;
+    store.addCustomItem(cake, null);
+    store.setLineQuantity(0, "3");
+    expect(store.lines[0]!.quantity).toBe("3");
+    expect(store.setLineDetails(0, { quantity: "4", note: "No candles", selection: {} })).toBe(
+      true,
+    );
+    expect(store.lines[0]).toMatchObject({ quantity: "4", note: "No candles", custom: cake });
+  });
+
+  it("is refused, and takes no more portions, where the till may not add one", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, null);
+    store.canAddCustomItem = () => false;
+    expect(store.addCustomItem(cake, null)).toBe(false);
+    store.setLineQuantity(0, "2");
+    expect(store.setLineDetails(0, { quantity: "3", note: "", selection: {} })).toBe(false);
+    expect(store.lines.map((line) => line.quantity)).toEqual(["1"]);
+    store.setLineQuantity(0, "1");
+    expect(store.lines).toHaveLength(1);
+  });
+
+  it("answers whether it added the line", () => {
+    const store = new WorkingOrderStore();
+    expect(store.addCustomItem(cake, null)).toBe(true);
+    store.sending = true;
+    expect(store.addCustomItem(cake, null)).toBe(false);
+    expect(store.lines).toHaveLength(1);
+  });
+
+  it("is refused past the simplified-invoice limit, leaving the basket as it was", () => {
+    const store = new WorkingOrderStore();
+    store.simplifiedInvoiceLimit = "10.00";
+    const refused: unknown[] = [];
+    store.on("refused", (payload) => refused.push(payload));
+    store.addCustomItem(cake, null);
+    expect(store.lines).toEqual([]);
+    expect(refused).toMatchObject([{ code: "sale.total_exceeds_simplified_limit" }]);
+  });
+  it("marks its limit refusal as the window's, and a raise of the line as nobody's", () => {
+    const store = new WorkingOrderStore();
+    store.simplifiedInvoiceLimit = "20.00";
+    const refused: unknown[] = [];
+    store.on("refused", (payload) => refused.push(payload));
+    store.addCustomItem(cake, null);
+    store.addCustomItem(cake, null);
+    store.setLineQuantity(0, "2");
+    expect(refused).toEqual([
+      { code: "sale.total_exceeds_simplified_limit", limit: "20.00", customItem: true },
+      { code: "sale.total_exceeds_simplified_limit", limit: "20.00" },
+    ]);
+  });
+});
+
+describe("WorkingOrderStore.customItemApproval", () => {
+  const cake = { name: "Birthday cake", unitPriceGross: "12.50", takeawayRateBp: null };
+  const marta = { personId: "m-1", pin: "1234" };
+
+  it("is not kept for a basket with no unsaved custom line", () => {
+    const store = new WorkingOrderStore();
+    store.customItemApproval = marta;
+    expect(store.customItemApproval).toBeUndefined();
+  });
+
+  it("goes once the saved copy gives every custom line its id", () => {
+    const store = new WorkingOrderStore();
+    store.addCustomItem(cake, null);
+    store.customItemApproval = marta;
+    expect(store.customItemApproval).toEqual(marta);
+    store.adoptSaved([{ ...store.lines[0]!, custom: true, workingOrderLineId: "l1" }], 2);
+    expect(store.customItemApproval).toBeUndefined();
   });
 });

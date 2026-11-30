@@ -26,6 +26,27 @@ export interface SaleLine {
   options?: OptionSelection[];
   note?: string;
   makeAt?: string | null;
+  /** A custom item: a new line's typed name, VAT-included price and takeaway rate (null eaten
+   * here), or `true` for a stored one, which may not send them again. Names no menu dish. */
+  custom?: CustomLine | true;
+}
+
+export interface CustomLine {
+  name: string;
+  unitPriceGross: string;
+  takeawayRateBp: number | null;
+}
+
+/** The takeaway rate staff chose for a stored custom line, sent with a switch to takeaway. */
+export interface CustomItemRate {
+  lineId: string;
+  takeawayRateBp: number;
+}
+
+/** The PIN of a person holding `order.custom_item`, for a send adding a custom line for an operator
+ * who does not hold it. */
+export interface CustomItemApproval {
+  override: { personId: string; pin: string };
 }
 /** What every group command sends: its submission id, and the party's revision as last read. */
 export interface GroupCommand {

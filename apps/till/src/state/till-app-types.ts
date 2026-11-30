@@ -1,0 +1,262 @@
+import type { TillApi } from "../api/client.js";
+import type { BillLookupRow } from "../api/find-bill-api.js";
+import type { SplitSelection, TableParty } from "../api/floor-api.js";
+import type { BillEditExpected } from "../api/order-types.js";
+import type {
+  AdjustmentReason,
+  AllocationPreview,
+  BillPaymentView,
+  ShownInvoice,
+  Tender,
+} from "../api/payments-api.js";
+import type { BuiltInScreen } from "../built-in-screens.js";
+import type { StringKey } from "../i18n/strings.js";
+import type { TillDestination } from "../navigation.js";
+import type {
+  MealEndShown,
+  ServeLinesDetail,
+  SplitTableDetail,
+} from "../screens/till-table-order-screen.js";
+import type { PayRefusal, PayRequest, PayTaken } from "../widgets/bill-pay-dialog.js";
+import type {
+  CancelCreditDone,
+  CancelCreditMode,
+  CancelCreditRefusal,
+} from "../widgets/cancel-credit-dialog.js";
+import type { SeatedRead } from "../widgets/table-targets.js";
+import type { Confirmation, DialogRefusal, RefundAsk, Submission } from "./bill-payment.js";
+import type { BillComposition, Sent } from "./bill-windows.js";
+import type { CounterError } from "./counter-error.js";
+import type { DraftSync } from "./draft-sync.js";
+import type { PayingOrder } from "./table-pay-quote.js";
+import type { AllergyPatch, PartyAllergyRead } from "@waitron/module";
+import type { Dining } from "@waitron/shared";
+
+export type Screen = "lock" | "counter" | "floor" | "station";
+
+export type SettlementDocument = {
+  surface: "counter" | "table";
+  cashChange: string | null;
+  slipPaymentId?: string;
+  /** Set when the document is a bill of items paid from a table bill: the bill shown at close. */
+  returnTo?: string;
+  /** Set when the document is not the basket's order, so closing it leaves the basket. */
+  keepsBasket?: true;
+};
+
+export type Drill = {
+  kind: "table-order" | "ticket" | TillDestination;
+  fromFloorChooser?: boolean;
+};
+
+export type RefreshList = "held" | "waiting";
+
+export interface SplitRefusalReads {
+  partyId: string;
+  /** The runs of reads under way, which a refusal and the panel it reopens can both have. */
+  running: number;
+  /** A refusal saying the table was reloaded is waiting on the read that brings the panel's rows. */
+  rowsOwed: boolean;
+  ended: AbortController;
+}
+
+/** How reading an adjusted order again ended. */
+export type Reread = "read" | "unread" | "gone";
+
+export interface RefreshRetry {
+  /** What the retry notice says: what the write before the failed refresh achieved, or, when no write
+   * came before it, only that the list could not refresh. */
+  messageKey: StringKey;
+  failures: number;
+  secondsLeft: number;
+  inFlight: boolean;
+}
+
+export interface TableAllergyRead {
+  api: TillApi;
+  partyId: string;
+  billId: string | undefined;
+  session: number;
+  visit: number;
+  current: () => boolean;
+  controller?: AbortController;
+  timer?: ReturnType<typeof setTimeout>;
+  live?: { stop(): void };
+}
+
+export interface PreparedTableAllergy {
+  patch?: AllergyPatch;
+  revision: number;
+  key: string;
+  current: () => boolean;
+  api: TillApi;
+  /** The party's allergies as last read, a review in the dialog included. */
+  read: () => PartyAllergyRead | undefined;
+}
+
+/** A draft opened for the order: `sync` is undefined for an order with no party, and `read` false
+ * when its read failed. Undefined when the operator session it was opened in has ended. */
+export type OpenedDraft = { sync: DraftSync | undefined; read: boolean } | undefined;
+
+export interface AskedBill {
+  api: TillApi;
+  expectedEdit: BillEditExpected;
+  revision: number;
+  partyId: string;
+  session: number;
+}
+
+/** A Print the bill send with no confirmed answer. The server replays its recorded answer for the
+ * same id, person and `printAnyway`, so a press matching all three is sent under this id again.
+ * `submissionId` is null once the server has said the id belongs to another request. */
+export interface UnansweredPrint {
+  submissionId: string | null;
+  personId: string;
+  printAnyway: boolean;
+}
+
+/** The press an answer of Print the bill belongs to. `number` orders presses by when they were made. */
+export type MealEndPress = Pick<
+  BillComposition,
+  "api" | "session" | "sent" | "partyId" | "billId"
+> & {
+  number: number;
+};
+
+export type PressedBill = BillComposition & MealEndPress;
+
+/** What a press of Print the bill was answered: words for the banner, or what the bill's panel
+ * shows. A not-served list holds the party revision it describes: once the party moves past it, the
+ * list is taken down, and Print anyway sends that revision, so the server refuses it for a table
+ * changed since. */
+export type MealEndSaid = { error: CounterError } | { shown: MealEndShown; revision?: number };
+
+export type MealEndAnswer = { press: MealEndPress; said: MealEndSaid; seen: boolean };
+
+export interface TableRelocation {
+  source: BillComposition;
+  destination: BillEditExpected[];
+  expectedEdits: BillEditExpected[];
+  target: SeatedRead;
+}
+
+export interface CounterRelocation {
+  api: TillApi;
+  session: number;
+  generation: number;
+  basket: string;
+  orderId: string;
+  tableId: string;
+  target: SeatedRead;
+  expectedEdits: BillEditExpected[];
+  screen: Screen;
+  tab: BuiltInScreen | undefined;
+  drill: Drill | undefined;
+}
+
+export interface PresentedPaying {
+  id: number;
+  billId: string;
+  visit: number;
+  session: number;
+  refusal: PayRefusal | null;
+}
+
+export interface WholePayment {
+  presented: boolean;
+  /** The way the screen showed the bill; sent with an open bill's sale. */
+  dining?: Dining;
+  invoiced: boolean;
+  outstanding: string;
+  bill: BillLookupRow | null;
+  tender: Tender;
+  expectedEdit: BillEditExpected | null;
+  closeZeroOnReader?: true;
+  shownInvoice: ShownInvoice;
+}
+
+export interface PendingBillPayment extends Submission<
+  Confirmation & { shownInvoice: ShownInvoice }
+> {
+  pendingRefusal?: PayRefusal;
+  shown: {
+    asked: PayRequest;
+    preview: AllocationPreview;
+    expectedEdit: BillEditExpected | null;
+  };
+}
+
+/** The timed re-read of the card payments dialog `dialogId` sent that are still pending, each
+ * with the `taken` that showed it in progress, and whether a tick is out. */
+export interface PendingReread {
+  dialogId: number;
+  /** The bill read when it is not the dialog's: Pay for items' new bill. */
+  billId?: string;
+  pending: Map<string, PayTaken>;
+  timer: ReturnType<typeof setInterval>;
+  out: boolean;
+}
+
+/** One confirm of the window asking before a deferred close: what it was sent with, and whether
+ * the till is still where it was. */
+export interface DeferredSend {
+  api: TillApi;
+  party: TableParty | null;
+  sent: Sent;
+  /** The same server and the same signed-in session. */
+  same: () => boolean;
+  /** As `same`, and the bill is still the one on screen. */
+  live: () => boolean;
+}
+
+/** A refund of one payment, opened from the bill payment dialog `payId`: what was asked, and
+ * whether staff are to give a card back on its terminal first. */
+export interface BillRefunding extends PayingOrder {
+  id: number;
+  payId: number;
+  payment: BillPaymentView;
+  /** An amount to offer as the part given back: the excess a refused move named. */
+  suggested: string | null;
+  terminal: boolean;
+  asked: RefundAsk | null;
+  refusal: DialogRefusal | null;
+  busy: boolean;
+  reasons: AdjustmentReason[] | null;
+  reasonsLoading: boolean;
+}
+
+export interface CancelCrediting {
+  id: number;
+  mode: CancelCreditMode;
+  partyId: string;
+  workingOrderId: string;
+  invoiceNumber: string | null;
+  /** The reason last pressed, which an approver's PIN is sent with. */
+  reason: string;
+  refusal: CancelCreditRefusal | null;
+  busy: boolean;
+  done: CancelCreditDone | null;
+}
+
+export interface ServedCommand {
+  api: TillApi;
+  partyId: string;
+  billId: string;
+  visit: number;
+  session: number;
+  expiresAt: number;
+  items: ServeLinesDetail["items"];
+  names: string[];
+}
+
+export interface SplitSent {
+  tableId: string;
+  guestCounts: SplitTableDetail["guestCounts"];
+  prompt: object | undefined;
+  selection: SplitSelection;
+}
+
+export interface OwnBillsHold {
+  take: () => void;
+  release: () => void;
+}

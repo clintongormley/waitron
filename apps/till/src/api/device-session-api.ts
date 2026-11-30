@@ -66,6 +66,8 @@ export interface TillInfo {
   fullInvoices: boolean;
   /** Whether the venue's region charges a different VAT rate on food taken away. */
   takeawayVat: boolean;
+  /** The area's takeaway VAT rates as decimal strings (`"21.00"`), `[]` where it charges none. */
+  takeawayVatRates?: string[];
   /** `/api/theme`'s hash for the theme in use. */
   themeHash: string;
   /** A hash of every field here but `servers` and `membership`; `/api/menu-state` names it too. */

@@ -27,6 +27,7 @@ import { GIVE_AWAY_REASON, COMP_BILL_REASON, reasonIdOf } from "./testing/cancel
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { fireLines } from "./working-order-kitchen-fire.js";
+import { readTabLines } from "./stored-order-lines.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -273,6 +274,21 @@ describe("raising, lowering and adjusting a stored custom line", () => {
     });
     expect(row.status, JSON.stringify(row.json)).toBe(200);
     expect(await linesOf(v, two)).toHaveLength(3);
+  });
+
+  it("the bill's line read marks custom lines and keeps two items rung apart in different portion groups", async () => {
+    const v = await counterVenue();
+    const id = await park(v, [
+      custom("Albarino", "24.50", { quantity: "2" }),
+      custom("Albarino", "24.50"),
+    ]);
+    const lines = await inTx(v.venue, (tx) => readTabLines(tx, id));
+    expect(lines.map((line) => line.custom)).toEqual([true, true, true]);
+    const [first, second, other] = lines.map((line) => line.portionGroup);
+    expect(first).toEqual(expect.any(String));
+    expect(second).toBe(first);
+    expect(other).toEqual(expect.any(String));
+    expect(other).not.toBe(first);
   });
 
   it("options or extras on PUT …/lines/:lineNo refuse", async () => {

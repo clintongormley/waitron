@@ -1931,6 +1931,7 @@ export const en = {
   "dead_end.disabled": "{station} is disabled, and no station can replace it.",
   "dead_end.station_closed": "{station} (closed)",
   "move_station.make_at": "Make at",
+  "move_station.make_at_unlisted": "Make at: station not listed here",
   "move_station.move_to": "Move to",
   "move_station.rules": "Where the rules send it",
   "move_station.choose": "Choose a station",
@@ -2872,6 +2873,38 @@ export const en = {
   "staff_notice.hide_label": "Hide the other notices",
   "about.title": "About Waitron",
   "about.title_version": "About Waitron · {version}",
+  "custom_item.title": "Custom item",
+  "custom_item.name": "Name",
+  "custom_item.name_required": "Enter a name",
+  "custom_item.name_too_long": "Use 60 characters or fewer",
+  "custom_item.name_invalid": "Remove the tabs and line breaks from the name",
+  "custom_item.price": "Price",
+  "custom_item.price_invalid": "Enter a price above zero, with up to two decimals",
+  "custom_item.send_to": "Send to",
+  "custom_item.nowhere": "Nowhere",
+  "custom_item.rate": "Takeaway VAT",
+  "custom_item.rate_required": "Choose the takeaway VAT",
+  "custom_item.no_takeaway_rates":
+    "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order. Cancel closes this window.",
+  "custom_item.no_takeaway_rates_eat_here":
+    "This venue's tax area has no takeaway VAT rate to choose, so this item can't go on a takeaway order. If it is eaten here, press Cancel, switch the order to Eat here and add the item again.",
+  "custom_item.order_sending": "The order is being sent. Add the item again once it has gone.",
+  "custom_item.approval_prompt":
+    "You cannot add items that are not on the menu. Someone who can add them must enter their PIN.",
+  "custom_item.approvers_failed": "Could not read who can approve this. Try again.",
+  "custom_item.approval_at_pay":
+    "This order has an item that is not on the menu. Someone who can add such items must enter their PIN.",
+  "custom_item.approval_refused":
+    "The approval for the item that is not on the menu was refused. Someone who can add such items must enter their PIN.",
+  "custom_item.approval_off_screen":
+    "The approval for the item that is not on the menu was refused. Go back to Counter and pay again.",
+  "custom_item.rates_title": "Takeaway VAT",
+  "custom_item.rates_prompt":
+    "This order is takeaway. Choose the VAT for each item that is not on the menu.",
+  "held.card_unanswered":
+    "The card reader has not said whether this payment went through. Take the card payment again to find out; until then the order can't be changed.",
+  "custom_item.rates_none":
+    "This venue's tax area has no takeaway VAT rate to choose. Cancel goes back to the order and changes nothing.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -4805,6 +4838,7 @@ export const es: Record<StringKey, string> = {
   "dead_end.disabled": "{station} está deshabilitada y ninguna estación puede sustituirla.",
   "dead_end.station_closed": "{station} (cerrada)",
   "move_station.make_at": "Preparar en",
+  "move_station.make_at_unlisted": "Preparar en: estación que no aparece aquí",
   "move_station.move_to": "Pasar a",
   "move_station.rules": "Donde lo envían las reglas",
   "move_station.choose": "Elige una estación",
@@ -5742,6 +5776,40 @@ export const es: Record<StringKey, string> = {
   "staff_notice.hide_label": "Ocultar los demás avisos",
   "about.title": "Acerca de Waitron",
   "about.title_version": "Acerca de Waitron · {version}",
+  "custom_item.title": "Artículo libre",
+  "custom_item.name": "Nombre",
+  "custom_item.name_required": "Escribe un nombre",
+  "custom_item.name_too_long": "Usa 60 caracteres como máximo",
+  "custom_item.name_invalid": "Quita los tabuladores y saltos de línea del nombre",
+  "custom_item.price": "Precio",
+  "custom_item.price_invalid": "Introduce un precio mayor que cero, con dos decimales como máximo",
+  "custom_item.send_to": "Enviar a",
+  "custom_item.nowhere": "A ningún sitio",
+  "custom_item.rate": "IVA para llevar",
+  "custom_item.rate_required": "Elige el IVA para llevar",
+  "custom_item.no_takeaway_rates":
+    "La zona fiscal de este local no tiene ningún IVA para llevar que elegir, así que este artículo no puede ir en un pedido para llevar. Cancelar cierra esta ventana.",
+  "custom_item.no_takeaway_rates_eat_here":
+    "La zona fiscal de este local no tiene ningún IVA para llevar que elegir, así que este artículo no puede ir en un pedido para llevar. Si se toma aquí, pulsa Cancelar, cambia el pedido a «Para tomar aquí» y vuelve a añadir el artículo.",
+  "custom_item.order_sending":
+    "Se está enviando el pedido. Vuelve a añadir el artículo cuando termine.",
+  "custom_item.approval_prompt":
+    "No puedes añadir artículos que no están en la carta. Alguien que pueda añadirlos debe introducir su PIN.",
+  "custom_item.approvers_failed":
+    "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
+  "custom_item.approval_at_pay":
+    "Este pedido tiene un artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
+  "custom_item.approval_refused":
+    "Se rechazó la aprobación del artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
+  "custom_item.approval_off_screen":
+    "Se rechazó la aprobación del artículo que no está en la carta. Vuelve a Mostrador y cobra de nuevo.",
+  "custom_item.rates_title": "IVA para llevar",
+  "custom_item.rates_prompt":
+    "Este pedido es para llevar. Elige el IVA de cada artículo que no está en la carta.",
+  "held.card_unanswered":
+    "El lector de tarjetas no ha dicho si este pago se completó. Vuelve a cobrar con tarjeta para saberlo; hasta entonces no se puede cambiar el pedido.",
+  "custom_item.rates_none":
+    "La zona fiscal de este local no tiene ningún IVA para llevar que elegir. Cancelar vuelve al pedido sin cambiar nada.",
 };
 
 // `en` is its own catalogue, so an explicit English request resolves directly rather than through

@@ -62,6 +62,20 @@ describe("the basket's edits-paused note", () => {
     expect(note(el)).toBeNull();
   });
 
+  it("shows for a basket held until it is loaded again, and stays after a short lock ends", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(product, "1");
+    const el = await mounted(store);
+    store.holdEditsUntilLoad();
+    expect(await after(el, 500)).toBe(PAUSED);
+    store.lockEdits()();
+    await el.updateComplete;
+    expect(note(el)).toBe(PAUSED);
+    store.clear();
+    await el.updateComplete;
+    expect(note(el)).toBeNull();
+  });
+
   it("shows on an empty basket, in Spanish", async () => {
     setLocale("es");
     const store = new WorkingOrderStore();

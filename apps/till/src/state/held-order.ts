@@ -1,4 +1,4 @@
-import type { HeldOrder } from "../api/orders-api.js";
+import type { HeldCustomLine, HeldOrder } from "../api/orders-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { StoredLines } from "../widgets/basket.js";
@@ -16,6 +16,28 @@ function wordedUnit(stored: TillProduct, live: TillProduct | undefined): Partial
   if (unit === undefined || live?.unit?.id !== unit.id) return {};
   const { name, abbreviation, staffName, staffAbbreviation } = live.unit;
   return { unit: { ...unit, name, abbreviation, staffName, staffAbbreviation } };
+}
+
+/** A stored custom line under a stand-in product of its frozen name and price. It is on no menu,
+ * so no offer can withdraw it, and its station is kept even when no longer active. Its id is the
+ * line's own: every custom item shares its hidden product with others of the same rate. */
+function storedCustomLine(line: HeldCustomLine): OrderLine {
+  const product: TillProduct = {
+    id: line.workingOrderLineId,
+    name: line.name,
+    pricingUnit: "each",
+    unitPrice: line.unitPriceGross,
+    category: null,
+    allergens: null,
+  };
+  return {
+    product,
+    quantity: displayQuantity(product, line.quantity),
+    custom: true,
+    workingOrderLineId: line.workingOrderLineId,
+    ...(line.note === undefined ? {} : { note: line.note }),
+    ...(line.makeAt === null ? {} : { makeAt: line.makeAt }),
+  };
 }
 
 /** `order`'s lines rebuilt against `offered`, and the one banner that says what the rebuild
@@ -42,6 +64,10 @@ export function basketLinesOf(
       .map((row) => row.id),
   );
   for (const line of order.lines) {
+    if (line.custom === true) {
+      lines.push(storedCustomLine(line));
+      continue;
+    }
     // Edits to a set-menu dish answer the recorded offer's lists, even after a republish.
     const recorded =
       line.setMenuId === undefined

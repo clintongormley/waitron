@@ -27,7 +27,7 @@ import type { EndedPeriod } from "./late-send.js";
 import type { HeldExtra } from "../api/orders-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import { menuOfferToTillProduct, type TillProduct, type ZoneDining } from "../api/menu-api.js";
-import type { KitchenNoteSnapshot } from "../api/order-types.js";
+import type { CustomItemApproval, CustomLine, KitchenNoteSnapshot } from "../api/order-types.js";
 import { productUnit } from "../widgets/product-name.js";
 import { lineCourseId, type DraftPlacement, type Place, type placeFor } from "./draft-place.js";
 
@@ -103,6 +103,8 @@ export interface OrderLine {
   optionSnapshots?: OptionSnapshot[];
   /** A kitchen instruction; ABSENT (never `""`) when none. */
   note?: string;
+  /** A custom item, sold under a stand-in {@link product} that names no menu item. */
+  custom?: CustomLine | true;
   /** The waiter's course override on a table draft; ABSENT means the product's default course. */
   courseId?: string;
   /** Course metadata from a restored draft or the waiter's pick, never sent on a write. */
@@ -125,7 +127,8 @@ export interface OrderLine {
 export type WorkingOrderEvent = "changed" | "product-selected" | "refused";
 
 export type BasketRefusal =
-  | { code: "sale.total_exceeds_simplified_limit"; limit: string }
+  /** `customItem` when the custom item window, which says why itself, asked for the line. */
+  | { code: "sale.total_exceeds_simplified_limit"; limit: string; customItem?: true }
   | { code: "menu_period.not_running" }
   /** A raise of a line holding a not-offered pick that can be sent again, which the server would
    * price afresh and refuse with the same code. */
@@ -264,6 +267,10 @@ function replaceLineSelection(line: OrderLine, selection: LineSelection): void {
   if (kept?.length) line.notOfferedExtras = kept;
 }
 
+/** A basket held because its stored copy could not be read, or because a card reader has not
+ * answered a payment of it. */
+export type EditsHeldFor = "unread" | "card_unanswered";
+
 export class WorkingOrderStore {
   protected placer?: (courseId: string | null, exceptIndex?: number) => ReturnType<typeof placeFor>;
   protected firstOrderPlacement?: () => DraftPlacement | undefined;
@@ -296,6 +303,7 @@ export class WorkingOrderStore {
   /** An operation holding the sending lock without submitting the order. */
   busyAction?: "cancel";
   #editLock: object | null = null;
+  #heldFor: EditsHeldFor | null = null;
   #loadGeneration = 0;
   #kitchenNote: string | null = null;
   #savedKitchenNote: string | null = null;
@@ -311,6 +319,31 @@ export class WorkingOrderStore {
   /** Whether staff chose this unsaved draft's way, which a till-choice department keeps. */
   #diningChosen = false;
   canSelectProduct: ((product: TillProduct, setMenuId?: string) => boolean) | undefined;
+  /** Whether this till may add custom items or raise one; no menu period applies to them. */
+  canAddCustomItem: (() => boolean) | undefined;
+  #customItemApproval: CustomItemApproval["override"] | undefined;
+
+  /** The PIN that let an operator without `order.custom_item` add this basket's unsaved custom
+   * lines. It goes once no custom line is left without an id, whatever took them away. */
+  get customItemApproval(): CustomItemApproval["override"] | undefined {
+    return this.#customItemApproval;
+  }
+
+  set customItemApproval(approval: CustomItemApproval["override"] | undefined) {
+    this.#customItemApproval = approval;
+    this.#dropSpentApproval();
+  }
+
+  /** Whether a custom line has no id yet, so a send adds it as new. */
+  get holdsNewCustomLine(): boolean {
+    return this.#lines.some(
+      (line) => line.custom !== undefined && line.workingOrderLineId === undefined,
+    );
+  }
+
+  #dropSpentApproval(): void {
+    if (!this.holdsNewCustomLine) this.#customItemApproval = undefined;
+  }
 
   #refusesSelection(product: TillProduct, setMenuId?: string): boolean {
     if (this.canSelectProduct?.(product, setMenuId) !== false) return false;
@@ -334,7 +367,7 @@ export class WorkingOrderStore {
 
   /** Whether replacing `before`'s gross with `after`'s would take the total past the limit, said
    * with a `"refused"` event when it would. */
-  #passesLimit(before: Decimal, after: Decimal): boolean {
+  #passesLimit(before: Decimal, after: Decimal, customItem = false): boolean {
     if (
       this.#limit === null ||
       this.#fullInvoiceOrderId === this.#id ||
@@ -346,6 +379,7 @@ export class WorkingOrderStore {
     const refusal: BasketRefusal = {
       code: "sale.total_exceeds_simplified_limit",
       limit: this.#limit,
+      ...(customItem ? { customItem: true as const } : {}),
     };
     this.emit("refused", refusal);
     return true;
@@ -464,8 +498,34 @@ export class WorkingOrderStore {
     return this.#loadGeneration;
   }
 
+  /** Refuses staff edits until the basket is cleared or loaded again, or {@link endEditsHold} ends
+   * it; releasing a
+   * {@link lockEdits} lock does not end it. For a basket whose stored copy could not be read, or
+   * whose card payment has no answer ({@link EditsHeldFor}). */
+  holdEditsUntilLoad(why: EditsHeldFor = "unread"): void {
+    this.#heldFor = why;
+    this.emit("changed");
+  }
+
+  /** Ends a {@link holdEditsUntilLoad} hold without loading the basket again. */
+  endEditsHold(): void {
+    if (this.#heldFor === null) return;
+    this.#heldFor = null;
+    this.emit("changed");
+  }
+
+  /** Whether {@link holdEditsUntilLoad} holds the basket. */
+  get editsHeld(): boolean {
+    return this.#heldFor !== null;
+  }
+
+  /** Why {@link holdEditsUntilLoad} holds the basket, as its latest call said; null when it does not. */
+  get editsHeldFor(): EditsHeldFor | null {
+    return this.#heldFor;
+  }
+
   get editsLocked(): boolean {
-    return this.#editLock !== null;
+    return this.#editLock !== null || this.#heldFor !== null;
   }
 
   /** Only {@link lockEdits}' lock, which a subclass's wider {@link editsLocked} does not change. */
@@ -609,6 +669,43 @@ export class WorkingOrderStore {
     this.#changedLines();
   }
 
+  /** One portion of an item not on the menu. No menu period limits it, and nothing merges into
+   * it: its stand-in product names no menu item. `makeAt` null sends it nowhere. Answers whether
+   * it was added. */
+  addCustomItem(custom: CustomLine, makeAt: string | null): boolean {
+    if (this.#refusesEdits || this.canAddCustomItem?.() === false) return false;
+    const product: TillProduct = {
+      id: newRowId(),
+      name: custom.name,
+      pricingUnit: "each",
+      unitPrice: custom.unitPriceGross,
+      category: null,
+      allergens: null,
+    };
+    const line: OrderLine = { product, quantity: "1", custom: { ...custom } };
+    if (makeAt !== null) line.makeAt = makeAt;
+    if (this.#passesLimit(ZERO, lineGross(line), true)) return false;
+    this.#lines.push(line);
+    this.#lastAdded = line;
+    this.#lastAddition++;
+    this.#changedLines();
+    return true;
+  }
+
+  /** Gives unsaved custom lines the takeaway rate staff chose; a line no longer here is skipped. */
+  rateCustomLines(rates: ReadonlyMap<OrderLine, number>): void {
+    for (const [line, takeawayRateBp] of rates)
+      if (this.#lines.includes(line) && typeof line.custom === "object")
+        line.custom = { ...line.custom, takeawayRateBp };
+    if (rates.size > 0) this.emit("changed");
+  }
+
+  #refusesRaise(line: OrderLine, product: TillProduct, setMenuId?: string): boolean {
+    return line.custom === undefined
+      ? this.#refusesSelection(product, setMenuId)
+      : this.canAddCustomItem?.() === false;
+  }
+
   #changedLines(): void {
     this.#invalidatePricing();
     this.#markDirty();
@@ -634,7 +731,10 @@ export class WorkingOrderStore {
     });
     const product = withVariantOf(line, update.product);
     const change = compareDecimal(decimal(update.quantity), decimal(line.quantity));
-    if ((change > 0 || product !== line.product) && this.#refusesSelection(product, line.setMenuId))
+    if (
+      (change > 0 || product !== line.product) &&
+      this.#refusesRaise(line, product, line.setMenuId)
+    )
       return false;
     const candidate: OrderLine = { ...line, product, quantity: update.quantity };
     replaceLineSelection(candidate, update.selection);
@@ -685,7 +785,7 @@ export class WorkingOrderStore {
     }
     const line = this.#lines[index]!;
     if (compareDecimal(decimal(quantity), decimal(line.quantity)) > 0) {
-      if (this.#refusesSelection(line.product)) return;
+      if (this.#refusesRaise(line, line.product)) return;
       if (
         line.notOfferedExtras?.some((extra) => extra.listId !== null && extra.productId !== null)
       ) {
@@ -1006,6 +1106,7 @@ export class WorkingOrderStore {
   clear(): void {
     this.#loadGeneration++;
     this.#editLock = null;
+    this.#heldFor = null;
     this.#lines.length = 0;
     this.#id = newRowId();
     this.#fullInvoiceOrderId = undefined;
@@ -1060,6 +1161,7 @@ export class WorkingOrderStore {
     this.#persisted = true;
     this.#dirty = false;
     this.#editLock = null;
+    this.#heldFor = null;
     this.#loadGeneration++;
     this.emit("changed");
   }
@@ -1082,6 +1184,7 @@ export class WorkingOrderStore {
   }
 
   emit(event: WorkingOrderEvent, payload?: unknown): void {
+    if (event === "changed") this.#dropSpentApproval();
     const set = this.#listeners.get(event);
     if (set === undefined) {
       return;

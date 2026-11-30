@@ -48,7 +48,14 @@ import { productName, soldByTheUnit } from "./product-name.js";
 import { hasSomethingToSell, pickProduct, setMenuProduct } from "./product-pick.js";
 import { setMenuLineOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
 import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
-import { dishTile, setMenuTile, type CountWords, type DishTileHandlers } from "./menu-tiles.js";
+import {
+  customItemTile,
+  customItemTileStyles,
+  dishTile,
+  setMenuTile,
+  type CountWords,
+  type DishTileHandlers,
+} from "./menu-tiles.js";
 import { countedNameStyles } from "./counted-name.js";
 import {
   indexMenu,
@@ -108,6 +115,7 @@ export class TillMenuBrowser extends LitElement {
     firstReadNoticeStyles,
     menuTileStyles,
     menuHomeStyles,
+    customItemTileStyles,
     countedNameStyles,
     menuPathStyles,
     menuSearchStyles,
@@ -276,6 +284,8 @@ export class TillMenuBrowser extends LitElement {
   @property({ attribute: false }) ownSetMenuOffer?: OwnSetMenuOffers;
   @property({ attribute: false }) setMenuBill?: BillSetMenuState;
   @property({ attribute: false }) setMenuCourses: Readonly<Record<string, string>> = {};
+  /** Draws {@link customItemTile} last on Home; a tap emits `custom-item-open`. */
+  @property({ type: Boolean }) customItem = false;
   @state() private setMenuFolder?: { id?: string; held: boolean };
 
   #indexed?: { menu: TillZoneMenu; products: TillProduct[]; index: MenuIndex };
@@ -698,6 +708,7 @@ export class TillMenuBrowser extends LitElement {
       index,
     );
     if (this.#heldMenuFolders().length > 0) members.push(this.#setMenuTile(undefined, true));
+    if (this.customItem) members.push(customItemTile(this));
     return menuHome(
       menu.home.order,
       { shortcuts: t("menu.shortcuts"), menu: t("menu.full") },

@@ -75,6 +75,29 @@ describe("A1208 counter rows: folding a retrieved order's portions", () => {
     ]);
   });
 
+  it("keeps two custom items rung apart as two rows, however alike, and folds a menu dish's portions across rounds", () => {
+    const cake = (id: string) =>
+      basketLine(id, { custom: { name: "Cake", unitPriceGross: "2.00", takeawayRateBp: null } });
+    const hidden = { productId: "hidden", name: "Cake", menuItemId: null, custom: true as const };
+    const listed = listing([
+      stored("k1", 1, { ...hidden, portionGroup: "g1" }),
+      stored("k2", 2, { ...hidden, portionGroup: "g1" }),
+      stored("k3", 3, { ...hidden, portionGroup: "g2" }),
+      stored("c1", 4, { portionGroup: "g3" }),
+      stored("c2", 5, { portionGroup: "g4" }),
+    ]);
+    const folded = foldRetrievedPortions(
+      [cake("k1"), cake("k2"), cake("k3"), basketLine("c1"), basketLine("c2")],
+      listed,
+      false,
+    );
+    expect(folded.map((line) => [line.quantity, line.portionLineIds])).toEqual([
+      ["2", ["k1", "k2"]],
+      ["1", undefined],
+      ["2", ["c1", "c2"]],
+    ]);
+  });
+
   it.each<[string, Partial<TabLine>]>([
     ["another note", { note: "no foam" }],
     ["another kitchen state", { state: "ready", firedAt: "2026-10-29T12:00:00.000Z" }],

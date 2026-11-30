@@ -567,6 +567,10 @@ has no visible heading, only an accessible name. Between the two sits a divider:
 block's name ("Full menu" or "Shortcuts") in `--wt-font-size-sm` and `--wt-color-text-muted`,
 between two 1px `--wt-color-border` lines, as that block's heading. A block with nothing to show is
 not drawn, and then there is no divider. The grid fits its available width (`HOME_GRID_COLUMNS`).
+On the till's Counter, the structure block also holds a **Custom item** tile (A1564): a dashed
+border on a transparent fill, with a `plus` icon `--wt-font-size-xl` square in
+`--wt-color-text-muted` (`customItemTile`, `apps/till/src/widgets/menu-tiles.ts`). The dashboard's
+preview does not draw it.
 Each tile takes at least 15% of the grid within a 100–160px range, and the grid has up to seven
 columns. Empty tracks preserve the width of each tile when the last row is short. The till and
 preview use painted or neutral tiles with centred names. The owner removed tile photos and the nutrition mark
@@ -3465,7 +3469,8 @@ only an account with an authenticator app sees, says Add (owner, A403). "Add …
 title and to the button that opens a create dialog. The owner kept Add on a discovered printer's
 Add, the home shortcut picker and the till's Add bill (owner, 2026-10-12, A546). A546 also kept it,
 without an owner decision, on a discovered card reader's Add, the Add products and Add to menus
-pickers, the till's modifier picker when adding a dish, and a weighed item's Add. The period dialog (`period-dialog`) opened from a painter's + New period says "Add
+pickers, the till's modifier picker when adding a dish, and a weighed item's Add; the Counter's
+Custom item window keeps Add too (A1564, no owner decision). The period dialog (`period-dialog`) opened from a painter's + New period says "Add
 and paint with it" (the opening-hours seasons spec, mockup 9); opened from the Periods page's
 "Add period" it says Save. Nothing guards it across screens.
 
@@ -3878,7 +3883,8 @@ and nothing guards it across screens:
   change, through `savableAtOpen`); the station dialog's Make at (its Move keeps today's look); the
   floor's seats dialog, opened by Change seats, or with a suggested total by a merge (A747; Join can accept that total unchanged) (`apps/till/src/widgets/today-seats-dialog.ts`);
   the floor's Split tables window (`apps/till/src/widgets/split-joined-dialog.ts`); the floor's Rename window
-  (`apps/till/src/widgets/today-name-dialog.ts`).
+  (`apps/till/src/widgets/today-name-dialog.ts`); the Counter's Custom item window
+  (`apps/till/src/widgets/custom-item-dialog.ts`).
   The party name dialog, the Name this bill window, the Guests window and the floor's Rename window compare against the stored value, not the opened one, and follow a value stored on another till while they are open
   (`#followStored`).
   Every other till dialog that tracks unsaved changes takes an action — pay, refund, override, enrol,

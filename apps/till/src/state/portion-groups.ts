@@ -86,6 +86,8 @@ function unservedFacts(dish: TabLine, lines: readonly TabLine[], shown: unknown)
     .sort();
   return [
     portionLineFacts(dish),
+    // Custom items rung apart can share a hidden product but are separate items.
+    dish.custom === true ? (dish.portionGroup ?? dish.id) : null,
     dish.courseId,
     dish.groupId,
     dish.stationId,

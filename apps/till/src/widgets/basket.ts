@@ -370,7 +370,7 @@ export class TillBasket extends LitElement {
   }
 
   #syncPausedNote(): void {
-    if (!this.store.editLockHeld) {
+    if (!this.store.editLockHeld && !this.store.editsHeld) {
       this.#stopPausedNote();
       return;
     }
@@ -847,9 +847,10 @@ export class TillBasket extends LitElement {
   }
 
   #makeAtLabel(line: OrderLine): string {
+    if (line.makeAt === undefined) return `${t("move_station.make_at")}…`;
     const station = this.makeAtStations.find((candidate) => candidate.id === line.makeAt);
     return station === undefined
-      ? `${t("move_station.make_at")}…`
+      ? t("move_station.make_at_unlisted")
       : `${t("move_station.make_at")}: ${station.name}`;
   }
 

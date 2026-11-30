@@ -6611,6 +6611,122 @@ describe("a late-send confirmation on a request", () => {
   });
 });
 
+describe("a custom item's approval", () => {
+  const lines = [
+    { custom: { name: "Cake", unitPriceGross: "12.50", takeawayRateBp: null }, quantity: "1" },
+  ];
+  const approval = { override: { personId: "m-1", pin: "1234" } };
+  const record = (api: TillApi, customItemApproval?: typeof approval) =>
+    api.recordSale(
+      lines,
+      { method: "cash", amount: "20.00" },
+      "wo-1",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      null,
+      "eat_in",
+      null,
+      undefined,
+      undefined,
+      undefined,
+      customItemApproval,
+    );
+  const sends: [string, (api: TillApi, a?: typeof approval) => Promise<unknown>][] = [
+    ["recordSale", record],
+    [
+      "pay",
+      (api, customItemApproval) =>
+        api.pay({
+          dining: "eat_in",
+          expectedEdit: null,
+          id: "wo-1",
+          lines,
+          shownInvoice: null,
+          customItemApproval,
+        }),
+    ],
+    [
+      "parkOrder",
+      (api, customItemApproval) =>
+        api.parkOrder({ dining: "eat_in", id: "wo-1", lines, customItemApproval }),
+    ],
+    [
+      "updateWorkingOrder",
+      (api, customItemApproval) =>
+        api.updateWorkingOrder("wo-1", {
+          dining: "eat_in",
+          lines,
+          revision: 2,
+          expectedEdit: null,
+          ...(customItemApproval === undefined ? {} : { customItemApproval }),
+        }),
+    ],
+  ];
+
+  it("approveCustomItem POSTs the approver and PIN to the approval route", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await new TillApi("", fetchStub).approveCustomItem("m-1", "1234");
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/custom-item-approval",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ personId: "m-1", pin: "1234" }),
+      }),
+    );
+  });
+
+  it("approveCustomItem passes through its cancellation signal", async () => {
+    const signal = new AbortController().signal;
+    const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    await new TillApi("", fetchStub).approveCustomItem("m-1", "1234", { signal });
+    expect(fetchStub.mock.calls[0]![1]).toMatchObject({ signal });
+  });
+
+  it("listApprovers asks for the holders of order.custom_item", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse([]));
+    await new TillApi("", fetchStub).listApprovers("order.custom_item");
+    expect(fetchStub.mock.calls[0]![0]).toBe(
+      "/api/adjustment-approvers?permission=order.custom_item",
+    );
+  });
+
+  describe.each(sends)("%s", (_name, send) => {
+    it("carries it beside the lines, and no key without one", async () => {
+      const withIt = wholeBillReplies("open", "12.50");
+      await send(new TillApi("", withIt), approval);
+      const request = JSON.parse(withIt.mock.calls[0]![1].body);
+      expect((request.basket ?? request).customItemApproval).toEqual(approval);
+      const without = wholeBillReplies("open", "12.50");
+      await send(new TillApi("", without));
+      const bare = JSON.parse(without.mock.calls[0]![1].body);
+      expect(Object.keys(bare.basket ?? bare)).not.toContain("customItemApproval");
+    });
+  });
+
+  it("a payment resent after no answer is the same payment, whatever approval it now carries", async () => {
+    const fetchStub = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new TypeError("Failed to fetch");
+      })
+      .mockImplementation(async () =>
+        jsonResponse({
+          balance: { status: "settled", total: "12.50", outstanding: "0.00", payments: [] },
+          outcome: "received",
+          invoice: { invoiceNumber: "A/7" },
+        }),
+      );
+    const api = new TillApi("", fetchStub);
+    await expect(record(api, approval)).rejects.toThrow(TypeError);
+    await record(api, { override: { personId: "m-2", pin: "9999" } });
+    const [first, resent] = postedBodies(fetchStub);
+    expect(resent).toEqual(first);
+    expect(resent.basket.customItemApproval).toEqual(approval);
+  });
+});
+
 describe("A803 action results", () => {
   const edits = [{ billId: "wo-1", editorVersion: 2, draftId: null, draftRevision: null }];
   const bodyOf = (fetchStub: ReturnType<typeof vi.fn>, call = 0): unknown =>
@@ -7074,6 +7190,19 @@ describe("the way an order sells on every sale, pay, park and round body (A1522)
       dining: "takeaway",
       revision: 3,
       expectedEdit,
+    });
+  });
+
+  it("switchDining sends the takeaway rates chosen for custom lines when given", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ revision: 4 }));
+    const customItemRates = [{ lineId: "l-1", takeawayRateBp: 2100 }];
+    await new TillApi("", fetchStub).switchDining("wo-1", "takeaway", 3, null, customItemRates);
+    const [, init] = fetchStub.mock.calls[0]! as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).toEqual({
+      dining: "takeaway",
+      revision: 3,
+      expectedEdit: null,
+      customItemRates,
     });
   });
 });

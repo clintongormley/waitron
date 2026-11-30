@@ -23,6 +23,8 @@ import type {
   SaleLine,
   KitchenNoteScope,
   GroupCommand,
+  CustomItemApproval,
+  CustomItemRate,
 } from "./order-types.js";
 import type { TillSaleResult, BillParty } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
@@ -166,21 +168,43 @@ export interface HeldOrder {
   discountNotices?: DiscountNotice[];
   /** Its pending discounts; none on a settled or abandoned bill. */
   discounts: PendingDiscountView[];
-  lines: (Omit<SaleLine, "extras" | "options"> & {
-    productId?: string;
-    /**
-     * What each CHILD line of this dish froze, with `quantity` per dish. An edit turns them back into
-     * a selection against the dish's live offer (`deriveExtraSelections`, `../state/held-extras.ts`).
-     */
-    extras?: HeldExtra[];
-    product?: TillProduct;
-    /**
-     * The dish's recorded answers with the original list id and six frozen names.
-     * The till rebuilds a selection only when that list still offers the recorded staff wording.
-     */
-    optionSnapshots?: OptionSnapshot[];
-  })[];
+  lines: (HeldCustomLine | HeldMenuLine)[];
 }
+
+/** A stored custom line: its frozen name and price, and no rate, which the till does not show. */
+export interface HeldCustomLine {
+  workingOrderLineId: string;
+  custom: true;
+  productId: string;
+  name: string;
+  unitPriceGross: string;
+  quantity: string;
+  makeAt: string | null;
+  note?: string;
+  menuItemId?: never;
+  menuVersionId?: never;
+  setMenuId?: never;
+  variantId?: never;
+  optionSnapshots?: never;
+  extras?: never;
+  product?: never;
+}
+
+export type HeldMenuLine = Omit<SaleLine, "extras" | "options" | "custom"> & {
+  custom?: never;
+  productId?: string;
+  /**
+   * What each CHILD line of this dish froze, with `quantity` per dish. An edit turns them back into
+   * a selection against the dish's live offer (`deriveExtraSelections`, `../state/held-extras.ts`).
+   */
+  extras?: HeldExtra[];
+  product?: TillProduct;
+  /**
+   * The dish's recorded answers with the original list id and six frozen names.
+   * The till rebuilds a selection only when that list still offers the recorded staff wording.
+   */
+  optionSnapshots?: OptionSnapshot[];
+};
 
 export type OrderFlow = "prepay" | "ticket_then_pay";
 
@@ -312,6 +336,7 @@ export class OrdersApi extends FloorApi {
       dining: Dining;
       lateSend?: LateSend;
       closedZoneId?: string;
+      customItemApproval?: CustomItemApproval;
     },
   ): Promise<{ revision: number; invoice?: TillSaleResult }> {
     return this.#request<{ revision: number; invoice?: TillSaleResult }>(
@@ -322,17 +347,20 @@ export class OrdersApi extends FloorApi {
   }
   /** Switch a saved order between eaten here and takeaway → `PUT /api/working-orders/:id/dining`.
    * Rejects, among others, `order.dining_fixed`, `order.dining_locked`
-   * and `working_order.out_of_date`. */
+   * and `working_order.out_of_date`; to takeaway, `order.custom_item_rate_required` naming each stored
+   * custom line that needs `customItemRates`. */
   switchDining(
     orderId: string,
     dining: Dining,
     revision: number,
     expectedEdit: BillEditExpected | null,
+    customItemRates?: CustomItemRate[],
   ): Promise<{ revision: number }> {
     return this.#request<{ revision: number }>(`/api/working-orders/${orderId}/dining`, "PUT", {
       dining,
       revision,
       expectedEdit,
+      ...(customItemRates === undefined ? {} : { customItemRates }),
     });
   }
   setWorkingOrderLabel(
