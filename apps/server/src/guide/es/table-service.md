@@ -49,8 +49,8 @@ la cesta. Corrige el importe y vuelve a intentarlo, o aparca el pedido para guar
 ## Añadir una nota a una cuenta del mostrador {#counter-kitchen-note}
 
 Para dar a la cocina una indicación para la cuenta que tienes abierta, pulsa **⋮** encima de la
-cesta y elige **Nota para la cocina**. Escribe la nota y pulsa **Guardar**. El menú muestra el
-principio de la nota guardada. Para quitarla, vuelve a abrirla, pulsa **Borrar** y después **Guardar**.
+cesta y elige **Nota para la cocina**. Escribe la nota y pulsa **Guardar**. Para editarla, pulsa
+la nota debajo de la cuenta o ábrela desde el menú. Para quitarla, pulsa **Borrar** y después **Guardar**.
 
 ## Registrar una entrada o salida de efectivo {#drawer-cash-entry}
 

@@ -107,3 +107,37 @@ it("follows the basket scope and closes on same-id reload without changing a dis
   expect(heading.shadowRoot!.querySelector("wt-dialog")).toBeNull();
   expect(store.lines[0]?.note).toBe("No ice");
 });
+
+it("reopens the saved kitchen note from below the Counter bill", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct(
+    {
+      id: "dish",
+      name: "Soup",
+      pricingUnit: "each",
+      unitPrice: "5.00",
+      category: null,
+      allergens: null,
+    },
+    "1",
+  );
+  const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", { store });
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  await basket.updateComplete;
+  const editor = basket.shadowRoot!.querySelector("till-order-kitchen-note")!;
+  await editor.updateComplete;
+  expect(editor.shadowRoot!.querySelector("[data-edit]")).toBeNull();
+
+  store.kitchenNote = "Bring the dishes together";
+  await basket.updateComplete;
+  await editor.updateComplete;
+  const row = editor.shadowRoot!.querySelector<HTMLButtonElement>("[data-edit]");
+  expect(row?.textContent ?? "").toContain("Bring the dishes together");
+  expect(row!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    basket.shadowRoot!.querySelector(".order-lines")!.getBoundingClientRect().bottom,
+  );
+  await userEvent.click(row!);
+  const dialog = editor.shadowRoot!.querySelector("wt-dialog")!;
+  const field = dialog.querySelector("wt-textarea")!.shadowRoot!.querySelector("textarea")!;
+  expect(field.value).toBe("Bring the dishes together");
+});

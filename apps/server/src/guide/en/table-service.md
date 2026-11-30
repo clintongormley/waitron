@@ -47,8 +47,8 @@ Correct the payment amount and try again, or park the order to save the edits wi
 ## Add a note for a Counter bill {#counter-kitchen-note}
 
 To give the kitchen one instruction for the bill you have open, tap **⋮** above the basket and
-choose **Note for the kitchen**. Write the note and tap **Save**. The menu shows the start of the
-saved note. To remove it, open it again, tap **Clear**, then **Save**.
+choose **Note for the kitchen**. Write the note and tap **Save**. To edit it, tap the note below
+the bill or open it from the menu. To remove it, tap **Clear**, then **Save**.
 
 ## Record cash in or out {#drawer-cash-entry}
 

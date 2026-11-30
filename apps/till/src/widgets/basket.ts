@@ -859,15 +859,12 @@ export class TillBasket extends LitElement {
     if (editor?.editorOpen) editor.panelInset = inset;
   };
 
-  #kitchenNote() {
+  #kitchenNote(billLabel: string, busy: boolean) {
     if (this.hideKitchenNote) return nothing;
     const store = this.store;
-    const busy = store.sending || store.editsLocked || this.orderInFlight;
     const readMenuInset = this.readBillNoteMenuInset;
-    const label = readMenuInset ? store.label || t("floor.unsent_bill_unnumbered") : "";
-    const editor = html`<till-order-kitchen-note
-      .hideHeading=${readMenuInset !== undefined}
-      .billLabel=${label}
+    return html`<till-order-kitchen-note
+      .billLabel=${billLabel}
       .readPanelInset=${readMenuInset}
       .focusMenu=${
         readMenuInset ? () => this.renderRoot.querySelector("wt-row-actions")?.focus() : undefined
@@ -885,18 +882,28 @@ export class TillBasket extends LitElement {
           store.kitchenNote = detail.note;
       }}
     ></till-order-kitchen-note>`;
-    if (!readMenuInset) return editor;
-    const menu = billNoteMenu(label, store.kitchenNote, busy, this.#placeKitchenNote, () =>
-      this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
-    );
-    return html`${menu}${editor}`;
   }
 
   override render() {
-    const lines = this.store.lines;
+    const store = this.store;
+    const lines = store.lines;
+    const busy = store.sending || store.editsLocked || this.orderInFlight;
+    const billLabel = this.readBillNoteMenuInset
+      ? store.label || t("floor.unsent_bill_unnumbered")
+      : "";
+    const kitchenNote = this.#kitchenNote(billLabel, busy);
+    const noteMenu =
+      billLabel && !this.hideKitchenNote
+        ? billNoteMenu(billLabel, store.kitchenNote, busy, this.#placeKitchenNote, () =>
+            this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
+          )
+        : nothing;
+    const beforeLines = billLabel ? noteMenu : kitchenNote;
+    const afterLines = billLabel ? kitchenNote : nothing;
     if (lines.length === 0) {
-      return html`${this.#kitchenNote()} ${this.#pausedNote()}
-        <p class="empty">${t("basket.empty")}</p>`;
+      return html`${beforeLines} ${this.#pausedNote()}
+        <p class="empty">${t("basket.empty")}</p>
+        ${afterLines}`;
     }
     // The owner of `lineIndexes` hears of a change after this basket does, so a place the store no
     // longer has is skipped until it catches up.
@@ -910,7 +917,7 @@ export class TillBasket extends LitElement {
       ? null
       : adjustableListing(this.store, listing, this.orderInFlight);
     return html`
-      ${this.#kitchenNote()} ${this.#pausedNote()}
+      ${beforeLines} ${this.#pausedNote()}
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
         ${shown.map(([line, index]) => {
           const listed = this.#listed(line, listing);
@@ -1117,7 +1124,7 @@ export class TillBasket extends LitElement {
         })}
       </div>
       ${this.discounts === null ? nothing : discountFoot(this.discounts)}
-      ${adjustable === null ? nothing : this.#billAdjust()}
+      ${adjustable === null ? nothing : this.#billAdjust()} ${afterLines}
       ${
         this.modifierLine && this.#modifierSelection
           ? html`<till-modifier-picker
