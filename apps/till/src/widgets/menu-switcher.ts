@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { DROPDOWN_ICONS, baseStyles, registerIcons } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
@@ -10,6 +10,8 @@ import { orderableMenus } from "../menu-filter.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { menuPeriod, type MenuPeriodRow } from "../state/menu-period.js";
 import { dropdownBoxStyles } from "./dropdown-box-styles.js";
+
+registerIcons(DROPDOWN_ICONS);
 
 interface SwitcherMenu {
   id: string;

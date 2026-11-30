@@ -103,6 +103,10 @@ describe("till-menu-switcher", () => {
     expect(trigger(el).getAttribute("aria-label")).toBe("Menu: Bar menu");
     expect(dropdown(el).hasAttribute("opens-below")).toBe(true);
     expect(dropdown(el).hasAttribute("fit-trigger")).toBe(true);
+    // Drawn without a screen around it, so the box itself makes sure its chevron's shape is known.
+    const chevron = el.shadowRoot!.querySelector<HTMLElement>(".menu-box-chevron")!;
+    expect(chevron.getAttribute("name")).toBe("chevron-down");
+    expect(chevron.shadowRoot!.querySelector("svg path")).not.toBeNull();
   });
 
   it("reads Menu while menus are on and none is chosen yet", async () => {
