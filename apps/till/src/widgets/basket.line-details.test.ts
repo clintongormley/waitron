@@ -1201,4 +1201,47 @@ describe("A1694 the opened row's Contains adds the picked extras' allergens", ()
     expect(picker.readOnly).toBe(true);
     expect(contains(picker)).toEqual(["Eggs", "Fish"]);
   });
+
+  it("leaves out an unsent row's extra the menu withdrew from a dish still on it, so Save keeps only what the panel offers", async () => {
+    const held = {
+      lines: [
+        {
+          menuItemId: dish.menuItemId,
+          workingOrderLineId: "l-1",
+          quantity: "1.000",
+          product: dish,
+          extras: [{ ...bread, quantity: 1, descriptions: {}, kitchenName: null }],
+        },
+      ],
+    } as unknown as HeldOrder;
+    const unsentRows: StoredLines = {
+      ...sentRows,
+      lines: sentRows.lines.map((row) => ({ ...row, sentAt: null, firedAt: null })),
+    };
+    const { lines } = basketLinesOf(
+      held,
+      unsentRows,
+      [{ ...dish, offeredModifiers: [{ ...breads, items: [breads.items[1]!] }] }],
+      () => undefined,
+    );
+    expect(lines[0]!.notOffered).toBeUndefined();
+    expect(lines[0]!.extras).toBeUndefined();
+    expect(lines[0]!.notOfferedExtras).toEqual([{ ...bread, quantity: 1 }]);
+    const store = new WorkingOrderStore();
+    store.loadFrom("wo-9", lines, undefined, 4);
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store,
+      lineDetails: true,
+      storedLines: unsentRows,
+    });
+    el.openLineDetails(store.lines[0]!);
+    await el.updateComplete;
+    const picker = pickerOf(el)!;
+    await picker.updateComplete;
+    expect(picker.readOnly).toBe(false);
+    expect(picker.shadowRoot!.querySelector(".retained-extras")).toBeNull();
+    expect(picker.shadowRoot!.querySelector(".confirm")!.textContent!.trim()).toBe(
+      fill(t("modifier.save_amount"), { amount: formatMoney("5.00", currentLocale()) }),
+    );
+  });
 });
