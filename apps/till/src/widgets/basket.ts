@@ -840,8 +840,7 @@ export class TillBasket extends LitElement {
         .querySelector<HTMLElement>(`[data-line-detail="${index}"]`)
         ?.closest<HTMLElement>(".entry");
       if (!row?.checkVisibility()) return;
-      // The add may have just drawn more of what the row must clear (the table screen's draft bar),
-      // and a ResizeObserver reports it only after this frame's scroll: the screen measures it now.
+      // The screen measures its draft bar now: a ResizeObserver would report it after this scroll.
       this.dispatchEvent(new Event("reveal-added"));
       row.scrollIntoView({
         block: "nearest",

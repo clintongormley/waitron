@@ -503,7 +503,6 @@ export class TillShell extends LitElement {
   @property({ attribute: false }) transferCount?: number;
   @property({ type: Boolean }) transferAvailable = false;
   @property({ attribute: false }) affordances: ShellAffordance[] = [];
-  /** A handheld's table buttons, after Floor. */
   @property({ attribute: false }) barTables: readonly BarTable[] = [];
   @property({ attribute: false }) loadLocales?: () => Promise<{ code: string; label: string }[]>;
   /** Suppresses the whole operator `<header>`: a kitchen display shows its board, no operator
@@ -648,7 +647,6 @@ export class TillShell extends LitElement {
 
   override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // More draws its popup after the shell has rendered.
     void this.#settled().then(() => this.#watchHiddenBelow());
     this.#observe();
     if (this.formFactor === "till") {
