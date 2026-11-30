@@ -137,3 +137,56 @@ it("the credit of a receipt that printed a price each prints none", async () => 
   expect(credit).toContain("-50,00");
   expect(credit).not.toContain(each);
 });
+
+it("a full invoice made from a receipt with a refunded payment prints the refund and owes nothing", async () => {
+  const billId = await inTx(venue, async (tx) => {
+    const table = await createTable(tx, { label: `M-${randomUUID()}`, zoneId: venue.zoneId });
+    const lines = [{ menuItemId: venue.offerFor("Seafood rice"), quantity: "1" }];
+    return (await openPartyTab(tx, venue.cfg, { tableId: table.id, lines })).tabId;
+  });
+  const path = `/api/working-orders/${billId}/payments`;
+  const pay = (body: Record<string, string>) =>
+    send(venue.app, venue.cookie, "POST", path, {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      tip: "0.00",
+      ...body,
+    });
+  const cash = await pay({ method: "cash", amount: "25.00", tendered: "25.00", applied: "25.00" });
+  expect(cash.status, JSON.stringify(cash)).toBe(200);
+  const refund = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `${path}/${(cash.json.payment as { id: string }).id}/refunds`,
+    {
+      submissionId: randomUUID(),
+      appliedAmount: "5.00",
+      tipAmount: "0.00",
+      reason: "Returned",
+      override: { personId: venue.adminId, pin: "1234" },
+    },
+  );
+  expect(refund.status, JSON.stringify(refund)).toBe(200);
+  const card = await pay({
+    method: "card",
+    entry: "manual",
+    externalRef: "OP-12",
+    amount: "15.00",
+    applied: "15.00",
+  });
+  expect(card.status, JSON.stringify(card)).toBe(200);
+  const [sale] = await inTx(venue, (tx) =>
+    tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
+  );
+  const receipt = paymentsOf(await paper(sale!.id));
+  expect(receipt.payments).toMatchObject([
+    { method: "cash", amount: "20.00", refunds: [{ amount: "5.00", tip: "0.00" }] },
+    { method: "card", amount: "15.00", refunds: [] },
+  ]);
+  expect(receipt.owed).toBeUndefined();
+
+  const { invoiceSaleId } = await reissue(venue, brandSaleId(sale!.id));
+  expect(paymentsOf(await paper(invoiceSaleId))).toEqual(receipt);
+  expect(paymentsOf((await a4(invoiceSaleId)).result)).toEqual(receipt);
+});

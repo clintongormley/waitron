@@ -31,7 +31,7 @@ export interface InvoiceTyping {
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
   /** On a corrective invoice (R1, R4, R5), the invoice it corrects; `inFull` when it replaces it whole. */
   corrects?: NamedInvoice & { inFull?: true };
-  /** On a full invoice a receipt was made (`sale_reissues`), and on the credit cancelling that
+  /** On a full invoice a receipt was made into (`sale_reissues`), and on the credit cancelling that
    * receipt: the receipt's replacement when it has one, else the receipt. */
   replaces?: NamedInvoice;
   credits?: NamedInvoice;

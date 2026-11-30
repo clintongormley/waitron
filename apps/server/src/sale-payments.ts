@@ -11,7 +11,7 @@ type PaidSale = Pick<
 >;
 
 /**
- * The payments a sale's paper lists, and what it still owes. A full invoice a receipt was made
+ * The payments a sale's paper lists, and what it still owes. A full invoice a receipt was made into
  * (`sale_reissues`) moved no money: it lists the receipt's payments, settled as the receipt is.
  * The credit cancelling that receipt has none of its own and lists nothing.
  */

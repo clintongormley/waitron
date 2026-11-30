@@ -377,3 +377,50 @@ it("names no receipt on an ordinary full invoice or ticket", async () => {
     }
   });
 });
+
+it("types an R1 and an R4 of a receipt's full invoice as correcting it, naming no receipt", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { ticket } = await insertSales(tx);
+    const { invoice } = await insertReissue(tx, ticket);
+    const [series] = await tx
+      .insert(invoiceSeries)
+      .values({ nodeId: invoice.nodeId, code: "RF", purpose: "full_corrective" })
+      .returning();
+    const corrective = {
+      ...invoice,
+      id: undefined,
+      seriesId: series!.id,
+      issuedAt: "2026-10-21T09:00:00.000Z",
+      issuedOffsetMinutes: 120,
+      supplyDay: null,
+      correctsSaleId: invoice.id,
+    };
+    const [r1, r4] = await tx
+      .insert(sales)
+      .values([
+        { ...corrective, invoiceNumber: 1, total: -400 },
+        { ...corrective, invoiceNumber: 2, replacesOriginal: true },
+      ])
+      .returning();
+    const fullInvoice = {
+      invoiceNumber: "F/6",
+      issuedAt: "2026-10-20T10:00:00.000Z",
+      issuedOffsetMinutes: 120,
+    };
+    expect(await readInvoiceTyping(tx, r1!)).toEqual({
+      invoiceType: "R1",
+      corrects: fullInvoice,
+      recipient: recipientOfCustomer,
+    });
+    expect(await readInvoiceTyping(tx, r4!)).toEqual({
+      invoiceType: "R4",
+      corrects: { ...fullInvoice, inFull: true },
+      recipient: recipientOfCustomer,
+    });
+    expect((await readInvoiceTyping(tx, invoice)).replaces).toEqual({
+      invoiceNumber: "T/4",
+      issuedAt: "2026-10-16T23:30:00.000Z",
+      issuedOffsetMinutes: 120,
+    });
+  });
+});
