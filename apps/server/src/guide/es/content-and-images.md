@@ -4,8 +4,7 @@ Puedes añadir texto en francés a una carta en español sin cambiar el idioma d
 el de tus tickets. Elige primero los idiomas del contenido y añade las traducciones cuando las
 necesites. Los nombres para el cliente son opcionales, también en el idioma predeterminado.
 Tus productos, secciones, [extras y opciones](modifiers.md) y unidades comparten estos idiomas.
-La biblioteca de imágenes usa los idiomas principales, pero una fotografía necesita un nombre en el idioma
-predeterminado al subirla o editarla.
+Una fotografía necesita un nombre en el idioma predeterminado al subirla o editarla.
 
 La biblioteca de fotografías de demostración conserva los nombres para el cliente.
 En Cataluña y las Islas Baleares incluyen **Botifarra amb mongetes de la casa**; en la Comunitat
@@ -52,9 +51,8 @@ Abre **Traducciones** en **Productos y cartas** o sigue el enlace de la tarjeta 
 Pulsa el número de nombres pendientes para traducirlos. Elige **Editar todo** para incluir nombres
 que ya tienen texto o para editar una variante regional. Puedes editar los nombres regionales de
 productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incluidas, unidades,
-orden de platos y motivos de cancelación y descuento. Para cambiar el nombre de una foto para una
-variante regional, elige **Editar todo** en su idioma base. Por ejemplo, elige inglés para inglés
-(Reino Unido). Los recuentos y **Traducir todo** abarcan los idiomas principales.
+orden de platos, fotos y motivos de cancelación y descuento. Los recuentos y **Traducir todo**
+abarcan los idiomas principales.
 
 Por ejemplo, con el español como predeterminado y el inglés al lado, puedes guardar **Pan de verano**
 en español y dejar el inglés vacío. Si seleccionas inglés en **Vista previa**, verás **Pan de verano**
@@ -196,8 +194,10 @@ imágenes puede preparar una copia distinta, que se guarda como una foto nueva. 
 pertenece a una entrada cuya imagen sustituiste, y ninguna foto actual usa ese archivo, Waitron te
 pide que edites esa entrada o que elijas otro archivo.
 
-Abre el menú **⋮** de la fotografía y elige **Editar** para añadir traducciones, cambiar su nombre,
-encuadrar la imagen o reemplazarla. También puedes abrir **Editar** desde la foto a tamaño completo.
+Abre el menú **⋮** de la fotografía y elige **Editar** para cambiar un nombre, incluida una
+variante regional, encuadrar la imagen o reemplazarla. También puedes cambiar nombres regionales
+con **Editar todo** para esa variante en **Traducciones**. Puedes abrir **Editar** desde la foto
+a tamaño completo.
 El editor muestra sus dimensiones originales, el nombre de archivo si está registrado, la fecha
 de subida y enlaces a cada sitio donde se usa.
 

@@ -130,14 +130,15 @@ it("commits names, replacement, upload basename and adjusted framing in one requ
 });
 it("accepts names-only edits without requiring image work", async () => {
   const { image, edit } = await fixture();
+  const names = { en: "Renamed", "en-GB": "Regional name" };
   const response = await edit({
-    names: { en: "Renamed" },
+    names,
     framing: DEFAULT_FRAMING,
     expectedRevision: 1,
   });
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({
-    image: { names: { en: "Renamed" }, revision: 2, framing: DEFAULT_FRAMING },
+    image: { names, revision: 2, framing: DEFAULT_FRAMING },
   });
   const stale = await edit({
     names: { en: "Lost update" },
@@ -148,6 +149,13 @@ it("accepts names-only edits without requiring image work", async () => {
   expect(await stale.json()).toEqual({
     error: { code: "image.changed", params: { imageId: image.id } },
   });
+  expect((await readImage(suite.db, image.id)).names).toEqual(names);
+  const cleared = await edit({
+    names: { en: "Renamed" },
+    framing: DEFAULT_FRAMING,
+    expectedRevision: 2,
+  });
+  expect(cleared.status).toBe(200);
   expect((await readImage(suite.db, image.id)).names).toEqual({ en: "Renamed" });
 });
 it("requires a raster hook for every framing save, even before a logo uses the photo", async () => {

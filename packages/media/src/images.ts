@@ -25,9 +25,10 @@ import { departments } from "@waitron/venue-service";
 import {
   AppError,
   compareSearchRanks,
-  contentLanguageCode,
+  contentLanguageTag,
   FALLBACK_LOCALE,
   foldForSearch,
+  resolveEnabledContentText,
   textSearch,
   type SearchRank,
 } from "@waitron/shared";
@@ -130,7 +131,7 @@ function normalizeTranslations(
   }
   const result: Record<string, string> = {};
   for (const [key, text] of Object.entries(value)) {
-    const language = contentLanguageCode(key);
+    const language = contentLanguageTag(key);
     if (typeof text !== "string" || Object.hasOwn(result, language)) {
       throw new AppError("image.invalid_metadata", {});
     }
@@ -480,10 +481,7 @@ export async function listImages(
     throw new AppError("image.invalid_query", {});
   }
   const config = await readContentLanguages(tx, options.fallbackLanguage ?? FALLBACK_LOCALE);
-  const requestedLanguage = contentLanguageCode(options.language ?? config.defaultLanguage);
-  const language = config.languages.includes(requestedLanguage)
-    ? requestedLanguage
-    : config.defaultLanguage;
+  const language = contentLanguageTag(options.language ?? config.defaultLanguage);
   // Relevance ranking is meaningless without a search term — every row would score the same — so an
   // empty search falls back to the date ordering, which is the ordering an absent `sort` already
   // resolves to. The library's first load sends `sort=relevance` with no query.
@@ -507,7 +505,7 @@ export async function listImages(
   if (rows.length === 0) return { images: [], total: 0, unusedTotal: 0 };
   const usage = await countUsages(tx);
 
-  const matched: { row: (typeof rows)[number]; rank: SearchRank | undefined }[] = [];
+  const matched: { row: (typeof rows)[number]; rank: SearchRank | undefined; name: string }[] = [];
   let unusedTotal = 0;
   for (const row of rows) {
     let best: SearchRank | undefined;
@@ -524,23 +522,21 @@ export async function listImages(
     if (unused) unusedTotal++;
     if (show === "unused" && !unused) continue;
     if (show === "low_resolution" && !isLowResolution(row)) continue;
-    matched.push({ row, rank: best });
+    const name =
+      effectiveSort === "name"
+        ? resolveEnabledContentText(row.names, language, config).trim().toLowerCase()
+        : "";
+    matched.push({ row, rank: best, name });
   }
 
-  // An empty or whitespace-only translation is not a name: it falls through to the site default.
   const collator = new Intl.Collator();
-  const displayName = (names: Record<string, string>): string =>
-    (names[language]?.trim() !== undefined && names[language]!.trim() !== ""
-      ? names[language]!.trim()
-      : (names[config.defaultLanguage] ?? "")
-    ).toLowerCase();
   const sign = direction === "asc" ? 1 : -1;
   matched.sort((left, right) => {
     if (effectiveSort === "relevance") {
       const order = compareSearchRanks(left.rank!, right.rank!);
       if (order !== 0) return order;
     } else if (effectiveSort === "name") {
-      const order = collator.compare(displayName(left.row.names), displayName(right.row.names));
+      const order = collator.compare(left.name, right.name);
       if (order !== 0) return sign * order;
     } else {
       const order = left.row.createdAt.getTime() - right.row.createdAt.getTime();

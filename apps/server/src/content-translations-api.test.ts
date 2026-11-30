@@ -992,7 +992,7 @@ describe("bounded multilingual translation HTTP contract", () => {
     ).not.toContain(id);
   });
   it.each([false, true])(
-    "keeps the regional image cell read-only with base name present: %s",
+    "saves and clears a regional photo name with base name present: %s",
     async (hasBaseName) => {
       const names = { es: "Sweet", ...(hasBaseName ? { en: "Dessert" } : {}) };
       const prepared = await samplePreparedImage({ width: 21 });
@@ -1007,34 +1007,20 @@ describe("bounded multilingual translation HTTP contract", () => {
           names,
         });
       });
-      const [row] = (await page(`?language=en-GB&target=image:${image.id}`)).rows;
-      const [cell] = row!.cells;
-      await error(
-        await send("PUT", {
-          edits: [
-            {
-              kind: "image",
-              id: image.id,
-              language: "en-GB",
-              field: "name",
-              expected: cell!.expected,
-              text: "Pudding",
-            },
-          ],
-        }),
-        409,
-        "content.translation_unavailable",
-      );
-      expect(cell).toMatchObject({
-        language: "en-GB",
-        text: null,
-        eligible: false,
-        unavailableReason: "read_only",
-      });
-      expect(await app((tx) => readImage(tx, image.id))).toMatchObject({
-        names,
-        revision: image.revision,
-      });
+      const query = `?language=en-GB&target=image:${image.id}`;
+      const cell = async () => (await page(query)).rows[0]!.cells[0]!;
+      const edit = { kind: "image", id: image.id, language: "en-GB", field: "name" };
+      const save = async (expected: string, text: string | null) =>
+        expect((await send("PUT", { edits: [{ ...edit, expected, text }] })).status).toBe(200);
+      const storedNames = async () => (await app((tx) => readImage(tx, image.id))).names;
+      const blank = await cell();
+      expect(blank).toMatchObject({ text: null, eligible: true });
+      await save(blank.expected, "Pudding");
+      const saved = await cell();
+      expect(saved.text).toBe("Pudding");
+      expect(await storedNames()).toEqual({ ...names, "en-GB": "Pudding" });
+      await save(saved.expected, null);
+      expect(await storedNames()).toEqual(names);
     },
   );
   it("reads both fields across languages without substituting their distinct staff fallbacks", async () => {

@@ -494,9 +494,12 @@ describe("search and sorting", () => {
     });
   });
 
-  it("sorts by name using the requested translation then site default, date in either direction and stable pages", async () => {
+  it("sorts by the requested name, its base and then the site default, with stable pages", async () => {
     await withTransaction(suite.db, async (tx) => {
-      await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "fr"] });
+      await writeContentLanguages(tx, {
+        defaultLanguage: "es",
+        languages: ["es", "en", "en-GB", "fr"],
+      });
       const added = [];
       for (let n = 0; n < 3; n++)
         added.push(
@@ -506,11 +509,12 @@ describe("search and sorting", () => {
               {
                 image: await prepare(9 + n),
                 names: {
-                  en: ["Zulu", "Alpha", "Bravo"][n]!,
+                  es: ["Zulu", "Alpha", "Bravo"][n]!,
+                  ...(n === 1 ? { en: "Yankee" } : {}),
                   ...(n === 0 ? { fr: "Aardvark" } : {}),
                 },
               },
-              { fallbackLanguage: "en" },
+              { fallbackLanguage: "es" },
             )
           ).image,
         );
@@ -539,6 +543,15 @@ describe("search and sorting", () => {
       expect(ids(await listImages(tx, { sort: "name", language: "fr" }))).toEqual(
         added.map((image) => image.id),
       );
+      await tx
+        .update(mediaImages)
+        .set({ names: { ...added[0]!.names, "en-GB": "Aardvark" } })
+        .where(eq(mediaImages.id, added[0]!.id));
+      expect(ids(await listImages(tx, { sort: "name", language: "en-GB" }))).toEqual([
+        added[0]!.id,
+        added[2]!.id,
+        added[1]!.id,
+      ]);
       const first = await listImages(tx, { limit: 2 });
       const second = await listImages(tx, { offset: 2, limit: 2 });
       expect(first.total).toBe(3);
@@ -751,9 +764,11 @@ describe("input boundaries", () => {
 
   it("rejects malformed translation maps", async () => {
     const input = { image: photo, names: { en: "Dish" } };
-    for (const names of [null, [], { zz: "unknown" }, { en: "A", "en-GB": "B" }, { en: 42 }]) {
+    for (const names of [null, [], { zz: "unknown" }, { "en-GB": "A", "en-gb": "B" }, { en: 42 }]) {
       await expect(
-        withTransaction(suite.db, (tx) => uploadImage(tx, { ...input, names } as typeof input, {})),
+        withTransaction(suite.db, (tx) =>
+          uploadImage(tx, { ...input, names } as unknown as typeof input, {}),
+        ),
       ).rejects.toThrow();
     }
   });

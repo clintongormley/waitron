@@ -4,8 +4,7 @@ You can add French text to a Spanish menu without changing the language of the d
 or your receipts. Start by choosing the languages your content supports, then add translations as
 you need them. Customer-facing translations are optional, including in your default language.
 Your products, sections, [extras and options](modifiers.md) and units share these language choices.
-The image library uses the main languages, but a photo still needs a name in your default language when
-you upload or edit it.
+A photo needs a name in your default language when you upload or edit it.
 
 The regional demo's photograph library keeps customer-language labels. In Catalonia
 and the Balearic Islands, these include **Botifarra amb mongetes de la casa**; in the Valencian
@@ -45,10 +44,9 @@ notice.
 Open **Translations** under **Products and menus**, or follow the link on the Languages card.
 Choose a missing count to work on names that need a translation. Choose **Edit all** to include
 names that already have text, or to edit a regional version. You can edit regional names for
-products, variants, options, extras, menus, set menus, sections, included folders, units, courses
-and cancellation and discount reasons. To change a photo name for a regional version, choose
-**Edit all** for its base language. For example, choose English for English (United Kingdom).
-Missing counts and **Translate all** cover the main languages.
+products, variants, options, extras, menus, set menus, sections, included folders, units, courses,
+photos and cancellation and discount reasons. Missing counts and **Translate all** cover the main
+languages.
 
 For example, with Spanish as the default and English alongside, a product whose customer-facing name
 reads **Pan de verano** in Spanish can leave its English one empty while you prepare the translation.
@@ -186,9 +184,10 @@ can prepare a different copy, which is stored as a new photo. If an original fil
 entry whose picture you replaced, and no current photo uses that file, Waitron asks you to edit
 that entry or choose another file.
 
-Open the photograph's **⋮** menu and choose **Edit** to add translations, change its name, frame
-the picture or replace it. You can also open **Edit** from the full-size photo. The editor shows its
-original dimensions, file name if recorded, upload date and links to each place that uses it.
+Open the photograph's **⋮** menu and choose **Edit** to change a name, including a regional
+version, frame the picture or replace it. You can also change regional names in **Translations**
+using **Edit all** for that version. You can open **Edit** from the full-size photo too. The editor
+shows its original dimensions, file name if recorded, upload date and links to each place that uses it.
 
 ## Frame or replace a photo {#framing}
 

@@ -31,8 +31,8 @@ import {
   subscribeLocale,
 } from "@waitron/dashboard-kit";
 import {
-  mainContentLanguages,
-  languageDisplayName,
+  contentLanguageCode,
+  contentLanguageDisplayName,
   resolveEnabledContentText,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
@@ -104,7 +104,10 @@ function refusalField(error: unknown): string {
   const code = codeOf(error);
   if (PHOTO_REFUSALS.has(code)) return "file";
   const language = (error as { params?: { language?: unknown } }).params?.language;
-  if (code === "image.translation_required" && typeof language === "string")
+  if (
+    (code === "image.translation_required" || code === "image.invalid_metadata") &&
+    typeof language === "string"
+  )
     return `name-${language}`;
   return "_form";
 }
@@ -724,7 +727,7 @@ export class ImageLibrary extends LitElement {
     const config = currentContentLanguages();
     return [
       config.defaultLanguage,
-      ...mainContentLanguages(config.languages).filter((code) => code !== config.defaultLanguage),
+      ...config.languages.filter((code) => code !== config.defaultLanguage),
     ];
   }
   /** The fields the editor shows, each with what the form's own check finds once Save was pressed. */
@@ -756,7 +759,9 @@ export class ImageLibrary extends LitElement {
     const generation = this.#editorGeneration;
     const submitted = this.#draft();
     const scope = this.#scope;
-    const metadata: ImageMetadata = { names: editor.names };
+    const metadata: ImageMetadata = {
+      names: Object.fromEntries(Object.entries(editor.names).filter(([, text]) => text.trim())),
+    };
     try {
       const edit = {
         ...metadata,
@@ -1108,18 +1113,24 @@ export class ImageLibrary extends LitElement {
         </div>
         <div class="fields">
           <h3 class="photo-group">${t("image.name")}</h3>
-          ${languages.map(
-            (language) =>
-              html`<wt-input
-                name=${`name-${language}`}
-                label=${languageDisplayName(language, currentLocale(), true, installedContentLanguagePresentation()) + (language === config.defaultLanguage ? ` (${t("image.default")})` : "")}
-                .value=${editor.names[language] ?? ""}
-                ?required=${language === config.defaultLanguage}
-                ?disabled=${this.busy}
-                error=${errors.get(`name-${language}`)!}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
-              ></wt-input>`,
-          )}
+          ${languages.map((language) => {
+            const required = language === config.defaultLanguage;
+            const base = contentLanguageCode(language);
+            const inherited = required
+              ? ""
+              : (base === language ? "" : editor.names[base]?.trim()) ||
+                editor.names[config.defaultLanguage]?.trim();
+            return html`<wt-input
+              name=${`name-${language}`}
+              label=${contentLanguageDisplayName(language, currentLocale(), installedContentLanguagePresentation()) + (required ? ` (${t("image.default")})` : "")}
+              .value=${editor.names[language] ?? ""}
+              .inherited=${inherited ? { value: inherited, suffix: t("image.inherited") } : undefined}
+              ?required=${required}
+              ?disabled=${this.busy}
+              error=${errors.get(`name-${language}`)!}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => this.#name(language, event.detail.value)}
+            ></wt-input>`;
+          })}
           ${this.#editorUseList()}
         </div>
       </div>

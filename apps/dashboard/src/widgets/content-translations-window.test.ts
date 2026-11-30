@@ -6,7 +6,7 @@ import type {
 } from "@waitron/menu/src/content-translation-types.js";
 import { TranslationDrafts } from "./content-translations-model.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale } from "../i18n/t.js";
 import { languageWindow, ContentTranslationWindow } from "./content-translations-window.js";
 
 const languages = [
@@ -769,19 +769,10 @@ it("keeps an inherited regional field empty and names English before the main la
   expect(drafts.submission()).toEqual({ edits: [] });
 });
 
-it("lets keyboard users read how to edit a regional photo's base name", async () => {
-  setLocale("en-GB");
+it("capitalizes a main language that starts a Spanish phone label", async () => {
+  setLocale("es-ES");
   const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
-  const owners = { kind: "image" } as const;
-  const photo = cell({
-    kind: owners.kind,
-    owners,
-    language: "en-GB",
-    eligible: false,
-    unavailableReason: "read_only",
-    effectiveDefaultText: "Main photo name",
-  });
-  const row = { ...item(), kind: owners.kind, owners, cells: [photo], href: "/images" };
+  const row = { ...item(), cells: [cell({ language: "ca" }), cell({ language: "en-GB" })] };
   const { el } = await mountWidget<ContentTranslationWindow>(
     "dashboard-content-translation-window",
     {
@@ -789,7 +780,39 @@ it("lets keyboard users read how to edit a regional photo's base name", async ()
       languages: config.languages,
       anchor: "en-GB",
       main: "ca",
+      width: "phone",
       drafts: new TranslationDrafts(config, row.cells),
+    },
+  );
+  const name = new Intl.DisplayNames("es-ES", { type: "language" }).of("ca")!;
+  expect(el.shadowRoot!.querySelector(".main-label")?.textContent?.trim()).toBe(
+    fill("translations.main_heading", { language: "C" + name.slice(1) }),
+  );
+});
+
+it.each([
+  ["Main photo name", "Blank: shows in English, then Catalan"],
+  [null, "Add a main-language name too"],
+])("lets keyboard users edit a regional photo with main name %s", async (mainName, placeholder) => {
+  setLocale("en-GB");
+  const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
+  const owners = { kind: "image" } as const;
+  const photo = cell({
+    kind: owners.kind,
+    owners,
+    language: "en-GB",
+    effectiveDefaultText: mainName,
+  });
+  const row = { ...item(), kind: owners.kind, owners, cells: [photo], href: "/images" };
+  const drafts = new TranslationDrafts(config, row.cells);
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [row],
+      languages: config.languages,
+      anchor: "en-GB",
+      main: "ca",
+      drafts,
     },
   );
   await fieldsReady(el);
@@ -797,12 +820,19 @@ it("lets keyboard users read how to edit a regional photo's base name", async ()
   el.shadowRoot!.querySelector("a")!.focus();
   await userEvent.tab();
   expect.soft(native.matches(":focus")).toBe(true);
-  expect.soft(native.readOnly).toBe(true);
-  await expect
-    .element(page.elementLocator(native), { timeout: 1000 })
-    .toHaveAccessibleDescription(
-      "This version shares the English photo name. To change it, choose Edit all for English in Translations.",
-    );
+  expect.soft(native.placeholder).toBe(placeholder);
+  expect.soft(native).not.toHaveAccessibleDescription();
+  await userEvent.keyboard("Pudding");
+  expect(drafts.submission().edits).toEqual([
+    {
+      kind: "image",
+      id: photo.id,
+      language: "en-GB",
+      field: "name",
+      expected: "original",
+      text: "Pudding",
+    },
+  ]);
 });
 
 it("uses the pack's short name on a translation field", async () => {

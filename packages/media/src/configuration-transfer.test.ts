@@ -60,6 +60,23 @@ it("accepts image data written as \\x-prefixed hex with one matching metadata ro
   expect(() => validate({})).not.toThrow();
 });
 
+it("accepts canonical regional photo names alongside the main name", () => {
+  const input = wire(tables());
+  input.media_images[0]!.names = JSON.stringify({ en: "Bread", "en-GB": "Roll", "en-US": "Bun" });
+  expect(() => validate(input)).not.toThrow();
+});
+
+it.each([{ fr: "Bread", "en-gb": "Roll" }, { "fr-FR": "Roll" }])(
+  "refuses a noncanonical or regional-only photo names map %j",
+  (names) => {
+    const input = wire(tables());
+    input.media_images[0]!.names = JSON.stringify(names);
+    expect(() =>
+      validate(input, { defaultLanguage: "fr", languages: ["fr", "en", "en-GB"] }),
+    ).toThrow(refused);
+  },
+);
+
 it("refuses metadata that is not the JSON text a raw read hands back", () => {
   // The object shape, which is what a reader assumes and what the engine never answers.
   const asObjects = tables();
