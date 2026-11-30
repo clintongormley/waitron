@@ -8,7 +8,7 @@ What staff get, once the four PRs land:
 - On Pay, a saved full invoice is one line, "Full invoice · Garcia López SL / Printed on Office",
   with **Change**, and **Receipt instead** under it.
 - On Pay's device sheet, a full invoice printed on A4 shows **Invoice printer** where the receipt
-  printer was (frame `r` 3).
+  printer was (frame `r` 3). (Revised 2026-12-01: see "O5c revised after O6".)
 - It goes where it can go today: the device's A4 invoice printer, receipt paper, email, or, with
   none of those, no choice at all. Every printer in one list is O6's, which the owner lands.
 
@@ -152,7 +152,7 @@ saves and draws no window or foot. **Lane A's F3-2 builds on it, not on today's 
 | O5a-0 | Nothing: the window rebuilt on the block; `variant="dark"`; the requests file | nothing | ~180 new / 600 moved; 400 tests; ~3 h |
 | O5a | The full screen, from the bill's menu, its button and the Counter | O5a-0 | ~220; 350 tests + 3,170 moved; ~3 h |
 | O5b | Pay's link, the saved line, Change, Receipt instead | O5a; question 4 | ~220; 350 tests; ~3 h |
-| O5c | The device sheet's Invoice printer (`r` 3) | O4b, O4c, O5b; question 3 | ~80; 150 tests; ~1.5 h |
+| O5c | The device sheet's Invoice printer (`r` 3); revised 2026-12-01, see "O5c revised after O6" | O4b, O4c, O5b; question 3 | ~80; 150 tests; ~1.5 h |
 
 - **O5a-0** splits `invoice-recipient-dialog.ts` (834 lines) into the block and a thin window that
   turns `InvoiceDeliveryOptions` (`api/invoice-delivery-api.ts:42-56`) into the block's list and
@@ -167,7 +167,8 @@ saves and draws no window or foot. **Lane A's F3-2 builds on it, not on today's 
   one call. The printer's name comes from the device-equipment read, whose items carry name and
   kind (`apps/server/src/device-equipment.ts:35-39`, `:128-131`); a printer it does not list reads
   "Printed on A4".
-- **O5c**: with the bill's choice on A4, the sheet's receipt printer dropdown becomes **Invoice
+- **O5c** (superseded 2026-12-01 by "O5c revised after O6" at the end; kept as written): with the
+  bill's choice on A4, the sheet's receipt printer dropdown becomes **Invoice
   printer**, listing only A4 printers of the device's `invoice` role (the item's `kind`; the server
   refuses any other, `invoice-choice-delivery.ts:46-48`). Choosing one sends today's two requests in
   today's order: the device's invoice printer (`PUT /api/device/equipment`), then the bill's choice.
@@ -201,7 +202,7 @@ saves and draws no window or foot. **Lane A's F3-2 builds on it, not on today's 
   Receipt instead, then Cash: a simplified one; hidden over €3,000. `invoice.choice_locked` on Pay.
   Focus back on the link or Change. Hidden while Pay is busy or full invoices are off.
 - **O5c**: the row swaps only for A4 and lists only A4; the two requests in order; the second
-  refused leaves Pay's line on the old printer.
+  refused leaves Pay's line on the old printer. (Superseded: see "O5c revised after O6".)
 
 **Words.** New strings for the heading, Print it, Email it, Printer, "{printer} (A4)", Full invoice
 instead, Receipt instead and the line, in English and Spanish. Changed with them:
@@ -226,7 +227,7 @@ Each PR takes the full review with two Codex run-it reviews, and lands only afte
 **Lane O lands O5a-0, O5a and O5b**: the server is unchanged and the requests file shows the
 bodies are today's, so the invoice is issued, delivered and filed when and where it is today.
 **O5c is arguably the owner's**: one choice on Pay changes where this device prints every later
-invoice (question 3). **O6 is the owner's.**
+invoice (question 3; revised 2026-12-01, see "O5c revised after O6"). **O6 is the owner's.**
 
 ## Questions for the watcher
 
@@ -239,6 +240,7 @@ invoice (question 3). **O6 is the owner's.**
 3. **O5c**: its own PR after O4b and O4c (the till gets the sheet in O4c)? Does it wait for O6's
    design, since O6 changes which printers a full invoice may use? Who lands it? Recommended: its
    own PR after O4c; build it after O6 so it offers O6's list once; the owner lands it.
+   (Watcher, 28 November 04:17: as recommended. Reopened 2026-12-01 in "O5c revised after O6".)
 4. **`q` 2's line: O5b's or lane I's?** The pass-1 split gives "I · Pay with a saved invoice" to
    lane I (line 61) and "see the saved choice in Pay" to O 17 (line 66). I found no such item in
    lane I's `queue.md`, and its 15b PR says the link comes "in the saved-invoice slices".
@@ -253,3 +255,88 @@ invoice (question 3). **O6 is the owner's.**
 - §7.2's "Receipt instead" has no Counter counterpart today: the window offers it only for a table
   bill (`till-app.ts:24992`).
 - §7.11's chosen half in the text colour, against the control's primary (`design-system.md:926`).
+
+## O5c revised after O6 (2026-12-01)
+
+Lines are `main` at `af00fb9efe`, read, not run, unless a run is named; O6 (b2) is open as #4804
+(branch `feat/o-o6-b2-receipt-printers-till`, head `5927d0878a`).
+
+**Verdict: shrink.** O6 already gives the person paying a way to send this invoice to another
+printer: Pay's line names where it will print and Change opens the full invoice screen, whose
+Printer list is O6's (A4 printers, then receipt printers, by name; #4804's
+`invoice-details-screen.ts:234-260`). A printer chosen there is saved under this device
+(`invoice-choice-delivery.ts:41`), so it is used when this device takes the payment
+(`staged-invoice-printer.ts:36-42`, `:110-112`). What O5c still adds is frame `r` 3 and spec §7.3:
+the device sheet still shows **Receipt printer** during a full invoice's payment
+(`widgets/device-sheet.ts:41`, `:47`; no invoice row), and for an A4 invoice nothing prints on that
+printer. The old O5c no longer fits, for three reasons:
+- **"Only A4" is gone.** The bill's choice now takes any listed A4 printer and any listed receipt
+  printer by id (`invoice-choice-delivery.ts:42-57`). **Run:** in `apps/server`,
+  `pnpm exec vitest run src/invoice-choice-delivery.test.ts`: 22 passed, among them "stores a listed
+  receipt printer with its id" (`:309-311`) and "stages A4 on the second A4 printer in the device's
+  list" (`:235`).
+- **The device's invoice printer no longer decides this bill when this device saved the choice.**
+  The full screen saves a named printer (#4804's `#delivery`, `:289-298`), and a choice saved here
+  is used as saved (`staged-invoice-printer.ts:42`). So changing only the device's invoice printer
+  would leave this invoice where it was, and the old plan's two requests were needed only for that.
+- **Its reason for the order of the two requests is gone.** The device's printer went first because
+  the server took only the device's own A4 printer for the bill; since O6 (a1) it takes any listed one.
+
+**What staff see.** On Pay, with a full invoice that is printed (Pay's line names a printer), the
+device sheet shows **Invoice printer** where Receipt printer was, closed on the printer Pay's line
+names. Open, it lists exactly the full invoice screen's Printer rows, with the same headings, order
+and words. Choosing one changes where **this invoice** prints, as Change → Printer → Use full
+invoice would; Pay's line then names it. It does not change the device's invoice printer for later
+bills: that stays in ☰ Equipment (`widgets/equipment-dialog.ts:53`), as today. With email, or a plain
+receipt, the sheet keeps Receipt printer. The button's badge and the switched-off warning keep
+reading the receipt printer (`pay-device-sheet.ts:38-40`, `device-sheet.ts:334`); the warning shows
+under the Invoice printer row only when that row names the receipt printer.
+
+**Requests.** One, already sent today: `PUT /api/working-orders/:id/invoice-choice`, with the
+bill's saved customer sent back unchanged (the till holds it in full: `PartyBill.recipient`,
+`api/floor-api.ts:146-153`; the Counter order's, `api/orders-api.ts:157`) and the new delivery,
+through the save Pay's Change uses (`#saveBillInvoiceChoice`, `till-app.ts:20793`, which
+re-reads Pay at `:11186`; the Counter's through `#saveInvoiceChoice`, `:9471`). No
+`PUT /api/device/equipment`. The rows come from the options read the screen uses
+(`#readInvoiceDeliveryOptions`, `till-app.ts:6216`), not the equipment read, whose invoice choices
+lack the device's own printers (`device-equipment.ts:297-299`). If the read fails, the row shows
+Pay's line's printer alone, and Change still works. `invoice_delivery.printer_invalid` shows under
+the row, then the options are read again; `invoice.choice_locked` as O5b shows it.
+
+**Server: unchanged.** No new request shape and no issuing change.
+
+**Build.** #4804's `#printerOptions` moves to a new `state/invoice-printer-options.ts` used by the
+screen and the sheet; `device-sheet.ts` swaps the row and raises its own event (not
+`device-sheet-pick`, so no equipment request); `pay-device-sheet.ts` and `bill-pay-dialog.ts`
+(2,398 of 2,500) pass the line's printer and the rows; the save sits in `state/pay-invoice-choice.ts`,
+with a few lines in `till-app.ts` (25,155 of 25,250).
+
+**Tests, written first.** `invoice-choice-requests.test.ts`, one new case: a pick of another A4
+printer and of a receipt printer each sends the saved customer unchanged with the new delivery, and
+no equipment request. `device-sheet.test.ts`: the row swaps only for a printed full invoice; the
+rows and words match the screen's for the same options; email and receipt keep Receipt printer.
+`till-app-handheld-pay.test.ts`: after a pick Pay's line names the new printer; `printer_invalid`
+under the row and the options re-read. The screen's suites stay green after the move unchanged.
+`device-sheet.a11y.test.ts`: the swapped row in both themes.
+
+**Pictures**, never committed: the sheet beside `r` 3, closed and open, 390 × 844 light and dark,
+Spanish, and the 1024 till; the refusal under the row.
+
+**Size, estimated:** about 60 new product lines and 40 moved, about 180 test lines; about 2 hours.
+Waits for #4804 (the list it shares).
+
+**Who lands it.** The reason the owner was to land it (one choice on Pay moving every later invoice
+on this device) is gone, and the request is the one the full screen already sends, so lane O lands
+it after lane P's read and the owner's visual OK, unless the watcher takes the alternative below.
+
+**Question for the watcher.** The O6 plan's owner section and lane O's note of 2026-11-30 14:40
+(`questions.md:619`, which you cleared at 14:31, `:629`) call O5c "the receipt choice's twin": a pick there would also change the
+device's invoice printer from then on, as the Receipt printer row does. **Recommended: this bill
+only**, as above: Change already works that way, so the two controls agree; one request, no
+half-saved state; the device's default stays where it is set today. The cost: in one sheet, the
+receipt row changes the device and the invoice row changes the bill. The alternative, the twin,
+adds a second request after the bill's (`PUT /api/device/equipment`, role `invoice`, through
+`#onPayEquipmentPick`, `till-app.ts:11866-11878`, already generic over roles), its failure shown
+under the row with this invoice already moved, about 40 more lines, and the owner lands it. Dropping
+O5c was weighed: it leaves an approved frame unbuilt and the sheet naming a printer that prints
+nothing for an A4 invoice.
