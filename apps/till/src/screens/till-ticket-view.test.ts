@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
 import { qrSvg } from "../qr.js";
+import { es } from "../i18n/strings.js";
 import { t as uiText, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillTicketView } from "./till-ticket-view.js";
@@ -253,34 +254,64 @@ describe("till-ticket-view", () => {
     expect(el.result.invoiceNumber).toBe("A/1");
   });
 
+  const deletedPrinterEn =
+    "The printer was deleted. Waitron won't retry the original there. Open “Print/Reprint” to see the available print options.";
+  const deletedPrinterEs = es["invoice.print_failed_deleted_choose"];
+
   it.each([
-    ["en-GB", "The printer was deleted, so this job will not be retried.", "Automatic retry"],
-    [
-      "es-ES",
-      "La impresora se eliminó, así que este trabajo no se volverá a intentar.",
-      "reintento automático",
-    ],
-  ])(
-    "says a failed original's printer was deleted, with no retry, in %s",
-    async (locale, message, autoRetry) => {
+    ["F1", "en-GB", deletedPrinterEn, "Automatic retry"],
+    ["F1", "es-ES", deletedPrinterEs, es["invoice.print_auto_retry"]],
+    ["F2", "en-GB", deletedPrinterEn, "Automatic retry"],
+    ["F2", "es-ES", deletedPrinterEs, es["invoice.print_auto_retry"]],
+    ["R1", "en-GB", deletedPrinterEn, "Automatic retry"],
+    ["R1", "es-ES", deletedPrinterEs, es["invoice.print_auto_retry"]],
+  ] as const)(
+    "points staff to Print/Reprint after a printer was deleted for a failed %s original in %s",
+    async (invoiceType, locale, message, autoRetry) => {
       setLocale(locale);
       const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
-        result: { ...result, invoiceType: "F1" },
+        result: { ...result, invoiceType },
+        historical: invoiceType !== "F1",
+        historicalDelivery: invoiceType !== "F1",
+        invoicePrintersEnabled: true,
+        receiptCopiesOnly: invoiceType === "R1",
         originalReceiptPrint: {
           status: "failed",
           jobId: "original",
           canRetry: false,
           failureCode: "printer.deleted",
         },
-        originalReceiptAvailable: true,
+        originalReceiptAvailable: invoiceType === "F1",
       });
       const status = el.shadowRoot!.querySelector("[data-test=original-delivery]")!.textContent!;
       expect(status).toContain(message);
+      const printLabel = el
+        .shadowRoot!.querySelector("[data-test=document-print-toggle]")!
+        .textContent!.trim();
+      expect(printLabel).not.toBe("");
+      expect(status).toContain(printLabel);
       expect(status).not.toContain(autoRetry);
-      for (const name of ["print-receipt", "retry-receipt", "reprint"]) {
+      for (const name of ["print-receipt", "retry-receipt"]) {
         expect(el.shadowRoot!.querySelector(`[data-test=${name}]`)).toBeNull();
       }
+      if (invoiceType === "F1") {
+        expect(el.shadowRoot!.querySelector("[data-test=reprint]")).toBeNull();
+      }
       expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
+      if (invoiceType !== "F2") return;
+      for (const availability of ["canPrintReceipt", "invoicePrintersEnabled"] as const) {
+        el[availability] = false;
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector("[data-test=document-print-toggle]")).toBeNull();
+        expect(
+          el.shadowRoot!.querySelector("[data-test=original-delivery] p")?.textContent?.trim(),
+        ).toBe(
+          locale === "en-GB"
+            ? "The printer was deleted. Waitron won't retry the original there."
+            : es["invoice.print_failed_deleted"],
+        );
+        el[availability] = true;
+      }
     },
   );
 

@@ -197,7 +197,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             ? this.renderInvoicePrint()
             : nothing
       }
-      ${this.renderOriginalDelivery(true)}
+      ${this.renderOriginalDelivery({ includeRetry: true })}
       ${
         this.paymentSlip === undefined
           ? nothing
