@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { CurrentOrderRow, CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { heldViews, placeFirstOrder, placeFor, type PlaceContext } from "./draft-place.js";
+import {
+  heldViews,
+  placeFirstOrder,
+  placeFor,
+  samePlace,
+  type Place,
+  type PlaceContext,
+} from "./draft-place.js";
 import type { OrderLine } from "./working-order.js";
 import { draftLayout, sendAllGroups } from "./draft-layout.js";
 import { DraftStore } from "./draft-sync.js";
@@ -471,6 +478,23 @@ const group = (id: string, position: number, state: "held" | "fired" = "held"): 
   remindAt: null,
   lineIds: [],
   summary: id,
+});
+
+describe("samePlace", () => {
+  const later: Place = { kind: "new", slot: 1, afterGroupId: "g1" };
+  it.each<[string, Place | undefined, Place | undefined, boolean]>([
+    ["no place and Fire now", undefined, { kind: "fire" }, true],
+    ["one new course", later, { ...later }, true],
+    ["new courses in other slots", later, { ...later, slot: 2 }, false],
+    ["new courses after other groups", later, { kind: "new", slot: 1 }, false],
+    ["one held group", { kind: "join", groupId: "g1" }, { kind: "join", groupId: "g1" }, true],
+    ["two held groups", { kind: "join", groupId: "g1" }, { kind: "join", groupId: "g2" }, false],
+    ["Fire now and a new course", undefined, later, false],
+    ["a new course and a held group", later, { kind: "join", groupId: "g1" }, false],
+  ])("compares %s", (_, a, b, same) => {
+    expect(samePlace(a, b)).toBe(same);
+    expect(samePlace(b, a)).toBe(same);
+  });
 });
 
 describe("heldViews", () => {

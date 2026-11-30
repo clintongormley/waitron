@@ -1870,6 +1870,17 @@ describe("WorkingOrderStore.splitLine (Split quantity)", () => {
       ]);
     });
 
+    it.each([
+      ["Fire now, from no place", undefined, { kind: "fire" } as const],
+      ["its own new course", later, { ...later }],
+    ])("keeps all three folded when one portion is moved to %s", (_, start, again) => {
+      const s = split();
+      if (start !== undefined) s.setLinePlaces([0, 1, 2], start);
+      const family = [...s.lines];
+      s.setLinePlaces([0], again);
+      expect(s.splitFamily(family[0]!)).toEqual(family);
+    });
+
     it("keeps the family when every portion moves together", () => {
       const s = split();
       const family = [...s.lines];

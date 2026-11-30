@@ -29,7 +29,13 @@ import type { TillCourse } from "../api/device-session-api.js";
 import { menuOfferToTillProduct, type TillProduct, type ZoneDining } from "../api/menu-api.js";
 import type { CustomItemApproval, CustomLine, KitchenNoteSnapshot } from "../api/order-types.js";
 import { productUnit } from "../widgets/product-name.js";
-import { lineCourseId, type DraftPlacement, type Place, type placeFor } from "./draft-place.js";
+import {
+  lineCourseId,
+  samePlace,
+  type DraftPlacement,
+  type Place,
+  type placeFor,
+} from "./draft-place.js";
 
 /**
  * One extras pick on a basket line. `name` and `price` are the client's copy of what the offer
@@ -889,7 +895,7 @@ export class WorkingOrderStore {
     const lines = indexes.flatMap((index) => this.#lines[index] ?? []);
     if (lines.length === 0) return;
     if (shift !== undefined) this.#shiftSlots(shift.from);
-    this.#leaveFamilies(lines);
+    this.#leaveFamilies(lines.filter((line) => !samePlace(line.place, place)));
     for (const line of lines) line.place = { ...place };
     this.#changedLines();
   }

@@ -111,6 +111,16 @@ function placeAmongGroups(courseId: string | null, ctx: PlaceContext): ReturnTyp
     : { place: { kind: "new", slot: before.slot }, shift: { from: before.slot } };
 }
 
+/** Whether two places send a line to the same group; no place means Fire now. */
+export function samePlace(a: Place | undefined, b: Place | undefined): boolean {
+  const left = a ?? { kind: "fire" };
+  const right = b ?? { kind: "fire" };
+  if (left.kind === "new" && right.kind === "new")
+    return left.slot === right.slot && left.afterGroupId === right.afterGroupId;
+  if (left.kind === "join" && right.kind === "join") return left.groupId === right.groupId;
+  return left.kind === "fire" && right.kind === "fire";
+}
+
 export function lineCourseId(line: OrderLine): string | null {
   return line.courseId ?? line.product.courseId ?? null;
 }
