@@ -6430,7 +6430,7 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     // Single-flight (see `submitting`): set before the first await.
     if (this.submitting || this.#refusePaidInPart()) return;
-    if (this.#refuseUnreadBasket()) return;
+    if (this.#refuseUnreadBasket(this.stage === "collect" && !this.#store.dirty)) return;
     if (this.#store.lines.some((line) => line.blocked === "period_ended")) {
       this.errorKey = "menu.last_orders_ended";
       return;
@@ -6655,7 +6655,7 @@ export class TillApp extends LitElement {
     closedZoneId?: string,
   ): Promise<void> {
     if (this.submitting || this.#refusePaidInPart()) return;
-    if (this.#refuseUnreadBasket()) return;
+    if (this.#refuseUnreadBasket(this.stage === "collect" && !this.#store.dirty)) return;
     const placed = this.stage === "collect";
     const storedChoice = this.#counterStoredInvoice;
     const savedFullInvoice =
@@ -6900,8 +6900,8 @@ export class TillApp extends LitElement {
   }
 
   /** A basket held after its stored copy could not be read sends no lines until it is loaded again. */
-  #refuseUnreadBasket(): boolean {
-    if (!this.#store.editsHeld || this.stage === "collect") return false;
+  #refuseUnreadBasket(collecting = this.stage === "collect"): boolean {
+    if (!this.#store.editsHeld || collecting) return false;
     this.errorKey = "held.reread_failed";
     return true;
   }
@@ -7628,6 +7628,7 @@ export class TillApp extends LitElement {
   ): Promise<boolean> {
     if (!(await this.#flushCounterKitchenNote())) return false;
     if (!(this.#store.persisted && this.#store.dirty)) return true;
+    if (this.#refuseUnreadBasket(false)) return false;
     const session = this.#operatorSession;
     const visit = this.#store.loadGeneration;
     const movedOn = () => session !== this.#operatorSession || visit !== this.#store.loadGeneration;

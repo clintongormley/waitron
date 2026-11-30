@@ -370,7 +370,7 @@ export class TillBasket extends LitElement {
   }
 
   #syncPausedNote(): void {
-    if (!this.store.editLockHeld) {
+    if (!this.store.editLockHeld && !this.store.editsHeld) {
       this.#stopPausedNote();
       return;
     }

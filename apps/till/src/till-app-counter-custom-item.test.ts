@@ -1663,6 +1663,67 @@ describe("a custom item's approval at Pay", () => {
       expect(counter().store.lines.map((line) => line.product.name)).toEqual(["Birthday cake"]);
     });
 
+    it.each(["park-order", "place-order", "counter-bill-pay"] as const)(
+      "%s saves nothing from a held basket that something marked as changed",
+      async (action) => {
+        stored.retrieveWorkingOrder.mockRejectedValue({ code: "server.internal", status: 500 });
+        const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 4 });
+        const placeOrder = vi.fn().mockRejectedValue({ code: "server.internal", status: 500 });
+        const { el, api, counter } = await pinApp({
+          offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
+          api: {
+            ...stored,
+            askSaleDeadEnds: noDeadEnds,
+            placeOrder,
+            updateWorkingOrder,
+            getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
+          },
+        });
+        await fillIn(el, await approvedWindow(el, counter()), {
+          name: "Birthday cake",
+          price: "12.50",
+        });
+        emit(counter(), "place-order");
+        await flush(el, 8);
+        expect(counter().store.editsHeld).toBe(true);
+        counter().store.adoptLines(new Map());
+        expect(counter().store.dirty).toBe(true);
+        emit(counter(), action, action === "park-order" ? { label: undefined } : {});
+        await flush(el, 8);
+        expect(updateWorkingOrder).not.toHaveBeenCalled();
+        expect(api.parkOrder).toHaveBeenCalledOnce();
+        expect(placeOrder).not.toHaveBeenCalled();
+        expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+      },
+    );
+
+    it("a placed order's held basket marked as changed sends no edited cash payment", async () => {
+      const recordSale = vi.fn().mockResolvedValue(invoiceOf("12.50"));
+      const { el, counter } = await pinApp({
+        offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
+        api: {
+          ...stored,
+          askSaleDeadEnds: noDeadEnds,
+          placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
+          getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
+          recordSale,
+        },
+      });
+      await fillIn(el, await approvedWindow(el, counter()), {
+        name: "Birthday cake",
+        price: "12.50",
+      });
+      emit(counter(), "place-order");
+      await flush(el, 8);
+      expect((el as unknown as { stage: string }).stage).toBe("collect");
+      counter().store.holdEditsUntilLoad();
+      counter().store.adoptLines(new Map());
+      emit(counter(), "confirm-payment", { method: "cash", amount: "20", guestCount: null });
+      await flush(el, 6);
+      expect(recordSale).not.toHaveBeenCalled();
+      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.reread_failed"));
+    });
+
     it.each(["cash", "reader"] as const)(
       "a %s payment straight from the pay card sends nothing while the basket is held after a failed read",
       async (which) => {
