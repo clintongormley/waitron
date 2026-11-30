@@ -239,13 +239,14 @@ export function calendarSelection(options: {
     if (last && addDays(last[1], 1) === date) last[1] = date;
     else runs.push([date, date]);
   }
-  const summary = runs
+  const ranges = runs
     .map(([from, to]) =>
       formatWeekTitleParts(from, to)
         .map(({ text }) => text)
         .join(""),
     )
     .join(" · ");
+  const summary = done ? ranges.replace(/\s*–\s*/g, "–") : ranges;
   return html`<div
     class="calendar-selection"
     data-test="selection-bar"
