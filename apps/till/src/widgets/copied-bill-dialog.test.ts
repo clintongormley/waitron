@@ -1,0 +1,245 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { commands, page, userEvent } from "vitest/browser";
+import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
+import { setLocale } from "../i18n/t.js";
+import { askIfPaid, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    mouseDrag: (selectors: string[], options?: MouseDragOptions) => Promise<void>;
+    touchGesture: (gesture: TouchGesture) => Promise<void>;
+    parkTouch: () => Promise<void>;
+  }
+}
+
+beforeEach(() => setLocale("en"));
+afterEach(async () => {
+  await commands.parkTouch();
+  cleanupWidgets();
+  setLocale("en");
+  await page.viewport(414, 896);
+});
+
+type Button = HTMLElementTagNameMap["wt-button"];
+type Input = HTMLElementTagNameMap["wt-input"];
+const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
+
+async function ask(bill: { label: string; invoiceNumber?: string } = { label: "Table 9" }) {
+  const { el: host } = await mountWidget<HTMLDivElement>("div", {});
+  const answer = askIfPaid(host, bill);
+  const sheet = host.querySelector<TillCopiedBillDialog>("till-copied-bill-dialog")!;
+  await sheet.updateComplete;
+  const one = <T extends HTMLElement = HTMLElement>(selector: string) =>
+    sheet.shadowRoot!.querySelector<T>(selector)!;
+  const press = async (selector: string) => {
+    one<Button>(selector).click();
+    await sheet.updateComplete;
+  };
+  return { host, sheet, answer, one, press };
+}
+
+async function type(field: Input, value: string) {
+  await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
+}
+
+describe("askIfPaid", () => {
+  it("asks whether the table has paid, and Not paid answers normal and takes the sheet away", async () => {
+    const { host, one, press, answer } = await ask();
+
+    expect(text(one("[data-copied-heading]"))).toBe("Has this table paid?");
+    expect(text(one("[data-copied-body]"))).toBe(
+      "This bill came from the copy this box started from. It may have been paid on the old box after that. Ask the guests.",
+    );
+    expect(text(one("[data-copied-normal]"))).toBe("Not paid: treat as a normal bill");
+    expect(one<Button>("[data-copied-normal]").variant).toBe("primary");
+    expect(text(one("[data-copied-paid]"))).toBe("Paid on the old box");
+    expect(one<Button>("[data-copied-paid]").variant).toBe("secondary");
+    expect(text(one("[data-copied-back]"))).toBe("Back to the bill");
+    expect(one<Button>("[data-copied-back]").variant).toBe("ghost");
+
+    await press("[data-copied-normal]");
+    await expect(answer).resolves.toEqual({ answer: "normal" });
+    expect(host.querySelector("till-copied-bill-dialog")).toBeNull();
+  });
+
+  it("Paid on the old box asks for the invoice number, filled with the bill's, and sends it trimmed", async () => {
+    const { one, press, answer } = await ask({ label: "Table 9", invoiceNumber: "T1-000415" });
+
+    await press("[data-copied-paid]");
+    expect(text(one("[data-copied-heading]"))).toBe("Paid on the old box");
+    expect(text(one("[data-copied-body]"))).toBe(
+      "The guests' receipt shows the old box's invoice number.",
+    );
+    const field = one<Input>("wt-input");
+    expect(field.name).toBe("oldInvoiceNumber");
+    expect(field.label).toBe("Invoice number");
+    expect(field.value).toBe("T1-000415");
+    expect(text(one("[data-copied-close]"))).toBe("Close as paid on the old box");
+    expect(one<Button>("[data-copied-close]").variant).toBe("primary");
+    expect(text(one("[data-copied-unknown]"))).toBe("Not known");
+    expect(one<Button>("[data-copied-unknown]").variant).toBe("secondary");
+    expect(text(one("[data-copied-back]"))).toBe("Back");
+
+    await type(field, "  T1-000416 ");
+    await press("[data-copied-close]");
+    await expect(answer).resolves.toEqual({
+      answer: "paid_on_old_box",
+      oldInvoiceNumber: "T1-000416",
+    });
+  });
+
+  it("keeps Close as paid quiet until a number is typed, spaces not counting", async () => {
+    const { sheet, one, press, answer } = await ask();
+    await press("[data-copied-paid]");
+    const field = one<Input>("wt-input");
+    expect(field.value).toBe("");
+    const close = () => one<Button>("[data-copied-close]");
+    expect(close().variant).toBe("secondary");
+    expect(close().disabled).toBe(true);
+
+    await type(field, "   ");
+    await sheet.updateComplete;
+    expect(close().disabled).toBe(true);
+
+    await type(field, "T1-000415");
+    await sheet.updateComplete;
+    expect(close().variant).toBe("primary");
+    expect(close().disabled).toBe(false);
+    await press("[data-copied-close]");
+    await expect(answer).resolves.toEqual({
+      answer: "paid_on_old_box",
+      oldInvoiceNumber: "T1-000415",
+    });
+  });
+
+  it("Not known sends no number", async () => {
+    const { press, answer } = await ask({ label: "Table 9", invoiceNumber: "T1-000415" });
+    await press("[data-copied-paid]");
+    await press("[data-copied-unknown]");
+    await expect(answer).resolves.toEqual({ answer: "paid_on_old_box", oldInvoiceNumber: null });
+  });
+
+  it("Back from the number returns to the question, and Back to the bill answers nothing", async () => {
+    const { host, one, press, answer } = await ask();
+    await press("[data-copied-paid]");
+    await press("[data-copied-back]");
+    expect(text(one("[data-copied-heading]"))).toBe("Has this table paid?");
+    expect(one("wt-input")).toBeNull();
+
+    await press("[data-copied-back]");
+    await expect(answer).resolves.toBeNull();
+    expect(host.querySelector("till-copied-bill-dialog")).toBeNull();
+  });
+
+  it("Escape answers nothing, on the question and on the number", async () => {
+    const first = await ask();
+    first.one<Button>("[data-copied-normal]").focus();
+    await userEvent.keyboard("{Escape}");
+    await expect(first.answer).resolves.toBeNull();
+
+    const second = await ask();
+    await second.press("[data-copied-paid]");
+    second.one<Input>("wt-input").focus();
+    await userEvent.keyboard("{Escape}");
+    await expect(second.answer).resolves.toBeNull();
+  });
+
+  it("speaks Spanish", async () => {
+    setLocale("es");
+    const { one, press } = await ask();
+    expect(text(one("[data-copied-heading]"))).toBe("¿Ha pagado esta mesa?");
+    expect(text(one("[data-copied-body]"))).toBe(
+      "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado en el servidor anterior después. Pregunta a los clientes.",
+    );
+    expect(text(one("[data-copied-normal]"))).toBe("No ha pagado: tratar como una cuenta normal");
+    expect(text(one("[data-copied-paid]"))).toBe("Pagada en el servidor anterior");
+    expect(text(one("[data-copied-back]"))).toBe("Volver a la cuenta");
+
+    await press("[data-copied-paid]");
+    expect(text(one("[data-copied-heading]"))).toBe("Pagada en el servidor anterior");
+    expect(text(one("[data-copied-body]"))).toBe(
+      "El ticket de los clientes muestra el número de factura del servidor anterior.",
+    );
+    expect(one<Input>("wt-input").label).toBe("Número de factura");
+    expect(text(one("[data-copied-close]"))).toBe("Cerrar como pagada en el servidor anterior");
+    expect(text(one("[data-copied-unknown]"))).toBe("No se sabe");
+    expect(text(one("[data-copied-back]"))).toBe("Atrás");
+  });
+
+  describe("closing like Back, by real pointer input", () => {
+    const DIMMED = "till-copied-bill-dialog wt-dialog dialog > [part=body]";
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
+
+    it("a tap on the dimmed bill answers nothing; a tap on the sheet does not", async () => {
+      await page.viewport(414, 1400);
+      const { answer } = await ask();
+      const settled = vi.fn();
+      void answer.then(settled);
+
+      await commands.mouseDrag(["till-copied-bill-dialog [data-copied-body]"]);
+      await settle();
+      expect(settled, "a tap on the sheet").not.toHaveBeenCalled();
+      await commands.mouseDrag([DIMMED]);
+      await expect(answer).resolves.toBeNull();
+    });
+
+    it("a press that starts on the sheet and lets go over the dimmed bill leaves it open", async () => {
+      await page.viewport(414, 1400);
+      const { answer } = await ask();
+      const settled = vi.fn();
+      void answer.then(settled);
+
+      await commands.mouseDrag(["till-copied-bill-dialog [data-copied-body]", DIMMED]);
+      await settle();
+      expect(settled).not.toHaveBeenCalled();
+    });
+
+    it("a swipe down from the heading answers nothing; a short one or one from the body does not", async () => {
+      const { answer } = await ask();
+      const settled = vi.fn();
+      void answer.then(settled);
+
+      await commands.touchGesture({
+        at: "till-copied-bill-dialog [data-copied-heading]",
+        moveBy: { x: 0, y: 20 },
+      });
+      await commands.touchGesture({
+        at: "till-copied-bill-dialog [data-copied-body]",
+        moveBy: { x: 0, y: 100 },
+      });
+      await settle();
+      expect(settled).not.toHaveBeenCalled();
+      await commands.touchGesture({
+        at: "till-copied-bill-dialog [data-copied-heading]",
+        moveBy: { x: 0, y: 100 },
+      });
+      await expect(answer).resolves.toBeNull();
+    });
+  });
+
+  it("paints the sheet, its words and its Back link from their tokens", async () => {
+    const { host, one } = await ask();
+    const tokens = {
+      "--wt-color-surface": "rgb(1, 2, 3)",
+      "--wt-color-text": "rgb(4, 5, 6)",
+      "--wt-color-primary-text": "rgb(10, 11, 12)",
+      "--wt-font-size-lg": "19px",
+      "--wt-font-size-md": "15px",
+    };
+    const themed = host.parentElement!;
+    for (const [token, value] of Object.entries(tokens)) themed.style.setProperty(token, value);
+
+    expect(getComputedStyle(one("wt-full-screen-panel")).backgroundColor).toBe(
+      tokens["--wt-color-surface"],
+    );
+    expect(getComputedStyle(one("[data-copied-heading]")).fontSize).toBe(
+      tokens["--wt-font-size-lg"],
+    );
+    const body = getComputedStyle(one("[data-copied-body]"));
+    expect(body.color).toBe(tokens["--wt-color-text"]);
+    expect(body.fontSize).toBe(tokens["--wt-font-size-md"]);
+    const back = one<Button>("[data-copied-back]").shadowRoot!.querySelector("button")!;
+    expect(getComputedStyle(back).color).toBe(tokens["--wt-color-primary-text"]);
+  });
+});

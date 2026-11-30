@@ -1751,6 +1751,16 @@ export const en = {
   "bill_discount.giving_over":
     "With this discount, {reason} discounts take {takes}, {over} over its limit.",
   "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
+  "copied_bill.heading": "Has this table paid?",
+  "copied_bill.body":
+    "This bill came from the copy this box started from. It may have been paid on the old box after that. Ask the guests.",
+  "copied_bill.normal": "Not paid: treat as a normal bill",
+  "copied_bill.paid": "Paid on the old box",
+  "copied_bill.back": "Back to the bill",
+  "copied_bill.number_body": "The guests' receipt shows the old box's invoice number.",
+  "copied_bill.number_label": "Invoice number",
+  "copied_bill.close": "Close as paid on the old box",
+  "copied_bill.unknown": "Not known",
   "discount_check.heading": "Check the discount",
   "discount_check.heading_many": "Check {n} discounts",
   "discount_check.remove": "Remove it",
@@ -4724,6 +4734,17 @@ export const es: Record<StringKey, string> = {
   "bill_discount.giving_over":
     "Con este descuento, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
+  "copied_bill.heading": "¿Ha pagado esta mesa?",
+  "copied_bill.body":
+    "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado en el servidor anterior después. Pregunta a los clientes.",
+  "copied_bill.normal": "No ha pagado: tratar como una cuenta normal",
+  "copied_bill.paid": "Pagada en el servidor anterior",
+  "copied_bill.back": "Volver a la cuenta",
+  "copied_bill.number_body":
+    "El ticket de los clientes muestra el número de factura del servidor anterior.",
+  "copied_bill.number_label": "Número de factura",
+  "copied_bill.close": "Cerrar como pagada en el servidor anterior",
+  "copied_bill.unknown": "No se sabe",
   "discount_check.heading": "Revisa el descuento",
   "discount_check.heading_many": "Revisa {n} descuentos",
   "discount_check.remove": "Quitarlo",

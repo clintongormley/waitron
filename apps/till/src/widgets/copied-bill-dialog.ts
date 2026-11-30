@@ -1,0 +1,264 @@
+import { LitElement, css, html } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { live } from "lit/directives/live.js";
+import { baseStyles, submitOnEnter } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-dialog.js";
+import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-input.js";
+import { t } from "../i18n/t.js";
+import { trackDialog } from "./track-dialog.js";
+
+export interface CopiedBill {
+  label: string;
+  invoiceNumber?: string;
+}
+
+export type CopiedBillAnswer =
+  { answer: "normal" } | { answer: "paid_on_old_box"; oldInvoiceNumber: string | null };
+
+/** How far a press from the top of the sheet must travel down before it closes the sheet. */
+const SWIPE_CLOSE_PX = 60;
+
+/**
+ * Asks whether a bill from the copy this box started from was paid on the old box, over `host`.
+ * Resolves with the answer, or null for Back to the bill (and any other close), and takes the
+ * sheet away.
+ */
+export function askIfPaid(host: HTMLElement, bill: CopiedBill): Promise<CopiedBillAnswer | null> {
+  const sheet = document.createElement("till-copied-bill-dialog");
+  sheet.bill = bill;
+  return new Promise((resolve) => {
+    sheet.addEventListener(
+      "copied-bill-answer",
+      (event) => {
+        event.stopPropagation();
+        sheet.remove();
+        resolve((event as CustomEvent<CopiedBillAnswer | null>).detail);
+      },
+      { once: true },
+    );
+    (host.shadowRoot ?? host).append(sheet);
+  });
+}
+
+/** The "Has this table paid?" sheet, rising from the bottom over the bill it is about. */
+@customElement("till-copied-bill-dialog")
+export class TillCopiedBillDialog extends LitElement {
+  static override styles = [
+    baseStyles,
+    css`
+      wt-dialog {
+        --wt-dialog-surface: transparent;
+      }
+      wt-dialog::part(body) {
+        display: grid;
+        grid-template-rows: minmax(0, 1fr);
+        place-items: end center;
+      }
+      wt-full-screen-panel {
+        inline-size: 100%;
+        block-size: auto;
+        max-block-size: 100%;
+        background: var(--wt-color-surface);
+        box-shadow: var(--wt-shadow-2);
+      }
+      @media (min-width: 800px) {
+        wt-full-screen-panel {
+          max-inline-size: var(--wt-dialog-max-width);
+        }
+      }
+      section {
+        display: grid;
+        gap: var(--wt-space-2);
+        padding: 0 var(--wt-space-4) var(--wt-space-5);
+        --copied-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
+      }
+      /* The browser would take a drag here as a scroll and cancel the swipe down that closes. */
+      wt-full-screen-panel::part(handle),
+      .top {
+        touch-action: none;
+      }
+      .top {
+        padding-block-start: var(--wt-space-3);
+      }
+      h2 {
+        margin: 0;
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      p {
+        margin: 0 0 var(--wt-space-3);
+        color: var(--wt-color-text);
+        font-size: var(--wt-font-size-md);
+        line-height: 1.45;
+      }
+      wt-input {
+        margin-block-end: var(--wt-space-3);
+      }
+      .action {
+        --wt-tap-min: var(--copied-action-height);
+        --wt-action-font-size: var(--wt-font-size-lg);
+      }
+      [data-copied-back] {
+        justify-self: center;
+        margin-block-start: var(--wt-space-2);
+        --wt-action-text: var(--wt-color-primary-text);
+        --wt-action-font-size: var(--wt-font-size-md);
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) bill!: CopiedBill;
+
+  @state() private step: "question" | "number" = "question";
+  @state() private number = "";
+
+  #answered = false;
+
+  #answer(detail: CopiedBillAnswer | null): void {
+    if (this.#answered) return;
+    this.#answered = true;
+    this.dispatchEvent(
+      new CustomEvent("copied-bill-answer", { detail, bubbles: true, composed: true }),
+    );
+  }
+
+  #press?: { pointerId: number; y: number; on: "dimmed" | "top" | "sheet" };
+
+  #close(reason: "cancel" | "backdrop"): void {
+    void this.renderRoot.querySelector<WtDialog>("wt-dialog")!.requestClose(reason);
+  }
+
+  #inSheet(event: Event): boolean {
+    return event.composedPath().includes(this.renderRoot.querySelector("wt-full-screen-panel")!);
+  }
+
+  #pressed(event: PointerEvent): void {
+    if (!event.isPrimary) {
+      this.#press = undefined;
+      return;
+    }
+    const path = event.composedPath();
+    const top = path.some((node) => node instanceof Element && node.matches("[part=handle], .top"));
+    this.#press = {
+      pointerId: event.pointerId,
+      y: event.clientY,
+      on: !this.#inSheet(event) ? "dimmed" : top ? "top" : "sheet",
+    };
+  }
+
+  #released(event: PointerEvent): void {
+    const press = this.#press;
+    if (press?.on !== "top" || press.pointerId !== event.pointerId) return;
+    this.#press = undefined;
+    if (event.clientY - press.y >= SWIPE_CLOSE_PX) this.#close("cancel");
+  }
+
+  // As in the Check the discount sheet: the dimmed bill above the sheet is inside the full-screen
+  // dialog, not its backdrop, so a tap there is caught here, and only when the press started there.
+  #clicked(event: MouseEvent): void {
+    const press = this.#press;
+    this.#press = undefined;
+    if (press?.on === "dimmed" && !this.#inSheet(event)) this.#close("backdrop");
+  }
+
+  async #toNumber(): Promise<void> {
+    this.number = this.bill.invoiceNumber ?? "";
+    this.step = "number";
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>("wt-input")!.focus();
+  }
+
+  #closePaid(): void {
+    const typed = this.number.trim();
+    if (typed !== "") this.#answer({ answer: "paid_on_old_box", oldInvoiceNumber: typed });
+  }
+
+  #question() {
+    return html`<p data-copied-body>${t("copied_bill.body")}</p>
+      <wt-button
+        class="action"
+        data-copied-normal
+        variant="primary"
+        @click=${() => this.#answer({ answer: "normal" })}
+        >${t("copied_bill.normal")}</wt-button
+      >
+      <wt-button
+        class="action"
+        data-copied-paid
+        variant="secondary"
+        @click=${() => void this.#toNumber()}
+        >${t("copied_bill.paid")}</wt-button
+      >
+      <wt-button data-copied-back variant="ghost" @click=${() => this.#close("cancel")}
+        >${t("copied_bill.back")}</wt-button
+      >`;
+  }
+
+  #numberStep() {
+    const typed = this.number.trim() !== "";
+    return html`<p data-copied-body>${t("copied_bill.number_body")}</p>
+      <wt-input
+        name="oldInvoiceNumber"
+        autocomplete="off"
+        .label=${t("copied_bill.number_label")}
+        .value=${live(this.number)}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          this.number = event.detail.value;
+        }}
+        @keydown=${(event: KeyboardEvent) =>
+          submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-copied-close]"))}
+      ></wt-input>
+      <wt-button
+        class="action"
+        data-copied-close
+        variant=${typed ? "primary" : "secondary"}
+        ?disabled=${!typed}
+        @click=${() => this.#closePaid()}
+        >${t("copied_bill.close")}</wt-button
+      >
+      <wt-button
+        class="action"
+        data-copied-unknown
+        variant="secondary"
+        @click=${() => this.#answer({ answer: "paid_on_old_box", oldInvoiceNumber: null })}
+        >${t("copied_bill.unknown")}</wt-button
+      >
+      <wt-button data-copied-back variant="ghost" @click=${() => (this.step = "question")}
+        >${t("action.back")}</wt-button
+      >`;
+  }
+
+  override render() {
+    const heading = t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
+    return html`<wt-dialog
+      ${trackDialog()}
+      open
+      full-screen
+      aria-label=${heading}
+      @pointerdown=${(event: PointerEvent) => this.#pressed(event)}
+      @pointerup=${(event: PointerEvent) => this.#released(event)}
+      @pointercancel=${() => (this.#press = undefined)}
+      @click=${(event: MouseEvent) => this.#clicked(event)}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#answer(null);
+      }}
+    >
+      <wt-full-screen-panel rising body-label=${heading}>
+        <section>
+          <div class="top"><h2 data-copied-heading>${heading}</h2></div>
+          ${this.step === "question" ? this.#question() : this.#numberStep()}
+        </section>
+      </wt-full-screen-panel>
+    </wt-dialog>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "till-copied-bill-dialog": TillCopiedBillDialog;
+  }
+}
