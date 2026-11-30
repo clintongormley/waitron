@@ -1698,6 +1698,8 @@ export const en = {
   "bill_discount.approval_over":
     "Removing this makes {reason} discounts take {takes}, {over} over its limit.",
   "bill_discount.approval_past": "Removing this takes {reason} discounts past its limit.",
+  "bill_discount.approval_changed":
+    "The bill changed, so the PIN was not used. Check what removing this does now.",
   "bill_discount.giving_over":
     "With this discount, {reason} discounts take {takes}, {over} over its limit.",
   "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
@@ -4552,6 +4554,8 @@ export const es: Record<StringKey, string> = {
   "bill_discount.approval_over":
     "Si lo quitas, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
   "bill_discount.approval_past": "Si lo quitas, los descuentos «{reason}» pasan de su límite.",
+  "bill_discount.approval_changed":
+    "La cuenta ha cambiado y no se ha usado el PIN. Revisa lo que supone quitarlo ahora.",
   "bill_discount.giving_over":
     "Con este descuento, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
