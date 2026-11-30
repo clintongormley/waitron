@@ -204,8 +204,9 @@ change. A refusal leaves nothing saved.
     start button.
 - **Warning:** when a required language has missing names, a warning note above the table: "{Language}
   is required in {area} and {n} names have no {Language} yet. Customers who choose {Language} see
-  them in {main}." This replaces today's per-row long explanation. The 30 November retake keeps
-  the main language's missing count visible and shows the area warning for other languages.
+  them in {main}." This replaces today's per-row long explanation.
+  The watcher requested the main-language rule on 30 November at 04:28. Keep its missing count
+  visible and omit its area warning.
 - **Table**, three columns: Language, Names, and an unlabelled end column. The ⋮ actions column
   and its inert header are gone. One row per enabled language, main language first:
   - **Language:** the name in bold. The main language carries a "Main language" chip, filled with
