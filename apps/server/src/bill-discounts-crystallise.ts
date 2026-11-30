@@ -35,6 +35,7 @@ import {
 } from "./bill-discounts-read.js";
 import type { TradingContext } from "./trading-context.js";
 import { readPortionBindings } from "./order-portions.js";
+import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
 import { readLockedLines } from "./stored-order-lines.js";
 import { bumpRevision } from "./working-order-edit-state.js";
 import "./errors.js";
@@ -415,51 +416,53 @@ export async function crystalliseBillDiscounts(
   const { input } = bill;
   const standing = notHolding(bill, worked.discounts);
   if (options.asked) refuseStanding(billId, standing);
-  const discountOf = new Map(input.discounts.map((discount) => [discount.id, discount]));
-  // Before any price changes, so a split made while writing copies no pending row to its part.
-  await deletePendingDiscounts(tx, [...discountOf.keys()]);
-  const rows = await readRows(tx, billId);
-  const lineOf = new Map(rows.map((row) => [row.id, row]));
-  const parts: Parts = {
-    rowOf: new Map(rows.map((row) => [row.id, { ...row }])),
-    partsOf: new Map(rows.map(({ id }) => [id, [id]])),
-  };
-  // Recorded before the next discount writes, so a split it makes carries the record's lines.
-  let open: Given | null = null;
-  for (const one of worked.discounts) {
-    const discount = discountOf.get(one.id)!;
-    const held = bill.held.get(one.id)!;
-    if (one.holds !== "set_menu_gone") {
-      const line = discount.target.kind === "bill" ? null : lineOf.get(discount.target.lineId!)!;
-      if (open !== null && open.held.givenTogether !== held.givenTogether) {
-        await recordGiven(tx, billId, open);
-        open = null;
-      }
-      const written = await writeWorked(tx, cfg, billId, parts, discount, one);
-      if (open !== null) {
-        open.written.push(written);
-        open.quantity += line?.quantity ?? 0;
-      } else {
-        const dish = line?.parentLineId == null ? line : lineOf.get(line.parentLineId)!;
-        open = { held, line, dish, quantity: line?.quantity ?? 0, written: [written] };
+  await withPlacedOrderOpenForDiscounts(tx, billId, async () => {
+    const discountOf = new Map(input.discounts.map((discount) => [discount.id, discount]));
+    // Before any price changes, so a split made while writing copies no pending row to its part.
+    await deletePendingDiscounts(tx, [...discountOf.keys()]);
+    const rows = await readRows(tx, billId);
+    const lineOf = new Map(rows.map((row) => [row.id, row]));
+    const parts: Parts = {
+      rowOf: new Map(rows.map((row) => [row.id, { ...row }])),
+      partsOf: new Map(rows.map(({ id }) => [id, [id]])),
+    };
+    // Recorded before the next discount writes, so a split it makes carries the record's lines.
+    let open: Given | null = null;
+    for (const one of worked.discounts) {
+      const discount = discountOf.get(one.id)!;
+      const held = bill.held.get(one.id)!;
+      if (one.holds !== "set_menu_gone") {
+        const line = discount.target.kind === "bill" ? null : lineOf.get(discount.target.lineId!)!;
+        if (open !== null && open.held.givenTogether !== held.givenTogether) {
+          await recordGiven(tx, billId, open);
+          open = null;
+        }
+        const written = await writeWorked(tx, cfg, billId, parts, discount, one);
+        if (open !== null) {
+          open.written.push(written);
+          open.quantity += line?.quantity ?? 0;
+        } else {
+          const dish = line?.parentLineId == null ? line : lineOf.get(line.parentLineId)!;
+          open = { held, line, dish, quantity: line?.quantity ?? 0, written: [written] };
+        }
       }
     }
-  }
-  if (open !== null) await recordGiven(tx, billId, open);
-  for (const { entry, held, takes } of standing) {
-    await recordActivity(tx, {
-      kind: "discount.written_as_it_stood",
-      subjectId: billId,
-      personId: held.requestedBy,
-      data: {
-        ...entry,
-        takes: centsToDecimal(takes),
-        reasonId: held.reasonId,
-        reasonName: held.reasonName,
-        requestedBy: held.requestedBy,
-        approvedBy: held.approvedBy,
-      },
-    });
-  }
-  await bumpRevision(tx, [billId]);
+    if (open !== null) await recordGiven(tx, billId, open);
+    for (const { entry, held, takes } of standing) {
+      await recordActivity(tx, {
+        kind: "discount.written_as_it_stood",
+        subjectId: billId,
+        personId: held.requestedBy,
+        data: {
+          ...entry,
+          takes: centsToDecimal(takes),
+          reasonId: held.reasonId,
+          reasonName: held.reasonName,
+          requestedBy: held.requestedBy,
+          approvedBy: held.approvedBy,
+        },
+      });
+    }
+    await bumpRevision(tx, [billId]);
+  });
 }

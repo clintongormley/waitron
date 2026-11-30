@@ -1606,6 +1606,87 @@ describe("working_orders_enforce_transition's exception for a sent Counter order
   );
 });
 
+/** A held whole-bill discount on order `orderId`, or, with `lineId`, a held discount on that line. */
+function heldDiscount(id, { orderId = null, lineId = null }) {
+  const order = orderId === null ? "null" : `'${orderId}'`;
+  const onLine = lineId === null ? "null" : `'${lineId}'`;
+  return (
+    `insert into bill_discounts (id, working_order_id, line_id, action, percent_bp, origin, ` +
+    ` given_together, position, reason_id, reason_name, policy_snapshot, requested_by, given_at) ` +
+    `values ('${id}', ${order}, ${onLine}, 'discount_percent', 1000, 'given', '${id}', 0, ` +
+    ` 'reason', 'Regular', '{}', 'person', '${STAMP}')`
+  );
+}
+
+describe("working_orders_enforce_transition's exception for a placed order with no sale holding a held discount going back to open", () => {
+  it.each([
+    ["with a party", "ticket_then_pay", "party-frozen"],
+    ["recorded prepay", "prepay", null],
+    ["recorded table_tab", "table_tab", null],
+    ["with no recorded mode", null, null],
+    ["recorded prepay with a party", "prepay", "party-frozen"],
+  ])(
+    "accepts a placed order %s holding a whole-bill discount going back to open alone",
+    (_, serviceMode, partyId) => {
+      const id = `wo-held-${serviceMode}-${partyId}`;
+      sentOrder(id, serviceMode, partyId);
+      connection.exec(heldDiscount(`held-${id}`, { orderId: id }));
+      expect(
+        refusalFor(connection, `update working_orders set status = 'open' where id = '${id}'`),
+      ).toBeUndefined();
+    },
+  );
+
+  it("accepts a placed order with a party going back to open when the held discount is on one of its lines", () => {
+    connection.exec(workingOrder("wo-held-line", "open", { partyId: "party-frozen" }));
+    connection.exec(line("wo-held-line-dish", "wo-held-line", '{"es":"Plato","ca":"Plat"}'));
+    connection.exec(
+      `update working_orders set status = 'placed', zone_id = 'zone-sent', ` +
+        `department_id = 'department-sent', service_mode = 'prepay' where id = 'wo-held-line'`,
+    );
+    connection.exec(heldDiscount("held-wo-held-line", { lineId: "wo-held-line-dish" }));
+    expect(
+      refusalFor(connection, `update working_orders set status = 'open' where id = 'wo-held-line'`),
+    ).toBeUndefined();
+  });
+
+  it("refuses a placed order holding a held discount going back to open once a sale names it", () => {
+    sentOrder("wo-held-sold", "prepay", "party-frozen");
+    connection.exec(heldDiscount("held-wo-held-sold", { orderId: "wo-held-sold" }));
+    connection.exec(saleOf("sale-of-wo-held-sold", "wo-held-sold"));
+    expect(
+      refusalFor(connection, `update working_orders set status = 'open' where id = 'wo-held-sold'`),
+    ).toBe(TRANSITION_REFUSAL);
+  });
+
+  it.each(FROZEN_REOPEN_COLUMNS)(
+    "refuses a placed order holding a held discount going back to open when %s changes with it",
+    (column) => {
+      const id = `wo-held-with-${column}`;
+      sentOrder(id, "prepay", "party-frozen");
+      connection.exec(heldDiscount(`held-${id}`, { orderId: id }));
+      expect(
+        refusalFor(
+          connection,
+          `update working_orders set status = 'open', ${column} = 'changed' where id = '${id}'`,
+        ),
+      ).toBe(TRANSITION_REFUSAL);
+    },
+  );
+
+  it("refuses a placed order with a party going back to open when the held discount is another order's", () => {
+    sentOrder("wo-held-elsewhere", "prepay", "party-frozen");
+    sentOrder("wo-held-other", "prepay");
+    connection.exec(heldDiscount("held-wo-held-other", { orderId: "wo-held-other" }));
+    expect(
+      refusalFor(
+        connection,
+        `update working_orders set status = 'open' where id = 'wo-held-elsewhere'`,
+      ),
+    ).toBe(TRANSITION_REFUSAL);
+  });
+});
+
 describe("working_order_lines_require_open_parent", () => {
   it("refuses a line inserted under a placed order", () => {
     expect(refusalFor(connection, line("line-placed", "wo-placed", '{"es":"a","ca":"b"}'))).toBe(

@@ -7545,7 +7545,28 @@ is open, the database lets it change anything an open order may, so only the cod
 short. The trigger's mode list and `paysAfterSending`'s (`apps/server/src/working-order-context.ts`)
 change together; nothing guards that.
 
+The same file holds the second reopen. A placed order with no sale keeps its discounts held until
+its invoice, and crystallising them (`crystalliseBillDiscounts`,
+`apps/server/src/bill-discounts-crystallise.ts`) writes lines, which the database allows only under
+an open order. `withPlacedOrderOpenForDiscounts` switches such an order to `open` for those writes
+and back to `placed` after them; crystallising calls it after its question to staff is answered, so
+a refusal comes before the order opens, and every invoice path (a payment, unpaid departure, the
+close of day, Print the bill) reaches it through that one call. The trigger's second placed-to-open
+branch allows it as a status-only update, with the same columns held as the first branch, of an
+order no `sales` row names that has a `bill_discounts` row on the order or on one of its lines,
+whatever its party and mode. The owner's words (2026-11-27): "changing a discount changes what is
+payed, which means we need to open/correct the original and issue a new one. so yes, we should be
+able to reopen it".
+
+What the database cannot tell is which caller reopens. Pay for items' move on a party's placed
+order holding a held discount would pass the second branch, so Pay for items stays held to the
+orders the first branch describes by its own check (`sentCounterOrderWithoutReceipt`) and by the
+guard's caller list.
+
 `scripts/sent-order-open.test.ts` reads literals. It finds a `status` property set to the literal
 `"open"` inside a `.set(…)` call or a `set: {…}` object, and `status = 'open'` in one string or
 template naming `update working_orders … set`. It does not see a status held in a variable, built
-by a call, spread from another object, or interpolated into `sql`.
+by a call, spread from another object, or interpolated into `sql`. It also checks that the open
+status is written in `sent-order-open.ts` only inside `withSentOrderOpen` and
+`withPlacedOrderOpenForDiscounts`, and that each is called only from the product files it lists; a
+call through another name (an alias, a re-export, a function held in a variable) is missed.

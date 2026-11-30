@@ -1,5 +1,20 @@
-import { and, eq } from "drizzle-orm";
-import { sales, workingOrders, type Transaction } from "@waitron/db";
+/**
+ * The two places a placed order goes back to `open`: Pay for items' move ({@link withSentOrderOpen})
+ * and writing a placed order's held discounts at its invoice ({@link withPlacedOrderOpenForDiscounts}).
+ * The database allows each by a status-only update (`working_orders_enforce_transition`'s two
+ * placed-to-open branches), and then allows anything an open order allows; outside this file,
+ * `scripts/sent-order-open.test.ts` finds no product write of a literal open status. A caller that
+ * catches a refusal from the wrapped work must do so outside a savepoint wrapping the call, or the
+ * order is left open.
+ */
+import { and, eq, exists, or } from "drizzle-orm";
+import {
+  billDiscounts,
+  sales,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { VENUE_SERVICE } from "./modules.js";
 import { paysAfterSending } from "./working-order-context.js";
 
@@ -35,13 +50,7 @@ export async function hasInvoice(tx: Transaction, workingOrderId: string): Promi
 /**
  * Runs `move` with a sent Counter order with no receipt ({@link sentCounterOrderWithoutReceipt})
  * back at `open`, and sets it `placed` again if `move` left it open; any other bill, `move` alone.
- * `sent` is that answer when the caller read it earlier in this transaction. The database lets a
- * placed order with no party, no sale and a pay-after-sending mode go back to open by a
- * status-only update (`working_orders_enforce_transition`), and then allows anything an open
- * order allows; outside
- * this file, `scripts/sent-order-open.test.ts` finds no product write of a literal open status.
- * A caller that catches a refusal from `move` must do so outside a savepoint wrapping this call,
- * or the order is left open.
+ * `sent` is that answer when the caller read it earlier in this transaction.
  */
 export async function withSentOrderOpen<T>(
   tx: Transaction,
@@ -57,6 +66,55 @@ export async function withSentOrderOpen<T>(
     .set({ status: "placed" })
     .where(and(eq(workingOrders.id, orderId), eq(workingOrders.status, "open")));
   return result;
+}
+
+/**
+ * Runs `write` with a placed order no sale names that holds a discount, on the bill or on one of
+ * its lines, back at `open`, and sets it `placed` again if `write` left it open; any other order
+ * (an open one included), `write` alone. The held row must still exist when this is called: it is
+ * what the database checks.
+ */
+export async function withPlacedOrderOpenForDiscounts<T>(
+  tx: Transaction,
+  orderId: string,
+  write: () => Promise<T>,
+): Promise<T> {
+  if (!(await placedHoldingDiscounts(tx, orderId))) return write();
+  await tx.update(workingOrders).set({ status: "open" }).where(eq(workingOrders.id, orderId));
+  const result = await write();
+  await tx
+    .update(workingOrders)
+    .set({ status: "placed" })
+    .where(and(eq(workingOrders.id, orderId), eq(workingOrders.status, "open")));
+  return result;
+}
+
+async function placedHoldingDiscounts(tx: Transaction, orderId: string): Promise<boolean> {
+  const [order] = await tx
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .where(
+      and(
+        eq(workingOrders.id, orderId),
+        eq(workingOrders.status, "placed"),
+        or(
+          exists(
+            tx
+              .select({ id: billDiscounts.id })
+              .from(billDiscounts)
+              .where(eq(billDiscounts.workingOrderId, orderId)),
+          ),
+          exists(
+            tx
+              .select({ id: billDiscounts.id })
+              .from(billDiscounts)
+              .innerJoin(workingOrderLines, eq(workingOrderLines.id, billDiscounts.lineId))
+              .where(eq(workingOrderLines.workingOrderId, orderId)),
+          ),
+        ),
+      ),
+    );
+  return order !== undefined && !(await hasInvoice(tx, orderId));
 }
 
 async function readSent(tx: Transaction, orderId: string): Promise<boolean> {

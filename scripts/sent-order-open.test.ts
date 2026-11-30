@@ -1,8 +1,11 @@
 /**
- * A sent Counter order with no sale may go back to `open` by a status-only update
- * (`working_orders_enforce_transition` in `packages/db/triggers/core.sql`), and the database then
- * allows anything an open order allows. Only `apps/server/src/sent-order-open.ts` takes that step,
- * around a Pay for items move.
+ * A placed order goes back to `open` by a status-only update in two cases
+ * (`working_orders_enforce_transition`'s two placed-to-open branches in
+ * `packages/db/triggers/core.sql`): a sent Counter order with no sale in a pay-after-sending zone,
+ * and a placed order with no sale holding a held discount; the database then allows anything an
+ * open order allows. Only `apps/server/src/sent-order-open.ts` takes that step: `withSentOrderOpen`
+ * around a Pay for items move, and `withPlacedOrderOpenForDiscounts` to write a placed order's held
+ * discounts at its invoice; each is called only from the files `CALLERS` names.
  *
  * Weaker than its name: it reads LITERALS. In every `.ts` file under `apps/` and `packages/` except
  * `.d.ts`, `*.test.ts` and files under `testing/`, it flags a `status` property (bare, quoted or a
@@ -10,7 +13,8 @@
  * `!` or parentheses) inside the arguments of a `.set(…)` call or inside a `set: {…}` object; and
  * `status = 'open'` after `update working_orders … set` and before any `where` in one string or
  * template literal. A status held in a variable, built by a call, spread from another object, or
- * interpolated into `sql` is unseen.
+ * interpolated into `sql` is unseen. The caller lists read calls by those two names: a call through
+ * another name (an alias, a re-export, a function held in a variable) is unseen.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,6 +29,14 @@ vi.mock("typescript", async (importOriginal) => {
 
 const ROOT = join(import.meta.dirname, "..");
 const ALLOWED = "apps/server/src/sent-order-open.ts";
+/** The functions in {@link ALLOWED} that write the open status, and the product files calling each. */
+const CALLERS = {
+  withPlacedOrderOpenForDiscounts: ["apps/server/src/bill-discounts-crystallise.ts"],
+  withSentOrderOpen: [
+    "apps/server/src/bill-payment-settlement.ts",
+    "apps/server/src/pay-for-items.ts",
+  ],
+};
 const SQL_SET_OPEN =
   /\bupdate\s+(?:"?working_orders"?|\$\{\s*workingOrders\s*\})\s+set\b(?:(?!\bwhere\b)[^;`])*?(?:"status"|\bstatus\b)\s*=\s*'open'/gi;
 
@@ -111,6 +123,45 @@ function openingWrites(source: string): number[] {
   return [...lines].sort((a, b) => a - b);
 }
 
+/** The name of each function declaration in `source` holding one of `lines`. */
+function functionsHolding(source: string, lines: number[]): string[] {
+  const file = ts.createSourceFile("x.ts", source, ts.ScriptTarget.Latest, true);
+  const lineAt = (position: number) => file.getLineAndCharacterOfPosition(position).line + 1;
+  const names = new Set<string>();
+  const visit = (node: ts.Node, holder: string | undefined) => {
+    const name =
+      ts.isFunctionDeclaration(node) && node.name !== undefined ? node.name.text : holder;
+    if (name !== undefined && node !== file) {
+      const [from, to] = [lineAt(node.getStart(file)), lineAt(node.getEnd())];
+      for (const line of lines) if (line >= from && line <= to && name !== holder) names.add(name);
+    }
+    ts.forEachChild(node, (child) => visit(child, name));
+  };
+  visit(file, undefined);
+  return [...names].sort();
+}
+
+/** The product files that call `name` directly. */
+function filesCalling(files: string[], name: string): string[] {
+  return files.filter((path) => {
+    const source = readFileSync(join(ROOT, path), "utf8");
+    if (!source.includes(name)) return false;
+    const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
+    let calls = false;
+    const visit = (node: ts.Node) => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === name
+      )
+        calls = true;
+      if (!calls) ts.forEachChild(node, visit);
+    };
+    visit(file);
+    return calls;
+  });
+}
+
 describe("sent-order-open guard", () => {
   test.each([
     [`await tx.update(t)\n  .set({ status: "open" })`, [2]],
@@ -168,5 +219,14 @@ describe("sent-order-open guard", () => {
       (path: string) => openingWrites(readFileSync(join(ROOT, path), "utf8")).length > 0,
     );
     expect(found).toEqual([ALLOWED]);
+  });
+
+  test("sent-order-open.ts writes the open status only inside its two reopens", () => {
+    const source = readFileSync(join(ROOT, ALLOWED), "utf8");
+    expect(functionsHolding(source, openingWrites(source))).toEqual(Object.keys(CALLERS).sort());
+  });
+
+  test.each(Object.entries(CALLERS))("%s is called only from its listed files", (name, files) => {
+    expect(filesCalling(productFiles, name).sort()).toEqual(files);
   });
 });
