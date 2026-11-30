@@ -28,8 +28,6 @@ export function shareTitle(run: ShareRun, stillToPay: number): string {
   });
 }
 
-/** A split's guests in order: the record's, the one paying `current` when there is one, then each
- * guest still to pay with their share. */
 /** A paid guest's "card · tip €2.44"; a card still at the reader says so instead. */
 function paidDetail(share: PaidShare): string {
   if (share.state === "card") return t("split_equally.card");
@@ -38,10 +36,13 @@ function paidDetail(share: PaidShare): string {
   return fill(t(key), { tip: money(share.tip) });
 }
 
+/** A split's guests in order: the record's, the one paying `current` when there is one (or, with
+ * `detail` "next", paying next), then each guest still to pay with their share. */
 export function shareRows(
   paid: readonly PaidShare[],
   current: string | null,
   due: readonly string[],
+  detail: "split_equally.paying" | "split_equally.next" = "split_equally.paying",
 ): ShareListShare[] {
   const next = paid.length + (current === null ? 0 : 1);
   return [
@@ -56,7 +57,7 @@ export function shareRows(
       : [
           {
             name: guest(paid.length + 1),
-            detail: t("split_equally.paying"),
+            detail: t(detail),
             amount: money(current),
             state: "current" as const,
           },
@@ -90,11 +91,12 @@ export function shareList(
   stillToPay: number,
   paying: string,
   outstanding: string,
+  detail?: "split_equally.next",
 ): TemplateResult {
   const rest = sharesInTurn(decimal(outstanding), stillToPay).slice(1);
   return html`<wt-share-list
     .label=${t("split_equally.shares")}
-    .shares=${shareRows(run.paid, paying, rest)}
+    .shares=${shareRows(run.paid, paying, rest, detail)}
   ></wt-share-list>`;
 }
 

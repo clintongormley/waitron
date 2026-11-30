@@ -89,6 +89,11 @@ async function toWays(el: TillBillPayDialog): Promise<void> {
   await back(payTopBar(el), el);
   await back(splitBar(el), el);
 }
+/** Next on the Paid screen that follows a guest's share. */
+const paidNext = (el: TillBillPayDialog) =>
+  root(el)
+    .querySelector("till-paid-screen")
+    ?.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]");
 const shareTile = (el: TillBillPayDialog) =>
   root(el).querySelector<HTMLElement>('[data-quiet-pay-way="share"]')!;
 
@@ -320,7 +325,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       ?.shares.map(({ name, detail, amount, state }) => [name, detail, amount, state]);
   const breakdown = (el: TillBillPayDialog) =>
     root(el).querySelector("[data-quiet-pay-breakdown] span")?.textContent?.trim();
-  const payment = (id: string, applied: string): BillPaymentView => ({
+  const payment = (id: string, applied: string, tip = "0.00"): BillPaymentView => ({
     id,
     submissionId: `sub-${id}`,
     kind: "share",
@@ -328,7 +333,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     method: "card",
     entry: "reader",
     applied,
-    tip: "0.00",
+    tip,
     tendered: null,
     change: null,
     state: "received",
@@ -353,7 +358,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     await settle(el);
   }
 
-  /** On a phone, Charge pressed and answered as the app answers it, then Take the next. */
+  /** On a phone, Charge pressed and answered as the app answers it, then Paid's Next. */
   async function chargeThenNext(
     el: TillBillPayDialog,
     quotes: TablePayQuoteRequest[],
@@ -373,7 +378,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     el.taken = taken;
     await settle(el);
     const asked = quotes.length;
-    root(el).querySelector<HTMLElement>("[data-pay-next]")!.click();
+    paidNext(el)!.click();
     await settle(el);
     await expect.poll(() => quotes.length).toBeGreaterThan(asked);
   }
@@ -438,7 +443,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     ]);
   });
 
-  it("on a phone, Take the next opens the next guest's screen, the record's guests paid or with a card in progress", async () => {
+  it("on a phone, Next between guests opens the next guest's screen, the record's guests paid or with a card in progress", async () => {
     const el = await onPhone();
     const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
     el.quoteContext = "table bill";
@@ -449,7 +454,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       el,
       quotes,
       "24.44",
-      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
+      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44", "2.44")] },
       { change: null, paymentId: "p1" },
     );
     expect(payTopBar(el).heading).toBe("Guest 2 of 3");
@@ -559,7 +564,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       },
     ],
   ])(
-    "on a phone after Take the next with %s, Back twice shows the four ways with the share chosen, and another way stays on Pay",
+    "on a phone after Paid's Next with %s, Back twice shows the four ways with the share chosen, and another way stays on Pay",
     async (_paid, taken, balance) => {
       const el = await onPhone();
       const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
@@ -674,7 +679,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     },
   );
 
-  it("a paid guest's share refunded elsewhere under the next-guest sheet leaves Take the next with no count", async () => {
+  it("a paid guest's share refunded elsewhere while Paid shows leaves Take the next with no count", async () => {
     const el = await onPhone();
     const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
     el.quoteContext = "table bill";
@@ -693,7 +698,7 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     });
     el.taken = { change: null, paymentId: "p1" };
     await settle(el);
-    expect(root(el).querySelector("[data-pay-next]")).not.toBeNull();
+    expect(paidNext(el)).not.toBeNull();
 
     el.balance = balanceOf({
       received: "0.00",
@@ -844,13 +849,13 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
       {
         received: "34.44",
         outstanding: "38.86",
-        payments: [payment("p1", "24.44"), payment("other", "10.00")],
+        payments: [payment("p1", "24.44", "2.44"), payment("other", "10.00")],
       },
       { change: null, paymentId: "p1" },
     );
     expect(root(el).querySelector('[data-payment="p1"]')).not.toBeNull();
     const given = state === "completed" ? "24.44" : "0.00";
-    const guest1 = refundedElsewhere("24.44");
+    const guest1 = { ...refundedElsewhere("24.44"), tip: "2.44" };
     el.balance = balanceOf({
       received: (34.44 - Number(given)).toFixed(2),
       outstanding: (38.86 + Number(given)).toFixed(2),

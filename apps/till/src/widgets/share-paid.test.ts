@@ -1,0 +1,288 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { html, nothing, render } from "lit";
+import { formatMoney } from "@waitron/shared";
+import { applyTokens, type WtButton, type WtShareList } from "@waitron/ui";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { ShareRun, type ShareTaken } from "../state/share-run.js";
+import type { BillBalance } from "../api/payments-api.js";
+import type { DeviceEquipment } from "../api/device-session-api.js";
+import { BAR_PRINTER, equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { payPrinterOf } from "../state/pay-equipment.js";
+import { sharePaidScreen, sharePaidStyles, type SharePaid } from "./share-paid.js";
+import { tokenColour } from "./test-helpers.js";
+import type { TillPaidScreen } from "./paid-screen.js";
+
+const originalLocale = currentLocale();
+let host: HTMLElement;
+beforeEach(() => {
+  setLocale("en");
+  host = document.createElement("div");
+  document.body.append(host);
+});
+afterEach(() => {
+  host.remove();
+  setLocale(originalLocale);
+});
+
+const money = (amount: string) => formatMoney(amount, currentLocale());
+const balance: BillBalance = {
+  workingOrderId: "wo-4",
+  status: "open",
+  total: "73.30",
+  received: "24.44",
+  reserved: "0.00",
+  outstanding: "48.86",
+  tips: "0.00",
+  payments: [],
+};
+const printers = (available: boolean | null): DeviceEquipment => ({
+  roles: [
+    roleOf(
+      "receipt",
+      available === null ? null : equipmentItem(BAR_PRINTER.id, "Bar", { available }),
+      [],
+    ),
+  ],
+});
+
+interface Share {
+  applied?: string;
+  method?: "card" | "cash";
+  tip?: string;
+  ownReceipt?: boolean;
+  taken?: ShareTaken;
+  /** The device's equipment when the payment was answered. */
+  equipment?: DeviceEquipment | null;
+}
+
+/** Guest 1 of 3 paid as `share` describes. */
+function recorded(share: Share = {}): ShareRun {
+  const run = new ShareRun();
+  run.sending(
+    3,
+    share.applied ?? "24.44",
+    share.method ?? "card",
+    share.tip ?? "0.00",
+    share.ownReceipt ?? false,
+  );
+  const equipment = share.equipment === undefined ? printers(true) : share.equipment;
+  run.taken(share.taken ?? {}, equipment === null ? null : payPrinterOf(equipment));
+  return run;
+}
+
+function drawn(run: ShareRun, over: Partial<SharePaid> = {}): TillPaidScreen {
+  const noop = () => {};
+  render(
+    sharePaidScreen({
+      run,
+      balance,
+      billName: "Bill 1",
+      place: "Table 4",
+      slip: null,
+      change: null,
+      fullInvoice: false,
+      result: nothing,
+      notices: html``,
+      payments: nothing,
+      refusal: nothing,
+      next: noop,
+      changeCount: noop,
+      close: noop,
+      ...over,
+    }),
+    host,
+  );
+  return host.querySelector<TillPaidScreen>("till-paid-screen")!;
+}
+
+/** Guest 1 of 3 paid as `share` describes, drawn as Paid. */
+const shown = (share: Share = {}, over: Partial<SharePaid> = {}): TillPaidScreen =>
+  drawn(recorded(share), over);
+
+/** Guest 1 of 3 paid, drawn as Paid inside a shadow root carrying the dialog's share styles. */
+function styled(over: Partial<SharePaid> = {}): ShadowRoot {
+  const shadow = host.attachShadow({ mode: "open" });
+  applyTokens(host);
+  shadow.adoptedStyleSheets = sharePaidStyles.map((style) => style.styleSheet!);
+  const noop = () => {};
+  render(
+    sharePaidScreen({
+      run: recorded(),
+      balance,
+      billName: "Bill 1",
+      place: "Table 4",
+      slip: null,
+      change: null,
+      fullInvoice: false,
+      result: nothing,
+      notices: html``,
+      payments: nothing,
+      refusal: nothing,
+      next: noop,
+      changeCount: noop,
+      close: noop,
+      ...over,
+    }),
+    shadow,
+  );
+  return shadow;
+}
+
+describe("sharePaidScreen", () => {
+  it("counts a guest's tip in what was taken, and names it on their row", () => {
+    const screen = shown({ tip: "2.44" });
+
+    expect(screen.sentence).toBe(`${money("26.88")} by card`);
+    const row = host.querySelector<WtShareList>("wt-share-list")!.shares[0]!;
+    expect([row.detail, row.amount]).toEqual([`card · tip ${money("2.44")}`, money("24.44")]);
+  });
+
+  it("says the change to give from €30.00 handed over for a €24.43 share, and none for exact cash", () => {
+    const cash = { applied: "24.43", method: "cash" } as const;
+
+    const handed = shown(cash, { change: "5.57" });
+    expect([handed.sentence, handed.extraLine]).toEqual([
+      `${money("24.43")} in cash`,
+      `Give ${money("5.57")} in change`,
+    ]);
+    expect(shown(cash, { change: "0.00" }).extraLine).toBeNull();
+  });
+
+  it.each([
+    ["a switched-on receipt printer", printers(true), "Own receipt sent to Bar"],
+    ["no receipt printer", printers(null), t("paid.own_receipt_no_printer")],
+    ["its receipt printer switched off", printers(false), t("paid.own_receipt_no_printer")],
+  ])("says where an own receipt went on a device with %s", (_, equipment, line) => {
+    expect(shown({ ownReceipt: true, equipment }).receiptLine).toBe(line);
+  });
+
+  it("says an own receipt waits for a card still at the reader, unless no receipt printer is on", () => {
+    const pending = { ownReceipt: true, taken: { pending: "24.44" } };
+    expect(shown(pending).receiptLine).toBe("Own receipt prints when the card goes through");
+    expect(shown({ ...pending, equipment: printers(false) }).receiptLine).toBe(
+      t("paid.own_receipt_no_printer"),
+    );
+  });
+
+  it("names the printer the device has when the guest's card goes through", () => {
+    const taken: ShareTaken = { pending: "24.44" };
+    const run = recorded({ ownReceipt: true, taken });
+    run.received(taken, { kind: "ready", id: "p2", name: "Kitchen" });
+
+    expect(drawn(run).receiptLine).toBe("Own receipt sent to Kitchen");
+  });
+
+  it("says nothing of where the receipt went when the equipment was not read as the card went through", () => {
+    const taken: ShareTaken = { pending: "24.44" };
+    const run = recorded({ ownReceipt: true, taken });
+    run.received(taken, null);
+
+    expect(drawn(run).receiptLine).toBe("");
+  });
+
+  it("refuses above the foot's buttons with the shared form message", async () => {
+    const screen = shown({}, { refusal: html`Not allowed here.` });
+    await screen.updateComplete;
+
+    const message = screen.querySelector('[slot="message"]')!;
+    expect(message.assignedSlot?.closest("wt-foot-button-bar")).not.toBeNull();
+    expect(message.querySelector('.form-message[role="alert"]')?.textContent).toBe(
+      "Not allowed here.",
+    );
+  });
+
+  it("keeps Paid's next and back to itself, and acts on each once", async () => {
+    let [nexts, closes] = [0, 0];
+    const screen = shown({}, { next: () => (nexts += 1), close: () => (closes += 1) });
+    const heard: string[] = [];
+    for (const type of ["paid-next", "paid-back"])
+      host.addEventListener(type, () => heard.push(type));
+    await screen.updateComplete;
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-pay-close]")!.click();
+
+    expect([nexts, closes, heard]).toEqual([1, 1, []]);
+  });
+
+  it("says nothing of an own receipt while the device's equipment has not been read", async () => {
+    const screen = shown({ ownReceipt: true, equipment: null });
+    await screen.updateComplete;
+
+    expect(screen.receiptLine).toBe("");
+    const status = screen.shadowRoot!.querySelector('[role="status"]')!;
+    expect(status.querySelectorAll('[slot="breakdown"] > *')).toHaveLength(0);
+  });
+
+  it("titles a guest's card still at the reader Split equally, and says the card is at the reader", () => {
+    const pending = shown(
+      { taken: { pending: "24.44" } },
+      { result: html`<p>We don't know yet</p>` },
+    );
+    expect([pending.heading, pending.label]).toEqual([
+      "Split equally",
+      "Guest 1: card at the reader",
+    ]);
+
+    const paid = shown();
+    expect([paid.heading, paid.label]).toEqual(["Paid", "Guest 1 paid"]);
+  });
+
+  it("insets the notices above the list like the list", async () => {
+    const shadow = styled({ notices: html`<p role="alert" data-capture-warning>Charged less</p>` });
+    await shadow.querySelector<TillPaidScreen>("till-paid-screen")!.updateComplete;
+    const notice = getComputedStyle(shadow.querySelector("[data-capture-warning]")!);
+    expect([notice.marginLeft, notice.marginRight]).toEqual(["12px", "12px"]);
+  });
+
+  it("spaces the notices apart and leaves the list's inset below the last one", async () => {
+    const shadow = styled({
+      notices: html`<div data-first>Charged less</div>
+        <div data-second>Refund still to make</div>`,
+    });
+    await shadow.querySelector<TillPaidScreen>("till-paid-screen")!.updateComplete;
+    const space = (token: string) => {
+      const probe = document.createElement("div");
+      probe.style.paddingTop = `var(${token})`;
+      shadow.append(probe);
+      const value = parseFloat(getComputedStyle(probe).paddingTop);
+      probe.remove();
+      return value;
+    };
+    const first = shadow.querySelector("[data-first]")!.getBoundingClientRect();
+    const second = shadow.querySelector("[data-second]")!.getBoundingClientRect();
+    const list = shadow.querySelector("wt-share-list")!.getBoundingClientRect();
+
+    expect([second.top - first.bottom, list.top - second.bottom]).toEqual([
+      space("--wt-space-2"),
+      space("--wt-space-3"),
+    ]);
+  });
+
+  it("takes no room for notices when there are none", async () => {
+    const shadow = styled();
+    await shadow.querySelector<TillPaidScreen>("till-paid-screen")!.updateComplete;
+    const notices = shadow.querySelector(".share-paid-notices")!;
+    const list = shadow.querySelector("wt-share-list")!.getBoundingClientRect();
+
+    expect([notices.getBoundingClientRect().height, list.top]).toEqual([
+      0,
+      notices.getBoundingClientRect().top,
+    ]);
+  });
+
+  it("draws Change the number of guests in the link colour", async () => {
+    const shadow = styled();
+    const change = shadow.querySelector<WtButton>("[data-paid-change-count]")!;
+    await change.updateComplete;
+    expect(getComputedStyle(change.shadowRoot!.querySelector("button")!).color).toBe(
+      tokenColour(shadow, "--wt-color-primary-text"),
+    );
+  });
+
+  it("puts a share with no receipt of its own on the bill's receipt, or its full invoice", () => {
+    expect(shown().receiptLine).toBe("On the bill's receipt at the end");
+    expect(shown({}, { fullInvoice: true }).receiptLine).toBe(
+      "On the bill's full invoice at the end",
+    );
+  });
+});

@@ -311,7 +311,8 @@ o **Cancelar** para salir sin imprimir.
 
 Si quien paga quiere justificante, elige **Imprimir justificante de pago** después de cobrar en
 efectivo, con **Otro datáfono** o con lector de tarjetas. Si es un pago parcial, usa el botón en
-**Cobrar** cuando aparezca el pago recibido. Tras el último pago, usa **Documento para el cliente**.
+**Cobrar** cuando aparezca el pago recibido; tras la parte igual de un comensal, está al pie
+de **Pagado**. Tras el último pago, usa **Documento para el cliente**.
 El botón aparece cuando tu dispositivo tiene impresora de justificantes. Si el lector imprime su
 propio justificante, el lector se encarga de ese pago. El justificante muestra el
 pago y cómo se hizo. Con **Otro datáfono**, incluye el datáfono y el número de operación que indicaste.
@@ -1273,10 +1274,12 @@ en esta ventana, en Mostrador o al cobrar una cuenta presentada. Espera a que la
 que no se ha cobrado nada antes de volver a cobrar. Si ya se ha cobrado la tarjeta, la caja
 muestra el cobro como realizado.
 
-**Sigue con el siguiente comensal.** Tras un pago parcial, comprueba **Queda por pagar**. En un
-teléfono, pulsa **Cobrar al siguiente** para continuar; un reparto igual también indica qué parte
-va a cobrarse. Si cambia el grupo, cambia el número de comensales: en una mesa, vuelve a elegir **Dividir a partes
-iguales**; en Mostrador, cambia cuántas personas quedan por pagar. Tras el último pago, elige el
+**Sigue con el siguiente comensal.** Cuando un comensal paga su parte igual de la cuenta de una
+mesa, en un teléfono o en una caja, **Pagado** muestra quién ha pagado y quién va después. Pulsa
+**Siguiente** para el siguiente comensal, o **Cambiar el número de comensales** si cambia el grupo.
+Tras cualquier otro pago parcial, comprueba **Queda por pagar**; en un teléfono, pulsa **Cobrar al
+siguiente** para continuar. En Mostrador, si cambia el grupo, cambia cuántas personas quedan por
+pagar. Tras el último pago, elige el
 [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
 aparte, después del cobro.
 

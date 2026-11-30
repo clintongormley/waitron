@@ -17,6 +17,7 @@ import type { TillTableOrderScreen } from "../src/screens/till-table-order-scree
 import type { TillFloorScreen } from "../src/screens/till-floor-screen.js";
 import type { TillBillPayDialog } from "../src/widgets/bill-pay-dialog.js";
 import type { TillDeviceSheet } from "../src/widgets/device-sheet.js";
+import type { TillPaidScreen } from "../src/widgets/paid-screen.js";
 import type { TillSplitEqually } from "../src/widgets/split-equally.js";
 import type { FormFactor, CapabilityFlag } from "../src/layout.js";
 import type { TillApi } from "../src/api/client.js";
@@ -384,10 +385,30 @@ export const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
 export const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
-export const inDialog = (el: TillApp, selector: string) =>
-  dialog(el)!.shadowRoot!.querySelector<HTMLElement & { error: string; disabled: boolean }>(
-    selector,
+/** The Paid screen that follows a guest's share of Split equally, or null. */
+export const paidScreen = (el: TillApp) =>
+  dialog(el)?.shadowRoot?.querySelector<TillPaidScreen>("till-paid-screen") ?? null;
+
+/** What the Paid screen alerts, in its own foot and in what Pay puts under its amount. */
+export function paidAlerts(el: TillApp): string[] {
+  const shown = paidScreen(el);
+  if (shown === null) return [];
+  return [
+    ...shown.shadowRoot!.querySelectorAll('[role="alert"]'),
+    ...shown.querySelectorAll('[role="alert"]'),
+  ].map(text);
+}
+
+/** Finds `selector` in Pay, or in the Paid screen that follows a guest's share of Split equally. */
+export const inDialog = (el: TillApp, selector: string) => {
+  type Found = HTMLElement & { error: string; disabled: boolean };
+  const shown = dialog(el)!.shadowRoot!;
+  return (
+    shown.querySelector<Found>(selector) ??
+    shown.querySelector("till-paid-screen")?.shadowRoot?.querySelector<Found>(selector) ??
+    null
   );
+};
 export const shownBalance = (el: TillApp) => {
   const balance = dialog(el)?.balance;
   if (inDialog(el, "[data-quiet-pay]") !== null && balance != null)

@@ -815,7 +815,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
   );
 
   /** A table's Pay on a phone split three ways: Guest 1 paid by card, Guest 2's card still at the
-   * reader, and Take the next pressed for Guest 3. `font` is set before Guest 3's row is scrolled
+   * reader, and Next pressed on Guest 2's at-the-reader screen for Guest 3. `font` is set before Guest 3's row is scrolled
    * to, as a phone draws in its own font from the start: the screen scrolls only when the paying
    * guest changes. */
   async function sharePayMidSplit(font?: string) {
@@ -868,7 +868,10 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       el.taken = taken;
       await el.updateComplete;
       quotes.length = 0;
-      await pressed(el, "[data-pay-next]");
+      const shown = el.shadowRoot!.querySelector("till-paid-screen")!;
+      await shown.updateComplete;
+      shown.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+      await el.updateComplete;
     };
     await pressed(el, '[data-quiet-pay-way="share"]');
     await splitAmong(el, 3);

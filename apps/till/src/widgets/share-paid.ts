@@ -1,0 +1,134 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { formMessage, formMessageStyles } from "@waitron/ui";
+import { ref } from "lit/directives/ref.js";
+import { compareDecimal, decimal, equalShare, formatMoney } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-button.js";
+import "./paid-screen.js";
+import type { TillPaidScreen } from "./paid-screen.js";
+import type { PaymentSlipAction } from "./pay-equipment.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import type { BillBalance } from "../api/payments-api.js";
+import { moneyPlus } from "../state/bill-payment.js";
+import type { PaidShare, ShareRun } from "../state/share-run.js";
+import { guest, holdsOtherPayments, shareList } from "./share-pay.js";
+
+const money = (amount: string): string => formatMoney(decimal(amount), currentLocale());
+
+/** Called once for each Paid screen drawn, so focus moves to it as it replaces what was there. */
+const focusOnArrival = (element?: Element) =>
+  void (element as TillPaidScreen | undefined)?.focusBack();
+
+export interface SharePaid {
+  readonly run: ShareRun;
+  readonly balance: BillBalance;
+  readonly billName: string;
+  /** The place Pay was opened from, which the top bar's back and Back to it name. */
+  readonly place: string;
+  readonly slip: PaymentSlipAction | null;
+  readonly fullInvoice: boolean;
+  /** The change to give from the answer, for cash. */
+  readonly change: string | null;
+  /** A card still at the reader: in the tick and sentence's place, and the screen is titled Split equally. */
+  readonly result: TemplateResult | typeof nothing;
+  /** Above the list: warnings and notices that stay whatever the screen. */
+  readonly notices: TemplateResult;
+  /** The bill's payments, shown only while the bill holds one that is not the split's. */
+  readonly payments: TemplateResult | typeof nothing;
+  /** A refusal other than the slip's, which the screen's link shows itself. */
+  readonly refusal: TemplateResult | typeof nothing;
+  readonly next: () => void;
+  readonly changeCount: () => void;
+  readonly close: () => void;
+}
+
+/** Only what the till knows: the server issues an own receipt once the card is received, and
+ * queues it on the device's receipt printer only if that printer is switched on then. If the
+ * device's equipment was not read when the payment was received, it says nothing. */
+function receiptLine(share: PaidShare, fullInvoice: boolean): string {
+  if (share.ownReceipt !== true)
+    return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
+  const printer = share.printer;
+  if (printer === undefined) return "";
+  if (printer.kind !== "ready") return t("paid.own_receipt_no_printer");
+  return share.state === "card"
+    ? t("paid.own_receipt_after_card")
+    : fill(t("paid.own_receipt_sent"), { printer: printer.name });
+}
+
+/** The screen after one guest of Split equally pays, or leaves a card at the reader, while guests are left to pay. */
+export function sharePaidScreen(paid: SharePaid): TemplateResult {
+  const { run, balance } = paid;
+  const last = run.paid.at(-1)!;
+  const nextShare = equalShare(decimal(balance.outstanding), run.left);
+  const atReader = paid.result !== nothing;
+  return html`<till-paid-screen
+    ${ref(focusOnArrival)}
+    .backLabel=${paid.place}
+    .heading=${t(atReader ? "bill_pay.way_share" : "paid.title")}
+    .subtitle=${fill(t("split_equally.subtitle_left"), {
+      bill: paid.billName,
+      amount: money(balance.outstanding),
+    })}
+    .label=${fill(t(atReader ? "split_equally.guest_at_reader" : "split_equally.guest_paid"), {
+      guest: guest(run.paidCount),
+    })}
+    .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
+      amount: money(moneyPlus(last.amount, last.tip)),
+    })}
+    .receiptLine=${receiptLine(last, paid.fullInvoice)}
+    .extraLine=${
+      paid.change === null || compareDecimal(decimal(paid.change), decimal("0")) <= 0
+        ? null
+        : fill(t("paid.change"), { amount: money(paid.change) })
+    }
+    .next=${fill(t("split_equally.next_guest"), {
+      guest: guest(run.paidCount + 1),
+      amount: money(nextShare),
+    })}
+    .backToTable=${fill(t("paid.back_to"), { place: paid.place })}
+    .slip=${paid.slip}
+    @paid-next=${(event: Event) => {
+      event.stopPropagation();
+      paid.next();
+    }}
+    @paid-back=${(event: Event) => {
+      event.stopPropagation();
+      paid.close();
+    }}
+  >
+    ${atReader ? html`<div slot="result">${paid.result}</div>` : nothing}
+    <div class="share-paid">
+      <div class="share-paid-notices">${paid.notices}</div>
+      ${shareList(run, run.left, nextShare, balance.outstanding, "split_equally.next")}
+      <wt-button variant="ghost" data-paid-change-count @click=${paid.changeCount}
+        >${t("split_equally.change_count")}</wt-button
+      >
+      ${holdsOtherPayments(balance, run) ? paid.payments : nothing}
+    </div>
+    ${paid.refusal === nothing ? nothing : html`<div slot="message">${formMessage(paid.refusal)}</div>`}
+  </till-paid-screen>`;
+}
+
+export const sharePaidStyles = [
+  formMessageStyles,
+  css`
+    .share-paid {
+      display: grid;
+    }
+
+    .share-paid-notices:has(> *) {
+      display: grid;
+      gap: var(--wt-space-2);
+      margin-block-end: var(--wt-space-3);
+    }
+
+    .share-paid-notices > * {
+      margin-inline: var(--wt-space-3);
+    }
+
+    .share-paid [data-paid-change-count] {
+      justify-self: center;
+      --wt-action-text: var(--wt-color-primary-text);
+    }
+  `,
+];

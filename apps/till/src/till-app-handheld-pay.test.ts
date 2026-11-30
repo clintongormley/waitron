@@ -87,6 +87,8 @@ import {
   guestsStillToPay,
   splitAmong,
   splitStart,
+  paidScreen,
+  paidAlerts,
 } from "../test/bill-pay-app.js";
 import {
   openPartyMenu,
@@ -3231,7 +3233,7 @@ describe("till-app: the next guest on a handheld", () => {
     await vi.waitFor(() => expect(inDialog(el, "[data-pay-next]")).not.toBeNull());
     await flush(el);
     expect(el.shadowRoot!.querySelector('.error[role="alert"]')).toBeNull();
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("payment_slip.capture_failed"));
+    expect(paidAlerts(el)).toEqual([t("payment_slip.capture_failed")]);
   });
 
   it("leaves the slip warning behind on the next guest's form", async () => {
@@ -3264,7 +3266,7 @@ describe("till-app: the next guest on a handheld", () => {
     await takeBillPaymentFromDialog(el);
     await vi.waitFor(() => expect(inDialog(el, "[data-pay-next]")).not.toBeNull());
     await flush(el);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("payment_slip.capture_failed"));
+    expect(paidAlerts(el)).toEqual([t("payment_slip.capture_failed")]);
 
     await press(el, "[data-pay-next]");
     await flush(el);
@@ -3334,7 +3336,7 @@ describe("till-app: the next guest on a handheld", () => {
     },
   );
 
-  it("after the first of three shares, the sheet offers the second, which previews a share among two", async () => {
+  it("after the first of three shares, Paid offers the second, which previews a share among two", async () => {
     const { el } = await mountApp(
       onPhone({
         previewBillPayment: vi.fn().mockResolvedValue(share),
@@ -3357,15 +3359,12 @@ describe("till-app: the next guest on a handheld", () => {
 
     await vi.waitFor(() =>
       expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-        t("bill_pay.next_share").replace("{n}", "2").replace("{m}", "3"),
+        t("split_equally.next_guest")
+          .replace("{guest}", "Guest 2")
+          .replace("{amount}", money("40.00")),
       ),
     );
-    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
-    expect(text(inDialog(el, "[data-pay-taken-reader]"))).toBe(
-      t("bill_pay.taken_on_reader")
-        .replace("{amount}", money("40.00"))
-        .replace("{reader}", "Lector 2"),
-    );
+    expect(paidScreen(el)!.sentence).toBe(t("paid.by_card").replace("{amount}", money("40.00")));
     expect(inDialog(el, "till-pay-equipment")).toBeNull();
 
     await press(el, "[data-pay-next]");
@@ -3381,7 +3380,7 @@ describe("till-app: the next guest on a handheld", () => {
       });
   });
 
-  it("a card still at the reader warns, and offers the next guest with no count", async () => {
+  it("a card still at the reader warns, and the screen between guests offers the next guest by name and share", async () => {
     const { el } = await mountApp(
       onPhone({
         previewBillPayment: vi.fn().mockResolvedValue(share),
@@ -3406,7 +3405,11 @@ describe("till-app: the next guest on a handheld", () => {
         t("bill_pay.uncertain").replace("{amount}", money("40.00")),
       ),
     );
-    expect(text(inDialog(el, "[data-pay-next]"))).toBe(t("bill_pay.next"));
+    expect(text(inDialog(el, "[data-pay-next]"))).toBe(
+      t("split_equally.next_guest")
+        .replace("{guest}", "Guest 2")
+        .replace("{amount}", money("40.00")),
+    );
     expect(inDialog(el, "[data-pay-taken-reader]")).toBeNull();
     expect(paymentStart(el)).toBeNull();
   });
@@ -3435,7 +3438,9 @@ describe("till-app: the next guest on a handheld", () => {
     await takeBillPaymentFromDialog(el);
     await vi.waitFor(() =>
       expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-        t("bill_pay.next_share").replace("{n}", "2").replace("{m}", "3"),
+        t("split_equally.next_guest")
+          .replace("{guest}", "Guest 2")
+          .replace("{amount}", money("40.00")),
       ),
     );
 
@@ -3443,7 +3448,9 @@ describe("till-app: the next guest on a handheld", () => {
     await takeBillPaymentFromDialog(el);
     await vi.waitFor(() =>
       expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-        t("bill_pay.next_share").replace("{n}", "3").replace("{m}", "3"),
+        t("split_equally.next_guest")
+          .replace("{guest}", "Guest 3")
+          .replace("{amount}", money("40.00")),
       ),
     );
 
@@ -3455,6 +3462,69 @@ describe("till-app: the next guest on a handheld", () => {
         shareOf: 1,
       });
   });
+
+  it.each([
+    ["a phone", true],
+    ["a till", false],
+  ])(
+    "on %s, Paid prints the share's slip once, and the last guest still opens the receipt",
+    async (_, phone) => {
+      const paidCash = (id: string, outstanding: string, invoice?: TillSaleResult) =>
+        takenOf(
+          { id, method: "cash", entry: null, applied: "40.00", tendered: "40.00", change: "0.00" },
+          { total: "120.00", received: (120 - Number(outstanding)).toFixed(2), outstanding },
+          invoice,
+        );
+      const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+      const stubs = {
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [
+            roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER]),
+            roleOf("card_terminal", SECOND_READER, [SECOND_READER]),
+          ],
+        }),
+        previewBillPayment: vi.fn().mockResolvedValue(cash("40.00", "0.00")),
+        takeBillPayment: vi
+          .fn()
+          .mockResolvedValueOnce(paidCash("share-1", "80.00"))
+          .mockResolvedValueOnce(paidCash("share-2", "40.00"))
+          .mockResolvedValueOnce(paidCash("share-3", "0.00", saleOf("120.00"))),
+        printPaymentSlip,
+      };
+      const { el } = await mountApp(phone ? onPhone(stubs) : stubs);
+      const order = phone ? await openPhoneTable(el) : await openTable(el);
+      await pressPaySheet(el, order);
+      await choosePayWay(el, "share");
+      await splitAmong(el, 3);
+      const payCash = async () => {
+        await choosePayMethod(el, "cash");
+        await type(el, "tendered", "40");
+        await takeBillPaymentFromDialog(el);
+      };
+      await payCash();
+      await vi.waitFor(() => expect(paidScreen(el)?.label).toBe("Guest 1 paid"));
+
+      await press(el, "[data-print-payment-slip]");
+      await vi.waitFor(() =>
+        expect(text(inDialog(el, "[data-paid-slip-printed]"))).toBe(t("payment_slip.printed")),
+      );
+      expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
+      expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "share-1");
+
+      await press(el, "[data-pay-next]");
+      await payCash();
+      await vi.waitFor(() => expect(paidScreen(el)?.label).toBe("Guest 2 paid"));
+      await press(el, "[data-pay-next]");
+      await payCash();
+      await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
+      expect(dialog(el)).toBeNull();
+      expect(sent().map(({ kind, shareOf }) => ({ kind, shareOf }))).toEqual([
+        { kind: "share", shareOf: 3 },
+        { kind: "share", shareOf: 2 },
+        { kind: "share", shareOf: 1 },
+      ]);
+    },
+  );
 });
 
 describe("till-app: a card the reader has not answered, on a handheld", () => {
@@ -3620,9 +3690,11 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await tick(el);
 
     expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
-    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
+    expect(paidScreen(el)!.sentence).toBe(t("paid.by_card").replace("{amount}", money("40.00")));
     expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-      t("bill_pay.next_share").replace("{n}", "2").replace("{m}", "3"),
+      t("split_equally.next_guest")
+        .replace("{guest}", "Guest 2")
+        .replace("{amount}", money("40.00")),
     );
     await tick(el, 3);
     expect(reads()).toBe(1);
@@ -3732,13 +3804,13 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       const after = bothAt("pending", { ...second, state: "received" });
       await nextGuest(el, { ...takenOf({ ...second, state: "received" }, {}), balance: after });
       const shown = dialog(el)!.taken;
-      expect(text(inDialog(el, "[data-pay-taken-reader]"))).toContain("Lector 2");
+      expect(paidScreen(el)!.label).toBe("Guest 2 paid");
       getBillBalance.mockResolvedValue(bothAt("received", { ...second, state: "received" }));
 
       await tick(el);
 
       expect(dialog(el)!.taken).toBe(shown);
-      expect(text(inDialog(el, "[data-pay-taken-reader]"))).toContain("Lector 2");
+      expect(paidScreen(el)!.label).toBe("Guest 2 paid");
       expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_received"));
       expect(dialog(el)!.balance!.payments[0]!.state).toBe("received");
     });
@@ -3766,13 +3838,13 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       await choosePayMethod(el, "cash");
       await type(el, "tendered", "50");
       await takeBillPaymentFromDialog(el);
-      const change = t("bill_pay.taken_change").replace("{amount}", money("10.00"));
-      await vi.waitFor(() => expect(text(inDialog(el, "[data-pay-taken]"))).toBe(change));
+      const change = t("paid.change").replace("{amount}", money("10.00"));
+      await vi.waitFor(() => expect(paidScreen(el)?.extraLine).toBe(change));
       getBillBalance.mockResolvedValue(bothAt("received", paidCash));
 
       await tick(el);
 
-      expect(text(inDialog(el, "[data-pay-taken]"))).toBe(change);
+      expect(paidScreen(el)!.extraLine).toBe(change);
       expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_received"));
     });
 
@@ -4053,7 +4125,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       getBillBalance.mockResolvedValue(bothAt("pending", { ...second, state: "received" }));
       await tick(el);
       expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-        t("bill_pay.next_share").replace("{n}", "3").replace("{m}", "3"),
+        t("split_equally.next_guest")
+          .replace("{guest}", "Guest 3")
+          .replace("{amount}", money("40.00")),
       );
       getBillBalance.mockResolvedValue(
         balanceOf({
@@ -4488,7 +4562,9 @@ describe("the document choice on a handheld", () => {
       await takeBillPaymentFromDialog(el);
       await vi.waitFor(() =>
         expect(text(inDialog(el, "[data-pay-next]"))).toBe(
-          t("bill_pay.next_share").replace("{n}", String(next)).replace("{m}", "3"),
+          t("split_equally.next_guest")
+            .replace("{guest}", `Guest ${next}`)
+            .replace("{amount}", money("40.00")),
         ),
       );
       await press(el, "[data-pay-next]");
@@ -7224,7 +7300,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     await flush(el);
     expect(sent()).toHaveLength(4);
     expect(sent()[3]!.submissionId).toBe(sent()[0]!.submissionId);
-    expect(inDialog(el, "[data-pay-taken]")).not.toBeNull();
+    expect(paidScreen(el)).not.toBeNull();
     await press(el, "[data-pay-next]");
     await choosePayMethod(el, "card");
     getDeviceEquipment.mockResolvedValue(takenByMarc);

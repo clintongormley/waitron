@@ -1,0 +1,761 @@
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { page } from "vitest/browser";
+import { formatMoney } from "@waitron/shared";
+import type { WtShareList, WtStepper, WtTopBar } from "@waitron/ui";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
+import "./bill-pay-dialog.js";
+import { splitAmong } from "../../test/bill-pay-app.js";
+import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { TillPaidScreen } from "./paid-screen.js";
+import type { TillSplitEqually } from "./split-equally.js";
+import type { TablePayQuoteRequest } from "../state/table-pay-quote.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
+
+const originalLocale = currentLocale();
+beforeEach(() => setLocale("en"));
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(originalLocale);
+});
+
+const balanceOf = (over: Partial<BillBalance> = {}): BillBalance => ({
+  workingOrderId: "wo-4",
+  status: "open",
+  total: "73.30",
+  received: "0.00",
+  reserved: "0.00",
+  outstanding: "73.30",
+  tips: "0.00",
+  payments: [],
+  ...over,
+});
+const payment = (id: string, applied: string, over: Partial<BillPaymentView> = {}) =>
+  ({
+    id,
+    submissionId: `sub-${id}`,
+    kind: "share",
+    shareOf: 3,
+    method: "card",
+    entry: "reader",
+    applied,
+    tip: "0.00",
+    tendered: null,
+    change: null,
+    state: "received",
+    createdAt: "2026-11-28T20:00:00Z",
+    receivedAt: "2026-11-28T20:00:00Z",
+    refunds: [],
+    ...over,
+  }) satisfies BillPaymentView;
+
+/** A table's Pay, on a till unless `phone`. */
+const mount = (phone: boolean, over: Partial<TillBillPayDialog> = {}) =>
+  mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
+    quiet: true,
+    way: "whole",
+    billName: "Bill 1",
+    tableName: "Table 4",
+    receiptGuests: 3,
+    tipsEnabled: false,
+    balance: balanceOf(),
+    lines: [],
+    quoteContext: "table bill",
+    ...(phone
+      ? {
+          handheld: true,
+          takesReaderCard: true,
+          cardReader: "stripe_terminal",
+        }
+      : { cardReader: "simulator", takesManualCard: true }),
+    fixedReader: { name: "Reader 1" },
+    ...over,
+  }).then(({ el }) => el);
+
+const root = (el: TillBillPayDialog) => el.shadowRoot!;
+const money = (amount: string) => formatMoney(amount, currentLocale());
+const words = (said: string) => said.replace(/\s+/g, " ").trim();
+const text = (node: Element | null | undefined) => words(node?.textContent ?? "");
+const paid = (el: TillBillPayDialog) => root(el).querySelector<TillPaidScreen>("till-paid-screen");
+const inPaid = (el: TillBillPayDialog, selector: string) =>
+  paid(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+const split = (el: TillBillPayDialog) =>
+  root(el).querySelector<TillSplitEqually>("till-split-equally");
+const payTopBar = (el: TillBillPayDialog) =>
+  root(el).querySelector<WtTopBar>("[data-quiet-pay] wt-top-bar")!;
+const rows = (el: TillBillPayDialog) =>
+  root(el)
+    .querySelector<WtShareList>("till-paid-screen wt-share-list")!
+    .shares.map(({ name, detail, amount, state }) => [name, detail, amount, state]);
+
+async function settle(el: TillBillPayDialog): Promise<void> {
+  for (let i = 0; i < 3; i++) {
+    await el.updateComplete;
+    await split(el)?.updateComplete;
+    await paid(el)?.updateComplete;
+  }
+}
+
+function capture<T>(el: TillBillPayDialog, type: string): T[] {
+  const seen: T[] = [];
+  el.addEventListener(type, (event) => seen.push((event as CustomEvent<T>).detail));
+  return seen;
+}
+
+async function choose(el: TillBillPayDialog, way: string): Promise<void> {
+  root(el).querySelector<HTMLElement>(`[data-quiet-pay-way="${way}"]`)!.click();
+  await settle(el);
+}
+
+/** Answers the latest quote with `applied`, presses Charge, and answers it as the app does. */
+async function pay(
+  el: TillBillPayDialog,
+  quotes: TablePayQuoteRequest[],
+  applied: string,
+  balance: Partial<BillBalance>,
+  taken: TillBillPayDialog["taken"],
+  answer?: string,
+): Promise<void> {
+  await expect.poll(() => quotes.length).toBeGreaterThan(0);
+  el.checkedQuote = {
+    request: quotes.at(-1)!,
+    preview: { kind: "allocated", applied, tip: "0.00", change: null, charged: applied },
+    cash: null,
+    refusal: null,
+    revisions: {},
+  };
+  await settle(el);
+  if (answer !== undefined) root(el).querySelector<HTMLElement>(answer)!.click();
+  const confirms = capture(el, "bill-pay-confirm");
+  root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
+  await settle(el);
+  expect(confirms).toHaveLength(1);
+  el.busy = true;
+  await settle(el);
+  el.busy = false;
+  el.balance = balanceOf(balance);
+  el.taken = taken;
+  await settle(el);
+}
+
+async function next(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): Promise<void> {
+  const asked = quotes.length;
+  inPaid(el, "[data-pay-next]")!.click();
+  await settle(el);
+  await expect.poll(() => quotes.length).toBeGreaterThan(asked);
+}
+
+/** Split equally among 3 and Guest 1's €24.44 paid by card, answered as payment p1. */
+async function firstPaid(el: TillBillPayDialog, quotes: TablePayQuoteRequest[]): Promise<void> {
+  await choose(el, "share");
+  await splitAmong(el, 3);
+  await pay(
+    el,
+    quotes,
+    "24.44",
+    { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
+    { change: null, paymentId: "p1" },
+  );
+}
+
+async function started(phone: boolean, over: Partial<TillBillPayDialog> = {}) {
+  const el = await mount(phone, over);
+  const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+  return { el, quotes };
+}
+
+describe("till-bill-pay-dialog: between guests of Split equally", () => {
+  it("on a till, Paid follows Guest 1's share and Next opens Guest 2 with the split kept", async () => {
+    const { el, quotes } = await started(false);
+    await firstPaid(el, quotes);
+
+    expect(paid(el)).not.toBeNull();
+    expect(text(inPaid(el, "[data-pay-next]"))).toBe(`Next: Guest 2 · ${money("24.43")}`);
+    await next(el, quotes);
+
+    expect(paid(el)).toBeNull();
+    expect(payTopBar(el).heading).toBe("Guest 2 of 3");
+    expect(root(el).querySelector('wt-input[name="people"]')).toBeNull();
+    await expect.poll(() => quotes.at(-1)?.asked.choice).toEqual({ kind: "share", shareOf: 2 });
+  });
+
+  it("on a till, a share's card left at the reader ends the split, so a later decline is not counted", async () => {
+    const { el, quotes } = await started(false);
+    await firstPaid(el, quotes);
+    await next(el, quotes);
+    await pay(
+      el,
+      quotes,
+      "24.43",
+      {
+        received: "24.44",
+        reserved: "24.43",
+        outstanding: "24.43",
+        payments: [payment("p1", "24.44"), payment("p2", "24.43", { state: "pending" })],
+      },
+      { change: null, paymentId: "p2", pending: "24.43" },
+    );
+
+    expect(paid(el)).toBeNull();
+    expect(root(el).querySelector("[data-pay-next]")).toBeNull();
+    expect(root(el).querySelector('input[name="way"][value="share"]')).not.toBeNull();
+
+    el.balance = balanceOf({
+      received: "24.44",
+      outstanding: "48.86",
+      payments: [payment("p1", "24.44"), payment("p2", "24.43", { state: "declined" })],
+    });
+    await settle(el);
+    root(el).querySelector<HTMLElement>('input[name="way"][value="share"]')!.click();
+    await settle(el);
+    const screen = split(el)!.shadowRoot!;
+    expect(screen.querySelector<WtStepper>("wt-stepper")!.value).toBe(2);
+    expect(text(screen.querySelector("[data-split-question]"))).toBe(
+      t("split_equally.question_left"),
+    );
+    expect(text(screen.querySelector("wt-button[data-split-start]"))).toBe(
+      `Start with Guest 1 · ${money("24.43")}`,
+    );
+  });
+
+  it("on a phone, a card at the reader shows under Split equally, and once declined the next-guest window has no count", async () => {
+    const { el, quotes } = await started(true);
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    const taken = { change: null, paymentId: "p1", pending: "24.44" };
+    await pay(
+      el,
+      quotes,
+      "24.44",
+      {
+        reserved: "24.44",
+        outstanding: "48.86",
+        payments: [payment("p1", "24.44", { state: "pending" })],
+      },
+      taken,
+    );
+
+    expect(rows(el)[0]).toEqual(["Guest 1", "card in progress", money("24.44"), "pending"]);
+    expect(root(el).querySelector("till-paid-screen [data-pay-uncertain]")).not.toBeNull();
+    expect(root(el).querySelector('till-paid-screen [role="status"]')).toBeNull();
+    expect(inPaid(el, "[data-paid-tick]")!.checkVisibility()).toBe(false);
+    expect(paid(el)!.heading).toBe("Split equally");
+
+    el.cardEnded(taken, false);
+    await settle(el);
+    expect(paid(el)).toBeNull();
+    expect(text(root(el).querySelector("[data-pay-next]"))).toBe(t("bill_pay.next"));
+  });
+
+  it("on a phone, Paid names the guest and what was taken, lists every guest and offers the next, focus on the back", async () => {
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(414, 896));
+    const { el, quotes } = await started(true);
+    await firstPaid(el, quotes);
+    await next(el, quotes);
+    await pay(
+      el,
+      quotes,
+      "24.43",
+      {
+        received: "48.87",
+        outstanding: "24.43",
+        payments: [payment("p1", "24.44"), payment("p2", "24.43")],
+      },
+      { change: null, paymentId: "p2" },
+    );
+
+    const screen = paid(el)!;
+    expect([screen.heading, screen.subtitle, screen.backLabel]).toEqual([
+      "Paid",
+      `Bill 1 · ${money("24.43")} left`,
+      "Table 4",
+    ]);
+    expect(text(inPaid(el, '[role="status"]'))).toBe(
+      `Guest 2 paid ${money("24.43")} by card ${t("paid.receipt_at_end")}`,
+    );
+    expect(rows(el)).toEqual([
+      ["Guest 1", "card · no tip", money("24.44"), "paid"],
+      ["Guest 2", "card · no tip", money("24.43"), "paid"],
+      ["Guest 3", "next", money("24.43"), "current"],
+    ]);
+    expect(text(inPaid(el, "[data-pay-next]"))).toBe(`Next: Guest 3 · ${money("24.43")}`);
+    expect(root(el).querySelector("[data-pay-payments]")).toBeNull();
+    let focused = document.activeElement;
+    while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+    const back = screen
+      .shadowRoot!.querySelector("wt-top-bar")!
+      .shadowRoot!.querySelector("wt-button")!;
+    expect(back.shadowRoot!.contains(focused)).toBe(true);
+  });
+
+  it("says where Guest 1's own receipt went, and puts a share on a full-invoice bill's invoice", async () => {
+    const asked = await started(false, {
+      ownReceiptOffered: true,
+      equipment: { roles: [roleOf("receipt", equipmentItem("p1", "Bar"), [])] },
+    });
+    await choose(asked.el, "share");
+    await splitAmong(asked.el, 3);
+    await pay(
+      asked.el,
+      asked.quotes,
+      "24.44",
+      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
+      { change: null, paymentId: "p1" },
+      'input[name="ownReceipt"][value="yes"]',
+    );
+    expect(paid(asked.el)!.receiptLine).toBe("Own receipt sent to Bar");
+    cleanupWidgets();
+
+    const invoiced = await started(false, {
+      invoiceChoiceOffered: true,
+      invoice: { name: "Acme SL", delivery: null, receiptAllowed: false },
+    });
+    await firstPaid(invoiced.el, invoiced.quotes);
+    expect(paid(invoiced.el)!.receiptLine).toBe("On the bill's full invoice at the end");
+  });
+
+  it("on a till, Paid and the guest's row show what the reader captured, and Next is the bill's next share", async () => {
+    const { el, quotes } = await started(false);
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    await pay(
+      el,
+      quotes,
+      "24.44",
+      {
+        received: "23.44",
+        outstanding: "49.86",
+        captureWarning: { requestedAmount: "24.44", reportedAmount: "23.44" },
+        payments: [payment("p1", "23.44")],
+      },
+      { change: null, paymentId: "p1" },
+    );
+
+    expect(text(inPaid(el, '[role="status"]'))).toBe(
+      `Guest 1 paid ${money("23.44")} by card ${t("paid.receipt_at_end")}`,
+    );
+    expect(rows(el)[0]).toEqual(["Guest 1", "card · no tip", money("23.44"), "paid"]);
+    expect(root(el).querySelector("till-paid-screen [data-capture-warning]")).not.toBeNull();
+    expect(root(el).querySelector("till-paid-screen [data-pay-payments]")).toBeNull();
+    expect(text(inPaid(el, "[data-pay-next]"))).toBe(`Next: Guest 2 · ${money("24.93")}`);
+    await next(el, quotes);
+    await expect.poll(() => quotes.at(-1)?.asked.choice).toEqual({ kind: "share", shareOf: 2 });
+  });
+
+  it("on a phone, a card at the reader that settles for less shows what it took", async () => {
+    const { el, quotes } = await started(true);
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    await pay(
+      el,
+      quotes,
+      "24.44",
+      {
+        reserved: "24.44",
+        outstanding: "48.86",
+        payments: [payment("p1", "24.44", { state: "pending" })],
+      },
+      { change: null, paymentId: "p1", pending: "24.44" },
+    );
+    el.balance = balanceOf({
+      received: "23.44",
+      outstanding: "49.86",
+      payments: [payment("p1", "23.44", { tip: "1.00" })],
+    });
+    el.taken = { change: null, settled: true };
+    await settle(el);
+
+    expect(text(inPaid(el, '[role="status"]'))).toBe(
+      `Guest 1 paid ${money("24.44")} by card ${t("paid.receipt_at_end")}`,
+    );
+    expect(rows(el)[0]).toEqual(["Guest 1", `card · tip ${money("1.00")}`, money("23.44"), "paid"]);
+  });
+
+  it("keeps saying where Guest 1's own receipt went after the device's receipt printer changes", async () => {
+    const { el, quotes } = await started(false, {
+      ownReceiptOffered: true,
+      equipment: { roles: [roleOf("receipt", equipmentItem("p1", "Bar"), [])] },
+    });
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    await pay(
+      el,
+      quotes,
+      "24.44",
+      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
+      { change: null, paymentId: "p1" },
+      'input[name="ownReceipt"][value="yes"]',
+    );
+    el.equipment = { roles: [roleOf("receipt", equipmentItem("p2", "Kitchen"), [])] };
+    await settle(el);
+
+    expect(paid(el)!.receiptLine).toBe("Own receipt sent to Bar");
+  });
+
+  /** A phone's between-guests screen for Guest 1, titled Split equally: own receipt Yes, its card still at the reader. */
+  async function cardAtReader() {
+    const { el, quotes } = await started(true, {
+      ownReceiptOffered: true,
+      equipment: { roles: [roleOf("receipt", equipmentItem("p1", "Bar"), [])] },
+    });
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    await pay(
+      el,
+      quotes,
+      "24.44",
+      {
+        reserved: "24.44",
+        outstanding: "48.86",
+        payments: [payment("p1", "24.44", { state: "pending" })],
+      },
+      { change: null, paymentId: "p1", pending: "24.44" },
+      'input[name="ownReceipt"][value="yes"]',
+    );
+    return el;
+  }
+
+  /** The card goes through, the device's receipt printer by then `printer`. */
+  async function cardThrough(el: TillBillPayDialog, printer: ReturnType<typeof equipmentItem>) {
+    el.equipment = { roles: [roleOf("receipt", printer, [])] };
+    await settle(el);
+    el.balance = balanceOf({
+      received: "24.44",
+      outstanding: "48.86",
+      payments: [payment("p1", "24.44")],
+    });
+    el.taken = { change: null, settled: true };
+    await settle(el);
+  }
+
+  it("on a phone, the own receipt waits beside a card at the reader", async () => {
+    const el = await cardAtReader();
+
+    const waiting = "Own receipt prints when the card goes through";
+    const line = [...paid(el)!.shadowRoot!.querySelectorAll("div")].find(
+      (shown) => text(shown) === waiting,
+    );
+    expect(line?.checkVisibility()).toBe(true);
+    expect(text(inPaid(el, "wt-amount-block"))).toBe(`Guest 1: card at the reader ${waiting}`);
+    expect(paid(el)!.heading).toBe("Split equally");
+    expect(inPaid(el, "[data-paid-tick]")?.checkVisibility() ?? false).toBe(false);
+  });
+
+  // The box picks the printer when the card goes through, not when it reached the reader.
+  it("on a phone, a card that goes through later names the printer the device has then", async () => {
+    const el = await cardAtReader();
+    const announcer = inPaid(el, '[role="status"]');
+    await cardThrough(el, equipmentItem("p2", "Kitchen"));
+    expect(paid(el)!.receiptLine).toBe("Own receipt sent to Kitchen");
+    expect(inPaid(el, '[role="status"]')).toBe(announcer);
+  });
+
+  it("on a phone, a card that goes through after the printer was switched off says it was not printed", async () => {
+    const el = await cardAtReader();
+    await cardThrough(el, equipmentItem("p1", "Bar", { available: false }));
+    expect(paid(el)!.receiptLine).toBe(t("paid.own_receipt_no_printer"));
+  });
+
+  it("Check again keeps the guest's own receipt, which the request sent again still asks for", async () => {
+    const { el, quotes } = await started(false, {
+      ownReceiptOffered: true,
+      equipment: { roles: [roleOf("receipt", equipmentItem("p1", "Bar"), [])] },
+    });
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    await expect.poll(() => quotes.length).toBeGreaterThan(0);
+    const preview = {
+      kind: "allocated",
+      applied: "24.44",
+      tip: "0.00",
+      change: null,
+      charged: "24.44",
+    } as const;
+    el.checkedQuote = {
+      request: quotes.at(-1)!,
+      preview,
+      cash: null,
+      refusal: null,
+      revisions: {},
+    };
+    await settle(el);
+    root(el).querySelector<HTMLElement>('input[name="ownReceipt"][value="yes"]')!.click();
+    const confirms = capture(el, "bill-pay-confirm");
+    root(el).querySelector<HTMLElement>("[data-quiet-pay-card]")!.click();
+    await settle(el);
+    el.busy = true;
+    await settle(el);
+    // As the app holds a request left unanswered: its confirmation, locked, offering Check again.
+    el.busy = false;
+    el.asked = quotes.at(-1)!.asked;
+    el.preview = preview;
+    el.confirmationLocked = true;
+    el.refusal = { code: "network" };
+    await settle(el);
+
+    expect(text(root(el).querySelector("[data-pay-confirm]"))).toBe(t("bill_pay.recheck"));
+    root(el).querySelector<HTMLElement>("[data-pay-confirm]")!.click();
+    await settle(el);
+    expect(confirms).toHaveLength(2);
+    el.busy = true;
+    await settle(el);
+    el.busy = false;
+    el.confirmationLocked = false;
+    el.refusal = null;
+    el.asked = null;
+    el.preview = null;
+    el.balance = balanceOf({
+      received: "24.44",
+      outstanding: "48.86",
+      payments: [payment("p1", "24.44")],
+    });
+    el.taken = { change: null, paymentId: "p1" };
+    await settle(el);
+
+    expect(paid(el)!.receiptLine).toBe("Own receipt sent to Bar");
+  });
+
+  it("keeps Paid's next and back inside Pay", async () => {
+    for (const control of ["[data-pay-next]", "[data-pay-close]"]) {
+      const { el, quotes } = await started(true);
+      const heard: string[] = [];
+      for (const type of ["paid-next", "paid-back"])
+        el.addEventListener(type, () => heard.push(type));
+      await firstPaid(el, quotes);
+      inPaid(el, control)!.click();
+      await settle(el);
+      expect(heard).toEqual([]);
+      cleanupWidgets();
+    }
+  });
+
+  it("a payment taken on another device mid-split changes Next's amount and shows the bill's payments", async () => {
+    const { el, quotes } = await started(true);
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    await pay(
+      el,
+      quotes,
+      "24.44",
+      {
+        received: "44.44",
+        outstanding: "28.86",
+        payments: [payment("p1", "24.44"), payment("p9", "20.00", { kind: "contribution" })],
+      },
+      { change: null, paymentId: "p1" },
+    );
+
+    expect(text(inPaid(el, "[data-pay-next]"))).toBe(`Next: Guest 2 · ${money("14.43")}`);
+    expect(
+      root(el).querySelectorAll("till-paid-screen [data-pay-payments] [data-payment]"),
+    ).toHaveLength(2);
+  });
+
+  it.each([
+    ["Counter on a phone", true, { counter: true }, "share"],
+    ["An amount on a phone", true, {}, "contribution"],
+    ["An amount on a till", false, {}, "contribution"],
+    ["Items on a phone", true, {}, "items"],
+    ["Items on a till", false, {}, "items"],
+  ] as const)(
+    "%s keeps today's window or form after a part payment",
+    async (_, phone, over, way) => {
+      const lines = [
+        {
+          lineNo: 1,
+          lineId: "line-1",
+          name: "Paella",
+          quantity: "1",
+          total: "20.00",
+          unitTotal: null,
+        },
+      ];
+      const { el, quotes } = await started(phone, { ...over, lines });
+      await choose(el, way);
+      if (way === "share") await splitAmong(el, 3);
+      else if (way === "items") {
+        root(el).querySelector<HTMLInputElement>('input[name="line"][value="1"]')!.click();
+        await settle(el);
+      } else {
+        const input = root(el)
+          .querySelector('wt-input[name="amount"]')!
+          .shadowRoot!.querySelector("input")!;
+        input.value = "20.00";
+        input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+        await settle(el);
+      }
+      await pay(
+        el,
+        quotes,
+        way === "share" ? "24.44" : "20.00",
+        { received: "20.00", outstanding: "53.30", payments: [payment("p1", "20.00")] },
+        { change: null, paymentId: "p1" },
+      );
+
+      expect(paid(el)).toBeNull();
+      expect(root(el).querySelector("[data-pay-next]") !== null).toBe(phone);
+    },
+  );
+
+  it.each([true, false])(
+    "a paid guest's share refunded elsewhere under Paid ends the split: the next-guest window on a phone, today's form on a till (phone %s)",
+    async (phone) => {
+      const { el, quotes } = await started(phone);
+      await firstPaid(el, quotes);
+      expect(paid(el)).not.toBeNull();
+
+      el.balance = balanceOf({
+        outstanding: "73.30",
+        payments: [
+          payment("p1", "24.44", {
+            refunds: [
+              {
+                id: "r1",
+                paymentId: "p1",
+                submissionId: "sub-r1",
+                appliedAmount: "24.44",
+                tipAmount: "0.00",
+                reason: "",
+                state: "completed",
+                createdAt: "2026-11-28T20:05:00Z",
+                completedAt: "2026-11-28T20:05:00Z",
+              },
+            ],
+          }),
+        ],
+      });
+      await settle(el);
+
+      expect(paid(el)).toBeNull();
+      expect(root(el).querySelector("[data-pay-next]") !== null).toBe(phone);
+      expect(root(el).querySelector('input[name="way"][value="share"]') !== null).toBe(!phone);
+    },
+  );
+
+  it("puts a refusal other than the slip's above the foot's buttons", async () => {
+    const { el, quotes } = await started(true);
+    await firstPaid(el, quotes);
+    el.refusal = { code: "take_payment.not_permitted", text: "Not allowed here." };
+    await settle(el);
+
+    const message = root(el).querySelector('till-paid-screen [slot="message"]')!;
+    expect(text(message)).toContain("Not allowed here.");
+    expect(message.querySelector('.form-message[role="alert"]')).not.toBeNull();
+    const next = inPaid(el, "[data-pay-next]")!;
+    expect(message.assignedSlot?.closest("wt-foot-button-bar")).not.toBeNull();
+    expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      next.getBoundingClientRect().top,
+    );
+    expect(root(el).querySelector('.share-paid [role="alert"]')).toBeNull();
+  });
+
+  it("Change the number of guests opens Split equally with the paid guest kept, and re-shares among the new count", async () => {
+    const { el, quotes } = await started(true);
+    await firstPaid(el, quotes);
+    root(el).querySelector<HTMLElement>("till-paid-screen [data-paid-change-count]")!.click();
+    await settle(el);
+
+    const screen = split(el)!;
+    expect(screen.paid).toHaveLength(1);
+    const stepper = screen.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;
+    expect(stepper.value).toBe(3);
+    stepper.shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!.click();
+    await settle(el);
+    screen.shadowRoot!.querySelector<HTMLElement>("wt-button[data-split-start]")!.click();
+    await settle(el);
+    expect(payTopBar(el).heading).toBe("Guest 2 of 4");
+
+    payTopBar(el).dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+    await settle(el);
+    split(el)!
+      .shadowRoot!.querySelector("wt-top-bar")!
+      .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+    await settle(el);
+    expect(root(el).querySelector('[data-quiet-pay-way="share"]')).toHaveProperty("selected", true);
+  });
+
+  it.each([true, false])(
+    "money owed with no guest left in the split keeps today's window or form (phone %s)",
+    async (phone) => {
+      const { el, quotes } = await started(phone);
+      await choose(el, "share");
+      await splitAmong(el, 2);
+      await pay(
+        el,
+        quotes,
+        "36.65",
+        { received: "36.65", outstanding: "36.65", payments: [payment("p1", "36.65")] },
+        { change: null, paymentId: "p1" },
+      );
+      await next(el, quotes);
+      await pay(
+        el,
+        quotes,
+        "36.65",
+        {
+          total: "83.30",
+          received: "73.30",
+          outstanding: "10.00",
+          payments: [payment("p1", "36.65"), payment("p2", "36.65")],
+        },
+        { change: null, paymentId: "p2" },
+      );
+
+      expect(paid(el)).toBeNull();
+      expect(root(el).querySelector("[data-pay-next]") !== null).toBe(phone);
+    },
+  );
+
+  it("Back to Table 4 and the top bar's back both close Pay", async () => {
+    for (const control of ["[data-pay-close]", "wt-top-bar"]) {
+      const { el, quotes } = await started(true);
+      const closed = capture(el, "bill-pay-close");
+      await firstPaid(el, quotes);
+      expect(text(inPaid(el, "[data-pay-close]"))).toBe("Back to Table 4");
+      const target = inPaid(el, control)!;
+      if (control === "wt-top-bar")
+        target.dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+      else target.click();
+      await expect.poll(() => closed.length).toBe(1);
+      cleanupWidgets();
+    }
+  });
+
+  it("on a phone on its side, the list sits beside the amount", async () => {
+    await page.viewport(844, 390);
+    onTestFinished(() => page.viewport(414, 896));
+    const { el, quotes } = await started(true);
+    await firstPaid(el, quotes);
+
+    const amount = inPaid(el, "wt-amount-block")!.getBoundingClientRect();
+    const list = root(el).querySelector("till-paid-screen wt-share-list")!.getBoundingClientRect();
+    const change = root(el)
+      .querySelector("till-paid-screen [data-paid-change-count]")!
+      .getBoundingClientRect();
+    expect(list.left).toBeGreaterThanOrEqual(amount.right);
+    expect(change.left).toBeGreaterThanOrEqual(amount.right);
+    expect(list.top).toBeLessThan(amount.bottom);
+  });
+
+  it("reads its words in Spanish", async () => {
+    setLocale("es");
+    const { el, quotes } = await started(true);
+    await firstPaid(el, quotes);
+
+    expect(paid(el)!.label).toBe(es["split_equally.guest_paid"].replace("{guest}", "Comensal 1"));
+    expect(text(inPaid(el, "[data-pay-next]"))).toBe(
+      words(
+        es["split_equally.next_guest"]
+          .replace("{guest}", "Comensal 2")
+          .replace("{amount}", money("24.43")),
+      ),
+    );
+    expect(text(root(el).querySelector("till-paid-screen [data-paid-change-count]"))).toBe(
+      es["split_equally.change_count"],
+    );
+    expect(rows(el)[1]![1]).toBe(es["split_equally.next"]);
+  });
+});
