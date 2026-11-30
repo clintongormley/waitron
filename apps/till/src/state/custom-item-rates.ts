@@ -105,8 +105,9 @@ export function tableRateQuestion(
 
 /**
  * Sends a switch; refused for custom items' rates, asks them and sends it once more with the stored
- * lines' rates, then gives each unsaved line its rate. Answers the second answer, or undefined when
- * staff cancel or `live` no longer holds. Any other refusal is thrown as it came.
+ * lines' rates, then, while `live` holds, gives each unsaved line its rate. Answers the second
+ * answer, or undefined when staff cancel or `live` no longer holds once they answer. Any other
+ * refusal is thrown as it came.
  */
 export async function switchAskingRates<T>(
   send: (customItemRates?: CustomItemRate[]) => Promise<T>,
