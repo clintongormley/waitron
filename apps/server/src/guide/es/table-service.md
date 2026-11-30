@@ -575,11 +575,12 @@ de la mesa y toca **Marchar** para enviarlo a cocina o **Posponer 5 min** para v
 ## Reimprimir una comanda de cocina {#kitchen-ticket-reprint}
 
 Cuando veas **Comanda de cocina sin imprimir** en el pedido o arriba de la carta, revisa la
-impresora y pulsa **Reimprimir**. Se vuelven a imprimir los platos marchados de la cuenta para
-todas las estaciones y las comandas de platos en espera que ya se enviaron, marcadas **EN ESPERA**.
+impresora y pulsa **Reimprimir**. En cada cuenta que lo necesite, se vuelven a imprimir los platos
+marchados para todas las estaciones y las comandas de platos en espera que ya se enviaron,
+marcadas **EN ESPERA**.
 
-La línea se pone azul mientras se envían las comandas a la impresora. Si vuelve a salir el aviso,
-revisa la impresora antes de pulsar **Reimprimir** otra vez.
+La línea se pone azul mientras las nuevas comandas están pendientes de imprimirse. Si vuelve a
+salir el aviso, revisa la impresora antes de pulsar **Reimprimir** otra vez.
 
 ## Cada plato es su propia línea {#portions}
 

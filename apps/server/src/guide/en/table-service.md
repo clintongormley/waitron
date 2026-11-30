@@ -546,10 +546,10 @@ to send the group or **Snooze 5 min** to come back to it.
 ## Reprint a kitchen ticket {#kitchen-ticket-reprint}
 
 When you see **Kitchen ticket not printed** in the order or at the top of the menu, check the
-printer and tap **Reprint**. This prints the bill’s fired dishes again for every station, along with
-any tickets already sent for held dishes, marked **HOLD**.
+printer and tap **Reprint**. For each bill that needs a reprint, this prints its fired dishes again
+for every station, along with any tickets already sent for held dishes, marked **HOLD**.
 
-While the tickets are on their way to the printer, the row turns blue. If the warning comes back,
+The row turns blue while the replacement tickets are waiting to print. If the warning comes back,
 check the printer again before tapping **Reprint**.
 
 ## Each dish is its own line {#portions}
