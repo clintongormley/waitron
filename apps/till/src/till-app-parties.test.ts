@@ -8715,7 +8715,7 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
     nextPrintCheckInMs: null,
   });
 
-  it("an open table checks for an overdue ticket on time even with live updates connected", async () => {
+  it("an open table checks for an overdue ticket on time and recovers from a missed read with live updates connected", async () => {
     const stream = liveReadFixture();
     const listGroups = vi.fn().mockResolvedValue({ ...groupsWith([]), nextPrintCheckInMs: 120 });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -8725,10 +8725,15 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
       stream.event("ready");
       const order = await openPartyTable(el);
       const reads = listGroups.mock.calls.length;
-      listGroups.mockResolvedValue({ ...groupsWith(problems), nextPrintCheckInMs: null });
+      listGroups.mockRejectedValueOnce(new TypeError("Temporary network failure"));
+      listGroups.mockResolvedValue(groupsWith(problems));
       await vi.advanceTimersByTimeAsync(119);
       expect(listGroups).toHaveBeenCalledTimes(reads);
       await vi.advanceTimersByTimeAsync(1);
+      await flush(el);
+      expect(listGroups).toHaveBeenCalledTimes(reads + 1);
+      expect(order.printProblems).toEqual([]);
+      await vi.advanceTimersByTimeAsync(15_000);
       await flush(el);
       expect(order.printProblems).toEqual(problems);
       listGroups.mockResolvedValue({ ...groupsWith([]), nextPrintCheckInMs: null });

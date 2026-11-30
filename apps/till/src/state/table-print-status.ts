@@ -8,6 +8,7 @@ export const emptyPrintStatus: PrintProblemRead = { printProblems: [], nextPrint
 export class TablePrintStatus {
   #shown = 0;
   #outstanding = false;
+  #deadlineReached = false;
   #deadline?: ReturnType<typeof setTimeout>;
   #live?: { stop(): void };
 
@@ -22,7 +23,19 @@ export class TablePrintStatus {
     this.#outstanding = printProblems.length > 0 || nextPrintCheckInMs != null;
     this.showProblems(printProblems);
     clearTimeout(this.#deadline);
-    if (nextPrintCheckInMs != null) this.#deadline = setTimeout(this.refresh, nextPrintCheckInMs);
+    this.#deadlineReached = false;
+    if (nextPrintCheckInMs != null) this.#deadline = setTimeout(this.#check, nextPrintCheckInMs);
+  }
+
+  readonly #check = () => {
+    this.#deadlineReached = true;
+    void this.refresh();
+  };
+
+  missed(read: number): void {
+    if (!this.#deadlineReached || read <= this.#shown) return;
+    this.#deadlineReached = false;
+    this.#deadline = setTimeout(this.#check, 15_000);
   }
 
   watch(live: TillLiveConnection): void {
@@ -37,6 +50,7 @@ export class TablePrintStatus {
 
   stop(): void {
     clearTimeout(this.#deadline);
+    this.#deadlineReached = false;
     this.#live?.stop();
   }
 }

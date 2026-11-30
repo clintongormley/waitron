@@ -13390,7 +13390,10 @@ export class TillApp extends LitElement {
     const read = ++this.#groupsRead;
     if (printOnly) {
       const answer = await this.#readGroups();
-      if (current() && answer.groups !== null) this.#tablePrint.show(read, answer);
+      if (current()) {
+        if (answer.groups === null) this.#tablePrint.missed(read);
+        else this.#tablePrint.show(read, answer);
+      }
       return;
     }
     const floor = timed ? undefined : this.#pollFloor();

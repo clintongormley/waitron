@@ -1151,13 +1151,24 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
     await el.updateComplete;
     expect(sheet(el)!.contains(el.shadowRoot!.querySelector("[data-print-problem]"))).toBe(true);
 
+    await page.viewport(DRAFT_SIDE_BY_SIDE_MIN_WIDTH, 844);
     host.style.width = `${DRAFT_SIDE_BY_SIDE_MIN_WIDTH}px`;
     await resized(el);
     await resized(el);
     expect(sheet(el)).toBeNull();
     const notices = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-print-problem]");
     expect(notices).toHaveLength(1);
-    expect(notices[0]!.closest("[data-draft-pane]")).not.toBeNull();
+    const row = notices[0]!;
+    const pane = row.closest<HTMLElement>("[data-draft-pane]")!;
+    const rowBox = row.getBoundingClientRect();
+    const paneBox = pane.getBoundingClientRect();
+    expect(rowBox.left).toBeCloseTo(
+      paneBox.left + parseFloat(getComputedStyle(pane).borderLeftWidth),
+    );
+    expect(rowBox.right).toBeCloseTo(paneBox.right);
+    expect(
+      parseFloat(getComputedStyle(row).marginBottom) + parseFloat(getComputedStyle(pane).rowGap),
+    ).toBe(0);
     expect(shown(notices[0]!)).toBe(true);
   });
 });

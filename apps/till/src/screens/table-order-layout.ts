@@ -48,6 +48,12 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-bg);
   }
 
+  .side-by-side .draft-pane > .print-problem {
+    margin-inline-start: calc(-1 * var(--wt-space-4));
+    margin-inline-end: calc(-1 * var(--order-end-reach));
+    margin-block-end: calc(-1 * var(--wt-space-3));
+  }
+
   /* The order column, its sent rows and its dock run on to the window's end; what they hold stays
      where the screen's padding puts it. */
   .side-by-side .draft-pane,

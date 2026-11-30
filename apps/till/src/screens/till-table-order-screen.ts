@@ -864,8 +864,9 @@ export class TillTableOrderScreen extends LitElement {
       .print-problem {
         display: flex;
         align-items: center;
-        gap: var(--wt-space-3);
+        gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
         padding: var(--wt-space-2) var(--wt-space-3);
+        padding-inline-start: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
         min-height: calc(var(--wt-tap-min) + 2 * var(--wt-space-2));
         border-bottom: 1px solid var(--wt-color-border);
         background: var(--wt-color-notice-warning-tint);
@@ -883,8 +884,8 @@ export class TillTableOrderScreen extends LitElement {
 
       .print-problem svg {
         flex: none;
-        width: var(--wt-space-5);
-        height: var(--wt-space-5);
+        width: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
+        height: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
         color: var(--wt-color-warning);
       }
 
@@ -905,6 +906,7 @@ export class TillTableOrderScreen extends LitElement {
 
       .print-problem-title {
         display: block;
+        font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
         font-weight: var(--wt-font-weight-bold);
       }
 
