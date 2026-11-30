@@ -910,7 +910,7 @@ request key). Status map: `sale.reissue_not_admitted` and `fiscal.credit_not_adm
 the zones are checked with `checkZones` over `resolveTransactionScope` inside the transaction, not
 `gateZones`; the delivery choice is checked before anything is filed, so an invalid one refuses the
 press; receipt paper prints only where the till's profile may print receipts; and the answer's
-`delivery` is null whenever no delivery was recorded, so PR 6 must not read null as a failed send.
+`delivery` is null whenever no delivery was recorded, failed sends included.
 
 - [ ] **Step 1: Failing tests:** one per refusal reason (asserting the code and reason); no
   `take-orders` refused; outside the zones refused; the clock not confirmed refused before any read;

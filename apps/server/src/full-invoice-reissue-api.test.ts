@@ -566,6 +566,22 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     ]);
   });
 
+  it("refuses an A4 printer the till's profile does not list, writing nothing", async () => {
+    const unlisted = await inTx(venue, (tx) =>
+      insertA4Printer(tx, { name: "Back office", host: "10.255.0.5" }),
+    );
+    onTestFinished(() => {
+      venue.db.run(sql`delete from printers where id = ${unlisted}`);
+    });
+    const { saleId } = await receipt();
+    const before = written();
+    expect(await write(saleId, request({ medium: "a4", pagePrinterId: unlisted }))).toEqual({
+      status: 409,
+      json: { code: "invoice_delivery.printer_invalid", params: {} },
+    });
+    expect(written()).toEqual(before);
+  });
+
   it("sends a full invoice chosen on A4 to the office printer and prints the credit on receipt paper", async () => {
     const { saleId } = await receipt();
     const answer = await write(saleId, request({ medium: "a4", pagePrinterId: officeId }));
