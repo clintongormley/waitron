@@ -42,7 +42,7 @@ import { linkSaleDishes } from "./order-portions.js";
 import { saleReceiptFacts } from "./receipt-guests.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { readReceiptOrder } from "./receipt-order.js";
-import { resolveInvoicePrinter } from "./receipt-print.js";
+import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { issueOrderMoment } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import {
@@ -178,8 +178,8 @@ export async function setOrderInvoiceChoice(
       invoiceType: request.invoiceType,
       source: { kind: "order", orderId },
       context: deliveryContext,
-      invoicePrinter: async () =>
-        cfg.origin === undefined ? undefined : resolveInvoicePrinter(tx, cfg.origin),
+      printers: async () =>
+        cfg.origin === undefined ? [] : readInvoicePrinterChoices(tx, cfg.origin),
     });
     const revision = order.revision + 1;
     await tx

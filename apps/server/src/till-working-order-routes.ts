@@ -22,6 +22,7 @@ import {
   parseCustomItemApproval,
 } from "./custom-item-approval.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
+import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
 import { requireDining, switchOrderDining } from "./order-dining.js";
@@ -370,7 +371,9 @@ export function mountTillWorkingOrderRoutes(
           session,
           named({ orderId }, saved === undefined && zoneId !== undefined && { zoneId }),
         );
-        const printer = await resolveInvoicePrinter(tx, requestCfg(deps.cfg, session).origin);
+        const origin = requestCfg(deps.cfg, session).origin;
+        const printer = await resolveInvoicePrinter(tx, origin);
+        const printers = await readInvoicePrinterChoices(tx, origin);
         const transport = await readEmailTransport(tx);
         const emailAvailable = await canEmailInvoice(
           tx,
@@ -382,6 +385,7 @@ export function mountTillWorkingOrderRoutes(
         return {
           // Only an A4 invoice printer is offered at payment; a receipt one is reached from the sale.
           invoicePrinter: printer?.kind === "a4" ? { id: printer.id, name: printer.name } : null,
+          printers,
           emailAvailable,
           emailNeedsReceiptContact: transport && !emailAvailable,
         };

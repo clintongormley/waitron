@@ -7,7 +7,7 @@ import {
   type InvoiceEmailContactSource,
 } from "./invoice-email-contact.js";
 import { optionalDocument } from "./optional-document.js";
-import type { InvoicePrinter } from "./receipt-print.js";
+import type { InvoicePrinterChoice } from "./document-printer-offers.js";
 import { AppError, isValidEmail } from "@waitron/shared";
 
 export type InvoiceChoiceDeliveryContext = {
@@ -30,8 +30,8 @@ export async function checkedInvoiceChoiceDelivery(
     invoiceType: "F1" | "F2";
     source: InvoiceEmailContactSource;
     context: InvoiceChoiceDeliveryContext | undefined;
-    /** The staging device's invoice printer; absent when no device stages the choice. */
-    invoicePrinter?: () => Promise<InvoicePrinter | undefined>;
+    /** The staging device's invoice printer choices; absent when no device stages the choice. */
+    printers?: () => Promise<readonly InvoicePrinterChoice[]>;
   },
 ): Promise<StagedInvoiceDelivery | null> {
   const delivery = input.delivery;
@@ -42,8 +42,8 @@ export async function checkedInvoiceChoiceDelivery(
   if (input.invoiceType !== "F1") invalid("delivery.medium");
   if (delivery.medium === "a4") {
     if (typeof delivery.pagePrinterId !== "string") invalid("delivery.pagePrinterId");
-    const printer = await input.invoicePrinter?.();
-    if (printer?.kind !== "a4" || printer.id !== delivery.pagePrinterId) {
+    const printer = (await input.printers?.())?.find(({ id }) => id === delivery.pagePrinterId);
+    if (printer?.kind !== "a4") {
       throw new AppError("invoice_delivery.printer_invalid", {});
     }
     if (input.context === undefined) invalid("personId");

@@ -14,12 +14,14 @@ import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import { expireInvoiceDeliveryClaims } from "./invoice-delivery.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
+import { resolveInvoicePrinter } from "./receipt-print.js";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import type {
   DeliveryContext,
   DocumentChoice,
   DocumentOffers,
+  Origin,
   RoutingOrigin,
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
@@ -234,8 +236,50 @@ export async function readOfferedPrinters(
       return roleName === "invoice" || !info.portable || info.holderDeviceId === deviceId;
     });
   }
-  offered.sort((a, b) =>
-    a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
+  offered.sort(byName);
   return { printers: offered, role };
+}
+
+function byName(a: { id: string; name: string }, b: { id: string; name: string }): number {
+  return a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** The device's profile, for {@link readOfferedPrinters}; undefined for an unknown device. */
+export async function readDeviceProfileId(
+  tx: Transaction,
+  deviceId: string,
+): Promise<string | undefined> {
+  const [device] = await tx
+    .select({ profileId: devices.deviceProfileId })
+    .from(devices)
+    .where(eq(devices.id, deviceId));
+  return device?.profileId;
+}
+
+export type InvoicePrinterChoice = DocumentOffers["printers"][number] & {
+  own: "invoice" | "receipt" | null;
+};
+
+/** The A4 printers a full invoice staged on `origin`'s device may go to, by name: those its profile
+ * lists for invoices, and its own invoice printer even when the profile does not list it. */
+export async function readInvoicePrinterChoices(
+  tx: Transaction,
+  origin: Origin,
+): Promise<InvoicePrinterChoice[]> {
+  if (origin.source !== "device") return [];
+  const profileId = await readDeviceProfileId(tx, origin.deviceId);
+  if (profileId === undefined) return [];
+  const listed = await readOfferedPrinters(tx, { deviceId: origin.deviceId, profileId }, "invoice");
+  const own = await resolveInvoicePrinter(tx, origin);
+  const choices = listed.printers.filter((printer) => printer.kind === "a4");
+  if (own?.kind === "a4" && !choices.some((printer) => printer.id === own.id)) {
+    choices.push(own);
+    choices.sort(byName);
+  }
+  return choices.map(({ id, name, kind }) => ({
+    id,
+    name,
+    kind,
+    own: id === own?.id ? "invoice" : null,
+  }));
 }

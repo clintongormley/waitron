@@ -15,7 +15,7 @@ import { nodeId as brandNodeId } from "@waitron/shared";
 import { departments } from "@waitron/venue-service";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { checkedInvoiceChoiceDelivery } from "./invoice-choice-delivery.js";
-import type { InvoicePrinter } from "./receipt-print.js";
+import type { InvoicePrinterChoice } from "./document-printer-offers.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -202,9 +202,15 @@ describe("invoice-choice email contact selection", () => {
 });
 
 describe("invoice-choice A4 staging", () => {
-  const a4: InvoicePrinter = { kind: "a4", id: randomUUID(), name: "Office" };
-  const receipt: InvoicePrinter = { kind: "receipt", id: randomUUID(), name: "Bar" };
-  async function staged(pagePrinterId: string, printer: InvoicePrinter | undefined) {
+  const office: InvoicePrinterChoice = {
+    kind: "a4",
+    id: randomUUID(),
+    name: "Office",
+    own: "invoice",
+  };
+  const annex: InvoicePrinterChoice = { kind: "a4", id: randomUUID(), name: "Annex", own: null };
+  const bar: InvoicePrinterChoice = { kind: "receipt", id: randomUUID(), name: "Bar", own: null };
+  async function staged(pagePrinterId: string, printers: readonly InvoicePrinterChoice[]) {
     const f = await fixture();
     return withTransaction(suite.db, (tx) =>
       checkedInvoiceChoiceDelivery(tx, {
@@ -212,25 +218,33 @@ describe("invoice-choice A4 staging", () => {
         invoiceType: "F1",
         context,
         source: { kind: "order", orderId: f.orderId },
-        invoicePrinter: async () => printer,
+        printers: async () => printers,
       }),
     );
   }
 
   it("stages A4 on the device's A4 invoice printer", async () => {
-    expect(await staged(a4.id, a4)).toEqual({
+    expect(await staged(office.id, [office])).toEqual({
       medium: "a4",
-      pagePrinterId: a4.id,
+      pagePrinterId: office.id,
+      personId: "operator",
+    });
+  });
+
+  it("stages A4 on the second A4 printer in the device's list", async () => {
+    expect(await staged(annex.id, [office, annex])).toEqual({
+      medium: "a4",
+      pagePrinterId: annex.id,
       personId: "operator",
     });
   });
 
   it.each([
-    ["another printer", randomUUID(), a4],
-    ["a receipt invoice printer", receipt.id, receipt],
-    ["no invoice printer", a4.id, undefined],
-  ] as const)("refuses A4 staged on %s", async (_name, pagePrinterId, printer) => {
-    await expect(staged(pagePrinterId, printer)).rejects.toMatchObject({
+    ["a printer not in the list", randomUUID(), [office]],
+    ["a receipt printer", bar.id, [office, bar]],
+    ["an empty list", office.id, []],
+  ] as const)("refuses A4 staged on %s", async (_name, pagePrinterId, printers) => {
+    await expect(staged(pagePrinterId, printers)).rejects.toMatchObject({
       code: "invoice_delivery.printer_invalid",
       params: {},
     });

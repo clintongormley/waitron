@@ -2350,12 +2350,12 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       await pagePrinter({ name: "Office" });
       expect(await options()).toEqual({
         status: 200,
-        json: { invoicePrinter: null, ...noEmail },
+        json: { invoicePrinter: null, printers: [], ...noEmail },
       });
       await pagePrinter({ name: "Back office", active: false, onTill: true });
       expect(await options()).toEqual({
         status: 200,
-        json: { invoicePrinter: null, ...noEmail },
+        json: { invoicePrinter: null, printers: [], ...noEmail },
       });
     });
 
@@ -2364,7 +2364,11 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       const id = await pagePrinter({ name: "Invoices", onTill: true });
       expect(await options()).toEqual({
         status: 200,
-        json: { invoicePrinter: { id, name: "Invoices" }, ...noEmail },
+        json: {
+          invoicePrinter: { id, name: "Invoices" },
+          printers: [{ id, name: "Invoices", kind: "a4", own: "invoice" }],
+          ...noEmail,
+        },
       });
     });
 
@@ -2389,12 +2393,67 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       );
       expect(await options()).toEqual({
         status: 200,
-        json: { invoicePrinter: null, ...noEmail },
+        json: {
+          invoicePrinter: null,
+          printers: [{ id: a4, name: "Invoices", kind: "a4", own: null }],
+          ...noEmail,
+        },
       });
       suite.db.run(sql`update devices set invoice_printer_id = ${a4} where id = ${venue.deviceId}`);
       expect(await options()).toEqual({
         status: 200,
-        json: { invoicePrinter: { id: a4, name: "Invoices" }, ...noEmail },
+        json: {
+          invoicePrinter: { id: a4, name: "Invoices" },
+          printers: [{ id: a4, name: "Invoices", kind: "a4", own: "invoice" }],
+          ...noEmail,
+        },
+      });
+    });
+
+    it("answers every active A4 printer the device's profile lists, by name, and its own unlisted A4 invoice printer, marked", async () => {
+      const office = await pagePrinter({ name: "Office", onTill: true });
+      const annex = await pagePrinter({ name: "Annex" });
+      await inTx((tx) =>
+        listInvoicePrinter(tx, {
+          profileId: venue.profileId,
+          pagePrinterId: annex,
+          isDefault: false,
+        }),
+      );
+      const closet = await pagePrinter({ name: "Closet", active: false });
+      await inTx((tx) =>
+        listInvoicePrinter(tx, {
+          profileId: venue.profileId,
+          pagePrinterId: closet,
+          isDefault: false,
+        }),
+      );
+      const desk = await pagePrinter({ name: "Desk" });
+      expect(await options()).toEqual({
+        status: 200,
+        json: {
+          invoicePrinter: { id: office, name: "Office" },
+          printers: [
+            { id: annex, name: "Annex", kind: "a4", own: null },
+            { id: office, name: "Office", kind: "a4", own: "invoice" },
+          ],
+          ...noEmail,
+        },
+      });
+      suite.db.run(
+        sql`update devices set invoice_printer_id = ${desk} where id = ${venue.deviceId}`,
+      );
+      expect(await options()).toEqual({
+        status: 200,
+        json: {
+          invoicePrinter: { id: desk, name: "Desk" },
+          printers: [
+            { id: annex, name: "Annex", kind: "a4", own: null },
+            { id: desk, name: "Desk", kind: "a4", own: "invoice" },
+            { id: office, name: "Office", kind: "a4", own: null },
+          ],
+          ...noEmail,
+        },
       });
     });
 
@@ -2411,7 +2470,12 @@ describe("the invoice at full payment (design §8 test 8)", () => {
             invoiceMailMode = { onboardingIntent, devMode };
             expect(await options()).toEqual({
               status: 200,
-              json: { invoicePrinter: null, emailAvailable, emailNeedsReceiptContact: false },
+              json: {
+                invoicePrinter: null,
+                printers: [],
+                emailAvailable,
+                emailNeedsReceiptContact: false,
+              },
             });
           }
         });
@@ -2438,14 +2502,24 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         });
         expect(await options(`orderId=${billId}`)).toEqual({
           status: 200,
-          json: { invoicePrinter: null, emailAvailable: false, emailNeedsReceiptContact: true },
+          json: {
+            invoicePrinter: null,
+            printers: [],
+            emailAvailable: false,
+            emailNeedsReceiptContact: true,
+          },
         });
         await inTx((tx) =>
           seedDepartmentReceipt(tx, departmentId, { email: "terrace@example.test" }),
         );
         expect(await options(`orderId=${billId}`)).toEqual({
           status: 200,
-          json: { invoicePrinter: null, emailAvailable: true, emailNeedsReceiptContact: false },
+          json: {
+            invoicePrinter: null,
+            printers: [],
+            emailAvailable: true,
+            emailNeedsReceiptContact: false,
+          },
         });
       } finally {
         invoiceMailMode = { onboardingIntent: "live", devMode: false };
@@ -2480,11 +2554,13 @@ describe("the invoice at full payment (design §8 test 8)", () => {
       });
       const withEmail = {
         invoicePrinter: null,
+        printers: [],
         emailAvailable: true,
         emailNeedsReceiptContact: false,
       };
       const withoutEmail = {
         invoicePrinter: null,
+        printers: [],
         emailAvailable: false,
         emailNeedsReceiptContact: true,
       };
@@ -2555,7 +2631,12 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         startedChange();
         expect(await answer).toEqual({
           status: 200,
-          json: { invoicePrinter: null, emailAvailable: false, emailNeedsReceiptContact: true },
+          json: {
+            invoicePrinter: null,
+            printers: [],
+            emailAvailable: false,
+            emailNeedsReceiptContact: true,
+          },
         });
       } finally {
         afterMailCheck = undefined;
@@ -2572,7 +2653,11 @@ describe("the invoice at full payment (design §8 test 8)", () => {
         quiet.mockClear();
         expect(await options()).toEqual({
           status: 200,
-          json: { invoicePrinter: { id, name: "Invoices" }, ...noEmail },
+          json: {
+            invoicePrinter: { id, name: "Invoices" },
+            printers: [{ id, name: "Invoices", kind: "a4", own: "invoice" }],
+            ...noEmail,
+          },
         });
         expect(quiet.mock.calls).toEqual([
           [
