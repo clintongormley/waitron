@@ -886,8 +886,8 @@ export class MenuCustomerStyleDialog extends LitElement {
         if (event.target !== event.currentTarget) return;
         event.stopPropagation();
         this.open = false;
-        this.#fontRequests.clear();
-        this.draft = {};
+        this.#reset(this.choice);
+        this.#previewDraft = undefined;
       }}
     >
       ${
