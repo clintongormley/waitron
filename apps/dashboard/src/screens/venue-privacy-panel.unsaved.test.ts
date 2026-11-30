@@ -114,6 +114,26 @@ it("a reverted draft leaves without asking", async () => {
   expect(await leave(app)).toBe("proceeded");
 });
 
+it("Cancel discards a changed privacy contact and releases its draft protection", async () => {
+  const { app, panel, writes } = await mount();
+  await type(panel, "privacyEmail", "typed@example.com");
+  expect(unload()).toBe(true);
+  click(panel, "cancel");
+  await expect.poll(() => viewing(panel)).toBe(true);
+  expect(saved(panel, "privacyEmail")).toBe("privacy@example.com");
+  expect(app.leave.asking).toBe(false);
+  expect(unload()).toBe(false);
+  expect(writes).toEqual([]);
+});
+
+it("Cancel closes privacy editing before any change", async () => {
+  const { app, panel, writes } = await mount();
+  click(panel, "cancel");
+  await expect.poll(() => viewing(panel)).toBe(true);
+  expect(app.leave.asking).toBe(false);
+  expect(writes).toEqual([]);
+});
+
 it("a draft that only added spaces around the stored web page leaves without asking", async () => {
   const { app, panel } = await mount();
   await type(panel, "privacyNoticeUrl", "  https://example.com/privacy  ");

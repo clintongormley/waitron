@@ -24,7 +24,10 @@ const budget: DashboardMenuSummary = {
   setPrice: "9.00",
 };
 
-async function mount(offers: DashboardMenuSummary[]) {
+async function mount(
+  offers: DashboardMenuSummary[],
+  duplicateMenu?: DashboardApi["duplicateMenu"],
+) {
   const live = new LiveData();
   const listMenus = vi.fn().mockResolvedValue(offers);
   history.replaceState(null, "", "/set-menus");
@@ -32,12 +35,41 @@ async function mount(offers: DashboardMenuSummary[]) {
     api: {
       liveData: live,
       listMenus,
+      duplicateMenu,
       getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
     } as unknown as DashboardApi,
   });
   await expect.element(page.getByRole("button", { name: "Daily menu", exact: true })).toBeVisible();
-  return { live, listMenus, table: el.shadowRoot!.querySelector("wt-data-table")! };
+  return { el, live, listMenus, table: el.shadowRoot!.querySelector("wt-data-table")! };
 }
+
+it("copies a set menu from its row and refreshes the list after saving", async () => {
+  const [width, height] = [window.innerWidth, window.innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  await page.viewport(1280, 900);
+  const copy = { ...daily, id: "weekday", name: "Weekday menu" };
+  const duplicateMenu = vi.fn(async () => copy);
+  const { el, listMenus } = await mount([daily], duplicateMenu);
+  const dialog = el.shadowRoot!.querySelector("dashboard-menu-copy-dialog")!;
+  const openCopy = async () => {
+    await page.getByRole("button", { name: "Actions: Daily menu" }).click();
+    await page.getByRole("button", { name: "Copy…", exact: true }).click();
+    await expect.poll(() => dialog.open).toBe(true);
+  };
+  await openCopy();
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(duplicateMenu).not.toHaveBeenCalled();
+  await openCopy();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Weekday menu");
+  listMenus.mockResolvedValue([daily, copy]);
+  await page.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect
+    .element(page.getByRole("button", { name: "Weekday menu", exact: true }))
+    .toBeVisible();
+  expect(dialog.open).toBe(false);
+  expect(duplicateMenu).toHaveBeenCalledExactlyOnceWith("daily", "Weekday menu");
+});
 
 it("sorts prices numerically and searches its own menu names", async () => {
   const frame = { width: window.innerWidth, height: window.innerHeight };

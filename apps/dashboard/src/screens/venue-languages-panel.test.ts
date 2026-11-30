@@ -180,6 +180,21 @@ it("stages a regional version with its base and stages removal with Undo", async
   });
 });
 
+it("lets you remove an unsaved language without changing the saved ones", async () => {
+  const { el, api } = await mount();
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  find(el, "[data-test=add-language]").click();
+  await el.updateComplete;
+  await change(el, "language", "de");
+  expect(find<WtButton>(el, "[data-test=save]").disabled).toBe(false);
+  find(el, "[data-new] wt-button").click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-new]")).toBeNull();
+  expect(find<WtButton>(el, "[data-test=save]").disabled).toBe(true);
+  expect(api.putVenueLanguages).not.toHaveBeenCalled();
+});
+
 it("keeps a staged removal when adding a different language", async () => {
   const { el, api } = await mount();
   find(el, "[data-test=edit]").click();

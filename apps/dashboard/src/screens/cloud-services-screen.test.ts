@@ -4,6 +4,7 @@ import { currentLocale, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { DashboardApi } from "../api/client.js";
+import type { CloudConnectionStatus } from "../api/cloud-api.js";
 import { CloudServicesScreen } from "./cloud-services-screen.js";
 afterEach(cleanupWidgets);
 const requestId = "11111111-1111-4111-8111-111111111111",
@@ -191,22 +192,62 @@ it("reopens Cloud approval with the original code after the owner's tab is close
   await expectNoA11yViolations(host);
 });
 
-it("offers status retry for a saved proposal with a lost reply", async () => {
+it.each([
+  ["the first request reply was lost", false],
+  ["the replacement record was saved", true],
+])("checks Cloud reconnection when %s", async (_case, hasReplacement) => {
   setLocale("en");
-  const api = new DashboardApi("", async () =>
-    Response.json({
-      state: "not_connected",
-      code: "",
-      configured: true,
-      isPrimary: true,
-      replacementEligible: true,
-      replacementPending: true,
-      replacement: null,
-    }),
-  );
-  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  const checks: Array<[string, unknown]> = [];
+  const registration = {
+    venueId: "44444444-4444-4444-8444-444444444444",
+    installationId: "55555555-5555-4555-8555-555555555555",
+    organisationId,
+    legalBusinessId,
+  };
+  const replacement: NonNullable<CloudConnectionStatus["replacement"]> = {
+    state: "awaiting_owner",
+    requestId,
+    pointId: "66666666-6666-4666-8666-666666666666",
+    venueId: registration.venueId,
+    oldInstallationId: "77777777-7777-4777-8777-777777777777",
+    nodeId: "88888888-8888-4888-8888-888888888888",
+    environment: "test",
+    publicKey: "restored-public-key",
+    peerPublicKey: "cloud-public-key",
+    expiresAt: "2099-12-01T10:00:00Z",
+    organisationName: "Org",
+    legalBusinessName: "Business",
+    registration: null,
+  };
+  const pending: CloudConnectionStatus = {
+    state: "not_connected",
+    code: "",
+    configured: true,
+    isPrimary: true,
+    replacementEligible: true,
+    replacementPending: true,
+    replacementApproval: null,
+    replacementError: null,
+    replacement: hasReplacement ? replacement : null,
+  };
+  const api = new DashboardApi("", async (url, request) => {
+    if (request.method === "POST") {
+      checks.push([url, JSON.parse(String(request.body))]);
+      return Response.json({
+        ...pending,
+        replacement: { ...replacement, state: "complete", registration },
+      } satisfies CloudConnectionStatus);
+    }
+    return Response.json(pending);
+  });
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+  });
   await expect.poll(() => el.shadowRoot!.querySelector("#check-reconnection")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("#request-reconnection")).toBeNull();
+  click(el, "check-reconnection");
+  await expect.poll(() => el.shadowRoot!.textContent).toContain("Cloud owner approved");
+  expect(checks).toEqual([["/management-api/cloud/replacement/check", {}]]);
 });
 
 it("shows owner approval when registration import is still pending", async () => {

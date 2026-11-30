@@ -697,6 +697,27 @@ describe("partly refunded charges", () => {
     expect(q(el, "[data-test=bill-load-error]")).not.toBeNull();
   });
 
+  it.each([
+    ["reader.provider_disconnected", "This card provider is no longer connected."],
+    ["server.internal", "Check the payment in the provider's dashboard."],
+    ["authorization.not_permitted", codeMessage("authorization.not_permitted")],
+  ])("explains why the held payment could not be refunded for %s", async (code, message) => {
+    const el = await mount(
+      stubApi({
+        listStuckBillPayments: vi.fn().mockResolvedValue([row]),
+        releasePartialRefund: vi.fn().mockRejectedValue({ code }),
+      }),
+    );
+    q(el, "[data-test=release-partial-p-part]")!.click();
+    await flush(el);
+    q(el, "[data-test=confirm-partial-refund]")!.click();
+    await expect
+      .poll(() => q(el, "[data-test=bill-action-result]")?.textContent)
+      .toContain(message);
+    expect(q(el, "[data-test=bill-action-result]")?.getAttribute("role")).toBe("alert");
+    expect(q(el, "[data-test=partial-refund-p-part]")).not.toBeNull();
+  });
+
   it("explains why a refund lacking its provider number cannot be released here", async () => {
     const el = await mount(
       stubApi({
