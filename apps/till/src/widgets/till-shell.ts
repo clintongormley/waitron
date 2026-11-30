@@ -412,10 +412,22 @@ export class TillShell extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-4);
       }
 
+      [data-till-menu] > wt-count-badge {
+        inset-block-start: calc(-1 * var(--wt-space-1));
+        inset-inline-end: calc(-1 * var(--wt-space-1));
+      }
+
+      [data-till-menu] > wt-count-badge::part(badge) {
+        min-width: var(--wt-space-3);
+        padding-inline: calc(var(--wt-space-1) / 2);
+        font-size: calc(var(--wt-font-size-sm) * 0.85);
+        line-height: var(--wt-space-3);
+      }
+
       /* A max-height set through ::part outranks the one wt-row-actions sets on its own popup, so
          it must never be taller than the room the menu places the popup in. A handheld's More opens
          under ☰ and scrolls rather than moving up over the bar. */
-      .head wt-row-actions[data-test="more-menu"]::part(popup) {
+      .head wt-row-actions[data-test="more-menu"]:not([data-till-menu])::part(popup) {
         max-height: calc(100dvh - var(--more-top, var(--wt-space-2)) - var(--wt-space-2));
       }
 
@@ -1471,11 +1483,12 @@ export class TillShell extends LitElement {
       icon="hamburger"
       align="end"
       data-test="more-menu"
+      data-till-menu
       .iconSize=${"lg"}
       label=${this.#moreLabel()}
     >
       ${this.#moreBadge()}${waiterFloatMenu(this.waiterFloat)}${this.affordances.includes("find-bill") ? action("find-bill", "find-bill", t("find_bill.open")) : nothing}
-      ${this.#transferButton()}
+      ${this.#transferButton(true)}
       ${this.affordances.includes("schedule") ? action("schedule", "show-schedule", t("schedule.open")) : nothing}
       ${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"))}
       ${this.canSwitchProfile ? action("profile", "open-profile", t("profile.open"), "help.more.profile") : nothing}
@@ -1642,8 +1655,8 @@ export class TillShell extends LitElement {
     const counterMenu =
       this.formFactor === "till" && this.showCounter && this.counterZones.length > 1;
     const counterOnPhone = this.phone && this.formFactor === "till" && activeScreen === "counter";
-    const hasShortcuts = this.affordances.includes("expo");
-    const narrowCounter = counterOnPhone && this.showFloor && hasShortcuts;
+    const hasPass = this.affordances.includes("expo");
+    const narrowCounter = counterOnPhone && this.showFloor && (counterMenu || hasPass);
     const counterName =
       this.counterZones.find((zone) => zone.id === this.selectedCounterZoneId)?.name ?? "";
     const tabs = this.#primaryTabs(screens, activeScreen, counterMenu, counterName);
@@ -1672,7 +1685,7 @@ export class TillShell extends LitElement {
                 <header
                   class=${this.phone ? "head phone" : "head"}
                   ?data-narrow-counter=${narrowCounter}
-                  ?data-inline-counter=${counterOnPhone && !hasShortcuts}
+                  ?data-inline-counter=${counterOnPhone && !narrowCounter && !hasPass}
                 >
                   ${this.formFactor === "till" ? this.#counterLogo() : this.steps > 0 || this.phone ? nothing : this.#brandMark()}
                   ${
@@ -1683,7 +1696,7 @@ export class TillShell extends LitElement {
                             class=${narrowCounter ? "counter-shortcuts till-strip edge-fade" : "counter-shortcuts"}
                             @scroll=${this.#overflowFrame.schedule}
                           >
-                            ${this.affordances.includes("expo") ? html`<wt-button class="expo" variant="secondary" @click=${() => this.#emit("show-expo")}>${t("expo.open")}</wt-button>` : nothing}
+                            ${hasPass ? html`<wt-button class="expo" variant="secondary" @click=${() => this.#emit("show-expo")}>${t("expo.open")}</wt-button>` : nothing}
                           </div>
                         </div>`
                       : tabs

@@ -6949,10 +6949,9 @@ choose the starting zone. On the narrow floor, tap the zone and choose **Choose 
 phone…**. Elsewhere, open ☰ and find **Zones on this device** in Settings. These choices stay with the device and profile across operators and
 restarts. A display choice grants no permission. On a narrow till, the floor's zone chooser lists
 the selected counter zones by name beneath the table zones. A counter row opens Counter. The till header outside the narrow floor gives
-Counter one tab for one counter zone or a checked list for several. At phone width, keep Counter,
-Floor and the account controls in one row when there are no Transfers or Pass shortcuts. With
-shortcuts, Counter and Floor share the first row. The scrolling row fades at an edge with more
-buttons to reveal. Long counter names end in an ellipsis.
+Counter one tab for one counter zone or a checked list for several. At phone width on Counter, the
+Counter and Floor tabs share their own row when Counter has several zones or Pass is present.
+Otherwise, the tabs and account controls share one row. Long counter names end in an ellipsis.
 The till's floor map and table list show the selected table zones. A handheld's Floor contains
 every selected zone, counter zones included. A handheld opens on its
 "Opens first" zone only once a choice is saved (the zones read's `saved`); before that it opens

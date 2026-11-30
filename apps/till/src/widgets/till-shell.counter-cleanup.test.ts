@@ -39,9 +39,7 @@ it.each([
       expect(more).not.toBeNull();
       const transfers = more.querySelector("[data-open-transfers]");
       expect(transfers).not.toBeNull();
-      expect(transfers!.closest("wt-menu-row")!.previousElementSibling).toBe(
-        more.querySelector(".find-bill"),
-      );
+      expect(transfers!.previousElementSibling).toBe(more.querySelector(".find-bill"));
       expect(more.querySelector(".schedule")).not.toBeNull();
       expect(more.querySelector(".profile")).not.toBeNull();
       expect(more.querySelector("wt-language-chooser")).not.toBeNull();
@@ -83,10 +81,11 @@ it.each([
 );
 
 it.each([
+  [320, 844, "es-ES"],
   [390, 844, "en-GB"],
   [700, 390, "es-ES"],
 ] as const)(
-  "keeps More inside the counter bar at %i × %i with long zone names",
+  "keeps the zone chooser and More usable on Counter at %i × %i",
   async (width, height, locale) => {
     const before = { width: innerWidth, height: innerHeight, locale: currentLocale() };
     await page.viewport(width, height);
@@ -95,36 +94,93 @@ it.each([
       const { el } = await mountWidget<TillShell>("till-shell", {
         formFactor: "till",
         activeScreen: "counter",
-        operatorName: "Administrator",
+        operatorName: "María de los Ángeles",
         transferAvailable: true,
         showFloor: true,
         showCounter: true,
         counterZones: [
-          { id: "bar", name: "Downstairs bar" },
+          { id: "bar", name: "Downstairs cocktail bar" },
           { id: "deli", name: "Deli" },
         ],
         selectedCounterZoneId: "bar",
       });
-      el.style.setProperty("--wt-page-padding", "24px");
-      el.style.width = "calc(100% - 48px)";
+      if (width > 320) {
+        el.style.setProperty("--wt-page-padding", "24px");
+        el.style.width = "calc(100% - 48px)";
+      }
       const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
       await more.updateComplete;
+      const zones = el.shadowRoot!.querySelector<WtRowActions>("[data-counter-zones]")!;
+      await zones.updateComplete;
+      const zoneTrigger = zones.shadowRoot!.querySelector("button")!;
       await vi.waitFor(() => {
         const button = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
         expect(button.left).toBeGreaterThanOrEqual(0);
         expect(button.right).toBeLessThanOrEqual(innerWidth);
+        const zone = zoneTrigger.getBoundingClientRect();
+        expect(zone.width).toBeGreaterThanOrEqual(150);
+        expect(zone.right).toBeLessThanOrEqual(innerWidth);
         const head = el.shadowRoot!.querySelector("header")!;
         const session = head.querySelector(".session")!;
         const right =
           head.getBoundingClientRect().right - parseFloat(getComputedStyle(head).paddingRight);
         expect(session.getBoundingClientRect().right).toBeCloseTo(right, 0);
       });
+      await userEvent.click(zoneTrigger);
+      expect(zones.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
     } finally {
       setLocale(before.locale);
       await page.viewport(before.width, before.height);
     }
   },
 );
+
+it("puts the transfer count at the right of its menu row and clear of the menu icon", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    transferAvailable: true,
+    transferCount: 2,
+  });
+  const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
+  await more.updateComplete;
+  const badge = more.querySelector("wt-count-badge")!;
+  await badge.updateComplete;
+  const icon = more.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect();
+  const pill = badge.getBoundingClientRect();
+  expect.soft(pill.bottom).toBeLessThanOrEqual(icon.top + 1);
+  expect.soft(pill.right).toBeGreaterThan(icon.right);
+
+  await userEvent.click(more.shadowRoot!.querySelector("button")!);
+  const transfers = more.querySelector("[data-open-transfers]")!;
+  const trailing = transfers.shadowRoot!.querySelector('[part="trailing"]');
+  expect(trailing?.textContent?.trim()).toBe("2");
+});
+
+it("keeps the short landscape menu on screen and scrolls to the whole last row", async () => {
+  const before = { width: innerWidth, height: innerHeight };
+  await page.viewport(844, 390);
+  try {
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      activeScreen: "counter",
+      transferAvailable: true,
+      transferCount: 1,
+      affordances: ["find-bill", "schedule"],
+      canSwitchProfile: true,
+      loadLocales: async () => [{ code: "en-GB", label: "English" }],
+    });
+    const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
+    await more.updateComplete;
+    await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    const popup = more.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    expect(popup.getBoundingClientRect().bottom).toBeLessThan(innerHeight);
+    const logout = more.querySelector(".logout")!.shadowRoot!.querySelector("button")!;
+    popup.scrollTop = popup.scrollHeight;
+    expect(logout.getBoundingClientRect().bottom).toBeLessThan(
+      popup.getBoundingClientRect().bottom,
+    );
+  } finally {
+    await page.viewport(before.width, before.height);
+  }
+});
 
 it("A738 Kitchen is only inside Testing when both testing and capability allow it", async () => {
   const { el } = await mountWidget<TillShell>("till-shell", {

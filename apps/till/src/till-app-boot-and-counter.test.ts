@@ -5149,7 +5149,7 @@ describe("department transfers across operator lifetimes", () => {
             expect(pendingCount(el)?.checkVisibility()).toBe(true);
             const menu = root.querySelector<HTMLElement>('[data-test="more-menu"]')!;
             const badge = menu.querySelector<HTMLElement>('wt-count-badge[slot="badge"]')!;
-            expect(badge.shadowRoot!.textContent).toContain("1");
+            expect(badge.shadowRoot!.textContent?.trim()).toBe("1");
             expect(badge.checkVisibility()).toBe(true);
             expect(badge.getBoundingClientRect().right).toBeLessThanOrEqual(width);
             await expectNoA11yViolations(host);
