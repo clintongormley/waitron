@@ -5,7 +5,7 @@ import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { allergenLabel } from "../i18n/domain.js";
-import { es } from "../i18n/strings.js";
+import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OrderDetailDto } from "../api/orders-api.js";
@@ -108,6 +108,7 @@ const detail: OrderDetailDto = {
   ],
   deliveries: null,
   invoicePdfDownloads: [],
+  reissue: null,
   discounts: [],
 };
 
@@ -252,6 +253,63 @@ it.each([
     .filter((text) => text.includes("R/3"));
   expect(invoices).toHaveLength(1);
   expect(invoices[0]).toMatch(new RegExp(`^${words} R/3 `));
+});
+
+it.each(["en-GB", "es-ES"])(
+  "names the full invoice a receipt was made, its customer and its credit, in %s",
+  async (locale) => {
+    setLocale(locale);
+    const strings = locale === "es-ES" ? es : en;
+    const api = {
+      getOrder: vi.fn().mockResolvedValue({
+        ...detail,
+        reissue: {
+          invoice: {
+            number: "FF/12",
+            customer: "Acme SL",
+            issuedAt: "2026-10-02T10:00:00Z",
+            total: "6.00",
+            rungBy: "Luis",
+          },
+          credit: {
+            number: "FS/140",
+            issuedAt: "2026-10-02T10:00:00Z",
+            total: "-6.00",
+            rungBy: "Luis",
+          },
+        },
+      }),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: "bill-1",
+    });
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("FF/12"));
+    const shown = [...el.shadowRoot!.querySelectorAll("li")]
+      .map((item) => item.textContent!.replace(/\s+/g, " ").trim())
+      .filter((text) => text.includes("FF/12"));
+    expect(shown).toEqual([
+      strings["orders.detail.reissued"]
+        .replace("{invoice}", "FF/12")
+        .replace("{customer}", "Acme SL")
+        .replace("{credit}", "FS/140"),
+    ]);
+  },
+);
+
+it("draws no full-invoice line for a receipt never made one", async () => {
+  setLocale("en-GB");
+  const api = {
+    getOrder: vi.fn().mockResolvedValue(detail),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("A/12"));
+  expect(el.shadowRoot!.textContent).not.toContain(en["orders.detail.reissued"].split(":")[0]!);
 });
 
 it("keeps the historical declaration block off an unsent line", async () => {

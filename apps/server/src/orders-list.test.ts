@@ -36,7 +36,7 @@ import { listOrders, type OrderCursor, type OrderListFilter } from "./orders-lis
 import { readOrderDetail } from "./orders-detail.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
-import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
+import { REISSUE_CUSTOMER, seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import "./errors.js";
 
 let venue: OrderVenue;
@@ -303,6 +303,33 @@ describe("a receipt made a full invoice", () => {
     expect(found).toContain(party.tabId);
     expect(found).not.toContain(swap.credit.saleId);
     expect(found).not.toContain(swap.fullInvoice.saleId);
+  });
+
+  it("names its full invoice, the customer and its credit in the order detail; a plain receipt names none", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, party.tabId, { refundBeer: true });
+    const detail = await detailOf(party.tabId);
+    const rungBy = detail.invoices[0]!.rungBy;
+    expect(rungBy).not.toBeNull();
+    expect(detail.reissue).toEqual({
+      invoice: {
+        number: swap.fullInvoice.number,
+        customer: REISSUE_CUSTOMER.legalName,
+        issuedAt: expect.any(String),
+        total: "6.00",
+        rungBy,
+      },
+      credit: {
+        number: swap.credit.number,
+        issuedAt: expect.any(String),
+        total: "-6.00",
+        rungBy,
+      },
+    });
+    expect(detail.invoices.map((invoice) => invoice.kind)).toEqual(["invoice", "corrective"]);
+
+    const plain = await placedIssuedBill(venue, "Small beer");
+    expect((await detailOf(plain)).reissue).toBeNull();
   });
 });
 

@@ -184,6 +184,7 @@ for (const theme of ["light", "dark"] as const) {
       row: fullRow,
       deliveries: null,
       invoicePdfDownloads: [],
+      reissue: null,
     });
     picker.shadowRoot!.querySelector<HTMLElement>("[data-test=printers-retry]")!.click();
     await vi.waitFor(() => expect(picker.shadowRoot!.querySelector("wt-combobox")).toBeNull());

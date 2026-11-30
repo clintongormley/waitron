@@ -82,6 +82,7 @@ const f1 = (
   deliveries: status,
   invoicePdfDownloads: [],
   discounts: [],
+  reissue: null,
   ...over,
 });
 

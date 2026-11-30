@@ -211,6 +211,10 @@ it("follows changes to a bill's recorded set-menu copies", () => {
   expect(TILL_LIVE_TYPES.billDraft).toContain("bill_set_menu_copies");
 });
 
+it("follows a receipt made a full invoice", () => {
+  expect(TILL_LIVE_TYPES.billDraft).toContain("sale_reissues");
+});
+
 it("follows a tip given back from an advance's tender, which the Pay window's tip left reads", () => {
   expect(TILL_LIVE_TYPES.billDraft).toContain("refunds");
 });
