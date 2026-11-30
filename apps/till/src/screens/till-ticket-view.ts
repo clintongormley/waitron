@@ -184,6 +184,8 @@ export class TillTicketView extends LitElement {
   @property() saleId = "";
   /** How a full invoice just made from a receipt went, shown above it. */
   @property() fullInvoiceLine = "";
+  /** A full invoice made from this receipt that the till could not open. */
+  @property() fullInvoiceMade = "";
   /** True only while the issuance-time original action remains available on this completion screen. */
   @property({ type: Boolean }) originalReceiptAvailable = false;
   @property({ attribute: false }) originalReceiptPrint?: OriginalReceiptPrint;
@@ -1012,6 +1014,7 @@ export class TillTicketView extends LitElement {
             ? html`<till-receipt-full-invoice
                 .api=${this.fullInvoiceApi}
                 .saleId=${this.saleId}
+                .made=${this.fullInvoiceMade}
               ></till-receipt-full-invoice>`
             : nothing
         }

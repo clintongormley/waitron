@@ -3,6 +3,7 @@ import type { TillApi } from "./api/client.js";
 import type { FullInvoiceMade } from "./api/full-invoice-reissue-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "./api/invoice-delivery-api.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
+import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
 import { definitelyRefused } from "./state/write-answer.js";
 import { fill, t } from "./i18n/t.js";
 import type { InvoiceRecipientDetail } from "./widgets/invoice-details-screen.js";
@@ -76,6 +77,7 @@ export class FullInvoiceReissueFlow {
   #asking: Ticket | null = null;
   #writing = false;
   #made: { receipt: object; line: string } | null = null;
+  #reissued: { saleId: string; invoiceSaleId: string } | null = null;
 
   constructor(deps: FullInvoiceFlowDeps) {
     this.#deps = deps;
@@ -103,7 +105,16 @@ export class FullInvoiceReissueFlow {
     this.#open = null;
     this.#asking = null;
     this.#made = null;
+    this.#reissued = null;
     this.#deps.host.requestUpdate();
+  }
+
+  /** The full invoice made from `saleId` that the till could not open, so its receipt offers it
+   * without asking the box again; "" for none. */
+  madeFrom(saleId: string | undefined): string {
+    return this.#reissued !== null && this.#reissued.saleId === saleId
+      ? this.#reissued.invoiceSaleId
+      : "";
   }
 
   /** The line for the ticket's receipt: only on the opening the write made, "" on any other. */
@@ -117,10 +128,15 @@ export class FullInvoiceReissueFlow {
     const delivery: InvoiceDeliveryChoice = detail.delivery ?? { medium: "receipt" };
     let opened: string;
     let line: string | undefined;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       const made = await this.#deps
         .api()
-        .makeFullInvoice(open.saleId, { recipient: detail.recipient, delivery });
+        .makeFullInvoice(
+          open.saleId,
+          { recipient: detail.recipient, delivery },
+          { signal: limit.signal },
+        );
       if (this.#open !== open) return;
       opened = made.invoiceSaleId;
       line = madeLine(made, detail.recipient.legalName, delivery, open.options);
@@ -136,6 +152,7 @@ export class FullInvoiceReissueFlow {
       }
       opened = earlier;
     } finally {
+      limit.done();
       this.#writing = false;
     }
     complete();
@@ -144,6 +161,11 @@ export class FullInvoiceReissueFlow {
     this.#deps.host.requestUpdate();
     await this.#deps.openInvoice(opened);
     const shown = this.#deps.ticket().receipt;
+    if (shown?.saleId === open.saleId) {
+      this.#reissued = { saleId: open.saleId, invoiceSaleId: opened };
+      this.#deps.host.requestUpdate();
+      this.#deps.focusTicket();
+    }
     if (shown?.saleId !== opened) return;
     if (line !== undefined) {
       this.#made = { receipt: shown, line };

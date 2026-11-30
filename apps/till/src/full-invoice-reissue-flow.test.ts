@@ -13,6 +13,7 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceMessage, invoiceScreen } from "../test/invoice-screen.js";
 import { attempt, made, openDetails, openReceipt, recipient } from "../test/full-invoice-app.js";
+import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 
 const originalLocale = currentLocale();
 beforeEach(() => {
@@ -53,7 +54,11 @@ describe("Make it a full invoice's details", () => {
     await fill(form, SPANISH_CUSTOMER);
     await useFullInvoice(el, form);
     expect(makeFullInvoice.mock.calls).toEqual([
-      ["receipt-1", { recipient, delivery: { medium: "receipt" } }],
+      [
+        "receipt-1",
+        { recipient, delivery: { medium: "receipt" } },
+        { signal: expect.any(AbortSignal) },
+      ],
     ]);
   });
 
@@ -373,4 +378,75 @@ describe("Make it a full invoice and the ticket around it", () => {
     await flush(el);
     expect(line(el) ?? "").toBe("");
   });
+});
+
+describe("Make it a full invoice when the full invoice cannot be opened", () => {
+  for (const [name, answer] of [
+    ["made", (fn: ReturnType<typeof vi.fn>) => fn.mockResolvedValue(made(attempt({})))],
+    [
+      "already made",
+      (fn: ReturnType<typeof vi.fn>) =>
+        fn.mockRejectedValue({
+          code: "sale.reissue_not_admitted",
+          status: 409,
+          reason: "already_reissued",
+          invoiceSaleId: "invoice-9",
+        }),
+    ],
+  ] as const) {
+    it(`offers Open the full invoice on the receipt, not Make it a full invoice (${name})`, async () => {
+      const makeFullInvoice = answer(vi.fn());
+      const { api, el, form, ticket } = await openDetails({}, makeFullInvoice);
+      const reads = api.getTransactionReceipt as ReturnType<typeof vi.fn>;
+      reads.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await fill(form, SPANISH_CUSTOMER);
+      await useFullInvoice(el, form);
+      await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+      await vi.waitFor(() =>
+        expect(reads).toHaveBeenLastCalledWith("invoice-9", expect.anything()),
+      );
+      await flush(el);
+      expect(ticket().saleId).toBe("receipt-1");
+      const offer = ticket().shadowRoot!.querySelector("till-receipt-full-invoice")!;
+      await vi.waitFor(() =>
+        expect(offer.shadowRoot!.querySelector("[data-full-invoice-show]")).not.toBeNull(),
+      );
+      expect(offer.shadowRoot!.querySelector("[data-full-invoice-make]")).toBeNull();
+      await vi.waitFor(() =>
+        expect(deepActive()).toBe(
+          offer.shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("button"),
+        ),
+      );
+      offer.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-show]")!.click();
+      await vi.waitFor(() => expect(ticket().saleId).toBe("invoice-9"));
+      expect(makeFullInvoice).toHaveBeenCalledOnce();
+    });
+  }
+});
+
+it("says the box did not answer once a write goes unanswered past the limit, and a press sends again", async () => {
+  const makeFullInvoice = vi
+    .fn()
+    .mockImplementationOnce(
+      (_saleId: string, _choice: unknown, options: { signal?: AbortSignal } = {}) =>
+        new Promise((_resolve, reject) =>
+          options.signal?.addEventListener("abort", () => reject(options.signal!.reason)),
+        ),
+    )
+    .mockResolvedValueOnce(made(attempt({})));
+  const { el, form, ticket } = await openDetails({}, makeFullInvoice);
+  await fill(form, SPANISH_CUSTOMER);
+  const timers = vi.spyOn(window, "setTimeout");
+  await useFullInvoice(el, form);
+  const limits = timers.mock.calls.filter(([, delay]) => delay === TABLE_REQUEST_LIMIT_MS);
+  timers.mockRestore();
+  await flush(el);
+  expect(invoiceMessage(form)).toBe("");
+  expect(limits).toHaveLength(1);
+  (limits[0]![0] as () => void)();
+  await vi.waitFor(() => expect(invoiceMessage(form)).toBe(en["full_invoice.no_answer"]));
+  expect(invoiceScreen(el)).toBe(form);
+  await useFullInvoice(el, form);
+  expect(makeFullInvoice).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(ticket().saleId).toBe("invoice-9"));
 });

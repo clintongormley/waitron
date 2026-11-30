@@ -24020,6 +24020,7 @@ export class TillApp extends LitElement {
           .fullInvoiceApi=${this.capabilities.includes("take-orders") ? this.api : undefined}
           .saleId=${this.historicalReceipt?.saleId ?? ""}
           .fullInvoiceLine=${this.#fullInvoice.lineFor(this.historicalReceipt)}
+          .fullInvoiceMade=${this.#fullInvoice.madeFrom(this.historicalReceipt?.saleId)}
           @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void this.#fullInvoice.start(event.detail.saleId, this.result?.invoiceNumber ?? "", this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.workingOrderId : null)}
           @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
           .historical=${this.historicalReceipt !== null}

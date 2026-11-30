@@ -176,4 +176,20 @@ describe("till-receipt-full-invoice", () => {
       codeMessage("sale.reissue_not_admitted", "en-GB", { reason: "nothing_left" }),
     );
   });
+
+  for (const [name, answer] of [
+    ["answers", () => Promise.resolve(preview)],
+    ["fails", () => Promise.reject(new TypeError("Failed to fetch"))],
+  ] as const) {
+    it(`offers Open the full invoice it is told was made, whatever the preview (${name})`, async () => {
+      const { el } = await mount(answer);
+      el.made = "invoice-9";
+      await settle(el);
+      expect(root(el).querySelector("[data-full-invoice-make]")).toBeNull();
+      const shown = vi.fn();
+      el.addEventListener("full-invoice-show", shown);
+      root(el).querySelector<HTMLElement>("wt-button[data-full-invoice-show]")!.click();
+      expect((shown.mock.calls[0]![0] as CustomEvent).detail).toEqual({ saleId: "invoice-9" });
+    });
+  }
 });

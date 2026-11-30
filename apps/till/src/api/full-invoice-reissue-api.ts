@@ -1,7 +1,7 @@
 import type { RecipientIdentifierType } from "@waitron/country";
 import { DraftsApi } from "./drafts-api.js";
 import type { InvoiceDeliveryAttempt, InvoiceDeliveryChoice } from "./invoice-delivery-api.js";
-import type { TillRequest } from "./till-request.js";
+import type { ReadOptions, TillRequest } from "./till-request.js";
 
 /** What a receipt stands at now, as its full invoice would repeat it
  * (`apps/server/src/full-invoice-reissue-api.ts`). */
@@ -48,10 +48,13 @@ export class FullInvoiceReissueApi extends DraftsApi {
   makeFullInvoice(
     saleId: string,
     choice: { recipient: FullInvoiceRecipient; delivery: InvoiceDeliveryChoice },
+    options: ReadOptions = {},
   ): Promise<FullInvoiceMade> {
-    return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/full-invoice`, "POST", {
-      recipient: choice.recipient,
-      delivery: choice.delivery,
-    });
+    return this.#request(
+      `/api/transactions/${encodeURIComponent(saleId)}/full-invoice`,
+      "POST",
+      { recipient: choice.recipient, delivery: choice.delivery },
+      options.signal,
+    );
   }
 }

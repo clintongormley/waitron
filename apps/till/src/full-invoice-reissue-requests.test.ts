@@ -59,4 +59,24 @@ describe("make a receipt a full invoice", () => {
       }),
     });
   });
+
+  it("hands the write's signal to the request, leaving the body as it is", async () => {
+    const fetcher = vi.fn().mockResolvedValue(answer({}));
+    const api = new TillApi("", fetcher);
+    const signal = new AbortController().signal;
+    await api.makeFullInvoice(
+      "sale-1",
+      {
+        recipient: {
+          taxId: "B12345678",
+          legalName: "Example Company SL",
+          address: "",
+          countryCode: "ES",
+        },
+        delivery: { medium: "receipt" },
+      },
+      { signal },
+    );
+    expect(fetcher.mock.calls[0]![1]).toMatchObject({ method: "POST", signal });
+  });
 });

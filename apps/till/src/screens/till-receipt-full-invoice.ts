@@ -47,6 +47,8 @@ export class TillReceiptFullInvoice extends LitElement {
 
   @property({ attribute: false }) api?: Pick<FullInvoiceReissueApi, "previewFullInvoice">;
   @property() saleId = "";
+  /** A full invoice already known to be made from this receipt: offered whatever the preview says. */
+  @property() made = "";
   @state() private offer: Offer | null = null;
   #reading = 0;
 
@@ -77,7 +79,8 @@ export class TillReceiptFullInvoice extends LitElement {
   }
 
   protected override render() {
-    const offer = this.offer;
+    const offer: Offer | null =
+      this.made === "" ? this.offer : { kind: "show", invoiceSaleId: this.made };
     if (offer === null) return nothing;
     switch (offer.kind) {
       case "make":
