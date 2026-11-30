@@ -2347,15 +2347,18 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
     const salesBefore = await salesCount();
 
+    let refusal: unknown;
     await withTransaction(suite.db, async (tx) => {
-      await expect(
-        recordCorrection(
-          tx,
-          backend,
-          correctionInput(receiptId, { ...credit("7.44", "-9.00"), byRestatement: true }),
-        ),
-      ).rejects.toThrow(Error);
+      refusal = await recordCorrection(
+        tx,
+        backend,
+        correctionInput(receiptId, { ...credit("7.44", "-9.00"), byRestatement: true }),
+      ).catch((error: unknown) => error);
     });
+
+    expect(refusal).toBeInstanceOf(Error);
+    expect(refusal).not.toBeInstanceOf(AppError);
+    expect((refusal as Error).message).toMatch(/must leave the invoice above zero/);
 
     expect(await rectSeriesNext()).toBe(1);
     expect(await salesCount()).toBe(salesBefore);

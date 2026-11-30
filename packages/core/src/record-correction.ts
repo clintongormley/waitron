@@ -9,6 +9,7 @@ import {
   centsToDecimal,
   compareDecimal,
   decimal,
+  decimalToBasisPoints,
   decimalToCents,
   localCalendarDate,
   negateDecimal,
@@ -46,7 +47,7 @@ import {
   latestVersionOf,
   type EarlierCorrections,
 } from "./correction-target.js";
-import { figuresOfVersion, restate, type Figures } from "./restatement-figures.js";
+import { figuresOfVersion, restate, storedFigures, type Figures } from "./restatement-figures.js";
 import {
   checkPartialCorrectionBreakdown,
   checkPartialCorrectionHistory,
@@ -497,23 +498,9 @@ async function restatementFigures(
   }
   const restated = restate(replaced, change);
   if (decimalToCents(restated.total) <= 0) {
-    throw new Error("recordCorrection: a restatement leaves the invoice above zero");
+    throw new Error("recordCorrection: a restatement must leave the invoice above zero");
   }
   return { replaced, restated };
-}
-
-function storedFigures(row: {
-  total: number;
-  vatBreakdown: { rate: string; base: string; tax: string }[];
-}): Figures {
-  return {
-    total: centsToDecimal(row.total),
-    vatBreakdown: row.vatBreakdown.map((group) => ({
-      rate: decimal(group.rate),
-      base: decimal(group.base),
-      tax: decimal(group.tax),
-    })),
-  };
 }
 
 /** Whether two sets of `restate`d figures agree, total and rate by rate, in any rate order. */
@@ -524,7 +511,7 @@ function sameFigures(a: Figures, b: Figures): boolean {
       ...figures.vatBreakdown
         .map(
           (group) =>
-            `${decimalToCents(group.rate)}:${decimalToCents(group.base)}:${decimalToCents(group.tax)}`,
+            `${decimalToBasisPoints(group.rate)}:${decimalToCents(group.base)}:${decimalToCents(group.tax)}`,
         )
         .sort(),
     ].join("|");

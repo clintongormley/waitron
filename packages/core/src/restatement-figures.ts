@@ -55,13 +55,21 @@ export async function figuresOfVersion(tx: Transaction, saleId: SaleId): Promise
     .from(sales)
     .where(eq(sales.id, saleId));
   if (row === undefined) throw new AppError("sale.not_found", { saleId });
-  const filed =
+  return storedFigures(
     row.restatedTotal === null || row.restatedVatBreakdown === null
       ? { total: row.total, vatBreakdown: row.vatBreakdown }
-      : { total: row.restatedTotal, vatBreakdown: row.restatedVatBreakdown };
+      : { total: row.restatedTotal, vatBreakdown: row.restatedVatBreakdown },
+  );
+}
+
+/** Figures from a stored total in whole cents and a stored VAT split. */
+export function storedFigures(row: {
+  total: number;
+  vatBreakdown: readonly { rate: string; base: string; tax: string }[];
+}): Figures {
   return {
-    total: centsToDecimal(filed.total),
-    vatBreakdown: filed.vatBreakdown.map((group) => ({
+    total: centsToDecimal(row.total),
+    vatBreakdown: row.vatBreakdown.map((group) => ({
       rate: decimal(group.rate),
       base: decimal(group.base),
       tax: decimal(group.tax),
