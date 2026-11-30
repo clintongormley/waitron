@@ -1405,8 +1405,9 @@ with no scrolling, the row of a dish just added ends at or above the dock's top,
 at 844 × 390 and 390 × 844 in English and Spanish, in Spanish with sixteen sent dishes above and
 the order scrolled to its top (where the dish's entry must also reach to within a pixel of the
 dock's top, so the list moved no further than it needed to), and in English after a first new dish
-has brought the draft bar up; each adds from a task of its own, as a tap does (at 390 × 844 an empty
-table's row fits without the scroll).
+has brought the draft bar up, and a set-menu dish added at 844 × 390 in
+`apps/till/src/till-app-set-menus.test.ts`; each adds from a task of its own, as a tap does (at
+390 × 844 an empty table's row fits without the scroll).
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not

@@ -7,6 +7,7 @@ import {
   mountApp,
   openTable,
   resetAllergyFixture,
+  till as tillOf,
 } from "../test/allergy-app-fixture.js";
 import { t } from "./i18n/t.js";
 import { setMenuCopyOf } from "@waitron/shared";
@@ -40,10 +41,17 @@ import type { TabLine } from "./api/kitchen-api.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { daily, bill, special } from "../test/set-menu-widgets.js";
 import { setMenuProduct } from "./widgets/product-pick.js";
-import { burger, showView } from "./screens/till-table-order-screen.test-helpers.js";
+import {
+  burger,
+  resized,
+  scrollSettled,
+  showView,
+} from "./screens/till-table-order-screen.test-helpers.js";
 import {
   cleanupWidgets,
+  loadPhoneFont,
   mountWidget,
+  PHONE_FONT,
   partyBillOf,
   startCounterBasket,
 } from "./widgets/test-helpers.js";
@@ -724,6 +732,62 @@ it("shows the box's price for an unsent set menu in Courses, Bill and the menu's
   await showView(screen, "menu", { scripted: true });
   const foot = screen.shadowRoot!.querySelector("[data-menu-foot]")!;
   expect(foot.textContent!.replace(/\s+/g, " ").trim()).toBe("Order 2 new · +€21.00");
+});
+
+it("shows a set-menu dish just added whole above the dock at 844 × 390, with no scrolling", async () => {
+  const oldWidth = innerWidth;
+  const oldHeight = innerHeight;
+  await page.viewport(844, 390);
+  const font = await loadPhoneFont();
+  try {
+    const { el, screen } = await tableWithSetMenus({
+      getTill: vi.fn(async () => tillOf("phone-portrait")),
+      getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
+      getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+    });
+    // The page laid out as index.html lays it out.
+    Object.assign(el.parentElement!.style, {
+      position: "fixed",
+      inset: "0",
+      padding: "24px",
+      boxSizing: "border-box",
+    });
+    el.parentElement!.style.setProperty("--wt-page-padding", "24px");
+    Object.assign(el.style, { display: "block", height: "100%" });
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await showView(screen, "order", { ifShown: true, scripted: true });
+    const scroller = screen.assignedSlot!.parentElement!;
+    await resized(screen);
+    scroller.scrollTop = 0;
+    await resized(screen);
+    // A tap adds from a task of its own; continuing from `resized`'s frame callback instead would
+    // add inside a frame, letting that frame measure the draft bar before the reveal.
+    await flush(el);
+
+    screen.draftStore!.addProduct(
+      setMenuProduct({ offer: daily.offers[1]!, setMenuId: daily.menuId, versionId: "lunch" }),
+      "1",
+      { setMenu: { id: daily.menuId } },
+    );
+    await flush(el);
+    await resized(screen);
+    await scrollSettled(scroller);
+
+    const root = screen.shadowRoot!;
+    expect(screen.draftStore!.lines[0]!.setMenuId).toBe(daily.menuId);
+    const row = root
+      .querySelector("[data-draft-section] till-basket")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-draft-row]")!;
+    expect(row.checkVisibility()).toBe(true);
+    const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+    expect(dock.querySelector(".draft-bar")).not.toBeNull();
+    const { top, bottom } = row.getBoundingClientRect();
+    expect(bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top + 0.5);
+    expect(top).toBeGreaterThanOrEqual(scroller.getBoundingClientRect().top - 0.5);
+  } finally {
+    document.fonts.delete(font);
+    await page.viewport(oldWidth, oldHeight);
+  }
 });
 
 /** The box's price for the owner's case: a sent €8 starter and a new €12 main make a €14 set menu. */
