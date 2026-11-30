@@ -10,7 +10,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("TillApi: a bill's discounts", () => {
-  it("removeDiscount DELETEs the discount by id with the bill's revision and editing observation", async () => {
+  it("removeDiscount DELETEs the discount by id with the bill's revision, editing observation and submission id", async () => {
     const answer = { revision: 8, party: { id: "v1", revision: 5 } };
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(answer));
     const signal = new AbortController().signal;
@@ -20,7 +20,7 @@ describe("TillApi: a bill's discounts", () => {
       new TillApi("", fetchStub).removeDiscount(
         "wo-4",
         "disc-1",
-        { expectedRevision: 7, expectedEdit },
+        { expectedRevision: 7, expectedEdit, submissionId: "s-1" },
         { signal },
       ),
     ).resolves.toEqual(answer);
@@ -28,7 +28,7 @@ describe("TillApi: a bill's discounts", () => {
       "/api/working-orders/wo-4/discounts/disc-1",
       expect.objectContaining({
         method: "DELETE",
-        body: JSON.stringify({ expectedRevision: 7, expectedEdit }),
+        body: JSON.stringify({ expectedRevision: 7, expectedEdit, submissionId: "s-1" }),
         signal,
       }),
     );
@@ -43,6 +43,7 @@ describe("TillApi: a bill's discounts", () => {
       new TillApi("", fetchStub).removeDiscount("wo-4", "disc-1", {
         expectedRevision: 7,
         expectedEdit: null,
+        submissionId: "s-2",
       }),
     ).rejects.toMatchObject({ code: "working_order.out_of_date" });
   });

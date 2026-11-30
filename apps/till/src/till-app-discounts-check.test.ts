@@ -286,7 +286,11 @@ describe("answering the sheet", () => {
     expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
       "wo-4",
       "d-50",
-      { expectedRevision: 0, expectedEdit: expect.objectContaining({ billId: "wo-4" }) },
+      {
+        expectedRevision: 0,
+        expectedEdit: expect.objectContaining({ billId: "wo-4" }),
+        submissionId: expect.any(String),
+      },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(sheet(el)).toBeNull();

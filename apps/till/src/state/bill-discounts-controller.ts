@@ -311,7 +311,11 @@ export class BillDiscountsController implements ReactiveController {
     this.#setRemoving(discountId);
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      const observed = { expectedRevision: removal.revision, expectedEdit: removal.expectedEdit };
+      const observed = {
+        expectedRevision: removal.revision,
+        expectedEdit: removal.expectedEdit,
+        submissionId: crypto.randomUUID(),
+      };
       const answer = await this.#ports.send(
         (signal) => removal.api.removeDiscount(removal.orderId, discountId, observed, { signal }),
         limit.signal,

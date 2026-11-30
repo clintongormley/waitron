@@ -10,6 +10,7 @@ import {
   sales,
   workingOrderLines,
 } from "@waitron/db";
+import type { TrustedClock } from "@waitron/fiscal";
 import { readPersonAuthority } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -407,6 +408,56 @@ it("records discount.removed when the save changing a Burger with 2.00 off says 
   expect(await removedEntries(removed.billId)).toEqual([entry(removed.twoOff, null)]);
   expect(await removedEntries(lowered.billId)).toEqual([entry(lowered.twoOff, "1.50")]);
   expect(await removedEntries(kept.billId)).toEqual([]);
+});
+
+it("stamps the discount.removed entry of a save that removes a changed Burger's 2.00 off with the trading clock's time", async () => {
+  const { billId, dishId, twoOff } = await twoOffBurger();
+  const instant = new Date("2026-10-12T09:00:00.000Z");
+  const clock: TrustedClock = {
+    now: () => ({
+      instant,
+      offsetMinutes: 0,
+      confident: true,
+      confidence: "anchored",
+      anchorAgeSeconds: 0,
+    }),
+    anchor: () => {
+      throw new Error("Unused anchor");
+    },
+    currentAnchor: () => null,
+  };
+
+  await updateHeldOrder(
+    { db: venue.db, admission: testTradingAdmission() },
+    venue.cfg,
+    billId,
+    {
+      ...(await inTx(venue, async (tx) => ({
+        expectedEdit: await readBillEditState(tx, billId),
+        revision: await readOrderRevision(tx, billId),
+      }))),
+      operatorId: venue.staffId,
+      lines: [
+        {
+          workingOrderLineId: dishId,
+          menuItemId: burger.offer,
+          variantId: burger.half,
+          quantity: "1",
+        },
+      ],
+      changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+    },
+    undefined,
+    { clock, recorder: async () => {} },
+  );
+
+  const entries = await inTx(venue, (tx) =>
+    tx
+      .select({ at: activityLog.at })
+      .from(activityLog)
+      .where(and(eq(activityLog.kind, "discount.removed"), eq(activityLog.subjectId, billId))),
+  );
+  expect(entries).toEqual([{ at: instant }]);
 });
 
 it("records no discount.removed for an edit that keeps a changed Burger's 2.00 off at 2.00", async () => {

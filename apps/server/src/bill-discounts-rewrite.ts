@@ -193,9 +193,11 @@ export async function carryChangedDishDiscounts(
     answers?: readonly ChangedDishDiscountAnswer[];
     /** Who saves: a Remove or an Edit needs them to hold `adjustment.apply` (spec §10). */
     operatorId: string | undefined;
+    /** The trading clock's time of the save, for its `discount.removed` entries. */
+    at?: string;
   },
 ): Promise<void> {
-  const { swaps, extrasBefore, goneLineIds, answers = [], operatorId } = edit;
+  const { swaps, extrasBefore, goneLineIds, answers = [], operatorId, at } = edit;
   const toOf = new Map(swaps.map(({ fromId, toId }) => [fromId, toId]));
   const swapped = [...toOf.keys()];
   const extrasChanged = [...extrasBefore.keys()].filter((id) => !toOf.has(id));
@@ -331,6 +333,7 @@ export async function carryChangedDishDiscounts(
     await deletePendingDiscounts(tx, removed);
     for (const { discountId, from, total, left } of gone) {
       await recordActivity(tx, {
+        ...(at === undefined ? {} : { at: new Date(at) }),
         kind: "discount.removed",
         subjectId: orderId,
         personId: operatorId!,

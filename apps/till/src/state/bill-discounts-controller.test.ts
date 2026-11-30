@@ -72,7 +72,7 @@ describe("BillDiscountsController", () => {
     expect(removal.api.removeDiscount).toHaveBeenCalledWith(
       "wo-42",
       "d-10",
-      { expectedRevision: 2, expectedEdit: edit },
+      { expectedRevision: 2, expectedEdit: edit, submissionId: expect.any(String) },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(order).toEqual(["reread", "removed"]);
@@ -385,7 +385,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     expect(removal.api.removeDiscount).toHaveBeenLastCalledWith(
       "wo-42",
       "d-50",
-      { expectedRevision: 2, expectedEdit: edit },
+      { expectedRevision: 2, expectedEdit: edit, submissionId: expect.any(String) },
       expect.anything(),
     );
     expect(controller.check!.items.map((item) => item.discountId)).toEqual(["d-eur"]);

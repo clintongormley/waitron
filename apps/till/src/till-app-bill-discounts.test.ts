@@ -68,7 +68,11 @@ it("Remove on the table's foot sends the discount's id with the bill's revision,
   expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
     "wo-4",
     "d-10",
-    { expectedRevision: 0, expectedEdit: expect.objectContaining({ billId: "wo-4" }) },
+    {
+      expectedRevision: 0,
+      expectedEdit: expect.objectContaining({ billId: "wo-4" }),
+      submissionId: expect.any(String),
+    },
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   expect(getPartyBills.mock.calls.length).toBeGreaterThan(readsBefore);
@@ -119,6 +123,7 @@ it("a Remove the box does not answer is sent again, as the till's other bill wri
   await flush(el, 6);
 
   const [first, second] = vi.mocked(api.removeDiscount).mock.calls;
+  expect(first![2]).toMatchObject({ submissionId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   expect(second!.slice(0, 3)).toEqual(first!.slice(0, 3));
   expect(el.shadowRoot!.querySelector(".error")).toBeNull();
   expect(footRows(order.shadowRoot!)).toEqual([]);
@@ -222,7 +227,7 @@ it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, a
   expect(api.removeDiscount).toHaveBeenCalledExactlyOnceWith(
     "wo-42",
     "d-10",
-    { expectedRevision: 2, expectedEdit: null },
+    { expectedRevision: 2, expectedEdit: null, submissionId: expect.any(String) },
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   expect(retrievePlacedOrder.mock.calls.length).toBeGreaterThan(readsBefore);

@@ -135,6 +135,7 @@ async function remove(billId: string, discountId: string) {
     "DELETE",
     `/api/working-orders/${billId}/discounts/${discountId}`,
     {
+      submissionId: randomUUID(),
       expectedRevision: await revisionOf(billId),
       expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
     },

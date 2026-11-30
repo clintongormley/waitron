@@ -513,11 +513,16 @@ export class PaymentsApi extends KitchenApi {
     );
   }
   /** Takes a pending discount off the bill, with no PIN →
-   * `DELETE /api/working-orders/:orderId/discounts/:discountId`. */
+   * `DELETE /api/working-orders/:orderId/discounts/:discountId`. A resend keeps `submissionId`,
+   * so the box answers it as it answered the first. */
   removeDiscount(
     orderId: string,
     discountId: string,
-    observed: { expectedRevision: number; expectedEdit: BillEditExpected | null },
+    observed: {
+      expectedRevision: number;
+      expectedEdit: BillEditExpected | null;
+      submissionId: string;
+    },
     options: ReadOptions = {},
   ): Promise<{ revision: number; party: BillParty }> {
     return this.#request(

@@ -32,7 +32,7 @@ import {
   shareMovedDiscounts,
   type DiscountMove,
 } from "./bill-discounts-moves.js";
-import { assertLinesKeptExcess, readBillExcess } from "./bill-payment-rows.js";
+import { assertLinesKeptExcess, readBillExcessBeforeEdit } from "./bill-payment-rows.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { copyKitchenJobLines, copyKitchenPrintLinks } from "./kitchen-ticket-links.js";
 import { splitLineServiceState, readLineCancellations } from "./line-service-state.js";
@@ -196,7 +196,7 @@ export async function moveOrderLines(
   const base = agg!.next;
   const checksTarget = source.length > 0 && !deferTarget;
   const before = checksTarget ? await totalBeforeEdit(tx, cfg, toTabId) : null;
-  const targetExcess = checksTarget ? await readBillExcess(tx, toTabId) : null;
+  const targetExcess = checksTarget ? await readBillExcessBeforeEdit(tx, toTabId) : null;
 
   // Moved in place so every row keyed on the line id survives. Destination numbers start beyond its
   // current maximum, so no update collides on `(working_order_id, line_no)`.

@@ -15,6 +15,8 @@ import { readPersonAuthority } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { readOrderRevision } from "./working-order-context.js";
+import { updateHeldOrder } from "./working-order-held-write.js";
 import type { Logger } from "./logger.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { mountTillApi } from "./till-api.js";
@@ -84,9 +86,10 @@ async function give(billId: string, body: Record<string, unknown>) {
   });
 }
 
-/** The body the till sends for a Remove, as it read the bill now. */
+/** The body the till sends for a Remove, as it read the bill now, under a submission id of its own. */
 async function observed(billId: string) {
   return {
+    submissionId: randomUUID(),
     expectedRevision: await revisionOf(billId),
     expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
   };
@@ -223,6 +226,101 @@ describe("Remove a held discount (plan A1621 D22)", () => {
     expect(await removedEntries(billId)).toHaveLength(1);
   });
 
+  it("refuses till 1's Remove of a 10% that till 2 has since replaced with 15%, sent with till 1's older revision, leaving the 15% and 42.50", async () => {
+    const { billId, ten } = await tenOffFifty();
+    const tillOne = await observed(billId);
+    const replaced = await give(billId, {
+      action: "discount_percent",
+      percentBp: 1500,
+      replacesDiscountId: ten.id,
+    });
+    expect(replaced.status, JSON.stringify(replaced.json)).toBe(200);
+    const fifteen = await held(billId);
+    const revision = await revisionOf(billId);
+    const partyRevision = await partyRevisionOf(billId);
+
+    const refused = await remove(billId, ten.id, tillOne);
+
+    expect(refused.json).toMatchObject({
+      code: "working_order.out_of_date",
+      params: { workingOrderId: billId, revision },
+    });
+    expect(fifteen.map(({ percentBp }) => percentBp)).toEqual([1500]);
+    expect(await held(billId)).toEqual(fifteen);
+    expect(await shown(billId)).toBe("42.50");
+    expect(await revisionOf(billId)).toBe(revision);
+    expect(await partyRevisionOf(billId)).toBe(partyRevision);
+    expect(await removedEntries(billId)).toEqual([]);
+  });
+
+  it("refuses a Remove of an id never held on any bill, sent with an older revision, as out of date", async () => {
+    const { billId, ten } = await tenOffFifty();
+    const stale = await observed(billId);
+    await give(billId, { action: "discount_amount", amount: "1.00" });
+    const revision = await revisionOf(billId);
+
+    const refused = await remove(billId, randomUUID(), stale);
+
+    expect(refused.json).toMatchObject({
+      code: "working_order.out_of_date",
+      params: { workingOrderId: billId, revision },
+    });
+    expect((await held(billId)).map(({ action }) => action)).toEqual([
+      ten.action,
+      "discount_amount",
+    ]);
+    expect(await revisionOf(billId)).toBe(revision);
+    expect(await removedEntries(billId)).toEqual([]);
+  });
+
+  it("answers a Remove resent after a card payment has started with its first answer, moving nothing again", async () => {
+    const { billId, ten } = await tenOffFifty();
+    const body = await observed(billId);
+    const first = await remove(billId, ten.id, body);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    await inTx(venue, (tx) =>
+      tx.insert(billPayments).values({
+        workingOrderId: billId,
+        submissionId: randomUUID(),
+        fingerprint: "started",
+        kind: "contribution",
+        method: "card",
+        applied: 5000,
+        tip: 0,
+        state: "pending",
+        requestedBy: venue.staffId,
+        source: "device",
+        deviceId: venue.deviceId,
+      }),
+    );
+    const partyRevision = await partyRevisionOf(billId);
+
+    const again = await remove(billId, ten.id, body);
+
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(again.json).toEqual(first.json);
+    expect(await revisionOf(billId)).toBe(body.expectedRevision + 1);
+    expect(await partyRevisionOf(billId)).toBe(partyRevision);
+    expect(await removedEntries(billId)).toHaveLength(1);
+  });
+
+  it("answers a Remove resent after the bill's invoice with its first answer, moving nothing again", async () => {
+    const { billId, ten } = await tenOffFifty();
+    const body = await observed(billId);
+    const first = await remove(billId, ten.id, body);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const paid = await payInCash(billId, "50.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const revision = await revisionOf(billId);
+
+    const again = await remove(billId, ten.id, body);
+
+    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    expect(again.json).toEqual(first.json);
+    expect(await revisionOf(billId)).toBe(revision);
+    expect(await removedEntries(billId)).toHaveLength(1);
+  });
+
   it("refuses a Remove naming no discount on the bill as the bill stands, and a discount held on another bill, changing neither", async () => {
     const { billId, ten } = await tenOffFifty();
     const { billId: otherBill, ten: elsewhere } = await tenOffFifty();
@@ -259,6 +357,24 @@ describe("Remove a held discount (plan A1621 D22)", () => {
 
     expect(refused.json).toMatchObject({ code: "working_order.out_of_date" });
     expect(await held(billId)).toHaveLength(2);
+  });
+
+  it("refuses a Remove while another person holds the bill's edit, changing nothing", async () => {
+    const { billId, ten } = await tenOffFifty();
+    venue.db.run(
+      sql`update working_orders set editor_id = ${venue.managerId} where id = ${billId}`,
+    );
+    const revision = await revisionOf(billId);
+
+    const refused = await remove(billId, ten.id, await observed(billId));
+
+    expect(refused.json).toMatchObject({
+      code: "draft.taken_over",
+      params: { billId, ownerId: venue.managerId },
+    });
+    expect(await held(billId)).toEqual([ten]);
+    expect(await revisionOf(billId)).toBe(revision);
+    expect(await removedEntries(billId)).toEqual([]);
   });
 
   it("refuses a Remove from someone who may not give discounts, changing nothing", async () => {
@@ -421,6 +537,97 @@ describe("the part-paid cancel lists the discounts to remove (plan A1621 D12)", 
 
     expect(await shown(billId)).toBe("8.00");
     expect((await linesAndPayments(billId)).payments).toEqual(before.payments);
+  });
+
+  /** A 12.00 Burger and 8.00 of Water, `release`d, holding one discount given as 1.00 on each,
+   * 15.00 paid in cash; answers the bill, its two rows and the Burger's discount row. */
+  async function oneDiscountOnTwoDishes(release: "fire" | "hold") {
+    const { billId } = await billWith(
+      venue,
+      [{ name: "Burger" }, { name: "Water", quantity: "4" }],
+      { release },
+    );
+    const [burger, water] = await rowsOf(venue, billId);
+    const givenTogether = randomUUID();
+    const onBurger = await inTx(venue, async (tx) => {
+      const first = await holdDiscount(
+        tx,
+        { reasonId: venue.reasonId, staffId: venue.staffId },
+        {
+          lineId: burger!.id,
+          action: "discount_amount",
+          percentBp: null,
+          amount: 100,
+          givenTogether,
+        },
+      );
+      await holdDiscount(
+        tx,
+        { reasonId: venue.reasonId, staffId: venue.staffId },
+        {
+          lineId: water!.id,
+          action: "discount_amount",
+          percentBp: null,
+          amount: 100,
+          givenTogether,
+          position: 2,
+        },
+      );
+      return first;
+    });
+    expect(await shown(billId)).toBe("18.00");
+    expect((await payInCash(billId, "15.00")).status).toBe(200);
+    return { billId, burger: burger!, water: water!, onBurger };
+  }
+
+  /** The refusal's list naming `onBurger` as the till's row shows it: the whole 2.00. */
+  const namedAsTheTillShows = (billId: string, onBurger: string) => ({
+    workingOrderId: billId,
+    discounts: [
+      {
+        discountId: onBurger,
+        on: { kind: "dish", targetName: "Burger" },
+        action: "discount_amount",
+        percentBp: null,
+        amount: "2.00",
+      },
+    ],
+  });
+
+  it("names a discount given as 1.00 on the Burger and 1.00 on the Water as the till shows it, by the Burger row and 2.00, when cancelling the Burger is refused", async () => {
+    const { billId, onBurger } = await oneDiscountOnTwoDishes("fire");
+
+    const refused = await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, billId, 1)).then(
+      () => undefined,
+      (error: unknown) => error as { code: string; params: unknown },
+    );
+
+    expect(refused?.code).toBe("bill.received_exceeds_total");
+    expect(refused?.params).toMatchObject(namedAsTheTillShows(billId, onBurger));
+  });
+
+  it("names that discount the same way when a basket save dropping the held Burger is refused", async () => {
+    const { billId, water, onBurger } = await oneDiscountOnTwoDishes("hold");
+
+    const refused = await updateHeldOrder(
+      { db: venue.db, admission: testTradingAdmission() },
+      venue.cfg,
+      billId,
+      {
+        ...(await inTx(venue, async (tx) => ({
+          expectedEdit: await readBillEditState(tx, billId),
+          revision: await readOrderRevision(tx, billId),
+        }))),
+        operatorId: venue.staffId,
+        lines: [{ workingOrderLineId: water.id, menuItemId: venue.item("Water"), quantity: "4" }],
+      },
+    ).then(
+      () => undefined,
+      (error: unknown) => error as { code: string; params: unknown },
+    );
+
+    expect(refused?.code).toBe("bill.received_exceeds_total");
+    expect(refused?.params).toMatchObject(namedAsTheTillShows(billId, onBurger));
   });
 
   it("refuses a discount given past what was paid without naming the discount it would have given", async () => {

@@ -22,7 +22,7 @@ import {
   decimalToCents,
 } from "@waitron/shared";
 import { eq, inArray, or, sql, and } from "drizzle-orm";
-import { readBillExcess, assertLinesKeptExcess } from "./bill-payment-rows.js";
+import { readBillExcessBeforeEdit, assertLinesKeptExcess } from "./bill-payment-rows.js";
 import { isCustomLine, recordCustomLinesAdded } from "./custom-item.js";
 import { endRepricedDishDiscounts } from "./dish-discount-ending.js";
 import { copyAllergyWorkingTicks, refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
@@ -201,7 +201,7 @@ export async function applyLineEdits(
 ): Promise<{ changed: boolean; chargesUnchanged: boolean; at?: string }> {
   const before = await totalBeforeEdit(tx, cfg, orderId);
   // An overpaid bill takes dishes that use up its excess.
-  const excessBefore = await readBillExcess(tx, orderId);
+  const excessBefore = await readBillExcessBeforeEdit(tx, orderId);
   const routing = routingOnce(tx, new Date());
   const context = await VENUE_SERVICE.findOrderContext(tx, orderId);
   const {
@@ -771,6 +771,7 @@ export async function applyLineEdits(
     ),
     answers: plan.changedDishDiscounts,
     operatorId,
+    at: activity?.at,
   });
   if (plan.removed.length > 0) {
     const removedIds = plan.removed.map((parent) => parent.id);
