@@ -89,4 +89,4 @@ Cuando elimines un periodo, revisa las temporadas y los días especiales que lo 
 
 Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual con ese periodo seleccionado. Arrastra por la semana para marcar su horario y pulsa **Guardar**. Si sales de la semana sin fijar el horario, elige **Poner horario** en la fila del periodo para volver.
 
-Abre **Últimos pedidos** para fijar la hora límite de cada estación a la que las cartas de ese periodo envían platos. Por ejemplo, selecciona **15 minutos antes del final** para Cocina y **1 hora después del final** para Barra. Abre **Estaciones de preparación** para cambiar adónde van los platos.
+Despliega **Últimos pedidos** al editar un periodo. Fija la hora límite en cada fila, una por cada estación a la que las cartas del periodo envían platos. Por ejemplo, selecciona **15 minutos antes del final** para Cocina y **1 hora después del final** para Barra. Abre **Estaciones de preparación** para cambiar adónde van los platos.
