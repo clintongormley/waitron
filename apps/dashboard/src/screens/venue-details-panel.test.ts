@@ -1,14 +1,14 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtInput, WtButton, WtFormActions } from "@waitron/ui";
+import { setHelpMode, type WtInput, type WtButton, type WtFormActions } from "@waitron/ui";
 import {
   cleanupWidgets,
   mountWidget,
   reattachAfterDetachedUpdate,
 } from "../widgets/test-helpers.js";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailsModel, VenueDetailWrite } from "../api/venue-api.js";
 import "./venue-details-panel.js";
@@ -97,6 +97,7 @@ async function editing(api: DashboardApi) {
 }
 afterEach(() => {
   cleanupWidgets();
+  setHelpMode(false);
   vi.restoreAllMocks();
   setLocale("es-ES");
 });
@@ -114,6 +115,10 @@ it("shows the saved issuer and venue values as text without a second page h1", a
     "Bank account: Not set",
   ]);
   expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Venue");
+  const street = q(el, "[data-test=saved-addressLine1]")!;
+  expect(street.nextElementSibling!.getBoundingClientRect().top).toBeGreaterThan(
+    street.getBoundingClientRect().bottom,
+  );
   expect(q(el, "h1")).toBeNull();
   expect(q(business, "h1")).toBeNull();
   expect(q(el, "[data-test=edit]")).not.toBeNull();
@@ -125,7 +130,7 @@ it("offers no edit or confirmation to a read-only supervisor", async () => {
   expect(q(el, "wt-input")).toBeNull();
   expect(q(el, "[data-test=acknowledge]")).toBeNull();
 });
-it("draws semantic shared fields, explicit unset text and a locked province explanation", async () => {
+it("draws semantic shared fields and explicit unset text for a locked province", async () => {
   setLocale("en-GB");
   const el = await editing(rig(venueDetailsFixture({ province: null, addressLine2: null })).api);
   expect(
@@ -135,10 +140,8 @@ it("draws semantic shared fields, explicit unset text and a locked province expl
   ).toEqual(["venueName", "addressLine1", "addressLine2", "city"]);
   expect(q(el, "[data-test=locked-province]")?.textContent).toContain("Not set");
   expect(q(el, "[data-test=locked-postalCode]")?.textContent).toContain("28001");
-  for (const name of ["province", "postalCode"])
-    expect(q(el, `[data-test=reason-${name}]`)?.textContent?.split("setup")).toHaveLength(2);
+  expect(q(el, "[data-test=reason-postalCode]")?.textContent?.split("setup")).toHaveLength(2);
   expect(field(el, "venueName").required).toBe(true);
-  expect(q(el, "wt-help-tooltip")).toBeNull();
 });
 
 it("uses the country-pack dropdown to preview and save Canary Islands time", async () => {
@@ -215,33 +218,27 @@ it("undoes a proposed replacement of an off-list zone and saves only the address
     expected: r.model.details,
   });
 });
-it("requires acknowledgement of a changed normalized patch and resets it on a later edit", async () => {
+it("saves a normalized venue name without a hint or acknowledgement", async () => {
   setLocale("en-GB");
   const { api, model } = rig();
   const el = await editing(api);
-  expect(q(el, "[data-test=acknowledge]")).toBeNull();
   change(el, "venueName", "  Cafe\u0301  ");
   await flush(el);
-  expect(q(el, "[data-test=warnings]")?.textContent?.toLowerCase()).toContain("departments");
-  expect(q(el, "[data-test=warnings]")?.textContent).toContain("past receipts");
-  expect(save(el).disabled).toBe(true);
-  await click(el, "[data-test=acknowledge]");
+  const name = field(el, "venueName");
+  expect(name.nextElementSibling).toBeNull();
+  expect(name.shadowRoot!.querySelector("input")?.getAttribute("aria-describedby")).toBeNull();
+  expect(q(el, "[data-test=acknowledge]")).toBeNull();
+  expect(q(el, "[data-test=address-notice]")).toBeNull();
   expect(save(el).disabled).toBe(false);
-  change(el, "venueName", "Café");
-  await flush(el);
-  expect(save(el).disabled).toBe(false);
-  change(el, "venueName", "Different");
-  await flush(el);
-  expect(save(el).disabled).toBe(true);
-  await click(el, "[data-test=acknowledge]");
   await click(el, "[data-test=save]");
   expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
-    changes: { name: "Different" },
+    changes: { name: "Café" },
     expected: model.details,
   });
   expect(q(el, "wt-input")).toBeNull();
-  expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Different");
+  expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Café");
 });
+
 it("saves a name-only correction without adding or validating legacy-null address values", async () => {
   const { api, model } = rig(
     venueDetailsFixture({ addressLine1: null, postalCode: null, city: null, province: null }),
@@ -249,7 +246,6 @@ it("saves a name-only correction without adding or validating legacy-null addres
   const el = await editing(api);
   change(el, "venueName", "Corrected");
   await flush(el);
-  await click(el, "[data-test=acknowledge]");
   await click(el, "[data-test=save]");
   expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
     changes: { name: "Corrected" },
@@ -290,7 +286,6 @@ it("maps a server name refusal to venueName with a retryable Save", async () => 
   const el = await editing(api);
   change(el, "venueName", "New name");
   await flush(el);
-  await click(el, "[data-test=acknowledge]");
   await click(el, "[data-test=save]");
   expect(field(el, "venueName").error).not.toBe("");
   expect(field(el, "city").error).toBe("");
@@ -394,12 +389,12 @@ it("does not PATCH or prompt when all values are unchanged, and keeps the quiet 
 it("editing away from an acknowledged patch and back requires a fresh acknowledgement", async () => {
   const { api } = rig();
   const el = await editing(api);
-  change(el, "venueName", "First change");
+  change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
   await click(el, "[data-test=acknowledge]");
-  change(el, "venueName", "Other change");
+  change(el, "timeZone", "Europe/Madrid");
   await flush(el);
-  change(el, "venueName", "First change");
+  change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
   expect(save(el).disabled).toBe(true);
   expect(q(el, "[data-test=acknowledge]")).not.toBeNull();
@@ -427,9 +422,9 @@ it("an unrelated edit keeps the server's field refusal until that field is edite
 it("blocks implicit Enter while the changed-field review is unresolved", async () => {
   const { api } = rig();
   const el = await editing(api);
-  change(el, "venueName", "Changed");
+  change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
-  field(el, "venueName").dispatchEvent(
+  field(el, "timeZone").dispatchEvent(
     new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
   );
   q(el, "form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -508,45 +503,107 @@ it("shows a refusal without a visible field at the bottom without disabling retr
   ).toBe(true);
 });
 
-it("explains current-address printing for a street correction without changing saved issuer text", async () => {
+it("leaves the address notice out of the edit form", async () => {
   setLocale("en-GB");
   const { api } = rig();
   const el = await editing(api);
   const business = await mount(api, false, "business");
-  expect(q(el, "[data-test=address-notice]")?.textContent).toContain("copies of earlier sales");
+  expect(q(el, "[data-test=address-notice]")).toBeNull();
   change(el, "addressLine1", "Corrected address");
   await flush(el);
-  expect(q(el, "[data-test=address-notice]")?.textContent).toContain("copies of earlier sales");
+  expect(q(el, "[data-test=address-notice]")).toBeNull();
   expect(q(business, "[data-test=issuer]")?.textContent).toContain("Issuer SL");
 });
 
-it("explains the consequences of a changed name and clock in the review box", async () => {
+it("waits for a valid draft before offering time zone acknowledgement", async () => {
   setLocale("en-GB");
   const el = await editing(rig().api);
   change(el, "venueName", "Renamed");
+  change(el, "city", "Toledo");
+  await flush(el);
+  expect(field(el, "city").nextElementSibling).toBeNull();
+  change(el, "postalCode", "4");
   change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
-  const review = q(el, "[data-test=warnings]")!;
-  expect(review.textContent?.toLowerCase()).toContain("departments");
-  expect(review.textContent).toContain("Manual day overrides");
+  expect(field(el, "postalCode").error).toBe("");
+  expect(q(el, "[data-test=warnings]")?.textContent).toContain("Past reports");
+  expect(q(el, "[data-test=acknowledge]")).toBeNull();
+  change(el, "venueName", "");
+  await flush(el);
+  expect(field(el, "venueName").shadowRoot!.querySelector("input")?.placeholder).toBe("");
+  change(el, "venueName", "Renamed");
+  change(el, "postalCode", "28001");
+  change(el, "addressLine1", " ");
+  await flush(el);
+  await click(el, "[data-test=save]");
+  expect(field(el, "addressLine1").error).toBe("Enter a value.");
+  for (const name of ["venueName", "city"]) {
+    expect(field(el, name).nextElementSibling).toBeNull();
+    expect(field(el, name).shadowRoot!.querySelector("[data-hint]")).toBeNull();
+  }
+  expect(q(el, "[data-test=warnings]")).toBeNull();
+  expect(q(el, "[data-test=address-notice]")).toBeNull();
+  change(el, "addressLine1", "New street");
+  await flush(el);
+  expect(q(el, "[data-test=acknowledge]")).not.toBeNull();
+});
+
+it("shows the clock warning and acknowledgement together after correcting a server field refusal", async () => {
+  setLocale("en-GB");
+  const { api } = rig();
+  vi.mocked(api.patchVenueDetails).mockRejectedValueOnce({
+    code: "venue.detail_invalid",
+    params: { field: "postalCode", reason: "postcode" },
+  });
+  const el = await editing(api);
+  change(el, "postalCode", "28002");
+  await flush(el);
+  await click(el, "[data-test=save]");
+  expect(field(el, "postalCode").error).toBe("Check the postcode for this address.");
+  expect(save(el).disabled).toBe(false);
+
+  change(el, "timeZone", "Atlantic/Canary");
+  await flush(el);
+  expect(q(el, "[data-test=warnings]")).toBeNull();
+  expect(save(el).disabled).toBe(true);
+
+  change(el, "postalCode", "28003");
+  await flush(el);
+  expect(field(el, "postalCode").error).toBe("");
+  expect(q(el, "[data-test=warnings]")?.textContent).toContain("Past reports");
+  expect(q(el, "[data-test=acknowledge]")).not.toBeNull();
+  expect(save(el).disabled).toBe(true);
+  await click(el, "[data-test=acknowledge]");
+  expect(save(el).disabled).toBe(false);
 });
 
 it.each([
   [
     "en-GB",
-    "Department and station opening hours, special dates and booking times keep their wall-clock values.",
+    "Opening hours, special dates, bookings and day overrides keep their times and dates.",
+    "Business day",
   ],
   [
     "es",
-    "Los horarios de apertura de departamentos y estaciones, las fechas especiales y las horas de las reservas conservan sus horas locales.",
+    "Los horarios de apertura, las fechas especiales, las reservas y las excepciones por día conservan sus horas y fechas.",
+    "Día de trabajo",
   ],
-])("names opening hours and special dates in the clock warning (%s)", async (locale, sentence) => {
-  setLocale(locale);
-  const el = await editing(rig().api);
-  change(el, "timeZone", "Atlantic/Canary");
-  await flush(el);
-  expect(q(el, "[data-test=warnings]")?.textContent).toContain(sentence);
-});
+])(
+  "names opening hours and special dates in the clock warning (%s)",
+  async (locale, sentence, label) => {
+    setLocale(locale);
+    const el = await editing(rig().api);
+    change(el, "timeZone", "Atlantic/Canary");
+    await flush(el);
+    expect(q(el, "[data-test=warnings]")?.textContent).toContain(sentence);
+    expect(
+      Array.from(
+        q(el, "[data-test=clock-current]")!.querySelectorAll("dt"),
+        (term) => term.textContent,
+      ),
+    ).toContain(label);
+  },
+);
 
 it("shows captured old/new civil and business dates, transition boundaries and retained deadlines before clock acknowledgement", async () => {
   setLocale("en-GB");
@@ -559,17 +616,30 @@ it("shows captured old/new civil and business dates, transition boundaries and r
     dayCutover: "06:00",
   });
   const preview = q(el, "[data-test=clock-preview]")!;
-  expect(preview.textContent).toContain("2026-10-06T04:30:00.000Z");
+  const utc = preview.querySelector("details")!;
+  expect(utc.open).toBe(false);
+  expect(utc.querySelector("summary")?.textContent?.trim()).toBe("Times in UTC");
+  for (const instant of [
+    "2026-10-06T04:30:00.000Z",
+    "2026-10-25T01:00:00.000Z",
+    "2026-10-25T01:30:00.000Z",
+    "2026-10-06T03:36:00.000Z",
+  ]) {
+    expect(utc.textContent).toContain(instant);
+    expect(preview.innerText).not.toContain(instant);
+  }
+  await userEvent.click(page.elementLocator(utc.querySelector("summary")!));
+  expect(utc.open).toBe(true);
   expect(preview.textContent).toContain("2026-10-05");
   expect(preview.textContent).toContain("06:30");
   expect(preview.textContent).toContain("05:30");
-  expect(preview.textContent).toContain("2026-10-25T01:30:00.000Z");
   expect(preview.textContent).toContain("02:30");
-  expect(preview.textContent).toContain("2026-10-06T03:36:00.000Z");
-  expect(preview.textContent).toContain("No deadline is scheduled");
+  expect(utc.textContent).toContain("None scheduled");
   expect(save(el).disabled).toBe(true);
   await click(el, "[data-test=acknowledge]");
   expect(save(el).disabled).toBe(false);
+  expect(el.shadowRoot?.activeElement).toBe(save(el));
+  expect(save(el).shadowRoot?.activeElement?.localName).toBe("button");
 });
 it("blocks acknowledgement and Enter while the matching clock preview is pending, and ignores an obsolete reply", async () => {
   const r = rig(venueDetailsFixture({ timeZone: "Europe/London" }));
@@ -642,7 +712,6 @@ it("explains an unavailable country beside the changed city and leaves retry ava
   const el = await editing(api);
   change(el, "city", "New town");
   await flush(el);
-  await click(el, "[data-test=acknowledge]");
   await click(el, "[data-test=save]");
   expect(field(el, "city").error).toBe(
     "This geography cannot be changed here. A different fiscal or language context requires separate setup or a venue reset.",
@@ -831,11 +900,37 @@ it("puts a sales-lock refusal from the server beside its field in words that rea
   expect(actions(el).error).toBe("Correct the highlighted fields to continue.");
 });
 
-it("draws no help buttons anywhere in the open form", async () => {
-  const el = await editing(rig().api);
-  expect(q(el, "form")).not.toBeNull();
-  expect(q(el, "wt-help-tooltip")).toBeNull();
-});
+it.each(["en-GB", "es-ES"])(
+  "explains the locked province only through Help in %s",
+  async (locale) => {
+    setLocale(locale);
+    setHelpMode(false);
+    const el = await editing(rig().api);
+    expect(q(el, "[data-test=reason-province]")).toBeNull();
+    const row = q(el, "[data-test=locked-province]")!;
+    const help = row.previousElementSibling?.querySelector("wt-help-tooltip");
+    expect(help).toBeInstanceOf(HTMLElement);
+    expect(getComputedStyle(help!).display).toBe("none");
+
+    setHelpMode(true);
+    await expect.poll(() => getComputedStyle(help!).display).not.toBe("none");
+    const labelText = new Range();
+    labelText.selectNodeContents(help!.parentElement!);
+    labelText.setEndBefore(help!);
+    const trigger = help!.shadowRoot!.querySelector("button")!;
+    expect(trigger.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      labelText.getBoundingClientRect().right,
+    );
+    expect(trigger.getAttribute("aria-label")).toBe(
+      fill("help.badge_label", { part: t("venue_details.province") }),
+    );
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(help!.textContent?.trim()).toBe(t("venue_details.province_help"));
+    expect(save(el).disabled).toBe(true);
+  },
+);
 
 it("lets the browser fill the venue's postal address", async () => {
   const el = await editing(rig().api);
@@ -958,20 +1053,24 @@ it("paints the open Venue card's action row in the card's colour inside the page
   );
 });
 
-it("keeps the address note at the foot and the lock reason beneath the time zone", async () => {
+it("describes the time zone lock beneath its row when there have been sales", async () => {
   setLocale("en-GB");
   const locked = venueDetailsFixture();
   locked.hasSales = true;
+  locked.policy.province = { decision: "refuse", reasons: ["sales"] };
   locked.policy.timeZone = { decision: "refuse", reasons: ["sales"] };
   const el = await editing(rig(locked).api);
-  const foot = q(el, "[data-test=form-foot]")!;
-  expect(foot.nextElementSibling?.localName).toBe("wt-form-actions");
-  expect(
-    count(text(q(el, "[data-test=reason-timeZone]")), "Locked: the venue has recorded sales."),
-  ).toBe(1);
-  expect(count(text(foot), "copies of earlier sales")).toBe(1);
-  expect(count(el.shadowRoot!.textContent ?? "", "copies of earlier sales")).toBe(1);
-  expect(text(q(el, "[data-test=locked-timeZone]"))).toBe("Europe/Madrid · locked");
+  const province = q(el, "[data-test=locked-province]")!;
+  const zone = q(el, "[data-test=locked-timeZone]")!;
+  const note = q(el, "[data-test=reason-timeZone]")!;
+  expect(zone.textContent?.trim()).toBe("Europe/Madrid");
+  expect(note.textContent?.trim()).toBe("Locked: the venue has recorded sales.");
+  expect(zone.getAttribute("aria-describedby")).toBe(note.id);
+  expect(province.hasAttribute("aria-describedby")).toBe(false);
+  expect(note.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    zone.getBoundingClientRect().bottom,
+  );
+  expect(q(el, "[data-test=reason-province]")).toBeNull();
   expect(save(el).disabled).toBe(true);
 });
 
@@ -1317,13 +1416,12 @@ it.each([
   expect(note?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     row.getBoundingClientRect().bottom,
   );
-  const province = q(el, "[data-test=locked-province]")!;
-  expect(province.parentElement!.nextElementSibling?.textContent?.trim()).toBe(
-    t("venue_details.geography_context"),
-  );
 });
 
-it.each(["en-GB", "es"])("explains a business-day-history save refusal in %s", async (locale) => {
+it.each([
+  ["en-GB", "Locked: the venue has recorded a change to its business-day start."],
+  ["es", "Bloqueado: el local tiene registrado un cambio del inicio de su día de trabajo."],
+])("explains a business-day-history save refusal in %s", async (locale, explanation) => {
   setLocale(locale);
   const { api } = rig();
   vi.mocked(api.patchVenueDetails).mockRejectedValue({
@@ -1335,7 +1433,7 @@ it.each(["en-GB", "es"])("explains a business-day-history save refusal in %s", a
   await flush(el);
   await click(el, "[data-test=acknowledge]");
   await click(el, "[data-test=save]");
-  expect(field(el, "timeZone").error).toBe(t("venue_details.business_day_history"));
+  expect(field(el, "timeZone").error).toBe(explanation);
   expect(actions(el).error).toBe(t("form.fix_fields"));
   expect(save(el).disabled).toBe(false);
 });

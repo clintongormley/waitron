@@ -502,10 +502,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1666 slice 3. Venue settings forms (owner, 29 November 2026).** Remove the extra acknowledgement
-  for venue name, postcode and city. Clarify the clock preview and business-day windows.
-  [Design](superpowers/specs/2026-11-29-venue-settings-tabs-design.md)
-
 
 ### Service periods, opening hours and departments
 

@@ -6,7 +6,7 @@ Configura la zona horaria antes de empezar a tomar pedidos.
 
 Abre **Ajustes del local → Local** y pulsa **Editar**. Si puedes editar **Zona horaria**, elige tu zona en la lista. Para un local en España, elige **España peninsular** o **Islas Canarias**.
 
-Comprueba la hora local y la jornada propuestas, pulsa **He revisado estos cambios** y después **Guardar**.
+En la vista previa, comprueba la hora local y la jornada en **Después de guardar**. Luego pulsa **He revisado estos cambios** y después **Guardar**.
 
 ## Cuando las ventas están detenidas {#stopped}
 

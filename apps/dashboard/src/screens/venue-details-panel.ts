@@ -17,6 +17,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-address-lookup.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "./business-day-start-editor.js";
 import {
   areaOfChosenAddress,
@@ -33,11 +34,13 @@ import type {
   VenueDetailsModel,
   VenueDetailValues,
   VenueDetailField,
+  VenueDetailPatch,
   VenueClockPreview,
   VenueClockView,
 } from "../api/venue-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
   VENUE_DETAIL_FIELDS,
@@ -144,30 +147,23 @@ export class VenueDetailsPanel extends LitElement {
       .field {
         min-width: 0;
       }
-      .locked {
-        color: var(--wt-color-text-muted);
+      .address-line + .address-line {
+        margin-block-start: var(--wt-space-1);
       }
-      .locked p {
+      .lock-reason {
         margin: 0;
-        font-size: var(--wt-font-size-sm);
-      }
-      .reason {
-        display: grid;
-        gap: var(--wt-space-2);
-      }
-      .reason {
         color: var(--wt-color-text-muted);
-        padding-bottom: var(--wt-space-4);
-        border-bottom: 1px solid var(--wt-color-border);
+        font-size: var(--wt-font-size-sm);
+        max-width: var(--wt-form-max-width);
+      }
+      .province-label {
+        position: relative;
+        padding-inline-end: calc(var(--wt-help-badge-target) / 2 + var(--wt-space-1));
       }
       @media (max-width: 48rem) {
         .pair {
           grid-template-columns: minmax(0, 1fr);
         }
-      }
-      .reason p {
-        margin: 0;
-        max-width: var(--wt-form-max-width);
       }
       .warnings {
         padding: var(--wt-space-3);
@@ -415,23 +411,18 @@ export class VenueDetailsPanel extends LitElement {
   #problems(patch = this.#patch()): ReturnType<typeof venueDetailProblems> {
     return venueDetailProblems(patch, this.model?.issuer.country);
   }
-  #warnings(): StringKey[] {
-    const patch = this.#patch();
-    const warnings: StringKey[] = [];
-    if (patch.name !== undefined) warnings.push("venue_details.name_warning");
-    if (patch.postalCode !== undefined) warnings.push("venue_details.postcode_warning");
-    if (patch.city !== undefined) warnings.push("venue_details.city_warning");
-    if (patch.province !== undefined) warnings.push("venue_details.geography_context");
-    if (patch.timeZone !== undefined || patch.dayCutover !== undefined)
-      warnings.push("venue_details.clock_warning");
-    return warnings;
+  #clockChanges(patch: VenueDetailPatch): boolean {
+    return patch.timeZone !== undefined || patch.dayCutover !== undefined;
+  }
+  #reviewRequired(patch: VenueDetailPatch): boolean {
+    return patch.province !== undefined || this.#clockChanges(patch);
   }
   #previewKey(): string {
     const patch = this.#patch();
     if (
       !this.model ||
       !this.draft ||
-      (patch.timeZone === undefined && patch.dayCutover === undefined) ||
+      !this.#clockChanges(patch) ||
       Object.keys(this.#problems(patch)).length > 0
     )
       return "";
@@ -491,10 +482,8 @@ export class VenueDetailsPanel extends LitElement {
                   ? clock.transitions.map(
                       (change) =>
                         html`<dl>
-                          <dt>${t("venue_details.clock_change")}</dt>
-                          <dd>${change.at}</dd>
                           <dt>${t("venue_details.resolved_cutover")}</dt>
-                          <dd>${change.civilDate} ${change.boundaryTime} (${change.boundaryAt})</dd>
+                          <dd>${change.civilDate} ${change.boundaryTime}</dd>
                         </dl>`,
                     )
                   : html`<p>${t("venue_details.no_transitions")}</p>`
@@ -502,6 +491,18 @@ export class VenueDetailsPanel extends LitElement {
           : html`<p>${t("venue_details.clock_unavailable")}</p>`
       }
     </div>`;
+  }
+  #utcTransitions(clock: VenueClockView | null, heading: StringKey) {
+    if (!clock?.transitions.length) return nothing;
+    return html`<strong>${t(heading)}</strong> ${clock.transitions.map(
+        (change) =>
+          html`<dl>
+            <dt>${t("venue_details.clock_change")}</dt>
+            <dd>${change.at}</dd>
+            <dt>${t("venue_details.resolved_cutover")}</dt>
+            <dd>${change.boundaryAt}</dd>
+          </dl>`,
+      )}`;
   }
   #renderClockPreview(): TemplateResult | typeof nothing {
     if (!this.#previewKey()) return nothing;
@@ -518,23 +519,33 @@ export class VenueDetailsPanel extends LitElement {
         }
       </div>`;
     return html`<div data-test="clock-preview">
-      <p>${t("venue_details.preview_at")} ${preview.at}</p>
       ${this.#clockView(preview.current, false)}${this.#clockView(preview.proposed, true)}
       <p>${t("venue_details.cutover_mapping")}</p>
-      <dl>
-        <dt>${t("venue_details.archive_deadline")}</dt>
-        <dd>${preview.backupDeadlines.archive ?? t("venue_details.no_deadline")}</dd>
-        <dt>${t("venue_details.cloud_deadline")}</dt>
-        <dd>${preview.backupDeadlines.cloud ?? t("venue_details.no_deadline")}</dd>
-      </dl>
+      <details>
+        <summary>${t("venue_details.times_in_utc")}</summary>
+        <p>${t("venue_details.preview_at")} ${preview.at}</p>
+        ${this.#utcTransitions(preview.current, "venue_details.current_clock")}
+        ${this.#utcTransitions(preview.proposed, "venue_details.proposed_clock")}
+        <dl>
+          <dt>${t("venue_details.archive_deadline")}</dt>
+          <dd>${preview.backupDeadlines.archive ?? t("venue_details.no_deadline")}</dd>
+          <dt>${t("venue_details.cloud_deadline")}</dt>
+          <dd>${preview.backupDeadlines.cloud ?? t("venue_details.no_deadline")}</dd>
+        </dl>
+      </details>
     </div>`;
   }
-  #needsAcknowledgement(): boolean {
+  #needsAcknowledgement(patch: VenueDetailPatch): boolean {
     return (
-      Object.keys(this.#problems()).length === 0 &&
-      this.#warnings().length > 0 &&
-      (!this.#previewReady() || this.acknowledged !== JSON.stringify(this.#patch()))
+      this.#reviewRequired(patch) &&
+      (!this.#previewReady() || this.acknowledged !== JSON.stringify(patch))
     );
+  }
+  async #acknowledge(patch: VenueDetailPatch, current: () => boolean): Promise<void> {
+    if (!current() || !this.#previewReady()) return;
+    this.acknowledged = JSON.stringify(patch);
+    await this.updateComplete;
+    if (current()) this.renderRoot.querySelector<HTMLElement>("[data-test=save]")?.focus();
   }
   #change(field: VenueDetailField, event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
@@ -602,7 +613,7 @@ export class VenueDetailsPanel extends LitElement {
       await this.#feedback.focus(this.renderRoot);
       return;
     }
-    if (this.#needsAcknowledgement()) return;
+    if (this.#needsAcknowledgement(patch)) return;
     const place = ++this.#places;
     const draft = this.draft;
     this.submitting = true;
@@ -649,19 +660,23 @@ export class VenueDetailsPanel extends LitElement {
   }
   #lockReason(field: VenueDetailField): TemplateResult | typeof nothing {
     const policy = this.model!.policy[field];
-    if (policy.decision !== "refuse") return nothing;
-    return html`<div class="locked" data-test=${`reason-${field}`}>
-      ${policy.reasons.map((reason) => (REASONS[reason] ? html`<p>${t(REASONS[reason]!)}</p>` : nothing))}
-    </div>`;
+    if (policy.decision !== "refuse" || (field === "province" && this.#isLockedRow(field)))
+      return nothing;
+    return html`<p class="lock-reason" id=${`reason-${field}`} data-test=${`reason-${field}`}>
+      ${policy.reasons.flatMap((reason) => (REASONS[reason] ? [t(REASONS[reason]!)] : [])).join(" ")}
+    </p>`;
   }
   #address(details: VenueDetailValues): TemplateResult[] {
-    const place = [details.postalCode, details.city].filter(Boolean).join(" ");
+    const { addressLine1, addressLine2, postalCode, city, province } = details;
+    const place = [postalCode, city].filter(Boolean).join(" ");
     const lines: TemplateResult[] = [];
-    if (details.addressLine1)
-      lines.push(html`<div data-test="saved-addressLine1">${details.addressLine1}</div>`);
-    if (details.addressLine2) lines.push(html`<div>${details.addressLine2}</div>`);
-    if (place) lines.push(html`<div>${place}</div>`);
-    if (details.province) lines.push(html`<div>${details.province}</div>`);
+    if (addressLine1)
+      lines.push(
+        html`<div class="address-line" data-test="saved-addressLine1">${addressLine1}</div>`,
+      );
+    if (addressLine2) lines.push(html`<div class="address-line">${addressLine2}</div>`);
+    if (place) lines.push(html`<div class="address-line">${place}</div>`);
+    if (province) lines.push(html`<div class="address-line">${province}</div>`);
     return lines.length ? lines : [html`<div>${t("venue_details.unset")}</div>`];
   }
   #timeZoneChoice(value: string) {
@@ -699,22 +714,35 @@ export class VenueDetailsPanel extends LitElement {
         this.#change(field, event);
     };
     const value = this.draft![field] ?? "";
+    const reason = this.#lockReason(field);
+    const label = t(LABELS[field]);
     if (this.#isLockedRow(field))
-      return html`${settingsRows([
-        {
-          label: t(LABELS[field]),
-          value: html`${value || t("venue_details.unset")}
-            <span class="locked">· ${t("venue_details.locked")}</span>`,
-          dataTest: `locked-${field}`,
-        },
-      ])}${this.#lockReason(field)}`;
+      return html`<div>
+        ${settingsRows([
+          {
+            label:
+              field === "province"
+                ? html`<span class="province-label"
+                    >${label}<wt-help-tooltip
+                      mode="help-mode"
+                      aria-label=${fill("help.badge_label", { part: label })}
+                      guide-href=${guideHref("venue.address")}
+                      guide-label=${t("help.guide_link")}
+                      >${t("venue_details.province_help")}</wt-help-tooltip
+                    ></span
+                  >`
+                : label,
+            value: value || t("venue_details.unset"),
+            dataTest: `locked-${field}`,
+            describedBy: reason === nothing ? undefined : `reason-${field}`,
+          },
+        ])}${reason}
+      </div>`;
     const required =
       field !== "addressLine2" &&
       (this.#expected![field] !== null || this.#patch()[field] !== undefined);
     if (field === "addressLine1")
-      return html`<div class="field">
-        ${this.#street(value, required, change)} ${this.#lockReason(field)}
-      </div>`;
+      return html`<div class="field">${this.#street(value, required, change)} ${reason}</div>`;
     if (field === "timeZone") {
       const choice = this.#timeZoneChoice(value);
       return html`<div class="field">
@@ -730,7 +758,7 @@ export class VenueDetailsPanel extends LitElement {
           .error=${this.errors[field] ?? ""}
           @wt-change=${change}
         ></wt-combobox>
-        ${this.#lockReason(field)}
+        ${reason}
       </div>`;
     }
     return html`<div class="field">
@@ -757,7 +785,7 @@ export class VenueDetailsPanel extends LitElement {
               @wt-change=${change}
             ></wt-input>`
       }
-      ${this.#lockReason(field)}
+      ${reason}
     </div>`;
   }
   #isLockedRow(field: VenueDetailField): boolean {
@@ -800,14 +828,15 @@ export class VenueDetailsPanel extends LitElement {
   }
   #fields(): TemplateResult {
     const pair = !this.#isLockedRow("postalCode") && !this.#isLockedRow("city");
+    const field = (name: VenueDetailField) => this.#field(name);
     return html`<div class="fields">
-      ${this.#field("name")} ${this.#field("addressLine1")} ${this.#field("addressLine2")}
+      ${field("name")} ${field("addressLine1")} ${field("addressLine2")}
       ${
         pair
-          ? html`<div class="pair">${this.#field("postalCode")} ${this.#field("city")}</div>`
-          : html`${this.#field("postalCode")} ${this.#field("city")}`
+          ? html`<div class="pair">${field("postalCode")} ${field("city")}</div>`
+          : html`${field("postalCode")} ${field("city")}`
       }
-      ${this.#field("province")} ${this.#field("timeZone")}
+      ${field("province")} ${field("timeZone")}
     </div>`;
   }
   override render(): TemplateResult {
@@ -820,6 +849,10 @@ export class VenueDetailsPanel extends LitElement {
       if (current() && this.model) open(this.model);
     };
     const saveAction = saveActionState(this.#scope);
+    const patch = this.#patch();
+    const invalid = Object.keys(this.#problems(patch)).length > 0;
+    const showWarnings = Object.keys(this.errors).length === 0;
+    const needsAcknowledgement = !invalid && this.#needsAcknowledgement(patch);
     const identityChanged =
       (field: TaxpayerField) => (event: CustomEvent<VenueIdentityChanged>) => {
         if (generation === this.#generation) {
@@ -921,20 +954,17 @@ export class VenueDetailsPanel extends LitElement {
                       >
                         ${this.#fields()}
                         ${
-                          this.#warnings().length > 0
+                          showWarnings && this.#reviewRequired(patch)
                             ? html`<div class="warnings" data-test="warnings">
-                                <strong>${t("venue_details.review")}</strong
-                                >${this.#warnings().map((key) => html`<p>${t(key)}</p>`)}
+                                <strong>${t("venue_details.review")}</strong>
+                                ${this.#clockChanges(patch) ? html`<p>${t("venue_details.clock_warning")}</p>` : nothing}
                                 ${this.#renderClockPreview()}
                                 ${
-                                  this.acknowledged !== JSON.stringify(this.#patch())
+                                  !invalid && this.acknowledged !== JSON.stringify(patch)
                                     ? html`<wt-button
                                         data-test="acknowledge"
                                         ?disabled=${this.submitting || !this.#previewReady()}
-                                        @click=${() => {
-                                          if (!current() || !this.#previewReady()) return;
-                                          this.acknowledged = JSON.stringify(this.#patch());
-                                        }}
+                                        @click=${() => void this.#acknowledge(patch, current)}
                                         >${t("venue_details.acknowledge")}</wt-button
                                       >`
                                     : nothing
@@ -942,9 +972,6 @@ export class VenueDetailsPanel extends LitElement {
                               </div>`
                             : nothing
                         }
-                        <div class="reason" data-test="form-foot">
-                          <p data-test="address-notice">${t("venue_details.address_notice")}</p>
-                        </div>
                         <wt-form-actions .error=${formError}>
                           <wt-button
                             slot="cancel"
@@ -961,8 +988,8 @@ export class VenueDetailsPanel extends LitElement {
                             ?disabled=${
                               saveAction.unchanged ||
                               this.submitting ||
-                              this.#needsAcknowledgement() ||
-                              (this.#feedback.attempted && Object.keys(this.#problems()).length > 0)
+                              needsAcknowledgement ||
+                              (this.#feedback.attempted && invalid)
                             }
                             @click=${() => {
                               if (current()) void this.#save();

@@ -4302,10 +4302,9 @@ only while help is on (see Help mode). The setup wizard's shop step decides whic
 `FIELD_HINT` and `FIELD_HELP` maps for its text fields. The venue name is in both: `#field` gives
 it the "?" and no hint in Demo, where it starts filled in, and the hint otherwise. The
 receipt-language choice keeps its own
-"?" (`apps/setup/src/screens/venue-screen.ts`). One exception (owner, 2026-10-16, A755): Venue
-settings' Venue card starts filled in and carries no "?"; what a change to its name, postcode, city
-or time zone does is said in the card's review box once that field changes, and the receipt-address
-note sits once at the form's foot.
+"?" (`apps/setup/src/screens/venue-screen.ts`). In Venue
+settings, the Venue card puts a Help badge beside the locked Province label (owner, 2026-11-30,
+A1666). A time zone change still shows a review box.
 Give its question-mark button a localized `aria-label`. It opens on click, stays open while you
 interact with it, and closes when you press Escape or click anywhere outside it. Place it in the
 `help` slot of a `wt-input`, `wt-textarea`, `wt-combobox`, `wt-price-input`, `wt-number-stepper` or
@@ -5155,6 +5154,14 @@ says when the change takes effect ("previews when the change takes effect and ho
 business day runs"). Inside each card a row puts its label
 beside its value, with a 260px label column on wide screens and a stacked label and value on a phone
 (`settingsRows`), as the owner's approved mock-ups drew.
+
+In the Venue card, field refusals appear under their own fields. Turn on Help to see why Province
+is read-only. Time zone changes ask for acknowledgement and then focus Save. The clock preview
+shows local times, with UTC transition details and backup times in a closed disclosure. A locked
+postcode, city or time zone shows its reason and carries it as a description.
+If a new business-day start clashes with opening hours, the dialog explains why Save is disabled
+above its buttons and shows up to five distinct clashes. The opening-hours link asks before
+leaving a changed start.
 
 Printer details open in a modal over the tab they were opened from (A405). Each fact is one row,
 in groups under Status, Connection, Paper and drawer, and Used by (`settingsRows`); Used by shows

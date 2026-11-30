@@ -350,8 +350,8 @@ be found is solid teal from the start.
   `field-underline` along the bottom. The label rests in the middle while the field is empty,
   then floats small at the top left. Product descriptions start at two lines and grow with the
   text in browsers that support CSS field sizing.
-- **Focus:** the bottom line thickens to 2px of Waitron Teal and the label turns teal; no separate
-  focus ring.
+- **Focus:** the bottom line thickens to 2px of Waitron Teal and the label turns teal.
+  An invalid field shows the focus ring when focused by keyboard.
 - **Error:** a red bottom line and the error under the field; one short message above the form's
   buttons.
 - **Placeholder and hints:** muted ink, upright.

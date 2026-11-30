@@ -40,6 +40,7 @@ type Waiting = { effectiveBusinessDay: string; dayCutover: string; startsAt: str
 // fired within 200 ms and 2_147_483_647 ms did not.
 const LONGEST_TIMER_MS = 2_147_483_647;
 const DAY_MS = 86_400_000;
+const VISIBLE_CONFLICTS = 5;
 @customElement("dashboard-business-day-start-editor")
 export class BusinessDayStartEditor extends LitElement {
   static override styles = [
@@ -459,9 +460,12 @@ export class BusinessDayStartEditor extends LitElement {
   #conflictLines(preview: BusinessDayStartPreview): {
     ranges: string[];
     count: number;
+    more: number;
   } {
-    const ranges = [...new Set(preview.conflicts.map((conflict) => this.#conflict(conflict)))];
-    return { ranges, count: ranges.length + preview.unlistedCount };
+    const distinct = [...new Set(preview.conflicts.map((conflict) => this.#conflict(conflict)))];
+    const ranges = distinct.slice(0, VISIBLE_CONFLICTS);
+    const count = distinct.length + preview.unlistedCount;
+    return { ranges, count, more: count - ranges.length };
   }
   override render() {
     const model = this.model;
@@ -470,16 +474,17 @@ export class BusinessDayStartEditor extends LitElement {
     const stale = draft && this.#clockIdentity !== this.#identity();
     const reopenMessage = stale ? t("business_day.changed") : "";
     const fieldError = this.errors.dayCutover ?? this.previewFieldError;
-    const footerError = this.#feedback.message(
-      { action: this.actionError || reopenMessage, dayCutover: fieldError },
-      new Set(fieldError ? ["dayCutover"] : []),
-      t("form.fix_fields"),
-    );
+    const preview = this.preview;
+    const footerError =
+      this.#feedback.message(
+        { action: this.actionError || reopenMessage, dayCutover: fieldError },
+        new Set(fieldError ? ["dayCutover"] : []),
+        t("form.fix_fields"),
+      ) || (preview?.conflictCount ? t("business_day.conflicts_block_save") : "");
     const generation = this.#generation;
     const active = () => this.isConnected && generation === this.#generation;
     const saveAction = saveActionState(this.#scope);
     const ready = this.#ready();
-    const preview = this.preview;
     const conflicts = preview && this.#conflictLines(preview);
     const action =
       !this.readOnly && !draft
@@ -564,10 +569,10 @@ export class BusinessDayStartEditor extends LitElement {
                                   <ul data-test="conflict-rows">
                                     ${conflicts!.ranges.map((line) => html`<li>${line}</li>`)}
                                     ${
-                                      preview.unlistedCount > 0
+                                      conflicts!.more > 0
                                         ? html`<li data-test="conflicts-more">
                                             ${fill("business_day.conflicts_more", {
-                                              count: String(preview.unlistedCount),
+                                              count: String(conflicts!.more),
                                             })}
                                           </li>`
                                         : nothing

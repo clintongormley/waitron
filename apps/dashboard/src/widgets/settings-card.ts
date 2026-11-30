@@ -94,17 +94,18 @@ export function settingsCard({
 }
 
 export interface SettingsRow {
-  label: string;
+  label: string | TemplateResult;
   value: TemplateResult | TemplateResult[] | string;
   dataTest: string;
+  describedBy?: string;
 }
 
 export function settingsRows(rows: readonly SettingsRow[]): TemplateResult {
   return html`<dl class="settings-rows">
     ${rows.map(
-      (row) =>
-        html`<dt>${row.label}</dt>
-          <dd data-test=${row.dataTest}>${row.value}</dd>`,
+      ({ label, value, dataTest, describedBy }) =>
+        html`<dt>${label}</dt>
+          <dd data-test=${dataTest} aria-describedby=${describedBy ?? nothing}>${value}</dd>`,
     )}
   </dl>`;
 }

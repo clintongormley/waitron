@@ -148,6 +148,11 @@ it("keeps Save quiet until a matching preview arrives and sends its date/time/re
   expect(text(q(el, "[data-test=preview] strong"))).toBe("Wed 4 Nov, 03:00");
   expect(save(el).disabled).toBe(false);
   expect(save(el).variant).toBe("primary");
+  expect(
+    q<HTMLElementTagNameMap["wt-dialog"]>(el, "wt-dialog")!.shadowRoot!.querySelector(
+      ".footer [data-error]",
+    ),
+  ).toBeNull();
   await click(el, "save");
   expect(writes).toEqual([
     { effectiveBusinessDay: "2026-11-04", dayCutover: "03:00", expectedClockRevision: 4 },
@@ -587,19 +592,24 @@ it("counts the lines shown plus the ranges the server left off, not the server's
   expect(count).toBe("Opening hours that clash with the new start: 3. Review opening hours");
 });
 
-it("puts the ranges the server left off straight after the listed ranges", async () => {
+it("shows five distinct clash lines and counts both the hidden and unlisted ranges", async () => {
   setLocale("en-GB");
   const { lines, count } = await conflictLines(
-    [seasonConflict("Winter"), seasonConflict("Autumn")],
-    8,
+    ["Winter", "Autumn", "Winter", "Summer", "Spring", "Holiday", "Weekend"].map((season, i) =>
+      seasonConflict(season, i),
+    ),
+    12,
     5,
   );
   expect(lines.map((line) => line?.replace(/\s+/g, " ").trim())).toEqual([
     "Winter: Restaurant · Mon · Dinner · 22:00–04:30 · Moves to another day",
     "Autumn: Restaurant · Mon · Dinner · 22:00–04:30 · Moves to another day",
-    "and 5 more",
+    "Summer: Restaurant · Mon · Dinner · 22:00–04:30 · Moves to another day",
+    "Spring: Restaurant · Mon · Dinner · 22:00–04:30 · Moves to another day",
+    "Holiday: Restaurant · Mon · Dinner · 22:00–04:30 · Moves to another day",
+    "and 6 more",
   ]);
-  expect(count).toBe("Opening hours that clash with the new start: 7. Review opening hours");
+  expect(count).toBe("Opening hours that clash with the new start: 11. Review opening hours");
 });
 
 const cardRows = (el: Editor) =>
@@ -925,27 +935,37 @@ it("saves for the changeover a ready 05:00 → 03:00 preview showed, with no ack
     { effectiveBusinessDay: "2026-10-21", dayCutover: "03:00", expectedClockRevision: 4 },
   ]);
 });
-it("keeps Save quiet and disabled while the preview lists clashes", async () => {
-  const { el, writes } = await rig(
-    {
-      previewBusinessDayStart: async () => ({
-        ...octoberPreview(),
-        conflicts: [{ departmentId: "d", weekday: 1, rangeIndex: 0, reason: "range" }],
-        conflictCount: 1,
-      }),
-    },
-    october(),
-  );
-  await click(el, "change");
-  await change(el, "dayCutover", "03:00");
-  await expect.poll(() => q(el, "[data-test=conflicts]")).toBeTruthy();
-  expect(q(el, "[data-test=acknowledge]")).toBeNull();
-  expect(save(el).variant).toBe("secondary");
-  expect(save(el).disabled).toBe(true);
-  q<HTMLFormElement>(el, "form")!.requestSubmit();
-  await flush(el);
-  expect(writes).toEqual([]);
-});
+it.each([
+  ["en-GB", "Change these opening hours first, then save."],
+  ["es-ES", "Cambia primero estos horarios y luego guarda."],
+])(
+  "explains in %s why Save is disabled while the preview lists clashes",
+  async (locale, message) => {
+    setLocale(locale);
+    const { el, writes } = await rig(
+      {
+        previewBusinessDayStart: async () => ({
+          ...octoberPreview(),
+          conflicts: [{ departmentId: "d", weekday: 1, rangeIndex: 0, reason: "range" }],
+          conflictCount: 1,
+        }),
+      },
+      october(),
+    );
+    await click(el, "change");
+    await change(el, "dayCutover", "03:00");
+    await expect.poll(() => q(el, "[data-test=conflicts]")).toBeTruthy();
+    expect(q(el, "[data-test=acknowledge]")).toBeNull();
+    expect(save(el).variant).toBe("secondary");
+    expect(save(el).disabled).toBe(true);
+    q<HTMLFormElement>(el, "form")!.requestSubmit();
+    await flush(el);
+    expect(writes).toEqual([]);
+    const dialog = q<HTMLElementTagNameMap["wt-dialog"]>(el, "wt-dialog")!;
+    await dialog.updateComplete;
+    expect(dialog.shadowRoot!.querySelector(".footer [data-error]")?.textContent).toBe(message);
+  },
+);
 const refusing = (params: Record<string, unknown>) => ({
   putBusinessDayStart: async () => {
     throw { code: "venue.business_day_invalid", params: { field: "dayCutover", ...params } };
