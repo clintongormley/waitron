@@ -4,7 +4,7 @@ import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, fill as fillText, setLocale } from "./i18n/t.js";
 import { en, es } from "./i18n/strings.js";
 import { codeMessage } from "./i18n/codes.js";
-import { emit, flush, lock, resetBillPayDrafts } from "../test/bill-pay-app.js";
+import { emit, flush, lock, openTable, resetBillPayDrafts, shell } from "../test/bill-pay-app.js";
 import {
   OFFICE,
   SPANISH_CUSTOMER,
@@ -449,4 +449,84 @@ it("says the box did not answer once a write goes unanswered past the limit, and
   await useFullInvoice(el, form);
   expect(makeFullInvoice).toHaveBeenCalledTimes(2);
   await vi.waitFor(() => expect(ticket().saleId).toBe("invoice-9"));
+});
+
+describe("Make it a full invoice answered after Back", () => {
+  const deferred = () => {
+    let resolve!: (value: unknown) => void;
+    let reject!: (error: unknown) => void;
+    const promise = new Promise((yes, no) => ([resolve, reject] = [yes, no]));
+    return { promise, resolve, reject };
+  };
+  const offerOn = (ticket: () => HTMLElement) => {
+    const offer = ticket().shadowRoot!.querySelector("till-receipt-full-invoice")!;
+    return {
+      make: () => offer.shadowRoot!.querySelector("[data-full-invoice-make]"),
+      show: () => offer.shadowRoot!.querySelector("[data-full-invoice-show]"),
+    };
+  };
+  const already = {
+    code: "sale.reissue_not_admitted",
+    status: 409,
+    reason: "already_reissued",
+    invoiceSaleId: "invoice-9",
+  };
+
+  for (const [name, settle] of [
+    ["made", (answer: { resolve(value: unknown): void }) => answer.resolve(made(attempt({})))],
+    ["already made", (answer: { reject(error: unknown): void }) => answer.reject(already)],
+  ] as const) {
+    it(`opens nothing, and the receipt offers Open the full invoice (${name})`, async () => {
+      const answer = deferred();
+      const makeFullInvoice = vi.fn().mockReturnValue(answer.promise);
+      const { api, el, form, ticket } = await openDetails({}, makeFullInvoice);
+      await fill(form, SPANISH_CUSTOMER);
+      await useFullInvoice(el, form);
+      invoiceBack(form).click();
+      await flush(el);
+      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      await vi.waitFor(() => expect(question.open).toBe(true));
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+      await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+      const offer = offerOn(ticket);
+      await vi.waitFor(() => expect(offer.make()).not.toBeNull());
+      settle(answer);
+      await answer.promise.catch(() => undefined);
+      await flush(el);
+      await vi.waitFor(() => expect(offer.show()).not.toBeNull());
+      expect(offer.make()).toBeNull();
+      expect(ticket().saleId).toBe("receipt-1");
+      expect(api.getTransactionReceipt).not.toHaveBeenCalledWith("invoice-9", expect.anything());
+    });
+  }
+
+  it("keeps nothing from an answer that arrives after a sign-out", async () => {
+    const activity = {
+      configure: vi.fn(),
+      noteInteraction: vi.fn(),
+      reacquire: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+    };
+    const answer = deferred();
+    const makeFullInvoice = vi.fn().mockReturnValue(answer.promise);
+    const { el, findOpen, form, ticket } = await openDetails({}, makeFullInvoice, {
+      props: { sessionActivity: activity },
+    });
+    await fill(form, SPANISH_CUSTOMER);
+    await useFullInvoice(el, form);
+    (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+    await flush(el);
+    expect(lock(el)).not.toBeNull();
+    answer.resolve(made(attempt({})));
+    await answer.promise;
+    await flush(el);
+    await openTable(el);
+    emit(shell(el), "find-bill");
+    await flush(el);
+    await findOpen("receipt-1", "wo-4");
+    const offer = offerOn(ticket);
+    await vi.waitFor(() => expect(offer.make()).not.toBeNull());
+    expect(offer.show()).toBeNull();
+  });
 });

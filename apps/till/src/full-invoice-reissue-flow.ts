@@ -109,8 +109,8 @@ export class FullInvoiceReissueFlow {
     this.#deps.host.requestUpdate();
   }
 
-  /** The full invoice made from `saleId` that the till could not open, so its receipt offers it
-   * without asking the box again; "" for none. */
+  /** A full invoice made from `saleId` during this sign-in, so its receipt offers it without
+   * asking the box again; "" when none is kept. */
   madeFrom(saleId: string | undefined): string {
     return this.#reissued !== null && this.#reissued.saleId === saleId
       ? this.#reissued.invoiceSaleId
@@ -122,9 +122,18 @@ export class FullInvoiceReissueFlow {
     return this.#made !== null && this.#made.receipt === receipt ? this.#made.line : "";
   }
 
+  /** A sign-out cleared the pair, so an answer to a write sent before it must not bring it back. */
+  #madeAfterBack(asked: Ticket, saleId: string, invoiceSaleId: string): void {
+    const now = this.#deps.ticket();
+    if (now.session !== asked.session || now.api !== asked.api) return;
+    this.#reissued = { saleId, invoiceSaleId };
+    this.#deps.host.requestUpdate();
+  }
+
   async #confirm(open: Open, detail: InvoiceRecipientDetail, complete: () => boolean) {
     if (this.#writing) return;
     this.#writing = true;
+    const asked = this.#deps.ticket();
     const delivery: InvoiceDeliveryChoice = detail.delivery ?? { medium: "receipt" };
     let opened: string;
     let line: string | undefined;
@@ -137,12 +146,15 @@ export class FullInvoiceReissueFlow {
           { recipient: detail.recipient, delivery },
           { signal: limit.signal },
         );
-      if (this.#open !== open) return;
+      if (this.#open !== open) return this.#madeAfterBack(asked, open.saleId, made.invoiceSaleId);
       opened = made.invoiceSaleId;
       line = madeLine(made, detail.recipient.legalName, delivery, open.options);
     } catch (error) {
-      if (this.#open !== open) return;
       const earlier = madeEarlier(error);
+      if (this.#open !== open) {
+        if (earlier !== undefined) this.#madeAfterBack(asked, open.saleId, earlier);
+        return;
+      }
       if (earlier === undefined) {
         open.refusal = definitelyRefused(error)
           ? invoiceRefusalOf(error)

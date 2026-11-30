@@ -56,7 +56,6 @@ export class TillReceiptFullInvoice extends LitElement {
     if (changed.has("saleId") || changed.has("api")) this.read();
   }
 
-  /** Reads the preview again, drawing nothing until it answers. */
   read(): void {
     const reading = ++this.#reading;
     this.offer = null;
