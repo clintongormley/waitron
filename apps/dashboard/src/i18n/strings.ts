@@ -1065,8 +1065,6 @@ export const en = {
   "content_languages.official_group": "Official languages",
   "content_languages.other_group": "Other languages",
   "content_gaps.title": "Missing translations",
-  "content_gaps.help":
-    "For each content language, the customer-facing names that have no text in it. Only partly translated names stop a language becoming the default. Image names are checked when the default changes, but are not listed here.",
   "content_gaps.loading": "Loading missing translations…",
   "content_gaps.load_error": "Missing translations could not be loaded.",
   "content_gaps.count": "{count} missing",
@@ -6236,8 +6234,6 @@ export const es: Record<StringKey, string> = {
   "content_languages.official_group": "Idiomas oficiales",
   "content_languages.other_group": "Otros idiomas",
   "content_gaps.title": "Traducciones que faltan",
-  "content_gaps.help":
-    "Para cada idioma del contenido, los nombres para el cliente que no tienen texto en ese idioma. Solo los nombres traducidos a medias impiden que un idioma pase a ser el predeterminado. Los nombres de las imágenes se comprueban al cambiar el idioma predeterminado, pero no aparecen aquí.",
   "content_gaps.loading": "Cargando las traducciones que faltan…",
   "content_gaps.load_error": "No se pudieron cargar las traducciones que faltan.",
   "content_gaps.count": "Faltan {count}",
