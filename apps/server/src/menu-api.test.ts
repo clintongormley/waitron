@@ -7708,6 +7708,45 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     },
   );
 
+  it("compares a seen or removed rate exactly: 4.004 is refused and keeps a 4.00 change, 4 and 4.0 match it", async () => {
+    const app = mountOn();
+    const id = await createNamedProductVia(app, `Exact rate ${crypto.randomUUID()}`);
+    const body = { productIds: [id], rate: "4.00", from: later };
+    expect((await send(app, "PUT", schedulePath, { body })).status).toBe(204);
+    const rows = await rowsOf(id);
+    expect(rows.at(-1)).toEqual([later, 400]);
+
+    const seenOff = await send(app, "PUT", schedulePath, {
+      body: { ...body, rate: "21.00", seen: "4.004" },
+    });
+    expect(seenOff.status).toBe(400);
+    expect(await seenOff.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field: "seen" } },
+    });
+    const removedOff = await send(app, "DELETE", removePath(id, later, "4.004"));
+    expect(removedOff.status).toBe(400);
+    expect(await removedOff.json()).toEqual({
+      error: { code: "management.request_invalid", params: { field: "rate" } },
+    });
+    const rateOff = await send(app, "PUT", schedulePath, {
+      body: { ...body, rate: "4.004", seen: "4.00" },
+    });
+    expect(rateOff.status).toBe(400);
+    expect(await rateOff.json()).toEqual({
+      error: { code: "product.invalid", params: { field: "takeawayVatRate" } },
+    });
+    expect(await rowsOf(id)).toEqual(rows);
+
+    const replaced = await send(app, "PUT", schedulePath, {
+      body: { ...body, rate: "21.00", seen: "4" },
+    });
+    expect(replaced.status).toBe(204);
+    expect((await rowsOf(id)).at(-1)).toEqual([later, 2100]);
+    const removed = await send(app, "DELETE", removePath(id, later, "21.0"));
+    expect(removed.status).toBe(200);
+    expect(await rowsOf(id)).toEqual(rows.slice(0, -1));
+  });
+
   it("refuses a removal without the rate it saw, or with a malformed product id", async () => {
     const app = mountOn();
     const noRate = await send(app, "DELETE", removePath(productId, later));

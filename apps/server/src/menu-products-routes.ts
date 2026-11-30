@@ -30,6 +30,9 @@ import {
   type ProductAllergens,
   type DietOverride,
   stringToBasisPoints,
+  basisPointsToDecimal,
+  compareDecimal,
+  decimal,
 } from "@waitron/shared";
 import type { Hono } from "hono";
 import type { GatedWork } from "./content-translations-api.js";
@@ -95,14 +98,16 @@ function stringField(body: unknown, field: string): string {
   return value;
 }
 
-/** A rate the request names for comparing with a stored one, refused here when
- * `stringToBasisPoints` refuses it. */
+/** A rate the request names for comparing with a stored one: refused unless it is a decimal that
+ * whole basis points hold exactly, so "4" and "4.00" pass and "4.004" does not. */
 function wellFormedRate(value: string, field: string): string {
+  let exact: boolean;
   try {
-    stringToBasisPoints(value);
+    exact = compareDecimal(basisPointsToDecimal(stringToBasisPoints(value)), decimal(value)) === 0;
   } catch {
-    throw new AppError("management.request_invalid", { field });
+    exact = false;
   }
+  if (!exact) throw new AppError("management.request_invalid", { field });
   return value;
 }
 
