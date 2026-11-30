@@ -1310,7 +1310,9 @@ invoice's correctives except its replacement, and that replacement's; the credit
 invoice themselves are left out, so the receipt still carries the sale. `correctivesOf(corrective,
 saleId)` in `packages/db/src/correctives-of.ts` is that set, as a condition on the caller's own
 `sales` row named `corrective`. Money readers and "has it been corrected" tests use it. The lines the guard below
-allows instead are listed there, each with its reason.
+allows instead are listed there, each with its reason. `ownCorrectivesOf` is the first half alone,
+without the full invoice's correctives; the guard allows it only where a full invoice lists the
+receipt's refunds filed before it.
 
 A restatement (a corrective by substitution that is not a Q37 replacement) stores the change in
 `total` and `vat_breakdown`, as a correction by differences does, and is summed like one; the

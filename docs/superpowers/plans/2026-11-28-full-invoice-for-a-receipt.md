@@ -961,7 +961,8 @@ their own; A4: "heading number · date"). The owner decides the shape in the PR.
 name the replacement only when it was recorded before the credit, by `rowid`. That holds on the
 box that issued the pair. A box that takes the rows in by handover return writes them by issue
 time, so after a clock stepped back it can name a replacement recorded after the swap. The full
-invoice also lists the completed refunds of the receipt's correctives and its replacement's.
+invoice also lists the completed refunds of the receipt's correctives and its replacement's, and
+leaves off a payment those refunds gave back whole.
 
 - [ ] **Step 1: Failing tests:** `invoice-typing.test.ts` (F1 with `replaces`, F2 with `credits`,
   each naming the replacement when one was recorded before the swap); the receipt issuer prints both lines and the sale's

@@ -32,8 +32,9 @@ export async function correctionSaleOf(tx: Transaction, saleId: SaleId): Promise
 /**
  * The completed refunds of corrections of the receipt `receiptId` and of its replacement: what its
  * full invoice's total already has taken off. Once the receipt is made a full invoice, every
- * correction is filed against that invoice or its replacement (`correctionTargetFor`) and prints
- * its own refund, so these are the ones filed before it, whatever order this box holds the rows in.
+ * correction that gives money back is filed against that invoice or its replacement
+ * (`correctionTargetFor`) and prints its own refund, so these are the ones filed before it, whatever
+ * order this box holds the rows in.
  */
 async function refundsBeforeReissue(tx: Transaction, receiptId: SaleId): Promise<TenderRefund[]> {
   return tx

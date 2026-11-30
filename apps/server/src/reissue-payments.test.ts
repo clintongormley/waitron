@@ -268,9 +268,8 @@ it("a full invoice made from a receipt whose beer was given back after it settle
   expect(paymentsOf(await paper(invoiceSaleId))).toEqual(refunded);
 });
 
-/** Moves the `sales` row `saleId` to `place` in the table's `rowid` order, as a box that took the
- * rows in by handover return, in issue-time order, can hold them. `sales` is append-only, so its
- * triggers are dropped and put back around the move. */
+/** Moves the `sales` row `saleId` to `place` in the table's `rowid` order. `sales` is append-only,
+ * so its triggers are dropped and put back around the move. */
 async function moveSale(saleId: string, place: "first" | "last"): Promise<void> {
   await inTx(venue, async (tx) => {
     const triggers = await tx.all<{ name: string; sql: string }>(
