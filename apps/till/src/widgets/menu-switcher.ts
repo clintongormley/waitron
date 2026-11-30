@@ -179,15 +179,9 @@ export class TillMenuSwitcher extends LitElement {
    * Now, Next and two menus, scroll the nearest box that can so this box nears its top. */
   #raiseForRoom(): void {
     const box = this.renderRoot.querySelector<WtRowActions>("wt-row-actions")!;
-    const panel = this.renderRoot.querySelector<HTMLElement>(".menu-panel")!;
-    const rows = panel.querySelectorAll('[role="menuitemradio"]');
-    const wanted =
-      (rows[Math.min(1, rows.length - 1)] ?? panel).getBoundingClientRect().bottom -
-      panel.getBoundingClientRect().top;
+    if (box.roomShortfall(2) <= 0) return;
     const gap = parseFloat(getComputedStyle(box).getPropertyValue("--wt-row-actions-offset")) || 0;
-    const { top, bottom } = box.getBoundingClientRect();
-    // wt-row-actions stops the panel 8 above the window's foot.
-    if (innerHeight - bottom - gap - 8 >= wanted) return;
+    const { top } = box.getBoundingClientRect();
     const scroller = scrollAncestors(this).find(
       (node): node is HTMLElement =>
         node instanceof HTMLElement &&

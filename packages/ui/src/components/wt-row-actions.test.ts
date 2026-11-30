@@ -1609,6 +1609,51 @@ describe("starts-at-top and stays-below", () => {
   );
 });
 
+describe("roomShortfall", () => {
+  /** Opens the menu with its trigger at `top`, closing it first if it is open. */
+  async function openAt(el: WtRowActions, top: number) {
+    el.hide();
+    el.style.setProperty("inset-block-start", `${top}px`);
+    await el.updateComplete;
+    el.show();
+  }
+
+  it.each([
+    [2, "the second choice is whole"],
+    [6, "the whole menu shows, unscrolled"],
+  ])("with the trigger raised by the shortfall for %i, %s, and with 3 less, not", async (count) => {
+    await page.viewport(600, 500);
+    try {
+      const el = (await mount(`<wt-row-actions label="Menus" stays-below starts-at-top>
+            <div><p style="margin: 0; block-size: 80px">What the choices are for</p>
+            <div role="menu">${Array.from(
+              { length: 6 },
+              (_, index) =>
+                `<button role="menuitem" style="display: block; block-size: 44px">Choice ${index + 1}</button>`,
+            ).join("")}</div></div>
+          </wt-row-actions>`)) as WtRowActions;
+      el.style.setProperty("position", "fixed");
+      await openAt(el, 300);
+      const short = el.roomShortfall(count);
+      expect(short).toBeGreaterThan(3);
+      const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      const shows = () => {
+        if (count === 6) return popup.scrollHeight <= popup.clientHeight;
+        const seen = popup.getBoundingClientRect().top + popup.clientTop + popup.clientHeight;
+        return el.querySelectorAll("button")[1]!.getBoundingClientRect().bottom <= seen + 0.5;
+      };
+      expect(shows()).toBe(false);
+      await openAt(el, 300 - short);
+      expect(el.roomShortfall(count)).toBeCloseTo(0, 1);
+      expect(shows()).toBe(true);
+      await openAt(el, 300 - short + 3);
+      expect(shows()).toBe(false);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+});
+
 test("Escape that closes the menu goes no further, so a dialog around it stays open", async () => {
   const { el, host, popup } = await mountActions();
   el.show();

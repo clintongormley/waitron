@@ -416,25 +416,12 @@ export class WtRowActions extends LitElement {
     const trigger = this.trigger.getBoundingClientRect();
     if (this.fitTrigger) this.popup.style.width = `${trigger.width}px`;
     else this.popup.style.removeProperty("width");
-    // The gap between trigger and popup, as a pixel length; the placement treats it as part of the trigger.
-    const offset =
-      parseFloat(getComputedStyle(this).getPropertyValue("--wt-row-actions-offset")) || 0;
-    const anchor = { top: trigger.top - offset, bottom: trigger.bottom + offset };
-    const style = getComputedStyle(this.popup);
-    const border = this.popup.offsetHeight - this.popup.clientHeight;
-    const height =
-      this.actions.getBoundingClientRect().height +
-      parseFloat(style.paddingTop) +
-      parseFloat(style.paddingBottom) +
-      border;
-    const room = Math.max(0, innerHeight - anchor.bottom - 8);
+    const { anchor, border, height, room, contentTop } = this.#measure();
     let cap = room;
     const opensBelow = this.opensBelow || this.staysBelow;
     let below = opensBelow;
     if (below && height > room) {
       const rows = this.rows();
-      const contentTop =
-        this.popup.getBoundingClientRect().top + this.popup.clientTop - this.popup.scrollTop;
       if (
         rows.length > 0 &&
         rows.at(-1)!.getBoundingClientRect().bottom - contentTop > room - border
@@ -464,6 +451,34 @@ export class WtRowActions extends LitElement {
     this.popup.scrollTop = scrollTop;
     const focused = this.rows().find((row) => row.matches(":focus-within"));
     if (focused !== this.#openedOn) focused?.scrollIntoView({ block: "nearest" });
+  }
+
+  /** How far the room under the trigger falls short of what an open popup that stays below needs
+   * to show its first `count` actions whole, by the cap it is placed with; 0 or less when it is
+   * enough. */
+  roomShortfall(count: number): number {
+    const { border, height, room, contentTop } = this.#measure();
+    const next = this.rows()[count]?.getBoundingClientRect();
+    return (next ? next.top + next.height / 2 - contentTop + border : height) - room;
+  }
+
+  #measure() {
+    const trigger = this.trigger.getBoundingClientRect();
+    // The gap between trigger and popup, as a pixel length; the placement treats it as part of the trigger.
+    const offset =
+      parseFloat(getComputedStyle(this).getPropertyValue("--wt-row-actions-offset")) || 0;
+    const anchor = { top: trigger.top - offset, bottom: trigger.bottom + offset };
+    const style = getComputedStyle(this.popup);
+    const border = this.popup.offsetHeight - this.popup.clientHeight;
+    const height =
+      this.actions.getBoundingClientRect().height +
+      parseFloat(style.paddingTop) +
+      parseFloat(style.paddingBottom) +
+      border;
+    const room = Math.max(0, innerHeight - anchor.bottom - 8);
+    const contentTop =
+      this.popup.getBoundingClientRect().top + this.popup.clientTop - this.popup.scrollTop;
+    return { anchor, border, height, room, contentTop };
   }
 
   /** The menu's drawn actions, slotted directly or inside a slotted group. */

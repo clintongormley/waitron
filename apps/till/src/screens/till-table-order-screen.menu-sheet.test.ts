@@ -28,6 +28,7 @@ import {
   menuBoxIsOpen,
   menuBoxName,
   menuBoxPanel,
+  menuBoxRows,
   menuBoxTrigger,
   openMenuBox,
 } from "../widgets/menu-switcher.test-helpers.js";
@@ -1555,6 +1556,43 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(panel.scrollTop).toBe(0);
     const [period, first, second] = partsOf(switcher);
     for (const part of [period!, first!, second!]) expectInView(part, seen);
+  });
+
+  /** The panel's visible foot: the bottom of what its border and height cap let show. */
+  function shownBottom(switcher: TillMenuSwitcher): number {
+    const panel = menuBoxPanel(switcher);
+    return panel.getBoundingClientRect().top + panel.clientTop + panel.clientHeight;
+  }
+
+  /** Opens the box with `room` under the panel's top, down to 8 above the window's foot. */
+  async function openWithRoom(
+    el: TillTableOrderScreen,
+    switcher: TillMenuSwitcher,
+    scroller: HTMLElement,
+    room: number,
+  ) {
+    const box = menuBox(switcher).getBoundingClientRect();
+    await boxScrolledTo(
+      switcher,
+      scroller,
+      innerHeight - 8 - token(el, "--wt-space-2") - room - box.height,
+    );
+    await openMenuBox(switcher);
+    await nextFrame();
+    await nextFrame();
+  }
+
+  it("on a phone on its side, a box with room for the second menu's top half only scrolls up, that menu whole", async () => {
+    const { el, switcher, scroller } = await onItsSide();
+    await openMenuBox(switcher);
+    const top = menuBoxPanel(switcher).getBoundingClientRect().top;
+    const secondFoot = menuBoxRows(switcher)[1]!.getBoundingClientRect().bottom - top;
+    menuBox(switcher).hide();
+    await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
+    await openWithRoom(el, switcher, scroller, secondFoot + 10);
+    expect(menuBoxRows(switcher)[1]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      shownBottom(switcher) + 0.5,
+    );
   });
 
   it("on a phone on its side, a box the sheet cannot scroll up still opens its panel under it, inside the window", async () => {
