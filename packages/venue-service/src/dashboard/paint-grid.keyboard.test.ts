@@ -4,6 +4,7 @@ import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, mount } from "@waitron/ui/src/test-helpers.js";
 import type { Paint } from "../paint-model.js";
 import type { PaintColumn } from "./paint-grid.js";
+import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import "./paint-grid.js";
 import "@waitron/ui/src/components/wt-modal.js";
 
@@ -278,9 +279,14 @@ test("a close notification from the previous Add box leaves the reopened box foc
 
 test("the Spanish Add heading names the weekday in lowercase", async () => {
   setLocale("es");
-  const el = await grid([], [{ key: "tue", label: "Martes" }]);
+  const weekday = new Intl.DateTimeFormat("es", { weekday: "long", timeZone: "UTC" }).format(
+    new Date("2026-12-15T12:00:00Z"),
+  );
+  const columnLabel = weekday[0]!.toUpperCase() + weekday.slice(1);
+  const el = await grid([], [{ key: "tue", label: columnLabel }]);
   await open(el, "tue");
-  expect(popup(el)?.getAttribute("aria-label")).toBe("Añadir horas el martes");
+  const expected = VENUE_SERVICE_STRINGS.es["paint.add_on_day"].replace("{day}", weekday);
+  expect(popup(el)?.getAttribute("aria-label")).toBe(expected);
 });
 
 test("a keyboard-focused block shows its end grip without extending the outline over the next block", async () => {
