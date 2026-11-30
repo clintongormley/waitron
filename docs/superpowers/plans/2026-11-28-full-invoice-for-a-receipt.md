@@ -754,6 +754,14 @@ indexed by sale_reissues_invoice_key where ri.invoice_sale_id = s.id)`, used whe
   off that day.
 - [ ] **Steps 2–5:** run (FAIL: the pair is listed and counted), implement, rerun, commit.
 
+As built (2026-11-30, #4732): `notReissuedClause()` leaves out only the full invoice; the credit is
+left out inside the trading-window read (`saleInTradingWindow`), because testing
+`credits_sale_id` on the outer row made a day's report read through `sales_one_credit_uq`. The
+voided-sales clause takes neither. Step 1's refund: the writer stores the whole line's quantity with
+the money taken (N5), so a €3.00 refund of FF/12's chips takes €2.73 net and no chips off that
+day in top sellers, as for any sale; a €6.00 one takes both chips. A fully refunded beer stays in
+top sellers at 0.000 and €0.00, as before the swap.
+
 ### Task 4.2: the VAT return and corrections list count both on the receipt's day
 
 **Files:** Tests only, unless they fail: `packages/reporting/src/vat-movements.test.ts`,
