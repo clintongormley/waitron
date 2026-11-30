@@ -789,6 +789,22 @@ describe("A768 the till follows the venue's setup revision", () => {
     expect(api.getTill.mock.calls.length).toBe(reads + 1);
   });
 
+  it("new takeaway VAT rates reach the Counter without a reload", async () => {
+    const { el, counter } = await counterBasket({
+      getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), takeawayVatRates: ["10.00"] }),
+    });
+    expect(counter.takeawayVatRates).toEqual(["10.00"]);
+    api.getTill.mockResolvedValue({
+      ...till(drillFormFactor),
+      takeawayVatRates: ["10.00", "21.00"],
+      setupRevision: "s2",
+    });
+    api.menuState.mockImplementation(async () => state("v1", "lf-1", "s2"));
+    await poll(el);
+    expect(counter.takeawayVatRates).toEqual(["10.00", "21.00"]);
+    expect(counter.store.lines.map((line) => line.product.name)).toEqual(["Beer"]);
+  });
+
   it("the same revision reads nothing", async () => {
     const { el } = await mountApp();
     await openTable(el);
