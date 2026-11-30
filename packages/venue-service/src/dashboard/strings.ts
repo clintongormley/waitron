@@ -404,8 +404,6 @@ const en = {
   "prep.summary.rest_of_order": "also list dishes from other stations",
   "prep.summary.screen":
     "Late {late} · overdue {overdue} · forgotten {forgotten} · ready warning {ready} · done {done}",
-  "prep.moved_slips_print": "Print",
-  "prep.moved_slips_dont_print": "Don't print",
   "prep.ticket_grouping": "Identical dishes on a station ticket",
   "prep.ticket_grouping.combined": "One line: 3 x Burger",
   "prep.ticket_grouping.separate": "A line each: 1 x Burger, three times",
@@ -1515,8 +1513,6 @@ const es: Record<keyof typeof en, string> = {
   "prep.summary.rest_of_order": "también muestra platos de otras estaciones",
   "prep.summary.screen":
     "Demora {late} · con retraso {overdue} · olvidado {forgotten} · listo sin recoger {ready} · marcar {done}",
-  "prep.moved_slips_print": "Imprimir",
-  "prep.moved_slips_dont_print": "No imprimir",
   "prep.ticket_grouping": "Platos iguales en una comanda de estación",
   "prep.ticket_grouping.combined": "Una línea: 3 x Hamburguesa",
   "prep.ticket_grouping.separate": "Una por plato: 1 x Hamburguesa, tres veces",

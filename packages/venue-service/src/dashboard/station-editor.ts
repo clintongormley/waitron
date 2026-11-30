@@ -15,6 +15,7 @@ import {
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -252,17 +253,8 @@ function refusalText(refusal: Refusal): string {
   }
 }
 
-const movedChoice = (value: boolean) => (value ? "print" : "dont-print");
-
 function expandedSummary(summary: string) {
   return html`<p class="expanded-summary" data-test="expanded-summary">${summary}</p>`;
-}
-
-function movedOptions() {
-  return [
-    { value: "print", label: t("prep.moved_slips_print") },
-    { value: "dont-print", label: t("prep.moved_slips_dont_print") },
-  ];
 }
 
 function groupingOptions() {
@@ -734,26 +726,25 @@ export class StationEditor extends LitElement {
             >
               ${expandedSummary(ticketsSummary)}
               <section>
-                <wt-combobox
-                  name="printMovedSlips"
-                  label=${t("prep.moved_slips")}
-                  search="never"
-                  .value=${movedChoice(this.draft.printMovedSlips)}
-                  .options=${movedOptions()}
-                  @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                    event.stopPropagation();
-                    if (current())
-                      this.changed(
-                        { ...this.draft, printMovedSlips: event.detail.value === "print" },
-                        "printMovedSlips",
-                      );
-                  }}
-                ></wt-combobox>
-                <wt-combobox
+                <div class="switch-setting">
+                  <wt-switch
+                    name="printMovedSlips"
+                    label=${t("prep.moved_slips")}
+                    .checked=${this.draft.printMovedSlips}
+                    @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+                      event.stopPropagation();
+                      if (current())
+                        this.changed(
+                          { ...this.draft, printMovedSlips: event.detail.checked },
+                          "printMovedSlips",
+                        );
+                    }}
+                  ></wt-switch>
+                </div>
+                <wt-segmented-control
                   name="ticketGrouping"
                   label=${t("prep.ticket_grouping")}
                   hint=${t("prep.ticket_grouping_hint")}
-                  search="never"
                   .value=${this.draft.ticketGrouping}
                   .options=${groupingOptions()}
                   @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -762,7 +753,7 @@ export class StationEditor extends LitElement {
                     if (current() && isTicketGrouping(value))
                       this.changed({ ...this.draft, ticketGrouping: value }, "ticketGrouping");
                   }}
-                ></wt-combobox>
+                ></wt-segmented-control>
                 <div class="switch-setting">
                   <wt-switch
                     name="printHeldWork"
@@ -782,10 +773,9 @@ export class StationEditor extends LitElement {
                     >${heldHint}</span
                   >
                 </div>
-                <wt-combobox
+                <wt-segmented-control
                   name="changesAfterSending"
                   label=${t("prep.changes_after_sending")}
-                  search="never"
                   .value=${this.draft.changesAfterSending}
                   .options=${changesOptions()}
                   @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -797,7 +787,7 @@ export class StationEditor extends LitElement {
                         "changesAfterSending",
                       );
                   }}
-                ></wt-combobox>
+                ></wt-segmented-control>
               </section>
             </wt-disclosure>
             ${
@@ -859,10 +849,9 @@ export class StationEditor extends LitElement {
                       this.shadowRoot!.querySelector("[data-test=save-station-edit]"),
                     ),
                 )}
-                <wt-combobox
+                <wt-segmented-control
                   name="bumpMode"
                   label=${t("prep.bump_mode")}
-                  search="never"
                   .value=${this.draft.bumpMode}
                   .options=${bumpOptions()}
                   @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -871,7 +860,7 @@ export class StationEditor extends LitElement {
                     if (current() && isBumpMode(value))
                       this.changed({ ...this.draft, bumpMode: value }, "bumpMode");
                   }}
-                ></wt-combobox>
+                ></wt-segmented-control>
                 <div class="switch-setting">
                   <wt-switch
                     name="showsRestOfOrder"

@@ -156,7 +156,7 @@ Un pedido de mostrador sigue visible después del cobro hasta que lo entregues o
 una mesa pagada se cierra con **Lo recogerán en el mostrador**, sus platos por llegar pasan a ser
 un pedido así: cada estación con un plato por llegar en él recibe el aviso de que el pedido pasó al
 mostrador, e imprime un ticket **MOVIDO** si su ajuste **Aviso al cambiar platos enviados de mesa**
-es **Imprimir**; los platos siguen en el pase hasta que se entrega el pedido. Cada pase atiende solo las
+está activado; los platos siguen en el pase hasta que se entrega el pedido. Cada pase atiende solo las
 estaciones y zonas de servicio que tiene asignadas; un plato de otra estación en una de sus tarjetas
 se muestra atenuado, salvo si el pase oculta los platos de otras estaciones (consulta
 [Trabaja en el pase](kitchen-service.md#pass-screen)).

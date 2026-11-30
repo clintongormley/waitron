@@ -146,6 +146,8 @@ a red "Delete Downstairs bar prep".
 - When it is closed stays hidden for the default station, as today (`station.isDefault`).
 - The moved-slip choice becomes an ordinary labelled `wt-combobox` (today a `fieldset` with a
   hidden-label combobox, the only field whose label sits above it).
+  (2026-11-30: superseded. It is now a switch, and the other two- and three-way choices are
+  joined buttons; see the design system's "Choose a setting's control by the question it asks".)
 - Switch hints use the switch's own description line; the separate `.note` paragraphs
   (`held-work-hint`, `rest-of-order-hint`) go.
 - The minutes order check runs as the value changes, using the existing `prep.threshold_invalid`

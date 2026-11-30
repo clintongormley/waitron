@@ -722,7 +722,7 @@ it("uses the shared editor for Add and saves a newer draft to the station Add re
   const name = q(el, 'wt-input[name="stationName"]')!;
   const save = q(el, '[data-test="save-station-edit"]')!;
   await editSaveField(el, name, "Terrace");
-  const grouping = q(el, 'wt-combobox[name="ticketGrouping"]')!;
+  const grouping = q(el, 'wt-segmented-control[name="ticketGrouping"]')!;
   await editSaveField(el, grouping, "separate");
   save.click();
   await settle(el);
@@ -1319,13 +1319,13 @@ it("hands the station's printing choices to the editor and saves the station's",
   await settle(el);
   const editor = el.shadowRoot!.querySelector("prep-station-editor")!;
   await editor.updateComplete;
-  const moved = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    "wt-combobox[name=printMovedSlips]",
+  const moved = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "wt-switch[name=printMovedSlips]",
   )!;
-  expect(moved.value).toBe("dont-print");
+  expect(moved.checked).toBe(false);
   expect(
-    editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "wt-combobox[name=ticketGrouping]",
+    editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "wt-segmented-control[name=ticketGrouping]",
     )!.value,
   ).toBe("separate");
   expect(
@@ -1333,15 +1333,15 @@ it("hands the station's printing choices to the editor and saves the station's",
       "wt-switch[name=printHeldWork]",
     )!.checked,
   ).toBe(true);
-  const bump = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    "wt-combobox[name=bumpMode]",
+  const bump = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+    "wt-segmented-control[name=bumpMode]",
   )!;
   expect(bump.value).toBe("ticket");
-  const changes = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    "wt-combobox[name=changesAfterSending]",
+  const changes = editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+    "wt-segmented-control[name=changesAfterSending]",
   )!;
   expect(changes.value).toBe("held");
-  moved.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "print" } }));
+  moved.dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
   bump.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "line" } }));
   changes.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "never" } }));
   await editor.updateComplete;

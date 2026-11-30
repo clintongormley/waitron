@@ -4217,6 +4217,15 @@ A set menu's **Dishes** section stages its dish surcharges across courses and pl
 Save and Cancel bar below the course tables. If a column choice hides a surcharge error, the
 bar names the dish. The **Variants** dialog saves its edits separately.
 
+#### Choose a setting's control by the question it asks
+
+A setting that turns one thing on or off is a `wt-switch` whose label names that thing, never a
+dropdown or joined buttons offering yes and no. A setting that picks one of two or three named
+ways, none of which means off, is a `wt-segmented-control`, so every choice shows without opening
+anything. A `wt-combobox` is for a longer list, or one that grows with the venue's data, such as
+printers or stations (owner, 2026-11-30). The station editor follows all three; nothing checks
+other screens.
+
 #### The field box
 
 Every field primitive — `wt-input`, `wt-textarea`, `wt-price-input`, `wt-number-stepper`,
