@@ -13,6 +13,8 @@ import {
   AppError,
   basisPointsToDecimal,
   classifySavedTimeZone,
+  compareDecimal,
+  decimal,
   isCalendarDate,
   localCalendarDate,
   rateOn,
@@ -278,9 +280,10 @@ export async function scheduleTakeawayVatRates(
     await tx.insert(productTakeawayVatRates).values(batch);
 }
 
+/** Exact, never through basis points, which would round a `seen` of "4.004" to a stored "4.00". */
 function sameRate(stored: string | undefined, seen: string | null): boolean {
   if (stored === undefined || seen === null) return stored === undefined && seen === null;
-  return stringToBasisPoints(stored) === stringToBasisPoints(seen);
+  return compareDecimal(decimal(stored), decimal(seen)) === 0;
 }
 
 /**

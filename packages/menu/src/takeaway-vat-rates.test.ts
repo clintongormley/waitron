@@ -772,6 +772,23 @@ describe("scheduleTakeawayVatRates", () => {
       });
     });
 
+    it("compares the rate the editor showed exactly: 4.004 is not a stored 4.00, 4 is", async () => {
+      await spanishVenue();
+      const id = await product();
+      await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+      await seedTakeawayVatRate(suite.db, id, { startsOn: FAR_OFF, rate: 400 });
+      await expect(schedule([id], FAR_OFF, "21.00", "4.004")).rejects.toMatchObject({
+        code: "product.takeaway_vat_change_gone",
+        params: { productId: id, from: FAR_OFF, reason: "changed" },
+      });
+      expect(await rowsOf(id)).toEqual([
+        { startsOn: null, rate: 400 },
+        { startsOn: FAR_OFF, rate: 400 },
+      ]);
+      await schedule([id], FAR_OFF, "21.00", "4");
+      expect((await rowsOf(id)).at(-1)).toEqual({ startsOn: FAR_OFF, rate: 2100 });
+    });
+
     it("replaces it for an editor that showed it, and in bulk", async () => {
       const shown = await scheduledAt10();
       await schedule([shown], FAR_OFF, "21.00", "10.00");
@@ -842,6 +859,25 @@ describe("removeTakeawayVatChange", () => {
       { startsOn: null, rate: 400 },
       { startsOn: FAR_OFF, rate: 2100 },
     ]);
+  });
+
+  it("compares the rate named exactly: 4.004 is not a stored 4.00, 4 is", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 2100 });
+    await seedTakeawayVatRate(suite.db, id, { startsOn: FAR_OFF, rate: 400 });
+    await expect(
+      app((tx) => removeTakeawayVatChange(tx, id, FAR_OFF, "4.004", today)),
+    ).rejects.toMatchObject({
+      code: "product.takeaway_vat_change_gone",
+      params: { productId: id, from: FAR_OFF, reason: "changed" },
+    });
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 2100 },
+      { startsOn: FAR_OFF, rate: 400 },
+    ]);
+    await app((tx) => removeTakeawayVatChange(tx, id, FAR_OFF, "4", today));
+    expect(await rowsOf(id)).toEqual([{ startsOn: null, rate: 2100 }]);
   });
 
   it("refuses a change that starts today or has started, keeping the row", async () => {
