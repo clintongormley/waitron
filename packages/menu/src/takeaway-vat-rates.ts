@@ -227,7 +227,7 @@ async function writeRateFrom(
  * {@link setTakeawayVatRateFrom} writes it, all or none in one transaction; rows on other days stay.
  * Refused as `product.not_found` (a hidden product included), `product.deleted`, `product.invalid`
  * on `productIds` for a variant following its product, on `takeawayVatFrom` for a day before
- * `today` or off the calendar, and on `seen` when it comes with more than one product. `seen` is
+ * `today` or off the calendar, and on `seen` unless it comes with exactly one product. `seen` is
  * the rate of the change the editor showed on `from`, or null for none: a different row there is
  * refused as `product.takeaway_vat_change_gone` (`changed`). Without it a row on `from` is replaced.
  */

@@ -173,38 +173,55 @@ it("leaves a From the person typed when the earliest day changes", async () => {
   expect(from().value).toBe("2027-05-01");
 });
 
+const tooEarlyEs = (day: string) =>
+  es["takeaway_vat_change.too_early"].replace(
+    "{day}",
+    new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeZone: "UTC" }).format(
+      new Date(`${day}T00:00:00Z`),
+    ),
+  );
+
 it.each([
-  [{ code: "product.invalid", params: { field: "takeawayVatFrom" } }, "from"],
-  [{ code: "management.request_invalid", params: { field: "from" } }, "from"],
-  [{ code: "product.invalid", params: { field: "takeawayVatRate" } }, "rate"],
-  [{ code: "management.request_invalid", params: { field: "rate" } }, "rate"],
+  [
+    { code: "product.invalid", params: { field: "takeawayVatFrom" } },
+    "from",
+    "Choose a later day.",
+    es["takeaway_vat_change.later_day"],
+  ],
+  [
+    { code: "management.request_invalid", params: { field: "from" } },
+    "from",
+    "Choose 1 Jan 2027 or a later day.",
+    tooEarlyEs("2027-01-01"),
+  ],
+  [
+    { code: "product.invalid", params: { field: "takeawayVatRate" } },
+    "rate",
+    "Choose a rate.",
+    es["takeaway_vat_change.rate_required"],
+  ],
+  [
+    { code: "management.request_invalid", params: { field: "rate" } },
+    "rate",
+    "Choose a rate.",
+    es["takeaway_vat_change.rate_required"],
+  ],
 ] as const)(
   "puts a refusal naming a field under that field in its own words (%o)",
-  async (error, field) => {
+  async (error, field, words, wordsEs) => {
     const { el, rate, from, bottom, save } = await fixture();
     await chooseOption(rate(), "21");
     el.refusal = error;
     await el.updateComplete;
     const shown = field === "from" ? from() : rate();
     const other = field === "from" ? rate() : from();
-    expect(shown.error).toBe(
-      field === "from" ? "Choose 1 Jan 2027 or a later day." : "Choose a rate.",
-    );
+    expect(shown.error).toBe(words);
     expect(other.error).toBe("");
     expect(bottom()).toBe(FIX);
     expect(save().disabled).toBe(false);
     setLocale("es-ES");
     await el.updateComplete;
-    expect(shown.error).toBe(
-      field === "from"
-        ? es["takeaway_vat_change.too_early"].replace(
-            "{day}",
-            new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeZone: "UTC" }).format(
-              new Date("2027-01-01T00:00:00Z"),
-            ),
-          )
-        : es["takeaway_vat_change.rate_required"],
-    );
+    expect(shown.error).toBe(wordsEs);
     setLocale("en-GB");
     if (field === "from") await setFrom(el, from(), "2027-02-01");
     else await chooseOption(rate(), "10");
@@ -213,6 +230,20 @@ it.each([
     expect(bottom()).toBe("");
   },
 );
+
+it("names the new earliest day in a From refusal once the earliest day has moved past the chosen one", async () => {
+  const { el, rate, from } = await fixture();
+  await chooseOption(rate(), "21");
+  await setFrom(el, from(), "2027-01-01");
+  el.refusal = { code: "product.invalid", params: { field: "takeawayVatFrom" } };
+  el.earliest = "2027-01-02";
+  await el.updateComplete;
+  expect(from().value).toBe("2027-01-01");
+  expect(from().error).toBe("Choose 2 Jan 2027 or a later day.");
+  setLocale("es-ES");
+  await el.updateComplete;
+  expect(from().error).toBe(tooEarlyEs("2027-01-02"));
+});
 
 it("words a From refusal as a missing day when there is no earliest day", async () => {
   const { el, from } = await fixture({ earliest: null });

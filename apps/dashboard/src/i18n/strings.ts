@@ -3006,6 +3006,7 @@ export const en = {
   "takeaway_vat_change.count_one": "1 product",
   "takeaway_vat_change.count": "{count} products",
   "takeaway_vat_change.too_early": "Choose {day} or a later day.",
+  "takeaway_vat_change.later_day": "Choose a later day.",
   "takeaway_vat_change.day_required": "Choose a day.",
   "takeaway_vat_change.rate_required": "Choose a rate.",
   "takeaway_vat_change.day_unknown":
@@ -8203,6 +8204,7 @@ export const es: Record<StringKey, string> = {
   "takeaway_vat_change.count_one": "1 producto",
   "takeaway_vat_change.count": "{count} productos",
   "takeaway_vat_change.too_early": "Elige el {day} o un día posterior.",
+  "takeaway_vat_change.later_day": "Elige un día posterior.",
   "takeaway_vat_change.day_required": "Elige un día.",
   "takeaway_vat_change.rate_required": "Elige un tipo de IVA.",
   "takeaway_vat_change.day_unknown":

@@ -95,7 +95,8 @@ function stringField(body: unknown, field: string): string {
   return value;
 }
 
-/** A rate the request names for comparing with a stored one, refused here when it is not a rate. */
+/** A rate the request names for comparing with a stored one, refused here when it is not a number
+ * or has more whole digits than a rate holds. */
 function wellFormedRate(value: string, field: string): string {
   try {
     stringToBasisPoints(value);

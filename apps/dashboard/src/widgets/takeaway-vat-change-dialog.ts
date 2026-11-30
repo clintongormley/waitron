@@ -160,7 +160,18 @@ export class TakeawayVatChangeDialog extends LitElement {
     });
   }
 
-  /** A partial or impossible native date reaches the dialog as an empty value. */
+  /** The server refusing a From this dialog accepted means the venue's day has moved past
+   * `earliest`, so naming `earliest` would name the day already chosen. */
+  #fromRefusalWords(refusal: unknown): string {
+    return codeOf(refusal) === "product.invalid" &&
+      this.earliest &&
+      calendarDay(this.draft.from) &&
+      this.draft.from >= this.earliest
+      ? t("takeaway_vat_change.later_day")
+      : this.#fromWords();
+  }
+
+  /** A partial native date reaches the dialog as an empty value. */
   #ownErrors(): Partial<Record<Field, string>> {
     const errors: Partial<Record<Field, string>> = {};
     if (!this.rates.includes(this.draft.rate)) errors.rate = t("takeaway_vat_change.rate_required");
@@ -181,7 +192,10 @@ export class TakeawayVatChangeDialog extends LitElement {
         ? null
         : {
             field,
-            words: field === "from" ? this.#fromWords() : t("takeaway_vat_change.rate_required"),
+            words:
+              field === "from"
+                ? this.#fromRefusalWords(refusal)
+                : t("takeaway_vat_change.rate_required"),
           };
     if (this.refusalCleared.has("bottom")) return null;
     return { words: codeMessage(codeOf(refusal), currentLocale(), paramsOf(refusal)) };
