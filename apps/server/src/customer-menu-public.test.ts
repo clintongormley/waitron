@@ -8,6 +8,7 @@ import {
   CORE_MIGRATIONS,
   customerMenuStyles,
   installChangeFeed,
+  subscribeToChanges,
   withTransaction,
 } from "@waitron/db";
 import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
@@ -372,10 +373,15 @@ it("serves uploaded fonts through the customer listener only while their menu is
   const font = customerMenuTestFont();
   const path = `/_customer-menu/fonts/${font.hash}.woff2`;
   expect((await ask(path)).status).toBe(404);
+  const changes: string[] = [];
+  onTestFinished(
+    subscribeToChanges(({ resources }) => changes.push(...resources.map(({ type }) => type))),
+  );
   await withTransaction(suite.db, async (tx) => {
     const [style] = await readCustomerMenuStyles(tx, menu.id);
     await writeCustomerMenuStyle(tx, menu.id, style!.id, { headingFontFile: font });
   });
+  expect(new Set(changes)).toEqual(new Set(["customer_menu_styles"]));
   const page = await ask("/lunch/en");
   expect(page.body).toContain(path);
   expect(page.body).not.toContain(font.name);
