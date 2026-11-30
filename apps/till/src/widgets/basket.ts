@@ -778,6 +778,7 @@ export class TillBasket extends LitElement {
                         </wt-button>`
                   }
                 </div>
+                ${discountsUnder(this.discounts, discountIds.dish, sent)}
                 ${
                   !this.lineDetails && !sent && this.makeAtStations.length > 1
                     ? html`<div class="line-actions">
@@ -824,6 +825,7 @@ export class TillBasket extends LitElement {
                         }
                       </div>
                       ${own ? extraNutrition(own, `option-allergens-${index}-${i}`, `option-diet-${index}-${i}`) : nothing}
+                      ${discountsUnder(this.discounts, discountIds.extras[i] ?? [], sent)}
                       ${
                         adjustable !== null && listedExtra !== undefined
                           ? this.#extraActions(
@@ -836,7 +838,6 @@ export class TillBasket extends LitElement {
                             )
                           : nothing
                       }
-                      ${discountsUnder(this.discounts, discountIds.extras[i] ?? [], sent)}
                     `;
                   },
                 )}
@@ -857,7 +858,6 @@ export class TillBasket extends LitElement {
               </div>
               <slot class="entry-end" name=${`end-${index}`}></slot>
             </div>
-            ${discountsUnder(this.discounts, discountIds.dish, sent)}
           `;
         })}
       </div>

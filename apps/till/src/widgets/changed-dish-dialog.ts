@@ -43,7 +43,7 @@ export class TillChangedDishDialog extends DiscountSheet {
       }
       [data-changed-confirm] {
         margin-block-start: var(--wt-space-4);
-        --wt-tap-min: calc(var(--wt-tap-min) + var(--wt-space-2));
+        --wt-tap-min: var(--check-action-height);
         --wt-action-font-size: var(--wt-font-size-lg);
       }
     `,
@@ -55,8 +55,8 @@ export class TillChangedDishDialog extends DiscountSheet {
 
   #button(item: ChangedDishItem, choice: ChangedDishChoice, many: boolean) {
     const chosen = item.choice === choice;
-    // With one discount Keep is the way on; with several, the one chosen is.
-    const primary = many ? chosen : choice === "keep";
+    // With one discount Keep is the way on until Change amount opens; then Confirm is.
+    const primary = many ? chosen : choice === "keep" && item.choice !== "edit";
     return html`<wt-button
       data-changed-choice=${choice}
       variant=${primary ? "primary" : "secondary"}

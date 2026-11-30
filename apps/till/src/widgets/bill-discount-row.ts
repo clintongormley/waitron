@@ -113,11 +113,13 @@ export function dishAndExtraLineIds(
   return { dish: [...dishIds, ...rest], extras };
 }
 
-/** The discounts on one of the lines `lineIds` names, each drawn under that line's row. */
+/** The discounts on one of the lines `lineIds` names, each drawn under that line's row. One on a
+ * line in `extrasInRow`, an extra the row shows only as words, is labelled with that extra's name. */
 export function discountsUnder(
   view: BillDiscountsView | null,
   lineIds: readonly string[],
   quiet: boolean,
+  extrasInRow: readonly string[] = [],
 ): TemplateResult | typeof nothing {
   if (view === null) return nothing;
   const shown = view.discounts.filter(
@@ -126,12 +128,15 @@ export function discountsUnder(
   if (shown.length === 0) return nothing;
   return html`${shown.map((discount) => {
     const lineId = discount.target.kind === "line" ? discount.target.lineId : "";
+    const name = view.nameOf(lineId);
+    const label =
+      discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
     return html`<till-bill-discount-row
       form="dish"
       ?quiet=${quiet}
       .discount=${discount}
-      .label=${discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount)}
-      .dishName=${view.nameOf(lineId) ?? ""}
+      .label=${extrasInRow.includes(lineId) && name !== undefined ? `${label} · ${name}` : label}
+      .dishName=${name ?? ""}
       .removing=${view.removing}
       .counter=${view.counter}
     ></till-bill-discount-row>`;
@@ -187,7 +192,7 @@ export class TillBillDiscountRow extends LitElement {
         position: relative;
         grid-column: 1 / -1;
         min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
-        padding-inline-start: calc(var(--wt-space-4) * 4);
+        padding-inline-start: var(--till-discount-inset, calc(var(--wt-space-4) * 4));
         border-bottom: 0;
         background: transparent;
       }
@@ -197,7 +202,10 @@ export class TillBillDiscountRow extends LitElement {
         background: var(--wt-color-tab-warning-tint);
       }
       :host([form="dish"][marked]) {
-        padding-inline-start: calc(var(--wt-space-4) * 4 - var(--wt-space-2) + 2px);
+        padding-inline-start: max(
+          0px,
+          calc(var(--till-discount-inset, calc(var(--wt-space-4) * 4)) - var(--wt-space-2) + 2px)
+        );
       }
       .label {
         flex: 1 1 auto;

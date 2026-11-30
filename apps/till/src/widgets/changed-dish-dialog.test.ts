@@ -98,6 +98,46 @@ describe("till-changed-dish-dialog", () => {
     expect(text(one(el, "[data-changed-confirm]"))).toBe("Confirm");
   });
 
+  it("one discount with Change amount open: Change amount marked chosen, Confirm the only teal", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        items: [item(burger, { choice: "edit", value: "1.50" })],
+        confirm: true,
+        ready: true,
+      }),
+    });
+
+    const buttons = all(el, "[data-changed-choice]") as Button[];
+    expect(
+      buttons.map((button) => [
+        text(button),
+        button.variant,
+        button.getAttribute("aria-description"),
+      ]),
+    ).toEqual([
+      ["Keep", "secondary", null],
+      ["Change amount", "secondary", "Chosen"],
+      ["Remove", "secondary", null],
+    ]);
+    expect(one<Button>(el, "[data-changed-confirm]").variant).toBe("primary");
+  });
+
+  it("draws Confirm as tall as Keep, Change amount and Remove, at least 44", async () => {
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        items: [item(burger, { choice: "edit", value: "1.50" })],
+        confirm: true,
+        ready: true,
+      }),
+    });
+
+    const height = (node: HTMLElement) => node.getBoundingClientRect().height;
+    const keep = height(one(el, '[data-changed-choice="keep"]'));
+    expect(keep).toBeGreaterThanOrEqual(44);
+    expect(all(el, "[data-changed-choice]").map(height)).toEqual([keep, keep, keep]);
+    expect(height(one(el, "[data-changed-confirm]"))).toBe(keep);
+  });
+
   it("several: each labelled, nothing teal until chosen, the chosen one marked", async () => {
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: viewOf({

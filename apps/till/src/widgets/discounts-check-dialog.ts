@@ -99,6 +99,7 @@ export abstract class DiscountSheet extends LitElement {
       section {
         display: grid;
         padding: 0 var(--wt-space-4) var(--wt-space-5);
+        --check-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
       }
       /* The browser would take a drag here as a scroll and cancel the swipe down that closes. */
       wt-full-screen-panel::part(handle),
@@ -116,7 +117,6 @@ export abstract class DiscountSheet extends LitElement {
       .block {
         display: grid;
         gap: var(--wt-space-2);
-        --check-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
       }
       .block + .block {
         margin-block-start: var(--wt-space-5);

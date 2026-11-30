@@ -91,7 +91,7 @@ const label = (row: TillBillDiscountRow) =>
 function drawnUnder(row: Element): string {
   for (let node = row.previousElementSibling; node !== null; node = node.previousElementSibling) {
     if (node.matches(".option")) return node.querySelector(".name")!.textContent!.trim();
-    if (node.matches(".entry")) return "the dish";
+    if (node.matches(".line, .entry")) return "the dish";
   }
   return "nothing";
 }
@@ -121,6 +121,50 @@ it("draws a discount on either burger's bacon under the Bacon row", async () => 
   expect(
     rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
   ).toBe("Remove the Bacon's discount");
+});
+
+it("draws each discount straight under its own row: the dish's before its extras, the extra's under the extra", async () => {
+  const { el } = await basketWith([
+    onLine("d-bacon", "bacon-2", { action: "discount_percent", percentBp: 5000, amount: null }),
+    onLine("d-burger", "burger-2"),
+  ]);
+
+  const order = [
+    ...el.shadowRoot!.querySelectorAll<HTMLElement>(
+      ".entry .line, .entry .option, .entry .line-actions, till-bill-discount-row",
+    ),
+  ].map((node) =>
+    node.matches("till-bill-discount-row")
+      ? (node as TillBillDiscountRow).discount.id
+      : node.matches(".option")
+        ? `extra ${node.querySelector(".name")!.textContent!.trim()}`
+        : node.matches(".line")
+          ? "dish"
+          : "dish actions",
+  );
+  expect(order.filter((step) => step !== "dish actions")).toEqual([
+    "dish",
+    "d-burger",
+    "extra Bacon",
+    "d-bacon",
+  ]);
+  expect(order.indexOf("d-burger")).toBe(1);
+});
+
+it("starts a discount's words where its row's name starts, for the dish and for an extra", async () => {
+  const { el, rows } = await basketWith([
+    onLine("d-burger", "burger-2"),
+    onLine("d-bacon", "bacon-2", { action: "discount_percent", percentBp: 5000, amount: null }),
+  ]);
+  const left = (node: Element) => Math.round(node.getBoundingClientRect().left);
+  const byId = (id: string) => rows.find((row) => row.discount.id === id)!;
+  const words = (row: TillBillDiscountRow) =>
+    row.shadowRoot!.querySelector("[data-discount-label]")!;
+
+  expect(left(words(byId("d-burger")))).toBe(
+    left(el.shadowRoot!.querySelector(".line .product-name")!),
+  );
+  expect(left(words(byId("d-bacon")))).toBe(left(el.shadowRoot!.querySelector(".option .name")!));
 });
 
 it("draws a set menu's discount once, at the foot, since the basket draws no set-menu row", async () => {

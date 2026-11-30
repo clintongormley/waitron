@@ -4,6 +4,7 @@ import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
+import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
 import { quantityText } from "./dish-format.js";
 import { rowMore, rowNote, rowTextStyles } from "./row-text.js";
 import "./fired-ago.js";
@@ -158,12 +159,12 @@ export function sentRow(view: SentRowView): TemplateResult {
   </li>`;
 }
 
-/** Every stored line a sent row stands for: its dishes and their extras, which it draws as words. */
-export function sentRowLineIds(row: SentRow): string[] {
-  return row.slices.flatMap((slice) => [
-    slice.row.lineId,
-    ...slice.row.extras.map((extra) => extra.lineId),
-  ]);
+/** The discounts on any stored line a sent row stands for, drawn under it: its dishes and their
+ * extras, which the row shows only as words, so one on an extra names it. */
+export function sentRowDiscounts(view: BillDiscountsView | null, row: SentRow) {
+  const extras = row.slices.flatMap((slice) => slice.row.extras.map((extra) => extra.lineId));
+  const dishes = row.slices.map((slice) => slice.row.lineId);
+  return discountsUnder(view, [...dishes, ...extras], true, extras);
 }
 
 /** Another bill's held dish in a held group, which Fire sends too: no price and no action. */

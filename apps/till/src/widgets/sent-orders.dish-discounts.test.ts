@@ -86,14 +86,14 @@ it("draws a sent dish's own discount under it by its value, and its Remove sends
   expect(removed).toEqual([expect.objectContaining({ discountId: "d-burger" })]);
 });
 
-it("draws a discount on a sent dish's extra under the dish, whose row holds the extra", async () => {
+it("draws a discount on a sent dish's extra under the dish, naming the extra, whose row holds it", async () => {
   const el = await mount(sentCurrent([burger]), [
     onLine("d-bacon", "bacon", { action: "discount_amount", percentBp: null, amount: "0.50" }),
   ]);
 
   const li = el.shadowRoot!.querySelector('li:has([data-sent-row="burger"])')!;
   const rows = await rowsIn(li);
-  expect(rows.map(label)).toEqual(["Discount €0.50"]);
+  expect(rows.map(label)).toEqual(["Discount €0.50 · Bacon"]);
   expect(removeOf(rows[0]!).getAttribute("aria-label")).toBe("Remove the Bacon's discount");
 });
 
