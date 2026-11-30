@@ -179,10 +179,6 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: "a long Spanish season name the Spanish-language bar must fit",
     findings: 1,
   },
-  "packages/venue-service/src/dashboard/period-delete-dialog.test.ts": {
-    reason: SPANISH_SCREEN_WORDING,
-    findings: 2,
-  },
   "packages/venue-service/src/dashboard/period-dialog.test.ts": {
     reason: SPANISH_SCREEN_WORDING,
     findings: 4,

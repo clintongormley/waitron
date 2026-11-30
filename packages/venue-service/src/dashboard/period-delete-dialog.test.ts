@@ -353,18 +353,28 @@ it("choosing another replacement clears a refusal that named Replace with", asyn
 
 it("Spanish: the delete heading, routing and replacement picker", async () => {
   setLocale("es");
+  const strings = VENUE_SERVICE_STRINGS.es;
+  const list = new Intl.ListFormat("es");
   const el = await mount(
     impactOf({
       seasons: ["Summer", "Winter"],
-      routing: { stations: ["Bar", "Zumos", "Áreas"], noPreparation: true },
+      routing: { stations: ["Bar", "Wine", "bakery"], noPreparation: true },
     }),
   );
-  expect(heading(el)).toBe("¿Eliminar Lunch?");
-  expect(confirm(el).textContent!.trim()).toBe("Eliminar Lunch");
+  expect(heading(el)).toBe(strings["opening.delete_confirm"].replace("{name}", "Lunch"));
+  expect(confirm(el).textContent!.trim()).toBe(
+    strings["period.delete_named"].replace("{name}", "Lunch"),
+  );
   const text = body(el);
-  expect(text).toContain("Lunch abre en Summer y Winter.");
+  const seasons = strings["period.delete_in_seasons"].replace(
+    "{seasons}",
+    list.format(["Summer", "Winter"]),
+  );
   expect(text).toContain(
-    `(Áreas, Bar, Zumos y ${VENUE_SERVICE_STRINGS.es["prep.no_preparation"]})`,
+    strings["period.delete_open_in"].replace("{name}", "Lunch").replace("{where}", seasons),
+  );
+  expect(text).toContain(
+    `(${list.format(["bakery", "Bar", "Wine", strings["prep.no_preparation"]])})`,
   );
   expect(picker(el)!.label).toBe(VENUE_SERVICE_STRINGS.es["period.replace_with"]);
   expect(picker(el)!.placeholder).toBe(VENUE_SERVICE_STRINGS.es["period.replace_pick"]);
