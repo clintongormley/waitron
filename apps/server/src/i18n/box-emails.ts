@@ -177,7 +177,7 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
     current: "Now: {newAccount}",
     none: "none",
     check:
-      "If you do not recognise this change, check it in Venue settings → Venue details before issuing any more invoices.",
+      "If you do not recognise this change, check it in Venue settings → Business before issuing any more invoices.",
   },
   es: {
     subject: "Se ha cambiado la cuenta bancaria de {venue}",
@@ -187,6 +187,6 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
     current: "Ahora: {newAccount}",
     none: "ninguna",
     check:
-      "Si no reconoces este cambio, revísalo en Ajustes del local → Datos del local antes de emitir más facturas.",
+      "Si no reconoces este cambio, revísalo en Ajustes del local → Negocio antes de emitir más facturas.",
   },
 } as const satisfies Record<"en" | "es", Record<string, string>>;

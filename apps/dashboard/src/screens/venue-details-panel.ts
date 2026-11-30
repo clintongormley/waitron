@@ -186,6 +186,7 @@ export class VenueDetailsPanel extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) section: "business" | "venue" = "venue";
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) lateRefusalFor?: (key: StringKey) => () => void;
   @property({ attribute: false }) readOnly = false;
@@ -279,6 +280,7 @@ export class VenueDetailsPanel extends LitElement {
           this.readError = "";
           this.#refreshPreview();
         },
+        { scope: this.section },
       );
       return true;
     } catch (error) {
@@ -613,6 +615,7 @@ export class VenueDetailsPanel extends LitElement {
       const result = await this.api.patchVenueDetails({ changes: patch, expected: this.#expected });
       this.#show(place, result.model);
       if (draft === this.draft) this.#cancel();
+      this.api.liveData?.invalidate([{ type: "settings.venue" }]);
     } catch (error) {
       if (draft !== this.draft) return;
       const code = codeOf(error);
@@ -863,204 +866,202 @@ export class VenueDetailsPanel extends LitElement {
         ? this.readError
           ? nothing
           : html`<p role="status">${t("venue_details.loading")}</p>`
-        : html`
-            ${settingsCard({
-              id: "business-card",
-              heading: t("venue_settings.card.business"),
-              dataTest: "issuer",
-              editing: false,
-              action: this.readOnly
-                ? nothing
-                : html`<span class="card-actions"
-                    >${this.#changeButton(
-                      "change-legal-name",
-                      "venue_details.change_legal_name",
-                      (shown) =>
-                        this.renderRoot
-                          .querySelector("dashboard-legal-name-dialog")
-                          ?.show(shown.issuer.legalName),
-                      current,
-                    )}${this.#changeButton(
-                      "change-taxpayer-domicile",
-                      "venue_details.change_taxpayer_domicile",
-                      (shown) => this.#openRegisteredAddress(shown.taxpayerDomicile ?? ""),
-                      current,
-                    )}${this.#changeButton(
-                      "change-bank-account",
-                      "venue_details.change_bank_account",
-                      (shown) =>
-                        this.renderRoot.querySelector("dashboard-bank-account-dialog")?.show({
-                          iban: shown.bankAccount?.iban ?? "",
-                          bankName: shown.bankAccount?.bankName ?? "",
-                        }),
-                      current,
-                    )}</span
-                  >`,
-              body: settingsRows([
-                {
-                  label: t("venue_details.legal_name"),
-                  value: model.issuer.legalName,
-                  dataTest: "saved-legalName",
-                },
-                {
-                  label: t("venue_details.tax_id"),
-                  value: model.issuer.taxId,
-                  dataTest: "saved-taxId",
-                },
-                {
-                  label: t("venue_details.taxpayer_domicile"),
-                  value: model.taxpayerDomicile ?? t("venue_details.unset"),
-                  dataTest: "saved-taxpayerDomicile",
-                },
-                {
-                  label: t("venue_details.country"),
-                  value: new Intl.DisplayNames([currentLocale()], { type: "region" }).of(
-                    model.issuer.country,
-                  )!,
-                  dataTest: "saved-country",
-                },
-                {
-                  label: t("venue_details.bank_account"),
-                  value: model.bankAccount
-                    ? html`<div>${formatIban(model.bankAccount.iban)}</div>
-                        ${
-                          model.bankAccount.bankName
-                            ? html`<div>${model.bankAccount.bankName}</div>`
-                            : nothing
-                        }`
-                    : t("venue_details.unset"),
-                  dataTest: "saved-bankAccount",
-                },
-              ]),
-            })}
-            <dashboard-legal-name-dialog
-              .api=${this.api}
-              .lateRefusalFor=${this.lateRefusalFor}
-              @venue-identity-changed=${identityChanged("legalName")}
-              @venue-identity-stale=${identityStale}
-            ></dashboard-legal-name-dialog>
-            <dashboard-registered-address-dialog
-              .api=${this.api}
-              .addressProvider=${this.addressProvider ?? this.registeredAddressProvider}
-              .countryCode=${model.issuer.country}
-              .venueAddress=${model.details}
-              .lateRefusalFor=${this.lateRefusalFor}
-              @venue-identity-changed=${identityChanged("taxpayerDomicile")}
-              @venue-identity-stale=${identityStale}
-            ></dashboard-registered-address-dialog>
-            <dashboard-bank-account-dialog
-              .api=${this.api}
-              .lateRefusalFor=${this.lateRefusalFor}
-              @venue-identity-changed=${identityChanged("bankAccount")}
-              @venue-identity-stale=${identityStale}
-            ></dashboard-bank-account-dialog>
-            ${settingsCard({
-              id: "venue-card",
-              heading: t("venue_settings.card.venue"),
-              editing: Boolean(this.draft && !this.readOnly),
-              action:
-                this.draft || this.readOnly
+        : this.section === "business"
+          ? html` ${settingsCard({
+                id: "business-card",
+                heading: t("venue_settings.card.business"),
+                dataTest: "issuer",
+                editing: false,
+                action: this.readOnly
                   ? nothing
-                  : html`<wt-button
-                      data-test="edit"
-                      @click=${() => {
-                        if (current()) this.#begin();
-                      }}
-                      >${t("action.edit")}</wt-button
+                  : html`<span class="card-actions"
+                      >${this.#changeButton(
+                        "change-legal-name",
+                        "venue_details.change_legal_name",
+                        (shown) =>
+                          this.renderRoot
+                            .querySelector("dashboard-legal-name-dialog")
+                            ?.show(shown.issuer.legalName),
+                        current,
+                      )}${this.#changeButton(
+                        "change-taxpayer-domicile",
+                        "venue_details.change_taxpayer_domicile",
+                        (shown) => this.#openRegisteredAddress(shown.taxpayerDomicile ?? ""),
+                        current,
+                      )}${this.#changeButton(
+                        "change-bank-account",
+                        "venue_details.change_bank_account",
+                        (shown) =>
+                          this.renderRoot.querySelector("dashboard-bank-account-dialog")?.show({
+                            iban: shown.bankAccount?.iban ?? "",
+                            bankName: shown.bankAccount?.bankName ?? "",
+                          }),
+                        current,
+                      )}</span
                     >`,
-              body:
-                this.draft && !this.readOnly
-                  ? html`<form
-                      @submit=${(event: Event) => {
-                        event.preventDefault();
-                        if (current()) void this.#save();
-                      }}
-                      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
-                    >
-                      ${this.#fields()}
-                      ${
-                        this.#warnings().length > 0
-                          ? html`<div class="warnings" data-test="warnings">
-                              <strong>${t("venue_details.review")}</strong
-                              >${this.#warnings().map((key) => html`<p>${t(key)}</p>`)}
-                              ${this.#renderClockPreview()}
-                              ${
-                                this.acknowledged !== JSON.stringify(this.#patch())
-                                  ? html`<wt-button
-                                      data-test="acknowledge"
-                                      ?disabled=${this.submitting || !this.#previewReady()}
-                                      @click=${() => {
-                                        if (!current() || !this.#previewReady()) return;
-                                        this.acknowledged = JSON.stringify(this.#patch());
-                                      }}
-                                      >${t("venue_details.acknowledge")}</wt-button
-                                    >`
-                                  : nothing
-                              }
-                            </div>`
-                          : nothing
-                      }
-                      <div class="reason" data-test="form-foot">
-                        <p data-test="address-notice">${t("venue_details.address_notice")}</p>
-                      </div>
-                      <wt-form-actions .error=${formError}>
-                        <wt-button
-                          slot="cancel"
-                          data-test="cancel"
-                          ?disabled=${this.submitting}
-                          @click=${() => {
-                            if (current()) this.#requestCancel();
-                          }}
-                          >${t("action.cancel")}</wt-button
-                        >
-                        <wt-button
-                          data-test="save"
-                          variant=${saveAction.variant}
-                          ?disabled=${
-                            saveAction.unchanged ||
-                            this.submitting ||
-                            this.#needsAcknowledgement() ||
-                            (this.#feedback.attempted && Object.keys(this.#problems()).length > 0)
-                          }
-                          @click=${() => {
-                            if (current()) void this.#save();
-                          }}
-                          >${t("action.save")}</wt-button
-                        >
-                      </wt-form-actions>
-                    </form>`
-                  : settingsRows([
-                      { label: t(LABELS.name), value: model.details.name, dataTest: "saved-name" },
-                      {
-                        label: t("venue_details.address"),
-                        value: this.#address(model.details),
-                        dataTest: "address",
-                      },
-                      {
-                        label: t(LABELS.timeZone),
-                        value: model.details.timeZone,
-                        dataTest: "saved-timeZone",
-                      },
-                    ]),
-            })}
-            <slot
-              name="languages"
-              @slotchange=${() =>
-                this.dispatchEvent(
-                  new Event("venue-languages-ready", { bubbles: true, composed: true }),
-                )}
-            ></slot>
-            <dashboard-business-day-start-editor
-              .api=${this.api}
-              .model=${model.businessDayClock}
-              .readOnly=${this.readOnly}
-              @saved=${(event: CustomEvent<VenueDetailsModel>) => {
-                event.stopPropagation();
-                this.#showBusinessDayAnswer(event.detail);
-                this.#readAfterAnswer();
-              }}
-            ></dashboard-business-day-start-editor>
-          `
+                body: settingsRows([
+                  {
+                    label: t("venue_details.legal_name"),
+                    value: model.issuer.legalName,
+                    dataTest: "saved-legalName",
+                  },
+                  {
+                    label: t("venue_details.tax_id"),
+                    value: model.issuer.taxId,
+                    dataTest: "saved-taxId",
+                  },
+                  {
+                    label: t("venue_details.taxpayer_domicile"),
+                    value: model.taxpayerDomicile ?? t("venue_details.unset"),
+                    dataTest: "saved-taxpayerDomicile",
+                  },
+                  {
+                    label: t("venue_details.country"),
+                    value: new Intl.DisplayNames([currentLocale()], { type: "region" }).of(
+                      model.issuer.country,
+                    )!,
+                    dataTest: "saved-country",
+                  },
+                  {
+                    label: t("venue_details.bank_account"),
+                    value: model.bankAccount
+                      ? html`<div>${formatIban(model.bankAccount.iban)}</div>
+                          ${
+                            model.bankAccount.bankName
+                              ? html`<div>${model.bankAccount.bankName}</div>`
+                              : nothing
+                          }`
+                      : t("venue_details.unset"),
+                    dataTest: "saved-bankAccount",
+                  },
+                ]),
+              })}
+              <dashboard-legal-name-dialog
+                .api=${this.api}
+                .lateRefusalFor=${this.lateRefusalFor}
+                @venue-identity-changed=${identityChanged("legalName")}
+                @venue-identity-stale=${identityStale}
+              ></dashboard-legal-name-dialog>
+              <dashboard-registered-address-dialog
+                .api=${this.api}
+                .addressProvider=${this.addressProvider ?? this.registeredAddressProvider}
+                .countryCode=${model.issuer.country}
+                .venueAddress=${model.details}
+                .lateRefusalFor=${this.lateRefusalFor}
+                @venue-identity-changed=${identityChanged("taxpayerDomicile")}
+                @venue-identity-stale=${identityStale}
+              ></dashboard-registered-address-dialog>
+              <dashboard-bank-account-dialog
+                .api=${this.api}
+                .lateRefusalFor=${this.lateRefusalFor}
+                @venue-identity-changed=${identityChanged("bankAccount")}
+                @venue-identity-stale=${identityStale}
+              ></dashboard-bank-account-dialog>`
+          : html`
+              ${settingsCard({
+                id: "venue-card",
+                heading: t("venue_settings.card.venue"),
+                editing: Boolean(this.draft && !this.readOnly),
+                action:
+                  this.draft || this.readOnly
+                    ? nothing
+                    : html`<wt-button
+                        data-test="edit"
+                        @click=${() => {
+                          if (current()) this.#begin();
+                        }}
+                        >${t("action.edit")}</wt-button
+                      >`,
+                body:
+                  this.draft && !this.readOnly
+                    ? html`<form
+                        @submit=${(event: Event) => {
+                          event.preventDefault();
+                          if (current()) void this.#save();
+                        }}
+                        @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
+                      >
+                        ${this.#fields()}
+                        ${
+                          this.#warnings().length > 0
+                            ? html`<div class="warnings" data-test="warnings">
+                                <strong>${t("venue_details.review")}</strong
+                                >${this.#warnings().map((key) => html`<p>${t(key)}</p>`)}
+                                ${this.#renderClockPreview()}
+                                ${
+                                  this.acknowledged !== JSON.stringify(this.#patch())
+                                    ? html`<wt-button
+                                        data-test="acknowledge"
+                                        ?disabled=${this.submitting || !this.#previewReady()}
+                                        @click=${() => {
+                                          if (!current() || !this.#previewReady()) return;
+                                          this.acknowledged = JSON.stringify(this.#patch());
+                                        }}
+                                        >${t("venue_details.acknowledge")}</wt-button
+                                      >`
+                                    : nothing
+                                }
+                              </div>`
+                            : nothing
+                        }
+                        <div class="reason" data-test="form-foot">
+                          <p data-test="address-notice">${t("venue_details.address_notice")}</p>
+                        </div>
+                        <wt-form-actions .error=${formError}>
+                          <wt-button
+                            slot="cancel"
+                            data-test="cancel"
+                            ?disabled=${this.submitting}
+                            @click=${() => {
+                              if (current()) this.#requestCancel();
+                            }}
+                            >${t("action.cancel")}</wt-button
+                          >
+                          <wt-button
+                            data-test="save"
+                            variant=${saveAction.variant}
+                            ?disabled=${
+                              saveAction.unchanged ||
+                              this.submitting ||
+                              this.#needsAcknowledgement() ||
+                              (this.#feedback.attempted && Object.keys(this.#problems()).length > 0)
+                            }
+                            @click=${() => {
+                              if (current()) void this.#save();
+                            }}
+                            >${t("action.save")}</wt-button
+                          >
+                        </wt-form-actions>
+                      </form>`
+                    : settingsRows([
+                        {
+                          label: t(LABELS.name),
+                          value: model.details.name,
+                          dataTest: "saved-name",
+                        },
+                        {
+                          label: t("venue_details.address"),
+                          value: this.#address(model.details),
+                          dataTest: "address",
+                        },
+                        {
+                          label: t(LABELS.timeZone),
+                          value: model.details.timeZone,
+                          dataTest: "saved-timeZone",
+                        },
+                      ]),
+              })}
+              <dashboard-business-day-start-editor
+                .api=${this.api}
+                .model=${model.businessDayClock}
+                .readOnly=${this.readOnly}
+                @saved=${(event: CustomEvent<VenueDetailsModel>) => {
+                  event.stopPropagation();
+                  this.#showBusinessDayAnswer(event.detail);
+                  this.#readAfterAnswer();
+                }}
+              ></dashboard-business-day-start-editor>
+            `
     }`;
   }
 }

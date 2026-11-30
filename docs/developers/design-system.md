@@ -3743,11 +3743,11 @@ and nothing guards it across screens:
   Delete set dialog takes no draft scope;
 - A503 part 2: the floor plan editor's Add joined table window. Its leave cases are in
   `apps/dashboard/src/screens/floor-plan-add-joined-table.unsaved.test.ts`;
-- A494: Venue details' Change legal name dialog. Its leave cases are in
+- A494: Venue settings → Business's Change legal name dialog. Its leave cases are in
   `apps/dashboard/src/screens/legal-name-dialog.unsaved.test.ts`;
-- Venue details' Change registered address dialog. Its leave cases are in
+- Venue settings → Business's Change registered address dialog. Its leave cases are in
   `apps/dashboard/src/screens/registered-address-dialog.unsaved.test.ts`;
-- A1566: Venue details' Change bank account dialog. Its leave cases are in
+- A1566: Venue settings → Business's Change bank account dialog. Its leave cases are in
   `apps/dashboard/src/screens/bank-account-dialog.unsaved.test.ts`;
 - A755: Venue settings' Venue card and Defaults card, each editing in place. Their leave cases are
   in `apps/dashboard/src/screens/venue-details-panel.unsaved.test.ts` and
@@ -3777,7 +3777,7 @@ and nothing guards it across screens:
 - A585-4: the season and special-day staffing painters
   (`packages/staffing/src/dashboard/staffing-season-painter.ts` and
   `staffing-special-day-painter.ts`). Each has a sibling `*.unsaved.test.ts`;
-- A795: Venue details' AEAT certificate dialog
+- A795: Venue settings → Business's AEAT certificate dialog
   (`packages/fiscal-verifactu/src/dashboard/certificate-dialog.ts`). Its leave cases are in
   `certificate-dialog.unsaved.test.ts` beside it;
 - A761: the staffing grid's block editor (`packages/staffing/src/dashboard/staffing-grid.ts`).
@@ -5061,11 +5061,10 @@ Profile's Add passkey and its authenticator and Google Set up can start directly
 asks the person to prove themselves. An account with an authenticator app gets a window for Add
 passkey and Google.
 
-The Venue details tab shows Business, Venue, Languages, Business day, Defaults and Privacy in
-that order, with `apps/dashboard/src/widgets/settings-card.ts`. With the Veri\*Factu module,
-the AEAT certificate card, comes after them from
-`packages/fiscal-verifactu/src/dashboard/certificate-card.ts`. Each card's heading is inside the card and its
-action sits in the card's header. The Venue, Defaults and Privacy cards edit in place rather than in a
+Venue settings uses `apps/dashboard/src/widgets/settings-card.ts` across three tabs. Business holds
+the Business card and the Veri\*Factu module’s AEAT certificate card. Venue holds Venue, Business day,
+Defaults and Privacy in that order. Languages has one card. Each card has its heading and action
+in its header. The Venue, Defaults and Privacy cards edit in place rather than in a
 modal, each on its own while the others stay in view mode; the Business card's Change legal name,
 Change registered address and Change bank account and the Business day card's change of start open dialogs. Since 2026-10-18 (A788) the Business day
 card's one action is Change start, even while a change waits, and it shows one New start row per
@@ -6574,14 +6573,13 @@ at `/venue-operations`. A department opens at
 `/view/service`, `/view/tables`, `/view/receipt` and `/view/transfers`, and a zone editor adds
 `/view/zones/zone/<id>`. The list stays beneath these dialogs. Closing one returns to the list; a removed subject closes its editor.
 Old top-level tab addresses are replaced with the list URL. Venue settings
-(`/venue-settings`) starts with `venue-details`, followed by `kitchen`; a tab
-appears only when a panel on it is visible to the session, and an address naming a hidden tab
-opens the first visible tab. On Venue details, Business, Venue, Languages, Business day, Defaults
-and Privacy need `venue.view` to read and `venue.configure` to edit. Defaults appears where the venue
+(`/venue-settings`) is last in Venue setup. Its tabs are `business`, `venue` and `languages` in that order.
+A tab appears only when a panel on it is visible to the session. An address naming a hidden or
+retired tab opens the first visible tab. The core cards need `venue.view` to read and
+`venue.configure` to edit. Defaults appears where the venue
 charges takeaway VAT and holds the rate new products start at. The Languages card holds the default
 receipt language. The Veri\*Factu module adds the AEAT certificate card, which needs `fiscal.view`
-to read and `system.manage` to replace. Venue settings has no Kitchen tab:
-the `kitchen` key names no panel since A756 PR 8 (2026-10-24), so its address opens Venue details. Voids and comps
+to read and `system.manage` to replace. Cancellations and discounts
 (`/adjustment-reasons`) sits under Service. The dashboard preserves module-owned
 `view` segments while the module validates its keys. The Menus screen (`/menus`) puts the menu's id before
 the tab:

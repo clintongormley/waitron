@@ -40,6 +40,7 @@ afterEach(() => {
 
 async function mount(api: Api, readOnly = false): Promise<Panel> {
   const { el } = await mountWidget<Panel>("dashboard-venue-details-panel", {
+    section: "business",
     api: api as unknown as DashboardApi,
     readOnly,
   });

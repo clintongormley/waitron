@@ -9,9 +9,8 @@ import "./dashboard-app.js";
 import { venueDetailsFixture } from "./testing/venue-details-fixture.js";
 import type { DashboardApp } from "./dashboard-app.js";
 
-// "widgets" adds kitchen panels this session may see and venue-details panels it may not;
-// "gadgets" is not enabled for the venue and adds a venue-details panel too. The core panels on
-// that tab need venue.view, which this session lacks, so with both left out the tab is absent.
+// "widgets" contributes to Venue and Business, with some panels restricted by permission.
+// "gadgets" contributes to Business and is disabled.
 function panelModule(module: string, panels: DashboardContribution["settingsPanels"]) {
   return {
     module,
@@ -39,35 +38,35 @@ vi.mock("@waitron/dashboard-modules", async (importOriginal) => ({
     panelModule("widgets", [
       {
         id: "widgets-late",
-        tab: "kitchen",
+        tab: "venue",
         order: 5,
         requiresPermission: "test.use",
         create: shown("late"),
       },
       {
         id: "widgets-early",
-        tab: "kitchen",
+        tab: "venue",
         order: -1,
         requiresPermission: "test.use",
         create: shown("early"),
       },
       {
         id: "widgets-details-late",
-        tab: "venue-details",
+        tab: "business",
         order: 5,
         requiresPermission: "test.details",
         create: shown("late"),
       },
       {
         id: "widgets-details-early",
-        tab: "venue-details",
+        tab: "business",
         order: -1,
         requiresPermission: "test.details",
         create: shown("early"),
       },
       {
         id: "widgets-reasons",
-        tab: "venue-details",
+        tab: "business",
         requiresPermission: "test.audit",
         create: shown("reasons"),
       },
@@ -75,7 +74,7 @@ vi.mock("@waitron/dashboard-modules", async (importOriginal) => ({
     panelModule("gadgets", [
       {
         id: "gadgets-reasons",
-        tab: "venue-details",
+        tab: "business",
         requiresPermission: "test.use",
         create: shown("gadgets"),
       },
@@ -152,12 +151,12 @@ const tabKeys = (el: DashboardApp) =>
   ].map((tab) => tab.getAttribute("data-key"));
 
 it("puts a module's panels on their tab by their stated order, the core panels counting as 0", async () => {
-  const el = await mount("/venue-settings/view/venue-details", "manager", [
+  const el = await mount("/venue-settings/view/venue", "manager", [
     "test.use",
     "test.details",
     "venue.view",
   ]);
-  const details = page(el).shadowRoot!.querySelector('[slot="venue-details"]')!;
+  const details = page(el).shadowRoot!.querySelector('[slot="venue"]')!;
   const core = [
     "DASHBOARD-VENUE-DETAILS-PANEL",
     "DASHBOARD-VENUE-DEFAULTS-PANEL",
@@ -170,11 +169,11 @@ it("puts a module's panels on their tab by their stated order, the core panels c
 });
 
 it("leaves out a panel the session lacks the permission for, and a disabled module's panel", async () => {
-  const el = await mount("/venue-settings/view/venue-details");
-  expect(tabKeys(el)).toEqual(["venue-details", "kitchen"]);
+  const el = await mount("/venue-settings/view/business");
+  expect(tabKeys(el)).toEqual(["business", "venue", "languages"]);
   expect(page(el).shadowRoot!.querySelector("[data-test=panel-reasons]")).toBeNull();
   expect(page(el).shadowRoot!.querySelector("[data-test=panel-gadgets]")).toBeNull();
-  expect(location.pathname).toBe("/venue-settings/view/venue-details");
+  expect(location.pathname).toBe("/venue-settings/view/business");
 });
 
 it("refuses to start when a module names an unknown settings tab", async () => {
@@ -207,7 +206,7 @@ it("refuses to start when a module repeats a core panel's id", async () => {
   list.length = 0;
   list.push(
     panelModule("widgets", [
-      { id: "defaults", tab: "kitchen", requiresPermission: "test.use", create: shown("dup") },
+      { id: "defaults", tab: "venue", requiresPermission: "test.use", create: shown("dup") },
     ]),
   );
   try {
@@ -231,8 +230,8 @@ it.each([
   "mounts core venue details for %s using venue.configure for editing",
   async (role, permissions, readOnly) => {
     const el = await mount("/venue-settings", role, permissions);
-    expect(tabKeys(el)[0]).toBe("venue-details");
-    expect(location.pathname).toBe("/venue-settings/view/venue-details");
+    expect(tabKeys(el)[0]).toBe("business");
+    expect(location.pathname).toBe("/venue-settings/view/business");
     const panel = page(el).shadowRoot!.querySelector(
       "dashboard-venue-details-panel",
     ) as HTMLElement & { readOnly: boolean };
@@ -248,7 +247,7 @@ it.each([
 ])(
   "mounts the Privacy card for %s, editable only with venue.configure",
   async (role, permissions, readOnly) => {
-    const el = await mount("/venue-settings/view/venue-details", role, permissions);
+    const el = await mount("/venue-settings/view/venue", role, permissions);
     const panel = () =>
       page(el).shadowRoot!.querySelector("dashboard-venue-privacy-panel") as
         (HTMLElement & { readOnly: boolean }) | null;
@@ -259,18 +258,18 @@ it.each([
     expect(panel()!.shadowRoot!.querySelector("[data-test=edit]") === null).toBe(readOnly);
   },
 );
-it("replaces a removed Receipts deep link with Venue details for a manager with venue access", async () => {
+it("replaces a removed Receipts deep link with Business for a manager with venue access", async () => {
   const el = await mount("/venue-settings/view/receipts", "manager", [
     "venue.view",
     "venue.configure",
   ]);
-  expect(tabKeys(el)[0]).toBe("venue-details");
-  expect(location.pathname).toBe("/venue-settings/view/venue-details");
-  expect(page(el).shadowRoot!.querySelector("wt-tabs")!.value).toBe("venue-details");
+  expect(tabKeys(el)[0]).toBe("business");
+  expect(location.pathname).toBe("/venue-settings/view/business");
+  expect(page(el).shadowRoot!.querySelector("wt-tabs")!.value).toBe("business");
 });
 
 it("shows no eat-in VAT class for new products in the Defaults card to venue.configure", async () => {
-  const el = await mount("/venue-settings/view/venue-details", "manager", [
+  const el = await mount("/venue-settings/view/venue", "manager", [
     "venue.view",
     "venue.configure",
   ]);
@@ -283,7 +282,7 @@ it("shows no eat-in VAT class for new products in the Defaults card to venue.con
 });
 
 it("shows the takeaway rate for new products in the Defaults card to venue.configure without menu.manage", async () => {
-  const el = await mount("/venue-settings/view/venue-details", "manager", [
+  const el = await mount("/venue-settings/view/venue", "manager", [
     "venue.view",
     "venue.configure",
   ]);
@@ -297,7 +296,7 @@ it("shows the takeaway rate for new products in the Defaults card to venue.confi
 });
 
 it("shows a supervisor the Defaults card's values with nothing to edit", async () => {
-  const el = await mount("/venue-settings/view/venue-details", "supervisor", ["venue.view"]);
+  const el = await mount("/venue-settings/view/venue", "supervisor", ["venue.view"]);
   const defaults = () =>
     page(el).shadowRoot!.querySelector("dashboard-venue-defaults-panel")?.shadowRoot ?? null;
   await expect
@@ -308,3 +307,43 @@ it("shows a supervisor the Defaults card's values with nothing to edit", async (
   expect(defaults()!.querySelector('[data-test="edit"]')).toBeNull();
   expect(defaults()!.querySelector("wt-combobox")).toBeNull();
 });
+
+it.each(["venue-details", "kitchen"])(
+  "opens Business from the retired %s address and separates the settings panels",
+  async (retired) => {
+    const el = await mount(`/venue-settings/view/${retired}`);
+    expect(tabKeys(el)).toEqual(["business", "venue", "languages"]);
+    expect(location.pathname).toBe("/venue-settings/view/business");
+    const root = page(el).shadowRoot!;
+    const business = root.querySelector('[slot="business"]')!;
+    const venue = root.querySelector('[slot="venue"]')!;
+    const languages = root.querySelector('[slot="languages"]')!;
+    await expect
+      .poll(() =>
+        business
+          .querySelector("dashboard-venue-details-panel")
+          ?.shadowRoot?.querySelector("#business-card"),
+      )
+      .toBeTruthy();
+    await expect
+      .poll(() =>
+        venue
+          .querySelector("dashboard-venue-details-panel")
+          ?.shadowRoot?.querySelector("#venue-card"),
+      )
+      .toBeTruthy();
+    expect(
+      business
+        .querySelector("dashboard-venue-details-panel")!
+        .shadowRoot!.querySelector("#venue-card"),
+    ).toBeNull();
+    expect(
+      venue
+        .querySelector("dashboard-venue-details-panel")!
+        .shadowRoot!.querySelector("#business-card"),
+    ).toBeNull();
+    expect([...languages.children].map((child) => child.localName)).toEqual([
+      "dashboard-venue-languages-panel",
+    ]);
+  },
+);

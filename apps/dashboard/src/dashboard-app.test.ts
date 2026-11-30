@@ -2469,7 +2469,7 @@ describe("dashboard-app", () => {
         .shadowRoot!.querySelectorAll('[role="tab"]'),
     ].map((tab) => tab.getAttribute("data-key"));
 
-  it("opens Venue settings under one h1, with Venue details its only tab", async () => {
+  it("opens Venue settings under one h1, with Business first", async () => {
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({
         ...meResponse,
@@ -2488,13 +2488,13 @@ describe("dashboard-app", () => {
     await flush(el);
     expect(mountedScreens(el)).toEqual(["dashboard-venue-settings-screen"]);
     const page = venueSettings(el)!;
-    expect(settingsTabKeys(el)).toEqual(["venue-details"]);
+    expect(settingsTabKeys(el)).toEqual(["business", "venue", "languages"]);
     expect(page.shadowRoot!.querySelector("dashboard-kitchen-screen")).toBeNull();
     expect(allH1(el.shadowRoot!)).toHaveLength(1);
-    expect(location.pathname).toBe("/venue-settings/view/venue-details");
+    expect(location.pathname).toBe("/venue-settings/view/business");
   });
 
-  it("venue service adds no panel to Venue settings, and the Kitchen address opens Venue details", async () => {
+  it("venue service adds no panel to Venue settings, and the Kitchen address opens Business", async () => {
     history.replaceState(null, "", "/venue-settings/view/kitchen");
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({
@@ -2509,8 +2509,8 @@ describe("dashboard-app", () => {
       request: venueServiceRequest,
     });
     await flush(el);
-    expect(location.pathname).toBe("/venue-settings/view/venue-details");
-    expect(settingsTabKeys(el)).toEqual(["venue-details"]);
+    expect(location.pathname).toBe("/venue-settings/view/business");
+    expect(settingsTabKeys(el)).toEqual(["business", "venue", "languages"]);
   });
 
   it("has no Kitchen tab when venue service is disabled", async () => {
@@ -2525,12 +2525,12 @@ describe("dashboard-app", () => {
     });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
     await flush(el);
-    expect(settingsTabKeys(el)).toEqual(["venue-details"]);
-    expect(location.pathname).toBe("/venue-settings/view/venue-details");
+    expect(settingsTabKeys(el)).toEqual(["business", "venue", "languages"]);
+    expect(location.pathname).toBe("/venue-settings/view/business");
   });
 
   it("hands each core panel the shell's api", async () => {
-    history.replaceState(null, "", "/venue-settings/view/venue-details");
+    history.replaceState(null, "", "/venue-settings/view/business");
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({ ...meResponse, permissions: ["venue.view"] }),
       getVenueDetails: vi.fn().mockResolvedValue(venueDetailsFixture()),
@@ -2543,11 +2543,12 @@ describe("dashboard-app", () => {
       "dashboard-venue-details-panel",
       "dashboard-venue-defaults-panel",
       "dashboard-venue-privacy-panel",
+      "dashboard-venue-languages-panel",
     ])
       expect(page.shadowRoot!.querySelector<HTMLElement & { api: DashboardApi }>(tag)!.api).toBe(
         api,
       );
-    expect(location.pathname).toBe("/venue-settings/view/venue-details");
+    expect(location.pathname).toBe("/venue-settings/view/business");
   });
 
   it("replaces the retired Tables tab's address with the first visible tab", async () => {
@@ -2565,7 +2566,7 @@ describe("dashboard-app", () => {
       request: venueServiceRequest,
     });
     await flush(el);
-    expect(location.pathname).toBe("/venue-settings/view/venue-details");
+    expect(location.pathname).toBe("/venue-settings/view/business");
     expect(
       venueSettings(el)!.shadowRoot!.querySelector("dashboard-service-status-screen"),
     ).toBeNull();
@@ -2637,7 +2638,7 @@ describe("dashboard-app", () => {
           : adjustmentsRequest(path, method, body, options),
     });
     await flush(el);
-    await vi.waitFor(() => expect(location.pathname).toBe("/venue-settings/view/venue-details"));
+    await vi.waitFor(() => expect(location.pathname).toBe("/venue-settings/view/business"));
     expect(
       venueSettings(el)!.shadowRoot!.querySelector("dashboard-adjustment-reasons-screen"),
     ).toBeNull();
@@ -3759,7 +3760,7 @@ describe("dashboard-app", () => {
       HTMLElement & { api?: DashboardApi }
     >("dashboard-venue-details-panel");
     expect(details!.api).toBe(api);
-    expect(location.pathname).toBe("/venue-settings/view/venue-details");
+    expect(location.pathname).toBe("/venue-settings/view/business");
   });
 
   it("shows a supervisor Venue settings without its Receipts tab", async () => {
@@ -3783,7 +3784,9 @@ describe("dashboard-app", () => {
     const page = venueSettings(el)!;
     expect(page.shadowRoot!.querySelector("dashboard-receipts-screen")).toBeNull();
     expect(page.shadowRoot!.querySelector("wt-tabs")!.items.map((tab) => tab.key)).toEqual([
-      "venue-details",
+      "business",
+      "venue",
+      "languages",
     ]);
     expect(page.shadowRoot!.querySelector("h1")).not.toBeNull();
   });
@@ -4102,7 +4105,7 @@ describe("dashboard-app", () => {
     expect(location.pathname).toBe("/translations");
   });
 
-  it("scrolls to the Languages card after venue details arrive", async () => {
+  it("opens the Languages tab from Translations", async () => {
     history.replaceState(null, "", "/translations");
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
@@ -4120,9 +4123,7 @@ describe("dashboard-app", () => {
       face.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=venue-languages-link]");
     await vi.waitFor(() => expect(link()).not.toBeNull());
     link()!.click();
-    await vi.waitFor(() =>
-      expect(location.pathname).toBe("/venue-settings/view/venue-details/card/languages"),
-    );
+    await vi.waitFor(() => expect(location.pathname).toBe("/venue-settings/view/languages"));
     await vi.waitFor(() => {
       const card = venueSettings(el)?.shadowRoot!.querySelector("dashboard-venue-languages-panel");
       const box = card!.getBoundingClientRect();
@@ -4173,7 +4174,7 @@ describe("dashboard-app", () => {
 
   const themesStub = () => vi.fn().mockResolvedValue({ themes: [], inUse: null });
 
-  it("offers Appearance last in Venue setup to a session holding venue.view, and opens its page", async () => {
+  it("offers Appearance before Venue settings in Venue setup to a session holding venue.view, and opens its page", async () => {
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({ ...meResponse, permissions: ["venue.view"] }),
       listStaff: vi.fn().mockResolvedValue([]),
@@ -4185,7 +4186,7 @@ describe("dashboard-app", () => {
     expect(item!.textContent!.trim()).toBe(t("nav.appearance"));
     const panel = el.shadowRoot!.querySelector("#nav-group-panel-operations")!;
     const order = [...panel.querySelectorAll<HTMLElement>(".nav-item")].map((b) => b.dataset.test);
-    expect(order).toEqual(["nav-venue-settings", "nav-appearance"]);
+    expect(order).toEqual(["nav-appearance", "nav-venue-settings"]);
 
     item!.click();
     await flush(el);
@@ -6299,7 +6300,7 @@ it("keeps the phone drawer within the window inside the real page", async () => 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 it("keeps Venue settings within the window at desktop width, in view and edit mode, and scrolls to its last panel", async () => {
-  history.replaceState(null, "", "/venue-settings/view/venue-details");
+  history.replaceState(null, "", "/venue-settings/view/venue");
   const { el, unmount } = await mountInRealPage(
     stubApi({
       getMe: vi.fn().mockResolvedValue({
@@ -6314,7 +6315,7 @@ it("keeps Venue settings within the window at desktop width, in view and edit mo
   try {
     const panels = () =>
       venueSettings(el)!.shadowRoot!.querySelector<HTMLElement>(
-        '[data-test="venue-settings-venue-details"]',
+        '[data-test="venue-settings-venue"]',
       )!;
     await expect.poll(() => panels()?.children.length).toBe(3);
     expect([...panels().children].map((panel) => panel.localName)).toEqual([
@@ -8845,13 +8846,13 @@ describe("dashboard-app: remaining faces and shell controls", () => {
     ]);
     expect(items("overview")).toEqual(["nav-overview", "nav-bookings"]);
     expect(items("operations")).toEqual([
-      "nav-venue-settings",
       "nav-venue-operations",
       "nav-opening-hours",
       "nav-periods",
       "nav-prep-stations",
       "nav-floor-plans",
       "nav-appearance",
+      "nav-venue-settings",
     ]);
     expect(navItem(el, "venue-operations")!.textContent!.trim()).toBe("Departamentos y zonas");
     expect(items("configuration")).not.toContain("nav-venue-settings");

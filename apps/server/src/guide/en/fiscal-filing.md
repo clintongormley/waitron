@@ -27,7 +27,7 @@ whether records are still going out. To try waiting records again without waitin
 pause, use **Retry now** on [Box status](box-status.md#retry-now).
 
 If the page says nothing can be sent until the tax agency's certificate is installed, install it in
-**Venue settings**.
+**Venue settings → Business**.
 
 ## Filing cases {#cases}
 

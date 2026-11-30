@@ -360,7 +360,7 @@ export class ContentLanguagesScreen extends LitElement {
           this.canViewVenue
             ? html`<a
                 data-test="venue-languages-link"
-                href="/venue-settings/view/venue-details/card/languages"
+                href="/venue-settings/view/languages"
                 @click=${(event: MouseEvent) => {
                   if (leftToBrowser(event)) return;
                   event.preventDefault();

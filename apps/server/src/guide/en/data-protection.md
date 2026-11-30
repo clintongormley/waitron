@@ -194,7 +194,7 @@ _your address_. Write to _your privacy email address_ about your data.
 
 Waitron keeps two details of your privacy notice with the venue's other details: the address of
 the web page that holds your full notice, and the email address people write to about their data.
-To set them, open **Venue settings**, stay on the **Venue details** tab and find the **Privacy**
+To set them, open **Venue settings**, open **Venue** and find the **Privacy**
 card. Choose **Edit**, fill in either or both, and choose **Save**.
 
 - **Privacy notice web page** takes the page's full address, starting with `https://` or

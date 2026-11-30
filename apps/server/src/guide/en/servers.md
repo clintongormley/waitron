@@ -416,8 +416,7 @@ box to connect your venue. Keep that tab open. If the connection stops, choose *
 Waitron Cloud** again in the same tab. If you closed it and Waitron says the previous request is
 still active, wait for that request to expire before trying again.
 
-If Waitron asks you to check the connection details, review the saved name, address and tax details
-in **Venue settings → Venue details**, then try again.
+If Waitron asks you to check the connection details, open **Venue settings**. Review the saved name and address under **Venue**, and the tax details under **Business**, then try again.
 
 Pair your test box with Waitron Cloud and start the venue’s free trial in **Billing** to open your
 assigned staff address. **Cloud services** shows when remote access needs the trial. After

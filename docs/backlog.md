@@ -504,11 +504,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A1666. Venue settings in three tabs (owner, 29 November 2026).** Split the page into
-  Business, Venue and Languages tabs, Business first, and retire the empty Kitchen tab. Put each
-  Business Change button on its own row, drop the venue-rename acknowledge click, say the
-  time-zone preview and Diagnose connection in plain words, and move Venue settings to the bottom
-  of Venue setup. Builds after A1654 slice 1b.
+- **A1666. Venue settings in three tabs (owner, 29 November 2026).** The Business, Venue and Languages
+  tabs are in place. Put each Business Change button on its own row, use the shared card spacing,
+  and update the Defaults and Privacy cards. Remove the extra acknowledgement for venue name,
+  postcode and city, and clarify the clock preview, business-day and certificate windows.
   [Design](superpowers/specs/2026-11-29-venue-settings-tabs-design.md)
 
 

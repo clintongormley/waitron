@@ -364,7 +364,7 @@ it("a last-language footer refusal at phone width leaves its focused textarea in
 });
 it("Venue settings no longer hosts a global receipt tab or global receipt reads", async () => {
   const { app, fetchImpl } = await mount({ path: "/venue-settings/view/receipts" });
-  await expect.poll(() => location.pathname).toBe("/venue-settings/view/venue-details");
+  await expect.poll(() => location.pathname).toBe("/venue-settings/view/business");
   const settings = deep(app.shadowRoot!, "dashboard-venue-settings-screen")!;
   expect(settings.shadowRoot!.querySelector("wt-tabs")!.items.map(({ key }) => key)).not.toContain(
     "receipts",

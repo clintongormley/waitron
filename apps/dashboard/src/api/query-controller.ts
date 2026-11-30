@@ -52,12 +52,13 @@ export class DashboardQueries {
     args: Parameters<DashboardApi[N]>,
     send: (read: () => Promise<Awaited<ReturnType<DashboardApi[N]>>>) => Promise<T>,
     apply: (value: T) => void,
-    options: { passive?: boolean } = {},
+    options: { passive?: boolean; scope?: string } = {},
   ): Promise<void> {
     const query = dashboardQuery(this.#client(name, options.passive), name, args);
+    const key = options.scope === undefined ? query.key : `${options.scope}:${query.key}`;
     return this.#queries.watch(
       name,
-      { ...query, key: `sent:${query.key}`, read: () => send(query.read) },
+      { ...query, key: `sent:${key}`, read: () => send(query.read) },
       apply,
     );
   }

@@ -11,7 +11,7 @@ import type { DashboardApp } from "./dashboard-app.js";
 import type { UrlPathConfig, WtInput } from "@waitron/ui";
 import { dashboardPath } from "./navigation.js";
 
-// "certs" brings one Venue details panel and no screen of its own. "gauges" is the control: a module
+// "certs" brings one Business panel and no screen of its own. "gauges" is the control: a module
 // built the same way but WITH a screen, so each "adds nothing" check below is one a contribution
 // that did add an entry would fail.
 function panelOnlyModule() {
@@ -21,7 +21,7 @@ function panelOnlyModule() {
     settingsPanels: [
       {
         id: "certs-card",
-        tab: "venue-details",
+        tab: "business",
         order: 1,
         requiresPermission: "test.use",
         create: () => ({ render: () => html`<p data-test="panel-certs">Certificate</p>` }),
@@ -120,21 +120,16 @@ const settings = (el: DashboardApp) =>
 const navItems = (el: DashboardApp) =>
   [...el.shadowRoot!.querySelectorAll<HTMLElement>(".nav-item")].map((item) => item.dataset.test);
 
-it("shows a panel-only module's panel on Venue details after the core panels", async () => {
-  const el = await mount("/venue-settings/view/venue-details");
+it("shows a panel-only module's panel on Business after the core panel", async () => {
+  const el = await mount("/venue-settings/view/business");
   await vi.waitFor(() => expect(settings(el)).not.toBeNull());
   const details = () =>
-    settings(el)!.shadowRoot!.querySelector('[data-test="venue-settings-venue-details"]');
+    settings(el)!.shadowRoot!.querySelector('[data-test="venue-settings-business"]');
   await vi.waitFor(() =>
     expect(details()?.querySelector("[data-test=panel-certs]")).not.toBeNull(),
   );
   const children = [...details()!.children].map((child) => child.tagName.toLowerCase());
-  expect(children).toEqual([
-    "dashboard-venue-details-panel",
-    "dashboard-venue-defaults-panel",
-    "dashboard-venue-privacy-panel",
-    "p",
-  ]);
+  expect(children).toEqual(["dashboard-venue-details-panel", "p"]);
 });
 
 it("adds nothing to the nav for a panel-only module, where a screened module adds its screen", async () => {

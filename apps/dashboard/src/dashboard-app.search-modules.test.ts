@@ -801,8 +801,10 @@ it("search finds Cancellations and discounts only with its permission", async ()
   expect(
     el.shadowRoot!.querySelectorAll('[data-search-destination="settings:kitchen"]'),
   ).toHaveLength(0);
-  await search(el, "venue details");
-  expect(result(el, "settings:venue-details")).not.toBeNull();
+  for (const key of ["business", "venue", "languages"]) {
+    await search(el, key);
+    expect(result(el, `settings:${key}`)).not.toBeNull();
+  }
 });
 
 it.each(["parent", "Back", "sidebar", "Cancel"])(

@@ -29,7 +29,7 @@ los registros que esperan sin aguardar la pausa del servidor, usa **Reintentar a
 [Estado del servidor](box-status.md#retry-now).
 
 Si la página dice que no se puede enviar nada hasta que se instale el certificado de la AEAT,
-instálalo en **Ajustes del local**.
+instálalo en **Ajustes del local → Negocio**.
 
 ## Casos de remisión {#cases}
 

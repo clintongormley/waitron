@@ -1,5 +1,4 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { LitElement } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtInput, WtButton, WtFormActions } from "@waitron/ui";
@@ -14,7 +13,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailsModel, VenueDetailWrite } from "../api/venue-api.js";
 import "./venue-details-panel.js";
 
-type Panel = LitElement & { api: DashboardApi; readOnly: boolean };
+type Panel = HTMLElementTagNameMap["dashboard-venue-details-panel"];
 const q = <T extends HTMLElement = HTMLElement>(el: Panel, selector: string) =>
   el.shadowRoot!.querySelector<T>(selector);
 const field = (el: Panel, name: string) => q<WtInput>(el, `[name="${name}"]`)!;
@@ -82,8 +81,12 @@ function rig(model = venueDetailsFixture()) {
     },
   };
 }
-async function mount(api: DashboardApi, readOnly = false) {
-  const { el } = await mountWidget<Panel>("dashboard-venue-details-panel", { api, readOnly });
+async function mount(api: DashboardApi, readOnly = false, section: Panel["section"] = "venue") {
+  const { el } = await mountWidget<Panel>("dashboard-venue-details-panel", {
+    api,
+    readOnly,
+    section,
+  });
   await flush(el);
   return el;
 }
@@ -100,8 +103,10 @@ afterEach(() => {
 
 it("shows the saved issuer and venue values as text without a second page h1", async () => {
   setLocale("en-GB");
-  const el = await mount(rig().api);
-  expect(rows(q(el, "[data-test=issuer]"))).toEqual([
+  const api = rig().api;
+  const el = await mount(api);
+  const business = await mount(api, false, "business");
+  expect(rows(q(business, "[data-test=issuer]"))).toEqual([
     "Legal name: Issuer SL",
     "Tax ID: B12345678",
     "Registered business address: Calle Fiscal 8, 28013 Madrid",
@@ -110,6 +115,7 @@ it("shows the saved issuer and venue values as text without a second page h1", a
   ]);
   expect(q(el, "[data-test=saved-name]")?.textContent?.trim()).toBe("Venue");
   expect(q(el, "h1")).toBeNull();
+  expect(q(business, "h1")).toBeNull();
   expect(q(el, "[data-test=edit]")).not.toBeNull();
 });
 it("offers no edit or confirmation to a read-only supervisor", async () => {
@@ -506,11 +512,12 @@ it("explains current-address printing for a street correction without changing s
   setLocale("en-GB");
   const { api } = rig();
   const el = await editing(api);
+  const business = await mount(api, false, "business");
   expect(q(el, "[data-test=address-notice]")?.textContent).toContain("copies of earlier sales");
   change(el, "addressLine1", "Corrected address");
   await flush(el);
   expect(q(el, "[data-test=address-notice]")?.textContent).toContain("copies of earlier sales");
-  expect(q(el, "[data-test=issuer]")?.textContent).toContain("Issuer SL");
+  expect(q(business, "[data-test=issuer]")?.textContent).toContain("Issuer SL");
 });
 
 it("explains the consequences of a changed name and clock in the review box", async () => {
@@ -657,7 +664,9 @@ function rows(card: Element | null | undefined): string[] {
 
 it("shows the legal name, tax ID and country name as labelled rows outside the form, in view and edit mode", async () => {
   setLocale("en-GB");
-  const el = await mount(rig().api);
+  const api = rig().api;
+  const el = await mount(api);
+  const business = await mount(api, false, "business");
   const expected = [
     "Legal name: Issuer SL",
     "Tax ID: B12345678",
@@ -665,16 +674,16 @@ it("shows the legal name, tax ID and country name as labelled rows outside the f
     "Country: Spain",
     "Bank account: Not set",
   ];
-  expect(rows(q(el, "[data-test=issuer]"))).toEqual(expected);
+  expect(rows(q(business, "[data-test=issuer]"))).toEqual(expected);
   await click(el, "[data-test=edit]");
-  expect(rows(q(el, "[data-test=issuer]"))).toEqual(expected);
-  expect(q(el, "form [data-test=issuer]")).toBeNull();
+  expect(rows(q(business, "[data-test=issuer]"))).toEqual(expected);
+  expect(q(el, "[data-test=issuer]")).toBeNull();
   expect(q(el, "form")).not.toBeNull();
 });
 
 it("names the country in the screen's language", async () => {
   setLocale("es");
-  const el = await mount(rig().api);
+  const el = await mount(rig().api, false, "business");
   expect(rows(q(el, "[data-test=issuer]"))).toEqual([
     "Razón social: Issuer SL",
     "NIF: B12345678",
@@ -688,14 +697,14 @@ it("shows the bank account's IBAN in groups of four and its bank, and only the I
   setLocale("en-GB");
   const model = venueDetailsFixture();
   model.bankAccount = { iban: "ES9121000418450200051332", bankName: "CaixaBank" };
-  const el = await mount(rig(model).api);
+  const el = await mount(rig(model).api, false, "business");
   expect(text(q(el, "[data-test=saved-bankAccount]"))).toBe(
     "ES91 2100 0418 4502 0005 1332 CaixaBank",
   );
   const unnamed = venueDetailsFixture();
   unnamed.bankAccount = { iban: "GB82WEST12345698765432", bankName: null };
   cleanupWidgets();
-  const other = await mount(rig(unnamed).api);
+  const other = await mount(rig(unnamed).api, false, "business");
   expect(text(q(other, "[data-test=saved-bankAccount]"))).toBe("GB82 WEST 1234 5698 7654 32");
 });
 
@@ -703,35 +712,46 @@ it("shows an unknown country code as the code itself in this browser", async () 
   setLocale("en-GB");
   const model = venueDetailsFixture();
   model.issuer.country = "XQ";
-  const el = await mount(rig(model).api);
+  const el = await mount(rig(model).api, false, "business");
   expect(text(q(el, "[data-test=saved-country]"))).toBe("XQ");
 });
 
 it("draws Business and Venue cards headed by h2s, each with its action in its header", async () => {
   setLocale("en-GB");
-  const el = await mount(rig().api);
-  const [business, venue] = cards(el);
-  expect(cards(el).map((card) => text(card.querySelector("h2")))).toEqual(["Business", "Venue"]);
+  const api = rig().api;
+  const el = await mount(api);
+  const identity = await mount(api, false, "business");
+  const [business] = cards(identity);
+  const [venue] = cards(el);
+  expect([business, venue].map((card) => text(card!.querySelector("h2")))).toEqual([
+    "Business",
+    "Venue",
+  ]);
   expect(business!.getAttribute("aria-labelledby")).toBe(business!.querySelector("h2")!.id);
   expect(venue!.getAttribute("aria-labelledby")).toBe(venue!.querySelector("h2")!.id);
-  expect(q(el, "[data-test=issuer]")).toBe(business);
+  expect(q(identity, "[data-test=issuer]")).toBe(business);
   expect(rows(venue).map((row) => row.split(":")[0])).toEqual([
     "Venue name",
     "Address",
     "Time zone",
   ]);
-  expect(q(el, "[data-test=change-legal-name]")!.closest("header")?.parentElement).toBe(business);
+  expect(q(identity, "[data-test=change-legal-name]")!.closest("header")?.parentElement).toBe(
+    business,
+  );
   expect(q(el, "[data-test=edit]")!.closest("header")?.parentElement).toBe(venue);
 });
 
-it("shows both cards with no action when read-only", async () => {
+it.each([
+  ["business", "Business"],
+  ["venue", "Venue"],
+] as const)("shows the %s card with no action when read-only", async (section, heading) => {
   setLocale("en-GB");
-  const el = await mount(rig().api, true);
-  expect(cards(el).map((card) => text(card.querySelector("h2")))).toEqual(["Business", "Venue"]);
+  const el = await mount(rig().api, true, section);
+  expect(cards(el).map((card) => text(card.querySelector("h2")))).toEqual([heading]);
   expect(el.shadowRoot!.querySelectorAll("section.settings-card header wt-button")).toHaveLength(0);
 });
 
-it("reads Business, then Venue, then the business-day editor", async () => {
+it("reads Venue before the business-day editor", async () => {
   const el = await mount(rig().api);
   const order = [
     ...el.shadowRoot!.querySelectorAll(
@@ -740,7 +760,6 @@ it("reads Business, then Venue, then the business-day editor", async () => {
   ].map((node) => (node.localName === "section" ? node.querySelector("h2")!.id : node.localName));
   expect(order).toEqual([
     cards(el)[0]!.querySelector("h2")!.id,
-    cards(el)[1]!.querySelector("h2")!.id,
     "dashboard-business-day-start-editor",
   ]);
 });
@@ -868,9 +887,11 @@ it("lines a locked row's value up with the Business card's values on a wide wind
     const locked = venueDetailsFixture();
     locked.hasSales = true;
     locked.policy.timeZone = { decision: "refuse", reasons: ["sales"] };
-    const el = await editing(rig(locked).api);
+    const api = rig(locked).api;
+    const el = await editing(api);
+    const business = await mount(api, false, "business");
     const lockedLeft = q(el, "[data-test=locked-timeZone]")!.getBoundingClientRect().left;
-    const viewLeft = q(el, "[data-test=saved-legalName]")!.getBoundingClientRect().left;
+    const viewLeft = q(business, "[data-test=saved-legalName]")!.getBoundingClientRect().left;
     expect(Math.abs(lockedLeft - viewLeft)).toBeLessThanOrEqual(1);
   } finally {
     await page.viewport(before.width, before.height);
@@ -893,7 +914,9 @@ it("puts city below a locked postcode on a wide window", async () => {
 });
 
 it("draws the open Venue card's border in the primary colour", async () => {
-  const el = await editing(rig().api);
+  const api = rig().api;
+  const el = await editing(api);
+  const business = await mount(api, false, "business");
   const probe = document.createElement("div");
   probe.style.color = "var(--wt-color-primary)";
   el.shadowRoot!.appendChild(probe);
@@ -902,7 +925,7 @@ it("draws the open Venue card's border in the primary colour", async () => {
   const card = q(el, "section.settings-card[data-editing]")!;
   expect(getComputedStyle(card).borderTopColor).toBe(primary);
   expect(
-    getComputedStyle(q(el, "section.settings-card:not([data-editing])")!).borderTopColor,
+    getComputedStyle(q(business, "section.settings-card:not([data-editing])")!).borderTopColor,
   ).not.toBe(primary);
 });
 
@@ -944,13 +967,18 @@ it("does not draw the business-day start in the form", async () => {
 
 it("leaves the Business card in view mode while the Venue card is open", async () => {
   setLocale("en-GB");
-  const el = await editing(rig().api);
-  const [business, venue] = cards(el);
+  const api = rig().api;
+  const el = await editing(api);
+  const identity = await mount(api, false, "business");
+  const [business] = cards(identity);
+  const [venue] = cards(el);
   expect(venue!.hasAttribute("data-editing")).toBe(true);
   expect(business!.hasAttribute("data-editing")).toBe(false);
   expect(business!.querySelector("form, wt-input")).toBeNull();
   expect(rows(business)[0]).toBe("Legal name: Issuer SL");
-  expect(q(el, "[data-test=change-legal-name]")!.closest("header")?.parentElement).toBe(business);
+  expect(q(identity, "[data-test=change-legal-name]")!.closest("header")?.parentElement).toBe(
+    business,
+  );
 });
 
 const deepText = (root: ShadowRoot | Element): string =>
@@ -965,13 +993,13 @@ const deepHeadings = (root: ShadowRoot): string[] =>
         ? deepHeadings(node.shadowRoot)
         : [],
   );
-it("shows the business-day start once, in a third card after Business and Venue", async () => {
+it("shows the business-day start once, in its own card after Venue", async () => {
   setLocale("en-GB");
   const el = await mount(rig(venueDetailsFixture({ dayCutover: "05:00" })).api);
   const all = deepText(el.shadowRoot!);
   expect(count(all, "05:00")).toBe(1);
   expect(all).not.toContain("Business day starts at");
-  expect(deepHeadings(el.shadowRoot!)).toEqual(["Business", "Venue", "Business day"]);
+  expect(deepHeadings(el.shadowRoot!)).toEqual(["Venue", "Business day"]);
 });
 
 function deferred<T>() {
@@ -1080,20 +1108,29 @@ it("a save's answer is shown when the read begun after it was sent failed", asyn
 
 it("after the legal-name dialog's answer the card reads again, so a change in a read it overtook still shows", async () => {
   const r = rig();
-  const el = await mount(r.api);
+  const el = await mount(r.api, false, "business");
   const held = deferred<VenueDetailsModel>();
   vi.mocked(r.api.getVenueDetails).mockImplementationOnce(() => held.promise);
   await r.notify(el);
   const fixture = venueDetailsFixture();
   const renamed = { ...fixture, issuer: { ...fixture.issuer, legalName: "New SL" } };
-  const later = { ...venueDetailsFixture({ name: "Other manager" }), issuer: renamed.issuer };
+  const later = {
+    ...venueDetailsFixture({ addressLine1: "Other manager’s street" }),
+    issuer: renamed.issuer,
+  };
   r.set(later);
   q(el, "dashboard-legal-name-dialog")!.dispatchEvent(
     new CustomEvent("venue-identity-changed", { detail: { model: renamed } }),
   );
   await flush(el);
   held.resolve(structuredClone(later));
-  await expect.poll(() => text(q(el, "[data-test=saved-name]"))).toBe("Other manager");
+  await expect
+    .poll(
+      () =>
+        el.shadowRoot!.querySelector("dashboard-registered-address-dialog")?.venueAddress
+          ?.addressLine1,
+    )
+    .toBe("Other manager’s street");
   expect(text(q(el, "[data-test=issuer]"))).toContain("New SL");
 });
 
@@ -1138,10 +1175,13 @@ it("a card removed after its failed follow-up read after a save reads nothing mo
 
 it("a failed read after the legal-name dialog's answer is tried again and ends on the stored values", async () => {
   const r = rig();
-  const el = await mount(r.api);
+  const el = await mount(r.api, false, "business");
   const fixture = venueDetailsFixture();
   const renamed = { ...fixture, issuer: { ...fixture.issuer, legalName: "New SL" } };
-  r.set({ ...venueDetailsFixture({ name: "Other manager" }), issuer: renamed.issuer });
+  r.set({
+    ...venueDetailsFixture({ addressLine1: "Other manager’s street" }),
+    issuer: renamed.issuer,
+  });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     vi.mocked(r.api.getVenueDetails).mockRejectedValueOnce({ code: "connection.failed" });
@@ -1149,9 +1189,18 @@ it("a failed read after the legal-name dialog's answer is tried again and ends o
       new CustomEvent("venue-identity-changed", { detail: { model: renamed } }),
     );
     await expect.poll(() => q(el, "[data-test=read-error]")).toBeTruthy();
-    expect(text(q(el, "[data-test=saved-name]"))).toBe("Venue");
+    expect(
+      el.shadowRoot!.querySelector("dashboard-registered-address-dialog")?.venueAddress
+        ?.addressLine1,
+    ).toBe("Calle Mayor 1");
     await vi.advanceTimersByTimeAsync(2000);
-    await expect.poll(() => text(q(el, "[data-test=saved-name]"))).toBe("Other manager");
+    await expect
+      .poll(
+        () =>
+          el.shadowRoot!.querySelector("dashboard-registered-address-dialog")?.venueAddress
+            ?.addressLine1,
+      )
+      .toBe("Other manager’s street");
     expect(text(q(el, "[data-test=issuer]"))).toContain("New SL");
     expect(q(el, "[data-test=read-error]")).toBeNull();
   } finally {

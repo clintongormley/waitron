@@ -423,7 +423,7 @@ gateway, or explicitly switch authentication off.
 ### Installing or replacing the AEAT certificate after setup
 
 The setup wizard installs the first AEAT certificate. After that, a manager or administrator
-installs or replaces it on the dashboard, under Venue settings → Venue details → AEAT certificate.
+installs or replaces it on the dashboard, under Venue settings → Business → AEAT certificate.
 The card behind it uses `GET /management-api/fiscal-certificate`, which needs `fiscal.view`, and
 `POST /management-api/fiscal-certificate`, which needs `system.manage`
 (`src/fiscal-certificate-api.ts`). Boot mounts both only when the enabled fiscal module offers a
@@ -551,7 +551,7 @@ Waitron shows the restaurant's privacy notice page in the emails it sends staff 
 account, reset a password or confirm a new email address, on the dashboard's sign-in page and the
 pages an email's link opens to set up an account or reset a password, in **Account settings** and
 in the `README.txt` of a data download. It is set on the **Privacy** card in **Venue settings →
-Venue details**; there is no environment setting for it. The Privacy card's email and page also
+Venue**; there is no environment setting for it. The Privacy card's email and page also
 appear in the email that sends a full invoice.
 
 ### Optional Google login

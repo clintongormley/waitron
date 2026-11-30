@@ -368,7 +368,7 @@ it("links back to the Languages card only when the session may view Venue settin
   Object.assign(el, { canViewVenue: true });
   await flush(el);
   expect(q(el, "[data-test=venue-languages-link]")?.getAttribute("href")).toBe(
-    "/venue-settings/view/venue-details/card/languages",
+    "/venue-settings/view/languages",
   );
 });
 

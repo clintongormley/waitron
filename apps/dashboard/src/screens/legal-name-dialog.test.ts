@@ -37,6 +37,7 @@ afterEach(() => {
 
 async function mount(api: Api, readOnly = false): Promise<Panel> {
   const { el } = await mountWidget<Panel>("dashboard-venue-details-panel", {
+    section: "business",
     api: api as unknown as DashboardApi,
     readOnly,
   });
@@ -80,9 +81,7 @@ it("offers Change legal name in the Business card's header only when the panel c
   const shown = button(editable)!;
   expect(shown.textContent!.trim()).toBe("Change legal name");
   expect(shown.closest("header")?.parentElement?.matches("[data-test=issuer]")).toBe(true);
-  expect(shown.variant).toBe(
-    editable.shadowRoot!.querySelector<WtButton>("[data-test=edit]")!.variant,
-  );
+  expect(shown.variant).toBe("secondary");
   const readOnly = await mount(stubApi(), true);
   expect(button(readOnly)).toBeNull();
 });

@@ -793,7 +793,7 @@ describe("Opening hours year", () => {
       }),
     );
     expect(text(root(el).querySelector('[data-test="area-address"]'))).toBe(
-      "The holiday area needs the venue's city. Add it in Venue details.",
+      "The holiday area needs the venue's city. Add it in Venue settings → Venue.",
     );
     expect(root(el).querySelector("[name=holidayArea]")).toBeNull();
   });
@@ -980,11 +980,12 @@ describe("Opening hours year holiday area", () => {
       const explanations =
         locale === "en"
           ? {
-              missing_city: "The holiday area needs the venue's city. Add it in Venue details.",
+              missing_city:
+                "The holiday area needs the venue's city. Add it in Venue settings → Venue.",
               unresolved_province:
-                "The holiday area needs a recognised province. Correct it in Venue details.",
+                "The holiday area needs a recognised province. Correct it in Venue settings → Venue.",
               unresolved_address:
-                "The holiday area needs the venue's city and a recognised province. Set them in Venue details.",
+                "The holiday area needs the venue's city and a recognised province. Set them in Venue settings → Venue.",
               unsupported_country: "Holiday areas are unavailable for this country.",
             }
           : {
@@ -1027,7 +1028,7 @@ describe("Opening hours year holiday area", () => {
         [
           { code: "holiday.invalid", params: { field: "geography" } },
           locale === "en"
-            ? "The holiday area needs the venue's city and a recognised province. Set them in Venue details."
+            ? "The holiday area needs the venue's city and a recognised province. Set them in Venue settings → Venue."
             : VENUE_SERVICE_STRINGS.es["holidays.area_needs_address"],
         ],
         [

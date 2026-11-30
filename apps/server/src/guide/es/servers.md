@@ -467,8 +467,8 @@ vuelve al servidor para conectar tu local. Deja esa pestaña abierta. Si la cone
 elige **Iniciar sesión en Waitron Cloud** en la misma pestaña. Si la cerraste y Waitron indica que
 la solicitud anterior sigue activa, espera a que caduque antes de volver a intentarlo.
 
-Si Waitron te pide que revises los datos de conexión, comprueba el nombre, la dirección y los datos
-fiscales guardados en **Ajustes del local → Datos del local** y vuelve a intentarlo.
+Si Waitron te pide que revises los datos de conexión, abre **Ajustes del local**.
+Revisa el nombre y la dirección en **Local** y los datos fiscales en **Negocio**. Después vuelve a intentarlo.
 
 Vincula tu servidor de pruebas con Waitron Cloud e inicia la prueba gratuita del local en
 **Facturación** para abrir la dirección del personal que se te asigna. **Servicios Cloud** te

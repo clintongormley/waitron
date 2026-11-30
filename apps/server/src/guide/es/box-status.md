@@ -153,8 +153,7 @@ siguiente envío, salvo que un lote completo de 1.000 registros puede salir ense
 sigue sin poder conectar con Hacienda, vuelven a esperar.
 
 Mientras el servidor no tenga el certificado de la AEAT, no se envía nada, así que **Reintentar
-ahora** no se puede pulsar y la fila explica por qué. Instala el certificado en **Ajustes del
-local**. El servidor lo vuelve a intentar en cinco minutos como mucho, y después el botón se puede
+ahora** no se puede pulsar y la fila explica por qué. Instala el certificado en **Ajustes del local → Negocio**. El servidor lo vuelve a intentar en cinco minutos como mucho, y después el botón se puede
 pulsar mientras sigan quedando registros sin enviar.
 
 Los registros parados después de que Hacienda rechazara varios seguidos por el mismo motivo no se

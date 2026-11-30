@@ -204,7 +204,7 @@ _dirección del local_. Escriba a _correo de privacidad del local_ sobre sus dat
 
 Waitron guarda dos datos de tu aviso de privacidad junto con los demás datos del local: la
 dirección de la página web con tu aviso completo y el correo al que la gente escribe sobre sus
-datos. Para indicarlos, abre **Ajustes del local**, quédate en la pestaña **Datos del local** y
+datos. Para indicarlos, abre **Ajustes del local**, abre **Local** y
 busca la tarjeta **Privacidad**. Elige **Editar**, rellena uno o los dos y elige **Guardar**.
 
 - **Página web del aviso de privacidad** lleva la dirección completa de la página, que empieza por
