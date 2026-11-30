@@ -155,6 +155,11 @@ export class SeasonPainter extends LitElement {
       :host {
         display: contents;
       }
+      @media (width < 720px) {
+        painter-frame:has([slot="hint"]) {
+          --painter-frame-gap: var(--wt-space-1);
+        }
+      }
       .period-saved {
         margin: 0;
         padding: var(--wt-space-2) var(--wt-space-3);
