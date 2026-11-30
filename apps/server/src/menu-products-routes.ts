@@ -86,11 +86,7 @@ function screenCustomerName(value: unknown): Record<string, string> | null {
 
 /** The product ids a bulk write names, lower-cased: at least one, each once. */
 function productIdList(body: unknown): string[] {
-  const ids = idList(
-    isPlainObject(body) ? body.productIds : undefined,
-    "productIds",
-    "ProductId",
-  ).map((id) => normaliseUuid(id, "ProductId"));
+  const ids = idList(isPlainObject(body) ? body.productIds : undefined, "productIds", "ProductId");
   if (ids.length === 0 || new Set(ids).size !== ids.length)
     throw new AppError("management.request_invalid", { field: "productIds" });
   return ids;
@@ -152,7 +148,7 @@ export function mountMenuProductAvailabilityRoutes(
   app.delete("/management-api/products/:id/takeaway-vat-changes/:from", (c) =>
     run(c, log, async () => {
       const session = requireManagementSession(c);
-      const productId = requireUuidParam(c.req.param("id"), "ProductId");
+      const productId = normaliseUuid(c.req.param("id"), "ProductId");
       const query = c.req.query("rate");
       if (query === undefined) throw new AppError("management.request_invalid", { field: "rate" });
       const rate = wellFormedRate(query, "rate");

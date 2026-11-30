@@ -453,6 +453,37 @@ describe("folder selection routes", () => {
     });
   });
 
+  it.each(["productIds", "categoryIds"] as const)(
+    "refuses %s repeated in capitals",
+    async (field) => {
+      const id = crypto.randomUUID();
+      const response = await send(mountApp(), "POST", "/management-api/folders/move", {
+        body: { productIds: [], categoryIds: [], [field]: [id, id.toUpperCase()], to: null },
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field } },
+      });
+    },
+  );
+
+  it("deletes a folder named by its id in capitals", async () => {
+    const app = mountApp();
+    const id = (await folder(app, `Capitals ${crypto.randomUUID()}`)).toUpperCase();
+    const response = await send(app, "POST", "/management-api/folders/delete", {
+      body: {
+        productIds: [],
+        categoryIds: [id],
+        contents: "delete",
+        shown: [{ id, folders: 0, products: 0, activeProducts: 0, routes: 0, ownRoutes: 0 }],
+      },
+    });
+    expect(response.status).toBe(204);
+    expect((await send(app, "GET", `/management-api/categories/${id.toLowerCase()}`)).status).toBe(
+      404,
+    );
+  });
+
   it("validates summary IDs and allows an empty summary", async () => {
     const app = mountApp();
     const bad = await send(app, "GET", "/management-api/folders/summary?id=invalid");
@@ -7649,6 +7680,21 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     });
     expect(scheduled.status).toBe(200);
     expect((await rowsOf(id)).at(-1)).toEqual([later, 400]);
+  });
+
+  it("removes a change for a product named by its id in capitals", async () => {
+    const app = mountOn();
+    const id = await createNamedProductVia(app, `Capitals ${crypto.randomUUID()}`);
+    const before = await rowsOf(id);
+    const scheduled = await send(app, "PUT", schedulePath, {
+      body: { productIds: [id], rate: "4.00", from: later },
+    });
+    expect(scheduled.status).toBe(200);
+    expect(await rowsOf(id)).toEqual([...before, [later, 400]]);
+    const removed = await send(app, "DELETE", removePath(id.toUpperCase(), later, "4.00"));
+    expect(removed.status).toBe(200);
+    expect(await removed.json()).toMatchObject({ takeawayVatChanges: [] });
+    expect(await rowsOf(id)).toEqual(before);
   });
 
   it("refuses the editor's request for a change from the venue's day, writing nothing", async () => {
