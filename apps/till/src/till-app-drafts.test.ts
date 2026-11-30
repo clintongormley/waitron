@@ -1404,8 +1404,11 @@ describe("till-app: a table's draft is kept on the server", () => {
     expect(api.submitDraft).not.toHaveBeenCalled();
   });
 
-  it("A738 asks before leaving a staged table line for Counter and Keep retains the draft", async () => {
-    const { el } = await mountApp();
+  it.each(["counter", "floor"])("asks before leaving a staged line for %s", async (destination) => {
+    const handheld = destination === "floor";
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue(till(handheld ? "phone-portrait" : drillFormFactor)),
+    });
     const order = await openTable(el);
     await tap(el, "Beer");
     const store = draft(el);
@@ -1415,7 +1418,11 @@ describe("till-app: a table's draft is kept on the server", () => {
     await userEvent.fill(note, "No onions");
     await picker.updateComplete;
     const bar = shell(el) as import("./widgets/till-shell.js").TillShell;
-    emit(bar, "screen-select", { screen: "counter", counterFloor: true });
+    const leave = () => {
+      if (handheld) orderBackButton(order).click();
+      else emit(bar, "screen-select", { screen: "counter", counterFloor: true });
+    };
+    leave();
     await flush(el);
     const warning =
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>(
@@ -1423,7 +1430,7 @@ describe("till-app: a table's draft is kept on the server", () => {
       )!;
     await warning.updateComplete;
     expect(warning.open).toBe(true);
-    expect(bar.activeScreen).not.toBe("counter");
+    expect(bar.activeScreen).not.toBe(destination);
     emit(warning, "wt-unsaved-choice", { decision: "keep" });
     await flush(el);
     expect(tableOrder(el)).toBe(order);
@@ -1432,41 +1439,17 @@ describe("till-app: a table's draft is kept on the server", () => {
     expect(store.lines.map((line) => [line.product.name, line.quantity, line.note])).toEqual([
       ["Beer", "1", undefined],
     ]);
-    emit(bar, "screen-select", { screen: "counter", counterFloor: true });
+    leave();
     await flush(el);
     expect(warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
     await flush(el, 6);
-    expect(bar.activeScreen).toBe("counter");
+    expect(bar.activeScreen).toBe(destination);
     expect(tableOrder(el)).toBeNull();
     expect(store.lines.map((line) => [line.product.name, line.quantity, line.note])).toEqual([
       ["Beer", "1", undefined],
     ]);
     expect(api.submitDraft).not.toHaveBeenCalled();
-  });
-
-  it("asks before Back leaves a handheld order with a staged line edit", async () => {
-    const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till("phone-portrait")) });
-    const order = await openTable(el);
-    await tap(el, "Beer");
-    const picker = await openDraftLine(order, 0);
-    const note = lineNoteBox(picker);
-    await userEvent.fill(note, "No onions");
-    const back = orderBackButton(order);
-    back.click();
-
-    const warning = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await expect.poll(() => warning.open).toBe(true);
-    emit(warning, "wt-unsaved-choice", { decision: "keep" });
-    await flush(el);
-    expect(tableOrder(el)).toBe(order);
-    expect(note.value).toBe("No onions");
-    await expect.poll(() => warning.open).toBe(false);
-    back.click();
-    await expect.poll(() => warning.open).toBe(true);
-    emit(warning, "wt-unsaved-choice", { decision: "discard" });
-    await expect.poll(() => tableOrder(el)).toBeNull();
-    expect(floor(el)).not.toBeNull();
   });
 
   it("saves a course picked for a line with the draft", async () => {

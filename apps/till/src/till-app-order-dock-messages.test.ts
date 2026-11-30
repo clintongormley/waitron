@@ -19,13 +19,12 @@ import {
   emit,
   flush,
   floor,
-  lock,
   mountApp,
   openPartyTable,
-  seated,
   shell,
   till,
   tableOrder,
+  toFloor,
 } from "../test/party-app-fixture.js";
 
 const dish: TillProduct = {
@@ -199,79 +198,54 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
 
 describe("the table order top bar", () => {
   it.each([
-    [390, 844, "phone-portrait"],
-    [1280, 800, "till"],
+    [390, "phone-portrait", "Floor"],
+    [1280, "till", "Floor"],
+    [1280, "till", "Counter"],
   ] as const)(
-    "at %i × %i, replaces the shell strip and leads back to the floor",
-    async (width, height, formFactor) => {
+    "on %i (%s), fits the order and returns to %s",
+    async (width, formFactor, destination) => {
       const before = [innerWidth, innerHeight] as const;
-      await page.viewport(width, height);
+      await page.viewport(width, width === 390 ? 844 : 800);
       try {
         const { el, host } = await mountApp({
           getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
-          getTablesState: vi
-            .fn()
-            .mockResolvedValue([seated({}, { name: "Garcia", guestCount: 2 })]),
+          getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["bar"], ["z1"])),
         });
         asPage(host, el);
-        const order = await openPartyTable(el);
+        const floorScreen = await toFloor(el);
+        const fromCounter = destination === "Counter";
+        if (fromCounter) emit(shell(el), "screen-select", { screen: "counter" });
+        await flush(el);
+        const counter = el.shadowRoot!.querySelector("till-counter-screen");
+        emit(fromCounter ? counter! : floorScreen, "open-table", { tableId: "t4", seated: true });
+        await flush(el);
+        const order = tableOrder(el)!;
         await resized(order);
         const root = order.shadowRoot!;
-        const bar = root.querySelector("wt-top-bar");
-        expect(bar?.querySelector('[slot="title"]')?.getAttribute("label")).toBe("Table 4");
-        expect(bar?.shadowRoot?.querySelector('[part="subtitle"]')?.textContent).toBe(
-          "2 guests · Garcia",
-        );
+        const bar = root.querySelector("wt-top-bar")!;
         expect(shell(el).shadowRoot!.querySelector("header.head")).toBeNull();
-        const header = bar!.getBoundingClientRect();
+        expect(root.querySelector("h1")?.textContent ?? null).toBe(
+          width === 390 ? null : "Table order",
+        );
+        const header = bar.getBoundingClientRect();
         const pane = root.querySelector("[data-draft-pane]")!.getBoundingClientRect();
         expect(header.height).toBeCloseTo(56, 0);
-        expect(header.left).toBeCloseTo(width < 720 ? 0 : pane.left, 0);
+        expect(header.left).toBeCloseTo(width === 390 ? 0 : pane.left, 0);
         expect(header.right).toBeCloseTo(width, 0);
 
-        const back = bar!.shadowRoot!.querySelector("wt-button")!;
-        const label = back.querySelector('[part="back-label"]')!;
-        expect(label.textContent?.trim()).toBe("Floor");
-        expect(getComputedStyle(label).fontSize).toBe("15px");
-        const title = bar!.querySelector('[slot="title"]')!.shadowRoot!.querySelector("button")!;
-        expect(getComputedStyle(title).fontSize).toBe("17px");
+        const back = bar.shadowRoot!.querySelector("wt-button")!;
+        expect(back.textContent?.trim()).toBe(destination);
+        expect(getComputedStyle(back.querySelector('[part="back-label"]')!).fontSize).toBe("15px");
         await userEvent.click(back);
         await expect.poll(() => tableOrder(el)).toBeNull();
-        expect(floor(el)).not.toBeNull();
+        expect(
+          fromCounter ? el.shadowRoot!.querySelector("till-counter-screen") : floor(el),
+        ).not.toBeNull();
       } finally {
         await page.viewport(...before);
       }
     },
   );
-  it("returns to Counter when a till opened the order from Counter", async () => {
-    const before = [innerWidth, innerHeight] as const;
-    await page.viewport(1280, 800);
-    try {
-      const { el, host } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "till" }),
-        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["bar"], ["z1"])),
-      });
-      asPage(host, el);
-      await flush(el);
-      emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-      await flush(el);
-      const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
-      expect(counter).not.toBeNull();
-      emit(counter, "open-table", { tableId: "t4", seated: true });
-      await flush(el);
-      const order = tableOrder(el)!;
-      await resized(order);
-      const bar = order.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
-        "wt-top-bar[data-order-top-bar]",
-      )!;
-      expect(bar.backLabel).toBe("Counter");
-      await userEvent.click(bar.shadowRoot!.querySelector("wt-button")!);
-      await expect.poll(() => tableOrder(el)).toBeNull();
-      expect(el.shadowRoot!.querySelector("till-counter-screen")).toBe(counter);
-    } finally {
-      await page.viewport(...before);
-    }
-  });
 });
 
 const sentRows = (count: number): CurrentOrders => ({

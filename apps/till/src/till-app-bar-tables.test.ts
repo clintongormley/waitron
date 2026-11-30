@@ -897,20 +897,6 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(bar(el)).toEqual([]);
   });
 
-  it("shows Back to Floor even on an Order address with no table", async () => {
-    const { el } = await mountApp({
-      getTablesState: vi.fn().mockResolvedValue([table4With("p1"), table9]),
-    });
-    await flush(el);
-    await signIn(el);
-    await toFloor(el);
-    openOrderAddress();
-    await flush(el);
-    expect(tableOrder(el)).not.toBeNull();
-    expect(bar(el)).toEqual([]);
-    await expect.element(page.getByRole("button", { name: "Floor", exact: true })).toBeVisible();
-  });
-
   it("opens the Floor screen when Floor is tapped on the Order screen with no table", async () => {
     const { el } = await mountApp({
       getTablesState: vi.fn().mockResolvedValue([table4With("p1"), table9]),
@@ -921,6 +907,7 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     openOrderAddress();
     await flush(el);
     expect(floor(el)).toBeNull();
+    expect(bar(el)).toEqual([]);
     await page.getByRole("button", { name: "Floor", exact: true }).click();
     await flush(el);
     expect(floor(el)).not.toBeNull();

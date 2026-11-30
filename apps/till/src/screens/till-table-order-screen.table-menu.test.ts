@@ -290,6 +290,7 @@ describe("Table and bill actions", () => {
         ),
       ).toBe("3 guests · Garcia");
       expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(getComputedStyle(trigger).fontSize).toBe("17px");
 
       await userEvent.click(trigger);
       await commands.parkPointer();

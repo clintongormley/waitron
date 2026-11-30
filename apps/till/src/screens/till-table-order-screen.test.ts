@@ -816,19 +816,6 @@ describe("till-table-order-screen", () => {
     expect(captured!.bubbles).toBe(true);
   });
 
-  it("uses the same top bar on an embedded or standalone order", async () => {
-    const { el } = await mount({ embedded: true });
-    const root = el.shadowRoot!;
-    expect(root.querySelector("h1")).toBeNull();
-    expect(root.querySelector("wt-top-bar")?.backLabel).toBe("Floor");
-    expect(root.querySelector("[data-order-top-bar] [data-party-menu]")).not.toBeNull();
-
-    el.embedded = false;
-    await el.updateComplete;
-    expect(root.querySelector("h1")?.textContent).toBe("Table order");
-    expect(root.querySelector("wt-top-bar")?.backLabel).toBe("Floor");
-  });
-
   it("handles an empty tab: no Sent counts or pending-dishes card, zero total", async () => {
     const { el } = await mount({ orderId: "wo-4", lines: [], currentOrders: sentRows([]) });
     await openPartyMenu(el);
