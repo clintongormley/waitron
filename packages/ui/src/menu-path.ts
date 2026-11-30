@@ -1,6 +1,5 @@
-import { css, html, unsafeCSS, type TemplateResult } from "lit";
+import { css, html, type TemplateResult } from "lit";
 import "./components/wt-button.js";
-import { MENU_WIDE_SCREEN, menuNamePhoneSize } from "./menu-tile-styles.js";
 
 export interface MenuPathStep {
   name: string;
@@ -20,16 +19,8 @@ export const menuPathStyles = css`
   }
 
   .breadcrumb {
-    --wt-action-font-size: ${menuNamePhoneSize};
     font-size: var(--wt-action-font-size);
     font-weight: var(--wt-font-weight-bold);
-  }
-
-  @media ${unsafeCSS(MENU_WIDE_SCREEN)} {
-    .breadcrumb {
-      /* 16 px: no font-size token holds it. */
-      --wt-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
-    }
   }
 
   .breadcrumb[inert] {
