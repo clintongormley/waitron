@@ -613,7 +613,7 @@ describe("boxHostRequests(): the USB drive requests", () => {
     { drive: "sdc", fileSystem: "other", readable: false },
   ];
 
-  it("storageList answers drives over one connection, as the server or a person, within the 20 s wait", async () => {
+  it("storageList uses one connection per actor and a shorter deadline than a disk slot", async () => {
     const host = await fakeBoxHost(answer(DRIVES_REPLY));
     const client = boxHostRequests({ socketPath: host.path });
     expect(await client.storageList(SERVER)).toEqual({ available: true, drives: DRIVES });
@@ -633,6 +633,19 @@ describe("boxHostRequests(): the USB drive requests", () => {
       expect(await settled(pending)).toBe(false);
       vi.advanceTimersByTime(1);
       expect(await pending).toEqual({ available: false, reason: "timeout" });
+
+      const write = diskMasterKeyWriter(
+        boxHostRequests({ socketPath: silent.path }),
+        createHostPlaces(),
+      );
+      const disk = write("00000000-0000-4000-8000-000000000001", new Uint8Array(16), false).catch(
+        (error: unknown) => error,
+      );
+      await untilLines(silent, 2);
+      vi.advanceTimersByTime(64_999);
+      expect(await settled(disk)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(await disk).toMatchObject({ code: "box_host.failed", params: { reason: "timeout" } });
     } finally {
       vi.useRealTimers();
     }
@@ -704,32 +717,6 @@ describe("boxHostRequests(): the USB drive requests", () => {
 });
 
 describe("the installed disk master key writer", () => {
-  it("keeps the host socket open for a slower disk slot update", async () => {
-    const host = await fakeBoxHost(() => {});
-    const write = diskMasterKeyWriter(
-      boxHostRequests({ socketPath: host.path }),
-      createHostPlaces(),
-    );
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      const pending = write(
-        "00000000-0000-4000-8000-000000000001",
-        new Uint8Array(16),
-        false,
-      ).catch((error: unknown) => error);
-      await untilLines(host, 1);
-      vi.advanceTimersByTime(64_999);
-      expect(await settled(pending)).toBe(false);
-      vi.advanceTimersByTime(1);
-      expect(await pending).toMatchObject({
-        code: "box_host.failed",
-        params: { reason: "timeout" },
-      });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
   it("sends only this box's derived key and reports an older host's refusal", async () => {
     const host = await fakeBoxHost(answer('{"ok":false,"reason":"unknown_request"}\n'));
     const write = diskMasterKeyWriter(

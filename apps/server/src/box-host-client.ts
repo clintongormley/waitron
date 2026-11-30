@@ -93,7 +93,7 @@ export interface BoxHostClient {
 
 export const DEFAULT_SOCKET_PATH = "/run/waitron-box/box.sock";
 export const DEFAULT_STATUS_MS = 2_000;
-/** Longer than the host unit's `RuntimeMaxSec=15`, so the host ends a stuck set first. */
+/** The host ends a stuck clock set before the client times out. */
 export const DEFAULT_SET_MS = 20_000;
 /** Short, since a restart is asked in the correction's turn, where a person's confirmation waits;
  * the host may hold its lock past it, so a set just after a timed-out restart can be refused `busy`,
@@ -456,7 +456,7 @@ export interface BoxHostRequests {
 }
 
 export const DEFAULT_HOST_READ_MS = 5_000;
-/** Longer than the host unit's `RuntimeMaxSec=15` (`deploy/box/waitron-box@.service`). */
+/** Longer than the host script’s 15-second deadline for ordinary changes. */
 export const DEFAULT_HOST_CHANGE_MS = 20_000;
 const DISK_SLOT_CHANGE_MS = 65_000;
 const SHELL_LINE_MAX = 700;

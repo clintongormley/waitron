@@ -314,7 +314,7 @@ network_monitor() {
 }
 
 main() {
-  local instance line rc arrived rest target requester reply node storage_host read_limit=701
+  local instance line rc arrived began budget duration rest target requester reply node storage_host read_limit=701
   if [ "${1:-}" = --network-monitor ]; then network_monitor; fi
   if [ "${1:-}" = --network-change ]; then
     umask 077
@@ -332,12 +332,22 @@ main() {
   instance="${1:-}"
   [[ $instance =~ $UNIT_NAME ]] || exit 2
   { [ -f "$TAG_HOST" ] || [ -f "$NETWORK_HOST" ]; } && read_limit=4097
+  began="$(uptime_ms)"
   IFS= read -r -t "$READ_SECONDS" -n "$read_limit" line
   rc=$?
   arrived="$(uptime_ms)"
   if [ "$rc" -gt 128 ] || { [ "$rc" -ne 0 ] && [ -z "$line" ]; } || [ ${#line} -gt 4096 ]; then
     refuse request_invalid
     exit 0
+  fi
+  if [ "${2:-}" = --bounded ]; then
+    arrived="$3"
+  elif [[ "$line" != "disk.master_slot "* || ! -f "$TAG_HOST" ]]; then
+    # Ordinary requests must end before their clients time out. Keys travel on stdin.
+    budget=$((14000 - (arrived - began)))
+    [ "$budget" -gt 0 ] || exit 124
+    printf -v duration '%d.%03ds' "$((budget / 1000))" "$((budget % 1000))"
+    exec timeout -k 1s "$duration" "$BASH" "$0" "$instance" --bounded "$arrived" < <(printf '%s\n' "$line")
   fi
   if [[ "$line" = "tag.write "* || "$line" = "disk.master_slot "* ]] && [ -f "$TAG_HOST" ]; then
     mkdir -p -m 0700 "$STATE_DIR"
