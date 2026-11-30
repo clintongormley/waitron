@@ -1063,24 +1063,30 @@ describe("recordCorrection — never below zero", () => {
     };
 
     for (const overrides of [raise, credit("0.41", "-0.50")]) {
-      await expect(correct(backend, creditId, overrides)).rejects.toMatchObject({
-        code: "sale.correction_not_admitted",
-        params: { reason: "not_simplified" },
+      // Caught inside the transaction, so the transaction commits and anything written before the
+      // refusal would stay.
+      await withTransaction(suite.db, async (tx) => {
+        await expect(
+          recordCorrection(tx, backend, correctionInput(creditId, overrides)),
+        ).rejects.toMatchObject({
+          code: "sale.correction_not_admitted",
+          params: { reason: "not_simplified" },
+        });
       });
-    }
 
-    expect(await salesCount()).toBe(salesBefore);
-    expect(await countCorrectives(creditId)).toBe(0);
-    expect(await rectSeriesNext()).toBe(nextBefore);
-    expect(filed).not.toHaveBeenCalled();
+      expect(await rectSeriesNext()).toBe(nextBefore);
+      expect(await salesCount()).toBe(salesBefore);
+      expect(await countCorrectives(creditId)).toBe(0);
+      expect(filed).not.toHaveBeenCalled();
+    }
   });
 
   it("refuses before allocating a number, even when the caller catches the refusal and commits", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sell(backend);
 
-    // Caught inside the transaction, so the transaction commits and a number allocated before the
-    // refusal would stay allocated.
+    // Caught inside the transaction, so the transaction commits and anything written before the
+    // refusal would stay.
     await withTransaction(suite.db, async (tx) => {
       await expect(
         recordCorrection(tx, backend, correctionInput(originalId, credit("11.92", "-14.42"))),
