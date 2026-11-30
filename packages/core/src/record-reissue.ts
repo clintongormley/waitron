@@ -25,7 +25,7 @@ import {
 import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type { Counterparty, CreditAdmission, FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { replacementOrSelf } from "./correction-target.js";
-import { standingOf, type ReceiptStanding } from "./receipt-standing.js";
+import { receiptStandingOf, type ReceiptStanding } from "./receipt-standing.js";
 import { recordSale, writeSale } from "./record-sale.js";
 import type { RecordSaleInput, RecordSaleLine, SaleReceiptFacts } from "./record-sale.js";
 
@@ -279,7 +279,7 @@ async function admitReissue(
   const admission = await backend.creditAdmissionFor(tx, standsAs);
   if (!admission.eligible) throw refuse(admission.reason);
 
-  const standing = await standingOf(tx, standsAs);
+  const standing = await receiptStandingOf(tx, standsAs);
   if (compareDecimal(standing.total, decimal("0.00")) <= 0) throw refuse("nothing_left");
 
   const facts =

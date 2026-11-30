@@ -56,16 +56,21 @@ export interface ReceiptStanding {
  * invoice issued in its place repeats, and its credit negates. Refused as
  * `readCorrectionAmountHistory` refuses its history, and with `sale.correction_history_unusable`
  * when a stored split carries a surcharge or a divided set menu's part would be left above nothing.
+ * For a receipt already made a full invoice it answers the receipt as it stood before the swap;
+ * `previewReissue` refuses that receipt.
  */
 export async function readReceiptStanding(
   tx: Transaction,
   receiptId: SaleId,
 ): Promise<ReceiptStanding> {
-  return standingOf(tx, await replacementOrSelf(tx, receiptId));
+  return receiptStandingOf(tx, await replacementOrSelf(tx, receiptId));
 }
 
 /** {@link readReceiptStanding} for a receipt whose `standsAs` the caller has already read. */
-export async function standingOf(tx: Transaction, standsAs: SaleId): Promise<ReceiptStanding> {
+export async function receiptStandingOf(
+  tx: Transaction,
+  standsAs: SaleId,
+): Promise<ReceiptStanding> {
   const { history, invoiceLines, figures, partsTaken } = await readCorrectionHistorySources(
     tx,
     standsAs,

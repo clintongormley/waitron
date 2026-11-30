@@ -447,7 +447,7 @@ Correction payload persistence, administrator-only remedy operations, held-case
 resolution and the real AEAT second-correction proof remain part of Task 8 before publication.
 Of the disputed production remedies, the corrective invoice (the replacement) is built to file as
 an R5 "S" (owner's answers A–E, 2026-11-14) and offered on the case dialog for a simplified invoice
-refused for a future date; the others stay disabled pending Q35/Q38/Q40 or a case-specific owner
+refused for a future date, except a receipt's credit (plan N10); the others stay disabled pending Q35/Q38/Q40 or a case-specific owner
 decision. Q37-FIX enables the correction record and the replacement for rejected records only.
 
 **1 November 2026, Task 8 receipt replay check.** The receipt lookup explicitly selects the
