@@ -312,11 +312,16 @@ describe("spare following", () => {
           ),
         ),
       );
+      let observedPass = false;
       const events: string[] = [];
       const follow = vi.fn(async (args: FollowArgs) => {
         let exited: { exitCode: number | null; category: string } | null = null;
         return {
-          exit: () => exited,
+          exit: () => {
+            // Remember the pass after its progress expires.
+            observedPass = true;
+            return exited;
+          },
           read: async () => {
             await new Promise((resolve) => setTimeout(resolve, readMs));
             return { ...progress, generation: args.generation, ...next() };
@@ -334,7 +339,7 @@ describe("spare following", () => {
         openStore: () => store,
         follow,
       });
-      await vi.waitFor(() => expect(running!.progress()).not.toBeNull());
+      await vi.waitFor(() => expect(observedPass, "spare follower reported a pass").toBe(true));
       return { events, follow, out: join(dir, SPARE_FOLLOW_DIR, VENUE_FILE) };
     }
 
