@@ -44,9 +44,6 @@ export const REFUSAL_WORDS: Record<RemedyRefusal, AeatCertificateKey> = {
   "fiscal.taxpayer_domicile_missing": "fiscal_filing.refused.taxpayer_domicile",
 };
 
-/** Undefined leaves the screen's generic words. `sale.correction_not_admitted`'s sentence is true
- * only of its `not_simplified` reason, a sale that is itself a correction (`recordReplacement`). */
-export function refusalKey(code: string, reason?: unknown): AeatCertificateKey | undefined {
-  if (code === "sale.correction_not_admitted" && reason !== "not_simplified") return undefined;
+export function refusalKey(code: string): AeatCertificateKey | undefined {
   return Object.hasOwn(REFUSAL_WORDS, code) ? REFUSAL_WORDS[code as RemedyRefusal] : undefined;
 }

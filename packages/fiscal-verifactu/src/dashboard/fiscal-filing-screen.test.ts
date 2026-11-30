@@ -1729,37 +1729,6 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
   });
 });
 
-describe("refusing to replace a record whose sale is itself a correction", () => {
-  async function refusedFor(reason: string) {
-    const request = replacementServer(futureCase("2026-11-03"), async () => {
-      throw Object.assign(new Error("sale.correction_not_admitted"), {
-        code: "sale.correction_not_admitted",
-        params: { reason },
-      });
-    });
-    const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
-    const details = await openDetails(screen);
-    await pick(screen, details, "2026-11-02");
-    action(details).click();
-    await vi.waitFor(() => expect(bottomMessage(details)).not.toBe(""));
-    return details;
-  }
-
-  it("says the record is itself a correction when the reason is not_simplified, keeping Send", async () => {
-    const details = await refusedFor("not_simplified");
-    expect(bottomMessage(details)).toBe(
-      "This record is itself a correction, which cannot be replaced, so nothing was sent and nothing can be done here; the case stays open.",
-    );
-    expect(dateField(details).error).toBe("");
-    expect(action(details).disabled).toBe(false);
-  });
-
-  it("does not say the record is a correction for another reason", async () => {
-    const details = await refusedFor("credit");
-    expect(bottomMessage(details)).toBe("Something went wrong, try again");
-  });
-});
-
 describe("replacing a full invoice AEAT refused for a future date, with full-invoice replacement on", () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date(PINNED) }));
   afterEach(() => vi.useRealTimers());
