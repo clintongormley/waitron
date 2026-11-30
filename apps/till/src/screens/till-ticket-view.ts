@@ -184,7 +184,7 @@ export class TillTicketView extends LitElement {
   @property() saleId = "";
   /** How a full invoice just made from a receipt went, shown above it. */
   @property() fullInvoiceLine = "";
-  /** A full invoice made from this receipt during this sign-in. */
+  /** A full invoice made from this receipt during this sign-in when the till did not open it. */
   @property() fullInvoiceMade = "";
   /** True only while the issuance-time original action remains available on this completion screen. */
   @property({ type: Boolean }) originalReceiptAvailable = false;

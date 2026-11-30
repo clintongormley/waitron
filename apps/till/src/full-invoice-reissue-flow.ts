@@ -109,8 +109,8 @@ export class FullInvoiceReissueFlow {
     this.#deps.host.requestUpdate();
   }
 
-  /** A full invoice made from `saleId` during this sign-in, so its receipt offers it without
-   * asking the box again; "" when none is kept. */
+  /** A full invoice made from `saleId` during this sign-in when the till did not open it, so its
+   * receipt offers it without asking the box again; "" when none is kept. */
   madeFrom(saleId: string | undefined): string {
     return this.#reissued !== null && this.#reissued.saleId === saleId
       ? this.#reissued.invoiceSaleId
