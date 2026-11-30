@@ -34,6 +34,8 @@ import { getHeldOrder } from "./working-order-held-read.js";
 import { parkOrder } from "./working-order-open.js";
 import { updateHeldOrder, updateOrderLine } from "./working-order-held-write.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
@@ -544,6 +546,7 @@ it("keeps a dish's discount when more of it is ordered, the new one at full pric
 it("keeps a Soup's part of a whole-bill 10% when it is given Bread (D56)", async () => {
   const { tabId } = await billOf([dish("Soup")]);
   await give(tabId, null, percent(1000));
+  await crystallised(venue, tabId);
   expect(await total(tabId)).toBe(540);
 
   await editLine(tabId, (await rowOf(tabId, "Soup")).lineNo, { extras: [spec.bread] });
@@ -552,6 +555,21 @@ it("keeps a Soup's part of a whole-bill 10% when it is given Bread (D56)", async
   expect(await priced(tabId)).toEqual([
     { what: "Soup", price: 540 },
     { what: "Bread", price: 150 },
+  ]);
+});
+
+it("covers a Bread given to a Soup with the whole-bill 10% held on its bill, ending nothing (spec 6.4)", async () => {
+  const { tabId } = await billOf([dish("Soup")]);
+  await give(tabId, null, percent(1000));
+
+  await editLine(tabId, (await rowOf(tabId, "Soup")).lineNo, { extras: [spec.bread] });
+
+  expect(await endingsOn(tabId)).toEqual([]);
+  expect(await inTx(venue, (tx) => storedOrderTotal(tx, tabId))).toBe("6.75");
+  await crystallised(venue, tabId);
+  expect(await priced(tabId)).toEqual([
+    { what: "Soup", price: 540 },
+    { what: "Bread", price: 135 },
   ]);
 });
 

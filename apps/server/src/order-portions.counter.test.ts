@@ -1,7 +1,7 @@
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { setImmediate as yieldTurn } from "node:timers/promises";
 import { randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { adjustmentLines, adjustments, createAdjustmentReason } from "@waitron/adjustments";
 import {
   assignProductUnit,
@@ -32,6 +32,7 @@ import {
   paySavedBillInCash,
 } from "./testing/bill-payment-fixture.js";
 import { carryLineReductions } from "./order-portions.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { createTable } from "./testing/live-table.js";
 import { openTillSession } from "./testing/session-device.js";
@@ -611,7 +612,7 @@ describe("A1208 a counter order of more portions than one statement can bind", (
       async (tx) => (await createAdjustmentReason(tx, REASONS.house)).id,
     );
 
-    const { adjustmentIds } = await inTx(venue, async (tx) =>
+    await inTx(venue, async (tx) =>
       applyAdjustment(
         tx,
         venue.cfg,
@@ -631,6 +632,13 @@ describe("A1208 a counter order of more portions than one statement can bind", (
         venue.cfg.locale,
       ),
     );
+    await crystallised(venue, id);
+    const records = await venue.db
+      .select({ id: adjustments.id })
+      .from(adjustments)
+      .where(and(eq(adjustments.workingOrderId, id), isNull(adjustments.lineId)));
+    expect(records).toHaveLength(1);
+    const adjustmentIds = records.map((record) => record.id);
 
     const recorded = await venue.db
       .select({ lineId: adjustmentLines.lineId })

@@ -12,6 +12,7 @@ import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { COMP_BILL_REASON, GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
@@ -392,6 +393,7 @@ it("a credit of a comped set-menu dish keeps its row, at 0.00, with no comp", as
 it("a surcharge reduced inside its set menu by a whole-bill discount prints its discount", async () => {
   const bill = await specBill(spec, "fire");
   await compLine(bill.tabId, null, 1000);
+  await crystallised(venue, bill.tabId);
   const surcharges = (await specRows(spec, bill.tabId)).filter(
     ({ name, setMenuRole, lineTotal }) =>
       name === "Sirloin" && setMenuRole === "dish" && lineTotal > 0,

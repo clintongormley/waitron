@@ -24,6 +24,7 @@ import { addDecimal, decimal, sumDecimals, type DatedRate } from "@waitron/share
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
+import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { partyRevisionOfOrder } from "./parties.js";
 import {
@@ -1052,8 +1053,11 @@ describe("A803 monetary comparison: a whole-bill discount over registered portio
     );
   }
 
-  const discountBill = (tx: Transaction, billId: string, amount: string) =>
-    adjust(tx, billId, "discount_amount", null, amount);
+  /** Gives `amount` off the whole of `billId` and writes it into the lines, as its invoice does. */
+  async function discountBill(tx: Transaction, billId: string, amount: string): Promise<void> {
+    await adjust(tx, billId, "discount_amount", null, amount);
+    await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });
+  }
 
   /**
    * What the bill files, as every filing path reads it (`readLockedLines` groups bound portions)
@@ -1169,8 +1173,10 @@ describe("A803 monetary comparison: a whole-bill discount over registered portio
         many(ids.salad, 1),
       ]);
       for (const billId of [today, bill]) {
-        await discountBill(tx, billId, "0.59");
-        await discountBill(tx, billId, "0.62");
+        // Both held, then written together, as the bill's invoice writes them.
+        await adjust(tx, billId, "discount_amount", null, "0.59");
+        await adjust(tx, billId, "discount_amount", null, "0.62");
+        await crystalliseBillDiscounts(tx, cfg, billId, { asked: true });
       }
 
       const before = await filedOf(tx, today);
