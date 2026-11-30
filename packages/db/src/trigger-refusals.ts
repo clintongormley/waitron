@@ -123,5 +123,9 @@ export const RESTATEMENT_AFTER_DIFFERENCES_REFUSAL =
  */
 export const CORRECTS_A_RESTATEMENT_REFUSAL = "a corrective corrects an invoice, not a restatement";
 
-/** `sales_corrects_an_invoice`: a restatement's corrected sale is a correction by differences. */
-export const RESTATES_A_CORRECTION_REFUSAL = "a restatement restates an invoice, not a correction";
+/**
+ * `sales_corrects_an_invoice`: the corrected sale is itself a corrective other than a replacement,
+ * or a sale earlier in the same statement corrects the non-replacement corrective being inserted.
+ */
+export const CORRECTS_A_CORRECTION_REFUSAL =
+  "a corrective corrects an invoice or its replacement, not a correction";
