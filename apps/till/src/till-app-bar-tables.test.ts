@@ -932,7 +932,7 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
     billNumber,
   });
 
-  it.each(["list", "map"])(
+  it.each(["list", "map", "tray"])(
     "opens the saved bill from the %s and keeps the shortcut for a room off screen",
     async (view) => {
       await pageAt(390, 844);
@@ -948,7 +948,10 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
           {
             ...t4,
             today: {
-              placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+              placement:
+                view === "tray"
+                  ? null
+                  : { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
               seats: 4,
               fixed: false,
               takenOff: false,
@@ -968,8 +971,11 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
         exact: true,
       });
       if (changeView.query() !== null) await changeView.click();
+      await vi.waitFor(() => expect(barButton(el, "t4")).toBeNull());
       if (view === "list") {
         await page.getByRole("button", { name: /Not sent.*T4/ }).click({ timeout: 1_000 });
+      } else if (view === "tray") {
+        floor(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-tray-table="t4"]')!.click();
       } else {
         const map = floor(el)!.shadowRoot!.querySelector("wt-floor-map")!;
         await userEvent.click(map.shadowRoot!.querySelector<HTMLElement>('[data-table-id="t4"]')!);

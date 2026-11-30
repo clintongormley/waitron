@@ -11,6 +11,7 @@ import {
   seated,
   shell,
   tabBill,
+  table7,
   tableOrder,
   till,
   toFloor,
@@ -41,6 +42,7 @@ afterEach(resetPage);
 async function phone(
   overrides: Record<string, unknown>,
   capabilities: CapabilityFlag[] = ["take-orders", "hand-over-orders"],
+  permissions = ["payment.take"],
 ) {
   await pageAt(390, 844);
   const formFactor = "phone-portrait";
@@ -50,7 +52,7 @@ async function phone(
     getTablesState: vi.fn(async () => [seated({ signals: [ready] })]),
     ...overrides,
   });
-  await toFloor(el, ["payment.take"]);
+  await toFloor(el, permissions);
   return el;
 }
 
@@ -117,35 +119,61 @@ it.each([true, false])(
   },
 );
 
-it.each([true, false])("Pay opens Bill 2 if it is still owing (%s)", async (owing) => {
-  const el = await phone(
+it.each(["owing", "missing", "merged"])(
+  "Pay opens Bill 2 only while it owes (%s)",
+  async (state) => {
+    const el = await phone(
+      {
+        getTablesState: vi.fn(async () => [
+          seated(
+            {
+              signals: [{ kind: "bill_requested", requestedAt: "2026-11-01T12:00:00Z" }],
+            },
+            { openingBillId: "wo-check", billCount: 2 },
+          ),
+        ]),
+        getPartyBills: vi.fn(async () => {
+          if (state === "owing")
+            return [{ ...tabBill, status: "settled", outstanding: "0.00" }, checkBill];
+          if (state === "merged")
+            return [tabBill, { ...checkBill, status: "abandoned", billNumber: null }];
+          return [tabBill];
+        }),
+        getBillBalance: vi.fn(async (workingOrderId: string) =>
+          balanceOf({ workingOrderId, total: "30.00", outstanding: "30.00" }),
+        ),
+      },
+      ["take-orders", "take-cash"],
+    );
+    await page.getByRole("button", { name: "Pay · Table 4", exact: true }).click();
+    const pay = () => el.shadowRoot!.querySelector("till-bill-pay-dialog");
+    if (state === "owing") {
+      await vi.waitFor(() => expect(pay()?.balance?.workingOrderId).toBe("wo-check"));
+      expect(tableOrder(el)?.orderId).toBe("wo-check");
+    } else {
+      await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-4"));
+      await flush(el);
+      expect(pay()).toBeNull();
+    }
+  },
+);
+
+it("shows the Fire and Pay jobs without offering unavailable actions", async () => {
+  const requested = { kind: "bill_requested", requestedAt: reminder.dueAt } as const;
+  await phone(
     {
       getTablesState: vi.fn(async () => [
-        seated(
-          {
-            signals: [{ kind: "bill_requested", requestedAt: "2026-11-01T12:00:00Z" }],
-          },
-          { openingBillId: "wo-check", billCount: 2 },
-        ),
+        seated({}, { reminder }),
+        { ...table7, signals: [requested] },
       ]),
-      getPartyBills: vi.fn(async () =>
-        owing ? [{ ...tabBill, status: "settled", outstanding: "0.00" }, checkBill] : [tabBill],
-      ),
-      getBillBalance: vi.fn(async (workingOrderId: string) =>
-        balanceOf({ workingOrderId, total: "30.00", outstanding: "30.00" }),
-      ),
     },
-    ["take-orders", "take-cash"],
+    ["hand-over-orders", "take-cash"],
+    [],
   );
-  await page.getByRole("button", { name: "Pay · Table 4", exact: true }).click();
-  const pay = () => el.shadowRoot!.querySelector("till-bill-pay-dialog");
-  if (owing) {
-    await vi.waitFor(() => expect(pay()?.balance?.workingOrderId).toBe("wo-check"));
-    expect(tableOrder(el)?.orderId).toBe("wo-check");
-  } else {
-    await vi.waitFor(() => expect(tableOrder(el)?.orderId).toBe("wo-4"));
-    expect(pay()).toBeNull();
-  }
+  await expect.element(page.getByRole("button", { name: /fire the mains/i })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /wants to pay/i })).toBeVisible();
+  expect(page.getByRole("button", { name: "Fire · Table 4", exact: true }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Pay · Table 7", exact: true }).query()).toBeNull();
 });
 
 it("collects the table across stations and restores both rows with one Undo", async () => {
