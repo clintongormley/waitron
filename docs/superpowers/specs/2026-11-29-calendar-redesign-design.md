@@ -332,6 +332,41 @@ addresses expire with this move, under the before-go-live compatibility rule.
   becomes solid in the Month runs and the editors' top band; the design-system note that "dashed marks
   distinguish special days from solid season lines" is replaced.
 
+### 4.15 The staffing editor and staff roles (owner, 2026-11-30)
+
+Raised by the owner from screenshots of the season staffing editor; decisions "4 A", "5 yes" and
+"i don't think we need moves up/down or drag for staff roles. it can just be a normal table." The
+mock-up of the crowded-day choice is in the session's scratch folder, not committed.
+
+- **Paint chips keep their size when chosen.** Today the chosen chip's name turns bold
+  (`.pot button[aria-pressed="true"]` in `paint-row.ts`), the wider letters grow the chip and every
+  chip after it moves. Each chip reserves the width of its bold name at all times, so choosing one
+  changes only its look. Shared with the hours editors.
+- **A block's pop-up opens beside the block**, to its end side, or its start side when there is no
+  room, top-aligned with the block, never over its top or bottom edge (today `placePopover` puts it
+  under the block, over the drag handle for its end). The same in the hours editors' block pop-up
+  (`paint-grid.ts`). The block's hover title is not drawn while its pop-up is open (it covered the
+  pop-up's "Staff role" label).
+- **Period labels do not show through between blocks**: a guide label covered by blocks is hidden,
+  not left as slivers in the gaps.
+- **Every staff role has its colour.** The starter role ("Team") and the demo roles are created
+  without one today, so they are all grey; they take the automatic colour order like a role added on
+  the Staff roles page. The Staff roles list, the paint chips and the blocks all show it.
+- **A crowded day takes the room it needs (choice A).** A day's blocks are laid out by staff role:
+  each role present that day gets its own lanes (two of its blocks that overlap sit side by side
+  within them), roles in name order, so nothing stair-steps. A lane is never narrower than
+  `--wt-tap-min` (44px): a day's column has a minimum width of its lane count times that, the other
+  days share what is left, and the week scrolls sideways only when the columns no longer fit.
+- **A staff role says where it works.** The staff role dialog gains **Works in**: "Everywhere" (the
+  default) or a chosen list of departments and prep stations. The staffing editor shows a role's chip
+  only in the places it works, and a block pop-up's Staff role list offers only those roles. Taking a
+  place off a role is refused while that role has staffing painted there (seasons or special days),
+  naming the places; the person removes the paint first. The rota's slots follow the paint, so they
+  change only through it. A place deleted from the venue leaves the role's list.
+- **Staff roles are a plain table**: no Move up / Move down, no drag; the list, the chips, the rota's
+  rows and every picker sort by name. The `position` column goes. Both this and Works in change the
+  schema before go-live, so the PR's first line says it needs a venue reset.
+
 ## 5. Words
 
 English; the Spanish twin in the same change.
@@ -354,6 +389,8 @@ English; the Spanish twin in the same change.
 | Rota | Before you can fill a rota · Staffing needs · Everyone | Antes de poder hacer los turnos · Personal necesario · Todo el equipo |
 | Rota | This week's rota: not published yet / published | Turnos de esta semana: sin publicar / publicados |
 | Editors | Add period · Add staff role | Añadir periodo · Añadir rol de personal |
+| Staff role dialog | Works in · Everywhere · Only in these places | Trabaja en · En todas partes · Solo en estos sitios |
+| Staff role refusal | {role} still has staffing painted in {places}. Remove it there first, then take those places off. | {role} todavía tiene personal pintado en {places}. Quítalo allí primero y luego quita esos sitios. |
 
 The Spanish keeps the translation files' existing terms ("Turnos" for the rota, "Todo el equipo",
 "Roles de personal", "Crear un día especial", "Hoy"). Every sentence is
@@ -406,7 +443,7 @@ Slices for lane D, each its own PR:
 4. **Zones and the pop-up** (§4.8, §4.9, the Week's zone rows from frame `s4` S4c).
 5. **Select days** (§4.12).
 6. **Keyboard painting** (§4.10).
-7. **Month layout, phone and the rest** (§4.11, §4.13, §4.14's remaining points, §6).
+7. **Month layout, phone and the rest** (§4.11, §4.13, §4.14's remaining points, §4.15, §6).
 
 Slice 3 needs slice 2 (the tabs can only go once Rota and Staffing have a home). A1669's slices are
 independent except that slice 3 here draws A1669's chips row. A1568 (last orders per station) owns
