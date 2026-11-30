@@ -1093,6 +1093,16 @@ describe("sales — a restatement", () => {
     expect(id).toBeTruthy();
   });
 
+  it("restates a replacement of an invoice", async () => {
+    const [replacement] = await insert({
+      total: 100,
+      correctsSaleId: targetId,
+      replacesOriginal: true,
+    });
+    const id = await restate(replacement!.id, { correctsSaleId: replacement!.id });
+    expect(id).toBeTruthy();
+  });
+
   it("refuses a corrective of a restatement", async () => {
     const restatement = await restate(targetId);
     const error = await captureError(() => insert({ total: -5, correctsSaleId: restatement }));
