@@ -73,7 +73,7 @@ Elige **Personal** en el editor de una temporada o un día especial para indicar
 
 Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Usa el menú **⋯** de la fila para editarlo o eliminarlo.
 
-La columna **Horario** muestra la semana estándar de la temporada actual. Elige una temporada o un día especial en **Abierto en** para consultar su horario.
+La columna de horario muestra la semana estándar de la temporada actual. Elige una temporada o un día especial en **Abierto en** para consultar su horario.
 
 Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual con ese periodo seleccionado. Arrastra por la semana para marcar su horario y pulsa **Guardar**. Si sales de la semana sin fijar el horario, elige **Poner horario** en la fila del periodo para volver.
 

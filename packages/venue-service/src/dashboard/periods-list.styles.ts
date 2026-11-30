@@ -23,6 +23,7 @@ export const periodsListStyles = css`
   :host {
     display: block;
     min-width: 0;
+    container-type: inline-size;
   }
   .toolbar,
   .title,
@@ -56,6 +57,7 @@ export const periodsListStyles = css`
   }
   .intro {
     margin-block: 0 var(--wt-space-4);
+    max-inline-size: calc(28 * var(--wt-space-5));
     color: var(--wt-color-text-muted);
   }
   wt-data-table::part(swatch),
@@ -84,7 +86,13 @@ export const periodsListStyles = css`
   }
   wt-data-table::part(hours-line) {
     display: grid;
-    grid-template-columns: calc(9 * var(--wt-space-2)) 1fr;
+    grid-template-columns: minmax(calc(9 * var(--wt-space-2)), max-content) 1fr;
+    column-gap: var(--wt-space-1);
+  }
+  wt-data-table::part(hours-label),
+  wt-data-table::part(hours-span),
+  [part="hours-span"] {
+    white-space: nowrap;
   }
   wt-data-table::part(chips),
   [part="chips"] {
@@ -128,7 +136,7 @@ export const periodsListStyles = css`
   .phone-list {
     display: none;
   }
-  @media (width < 600px) {
+  @container (width < 600px) {
     .intro,
     wt-data-table {
       display: none;
@@ -147,6 +155,12 @@ export const periodsListStyles = css`
       margin: 0;
       padding: var(--wt-space-2) var(--wt-space-3);
       font-size: var(--wt-font-size-md);
+    }
+    .phone-list section + section h2 {
+      border-block-start: 1px solid var(--wt-color-border);
+    }
+    .phone-period [part="chips"] {
+      margin-block-start: var(--wt-space-1);
     }
     .phone-list ul {
       list-style: none;

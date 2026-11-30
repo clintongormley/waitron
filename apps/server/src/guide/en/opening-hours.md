@@ -73,7 +73,7 @@ Select **Staffing** in a season or special-day editor to set how many people you
 
 Open **Periods** under **Venue setup**, beside **Calendar**. Choose a row to edit it, or **Add period** to create one. Use the row’s **⋯** menu to edit or delete it.
 
-The **Hours** column shows the standard week for the current season. Choose a season or special day in **Open in** to check its timetable.
+The hours column shows the standard week for the current season. Choose a season or special day in **Open in** to check its timetable.
 
 When you save a new period, Calendar opens the current season’s week with that period selected. Drag across the week to give it hours, then choose **Save**. If you leave the week before setting its hours, use **Set hours** on the period’s row to return.
 

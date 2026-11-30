@@ -4,7 +4,7 @@ import { t } from "./strings.js";
 
 type Week = OpeningHoursModel["departments"][number]["seasonWeeks"][number]["week"];
 
-export type PeriodHours = { start: number; end: number; spans: string };
+export type PeriodHours = { start: number; end: number; spans: string[] };
 
 export function periodHours(week: Week, periodId: string): PeriodHours[] {
   const spansByDay = new Map(
@@ -12,16 +12,20 @@ export function periodHours(week: Week, periodId: string): PeriodHours[] {
       weekday,
       slots
         .filter((slot) => slot.periodId === periodId)
-        .map(({ startsAt, endsAt }) => `${startsAt}–${endsAt}`)
-        .join(", "),
+        .map(({ startsAt, endsAt }) => `${startsAt}–${endsAt}`),
     ]),
   );
   const runs: PeriodHours[] = [];
   for (let day = 1; day <= 7; day++) {
     const spans = spansByDay.get(day % 7);
-    if (!spans) continue;
+    if (!spans?.length) continue;
     const previous = runs.at(-1);
-    if (previous?.end === day - 1 && previous.spans === spans) previous.end = day;
+    if (
+      previous?.end === day - 1 &&
+      previous.spans.length === spans.length &&
+      previous.spans.every((span, index) => span === spans[index])
+    )
+      previous.end = day;
     else runs.push({ start: day, end: day, spans });
   }
   return runs;

@@ -7896,11 +7896,14 @@ when inherited and shown in normal text when saved explicitly. Open in links to 
 special-day painter with `?back=/periods`. Its chips are at least 28 px tall and their accessible
 names include the period.
 
-Below 600 px, department headings group cards. A card shows the period's name and menu button,
+Below 600 px of content width, department headings group cards. A card shows the period's name and menu button,
 its hours, the customer and staff-only menus, and its Open in chips where present. The name is
 a link for keyboard users and a tap on the card opens the same editor. The desktop table uses
 `/periods/period/<id>` for a row or Edit in its `wt-row-actions`. Add opens `/periods/view/new`.
 Viewers can follow the Open in links.
+
+The M1 cases in `periods-list.test.ts` check that the table and its cells fit at 1280 px
+in English and Spanish, including with Verdana. Their data offers no floor plan.
 
 The editor has “Periods ›” above its h1. `PeriodEditing` uses `period-dialog`’s page presentation
 without a modal, sharing its fields, validation, submitted baseline and draft scope with the

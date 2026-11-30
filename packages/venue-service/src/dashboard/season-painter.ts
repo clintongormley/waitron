@@ -184,6 +184,7 @@ export class SeasonPainter extends LitElement {
   @property() zoneId = "";
   @property() initialPeriodId = "";
   private savedPeriodId?: string;
+  private revealSavedBrush = false;
   /** For a person who may only look: no paint row, no Save, and a grid that cannot change. */
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) otherView?: PainterAlternate;
@@ -230,6 +231,7 @@ export class SeasonPainter extends LitElement {
     if (changes.has("initialPeriodId") && this.initialPeriodId) {
       this.chosen = this.initialPeriodId;
       this.savedPeriodId = this.initialPeriodId;
+      this.revealSavedBrush = true;
     }
     if (!this.model) return;
     const previous = (changes.get("model") as Model | undefined) ?? this.model;
@@ -295,6 +297,23 @@ export class SeasonPainter extends LitElement {
     const { departments, zones } = this.edited();
     return departments.length + zones.length > 0;
   }
+  protected override updated() {
+    if (!this.revealSavedBrush || !this.renderRoot.querySelector(".period-saved")) return;
+    this.revealSavedBrush = false;
+    const brush = this.renderRoot.querySelector<HTMLElement>(
+      '.pot button[aria-pressed="true"]',
+    )?.parentElement;
+    const strip = brush?.parentElement;
+    if (!brush || !strip) return;
+    requestAnimationFrame(() => {
+      if (strip.scrollWidth <= strip.clientWidth) return;
+      const bounds = strip.getBoundingClientRect();
+      const { left, right } = brush.getBoundingClientRect();
+      if (left < bounds.left || right > bounds.right)
+        strip.scrollLeft += (left + right - bounds.left - bounds.right) / 2;
+    });
+  }
+
   private commitBaseline(baseline: Draft) {
     this.baseline = baseline;
     this.scope?.commit(copyDraft(baseline));

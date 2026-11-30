@@ -174,6 +174,7 @@ it("M3: department rows are group headings, bold on a shaded band across every c
   for (const key of ["department:restaurant", "department:bar", "department:kiosk"])
     for (const td of cells(key)) expect(td.part.contains("department-cell"), key).toBe(true);
   for (const td of cells("period:p1")) expect(td.getAttribute("part")).toBeNull();
+  expect(cells("department:restaurant")[0]!.getAttribute("colspan")).toBe("5");
   const band = getComputedStyle(cells("department:bar")[0]!).backgroundColor;
   expect(band).not.toBe("rgba(0, 0, 0, 0)");
   expect(getComputedStyle(cells("department:bar").at(-1)!).backgroundColor).toBe(band);
@@ -231,6 +232,16 @@ it("shows the current season's grouped hours and distinguishes periods open only
       line.textContent!.replace(/\s+/g, " ").trim(),
     ),
   ).toEqual(["Wed 20:00–00:30", "Sat–Sun 09:00–13:00, 16:00–20:00"]);
+  expect(
+    [...cell(grid, "period:p1", "hours")!.querySelectorAll("[part=hours-span]")].map((span) => [
+      span.textContent,
+      getComputedStyle(span).whiteSpace,
+    ]),
+  ).toEqual([
+    ["20:00–00:30", "nowrap"],
+    ["09:00–13:00,", "nowrap"],
+    ["16:00–20:00", "nowrap"],
+  ]);
   await expect
     .poll(() => cell(grid, "period:p2", "hours")?.textContent?.trim())
     .toContain("No hours yet.");
@@ -258,6 +269,26 @@ it("shows Varies by day when the period has more than three runs", async () => {
   ];
   const grid = await loaded(await mount(answering(() => read)));
   expect(cell(grid, "period:p1", "hours")?.textContent?.trim()).toBe("Varies by day");
+});
+
+it("keeps the Spanish every-day label on a single line", async () => {
+  setLocale("es");
+  const read = withWinterHours();
+  read.departments[0]!.seasonWeeks = [
+    {
+      seasonId: "winter",
+      week: Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots: [{ periodId: "p1", startsAt: "09:00", endsAt: "13:00" }],
+      })),
+    },
+  ];
+  const grid = await loaded(await mount(answering(() => read)));
+  const label = cell(grid, "period:p1", "hours")!.querySelector("[part~=hours-label]");
+  expect(label?.textContent).toBe(VENUE_SERVICE_STRINGS.es["period.every_day"]);
+  const range = document.createRange();
+  range.selectNodeContents(label!);
+  expect(range.getClientRects()).toHaveLength(1);
 });
 
 it("shows each period's colour, customer menu and staff-only menus, and no Floor plan column", async () => {
@@ -386,6 +417,7 @@ it("shows nothing in Open in while the painted-in read has not answered", async 
   const el = await mount(answering(model, () => pending));
   const grid = await loaded(el);
   expect(cell(grid, "period:p2", "paintedIn")!.textContent!.trim()).toBe("");
+  expect(cell(grid, "period:p2", "hours")!.textContent!.trim()).toBe("");
   const swatch = (id: string) =>
     cell(grid, id, "period")!.querySelector<HTMLElement>("[part~=swatch]")!;
   const name = (id: string) =>
@@ -446,7 +478,10 @@ it("a period row opens its page; a department row opens nothing; the pinned acti
 
   expect(grid.columns.find((c) => c.key === "actions")?.pinned).toBe("end");
   for (const key of ["department:restaurant", "department:bar"])
-    expect(cell(grid, key, "actions")!.querySelector("[data-test=delete-period]"), key).toBeNull();
+    expect(
+      grid.shadowRoot!.querySelector(`tr[data-row-key="${key}"] [data-test=delete-period]`),
+      key,
+    ).toBeNull();
   expect(grid.shadowRoot!.querySelectorAll("[data-test=delete-period]")).toHaveLength(3);
   for (const [key, name] of [
     ["period:p1", "Lunch"],
@@ -539,9 +574,49 @@ it("at 390px period cards keep their swatches and menus inside the available wid
       "Wed 20:00–00:30 · Sat–Sun 09:00–13:00, 16:00–20:00",
     );
     expect(rows[0]!.textContent!.replace(/\s+/g, " ")).toContain(
-      "Lunch menu · Staff snacks, Wine list",
+      "Lunch menu, Staff snacks, Wine list",
     );
+    expect(
+      [...rows[0]!.querySelectorAll("[part=hours-span]")].map((span) => [
+        span.textContent,
+        getComputedStyle(span).whiteSpace,
+      ]),
+    ).toEqual([
+      ["Wed 20:00–00:30", "nowrap"],
+      ["· Sat–Sun 09:00–13:00,", "nowrap"],
+      ["16:00–20:00", "nowrap"],
+    ]);
     expect(long.querySelector("[part=chips]")).toBeNull();
+    const season = rows[0]!.querySelector<HTMLAnchorElement>("a[data-painted-in]")!;
+    const setHours = long.querySelector<HTMLAnchorElement>('a[href*="/paint/"]')!;
+    const clicked: { path: string; prevented: boolean }[] = [];
+    const follow = (event: MouseEvent) => {
+      const link = event.composedPath()[0];
+      if (link !== season && link !== setHours) return;
+      clicked.push({
+        path: (link as HTMLAnchorElement).pathname,
+        prevented: event.defaultPrevented,
+      });
+      event.preventDefault();
+    };
+    window.addEventListener("click", follow);
+    try {
+      await userEvent.click(season);
+      await userEvent.click(setHours);
+      expect(clicked).toEqual([
+        {
+          path: "/opening-hours/view/season/season/summer/department/restaurant",
+          prevented: false,
+        },
+        {
+          path: "/opening-hours/view/season/season/winter/department/restaurant/paint/p2",
+          prevented: false,
+        },
+      ]);
+      expect(dialogOf(el)).toBeNull();
+    } finally {
+      window.removeEventListener("click", follow);
+    }
     await userEvent.click(rows[0]!.querySelector("[part=phone-menus]")!);
     await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
   } finally {
@@ -781,7 +856,7 @@ it("Floor plan follows Staff-only menus, shows a fixed set and shows the inherit
     getComputedStyle(cell(grid, "period:p1", "floorPlan")!).color,
   );
   expect(cell(grid, "period:p3", "floorPlan")!.textContent!.trim()).toBe("—");
-  expect(cell(grid, "department:restaurant", "floorPlan")!.textContent!.trim()).toBe("");
+  expect(cell(grid, "department:restaurant", "floorPlan")).toBeNull();
   setLocale("es");
   el.requestUpdate();
   await el.updateComplete;

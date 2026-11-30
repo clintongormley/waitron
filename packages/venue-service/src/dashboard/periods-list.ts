@@ -201,15 +201,30 @@ export class PeriodsList extends LitElement {
     const model = this.model;
     return model?.seasons.find(({ id }) => id === model.currentSeasonId) ?? model?.seasons[0];
   }
+  private hoursSpans(spans: readonly string[], prefix = "") {
+    return spans.map(
+      (span, index) =>
+        html`${index === 0 ? nothing : " "}<span part="hours-span"
+            >${index === 0 ? prefix : ""}${span}${index < spans.length - 1 ? "," : ""}</span
+          >`,
+    );
+  }
   private hoursCell(row: ListedPeriod, phone = false) {
     if (row.hours.length > 3) return html`<span part="muted">${t("period.hours_vary")}</span>`;
     if (row.hours.length)
       return phone
-        ? row.hours.map((run) => `${periodHoursDays(run)} ${run.spans}`).join(" · ")
+        ? row.hours.map(
+            (run, index) =>
+              html`${index === 0 ? nothing : " "}${this.hoursSpans(
+                run.spans,
+                `${index === 0 ? "" : "· "}${periodHoursDays(run)} `,
+              )}`,
+          )
         : row.hours.map(
             (run) =>
               html`<span part="hours-line"
-                ><span part="muted">${periodHoursDays(run)}</span> ${run.spans}</span
+                ><span part="hours-label muted">${periodHoursDays(run)}</span>
+                <span>${this.hoursSpans(run.spans)}</span></span
               >`,
           );
     const painted = this.painted?.get(row.id);
@@ -351,7 +366,7 @@ export class PeriodsList extends LitElement {
                           ${this.readOnly ? nothing : this.actions(row)}
                           <div part="phone-hours">${this.hoursCell(row, true)}</div>
                           <div part="phone-menus">
-                            ${[this.menuName(row.menuId), this.staffMenus(row)].filter(Boolean).join(" · ")}
+                            ${[this.menuName(row.menuId), this.staffMenus(row)].filter(Boolean).join(", ")}
                           </div>
                           ${this.paintedInCell(row, true)}
                         </li>`,
@@ -527,6 +542,7 @@ export class PeriodsList extends LitElement {
                     .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
                     hide-tree-spacer
                     .rowCollapsible=${() => false}
+                    .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
                     .rowCellParts=${(row: PeriodRow) => (row.kind === "department" ? "department-cell" : "")}
                     .rowClick=${this.readOnly ? undefined : (row: PeriodRow) => this.edit(row)}
                     .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}

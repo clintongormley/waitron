@@ -216,9 +216,7 @@ export class PeriodEditing implements ReactiveController {
     if (this.editor === editor && component.commitSubmitted(input)) {
       const onCreated = this.options.onCreated;
       this.close(
-        created !== undefined && onCreated && this.host.isConnected
-          ? () => onCreated(created, departmentId!)
-          : undefined,
+        created !== undefined && onCreated ? () => onCreated(created, departmentId!) : undefined,
       );
     }
     api.rereadWatches();

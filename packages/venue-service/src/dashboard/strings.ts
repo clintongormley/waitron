@@ -869,7 +869,7 @@ const en = {
   "period.no_hours": "No hours yet.",
   "period.set_hours": "Set hours",
   "period.saved_in_week":
-    "{name} is saved. Drag across the week to give it hours, then Save. Other seasons keep their own weeks. Use ‹ and › to set them too.",
+    "{name} is saved. Drag across the week to give it hours, then Save. Other seasons keep their own weeks: use ‹ › to set them too.",
   "period.hours_vary": "Varies by day",
   "period.every_day": "Every day",
   "period.open_in_season": "{period} in {season}",
@@ -1940,7 +1940,7 @@ const es: Record<keyof typeof en, string> = {
   "period.no_hours": "Sin horario.",
   "period.set_hours": "Poner horario",
   "period.saved_in_week":
-    "{name} se ha guardado. Arrastra por la semana para marcar su horario y pulsa Guardar. Las demás temporadas tienen su propio horario. Usa ‹ y › para fijarlo también.",
+    "{name} se ha guardado. Arrastra por la semana para marcar su horario y pulsa Guardar. Las demás temporadas tienen su propio horario: usa ‹ › para fijarlo también.",
   "period.hours_vary": "Varía según el día",
   "period.every_day": "Todos los días",
   "period.open_in_season": "{period} en {season}",

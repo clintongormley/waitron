@@ -161,50 +161,61 @@ const checkedColour = (dialog: PeriodDialog) => {
 const isHoursRead = (path: string, method: string) =>
   method === "GET" && path.endsWith("/opening-hours");
 
-it("creates the changed draft, refreshes the data and replaces Add with the selected week", async () => {
-  const writes: unknown[] = [];
-  let reads = 0;
-  const data = model();
-  const el = await mount((async (path, method, body) => {
-    if (method === "GET") {
-      if (isHoursRead(path, method)) reads++;
-      return structuredClone(data);
+it.each([true, false])(
+  "saves the new period and closes Add with a season available: %s",
+  async (hasSeason) => {
+    const writes: unknown[] = [];
+    let reads = 0;
+    const data = model();
+    if (!hasSeason) {
+      data.seasons = [];
+      data.currentSeasonId = null;
     }
-    writes.push({ path, method, body });
-    data.departments[0]!.periods = [
-      ...data.departments[0]!.periods,
-      { ...lunch(), id: "p2", name: "Dinner", colour: "blue", staffMenuIds: [] },
-    ];
-    return { id: "p2" };
-  }) as DashboardRequest);
-  const dialog = await edit(el);
-  await change(dialog, "name", " Dinner ");
-  await change(dialog, "menuId", "lunch");
-  const replace = vi.spyOn(history, "replaceState");
-  onTestFinished(() => replace.mockRestore());
-  submit(dialog);
-  await expect
-    .poll(() => location.pathname)
-    .toBe("/opening-hours/view/season/season/winter/department/restaurant/paint/p2");
-  expect(location.search).toBe("?back=/periods");
-  expect(replace).toHaveBeenCalledTimes(1);
-  await expect.poll(() => writes.length).toBe(1);
-  await expect.poll(() => dialogOf(el)).toBeNull();
-  await expect.poll(() => reads).toBe(2);
-  expect(writes).toEqual([
-    {
-      path: "/management-api/venue-service/departments/restaurant/menu-periods",
-      method: "POST",
-      body: {
-        name: "Dinner",
-        colour: "blue",
-        menuId: "lunch",
-        staffMenuIds: [],
+    const el = await mount((async (path, method, body) => {
+      if (method === "GET") {
+        if (isHoursRead(path, method)) reads++;
+        return structuredClone(data);
+      }
+      writes.push({ path, method, body });
+      data.departments[0]!.periods = [
+        ...data.departments[0]!.periods,
+        { ...lunch(), id: "p2", name: "Dinner", colour: "blue", staffMenuIds: [] },
+      ];
+      return { id: "p2" };
+    }) as DashboardRequest);
+    const dialog = await edit(el);
+    await change(dialog, "name", " Dinner ");
+    await change(dialog, "menuId", "lunch");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => replace.mockRestore());
+    submit(dialog);
+    await expect
+      .poll(() => location.pathname)
+      .toBe(
+        hasSeason
+          ? "/opening-hours/view/season/season/winter/department/restaurant/paint/p2"
+          : "/periods",
+      );
+    expect(location.search).toBe(hasSeason ? "?back=/periods" : "");
+    expect(replace).toHaveBeenCalledTimes(1);
+    await expect.poll(() => writes.length).toBe(1);
+    await expect.poll(() => dialogOf(el)).toBeNull();
+    await expect.poll(() => reads).toBe(2);
+    expect(writes).toEqual([
+      {
+        path: "/management-api/venue-service/departments/restaurant/menu-periods",
+        method: "POST",
+        body: {
+          name: "Dinner",
+          colour: "blue",
+          menuId: "lunch",
+          staffMenuIds: [],
+        },
       },
-    },
-  ]);
-  await expect.poll(() => periodRow(el, "p2")?.name).toBe("Dinner");
-});
+    ]);
+    await expect.poll(() => periodRow(el, "p2")?.name).toBe("Dinner");
+  },
+);
 
 it("opens the saved period’s week while its changed station choices are still loading", async () => {
   const writes: unknown[] = [];
