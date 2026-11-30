@@ -5227,7 +5227,7 @@ export class TillApp extends LitElement {
           : "place.unconfirmed"
         : offerLoadFailed;
     if (!clocking) this.#configureSessionActivity();
-    if (!offerLoadFailed) this.#reconcileBasket();
+    if (!offerLoadFailed && !this.#store.editsHeld) this.#reconcileBasket();
     this.#menuPoll.start();
     void this.#readIdentity();
     this.#stopPinScreenPoll();
@@ -6262,6 +6262,12 @@ export class TillApp extends LitElement {
           return "failed";
         if (this.#basketRefreshAutomatic && this.#counterMenuBusy()) {
           this.#counterOffersDue = true;
+          return "failed";
+        }
+        // A held basket changes only by loading it again: a card retry is matched on what it sent.
+        if (this.#store.editsHeld) {
+          this.#counterOffersDue = true;
+          this.errorKey = heldRefusal(this.#store);
           return "failed";
         }
         this.#counterOffersDue = false;

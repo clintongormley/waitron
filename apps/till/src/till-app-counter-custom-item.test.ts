@@ -6,9 +6,14 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillCustomItemDialog } from "./widgets/custom-item-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { TillApi } from "./api/client.js";
-import type { ZoneOffers } from "./api/menu-api.js";
+import { menuOfferToTillProduct, type TillMenuOffer, type ZoneOffers } from "./api/menu-api.js";
 import type { Station } from "./api/kitchen-api.js";
-import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  servedMenus,
+  startCounterBasket,
+} from "./widgets/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { currentLocale, overLimitText, setLocale, t } from "./i18n/t.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -1745,6 +1750,58 @@ describe("a custom item's approval at Pay", () => {
       },
     );
 
+    it("a sign-in or a menu review while the reader has not answered leaves the basket as sent, so the same payment still goes", async () => {
+      const pay = vi
+        .fn()
+        .mockResolvedValueOnce({ outcome: "timeout" })
+        .mockResolvedValue({ outcome: "declined" });
+      const { el, api, counter } = await pinApp({
+        offers: tostadaMenu("v1"),
+        api: {
+          pay,
+          getTill: readerTill,
+          ...stored,
+          listZoneOffers: vi.fn().mockResolvedValue(tostadaMenu("v1")),
+        },
+      });
+      await fillIn(el, await approvedWindow(el, counter()), {
+        name: "Birthday cake",
+        price: "12.50",
+      });
+      counter().store.addProduct(menuOfferToTillProduct(tostadaOffer(), "v1"), "1");
+      await collect(el, counter());
+      expect(counter().store.editsHeldFor).toBe("card_unanswered");
+      const versions = () => counter().store.lines.map((line) => line.product.menuVersionId);
+      expect(versions()).toEqual([undefined, "v1"]);
+      vi.mocked(api.listDefaultZoneOffers).mockResolvedValue(tostadaMenu("v2"));
+      vi.mocked(api.listZoneOffers).mockResolvedValue(tostadaMenu("v2"));
+      emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
+      await flush(el);
+      emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+      await flush(el, 8);
+      expect(versions()).toEqual([undefined, "v1"]);
+
+      el.shadowRoot!.querySelector<HTMLElement>("[data-menu-review]")!.click();
+      await flush(el, 8);
+      expect(versions()).toEqual([undefined, "v1"]);
+      expect(counter().store.dirty).toBe(false);
+      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
+      await collect(el, counter());
+      expect(pay).toHaveBeenCalledTimes(2);
+      expect(sentLines(pay, 1)).toEqual(sentLines(pay, 0));
+    });
+
+    it("a basket changed while the reader has not answered sends no payment, saying the reader has not answered", async () => {
+      const pay = vi.fn().mockResolvedValueOnce({ outcome: "timeout" });
+      const { el, counter } = await readerBasket(pay);
+      await collect(el, counter());
+      expect(counter().store.editsHeldFor).toBe("card_unanswered");
+      counter().store.adoptLines(new Map([[0, { ...counter().store.lines[0]!, quantity: "2" }]]));
+      await collect(el, counter());
+      expect(pay).toHaveBeenCalledOnce();
+      expect(text(el.shadowRoot!.querySelector(".error"))).toContain(t("held.card_unanswered"));
+    });
+
     it.each(unanswered)(
       "a saved order's new custom item paid on a reader that %s: the payment is sent again as it went, and a decline frees the basket",
       async (_, payOf) => {
@@ -2145,3 +2202,50 @@ describe("a custom item's approval at Pay", () => {
     });
   });
 });
+
+function tostadaMenu(version: string): ZoneOffers {
+  const offer = tostadaOffer();
+  return {
+    ...offers,
+    menus: servedMenus(
+      [{ id: "cat-default", name: "Carta", isDefault: true, versionId: version }],
+      [offer],
+    ),
+    offers: [offer],
+  };
+}
+
+function tostadaOffer(): TillMenuOffer {
+  return {
+    id: "offer-tostada",
+    menuId: "cat-default",
+    productId: "tostada",
+    grossPrice: null,
+    unitPrice: "3.00",
+    available: true,
+    image: null,
+    description: null,
+    menuName: "Carta",
+    placements: [[]],
+    name: "Tostada",
+    customerName: null,
+    kitchenName: null,
+    unit: {
+      staffName: "Each",
+      staffAbbreviation: "ea",
+      id: "unit-each",
+      name: { en: "unit" },
+      abbreviation: { en: "ea" },
+      precision: 0,
+      hardwareUnit: null,
+    },
+    category: null,
+    allergens: null,
+    diet: null,
+    dietOverride: null,
+    dietaryDeclarations: [],
+    courseId: null,
+    offeredModifiers: [],
+    variants: [],
+  };
+}
