@@ -122,3 +122,18 @@ it("draws a discount on either burger's bacon under the Bacon row", async () => 
     rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
   ).toBe("Remove the Bacon's discount");
 });
+
+it("draws a set menu's discount once, at the foot, since the basket draws no set-menu row", async () => {
+  const { rows } = await basketWith([
+    onLine("d-menu", "menu-1", {
+      target: { kind: "set_menu", lineId: "menu-1" },
+      action: "discount_percent",
+      percentBp: 1000,
+      amount: null,
+    }),
+  ]);
+
+  expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
+  expect(rows[0]!.closest("[data-bill-discounts]")).not.toBeNull();
+  expect(label(rows[0]!)).toBe("10% · Set menu");
+});

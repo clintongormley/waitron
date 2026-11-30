@@ -1,6 +1,7 @@
 import { css, html, nothing } from "lit";
 import { t } from "../i18n/t.js";
 import type { TableSetMenuBill } from "../state/table-set-menu-bill.js";
+import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import "../widgets/set-menu-bill-view.js";
 
 export const tableSetMenuViewStyles = css`
@@ -60,6 +61,7 @@ export function tableSetMenuRows(
   courseNames: Readonly<Record<string, string>>,
   compMenu: ((id: string, name: string) => void) | undefined,
   busy: boolean,
+  discounts: BillDiscountsView,
 ) {
   if (!onBill) {
     return bill?.menus.length === 0 && !bill.exact
@@ -71,5 +73,6 @@ export function tableSetMenuRows(
     .courseNames=${courseNames}
     .compMenu=${compMenu}
     .busy=${busy}
+    .discounts=${discounts}
   ></till-set-menu-bill-view>`;
 }

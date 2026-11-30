@@ -70,6 +70,9 @@ describe("the Spanish strings call a restaurant menu a carta", () => {
       .filter(([, text]) => menuWord.test(text.replace(/\{[^}]*\}/g, "")))
       .map(([key]) => key);
     expect(saysMenu.sort()).toEqual([
+      "adjust.replaces_amount",
+      "adjust.replaces_free",
+      "adjust.replaces_percent",
       "bill_discount.set_menu",
       "bill_pay.items_set_menu_adjusted",
       "bill_pay.items_set_menu_dish",

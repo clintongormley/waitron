@@ -67,6 +67,15 @@ const states: [string, Partial<TillBillDiscountRow>][] = [
     },
   ],
   [
+    "under a set menu, by its value",
+    {
+      discount: { ...tenPercent, id: "d-menu", target: { kind: "set_menu", lineId: "menu-1" } },
+      label: "10%",
+      form: "dish",
+      dishName: "Lunch menu",
+    },
+  ],
+  [
     "no longer applies",
     {
       discount: { ...tenPercent, holds: "set_menu_gone", takes: "0.00" },

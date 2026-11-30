@@ -1843,6 +1843,7 @@ export class TillTableOrderScreen extends LitElement {
         !!store?.sending ||
         this.busy ||
         this.groupCommandBusy,
+      this.#discounts(),
     );
   }
 

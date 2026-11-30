@@ -24,6 +24,7 @@ import { trackDialog } from "./track-dialog.js";
 import { formatDecimalInput, parseDecimalInput } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { replacesSentence } from "../state/discount-check-words.js";
 import type { StringKey } from "../i18n/strings.js";
 import type {
   AdjustmentAction,
@@ -1157,6 +1158,11 @@ export class TillAdjustmentDialog extends LitElement {
             </p>`
       }
       <p class="takes-off" data-takes-off>${this.#billChange(preview)}</p>
+      ${
+        preview.replaces === undefined
+          ? nothing
+          : html`<p class="detail" data-replaces>${replacesSentence(preview.replaces)}</p>`
+      }
       ${asked}
       ${
         preview.needsApproval === null

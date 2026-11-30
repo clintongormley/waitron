@@ -90,6 +90,17 @@ export function discountValueText(discount: DiscountValue): string {
       : fill(t("bill_discount.amount"), { amount: amountOff(discount) });
 }
 
+/** The sentence saying which of its set menu's discounts a new one replaces; `amount` is what the
+ * replaced one takes off. */
+export function replacesSentence(replaced: DiscountValue & { amount: string }): string {
+  const amount = money(replaced.amount);
+  return replaced.action === "discount_percent"
+    ? fill(t("adjust.replaces_percent"), { value: discountValueText(replaced), amount })
+    : fill(t(replaced.action === "comp" ? "adjust.replaces_free" : "adjust.replaces_amount"), {
+        amount,
+      });
+}
+
 /** A discount as a refusal names it: what it takes off ("€5.00", "10%"; empty for a comp), what
  * it is ("€5.00 off the bill") and that with its article ("the €5.00 off the bill"). */
 export function discountNames(asked: Omit<NoLongerApplies, "why">): {

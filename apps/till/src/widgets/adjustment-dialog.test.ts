@@ -521,6 +521,61 @@ describe("till-adjustment-dialog: before confirming", () => {
     expect(confirmed).toEqual(asked);
   });
 
+  it("says the set menu's 10% it replaces, under what the bill loses, and nothing when it replaces none", async () => {
+    const { el } = await atConfirm(
+      {
+        preview: preview({
+          replaces: { action: "discount_percent", percentBp: 1000, amount: "1.40" },
+        }),
+      },
+      (el) => chooseReason(el, "Complaint"),
+    );
+    const replaces = root(el).querySelector("[data-replaces]")!;
+    expect(text(replaces)).toBe("This replaces the set menu's 10% (−€1.40).");
+    expect(root(el).querySelector("[data-takes-off]")!.nextElementSibling).toBe(replaces);
+    expect(getComputedStyle(replaces).color).toBe(
+      getComputedStyle(root(el).querySelector(".detail:not([data-replaces])")!).color,
+    );
+
+    el.preview = preview();
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-replaces]")).toBeNull();
+  });
+
+  it.each([
+    [
+      "en",
+      { action: "discount_amount", percentBp: null, amount: "2.00" },
+      "This replaces the set menu's €2.00 discount.",
+    ],
+    [
+      "en",
+      { action: "comp", percentBp: null, amount: "14.00" },
+      "This replaces the set menu being free (−€14.00).",
+    ],
+    [
+      "es",
+      { action: "discount_percent", percentBp: 1000, amount: "1.40" },
+      "Sustituye el 10\u00a0% del menú (−1,40\u00a0€).",
+    ],
+    [
+      "es",
+      { action: "discount_amount", percentBp: null, amount: "2.00" },
+      "Sustituye el descuento de 2,00\u00a0€ del menú.",
+    ],
+    [
+      "es",
+      { action: "comp", percentBp: null, amount: "14.00" },
+      "Sustituye el menú gratis (−14,00\u00a0€).",
+    ],
+  ] as const)("says what it replaces in %s: %j", async (locale, replaced, sentence) => {
+    setLocale(locale);
+    const { el } = await atConfirm({ preview: preview({ replaces: replaced }) }, (el) =>
+      chooseReason(el, "Complaint"),
+    );
+    expect(text(root(el).querySelector("[data-replaces]")!)).toBe(sentence);
+  });
+
   it("restates that it acts on one of several units", async () => {
     const { el } = await atConfirm(
       { kind: "cancel", target: steaks, reasons: [voiding] },

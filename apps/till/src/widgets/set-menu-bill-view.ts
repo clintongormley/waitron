@@ -8,6 +8,11 @@ import { repeat } from "lit/directives/repeat.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import type { BillDish, BillMenu, TableSetMenuBill } from "../state/table-set-menu-bill.js";
+import {
+  type BillDiscountsView,
+  discountFoot,
+  setMenuDiscountsUnder,
+} from "./bill-discount-row.js";
 import { quantityText } from "./dish-format.js";
 import { setMenuCourseName } from "./set-menu-presentation.js";
 
@@ -128,6 +133,8 @@ export class TillSetMenuBillView extends LitElement {
   @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
   @property({ attribute: false }) compMenu?: (lineId: string, name: string) => void;
   @property({ type: Boolean }) busy = false;
+  /** The bill's pending discounts: a set menu's under it, the rest above Total. */
+  @property({ attribute: false }) discounts: BillDiscountsView | null = null;
 
   constructor() {
     super();
@@ -203,34 +210,50 @@ export class TillSetMenuBillView extends LitElement {
       rows.push(menu);
       groups.set(menu.kind, rows);
     }
-    const renderMenus = (menus: readonly BillMenu[]) =>
+    const named = (menus: readonly BillMenu[]) =>
+      menus.map((menu, index) => ({
+        menu,
+        name: menus.length === 1 ? menu.name : menu.name + " " + (index + 1),
+      }));
+    const under = ({ menu, name }: { menu: BillMenu; name: string }) =>
+      setMenuDiscountsUnder(this.discounts, menu.key, name);
+    // A folded type keeps its menus' discounts outside it, so they show while it is closed.
+    const renderMenus = (menus: readonly BillMenu[], folded: boolean) =>
       repeat(
-        menus,
-        ({ key }) => key,
-        (menu, index) =>
-          this.#menu(menu, menus.length === 1 ? menu.name : menu.name + " " + (index + 1)),
+        named(menus),
+        ({ menu }) => menu.key,
+        (one) => html`${this.#menu(one.menu, one.name)}${folded ? nothing : under(one)}`,
       );
     const menus = repeat(
       groups,
       ([kind]) => kind,
       ([, rows]) =>
         bill.menus.length <= 6
-          ? renderMenus(rows)
+          ? renderMenus(rows, false)
           : html` <details data-bill-menu-kind>
-              <summary class="row">
-                <span class="quantity">${rows.length}</span
-                ><span class="name">${rows[0]!.name}</span>
-                <span class="amount"
-                  >${money(sumDecimals(rows.flatMap(({ amount, places }) => [amount, ...places.flatMap(({ dishes }) => dishes.map((dish) => dish.amount))])))}</span
-                >
-                ${arrow}
-              </summary>
-              ${renderMenus(rows)}
-            </details>`,
+                <summary class="row">
+                  <span class="quantity">${rows.length}</span
+                  ><span class="name">${rows[0]!.name}</span>
+                  <span class="amount"
+                    >${money(sumDecimals(rows.flatMap(({ amount, places }) => [amount, ...places.flatMap(({ dishes }) => dishes.map((dish) => dish.amount))])))}</span
+                  >
+                  ${arrow}
+                </summary>
+                ${renderMenus(rows, true)}
+              </details>
+              ${named(rows).map(under)}`,
     );
     return html`<section aria-label=${t("set_menu.view_bill")}>
       ${bill.exact ? nothing : html`<p class="notice" data-not-cheapest><wt-icon name="info" size="lg" aria-hidden="true"></wt-icon>${t("set_menu.bill_not_cheapest")}</p>`}
       ${menus} ${bill.other.map((dish) => this.#dish(dish))}
+      ${
+        this.discounts === null
+          ? nothing
+          : discountFoot(
+              this.discounts,
+              bill.menus.map(({ key }) => key),
+            )
+      }
       <div class="row total">
         <span class="name">${t("label.total")}</span
         ><span class="amount">${money(bill.total)}</span>

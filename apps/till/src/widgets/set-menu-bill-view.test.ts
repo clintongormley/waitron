@@ -1,9 +1,10 @@
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { decimal } from "@waitron/shared";
+import { decimal, type PendingDiscountView } from "@waitron/shared";
 import { courses, daily, special } from "../../test/set-menu-widgets.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { BillMenu, TableSetMenuBill } from "../state/table-set-menu-bill.js";
+import type { BillDiscountsView, TillBillDiscountRow } from "./bill-discount-row.js";
 import { TillSetMenuBillView } from "./set-menu-bill-view.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 
@@ -173,3 +174,116 @@ it("shows the inexact estimate and free places in Spanish", async () => {
     setLocale(original);
   }
 });
+
+const onBill: PendingDiscountView = {
+  id: "d-bill",
+  target: { kind: "bill" },
+  action: "discount_percent",
+  percentBp: 1000,
+  amount: null,
+  takes: "3.80",
+  holds: "yes",
+  origin: "given",
+  reasonName: "Regular",
+};
+const onMenu = (id: string, lineId: string | null, over: Partial<PendingDiscountView> = {}) =>
+  ({
+    ...onBill,
+    id,
+    target: { kind: "set_menu", lineId },
+    percentBp: 5000,
+    takes: "7.00",
+    ...over,
+  }) satisfies PendingDiscountView;
+const discountsOf = (discounts: PendingDiscountView[]): BillDiscountsView => ({
+  discounts,
+  nameOf: () => undefined,
+  removing: null,
+  counter: false,
+});
+
+async function withDiscounts(
+  count: number,
+  discounts: PendingDiscountView[],
+  theme?: "light" | "dark",
+) {
+  const mounted = await mountBill(count, theme);
+  mounted.el.discounts = discountsOf(discounts);
+  await mounted.el.updateComplete;
+  const rows = [
+    ...mounted.el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row"),
+  ];
+  await Promise.all(rows.map((row) => row.updateComplete));
+  return { ...mounted, rows };
+}
+const labelOf = (row: Element) =>
+  row.shadowRoot!.querySelector("[data-discount-label]")!.textContent!.trim();
+
+it("draws a set menu's discount once, under its set menu, and the bill's and a gone set menu's at the foot above Total", async () => {
+  const { el, rows } = await withDiscounts(2, [
+    onMenu("d-menu", "1"),
+    onBill,
+    onMenu("d-gone", null, { holds: "set_menu_gone", takes: "0.00" }),
+  ]);
+  const root = el.shadowRoot!;
+
+  expect(rows.map((row) => row.discount.id).sort()).toEqual(["d-bill", "d-gone", "d-menu"]);
+  const menus = root.querySelectorAll("details[data-bill-menu]");
+  const under = menus[1]!.nextElementSibling as TillBillDiscountRow;
+  expect(under.localName).toBe("till-bill-discount-row");
+  expect(under.discount.id).toBe("d-menu");
+  expect(under.form).toBe("dish");
+  expect(labelOf(under)).toBe("50%");
+  expect(
+    under.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
+  ).toBe("Remove the Special menu's discount");
+  expect(menus[0]!.nextElementSibling?.localName).not.toBe("till-bill-discount-row");
+
+  const foot = root.querySelector("[data-bill-discounts]")!;
+  const footRows = [...foot.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
+  expect(footRows.map((row) => row.discount.id)).toEqual(["d-bill", "d-gone"]);
+  expect(footRows.map(labelOf)).toEqual(["10%", "50% · Set menu"]);
+  expect(footRows[1]!.shadowRoot!.querySelector("[data-discount-mark]")!.textContent!.trim()).toBe(
+    "No longer applies",
+  );
+  expect(foot.compareDocumentPosition(root.querySelector(".total")!)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});
+
+it("draws no Discounts heading when its only discount sits under its set menu", async () => {
+  const { el, rows } = await withDiscounts(2, [onMenu("d-menu", "0")]);
+
+  expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
+  expect(el.shadowRoot!.querySelector("[data-bill-discounts]")).toBeNull();
+});
+
+it("draws a folded type's set-menu discounts under its folded row, where they show while it is closed", async () => {
+  const { el, rows } = await withDiscounts(7, [onMenu("d-menu", "2")]);
+  const group = el.shadowRoot!.querySelector<HTMLDetailsElement>("details[data-bill-menu-kind]")!;
+
+  expect(group.open).toBe(false);
+  expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
+  expect(group.nextElementSibling).toBe(rows[0]);
+  expect(rows[0]!.checkVisibility()).toBe(true);
+  expect(
+    rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
+  ).toBe("Remove the Daily menu 3's discount");
+});
+
+it.each(["light", "dark"] as const)(
+  "keeps a set menu's discount under it and the foot's accessible in %s",
+  async (theme) => {
+    setLocale("en");
+    const { host } = await withDiscounts(
+      2,
+      [
+        onMenu("d-menu", "1"),
+        onBill,
+        onMenu("d-gone", null, { holds: "set_menu_gone", takes: "0.00" }),
+      ],
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  },
+);

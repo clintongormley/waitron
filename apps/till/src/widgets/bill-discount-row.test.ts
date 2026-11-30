@@ -10,6 +10,7 @@ import {
   discountFoot,
   discountsUnder,
   dishAndExtraLineIds,
+  setMenuDiscountsUnder,
 } from "./bill-discount-row.js";
 import { cleanupWidgets, tokenColour } from "./test-helpers.js";
 
@@ -312,6 +313,68 @@ describe("under a dish", () => {
     expect(getComputedStyle(inRow(loud!, "[data-discount-amount]")!).color).toBe(
       tokenColour(loud!.shadowRoot!, "--wt-color-text"),
     );
+  });
+});
+
+describe("under a set menu", () => {
+  const gone: PendingDiscountView = {
+    ...menuHalf,
+    id: "d-gone",
+    target: { kind: "set_menu", lineId: null },
+    holds: "set_menu_gone",
+    takes: "0.00",
+  };
+  const elsewhere: PendingDiscountView = {
+    ...menuHalf,
+    id: "d-elsewhere",
+    target: { kind: "set_menu", lineId: "menu-9" },
+  };
+
+  it("draws a set menu's discount by its value alone, with a Remove naming the set menu", async () => {
+    const rows = await drawn(
+      setMenuDiscountsUnder(
+        view([menuHalf, tenPercent, burgerShare, gone]),
+        "menu-1",
+        "Lunch menu",
+      ),
+    );
+    const heard = vi.fn();
+    host.addEventListener("remove-discount", (event) =>
+      heard((event as CustomEvent<RemoveDiscountDetail>).detail),
+    );
+
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
+    expect(rows[0]!.form).toBe("dish");
+    expect(text(rows[0]!, "[data-discount-label]")).toBe("50%");
+    expect(text(rows[0]!, "[data-discount-amount]")).toBe("−€5.50");
+    expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove the Lunch menu's discount");
+    remove(rows[0]!).click();
+    expect(heard).toHaveBeenCalledExactlyOnceWith({
+      discountId: "d-menu",
+      removed: "The Lunch menu's discount removed",
+      counter: false,
+    });
+  });
+
+  it("leaves out of the foot a set menu's discount the surface draws under its set menu, keeping the bill's, a gone one and one on a set menu it does not draw", async () => {
+    const rows = await drawn(
+      discountFoot(view([menuHalf, tenPercent, gone, elsewhere]), ["menu-1"]),
+    );
+
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-10", "d-gone", "d-elsewhere"]);
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "10%",
+      "50% · Set menu",
+      "50% · Set menu",
+    ]);
+    expect(text(rows[1]!, "[data-discount-mark]")).toBe("No longer applies");
+  });
+
+  it("draws no Discounts heading when every discount sits under its set menu", async () => {
+    const rows = await drawn(discountFoot(view([menuHalf, burgerShare]), ["menu-1"]));
+
+    expect(rows).toEqual([]);
+    expect(host.querySelector("wt-course-heading")).toBeNull();
   });
 });
 

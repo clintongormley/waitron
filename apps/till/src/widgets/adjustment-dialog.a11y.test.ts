@@ -182,6 +182,28 @@ describe.each(["light", "dark"] as const)("till-adjustment-dialog a11y (%s theme
     await expectNoA11yViolations(host);
   });
 
+  it("has no violations saying which of a set menu's discounts it replaces", async () => {
+    const menu: AdjustTarget = {
+      lineId: "menu-1",
+      name: "Menú del día",
+      quantity: null,
+      total: "14.00",
+      unitTotal: null,
+    };
+    const { el, host } = await mount({ target: menu });
+    await pressed(el, 'input[name="reason"]');
+    await previewed(el, {
+      reduction: "14.00",
+      nominalValue: "14.00",
+      billTotal: { before: "14.00", after: "1.40" },
+      needsApproval: null,
+      lines: [],
+      replaces: { action: "discount_percent", percentBp: 1000, amount: "1.40" },
+    });
+    expect(el.shadowRoot!.querySelector("[data-replaces]")).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
+
   it("has no violations showing the nearest amount and a refusal before confirming", async () => {
     const { el, host } = await mount({ kind: "discount", target: wholeBill });
     await pressed(el, 'input[name="discountKind"][value="amount"]');

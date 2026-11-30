@@ -58,9 +58,18 @@ function discountLabel(discount: PendingDiscountView, nameOf: BillDiscountsView[
   return `${value} · ${menu}`;
 }
 
-/** The Discounts heading and a row for each discount not on one dish, in the order given. */
-export function discountFoot(view: BillDiscountsView): TemplateResult | typeof nothing {
-  const shown = view.discounts.filter((discount) => discount.target.kind !== "line");
+/** The Discounts heading and a row for each discount not on one dish, in the order given, less
+ * those on a set menu in `setMenus`, which the surface draws under that set menu. */
+export function discountFoot(
+  view: BillDiscountsView,
+  setMenus: readonly string[] = [],
+): TemplateResult | typeof nothing {
+  const shown = view.discounts.filter(
+    (discount) =>
+      discount.target.kind === "bill" ||
+      (discount.target.kind === "set_menu" &&
+        (discount.target.lineId === null || !setMenus.includes(discount.target.lineId))),
+  );
   if (shown.length === 0) return nothing;
   return html`<div data-bill-discounts>
     <wt-course-heading level="3">${t("bill_discount.heading")}</wt-course-heading>
@@ -127,6 +136,30 @@ export function discountsUnder(
       .counter=${view.counter}
     ></till-bill-discount-row>`;
   })}`;
+}
+
+/** The discounts on the set menu `lineId`, drawn under it by their value. */
+export function setMenuDiscountsUnder(
+  view: BillDiscountsView | null,
+  lineId: string,
+  menuName: string,
+): TemplateResult | typeof nothing {
+  const shown =
+    view?.discounts.filter(
+      (discount) => discount.target.kind === "set_menu" && discount.target.lineId === lineId,
+    ) ?? [];
+  if (view === null || shown.length === 0) return nothing;
+  return html`${shown.map(
+    (discount) =>
+      html`<till-bill-discount-row
+        form="dish"
+        .discount=${discount}
+        .label=${discountValueText(discount)}
+        .dishName=${menuName}
+        .removing=${view.removing}
+        .counter=${view.counter}
+      ></till-bill-discount-row>`,
+  )}`;
 }
 
 /**
