@@ -170,7 +170,7 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
     n === 4
       ? {
           ...dish,
-          note: "no onions, sauce on the side, well done please, the chips on a separate plate, no salt on anything, a little extra lemon, and the dressing apart",
+          note: "no onions, sauce on the side, well done please, the chips on a separate plate, no salt on anything, a little extra lemon, the dressing apart, and bring it with the second round of drinks once the table has finished its starters",
         }
       : dish,
   );
