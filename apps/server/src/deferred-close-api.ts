@@ -75,8 +75,13 @@ function parseDelivery(value: unknown): BillInvoiceDelivery | null {
       ? {}
       : { deviceId: uuidField(delivery.deviceId, "delivery.deviceId") };
   if (delivery.medium === "receipt") {
-    onlyFields(delivery, ["medium", "deviceId"], "delivery.");
-    return { medium: "receipt", ...saving };
+    onlyFields(delivery, ["medium", "printerId", "deviceId"], "delivery.");
+    if (delivery.printerId === undefined) return { medium: "receipt", ...saving };
+    return {
+      medium: "receipt",
+      printerId: uuidField(delivery.printerId, "delivery.printerId"),
+      ...saving,
+    };
   }
   if (delivery.medium === "a4") {
     onlyFields(delivery, ["medium", "pagePrinterId", "deviceId"], "delivery.");

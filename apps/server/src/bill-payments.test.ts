@@ -56,7 +56,9 @@ import {
   enqueueOriginalReceipt,
   printerLookup,
   readOriginalReceiptPrint,
+  resolveInvoicePrinter,
 } from "./receipt-print.js";
+import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
 import { receiptPrinterLookup, usedReceiptLookup } from "./staged-invoice-printer.js";
 import { departments } from "@waitron/venue-service";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
@@ -3189,6 +3191,126 @@ describe("the invoice at full payment", () => {
       expect(await saleJobs(sale.id)).toEqual([{ printerId }]);
     },
   );
+
+  /** A phone that may print receipts, whose own receipt printer is Terrace and whose profile lists
+   * the receipt printer Bar for invoices, saves a full invoice on Bar; `gone` then happens to Bar,
+   * and the phone pays and asks for the original. */
+  async function phonePaysOnBar(gone?: "switched off" | "deleted" | "taken off the list") {
+    const billId = await tabWith("Beer");
+    const { phone, ids } = await inTx(async (tx) => {
+      const receipt = (name: string) =>
+        createPrinter(tx, { name, transport: "cloud_poll", pollId: `poll-${randomUUID()}` });
+      const ids = { bar: (await receipt("Bar")).id, terrace: (await receipt("Terrace")).id };
+      const { deviceId, profileId } = await seedDevice(tx, {
+        formFactor: "phone-portrait",
+        capabilities: ["print-receipt"],
+      });
+      await tx
+        .update(devices)
+        .set({ receiptPrinterId: ids.terrace })
+        .where(eq(devices.id, deviceId));
+      await listInvoicePrinter(tx, { profileId, printerId: ids.bar, isDefault: false });
+      return { phone: { ...venue.cfg, origin: deviceOrigin(deviceId), profileId }, ids };
+    });
+    expect(
+      await setOrderInvoiceChoice(
+        suite.db,
+        backend,
+        phone,
+        billId,
+        {
+          revision: 0,
+          invoiceType: "F1",
+          recipient: {
+            taxId: "B12345674",
+            legalName: "Cliente SL",
+            address: "2 Main Street, 28013 Madrid, Madrid",
+            countryCode: "ES",
+          },
+          delivery: { medium: "receipt", printerId: ids.bar },
+        },
+        { personId: OPERATOR, emailAvailable: false },
+      ),
+    ).toBe(1);
+    await inTx(async (tx) => {
+      if (gone === "switched off")
+        await tx.update(printers).set({ active: false }).where(eq(printers.id, ids.bar));
+      if (gone === "deleted")
+        await tx
+          .update(printers)
+          .set({ active: false, deletedAt: new Date().toISOString() })
+          .where(eq(printers.id, ids.bar));
+      if (gone === "taken off the list")
+        await tx
+          .update(deviceProfiles)
+          .set({ printerLists: sql`json_remove(${deviceProfiles.printerLists}, '$.invoice')` })
+          .where(eq(deviceProfiles.id, phone.profileId));
+    });
+    const paymentId = await insertPayment(billId, {
+      applied: 300,
+      deviceId: phone.origin.deviceId,
+    });
+    await inTx((tx) =>
+      completeBillPayment(
+        tx,
+        { ...fiscal(), admission: testTradingAdmission() },
+        phone,
+        paymentId,
+        new Date(),
+      ),
+    );
+    await printSaleReceipt({ db: suite.db, backend }, phone, billId, "original");
+    const [sale] = await inTx((tx) =>
+      tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
+    );
+    const jobs = await saleJobs(sale!.id);
+    return { phone, ids, sale: sale!, jobs };
+  }
+
+  it("prints a full invoice the paying phone saved on a receipt printer on that printer", async () => {
+    const { ids, sale, jobs } = await phonePaysOnBar();
+    expect(jobs).toEqual([{ printerId: ids.bar }]);
+    expect(await inTx((tx) => readOriginalReceiptPrint(tx, sale.id))).toEqual({
+      status: "queued",
+      jobId: expect.any(String),
+      canRetry: false,
+    });
+  });
+
+  it.each(["switched off", "deleted", "taken off the list"] as const)(
+    "prints a full invoice saved on a receipt printer since %s on the paying phone's own receipt printer, and names both",
+    async (gone) => {
+      const { ids, sale, jobs } = await phonePaysOnBar(gone);
+      expect(jobs).toEqual([{ printerId: ids.terrace }]);
+      expect(await inTx((tx) => readOriginalReceiptPrint(tx, sale.id))).toEqual({
+        status: "queued",
+        jobId: expect.any(String),
+        canRetry: false,
+        fallback: { chosen: "Bar", printer: "Terrace" },
+      });
+    },
+  );
+
+  it("retries a failed original on the chosen receipt printer from the phone that saved it", async () => {
+    const { phone, ids, sale } = await phonePaysOnBar();
+    await inTx((tx) =>
+      tx
+        .update(printJobs)
+        .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+        .where(eq(printJobs.saleId, sale.id)),
+    );
+    const state = (await inTx(async (tx) => {
+      const own = await resolveInvoicePrinter(tx, phone.origin);
+      return readInvoiceDeliveryState(tx, sale.id, {
+        emailAvailable: false,
+        printers: async () => (own === undefined ? [] : [own]),
+      });
+    }))!;
+    expect(state.receipt).toMatchObject({ status: "failed", canRetry: true });
+    expect(state.receiptPrinterWithdrawn).toBe(false);
+    await inTx((tx) => resendPrintJob(tx, (state.receipt as { jobId: string }).jobId));
+    expect(await saleJobs(sale.id)).toEqual([{ printerId: ids.bar }, { printerId: ids.bar }]);
+  });
 
   it("files a saved full-invoice choice through the full series when its bill is paid", async () => {
     const billId = await tabWith("Beer");

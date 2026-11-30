@@ -28,8 +28,12 @@ import {
   runServiceCommand,
 } from "./parties.js";
 import { billOwes } from "./party-close.js";
-import { enqueueOriginalReceipt, printerLookup } from "./receipt-print.js";
-import { usedInvoiceDelivery, usedReceiptLookup } from "./staged-invoice-printer.js";
+import { enqueueOriginalReceipt, printerLookup, type InvoiceFallback } from "./receipt-print.js";
+import {
+  invoiceFallback,
+  usedInvoiceDelivery,
+  usedReceiptLookup,
+} from "./staged-invoice-printer.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readSettledTicket, refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -57,6 +61,7 @@ export interface EndedMeal {
   invoiceNumber: string;
   total: string;
   owed: string;
+  fallback?: InvoiceFallback;
 }
 
 /**
@@ -122,7 +127,8 @@ export async function endMeal(
       const paper = used === null || used.medium === "receipt";
       const printers = usedReceiptLookup(tx, cfg, used, printerLookup(tx, cfg.origin));
       if (paper) assertProfileAction(device, "print-receipt", "receipt");
-      if (paper && (await printers("receipt")) === undefined)
+      const receipt = paper ? await printers("receipt") : undefined;
+      if (paper && receipt === undefined)
         throw new AppError("meal_end.no_printer", { workingOrderId: req.billId });
       if (!req.printAnyway) {
         const dishes = await unservedDishes(tx, req.billId);
@@ -175,7 +181,16 @@ export async function endMeal(
       } else {
         invoiceNumber = (await readInvoiceNumbers(tx, [saleId])).get(saleId)!;
       }
-      return { revision, workingOrderId: req.billId, saleId, invoiceNumber, total, owed };
+      const fallback = receipt && (await invoiceFallback(tx, used, receipt.id));
+      return {
+        revision,
+        workingOrderId: req.billId,
+        saleId,
+        invoiceNumber,
+        total,
+        owed,
+        ...(fallback !== undefined && { fallback }),
+      };
     },
   );
 }

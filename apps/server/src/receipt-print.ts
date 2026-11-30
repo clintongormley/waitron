@@ -11,6 +11,7 @@ import {
   readTaxpayer,
   sales,
   refunds,
+  workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -561,6 +562,9 @@ export async function enqueueManualDrawerOpen(
   await enqueuePrintJob(tx, printerId, DRAWER_KICK, "drawer");
 }
 
+/** The receipt printer the issuing device chose for a full invoice, gone, and the one it went to. */
+export type InvoiceFallback = { chosen: string; printer: string };
+
 export type OriginalReceiptPrint =
   | { status: "not_queued" }
   | {
@@ -569,6 +573,7 @@ export type OriginalReceiptPrint =
       canRetry: boolean;
       /** Only on a failed original: its printer was deleted, so it will never print there. */
       failureCode?: typeof PRINTER_DELETED;
+      fallback?: InvoiceFallback;
       handover?: { personId: string; confirmedAt: string };
     };
 
@@ -596,9 +601,17 @@ export async function readOriginalReceiptPrints(
       handedOverBy: printJobs.handedOverBy,
       handedOverAt: printJobs.handedOverAt,
       printerDeletedAt: printers.deletedAt,
+      printerId: printers.id,
+      printerName: printers.name,
+      chosen: sql<string | null>`case when ${sales.counterpartyTaxId} is not null
+        and ${workingOrders.invoiceDelivery} ->> '$.medium' = 'receipt'
+        and ${workingOrders.invoiceDelivery} ->> '$.deviceId' = ${sales.deviceId}
+        then ${workingOrders.invoiceDelivery} ->> '$.printerId' end`,
     })
     .from(printJobs)
     .innerJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
+    .innerJoin(sales, eq(sales.id, printJobs.saleId))
+    .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
     .where(
       and(
         inArray(printJobs.saleId, [...saleIds]),
@@ -613,7 +626,20 @@ export async function readOriginalReceiptPrints(
     if (jobs === undefined) bySale.set(row.saleId!, [row]);
     else jobs.push(row);
   }
-  return new Map(saleIds.map((saleId) => [saleId, originalReceiptOf(bySale.get(saleId) ?? [])]));
+  const chosenIds = [...new Set(rows.flatMap(({ chosen }) => (chosen === null ? [] : [chosen])))];
+  const chosen = new Map(
+    chosenIds.length === 0
+      ? []
+      : (
+          await tx
+            .select({ id: printers.id, name: printers.name })
+            .from(printers)
+            .where(and(isReceiptPrinter(), inArray(printers.id, chosenIds)))
+        ).map(({ id, name }) => [id, name]),
+  );
+  return new Map(
+    saleIds.map((saleId) => [saleId, originalReceiptOf(bySale.get(saleId) ?? [], chosen)]),
+  );
 }
 
 /** `jobs` are one sale's original receipt jobs, newest first. */
@@ -627,18 +653,26 @@ function originalReceiptOf(
     handedOverBy: string | null;
     handedOverAt: string | null;
     printerDeletedAt: string | null;
+    printerId: string;
+    printerName: string;
+    chosen: string | null;
   }[],
+  chosenNames: ReadonlyMap<string, string>,
 ): OriginalReceiptPrint {
   // A completed original attempt remains complete even if a later resend fails.
   const job = jobs.find((candidate) => candidate.status === "done") ?? jobs[0];
   if (job === undefined) return { status: "not_queued" };
   const handedOver = jobs.find((candidate) => candidate.handedOverBy !== null);
   const targetDeleted = job.printerDeletedAt !== null;
+  const chosen = job.chosen === null ? undefined : chosenNames.get(job.chosen);
   return {
     status: job.status,
     jobId: job.id,
     canRetry: job.status === "failed" && !targetDeleted && canResendPrintJob(job),
     ...(job.status === "failed" && targetDeleted ? { failureCode: PRINTER_DELETED } : {}),
+    ...(chosen !== undefined && job.chosen !== job.printerId
+      ? { fallback: { chosen, printer: job.printerName } }
+      : {}),
     ...(handedOver
       ? { handover: { personId: handedOver.handedOverBy!, confirmedAt: handedOver.handedOverAt! } }
       : {}),

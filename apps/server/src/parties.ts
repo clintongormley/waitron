@@ -62,7 +62,7 @@ import "./errors.js";
 /** A staged delivery choice as a bill shows it: who staged it stays on the server, the device it
  * was saved on does not. */
 export type BillInvoiceDelivery =
-  | { medium: "receipt"; deviceId?: string }
+  | { medium: "receipt"; printerId?: string; deviceId?: string }
   | { medium: "a4"; pagePrinterId: string; deviceId?: string }
   | { medium: "email"; recipient: string };
 
@@ -71,7 +71,8 @@ export function billInvoiceDelivery(choice: StagedInvoiceDelivery): BillInvoiceD
   const saving = choice.deviceId === undefined ? {} : { deviceId: choice.deviceId };
   if (choice.medium === "a4")
     return { medium: "a4", pagePrinterId: choice.pagePrinterId, ...saving };
-  return { medium: "receipt", ...saving };
+  const printer = choice.printerId === undefined ? {} : { printerId: choice.printerId };
+  return { medium: "receipt", ...printer, ...saving };
 }
 
 /** The customer a bill's stored choice names; null unless every required column holds a value. */
