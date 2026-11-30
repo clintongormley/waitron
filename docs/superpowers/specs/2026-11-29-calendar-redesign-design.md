@@ -346,7 +346,7 @@ English; the Spanish twin in the same change.
 | Now line | {dept}: closed, opens {time} · closed today | {dept}: cerrado, abre a las {time} · cerrado hoy |
 | Editors | A zone opens with its department. Paint Closed over the times this zone shuts early or opens late. | Una zona abre con su departamento. Pinta Cerrado en las horas en que cierra antes o abre más tarde. |
 | Zone caption | as {department} · closes {time} · opens {time} · own hours | como {department} · cierra a las {time} · abre a las {time} · horario propio |
-| Pop-up | A station takes orders while its periods run, plus their last orders. Change last orders in Periods | Un puesto recibe pedidos mientras duran sus periodos, más sus últimos pedidos. Cambiar últimos pedidos en Periodos |
+| Pop-up | A station takes orders while its periods run, plus their last orders. Change last orders in Periods | Una estación recibe pedidos mientras duran sus periodos, más sus últimos pedidos. Cambiar últimos pedidos en Periodos |
 | Pop-up | Edit {season}'s standard week | Editar la semana estándar de {season} |
 | Select days | Select days · ✓ Selecting days · Done | Seleccionar días · ✓ Seleccionando días · Listo |
 | Rota | Before you can fill a rota · Staffing needs · Everyone | Antes de poder hacer los turnos · Personal necesario · Todo el equipo |

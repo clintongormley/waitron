@@ -6,7 +6,7 @@ Abre **Calendario** en **Configuración del local**.
 
 Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Elige **Hoy** para volver a la fecha actual. La línea **Ahora** indica qué periodos están en curso y cuándo terminan. En Mes y Semana, la marca en las barras indica la hora actual. En Año, consulta los festivos y los días especiales debajo de las fechas de cada mes.
 
-Mes muestra los periodos de cada departamento con su propio color. Abre una fecha para ver el horario de cada departamento. La ventana muestra primero las zonas con un horario distinto y, debajo, nombra las que siguen el del departamento.
+Mes muestra los periodos de cada departamento con su propio color. Abre una fecha para consultar el horario de cada departamento y ver qué zonas abren más tarde o cierran antes.
 
 Para consultar el detalle por periodo, elige **Abrir esta semana** en la ventana del día. En Semana, pulsa el encabezado de un día o cualquiera de sus barras para abrir su horario. Un hueco en las barras de una zona indica que está cerrada durante ese tramo.
 

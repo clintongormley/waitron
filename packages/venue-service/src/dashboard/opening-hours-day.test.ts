@@ -98,7 +98,7 @@ describe("openingHoursDay", () => {
     setLocale("es");
     const box = dayBox("2026-12-14");
     expect(box.line).toBe("Company dinners");
-    expect(dayBox("2026-12-15").line).toBe("Horario habitual de Winter");
+    expect(dayBox("2026-12-15").line).toBe("Horario estándar de Winter");
     expect(dayBox("2026-12-15").rows[0]).toMatchObject({ note: "Terrace: como Restaurant" });
     expect(dayBox("2026-12-25").rows[0]!.text).toBe(VENUE_SERVICE_STRINGS.es["hours.closed"]);
     expect(dayBox("2026-12-01").rows[1]!.text).toBe("08:00–11:00 · 13:00–16:00 · 22:00–23:00");

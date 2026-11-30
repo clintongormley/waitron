@@ -15,6 +15,11 @@ import { stationShowModel, type ShowStation } from "./station-show.js";
 import { t } from "./strings.js";
 
 export const dayBoxActionStyles = css`
+  calendar-day-box a[slot="station-action"] {
+    display: inline-block;
+    max-inline-size: 100%;
+    font-weight: var(--wt-font-weight-bold);
+  }
   calendar-day-box a.week-action {
     display: inline-flex;
     align-items: center;
@@ -178,7 +183,7 @@ export function dayStationRows(
       missing = true;
       continue;
     }
-    const text = openHoursText(row.ranges.map(placeOnDay(day)));
+    const text = openHoursText(row.ranges.map(placeOnDay(day)), t("month.no_orders"));
     const names = groups.get(text) ?? [];
     names.push(station.name);
     groups.set(text, names);
@@ -191,17 +196,24 @@ export function dayStationRows(
       text: "",
       ...(missing && !failed ? { note: t("day.loading") } : {}),
     },
-    ...Array.from(groups, ([text, names]) => ({ name: names.join(" · "), text })),
+    ...Array.from(groups, ([text, names]) => ({
+      name: names.join(" · "),
+      stationNames: names,
+      text,
+    })),
   ];
 }
 
-export function openHoursText(ranges: readonly (ClosedRange & Placed)[]): string {
+export function openHoursText(
+  ranges: readonly (ClosedRange & Placed)[],
+  closed = t("hours.closed"),
+): string {
   const joined = joinPlacedRanges(ranges);
   return joined.length
     ? joined
         .map(({ startsAt, endsAt }) => format("day.open_range", { start: startsAt, end: endsAt }))
         .join(" · ")
-    : t("hours.closed");
+    : closed;
 }
 
 interface CalendarDayBoxView {

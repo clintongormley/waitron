@@ -466,31 +466,6 @@ describe("calendar-day-box", () => {
   });
 });
 
-it.each(["Winter standard hours", ""])(
-  "places season actions with line %s and names inherited hours",
-  async (line) => {
-    box.line = line;
-    const action = document.createElement("button");
-    action.slot = "season-action";
-    action.textContent = "Edit Winter's standard week";
-    box.append(action);
-    box.rows = [{ name: "Terrace", text: "09:00–00:00", inheritedFrom: "Restaurant" }];
-    await box.updateComplete;
-    box.show(anchor);
-    await expect.poll(() => action.checkVisibility()).toBe(true);
-    const slot = action.assignedSlot!;
-    expect(slot).not.toBeNull();
-    expect(slot.getRootNode()).toBe(box.shadowRoot);
-    const detail = box.shadowRoot!.querySelector("dd")!;
-    box.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
-    expect(getComputedStyle(detail).color).toBe("rgb(7, 8, 9)");
-    expect(detail.textContent).toContain("as Restaurant");
-    expect(action.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      detail.getBoundingClientRect().top,
-    );
-  },
-);
-
 it("calendar day fallback layout is positioned, hittable and light dismisses", async () => {
   await resizeViewport(390, 844);
   const action = document.createElement("button");
@@ -510,12 +485,16 @@ it("calendar day fallback layout is positioned, hittable and light dismisses", a
   expect(popup().getBoundingClientRect().height).toBe(0);
 });
 
-it("groups departments and prep stations, wraps between ranges and keeps own hours normal", async () => {
+it("shows a zone summary after the differing zone and wraps the times", async () => {
   box.sectioned = true;
   box.rows = [
-    { name: "Restaurant", text: "08:00–11:00 · 13:00–16:00 · 20:00–23:00", strong: true },
+    {
+      name: "Restaurant",
+      text: "08:00–11:00 · 13:00–16:00 · 20:00–23:00",
+      strong: true,
+      note: "Inside: as Restaurant",
+    },
     { name: "Terrace", text: "09:00–23:00" },
-    { name: "Inside", text: "08:00–11:00", inheritedFrom: "Restaurant" },
     { name: "Prep stations", text: "", strong: true, station: true },
     { name: "Grill", text: "", station: true },
     { name: "Restaurant", text: "Lunch 13:00–16:00 · Dinner 20:00–23:00" },
@@ -529,11 +508,13 @@ it("groups departments and prep stations, wraps between ranges and keeps own hou
   const terms = [...root.querySelectorAll("dt")];
   expect(Number(getComputedStyle(terms[0]!).fontWeight)).toBeGreaterThanOrEqual(600);
   expect(Number(getComputedStyle(terms[1]!).fontWeight)).toBeGreaterThanOrEqual(600);
-  expect(Number(getComputedStyle(terms[4]!).fontWeight)).toBeLessThan(600);
+  expect(Number(getComputedStyle(terms[3]!).fontWeight)).toBeLessThan(600);
   const details = [...root.querySelectorAll("dd")];
   box.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
   expect(getComputedStyle(details[1]!).color).not.toBe("rgb(7, 8, 9)");
-  expect(getComputedStyle(details[2]!).color).toBe("rgb(7, 8, 9)");
+  const note = root.querySelector("section p.line")!;
+  expect(note.textContent).toBe("Inside: as Restaurant");
+  expect(getComputedStyle(note).color).toBe("rgb(7, 8, 9)");
   const ranges = [...details[0]!.querySelectorAll(".range")];
   expect(ranges.map((range) => range.textContent)).toEqual([
     "08:00–11:00\u00a0·",
@@ -566,26 +547,34 @@ it("opens at an anchor-relative point, follows it on scroll and keeps keyboard p
   expect(popup().getBoundingClientRect().top).toBeCloseTo(anchor.getBoundingClientRect().bottom, 0);
 });
 
-it("gives sender ranges the row width beneath a long station name on a phone", async () => {
+it("wraps a 390 px station group between whole station names", async () => {
   await resizeViewport(390, 844);
   box.sectioned = true;
   box.rows = [
     { name: "Prep stations", text: "", strong: true, station: true },
-    { name: "Kitchen and pastry preparation", text: "", station: true },
-    { name: "Restaurant", text: "Lunch 13:00–16:00 · Dinner 20:00–23:00" },
+    { name: "Kitchen", text: "13:00–16:00 · 20:00–23:00" },
+    {
+      name: "Deli prep · Upstairs bar prep · Downstairs bar prep",
+      stationNames: ["Deli prep", "Upstairs bar prep", "Downstairs bar prep"],
+      text: "Closed",
+    },
   ];
   await box.updateComplete;
   box.show(anchor);
-  const details = box.shadowRoot!.querySelectorAll("dd");
-  expect(details[2]!.getBoundingClientRect().width).toBeGreaterThan(200);
-  const ranges = details[2]!.querySelectorAll<HTMLElement>(".range");
-  expect(ranges[0]!.getBoundingClientRect().height).toBeLessThan(25);
-  expect(ranges[1]!.getBoundingClientRect().top).toBeGreaterThan(
-    ranges[0]!.getBoundingClientRect().top,
+  const names = [...box.shadowRoot!.querySelectorAll(".station-name")];
+  expect(names.map((name) => name.textContent?.trim())).toEqual([
+    "Deli prep ·",
+    "Upstairs bar prep ·",
+    "Downstairs bar prep",
+  ]);
+  expect(names.at(-1)!.getBoundingClientRect().top).toBeGreaterThan(
+    names[0]!.getBoundingClientRect().top,
   );
-  expect(
-    Math.abs(ranges[1]!.getBoundingClientRect().right - ranges[0]!.getBoundingClientRect().right),
-  ).toBeLessThanOrEqual(6);
+  for (const name of names) {
+    const range = document.createRange();
+    range.selectNodeContents(name);
+    expect(new Set([...range.getClientRects()].map(({ top }) => top)).size).toBe(1);
+  }
 });
 
 it("keeps flat Staffing boxes content-sized while sectioned boxes get the wider layout", async () => {
@@ -616,4 +605,17 @@ it("keeps a filled phone pop-up between its date and the bottom of a crowded vie
   expect(placed.top).toBeGreaterThanOrEqual(anchor.getBoundingClientRect().bottom - 1);
   insideViewport(placed);
   expect(popup().scrollHeight).toBeGreaterThan(popup().clientHeight);
+});
+
+it("keeps the flat Staffing box's gap between its detail and actions", async () => {
+  box.detailLine = "This week’s rota: draft";
+  const action = document.createElement("button");
+  action.textContent = "Open rota";
+  box.append(action);
+  await box.updateComplete;
+  box.show(anchor);
+  const detail = box.shadowRoot!.querySelector("p.line")!;
+  await expect
+    .poll(() => action.getBoundingClientRect().top - detail.getBoundingClientRect().bottom)
+    .toBe(12);
 });

@@ -3,7 +3,6 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
 import type { DayPoint } from "./day-picking.js";
 import { flatParent, scrollTargets } from "./flat-tree.js";
-import { format } from "./hours-view.js";
 import { stationIcon } from "./station-icon.js";
 import { placePopover } from "./painter.js";
 import { t } from "./strings.js";
@@ -11,17 +10,16 @@ import { t } from "./strings.js";
 export interface DayBoxRow {
   name: string;
   station?: boolean;
+  stationNames?: readonly string[];
   text: string;
   additionalRanges?: readonly string[];
   spokenText?: string;
   /** Starts a section when the box uses sectioned rows. */
   strong?: boolean;
-  inheritedFrom?: string;
   note?: string;
 }
 
-/** Sends `calendar-day-box-close` when it closes; season actions use the named slot, other actions
- *  the default slot. */
+/** Sends `calendar-day-box-close` when it closes. */
 @customElement("calendar-day-box")
 export class CalendarDayBox extends LitElement {
   static override styles = [
@@ -69,22 +67,6 @@ export class CalendarDayBox extends LitElement {
         margin-inline-start: var(--wt-space-2);
         font-weight: var(--wt-font-weight-bold);
       }
-      .season {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin-block-start: var(--wt-space-1);
-      }
-      .season[hidden] {
-        display: none;
-      }
-      .season .line {
-        margin: 0;
-      }
-      .inherited {
-        color: var(--wt-color-text-muted);
-      }
       .visually-hidden {
         ${visuallyHiddenStyles}
       }
@@ -120,7 +102,7 @@ export class CalendarDayBox extends LitElement {
       dl.sectioned dt:not(.strong) {
         padding-inline-start: var(--wt-space-3);
       }
-      section:not([data-stations]) dt:not(.strong):has(+ dd:not(.inherited)) {
+      section:not([data-stations]) dt:not(.strong) {
         font-weight: var(--wt-font-weight-bold);
       }
       dl.sectioned dd {
@@ -152,21 +134,27 @@ export class CalendarDayBox extends LitElement {
       .actions {
         display: flex;
         flex-wrap: wrap;
-        column-gap: var(--wt-space-2);
+        gap: var(--wt-space-2);
+        margin-block-start: var(--wt-space-3);
       }
-      .actions ::slotted(*) {
+      .actions[hidden] {
+        display: none;
+      }
+      .sectioned .actions {
+        row-gap: 0;
+        margin-block-start: 0;
+      }
+      .sectioned .actions ::slotted(*) {
         margin-block-start: var(--wt-space-2);
       }
     `,
   ];
 
   @property() heading = "";
-  @property() stationName = "";
   toolbar?: Element;
   @property() name = "";
   @property() nameKind: "special" | "holiday" | "" = "";
   @property() line = "";
-  @property({ type: Boolean }) linkedLine = false;
   @property({ attribute: false }) rows: readonly DayBoxRow[] = [];
   @property({ type: Boolean }) sectioned = false;
   @property() message = "";
@@ -177,7 +165,7 @@ export class CalendarDayBox extends LitElement {
   @query("[popover]") private popup!: HTMLElement;
   @query("h2") private headingEl!: HTMLElement;
 
-  @state() private hasSeasonActions = false;
+  @state() private hasActions = false;
 
   #anchor: HTMLElement | undefined;
   #point?: DayPoint;
@@ -242,8 +230,11 @@ export class CalendarDayBox extends LitElement {
   readonly #onResize = this.#onScroll;
 
   #anchorInView(): boolean {
-    const date = this.#anchor!.getBoundingClientRect();
-    let top = Math.max(date.top, this.toolbar?.getBoundingClientRect().bottom ?? 0, 0);
+    const anchor = this.#anchor!;
+    const date = anchor.getBoundingClientRect();
+    const toolbar = this.toolbar;
+    const upper = toolbar && !toolbar.contains(anchor) ? toolbar.getBoundingClientRect().bottom : 0;
+    let top = Math.max(date.top, upper, 0);
     let left = Math.max(date.left, 0);
     let bottom = Math.min(date.bottom, innerHeight);
     let right = Math.min(date.right, innerWidth);
@@ -331,18 +322,22 @@ export class CalendarDayBox extends LitElement {
           <dt
             class=${`${row.strong ? "strong" : ""} ${this.sectioned && !row.text ? "heading" : ""}`}
           >
-            ${row.station && (!this.sectioned || !row.strong) ? stationIcon() : nothing}${row.name}
+            ${row.station && (!this.sectioned || !row.strong) ? stationIcon() : nothing}${
+              row.stationNames?.map(
+                (name, index, names) =>
+                  html`${index ? " " : nothing}<span class="range station-name"
+                      >${name}${index < names.length - 1 ? "\u00a0·" : nothing}</span
+                    >`,
+              ) ?? row.name
+            }
           </dt>
-          <dd
-            ?hidden=${this.sectioned && !row.text}
-            class=${row.inheritedFrom !== undefined ? "inherited" : ""}
-          >
+          <dd ?hidden=${this.sectioned && !row.text}>
             ${
               row.spokenText === undefined
                 ? this.#rowText(row)
                 : html`<span aria-hidden="true">${this.#rowText(row)}</span
                     ><span class="visually-hidden">${row.spokenText}</span>`
-            }${row.inheritedFrom !== undefined ? html`<span class="visually-hidden">, ${format("day.as_department", { name: row.inheritedFrom })}</span>` : nothing}
+            }
           </dd>
         `,
       )}
@@ -358,21 +353,13 @@ export class CalendarDayBox extends LitElement {
       @beforetoggle=${this.#beforeToggle}
       @toggle=${this.#toggle}
     >
-      <h2 id="heading" tabindex="-1">
-        ${this.heading}${this.stationName ? html` ${stationIcon()} ${this.stationName}` : nothing}
-      </h2>
+      <h2 id="heading" tabindex="-1">${this.heading}</h2>
       ${
         this.name
           ? html`<span class="name" data-test="name" data-kind=${this.nameKind}>${this.name}</span>`
           : nothing
       }
-      <div class="season" ?hidden=${!this.line && !this.hasSeasonActions}>
-        ${this.line && !this.linkedLine ? html`<p class="line" data-test="line">${this.line}</p>` : nothing}
-        <slot
-          name="season-action"
-          @slotchange=${(event: Event) => (this.hasSeasonActions = (event.target as HTMLSlotElement).assignedElements().length > 0)}
-        ></slot>
-      </div>
+      ${this.line ? html`<p class="line" data-test="line">${this.line}</p>` : nothing}
       ${this.error ? html`<p class="error" data-test="error" role="alert">${this.error}</p>` : nothing}
       ${
         this.message
@@ -396,7 +383,12 @@ export class CalendarDayBox extends LitElement {
               : this.#rows(this.rows)
       }
       ${this.detailLine ? html`<p class="line">${this.detailLine}</p>` : nothing}
-      <div class="actions"><slot></slot></div>
+      <div class="actions" ?hidden=${!this.sectioned && !this.hasActions}>
+        <slot
+          @slotchange=${(event: Event) =>
+            (this.hasActions = (event.target as HTMLSlotElement).assignedElements().length > 0)}
+        ></slot>
+      </div>
     </div>`;
   }
 }

@@ -1367,7 +1367,6 @@ it.each([
     expect(paths.filter((path) => path.includes("/service-times?"))).toEqual([
       "/management-api/venue-service/stations/service-times?from=2026-11-30&to=2027-01-03",
     ]);
-    expect(dayBox(el)!.stationName).toBe("");
     const explanation = dayBox(el)!.shadowRoot!.querySelector(
       "section[aria-label='Prep stations']",
     )!;
@@ -1409,7 +1408,8 @@ it("closes the day box before the navigation guard handles its Periods link", as
   expect(openDuringNavigation).toEqual([false]);
 });
 
-it("groups stations with confirmed matching times, including closed stations", async () => {
+it.each(["en", "es"])("groups stations with confirmed matching hours in %s", async (locale) => {
+  setLocale(locale);
   const { el } = await mount("/opening-hours/view/week/show/all/week/2026-12-25");
   await expect.poll(() => week(el)!.station?.state).toBe("ready");
   await userEvent.click(dayName(el, "2026-12-25"));
@@ -1420,8 +1420,8 @@ it("groups stations with confirmed matching times, including closed stations", a
         .map(({ name, text }) => [name, text]),
     )
     .toEqual([
-      ["Prep stations", ""],
-      ["Default · Grill", "Closed"],
+      [locale === "es" ? "Estaciones de preparación" : "Prep stations", ""],
+      ["Default · Grill", locale === "es" ? "Cerrada" : "Closed"],
     ]);
 });
 
@@ -1462,6 +1462,15 @@ it("a fully closed station day opens its box from the closed stretch", async () 
   await userEvent.click(closed);
   await expect.poll(() => boxOpen(el)).toBe(true);
   expect(dayBox(el)!.line).toBe("Christmas Day");
+});
+
+it("keeps the phone Week pop-up open while its date heading remains visible on resize", async () => {
+  const { el } = await mount("/opening-hours/view/week/week/2026-12-09");
+  await toPhone(el);
+  await userEvent.click(dayName(el, "2026-12-09"));
+  await expect.poll(() => boxOpen(el)).toBe(true);
+  window.dispatchEvent(new Event("resize"));
+  expect(boxOpen(el)).toBe(true);
 });
 
 it("keeps a clicked station row anchored while its date heading is above a phone viewport", async () => {
