@@ -4293,10 +4293,9 @@ only while help is on (see Help mode). The setup wizard's shop step decides whic
 `FIELD_HINT` and `FIELD_HELP` maps for its text fields. The venue name is in both: `#field` gives
 it the "?" and no hint in Demo, where it starts filled in, and the hint otherwise. The
 receipt-language choice keeps its own
-"?" (`apps/setup/src/screens/venue-screen.ts`). One exception (owner, 2026-10-16, A755): Venue
-settings' Venue card starts filled in and carries no "?"; what a change to its name, postcode, city
-or time zone does is said in the card's review box once that field changes, and the receipt-address
-note sits once at the form's foot.
+"?" (`apps/setup/src/screens/venue-screen.ts`). In Venue
+settings, the Venue card puts a Help badge beside the locked Province label (owner, 2026-11-30,
+A1666). A time zone change still shows a review box.
 Give its question-mark button a localized `aria-label`. It opens on click, stays open while you
 interact with it, and closes when you press Escape or click anywhere outside it. Place it in the
 `help` slot of a `wt-input`, `wt-textarea`, `wt-combobox`, `wt-price-input`, `wt-number-stepper` or
@@ -5146,10 +5145,10 @@ business day runs"). Inside each card a row puts its label
 beside its value, with a 260px label column on wide screens and a stacked label and value on a phone
 (`settingsRows`), as the owner's approved mock-ups drew.
 
-In the Venue card, a changed name, postcode or city shows a warning beside its field. Province and
-time zone changes ask for acknowledgement and then focus Save. The clock preview shows local
-times, with UTC transition details and backup times in a closed disclosure. A locked row carries its reason as a
-description. If sales lock both province and time zone, both rows point to the reason under time zone.
+In the Venue card, field refusals appear under their own fields. Turn on Help to see why Province
+is read-only. Time zone changes ask for acknowledgement and then focus Save. The clock preview
+shows local times, with UTC transition details and backup times in a closed disclosure. The time
+zone row carries its own reason as a description when it is locked.
 If a new business-day start clashes with opening hours, the dialog explains why Save is disabled
 above its buttons and shows up to five distinct clashes. The opening-hours link asks before
 leaving a changed start.

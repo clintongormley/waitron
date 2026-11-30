@@ -104,8 +104,8 @@ safes and disabled incomplete forms without saying what was missing (`ui-login`,
 A short field explanation is the field's hint; one too long for a hint, or on a field that starts
 filled in, uses `wt-help-tooltip`, whose button closes on outside click or Escape (owner,
 2026-10-03).
-Venue settings' Venue card is the exception: it starts filled in and has no "?" (owner, 2026-10-16,
-A755; design-system.md, Forms).
+In Venue settings' Venue card, a Help badge beside the read-only Province label explains its
+lock (owner, 2026-11-30, A1666).
 
 A control with no text box to hold a hint keeps its "?": a file picker, a tick box, a dropdown that
 starts empty (owner, 2026-11-03, on setup's three file pickers, restore tick box and province).

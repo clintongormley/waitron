@@ -17,6 +17,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-address-lookup.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "./business-day-start-editor.js";
 import {
   areaOfChosenAddress,
@@ -39,6 +40,7 @@ import type {
 } from "../api/venue-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { guideHref } from "../help-guide.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
   VENUE_DETAIL_FIELDS,
@@ -90,11 +92,6 @@ const REASONS: Record<string, StringKey> = {
   business_day_history: "venue_details.business_day_history",
   geography_context: "venue_details.geography_context",
 };
-const FIELD_WARNINGS: Partial<Record<VenueDetailField, StringKey>> = {
-  name: "venue_details.name_warning",
-  postalCode: "venue_details.postcode_warning",
-  city: "venue_details.city_warning",
-};
 const nameOf = (field: VenueDetailField) => (field === "name" ? "venueName" : field);
 const AUTOCOMPLETE: Partial<Record<VenueDetailField, string>> = {
   addressLine1: "section-venue address-line1",
@@ -109,7 +106,6 @@ const SEARCH_FILLS: readonly VenueDetailField[] = [
   "postalCode",
   "city",
 ];
-const ADDRESS_FIELDS = [...SEARCH_FILLS, "province"] as const;
 
 @customElement("dashboard-venue-details-panel")
 export class VenueDetailsPanel extends LitElement {
@@ -154,16 +150,14 @@ export class VenueDetailsPanel extends LitElement {
       .address-line + .address-line {
         margin-block-start: var(--wt-space-1);
       }
-      .lock-reason,
-      .field-warning,
-      .address-notice {
+      .lock-reason {
         margin: 0;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         max-width: var(--wt-form-max-width);
       }
-      .field-warning {
-        margin-block-start: var(--wt-space-1);
+      .province-label {
+        position: relative;
       }
       @media (max-width: 48rem) {
         .pair {
@@ -663,28 +657,12 @@ export class VenueDetailsPanel extends LitElement {
     }
     if (this.isConnected) this.#readAfterAnswer();
   }
-  #sharedSalesLock(): boolean {
-    const { province, timeZone } = this.model!.policy;
-    return (
-      this.#isLockedRow("province") &&
-      this.#isLockedRow("timeZone") &&
-      province.reasons.length === 1 &&
-      timeZone.reasons.length === 1 &&
-      province.reasons[0] === "sales" &&
-      timeZone.reasons[0] === "sales"
-    );
-  }
-  #lockReason(field: VenueDetailField, sharedSalesLock: boolean): TemplateResult | typeof nothing {
+  #lockReason(field: VenueDetailField): TemplateResult | typeof nothing {
     const policy = this.model!.policy[field];
-    if (policy.decision !== "refuse" || (sharedSalesLock && field === "province")) return nothing;
+    if (policy.decision !== "refuse" || (field === "province" && this.#isLockedRow(field)))
+      return nothing;
     return html`<p class="lock-reason" id=${`reason-${field}`} data-test=${`reason-${field}`}>
-      ${
-        sharedSalesLock && field === "timeZone"
-          ? t("venue_details.province_zone_sales")
-          : policy.reasons
-              .flatMap((reason) => (REASONS[reason] ? [t(REASONS[reason]!)] : []))
-              .join(" ")
-      }
+      ${policy.reasons.flatMap((reason) => (REASONS[reason] ? [t(REASONS[reason]!)] : [])).join(" ")}
     </p>`;
   }
   #address(details: VenueDetailValues): TemplateResult[] {
@@ -727,11 +705,7 @@ export class VenueDetailsPanel extends LitElement {
       });
     return { value: selected ?? value, options };
   }
-  #field(
-    field: VenueDetailField,
-    warnings: VenueDetailPatch,
-    sharedSalesLock: boolean,
-  ): TemplateResult {
+  #field(field: VenueDetailField): TemplateResult {
     const expected = this.#expected;
     const generation = this.#generation;
     const change = (event: CustomEvent<{ value: string }>) => {
@@ -739,15 +713,27 @@ export class VenueDetailsPanel extends LitElement {
         this.#change(field, event);
     };
     const value = this.draft![field] ?? "";
-    const reason = this.#lockReason(field, sharedSalesLock);
+    const reason = this.#lockReason(field);
+    const label = t(LABELS[field]);
     if (this.#isLockedRow(field))
       return html`<div>
         ${settingsRows([
           {
-            label: t(LABELS[field]),
+            label:
+              field === "province"
+                ? html`<span class="province-label"
+                    >${label}<wt-help-tooltip
+                      mode="help-mode"
+                      aria-label=${fill("help.badge_label", { part: label })}
+                      guide-href=${guideHref("venue.address")}
+                      guide-label=${t("help.guide_link")}
+                      >${t("venue_details.province_help")}</wt-help-tooltip
+                    ></span
+                  >`
+                : label,
             value: value || t("venue_details.unset"),
             dataTest: `locked-${field}`,
-            describedBy: `reason-${sharedSalesLock && field === "province" ? "timeZone" : field}`,
+            describedBy: reason === nothing ? undefined : `reason-${field}`,
           },
         ])}${reason}
       </div>`;
@@ -774,9 +760,6 @@ export class VenueDetailsPanel extends LitElement {
         ${reason}
       </div>`;
     }
-    const warningKey = FIELD_WARNINGS[field];
-    const warning =
-      warningKey && value.trim() && warnings[field] !== undefined ? t(warningKey) : "";
     return html`<div class="field">
       ${
         field === "province"
@@ -794,7 +777,6 @@ export class VenueDetailsPanel extends LitElement {
               name=${nameOf(field)}
               autocomplete=${AUTOCOMPLETE[field] ?? nothing}
               label=${t(LABELS[field])}
-              .hint=${warning}
               .value=${value}
               ?required=${required}
               ?disabled=${this.submitting}
@@ -802,8 +784,6 @@ export class VenueDetailsPanel extends LitElement {
               @wt-change=${change}
             ></wt-input>`
       }
-      <!-- The input hint already supplies this text as its accessible description. -->
-      ${warning ? html`<p class="field-warning" aria-hidden="true">${warning}</p>` : nothing}
       ${reason}
     </div>`;
   }
@@ -845,10 +825,9 @@ export class VenueDetailsPanel extends LitElement {
       @wt-address-chosen=${(event: CustomEvent<AddressChosenDetail>) => this.#addressChosen(event)}
     ></wt-address-lookup>`;
   }
-  #fields(warnings: VenueDetailPatch): TemplateResult {
+  #fields(): TemplateResult {
     const pair = !this.#isLockedRow("postalCode") && !this.#isLockedRow("city");
-    const sharedSalesLock = this.#sharedSalesLock();
-    const field = (name: VenueDetailField) => this.#field(name, warnings, sharedSalesLock);
+    const field = (name: VenueDetailField) => this.#field(name);
     return html`<div class="fields">
       ${field("name")} ${field("addressLine1")} ${field("addressLine2")}
       ${
@@ -972,12 +951,11 @@ export class VenueDetailsPanel extends LitElement {
                         }}
                         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
                       >
-                        ${this.#fields(showWarnings ? patch : {})}
+                        ${this.#fields()}
                         ${
                           showWarnings && this.#reviewRequired(patch)
                             ? html`<div class="warnings" data-test="warnings">
                                 <strong>${t("venue_details.review")}</strong>
-                                ${patch.province !== undefined ? html`<p>${t("venue_details.geography_context")}</p>` : nothing}
                                 ${this.#clockChanges(patch) ? html`<p>${t("venue_details.clock_warning")}</p>` : nothing}
                                 ${this.#renderClockPreview()}
                                 ${
@@ -991,13 +969,6 @@ export class VenueDetailsPanel extends LitElement {
                                     : nothing
                                 }
                               </div>`
-                            : nothing
-                        }
-                        ${
-                          showWarnings && ADDRESS_FIELDS.some((field) => patch[field] !== undefined)
-                            ? html`<p class="address-notice" data-test="address-notice">
-                                ${t("venue_details.address_notice")}
-                              </p>`
                             : nothing
                         }
                         <wt-form-actions .error=${formError}>

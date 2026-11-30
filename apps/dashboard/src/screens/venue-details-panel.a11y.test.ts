@@ -1,7 +1,7 @@
 import { page } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
-import type { WtInput } from "@waitron/ui";
+import { setHelpMode, type WtInput } from "@waitron/ui";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { venueDetailsFixture, venueClockPreviewFixture } from "../testing/venue-details-fixture.js";
 import type { DashboardApi } from "../api/client.js";
@@ -10,6 +10,7 @@ import { VenueDetailsPanel } from "./venue-details-panel.js";
 
 afterEach(async () => {
   cleanupWidgets();
+  setHelpMode(false);
   setLocale("es-ES");
   await page.viewport(1280, 900);
 });
@@ -30,7 +31,7 @@ it.each(cases)(
       "locked",
       "legacy-null",
       "invalid",
-      "warnings",
+      "edited-name",
       "stale",
       "loading",
       "read-error",
@@ -83,6 +84,7 @@ it.each(cases)(
           ...venueClockPreviewFixture(),
           current: null,
         });
+      setHelpMode(state === "locked");
       const { el, host } = await mountWidget<VenueDetailsPanel>(
         "dashboard-venue-details-panel",
         { api, readOnly: state === "read-only" },
@@ -110,8 +112,8 @@ it.each(cases)(
               el.shadowRoot!.querySelector("[data-test=clock-preview]")?.textContent,
             ).toContain("2027-03-28T01:30:00.000Z");
         }
-        if (["invalid", "warnings", "stale", "refresh-error"].includes(state)) {
-          const name = state === "warnings" ? "venueName" : "addressLine1";
+        if (["invalid", "edited-name", "stale", "refresh-error"].includes(state)) {
+          const name = state === "edited-name" ? "venueName" : "addressLine1";
           const field = el.shadowRoot!.querySelector<WtInput>(`[name=${name}]`)!;
           field.dispatchEvent(
             new CustomEvent("wt-change", {
@@ -121,7 +123,7 @@ it.each(cases)(
             }),
           );
           await flush();
-          if (state !== "warnings") {
+          if (state !== "edited-name") {
             el.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
             await flush();
           }

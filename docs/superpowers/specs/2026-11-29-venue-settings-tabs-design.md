@@ -154,6 +154,10 @@ Appearance (order 90), so Venue settings is the last item of Venue setup.
 
 ## 5. The Venue card's edit form
 
+**Owner revision, 30 November 2026 at 19:32.** Remove the name, postcode, city and address hints
+below and the paragraph under locked Province. Put the Province explanation beside its label in
+Help. Field refusals still appear under the field, and the time zone keeps its own lock reason.
+
 - **No acknowledge step for name, postcode or city.** Each change shows its warning as one muted
   line directly under that field, and Save becomes available as soon as the draft changes (the
   Forms contract's usual rule). Shorter words:

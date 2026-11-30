@@ -173,7 +173,7 @@ it("fills the street, postcode and city from a chosen address, and Save sends th
   expect(field(el, "addressLine1").value).toBe("Calle Mayor 2");
   expect(field(el, "postalCode").value).toBe("28013");
   expect(field(el, "city").value).toBe("Madrid");
-  expect(field(el, "postalCode").shadowRoot!.querySelector("[data-hint]")).not.toBeNull();
+  expect(field(el, "postalCode").shadowRoot!.querySelector("[data-hint]")).toBeNull();
   await click(el, "[data-test=save]");
   expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
     changes: { addressLine1: "Calle Mayor 2", postalCode: "28013" },

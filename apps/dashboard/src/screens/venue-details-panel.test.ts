@@ -1,7 +1,7 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import type { WtInput, WtButton, WtFormActions } from "@waitron/ui";
+import { setHelpMode, type WtInput, type WtButton, type WtFormActions } from "@waitron/ui";
 import {
   cleanupWidgets,
   mountWidget,
@@ -97,6 +97,7 @@ async function editing(api: DashboardApi) {
 }
 afterEach(() => {
   cleanupWidgets();
+  setHelpMode(false);
   vi.restoreAllMocks();
   setLocale("es-ES");
 });
@@ -129,7 +130,7 @@ it("offers no edit or confirmation to a read-only supervisor", async () => {
   expect(q(el, "wt-input")).toBeNull();
   expect(q(el, "[data-test=acknowledge]")).toBeNull();
 });
-it("draws semantic shared fields, explicit unset text and a locked province explanation", async () => {
+it("draws semantic shared fields and explicit unset text for a locked province", async () => {
   setLocale("en-GB");
   const el = await editing(rig(venueDetailsFixture({ province: null, addressLine2: null })).api);
   expect(
@@ -139,10 +140,8 @@ it("draws semantic shared fields, explicit unset text and a locked province expl
   ).toEqual(["venueName", "addressLine1", "addressLine2", "city"]);
   expect(q(el, "[data-test=locked-province]")?.textContent).toContain("Not set");
   expect(q(el, "[data-test=locked-postalCode]")?.textContent).toContain("28001");
-  for (const name of ["province", "postalCode"])
-    expect(q(el, `[data-test=reason-${name}]`)?.textContent?.split("setup")).toHaveLength(2);
+  expect(q(el, "[data-test=reason-postalCode]")?.textContent?.split("setup")).toHaveLength(2);
   expect(field(el, "venueName").required).toBe(true);
-  expect(q(el, "wt-help-tooltip")).toBeNull();
 });
 
 it("uses the country-pack dropdown to preview and save Canary Islands time", async () => {
@@ -219,25 +218,15 @@ it("undoes a proposed replacement of an off-list zone and saves only the address
     expected: r.model.details,
   });
 });
-it("warns beneath a changed name and saves the normalized value without acknowledgement", async () => {
+it("saves a normalized venue name without a hint or acknowledgement", async () => {
   setLocale("en-GB");
   const { api, model } = rig();
   const el = await editing(api);
   change(el, "venueName", "  Cafe\u0301  ");
   await flush(el);
   const name = field(el, "venueName");
-  const warning = name.nextElementSibling as HTMLElement | null;
-  expect(warning?.textContent?.trim()).toBe(
-    "Past receipts, saved orders and departments keep the old name.",
-  );
-  expect(warning?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    name.getBoundingClientRect().bottom,
-  );
-  expect(warning?.getBoundingClientRect().height).toBeGreaterThan(1);
-  const input = name.shadowRoot!.querySelector("input")!;
-  expect(
-    name.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!)?.textContent,
-  ).toBe(warning?.textContent?.trim());
+  expect(name.nextElementSibling).toBeNull();
+  expect(name.shadowRoot!.querySelector("input")?.getAttribute("aria-describedby")).toBeNull();
   expect(q(el, "[data-test=acknowledge]")).toBeNull();
   expect(q(el, "[data-test=address-notice]")).toBeNull();
   expect(save(el).disabled).toBe(false);
@@ -514,7 +503,7 @@ it("shows a refusal without a visible field at the bottom without disabling retr
   ).toBe(true);
 });
 
-it("explains current-address printing for a street correction without changing saved issuer text", async () => {
+it("leaves the address notice out of the edit form", async () => {
   setLocale("en-GB");
   const { api } = rig();
   const el = await editing(api);
@@ -522,25 +511,21 @@ it("explains current-address printing for a street correction without changing s
   expect(q(el, "[data-test=address-notice]")).toBeNull();
   change(el, "addressLine1", "Corrected address");
   await flush(el);
-  expect(q(el, "[data-test=address-notice]")?.textContent).toContain("copies of earlier sales");
+  expect(q(el, "[data-test=address-notice]")).toBeNull();
   expect(q(business, "[data-test=issuer]")?.textContent).toContain("Issuer SL");
 });
 
-it("hides the field warnings and address notice while another field is invalid", async () => {
+it("waits for a valid draft before offering time zone acknowledgement", async () => {
   setLocale("en-GB");
   const el = await editing(rig().api);
-  const cityWarning = "Review public holidays in Calendar after changing the city.";
   change(el, "venueName", "Renamed");
   change(el, "city", "Toledo");
   await flush(el);
-  expect(field(el, "city").nextElementSibling?.textContent?.trim()).toBe(cityWarning);
-  expect(q(el, "[data-test=address-notice]")).not.toBeNull();
+  expect(field(el, "city").nextElementSibling).toBeNull();
   change(el, "postalCode", "4");
   change(el, "timeZone", "Atlantic/Canary");
   await flush(el);
   expect(field(el, "postalCode").error).toBe("");
-  expect(field(el, "city").nextElementSibling?.textContent?.trim()).toBe(cityWarning);
-  expect(q(el, "[data-test=address-notice]")).not.toBeNull();
   expect(q(el, "[data-test=warnings]")?.textContent).toContain("Past reports");
   expect(q(el, "[data-test=acknowledge]")).toBeNull();
   change(el, "venueName", "");
@@ -915,10 +900,28 @@ it("puts a sales-lock refusal from the server beside its field in words that rea
   expect(actions(el).error).toBe("Correct the highlighted fields to continue.");
 });
 
-it("draws no help buttons anywhere in the open form", async () => {
+it.each([
+  ["en-GB", "Help: Province", "You can’t change the province here."],
+  ["es-ES", "Ayuda: Provincia", "Aquí no puedes cambiar la provincia."],
+])("explains the locked province only through Help in %s", async (locale, label, explanation) => {
+  setLocale(locale);
+  setHelpMode(false);
   const el = await editing(rig().api);
-  expect(q(el, "form")).not.toBeNull();
-  expect(q(el, "wt-help-tooltip")).toBeNull();
+  expect(q(el, "[data-test=reason-province]")).toBeNull();
+  const row = q(el, "[data-test=locked-province]")!;
+  const help = row.previousElementSibling?.querySelector("wt-help-tooltip");
+  expect(help).toBeDefined();
+  expect(getComputedStyle(help!).display).toBe("none");
+
+  setHelpMode(true);
+  await expect.poll(() => getComputedStyle(help!).display).not.toBe("none");
+  const trigger = help!.shadowRoot!.querySelector("button")!;
+  expect(trigger.getAttribute("aria-label")).toBe(label);
+  trigger.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => trigger.getAttribute("aria-expanded")).toBe("true");
+  expect(help!.textContent?.trim()).toBe(explanation);
+  expect(save(el).disabled).toBe(true);
 });
 
 it("lets the browser fill the venue's postal address", async () => {
@@ -1042,7 +1045,7 @@ it("paints the open Venue card's action row in the card's colour inside the page
   );
 });
 
-it("shares the reason under the time zone when both province and time zone are locked by sales", async () => {
+it("describes the time zone lock beneath its row when there have been sales", async () => {
   setLocale("en-GB");
   const locked = venueDetailsFixture();
   locked.hasSales = true;
@@ -1053,13 +1056,9 @@ it("shares the reason under the time zone when both province and time zone are l
   const zone = q(el, "[data-test=locked-timeZone]")!;
   const note = q(el, "[data-test=reason-timeZone]")!;
   expect(zone.textContent?.trim()).toBe("Europe/Madrid");
-  expect(note.textContent?.trim()).toBe(
-    "Province and time zone are locked because the venue has recorded sales.",
-  );
-  expect([province, zone].map((row) => row.getAttribute("aria-describedby"))).toEqual([
-    note.id,
-    note.id,
-  ]);
+  expect(note.textContent?.trim()).toBe("Locked: the venue has recorded sales.");
+  expect(zone.getAttribute("aria-describedby")).toBe(note.id);
+  expect(province.hasAttribute("aria-describedby")).toBe(false);
   expect(note.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     zone.getBoundingClientRect().bottom,
   );
@@ -1408,10 +1407,6 @@ it.each([
   expect(note?.textContent?.trim()).toBe(t(`venue_details.${reason}`));
   expect(note?.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     row.getBoundingClientRect().bottom,
-  );
-  const province = q(el, "[data-test=locked-province]")!;
-  expect(province.parentElement!.nextElementSibling?.textContent?.trim()).toBe(
-    t("venue_details.geography_context"),
   );
 });
 

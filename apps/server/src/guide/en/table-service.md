@@ -236,6 +236,11 @@ If you [add your own mail server](email.md#set-up), Waitron emails every adminis
 email address about each change; if you get one that
 nobody in your team made, check the account straight away.
 
+## Correct the venue address {#venue-address}
+
+Open **Venue settings → Venue** and choose **Edit**. Correct the street address and, if needed,
+choose a postcode in the venue’s saved province. Then choose **Save**.
+
 ## Find a bill {#find-a-bill}
 
 **Find a bill** lists finished sales, newest first. Use the search field at the top to look up a

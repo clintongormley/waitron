@@ -1438,10 +1438,6 @@ export const en = {
   "action.account_settings": "Account settings",
   "action.account_settings_dialog": "Account settings…",
   "nav.group.reports": "Sales and tax",
-  "venue_details.address_notice":
-    "Receipts printed from now on, including copies of earlier sales, use the new address.",
-  "venue_details.province_zone_sales":
-    "Province and time zone are locked because the venue has recorded sales.",
   "business_day.title": "Business-day start",
   "business_day.starts_at": "Starts at",
   "business_day.starts_at_help":
@@ -1542,10 +1538,8 @@ export const en = {
   "venue_details.time_zone_current": "{zone} (current)",
   "venue_details.review": "Review these changes before saving.",
   "venue_details.acknowledge": "I have reviewed these changes",
-  "venue_details.name_warning": "Past receipts, saved orders and departments keep the old name.",
   "venue_details.postcode_invalid": "Check the postcode for this address.",
-  "venue_details.postcode_warning": "Use a postcode in the saved province.",
-  "venue_details.city_warning": "Review public holidays in Calendar after changing the city.",
+  "venue_details.province_help": "You can’t change the province here.",
   "venue_details.current_clock": "Now",
   "venue_details.proposed_clock": "After saving",
   "venue_details.local_time": "Local date and time",
@@ -6582,10 +6576,6 @@ export const es: Record<StringKey, string> = {
   "nav.setting_open": "Abrir",
   "nav.setting_retry": "Reintentar",
   "nav.no_matches": "Ninguna página coincide.",
-  "venue_details.address_notice":
-    "Los recibos que se impriman a partir de ahora, incluidas las copias de ventas anteriores, usan la nueva dirección.",
-  "venue_details.province_zone_sales":
-    "La provincia y la zona horaria están bloqueadas porque el local tiene ventas registradas.",
   "business_day.title": "Inicio del día de trabajo",
   "business_day.starts_at": "Empieza a las",
   "business_day.starts_at_help":
@@ -6688,11 +6678,8 @@ export const es: Record<StringKey, string> = {
   "venue_details.time_zone_current": "{zone} (actual)",
   "venue_details.review": "Revisa estos cambios antes de guardar.",
   "venue_details.acknowledge": "He revisado estos cambios",
-  "venue_details.name_warning":
-    "Los recibos anteriores, los pedidos guardados y los departamentos conservan el nombre anterior.",
   "venue_details.postcode_invalid": "Revisa el código postal de esta dirección.",
-  "venue_details.postcode_warning": "Usa un código postal de la provincia guardada.",
-  "venue_details.city_warning": "Revisa los festivos en Calendario después de cambiar la ciudad.",
+  "venue_details.province_help": "Aquí no puedes cambiar la provincia.",
   "venue_details.current_clock": "Ahora",
   "venue_details.proposed_clock": "Después de guardar",
   "venue_details.local_time": "Fecha y hora local",

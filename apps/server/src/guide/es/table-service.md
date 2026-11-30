@@ -248,6 +248,11 @@ Para las cuentas cerradas como [pago aplazado](table-service.md#deferred-payment
 administrador con correo electrónico por cada cambio; si
 recibes uno por un cambio que nadie de tu personal ha hecho, revisa la cuenta enseguida.
 
+## Corregir la dirección del local {#venue-address}
+
+Abre **Ajustes del local → Local** y pulsa **Editar**. Corrige la dirección y, si hace falta,
+introduce un código postal de la provincia guardada. Después, pulsa **Guardar**.
+
 ## Buscar cuenta {#find-a-bill}
 
 **Buscar cuenta** muestra las ventas terminadas, de la más reciente a la más antigua. Usa el campo

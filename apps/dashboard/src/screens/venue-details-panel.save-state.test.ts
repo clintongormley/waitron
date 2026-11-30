@@ -165,8 +165,7 @@ it("marks a malformed changed postcode on Save and lets a corrected postcode be 
   expect(postcode.error).toBe("");
   expect(messages.error).toBe("");
   const input = postcode.shadowRoot!.querySelector("input")!;
-  const hint = postcode.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!)!;
-  expect(hint.textContent).toBe("Use a postcode in the saved province.");
+  expect(input.getAttribute("aria-describedby")).toBeNull();
   expect(await state(el)).toEqual(ready);
   await press(el, "[data-test=save]");
   expect(api.patchVenueDetails).toHaveBeenCalledExactlyOnceWith({
