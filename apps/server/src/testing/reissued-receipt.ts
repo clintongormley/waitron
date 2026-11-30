@@ -92,14 +92,15 @@ async function numbered(tx: Transaction, saleId: string): Promise<IssuedDocument
 /**
  * A receipt made a full invoice, through core's own writers: the open bill `billId` settled by a
  * receipt for one beer (3.00) and two chips (6.00) at 10%, paid by card; with `refundBeer`, the
- * beer given back by card (a corrective of -3.00 and its completed refund); then the swap, a
+ * beer given back by card (a corrective of -3.00 and its completed refund); `cardProvider`
+ * names the card payment's provider (default `fake`); then the swap, a
  * credit on the receipt series and a full invoice naming {@link REISSUE_CUSTOMER}. Gives the
  * taxpayer a domicile when it has none, as a full invoice needs.
  */
 export async function seedReissuedReceipt(
   venue: BillVenue,
   billId: string,
-  options: { refundBeer?: boolean } = {},
+  options: { refundBeer?: boolean; cardProvider?: string } = {},
 ): Promise<ReissuedReceipt> {
   const receiptId = await inTx(venue, async (tx) => {
     const { saleId } = await recordSale(tx, venue.backend, {
@@ -125,7 +126,7 @@ export async function seedReissuedReceipt(
       source: "device",
       deviceId: venue.deviceId,
       nodeId: venue.cfg.nodeId,
-      provider: "fake",
+      provider: options.cardProvider ?? "fake",
       paymentRef: `reissued-${billId}`,
       amount: 900,
       state: "captured",

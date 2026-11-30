@@ -36,6 +36,7 @@ import { listOrders, type OrderCursor, type OrderListFilter } from "./orders-lis
 import { readOrderDetail } from "./orders-detail.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
+import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import "./errors.js";
 
 let venue: OrderVenue;
@@ -291,6 +292,17 @@ describe("each status, from the product's own write paths", () => {
     });
     const detail = await inTx(venue, (tx) => readOrderDetail(tx, saleId, "all", false));
     expect(detail.lines.map((line) => [line.sent, line.sentNutrition])).toEqual([[false, null]]);
+  });
+});
+
+describe("a receipt made a full invoice", () => {
+  it("lists neither its credit nor its full invoice as a sale with no bill", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    const swap = await seedReissuedReceipt(venue, party.tabId);
+    const found = ids((await list("status=all&anyDate=true")).rows);
+    expect(found).toContain(party.tabId);
+    expect(found).not.toContain(swap.credit.saleId);
+    expect(found).not.toContain(swap.fullInvoice.saleId);
   });
 });
 

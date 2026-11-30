@@ -217,6 +217,17 @@ describe("which index a read starts from", () => {
       expect(result).toMatch(/working_orders_opened_at_idx/);
   });
 
+  it("invoices with no bill are read through the bill-id index, never the credit's", async () => {
+    for (const filter of [{}, { status: "unpaid" as const }]) {
+      for (const result of await plan(filter)) {
+        expect(result).toMatch(
+          /^SEARCH s USING INDEX sales_working_order_id_key \(working_order_id=\?\)$/mu,
+        );
+        expect(result).not.toMatch(/sales_one_credit_uq/u);
+      }
+    }
+  });
+
   // The control: if this one also names an index, the two above prove nothing.
   it("All at any date reads every bill, through neither index", async () => {
     for (const result of await plan({ status: "all" }))
