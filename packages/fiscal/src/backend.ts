@@ -546,8 +546,9 @@ export interface FiscalBackend {
    * With `restatement`, `sale` still carries the change, while the record files `restated`, the
    * invoice's figures after the change, in place of `replaced`, those of the version it names;
    * `operationDate` is the original sale's day as with `replaces`. `operationDate` is read only
-   * with `replaces` or `restatement`. The Veri*Factu backend ignores `rectifiesSaleId` and
-   * `restatement` until A1642 PR 1c, filing a correction by differences of `correctsSaleId`; it files
+   * with `replaces` or `restatement`. Until A1642 PR 1c the Veri*Factu backend refuses
+   * `restatement` with a plain `Error` before it reads or writes anything, and ignores
+   * `rectifiesSaleId`, filing a correction by differences of `correctsSaleId`; it files
    * `operationDate` only with `replaces`, and refuses a malformed one on any correction.
    */
   recordCorrection(

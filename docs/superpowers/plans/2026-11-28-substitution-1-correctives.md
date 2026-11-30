@@ -568,7 +568,8 @@ false, reason: "not_simplified" }` (`:49-51`), the answer an "I" corrective alre
   `FacturasRectificadas`; with `restatement`, read the named version's newest figures through
   `filedFiguresFor` and compare, then spread `restatementFields`; `FechaOperacion` through
   `fechaOperacionFor` (`backend.ts:136-144`). Register `replaced_figures_differ` beside Task 6a's
-  reason.
+  reason. Remove the plain `Error` PR 1b throws at the top of `recordCorrection` for a correction
+  carrying `restatement`, and the contract comment's sentence saying it refuses one.
 - [ ] **Step 4:** the command passes; then
   `pnpm --filter @waitron/fiscal-verifactu exec vitest run src/write-path.e2e.test.ts src/inmutabilidad.test.ts`.
 - [ ] **Step 5:** commit. **PR 1c leaves:** nothing changes for anyone; the writer can file a
