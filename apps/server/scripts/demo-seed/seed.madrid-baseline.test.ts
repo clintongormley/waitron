@@ -1518,6 +1518,25 @@ for (const locale of ["en", "es"] as const) {
         ),
         { ...correctsKey, from: "credits_sale_id" },
       ].sort((a, b) => a.id - b.id);
+      salesTable.columns.splice(
+        salesTable.columns.findIndex((column) => column.name === "replaces_original") + 1,
+        0,
+        { name: "restates_sale_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "restated_total", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "restated_vat_breakdown", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(salesTable.rows)) {
+        row.restates_sale_id = null;
+        row.restated_total = null;
+        row.restated_vat_breakdown = null;
+      }
+      const creditsKey = salesTable.foreignKeys.find((key) => key.from === "credits_sale_id")!;
+      salesTable.foreignKeys = [
+        ...salesTable.foreignKeys.map((key) =>
+          key.id >= creditsKey.id ? { ...key, id: key.id + 1 } : key,
+        ),
+        { ...creditsKey, from: "restates_sale_id" },
+      ].sort((a, b) => a.id - b.id);
       records.foreignKeys.push({
         id: 4,
         seq: 0,

@@ -19,6 +19,7 @@ import type {
   ClockStepRecorded,
   ClockStepRequest,
   CorrectionAdmission,
+  CorrectionRequest,
   CreditAdmission,
   Counterparty,
   FiscalBackend,
@@ -581,7 +582,7 @@ export class VerifactuBackend implements FiscalBackend {
   async recordCorrection(
     tx: Transaction,
     sale: SaleForFiscalRecord,
-    correction: { correctsSaleId: SaleId; replaces?: true; operationDate?: string },
+    correction: CorrectionRequest,
   ): Promise<FiscalRecordRef> {
     const { operationDate } = correction;
     refuseMalformedOperationDate(operationDate);

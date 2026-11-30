@@ -23,6 +23,10 @@ import {
 // triggers against this file instead of against what the product reads.
 import {
   BILL_NUMBER_DECREASE_REFUSAL,
+  CORRECTS_A_RESTATEMENT_REFUSAL,
+  RESTATES_A_CORRECTION_REFUSAL,
+  RESTATEMENT_AFTER_DIFFERENCES_REFUSAL,
+  RESTATEMENT_TARGET_REFUSAL,
   BILL_PAYMENT_CHANGE_REFUSAL,
   BILL_PAYMENT_DELETE_REFUSAL,
   REFUND_CHANGE_REFUSAL,
@@ -151,6 +155,8 @@ const EXPECTED_TRIGGERS = [
   "working_orders_reopened_from_insert",
   "working_orders_reopened_from_update",
   "sales_recipient_identity_insert",
+  "sales_restatement_names_latest",
+  "sales_corrects_an_invoice",
   "invoice_series_guard_update",
   "refunds_guard_update",
   "adjustment_refunds_require_sale_refund",
@@ -272,6 +278,35 @@ function replacement(id, total, correctsSaleId) {
   return sale(id, total, correctsSaleId)
     .replace("corrects_sale_id)", "corrects_sale_id, replaces_original)")
     .replace(/\)$/, ", 1)");
+}
+
+/** A restatement of `correctsSaleId` naming `restatesSaleId`, restated to 9.00. */
+function restatement(id, correctsSaleId, restatesSaleId) {
+  return sale(id, -100, correctsSaleId)
+    .replace(
+      "corrects_sale_id)",
+      "corrects_sale_id, restates_sale_id, restated_total, restated_vat_breakdown)",
+    )
+    .replace(/\)$/, `, '${restatesSaleId}', 900, '[]')`);
+}
+
+/** A corrective of `correctsSaleId`, written with a restatement's columns so it can share one. */
+function correctiveBesideRestatements(id, total, correctsSaleId) {
+  return sale(id, total, correctsSaleId)
+    .replace(
+      "corrects_sale_id)",
+      "corrects_sale_id, restates_sale_id, restated_total, restated_vat_breakdown)",
+    )
+    .replace(/\)$/, ", null, null, null)");
+}
+
+/** One INSERT of every row of `statements`, which name the same columns. */
+function oneInsert(...statements) {
+  const [first, ...rest] = statements;
+  return [
+    first,
+    ...rest.map((statement) => statement.slice(statement.indexOf(" values (") + 8)),
+  ].join(", ");
 }
 
 /** A sale of `workingOrderId`, as issuing one files it. */
@@ -781,6 +816,120 @@ describe("recipient identity guards", () => {
       recipient_identifier_type = 'passport', recipient_identifier_country_code = 'FR'
       where id = 'identity-updated-order'`,
       ),
+    ).toBeUndefined();
+  });
+});
+
+describe("sales_restatement_names_latest", () => {
+  it("refuses a restatement naming a sale of another invoice", () => {
+    connection.exec(sale("restate-target-a", 1000));
+    connection.exec(sale("restate-target-b", 1000));
+    expect(
+      refusalFor(connection, restatement("restate-wrong", "restate-target-a", "restate-target-b")),
+    ).toBe(RESTATEMENT_TARGET_REFUSAL);
+  });
+
+  it("refuses a restatement of an invoice corrected by differences", () => {
+    connection.exec(sale("restate-differenced", 1000));
+    connection.exec(sale("restate-difference", -100, "restate-differenced"));
+    expect(
+      refusalFor(
+        connection,
+        restatement("restate-late", "restate-differenced", "restate-differenced"),
+      ),
+    ).toBe(RESTATEMENT_AFTER_DIFFERENCES_REFUSAL);
+  });
+
+  it("accepts an invoice, its restatement, and a restatement of that", () => {
+    connection.exec(sale("restate-chain", 1000));
+    expect(
+      refusalFor(connection, restatement("restate-r1", "restate-chain", "restate-chain")),
+    ).toBeUndefined();
+    expect(
+      refusalFor(connection, restatement("restate-r2", "restate-chain", "restate-r1")),
+    ).toBeUndefined();
+  });
+
+  it("refuses two restatements in one INSERT naming each other", () => {
+    connection.exec(sale("restate-cycled", 1000));
+    expect(
+      refusalFor(
+        connection,
+        oneInsert(
+          restatement("restate-cycle-a", "restate-cycled", "restate-cycle-b"),
+          restatement("restate-cycle-b", "restate-cycled", "restate-cycle-a"),
+        ),
+      ),
+    ).toBe(RESTATEMENT_TARGET_REFUSAL);
+  });
+
+  it("accepts a restatement and a restatement of it in one INSERT, in that order", () => {
+    connection.exec(sale("restate-together", 1000));
+    expect(
+      refusalFor(
+        connection,
+        oneInsert(
+          restatement("restate-together-r1", "restate-together", "restate-together"),
+          restatement("restate-together-r2", "restate-together", "restate-together-r1"),
+        ),
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe("sales_corrects_an_invoice", () => {
+  it("refuses a corrective of a restatement", () => {
+    connection.exec(sale("corrects-original", 1000));
+    connection.exec(restatement("corrects-restated", "corrects-original", "corrects-original"));
+    expect(refusalFor(connection, sale("corrects-second", -50, "corrects-restated"))).toBe(
+      CORRECTS_A_RESTATEMENT_REFUSAL,
+    );
+  });
+
+  it("refuses a restatement of a correction by differences", () => {
+    connection.exec(sale("restates-differenced", 1000));
+    connection.exec(sale("restates-difference", -100, "restates-differenced"));
+    expect(
+      refusalFor(
+        connection,
+        restatement("restates-the-difference", "restates-difference", "restates-difference"),
+      ),
+    ).toBe(RESTATES_A_CORRECTION_REFUSAL);
+  });
+
+  it("refuses a corrective in one INSERT before the restatement it corrects", () => {
+    connection.exec(sale("corrects-ahead-original", 1000));
+    expect(
+      refusalFor(
+        connection,
+        oneInsert(
+          correctiveBesideRestatements("corrects-ahead", -50, "corrects-ahead-restated"),
+          restatement(
+            "corrects-ahead-restated",
+            "corrects-ahead-original",
+            "corrects-ahead-original",
+          ),
+        ),
+      ),
+    ).toBe(CORRECTS_A_RESTATEMENT_REFUSAL);
+  });
+
+  it("accepts a corrective of a correction by differences", () => {
+    connection.exec(sale("corrects-differenced", 1000));
+    connection.exec(sale("corrects-difference", -100, "corrects-differenced"));
+    expect(
+      refusalFor(connection, sale("corrects-difference-fix", 50, "corrects-difference")),
+    ).toBeUndefined();
+  });
+
+  it("accepts a corrective of an ordinary sale and of a replacement", () => {
+    connection.exec(sale("corrects-plain", 1000));
+    expect(
+      refusalFor(connection, sale("corrects-plain-fix", -100, "corrects-plain")),
+    ).toBeUndefined();
+    connection.exec(replacement("corrects-replacing", 1000, "corrects-plain"));
+    expect(
+      refusalFor(connection, sale("corrects-replacing-fix", -100, "corrects-replacing")),
     ).toBeUndefined();
   });
 });

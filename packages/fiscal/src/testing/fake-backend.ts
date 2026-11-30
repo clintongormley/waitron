@@ -1,9 +1,11 @@
 import { sql } from "drizzle-orm";
-import { AppError, decimal } from "@waitron/shared";
+import "../errors.js";
+import { AppError, decimal, decimalToCents } from "@waitron/shared";
 import type { Decimal, NodeId, SaleId } from "@waitron/shared";
 import type { Database, Transaction } from "@waitron/db";
 import type {
   CorrectionAdmission,
+  CorrectionRequest,
   CreditAdmission,
   FiledFigures,
   FiscalBackend,
@@ -124,6 +126,8 @@ export class FakeFiscalBackend implements FiscalBackend {
         -- void. JSON in a text column: the engine has no jsonb.
         vat_breakdown text,
         replaces integer not null default 0,
+        -- The version a correction names as the one it rectifies; NULL for a sale or a void.
+        rectifies_sale_id text,
         unique (node_id, sequence)
       );
     `);
@@ -222,7 +226,7 @@ export class FakeFiscalBackend implements FiscalBackend {
   async recordCorrection(
     tx: Transaction,
     sale: SaleForFiscalRecord,
-    correction: { correctsSaleId: SaleId; replaces?: true },
+    correction: CorrectionRequest,
   ): Promise<FiscalRecordRef> {
     const rows = await tx.execute<{ record_id: string }>(sql`
       select record_id from fake_fiscal_records
@@ -232,16 +236,42 @@ export class FakeFiscalBackend implements FiscalBackend {
     if (rows.rows[0] === undefined) {
       throw new AppError("fiscal.sale_not_recorded", { saleId: correction.correctsSaleId });
     }
+    const rectifiesSaleId = correction.rectifiesSaleId ?? correction.correctsSaleId;
+    if (correction.rectifiesSaleId !== undefined) {
+      const named = await tx.execute<{ record_id: string }>(sql`
+        select record_id from fake_fiscal_records
+        where sale_id = ${rectifiesSaleId} and kind in ('sale', 'correction')
+        limit 1
+      `);
+      if (named.rows[0] === undefined) {
+        throw new AppError("fiscal.sale_not_recorded", { saleId: rectifiesSaleId });
+      }
+    }
+    const { restatement } = correction;
+    if (
+      restatement !== undefined &&
+      decimalToCents(restatement.restated.total) !==
+        decimalToCents(restatement.replaced.total) + decimalToCents(sale.total)
+    ) {
+      throw new AppError("fiscal.restatement_total_mismatch", {
+        saleId: sale.saleId,
+        replaced: restatement.replaced.total,
+        change: sale.total,
+        restated: restatement.restated.total,
+      });
+    }
+    const filed = restatement?.restated ?? sale;
     return this.append(tx, {
       nodeId: sale.nodeId,
       saleId: sale.saleId,
       kind: "correction",
       invoiceNumber: sale.invoiceNumber,
-      total: sale.total,
+      total: filed.total,
       issuedAt: sale.issuedAt,
       offsetMinutes: sale.offsetMinutes,
-      vatBreakdown: sale.vatBreakdown,
+      vatBreakdown: filed.vatBreakdown,
       replaces: correction.replaces === true,
+      rectifiesSaleId,
     });
   }
 
@@ -354,6 +384,16 @@ export class FakeFiscalBackend implements FiscalBackend {
     return rows.rows;
   }
 
+  /** The version the correction filed for `saleId` names as the one it rectifies. */
+  async rectifiedVersionOf(saleId: SaleId): Promise<SaleId | undefined> {
+    const rows = await this.db.execute<{ rectifies: SaleId }>(sql`
+      select rectifies_sale_id as rectifies from fake_fiscal_records
+      where sale_id = ${saleId} and kind = 'correction'
+      limit 1
+    `);
+    return rows.rows[0]?.rectifies;
+  }
+
   /** The sales whose corrections on `nodeId` were recorded as replacements, in chain order. */
   async replacementsFor(nodeId: NodeId): Promise<string[]> {
     const rows = await this.db.execute<{ saleId: string }>(sql`
@@ -387,6 +427,7 @@ export class FakeFiscalBackend implements FiscalBackend {
       offsetMinutes: number;
       vatBreakdown?: readonly VatBreakdownLine[];
       replaces?: boolean;
+      rectifiesSaleId?: SaleId;
     },
   ): Promise<FiscalRecordRef> {
     const recordId = nextId();
@@ -403,11 +444,11 @@ export class FakeFiscalBackend implements FiscalBackend {
     await tx.execute(sql`
       insert into fake_fiscal_records
         (record_id, node_id, sale_id, sequence, kind, invoice_number, total, state,
-         vat_breakdown, replaces)
+         vat_breakdown, replaces, rectifies_sale_id)
       values
         (${recordId}, ${entry.nodeId}, ${entry.saleId}, ${sequence},
          ${entry.kind}, ${entry.invoiceNumber}, ${entry.total}, 'pending', ${vatBreakdown},
-         ${entry.replaces === true ? 1 : 0})
+         ${entry.replaces === true ? 1 : 0}, ${entry.rectifiesSaleId ?? null})
     `);
     return {
       backend: this.id,

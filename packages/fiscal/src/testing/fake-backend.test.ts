@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { AppError, decimal, jobOrigin, nodeId, saleId, seriesId } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import type { FiscalBackend, SaleForFiscalRecord } from "../backend.js";
+import type { CorrectionRequest, FiscalBackend, SaleForFiscalRecord } from "../backend.js";
 import { FakeFiscalBackend } from "./fake-backend.js";
 
 // The fake keys its records on node and ignores the till.
@@ -257,6 +257,31 @@ describe("recordCorrection", () => {
     }
   });
 
+  it("refuses a correction by differences that rectifies a version it never recorded", async () => {
+    const original = saleOn(NODE_A, 1);
+    await suite.db.transaction((tx) => backend.recordSale(tx, original));
+    const unrecorded = saleId("00000000-0000-0000-0000-000000000000");
+    const corrective = {
+      ...saleOn(NODE_A, 2),
+      saleId: saleId("22222222-3333-4444-5555-666666666666"),
+      total: decimal("-12.10"),
+    };
+    const error = await suite.db
+      .transaction((tx) =>
+        backend.recordCorrection(tx, corrective, {
+          correctsSaleId: original.saleId,
+          rectifiesSaleId: unrecorded,
+        }),
+      )
+      .then(
+        () => expect.unreachable("recordCorrection should have thrown"),
+        (thrown: unknown) => thrown,
+      );
+    expect((error as AppError).code).toBe("fiscal.sale_not_recorded");
+    expect((error as AppError).params).toEqual({ saleId: unrecorded });
+    expect((await backend.recordsFor(NODE_A)).map((r) => r.kind)).toEqual(["sale"]);
+  });
+
   it("records the correction as its own new record referencing the corrected sale", async () => {
     const original = saleOn(NODE_A, 1);
     await suite.db.transaction((tx) => backend.recordSale(tx, original));
@@ -277,6 +302,8 @@ describe("recordCorrection", () => {
     expect(records[1].total).toBe("-12.10");
     expect(ref.recordId).toBe(records[1].recordId);
     expect(ref.state).toBe("pending");
+    expect(await backend.rectifiedVersionOf(corrective.saleId)).toBe(original.saleId);
+    expect(await backend.rectifiedVersionOf(original.saleId)).toBeUndefined();
   });
 
   it("lists only the corrections recorded as replacements, on their own node", async () => {
@@ -306,6 +333,145 @@ describe("recordCorrection", () => {
     ]);
     expect(await backend.replacementsFor(NODE_A)).toEqual([replacement.saleId]);
     expect(await backend.replacementsFor(NODE_B)).toEqual([]);
+  });
+
+  describe("by restatement", () => {
+    const nine = {
+      total: decimal("9.00"),
+      vatBreakdown: [{ rate: decimal("10.00"), base: decimal("8.18"), tax: decimal("0.82") }],
+    };
+    const six = {
+      total: decimal("6.00"),
+      vatBreakdown: [{ rate: decimal("10.00"), base: decimal("5.45"), tax: decimal("0.55") }],
+    };
+    const three = {
+      total: decimal("3.00"),
+      vatBreakdown: [{ rate: decimal("10.00"), base: decimal("2.73"), tax: decimal("0.27") }],
+    };
+    const original = { ...saleOn(NODE_A, 1), ...nine };
+    const change = (invoiceNumber: number) => ({
+      ...saleOn(NODE_A, invoiceNumber),
+      saleId: saleId(`22222222-3333-4444-5555-${String(invoiceNumber).padStart(12, "0")}`),
+      total: decimal("-3.00"),
+      vatBreakdown: [{ rate: decimal("10.00"), base: decimal("-2.73"), tax: decimal("-0.27") }],
+    });
+    const figuresOf = (saleIds: SaleForFiscalRecord["saleId"][]) =>
+      suite.db.transaction((tx) => (backend as FiscalBackend).filedFiguresFor!(tx, saleIds));
+
+    beforeEach(() => suite.db.transaction((tx) => backend.recordSale(tx, original)));
+
+    it("files the restated figures, not the change, and names the version it rectifies", async () => {
+      const first = change(2);
+      const second = change(3);
+      await suite.db.transaction(async (tx) => {
+        await backend.recordCorrection(tx, first, {
+          correctsSaleId: original.saleId,
+          rectifiesSaleId: original.saleId,
+          restatement: { replaced: nine, restated: six },
+        });
+        await backend.recordCorrection(tx, second, {
+          correctsSaleId: original.saleId,
+          rectifiesSaleId: first.saleId,
+          restatement: { replaced: six, restated: three },
+        });
+      });
+
+      const records = await backend.recordsFor(NODE_A);
+      expect(records.map((r) => [r.saleId, r.kind, r.total])).toEqual([
+        [original.saleId, "sale", "9.00"],
+        [first.saleId, "correction", "6.00"],
+        [second.saleId, "correction", "3.00"],
+      ]);
+      expect(await backend.replacementsFor(NODE_A)).toEqual([]);
+      const answer = await figuresOf([first.saleId, second.saleId]);
+      expect(answer.get(first.saleId)).toEqual({
+        readable: true,
+        newest: six,
+        newestAnswered: six,
+      });
+      expect(answer.get(second.saleId)).toEqual({
+        readable: true,
+        newest: three,
+        newestAnswered: three,
+      });
+      expect(await backend.rectifiedVersionOf(first.saleId)).toBe(original.saleId);
+      expect(await backend.rectifiedVersionOf(second.saleId)).toBe(first.saleId);
+    });
+
+    it("refuses to rectify a version it never recorded, and writes nothing", async () => {
+      const unrecorded = saleId("00000000-0000-0000-0000-000000000000");
+      const error = await suite.db
+        .transaction((tx) =>
+          backend.recordCorrection(tx, change(2), {
+            correctsSaleId: original.saleId,
+            rectifiesSaleId: unrecorded,
+            restatement: { replaced: nine, restated: six },
+          }),
+        )
+        .then(
+          () => expect.unreachable("recordCorrection should have thrown"),
+          (thrown: unknown) => thrown,
+        );
+      expect((error as AppError).code).toBe("fiscal.sale_not_recorded");
+      expect((error as AppError).params).toEqual({ saleId: unrecorded });
+      expect((await backend.recordsFor(NODE_A)).map((r) => r.kind)).toEqual(["sale"]);
+    });
+
+    it("cannot be asked to replace and restate at once", () => {
+      const both = {
+        correctsSaleId: original.saleId,
+        replaces: true as const,
+        restatement: { replaced: nine, restated: six },
+      };
+      // @ts-expect-error -- a restatement never travels beside a replacement
+      const request: CorrectionRequest = both;
+      expect(request).toBe(both);
+    });
+
+    it("refuses restated figures that are not the replaced ones plus the change, and writes nothing", async () => {
+      const error = await suite.db
+        .transaction((tx) =>
+          backend.recordCorrection(tx, change(2), {
+            correctsSaleId: original.saleId,
+            restatement: { replaced: nine, restated: three },
+          }),
+        )
+        .then(
+          () => expect.unreachable("recordCorrection should have thrown"),
+          (thrown: unknown) => thrown,
+        );
+      expect((error as AppError).code).toBe("fiscal.restatement_total_mismatch");
+      expect((error as AppError).params).toEqual({
+        saleId: change(2).saleId,
+        replaced: "9.00",
+        change: "-3.00",
+        restated: "3.00",
+      });
+      expect((await backend.recordsFor(NODE_A)).map((r) => r.kind)).toEqual(["sale"]);
+    });
+
+    it("files the change itself when it rectifies a version without a restatement", async () => {
+      const first = change(2);
+      const second = change(3);
+      await suite.db.transaction(async (tx) => {
+        await backend.recordCorrection(tx, first, {
+          correctsSaleId: original.saleId,
+          rectifiesSaleId: original.saleId,
+          restatement: { replaced: nine, restated: six },
+        });
+        await backend.recordCorrection(tx, second, {
+          correctsSaleId: original.saleId,
+          rectifiesSaleId: first.saleId,
+        });
+      });
+
+      const answer = await figuresOf([second.saleId]);
+      expect(answer.get(second.saleId)).toEqual({
+        readable: true,
+        newest: { total: second.total, vatBreakdown: second.vatBreakdown },
+        newestAnswered: { total: second.total, vatBreakdown: second.vatBreakdown },
+      });
+    });
   });
 
   it("leaves no record behind when the transaction rolls back", async () => {

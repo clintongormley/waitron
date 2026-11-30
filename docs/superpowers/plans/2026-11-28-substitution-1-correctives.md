@@ -3,8 +3,8 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:subagent-driven-development (implementers
 > dispatched as `subagent_type: "implementer"`) to build this plan task by task. Steps use checkboxes.
 
-Status: written 2026-11-28 for lane L; revised the same day after one fresh-context review; not yet
-cleared. FISCAL: the owner lands every pull request, the verifactu library's included.
+Status: written 2026-11-28 for lane L; revised the same day after one fresh-context review; cleared by the watcher 2026-11-28 11:07
+(lane L `questions.md`). FISCAL: the owner lands every pull request, the verifactu library's included.
 
 **PR 0's answers (AEAT's test service, 2026-11-28 22:53 UTC, run
 [46198869219](https://github.com/waitron-io/verifactu/actions/runs/46198869219) on verifactu `main`
@@ -71,7 +71,10 @@ restatement of it. The *restated* figures are a restatement's corrected total an
   "D1, the owner's answer").
 - A corrective never corrects a corrective other than a Q37 replacement (Task 1's trigger, Task 3's
   refusal, Task 6b's admission, which answers a restatement `not_simplified` as it answers an "I"
-  today).
+  today). _2026-11-29 (watcher, lane L `questions.md`, 23:00): PR 1a's trigger refuses only a
+  corrective of a restatement and a restatement of a correction by differences; the full trigger,
+  with the reporting tests that build corrections of corrections rewritten or removed, is the next
+  A1642 PR, before go-live._
 - One rebuild of core's starting migration in flight at a time (PR 1's section lists them).
 
 ## Should this exist?
@@ -130,7 +133,7 @@ Each is this plan's best guess unless it quotes the owner. **A** marks one for t
 | S9 | **Crediting to zero an invoice that already has corrections** (Cancel or Reopen after a give-back) | Refused in this plan, as today (`sale.correction_not_whole`, `record-correction.ts:494-500`). **Plan 2 builds it**: a whole credit of minus the latest version's figures, naming the latest version, for receipts and full invoices. |
 | S10 | **The amount staff are told** | The give-back's answer and the till's end-screen line keep the change (−3,00), read from `sales.total` as CORRECT-FULL-INVOICE PR 4a's Task 13 and PR 5's Task 18 (built in PR 4a-choice, #4572) do. |
 | S11 (A) | **A date fix after a restatement (A1619 PR 2, not built)** | The date fix replaces the refused original in Q37's shape: the original's full figures, 0.00 rectified, naming the original. The restatements already filed stay, and the next correction names the newest restatement. Worked on 9 €, refused for its date, then 3 € given back by a restatement of 6 €: the date fix adds 9 and the restatement adds 6 − 9, so the tax agency holds 6, as it should, **only if it accepted that restatement**; if it refused it too, the restatement needs its own fix. A1619 PR 2 must then start the line of versions at the original when the target is a replacement, and widen S2's triggers to match. That PR is planned separately; this plan only states the default. PR 0 case I tests the restatement of a replacement this plan does build. |
-| S12 | **A version on another box** (A1614, a box that took over) | Read from its local record row like any other, as A1614 reads inherited records (`backend.ts:580-590` reads by `sale_id`, not by box). |
+| S12 | **A version on another box** (A1614, a box that took over) | Read from its local record row like any other, as A1614 reads inherited records (`backend.ts:590-600` reads by `sale_id`, not by box). |
 | S13 (O) | **A bill paid by bank transfer** | Its restatement prints the bank account as its invoice did: `deferredTenderQuery` (`receipt-deferred-payment.ts:20-35`) follows a restatement to its target as it follows a replacement. |
 
 ---
@@ -258,6 +261,10 @@ null` (cents), `sales.restatedVatBreakdown: { rate: string; base: string; tax: s
   `replaces_original` names Q37's replacement (the invoice's full amounts, moving no money), not every
   "S"; `supply_day` also on a restatement. Add both trigger names to `behavioural-triggers.test.ts`'s
   list with one refusing and one admitted case each. Rebuild core's starting migration.
+  _2026-11-30, as built in PR 1a: `sales_restatement_names_latest` also refuses a restated sale not
+  already stored (so a missing one is its refusal, not the foreign key's), `sales_corrects_an_invoice`
+  refuses a sale earlier in the same INSERT correcting the restatement being inserted, and
+  `sales_restatement_ck` requires `restated_total is not null`._
 - [ ] **Step 4:** run, each exit 0 and a non-zero `Tests` count:
   `pnpm --filter @waitron/db exec vitest run src/schema/sales.test.ts`, then from the root
   `pnpm exec vitest run scripts/schema-constraints.test.ts scripts/append-only-triggers.test.ts scripts/behavioural-triggers.test.ts scripts/starting-migrations.test.ts scripts/id-columns-are-references.test.ts`,
@@ -279,9 +286,10 @@ null` (cents), `sales.restatedVatBreakdown: { rate: string; base: string; tax: s
 
 - `latestVersionOf(tx: Transaction, targetId: SaleId): Promise<SaleId>` — the sale no other sale's
   `restates_sale_id` names, walking from `targetId` one indexed lookup (`sales_one_restatement_uq`)
-  per step; `targetId` when nothing restates it.
+  per step; `targetId` when nothing restates it. _2026-11-30, as built: one recursive query, which throws if the
+  line never ends._
 - `type Figures = FiledVersionFigures` (`{ total: Decimal; vatBreakdown: VatBreakdownLine[] }`,
-  `packages/fiscal/src/backend.ts:64-67`), so core and the backend pass one shape.
+  `packages/fiscal/src/backend.ts:76-79`), so core and the backend pass one shape.
 - `restate(replaced: Figures, change: Figures): Figures` — per rate by basis points, in whole cents;
   a rate whose base and VAT both end at 0 is dropped (S5); order: `replaced`'s rates, then new ones.
 - `figuresOfVersion(tx, saleId): Promise<Figures>` — a restatement's `restated_*`, else `total` and
@@ -377,6 +385,12 @@ with `replaces` or `restatement`; `replaces` beside `restatement` is refused.
   `pnpm --filter @waitron/fiscal exec vitest run` → implement → pass → commit. **PR 1a leaves:**
   nothing changes for anyone; every venue reset.
 
+_2026-11-30, as built in PR 1a: the argument is the exported union `CorrectionRequest`, so `replaces`
+beside `restatement` does not compile and no backend refuses it at run time (Task 6b needs no such
+refusal); the fake records the version each correction names and refuses a restated total that is
+not the replaced total plus the change; `filedReceiptFor` is unchanged (the fake answers only an
+ordinary sale's record, as before)._
+
 *(Task 5 is listed here for its contract but builds in PR 1a, before Task 3.)*
 
 ### Task 6a: the restatement's record fields (pure)
@@ -405,15 +419,14 @@ above zero and no restated base or VAT is negative.
 
 ### Task 6b: the backend files it, and admission tells a restatement from a replacement
 
-**Files:** `packages/fiscal-verifactu/src/backend.ts` (`recordCorrection`, `:567-691`; its record read
-`:580-590`), `correction-record-type.ts` (`:8-26`), `correction-admission.ts` (`:44-51`). Tests:
-`backend.test.ts`, `correction-record-type.test.ts`, `correction-admission.test.ts`,
+**Files:** `packages/fiscal-verifactu/src/backend.ts` (`recordCorrection`, from `:582`), `correction-record-type.ts` (`:8-26`), `correction-admission.ts` (`:44-51`), `credit-record.ts` (`creditAdmissionFor` hands its judgement to `correctionAdmissionFor`, so this change reaches a credit too). Tests:
+`backend.test.ts`, `correction-record-type.test.ts`, `correction-admission.test.ts`, `credit-record.test.ts`,
 `correction-amount.huella.test.ts`, `record-remedy-facts.test.ts`, `record-remedy-corrective.test.ts`.
 
 Today both readers take `tipo_rectificativa === "S"` to mean a Q37 replacement
 (`correction-record-type.ts:12`, `correction-admission.ts:46`), so after PR 3 a restatement's R5 "S"
 would be admitted as an invoice to correct, reachable through the Fiscal filing page's corrective
-remedy (`record-remedy-corrective.ts:159-161`, where `correctionTargetFor` returns a restatement
+remedy (`record-remedy-corrective.ts:161-168`, where `correctionTargetFor` returns a restatement
 unchanged), and its corrective would hang from a corrective that `correctivesOf` never counts. Both
 readers therefore read the record's sale's `replaces_original` (one join on `sales.id = sale_id`) and
 treat an "S" record as a replacement only when it is set: `correctionRecordType(original: {
@@ -429,11 +442,11 @@ false, reason: "not_simplified" }` (`:49-51`), the answer an "I" corrective alre
     F2's number and date; `validate` from `@waitron/verifactu` returns no errors;
   - the second names the first restatement's record (its own `NumSerieFactura`), rectified 5.45 /
     0.55; an "I" after it names the second;
-  - F1 → R1 "S" with the F1's stored `Destinatarios` (copied as at `backend.ts:654-656`) and a
+  - F1 → R1 "S" with the F1's stored `Destinatarios` (copied as at `backend.ts:664-666`) and a
     `FechaOperacion` when the F1 was issued on another day;
   - `FechaOperacion` absent when `operationDate` is the same day;
   - the named version refused by AEAT (submission `rechazado`) is still named, its figures used; one
-    with a subsanación is named by its newest version (the query at `:580-590`) with that version's
+    with a subsanación is named by its newest version (the query at `:590-600`) with that version's
     figures;
   - `replaced` differing from the named version's newest filed figures (`filedFiguresFor`) refuses
     `fiscal.correction_unsupported` with `reason: "replaced_figures_differ"`, nothing appended;
@@ -451,7 +464,7 @@ false, reason: "not_simplified" }` (`:49-51`), the answer an "I" corrective alre
   `Destinatarios`) and the named version's (`rectifiesSaleId ?? correctsSaleId`) for
   `FacturasRectificadas`; with `restatement`, read the named version's newest figures through
   `filedFiguresFor` and compare, then spread `restatementFields`; `FechaOperacion` through
-  `fechaOperacionFor` (`backend.ts:133-141`). Register `replaced_figures_differ` beside Task 6a's
+  `fechaOperacionFor` (`backend.ts:136-144`). Register `replaced_figures_differ` beside Task 6a's
   reason.
 - [ ] **Step 4:** the command passes; then
   `pnpm --filter @waitron/fiscal-verifactu exec vitest run src/write-path.e2e.test.ts src/inmutabilidad.test.ts`.
@@ -622,6 +635,12 @@ full invoice's R1 "I").
 The rule: a restatement when the invoice names nobody (`!fullInvoice`), it is not `wholeInvoice`, the
 target holds no correction by differences, and the restated total is above zero; otherwise by
 differences. Every caller is unchanged (S8).
+
+The full-invoice swap (#4704, #4728) knows only a Q37 replacement as a receipt's later version:
+`replacementOrSelf`, and with it `ReceiptStanding.standsAs` (`packages/core/src/receipt-standing.ts`),
+moves forward only to a Q37 replacement, and `admitReissue` (`packages/core/src/record-reissue.ts`)
+moves back only from one and refuses any other corrective. Once receipts are restated, decide here whether a restatement's id is treated as its receipt
+the same way, and correct `standsAs`'s doc to match.
 
 - [ ] **Step 1: failing end-to-end tests** (`apps/server/src/give-back-restatement.e2e.test.ts`), one
   case per caller whose answer differs (the restatement-then-restatement-then-"I" sequence is Task 3's,

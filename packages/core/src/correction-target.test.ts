@@ -5,10 +5,12 @@ import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { CORE_MIGRATIONS, captureError, saleReissues, sales, withTransaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { previewCorrectionAmounts } from "./correction-history.js";
-import { correctionTargetFor } from "./correction-target.js";
+import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
 import { recordCorrection } from "./record-correction.js";
+import { figuresOfVersion } from "./restatement-figures.js";
 import { recordReplacement } from "./record-replacement.js";
 import { seedBareSale, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
 
@@ -195,5 +197,89 @@ describe("correcting a credit", () => {
         ),
       credit,
     );
+  });
+});
+
+describe("latestVersionOf", () => {
+  const split = [{ rate: "10.00", base: "8.18", tax: "0.82" }];
+
+  function latestOf(saleId: SaleId): Promise<SaleId> {
+    return withTransaction(suite.db, (tx) => latestVersionOf(tx, saleId));
+  }
+
+  function restatement(target: SaleId, restates: SaleId, total: string): Promise<SaleId> {
+    return sale({
+      total: "-3.00",
+      correctsSaleId: target,
+      restatesSaleId: restates,
+      restatedTotal: total,
+      restatedVatBreakdown: split,
+    });
+  }
+
+  it("answers the target itself when nothing restates it", async () => {
+    const target = await sale({ total: "9.00" });
+    expect(await latestOf(target)).toBe(target);
+  });
+
+  it("walks the line of restatements to its end", async () => {
+    const target = await sale({ total: "9.00" });
+    const r1 = await restatement(target, target, "6.00");
+    const r2 = await restatement(target, r1, "5.00");
+    expect(await latestOf(target)).toBe(r2);
+  });
+
+  it("answers the restatement of a replacement that is the target", async () => {
+    const original = await sale({ total: "9.00" });
+    const replacement = await sale({
+      total: "9.00",
+      correctsSaleId: original,
+      replacesOriginal: true,
+    });
+    const r1 = await restatement(replacement, replacement, "6.00");
+    expect(await latestOf(replacement)).toBe(r1);
+  });
+
+  // The database refuses a cycle of restatements, so only a query answering no row reaches this.
+  it("throws rather than guess when the line has no end", async () => {
+    const target = await sale({ total: "9.00" });
+    const noEnd = { execute: () => Promise.resolve({ rows: [] }) } as unknown as Transaction;
+    await expect(latestVersionOf(noEnd, target)).rejects.toThrow(
+      `sales: the restatements of ${target} never reach one nothing restates`,
+    );
+  });
+});
+
+describe("figuresOfVersion", () => {
+  it("reads a restatement's restated figures, and an invoice's own", async () => {
+    const target = await sale({
+      total: "9.00",
+      vatBreakdown: [{ rate: "10.00", base: "8.18", tax: "0.82" }],
+    });
+    const r1 = await sale({
+      total: "-3.00",
+      vatBreakdown: [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],
+      correctsSaleId: target,
+      restatesSaleId: target,
+      restatedTotal: "6.00",
+      restatedVatBreakdown: [{ rate: "10.00", base: "5.45", tax: "0.55" }],
+    });
+    const figures = (saleId: SaleId) =>
+      withTransaction(suite.db, (tx) => figuresOfVersion(tx, saleId));
+    expect(await figures(r1)).toEqual({
+      total: decimal("6.00"),
+      vatBreakdown: [{ rate: decimal("10.00"), base: decimal("5.45"), tax: decimal("0.55") }],
+    });
+    expect(await figures(target)).toEqual({
+      total: decimal("9.00"),
+      vatBreakdown: [{ rate: decimal("10.00"), base: decimal("8.18"), tax: decimal("0.82") }],
+    });
+  });
+
+  it("refuses a sale that does not exist", async () => {
+    const error = await captureError(() =>
+      withTransaction(suite.db, (tx) => figuresOfVersion(tx, "missing" as SaleId)),
+    );
+    expect(error).toMatchObject({ code: "sale.not_found", params: { saleId: "missing" } });
   });
 });

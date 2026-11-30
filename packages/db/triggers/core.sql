@@ -731,6 +731,59 @@ BEGIN
   );
 END;
 --> statement-breakpoint
+-- The restated sale must already be stored: foreign keys are checked only at the end of the
+-- statement, so a row later in the same INSERT would escape the checks here and in
+-- sales_corrects_an_invoice. The corrected sale is then stored too: it is the restated sale itself,
+-- or the invoice that restatement corrects. A restatement correcting no sale is left to sales_restatement_ck, and one
+-- naming itself to sales_restates_other_ck.
+CREATE TRIGGER sales_restatement_names_latest
+BEFORE INSERT ON sales
+FOR EACH ROW
+WHEN new.restates_sale_id IS NOT NULL AND new.corrects_sale_id IS NOT NULL
+  AND new.restates_sale_id <> new.id
+BEGIN
+  SELECT raise(abort, 'a restatement names its invoice or a restatement of it')
+  WHERE NOT exists (
+    SELECT 1 FROM sales
+    WHERE id = new.restates_sale_id
+      AND (id = new.corrects_sale_id
+        OR (corrects_sale_id = new.corrects_sale_id AND restates_sale_id IS NOT NULL))
+  );
+  SELECT raise(abort, 'an invoice corrected by differences is not restated')
+  WHERE exists (
+    SELECT 1 FROM sales
+    WHERE corrects_sale_id = new.corrects_sale_id
+      AND replaces_original = 0
+      AND restates_sale_id IS NULL
+  );
+END;
+--> statement-breakpoint
+-- A corrective's missing corrected sale is left to sales_corrects_fk, a restatement's to
+-- sales_restatement_names_latest. A stored sale that corrects a new restatement came earlier in the
+-- same statement than the restatement it names.
+CREATE TRIGGER sales_corrects_an_invoice
+BEFORE INSERT ON sales
+FOR EACH ROW
+WHEN new.corrects_sale_id IS NOT NULL
+BEGIN
+  SELECT raise(abort, 'a corrective corrects an invoice, not a restatement')
+  WHERE exists (
+    SELECT 1 FROM sales
+    WHERE id = new.corrects_sale_id
+      AND restates_sale_id IS NOT NULL
+  )
+  OR (new.restates_sale_id IS NOT NULL
+    AND exists (SELECT 1 FROM sales WHERE corrects_sale_id = new.id));
+  SELECT raise(abort, 'a restatement restates an invoice, not a correction')
+  WHERE new.restates_sale_id IS NOT NULL
+    AND exists (
+      SELECT 1 FROM sales
+      WHERE id = new.corrects_sale_id
+        AND corrects_sale_id IS NOT NULL
+        AND replaces_original = 0
+    );
+END;
+--> statement-breakpoint
 -- Created before working_orders_enforce_transition, so that trigger (SQLite fires the newest-created
 -- first) answers for an order that is not open. Pinned by the per-column cases in
 -- scripts/behavioural-triggers.test.ts.

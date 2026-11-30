@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "04875efc-a7bb-4594-a89e-54bec688132d",
+  "id": "fd0759a3-23a4-4ac2-aed1-935bb0ef100d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9948,6 +9948,27 @@
           "autoincrement": false,
           "default": false
         },
+        "restates_sale_id": {
+          "name": "restates_sale_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "restated_total": {
+          "name": "restated_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "restated_vat_breakdown": {
+          "name": "restated_vat_breakdown",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "credits_sale_id": {
           "name": "credits_sale_id",
           "type": "text",
@@ -10106,6 +10127,14 @@
           ],
           "isUnique": true
         },
+        "sales_one_restatement_uq": {
+          "name": "sales_one_restatement_uq",
+          "columns": [
+            "restates_sale_id"
+          ],
+          "isUnique": true,
+          "where": "\"sales\".\"restates_sale_id\" is not null"
+        },
         "sales_series_invoice_number_key": {
           "name": "sales_series_invoice_number_key",
           "columns": [
@@ -10168,6 +10197,19 @@
           "tableTo": "sales",
           "columnsFrom": [
             "credits_sale_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "sales_restates_fk": {
+          "name": "sales_restates_fk",
+          "tableFrom": "sales",
+          "tableTo": "sales",
+          "columnsFrom": [
+            "restates_sale_id"
           ],
           "columnsTo": [
             "id"
@@ -10254,7 +10296,15 @@
         },
         "sales_supply_day_ck": {
           "name": "sales_supply_day_ck",
-          "value": "\"sales\".\"supply_day\" is null or \"sales\".\"replaces_original\" = 1 or \"sales\".\"corrects_sale_id\" is null"
+          "value": "\"sales\".\"supply_day\" is null or \"sales\".\"replaces_original\" = 1 or \"sales\".\"corrects_sale_id\" is null\n        or \"sales\".\"restates_sale_id\" is not null"
+        },
+        "sales_restates_other_ck": {
+          "name": "sales_restates_other_ck",
+          "value": "\"sales\".\"restates_sale_id\" <> \"sales\".\"id\""
+        },
+        "sales_restatement_ck": {
+          "name": "sales_restatement_ck",
+          "value": "(\"sales\".\"restates_sale_id\" is null and \"sales\".\"restated_total\" is null\n          and \"sales\".\"restated_vat_breakdown\" is null)\n        or (\"sales\".\"restates_sale_id\" is not null and \"sales\".\"corrects_sale_id\" is not null\n          and \"sales\".\"replaces_original\" = 0 and \"sales\".\"restated_total\" is not null\n          and \"sales\".\"restated_total\" > 0\n          and \"sales\".\"restated_vat_breakdown\" is not null)"
         },
         "sales_total_ck": {
           "name": "sales_total_ck",
