@@ -1,7 +1,7 @@
 # A1625 slice 7 · Calendar layout and editors
 
 [Calendar design](../specs/2026-11-29-calendar-redesign-design.md), §§4.2, 4.11, 4.13–4.15, 6, 8–9.
-Proposed order after Claude’s plan review, subject to the watcher’s clearance. Each part can ship on
+The watcher cleared this order on 1 December at 00:55 after Claude’s plan review. Each part can ship on
 its own. Start each change with the named check failing, then implement and run it again.
 
 ## 7a · Staffing paint and role colours
@@ -12,16 +12,20 @@ block menus in `paint-grid.ts` and `staffing-grid.ts` into top-aligned side plac
 `paint-grid-parts.ts` (`placePopover`). Try the end side, then start. On a narrow screen keep the
 menu on screen using the existing fallback when neither side fits. Suppress the open block’s hover
 title. Other popovers keep their placement. Keep guide bands and hide covered labels between blocks.
-Move staffing grid styles into `staffing-grid-styles.ts` to stay under 1,000 lines. Group `laneLayout`
+Move staffing grid styles into `staffing-grid-styles.ts`. Expect `staffing-grid.ts` to finish near
+850 lines, below its 1,000-line limit. Group `laneLayout`
 in `packages/staffing/src/block-model.ts` per role ordered by `compareNamedLabels`. Keep the old
 within-role overlap math, sum the role widths and allow grid-local scroll only above the available
 width, at `--wt-tap-min` per lane. Add **Add staff role** to the staffing painter strings. Use
 `firstUnusedCalendarColour` in `staff-roles.ts` for starter Team and call `createStarterStaffRole`
 from `apps/server/scripts/demo-seed/seed-staff.ts` for the demo. Existing colours, Works in and name
-ordering stay as saved. Use `paint-grid{,-parts}.test.ts`, `staffing-grid.test.ts`, `block-model.test.ts`,
-both staffing painter suites, `venue-apply.test.ts`, `configuration-transfer.job-roles.test.ts` and
-`seed-staff.test.ts` to check side placement and fallback, stable chips, grouped overlaps and width,
-localized button behavior and saved colours. Run the existing paint and staffing axe suites.
+ordering stay as saved. `paint-grid-parts.test.ts` owns side placement and fallback. The paint and
+staffing grid tests check that their block menus ask for side placement and suppress the hover
+title. `block-model.test.ts` covers grouped overlaps, and the staffing grid checks day width and
+scroll. The staffing painters check stable chips and the localized button. `staff-roles.test.ts`
+covers the starter colour. Provisioning and seed tests keep their own setup, import and demo
+assertions, with import checking that a saved role keeps its colour. Run the paint and staffing
+axe suites.
 Estimate 190–240 product lines and 160–210 test lines, plus about 170 style lines moved.
 
 ## 7b · Keys and readable desktop Calendar
@@ -53,13 +57,15 @@ Compare beside d1. Estimate 160–220 product lines and 110–170 test lines.
 Move the existing actions to a sticky phone footer in `painter-frame.ts`, keeping one error line
 above them. Move and reword the coverage line in `season-painter.ts` and add a localized date count
 and list for special days. Put the special-day Name, Dates and Every year fields behind a phone
-`wt-disclosure` in `special-day-details.ts`, with their draft and request handling in
-`special-day-painter.ts` and the panel open for any field needing attention. Use Select days’ checkbox
+`wt-disclosure` in the new `special-day-details.ts`, with their draft and request handling in
+`special-day-painter.ts` and the panel open for any field needing attention. Move the details out
+early so `special-day-painter.ts` finishes near 1,900 lines, below its 2,000-line limit. Use Select days’ checkbox
 styling for the 44 px Closed and Close the whole venue targets. Feed `add-dates-calendar.ts` the saved
 month’s holiday, tint and Today marks using existing calendar helpers. Rename **Add period** in
 `strings.ts`. Keep `savableAtOpen` for a new day prefilled from a holiday. An invalid or unchanged
 draft stays quiet, with field feedback and retries as today. Cancel discards and the close cross
-keeps its confirmation. Keep midnight wording and solid marks. Exercise these behaviors in
+keeps its confirmation. Keep midnight wording and solid marks. Check both editors for sideways
+scroll at 390 px. Exercise these behaviors in
 `special-day-painter{,.save,.unsaved}.test.ts`, `season-painter.test.ts`, `painter-frame.test.ts`,
 `add-dates-calendar.test.ts` and their axe suites. Estimate 240–320 product lines and 160–220 test
 lines, plus about 110 lines moved out of the special-day painter.
