@@ -232,7 +232,6 @@ export class InvoiceDeliveryApi extends FullInvoiceReissueApi {
       requestKey,
     });
   }
-  /** Only a corrective full invoice (R1) gets through; the server refuses any other sale's email. */
   emailTransactionInvoice(
     saleId: string,
     recipient: string,

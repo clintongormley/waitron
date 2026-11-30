@@ -224,7 +224,7 @@ async function dishLines(
       lines = lines.map((line, i) => {
         const row = byLineNo.get(priced.lines[i]!.lineNo)!;
         // A full invoice made from a receipt stores a list total on every line, and a list unit
-        // price only where the receipt's line had one: a line nothing was taken off carries none.
+        // price only where the receipt's line had one.
         const keepsUnitPrice = row.reissued && row.listUnitPriceGross === null;
         const listGross = keepsUnitPrice && row.listGross === row.gross ? null : row.listGross;
         const display = { ...line };

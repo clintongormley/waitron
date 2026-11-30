@@ -1892,7 +1892,8 @@ Board 3 is the target. The order's bottom row becomes **Hold · Pay**.
   the "Receipt: Catalan" button); the printer; and "Full invoice (customer's name and NIF)". They
   are chosen before paying because once paid the sale is filed as a simplified invoice: a full
   invoice afterwards is a replacement (F3), which nothing issues today and asesor Q5(d) has not
-  answered. While full invoices are switched off (A741), the Full invoice box is not offered.
+  answered. (2026-11-30: no F3; a full invoice afterwards is a credit and a full invoice, made with
+  Find a bill's **Make it a full invoice**.) While full invoices are switched off (A741), the Full invoice box is not offered.
 - **The reader and the printer:** one line, "💳 Bar reader · 🖨 Bar printer", with **Change**
   (the two dropdowns), **Scan** (the camera; one button for both, the QR sticker says what it is on)
   and **NFC** (with the Pay window open, tapping a device's tag switches to it without opening
@@ -2052,5 +2053,5 @@ during implementation. Each new seating starts at Bill 1
 **A1261. A full invoice for a bill already paid, from the table's ⋮ (left open by A803 slice 3,
 Owner question 2, #2360).** As built, the ⋮ offers Full invoice only for a bill still to pay and
 not yet invoiced; for a paid bill it needs an invoice that replaces the paid ticket, which
-Refund (A802) does not issue. Once something does, offer it from the ⋮ for a paid bill. If the owner instead picks "show it
+Refund (A802) does not issue. Since TILL-REDESIGN-FISCAL PR 6 (2026-11-30), **Make it a full invoice** on a past receipt in Find a bill issues one (a credit for the receipt and a full invoice); offer the same flow from the ⋮ for a paid bill. If the owner instead picks "show it
 quiet and explain on tap", that needs a new sentence in English and Spanish first.
