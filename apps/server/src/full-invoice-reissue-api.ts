@@ -65,7 +65,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       "invoice.recipient_invalid": 400,
       "fiscal.taxpayer_domicile_missing": 409,
     },
-    "till.failed",
+    "full_invoice.failed",
   );
 
   /** The clock first, so a box waiting for its time reads no sale; then the session, read again
