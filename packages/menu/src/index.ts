@@ -8,7 +8,6 @@ export {
   dineInVatRateAt,
   dineInVatRateOn,
   followParentTakeawayVatRate,
-  readTakeawayVatChanges,
   readTakeawayVatSchedules,
   readVenueVatRates,
   removeTakeawayVatChange,

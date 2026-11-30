@@ -320,17 +320,6 @@ export function takeawayVatChangesAfter(
   );
 }
 
-/** Each named product's scheduled changes: its own rows that start after `today`, oldest first,
- * in one query; empty for a variant following its product. */
-export async function readTakeawayVatChanges(
-  tx: Transaction,
-  productIds: readonly string[],
-  today: string,
-): Promise<Map<string, { from: string; rate: string }[]>> {
-  const own = await readOwnTakeawayVatSchedules(tx, productIds);
-  return new Map(productIds.map((id) => [id, takeawayVatChangesAfter(own.get(id) ?? [], today)]));
-}
-
 /**
  * The variant follows its parent's rate again: its rows go. Refused as
  * `product.takeaway_vat_history` when that would change the rate of a day before `day`

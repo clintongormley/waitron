@@ -500,7 +500,9 @@ Review: FULL (fiscal), two Codex angles. PR body: D6, D7, D8.
   `readOwnTakeawayVatSchedules`; with `seen` (one product only), refuses `changed` when the row on
   `from` is not `seen` (D8); then deletes and inserts in `batches` (D11), D5 applied per product;
 - `removeTakeawayVatChange(tx, productId, from, rate, today)` per D8;
-- `readTakeawayVatChanges(tx, productIds, today)`: own rows starting after `today`.
+- `readTakeawayVatChanges(tx, productIds, today)`: own rows starting after `today` (deleted in
+  review, 2026-11-30: nothing called it; `readTakeawayVatRatesOf` in `product-editor.ts` answers one
+  product's changes).
 
 `product-editor.ts` (`readProductEditor` returns `takeawayVatChanges: { from: string; rate: string
 }[]`, empty for a variant following its product), `packages/shared/src/menu-document/product-types.ts`,

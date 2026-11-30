@@ -20,7 +20,6 @@ import {
   dineInVatRateAt,
   followParentTakeawayVatRate,
   readOwnTakeawayVatSchedules,
-  readTakeawayVatChanges,
   readTakeawayVatSchedules,
   readVenueVatRates,
   removeTakeawayVatChange,
@@ -29,6 +28,7 @@ import {
   setTakeawayVatRateFrom,
 } from "./takeaway-vat-rates.js";
 import { batches } from "./batches.js";
+import { readTakeawayVatRatesOf } from "./product-editor.js";
 import { countingReadsOf } from "../test/fixtures.js";
 
 // The batch size a case sets, so a few hundred rows span several statements.
@@ -858,11 +858,10 @@ describe("removeTakeawayVatChange", () => {
   });
 });
 
-describe("readTakeawayVatChanges", () => {
-  it("lists each product's own rows that start after today, oldest first", async () => {
+describe("readTakeawayVatRatesOf's changes", () => {
+  it("lists a product's own rows that start after today, oldest first, and none for a variant following it", async () => {
     const parent = await product();
     const following = await product(parent);
-    const bare = await product();
     await seedTakeawayVatRate(suite.db, parent, { rate: 400 });
     for (const [startsOn, rate] of [
       [MONDAY, 1000],
@@ -871,21 +870,22 @@ describe("readTakeawayVatChanges", () => {
       [WEDNESDAY, 500],
     ] as const)
       await seedTakeawayVatRate(suite.db, parent, { startsOn, rate });
-    const changes = await app((tx) =>
-      readTakeawayVatChanges(tx, [parent, following, bare], TUESDAY),
-    );
-    expect(changes).toEqual(
-      new Map([
-        [
-          parent,
-          [
-            { from: WEDNESDAY, rate: "5.00" },
-            { from: FAR_OFF, rate: "10.00" },
-          ],
-        ],
-        [following, []],
-        [bare, []],
-      ]),
-    );
+    const [ofParent, ofFollowing] = await app(async (tx) => [
+      await readTakeawayVatRatesOf(tx, parent, TUESDAY),
+      await readTakeawayVatRatesOf(tx, following, TUESDAY),
+    ]);
+    expect(ofParent).toEqual({
+      takeawayVatRate: "21.00",
+      takeawayVatRateWas: "21.00",
+      takeawayVatChanges: [
+        { from: WEDNESDAY, rate: "5.00" },
+        { from: FAR_OFF, rate: "10.00" },
+      ],
+    });
+    expect(ofFollowing).toEqual({
+      takeawayVatRate: null,
+      takeawayVatRateWas: null,
+      takeawayVatChanges: [],
+    });
   });
 });
