@@ -48,9 +48,13 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-bg);
   }
 
-  .side-by-side .draft-pane > .print-problem {
+  .side-by-side .draft-pane > .print-problem,
+  .side-by-side .draft-pane till-sent-orders::part(held-reminder) {
     margin-inline-start: calc(-1 * var(--wt-space-4));
     margin-inline-end: calc(-1 * var(--order-end-reach));
+  }
+
+  .side-by-side .draft-pane > .print-problem {
     margin-block-end: calc(-1 * var(--wt-space-3));
   }
 

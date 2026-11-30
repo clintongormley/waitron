@@ -58,6 +58,14 @@ export const sentOrdersStyles = [
         var(--wt-course-heading-padding-bottom);
       margin-block: calc(-1 * var(--wt-space-3)) calc(-1 * var(--wt-course-heading-padding-bottom));
     }
+    .held-later {
+      border-radius: var(--wt-radius-full);
+      padding: var(--wt-space-1) var(--wt-space-2);
+      background: var(--wt-color-surface-sunken);
+      color: var(--wt-color-text);
+      font-size: var(--wt-font-size-sm);
+      font-weight: var(--wt-font-weight-bold);
+    }
     .reminder {
       display: grid;
       grid-template-columns: var(--wt-space-5) minmax(0, 1fr);
@@ -70,7 +78,6 @@ export const sentOrdersStyles = [
       overflow-wrap: anywhere;
     }
     .reminder[data-group-reminder="due"] {
-      margin-block-start: var(--wt-space-2);
       background: var(--wt-color-notice-warning-tint);
       color: var(--wt-color-notice-text);
       font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);

@@ -18,12 +18,16 @@ export function sentOrderReminder(
   const names = due ? "" : courseNames();
   const label = groupName(group);
   const warning = due
-    ? html`${fireWarningWords(reminder, "table.reminder_due")} ·
-        <span class="reminder-age">${fireWarningAge(dueAt, now)}</span>`
+    ? html`${fireWarningWords(reminder, "table.reminder_due")}
+        <span class="reminder-age">· ${fireWarningAge(dueAt, now)}</span>`
     : [label, names, t("table.reminder_at").replace("{time}", clockTime(dueAt))]
         .filter(Boolean)
         .join(" · ");
-  return html`<div class="reminder" data-group-reminder=${due ? "due" : "waiting"}>
+  return html`<div
+    class="reminder"
+    part=${due ? "held-reminder" : nothing}
+    data-group-reminder=${due ? "due" : "waiting"}
+  >
     <svg
       aria-hidden="true"
       viewBox="0 0 24 24"

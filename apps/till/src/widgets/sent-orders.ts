@@ -721,54 +721,59 @@ export class TillSentOrders extends LitElement {
     const { state, firedAt } = section.title;
     return html`${names === "" ? nothing : `${names}\u00a0· `}${sentStateWords(state, firedAt, this.#heldNow())}`;
   }
-  #heldActions(section: SentSection, expected: HeldOrder): TemplateResult {
+  #heldActions(section: SentSection, expected: HeldOrder, fireInReminder: boolean): TemplateResult {
     const group = section.group!;
     const index = expected.ids.indexOf(group.id);
+    const fireAction = fireInReminder
+      ? html`<span class="held-later" slot="end" data-held-later
+          >${t("table.group_held_later")}</span
+        >`
+      : html`<wt-button
+          slot="end"
+          variant="secondary"
+          data-group-fire=${group.id}
+          ?disabled=${this.busy}
+          aria-label=${`${t("table.group_fire")} · ${groupName(group)}`}
+          @click=${() => this.#groupCommand("fire-group", group.id)}
+          >${t("table.group_fire")}</wt-button
+        >`;
     return html`${
-        expected.ids.length < 2
-          ? nothing
-          : keyed(
-              JSON.stringify(expected),
-              html`<wt-row-actions
-                slot="end"
-                data-group-more=${group.id}
-                label=${`${t("shell.more")} · ${groupName(group)}`}
-                align="end"
-              >
-                ${
-                  index > 0
-                    ? html`<wt-button
-                        icon="menu-up"
-                        data-group-earlier
-                        ?disabled=${this.busy}
-                        @click=${() => this.#reorder(expected, group.id, index - 1)}
-                        >${t("table.group_earlier")}</wt-button
-                      >`
-                    : nothing
-                }
-                ${
-                  index < expected.ids.length - 1
-                    ? html`<wt-button
-                        icon="menu-down"
-                        data-group-later
-                        ?disabled=${this.busy}
-                        @click=${() => this.#reorder(expected, group.id, index + 1)}
-                        >${t("table.group_later")}</wt-button
-                      >`
-                    : nothing
-                }
-              </wt-row-actions>`,
-            )
-      }
-      <wt-button
-        slot="end"
-        variant="secondary"
-        data-group-fire=${group.id}
-        ?disabled=${this.busy}
-        aria-label=${`${t("table.group_fire")} · ${groupName(group)}`}
-        @click=${() => this.#groupCommand("fire-group", group.id)}
-        >${t("table.group_fire")}</wt-button
-      >`;
+      expected.ids.length < 2
+        ? nothing
+        : keyed(
+            JSON.stringify(expected),
+            html`<wt-row-actions
+              slot="end"
+              data-group-more=${group.id}
+              label=${`${t("shell.more")} · ${groupName(group)}`}
+              align="end"
+            >
+              ${
+                index > 0
+                  ? html`<wt-button
+                      icon="menu-up"
+                      data-group-earlier
+                      ?disabled=${this.busy}
+                      @click=${() => this.#reorder(expected, group.id, index - 1)}
+                      >${t("table.group_earlier")}</wt-button
+                    >`
+                  : nothing
+              }
+              ${
+                index < expected.ids.length - 1
+                  ? html`<wt-button
+                      icon="menu-down"
+                      data-group-later
+                      ?disabled=${this.busy}
+                      @click=${() => this.#reorder(expected, group.id, index + 1)}
+                      >${t("table.group_later")}</wt-button
+                    >`
+                  : nothing
+              }
+            </wt-row-actions>`,
+          )
+    }
+    ${fireAction}`;
   }
   #serveAll(section: SentSection, released: readonly SentSlice[]): TemplateResult {
     const off = this.busy || released.length === 0;
@@ -791,6 +796,7 @@ export class TillSentOrders extends LitElement {
     section: SentSection,
     expected: HeldOrder,
     linesById: SentModel["linesById"],
+    fireInReminder: boolean,
   ): TemplateResult {
     const id = section.group?.id ?? "";
     const held = isHeld(section);
@@ -813,11 +819,11 @@ export class TillSentOrders extends LitElement {
                 data-group-drag=${id}
                 @contextmenu=${preventTouchContextMenu}
                 @pointerdown=${(event: PointerEvent) => this.#pressHeading(id, event)}
-                >${this.#title(section)}</span
+                >${fireInReminder ? this.#courseNames(section) || groupName(section.group!) : this.#title(section)}</span
               >`
             : html`<span class="section-title" data-section-title>${this.#title(section)}</span>`
         }
-        ${held ? this.#heldActions(section, expected) : nothing}
+        ${held ? this.#heldActions(section, expected, fireInReminder) : nothing}
         ${!held || released.length > 0 ? this.#serveAll(section, released) : nothing}
       </wt-course-heading>
       <ul
@@ -942,13 +948,13 @@ export class TillSentOrders extends LitElement {
       },
     });
   }
-  #reminder(section: SentSection, reminder: ReleaseReminder | null) {
+  #reminder(section: SentSection, reminder: ReleaseReminder | null, now: number) {
     if (reminder === null || section.group?.id !== reminder.groupId || !isHeld(section))
       return nothing;
     return sentOrderReminder(
       section.group,
       reminder,
-      this.#displayNow(),
+      now,
       () => this.#courseNames(section),
       this.busy,
       (name, groupId) => this.#groupCommand(name, groupId),
@@ -959,13 +965,19 @@ export class TillSentOrders extends LitElement {
     const model = live === null ? null : (this.#pressedModel ?? live);
     if (!model || model.sections.length === 0) return nothing;
     const expected = this.#heldOrder()!;
+    const now = this.#displayNow();
     return html`<section data-sent-panel ?data-course-prices=${this.coursePrices !== undefined}>
       <h2 class="visually-hidden">${t("table.sent_title")}</h2>
       ${repeat(
         model.sections,
         (section) => section.group?.id ?? null,
-        (section) =>
-          html`${this.#reminder(section, model.reminder)}${this.#section(section, expected, model.linesById)}`,
+        (section) => {
+          const fireInReminder =
+            isHeld(section) &&
+            section.group?.id === model.reminder?.groupId &&
+            reminderDueAt(model.reminder) <= now;
+          return html`${this.#reminder(section, model.reminder, now)}${this.#section(section, expected, model.linesById, fireInReminder)}`;
+        },
       )}
     </section>`;
   }
