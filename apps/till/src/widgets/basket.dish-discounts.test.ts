@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
-import { WorkingOrderStore } from "../state/working-order.js";
+import { type OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setLocale } from "../i18n/t.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -56,7 +56,18 @@ const onLine = (id: string, lineId: string, over: Partial<PendingDiscountView> =
     ...over,
   }) satisfies PendingDiscountView;
 
-async function basketWith(discounts: PendingDiscountView[]) {
+const baconPick = {
+  listId: "extras",
+  productId: "bacon",
+  name: "Bacon",
+  price: "1.50",
+  quantity: 1,
+};
+
+async function basketWith(
+  discounts: PendingDiscountView[],
+  picks: Pick<OrderLine, "extras" | "notOfferedExtras"> = { extras: [baconPick] },
+) {
   const store = new WorkingOrderStore();
   store.loadFrom(
     "wo-9",
@@ -66,9 +77,7 @@ async function basketWith(discounts: PendingDiscountView[]) {
         portionLineIds: ["burger-1", "burger-2"],
         product: burger,
         quantity: "2",
-        extras: [
-          { listId: "extras", productId: "bacon", name: "Bacon", price: "1.50", quantity: 1 },
-        ],
+        ...picks,
       },
     ],
     undefined,
@@ -180,4 +189,24 @@ it("draws a set menu's discount once, at the foot, since the basket draws no set
   expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
   expect(rows[0]!.closest("[data-bill-discounts]")).not.toBeNull();
   expect(label(rows[0]!)).toBe("10% · Set menu");
+});
+
+it("draws a discount on an extra the menu no longer offers under that extra's row, not the dish's", async () => {
+  const { rows } = await basketWith(
+    [onLine("d-bacon", "bacon-2", { action: "discount_percent", percentBp: 1000, amount: null })],
+    { notOfferedExtras: [{ ...baconPick, name: "Smoked bacon" }] },
+  );
+
+  expect(rows.map((row) => [label(row), drawnUnder(row).startsWith("Smoked bacon")])).toEqual([
+    ["10%", true],
+  ]);
+});
+
+it("names the extra on a discount drawn under the dish when the basket draws no row for that extra", async () => {
+  const { rows } = await basketWith(
+    [onLine("d-bacon", "bacon-2", { action: "discount_percent", percentBp: 1000, amount: null })],
+    {},
+  );
+
+  expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([["10% · Bacon", "the dish"]]);
 });

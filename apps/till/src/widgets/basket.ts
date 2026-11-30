@@ -778,7 +778,7 @@ export class TillBasket extends LitElement {
                         </wt-button>`
                   }
                 </div>
-                ${discountsUnder(this.discounts, discountIds.dish, sent)}
+                ${discountsUnder(this.discounts, discountIds.dish, sent, discountIds.unclaimed)}
                 ${
                   !this.lineDetails && !sent && this.makeAtStations.length > 1
                     ? html`<div class="line-actions">
@@ -842,7 +842,7 @@ export class TillBasket extends LitElement {
                   },
                 )}
                 ${(line.notOfferedExtras ?? []).map(
-                  (extra) => html`
+                  (extra, i) => html`
                     <div class="option">
                       <span class="name"
                         >${extra.name}${pickQuantityBadge(extra.quantity)}${notOfferedMarker()}</span
@@ -851,6 +851,7 @@ export class TillBasket extends LitElement {
                         >${formatMoney(extraGross(line, extra), currentLocale())}</span
                       >
                     </div>
+                    ${discountsUnder(this.discounts, discountIds.extras[(line.extras?.length ?? 0) + i] ?? [], sent)}
                   `,
                 )}
                 ${this.#answers(line).map((answer) => html`<div class="option modifier-answer"><span class="name">${answer}</span></div>`)}
@@ -1039,14 +1040,17 @@ export class TillBasket extends LitElement {
   }
 
   /** The stored lines `line`'s row and each of its extras' rows stand for, as discounts name them. */
-  #discountLineIds(line: OrderLine): { dish: string[]; extras: string[][] } {
-    if (this.discounts === null) return { dish: [], extras: [] };
+  #discountLineIds(line: OrderLine): ReturnType<typeof dishAndExtraLineIds> {
+    if (this.discounts === null) return { dish: [], extras: [], unclaimed: [] };
     const dishIds = line.portionLineIds ?? [line.workingOrderLineId ?? ""];
     const extraLines = dishIds.flatMap((id) => {
       const dish = this.#listedById.get(id);
       return dish === undefined ? [] : (this.#listedExtras.get(dish.lineNo) ?? []);
     });
-    return dishAndExtraLineIds(dishIds, extraLines, line.extras ?? []);
+    return dishAndExtraLineIds(dishIds, extraLines, [
+      ...(line.extras ?? []),
+      ...(line.notOfferedExtras ?? []),
+    ]);
   }
 
   /** An extras pick as listed: the dish's child row of the same product from the same list. */

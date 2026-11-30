@@ -191,11 +191,13 @@ async function screenWithNewBeer(
     answers = [answered],
     others = [],
     canSettle = true,
+    quotedDiscounts = [],
   }: {
     answered?: Promise<void>;
     answers?: readonly Promise<void>[];
     others?: PartyBill[];
     canSettle?: boolean;
+    quotedDiscounts?: DraftPreview["discounts"];
   } = {},
 ) {
   let reads = 0;
@@ -208,6 +210,7 @@ async function screenWithNewBeer(
       draftRevision: 2,
       exact: true,
       total: quoted,
+      discounts: quotedDiscounts,
       menus: [],
       copies: [],
       lines: [],
@@ -251,6 +254,17 @@ it("counts a whole-bill 10% on a dish not sent yet, as the box will once it is s
   expect(
     el.shadowRoot!.querySelector("[data-menu-foot]")!.textContent!.replace(/\s+/g, " ").trim(),
   ).toBe("Order 1 new · +€2.70");
+});
+
+it("shows what the box's quote takes off for each discount beside the quote's total, not the saved bill's figure", async () => {
+  const { el } = await screenWithNewBeer([tenPercent], "40.50", "43.20", {
+    quotedDiscounts: [{ id: "d-10", deduction: "4.80", holds: "yes" }],
+  });
+
+  await vi.waitFor(() => expect(payAmount(el)).toBe("€43.20"), { timeout: 2000 });
+  const row = el.shadowRoot!.querySelector<TillBillDiscountRow>("till-bill-discount-row")!;
+  await row.updateComplete;
+  expect(inRow(row, "[data-discount-amount]")).toBe("−€4.80");
 });
 
 it("shows no figure in Pay, the switcher, the ⋮ heading or Still to pay while the box's quote for a discounted bill's new dish is out, then the box's", async () => {

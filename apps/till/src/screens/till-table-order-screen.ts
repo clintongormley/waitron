@@ -211,7 +211,12 @@ import type { BillNameDetail } from "../widgets/bill-name-dialog.js";
 import type { PartyGuestsDetail } from "../widgets/party-guests-dialog.js";
 import type { OrderLinePatch } from "../api/orders-api.js";
 import type { FloorZone, TableState, TableParty, PartyBill } from "../api/floor-api.js";
-import type { DeadEndAnswer, Draft as PartyDraft, SplitSources } from "../api/drafts-api.js";
+import type {
+  DeadEndAnswer,
+  DraftPreview,
+  Draft as PartyDraft,
+  SplitSources,
+} from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type {
   CurrentOrderGroup,
@@ -1763,6 +1768,7 @@ export class TillTableOrderScreen extends LitElement {
   /** The bill's total with its unsent dishes from the set-menu bill or the box's quote; the box
    * takes a whole-bill discount off unsent dishes too, which their own prices do not show. */
   #quotedBill?: Pick<TableSetMenuBill, "total" | "savedTotal">;
+  #quotedDiscounts?: DraftPreview["discounts"];
   /** False while set menus or discounts could reprice the New order and the box's price is not in. */
   #risePriced = true;
   /** Pay shows no amount while {@link #risePriced} is false on an open bill the box can price: the
@@ -1812,6 +1818,7 @@ export class TillTableOrderScreen extends LitElement {
             this.#nameForLine(line),
           )
         : undefined;
+    this.#quotedDiscounts = saved === undefined ? undefined : quote?.discounts;
     this.#quotedBill =
       this.#setMenuDisplay ??
       (saved === undefined || quote === undefined
@@ -3247,7 +3254,13 @@ export class TillTableOrderScreen extends LitElement {
 
   readonly #discountsView = billDiscountsViews();
   #discounts() {
-    return this.#discountsView(this.#shownBill?.discounts, this.lines, this.discountRemoving);
+    return this.#discountsView(
+      this.#shownBill?.discounts,
+      this.lines,
+      this.discountRemoving,
+      false,
+      this.#quotedDiscounts,
+    );
   }
 
   #foot(store: WorkingOrderStore | null, pays: boolean): TemplateResult {
@@ -3414,7 +3427,7 @@ export class TillTableOrderScreen extends LitElement {
           );
           return html`<li data-sent-fallback-line=${dish!.id}>
             ${this.#sentFallbackLine(dish!, count)}
-            ${discountsUnder(this.#discounts(), ids.dish, true)}
+            ${discountsUnder(this.#discounts(), ids.dish, true, ids.unclaimed)}
             <ul>
               ${extras.map((extra, at) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count)}${discountsUnder(this.#discounts(), ids.extras[at]!, true)}</li>`)}
             </ul>

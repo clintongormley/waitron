@@ -11,6 +11,7 @@ import type { BillDish, BillMenu, TableSetMenuBill } from "../state/table-set-me
 import {
   type BillDiscountsView,
   discountFoot,
+  discountsUnder,
   setMenuDiscountsUnder,
 } from "./bill-discount-row.js";
 import { quantityText } from "./dish-format.js";
@@ -18,6 +19,9 @@ import { setMenuCourseName } from "./set-menu-presentation.js";
 
 const arrow = html`<wt-icon name="chevron-down" size="sm" aria-hidden="true"></wt-icon>`;
 const money = (amount: BillDish["amount"] | string) => formatMoney(amount, currentLocale());
+const savedIds = (dishes: readonly BillDish[]) =>
+  dishes.flatMap(({ lineIds = [], extraIds = [] }) => [...lineIds, ...extraIds]);
+const menuDishes = (menu: BillMenu) => menu.places.flatMap(({ dishes }) => dishes);
 
 @customElement("till-set-menu-bill-view")
 export class TillSetMenuBillView extends LitElement {
@@ -133,7 +137,8 @@ export class TillSetMenuBillView extends LitElement {
   @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
   @property({ attribute: false }) compMenu?: (lineId: string, name: string) => void;
   @property({ type: Boolean }) busy = false;
-  /** The bill's pending discounts: a set menu's under it, the rest above Total. */
+  /** The bill's pending discounts: a set menu's and its dishes' under it, a dish's outside a set
+   * menu under that dish, the rest above Total. */
   @property({ attribute: false }) discounts: BillDiscountsView | null = null;
 
   constructor() {
@@ -149,17 +154,22 @@ export class TillSetMenuBillView extends LitElement {
       ...(dish.cancelled ? [t("table.cancelled_charged")] : []),
     ];
     const amount = money(dish.amount);
+    const own =
+      course === undefined
+        ? discountsUnder(this.discounts, savedIds([dish]), false, dish.extraIds)
+        : nothing;
     return html`<div class=${course === undefined ? "row" : "row plate"} data-bill-dish>
-      ${course === undefined ? html`<span class="quantity">${quantityText(dish.quantity)}</span>` : nothing}
-      <span class="name"
-        >${dish.name}${more.length === 0 ? nothing : html`<span class="more">${more.join(" · ")}</span>`}</span
-      >
-      ${
-        course === undefined || Number(dish.amount) !== 0
-          ? html`<span class="amount">${course === undefined ? amount : "+" + amount}</span>`
-          : nothing
-      }
-    </div>`;
+        ${course === undefined ? html`<span class="quantity">${quantityText(dish.quantity)}</span>` : nothing}
+        <span class="name"
+          >${dish.name}${more.length === 0 ? nothing : html`<span class="more">${more.join(" · ")}</span>`}</span
+        >
+        ${
+          course === undefined || Number(dish.amount) !== 0
+            ? html`<span class="amount">${course === undefined ? amount : "+" + amount}</span>`
+            : nothing
+        }
+      </div>
+      ${own}`;
   }
 
   #menu(menu: BillMenu, actionName: string) {
@@ -215,9 +225,12 @@ export class TillSetMenuBillView extends LitElement {
         menu,
         name: menus.length === 1 ? menu.name : menu.name + " " + (index + 1),
       }));
-    const under = ({ menu, name }: { menu: BillMenu; name: string }) =>
-      setMenuDiscountsUnder(this.discounts, menu.key, name);
-    // A folded type keeps its menus' discounts outside it, so they show while it is closed.
+    const under = ({ menu, name }: { menu: BillMenu; name: string }) => {
+      const dishes = savedIds(menuDishes(menu));
+      return html`${setMenuDiscountsUnder(this.discounts, menu.key, name)}${discountsUnder(this.discounts, dishes, false, dishes)}`;
+    };
+    // A set menu keeps its own and its dishes' discounts outside it, as a folded type does its
+    // menus', so they show while it is closed.
     const renderMenus = (menus: readonly BillMenu[], folded: boolean) =>
       repeat(
         named(menus),
@@ -252,6 +265,7 @@ export class TillSetMenuBillView extends LitElement {
           : discountFoot(
               this.discounts,
               bill.menus.map(({ key }) => key),
+              new Set(savedIds([...bill.menus.flatMap(menuDishes), ...bill.other])),
             )
       }
       <div class="row total">

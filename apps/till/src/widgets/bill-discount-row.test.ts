@@ -424,5 +424,9 @@ it("gives an extra's row its pick on every dish the row stands for, and the dish
       ],
       [bacon],
     ),
-  ).toEqual({ dish: ["burger-1", "burger-2", "gone-1"], extras: [["bacon-1", "bacon-2"]] });
+  ).toEqual({
+    dish: ["burger-1", "burger-2", "gone-1"],
+    extras: [["bacon-1", "bacon-2"]],
+    unclaimed: ["gone-1"],
+  });
 });

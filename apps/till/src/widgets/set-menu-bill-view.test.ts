@@ -287,3 +287,149 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(host);
   },
 );
+
+const onDish = (id: string, lineId: string, takes: string) =>
+  ({
+    ...onBill,
+    id,
+    target: { kind: "line", lineId },
+    action: "discount_amount",
+    percentBp: null,
+    amount: takes,
+    takes,
+  }) satisfies PendingDiscountView;
+const lineNames: Record<string, string> = {
+  "l-sirloin": "Sirloin",
+  "l-burger": "Burger",
+  "l-bacon": "Bacon",
+  "l-flan": "Flan",
+};
+const cents = (text: string) => Math.round(Number(text.replace(/[^\d.]/g, "")) * 100);
+
+/** Two set menus, the first holding a saved Sirloin, and a Burger with Bacon outside them. */
+async function billWithDishDiscounts(
+  count: number,
+  discounts: PendingDiscountView[],
+  theme?: "light" | "dark",
+) {
+  const shown = display(count);
+  shown.menus[0]!.places[1]!.dishes[0]!.lineIds = ["l-sirloin"];
+  shown.menus[0]!.places[1]!.dishes[0]!.extraIds = [];
+  shown.other = [
+    {
+      name: "Burger",
+      quantity: decimal("1"),
+      amount: decimal("16.00"),
+      options: ["Bacon"],
+      place: null,
+      unsent: false,
+      cancelled: false,
+      lineIds: ["l-burger"],
+      extraIds: ["l-bacon"],
+    },
+  ];
+  const charges =
+    shown.menus.reduce(
+      (sum, menu) =>
+        sum +
+        cents(menu.amount) +
+        menu.places.reduce(
+          (inner, place) => inner + place.dishes.reduce((all, dish) => all + cents(dish.amount), 0),
+          0,
+        ),
+      0,
+    ) + 1600;
+  const off = discounts.reduce((sum, discount) => sum + cents(discount.takes), 0);
+  shown.total = ((charges - off) / 100).toFixed(2);
+  const { el, host } = await mountWidget<TillSetMenuBillView>(
+    "till-set-menu-bill-view",
+    {
+      bill: shown,
+      courseNames: courses,
+      discounts: {
+        discounts,
+        nameOf: (id: string) => lineNames[id],
+        removing: null,
+        counter: false,
+      },
+    },
+    theme,
+  );
+  const rows = [...el.shadowRoot!.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
+  await Promise.all(rows.map((row) => row.updateComplete));
+  return { el, host, rows };
+}
+
+it("draws every held discount once in Bill, a dish's and an extra's by the dish they are on, so the rows come to the Total", async () => {
+  const discounts = [
+    onMenu("d-menu", "1"),
+    onDish("d-sirloin", "l-sirloin", "2.00"),
+    onDish("d-burger", "l-burger", "1.00"),
+    onDish("d-bacon", "l-bacon", "0.50"),
+    onDish("d-flan", "l-flan", "0.70"),
+    onBill,
+  ];
+  const { el, rows } = await billWithDishDiscounts(2, discounts);
+  const root = el.shadowRoot!;
+  const heard: string[] = [];
+  el.addEventListener("remove-discount", (event) =>
+    heard.push((event as CustomEvent<{ discountId: string }>).detail.discountId),
+  );
+
+  expect(rows.map((row) => row.discount.id).sort()).toEqual(discounts.map(({ id }) => id).sort());
+  const byId = (id: string) => rows.find((row) => row.discount.id === id)!;
+  const menus = root.querySelectorAll("details[data-bill-menu]");
+  expect(byId("d-sirloin").previousElementSibling).toBe(menus[0]);
+  expect(byId("d-sirloin").checkVisibility()).toBe(true);
+  expect(labelOf(byId("d-sirloin"))).toBe("Discount €2.00 · Sirloin");
+  const burger = [...root.querySelectorAll("[data-bill-dish]")].find((row) =>
+    row.textContent!.includes("Burger"),
+  )!;
+  expect(burger.nextElementSibling).toBe(byId("d-burger"));
+  expect(labelOf(byId("d-burger"))).toBe("Discount €1.00");
+  expect(byId("d-burger").nextElementSibling).toBe(byId("d-bacon"));
+  expect(labelOf(byId("d-bacon"))).toBe("Discount €0.50 · Bacon");
+  expect(byId("d-flan").closest("[data-bill-discounts]")).not.toBeNull();
+  expect(labelOf(byId("d-flan"))).toBe("Discount €0.70 · Flan");
+
+  const drawnCharges = [
+    ...root.querySelectorAll("summary .amount, [data-bill-dish] .amount"),
+  ].reduce((sum, amount) => sum + cents(amount.textContent!), 0);
+  const drawnOff = rows.reduce(
+    (sum, row) =>
+      sum + cents(row.shadowRoot!.querySelector("[data-discount-amount]")!.textContent!),
+    0,
+  );
+  expect(drawnCharges - drawnOff).toBe(cents(root.querySelector(".total .amount")!.textContent!));
+
+  byId("d-sirloin").shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!.click();
+  expect(heard).toEqual(["d-sirloin"]);
+});
+
+it("draws a folded type's dish discount beside its folded row, naming the dish, where it shows while the row is closed", async () => {
+  const { el, rows } = await billWithDishDiscounts(7, [onDish("d-sirloin", "l-sirloin", "2.00")]);
+  const group = el.shadowRoot!.querySelector<HTMLDetailsElement>("details[data-bill-menu-kind]")!;
+
+  expect(group.open).toBe(false);
+  expect(rows.map((row) => row.discount.id)).toEqual(["d-sirloin"]);
+  expect(group.nextElementSibling).toBe(rows[0]);
+  expect(rows[0]!.checkVisibility()).toBe(true);
+  expect(labelOf(rows[0]!)).toBe("Discount €2.00 · Sirloin");
+});
+
+it.each(["light", "dark"] as const)(
+  "keeps a dish's and an extra's discounts in Bill accessible in %s",
+  async (theme) => {
+    setLocale("en");
+    const { host } = await billWithDishDiscounts(
+      2,
+      [
+        onDish("d-sirloin", "l-sirloin", "2.00"),
+        onDish("d-burger", "l-burger", "1.00"),
+        onDish("d-bacon", "l-bacon", "0.50"),
+      ],
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  },
+);
