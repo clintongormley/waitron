@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { DROPDOWN_ICONS, baseStyles, registerIcons } from "@waitron/ui";
+import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
@@ -13,8 +13,6 @@ import { orderableMenus } from "../menu-filter.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { menuPeriod, type MenuPeriodRow } from "../state/menu-period.js";
 import { dropdownBoxChevron, dropdownBoxStyles } from "./dropdown-box-styles.js";
-
-registerIcons(DROPDOWN_ICONS);
 
 interface SwitcherMenu {
   id: string;
@@ -135,7 +133,7 @@ export class TillMenuSwitcher extends LitElement {
         display: grid;
         grid-template-columns: calc(var(--wt-space-5) - var(--wt-space-1) / 2) minmax(0, 1fr);
         align-items: center;
-        gap: 0;
+        gap: var(--wt-space-3);
         min-height: var(--wt-field-height);
         padding: var(--wt-space-1) var(--wt-space-4);
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -260,7 +258,12 @@ export class TillMenuSwitcher extends LitElement {
                       aria-checked=${menu.id === this.selectedId ? "true" : "false"}
                       @click=${() => this.#pick(menu.id)}
                     >
-                      <wt-icon data-row-check name="check" aria-hidden="true"></wt-icon>
+                      <wt-icon
+                        data-row-check
+                        name="choice-check"
+                        size="lg"
+                        aria-hidden="true"
+                      ></wt-icon>
                       <span>
                         <span data-menu-row-name>${menu.name}</span>
                         ${
