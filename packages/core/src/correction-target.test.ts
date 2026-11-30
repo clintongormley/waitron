@@ -7,6 +7,9 @@ import type { TrustedClock } from "@waitron/fiscal";
 import { CORE_MIGRATIONS, captureError, saleReissues, sales, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedDevice } from "@waitron/db/testing/seed.js";
+import { hashPin, loginWithPin } from "@waitron/identity";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { previewCorrectionAmounts } from "./correction-history.js";
 import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
 import { recordCorrection } from "./record-correction.js";
@@ -49,6 +52,19 @@ function sale(overrides: Parameters<typeof seedBareSale>[2] = {}): Promise<SaleI
   return seedBareSale(suite.db, seed, { invoiceNumber, ...overrides });
 }
 
+async function supervisorSession(): Promise<string> {
+  const [person] = await seedPersons(suite.db, {
+    displayName: "P supervisor",
+    pinHash: hashPin("1234"),
+    role: "supervisor",
+  });
+  const { deviceId: till } = await seedDevice(suite.db, {});
+  const session = await withTransaction(suite.db, (tx) =>
+    loginWithPin(tx, { deviceId: till, personId: person!.id, pin: "1234" }),
+  );
+  return session.id;
+}
+
 /** Receipt FS/123 (€9.00), refunded €3.00 by an R5, credited −€6.00 and made full invoice FF/12. */
 async function reissued(): Promise<{ receipt: SaleId; credit: SaleId; invoice: SaleId }> {
   const receipt = await sale({ total: "9.00" });
@@ -84,6 +100,40 @@ describe("correctionTargetFor", () => {
     await suite.db
       .insert(saleReissues)
       .values({ originalSaleId: receipt, creditSaleId: credit, invoiceSaleId: invoice });
+    expect(await targetOf(receipt)).toBe(invoice);
+    expect(await targetOf(replacement)).toBe(invoice);
+  });
+
+  it("replaces a receipt already made a full invoice, and still answers the full invoice for the receipt and for that replacement", async () => {
+    const { receipt, invoice } = await reissued();
+    const sessionId = await supervisorSession();
+    const backend = new FakeFiscalBackend(suite.db);
+    const { saleId: replacement } = await withTransaction(suite.db, async (tx) => {
+      await backend.registerNode(tx, seed.nodeId);
+      await backend.recordSale(tx, {
+        origin: deviceOrigin(seed.deviceId),
+        nodeId: seed.nodeId,
+        saleId: receipt,
+        seriesId: seed.seriesId,
+        seriesCode: "A",
+        invoiceNumber: 1,
+        issuedAt: new Date("2026-03-01T12:00:00Z"),
+        offsetMinutes: 0,
+        descriptionOfOperation: "Sale on premises",
+        total: decimal("9.00"),
+        vatBreakdown: [],
+        counterparty: null,
+      });
+      return recordReplacement(tx, backend, {
+        operationDescription: "Sale on premises",
+        origin: deviceOrigin(seed.deviceId),
+        nodeId: seed.nodeId,
+        seriesId: rectSeriesId,
+        correctsSaleId: receipt,
+        authz: { sessionId },
+        clock,
+      });
+    });
     expect(await targetOf(receipt)).toBe(invoice);
     expect(await targetOf(replacement)).toBe(invoice);
   });
