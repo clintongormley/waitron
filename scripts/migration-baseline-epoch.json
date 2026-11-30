@@ -5,7 +5,7 @@
       "name": "core",
       "tag": "0000_baseline",
       "when": 1796065117989,
-      "sha256": "e5c38e62c34637fdda04a1222f13f066b339dc3fb0bababac0bb5305a16a8380"
+      "sha256": "03608c913ec5618ee88eb8c586f8b8a4fa63c6c4294b478c3e880f764edcaa5a"
     },
     {
       "name": "node",

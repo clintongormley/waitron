@@ -88,7 +88,7 @@ restatement of it. The *restated* figures are a restatement's corrected total an
    §6) and cost nothing. The owner chose against that. A smaller build (no new columns, everything
    worked out from the record) is weighed under decision S1 and rejected.
 2. **True size.** Estimated below under *True size*: about 2,210 production and 3,410 test lines over
-   PRs 0 to 4 (the table's *Expect* column), plus about 80 generated lines (core's starting migration and its snapshot) over PRs 1a and 1a2.
+   PRs 0 to 4 (the table's *Expect* column), plus about 170 generated lines (core's starting migration and its snapshot) over PRs 1a and 1a2.
    Later changes to correctives touch one more idea (the latest version) in core and the paper.
 3. **Who approved it.** D1 to D3: the owner, quoted with dates in the design's §1 table. Everything in
    *Decisions, each with a default* is this plan's, unreviewed until the watcher clears it.
@@ -839,8 +839,8 @@ CORRECT-FULL-INVOICE's PRs came out (its plan, *True size*).
 | PR | Tasks | By file (production / test) | Expect | Generated |
 | --- | --- | --- | --- | --- |
 | 0 | 0 | 200 / 250 (verifactu repo) | 330 / 450 | none |
-| 1a | 1, 2, 5 | 90 / 220 | 270 / 420 | core's starting migration and snapshot, about 80 lines |
-| 1a2 | 1a2.1–1a2.4 | 30 added, about 90 removed / 60 added, about 250 removed | — | core's starting migration and snapshot, about 10 lines |
+| 1a | 1, 2, 5 | 90 / 220 | 270 / 420 | core's starting migration and snapshot, about 130 lines |
+| 1a2 | 1a2.1–1a2.4 | 30 added, about 90 removed / 60 added, about 250 removed | — | core's starting migration and snapshot, about 40 lines |
 | 1b | 3, 4 | 80 / 180 | 240 / 350 | none |
 | 1c | 6a, 6b | 100 / 200 | 290 / 380 | none |
 | 2a | 7, 8a, 8b | 160 / 280 | 430 / 540 | none |
@@ -848,7 +848,7 @@ CORRECT-FULL-INVOICE's PRs came out (its plan, *True size*).
 | 2c | 10 | 60 / 120 | 160 / 230 | none |
 | 3 | 12–13 | 40 / 200 | 80 / 360 | none |
 | 4 | 14–15 | 90 / 220 | 250 / 450 | none |
-| **All** | | **880 / 1,790** | **2,210 / 3,410** | about 80 lines, two resets (PR 1a, PR 1a2) |
+| **All** | | **880 / 1,790** | **2,210 / 3,410** | about 170 lines, two resets (PR 1a, PR 1a2) |
 
 Tasks are sized for 50 to 80 implementer calls; one that passes 60 unfinished is split. Order: PR 0
 and PR 1a now, in parallel (PR 1a only when no other core rebuild is in flight); then 1b, 1c, 2a, 2b,

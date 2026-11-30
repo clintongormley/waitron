@@ -763,6 +763,7 @@ END;
 -- sales_restatement_names_latest. The foreign key, checked at the end of the statement, accepts a
 -- corrected sale stored later in the same INSERT without looking at its kind, and a BEFORE trigger
 -- cannot see that later row, so each refusal also refuses a new row that an earlier row already corrects.
+-- A corrective naming itself is left to sales_corrects_other_ck.
 CREATE TRIGGER sales_corrects_an_invoice
 BEFORE INSERT ON sales
 FOR EACH ROW
