@@ -222,14 +222,14 @@ At the counter, choose **Full invoice**, or **Full invoice instead** on **Pay**.
 invoice. Placing a counter order alone does not issue an invoice.
 
 Under **Send the invoice**, choose **Print it** or **Email it**; when email isn't offered, only
-**Printer** shows. **Printer** lists your device's A4 printers by name. For a new full invoice,
-it starts on your device's A4 invoice printer if it has one; choose another A4 printer, or
-**Receipt printer** if you need the invoice on receipt paper. **Email it** asks for the customer's
+**Printer** shows. **Printer** lists your device's A4 printers, then its receipt printers, by
+name. For a new full invoice, it starts on your device's invoice printer if it has one, else its
+receipt printer; choose another to print the invoice elsewhere. **Email it** asks for the customer's
 email. If another till or phone takes the payment, a printed invoice comes out where that device
 prints invoices, as its **Pay** screen shows; choose **Change** there to pick another printer.
 
-An A4 printer or an email sends the original by itself once the invoice is issued. With **Receipt
-printer**, the invoice prints when you choose **Print the bill**; otherwise it prints when you
+An A4 printer or an email sends the original by itself once the invoice is issued. With a receipt
+printer, the invoice prints when you choose **Print the bill**; otherwise it prints when you
 close the window after payment. If the screen says email isn't offered, add a contact email on the department's **Receipts** tab
 in **Departments and zones**, in the dashboard.
 

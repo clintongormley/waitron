@@ -28,9 +28,9 @@ function printerName(equipment: DeviceEquipment | null, id: string): string | nu
   return null;
 }
 
-/** Receipt paper is named after the device's receipt printer; with none, no delivery is shown,
- * since "Printed on A4" would be wrong for it. A choice another device saved is named after this
- * device's own invoice printer, else its receipt printer. */
+/** Receipt paper is named after the receipt printer this device chose, else its own receipt
+ * printer; with none, no delivery is shown, since "Printed on A4" would be wrong for it. A choice
+ * another device saved is named after this device's own invoice printer, else its receipt printer. */
 function deliveryOf(
   delivery: InvoiceDeliveryChoice | undefined,
   equipment: DeviceEquipment | null,
@@ -42,6 +42,11 @@ function deliveryOf(
   if (own !== null) return { by: "print", printer: own.name };
   if (delivery.medium === "a4" && !elsewhere)
     return { by: "print", printer: printerName(equipment, delivery.pagePrinterId) };
+  const chosen =
+    delivery.medium === "receipt" && delivery.printerId !== undefined && !elsewhere
+      ? printerName(equipment, delivery.printerId)
+      : null;
+  if (chosen !== null) return { by: "print", printer: chosen };
   const receipt = equipment?.roles.find((role) => role.role === "receipt")?.resolved?.name;
   return receipt === undefined ? null : { by: "print", printer: receipt };
 }

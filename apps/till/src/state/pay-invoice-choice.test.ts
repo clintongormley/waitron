@@ -93,5 +93,20 @@ describe("Pay's saved full invoice line", () => {
         )?.delivery,
       ).toEqual({ by: "print", printer: "Upstairs" });
     });
+
+    it("names a receipt printer this device saved, and its own receipt printer for one it is not offered", () => {
+      const receipt = (printerId: string) => ({
+        ...guest,
+        delivery: { medium: "receipt", printerId, deviceId: "till" } as const,
+      });
+      expect(payInvoiceOf(receipt("p-bar"), here(office), balanceOf(), null)?.delivery).toEqual({
+        by: "print",
+        printer: "Bar",
+      });
+      expect(payInvoiceOf(receipt("p-gone"), here(office), balanceOf(), null)?.delivery).toEqual({
+        by: "print",
+        printer: "Counter",
+      });
+    });
   });
 });

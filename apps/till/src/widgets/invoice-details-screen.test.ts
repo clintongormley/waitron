@@ -356,6 +356,151 @@ describe("till-invoice-details-screen's printer list", () => {
     ]);
   });
 
+  describe("receipt printers by name", () => {
+    // The server's name order: Bar before Terrace, so own-first ordering is visible.
+    const bar = { id: "p-bar", name: "Bar", kind: "receipt", own: null } as const;
+    const terrace = { id: "p-terrace", name: "Terrace", kind: "receipt", own: "receipt" } as const;
+    const all: InvoiceDeliveryOptions = {
+      ...listed,
+      printers: [...listed.printers, bar, terrace],
+    };
+    const receiptOnly: InvoiceDeliveryOptions = { ...listed, printers: [bar, terrace] };
+
+    it.each([
+      {
+        handheld: true,
+        locale: "en",
+        invoice: "This phone's invoice printer",
+        receipt: "This phone's receipt printer",
+      },
+      {
+        handheld: false,
+        locale: "en",
+        invoice: "This till's invoice printer",
+        receipt: "This till's receipt printer",
+      },
+      {
+        handheld: true,
+        locale: "es",
+        invoice: es["invoice.own_printer_phone"],
+        receipt: "La impresora de tickets de este móvil",
+      },
+      {
+        handheld: false,
+        locale: "es",
+        invoice: es["invoice.own_printer_till"],
+        receipt: "La impresora de tickets de esta caja",
+      },
+    ] as const)(
+      "lists its own receipt printer first under Receipt printers, then the others by name ($locale, handheld: $handheld)",
+      async ({ handheld, locale, invoice, receipt }) => {
+        const previous = currentLocale();
+        setLocale(locale);
+        try {
+          const el = await mount({ deliveryOptions: all, handheld });
+          expect(await openList(el)).toEqual([
+            {
+              heading: t("invoice.printers_a4"),
+              rows: [["Office", invoice], ["Annex"], ["Cellar"]],
+            },
+            { heading: t("invoice.printers_receipt"), rows: [["Terrace", receipt], ["Bar"]] },
+          ]);
+        } finally {
+          setLocale(previous);
+        }
+      },
+    );
+
+    it("heads Receipt printers with its own invoice printer when that is a receipt printer, and starts on it", async () => {
+      const el = await mount({
+        deliveryOptions: { ...receiptOnly, printers: [{ ...bar, own: "invoice" }, terrace] },
+        handheld: true,
+      });
+      expect(await openList(el)).toEqual([
+        {
+          heading: "Receipt printers",
+          rows: [
+            ["Bar", "This phone's invoice printer"],
+            ["Terrace", "This phone's receipt printer"],
+          ],
+        },
+      ]);
+      expect(printerField(el).value).toBe("p-bar");
+      expect(closedText(el)).toBe("Bar (receipt)");
+    });
+
+    it("starts on its own receipt printer with no invoice printer of its own, closed as its name and (ticket) in Spanish", async () => {
+      const previous = currentLocale();
+      setLocale("es");
+      try {
+        const el = await mount({ deliveryOptions: receiptOnly });
+        expect(printerField(el).value).toBe("p-terrace");
+        expect(closedText(el)).toBe("Terrace (ticket)");
+      } finally {
+        setLocale(previous);
+      }
+    });
+
+    it("sends the receipt printer chosen by its id, its own receipt printer's included", async () => {
+      const el = await mount({ deliveryOptions: all });
+      const sent = confirmations(el);
+      await fillValid(el);
+      await choose(el, "printer", "p-bar");
+      expect(closedText(el)).toBe("Bar (receipt)");
+      saveButton(el).click();
+      await el.updateComplete;
+      await choose(el, "printer", "p-terrace");
+      saveButton(el).click();
+      await el.updateComplete;
+      expect(sent.map((detail) => detail.delivery)).toEqual([
+        { medium: "receipt", printerId: "p-bar" },
+        { medium: "receipt", printerId: "p-terrace" },
+      ]);
+    });
+
+    it("reopens on a receipt printer this device saved", async () => {
+      const el = await mount({
+        deliveryOptions: { ...all, deviceId: "phone" },
+        staged: true,
+        savedDelivery: { medium: "receipt", printerId: "p-bar", deviceId: "phone" },
+      });
+      expect(printerField(el).value).toBe("p-bar");
+      expect(closedText(el)).toBe("Bar (receipt)");
+    });
+
+    it.each([
+      { why: "another device saved it", printerId: "p-bar", deviceId: "till" },
+      { why: "it is no longer offered", printerId: "p-gone", deviceId: "phone" },
+    ])("opens a saved receipt printer on its starting choice when $why", async (saved) => {
+      const el = await mount({
+        deliveryOptions: { ...receiptOnly, deviceId: "phone" },
+        staged: true,
+        savedDelivery: { medium: "receipt", ...saved },
+      });
+      expect(printerField(el).value).toBe("p-terrace");
+    });
+
+    it("offers the list on a receipt-only profile without email, but not with only its own receipt printer", async () => {
+      const el = await mount({ deliveryOptions: receiptOnly });
+      expect(printerField(el)).not.toBeNull();
+      cleanupWidgets();
+      const alone = await mount({ deliveryOptions: { ...listed, printers: [terrace] } });
+      expect(named(alone, "printer")).toBeNull();
+    });
+
+    it("keeps a receipt printer this device saved when the options cannot be read, and sends it back unchanged", async () => {
+      const saved = { medium: "receipt", printerId: "p-bar", deviceId: "phone" } as const;
+      const el = await mount({ deliveryOptions: null, staged: true, savedDelivery: saved });
+      const sent = confirmations(el);
+      expect(printerField(el).value).toBe("saved");
+      expect(closedText(el)).toBe("Saved choice: receipt printer");
+      await fillValid(el);
+      saveButton(el).click();
+      await el.updateComplete;
+      expect(sent.map((detail) => detail.delivery)).toEqual([saved]);
+    });
+  });
+
   it("says under Printer that this device can no longer print invoices on the printer", async () => {
     const previous = currentLocale();
     try {

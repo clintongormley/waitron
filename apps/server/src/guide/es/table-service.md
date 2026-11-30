@@ -218,14 +218,14 @@ emite la factura. Tramitar un pedido de mostrador por sí solo no emite una fact
 
 En **Enviar la factura**, elige **Imprimirla** o **Enviarla por correo**; si no se ofrece el
 correo, solo aparece **Impresora**. **Impresora** muestra por su nombre las impresoras A4 de tu
-dispositivo. Para una factura completa nueva, empieza en la impresora de facturas A4 de tu
-dispositivo si tiene una; elige otra impresora A4, o **Impresora de tickets** si necesitas la
-factura en papel de tickets. **Enviarla por correo** pide el correo electrónico del cliente. Si
+dispositivo y después sus impresoras de tickets. Para una factura completa nueva, empieza en la
+impresora de facturas de tu dispositivo si tiene una, o si no en su impresora de tickets; elige
+otra para imprimir la factura en otro sitio. **Enviarla por correo** pide el correo electrónico del cliente. Si
 otra caja o teléfono cobra, una factura impresa sale donde ese dispositivo imprime las facturas,
 como indica su pantalla **Cobrar**; elige **Cambiar** allí para elegir otra impresora.
 
-Una impresora A4 o un correo envía el original por sí solo al emitirse la factura. Con **Impresora
-de tickets**, la factura se imprime al elegir **Imprimir la cuenta**; si no, se imprime al cerrar
+Una impresora A4 o un correo envía el original por sí solo al emitirse la factura. Con una impresora
+de tickets, la factura se imprime al elegir **Imprimir la cuenta**; si no, se imprime al cerrar
 la ventana posterior al cobro. Si la pantalla dice que no se ofrece el correo, añade un correo de contacto en la
 pestaña **Recibos** del departamento en **Departamentos y zonas**, en el panel.
 
