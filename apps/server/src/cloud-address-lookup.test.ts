@@ -582,6 +582,12 @@ it("accepts only the matching, complete Cloud validation reply", async () => {
     },
   });
   try {
+    const suggest = { ...registeredSearch(), workflowId };
+    reply = { provider: "google", workflowId, candidates: [{ text: address, placeId }] };
+    await expect(
+      f.client.addressLookup(suggest, async () => {}, new AbortController().signal),
+    ).resolves.toEqual({ candidates: [{ text: address }] });
+    reply = valid;
     const validate = () =>
       f.client.addressLookup(
         { kind: "validate", workflowId, selectedText: address },

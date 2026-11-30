@@ -6,14 +6,19 @@ import { cloudSignInId } from "./cloud-sign-in.js";
 import { refusalOf, serviceExchange, type OnRefusal } from "./cloud-translation.js";
 import "./errors.js";
 
+type AddressLookupSource = "setup" | "registered";
+
 export function readSetupAddressLookup(input: Record<string, unknown>) {
   const operation = { ...input };
   delete operation.tab;
-  const lookup = readAddressLookup(operation);
+  const lookup = readAddressLookup(operation, "setup");
   return lookup.kind === "available" ? undefined : lookup;
 }
 
-export function readAddressLookup(input: unknown): CloudAddressOperation {
+export function readAddressLookup(
+  input: unknown,
+  source: AddressLookupSource = "registered",
+): CloudAddressOperation {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new AppError("cloud.request_invalid", {});
   const { kind, workflowId, query, language, selectedText, selectedPlaceId } = input as Record<
@@ -32,7 +37,8 @@ export function readAddressLookup(input: unknown): CloudAddressOperation {
       return { kind, workflowId, query, language };
     if (kind === "validate" && keys === 3) {
       if (validSelectedText(selectedText)) return { kind, workflowId, selectedText };
-      if (validPlaceId(selectedPlaceId)) return { kind, workflowId, selectedPlaceId };
+      if (source === "setup" && validPlaceId(selectedPlaceId))
+        return { kind, workflowId, selectedPlaceId };
     }
   }
   throw new AppError("cloud.request_invalid", {});
@@ -60,7 +66,7 @@ export function fetchSetupAddress(
   input: Exclude<CloudAddressOperation, { kind: "available" }>,
   signal?: AbortSignal,
 ) {
-  return exchangeAddress(state, input, signal, async (refusal, usedLease) => {
+  return exchangeAddress(state, input, signal, "setup", async (refusal, usedLease) => {
     const current = state.lifecycle;
     if (!current) return;
     if (refusal === "revoked") current.revoked = true;
@@ -108,7 +114,7 @@ export function registeredAddressLookup(deps: {
       await current();
       return { available: true };
     }
-    const reply = await exchangeAddress(state, input, deadline, deps.recordRefusal, addressRefusal);
+    const reply = await exchangeAddress(state, input, deadline, "registered", deps.recordRefusal);
     await current();
     return reply;
   };
@@ -137,9 +143,10 @@ async function exchangeAddress(
   state: CloudInstallationCredentials,
   input: Exclude<CloudAddressOperation, { kind: "available" }>,
   signal: AbortSignal | undefined,
+  source: AddressLookupSource,
   onRefusal: OnRefusal,
-  refusal?: typeof refusalOf,
 ): Promise<CloudAddressReply> {
+  const refusal = source === "registered" ? addressRefusal : undefined;
   const reply = await exchange(state, input, signal, onRefusal, refusal);
   if (reply.workflowId !== input.workflowId || reply.provider !== "google")
     throw new AppError("cloud.unavailable", {});
@@ -148,7 +155,7 @@ async function exchangeAddress(
     for (const candidate of reply.candidates) {
       if (!validSelectedText(candidate?.text)) continue;
       const { text, placeId } = candidate;
-      candidates.push(validPlaceId(placeId) ? { text, placeId } : { text });
+      candidates.push(source === "setup" && validPlaceId(placeId) ? { text, placeId } : { text });
     }
     return { candidates };
   }

@@ -53,5 +53,10 @@ its search. `apps/setup/src/api/cloud-address-provider.ts` lets a partial draft 
 form. The server test checks the signed request. The country-packs and setup app tests check the
 chosen place, text fallback and editable draft. The watcher cleared up to 15 repeat searches at
 00:52 after Lane J opens the private Test Cloud window. Compare the street line, street number
-and postcode against the first trial before landing. The shared lookup scope and size go back to
-the watcher before the pull request.
+and postcode against the first trial before landing.
+
+At 01:00 the watcher confirmed that setup leaves any missing part blank for the person to fill in.
+Only the setup route exposes and accepts place IDs. The dashboard and till routes keep their
+text-only searches. The watcher accepted the measured +83 product and +138 test lines with the
+three boundary checks kept. The setup-only restriction and its server checks bring the branch
+to +95 product and +153 test lines.
