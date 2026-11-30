@@ -21,6 +21,7 @@ import { readOrderRevision } from "./working-order-context.js";
 import { atReleasedPrices } from "./set-menu-dish-release.js";
 import type { TradingContext } from "./trading-context.js";
 import { approverPin, REASONS } from "./testing/adjustment-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
 import { cancelLine, cancelReasonId, ensureOperator } from "./testing/cancel-line.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
@@ -668,6 +669,7 @@ it("still takes nothing off a dish of a comped Daily", async () => {
 it("still takes nothing off a dish of a Daily on a bill discounted as a whole", async () => {
   const { tabId } = await billOf(["Soup", "Hake"]);
   await adjust(tabId, null, percent(1000));
+  await crystallised(venue, tabId);
   expect(await total(tabId)).toBe(1260);
   const [hake] = await idsOf(tabId, "Hake");
   await expectNoReduction(tabId, hake!);

@@ -34,6 +34,8 @@ import {
   type HeldBill,
 } from "./bill-discounts-read.js";
 import type { TradingContext } from "./trading-context.js";
+import { readPortionBindings } from "./order-portions.js";
+import { readLockedLines } from "./stored-order-lines.js";
 import { bumpRevision } from "./working-order-edit-state.js";
 import "./errors.js";
 
@@ -217,6 +219,30 @@ interface Written {
   fell: number;
 }
 
+/** The ids of each group of bound portions among `covered` that the bill files as one line, in
+ * portion order. */
+async function boundGroups(tx: Transaction, billId: string, covered: Row[]): Promise<string[][]> {
+  const bindings = await readPortionBindings(
+    tx,
+    covered.map(({ id }) => id),
+  );
+  if (bindings.size === 0) return [];
+  return (await readLockedLines(tx, billId))
+    .map(({ identity }) => identity.lineIds ?? [identity.id])
+    .filter((ids) => ids.length > 1 && ids.every((id) => bindings.has(id)))
+    .map((ids) => [...ids].sort((a, b) => bindings.get(a)!.ordinal - bindings.get(b)!.ordinal));
+}
+
+/** For each group of `bound` portions a whole-bill discount left at two prices, the split one
+ * grouped line would record (plan D33): from its first portion to its first at the lower price. */
+function twoPriceSplits(bound: string[][], parts: Parts): AdjustmentSplit[] {
+  return bound.flatMap((ids) => {
+    const units = ids.map((id) => parts.rowOf.get(id)!.unit);
+    const lower = Math.min(...units);
+    return units[0] === lower ? [] : [{ from: ids[0]!, to: ids[units.indexOf(lower)]! }];
+  });
+}
+
 /** Writes `worked`'s figures into the parts it moved, leaving `parts` as the bill now stands. */
 async function writeWorked(
   tx: Transaction,
@@ -227,6 +253,7 @@ async function writeWorked(
   worked: WorkedBillDiscount,
 ): Promise<Written> {
   const covered = coveredRows(discount, parts).map((row) => ({ ...row }));
+  const bound = discount.target.kind === "bill" ? await boundGroups(tx, billId, covered) : [];
   const changed = partChanges(worked, parts);
   // Split parts numbered in the order the working-out numbered them.
   changed.sort((a, b) => (a.split?.lineNo ?? 0) - (b.split?.lineNo ?? 0));
@@ -259,6 +286,7 @@ async function writeWorked(
     }
     Object.assign(row, { quantity: priced.quantity, unit: priced.unit, lineTotal: priced.total });
   }
+  splits.push(...twoPriceSplits(bound, parts));
   const own = taken.map((one) => ({ ...one, reduction: decimalToCents(one.reduction) }));
   const lines = fitted(own, worked.takes, () => ({
     lineId: changed[0]!.change.row.id,

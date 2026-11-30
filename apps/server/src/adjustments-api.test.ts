@@ -6,12 +6,13 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readBillEditState } from "./bill-editing.js";
 import { STATUS } from "./till-api-errors.js";
 import { randomUUID } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  activityLog,
   printJobs,
   products,
   roles,
@@ -52,6 +53,8 @@ import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { updateHeldOrder } from "./working-order-held-write.js";
 import { parkOrder } from "./working-order-open.js";
+import { discountRowsHeldOn } from "./testing/bill-discounts.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import "./errors.js";
 import { watchDerivations, watchedOrder, watchingDerivations } from "./testing/watched-scrypt.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -146,6 +149,15 @@ async function postCancel(
         ? {}
         : { preparationStarted: body.preparationStarted as boolean }),
     },
+  );
+}
+
+function givenEntries(billId: string) {
+  return inTx(venue, (tx) =>
+    tx
+      .select({ id: activityLog.id })
+      .from(activityLog)
+      .where(and(eq(activityLog.kind, "discount.given"), eq(activityLog.subjectId, billId))),
   );
 }
 
@@ -1116,7 +1128,11 @@ describe("the route's own rules", () => {
 
     expect(first.status).toBe(200);
     expect(again.json).toEqual(first.json);
-    expect(await recordedOn(billId)).toHaveLength(1);
+    expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, billId))).toMatchObject([
+      { action: "discount_amount", amount: 500 },
+    ]);
+    expect(await givenEntries(billId)).toHaveLength(1);
+    expect(await inTx(venue, (tx) => storedOrderTotal(tx, billId))).toBe("25.00");
   });
 
   it("comps a whole bill free as a 100% percentage", async () => {

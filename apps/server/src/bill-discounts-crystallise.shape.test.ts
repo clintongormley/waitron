@@ -97,6 +97,74 @@ async function bothWays(
   };
 }
 
+/**
+ * Holds `terms` on the whole of a bill of `lines`, under the complaint reason named as the venue's
+ * language names it, asked for by the staff member with the note "Cold", and crystallises it;
+ * `earlier`, when given, is applied first through `applyAdjustment`. The bill's lines are grouped
+ * rows unless `portions`. Answers the bill's records and its revision before and after.
+ */
+async function crystallisedOnBill(
+  lines: RoundLine[],
+  terms: Terms,
+  earlier?: { lineNo: number; terms: Terms },
+  portions = false,
+) {
+  const { billId } = await billWith(venue, lines, portions ? {} : { shape: "grouped" });
+  if (earlier !== undefined) {
+    await applyOn(billId, await lineIdOf(venue, billId, earlier.lineNo), earlier.terms);
+  }
+  const revisions = await inTx(venue, async (tx) => {
+    await holdDiscount(tx, venue, {
+      workingOrderId: billId,
+      action: terms.action as "discount_percent" | "discount_amount",
+      percentBp: terms.percentBp ?? null,
+      amount: terms.amount === undefined ? null : decimalToCents(terms.amount),
+      reasonName: "Queja",
+      note: "Cold",
+    });
+    const before = await readOrderRevision(tx, billId);
+    await crystalliseBillDiscounts(tx, venue.cfg, billId, { asked: true });
+    return { before, after: await readOrderRevision(tx, billId) };
+  });
+  return { crystallised: await inTx(venue, (tx) => writtenAdjustments(tx, billId)), revisions };
+}
+
+/** What `applyAdjustment` recorded, on main at 2cd8712d49, for a discount under the complaint
+ * reason asked for by the staff member with the note "Cold": every column `fields` does not name. */
+function recordAsApplied(fields: Record<string, unknown>) {
+  return {
+    lineName: null,
+    lineQuantity: null,
+    lineListUnitPrice: null,
+    creditedTo: null,
+    reasonId: venue.reasonId.complaint,
+    reasonName: "Queja",
+    policySnapshot: {
+      kind: "comp",
+      actions: ["comp", "discount_percent", "discount_amount"],
+      maxPercentBp: null,
+      maxAmount: "30.00",
+      maxBillComp: null,
+      noteRequired: false,
+    },
+    quantity: null,
+    percentBp: null,
+    requestedBy: venue.staffId,
+    approvedBy: null,
+    note: "Cold",
+    stage: null,
+    byGuest: false,
+    chargeKept: false,
+    preparationStarted: null,
+    refundHandoff: false,
+    refundValue: null,
+    reappliesAdjustmentId: null,
+    line: null,
+    splits: [],
+    ...fields,
+  };
+}
+
 describe("a crystallised discount's records", () => {
   it("equal what applyAdjustment writes for a dish's discount that splits its line", async () => {
     const seen = await bothWays([{ name: "Croquettes", quantity: "3" }, { name: "Bread" }], 1, {
@@ -119,26 +187,92 @@ describe("a crystallised discount's records", () => {
   });
 
   it("equal what applyAdjustment writes for a whole-bill discount", async () => {
-    const seen = await bothWays(
+    const seen = await crystallisedOnBill(
       [{ name: "Croquettes", quantity: "3" }, { name: "Bread" }, { name: "Salad" }],
-      null,
       { action: "discount_amount", amount: centsToDecimal(500) },
     );
-    expect(seen.applied[0]!.line).toBeNull();
-    expect(seen.crystallised).toEqual(seen.applied);
+    expect(seen.crystallised).toEqual([
+      recordAsApplied({
+        action: "discount_amount",
+        beforeAmount: 2249,
+        afterAmount: 1749,
+        reduction: 500,
+        nominalValue: 2249,
+        lines: [
+          { lineId: 1, reduction: 222, quantity: 3000 },
+          { lineId: 2, reduction: 56, quantity: 1000 },
+          { lineId: 3, reduction: 222, quantity: 1000 },
+        ],
+      }),
+    ]);
     expect(seen.revisions.after).toBeGreaterThan(seen.revisions.before);
   });
 
   it("equal what applyAdjustment writes for a whole-bill discount after a dish's", async () => {
-    const seen = await bothWays(
+    const seen = await crystallisedOnBill(
       [{ name: "Croquettes", quantity: "3" }, { name: "Bread" }],
-      null,
       { action: "discount_percent", percentBp: 1000 },
       { lineNo: 2, terms: { action: "discount_amount", amount: centsToDecimal(100) } },
     );
     // The bread's list price is above its price now, so the record's nominal value is the higher.
-    const last = seen.applied.at(-1)!;
+    const last = seen.crystallised.at(-1)!;
     expect(last.nominalValue).toBeGreaterThan(last.beforeAmount);
-    expect(seen.crystallised).toEqual(seen.applied);
+    expect(seen.crystallised).toEqual([
+      recordAsApplied({
+        lineName: "Bread",
+        lineQuantity: 1000,
+        lineListUnitPrice: 250,
+        creditedTo: venue.staffId,
+        action: "discount_amount",
+        quantity: 1000,
+        beforeAmount: 250,
+        afterAmount: 150,
+        reduction: 100,
+        nominalValue: 250,
+        stage: "fired",
+        line: 2,
+        lines: [{ lineId: 2, reduction: 100, quantity: 1000 }],
+      }),
+      recordAsApplied({
+        action: "discount_percent",
+        percentBp: 1000,
+        beforeAmount: 1149,
+        afterAmount: 1034,
+        reduction: 115,
+        nominalValue: 1249,
+        splits: [[1, 3]],
+        lines: [
+          { lineId: 1, reduction: 66, quantity: 2000 },
+          { lineId: 2, reduction: 15, quantity: 1000 },
+          { lineId: 3, reduction: 34, quantity: 1000 },
+        ],
+      }),
+    ]);
+  });
+
+  it("equal what applyAdjustment writes for a whole-bill discount over bound portions left at two prices", async () => {
+    const seen = await crystallisedOnBill(
+      [{ name: "Croquettes", quantity: "3" }, { name: "Bread" }],
+      { action: "discount_percent", percentBp: 1000 },
+      undefined,
+      true,
+    );
+    expect(seen.crystallised).toEqual([
+      recordAsApplied({
+        action: "discount_percent",
+        percentBp: 1000,
+        beforeAmount: 1249,
+        afterAmount: 1124,
+        reduction: 125,
+        nominalValue: 1249,
+        splits: [[1, 3]],
+        lines: [
+          { lineId: 1, reduction: 33, quantity: 1000 },
+          { lineId: 2, reduction: 33, quantity: 1000 },
+          { lineId: 3, reduction: 34, quantity: 1000 },
+          { lineId: 4, reduction: 25, quantity: 1000 },
+        ],
+      }),
+    ]);
   });
 });

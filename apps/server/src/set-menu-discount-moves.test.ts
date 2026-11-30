@@ -12,6 +12,7 @@ import { readBillSetMenus } from "./set-menu-bill.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { readSettledTicket } from "./till-sale.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
@@ -418,6 +419,7 @@ it("moves a Daily of a bill discounted 10% as a whole with both its dishes, hold
   const bill: Bill = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
   await send(bill, ["Soup", "Hake"], ["Water"]);
   await discountSpecLine(spec, bill.tabId, null, 1000);
+  await crystallised(venue, bill.tabId);
   expect(await total(bill.tabId)).toBe(1440);
   const target = await otherBill(bill);
 

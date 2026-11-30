@@ -15,7 +15,17 @@ import {
   workingOrderLines,
   type Transaction,
 } from "@waitron/db";
+import { crystalliseBillDiscounts } from "../bill-discounts-crystallise.js";
+import type { TradingContext } from "../trading-context.js";
 import { inTx, lineIdOf, type AdjustmentVenue } from "./adjustment-venue.js";
+
+/** Writes the discounts held on `billId` into its lines and records, as its invoice does. */
+export function crystallised(
+  venue: Pick<AdjustmentVenue, "db"> & { cfg: TradingContext },
+  billId: string,
+): Promise<void> {
+  return inTx(venue, (tx) => crystalliseBillDiscounts(tx, venue.cfg, billId, { asked: true }));
+}
 
 /** Who gives a discount: the complaint reason's id and the staff member asking. */
 export interface DiscountGiver {

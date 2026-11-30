@@ -14,6 +14,7 @@ import { moveDishes } from "./testing/bill-action-fixture.js";
 import { splitTable } from "./testing/table-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import {
   commandFor,
   inTx,
@@ -146,6 +147,7 @@ it("a bill discount spreads over set menus and surcharges and the ticket matches
   const sirloin = await firstSirloin(tab.tabId);
   const before = await specRows(spec, tab.tabId);
   await adjust(tab.tabId, null, { action: "discount_percent", percentBp: 1000 });
+  await crystallised(venue, tab.tabId);
   const after = await specRows(spec, tab.tabId);
   expect(await total(tab.tabId)).toBe(6480);
   for (const row of before.filter(({ lineTotal }) => lineTotal === 0)) {
@@ -212,7 +214,10 @@ it("releases a dish with its own reduction and leaves a whole-bill reduction in 
     ],
     [
       true,
-      (billId: string) => adjust(billId, null, { action: "discount_percent", percentBp: 1000 }),
+      async (billId: string) => {
+        await adjust(billId, null, { action: "discount_percent", percentBp: 1000 });
+        await crystallised(venue, billId);
+      },
     ],
   ] as const) {
     const { dish, menuId } = await savedAfter(fix);
@@ -251,6 +256,7 @@ it("a set-menu dish a whole-bill discount reduced moves only with its set menu",
   const { tab, other, emptyDaily } = await twoBills();
   const sirloin = await firstSirloin(tab.tabId);
   await adjust(tab.tabId, null, { action: "discount_percent", percentBp: 5000 });
+  await crystallised(venue, tab.tabId);
   const before = { from: await specRows(spec, tab.tabId), to: await specRows(spec, other) };
 
   await expect(moveAlone(tab.partyId, tab.tabId, other, [sirloin.id])).rejects.toMatchObject({
@@ -386,6 +392,7 @@ it("the same dish moves with its set menu", async () => {
   const daily = sirloin.setMenuLineId!;
   const soup = await dishAt(tab.tabId, daily, 0);
   await adjust(tab.tabId, null, { action: "discount_percent", percentBp: 5000 });
+  await crystallised(venue, tab.tabId);
 
   await moveAlone(tab.partyId, tab.tabId, other, [daily, soup.id, sirloin.id]);
   const moved = await specRows(spec, other);
