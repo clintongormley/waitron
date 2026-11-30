@@ -113,7 +113,7 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   },
   {
     file: "packages/core/src/correction-target.ts",
-    fragment: "eq(sales.correctsSaleId, invoice), eq(sales.replacesOriginal, true)",
+    fragment: "eq(sales.correctsSaleId, saleId), eq(sales.replacesOriginal, true)",
     lines: 1,
     reason: "finds the replacement itself, the invoice a later correction is filed against",
   },
