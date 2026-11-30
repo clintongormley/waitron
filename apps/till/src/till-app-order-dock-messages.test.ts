@@ -515,6 +515,13 @@ describe("the order's dock reaches the window's edges", () => {
         }
       }
       expect(scroller.scrollTop).toBeGreaterThan(0);
+      expect(shell(el).getAttribute("data-order-edge")).toBe(
+        formFactor === "till" ? "drill" : "body",
+      );
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await flush(el);
+      expect(tableOrder(el)).toBeNull();
+      expect(shell(el).hasAttribute("data-order-edge")).toBe(false);
     },
   );
 });

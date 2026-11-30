@@ -18,9 +18,14 @@ export const shellEdgeStyles = css`
 const holdsOrder = (nodes: readonly Element[]) =>
   nodes.some((node) => node.localName === "till-table-order-screen");
 
-/** Which of the shell's boxes holds the table order screen, for the shell's `data-order-edge`:
- * `children` are the shell's own, `drill` those in its drill slot; "" when neither does. */
-export function orderEdge(children: readonly Element[], drill: readonly Element[]): string {
-  if (holdsOrder(drill)) return "drill";
-  return holdsOrder(children.filter((node) => !node.slot)) ? "body" : "";
+/** Sets the shell's `data-order-edge` to the box holding the table order screen, "body" for the
+ * shell's own children and "drill" for those in its drill slot, or removes it when neither does. */
+export function markOrderEdge(shell: HTMLElement, drill: readonly Element[]): void {
+  const edge = holdsOrder(drill)
+    ? "drill"
+    : holdsOrder([...shell.children].filter((node) => !node.slot))
+      ? "body"
+      : null;
+  if (edge === null) shell.removeAttribute("data-order-edge");
+  else shell.setAttribute("data-order-edge", edge);
 }
