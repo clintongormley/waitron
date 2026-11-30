@@ -499,7 +499,7 @@ import { venueDiskFullMiddleware } from "./boot-failure.js";
 import { freeBytes, type Statfs } from "./free-bytes.js";
 import { createStaffNoticeLog, readStaffNoticesInTurns } from "./staff-notices.js";
 import { mountBoxRetireApi } from "./box-retire.js";
-import { localBoxHost } from "./disk-master-key.js";
+import { enrolRestoreDiskKey, localBoxHost } from "./disk-master-key.js";
 import { mountBackupRecoveryPackMakeApi } from "./backup-recovery-pack-api.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import { withRecoveryLock } from "./recovery-lock.js";
@@ -1548,7 +1548,7 @@ async function bootServer(
             log,
             openStore: openBoundedBucket,
           }),
-        stageRestore: (request, { oldBoxGone }) =>
+        stageRestore: (request, { oldBoxGone, masterKey }) =>
           stageRestoreRequest(config.stateDir, request, (candidate, authority) =>
             validateArchiveForStaging(
               candidate,
@@ -1559,6 +1559,7 @@ async function bootServer(
                 oldBoxGone,
                 now,
                 openStore: openBoundedBucket,
+                enrolRestoreDiskKey: enrolRestoreDiskKey(localHost.writeDiskMasterKey, masterKey),
               },
               authority,
             ),
@@ -1576,6 +1577,7 @@ async function bootServer(
             now,
             log,
             openStore: openBoundedBucket,
+            enrolRestoreDiskKey: enrolRestoreDiskKey(localHost.writeDiskMasterKey, input.masterKey),
           }),
         stageConfiguration: (artifactPath, passphrase, signal) =>
           stageConfigurationImportFile(

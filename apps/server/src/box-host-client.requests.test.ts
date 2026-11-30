@@ -717,7 +717,7 @@ describe("the installed disk master key writer", () => {
       params: { reason: "unsupported", detail: "unknown_request" },
     });
     expect(host.lines).toEqual([
-      'disk.master_slot {"boxId":"00000000-0000-4000-8000-000000000001","masterKeyId":"88286ca83ba00be7","diskKey":"c24a04edcf294d15eb306c26cea4151ef45348cb1a78d4823d4f008aa0f5e9f8","retire":false,"actor":{"source":"server"}}',
+      'disk.master_slot {"boxId":"00000000-0000-4000-8000-000000000001","masterKeyId":"88286ca83ba00be7","diskKey":"c24a04edcf294d15eb306c26cea4151ef45348cb1a78d4823d4f008aa0f5e9f8","retire":false,"currentMasterKeyId":null,"actor":{"source":"server"}}',
     ]);
   });
 });

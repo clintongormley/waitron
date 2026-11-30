@@ -30,7 +30,16 @@ function masterSlotTokens(metadata) {
     const bound = token.keyslots.length === 1;
     const slot = bound ? token.keyslots[0] : token.slot;
     if (typeof slot !== "string" || !DISK_SLOT.test(slot) || chipSlots.includes(slot)) return [];
-    return [{ tokenId, slot, bound, boxId: token.boxId, masterKeyId: token.masterKeyId }];
+    return [
+      {
+        tokenId,
+        slot,
+        bound,
+        boxId: token.boxId,
+        masterKeyId: token.masterKeyId,
+        published: token.published === true,
+      },
+    ];
   });
 }
 
@@ -293,10 +302,10 @@ function freeSlot(occupied) {
 
 /**
  * The host holds the name-tag lock while it changes the LUKS header.
- * @param {{boxId:string, masterKeyId:string, diskKey:string, retire:boolean}} input
+ * @param {{boxId:string, masterKeyId:string, diskKey:string|null, retire:boolean, currentMasterKeyId:string|null}} input
  */
 export async function changeDiskMasterSlot(
-  { boxId, masterKeyId, diskKey, retire },
+  { boxId, masterKeyId, diskKey, retire, currentMasterKeyId },
   {
     hostRoot = HOST_ROOT,
     ownerUid = 0,
@@ -341,7 +350,7 @@ export async function changeDiskMasterSlot(
       ["open", "--test-passphrase", "--key-slot", slot, "--key-file", "/proc/self/fd/3", device],
       diskRecoveryKeyPassphrase(key),
     );
-  const writeToken = (tokenId, slot, bound, replace) =>
+  const writeToken = (tokenId, slot, bound, replace, published = false) =>
     run(
       "cryptsetup",
       [
@@ -361,32 +370,50 @@ export async function changeDiskMasterSlot(
           slot,
           boxId,
           masterKeyId,
+          ...(published ? { published } : {}),
         }),
       ),
     );
-  const key = Buffer.from(diskKey, "hex");
+  const key = diskKey === null ? null : Buffer.from(diskKey, "hex");
   try {
     const store = createDiskRecoveryStore({ hostRoot, ownerUid, inspectHostState: inspect });
     await store.withKey({ diskUuid }, async (installer) => {
       await verify(installerSlots[0], installer);
+      const removeSlot = async (old) => {
+        if (occupied(old.slot)) {
+          await checked(
+            ["luksKillSlot", "--batch-mode", "--key-file", "/proc/self/fd/3", device, old.slot],
+            diskRecoveryKeyPassphrase(installer),
+          );
+          delete metadata.keyslots[old.slot];
+        }
+        await run("cryptsetup", ["token", "remove", "--token-id", old.tokenId, device]);
+        delete metadata.tokens[old.tokenId];
+      };
       if (retire) {
         if (!current?.bound || !occupied(current.slot)) throw diskRefused();
-        await verify(current.slot, key);
-        for (const old of slots.filter((slot) => slot.masterKeyId !== masterKeyId)) {
-          if (occupied(old.slot))
-            await checked(
-              ["luksKillSlot", "--batch-mode", "--key-file", "/proc/self/fd/3", device, old.slot],
-              diskRecoveryKeyPassphrase(installer),
-            );
-          await run("cryptsetup", ["token", "remove", "--token-id", old.tokenId, device]);
-        }
+        if (key !== null) await verify(current.slot, key);
+        for (const old of slots.filter((slot) => slot.tokenId !== current.tokenId))
+          await removeSlot(old);
+        if (!current.published) await writeToken(current.tokenId, current.slot, true, true, true);
         return;
       }
+      if (key === null) throw diskRefused();
       if (current?.bound) {
         await verify(current.slot, key);
         return;
       }
-      if (!current && slots.length >= 2) throw diskRefused();
+      if (!current && slots.length >= 2) {
+        // After reset there is no venue row to identify the key the box last took into use.
+        const abandoned = slots.find((slot) =>
+          currentMasterKeyId === null
+            ? !slot.published
+            : slot.masterKeyId !== currentMasterKeyId || slot.boxId !== boxId,
+        );
+        if (abandoned === undefined) throw diskRefused();
+        await removeSlot(abandoned);
+        slots.splice(slots.indexOf(abandoned), 1);
+      }
       const slot =
         current?.slot ??
         freeSlot({
@@ -415,7 +442,7 @@ export async function changeDiskMasterSlot(
       await writeToken(tokenId, slot, true, true);
     });
   } finally {
-    key.fill(0);
+    key?.fill(0);
   }
 }
 

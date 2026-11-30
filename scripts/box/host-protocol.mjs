@@ -63,7 +63,7 @@ const FIELD_KEYS = Object.freeze({
   "screen.read": [],
   "screen.set": ["start"],
   "tag.write": ["tag"],
-  "disk.master_slot": ["boxId", "masterKeyId", "diskKey", "retire"],
+  "disk.master_slot": ["boxId", "masterKeyId", "diskKey", "retire", "currentMasterKeyId"],
   "storage.list": [],
   "storage.release": [],
 });
@@ -171,9 +171,12 @@ function checkedFields(verb, fields) {
         !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(copy.boxId) ||
         typeof copy.masterKeyId !== "string" ||
         !/^[0-9a-f]{16}$/.test(copy.masterKeyId) ||
-        typeof copy.diskKey !== "string" ||
-        !/^[0-9a-f]{64}$/.test(copy.diskKey) ||
-        typeof copy.retire !== "boolean"
+        (!(copy.diskKey === null && copy.retire === true) &&
+          (typeof copy.diskKey !== "string" || !/^[0-9a-f]{64}$/.test(copy.diskKey))) ||
+        typeof copy.retire !== "boolean" ||
+        (copy.currentMasterKeyId !== null &&
+          (typeof copy.currentMasterKeyId !== "string" ||
+            !/^[0-9a-f]{16}$/.test(copy.currentMasterKeyId)))
       )
         return null;
       break;

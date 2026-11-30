@@ -17,6 +17,8 @@ import { DatabaseSync } from "node:sqlite";
 import { access, copyFile, lstat, mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 import { eq } from "drizzle-orm";
+import { masterKeyId } from "@waitron/credentials";
+import type { RetireRestoreDiskKey } from "./disk-master-key.js";
 import { AppError, isAppError, nodeId as brandNodeId, readVariable } from "@waitron/shared";
 import {
   insertNodeSeriesTx,
@@ -141,6 +143,8 @@ export interface RestoreDeps extends ValidationDeps {
   readonly checkSourceLive?: (validated: ValidatedArtifact) => Promise<void>;
   readonly withModuleOperations?: RestoreOperationRunner;
   readonly beforeDatabaseMove?: () => Promise<void>;
+  readonly enrolRestoreDiskKey?: (copy: ValidatedArtifact) => Promise<void>;
+  readonly retireRestoreDiskKey?: RetireRestoreDiskKey;
   readonly log: Logger;
 }
 
@@ -441,6 +445,7 @@ async function placeValidated(validated: ValidatedArtifact, deps: PlacementDeps)
     throw error;
   }
 
+  let restoredDiskKey: { boxId: string; keyId: string } | undefined;
   try {
     // The gate admits an OLDER schema; a hook written against today's must not run against
     // yesterday's. Every module, as setup mode migrates — the CLI has no enabled-set config.
@@ -456,7 +461,13 @@ async function placeValidated(validated: ValidatedArtifact, deps: PlacementDeps)
     const opened = await (deps.openDb ?? openVenue)(deps.venueDir);
     try {
       const node = await resolveArtifactNode(opened.db, validated.secretEntries);
-      const name = (await readCurrentMasterKey(opened.db))?.name;
+      const masterKey = await readCurrentMasterKey(opened.db);
+      if (deps.retireRestoreDiskKey !== undefined && masterKey !== null)
+        restoredDiskKey = {
+          boxId: node.nodeId,
+          keyId: masterKeyId(masterKey.publicKey).toString("hex"),
+        };
+      const name = masterKey?.name;
       if (name?.trim()) log("info", "restore.recovery_key_selected", { name });
       await runRestoreHooks({
         db: opened.db,
@@ -475,6 +486,14 @@ async function placeValidated(validated: ValidatedArtifact, deps: PlacementDeps)
   }
   await staged.publish();
   await staged.finish();
+  if (restoredDiskKey !== undefined)
+    await deps
+      .retireRestoreDiskKey?.(restoredDiskKey.boxId, restoredDiskKey.keyId)
+      .catch((error: unknown) => {
+        log("warn", "restore.disk_slot_retire_failed", {
+          errorCode: isAppError(error) ? error.code : "unknown",
+        });
+      });
 }
 
 /**
@@ -533,6 +552,7 @@ export async function writeValidated(
         ));
     const clearFirstStart = deps.clearFirstStart ?? (() => endRestoreFlow(deps.stateDir));
     if (!deps.skipSecrets && deps.recordFirstStart === undefined) await access(deps.stateDir);
+    if (!deps.skipSecrets) await deps.enrolRestoreDiskKey?.(admitted);
     try {
       if (!deps.skipSecrets) await recordFirstStart(deps.rebuildSource ?? "archive");
       await placeValidated(admitted, deps);

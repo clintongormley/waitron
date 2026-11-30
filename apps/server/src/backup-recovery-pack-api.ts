@@ -1,7 +1,7 @@
 import { isSecure } from "./encrypted-connection.js";
 import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
-import { masterKeyMatches, type KeyRing } from "@waitron/credentials";
+import { masterKeyId, masterKeyMatches, type KeyRing } from "@waitron/credentials";
 import {
   insertMasterKey,
   readCurrentMasterKey,
@@ -397,7 +397,13 @@ export function mountBackupRecoveryPackMakeApi(
       // A tab already closed would never learn that the box took the key.
       if (signal.aborted) invalid("unknown_pack");
       if (deps.writeDiskMasterKey !== undefined) {
-        await deps.writeDiskMasterKey(nodeId, bytes, false);
+        const current = await readCurrentMasterKey(tx);
+        await deps.writeDiskMasterKey(
+          nodeId,
+          bytes,
+          false,
+          current === null ? null : masterKeyId(current.publicKey).toString("hex"),
+        );
         if (signal.aborted) invalid("unknown_pack");
       }
       await insertMasterKey(tx, {

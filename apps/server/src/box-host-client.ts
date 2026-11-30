@@ -405,8 +405,9 @@ export type NameTag = { name: string; live: boolean } | null;
 export type DiskMasterSlot = {
   boxId: string;
   masterKeyId: string;
-  diskKey: string;
+  diskKey: string | null;
   retire: boolean;
+  currentMasterKeyId: string | null;
 };
 export type TagOutcome = "written" | "removed" | "unchanged";
 export type NetworkScanRefusal = ProtocolRefusal | "busy" | "no_wifi";

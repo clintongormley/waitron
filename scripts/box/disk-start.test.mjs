@@ -129,6 +129,7 @@ async function startupFixture({
   opening = chip ? "chip" : "bootstrap",
   masterKeyIds = [],
   masterBoxId = "00000000-0000-4000-8000-000000000001",
+  masterBoxIds = [],
   pending = false,
   bindFails = false,
   verifyFails = false,
@@ -160,7 +161,7 @@ async function startupFixture({
       type: "waitron-master-key",
       keyslots: pending ? [] : [String(slot)],
       ...(pending ? { slot: String(slot) } : {}),
-      boxId: masterBoxId,
+      boxId: masterBoxIds[index] ?? masterBoxId,
       masterKeyId,
     };
   }
@@ -327,12 +328,14 @@ const OLD_MASTER = "0123456789abcdef";
 const NEW_MASTER = "abcdef0123456789";
 const MASTER_BOX = "00000000-0000-4000-8000-000000000001";
 
-function changeMasterSlot(f, retire = false) {
+function changeMasterSlot(f, retire = false, change = {}) {
   const line = `disk.master_slot ${JSON.stringify({
     boxId: MASTER_BOX,
     masterKeyId: NEW_MASTER,
     diskKey: "23".repeat(32),
     retire,
+    currentMasterKeyId: null,
+    ...change,
     actor: { source: "server" },
   })}`;
   return handleTagWrite(line, {
@@ -388,6 +391,43 @@ it.each([{ bindFails: true }, { verifyFails: true }])(
     expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 2 });
   },
 );
+
+it("replaces an abandoned candidate without removing the current key when both slots are occupied", async () => {
+  const abandoned = "3434567890abcdef";
+  const f = await startupFixture({
+    chip: true,
+    empty: false,
+    masterKeyIds: [OLD_MASTER, abandoned],
+  });
+  expect(await changeMasterSlot(f, false, { currentMasterKeyId: OLD_MASTER })).toBe(
+    '{"ok":true}\n',
+  );
+  expect(f.metadata.tokens[1]).toMatchObject({ keyslots: ["3"], masterKeyId: OLD_MASTER });
+  expect(Object.values(f.metadata.tokens)).not.toContainEqual(
+    expect.objectContaining({ masterKeyId: abandoned }),
+  );
+  expect(Object.values(f.metadata.tokens)).toContainEqual(
+    expect.objectContaining({ masterKeyId: NEW_MASTER }),
+  );
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 2 });
+});
+
+it("retires an old box slot with the same master-key ID after the restored slot is verified", async () => {
+  const f = await startupFixture({
+    chip: true,
+    empty: false,
+    masterKeyIds: [NEW_MASTER, NEW_MASTER],
+    masterBoxIds: ["00000000-0000-4000-8000-000000000002", MASTER_BOX],
+  });
+  expect(await changeMasterSlot(f, true, { diskKey: null })).toBe('{"ok":true}\n');
+  expect(f.metadata.tokens[1]).toBeUndefined();
+  expect(f.metadata.tokens[2]).toMatchObject({
+    keyslots: ["4"],
+    masterKeyId: NEW_MASTER,
+    boxId: MASTER_BOX,
+  });
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["1", "2", "4"]);
+});
 
 const masterConsole = fileURLToPath(
   new URL("../../deploy/box/dracut/95waitron/unlock-master.sh", import.meta.url),

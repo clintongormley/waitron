@@ -390,9 +390,7 @@ export function mountSetupOperationRoutes(
         const madeAt = new Date();
         const masterKey = makeNewMasterKey(madeAt.toISOString().slice(0, 10));
         const diskMasterKey =
-          deps.writeDiskMasterKey === undefined
-            ? undefined
-            : decodeMasterKeyCode(masterKey.made.masterKey);
+          deps.writeDiskMasterKey && decodeMasterKeyCode(masterKey.made.masterKey);
         if (diskMasterKey !== undefined)
           await deps.writeDiskMasterKey!(result.nodeId, diskMasterKey, false);
         const shown = { made: masterKey.made, madeAt: madeAt.toISOString() };
@@ -853,7 +851,7 @@ export function mountSetupOperationRoutes(
                 environment: rawEnvironment,
                 ...credentials,
               },
-              { oldBoxGone },
+              { oldBoxGone, ...(deps.writeDiskMasterKey === undefined ? {} : { masterKey }) },
             );
             if (drive && deps.drives !== undefined)
               await releaseDrives({ host: deps.drives.requests, places: deps.drives.places, log });

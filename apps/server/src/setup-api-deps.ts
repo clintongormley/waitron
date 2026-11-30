@@ -105,7 +105,10 @@ export interface SetupDeps {
   firstFiscal?: FirstFiscalHost;
   firstSetup?: { coordinator: FirstSetupCoordinator; assertOtherAllowed(): Promise<void> };
   receiveArchive?: ReceiveArchive;
-  stageRestore?: (request: ArchiveRequest, options: { oldBoxGone: boolean }) => Promise<void>;
+  stageRestore?: (
+    request: ArchiveRequest,
+    options: { oldBoxGone: boolean; masterKey?: string },
+  ) => Promise<void>;
   drives?: DriveHost;
   /** `WAITRON_RECOVERY_OPERATION_FILE` as the start reads it; a restore without recovery details
    * is refused when it is unset. */

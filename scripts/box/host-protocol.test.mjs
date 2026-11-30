@@ -75,6 +75,7 @@ describe("disk master slots", () => {
     masterKeyId: "0123456789abcdef",
     diskKey: "01".repeat(32),
     retire: false,
+    currentMasterKeyId: null,
   };
   const request = (changes = {}, actor = { source: "server" }) =>
     line("disk.master_slot", JSON.stringify({ ...fields, ...changes, actor }));

@@ -23,6 +23,7 @@ import { readArtifactFileHeader } from "./artifact-cipher-file.js";
 import { headerOpeningKey } from "./backup-file-key.js";
 import { DEFAULT_MIGRATIONS_ROOT, DEFAULT_STATE_ROOT } from "./boot.js";
 import { boundObjectStore } from "./bounded-store.js";
+import { enrolRestoreDiskKey, restoreDiskHost } from "./disk-master-key.js";
 import { deploymentEnvironment, resolveConfigDir, type DeploymentEnvironment } from "./config.js";
 import { parseEnvFile } from "./env-file.js";
 import { isUnset } from "./env-value.js";
@@ -184,9 +185,15 @@ async function restoreArtifact(
     const withModuleOperations = soleRecovery
       ? await archiveRecoveryRunner(deps, target, artifactPath, recoveryKey, masterKey, oldBoxGone)
       : target.withModuleOperations;
+    const disk = restoreDiskHost(deps.env);
     await (deps.restore ?? restoreFromArtifactFile)({
       ...target,
       withModuleOperations,
+      ...(opening.underMasterKey &&
+        disk.write !== undefined && {
+          enrolRestoreDiskKey: enrolRestoreDiskKey(disk.write, masterKey),
+          retireRestoreDiskKey: disk.retireRestoreDiskKey,
+        }),
       artifactPath,
       recoveryKey,
       masterKey,
@@ -675,8 +682,13 @@ async function runBucketRestore(
       "cold restore from the bucket: use only when the old server is gone — two servers selling from one database cannot be reconciled",
     );
     try {
+      const disk = restoreDiskHost(deps.env);
       await (deps.restoreStream ?? restoreFromStream)({
         ...target,
+        ...(disk.write !== undefined && {
+          enrolRestoreDiskKey: enrolRestoreDiskKey(disk.write, masterKey),
+          retireRestoreDiskKey: disk.retireRestoreDiskKey,
+        }),
         bucket,
         masterKey,
         oldBoxGone,

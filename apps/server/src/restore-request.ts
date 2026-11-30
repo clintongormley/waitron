@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createArchiveKeySlot, type ArchiveKeySlot } from "./artifact-cipher-file.js";
 import { errnoOf } from "./errno.js";
+import type { RetireRestoreDiskKey } from "./disk-master-key.js";
 import { readCurrentMasterKeyCheck } from "@waitron/db";
 import { listAdminHolders } from "@waitron/identity";
 import {
@@ -60,6 +61,7 @@ import {
   validateDatabaseEntries,
   writeStagedNodeCopy,
   type EntryValidationDeps,
+  type PlacementDeps,
   type RestoreFileDeps,
   type RestoreOperationRunner,
   type ValidationDeps,
@@ -390,6 +392,7 @@ export async function stageStreamRestore(
       recoveryOperation?: RecoveryOperationInput;
       nodeRecoverySecret?: string;
       recoveryContext?: RecoveryEntryContext;
+      enrolRestoreDiskKey?: PlacementDeps["enrolRestoreDiskKey"];
     },
 ): Promise<void> {
   const prepared = await prepareStreamRestore(deps);
@@ -418,7 +421,10 @@ export async function stageStreamRestore(
           deps,
         );
         try {
-          return await readStagingChecks(validated.databasePath);
+          const checks = await readStagingChecks(validated.databasePath);
+          deps.signal?.throwIfAborted();
+          await deps.enrolRestoreDiskKey?.(validated);
+          return checks;
         } finally {
           await validated.discard();
         }
@@ -437,6 +443,7 @@ export interface StagedRestoreDeps {
   log: Logger;
   withModuleOperations?: RestoreOperationRunner;
   recoverySecret?: unknown;
+  retireRestoreDiskKey?: RetireRestoreDiskKey;
   recoveryOperationPath?: string;
   onManagedCloudRestored?: (binding: { requestId: string; pointId: string }) => Promise<void>;
   /** Absent, the restore's series check asks the box's host service. */
@@ -683,6 +690,7 @@ async function runHeld(
     modules: ALL_MODULES,
     environment,
     log: deps.log,
+    retireRestoreDiskKey: marker.managedCloud ? undefined : deps.retireRestoreDiskKey,
     ...(withModuleOperations === undefined ? {} : { withModuleOperations }),
     recordFirstStart: (source: "archive" | "stream") =>
       saveRecord({ ...record, firstStart: { source } }),
@@ -817,7 +825,8 @@ async function adminVerifiersIn(query: BackupQuery): Promise<readonly string[]> 
 export async function validateArchiveForStaging(
   candidate: ArchiveRequest,
   deps: Pick<ValidationDeps, "stateDir" | "migrationsRoot" | "modules"> &
-    Omit<Parameters<typeof refuseIfArchiveSourceLive>[0], "validated">,
+    Omit<Parameters<typeof refuseIfArchiveSourceLive>[0], "validated"> &
+    Pick<PlacementDeps, "enrolRestoreDiskKey">,
   authority: Buffer | undefined,
 ): Promise<StagingChecks> {
   const validation = {
@@ -837,6 +846,8 @@ export async function validateArchiveForStaging(
     await assertArchiveNotAhead(validated, deps);
     await refuseIfArchiveSourceLive({ ...deps, validated });
     const checks = await readStagingChecks(validated.databasePath, authority);
+    if (candidate.kind === "archive-file") candidate.signal?.throwIfAborted();
+    if (!candidate.managedCloud) await deps.enrolRestoreDiskKey?.(validated);
     return { ...checks, openedRecovery: validated.openedRecovery };
   } finally {
     await validated.discard();
