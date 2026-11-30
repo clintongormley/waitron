@@ -2159,8 +2159,8 @@ const TAKEAWAY_VAT_WORDS: Readonly<Record<string, { en: string; es: string }>> =
     es: "Ese cambio ya ha empezado, así que ya no se puede quitar.",
   },
   scheduled_changes: {
-    en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own.",
-    es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
+    en: "This variant has takeaway VAT changes scheduled, so it keeps a rate of its own. Remove them below to have it follow its product.",
+    es: "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio. Quítalos más abajo para que siga a su producto.",
   },
 };
 

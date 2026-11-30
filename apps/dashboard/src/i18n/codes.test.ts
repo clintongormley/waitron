@@ -1544,6 +1544,6 @@ it("words each takeaway VAT refusal's rate and reason in Spanish", () => {
     "Esta variante tenía un IVA para llevar propio antes de hoy, así que lo conserva. Elige 10 % para igualarlo al de su producto desde hoy; no seguirá los cambios posteriores del producto.",
   );
   expect(codeMessage("product.takeaway_vat_history", "es", history("scheduled_changes"))).toBe(
-    "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio.",
+    "Esta variante tiene cambios de IVA para llevar programados, así que conserva un IVA propio. Quítalos más abajo para que siga a su producto.",
   );
 });
