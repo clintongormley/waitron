@@ -8,7 +8,6 @@ import {
 import { QueryController, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { live } from "lit/directives/live.js";
 import {
   rowActionTail,
   baseStyles,
@@ -37,7 +36,12 @@ import {
   type RoutingModel,
   type RoutingSelectionRules,
 } from "../routing.js";
-import type { RoutingChange, RoutingMove, StationTimes } from "../routing-types.js";
+import {
+  DEFAULT_ROUTE_ADDRESS,
+  type RoutingChange,
+  type RoutingMove,
+  type StationTimes,
+} from "../routing-types.js";
 import { format } from "./hours-view.js";
 import { listOf } from "./painter-labels.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -139,15 +143,8 @@ export class PrepStationsScreen extends LitElement {
         justify-content: space-between;
         margin-bottom: var(--wt-space-4);
       }
-      .form {
-        display: grid;
-        gap: var(--wt-space-4);
-      }
       .error {
         color: var(--wt-color-danger);
-      }
-      .form {
-        padding-block: var(--wt-space-3);
       }
       .warning {
         color: var(--wt-color-warning);
@@ -230,7 +227,6 @@ export class PrepStationsScreen extends LitElement {
   /** The grid shows this choice at its address until the preview or save settles. */
   @state() private cellChoice: RoutingPending | null = null;
   @state() private cellRefusal: RoutingRefusal | null = null;
-  @state() private defaultError = "";
   /**
    * The refusal `#dropChoice` set, which a refresh that puts its row and zone back in the grid
    * clears.
@@ -364,7 +360,6 @@ export class PrepStationsScreen extends LitElement {
     }
     if (changedState.has("tab")) {
       this.cellRefusal = null;
-      this.defaultError = "";
       this.#closeCellEditor();
     }
   }
@@ -386,7 +381,6 @@ export class PrepStationsScreen extends LitElement {
     this.pending = undefined;
     this.cellChoice = null;
     this.cellRefusal = null;
-    this.defaultError = "";
     this.#writtenChoice = undefined;
     this.#cellRefreshing = undefined;
     this.#releaseCellScope();
@@ -536,32 +530,6 @@ export class PrepStationsScreen extends LitElement {
   #closeCellEditor(): void {
     this.renderRoot.querySelector("venue-routing-grid")?.closeEditor();
   }
-  async #makeDefault(stationId: string) {
-    if (this.busy || this.pending) return;
-    const run = ++this.#cellRun;
-    this.busy = true;
-    this.#showError("");
-    this.defaultError = "";
-    try {
-      await this.api.setDefaultStation(stationId);
-    } catch {
-      if (this.#cellRun !== run || !this.isConnected) return;
-      const message = t("prep.save_error");
-      this.cellChoice = null;
-      this.#showError(message);
-      this.defaultError = message;
-      this.busy = false;
-      return;
-    }
-    if (this.#cellRun !== run || !this.isConnected) return;
-    this.cellChoice = null;
-    this.cellRefusal = null;
-    try {
-      await this.#load();
-    } finally {
-      if (this.#cellRun === run) this.busy = false;
-    }
-  }
   /** Whether the grid still draws this coordinate: a refresh can remove its zone or its row. */
   #addressShown({ row, zoneId }: CellAddress): boolean {
     const model = this.view?.routing;
@@ -574,10 +542,21 @@ export class PrepStationsScreen extends LitElement {
   }
   async #chooseCell({ address, target, periods }: RoutingCellChange) {
     if (this.busy || this.pending) return;
+    const isDefault = sameAddress(address, DEFAULT_ROUTE_ADDRESS);
+    if (isDefault && (target?.kind !== "station" || this.view?.routing.canMakeDefault !== true))
+      return;
     const run = ++this.#cellRun;
     const isCurrent = () => this.isConnected && this.#cellRun === run;
     this.cellChoice = periods === undefined ? { address, target } : { address, target, periods };
     this.cellRefusal = null;
+    if (isDefault && target?.kind === "station") {
+      await this.#preview(
+        { kind: "default", address: DEFAULT_ROUTE_ADDRESS, target },
+        () => this.api.setDefaultStation(target.stationId),
+        isCurrent,
+      );
+      return;
+    }
     await this.#preview(
       periods === undefined
         ? { kind: "cell", address, target }
@@ -997,6 +976,17 @@ export class PrepStationsScreen extends LitElement {
   /** "Drinks, Terrace: this changes Bar to Kitchen (Lunch: Bar)." — the cell before and after. */
   #cellSentence(change: RoutingChange): string {
     const model = this.view!.routing;
+    if (change.kind === "default") {
+      return format("routing.preview_change", {
+        row: t("routing.all_categories"),
+        zone: t("routing.every_zone"),
+        from:
+          model.defaultStationId === null
+            ? t("routing.no_station")
+            : this.#stationName(model.defaultStationId),
+        to: this.#targetName(change.target),
+      });
+    }
     const locale = currentLocale();
     if (this.#sentenceLookups?.model !== model || this.#sentenceLookups.locale !== locale) {
       const lookups = routingLookups(model);
@@ -1145,6 +1135,7 @@ export class PrepStationsScreen extends LitElement {
           >${t("prep.cancel")}</wt-button
         ><wt-button
           data-test="confirm-routing"
+          variant="primary"
           ?disabled=${this.busy || unavailable}
           @click=${() => void this.#confirmRouting()}
           >${t("prep.confirm")}</wt-button
@@ -1240,30 +1231,11 @@ export class PrepStationsScreen extends LitElement {
                 ></prep-station-table>
               </div>
               <div slot="routing">
-                <div class="form" data-test="default-setting">
-                  ${
-                    view.routing.canMakeDefault
-                      ? html`<wt-combobox
-                          name="defaultStation"
-                          label=${t("prep.default_destination")}
-                          search="auto"
-                          .value=${live(view.stations.some((station) => station.id === view.routing.defaultStationId) ? view.routing.defaultStationId! : "")}
-                          .options=${view.stations.map((station) => ({ value: station.id, label: station.name }))}
-                          .error=${this.defaultError}
-                          ?disabled=${this.busy || this.pending !== undefined}
-                          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                            event.stopPropagation();
-                            void this.#makeDefault(event.detail.value);
-                          }}
-                        ></wt-combobox>`
-                      : html`<p>
-                          ${t("prep.default_destination")}:
-                          ${view.stations.find((station) => station.id === view.routing.defaultStationId)?.name ?? t("routing.no_station")}.
-                          ${t("routing.default_read_only")}
-                        </p>`
-                  }
-                  ${view.stations.some((station) => station.id === view.routing.defaultStationId) ? nothing : html`<p data-test="default-repair">${t("routing.default_repair")}</p>`}
-                </div>
+                ${
+                  view.routing.defaultStationId === null
+                    ? html`<p data-test="default-repair">${t("routing.default_repair")}</p>`
+                    : nothing
+                }
                 <venue-routing-grid
                   .model=${view.routing}
                   .pending=${this.cellChoice}

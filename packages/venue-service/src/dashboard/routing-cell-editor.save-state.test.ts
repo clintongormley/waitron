@@ -95,7 +95,7 @@ it("opens a stored cell with no period lines quiet, whether its lines are absent
 
 it("opens an inherited cell's Save ready, so its choice can be pinned as it stands", async () => {
   const el = await mount({
-    inheritedFrom: "Every zone",
+    inherited: true,
     periods: [{ periodId: "lunch", target: down }],
   });
   const seen = saves(el);

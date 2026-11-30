@@ -391,7 +391,7 @@ Los platos al peso siempre se imprimen uno a uno.
 
 ## Un plato enviado tras acabar su periodo {#after-period}
 
-Para elegir cuándo recibe cada estación sus últimos pedidos de un periodo, abre [Periodos](opening-hours.md#periods). En **Estaciones de preparación** → **Rutas**, añade una ruta para el periodo. Después, usa **Resto del día y tras últimos pedidos** para elegir la estación fuera de los periodos de la lista.
+Para elegir cuándo recibe cada estación sus últimos pedidos de un periodo, abre [Periodos](opening-hours.md#periods). En **Estaciones de preparación**, abre **Rutas**, elige una celda y pulsa **Otra estación a ciertas horas**. Después, usa **Resto del día y tras últimos pedidos** para elegir la estación fuera de los periodos de la lista.
 
 En la caja, un plato sin enviar cuyo periodo acabó antes en el mismo día de servicio muestra un
 signo de aviso y **Ha terminado Almuerzo**. Cuando lo envías desde una mesa, o cobras, envías o
@@ -521,8 +521,13 @@ coincida con las cabeceras.
 
 ## Elige adónde van los platos sin ruta {#default-station}
 
-En **Estaciones de preparación**, abre **Rutas** y elige **Los platos sin ruta van a**.
-Esta estación recibe los platos que ninguna ruta asigna. Para eliminarla, elige antes otra aquí.
+En **Estaciones de preparación**, abre **Rutas** y selecciona la estación de la primera fila, bajo
+**Todas las zonas**. Elige adónde van los platos sin ruta y pulsa **Guardar**. Si aparece una revisión,
+comprueba qué platos cambian de estación y pulsa **Confirmar**. Para eliminar la estación
+predeterminada, elige antes otra aquí.
+
+Los nombres en negrita muestran las estaciones elegidas en esa celda. Las celdas más claras siguen
+otra elección. Abre una celda para ver de dónde viene su elección o para elegir otra estación.
 
 En **Estaciones**, pulsa una fila para editar sus ajustes. Sigue un nombre de **Se muestra en**
 para editar ese dispositivo. Si la estación no es la predeterminada, abre **Cuando está cerrada**.

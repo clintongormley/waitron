@@ -170,6 +170,11 @@ a red "Delete Downstairs bar prep".
 - At narrow widths the first column's heading uses a shorter string ("Category" / "Categoría") and
   names wrap at spaces (`overflow-wrap: normal`, no `word-break`).
 
+**29 November 2026, watcher clearance for slice 2.** Use the row's saved Every zone destination
+for the muted-name comparison. Frame 3 shows Mojito's blank Downstairs bar zone cell after its
+named Terrace cell. The two zone cells send to different stations, and the blank cell matches
+Every zone.
+
 ### 4c. The default station lives in the top-left cell
 
 - Remove the `default-setting` block from `prep-stations-screen.ts`: the field, `#makeDefault`'s

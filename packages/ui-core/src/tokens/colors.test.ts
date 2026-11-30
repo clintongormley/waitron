@@ -643,6 +643,18 @@ describe.each(["light", "dark"] as const)("station colours (%s)", (theme) => {
     expect(failures("station-text", theme, mount(theme))).toEqual([]);
   });
 
+  test("following cells have a distinct fill with readable labels and focus rings", () => {
+    const read = resolve(mount(theme));
+    const muted = read("--wt-color-text-muted");
+    const focus = read("--wt-color-focus");
+    for (const full of STATION_FILLS) {
+      const pale = read(`${full}-pale`);
+      expect(pale).not.toBe(read(full));
+      expect(contrastRatio(muted, pale), full).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(focus, pale), full).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   test("each dot stands 3:1 or more from every station fill and from the surface", () => {
     expect(failures("station-dots", theme, mount(theme))).toEqual([]);
   });
@@ -662,7 +674,7 @@ describe.each(["light", "dark"] as const)("station colours (%s)", (theme) => {
   });
 
   test("the OS preference gives them the same values as the explicit theme", async () => {
-    const names = STATION_FILLS.flatMap((fill) => [fill, `${fill}-dot`]);
+    const names = STATION_FILLS.flatMap((fill) => [fill, `${fill}-dot`, `${fill}-pale`]);
     await commands.emulateColorScheme(theme === "light" ? "dark" : "light");
     const explicit = mount(theme);
     const fromTheme = names.map((name) => token(explicit, name));

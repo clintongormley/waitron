@@ -11,6 +11,11 @@ export type RoutingRow =
 /** `zoneId: null` is Every zone. */
 export type CellAddress = { row: RoutingRow; zoneId: string | null };
 
+export const DEFAULT_ROUTE_ADDRESS = {
+  row: { kind: "all" },
+  zoneId: null,
+} as const satisfies CellAddress;
+
 export type RoutingCell = CellAddress & { target: RouteTarget };
 
 /** `periodId`: the running period's line on that cell chose the target. */
@@ -49,12 +54,20 @@ export type PeriodLine = { periodId: string; target: RouteTarget };
  * `target: null` clears the cell; No preparation is an explicit saved value. `periods` replaces
  * the cell's period lines; omitted, the stored lines stay.
  */
-export type RoutingChange = {
+export type RoutingCellPreview = {
   kind: "cell";
   address: CellAddress;
   target: RouteTarget | null;
   periods?: readonly PeriodLine[];
 };
+
+export type RoutingChange =
+  | RoutingCellPreview
+  | {
+      kind: "default";
+      address: typeof DEFAULT_ROUTE_ADDRESS;
+      target: Extract<RouteTarget, { kind: "station" }>;
+    };
 
 export interface RoutingMove {
   productId: string;

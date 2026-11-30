@@ -64,7 +64,13 @@ import {
 } from "./routing-store.js";
 import type { RouteTarget } from "./routing.js";
 import { readHolidays, saveHolidayArea } from "./holidays.js";
-import type { CellAddress, PeriodLine, RoutingChange } from "./routing-types.js";
+import {
+  DEFAULT_ROUTE_ADDRESS,
+  type CellAddress,
+  type PeriodLine,
+  type RoutingCellPreview,
+  type RoutingChange,
+} from "./routing-types.js";
 import {
   listDepartmentTransferProfiles,
   readDepartmentTransferSettings,
@@ -315,7 +321,7 @@ function requireCellPeriods(
   });
 }
 
-function requireCellChange(body: Record<string, unknown>): Omit<RoutingChange, "kind"> {
+function requireCellChange(body: Record<string, unknown>): Omit<RoutingCellPreview, "kind"> {
   const address = requireCellAddress(body.address);
   const target = requireCellTarget(body);
   const periods = requireCellPeriods(body, target);
@@ -340,6 +346,13 @@ function requireProductItemsChange(body: Record<string, unknown>): ProductItemsC
 }
 
 function requirePreviewChange(body: Record<string, unknown>): RoutingChange {
+  if (body.kind === "default") {
+    onlyKeys(body, ["kind", "target"]);
+    const target = requireRouteTarget(body.target, "target");
+    if (target.kind !== "station")
+      throw new AppError("management.request_invalid", { field: "target" });
+    return { kind: "default", address: DEFAULT_ROUTE_ADDRESS, target };
+  }
   if (body.kind !== "cell") throw new AppError("management.request_invalid", { field: "kind" });
   onlyKeys(body, ["kind", "address", "target", "periods"]);
   return { kind: "cell", ...requireCellChange(body) };

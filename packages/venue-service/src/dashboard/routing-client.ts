@@ -123,7 +123,7 @@ export class PrepStationsApi {
     return this.request<RoutingMove[]>(
       "/management-api/venue-service/routing/preview",
       "POST",
-      change,
+      change.kind === "default" ? { kind: change.kind, target: change.target } : change,
     );
   }
   /** `printerIds` needs `hardware.manage` as well. */

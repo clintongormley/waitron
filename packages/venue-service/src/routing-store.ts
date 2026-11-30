@@ -153,14 +153,17 @@ async function validateRoutingCell(
 }
 
 async function activeTarget(tx: Transaction, target: RouteTarget): Promise<RouteTarget> {
-  if (target.kind !== "station") return target;
-  const stationId = normaliseUuid(target.stationId, "StationId");
+  return target.kind === "station" ? activeStationTarget(tx, target.stationId) : target;
+}
+
+async function activeStationTarget(tx: Transaction, id: string) {
+  const stationId = normaliseUuid(id, "StationId");
   const [station] = await tx
     .select({ id: kitchenStations.id })
     .from(kitchenStations)
     .where(and(eq(kitchenStations.id, stationId), eq(kitchenStations.active, true)));
   if (station === undefined) throw new AppError("route.station_inactive", { stationId });
-  return { kind: "station", stationId };
+  return { kind: "station" as const, stationId };
 }
 
 type StoredLine = PeriodLine & { departmentId: string };
@@ -457,6 +460,16 @@ export async function previewRoutingChange(
   change: RoutingChange,
 ): Promise<RoutingMove[]> {
   const { rules } = await snapshot(tx);
+  if (change.kind === "default") {
+    const { stationId } = await activeStationTarget(tx, change.target.stationId);
+    return compareRoutingChange(
+      tx,
+      rules,
+      { ...rules, defaultStationId: stationId },
+      await activeProducts(tx),
+      changeReach(rules.parentOf, change.address),
+    );
+  }
   const valid = await validateRoutingCell(tx, change.address, change.target);
   const { address, target } = valid;
   const lines =

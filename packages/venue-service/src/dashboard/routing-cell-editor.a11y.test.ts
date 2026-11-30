@@ -35,7 +35,7 @@ describe.each(["light", "dark"] as const)("Routing cell editor (%s)", (theme) =>
       label: "Cocktails, Every zone",
       target: { kind: "station", stationId: "up" },
       ...(state === "empty"
-        ? { inheritedFrom: "All categories", periods: [{ periodId: "dinner", target: down }] }
+        ? { inherited: true, periods: [{ periodId: "dinner", target: down }] }
         : {
             periods: [
               {

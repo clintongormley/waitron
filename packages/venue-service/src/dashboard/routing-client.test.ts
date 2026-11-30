@@ -296,6 +296,16 @@ it("preview sends POST with kind cell", async () => {
     ["/management-api/venue-service/routing/preview", "POST", change],
   ]);
 });
+it("sends only the kind and target for a default preview", async () => {
+  const request = vi.fn(async () => []);
+  const api = new PrepStationsApi(request as DashboardRequest);
+  const target = { kind: "station", stationId: "bar" } as const;
+  await api.preview({ kind: "default", address: { row: { kind: "all" }, zoneId: null }, target });
+  expect(request.mock.calls).toEqual([
+    ["/management-api/venue-service/routing/preview", "POST", { kind: "default", target }],
+  ]);
+});
+
 it("creates station and its timing thresholds with one POST", async () => {
   const request = vi.fn(async () => ({ id: "new-bar" }));
   const api = new PrepStationsApi(request as DashboardRequest);

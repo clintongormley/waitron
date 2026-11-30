@@ -4080,6 +4080,27 @@ it("A724: the station planning route returns last orders at its period's own end
   });
 });
 
+it("accepts a default-station preview for an active station only", async () => {
+  const f = await fixture();
+  const path = "/management-api/venue-service/routing/preview";
+  const target = { kind: "station", stationId: f.stationId };
+  const result = await send(f.app, "POST", path, f.managerCookie, { kind: "default", target });
+  expect(result.status).toBe(200);
+
+  const noStation = await send(f.app, "POST", path, f.managerCookie, {
+    kind: "default",
+    target: { kind: "no_preparation" },
+  });
+  expect(noStation.status).toBe(400);
+  expect(await noStation.json()).toMatchObject({ error: { code: "management.request_invalid" } });
+
+  const gone = await send(f.app, "POST", path, f.managerCookie, {
+    kind: "default",
+    target: { ...target, stationId: randomUUID() },
+  });
+  expect(await gone.json()).toMatchObject({ error: { code: "route.station_inactive" } });
+});
+
 describe("folder routing preview route", () => {
   const path = "/management-api/venue-service/routing/product-items-preview";
   it("lets a menu-only manager read a preview but cannot change routing", async () => {
