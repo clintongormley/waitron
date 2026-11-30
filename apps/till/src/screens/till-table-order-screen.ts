@@ -2698,7 +2698,8 @@ export class TillTableOrderScreen extends LitElement {
   /** Copies the dock's height to `--order-dock-size` on the dock's parent, so the order's lines and
    * the action panel are scrolled clear of it. Measured at once when the dock is drawn or shown,
    * because the basket reveals a line in the next frame, before a ResizeObserver would report; the
-   * observer follows later changes. */
+   * observer follows later changes, and a basket about to reveal an added dish asks for a fresh
+   * measure (`reveal-added`), since that add may have just drawn the draft bar. */
   #sizeOrderDock(): void {
     const dock = this.renderRoot.querySelector<HTMLElement>("[data-order-dock]") ?? undefined;
     const shown = this.wide || this.view === "order";
@@ -2718,6 +2719,12 @@ export class TillTableOrderScreen extends LitElement {
     }
     if (dock !== undefined) dockSize(dock, dock.getBoundingClientRect().height);
   }
+
+  readonly #sizeDockBeforeReveal = (): void => {
+    const dock = this.#sizedDock;
+    if (dock?.isConnected && this.#sizedDockShown)
+      dockSize(dock, dock.getBoundingClientRect().height);
+  };
 
   #lineGross(line: TabLine): Decimal {
     return this.#lineGrossByLineNo.get(line.lineNo)!;
@@ -4351,6 +4358,7 @@ export class TillTableOrderScreen extends LitElement {
                   .hideKitchenNote=${true}
                   .store=${draft}
                   .revealAdded=${this.wide || this.view === "order"}
+                  @reveal-added=${this.#sizeDockBeforeReveal}
                 ></till-basket>`
               : this.#draftSections(draft),
           )}
@@ -4576,6 +4584,7 @@ export class TillTableOrderScreen extends LitElement {
                       stacked
                       .store=${store}
                       .revealAdded=${this.wide || this.view === "order"}
+                      @reveal-added=${this.#sizeDockBeforeReveal}
                       .lineIndexes=${section.indexes}
                       .coursePrices=${this.#setMenuDisplay?.draft}
                     >

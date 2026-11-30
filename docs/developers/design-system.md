@@ -1379,7 +1379,9 @@ part-payment amounts, Still to pay at this table while a second bill owes) stays
 it. A device that cannot take payment draws no Pay and no pay section; it shows Pay's amount
 read-only as a "To pay" row of its own (`[data-order-amount]`) just above Still to pay at this
 table. The screen measures the box into `--order-dock-size`, which the basket's lines and the action
-panel keep clear (`scroll-margin-block-end`), and also reports it to the app as
+panel keep clear (`scroll-margin-block-end`), measuring it again just before the basket scrolls a
+dish just added into view, because that add may have just drawn the draft bar (`reveal-added`),
+and also reports it to the app as
 `order-dock-resized` (0 when the box goes or the screen leaves). The app writes that into its own
 `--wt-order-dock-height`, kept apart from the floor's `--wt-floor-controls-height`, and the bottom
 messages (`.submitted-toast`: Served, Undo and the rest) sit `--wt-space-2` above the larger of the
@@ -1398,7 +1400,13 @@ English and Spanish in `PHONE_FONT`, and the one row again in Spanish with the b
 spaced 0.2 em wider, where a label breaks inside its button; the "last dish scrolls clear" cases
 check that an order of one dish can be scrolled until its row stands whole between the top bar and
 the dock, at 844 × 390 with one unsent dish and with one sent dish in English and Spanish, and with
-one unsent dish at 390 × 844, 800 × 1280 and 1280 × 800.
+one unsent dish at 390 × 844, 800 × 1280 and 1280 × 800; the "dish just added" cases check that,
+with no scrolling, the row of a dish just added ends at or above the dock's top, on an empty table
+at 844 × 390 and 390 × 844 in English and Spanish, in Spanish with sixteen sent dishes above and
+the order scrolled to its top (where the dish's entry must also reach to within a pixel of the
+dock's top, so the list moved no further than it needed to), and in English after a first new dish
+has brought the draft bar up; each adds from a task of its own, as a tap does (at 390 × 844 an empty
+table's row fits without the scroll).
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not

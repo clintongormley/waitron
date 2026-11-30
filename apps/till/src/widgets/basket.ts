@@ -839,12 +839,15 @@ export class TillBasket extends LitElement {
       const row = this.renderRoot
         .querySelector<HTMLElement>(`[data-line-detail="${index}"]`)
         ?.closest<HTMLElement>(".entry");
-      if (row?.checkVisibility())
-        row.scrollIntoView({
-          block: "nearest",
-          inline: "nearest",
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-        });
+      if (!row?.checkVisibility()) return;
+      // The add may have just drawn more of what the row must clear (the table screen's draft bar),
+      // and a ResizeObserver reports it only after this frame's scroll: the screen measures it now.
+      this.dispatchEvent(new Event("reveal-added"));
+      row.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
     });
   }
 

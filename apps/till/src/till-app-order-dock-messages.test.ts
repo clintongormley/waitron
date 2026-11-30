@@ -6,7 +6,7 @@ import type { TillProduct } from "./api/menu-api.js";
 import type { TillApp } from "./till-app.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { setLocale, t } from "./i18n/t.js";
-import { resized } from "./screens/till-table-order-screen.test-helpers.js";
+import { resized, scrollSettled } from "./screens/till-table-order-screen.test-helpers.js";
 import { loadPhoneFont, PHONE_FONT, textRects } from "./widgets/test-helpers.js";
 import {
   emit,
@@ -614,6 +614,100 @@ describe("the order's last dish scrolls clear of its dock", () => {
       );
       expect(box.bottom).toBeLessThanOrEqual(dock.getBoundingClientRect().top + 0.5);
       expect(box.top).toBeGreaterThanOrEqual(top - 0.5);
+    },
+  );
+});
+
+describe("a dish just added shows whole above the dock without scrolling", () => {
+  let font: FontFace | undefined;
+  const oldWidth = innerWidth,
+    oldHeight = innerHeight;
+  afterEach(async () => {
+    if (font !== undefined) document.fonts.delete(font);
+    font = undefined;
+    setLocale("en");
+    await page.viewport(oldWidth, oldHeight);
+  });
+
+  const croquettes: TillProduct = {
+    ...dish,
+    id: "croquettes",
+    menuItemId: "croquettes",
+    name: "Croquettes",
+  };
+
+  // "reading" has sent dishes above and the order scrolled to its top when the dish is added;
+  // "second" adds it after a first new dish, with the draft bar already up.
+  it.each([
+    [844, 390, "en", "empty"],
+    [844, 390, "es", "empty"],
+    [390, 844, "en", "empty"],
+    [390, 844, "es", "empty"],
+    [844, 390, "es", "reading"],
+    [390, 844, "es", "reading"],
+    [844, 390, "en", "second"],
+    [390, 844, "en", "second"],
+  ] as const)(
+    "at %i × %i in %s on a table %s, the added dish's row ends at or above the dock's top",
+    async (width, height, locale, start) => {
+      await page.viewport(width, height);
+      font = await loadPhoneFont();
+      const { el, host } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+        readCurrentOrders: vi.fn(async () =>
+          start === "reading" ? sentRows(16) : { ...structuredClone(orders), groups: [] },
+        ),
+      });
+      asPage(host, el);
+      el.style.setProperty("--wt-font-family", PHONE_FONT);
+      await openPartyTable(el);
+      setLocale(locale);
+      await flush(el);
+      await expect
+        .poll(() => tableOrder(el)?.shadowRoot?.querySelector("till-menu-browser") ?? null)
+        .not.toBeNull();
+      const order = tableOrder(el)!;
+      const store = order.shadowRoot!.querySelector<TillMenuBrowser>("till-menu-browser")!.store;
+      const scroller = order.assignedSlot!.parentElement!;
+      if (start === "second") {
+        store.addProduct(croquettes, "1");
+        await flush(el);
+        await resized(order);
+        await scrollSettled(scroller);
+      }
+      await resized(order);
+      scroller.scrollTop = 0;
+      await resized(order);
+      // A tap adds from a task of its own; continuing from `resized`'s frame callback instead
+      // would add inside a frame, letting that frame measure the draft bar before the reveal.
+      await flush(el);
+
+      store.addProduct(dish, "1");
+      await flush(el);
+      await resized(order);
+      await scrollSettled(scroller);
+
+      const root = order.shadowRoot!;
+      const rows = [...root.querySelectorAll("till-basket")].flatMap((basket) => [
+        ...basket.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-row]"),
+      ]);
+      expect(rows).toHaveLength(start === "second" ? 2 : 1);
+      const row = rows.find((candidate) => candidate.textContent?.includes(dish.name))!;
+      expect(row.checkVisibility()).toBe(true);
+      const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
+      expect(dock.querySelector(".draft-bar")).not.toBeNull();
+      const header = shell(el).shadowRoot!.querySelector<HTMLElement>("header.head")!;
+      const box = row.getBoundingClientRect();
+      const dockTop = dock.getBoundingClientRect().top;
+      expect(box.bottom).toBeLessThanOrEqual(dockTop + 0.5);
+      expect(box.top).toBeGreaterThanOrEqual(
+        Math.max(header.getBoundingClientRect().bottom, scroller.getBoundingClientRect().top) - 0.5,
+      );
+      // Reading higher up, the list moves only far enough to show the dish, not to its top.
+      if (start === "reading")
+        expect(row.closest(".entry")!.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(
+          dockTop - 1,
+        );
     },
   );
 });
