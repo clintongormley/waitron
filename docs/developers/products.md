@@ -227,7 +227,8 @@ own, outside the editor's save** (plan
 `PUT /management-api/products/takeaway-vat` takes `{ productIds, rate, from, seen? }` and puts
 each product at `rate` from `from` (`scheduleTakeawayVatRates`,
 `packages/menu/src/takeaway-vat-rates.ts`), all of them or none; a `from` before the venue's day,
-or a variant with no rate of its own, is refused `product.invalid`. Naming one product it answers 200 with that product's
+a `from` on the venue's day in a request that names `seen`, or a variant with no rate of its own, is
+refused `product.invalid`. Naming one product it answers 200 with that product's
 `takeawayVatRate`, `takeawayVatRateWas` and `takeawayVatChanges` (`readTakeawayVatRatesOf`,
 `packages/menu/src/product-editor.ts`); naming several it answers 204. `seen` is accepted only with
 one product id (otherwise `management.request_invalid`): it is the rate the editor listed on

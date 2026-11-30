@@ -233,6 +233,8 @@ at once (VAT rates, piece C)". No reset in any.
   (grep of `packages/ui/src/components/wt-input.ts` and `packages/ui-core/src/components/wt-input.ts`,
   run by the read), so the dialog checks the day itself and shows the inline error; the shared
   primitive is not changed.
+  _2026-11-30, C2 review fix: a request naming `seen` (the editor's) is refused the same way for
+  today too, since the editor's "tomorrow" comes from a day it read before the venue's midnight._
 - **D8. A scheduled change is saved at once, from its own small dialog,** never staged in the product
   editor's draft, so no editor draft carries scheduled rows. **The editor's request names what it
   showed on that day**: `seen: string | null`, the rate of the change it listed on that day, or null

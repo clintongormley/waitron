@@ -7640,6 +7640,20 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
     expect(await rowsOf(id)).toEqual(rows);
   });
 
+  it("refuses the editor's request for a change from the venue's day, writing nothing", async () => {
+    const app = mountOn();
+    const id = await createNamedProductVia(app, `From today ${crypto.randomUUID()}`);
+    const rows = await rowsOf(id);
+    const refused = await send(app, "PUT", schedulePath, {
+      body: { productIds: [id], rate: "4.00", from: today, seen: null },
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({
+      error: { code: "product.invalid", params: { field: "takeawayVatFrom" } },
+    });
+    expect(await rowsOf(id)).toEqual(rows);
+  });
+
   it("requires menu management permission to schedule or remove", async () => {
     const app = mountOn();
     const id = await createNamedProductVia(app, `Permission ${crypto.randomUUID()}`);

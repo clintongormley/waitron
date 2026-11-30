@@ -230,6 +230,8 @@ async function writeRateFrom(
  * `today` or off the calendar, and on `seen` unless it comes with exactly one product. `seen` is
  * the rate of the change the editor showed on `from`, or null for none: a different row there is
  * refused as `product.takeaway_vat_change_gone` (`changed`). Without it a row on `from` is replaced.
+ * With `seen`, `today` is refused on `takeawayVatFrom` too: the editor offers days from tomorrow,
+ * worked out from a day it read earlier, which may be today once the venue's midnight has passed.
  */
 export async function scheduleTakeawayVatRates(
   tx: Transaction,
@@ -243,7 +245,8 @@ export async function scheduleTakeawayVatRates(
     throw new AppError("product.invalid", { field: "seen" });
   const found = await readLiveProductRows(tx, ids);
   checkStartDay(from);
-  if (from < today) throw new AppError("product.invalid", { field: "takeawayVatFrom" });
+  if (from < today || (seen !== undefined && from === today))
+    throw new AppError("product.invalid", { field: "takeawayVatFrom" });
   checkPickableTakeawayVatRate(rate, await readVenueVatRates(tx));
   const own = await readOwnTakeawayVatSchedules(tx, ids);
   const writes = found.map(({ id, parentId }) => {

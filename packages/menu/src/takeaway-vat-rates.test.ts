@@ -710,6 +710,27 @@ describe("scheduleTakeawayVatRates", () => {
     expect(await rowsOf(scheduled)).toEqual(await rowsOf(edited));
   });
 
+  it("refuses today for the editor's one-product request, writing nothing, and takes today without seen", async () => {
+    await spanishVenue();
+    const id = await product();
+    await seedTakeawayVatRate(suite.db, id, { rate: 400 });
+    for (const seen of [null, "4.00"]) {
+      const left = await app(async (tx) => {
+        await expect(schedule([id], today, "21.00", seen, tx)).rejects.toMatchObject({
+          code: "product.invalid",
+          params: { field: "takeawayVatFrom" },
+        });
+        return rowsOf(id, tx);
+      });
+      expect(left).toEqual([{ startsOn: null, rate: 400 }]);
+    }
+    await schedule([id], today, "21.00");
+    expect(await rowsOf(id)).toEqual([
+      { startsOn: null, rate: 400 },
+      { startsOn: today, rate: 2100 },
+    ]);
+  });
+
   it("removes the day's row when the rate is the day before's", async () => {
     await spanishVenue();
     const id = await product();
