@@ -388,24 +388,28 @@ export function mountBackupRecoveryPackMakeApi(
       return backupsTake(confirmed.publicKey);
     }
     if (bytes === null || !masterKeyMatches(bytes, waiting.checkValue)) invalid("unknown_pack");
-    await withTransaction(deps.db, async (tx) => {
+    const authorizeWaiting = async (tx: Transaction, touch: boolean) => {
       const { authorizedBy } = await authorizeManager(tx, {
         managementSessionId: token,
         permission: "system.manage",
+        touch,
       });
-      if (waiting.personId !== authorizedBy) invalid("unknown_pack");
       // A tab already closed would never learn that the box took the key.
-      if (signal.aborted) invalid("unknown_pack");
-      if (deps.writeDiskMasterKey !== undefined) {
-        const current = await readCurrentMasterKey(tx);
-        await deps.writeDiskMasterKey(
-          nodeId,
-          bytes,
-          false,
-          current === null ? null : masterKeyId(current.publicKey).toString("hex"),
-        );
-        if (signal.aborted) invalid("unknown_pack");
-      }
+      if (waiting.personId !== authorizedBy || signal.aborted) invalid("unknown_pack");
+    };
+    if (deps.writeDiskMasterKey !== undefined) {
+      // The backup turns serialize key changes. Disk work must leave the venue write lock free.
+      await authorizeWaiting(deps.db, false);
+      const current = await readCurrentMasterKey(deps.db);
+      await deps.writeDiskMasterKey(
+        nodeId,
+        bytes,
+        false,
+        current === null ? null : masterKeyId(current.publicKey).toString("hex"),
+      );
+    }
+    await withTransaction(deps.db, async (tx) => {
+      await authorizeWaiting(tx, true);
       await insertMasterKey(tx, {
         name: waiting.name,
         checkValue: waiting.checkValue,
@@ -423,7 +427,9 @@ export function mountBackupRecoveryPackMakeApi(
     });
     holder.forget();
     const backupsUseNewKey = await takeBackupKey(waiting, bytes);
-    await deps.writeDiskMasterKey?.(nodeId, bytes, true);
+    await deps.writeDiskMasterKey?.(nodeId, bytes, true).catch((error: unknown) => {
+      log("warn", "backup.disk_slot_retire_failed", { errorCode: failure(error) });
+    });
     return backupsUseNewKey;
   }
 

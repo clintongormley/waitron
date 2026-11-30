@@ -205,6 +205,63 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     );
   });
 
+  it("lets another write transaction run while the disk slot is being enrolled", async () => {
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const f = fixture(await stateFolder(), {
+      writeDiskMasterKey: async (_boxId, _key, retire) => {
+        if (retire) return;
+        entered.resolve();
+        await release.promise;
+      },
+    });
+    const made = await f.make(true);
+    expect(made.status).toBe(200);
+    const confirm = f.confirm(made);
+    let written: Promise<Awaited<ReturnType<typeof readCurrentMasterKey>>> | undefined;
+    try {
+      await entered.promise;
+      let finished = false;
+      written = withTransaction(suite.db, readCurrentMasterKey).then((current) => {
+        finished = true;
+        return current;
+      });
+      await vi.waitFor(() => expect(finished).toBe(true), { timeout: 500 });
+      expect((await written)?.publicKey).toEqual(new Uint8Array(sealingPublicKey(OLD_MASTER)));
+    } finally {
+      release.resolve();
+      await Promise.all([confirm, written]);
+    }
+    expect((await confirm).status).toBe(204);
+  });
+
+  it("reports the new key as current when retiring the previous disk slot fails", async () => {
+    const stateDir = await stateFolder();
+    const writeDiskMasterKey = vi.fn(async (_boxId: string, _key: Uint8Array, retire: boolean) => {
+      if (retire) throw new AppError("box_host.busy", {});
+    });
+    const f = fixture(stateDir, { writeDiskMasterKey });
+    const made = await f.make(true);
+    expect(made.status).toBe(200);
+    const answer = await f.confirm(made);
+    expect((await readCurrentMasterKey(suite.db))?.publicKey).toEqual(
+      new Uint8Array(sealingPublicKey(shownBytes(made))),
+    );
+    expect(answer.status).toBe(204);
+    expect(logs).toContainEqual([
+      "warn",
+      "backup.disk_slot_retire_failed",
+      { errorCode: "box_host.busy" },
+    ]);
+    writeDiskMasterKey.mockResolvedValue(undefined);
+    expect((await f.confirm(made)).status).toBe(204);
+    expect(writeDiskMasterKey.mock.calls.map(([, , retire]) => retire)).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
+
   it("confirmation installs key N+1 for the master key printed in the pack", async () => {
     const stateDir = await stateFolder(3);
     const f = fixture(stateDir);
