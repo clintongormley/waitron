@@ -136,14 +136,57 @@ export class TickedRowKept implements ReactiveController {
   }
 }
 
+/** Past its bound the allergy's words scroll in their own box, which is then a tab stop, so it can
+ * be scrolled from the keyboard where the browser does not make it one itself. */
+export class AllergyTabStop implements ReactiveController {
+  readonly #resize = new ResizeObserver(() => this.#sync());
+  #observed: HTMLElement | null = null;
+  #text: string | null = null;
+
+  constructor(private readonly host: ReactiveControllerHost & { renderRoot: ParentNode }) {
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    this.#sync();
+  }
+
+  hostDisconnected(): void {
+    this.#resize.disconnect();
+    this.#observed = null;
+  }
+
+  /** The box's size changing is seen by the observer; new words in a box held at its bound are not. */
+  hostUpdated(): void {
+    const summary = this.#summary();
+    if (summary !== this.#observed || summary?.textContent !== this.#text) this.#sync();
+  }
+
+  #summary(): HTMLElement | null {
+    return this.host.renderRoot.querySelector<HTMLElement>(".allergy-summary");
+  }
+
+  #sync(): void {
+    const summary = this.#summary();
+    if (summary !== this.#observed) {
+      this.#resize.disconnect();
+      if (summary) this.#resize.observe(summary);
+      this.#observed = summary;
+    }
+    this.#text = summary?.textContent ?? null;
+    if (summary && summary.scrollHeight > summary.clientHeight) summary.tabIndex = 0;
+    else summary?.removeAttribute("tabindex");
+  }
+}
+
 /** A ticked row's box: a row's tick is slotted into its basket entry; a group's is its heading. */
 function rowOf(tick: Element): Element {
   return (tick as HTMLElement).assignedSlot?.closest("[part~=entry]") ?? tick;
 }
 
-/** How long after the screen opens on an order the opening may still move it: by then the person
- * may have started reading it. */
-const OPENING_LIMIT_MS = 1000;
+/** How long after the opening starts placing the order it may still move it: by then the person
+ * may have started reading it. A touch ends it sooner. */
+export const OPENING_LIMIT_MS = 2000;
 
 /** Where a table opened side by side starts (spec §8; watcher, 2026-11-30): with the New order's
  * heading at the top of the order's rows when every new row fits under it; otherwise on the row of
@@ -181,10 +224,10 @@ export class OrderOpeningPlace implements ReactiveController {
     this.cancel();
   }
 
-  /** The screen has opened on an order. */
+  /** The screen has opened on an order; its time limit starts once the screen is drawn wide. */
   opened(): void {
     this.#due = true;
-    this.#current = { until: performance.now() + OPENING_LIMIT_MS };
+    this.#current = { until: Infinity };
   }
 
   /** The order the opening was for has gone. */
@@ -197,7 +240,9 @@ export class OrderOpeningPlace implements ReactiveController {
     if (!this.#due || this.host.getBoundingClientRect().width === 0) return;
     this.#due = false;
     const opening = this.#current;
-    if (opening !== undefined && this.host.wide) void this.#reveal(opening);
+    if (opening === undefined || !this.host.wide) return;
+    opening.until = performance.now() + OPENING_LIMIT_MS;
+    void this.#reveal(opening);
   }
 
   #live(opening: { until: number }): boolean {
@@ -372,8 +417,9 @@ export const orderColumnStyles = css`
   }
 
   /* A guest's note can run to 2,000 characters; past a few lines it scrolls in its own box, so
-     the head leaves the rows and the dock their room. */
-  .columns .screen-head .allergy-summary {
+     the head leaves the rows and the dock their room. Not where the head scrolls with the rows,
+     where a box of its own would hold a swipe that starts on the words. */
+  .columns > .screen-head .allergy-summary {
     max-height: calc(var(--wt-tap-min) * 2);
     overflow-y: auto;
     overscroll-behavior: contain;

@@ -1442,7 +1442,9 @@ and under them a kitchen printing problem (`[data-print-problem]`), a band acros
 a recorded allergy, with a 1 px `--wt-color-border` line across the column under the head (no
 "Table order" title). The allergy's words are at most twice `--wt-tap-min` tall there and scroll in
 their own box past that, Change staying beside them, so a long guest note (up to 2,000 characters)
-leaves the order pane a row's room and Pay and Send inside the window at 844 × 500. A printing problem stays in view because the kitchen may not have the ticket
+leaves the order pane a row's room and Pay and Send inside the window at 844 × 500. While its words
+scroll the box is a tab stop (`AllergyTabStop`), as WebKit does not make it one; under 500 px tall,
+where the head scrolls with the rows, the words are not bounded. A printing problem stays in view because the kitchen may not have the ticket
 (watcher, 2026-11-30 19:54). Everything else the narrow head holds leads the order pane, above the
 sent rows and the New order, and scrolls with them: the dining choice, a till's Back to floor, the bill notice (`[data-bill-gone]`)
 and the "No allergies" line (watcher, 2026-11-30
@@ -1464,7 +1466,8 @@ it to Fire. When the bar goes while one of its
 buttons has focus, focus goes to the New order's heading (`DraftBarFocus`). A table opened side by
 side starts with the New order's heading at the top of the pane when every new row fits under it;
 otherwise it shows the row of the dish added last `--wt-space-2` above the dock
-(`OrderOpeningPlace`; once, within a second of opening, and not after the order was scrolled): the line the store
+(`OrderOpeningPlace`; once, within two seconds of the order first being drawn side by side, and
+not after the order was scrolled or touched): the line the store
 last added or grew, or, when the store holds no such line, the order's last line. The New order draws its
 rows by course and then by name, so that row need not be its last. With no new row it opens at the
 order's top, or, under 500 px tall, on the last sent row a small space above the dock (watcher,
@@ -1495,8 +1498,10 @@ store grew last shown at opening though it is neither the order's last line nor 
 the order's last line shown at opening, though the New order draws it first, when the store holds
 no line it added, an order of sent rows alone opening at its top at 1280 × 800 and on its last
 sent row at 844 × 390, a long allergy note at 844 × 500 and 1280 × 800 keeping Change, a row's
-room and Pay and Send in view with its last words a scroll away, an opening whose wait is let go
-after a table switch, a bill switch, the screen's removal or the time limit writing nothing, a dish
+room and Pay and Send in view with its last words a scroll away and its box a tab stop only while
+it scrolls, a long note at 844 × 390 drawn whole with a real wheel over it scrolling the order, an
+opening whose wait is let go after a table switch, a bill switch, the screen's removal or the time
+limit writing nothing, a screen with no width when its order arrives placing it once shown, a dish
 added as the Courses / Bill switch comes back shown whole above the dock at 1280 × 800, the loading
 screen's order column's width, divider and far edge at 1280 × 800 and 800 × 1280 and its left
 edge matching the loaded column's, the foot's button

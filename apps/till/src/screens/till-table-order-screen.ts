@@ -196,6 +196,7 @@ import {
 import { lineTotal, priceWasStyles } from "../widgets/price-was.js";
 import { orderLayoutStyles } from "./table-order-layout.js";
 import {
+  AllergyTabStop,
   DraftBarFocus,
   OrderOpeningPlace,
   orderColumnStyles,
@@ -2402,6 +2403,7 @@ export class TillTableOrderScreen extends LitElement {
     new MenuCover(this);
     new DraftBarFocus(this);
     new TickedRowKept(this);
+    new AllergyTabStop(this);
   }
 
   readonly #short = new ShortWindow(this);

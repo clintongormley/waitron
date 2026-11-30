@@ -10,6 +10,7 @@ import type { OrderLine } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { OPENING_LIMIT_MS } from "./order-columns.js";
 import {
   beer,
   browser,
@@ -515,6 +516,26 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     expect(nameTop - name.getBoundingClientRect().top).toBeCloseTo(moved, 0);
   });
 
+  it("at 844 × 390 draws a long allergy note whole, and a real wheel over its words scrolls the order", async () => {
+    const { el } = await inWideShell(844, 390, {
+      ...kind,
+      ...shortOrder(6),
+      allergyView: { ...allergic, snapshot: { ...allergic.snapshot, guests: noted(1, 2000) } },
+    });
+    await drawn(el);
+    const scroller = pane(el);
+    scroller.scrollTop = 0;
+    await scrollSettled(scroller);
+    const summary = root(el).querySelector<HTMLElement>("[data-allergy-heading] .allergy-summary")!;
+    expect(scroller.contains(summary)).toBe(true);
+    expect(summary.scrollHeight).toBeLessThanOrEqual(summary.clientHeight);
+    expect(summary.hasAttribute("tabindex")).toBe(false);
+    const words = summary.getBoundingClientRect();
+    const top = Math.max(words.top, scroller.getBoundingClientRect().top);
+    await wheelAt({ x: words.left + words.width / 2, y: top + 20 }, 60);
+    await expect.poll(() => scroller.scrollTop).toBeGreaterThan(0);
+  });
+
   it("keeps focus on the table's name when the window's height crosses 500 px, both ways", async () => {
     const { el } = await inWideShell(844, 600, { ...kind, ...shortOrder(2) });
     await drawn(el);
@@ -934,6 +955,12 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
       end.setEnd(words, words.textContent!.length);
       expect(end.getBoundingClientRect().bottom).toBeLessThanOrEqual(box(summary).bottom + 0.5);
       expect(end.getBoundingClientRect().top).toBeGreaterThanOrEqual(box(summary).top - 0.5);
+      // WebKit does not make a scrolling box a tab stop by itself; Chromium does, so the attribute.
+      expect(summary.getAttribute("tabindex")).toBe("0");
+      el.allergyView = allergic;
+      await drawn(el);
+      expect(summary.scrollHeight).toBeLessThanOrEqual(summary.clientHeight);
+      expect(summary.hasAttribute("tabindex")).toBe(false);
     },
   );
 });
@@ -1423,10 +1450,25 @@ describe("an opening side by side whose wait is let go late", () => {
     const { el } = await inWideShell(1280, 800, tableOf(3, 9, "A"));
     await drawn(el);
     expect(pane(el).scrollHeight).toBeGreaterThan(pane(el).clientHeight);
-    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await new Promise((resolve) => setTimeout(resolve, OPENING_LIMIT_MS + 200));
     release();
     await scrollSettled(pane(el));
     expect(pane(el).scrollTop).toBe(0);
+  });
+
+  it("at 1280 × 800 a screen with no width for longer than the time limit when its order arrives places the order once it is shown", async () => {
+    const { el, host } = await inWideShell(1280, 800, { ...tableOf(3, 9, "A"), loading: true });
+    host.style.display = "none";
+    await resized(el);
+    el.loading = false;
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, OPENING_LIMIT_MS + 200));
+    host.style.display = "";
+    await drawn(el);
+    await scrollSettled(pane(el));
+    expect(el.wide).toBe(true);
+    expect(pane(el).scrollHeight).toBeGreaterThan(pane(el).clientHeight);
+    expect(pane(el).scrollTop).toBeGreaterThan(0);
   });
 
   it("at 1280 × 800 an opening let go within its time limit still places the order", async () => {
