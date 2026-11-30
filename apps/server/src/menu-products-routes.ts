@@ -41,6 +41,7 @@ import { takeawayVatDay } from "./takeaway-vat-day.js";
 import {
   isPlainObject,
   idList,
+  object,
   requireUuidParam,
   stringField,
   wellFormedRate,
@@ -85,16 +86,19 @@ function screenCustomerName(value: unknown): Record<string, string> | null {
 }
 
 /** The product ids a bulk write names, lower-cased: at least one, each once. */
-function productIdList(body: unknown): string[] {
-  const ids = idList(isPlainObject(body) ? body.productIds : undefined, "productIds", "ProductId");
+function productIdList(body: Record<string, unknown>): string[] {
+  const ids = idList(body.productIds, "productIds", "ProductId");
   if (ids.length === 0 || new Set(ids).size !== ids.length)
     throw new AppError("management.request_invalid", { field: "productIds" });
   return ids;
 }
 
 /** The rate the editor listed on that day, or null for none; only a one-product request names it. */
-function seenField(body: unknown, ids: readonly string[]): string | null | undefined {
-  const seen = isPlainObject(body) ? body.seen : undefined;
+function seenField(
+  body: Record<string, unknown>,
+  ids: readonly string[],
+): string | null | undefined {
+  const { seen } = body;
   if (seen === undefined) return undefined;
   if ((seen !== null && typeof seen !== "string") || ids.length !== 1)
     throw new AppError("management.request_invalid", { field: "seen" });
@@ -116,9 +120,9 @@ export function mountMenuProductAvailabilityRoutes(
   app.put("/management-api/products/availability", (c) =>
     runBodyProduct(c, log, async () => {
       const session = requireManagementSession(c);
-      const body = await readJsonBody<unknown>(c);
+      const body = object(await readJsonBody<unknown>(c), "productIds");
       const ids = productIdList(body);
-      const available = isPlainObject(body) ? body.available : undefined;
+      const { available } = body;
       if (typeof available !== "boolean")
         throw new AppError("management.request_invalid", { field: "available" });
       await gated(c, session, (tx) => setProductAvailability(tx, ids, available));
@@ -128,11 +132,10 @@ export function mountMenuProductAvailabilityRoutes(
   app.put("/management-api/products/takeaway-vat", (c) =>
     runBodyProduct(c, log, async () => {
       const session = requireManagementSession(c);
-      const body = await readJsonBody<unknown>(c);
+      const body = object(await readJsonBody<unknown>(c), "productIds");
       const ids = productIdList(body);
-      const fields = isPlainObject(body) ? body : {};
-      const rate = stringField(fields.rate, "rate");
-      const from = stringField(fields.from, "from");
+      const rate = stringField(body.rate, "rate");
+      const from = stringField(body.from, "from");
       const seen = seenField(body, ids);
       const answer = await gated(c, session, async (tx) => {
         const today = await takeawayVatDay(tx, deps, deps.clock.now().instant);

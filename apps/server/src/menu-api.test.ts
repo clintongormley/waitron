@@ -1826,6 +1826,7 @@ describe("dashboard product availability", () => {
 
   it.each([
     [null, "productIds"],
+    [[productId], "productIds"],
     [{ productIds: [], available: false }, "productIds"],
     [{ productIds: [productId, productId], available: false }, "productIds"],
     [{ productIds: [productId, productId.toUpperCase()], available: false }, "productIds"],
@@ -7743,6 +7744,7 @@ describe("scheduling and removing a product's takeaway VAT change", () => {
   const other = crypto.randomUUID();
   it.each([
     [null, "productIds"],
+    [[productId], "productIds"],
     [{ rate: "4.00", from: later }, "productIds"],
     [{ productIds: [], rate: "4.00", from: later }, "productIds"],
     [{ productIds: [productId, productId], rate: "4.00", from: later }, "productIds"],
