@@ -7,7 +7,7 @@ import {
   type DashboardCalendarView,
   type DashboardRequest,
 } from "@waitron/dashboard-kit";
-import { applyTokens, NavigationGuard } from "@waitron/ui";
+import { applyTokens, captureAppLinks, NavigationGuard } from "@waitron/ui";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { OpeningHoursYear } from "../opening-hours-calendar.js";
 import { addDays } from "../hours-rules.js";
@@ -575,14 +575,14 @@ describe("from the Week to the Month, the Year and the day box", () => {
     const box = dayBox(el)!;
     await expect
       .poll(() => box.rows.map((row) => row.name))
-      .toEqual(["Restaurant", "Terrace", "Prep stations", "Default", "Grill"]);
+      .toEqual(["Restaurant", "Prep stations", "Default · Grill"]);
     await box.updateComplete;
     const popup = () => box.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
     const anchor = button.getBoundingClientRect();
     expect(
       Math.abs(popup().top - anchor.bottom) <= 1 || Math.abs(popup().bottom - anchor.top) <= 1,
     ).toBe(true);
-    expect(boxButtons(el)).toEqual(["Make a special day", "Winter standard hours"]);
+    expect(boxButtons(el)).toEqual(["Edit Winter's standard week", "Make a special day"]);
   });
 
   it("a painter opened from the Week's box closes back onto the Week", async () => {
@@ -590,8 +590,8 @@ describe("from the Week to the Month, the Year and the day box", () => {
     await week(el)!.updateComplete;
     await userEvent.click(dayName(el, "2026-12-09"));
     await expect.poll(() => boxOpen(el)).toBe(true);
-    expect(dayBox(el)!.querySelector<HTMLElement>("[data-test=edit-week]")!.slot).toBe(
-      "season-action",
+    expect(dayBox(el)!.querySelector("[data-test=edit-week]")!.hasAttribute("data-primary")).toBe(
+      true,
     );
     await userEvent.click(dayBox(el)!.querySelector<HTMLElement>("[data-test=edit-week]")!);
     await expect.poll(() => painter(el)).not.toBeNull();
@@ -787,7 +787,9 @@ describe("Open this week from the day box", () => {
     });
     await userEvent.click(dateIn(monthView(el)!, "2026-12-10"));
     await expect.poll(() => boxOpen(el)).toBe(true);
-    await expect.poll(() => boxButtons(el)).toEqual(["Winter standard hours", "Open this week"]);
+    await expect
+      .poll(() => boxButtons(el))
+      .toEqual(["View Winter's standard week", "Open this week"]);
   });
 
   it("Open this week from a Month box at a phone's width shows that day", async () => {
@@ -947,7 +949,7 @@ describe("a prep station in the Calendar", () => {
     expect(dayBox(el)!.rows.find((row) => row.name === "Grill")?.text).toBe(
       "10:00–02:00 · 04:00–05:00",
     );
-    expect(dayBox(el)!.stationName).toBe("Grill");
+    expect(dayBox(el)!.heading).toBe("Wednesday 9 December");
     expect(dayBox(el)!.querySelector("a[data-test=edit-week]")).not.toBeNull();
   });
 
@@ -968,9 +970,9 @@ describe("a prep station in the Calendar", () => {
     expect(week(el)!.shadowRoot!.querySelector("[data-test=always-open]")).toBeNull();
     const hint = () =>
       week(el)!.shadowRoot!.querySelector("[data-test=station-explanation]")?.textContent;
-    expect(hint()).toContain("Change its hours through the periods");
+    expect(hint()).toBeUndefined();
     await toPhone(el);
-    expect(hint()).toContain("Change its hours through the periods");
+    expect(hint()).toBeUndefined();
   });
 
   it.each([
@@ -1036,9 +1038,7 @@ describe("a prep station in the Calendar", () => {
     expect(policy()!.children).toHaveLength(0);
     const hint = () =>
       week(el)!.shadowRoot!.querySelector("[data-test=station-explanation]")?.textContent;
-    expect(hint()?.trim()).toBe(
-      "Last orders after a period ends extend the station's hours shown here.",
-    );
+    expect(hint()).toBeUndefined();
     for (const date of ["2026-12-09", "2026-12-14"]) {
       if (date === "2026-12-14") {
         week(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=next-week]")!.click();
@@ -1062,9 +1062,7 @@ describe("a prep station in the Calendar", () => {
     await expect.poll(policy).toBeNull();
 
     await toPhone(el);
-    expect(hint()?.trim()).toBe(
-      "Last orders after a period ends extend the station's hours shown here.",
-    );
+    expect(hint()).toBeUndefined();
   });
 
   it.each(["pointer", "keyboard"] as const)(
@@ -1213,12 +1211,10 @@ it("Show all draws departments before stations, preserves department actions and
   dayName(el, "2026-12-09").click();
   await expect.poll(() => boxOpen(el)).toBe(true);
   expect(boxButtons(el)).toContain("Make a special day");
-  expect(dayBox(el)!.querySelector('a[href="/periods"]')).toBeNull();
-  expect(
-    dayBox(el)!
-      .rows.filter((row) => row.station)
-      .map((row) => row.name),
-  ).toEqual(["Default", "Grill"]);
+  expect(dayBox(el)!.querySelector('a[href="/periods"]')?.textContent).toContain(
+    "Change last orders",
+  );
+  expect(dayBox(el)!.rows.at(-1)?.name).toBe("Default · Grill");
   dayBox(el)!.hide();
   await expect.poll(() => boxOpen(el)).toBe(false);
   await chooseSpan(el, "month");
@@ -1300,12 +1296,7 @@ it("keeps loaded departments visible when Show all's station times fail, then ad
   expect(week(el)!.shadowRoot!.querySelector('[data-test="no-orders"]')).toBeNull();
   await userEvent.click(dayName(el, "2026-12-09"));
   await expect.poll(() => boxOpen(el)).toBe(true);
-  expect(dayBox(el)!.rows.map((row) => row.name)).toEqual([
-    "Restaurant",
-    "Terrace",
-    "Bar",
-    "Prep stations",
-  ]);
+  expect(dayBox(el)!.rows.map((row) => row.name)).toEqual(["Restaurant", "Bar", "Prep stations"]);
   expect(dayBox(el)!.error).toBe(
     "Prep-station times could not be loaded. They will be tried again.",
   );
@@ -1366,7 +1357,7 @@ it.each([
     await userEvent.click(button);
     await expect
       .poll(() => dayBox(el)?.rows.map((row) => row.name))
-      .toEqual(["Restaurant", "Terrace", "Bar", "Prep stations", "Default", "Grill"]);
+      .toEqual(["Restaurant", "Bar", "Prep stations", "Default · Grill"]);
     expect(dayBox(el)!.sectioned).toBe(true);
     expect(
       dayBox(el)!
@@ -1377,13 +1368,62 @@ it.each([
       "/management-api/venue-service/stations/service-times?from=2026-11-30&to=2027-01-03",
     ]);
     expect(dayBox(el)!.stationName).toBe("");
-    expect(dayBox(el)!.querySelector("[data-test=station-explanation]")).toBeNull();
+    const explanation = dayBox(el)!.shadowRoot!.querySelector(
+      "section[aria-label='Prep stations']",
+    )!;
+    expect(explanation.textContent).toContain(
+      "A station takes orders while its periods run, plus their last orders.",
+    );
+    const periods = dayBox(el)!.querySelector<HTMLAnchorElement>("a[href='/periods']")!;
+    expect(periods.textContent?.trim()).toBe(
+      readOnly ? "View Periods" : "Change last orders in Periods",
+    );
     const season = dayBox(el)!.querySelector<HTMLAnchorElement>("a[data-test=edit-week]")!;
-    expect(season.textContent!.trim()).toBe("Winter standard hours");
+    expect(season.textContent!.trim()).toBe(
+      readOnly ? "View Winter's standard week" : "Edit Winter's standard week",
+    );
     expect(season.href).toContain("/view/season/season/winter");
     expect(dayBox(el)!.querySelector("[data-test=open-week]") !== null).toBe(view !== "week");
   },
 );
+
+it("closes the day box before the navigation guard handles its Periods link", async () => {
+  const { el } = await mount("/opening-hours/view/week/show/all/week/2026-12-09");
+  await userEvent.click(dayName(el, "2026-12-09"));
+  await expect.poll(() => boxOpen(el)).toBe(true);
+  const guard = new NavigationGuard(window, {
+    isDirty: () => false,
+    request: async () => "proceeded",
+  });
+  onTestFinished(() => guard.dispose());
+  onTestFinished(captureAppLinks(el, (path) => path === "/periods"));
+  const write = guard.write.bind(guard);
+  const openDuringNavigation: boolean[] = [];
+  vi.spyOn(guard, "write").mockImplementation((url, replace) => {
+    if (new URL(url, location.href).pathname === "/periods") openDuringNavigation.push(boxOpen(el));
+    return write(url, replace);
+  });
+  const link = dayBox(el)!.querySelector<HTMLAnchorElement>('a[href="/periods"]')!;
+  await userEvent.click(link);
+  await expect.poll(() => location.pathname).toBe("/periods");
+  expect(openDuringNavigation).toEqual([false]);
+});
+
+it("groups stations with confirmed matching times, including closed stations", async () => {
+  const { el } = await mount("/opening-hours/view/week/show/all/week/2026-12-25");
+  await expect.poll(() => week(el)!.station?.state).toBe("ready");
+  await userEvent.click(dayName(el, "2026-12-25"));
+  await expect
+    .poll(() =>
+      dayBox(el)
+        ?.rows.slice(-2)
+        .map(({ name, text }) => [name, text]),
+    )
+    .toEqual([
+      ["Prep stations", ""],
+      ["Default · Grill", "Closed"],
+    ]);
+});
 
 it("names a failed Year station batch in the day box", async () => {
   const { el } = await mount("/opening-hours/view/year/show/stations/year/2026", undefined, false, {
@@ -1400,7 +1440,7 @@ it("names a failed Year station batch in the day box", async () => {
     .toBe("Prep-station times could not be loaded. They will be tried again.");
 });
 
-it("a special station day retains its season link and special-day action without repeating the explanation", async () => {
+it("a manager goes straight to the special-day editor from a special station day", async () => {
   const { el } = await mount("/opening-hours/view/week/station/s1/week/2026-12-14");
   await expect.poll(() => week(el)!.station?.state).toBe("ready");
   await week(el)!.updateComplete;
@@ -1408,7 +1448,7 @@ it("a special station day retains its season link and special-day action without
   await expect.poll(() => boxOpen(el)).toBe(true);
   expect(dayBox(el)!.rows.map((row) => row.name)).toEqual(["Prep stations", "Grill"]);
   expect(dayBox(el)!.querySelector("[data-test=special-edit]")).not.toBeNull();
-  expect(dayBox(el)!.querySelector("a[data-test=edit-week]")!.textContent).toContain("Winter");
+  expect(dayBox(el)!.querySelector("a[data-test=edit-week]")).toBeNull();
   expect(dayBox(el)!.querySelector("[data-test=open-week]")).toBeNull();
 });
 
@@ -1421,7 +1461,7 @@ it("a fully closed station day opens its box from the closed stretch", async () 
     .querySelector<HTMLElement>("[data-test=no-orders]")!;
   await userEvent.click(closed);
   await expect.poll(() => boxOpen(el)).toBe(true);
-  expect(dayBox(el)!.name).toBe("Christmas Day");
+  expect(dayBox(el)!.line).toBe("Christmas Day");
 });
 
 it("keeps a clicked station row anchored while its date heading is above a phone viewport", async () => {

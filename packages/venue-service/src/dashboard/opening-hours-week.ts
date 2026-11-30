@@ -10,12 +10,7 @@ import type { LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import { stationIcon } from "./station-icon.js";
-import {
-  calendarShowStyles,
-  showPicker,
-  stationExplanation,
-  type CalendarShow,
-} from "./calendar-show.js";
+import { calendarShowStyles, showPicker, type CalendarShow } from "./calendar-show.js";
 import { formatDayHeading, formatDayTitleParts, formatWeekTitleParts } from "./hours-view.js";
 import {
   chosenDepartment,
@@ -459,14 +454,13 @@ export class OpeningHoursWeekView extends LitElement {
         chosen: chosenDepartment(model.days[0]!, this.departmentId),
         names: monthNames(this.departments),
       };
-    return html`<div class="head">
+    return html`<div class="head" data-calendar-toolbar>
         ${this.#step(-7, "previous-week", "week.previous", "‹")}
         ${fixedTitle(html`<h2 data-test="week" aria-live="polite">${heading}</h2>`, titleCandidates())}
         ${this.#step(7, "next-week", "week.next", "›")} ${this.#todayButton()}
         ${drawn ? this.#show(drawn) : nothing}
       </div>
       <slot name="calendar-header"></slot>
-      ${this.stations.length ? stationExplanation(this.readOnly) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#week(body)) : nothing}`;
   }
 
@@ -504,7 +498,7 @@ export class OpeningHoursWeekView extends LitElement {
         chosen: chosenDepartment(day, this.departmentId),
         names: monthNames(this.departments),
       };
-    return html`<div class="head">
+    return html`<div class="head" data-calendar-toolbar>
         ${this.#step(-1, "previous-day", "week.previous_day", "‹")}
         ${fixedTitle(
           html`<h2 class="day-title" data-test="week" aria-live="polite">${this.#dayTitle()}</h2>`,
@@ -514,7 +508,6 @@ export class OpeningHoursWeekView extends LitElement {
         ${drawn ? this.#show(drawn) : nothing}
       </div>
       <slot name="calendar-header"></slot>
-      ${this.stations.length ? stationExplanation(this.readOnly) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}`;
   }
 

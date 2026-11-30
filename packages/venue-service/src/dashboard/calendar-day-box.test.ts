@@ -516,7 +516,7 @@ it("groups departments and prep stations, wraps between ranges and keeps own hou
     { name: "Restaurant", text: "08:00–11:00 · 13:00–16:00 · 20:00–23:00", strong: true },
     { name: "Terrace", text: "09:00–23:00" },
     { name: "Inside", text: "08:00–11:00", inheritedFrom: "Restaurant" },
-    { name: "Prep stations", text: "", strong: true },
+    { name: "Prep stations", text: "", strong: true, station: true },
     { name: "Grill", text: "", station: true },
     { name: "Restaurant", text: "Lunch 13:00–16:00 · Dinner 20:00–23:00" },
   ];
@@ -528,7 +528,7 @@ it("groups departments and prep stations, wraps between ranges and keeps own hou
   ).toEqual(["Restaurant", "Prep stations"]);
   const terms = [...root.querySelectorAll("dt")];
   expect(Number(getComputedStyle(terms[0]!).fontWeight)).toBeGreaterThanOrEqual(600);
-  expect(Number(getComputedStyle(terms[1]!).fontWeight)).toBeLessThan(600);
+  expect(Number(getComputedStyle(terms[1]!).fontWeight)).toBeGreaterThanOrEqual(600);
   expect(Number(getComputedStyle(terms[4]!).fontWeight)).toBeLessThan(600);
   const details = [...root.querySelectorAll("dd")];
   box.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
@@ -570,7 +570,7 @@ it("gives sender ranges the row width beneath a long station name on a phone", a
   await resizeViewport(390, 844);
   box.sectioned = true;
   box.rows = [
-    { name: "Prep stations", text: "", strong: true },
+    { name: "Prep stations", text: "", strong: true, station: true },
     { name: "Kitchen and pastry preparation", text: "", station: true },
     { name: "Restaurant", text: "Lunch 13:00–16:00 · Dinner 20:00–23:00" },
   ];
@@ -580,7 +580,12 @@ it("gives sender ranges the row width beneath a long station name on a phone", a
   expect(details[2]!.getBoundingClientRect().width).toBeGreaterThan(200);
   const ranges = details[2]!.querySelectorAll<HTMLElement>(".range");
   expect(ranges[0]!.getBoundingClientRect().height).toBeLessThan(25);
-  expect(ranges[1]!.getBoundingClientRect().left).toBe(ranges[0]!.getBoundingClientRect().left);
+  expect(ranges[1]!.getBoundingClientRect().top).toBeGreaterThan(
+    ranges[0]!.getBoundingClientRect().top,
+  );
+  expect(
+    Math.abs(ranges[1]!.getBoundingClientRect().right - ranges[0]!.getBoundingClientRect().right),
+  ).toBeLessThanOrEqual(6);
 });
 
 it("keeps flat Staffing boxes content-sized while sectioned boxes get the wider layout", async () => {
@@ -591,4 +596,24 @@ it("keeps flat Staffing boxes content-sized while sectioned boxes get the wider 
   box.sectioned = true;
   await box.updateComplete;
   expect(popup().getBoundingClientRect().width).toBeGreaterThan(400);
+});
+
+it("keeps a filled phone pop-up between its date and the bottom of a crowded viewport", async () => {
+  await resizeViewport(390, 667);
+  anchor.style.cssText = "position:fixed;top:335px;left:160px";
+  const toolbar = document.createElement("div");
+  toolbar.style.cssText = "position:fixed;top:0;height:260px;width:100%";
+  host.prepend(toolbar);
+  box.sectioned = true;
+  box.toolbar = toolbar;
+  box.rows = [
+    { name: "Restaurant", text: "09:00–00:00", strong: true },
+    ...Array.from({ length: 18 }, (_, i) => ({ name: `Zone ${i}`, text: "closes 23:00" })),
+  ];
+  await box.updateComplete;
+  box.show(anchor);
+  const placed = popup().getBoundingClientRect();
+  expect(placed.top).toBeGreaterThanOrEqual(anchor.getBoundingClientRect().bottom - 1);
+  insideViewport(placed);
+  expect(popup().scrollHeight).toBeGreaterThan(popup().clientHeight);
 });

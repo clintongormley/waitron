@@ -6,11 +6,11 @@ Abre **Calendario** en **Configuración del local**.
 
 Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Elige **Hoy** para volver a la fecha actual. La línea **Ahora** indica qué periodos están en curso y cuándo terminan. En Mes y Semana, la marca en las barras indica la hora actual. En Año, consulta los festivos y los días especiales debajo de las fechas de cada mes.
 
-Mes muestra los periodos de cada departamento con su propio color. Abre una fecha para ver los horarios del departamento y sus zonas. Las horas en gris siguen el horario del departamento.
+Mes muestra los periodos de cada departamento con su propio color. Abre una fecha para ver el horario de cada departamento. La ventana muestra primero las zonas con un horario distinto y, debajo, nombra las que siguen el del departamento.
 
 Para consultar el detalle por periodo, elige **Abrir esta semana** en la ventana del día. En Semana, pulsa el encabezado de un día o cualquiera de sus barras para abrir su horario. Un hueco en las barras de una zona indica que está cerrada durante ese tramo.
 
-Para cambiar el horario habitual, sigue el enlace **Horario habitual** de la temporada, arriba de la ventana. Para una excepción, elige **Crear un día especial** abajo.
+Para cambiar el horario habitual, elige la acción de la temporada, por ejemplo **Editar la semana estándar de Otoño**. Para una excepción, elige **Crear un día especial** o edita el día especial que aparece.
 
 ## Resuelve un conflicto con el inicio del día de trabajo {#business-day-start}
 
@@ -38,7 +38,7 @@ En Mes o Semana, elige **Todas las estaciones de preparación** en **Mostrar** p
 
 Si tienes el rol de supervisor, elige una estación en **Mostrar** para consultar su ajuste de **Cambios tras el envío** encima del calendario.
 
-Si una estación recibe pedidos después de que termine un periodo, su fila muestra el horario ampliado. Para cambiar cuándo recibe pedidos una estación, edita sus periodos, cartas o **Últimos pedidos** en **Periodos**, sus rutas en **Estaciones de preparación** o los horarios de cierre de las zonas que le envían pedidos. Abre una fecha para leer el horario por escrito. Si muestras una estación o **Todas las estaciones de preparación**, la ventana del día muestra los horarios de las estaciones.
+Si una estación recibe pedidos después de que termine un periodo, su fila muestra el horario ampliado. Para cambiar cuándo recibe pedidos una estación, edita sus periodos, cartas o **Últimos pedidos** en **Periodos**, sus rutas en **Estaciones de preparación** o los horarios de cierre de las zonas que le envían pedidos. Abre una fecha para leer los horarios de las estaciones y elige **Cambiar últimos pedidos en Periodos** para ajustar cuándo una estación deja de recibir pedidos.
 
 ## Selecciona varios días {#select-days}
 

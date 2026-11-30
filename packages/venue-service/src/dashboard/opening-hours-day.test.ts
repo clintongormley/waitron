@@ -32,14 +32,13 @@ function terraceClosed(date: LocalDate, closed: { startsAt: string; endsAt: stri
 const ALL_DAY = "08:00–11:00 · 13:00–16:00 · 20:00–23:00";
 
 describe("openingHoursDay", () => {
-  it("reads a plain Winter Tuesday for every department, each followed by its zones", () => {
+  it("reads every department and summarises a zone when its hours match", () => {
     expect(dayBox("2026-12-15")).toEqual({
       name: "",
       nameKind: "",
-      line: "Winter standard hours",
+      line: "Winter's standard hours",
       rows: [
-        { name: "Restaurant", text: ALL_DAY, strong: true },
-        { name: "Terrace", text: ALL_DAY, inheritedFrom: "Restaurant" },
+        { name: "Restaurant", text: ALL_DAY, strong: true, note: "Terrace: as Restaurant" },
         { name: "Bar", text: "10:00–02:00", strong: true },
       ],
     });
@@ -52,12 +51,12 @@ describe("openingHoursDay", () => {
     });
   });
 
-  it("names a special day and says it replaces its season's standard hours", () => {
+  it("names the special day as the source of the hours", () => {
     const box = dayBox("2026-12-14");
     expect(box).toMatchObject({
-      name: "Company dinners",
-      nameKind: "special",
-      line: "Special day — replaces Winter's standard hours",
+      name: "",
+      nameKind: "",
+      line: "Company dinners",
     });
   });
 
@@ -65,14 +64,13 @@ describe("openingHoursDay", () => {
     expect(dayBox("2026-12-08")).toMatchObject({
       name: "Immaculate Conception",
       nameKind: "holiday",
-      line: "Winter standard hours",
+      line: "Winter's standard hours",
     });
   });
 
   it("reads a day closed all day as closed departments and zones as their department", () => {
     expect(dayBox("2026-12-25").rows).toEqual([
-      { name: "Restaurant", text: "Closed", strong: true },
-      { name: "Terrace", text: "Closed", inheritedFrom: "Restaurant" },
+      { name: "Restaurant", text: "Closed", strong: true, note: "Terrace: as Restaurant" },
       { name: "Bar", text: "Closed", strong: true },
     ]);
   });
@@ -81,18 +79,11 @@ describe("openingHoursDay", () => {
     expect(dayBox("2026-12-06", "bar").rows).toEqual([
       { name: "Bar", text: "10:00–02:00", strong: true },
     ]);
-    expect(dayBox("2026-12-15", "rest").rows.map((row) => row.name)).toEqual([
-      "Restaurant",
-      "Terrace",
-    ]);
+    expect(dayBox("2026-12-15", "rest").rows.map((row) => row.name)).toEqual(["Restaurant"]);
   });
 
   it("lists every department when the read does not carry the chosen one", () => {
-    expect(dayBox("2026-12-15", "gone").rows.map((row) => row.name)).toEqual([
-      "Restaurant",
-      "Terrace",
-      "Bar",
-    ]);
+    expect(dayBox("2026-12-15", "gone").rows.map((row) => row.name)).toEqual(["Restaurant", "Bar"]);
   });
 
   it("says nothing about a season on a day no season holds", () => {
@@ -100,19 +91,15 @@ describe("openingHoursDay", () => {
     model.days = model.days.map((d) => (d.date === "2026-12-15" ? { ...d, seasonId: null } : d));
     expect(dayBox("2026-12-15", "", model)).toMatchObject({ line: "" });
     model.days = model.days.map((d) => (d.date === "2026-12-14" ? { ...d, seasonId: null } : d));
-    expect(dayBox("2026-12-14", "", model).line).toBe("Special day");
+    expect(dayBox("2026-12-14", "", model).line).toBe("Company dinners");
   });
 
   it("speaks Spanish", () => {
     setLocale("es");
     const box = dayBox("2026-12-14");
-    expect(box.line).toBe("Día especial: sustituye el horario habitual de Winter");
+    expect(box.line).toBe("Company dinners");
     expect(dayBox("2026-12-15").line).toBe("Horario habitual de Winter");
-    expect(dayBox("2026-12-15").rows[1]).toEqual({
-      name: "Terrace",
-      text: ALL_DAY,
-      inheritedFrom: "Restaurant",
-    });
+    expect(dayBox("2026-12-15").rows[0]).toMatchObject({ note: "Terrace: como Restaurant" });
     expect(dayBox("2026-12-25").rows[0]!.text).toBe(VENUE_SERVICE_STRINGS.es["hours.closed"]);
     expect(dayBox("2026-12-01").rows[1]!.text).toBe("08:00–11:00 · 13:00–16:00 · 22:00–23:00");
   });
@@ -158,16 +145,14 @@ describe("openingHoursDay", () => {
     const model = terraceClosed("2026-12-15", [{ startsAt: "22:00", endsAt: "04:00" }]);
     expect(dayBox("2026-12-15", "", model).rows[1]).toEqual({
       name: "Terrace",
-      text: "08:00–11:00 · 13:00–16:00 · 20:00–22:00",
+      text: "closes 22:00",
     });
   });
 
   it("reads a zone closed only outside its department's hours as its department", () => {
     const model = terraceClosed("2026-12-15", [{ startsAt: "23:30", endsAt: "04:00" }]);
-    expect(dayBox("2026-12-15", "", model).rows[1]).toEqual({
-      name: "Terrace",
-      text: ALL_DAY,
-      inheritedFrom: "Restaurant",
+    expect(dayBox("2026-12-15", "", model).rows[0]).toMatchObject({
+      note: "Terrace: as Restaurant",
     });
   });
 });
@@ -229,15 +214,30 @@ it.each(["en", "es"])("summarises open hours and inherited zones in %s", (locale
         { periodId: "lunch", startsAt: "12:30", endsAt: "23:15" },
         { periodId: "dinner", startsAt: "23:15", endsAt: "00:00" },
       ],
-      zones: [{ zoneId: "terrace", closed: [] }],
+      zones: [
+        { zoneId: "terrace", closed: [] },
+        { zoneId: "inside", closed: [] },
+      ],
     },
   ];
-  expect(dayBox(day.date, "rest", model).rows).toEqual([
-    { name: "Restaurant", text: "09:00–00:00", strong: true },
-    { name: "Terrace", text: "09:00–00:00", inheritedFrom: "Restaurant" },
+  const restaurant = DEPARTMENTS[0]!;
+  const zones = [...restaurant.zones, { id: "inside", name: "Dining room", seasonWeeks: [] }];
+  expect(openingHoursDay(day, model.seasons, [{ ...restaurant, zones }], "rest").rows).toEqual([
+    {
+      name: "Restaurant",
+      text: "09:00–00:00",
+      strong: true,
+      note:
+        locale === "en"
+          ? "Terrace and Dining room: as Restaurant"
+          : "Terrace y Dining room: como Restaurant",
+    },
   ]);
   for (const [closures, text] of [
-    [[{ startsAt: "23:00", endsAt: "00:00" }], "09:00–23:00"],
+    [
+      [{ startsAt: "23:00", endsAt: "00:00" }],
+      locale === "en" ? "closes 23:00" : "cierra a las 23:00",
+    ],
     [[{ startsAt: "15:00", endsAt: "17:00" }], "09:00–15:00 · 17:00–00:00"],
     [
       [{ startsAt: "09:00", endsAt: "00:00" }],

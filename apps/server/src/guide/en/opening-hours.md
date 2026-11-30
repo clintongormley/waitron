@@ -6,11 +6,11 @@ Open **Calendar** under **Venue setup**.
 
 Use **Year**, **Month** or **Week** to change the level of detail. Choose **Today** to return to the current date. The **Now** line shows which periods are running and when they end. In Month and Week, the mark on the bars shows the current time. Look below each month's dates in Year for holidays and special days.
 
-Month shows each department's periods in their own colours. Open a date for the department and zone hours. Grey times follow the department's hours.
+Month shows each department's periods in their own colours. Open a date to see each department’s hours. The pop-up lists zones with different hours first and names the zones that follow the department below them.
 
 For the period detail, choose **Open this week** in the pop-up. In Week, click a day's heading or any of its bars to open that day's hours. A gap in a zone's bars means it is closed then.
 
-To change the usual timetable, follow the season's **standard hours** link at the top of the pop-up. For an exception, choose **Make a special day** at the bottom.
+To change the usual timetable, choose the season’s edit action, such as **Edit Autumn’s standard week**. For an exception, choose **Make a special day** or edit the named special day.
 
 ## Resolve a clash with the business-day start {#business-day-start}
 
@@ -38,7 +38,7 @@ In Month or Week, choose **All prep stations** in **Show** to compare station ho
 
 If you’re a supervisor, choose one station in **Show** to read its **Changes after sending** rule above the Calendar.
 
-If a station takes orders after a period ends, its row shows the longer hours. To change when a station gets orders, edit its periods, menus or **Last orders** times in **Periods**, its routes in **Prep stations**, or the closing times of the zones that send to it. Open a date to read the times in words. When you show one station or **All prep stations**, the day box shows the station hours.
+If a station takes orders after a period ends, its row shows the longer hours. To change when a station gets orders, edit its periods, menus or **Last orders** times in **Periods**, its routes in **Prep stations**, or the closing times of the zones that send to it. Open a date to read the station hours and follow **Change last orders in Periods** to adjust when a station stops taking orders.
 
 ## Select days together {#select-days}
 

@@ -6168,25 +6168,22 @@ Opening hours' Year.
   Enter arrives as a click and opens the day box; focus-mode Enter opens the selection.
   Viewers and station-only Month views keep single-date day boxes and cannot show the selection bar.
 - **Day box.** `calendar-day-box.ts` draws one day in words, filled by its host and exported as
-  `@waitron/venue-service/dashboard/calendar-day-box`. Opening hours uses one section per department:
-  bold department name and normal hours, then normal zone names. Inherited zone hours are muted and upright, with hidden “as <department>” context; own zone hours use normal text. Department and
-  zone hours merge touching periods. Range entries wrap between entries, each “·” kept with the
-  preceding range by a non-breaking space. The box uses `--wt-modal-standard-width`, constrained
-  to the viewport, and scrolls vertically when needed. Staffing retains its compact content-sized box, flat rows and slots. After the staffing rows or Closed message, show the week’s rota phase to people who can open the rota from the box.
-  The bold Prep stations section shows the selected station or all active stations. Year lists
-  all active stations. Each station has one row with its joined hours. For one station or All prep stations, the day box shows the station
-  section alone. Year, Show all and department views keep their department and zone rows.
-  The station hours come from the passive batch read or the selected station's read. Failures are
-  announced in the box. Viewers keep their read-only season navigation.
-  The box heading is the date, with its special-day name or holiday name. Its season line is a
-  link to that season's standard week, on ordinary and special dates. Managers keep Make a
-  special day or Edit special day at the bottom, including on station views. Open this week is
-  available in Year and Month, to viewers too, and returns focus to the Week's date heading unless
-  focus moved elsewhere. Week leaves out that action. Actions close the box before navigating.
-  A Year date reads its month while the box is open; Loading… lasts until that read answers and
-  a failed read is shown beside retained hours. Station views open beside the clicked point,
-  including clicks on closed stretches. Keyboard openings use the date anchor. Placement flips
-  above or beside the anchor when needed, staying on screen. The point stays relative to its
+  `@waitron/venue-service/dashboard/calendar-day-box`. The Calendar opens with the long date and
+  identifies the source of the hours. Ruled department sections show times in a right-aligned
+  column. Each zone with different hours gets an indented row. A single muted line names the
+  zones on the department's hours. Staffing uses the compact box with flat rows and its own actions.
+  The Calendar's Prep stations section shows the selected station or all active stations, according
+  to Show. Stations with the same confirmed hours share a row, including when they are closed.
+  The section links to Periods for Last orders. An error stays beside the hours, and a missing
+  reading stays in the loading state while the read is pending.
+  The first action edits the named special day or the season's standard week. Ordinary dates offer
+  Make a special day. Viewers can open the season's standard week, including on special days.
+  Year and Month offer Open this week, which returns focus to the Week's date heading unless focus
+  moved elsewhere. Actions close the box before navigating. A Year date uses the year's source and
+  actions while it reads the detailed hours. The filled Calendar box opens below or above the date
+  and scrolls within the available space so it clears the view toolbar. Touch or pointer openings
+  on a bar use the clicked point, including on closed stretches. Keyboard openings use the date
+  anchor. The point stays relative to its
   clicked row while scrolling; when that row is clipped out of view, the box closes. Focus still
   returns to the date heading. Escape and
   outside clicks close it; focus returns to the date if it was inside. A special day is deleted
