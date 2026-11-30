@@ -57,6 +57,7 @@ import { decimal, subtractDecimal, sumDecimals, toScale, type Decimal } from "@w
 import { applyAdjustment, previewAdjustment } from "./adjustments-apply.js";
 import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
+import { readBillDiscounts } from "./bill-discounts-read.js";
 import type { AdjustmentArgs } from "./adjustments-apply.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
@@ -165,6 +166,25 @@ function givenEntries(billId: string) {
       .from(activityLog)
       .where(and(eq(activityLog.kind, "discount.given"), eq(activityLog.subjectId, billId))),
   );
+}
+
+/** Each discount held on `billId`, oldest first: its action, its percentage or amount, who
+ * approved it and what the working-out has it take off now; and the bill's shown total. */
+async function heldTaking(billId: string) {
+  return inTx(venue, async (tx) => {
+    const worked = (await readBillDiscounts(tx, [billId])).get(billId)!.discounts;
+    return {
+      held: (await discountRowsHeldOn(tx, billId))
+        .sort((a, b) => a.position - b.position)
+        .map((row) => [
+          row.action,
+          row.percentBp ?? row.amount,
+          row.approvedBy,
+          worked.find(({ id }) => id === row.id)!.takes,
+        ]),
+      shown: await storedOrderTotal(tx, billId),
+    };
+  });
 }
 
 /** Gives the whole-bill `ask` on `billId` and writes it into the lines, as the invoice will. */
@@ -879,8 +899,26 @@ describe("a bill discount with a weighed line (plan D15)", () => {
   });
 
   it("leaves a comped water at €0.00 whichever way the fish misses, recording what was achieved", async () => {
+    const cutDown = await bill([{ name: "Fish", quantity: "2.5" }, { name: "Water" }]);
+    await adjust(cutDown.billId, {
+      ...(await todayLine(venue, cutDown.billId, 2)),
+      action: "comp",
+    });
+    const before = {
+      ...(await stateOf(cutDown.billId)),
+      held: await heldOn(cutDown.billId),
+    };
+    const fishCannotTake: Ask = { action: "discount_amount", amount: "3.24" };
+    await expect(preview(cutDown.billId, fishCannotTake)).rejects.toMatchObject({
+      code: "adjustment.exceeds_amount",
+    });
+    await refusedWith(cutDown.billId, fishCannotTake, "adjustment.exceeds_amount");
+    expect({ ...(await stateOf(cutDown.billId)), held: await heldOn(cutDown.billId) }).toEqual(
+      before,
+    );
+    expect(before.held).toEqual([]);
+
     for (const [asked, achieved, fish] of [
-      ["3.24", 323, ["Fish", "2.500", "11.70", "12.99", "29.25"]],
       ["3.27", 328, ["Fish", "2.500", "11.68", "12.99", "29.20"]],
     ] as const) {
       const { billId } = await bill([{ name: "Fish", quantity: "2.5" }, { name: "Water" }]);
@@ -2147,7 +2185,8 @@ describe("cumulative limits (plan D6)", () => {
 
     await adjust(billId, ask);
 
-    expect((await recordedOn(billId)).map((row) => row.approvedBy)).toEqual([null, null]);
+    expect((await recordedOn(billId)).map((row) => row.approvedBy)).toEqual([null]);
+    expect((await heldTaking(billId)).held.map(([, , approvedBy]) => approvedBy)).toEqual([null]);
   });
 
   it("counts each row's earlier discount in its floor on a discount of the whole bill: 40% then 20% asks, 20% then 20% goes through", async () => {
@@ -2189,10 +2228,10 @@ describe("cumulative limits (plan D6)", () => {
       reasonId,
       operatorId: venue.staffId,
     });
-    expect(await priced(billId)).toEqual([
-      ["Burger", "1.000", "11.99", "12.00", "11.99"],
-      ["Burger", "1.000", "12.00", null, "12.00"],
-    ]);
+    expect(await heldTaking(billId)).toEqual({
+      held: [["discount_amount", 1, null, 1]],
+      shown: "23.99",
+    });
     const sixOff = async (lineNo: number): Promise<Ask> => ({
       ...(await todayLine(venue, billId, lineNo)),
       action: "discount_amount",
@@ -2225,11 +2264,10 @@ describe("cumulative limits (plan D6)", () => {
       reasonId: venue.reasonId.staffMeal,
       operatorId: venue.staffId,
     });
-    expect(await priced(billId)).toEqual([
-      ["Pizza", "1.000", "8.36", "9.00", "8.36"],
-      ["Olives", "1.000", "0.00", "1.50", "0.00"],
-      ["Burger", "1.000", "11.14", "12.00", "11.14"],
-    ]);
+    expect(await heldTaking(billId)).toEqual({
+      held: [["discount_amount", 150, null, 150]],
+      shown: "19.50",
+    });
 
     // The €10.50 pizza and its olives are left at €7.52, above their €5.25 floor.
     expect(
@@ -2255,7 +2293,7 @@ describe("cumulative limits (plan D6)", () => {
       ).id;
     });
     const { billId } = await bill([{ name: "Pizza", olives: 1 }, { name: "Burger" }]);
-    await adjust(billId, {
+    await adjustWritten(billId, {
       action: "discount_amount",
       amount: "0.13",
       reasonId,
@@ -2298,7 +2336,7 @@ describe("cumulative limits (plan D6)", () => {
       ).id;
     });
     const { billId } = await bill([{ name: "Burger", quantity: "2" }, { name: "Salad" }]);
-    await adjust(billId, {
+    await adjustWritten(billId, {
       action: "discount_amount",
       amount: "0.03",
       reasonId,
@@ -2352,10 +2390,10 @@ describe("cumulative limits (plan D6)", () => {
       reasonId,
       operatorId: venue.staffId,
     });
-    expect(await priced(billId)).toEqual([
-      ["Pizza", "1.000", "8.97", "9.00", "8.97"],
-      ["Olives", "1.000", "1.49", "1.50", "1.49"],
-    ]);
+    expect(await heldTaking(billId)).toEqual({
+      held: [["discount_amount", 4, null, 4]],
+      shown: "10.46",
+    });
 
     // €0.04 is off the €10.50 dish; its share is €5.25525 and its allowance two cents.
     const off = async (amount: string) =>
@@ -2374,7 +2412,7 @@ describe("cumulative limits (plan D6)", () => {
 
   it("does not count a discount on the whole bill against a Burger added after it", async () => {
     const { billId } = await bill([{ name: "Burger" }]);
-    await adjust(billId, {
+    await adjustWritten(billId, {
       action: "discount_percent",
       percentBp: 4000,
       reasonId: venue.reasonId.staffMeal,
@@ -2410,7 +2448,7 @@ describe("cumulative limits (plan D6)", () => {
       percentBp: 3000,
       reasonId: venue.reasonId.staffMeal,
     });
-    await adjust(billId, { action: "discount_amount", amount: "0.01" });
+    await adjustWritten(billId, { action: "discount_amount", amount: "0.01" });
     expect(await priced(billId)).toEqual([
       ["Bottle", "1.000", "21.00", "30.00", "21.00"],
       ["Bottle", "1.000", "21.00", "30.00", "21.00"],
@@ -2585,13 +2623,13 @@ describe("the bill's comp limit", () => {
     expect(await preview(billId, billOff("40.00"))).toMatchObject({ needsApproval: null });
     await adjust(billId, billOff("40.00"));
 
-    expect((await recordedOn(billId))[0]!.policySnapshot.maxBillComp).toBe("40.00");
+    expect((await heldOn(billId))[0]!.policySnapshot.maxBillComp).toBe("40.00");
 
     await refusedWith(billId, billOff("0.01"), "adjustment.approval_required", PAST_BILL);
     await adjust(billId, billOff("0.01", { approver: MANAGER_PIN() }));
-    expect(await approvals(billId)).toEqual([
-      ["discount_amount", 4000, null],
-      ["discount_amount", 1, venue.managerId],
+    expect((await heldTaking(billId)).held).toEqual([
+      ["discount_amount", 4000, null, 4000],
+      ["discount_amount", 1, venue.managerId, 1],
     ]);
   });
 
@@ -4191,7 +4229,9 @@ describe("a counter order (B11c)", () => {
       expect(await counterStateOf(billId)).toEqual(before);
 
       await adjust(billId, off("10.01", { approver: approverPin(venue.managerId, PINS.manager) }));
-      expect((await recordedOn(billId)).map((row) => [row.reduction, row.approvedBy])).toEqual([
+      expect(
+        (await heldTaking(billId)).held.map(([, , approvedBy, takes]) => [takes, approvedBy]),
+      ).toEqual([
         [3000, null],
         [1001, venue.managerId],
       ]);

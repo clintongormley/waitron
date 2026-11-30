@@ -8,7 +8,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { menuItems } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SimulatorPaymentProvider } from "@waitron/payments";
-import { decimal } from "@waitron/shared";
+import { decimal, decimalToCents } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { applyAdjustment, previewAdjustment, type CheckedApprover } from "./adjustments-apply.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -18,6 +18,7 @@ import { buildReceiptDocument } from "./receipt-document.js";
 import { splitAfterPrint } from "./split-after-print.js";
 import { readSettledTicket } from "./till-sale.js";
 import { readOrderRevision } from "./working-order-context.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { atReleasedPrices } from "./set-menu-dish-release.js";
 import type { TradingContext } from "./trading-context.js";
 import { approverPin, REASONS } from "./testing/adjustment-venue.js";
@@ -700,13 +701,18 @@ it("still records a cancelled set-menu dish as the bill's whole drop (D24)", asy
 const money = (cents: number) => (cents / 100).toFixed(2);
 
 /** The preview answers the bill's total now and as applying the action leaves it, writing nothing. */
+/** The bill's shown total in cents: its lines less what its held discounts take off. */
+async function shownTotal(billId: string) {
+  return decimalToCents(await inTx(venue, (tx) => storedOrderTotal(tx, billId)));
+}
+
 async function expectPreviewAsApplied(
   billId: string,
   lineId: string | null,
   action: Action | { action: "cancel" },
   how: How = {},
 ) {
-  const before = await total(billId);
+  const before = await shownTotal(billId);
   const rowsBefore = await rows(billId);
   const ask = await askFor(billId, lineId, action as Action, how);
   if (action.action === "cancel") ask.reasonId = await inTx(venue, cancelReasonId);
@@ -726,8 +732,8 @@ async function expectPreviewAsApplied(
   } else {
     await adjust(billId, lineId, action, how);
   }
-  expect(billTotal).toEqual({ before: money(before), after: money(await total(billId)) });
-  return { before, after: await total(billId) };
+  expect(billTotal).toEqual({ before: money(before), after: money(await shownTotal(billId)) });
+  return { before, after: await shownTotal(billId) };
 }
 
 const theLast = (dish: SpecDish) => async (billId: string) => (await idsOf(billId, dish)).at(-1)!;

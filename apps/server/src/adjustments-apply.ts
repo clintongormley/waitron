@@ -89,6 +89,7 @@ import {
 import { bumpRevision, refusePaymentInFlight } from "./working-order-edit-state.js";
 import { billTotalOf } from "./adjustment-bill-total.js";
 import { discountableRevision, giveBillDiscount } from "./bill-discounts-give.js";
+import { readHeldTakes, wholeBillTotals, type HeldTakes } from "./bill-discounts-standing.js";
 import {
   endReplacedOnSetMenu,
   setMenuDishes,
@@ -596,6 +597,7 @@ export async function planAdjustment(
           actorPermissions,
           maxBillComp,
           note: ask.note,
+          replaces: ask.replacesDiscountId,
         });
   if (verdict.kind === "refused") throw new AppError(verdict.code, {});
   return {
@@ -645,22 +647,28 @@ async function judgeComp(
     actorPermissions: ReadonlySet<string>;
     maxBillComp: Decimal | null;
     note: string | null;
+    replaces: string | undefined;
   },
 ): Promise<AdjustmentVerdict> {
   const { orderId, rows } = ask;
-  const standingOnBill = standingOff(
-    await readReasonStanding(tx, {
-      workingOrderId: orderId,
-      reasonId: reason.id,
-      ended: ask.ended,
-    }),
+  const held = await readHeldTakes(tx, orderId, reason.id, ask.replaces);
+  const standingOnBill = addDecimal(
+    standingOff(
+      await readReasonStanding(tx, {
+        workingOrderId: orderId,
+        reasonId: reason.id,
+        ended: ask.ended,
+      }),
+    ),
+    centsToDecimal(held.reason),
   );
-  const billComped = sumDecimals(
-    rows.map((row) => {
+  const billComped = sumDecimals([
+    centsToDecimal(held.all),
+    ...rows.map((row) => {
       const off = subtractDecimal(listValue(row, row.quantity), lineGross(row, row.quantity));
       return compareDecimal(off, ZERO) > 0 ? off : ZERO;
     }),
-  );
+  ]);
   return evaluateComp(reason, {
     action: ask.action,
     reduction: ask.reduction,
@@ -668,7 +676,7 @@ async function judgeComp(
     note: ask.note,
     takesAll: compareDecimal(ask.reduction, ask.before) === 0,
     standingOnBill,
-    dishes: dishPrices(ask.writes, rows, ask.carve),
+    dishes: dishPrices(ask.writes, rows, ask.carve, held.offLine),
     billComped,
     billLimit: { maxAmount: ask.maxBillComp },
   });
@@ -685,6 +693,7 @@ function dishPrices(
   writes: readonly Change[],
   rows: readonly Row[],
   carve: Carve | null,
+  heldOff: HeldTakes["offLine"],
 ): DishPrice[] {
   const byDish = new Map<string, Change[]>();
   for (const change of writes) {
@@ -710,7 +719,10 @@ function dishPrices(
         const quantity = decimalToThousandths(priced.quantity);
         dishes.push({
           list: listValue(dish, quantity),
-          after: lineGross(dish, quantity, decimalToCents(priced.unitGross)),
+          after: subtractDecimal(
+            lineGross(dish, quantity, decimalToCents(priced.unitGross)),
+            heldOff(dish.id, quantity),
+          ),
           allowance: allowanceOf([{ row: dish, quantity }]),
         });
       }
@@ -739,7 +751,12 @@ function dishPrices(
                 ),
               ),
             );
-      return { row, quantity, list: listValue(row, quantity), after };
+      return {
+        row,
+        quantity,
+        list: listValue(row, quantity),
+        after: subtractDecimal(after, heldOff(row.id, quantity)),
+      };
     });
     dishes.push({
       list: sumDecimals(lines.map(({ list }) => list)),
@@ -795,13 +812,16 @@ export async function previewAdjustment(
           })),
         }));
   const reduction = addDecimal(plan.reduction, centsToDecimal(regrouped));
-  const billTotal = await billTotalOf(
-    tx,
-    ask.orderId,
-    plan,
-    ask.action === "cancel" ? reduction : null,
-    ending,
-  );
+  const billTotal =
+    ask.lineId === null
+      ? await wholeBillTotals(tx, ask)
+      : await billTotalOf(
+          tx,
+          ask.orderId,
+          plan,
+          ask.action === "cancel" ? reduction : null,
+          ending,
+        );
   await assertBillInvariantAt(tx, ask.orderId, billTotal.after);
   if (ask.action !== "cancel") {
     await refuseOrderOverSimplifiedLimit(tx, cfg, ask.orderId, billTotal.before, billTotal.after);
