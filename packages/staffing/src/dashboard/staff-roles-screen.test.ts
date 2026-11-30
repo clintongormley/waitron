@@ -186,6 +186,11 @@ it("saves Works in and shows a painted-place refusal beside that choice", async 
       "Cook still has staffing painted in Dining and Bar. Remove it there first, then take those places off.",
     ),
   );
+  const error = mode.shadowRoot!.querySelector("[data-error]")!;
+  const choices = mode.shadowRoot!.querySelector('[role="radiogroup"]')!;
+  expect(error.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    choices.getBoundingClientRect().bottom,
+  );
   expect(request).toHaveBeenCalledWith(`${BASE}/role-c`, "PUT", {
     name: "Cook",
     colour: "red",

@@ -391,6 +391,7 @@ export class StaffRoleDialog extends LitElement {
     const restricted = worksIn !== null;
     return html`<wt-segmented-control
         name="worksIn"
+        equal-width
         label=${t("staffing.role.works_in")}
         .options=${[
           { value: "everywhere", label: t("staffing.role.everywhere") },
