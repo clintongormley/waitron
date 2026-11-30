@@ -339,7 +339,7 @@ main() {
     refuse request_invalid
     exit 0
   fi
-  if [[ "$line" = "tag.write "* ]] && [ -f "$TAG_HOST" ]; then
+  if [[ "$line" = "tag.write "* || "$line" = "disk.master_slot "* ]] && [ -f "$TAG_HOST" ]; then
     mkdir -p -m 0700 "$STATE_DIR"
     exec 9> "$STATE_DIR/tag.lock"
     if ! flock -n 9; then refuse busy; exit 0; fi

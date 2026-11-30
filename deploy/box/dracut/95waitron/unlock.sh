@@ -22,6 +22,11 @@ waitron_unlock() {
   : >/run/waitron-empty-key
   if ! cryptsetup open --type luks --key-file /run/waitron-empty-key "$waitron_device" waitron-data; then
     rm -f /run/waitron-empty-key
+    if setsid --ctty --wait sh -c '. /usr/lib/waitron/unlock-master.sh; waitron_master_unlock "$1" /usr/lib/waitron/decode-master-key.awk' \
+      sh "$waitron_device" </dev/tty1 >/dev/tty1 2>&1; then
+      printf 'master\n' >/run/waitron-disk-opened
+      return 0
+    fi
     reboot -f
     return 1
   fi

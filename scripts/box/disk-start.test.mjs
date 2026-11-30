@@ -1,7 +1,11 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath, URL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { mkdtempSync, lstatSync, realpathSync, readdirSync, rmSync } from "node:fs";
 import * as fs from "node:fs/promises";
+import { TextDecoder } from "node:util";
 import { createDiskRecoveryStore } from "./disk-key.mjs";
+import { handleTagWrite } from "./name-tag-host.mjs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -125,6 +129,9 @@ async function startupFixture({
   opening = chip ? "chip" : "bootstrap",
   masterKeyIds = [],
   masterBoxId = "00000000-0000-4000-8000-000000000001",
+  pending = false,
+  bindFails = false,
+  verifyFails = false,
 } = {}) {
   const root = mkdtempSync(join(hostRoot, "startup-"));
   const stat = lstatSync(root, { bigint: true });
@@ -151,7 +158,8 @@ async function startupFixture({
     metadata.keyslots[slot] = {};
     metadata.tokens[index + 1] = {
       type: "waitron-master-key",
-      keyslots: [String(slot)],
+      keyslots: pending ? [] : [String(slot)],
+      ...(pending ? { slot: String(slot) } : {}),
       boxId: masterBoxId,
       masterKeyId,
     };
@@ -162,15 +170,38 @@ async function startupFixture({
     restartArgs;
   const command = async (name, args, secret) => {
     if (args[0] === "luksDump") return { status: 0, stdout: JSON.stringify(metadata) };
-    if (args.includes("--test-passphrase"))
+    if (args.includes("--test-passphrase")) {
+      const slot = args[args.indexOf("--key-slot") + 1];
+      if (args.includes("--key-slot") && verifyFails && slot !== "1")
+        return { status: 2, stdout: "" };
       return { status: secret.length === 0 && !empty ? 2 : 0, stdout: "" };
+    }
+    if (args[0] === "token") {
+      const tokenId = args[args.indexOf("--token-id") + 1];
+      if (args[1] === "import") {
+        if (bindFails && args.includes("--token-replace")) throw new Error("header full");
+        metadata.tokens[tokenId] = JSON.parse(new TextDecoder().decode(secret));
+      } else {
+        delete metadata.tokens[tokenId];
+      }
+      return { status: 0, stdout: "" };
+    }
+    if (args[0] === "luksKillSlot") {
+      const slot = args.at(-1);
+      delete metadata.keyslots[slot];
+      for (const token of Object.values(metadata.tokens)) {
+        token.keyslots = token.keyslots.filter((entry) => entry !== slot);
+      }
+      return { status: 0, stdout: "" };
+    }
     if (args[0] === "luksAddKey") {
       recordBeforeAdd = await fs.access(join(root, "disk-recovery", `${DISK_UUID}.json`)).then(
         () => true,
         () => false,
       );
       writes.push("add-key");
-      metadata.keyslots[1] = {};
+      const slot = args.includes("--new-key-slot") ? args[args.indexOf("--new-key-slot") + 1] : "1";
+      metadata.keyslots[slot] = {};
     } else if (name === "systemd-cryptenroll" && args.includes("--wipe-slot=empty")) {
       writes.push("remove-empty");
       empty = false;
@@ -189,6 +220,7 @@ async function startupFixture({
   return {
     writes,
     store,
+    metadata,
     facts: () => ({ recordBeforeAdd, enrollmentArgs, restartArgs }),
     deps: {
       hostRoot: root,
@@ -289,4 +321,125 @@ it.each(["public", "other-owner"])("refuses a %s opening marker", async (kind) =
   await expect(
     readDiskOpening({ path, ownerUid: process.getuid() + (kind === "other-owner" ? 1 : 0) }),
   ).rejects.toMatchObject({ code: "disk_start.refused" });
+});
+
+const OLD_MASTER = "0123456789abcdef";
+const NEW_MASTER = "abcdef0123456789";
+const MASTER_BOX = "00000000-0000-4000-8000-000000000001";
+
+function changeMasterSlot(f, retire = false) {
+  const line = `disk.master_slot ${JSON.stringify({
+    boxId: MASTER_BOX,
+    masterKeyId: NEW_MASTER,
+    diskKey: "23".repeat(32),
+    retire,
+    actor: { source: "server" },
+  })}`;
+  return handleTagWrite(line, {
+    inspect: f.deps.inspect,
+    run: async (name, args, input) => (await f.deps.command(name, args, input)).stdout,
+    disk: f.deps,
+  });
+}
+
+it("enrols the new master slot before retiring only the old numbered master slot", async () => {
+  const f = await startupFixture({ chip: true, empty: false, masterKeyIds: [OLD_MASTER] });
+  expect(await changeMasterSlot(f)).toBe('{"ok":true}\n');
+  expect(f.metadata.tokens[2]).toMatchObject({
+    type: "waitron-master-key",
+    keyslots: ["0"],
+    boxId: MASTER_BOX,
+    masterKeyId: NEW_MASTER,
+  });
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "1", "2", "3"]);
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 2 });
+  expect(await changeMasterSlot(f, true)).toBe('{"ok":true}\n');
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "1", "2"]);
+  expect(f.metadata.tokens[1]).toBeUndefined();
+  expect(f.metadata.tokens[0]).toMatchObject({ type: "systemd-tpm2", keyslots: ["2"] });
+  expect(await changeMasterSlot(f, true)).toBe('{"ok":true}\n');
+});
+
+it("boots after power is lost between adding the master slot and binding its token", async () => {
+  const f = await startupFixture({
+    chip: true,
+    empty: false,
+    masterKeyIds: [NEW_MASTER],
+    pending: true,
+  });
+  expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 1 });
+  expect(await changeMasterSlot(f)).toBe('{"ok":true}\n');
+  expect(f.metadata.tokens[1]).toMatchObject({ keyslots: ["3"], masterKeyId: NEW_MASTER });
+  expect(Object.keys(f.metadata.keyslots)).toEqual(["1", "2", "3"]);
+});
+
+it.each([{ bindFails: true }, { verifyFails: true }])(
+  "refuses to publish a slot when its verification fails %j",
+  async (failure) => {
+    const f = await startupFixture({
+      chip: true,
+      empty: false,
+      masterKeyIds: [OLD_MASTER],
+      ...failure,
+    });
+    expect(await changeMasterSlot(f)).toBe('{"ok":false,"reason":"host_failed"}\n');
+    expect(f.metadata.tokens[1]).toMatchObject({ keyslots: ["3"], masterKeyId: OLD_MASTER });
+    expect(Object.keys(f.metadata.keyslots)).toEqual(["0", "1", "2", "3"]);
+    expect(await startDisk(f.deps)).toMatchObject({ action: "ready", masterSlots: 2 });
+  },
+);
+
+const masterConsole = fileURLToPath(
+  new URL("../../deploy/box/dracut/95waitron/unlock-master.sh", import.meta.url),
+);
+const groupedMaster = "222A 5AT7 UZRS FT4B J48X R4T7 TP8N";
+const wrongMaster = "KQGT VBZM 585J J38Q RUAX WS3N G9AX";
+
+it.each([
+  { codes: ["typo", wrongMaster, groupedMaster], status: 0 },
+  { codes: [wrongMaster, wrongMaster, wrongMaster], status: 1 },
+])("asks for a valid master key and counts only wrong keys: $status", ({ codes, status }) => {
+  const child = spawnSync(
+    "bash",
+    [
+      "-c",
+      `
+    systemd-ask-password() {
+      [ "$1" = --timeout=0 ] && [ "$3" = --echo=yes ] || return 42
+      IFS= read -r typed || return 43
+      printf '%s\n' "$typed"
+    }
+    cryptsetup() {
+      if [ "$1" = luksDump ]; then
+        printf '%s\n' '{"keyslots":{"3":{}},"tokens":{"1":{"type":"waitron-master-key","keyslots":["3"],"boxId":"00000000-0000-4000-8000-000000000001"}}}'
+      elif [ "$*" = 'open --type luks --key-slot 3 --key-file - fixture waitron-data' ]; then
+        [ "$(cat)" = 'rdflcfut-rvdkftbg-unechrdh-rulfbgbu-vfgefjrn-blijtfjd-etfvccjl-lcvgukvj' ] && return 0
+        return 2
+      else
+        return 44
+      fi
+    }
+    sleep() { :; }
+    . "$1"
+    waitron_master_unlock fixture "$2"
+  `,
+      "sh",
+      masterConsole,
+      join(masterConsole, "..", "decode-master-key.awk"),
+    ],
+    {
+      input: `${codes.join("\n")}\n`,
+      encoding: "utf8",
+      timeout: 5000,
+    },
+  );
+  expect(child.stdout, child.stderr).toContain("Wrong key. Tries left: 2.");
+  expect(child.stdout).toContain("Clave incorrecta. Intentos restantes: 2.");
+  if (status === 0) {
+    expect(child.stdout).toContain("Code mistyped. Tries left: 3.");
+  } else {
+    expect(child.stdout).toContain("Wrong key. Tries left: 1.");
+    expect(child.stdout).toContain("Disk still locked. The box will restart.");
+  }
+  expect(child.status).toBe(status);
 });

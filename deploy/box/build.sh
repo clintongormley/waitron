@@ -87,6 +87,7 @@ for unit in docker.service docker.socket; do
 done
 install -d -m 0755 "$root/usr/lib/dracut/modules.d/95waitron"
 install -m 0755 "$repo/deploy/box/dracut/95waitron/"*.sh "$root/usr/lib/dracut/modules.d/95waitron/"
+install -m 0644 "$repo/deploy/box/dracut/95waitron/decode-master-key.awk" "$root/usr/lib/dracut/modules.d/95waitron/"
 install -m 0644 "$repo/deploy/compose.yml" "$root/opt/waitron/compose.yml"
 mkdir "$output/input-stage"
 for kind in app agent tunnel mailpit; do

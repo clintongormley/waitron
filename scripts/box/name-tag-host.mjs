@@ -3,7 +3,7 @@ import { performance } from "node:perf_hooks";
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { inspectEncryptedHostState } from "./disk-start.mjs";
+import { changeDiskMasterSlot, inspectEncryptedHostState } from "./disk-start.mjs";
 import { planNameTagWrite, NAME_TAG_METADATA_MAX_BYTES } from "./name-tag.mjs";
 import { parseHostRequest, formatHostReply } from "./host-protocol.mjs";
 
@@ -24,12 +24,21 @@ export function tagCommand({ now = () => performance.now(), exec = execFileSync 
 
 export async function handleTagWrite(
   line,
-  { run = tagCommand(), inspect = () => inspectEncryptedHostState({ run }) } = {},
+  { run = tagCommand(), inspect = () => inspectEncryptedHostState({ run }), disk = {} } = {},
 ) {
   const answer = (value) => formatHostReply("tag.write", value);
   const refuse = (reason) => answer({ ok: false, reason });
   const parsed = parseHostRequest(line);
   if (!parsed.ok) return refuse(parsed.reason);
+  if (parsed.request.verb === "disk.master_slot") {
+    const answerDisk = (value) => formatHostReply("disk.master_slot", value);
+    try {
+      await changeDiskMasterSlot(parsed.request.fields, { run, inspect, ...disk });
+      return answerDisk({ ok: true });
+    } catch {
+      return answerDisk({ ok: false, reason: "host_failed" });
+    }
+  }
   if (parsed.request.verb !== "tag.write") return refuse("unknown_request");
   let device, plan;
   try {
