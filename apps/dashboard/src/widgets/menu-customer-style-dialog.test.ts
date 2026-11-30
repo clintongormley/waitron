@@ -12,7 +12,7 @@ import { page, userEvent } from "vitest/browser";
 import type { MenuApi } from "../api/menu-api.js";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import type { MenuCustomerStyleDialog } from "./menu-customer-style-dialog.js";
 import { cleanupWidgets, dialogMessageOf, mountWidget } from "./test-helpers.js";
@@ -159,6 +159,29 @@ it("previews a real uploaded font, keeps it on a bad replacement and discards it
   expect(saveCustomerStyle).not.toHaveBeenCalled();
 });
 
+it("uses the same Spanish term for fonts in the selectors, uploads and licence note", async () => {
+  setLocale("es");
+  const { el } = await mount();
+  await page.getByRole("button", { name: t("customer_menu.style.change"), exact: true }).click();
+  await expect
+    .element(page.getByRole("dialog", { name: t("customer_menu.style.heading") }))
+    .toBeVisible();
+  const headings = el.shadowRoot!.querySelector("wt-combobox[name=headingFont]")!;
+  const text = el.shadowRoot!.querySelector("wt-combobox[name=textFont]")!;
+  expect.soft(headings.getAttribute("label")).toMatch(/^Fuente /);
+  expect.soft(text.getAttribute("label")).toMatch(/^Fuente /);
+  expect(
+    page.getByText(t("customer_menu.style.headingFontUpload"), { exact: true }).query()
+      ?.textContent,
+  ).toContain("fuente");
+  expect(
+    page.getByText(t("customer_menu.style.textFontUpload"), { exact: true }).query()?.textContent,
+  ).toContain("fuente");
+  expect(page.getByText(/Comprueba que la licencia/).query()?.textContent).toContain(
+    "licencia de la fuente",
+  );
+});
+
 it.each([1280, 1440])(
   "shows the complete Spanish font label and filename at %i px",
   async (width) => {
@@ -170,7 +193,7 @@ it.each([1280, 1440])(
     });
     await page.getByRole("button", { name: "Cambiar…", exact: true }).click();
     await expect
-      .element(page.getByRole("dialog", { name: "Estilo de la carta para clientes" }))
+      .element(page.getByRole("dialog", { name: t("customer_menu.style.heading") }))
       .toBeVisible();
     await document.fonts.ready;
     const upload = el.shadowRoot!.querySelector("wt-file-input[name=headingFontFile]")!;

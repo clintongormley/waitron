@@ -9425,8 +9425,8 @@ export const es: Record<StringKey, string> = {
   "customer_menu.style.change": "Cambiar…",
   "customer_menu.style.heading": "Estilo de la carta para clientes",
   "customer_menu.style.load_error": "No se ha podido cargar el estilo de la carta para clientes.",
-  "customer_menu.style.headingFont": "Letra de los títulos",
-  "customer_menu.style.textFont": "Letra del texto",
+  "customer_menu.style.headingFont": "Fuente de los títulos",
+  "customer_menu.style.textFont": "Fuente del texto",
   "customer_menu.style.headingFontUpload": "Subir fuente de títulos",
   "customer_menu.style.textFontUpload": "Subir fuente de texto",
   "customer_menu.style.font_format": "WOFF2, hasta 256 KiB",
@@ -9434,7 +9434,7 @@ export const es: Record<StringKey, string> = {
   "customer_menu.style.font_choose": "Elige un archivo",
   "customer_menu.style.font_replace": "Elige otro archivo",
   "customer_menu.style.font_license":
-    "Comprueba que la licencia de la letra permite usarla en línea, incrustarla en PDF y exportarla con la configuración.",
+    "Comprueba que la licencia de la fuente permite usarla en línea, incrustarla en PDF y exportarla con la configuración.",
   "customer_menu.style.font_invalid":
     "El archivo debe contener una sola fuente WOFF2. Se mantiene la fuente actual.",
   "customer_menu.style.font_too_large":
