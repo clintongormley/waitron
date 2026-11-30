@@ -212,7 +212,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   necessarily the latest reply. What remains is a persistent repair or decision route, which needs
   its own owner decision.
 
-- **A1089: fiscal filing-case alerts need a real decision route.** The evidence page exists: **Reporting → Fiscal filing** (W41s-9 slice 1, 2026-11-10), which the bell's filing alerts open. Its two decisions: for a sale AEAT refused with code 1100 whose message names the operation description, an administrator may send a correction record with a new description; for an invoice AEAT refused for a future date (code 1112), an administrator may issue a replacement corrective invoice carrying the day the sale really happened (Q37-FIX; a full invoice only once A1407's switch is on). Every other case still waits for the page to offer W41s-8's other remedies; until then keep the missing workflow explicit. A corrective refused for a future date (`1112`) has no fix on the page, and a refusal about the customer block (AEAT `1193`, `2001`) has no writer at all. Rejections, cancellations, duplicate conflicts and repeated refusals cannot be fixed by an invented retry screen.
+- **A1089: fiscal filing-case alerts need a real decision route.** The evidence page exists: **Reporting → Fiscal filing** (W41s-9 slice 1, 2026-11-10), which the bell's filing alerts open. Its two decisions: for a sale AEAT refused with code 1100 whose message names the operation description, an administrator may send a correction record with a new description; for an invoice AEAT refused for a future date (code 1112), an administrator may issue a replacement corrective invoice carrying the day the sale really happened (Q37-FIX; a full invoice only once A1407's switch is on; never the credit that cancelled a receipt made a full invoice, plan N10). Every other case still waits for the page to offer W41s-8's other remedies; until then keep the missing workflow explicit. A corrective refused for a future date (`1112`) has no fix on the page, and a refusal about the customer block (AEAT `1193`, `2001`) has no writer at all. Rejections, cancellations, duplicate conflicts and repeated refusals cannot be fixed by an invented retry screen.
   [Audit](backlog/self-service-refusals.md#fiscal-cases).
 
 - **A1089: fiscal integrity and validation alerts need evidence-preserving next steps.** Replace support-only guidance without editing records or treating every warning as a proven Waitron bug. A substantial missing recovery workflow requires an owner decision.
@@ -288,7 +288,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   Qualify live AEAT
   reconciliation, production TLS and a till payment through a booted restored server. Of Task 8's
   disputed production remedies, the corrective invoice (the replacement) is built to file as an R5
-  "S" (owner's answers A–E, 2026-11-14) and offered on the case dialog for a simplified invoice refused for a future date; the others stay disabled
+  "S" (owner's answers A–E, 2026-11-14) and offered on the case dialog for a simplified invoice refused for a future date, except a receipt's credit (plan N10); the others stay disabled
   pending Q35/Q38/Q40 or a case-specific owner decision. Once its original's
   correction is accepted, on any issuing chain, an administrator may release a held cancellation
   through a remedy, which only a test policy enables today (production's `ENABLED_REMEDIES` holds

@@ -45,8 +45,9 @@ export interface ReceiptStanding {
    * unless a line still stands at it. */
   vatBreakdown: VatBreakdownLine[];
   /** The lines with what is left of each, at their own line numbers; on a receipt that takes no
-   * advance off, they sum to `vatBreakdown` at each rate. A line refunds took to nothing drops; a line filed at 0.00 stays, unless it is a
-   * divided set menu's row with none of its price left on its dishes. */
+   * advance off, they sum to `vatBreakdown` at each rate. A line refunds took to nothing drops; a
+   * line filed at 0.00 stays, unless it is a divided set menu's row with none of its price left on
+   * its dishes. */
   lines: RecordSaleLine[];
 }
 

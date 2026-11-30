@@ -35,7 +35,8 @@ declare module "@waitron/shared" {
         | "filed_figures_changed"
         | "credit";
     };
-    /** A receipt `recordReissue` will not make a full invoice, refused before a number is taken, or rolled back with it. */
+    /** A receipt `recordReissue` will not make a full invoice, refused before a number is taken, or
+     * rolled back with it. */
     "sale.reissue_not_admitted": { saleId: string; reason: ReissueRefusal };
     /** A tender still has `settledAt: null`, so `settleSale` settles nothing and the sale stays
      * retryable. `recordSale`'s immediate settlement runs the same `settleSale`. */
