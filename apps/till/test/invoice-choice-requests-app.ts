@@ -35,7 +35,7 @@ export const OFFICE = {
   own: "invoice" as const,
 };
 
-const meal: TillProduct = {
+export const meal: TillProduct = {
   id: "meal",
   menuItemId: "offer-meal",
   menuId: "cat-default",
@@ -141,8 +141,10 @@ export async function openCounterSaleInvoice(
   return { el, api, form: await opened(el), id: counter(el).store.id };
 }
 
-export async function payCash(el: TillApp): Promise<void> {
-  emit(counter(el), "confirm-payment", { method: "cash", amount: "30.00" });
+export async function tapCounterPay(el: TillApp): Promise<void> {
+  const tender = counter(el).shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
   await flush(el);
 }
 

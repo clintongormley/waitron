@@ -4,16 +4,17 @@ import {
   OFFICE,
   SPANISH_CUSTOMER,
   fill,
+  meal,
   openBillInvoice,
   openCounterPay,
   openCounterSaleInvoice,
   openPayInvoice,
   openRetrievedCounterInvoice,
   openTablePay,
-  payCash,
   payReceiptInstead,
   receiptInstead,
   retrievedCounterOrder,
+  tapCounterPay,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
@@ -380,18 +381,52 @@ describe("a table bill's choice, PUT /api/working-orders/:id/invoice-choice", ()
 });
 
 describe("the Counter's choice", () => {
-  it("is passed with a walk-up sale (POST /api/working-orders/:id/payments)", async () => {
-    const { el, api, form, id } = await openCounterSaleInvoice(options({ printers: [OFFICE] }));
+  it("is saved after the walk-up basket when Pay is tapped", async () => {
+    const parkOrder = vi.fn(async (request: { id: string }) => ({
+      id: request.id,
+      orderNumber: 7,
+    }));
+    const retrieveWorkingOrder = vi.fn(async (orderId: string) => ({
+      zoneId: null,
+      id: orderId,
+      orderNumber: 7,
+      revision: 0,
+      label: null,
+      expectedEdit: null,
+      kitchenNote: {
+        scope: { workingOrderId: orderId },
+        note: null,
+        revision: 0,
+        ownerRevision: 0,
+      },
+      lines: [
+        {
+          workingOrderLineId: "dish-1",
+          menuItemId: "offer-meal",
+          quantity: "1.000",
+          product: meal,
+        },
+      ],
+    }));
+    const { el, api, form, id } = await openCounterSaleInvoice({
+      ...options({ printers: [OFFICE] }),
+      parkOrder,
+      retrieveWorkingOrder,
+    });
     await fill(form, SPANISH_CUSTOMER);
     await useFullInvoice(el, form);
-    await payCash(el);
-    expect(vi.mocked(api.recordSale).mock.calls).toEqual([
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+    await tapCounterPay(el);
+    await vi.waitFor(() => expect(api.setOrderInvoiceChoice).toHaveBeenCalled());
+    expect(parkOrder).toHaveBeenCalledOnce();
+    expect(parkOrder.mock.calls[0]![0]).toMatchObject({ id });
+    expect(parkOrder.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(api.setOrderInvoiceChoice).mock.invocationCallOrder[0]!,
+    );
+    expect(vi.mocked(api.setOrderInvoiceChoice).mock.calls).toEqual([
       [
-        [{ makeAt: null, menuItemId: "offer-meal", quantity: "1" }],
-        { method: "cash", amount: "30.00" },
         id,
-        undefined,
-        {
+        expect.objectContaining({
           invoiceType: "F1",
           recipient: {
             taxId: "12345678Z",
@@ -400,17 +435,10 @@ describe("the Counter's choice", () => {
             countryCode: "ES",
           },
           delivery: { medium: "a4", pagePrinterId: "pp-office" },
-        },
-        undefined,
-        undefined,
-        null,
-        "eat_in",
-        { taxId: "12345678Z" },
-        undefined,
-        undefined,
+        }),
       ],
     ]);
-    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
+    expect(api.recordSale).not.toHaveBeenCalled();
   });
 
   it("is saved when Pay opens on a retrieved order", async () => {
