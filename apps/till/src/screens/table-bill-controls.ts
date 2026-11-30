@@ -239,6 +239,8 @@ export function billActions(
   bill: PartyBill,
   items: readonly (TemplateResult | typeof nothing)[],
   place: () => void,
+  /** What Pay shows for this bill, its unsent dishes counted. */
+  payOwes?: string,
 ): TemplateResult {
   return html`<wt-row-actions
     class="bill-menu table-action-sheet"
@@ -247,7 +249,7 @@ export function billActions(
     sheet-variant="menu"
     iconSize="lg"
     label=${t("table.bill_actions")}
-    sheet-heading=${`${billLabel(bill)} · ${owes(bill)}`}
+    sheet-heading=${`${billLabel(bill)} · ${owes(bill, payOwes)}`}
     @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
       (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
       if (event.detail.open) place();

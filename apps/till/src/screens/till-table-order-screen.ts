@@ -6821,7 +6821,12 @@ export class TillTableOrderScreen extends LitElement {
       cancelCredit,
       reopen,
     ];
-    return billActions(shown, rows, () => this.#placeOrderPanels());
+    return billActions(
+      shown,
+      rows,
+      () => this.#placeOrderPanels(),
+      this.#payAmount(this.#draftStore),
+    );
   }
 
   #placeOrderPanels(): void {

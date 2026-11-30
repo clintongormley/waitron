@@ -7,7 +7,8 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
+import { beer, leaveMenuSheet, menuOf } from "./till-table-order-screen.test-helpers.js";
+import { DraftStore } from "../state/draft-sync.js";
 
 const line: TabLine = {
   changesAfterSending: null,
@@ -75,15 +76,18 @@ async function mountScreen(
   } = {},
 ) {
   const party = over.party === undefined ? twoTables : over.party;
+  const orderId = "orderId" in over ? over.orderId : "wo-2";
+  const shownBills = over.bills ?? bills;
   const { el } = await mountWidget<TillTableOrderScreen>(
     "till-table-order-screen",
     {
       products: [],
       lines: over.lines ?? [line],
-      orderId: "orderId" in over ? over.orderId : "wo-2",
+      revision: shownBills.find((bill) => bill.workingOrderId === orderId)?.revision ?? 0,
+      orderId,
       activeTableId: over.activeTableId,
       party,
-      bills: over.bills ?? bills,
+      bills: shownBills,
       fullInvoices: over.fullInvoices ?? true,
       tables:
         party === null ? [] : party.tableIds.map((id) => table(id, party, over.requested ?? false)),
@@ -497,6 +501,27 @@ describe("Table and bill actions", () => {
     } finally {
       await page.viewport(1280, 900);
     }
+  });
+
+  it("heads the bill's actions with Pay's figure, its unsent dishes counted", async () => {
+    const draftStore = new DraftStore();
+    draftStore.appendLines([{ product: beer, quantity: "2" }]);
+    const { el } = await mountWidget<TillTableOrderScreen>("till-table-order-screen", {
+      products: [beer],
+      menus: menuOf([beer]),
+      lines: [],
+      orderId: "wo-1",
+      party: twoTables,
+      bills: [partyBill("wo-1", 1, "7.60"), partyBill("wo-2", 2, "54.00")],
+      draftStore,
+    });
+    await leaveMenuSheet(el);
+    const pay = el.shadowRoot!.querySelector(
+      "[data-order-foot-bar] [data-foot='pay'] .foot-amount",
+    );
+
+    expect(pay?.textContent?.trim()).toBe("€13.60");
+    expect(billActionsOf(el).name).toBe("Bill 1 · €13.60");
   });
 
   it("keeps an owing bill's actions under its label", async () => {
