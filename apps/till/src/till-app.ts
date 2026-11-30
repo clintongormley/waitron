@@ -23990,7 +23990,7 @@ export class TillApp extends LitElement {
           .menus=${this.tableMenus}
           .service=${this.tableService}
           .departmentName=${this.tableDepartmentName}
-          .receiptEquipment=${this.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved}
+          .deviceEquipment=${this.deviceEquipment}
           .zoneName=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.name ?? ""}
           .selectedMenuId=${this.tableSelectedMenuId}
           .menuSelectionRequired=${true}

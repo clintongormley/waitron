@@ -276,11 +276,13 @@ describe("invoice-choice A4 staging", () => {
     });
     expect(await check({ medium: "receipt" })).toEqual({ medium: "receipt", ...saving });
   });
+});
 
+describe("usedInvoiceDelivery", () => {
   it("keeps the saved choice for a sale no device issued", async () => {
     const saved = {
       medium: "a4" as const,
-      pagePrinterId: office.id,
+      pagePrinterId: randomUUID(),
       personId: "operator",
       deviceId: randomUUID(),
     };

@@ -26,6 +26,7 @@ import {
   saleVoids,
   unpaidDepartures,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import {
@@ -39,9 +40,15 @@ import { deviceOrigin } from "@waitron/shared";
 import { resendInvoicePrintJob } from "./invoice-print.js";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
-import { deviceMayPrintReceipts, enqueueOriginalReceipt, printerLookup } from "./receipt-print.js";
+import {
+  deviceMayPrintReceipts,
+  enqueueOriginalReceipt,
+  printerLookup,
+  resolveInvoicePrinter,
+} from "./receipt-print.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
+import { savedElsewhere } from "./staged-invoice-printer.js";
 import { queueOwedOriginal } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -242,9 +249,12 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
         deviceId: sql<string>`${sales.deviceId}`,
         workingOrderId: sql<string | null>`${sales.workingOrderId}`,
         issuedAt: sql<string>`${sales.issuedAt}`,
+        recipient: sql<string | null>`${sales.counterpartyTaxId}`,
+        delivery: workingOrders.invoiceDelivery,
       })
       // A one-sale read goes by its id; the day's read names its index as `givenUpOriginals` does.
       .from(saleId === undefined ? sql`${sales} indexed by sales_issued_idx` : sales)
+      .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
       .where(
         and(
           gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
@@ -259,18 +269,28 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
   );
 }
 
-/** Whether the device may print receipts and has a receipt printer, switched off or not. */
-async function canPrintReceipts(q: Transaction, deviceId: string): Promise<boolean> {
-  if (!(await deviceMayPrintReceipts(q, deviceId))) return false;
-  const printers = printerLookup(q, deviceOrigin(deviceId), { whileSwitchedOff: true });
-  return (await printers("receipt")) !== undefined;
+/**
+ * What a device that may print receipts can print an original on: its receipt printer, switched off
+ * or not, else a switched-on receipt printer as its invoice printer, which takes only a full
+ * invoice another device saved (`savedElsewhere`).
+ */
+async function originalsPrinter(
+  q: Transaction,
+  deviceId: string,
+): Promise<"receipt" | "invoice" | null> {
+  if (!(await deviceMayPrintReceipts(q, deviceId))) return null;
+  const origin = deviceOrigin(deviceId);
+  if ((await printerLookup(q, origin, { whileSwitchedOff: true })("receipt")) !== undefined)
+    return "receipt";
+  return (await resolveInvoicePrinter(q, origin))?.kind === "receipt" ? "invoice" : null;
 }
 
 /**
  * Queues the original of each owed till sale (a bill's invoice as the till's close request does, an
  * advance's ticket as its payment does) issued at least 10 minutes ago on its device's receipt
- * printer, and says when the next sale will be due. A device that may not print receipts, or has
- * no receipt printer, is left until one changes.
+ * printer, or, for a full invoice another device saved, on the device's receipt-style invoice
+ * printer, and says when the next sale will be due. A sale its device cannot print is left until
+ * the device changes.
  */
 export async function printOwedTickets(
   deps: { db: Database; backend: FiscalBackend; cfg: TradingContext; log: Logger },
@@ -281,8 +301,8 @@ export async function printOwedTickets(
   const candidates = await owedSales(db, cfg.nodeId, now);
   const queued: string[] = [];
   let next: number | null = null;
-  const printing = new Map<string, boolean>();
-  for (const { saleId, deviceId, workingOrderId, issuedAt } of candidates) {
+  const printing = new Map<string, "receipt" | "invoice" | null>();
+  for (const { saleId, deviceId, workingOrderId, issuedAt, recipient, delivery } of candidates) {
     if (signal?.aborted) return { queued, nextDueAt: null };
     const due = Date.parse(issuedAt) + ROUND_AFTER_MS;
     if (due > now.getTime()) {
@@ -292,8 +312,14 @@ export async function printOwedTickets(
     try {
       // Resolved once per device and pass, outside the write lock: a handheld with no printer can
       // owe every sale of the day.
-      if (!printing.has(deviceId)) printing.set(deviceId, await canPrintReceipts(db, deviceId));
-      if (printing.get(deviceId) !== true) continue;
+      if (!printing.has(deviceId)) printing.set(deviceId, await originalsPrinter(db, deviceId));
+      const printer = printing.get(deviceId);
+      if (printer === null) continue;
+      if (
+        printer === "invoice" &&
+        (recipient === null || delivery === null || !savedElsewhere(delivery, deviceId))
+      )
+        continue;
       // The candidate and the device's profile are read again under the write lock: either may have
       // changed while this pass waited for it.
       const made = await withTransaction(db, async (tx) => {

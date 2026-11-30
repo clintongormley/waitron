@@ -35,6 +35,7 @@ import {
   till,
   type,
 } from "../test/bill-pay-app.js";
+import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 
 vi.mock(import("./state/bill-state.js"), { spy: true });
 
@@ -2771,6 +2772,38 @@ describe("till-app: Print the bill on a device that may not print receipts", () 
 
     expect(endMeal).toHaveBeenCalledOnce();
   });
+
+  it.each(devices)(
+    "on a %s, offers Print the bill for an A4 invoice another device saved only when its own invoice printer is A4",
+    async (_device, device) => {
+      const office = equipmentItem("pp-office", "Office", { kind: "a4" });
+      const bar = equipmentItem("p-bar", "Bar", { kind: "receipt" });
+      const invoiceDelivery = { medium: "a4", pagePrinterId: "pp-up", deviceId: "phone" } as const;
+      const offered = async (invoice: typeof office) => {
+        const getDeviceEquipment = vi.fn().mockResolvedValue({
+          deviceId: "till-dev",
+          roles: [roleOf("invoice", invoice, [office, bar])],
+          notices: [],
+        });
+        const { el } = await openBill(
+          {
+            ...device,
+            getPartyBills: vi.fn(async () => [billOf({ invoiceType: "F1", invoiceDelivery })]),
+            getDeviceEquipment,
+          },
+          noReceipts,
+        );
+        await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalled());
+        await flush(el, 6);
+        const shown = printInMenu(el) !== null;
+        cleanupWidgets();
+        return shown;
+      };
+
+      expect(await offered(office)).toBe(true);
+      expect(await offered(bar)).toBe(false);
+    },
+  );
 
   it("offers and sends a paper bill while the till has not read its device identity, leaving the check to the server", async () => {
     const { el, endMeal } = await openBill(
