@@ -47,13 +47,12 @@ import {
   type EarlierCorrections,
 } from "./correction-target.js";
 import {
-  filedVersionOf,
+  figuresOfVersion,
   restate,
   sameFigures,
   storedFigures,
-  versionFigureColumns,
   type Figures,
-  type VersionFigures,
+  type StoredSplit,
 } from "./restatement-figures.js";
 import {
   checkPartialCorrectionBreakdown,
@@ -207,9 +206,9 @@ export async function recordCorrection(
   // The corrective inherits the original's `locale` and `invoiceLocales`.
   const [original] = await tx
     .select({
-      ...versionFigureColumns,
       locale: sales.locale,
       invoiceLocales: sales.invoiceLocales,
+      total: sales.total,
       counterpartyTaxId: sales.counterpartyTaxId,
       counterpartyLegalName: sales.counterpartyLegalName,
       counterpartyCountryCode: sales.counterpartyCountryCode,
@@ -218,6 +217,7 @@ export async function recordCorrection(
       counterpartyAddress: sales.counterpartyAddress,
       correctsSaleId: sales.correctsSaleId,
       replacesOriginal: sales.replacesOriginal,
+      vatBreakdown: sales.vatBreakdown,
       supplyDay: sales.supplyDay,
       issuedAt: sales.issuedAt,
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
@@ -362,7 +362,7 @@ export async function recordCorrection(
   const rectifiesSaleId = await latestVersionOf(tx, correctsSaleId);
   const restatement =
     input.byRestatement === true && earlier.corrections.every((row) => row.restatesSaleId !== null)
-      ? restatementFigures(rectifiesSaleId, original, earlier.corrections, {
+      ? await restatementFigures(tx, rectifiesSaleId, original, earlier.corrections, {
           total: correction,
           vatBreakdown,
         })
@@ -486,22 +486,18 @@ export async function recordCorrection(
 
 /**
  * The figures a restatement replaces, those of the invoice's latest version, and those it files.
- * `latest` is the invoice or one of `corrections`: a restatement names its invoice or another
- * restatement of it (`sales_restatement_names_latest`). Refused with
- * `sale.correction_history_unusable` when it is neither, or unless the replaced figures are the
- * invoice's own plus every correction of it, total and rate by rate; a plain `Error` when the
- * restated total is not above zero, its split does not add up to it, or a rate's base or VAT is
- * below zero.
+ * Refused with `sale.correction_history_unusable` unless the replaced figures are the invoice's
+ * own plus every correction of it, total and rate by rate; a plain `Error` when the restated
+ * total is not above zero, its split does not add up to it, or a rate's base or VAT is below zero.
  */
-function restatementFigures(
+async function restatementFigures(
+  tx: Transaction,
   latest: SaleId,
-  invoice: VersionFigures,
+  invoice: { total: number; vatBreakdown: StoredSplit },
   corrections: EarlierCorrections["corrections"],
   change: Figures,
-): { replaced: Figures; restated: Figures } {
-  const version = latest === invoice.id ? invoice : corrections.find((row) => row.id === latest);
-  if (version === undefined) throw new AppError("sale.correction_history_unusable", {});
-  const replaced = storedFigures(filedVersionOf(version));
+): Promise<{ replaced: Figures; restated: Figures }> {
+  const replaced = await figuresOfVersion(tx, latest);
   const none: Figures = { total: ZERO, vatBreakdown: [] };
   const recorded = [invoice, ...corrections].reduce(
     (sum, row) => restate(sum, storedFigures(row)),
