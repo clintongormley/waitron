@@ -1351,12 +1351,14 @@ line revealed as the screen first draws.
 
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
 one box, `[data-order-dock]`: the draft bar while the New order has a dish, at every width (never on
-the set-menu Bill view; beside the menu the bar is one row,
-`.order-dock.beside .draft-bar`, so a sideways phone keeps room above it), then the sentence a quiet Pay shows, then the foot
+the set-menu Bill view; at every width the bar is one row of normal-size buttons, 44 px tall, so
+the dock leaves the order its room: 146 px tall at 390 × 844 in English and Spanish with new dishes),
+then the sentence a quiet Pay shows, then the foot
 (`renderOrderFoot`, `apps/till/src/widgets/order-foot.ts`, drawn in the screen's own shadow root as a
 `wt-foot-button-bar layout="row"`):
 **Menu** (outlined, an up chevron before the word; narrow only), **Pay** with the bill's amount
-(the amount tabular at medium weight; always outlined; absent where the bill is not paid on
+(the amount tabular at medium weight, 8 px (`--wt-space-2`) after the word as the frames draw it;
+always outlined; absent where the bill is not paid on
 the sheet), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
 and reading "Send" with nothing to send. As the frames draw it, the foot pads 10 12 22 and its
 buttons' text is `(--wt-font-size-md + --wt-font-size-lg) / 2` (16 px), Menu padded 14 each side; the

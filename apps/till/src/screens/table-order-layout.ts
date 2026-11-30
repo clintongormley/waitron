@@ -85,6 +85,17 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-bg);
   }
 
+  /* One row at every width, so the dock leaves the order its room. A font or translation too wide
+     for the row breaks a label between its words inside its button. */
+  .order-dock .draft-bar {
+    flex-direction: row;
+    flex-wrap: nowrap;
+  }
+
+  .order-dock .draft-edits {
+    flex-wrap: nowrap;
+  }
+
   /* What the dock holds above the foot stays where the screen's padding puts it. */
   .order-dock:not(.beside) .draft-bar {
     padding-inline: var(--order-end-reach);
@@ -120,17 +131,9 @@ export const orderLayoutStyles = css`
     background: var(--wt-color-surface);
   }
 
-  /* One row, so a sideways phone keeps room for an opened sent dish above the dock. A font or
-     translation too wide for the column breaks a label between its words inside its button. */
   .order-dock.beside .draft-bar {
-    flex-direction: row;
-    flex-wrap: nowrap;
     padding-inline: var(--wt-space-4);
     background: var(--wt-color-surface);
-  }
-
-  .order-dock.beside .draft-edits {
-    flex-wrap: nowrap;
   }
 
   .order-dock.beside .draft-bar wt-button::part(button) {

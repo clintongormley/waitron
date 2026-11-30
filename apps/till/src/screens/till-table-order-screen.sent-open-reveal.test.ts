@@ -163,7 +163,7 @@ it("a sent row of several dishes, opened low, brings its box and its rows of one
 });
 
 describe("on a handheld turned sideways, with the strip the app leaves above the bar", () => {
-  // In the app at 844 × 390 the top bar ends 69 px down and the order shows about 155 px above
+  // In the app at 844 × 390 the top bar ends 69 px down and the order shows about 175 px above
   // the dock (till-app-order-dock-messages.test.ts).
   const head = 69;
   const noted = dishes.map((dish, n) =>
@@ -181,8 +181,8 @@ describe("on a handheld turned sideways, with the strip the app leaves above the
     const n = 4;
     await lastShowing(el, host, n);
     const strip = barTop(el) - visibleTop(host);
-    expect(strip).toBeGreaterThan(145);
-    expect(strip).toBeLessThan(165);
+    expect(strip).toBeGreaterThan(165);
+    expect(strip).toBeLessThan(185);
     const before = host.scrollTop;
     await open(el, host, n);
     const box = sentRow(el, n);

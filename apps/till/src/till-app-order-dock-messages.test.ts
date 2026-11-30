@@ -288,8 +288,8 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     const { root, buttons, tops } = await sideways("es");
     for (const button of buttons) {
       const shadow = button.shadowRoot!;
-      // At 0.1 em the bar, which now runs to the window's end, holds every label whole.
-      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, lettersWiderBy("0.15em")];
+      // At 0.15 em the bar, Fire at the normal button size, still holds every label whole.
+      shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, lettersWiderBy("0.2em")];
     }
     expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
     // A label broken between its words shows the widened labels did not fit the row whole.
@@ -378,6 +378,47 @@ describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row"
         expect(new Set(textRects(button).map((rect) => rect.top)).size, label).toBe(1);
         expect(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize, label).toBe(
           "16px",
+        );
+      }
+    },
+  );
+
+  it.each(["en", "es"] as const)(
+    "in %s, Pay's word and its amount stand 8 px apart, as the frames draw them",
+    async (locale) => {
+      const { buttons } = await upright(locale);
+      const pay = buttons[1]!;
+      const amount = pay.querySelector<HTMLElement>(".foot-amount")!;
+      const word = t("action.pay");
+      const walker = document.createTreeWalker(pay, NodeFilter.SHOW_TEXT);
+      let text: Text | null = null;
+      while (walker.nextNode())
+        if (walker.currentNode.textContent!.includes(word)) text = walker.currentNode as Text;
+      const range = document.createRange();
+      const start = text!.textContent!.indexOf(word);
+      range.setStart(text!, start);
+      range.setEnd(text!, start + word.length);
+      const gap = amount.getBoundingClientRect().left - range.getBoundingClientRect().right;
+      expect(gap).toBeGreaterThan(7.5);
+      expect(gap).toBeLessThan(8.5);
+    },
+  );
+
+  it.each(["en", "es"] as const)(
+    "in %s with new dishes, Move to…, Remove and Fire share one row, equally tall, at the till's normal button size",
+    async (locale) => {
+      const { root } = await upright(locale);
+      const draft = DRAFT_BUTTONS.map((selector) => root.querySelector<HTMLElement>(selector)!);
+      const boxes = draft.map((button) => button.getBoundingClientRect());
+      const bar = root.querySelector<HTMLElement>(".draft-bar")!.getBoundingClientRect();
+      expect(Math.max(...boxes.map((b) => b.top)) - Math.min(...boxes.map((b) => b.top))).toBe(0);
+      for (const [n, box] of boxes.entries()) {
+        const label = draft[n]!.textContent!.trim();
+        expect(box.height, label).toBeCloseTo(44, 0);
+        expect(box.right, label).toBeLessThanOrEqual(bar.right);
+        expect(new Set(textRects(draft[n]!).map((rect) => rect.top)).size, label).toBe(1);
+        expect(getComputedStyle(draft[n]!.shadowRoot!.querySelector("button")!).fontSize).toBe(
+          getComputedStyle(draft[0]!.shadowRoot!.querySelector("button")!).fontSize,
         );
       }
     },

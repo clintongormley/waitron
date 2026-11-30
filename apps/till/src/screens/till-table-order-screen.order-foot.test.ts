@@ -419,7 +419,7 @@ describe("Order opens with its order clear of the dock", () => {
   it("on a short phone, scrolls the order's top to the window's top when its first row would be under the dock", async () => {
     const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
     host.style.width = "390px";
-    host.style.height = "420px";
+    host.style.height = "340px";
     host.style.overflowY = "auto";
     await resized(el);
     await tap(el, dishes[0]!.name);

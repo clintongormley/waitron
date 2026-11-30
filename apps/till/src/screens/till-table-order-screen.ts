@@ -4818,7 +4818,6 @@ export class TillTableOrderScreen extends LitElement {
           class="draft-action"
           data-draft-action="fire-selected"
           variant=${fireOff ? "secondary" : "primary"}
-          size="lg"
           ?disabled=${fireOff}
           @click=${() => this.#submitArrangement(store, true)}
           >${t("table.group_fire")}</wt-button

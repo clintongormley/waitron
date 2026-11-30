@@ -38,6 +38,16 @@ export const orderFootStyles = css`
     --wt-button-padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
   }
 
+  /* The frames' 8 px between Pay's word and its amount; a label too wide for its button puts the
+     amount under the word. */
+  .foot-bar .pay-label {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    column-gap: var(--wt-space-2);
+  }
+
   .foot-bar .foot-amount {
     font-variant-numeric: tabular-nums;
     font-weight: var(--wt-font-weight-medium);
@@ -76,7 +86,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             variant="secondary"
             .disabled=${busy || payOff}
             @click=${run(() => foot.onPay?.(), payOff)}
-            ><span
+            ><span class="pay-label"
               >${t("action.pay")}
               <span class="foot-amount"
                 >${formatMoney(decimal(foot.payAmount), currentLocale())}</span
