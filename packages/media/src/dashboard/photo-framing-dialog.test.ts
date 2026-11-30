@@ -176,6 +176,13 @@ it("a failed source can retry and a late old image cannot paint over a replaceme
   await el.updateComplete;
   await vi.waitFor(() => expect(root.querySelector("[role=alert]")).not.toBeNull());
   expect(root.querySelector<HTMLElementTagNameMap["wt-slider"]>("wt-slider")!.disabled).toBe(true);
+  const frame = root.querySelector("[data-test=frame-image]")!;
+  const failedAgain = vi.fn();
+  frame.addEventListener("photo-error", failedAgain, { once: true });
+  root.querySelector<HTMLElement>("[role=alert] wt-button")!.click();
+  await vi.waitFor(() => expect(failedAgain).toHaveBeenCalledOnce());
+  await el.updateComplete;
+  expect(root.querySelector("[role=alert]")).not.toBeNull();
   const c = document.createElement("canvas");
   c.width = 1;
   c.height = 1;
@@ -316,6 +323,18 @@ it.each(["backdrop", "Cancel"])(
     if (action === "Cancel") {
       await userEvent.click(page.elementLocator(root.querySelector("wt-button[slot=cancel]")!));
     } else {
+      const requestClose = vi.spyOn(modal, "requestClose");
+      const box = native.getBoundingClientRect();
+      native.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          composed: true,
+          clientX: Math.floor(box.left + box.width / 2),
+          clientY: Math.floor(box.top + box.height / 2),
+        }),
+      );
+      await el.updateComplete;
+      expect(requestClose).not.toHaveBeenCalled();
       native.dispatchEvent(
         new MouseEvent("click", { bubbles: true, composed: true, clientX: -1, clientY: -1 }),
       );

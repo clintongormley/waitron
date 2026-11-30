@@ -591,6 +591,26 @@ it.each([
   expect(results.querySelector("li")).toBeNull();
 });
 
+it("puts a retry behind the photo already uploading", async () => {
+  const api = await mount();
+  const pending = deferred<{ image: LibraryImage; created: boolean }>();
+  const files = [file("bread.png"), file("toast.png")];
+  api.uploadImage
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValueOnce({ image: image("bread", "Bread"), created: true });
+  drag("drop", files);
+  await vi.waitFor(() => expect(api.uploadImage).toHaveBeenCalledTimes(2));
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=upload-results] li wt-button")!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-upload-error]")).toBeNull();
+  expect(api.uploadImage).toHaveBeenCalledTimes(2);
+
+  pending.resolve({ image: image("toast", "Toast"), created: true });
+  await vi.waitFor(() => expect(text()).toContain("2 of 2 photos uploaded."));
+  expect(api.uploadImage.mock.calls.map(([selected]) => selected)).toEqual([...files, files[0]]);
+});
+
 it("keeps the two warnings and actions in upload order", async () => {
   const api = await mount();
   const small = { ...image("small", "Small"), width: 120, height: 90 };
@@ -618,8 +638,37 @@ it("offers to frame a very tall portrait", async () => {
 });
 
 it.each([
+  { created: false, width: 1200, action: "Edit photo", framing: false },
+  { created: true, width: 120, action: "Replace photo", framing: false },
+  { created: true, width: 2400, action: "Adjust framing", framing: true },
+])("opens the right photo from the upload result's $action action", async (result) => {
+  const api = await mount(false, [image("other", "Other photo")]);
+  const uploaded = { ...image("bread", "Bread"), width: result.width };
+  Object.assign(api, { getImage: vi.fn().mockResolvedValue({ image: uploaded, uses: [] }) });
+  api.uploadImage.mockResolvedValue({ image: uploaded, created: result.created });
+  drag("drop", [file("bread.png")]);
+  const action = await vi.waitFor(() => {
+    const button = el.shadowRoot!.querySelector<HTMLElement>(
+      "[data-test=upload-results] li wt-button",
+    );
+    expect(button?.getAttribute("aria-label")).toBe(`${result.action} Bread`);
+    return button!;
+  });
+  action.click();
+  await el.updateComplete;
+  const editor = el.shadowRoot!.querySelector(".photo-editor");
+  expect(editor?.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name-es]")?.value).toBe(
+    "Bread",
+  );
+  expect(Boolean(editor?.querySelector("media-photo-framing-dialog"))).toBe(result.framing);
+});
+
+it.each([
   [{ code: "image.translation_required", status: 400 }, "Enter a name in the default language."],
   [{ code: "server.internal", status: 413 }, "Not uploaded:"],
+  [{ code: "media.unsupported_type", status: 415 }, "Use a JPEG, PNG or WebP photo."],
+  [{ code: "image.too_many_pixels", status: 413 }, "The photo has too many pixels"],
+  [new Error("Unknown upload error"), "Not uploaded:"],
 ])("offers no retry for %j", async (refusal, reason) => {
   const api = await mount();
   api.uploadImage.mockRejectedValueOnce(refusal);
