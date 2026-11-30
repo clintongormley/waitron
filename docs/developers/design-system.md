@@ -5147,8 +5147,8 @@ beside its value, with a 260px label column on wide screens and a stacked label 
 
 In the Venue card, field refusals appear under their own fields. Turn on Help to see why Province
 is read-only. Time zone changes ask for acknowledgement and then focus Save. The clock preview
-shows local times, with UTC transition details and backup times in a closed disclosure. The other
-locked fields show their reasons and carry them as descriptions.
+shows local times, with UTC transition details and backup times in a closed disclosure. A locked
+postcode, city or time zone shows its reason and carries it as a description.
 If a new business-day start clashes with opening hours, the dialog explains why Save is disabled
 above its buttons and shows up to five distinct clashes. The opening-hours link asks before
 leaving a changed start.

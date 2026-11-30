@@ -914,7 +914,13 @@ it.each(["en-GB", "es-ES"])(
 
     setHelpMode(true);
     await expect.poll(() => getComputedStyle(help!).display).not.toBe("none");
+    const labelText = new Range();
+    labelText.selectNodeContents(help!.parentElement!);
+    labelText.setEndBefore(help!);
     const trigger = help!.shadowRoot!.querySelector("button")!;
+    expect(trigger.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      labelText.getBoundingClientRect().right,
+    );
     expect(trigger.getAttribute("aria-label")).toBe(
       fill("help.badge_label", { part: t("venue_details.province") }),
     );

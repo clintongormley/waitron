@@ -158,6 +158,7 @@ export class VenueDetailsPanel extends LitElement {
       }
       .province-label {
         position: relative;
+        padding-inline-end: calc(var(--wt-help-badge-target) / 2 + var(--wt-space-1));
       }
       @media (max-width: 48rem) {
         .pair {
