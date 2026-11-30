@@ -4,6 +4,7 @@ import { isStoredColor } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-input.js";
 import { t } from "../i18n/t.js";
 
+const BLACK = "#000000";
 const PALETTE_GROUP_SIZE = CATEGORY_PALETTE.length / 2;
 const PALETTE_GROUPS = [
   CATEGORY_PALETTE.slice(0, PALETTE_GROUP_SIZE),
@@ -175,19 +176,22 @@ export interface ColorFieldOptions {
 export function colorField(options: ColorFieldOptions): TemplateResult {
   const { color, busy, error, name, errorId, change, customEvent = "input" } = options;
   const { noneChoice, code } = options;
+  // Without a code field, offer black directly because the empty picker already holds it.
+  const blackSwatch = code === undefined;
   const chip = isStoredColor(noneChoice?.chip) ? noneChoice.chip : null;
   const describeChip = chip !== null && noneChoice?.describeChip;
   const labelId = `${name}-none-label`;
   const descriptionId = `${name}-none-value`;
   const legend = options.legend ?? t("editor.color");
-  const swatch = (value: string) =>
+  const swatch = (value: string, label?: string) =>
     html`<button
       type="button"
       class="swatch ${color === value ? "on" : ""}"
       style=${`background:${value}`}
       role="radio"
       aria-checked=${color === value}
-      aria-label=${value}
+      aria-label=${label ?? value}
+      title=${label ?? nothing}
       data-color=${value}
       .disabled=${busy}
       @click=${(event: Event) => {
@@ -202,14 +206,15 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
       class=${
         color === null
           ? "empty"
-          : (CATEGORY_PALETTE as readonly string[]).includes(color)
+          : (blackSwatch && color === BLACK) ||
+              (CATEGORY_PALETTE as readonly string[]).includes(color)
             ? ""
             : "on"
       }
       name=${name}
       aria-invalid=${error ? "true" : "false"}
       aria-describedby=${errorId}
-      .value=${color ?? "#000000"}
+      .value=${color ?? BLACK}
       .disabled=${busy}
       @input=${(event: Event) => {
         event.stopPropagation();
@@ -246,6 +251,7 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
         ${PALETTE_GROUPS.map(
           (group) => html`<div class="swatch-group">${group.map((value) => swatch(value))}</div>`,
         )}
+        ${blackSwatch ? swatch(BLACK, t("editor.color_black")) : nothing}
       </div>
     </div>
     ${code ? html`<div class="custom-row">${custom}${codeInput(code, busy)}</div>` : custom}

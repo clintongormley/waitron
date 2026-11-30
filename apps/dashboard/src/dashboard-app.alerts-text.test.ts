@@ -44,19 +44,23 @@ const clock: AlertView = {
 };
 
 const initialUrl = location.href;
+const sidebarKey = "waitron-dashboard-sidebar-folded";
+const initialSidebar = localStorage.getItem(sidebarKey);
 let before = { width: 0, height: 0 };
 afterEach(async () => {
   cleanupWidgets();
   history.replaceState(null, "", initialUrl);
+  if (initialSidebar === null) localStorage.removeItem(sidebarKey);
+  else localStorage.setItem(sidebarKey, initialSidebar);
   setLocale("es-ES");
   await page.viewport(before.width, before.height);
 });
 
-async function mountShell(locale: ShellLocale, alerts: AlertView[]) {
+async function mountShell(locale: ShellLocale, alerts: AlertView[], width = 390) {
   before = { width: window.innerWidth, height: window.innerHeight };
   setLocale(locale);
-  await page.viewport(390, 844);
-  await vi.waitFor(() => expect(window.innerWidth).toBe(390));
+  await page.viewport(width, 844);
+  await vi.waitFor(() => expect(window.innerWidth).toBe(width));
   const api = stubShellApi(true, locale);
   const listAlerts = vi.fn().mockResolvedValue({ visible: true, alerts });
   Object.assign(api, {
@@ -68,16 +72,33 @@ async function mountShell(locale: ShellLocale, alerts: AlertView[]) {
   return { el, api, listAlerts };
 }
 
-it.each(["en-GB", "es-ES"] as const)(
-  "shows every line of a long alert on a phone without panning, left of its action (%s)",
-  async (locale) => {
+it.each([
+  ["en-GB", 390],
+  ["es-ES", 390],
+  ["es-ES", 540],
+  ["es-ES", 700],
+  ["es-ES", 900],
+  ["es-ES", 1024],
+] as const)(
+  "shows the whole alert and its area without panning (%s, %d px)",
+  async (locale, width) => {
     history.replaceState(null, "", "/alerts");
-    const { el } = await mountShell(locale, [station, refusals]);
+    localStorage.setItem(sidebarKey, "false");
+    const alerts: AlertView[] = [station, refusals];
+    for (const area of ["backup", "drawers", "card_reader", "invoice_delivery"] as const)
+      alerts.push({ ...refusals, key: `incident:${area}`, area });
+    const { el } = await mountShell(locale, alerts, width);
     const tableIn = () =>
       el
         .shadowRoot!.querySelector("dashboard-alerts-screen")
         ?.shadowRoot?.querySelector("[data-test=open-alerts-table]");
-    await expect.poll(() => tableIn()?.shadowRoot?.querySelectorAll("tbody tr").length).toBe(2);
+    await expect
+      .poll(() => tableIn()?.shadowRoot?.querySelectorAll("tbody tr").length)
+      .toBe(alerts.length);
+    if (width >= 900)
+      expect(
+        el.shadowRoot!.querySelector("[data-test=nav-toggle]")!.getAttribute("aria-expanded"),
+      ).toBe("true");
     const table = tableIn()!;
     await document.fonts.ready;
     const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
@@ -95,6 +116,15 @@ it.each(["en-GB", "es-ES"] as const)(
       for (const line of lines) {
         expect(line.left, message.textContent!).toBeGreaterThanOrEqual(box.left);
         expect(line.right, message.textContent!).toBeLessThanOrEqual(action.left);
+      }
+      const area = row.children[1]!;
+      const pinnedStart = row.lastElementChild!.getBoundingClientRect().left;
+      range.selectNodeContents(area);
+      const areaLines = [...range.getClientRects()];
+      expect(areaLines.length).toBeGreaterThan(0);
+      for (const line of areaLines) {
+        expect(line.left, area.textContent!).toBeGreaterThanOrEqual(box.left);
+        expect(line.right, area.textContent!).toBeLessThanOrEqual(pinnedStart);
       }
     }
   },

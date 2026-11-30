@@ -836,6 +836,7 @@ export const en = {
   "editor.main_category": "Main category",
   "editor.color": "Colour",
   "editor.color_none": "No colour",
+  "editor.color_black": "Black",
   "editor.color_custom": "Custom",
 
   "modifiers.name": "Name",
@@ -5960,6 +5961,7 @@ export const es: Record<StringKey, string> = {
   "editor.main_category": "Categoría principal",
   "editor.color": "Color",
   "editor.color_none": "Sin color",
+  "editor.color_black": "Negro",
   "editor.color_custom": "Personalizado",
 
   "modifiers.name": "Nombre",

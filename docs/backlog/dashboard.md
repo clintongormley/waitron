@@ -127,22 +127,6 @@ Retiring the summary once its last consumer moves away remains open.
 - **Loose ends left by C47 (#838/#839/#840/#841).**
   [Detail](dashboard.md#loose-ends-left-by-c47-838839840841)
 
-## Bundle: Other browser check
-
-4 entries, size S.
-
-- **The closed-station alert on the dashboard's alerts page has not been looked at** in the running app
-  (A773-2 B4b's look did not reach it).
-- **Choosing black in the colour field's browser picker from the no-colour state has not been
-  tried by hand** (`apps/dashboard/src/widgets/color-field.ts`). With no colour chosen the picker
-  holds `#000000`, so choosing black may report no change.
-- **That saved-password visual check remains unverified** — an isolated Chromium profile accepted
-  a saved test password through `navigator.credentials.store`, but did not autofill it after a
-  reload or restart under automation; that saved-password visual check remains unverified. Left
-  open by A190 (a field the browser fills in keeps the field's own look, #1047).
-- **The "Continue with Google" button was checked in Chromium only** (the vitest browser suites and
-  screenshots); Firefox and Safari not looked at. Left open by A228 (#1078).
-
 ## Open bills on Today at a glance (A1633, owner, 2026-11-27) — for when that section is designed
 
 Today at a glance shows Bills closed and a count of Open tables, but not open counter orders or how

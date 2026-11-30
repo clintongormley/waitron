@@ -62,7 +62,8 @@ it is ordered as its product is. The Products list shows
 **Standalone ordering by** in **Filters** to find products by this setting.
 
 Choose the pencil-marked thumbnail beside Name to change the image or colour. The square previews
-a colour change before you save. Close the panel with Escape to return to the thumbnail.
+a colour change before you save. For black, choose the **Black** swatch. Close the panel with Escape
+to return to the thumbnail.
 
 ## Choose a selling unit {#selling-unit}
 

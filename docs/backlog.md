@@ -955,8 +955,6 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
   [Detail](backlog/dashboard.md#shared-database-backed-table-paging-search-and-sorting).
   [Print Queue measurement and decision](backlog/dashboard.md#print-queue-keeps-its-current-read).
 
-- **Other browser check** (bundle of 5, size S). [Detail](backlog/dashboard.md#bundle-other-browser-check)
-
 ### Interface languages
 
 _Formerly entries spread across the old sections, C125 among them; part of A9._ Detail: [backlog/languages.md](backlog/languages.md).
