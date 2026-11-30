@@ -187,6 +187,32 @@ describe("DashboardApi routes", () => {
     ]);
   });
 
+  it("requests orders across all dates without sending the previous date range", async () => {
+    const page = { rows: [], total: 0, page: 0, pageSize: 50, from: null, to: null };
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json(page));
+    const api = new DashboardApi("", fetchImpl);
+
+    await expect(
+      api.listOrdersPage({
+        status: "all",
+        anyDate: true,
+        from: "2026-09-01",
+        to: "2026-09-02",
+        credited: false,
+        page: 0,
+        sortKey: "opened",
+        sortDirection: "descending",
+      }),
+    ).resolves.toEqual(page);
+    expect(callsOf(fetchImpl)).toEqual([
+      [
+        "/management-api/orders?anyDate=true&page=0&sortKey=opened&sortDirection=descending",
+        "GET",
+        undefined,
+      ],
+    ]);
+  });
+
   it("sends the session-scoped account and second-factor requests and returns their answers", async () => {
     const enrolment = {
       enrollmentId: "enr-1",
@@ -254,6 +280,27 @@ describe("DashboardApi routes", () => {
       ["/management-api/staff/p-7/invitation", "POST", undefined],
       ["/management-api/staff/p-7/deactivate", "POST", undefined],
       ["/management-api/staff/p-7/reactivate", "POST", undefined],
+    ]);
+  });
+
+  it("sends both the selected and previous access roles when saving a staff member", async () => {
+    const person = "a0000000-0000-4000-8000-000000000001";
+    const supervisor = "a0000000-0000-4000-8000-000000000002";
+    const staff = "a0000000-0000-4000-8000-000000000003";
+    const saved = { roleIds: [supervisor] };
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json(saved));
+    const api = new DashboardApi("", fetchImpl);
+
+    await expect(api.setPersonAccessRoles(person, [supervisor], [staff])).resolves.toEqual(saved);
+    expect(callsOf(fetchImpl)).toEqual([
+      [
+        `/management-api/staff/${person}/access-roles`,
+        "PUT",
+        {
+          roleIds: [supervisor],
+          expectedRoleIds: [staff],
+        },
+      ],
     ]);
   });
 
@@ -890,6 +937,89 @@ describe("DashboardApi routes", () => {
     const api = new DashboardApi("", fetchImpl);
     await expect(api.restartStream()).resolves.toEqual(view);
     expect(callsOf(fetchImpl)).toEqual([["/api/backup/stream/restart", "POST", undefined]]);
+  });
+
+  it("saves tips and practice settings with the revision the manager edited", async () => {
+    const saved = {
+      tipsEnabled: true,
+      testProviders: false,
+      testProvidersAvailable: true,
+      revision: 4,
+    };
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json(saved));
+    const api = new DashboardApi("", fetchImpl);
+
+    await expect(
+      api.savePaymentSettings({ tipsEnabled: true, testProviders: false, revision: 3 }),
+    ).resolves.toEqual(saved);
+    expect(callsOf(fetchImpl)).toEqual([
+      [
+        "/management-api/payments/settings",
+        "PUT",
+        { tipsEnabled: true, testProviders: false, revision: 3 },
+      ],
+    ]);
+  });
+
+  it("saves an outside card terminal and returns the saved machines and new revision", async () => {
+    const saved = {
+      otherCardMachines: [
+        { id: "a0000000-0000-4000-8000-000000000001", name: "Bar terminal", paysInto: "other" },
+      ],
+      revision: 8,
+    };
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json(saved));
+    const api = new DashboardApi("", fetchImpl);
+
+    await expect(
+      api.saveOtherCardMachines({
+        otherCardMachines: [{ name: "Bar terminal", paysInto: "other" }],
+        revision: 7,
+      }),
+    ).resolves.toEqual(saved);
+    expect(callsOf(fetchImpl)).toEqual([
+      [
+        "/management-api/payments/other-card-machines",
+        "PUT",
+        {
+          otherCardMachines: [{ name: "Bar terminal", paysInto: "other" }],
+          revision: 7,
+        },
+      ],
+    ]);
+  });
+
+  it("turns a card provider off through its state route", async () => {
+    const saved = { enabled: false, revision: 5 };
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json(saved));
+    const api = new DashboardApi("", fetchImpl);
+
+    await expect(api.setPaymentProviderState("stripe", false, 4)).resolves.toEqual(saved);
+    expect(callsOf(fetchImpl)).toEqual([
+      ["/management-api/payments/providers/stripe/state", "PUT", { enabled: false, revision: 4 }],
+    ]);
+  });
+
+  it("reads reader profile choices and sends the selected profile IDs", async () => {
+    const counter = "a0000000-0000-4000-8000-000000000001";
+    const kitchen = "a0000000-0000-4000-8000-000000000002";
+    const reader = "a0000000-0000-4000-8000-000000000003";
+    const choices = [
+      { id: counter, name: "Counter", eligible: true },
+      { id: kitchen, name: "Kitchen", eligible: false },
+    ];
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(choices))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const api = new DashboardApi("", fetchImpl);
+
+    await expect(api.listReaderProfileChoices()).resolves.toEqual(choices);
+    await api.assignReaderProfiles(reader, [counter]);
+    expect(callsOf(fetchImpl)).toEqual([
+      ["/management-api/payments/reader-profile-choices", "GET", undefined],
+      [`/management-api/payments/readers/${reader}/profiles`, "PUT", { profileIds: [counter] }],
+    ]);
   });
 
   it("lists card providers and readers, disconnects a provider, and reads and sets a device's reader", async () => {
