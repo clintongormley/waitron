@@ -197,6 +197,7 @@ describe("Remove a held discount (plan A1621 D22)", () => {
           percentBp: 1000,
           amount: null,
           left: null,
+          approvedBy: null,
         },
       },
     ]);

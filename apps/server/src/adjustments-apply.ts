@@ -70,7 +70,7 @@ import { runServiceCommand } from "./parties.js";
 import { requireOrderBillEditor, parseBillEditExpected } from "./bill-editing.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import type { TradingContext } from "./trading-context.js";
-import { reprice, type Carve, type Change, type LineReduction } from "./adjustment-reprice.js";
+import type { Carve, Change, LineReduction } from "./adjustment-reprice.js";
 import {
   partyAfterEdit,
   quantityOfLine,
@@ -82,7 +82,11 @@ import {
 import { bumpRevision, refusePaymentInFlight } from "./working-order-edit-state.js";
 import { billTotalOf } from "./adjustment-bill-total.js";
 import { discountableRevision, giveBillDiscount } from "./bill-discounts-give.js";
-import { wholeBillTotals, workOutAsked, type AskedDiscount } from "./bill-discounts-standing.js";
+import {
+  refuseExceedingAmount,
+  workOutAsked,
+  type AskedDiscount,
+} from "./bill-discounts-standing.js";
 import { askedChanges, judgeComp } from "./adjustment-limits.js";
 import { replacementPastLimits, type RemovalPastLimits } from "./bill-discounts-remove-limits.js";
 import {
@@ -93,7 +97,12 @@ import {
 } from "./set-menu-adjustment.js";
 import { discountsCancelledBy, endDiscountsCancelledBy } from "./set-menu-discount-ending.js";
 import { requireNoticedLineTaken, requireOpenNotice } from "./discount-notices.js";
-import { atReleasedPrices, regroupAdjusted, releaseDishes } from "./set-menu-dish-release.js";
+import {
+  atReleasedPrices,
+  refuseAdjustedTotal,
+  writeDishAdjustment,
+} from "./set-menu-dish-release.js";
+import { withWriteUndone } from "./undone-write.js";
 import {
   readLockedLines,
   refuseOrderOverSimplifiedLimit,
@@ -215,6 +224,9 @@ export interface Plan {
   approval: Approval | null;
   /** The other held discounts a replacement takes past their limits, as a refusal names them. */
   pastLimits: RemovalPastLimits["named"] | null;
+  /** Whether a dish's floor needed the request written and, with no `cfg`, was not judged, so
+   * `approval` may be missing one the transaction will require. */
+  floorUntried: boolean;
 }
 
 const ZERO = decimal("0");
@@ -388,14 +400,19 @@ export async function cancelRowMembers(
 }
 
 /**
- * Everything an adjustment decides before it writes, reading only: the refusals of the bill, the
+ * Everything an adjustment decides before it writes: the refusals of the bill, the
  * line, the amount and the reason's policy, and the rows it would change. A dish is
  * taken with its extras; part of one splits its extras in proportion, the part covered taking the
  * part of each. An extra is taken on its own, and only whole. `ending`'s adjustments are read as
- * ended (D59).
+ * ended (D59). It writes only to undo it: with `cfg`, a comp or discount on a dish, an extra or a
+ * set menu, under a percentage limit below 100% on a bill holding a discount, is written in a
+ * savepoint rolled back, for its reason's floor to count what the held discounts take off the
+ * lines it leaves (spec 7.2); with none, as outside a transaction, that floor is not judged and
+ * the plan says so (`floorUntried`).
  */
 export async function planAdjustment(
   tx: Transaction,
+  cfg: TradingContext | null,
   ask: AdjustmentAsk,
   venueLocale: string,
   ending?: Ending,
@@ -593,15 +610,20 @@ export async function planAdjustment(
   const stage = line === null ? null : stageOf(dishOf(line, view));
   const maxBillComp =
     ask.action === "cancel" ? null : (await readAdjustmentSettings(tx)).maxBillComp;
-  const verdict =
+  const written = writes ?? changes;
+  const releasedIds = written.flatMap(({ row }) => (released.has(row.id) ? [row.id] : []));
+  const { verdict, floorUntried } =
     ask.action === "cancel"
-      ? evaluateCancel(reason, { actorPermissions, note: ask.note, stage: stage! })
+      ? {
+          verdict: evaluateCancel(reason, { actorPermissions, note: ask.note, stage: stage! }),
+          floorUntried: false,
+        }
       : await judgeComp(tx, reason, {
           orderId,
           ended: ending?.adjustmentIds,
           action: ask.action,
           rows,
-          writes: writes ?? changes,
+          writes: written,
           carve,
           reduction,
           before,
@@ -610,8 +632,24 @@ export async function planAdjustment(
           note: ask.note,
           replaces: ask.replacesDiscountId,
           asked,
+          afterWrite:
+            cfg === null || asked !== null
+              ? null
+              : (read) =>
+                  withWriteUndone(tx, async () => {
+                    // As `applyAdjustment` does before it plans; nothing is left to end when it has.
+                    await endReplacedOnSetMenu(tx, ask);
+                    const { partOf } = await writeDishAdjustment(tx, cfg, orderId, {
+                      released: releasedIds,
+                      carve,
+                      writes: written,
+                      stamped,
+                    });
+                    return read(partOf);
+                  }),
         });
   if (verdict.kind === "refused") throw new AppError(verdict.code, {});
+  if (asked !== null) refuseExceedingAmount(asked, ask);
   const past = await replacementPastLimits(tx, ask);
   return {
     reason,
@@ -624,9 +662,9 @@ export async function planAdjustment(
     removedPortions,
     carve,
     changes,
-    writes: writes ?? changes,
+    writes: written,
     stamped,
-    released: (writes ?? changes).flatMap(({ row }) => (released.has(row.id) ? [row.id] : [])),
+    released: releasedIds,
     rowSplits,
     reduction,
     nominal,
@@ -635,6 +673,7 @@ export async function planAdjustment(
     stage,
     approval: verdict.kind === "needs_approval" ? verdict.approval : (past?.approval ?? null),
     pastLimits: past?.named ?? null,
+    floorUntried,
   };
 }
 
@@ -643,11 +682,13 @@ function dishOf(line: Row, rows: readonly Row[]): Row {
   return line.parentLineId === null ? line : rows.find((row) => row.id === line.parentLineId)!;
 }
 
-/** What the adjustment would do, writing nothing: the same plan {@link applyAdjustment} writes, and
- * its refusals of a bill left below what it holds or raised past the simplified-invoice limit. */
+/** What the adjustment would do, leaving the bill as it was: the same plan {@link applyAdjustment}
+ * writes, and its refusals of a bill left below what it holds or raised past the simplified-invoice
+ * limit. To judge a dish's floor on a bill holding discounts it writes the adjustment and undoes it
+ * ({@link planAdjustment}). */
 export async function previewAdjustment(
   tx: Transaction,
-  cfg: Pick<TradingContext, "simplifiedInvoiceLimit">,
+  cfg: TradingContext,
   ask: AdjustmentAsk,
   venueLocale: string,
 ): Promise<AdjustmentPreview> {
@@ -655,8 +696,8 @@ export async function previewAdjustment(
   const replacing = await setMenuReplacement(tx, ask);
   const ending =
     replacing?.ending ??
-    (await discountsCancelledBy(tx, ask, () => planAdjustment(tx, ask, venueLocale)));
-  const plan = await planAdjustment(tx, ask, venueLocale, ending);
+    (await discountsCancelledBy(tx, ask, () => planAdjustment(tx, cfg, ask, venueLocale)));
+  const plan = await planAdjustment(tx, cfg, ask, venueLocale, ending);
   requireNoticedLineTaken(noticed, plan.writes);
   const regrouped =
     ask.action === "cancel"
@@ -690,7 +731,7 @@ export async function previewAdjustment(
   const reduction = addDecimal(plan.reduction, centsToDecimal(regrouped));
   const billTotal =
     plan.asked !== null
-      ? wholeBillTotals(plan.asked, ask)
+      ? { before: plan.asked.now, after: plan.asked.after }
       : await billTotalOf(
           tx,
           ask.orderId,
@@ -760,8 +801,8 @@ export async function applyAdjustment(
       const noticed = await requireOpenNotice(tx, args);
       const before = args.action === "cancel" ? null : await totalBeforeEdit(tx, cfg, args.orderId);
       await endReplacedOnSetMenu(tx, args);
-      await endDiscountsCancelledBy(tx, args, () => planAdjustment(tx, args, venueLocale));
-      const plan = await planAdjustment(tx, args, venueLocale);
+      await endDiscountsCancelledBy(tx, args, () => planAdjustment(tx, cfg, args, venueLocale));
+      const plan = await planAdjustment(tx, cfg, args, venueLocale);
       requireNoticedLineTaken(noticed, plan.writes);
       const approved = await approvedBy(tx, plan.approval, approver, plan.pastLimits ?? {});
       if (args.lineId === null) {
@@ -797,19 +838,11 @@ export async function applyAdjustment(
           args.preparationStarted,
         );
       } else {
-        await releaseDishes(tx, plan.released);
-        const repriced = await reprice(
-          tx,
-          cfg,
-          args.orderId,
-          plan.carve,
-          plan.writes,
-          plan.stamped,
-        );
+        const repriced = await writeDishAdjustment(tx, cfg, args.orderId, plan);
         splits = [...repriced.splits, ...plan.rowSplits];
         taken = repriced.taken;
         await bumpRevision(tx, [args.orderId]);
-        await regroupAdjusted(tx, cfg, args.orderId, before);
+        await refuseAdjustedTotal(tx, cfg, args.orderId, before);
         await partyAfterEdit(tx, args.orderId, [], args.operatorId, activity);
       }
       const { line } = plan;

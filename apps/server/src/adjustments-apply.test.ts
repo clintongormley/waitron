@@ -2232,6 +2232,7 @@ describe("cumulative limits (plan D6)", () => {
       held: [["discount_amount", 1, null, 1]],
       shown: "23.99",
     });
+    await crystallise(billId);
     const sixOff = async (lineNo: number): Promise<Ask> => ({
       ...(await todayLine(venue, billId, lineNo)),
       action: "discount_amount",

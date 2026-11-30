@@ -2,8 +2,9 @@ import { eq, inArray } from "drizzle-orm";
 import { workingOrderLines, type Transaction } from "@waitron/db";
 import { aLaCarteLineTotal, frozenLinesOf } from "@waitron/orders-sales/set-menu-grouping-plan.js";
 import type { Decimal } from "@waitron/shared";
+import { reprice, type Repriced } from "./adjustment-reprice.js";
 import type { Row } from "./adjustment-rows.js";
-import type { AdjustmentAsk } from "./adjustments-apply.js";
+import type { AdjustmentAsk, Plan } from "./adjustments-apply.js";
 import { assertBillInvariant } from "./bill-payment-rows.js";
 import { frozenLineIdSources } from "./set-menu-freeze.js";
 import { regroupBills } from "./set-menu-regroup.js";
@@ -80,17 +81,33 @@ export async function releaseDishes(tx: Transaction, dishIds: readonly string[])
 }
 
 /**
- * Works the bill's set menus out again after a comp's or discount's last line write, then refuses a
- * total the bill has received more than, or one raised from `before` ({@link totalBeforeEdit}) past
- * the simplified-invoice limit: a dish out of its set menu can make the bill dearer.
+ * Writes a comp or discount on a dish, an extra or a set menu into the bill's lines: the dishes
+ * `released` out of their set menus at their a la carte prices, the new prices, then the bill's
+ * set menus worked out again.
  */
-export async function regroupAdjusted(
+export async function writeDishAdjustment(
+  tx: Transaction,
+  cfg: TradingContext,
+  orderId: string,
+  plan: Pick<Plan, "released" | "carve" | "writes" | "stamped">,
+): Promise<Repriced> {
+  await releaseDishes(tx, plan.released);
+  const repriced = await reprice(tx, cfg, orderId, plan.carve, plan.writes, plan.stamped);
+  await regroupBills(tx, [orderId]);
+  return repriced;
+}
+
+/**
+ * Refuses, once {@link writeDishAdjustment} has written, a total the bill has received more than,
+ * or one raised from `before` ({@link totalBeforeEdit}) past the simplified-invoice limit: a dish
+ * out of its set menu can make the bill dearer.
+ */
+export async function refuseAdjustedTotal(
   tx: Transaction,
   cfg: TradingContext,
   orderId: string,
   before: Decimal | null,
 ): Promise<void> {
-  await regroupBills(tx, [orderId]);
   await assertBillInvariant(tx, [orderId]);
   await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before);
 }

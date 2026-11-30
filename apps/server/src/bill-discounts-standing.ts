@@ -8,9 +8,8 @@ import type { Transaction } from "@waitron/db";
 import {
   AppError,
   centsToDecimal,
+  compareDecimal,
   decimalToCents,
-  divideDecimal,
-  multiplyDecimal,
   thousandthsToDecimal,
   type Decimal,
 } from "@waitron/shared";
@@ -23,6 +22,7 @@ import {
   type HeldBill,
 } from "./bill-discounts-read.js";
 import { storedOrderFigures } from "./stored-order-lines.js";
+import "./errors.js";
 
 /** The id a discount asked for stands under while it is worked out among the held ones. */
 export const ASKED = "asked";
@@ -119,35 +119,29 @@ export interface HeldTakes {
   all: number;
   /** The takings of those given under `reasonId`, in cents. */
   reason: number;
-  /** What they take off `quantity` thousandths of line `lineId`, its share of what they take off
-   * the whole line. */
-  offLine: (lineId: string, quantity: number) => Decimal;
+  /** Whether the bill holds any discount. */
+  holdsAny: boolean;
+  /** The rows they leave line `lineId` at, each `total` in cents, where they move it; null where
+   * none moves it. Throws when they move it and `quantity` thousandths is not the whole of it. */
+  rowsLeft: (lineId: string, quantity: number) => { quantity: number; total: number }[] | null;
 }
 
-/** What `bill`'s discounts, worked out as `worked`, take off `quantity` thousandths of line
- * `lineId`: its share of what they take off the whole line. */
-function offLineOf(bill: HeldBill, worked: WorkedBill): HeldTakes["offLine"] {
-  const after = new Map<string, number>();
+/** What `bill`'s discounts, worked out as `worked`, leave its lines at. */
+function linesLeft(bill: HeldBill, worked: WorkedBill): Pick<HeldTakes, "rowsLeft"> {
+  const left = new Map<string, { quantity: number; total: number }[]>();
   for (const { lines } of worked.discounts) {
-    for (const { lineId, rows } of lines) {
-      after.set(
-        lineId,
-        rows.reduce((sum, { total }) => sum + total, 0),
-      );
-    }
+    for (const { lineId, rows } of lines) left.set(lineId, rows);
   }
   const lines = new Map(bill.input.lines.map((line) => [line.id, line]));
-  return (lineId, quantity) => {
-    const line = lines.get(lineId);
-    const left = after.get(lineId);
-    if (line === undefined || left === undefined) return centsToDecimal(0);
-    const off = centsToDecimal(line.lineTotal - left);
-    if (quantity === line.quantity) return off;
-    return divideDecimal(
-      multiplyDecimal(off, thousandthsToDecimal(quantity)),
-      thousandthsToDecimal(line.quantity),
-      6,
-    );
+  return {
+    rowsLeft: (lineId, quantity) => {
+      const rows = left.get(lineId);
+      if (rows === undefined) return null;
+      if (lines.get(lineId)?.quantity !== quantity) {
+        throw new Error(`asked for part of line ${lineId}, which a held discount moves`);
+      }
+      return rows.map((row) => ({ quantity: row.quantity, total: row.total }));
+    },
   };
 }
 
@@ -160,7 +154,12 @@ export async function readHeldTakes(
 ): Promise<HeldTakes> {
   const { bill } = withoutReplaced(await heldOn(tx, orderId), replaces);
   if (bill.input.discounts.length === 0) {
-    return { all: 0, reason: 0, offLine: () => centsToDecimal(0) };
+    return {
+      all: 0,
+      reason: 0,
+      holdsAny: false,
+      rowsLeft: () => null,
+    };
   }
   const worked = workOutHeldBill(bill);
   return {
@@ -168,7 +167,8 @@ export async function readHeldTakes(
     reason: worked.discounts
       .filter(({ id }) => bill.held.get(id)!.reasonId === reasonId)
       .reduce((sum, { takes }) => sum + takes, 0),
-    offLine: offLineOf(bill, worked),
+    holdsAny: true,
+    ...linesLeft(bill, worked),
   };
 }
 
@@ -183,7 +183,7 @@ export interface AskedLine {
 /**
  * A whole-bill discount as the held discounts' working-out (`workOutHeldBill`) gives it. Its
  * {@link HeldTakes} figures are the other held discounts', worked out with it among them; its
- * `offLine` counts it too.
+ * `rowsLeft` counts it too.
  */
 export interface AskedDiscount extends HeldTakes {
   /** The bill's shown total now. */
@@ -192,8 +192,7 @@ export interface AskedDiscount extends HeldTakes {
   standing: Decimal;
   /** The shown total once it is held. */
   after: Decimal;
-  /** What it takes itself, where it stands; less than `standing - after` when a discount worked
-   * out after it takes less because of it. */
+  /** What it takes itself, where it stands. */
   takes: Decimal;
   /** Whether the bill could not take an amount whole. */
   cutDown: boolean;
@@ -256,22 +255,20 @@ export function heldAsAsked(
     reason: worked.discounts
       .filter((other) => other.id !== id && bill.held.get(other.id)!.reasonId === reasonId)
       .reduce((sum, { takes }) => sum + takes, 0),
-    offLine: offLineOf(bill, worked),
+    holdsAny: true,
+    ...linesLeft(bill, worked),
     lines: linesMovedBy(bill, worked, mine),
   };
 }
 
-/** The bill's shown total now and once `asked` is held; an amount the bill could not take whole
- * is refused `adjustment.exceeds_amount`, as giving it is. */
-export function wholeBillTotals(
-  asked: AskedDiscount,
-  ask: AdjustmentAsk,
-): { before: Decimal; after: Decimal } {
-  if (asked.cutDown) {
-    throw new AppError("adjustment.exceeds_amount", {
-      requested: money(ask.amount!),
-      available: money(asked.now),
-    });
-  }
-  return { before: asked.now, after: asked.after };
+/** Refuses `adjustment.exceeds_amount`, naming `standing` as available, an amount above the bill
+ * it is given on (spec 6.3) or one the bill could not take whole with it held. The preview and
+ * the save both judge an amount here, so they refuse alike. */
+export function refuseExceedingAmount(asked: AskedDiscount, ask: AdjustmentAsk): void {
+  if (ask.action !== "discount_amount") return;
+  if (!asked.cutDown && compareDecimal(ask.amount!, asked.standing) <= 0) return;
+  throw new AppError("adjustment.exceeds_amount", {
+    requested: money(ask.amount!),
+    available: money(asked.standing),
+  });
 }

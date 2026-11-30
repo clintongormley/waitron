@@ -28,6 +28,7 @@ import {
 } from "./bill-discounts-read.js";
 import { ASKED, heldAsAsked, withAsked } from "./bill-discounts-standing.js";
 import { priceStoredOrder } from "./stored-order-lines.js";
+import "./errors.js";
 
 type PastLimit = NonNullable<ErrorParams["adjustment.approval_required"]["discounts"]>[number];
 
@@ -115,6 +116,7 @@ export async function removalPastLimits(
       note: held.note,
       replaces: undefined,
       asked,
+      afterWrite: null,
     });
     const verdict = evaluateComp(reason, req);
     if (verdict.kind !== "needs_approval" || verdict.approval.by !== "limit") continue;

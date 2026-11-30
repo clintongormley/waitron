@@ -359,6 +359,7 @@ export async function carryChangedDishDiscounts(
           percentBp: null,
           amount: centsToDecimal(total),
           left: left === null ? null : centsToDecimal(left),
+          approvedBy: null,
         },
       });
     }

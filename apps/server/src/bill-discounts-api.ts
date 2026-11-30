@@ -4,6 +4,7 @@ import { deletePendingDiscounts } from "@waitron/adjustments";
 import {
   billDiscounts,
   recordActivity,
+  type Database,
   withTransaction,
   workingOrders,
   type Transaction,
@@ -46,8 +47,8 @@ import "./errors.js";
 
 /**
  * The till's Remove on a held discount (plan A1621 D22), behind the till session: takes the
- * discount, every row given with it, off a bill that is open or placed with no sale, with no PIN
- * and never refused for the simplified-invoice limit. It writes no line, so a placed bill stays
+ * discount, every row given with it, off a bill that is open or placed with no sale, never
+ * refused for the simplified-invoice limit. It writes no line, so a placed bill stays
  * placed (D23 point 2). Answers the bill's new revision and its party; a Remove sent again under
  * its submission id is answered as it was the first time. One naming a discount the bill no longer
  * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again.
@@ -76,7 +77,12 @@ export function mountBillDiscountsApi(
         body.approver as { personId?: unknown; pin?: unknown } | undefined,
       );
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      const answer = await withPinCheckAhead(deps.db, parsedApprover, attempts, (checked) =>
+      const toCheck = await removalApproverToCheck(
+        deps.db,
+        { orderId, discountId, personId, expectedRevision, expectedEdit },
+        parsedApprover,
+      );
+      const answer = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
         withTransaction(deps.db, async (tx) => {
           await requireEconomicWrite(tx, deps.cfg, deps.admission);
           await checkZones(tx, session, [{ orderId }]);
@@ -113,19 +119,38 @@ export function mountBillDiscountsApi(
   );
 }
 
-async function removeHeld(
-  tx: Transaction,
-  deps: TillApiDeps,
-  ask: {
-    orderId: string;
-    discountId: string;
-    personId: string;
-    expectedRevision: number;
-    expectedEdit: BillEditExpected | null;
-    approver: AdjustmentArgs["approver"];
-  },
-) {
-  const { orderId, discountId, personId, expectedRevision, expectedEdit, approver } = ask;
+interface RemoveAsk {
+  orderId: string;
+  discountId: string;
+  personId: string;
+  expectedRevision: number;
+  expectedEdit: BillEditExpected | null;
+}
+
+/**
+ * The approver whose PIN the transaction will check: the Remove, read now, needs an approver. A
+ * Remove refused here, such as one sent again after it was done, names no one, so its PIN is not
+ * checked; the transaction then refuses it or answers it as it was answered first.
+ */
+async function removalApproverToCheck(
+  db: Database,
+  ask: RemoveAsk,
+  approver: { personId: string; pin: string } | undefined,
+): Promise<{ personId: string; pin: string } | undefined> {
+  if (approver === undefined) return undefined;
+  let past;
+  try {
+    ({ past } = await planRemoval(db, ask));
+  } catch {
+    return undefined;
+  }
+  return past === null ? undefined : approver;
+}
+
+/** What removing `ask.discountId` takes off and what it needs an approver for, writing nothing;
+ * refused as {@link mountBillDiscountsApi} says. */
+async function planRemoval(tx: Transaction, ask: RemoveAsk) {
+  const { orderId, discountId, personId, expectedRevision, expectedEdit } = ask;
   const revision = await heldDiscountBillRevision(tx, orderId);
   await refuseRefundInProgress(tx, [orderId]);
   await refusePendingPartPayment(tx, [orderId], "any");
@@ -155,6 +180,16 @@ async function removeHeld(
     changed: gone,
     operatorId: personId,
   });
+  return { removed, gone, past };
+}
+
+async function removeHeld(
+  tx: Transaction,
+  deps: TillApiDeps,
+  ask: RemoveAsk & { approver: AdjustmentArgs["approver"] },
+) {
+  const { orderId, personId, approver } = ask;
+  const { removed, gone, past } = await planRemoval(tx, ask);
   const approved = past === null ? null : await approvedBy(tx, past.approval, approver, past.named);
   await deletePendingDiscounts(tx, [...gone]);
   await tx
@@ -169,7 +204,7 @@ async function removeHeld(
     kind: "discount.removed",
     subjectId: orderId,
     personId,
-    data: { ...removed, left: null, ...(approved === null ? {} : { approvedBy: approved }) },
+    data: { ...removed, left: null, approvedBy: approved },
   });
   const moved = await readOrderRevision(tx, orderId);
   if (deps.attendance !== undefined) {

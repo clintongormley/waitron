@@ -7,21 +7,14 @@ import {
   readPendingDiscounts,
 } from "@waitron/adjustments";
 import { recordActivity, sales, workingOrders, type Transaction } from "@waitron/db";
-import {
-  AppError,
-  centsToDecimal,
-  compareDecimal,
-  decimalToCents,
-  MONEY_SCALE,
-  toScale,
-} from "@waitron/shared";
+import { AppError, centsToDecimal, decimalToCents, MONEY_SCALE, toScale } from "@waitron/shared";
 import type { AdjustmentArgs, AdjustmentAsk, Plan } from "./adjustments-apply.js";
 import { invalid, money } from "./bill-allocation.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { askedPosition } from "./bill-discounts-standing.js";
 import { assertBillInvariant } from "./bill-payment-rows.js";
 import { bumpPartyRevision, partyOfOrder } from "./parties.js";
-import { assertTabOpen, storedOrderTotal } from "./stored-order-lines.js";
+import { assertTabOpen } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import {
   captureOrderEdit,
@@ -78,10 +71,10 @@ async function deleteReplaced(tx: Transaction, orderId: string, id: string): Pro
 
 /**
  * Holds the whole-bill discount `plan` judged on the bill as a row of its own (plan A1621 PR 7a),
- * its lines left at their prices, first deleting the one it replaces in the same transaction. An
- * amount above the bill's shown total, or one the bill could not take in full with it held, is
- * refused `adjustment.exceeds_amount`; one that takes nothing, `adjustment.no_reduction`. Moves the
- * bill's and its party's revisions on and records `discount.given`.
+ * its lines left at their prices, first deleting the one it replaces in the same transaction. The
+ * plan has already refused an amount the bill cannot take (`refuseExceedingAmount`); one that takes
+ * nothing is refused `adjustment.no_reduction`. Moves the bill's and its party's revisions on and
+ * records `discount.given`.
  */
 export async function giveBillDiscount(
   tx: Transaction,
@@ -98,13 +91,6 @@ export async function giveBillDiscount(
       : await deleteReplaced(tx, orderId, args.replacesDiscountId);
   const at = attendance?.clock.now().instant;
   const amount = args.action === "discount_amount" ? toScale(args.amount!, MONEY_SCALE) : undefined;
-  const shown = await storedOrderTotal(tx, orderId);
-  const refuseExceeding = () =>
-    new AppError("adjustment.exceeds_amount", {
-      requested: money(amount!),
-      available: money(shown),
-    });
-  if (amount !== undefined && compareDecimal(amount, shown) > 0) throw refuseExceeding();
   const reason = {
     reasonId: plan.reason.id,
     reasonName: plan.reasonName,
@@ -127,7 +113,6 @@ export async function giveBillDiscount(
   const worked = (await readHeldBillDiscounts(tx, orderId)).worked.discounts.find(
     ({ id }) => id === discountId,
   )!;
-  if (worked.holds === "cut_down") throw refuseExceeding();
   if (worked.takes === 0)
     throw new AppError("adjustment.no_reduction", { workingOrderId: orderId });
   await assertBillInvariant(tx, [orderId], { unlisted: discountId });

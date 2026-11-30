@@ -410,6 +410,43 @@ describe("Give a different discount (plan A1621 D22)", () => {
     ]);
   });
 
+  it("refuses in preview and apply alike, with 45.00 available, replacing the 10% of 10% then 5.00 off a 50.00 bill with 46.00", async () => {
+    const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
+    await give(billId, tenPercent);
+    await give(billId, { action: "discount_amount", amount: "5.00" });
+    const before = await held(billId);
+    const ten = before.find(({ action }) => action === "discount_percent")!;
+    const ask = { action: "discount_amount", amount: "46.00", replacesDiscountId: ten.id };
+
+    const previewed = await preview(billId, ask);
+    const applied = await give(billId, ask);
+
+    const refusal = {
+      code: "adjustment.exceeds_amount",
+      params: { requested: "46.00", available: "45.00" },
+    };
+    expect(previewed.json).toMatchObject(refusal);
+    expect(applied.json).toMatchObject(refusal);
+    expect(await held(billId)).toEqual(before);
+  });
+
+  it("refuses in preview and apply alike, with 32.48 available, replacing a held 10% on a 2.5 kg fish with 3.24 off", async () => {
+    const fish = await bill([{ name: "Fish", quantity: "2.5" }]);
+    await give(fish, tenPercent);
+    const [ten] = await held(fish);
+    const ask = { action: "discount_amount", amount: "3.24", replacesDiscountId: ten!.id };
+
+    const previewed = await preview(fish, ask);
+    const applied = await give(fish, ask);
+
+    const refusal = {
+      code: "adjustment.exceeds_amount",
+      params: { requested: "3.24", available: "32.48" },
+    };
+    expect(previewed.json).toMatchObject(refusal);
+    expect(applied.json).toMatchObject(refusal);
+  });
+
   it("refuses a replacement naming no discount on the bill", async () => {
     const billId = await bill([{ name: "Steak" }, { name: "Steak" }]);
     const other = await bill([{ name: "Steak" }]);

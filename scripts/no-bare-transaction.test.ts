@@ -22,6 +22,7 @@ const allowed: Record<string, { count: number; reason: string }> = {
   },
   "apps/server/src/optional-document.ts": { count: 1, reason: savepoint },
   "apps/server/src/staff-notices.ts": { count: 1, reason: savepoint },
+  "apps/server/src/undone-write.ts": { count: 1, reason: savepoint },
   "packages/fiscal-verifactu/src/chain.ts": { count: 1, reason: savepoint },
   "packages/fiscal-verifactu/src/handover-return.ts": { count: 1, reason: savepoint },
   "packages/workforce/src/chain.ts": { count: 1, reason: savepoint },

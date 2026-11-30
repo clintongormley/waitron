@@ -163,18 +163,22 @@ interface How {
   lineIds?: string[];
   quantity?: string;
   maxAmount?: string;
+  maxPercentBp?: number;
   operatorId?: string;
   approver?: CheckedApprover;
   cfg?: TradingContext;
 }
 
 async function askFor(billId: string, lineId: string | null, action: Action, how: How) {
-  const { lineIds, quantity, maxAmount, operatorId } = how;
+  const { lineIds, quantity, maxAmount, maxPercentBp, operatorId } = how;
   return inTx(venue, async (tx) => {
     const reason = await createAdjustmentReason(tx, {
       ...REASONS.house,
       name: `House ${randomUUID()}`,
       maxAmount: maxAmount === undefined ? null : decimal(maxAmount),
+      ...(maxPercentBp === undefined
+        ? {}
+        : { maxPercentBp, actions: ["discount_percent", "discount_amount"] }),
     });
     return {
       orderId: billId,
@@ -559,6 +563,26 @@ it("measures a set-menu dish against its reason's limit at its a la carte price"
     .where(eq(persons.email, "owner@example.test"));
   await adjust(tabId, hake!, FREE, { ...limited, approver: approverPin(admin!.id, "1234") });
   expect(await total(tabId)).toBe(600);
+});
+
+it("counts a whole-bill €5.00 held on Soup, Soup and Hake on the Hake an amount takes out of its Daily: €5.69 off it under a 50% reason goes through and €5.70 and €6.00 ask, as the invoice leaves it at €8.00", async () => {
+  const { tabId } = await billOf(["Soup", "Soup", "Hake"]);
+  await adjust(tabId, null, off("5.00"));
+  const [hake] = await idsOf(tabId, "Hake");
+  const halfAnItem = { maxPercentBp: 5000, operatorId: WAITER };
+
+  expect((await preview(tabId, hake!, off("5.69"), halfAnItem)).needsApproval).toBeNull();
+  for (const amount of ["5.70", "6.00"]) {
+    expect((await preview(tabId, hake!, off(amount), halfAnItem)).needsApproval).toEqual({
+      by: "limit",
+      permission: "adjustment.approve",
+      limit: { kind: "reason", amount: null, percentBp: 5000 },
+    });
+  }
+
+  await adjust(tabId, hake!, off("5.69"), { maxPercentBp: 5000 });
+  await crystallised(venue, tabId);
+  expect((await shape(tabId)).find(({ what }) => what === "Hake")).toMatchObject({ price: 800 });
 });
 
 it("refuses a comp that takes the bill below what it has received", async () => {

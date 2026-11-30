@@ -164,7 +164,7 @@ export interface ActivityKindData {
    * changed dish's question: the till row's first row's id, what it was given on, its value as
    * held, and `left`, the amount still held when it was only lowered (null when it went).
    * `approvedBy`, by id, is whoever's PIN let the removal take another held discount past its
-   * limit; absent when none was asked for. */
+   * limit; null when no PIN was asked for. */
   readonly "discount.removed": {
     readonly discountId: string;
     readonly on: {
@@ -175,7 +175,7 @@ export interface ActivityKindData {
     readonly percentBp: number | null;
     readonly amount: string | null;
     readonly left: string | null;
-    readonly approvedBy?: string;
+    readonly approvedBy: string | null;
   };
   /** A held discount an invoice wrote although it no longer held as given, and what it took:
    * what it was given on, its value as given, and its reason and people, by id. */

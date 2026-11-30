@@ -404,6 +404,7 @@ it("records discount.removed when the save changing a Burger with 2.00 off says 
       percentBp: null,
       amount: "2.00",
       left,
+      approvedBy: null,
     },
   });
   expect(await removedEntries(removed.billId)).toEqual([entry(removed.twoOff, null)]);

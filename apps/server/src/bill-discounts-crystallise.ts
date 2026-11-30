@@ -26,7 +26,7 @@ import {
   type ErrorParams,
 } from "@waitron/shared";
 import { listValue, readRows, stageOf, type Row } from "./adjustment-rows.js";
-import { reprice, type Change } from "./adjustment-reprice.js";
+import { reprice, type Change, type Repriced } from "./adjustment-reprice.js";
 import {
   givenTogether,
   readHeldBillDiscounts,
@@ -269,7 +269,7 @@ async function writeWorked(
   const changed = partChanges(worked, parts);
   // Split parts numbered in the order the working-out numbered them.
   changed.sort((a, b) => (a.split?.lineNo ?? 0) - (b.split?.lineNo ?? 0));
-  const { splits, taken, lineNoOf } =
+  const { splits, taken, lineNoOf }: Pick<Repriced, "splits" | "taken" | "lineNoOf"> =
     changed.length === 0
       ? { splits: [], taken: [], lineNoOf: new Map<string, number>() }
       : await reprice(

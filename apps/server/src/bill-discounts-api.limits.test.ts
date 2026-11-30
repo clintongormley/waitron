@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   deleteAdjustmentReason,
   readAdjustmentSettings,
@@ -21,7 +21,16 @@ import {
   provisionAdjustmentVenue,
   type AdjustmentVenue,
 } from "./testing/adjustment-venue.js";
+import {
+  watchDerivations,
+  watchedDerivationCount,
+  watchedOrder,
+} from "./testing/watched-scrypt.js";
 import "./errors.js";
+
+vi.mock("node:crypto", async (importOriginal) =>
+  (await import("./testing/watched-scrypt.js")).watchedCrypto(await importOriginal()),
+);
 
 // Remove judges the held discounts it leaves by their reasons' limits, as the comp window judges a
 // discount given (the watcher's ruling, 2026-11-30, A1621 7a fix round 4).
@@ -397,7 +406,47 @@ describe("Remove asks for approval when another held discount would pass its rea
     expect((await held(billId)).map(({ id }) => id)).toEqual([complaint.id]);
     const [entry] = await removedEntries(billId);
     expect(entry!.personId).toBe(venue.managerId);
-    expect(entry!.data).not.toHaveProperty("approvedBy");
+    expect(entry!.data).toMatchObject({ approvedBy: null });
+  });
+
+  describe("a PIN sent with a Remove that needs none", () => {
+    afterEach(async () => {
+      await watchedOrder();
+    });
+
+    it("is never checked, deriving no key, and the same Remove sent again derives none either", async () => {
+      const { billId, house, complaint } = await houseThenComplaint({
+        action: "discount_amount",
+        amount: "2.00",
+      });
+      const body = {
+        ...(await observed(billId)),
+        approver: { personId: venue.managerId, pin: PINS.manager },
+      };
+      watchDerivations(PINS.manager);
+
+      const removed = await remove(billId, house.id, body);
+      const again = await remove(billId, house.id, body);
+
+      expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+      expect(again.json).toEqual(removed.json);
+      expect(watchedDerivationCount()).toBe(0);
+      expect((await held(billId)).map(({ id }) => id)).toEqual([complaint.id]);
+      expect(await revisionOf(billId)).toBe(body.expectedRevision + 1);
+    });
+
+    it("is checked when the Remove needs it", async () => {
+      const { billId, house } = await houseThenComplaint();
+      watchDerivations(PINS.manager);
+
+      const removed = await remove(billId, house.id, {
+        ...(await observed(billId)),
+        approver: { personId: venue.managerId, pin: PINS.manager },
+      });
+
+      expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+      expect(watchedDerivationCount()).toBe(1);
+    });
   });
 
   it("removes House 90% with no PIN when Guest complaint holds 2.00 off, which stays 2.00 within its limit", async () => {
