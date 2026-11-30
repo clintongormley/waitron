@@ -382,7 +382,7 @@ Every example starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2
   - The beer is then given back on 10 April, after the full invoice of 5 April:
     4. FR/3, R1 "S", issued 10 April, date of operation 20 March, to Acme SL (NIF B12345674): €6.00 (base €5.45, VAT €0.55), the 2 portions of chips. Names F/12; states as replaced base €8.18, VAT €0.82. Its paper also shows the change, −€3.00.
 
-  *Is the credit followed by a new full invoice right, in place of an F3? Does the credit belong in the ticket series? Should both carry the ticket's date of operation, or should the credit leave it blank, as in the tax agency's example? Does anything change for a ticket that is an advance or that took one off?*
+  *Is the credit followed by a new full invoice right, in place of an F3? Does the credit belong in the ticket series? Should both carry the ticket's date of operation, or should the credit leave it blank, as in the tax agency's example? Does anything change for a ticket that is an advance or that took one off? Waitron makes a ticket a full invoice whatever the tax agency has said about it, including a ticket it refused or has not yet answered, and the credit's paper still names that ticket (added 30 November). Is that right?*
 - **A substitution naming a version the tax agency refused.** The owner decided on 27 November that a correction names the previous document even when the tax agency refused it. So if the agency refused the €9.00 ticket and the beer is then taken off, the R5 by substitution still names that ticket and states €8.18 and €0.82 as the figures it replaces, though the agency holds no accepted record of them. A ticket refused for its date is put right differently (question 8): its replacement states €0.00 as the figures it replaces. For example:
   1. S/101, F2, 20 March: €9.00 (base €8.18, VAT €0.82). The tax agency refuses it.
   2. SR/7, R5 "S", 20 March: €6.00 (base €5.45, VAT €0.55), the 2 portions of chips. Names S/101; states as replaced base €8.18, VAT €0.82.
@@ -646,7 +646,7 @@ Todos los ejemplos parten de un mismo tique, S/101 del 20 de marzo: 1 cerveza a 
   - Después, el 10 de abril, se devuelve la cerveza, tras la factura completa del 5 de abril:
     4. FR/3, R1 "S", expedida el 10 de abril, fecha de operación 20 de marzo, a Acme SL (NIF B12345674): 6,00 € (base 5,45 €, cuota 0,55 €), las 2 raciones de patatas. Identifica F/12; importes sustituidos: base 8,18 €, cuota 0,82 €. Su papel muestra también el cambio, −3,00 €.
 
-  *¿Es correcto el abono seguido de una factura completa nueva, en lugar de una F3? ¿Debe ir el abono en la serie de tiques? ¿Deben llevar ambos la fecha de operación del tique, o debe dejarla vacía el abono, como en el ejemplo de la AEAT? ¿Cambia algo en un tique que es un anticipo o que descontó uno?*
+  *¿Es correcto el abono seguido de una factura completa nueva, en lugar de una F3? ¿Debe ir el abono en la serie de tiques? ¿Deben llevar ambos la fecha de operación del tique, o debe dejarla vacía el abono, como en el ejemplo de la AEAT? ¿Cambia algo en un tique que es un anticipo o que descontó uno? Waitron pasa un tique a factura completa sea cual sea la respuesta de la AEAT, también si lo rechazó o aún no ha respondido, y el papel del abono sigue identificando ese tique (añadido el 30 de noviembre). ¿Es correcto?*
 - **Una sustitución que identifica una versión rechazada por la AEAT.** El propietario decidió el 27 de noviembre que una rectificación identifica el documento anterior aunque la AEAT lo haya rechazado. Así, si la AEAT rechazó el tique de 9,00 € y después se quita la cerveza, la R5 por sustitución identifica ese tique e indica como importes sustituidos 8,18 € y 0,82 €, aunque la AEAT no tiene ningún registro aceptado con ellos. Un tique rechazado por su fecha se corrige de otra forma (pregunta 8): su sustitución indica 0,00 € como importes sustituidos. Por ejemplo:
   1. S/101, F2, 20 de marzo: 9,00 € (base 8,18 €, cuota 0,82 €). La AEAT lo rechaza.
   2. SR/7, R5 "S", 20 de marzo: 6,00 € (base 5,45 €, cuota 0,55 €), las 2 raciones de patatas. Identifica S/101; importes sustituidos: base 8,18 €, cuota 0,82 €.
@@ -810,3 +810,10 @@ copies of the pages the design's §6 lists, fetched that day; the art. 15.5 quot
 [research/2026-10-09-vat-and-corrections.md](research/2026-10-09-vat-and-corrections.md) and was not
 matched again. The 28 November notes under questions 6, 12 and 14 were added in both parts the same
 day. Copy them all into the shared Google Doc before sending.
+
+Question 15's point on a full invoice for a past ticket gained, in both parts on 30 November, the
+question whether a ticket may be made a full invoice whatever the tax agency has said about it
+(owner, 30 November 08:36, landing #4704: "Land it and ask the adviser for confirmation"; lane A
+`questions.md`, "WATCHER 2026-11-30 08:36"). That no such ticket is refused rests on the owner's
+words of 29 November: "We can always file a correction even if the original has been refused".
+Copy it into the shared Google Doc before sending.
