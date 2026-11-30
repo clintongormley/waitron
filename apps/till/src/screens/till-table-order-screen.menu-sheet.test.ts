@@ -27,6 +27,7 @@ import {
   menuBox,
   menuBoxIsOpen,
   menuBoxName,
+  menuBoxPanel,
   menuBoxTrigger,
   openMenuBox,
 } from "../widgets/menu-switcher.test-helpers.js";
@@ -1272,8 +1273,6 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
   const coverShown = (el: TillTableOrderScreen) => cover(el)?.checkVisibility() === true;
   const switcherOf = (el: TillTableOrderScreen) =>
     browser(el).querySelector<TillMenuSwitcher>("till-menu-switcher")!;
-  const panelOf = (el: TillTableOrderScreen) =>
-    menuBox(switcherOf(el)).shadowRoot!.querySelector<HTMLElement>("[popover]")!;
   const token = (el: TillTableOrderScreen, name: string) =>
     parseFloat(getComputedStyle(el).getPropertyValue(name));
 
@@ -1312,7 +1311,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     const { el } = await opened();
     expect(coverShown(el)).toBe(true);
     const box = menuBox(switcherOf(el)).getBoundingClientRect();
-    const panel = panelOf(el).getBoundingClientRect();
+    const panel = menuBoxPanel(switcherOf(el)).getBoundingClientRect();
     expect(panel.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
     expect([panel.left, panel.width]).toEqual([box.left, box.width]);
     expectCoverUnderBox(el);
@@ -1352,7 +1351,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     const box = () => menuBox(switcherOf(el)).getBoundingClientRect();
     const [boxBefore, panelBefore, coverBefore] = [
       box(),
-      panelOf(el).getBoundingClientRect(),
+      menuBoxPanel(switcherOf(el)).getBoundingClientRect(),
       cover(el)!.getBoundingClientRect(),
     ];
     el.billGone = "Bill 3 was paid on another device";
@@ -1363,7 +1362,10 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(moved).toBeGreaterThan(0);
     expect(box().top - boxBefore.top).toBeCloseTo(moved, 1);
     expect(menuBoxIsOpen(switcherOf(el))).toBe(true);
-    expect(panelOf(el).getBoundingClientRect().top - panelBefore.top).toBeCloseTo(moved, 1);
+    expect(menuBoxPanel(switcherOf(el)).getBoundingClientRect().top - panelBefore.top).toBeCloseTo(
+      moved,
+      1,
+    );
     expect(cover(el)!.getBoundingClientRect().top - coverBefore.top).toBeCloseTo(moved, 1);
     expectCoverUnderBox(el);
   });
@@ -1380,7 +1382,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
       const box = menuBox(switcherOf(el)).getBoundingClientRect();
       return [
         cover(el)!.getBoundingClientRect().top - box.bottom,
-        panelOf(el).getBoundingClientRect().top - box.bottom,
+        menuBoxPanel(switcherOf(el)).getBoundingClientRect().top - box.bottom,
       ];
     };
     const expected = [token(el, "--wt-space-1") * 1.5, token(el, "--wt-space-2")];
@@ -1497,10 +1499,10 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     it(`on a phone on its side with three menus on now, every part of the panel can be reached, the box at ${
       boxTop ?? "its first place"
     }`, async () => {
-      const { el, switcher, scroller } = await onItsSide();
+      const { switcher, scroller } = await onItsSide();
       if (boxTop !== null) await boxScrolledTo(switcher, scroller, boxTop);
       await openMenuBox(switcher);
-      const panel = panelOf(el);
+      const panel = menuBoxPanel(switcher);
       const parts = partsOf(switcher);
       expect(parts).toHaveLength(4);
       const seen = panel.getBoundingClientRect();
@@ -1521,7 +1523,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     await el.updateComplete;
     await boxScrolledTo(switcher, scroller, 124);
     await openMenuBox(switcher);
-    const panel = panelOf(el);
+    const panel = menuBoxPanel(switcher);
     const [period, ...choices] = partsOf(switcher);
     expect(panel.scrollTop).toBe(0);
     expectInView(period!, panel.getBoundingClientRect());
@@ -1547,7 +1549,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
       scroller.getBoundingClientRect().top + token(el, "--wt-space-2"),
       0,
     );
-    const panel = panelOf(el);
+    const panel = menuBoxPanel(switcher);
     const seen = panel.getBoundingClientRect();
     expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
     expect(panel.scrollTop).toBe(0);
@@ -1563,7 +1565,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     await nextFrame();
     const box = menuBox(switcher).getBoundingClientRect();
     expect(box.top).toBeCloseTo(start.top, 1);
-    const seen = panelOf(el).getBoundingClientRect();
+    const seen = menuBoxPanel(switcher).getBoundingClientRect();
     expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
     expect(seen.bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
     expect(menuBoxIsOpen(switcher)).toBe(true);
