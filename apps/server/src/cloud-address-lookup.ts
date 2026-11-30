@@ -6,17 +6,25 @@ import { cloudSignInId } from "./cloud-sign-in.js";
 import { refusalOf, serviceExchange, type OnRefusal } from "./cloud-translation.js";
 import "./errors.js";
 
+type AddressLookupSource = "setup" | "registered";
+
 export function readSetupAddressLookup(input: Record<string, unknown>) {
   const operation = { ...input };
   delete operation.tab;
-  const lookup = readAddressLookup(operation);
+  const lookup = readAddressLookup(operation, "setup");
   return lookup.kind === "available" ? undefined : lookup;
 }
 
-export function readAddressLookup(input: unknown): CloudAddressOperation {
+export function readAddressLookup(
+  input: unknown,
+  source: AddressLookupSource = "registered",
+): CloudAddressOperation {
   if (!input || typeof input !== "object" || Array.isArray(input))
     throw new AppError("cloud.request_invalid", {});
-  const { kind, workflowId, query, language, selectedText } = input as Record<string, unknown>;
+  const { kind, workflowId, query, language, selectedText, selectedPlaceId } = input as Record<
+    string,
+    unknown
+  >;
   const keys = Object.keys(input).length;
   if (kind === "available" && keys === 1) return { kind };
   if (cloudSignInId(workflowId)) {
@@ -27,8 +35,11 @@ export function readAddressLookup(input: unknown): CloudAddressOperation {
       (language === "en" || language === "es")
     )
       return { kind, workflowId, query, language };
-    if (kind === "validate" && keys === 3 && validSelectedText(selectedText))
-      return { kind, workflowId, selectedText };
+    if (kind === "validate" && keys === 3) {
+      if (validSelectedText(selectedText)) return { kind, workflowId, selectedText };
+      if (source === "setup" && validPlaceId(selectedPlaceId))
+        return { kind, workflowId, selectedPlaceId };
+    }
   }
   throw new AppError("cloud.request_invalid", {});
 }
@@ -41,12 +52,21 @@ function validSelectedText(value: unknown): value is string {
   return validText(value) && Array.from(value).length <= 278;
 }
 
+function validPlaceId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 2048 &&
+    !/[^A-Za-z0-9_-]/u.test(value)
+  );
+}
+
 export function fetchSetupAddress(
   state: CloudInstallationCredentials,
   input: Exclude<CloudAddressOperation, { kind: "available" }>,
   signal?: AbortSignal,
 ) {
-  return exchangeAddress(state, input, signal, async (refusal, usedLease) => {
+  return exchangeAddress(state, input, signal, "setup", async (refusal, usedLease) => {
     const current = state.lifecycle;
     if (!current) return;
     if (refusal === "revoked") current.revoked = true;
@@ -94,7 +114,7 @@ export function registeredAddressLookup(deps: {
       await current();
       return { available: true };
     }
-    const reply = await exchangeAddress(state, input, deadline, deps.recordRefusal, addressRefusal);
+    const reply = await exchangeAddress(state, input, deadline, "registered", deps.recordRefusal);
     await current();
     return reply;
   };
@@ -123,16 +143,20 @@ async function exchangeAddress(
   state: CloudInstallationCredentials,
   input: Exclude<CloudAddressOperation, { kind: "available" }>,
   signal: AbortSignal | undefined,
+  source: AddressLookupSource,
   onRefusal: OnRefusal,
-  refusal?: typeof refusalOf,
 ): Promise<CloudAddressReply> {
+  const refusal = source === "registered" ? addressRefusal : undefined;
   const reply = await exchange(state, input, signal, onRefusal, refusal);
   if (reply.workflowId !== input.workflowId || reply.provider !== "google")
     throw new AppError("cloud.unavailable", {});
   if (input.kind === "suggest" && Array.isArray(reply.candidates)) {
-    const candidates: { text: string }[] = [];
-    for (const candidate of reply.candidates)
-      if (validSelectedText(candidate?.text)) candidates.push({ text: candidate.text });
+    const candidates: NonNullable<CloudAddressReply["candidates"]> = [];
+    for (const candidate of reply.candidates) {
+      if (!validSelectedText(candidate?.text)) continue;
+      const { text, placeId } = candidate;
+      candidates.push(source === "setup" && validPlaceId(placeId) ? { text, placeId } : { text });
+    }
     return { candidates };
   }
   if (input.kind === "validate" && reply.fields && typeof reply.fields === "object") {

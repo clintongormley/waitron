@@ -15,6 +15,7 @@ import { mountSetupCloudSignIn } from "./setup-cloud-sign-in.js";
 const origin = "https://box.test";
 const route = origin + "/setup-api/cloud/sign-in/address-lookup";
 const address = "Calle Mayor 1, Madrid";
+const placeId = "ChIJ_synthetic-1";
 const fields = {
   addressLine1: "Calle Mayor 1",
   addressLine2: null,
@@ -32,7 +33,9 @@ function gate(): { promise: Promise<void>; resolve: () => void } {
   return { promise, resolve };
 }
 
-async function addressFixture() {
+async function addressFixture(
+  candidates: { text: string; placeId?: string }[] = [{ text: address }, { text: "a".repeat(300) }],
+) {
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const key = publicKey.export({ type: "spki", format: "der" }).toString("base64url");
   const tab = randomUUID();
@@ -120,9 +123,7 @@ async function addressFixture() {
         workflowId,
         provider: "google",
         expiresAt: new Date(Date.now() + 60_000).toISOString(),
-        ...(body.kind === "suggest"
-          ? { candidates: [{ text: address }, { text: "a".repeat(300) }] }
-          : { fields }),
+        ...(body.kind === "suggest" ? { candidates } : { fields }),
       }),
     );
   });
@@ -289,6 +290,33 @@ it("uses one provisional lease for suggestions and validation without writing a 
       { version: 1, ...validate },
     ]);
     expect(await readFile(f.file, "utf8")).toBe(before);
+  } finally {
+    await f.close();
+  }
+});
+
+it("preserves usable place IDs and signs the selected place for Cloud", async () => {
+  const f = await addressFixture([
+    { text: address, placeId },
+    { text: "Calle Mayor 3, Madrid", placeId: "invalid id" },
+  ]);
+  try {
+    const suggest = { ...registeredSearch(), workflowId: f.workflowId };
+    const validate = { kind: "validate", workflowId: f.workflowId, selectedPlaceId: placeId };
+    expect(await (await f.post(suggest)).json()).toEqual({
+      candidates: [{ text: address, placeId }, { text: "Calle Mayor 3, Madrid" }],
+    });
+    expect(await (await f.post(validate)).json()).toEqual({ fields });
+    expect(JSON.parse(String(f.calls.at(-1)?.[7]))).toEqual({ version: 1, ...validate });
+    for (const input of [
+      { ...validate, selectedText: address },
+      { ...validate, selectedPlaceId: "invalid id" },
+    ]) {
+      expect(await (await f.post(input)).json()).toEqual({
+        error: { code: "cloud.request_invalid", params: {} },
+      });
+    }
+    expect(f.calls).toHaveLength(3);
   } finally {
     await f.close();
   }
@@ -554,6 +582,12 @@ it("accepts only the matching, complete Cloud validation reply", async () => {
     },
   });
   try {
+    const suggest = { ...registeredSearch(), workflowId };
+    reply = { provider: "google", workflowId, candidates: [{ text: address, placeId }] };
+    await expect(
+      f.client.addressLookup(suggest, async () => {}, new AbortController().signal),
+    ).resolves.toEqual({ candidates: [{ text: address }] });
+    reply = valid;
     const validate = () =>
       f.client.addressLookup(
         { kind: "validate", workflowId, selectedText: address },

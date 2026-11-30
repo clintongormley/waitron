@@ -11,6 +11,7 @@ const route = "/setup-api/cloud/sign-in/address-lookup";
 const staffEmailRoute = "/setup-api/cloud/sign-in/staff-email";
 const tab = "bd185bdc-b7dd-4abb-991a-a9c3d613d38e";
 const suggestion = "Calle Mayor 1, Madrid";
+const placeId = "ChIJ_synthetic-1";
 const adminDisplay = {
   firstNames: venue.admin.firstNames,
   lastNames: venue.admin.lastNames,
@@ -27,7 +28,7 @@ afterEach(() => {
 });
 
 it.each(["missing", "partial"])(
-  "keeps manual text after a %s Cloud address draft and starts a new search",
+  "keeps manual entry available after a %s Cloud address draft and starts a new search",
   async (draft) => {
     sessionStorage.setItem("waitron-setup-cloud-tab", tab);
     sessionStorage.setItem(
@@ -47,7 +48,10 @@ it.each(["missing", "partial"])(
         if (path !== route) return;
         const { kind } = body as { kind: string };
         if (kind === "available") return Response.json({ available: true });
-        if (kind === "suggest") return Response.json({ candidates: [{ text: suggestion }] });
+        if (kind === "suggest")
+          return Response.json({
+            candidates: [{ text: suggestion, ...(draft === "partial" && { placeId }) }],
+          });
         if (
           requests.filter(
             (r) => r.path === route && (r.body as { kind: string }).kind === "validate",
@@ -106,11 +110,20 @@ it.each(["missing", "partial"])(
     expect(option()?.textContent).toContain("Google Maps");
     await search("Calle Mayor");
     await userEvent.click(option()!);
-    await expect
-      .poll(() => street.shadowRoot!.querySelector('[role="status"]')?.textContent)
-      .toContain("Enter it by hand");
-    expect(street.value).toBe("Calle Mayor");
-    expect(postal.value).toBe("28001");
+    if (draft === "missing") {
+      await expect
+        .poll(() => street.shadowRoot!.querySelector('[role="status"]')?.textContent)
+        .toContain("Enter it by hand");
+      expect(street.value).toBe("Calle Mayor");
+      expect(postal.value).toBe("28001");
+    } else {
+      const city = form.querySelector("[data-test=city]") as HTMLInputElement;
+      await expect.poll(() => city.value).toBe("Madrid");
+      expect(street.value).toBe("");
+      expect(postal.value).toBe("");
+      await userEvent.fill(postal.shadowRoot!.querySelector("input")!, "28010");
+      expect(postal.value).toBe("28010");
+    }
 
     await search("Calle Mayor 1");
     await userEvent.click(option()!);
@@ -123,13 +136,15 @@ it.each(["missing", "partial"])(
     const second = (bodies[4] as { workflowId: string }).workflowId;
     expect(first).toMatch(/^[0-9a-f-]{36}$/);
     expect(second).not.toBe(first);
+    const selected =
+      draft === "partial" ? { selectedPlaceId: placeId } : { selectedText: suggestion };
     expect(bodies).toEqual([
       { tab, kind: "available" },
       { tab, kind: "suggest", workflowId: first, query: "Mayor", language: "en" },
       { tab, kind: "suggest", workflowId: first, query: "Calle Mayor", language: "en" },
-      { tab, kind: "validate", workflowId: first, selectedText: suggestion },
+      { tab, kind: "validate", workflowId: first, ...selected },
       { tab, kind: "suggest", workflowId: second, query: "Calle Mayor 1", language: "en" },
-      { tab, kind: "validate", workflowId: second, selectedText: suggestion },
+      { tab, kind: "validate", workflowId: second, ...selected },
     ]);
   },
 );

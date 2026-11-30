@@ -134,6 +134,7 @@ type ComparableKey =
   TextField | "invoiceLocales" | "demoVenueNameSource" | "staffLanguage" | "taxpayerDomicile";
 
 type AddressSearch = "address" | "domicile";
+type AddressLookupField = "name" | "addressLine1" | "registeredStreet";
 
 const SEARCH_FILLS: Readonly<Partial<Record<TextField, AddressSearch>>> = {
   addressLine1: "address",
@@ -439,7 +440,11 @@ export class SetupVenueScreen extends LitElement {
   readonly #feedback = new FormFeedback(this);
 
   /** Which address search last returned an address in a country other than the form's. */
-  @state() private foreignAddress?: { readonly which: AddressSearch; readonly country: string };
+  @state() private foreignAddress?: {
+    readonly which: AddressSearch;
+    readonly field: AddressLookupField;
+    readonly country: string;
+  };
 
   // `refusal` is kept whole, not copied: its `message` is translated on each read.
   /** `line`, for `taxpayerDomicile`: the line refused, which the refusal is shown against. */
@@ -721,6 +726,10 @@ export class SetupVenueScreen extends LitElement {
     if (which === undefined) return;
     this.addressCredits = { ...this.addressCredits, [which]: undefined };
     if (cancelPending) this.#streetField(which)?.cancelSearch();
+    if (which === "address")
+      this.shadowRoot!.querySelector<WtAddressLookup>(
+        "wt-address-lookup[name=venueName]",
+      )?.cancelSearch();
   }
 
   #streetField(which: AddressSearch): WtAddressLookup | null {
@@ -728,12 +737,16 @@ export class SetupVenueScreen extends LitElement {
     return this.shadowRoot!.querySelector<WtAddressLookup>(`[name=${name}]`);
   }
 
-  #onAddressChosen(which: AddressSearch, event: CustomEvent<AddressChosenDetail>): void {
+  #onAddressChosen(
+    which: AddressSearch,
+    field: AddressLookupField,
+    event: CustomEvent<AddressChosenDetail>,
+  ): void {
     event.stopPropagation();
     const pack = this.#pack();
     const address = event.detail.address;
     if (pack === undefined || address.countryCode !== pack.countryCode) {
-      this.foreignAddress = { which, country: this.values.country };
+      this.foreignAddress = { which, field, country: this.values.country };
       return;
     }
     if (this.foreignAddress?.which === which) this.foreignAddress = undefined;
@@ -1086,31 +1099,32 @@ export class SetupVenueScreen extends LitElement {
     >`;
   }
 
-  #street(which: AddressSearch, pack: CountryPack | undefined): TemplateResult {
-    const key = which === "address" ? "addressLine1" : "registeredStreet";
+  #addressLookup(key: AddressLookupField, pack: CountryPack | undefined): TemplateResult {
+    const which = key === "registeredStreet" ? "domicile" : "address";
     const shown = which === "address" || !this.sameAsVenue;
     const error = shown
       ? (this.#errors.get(key) ??
         (key === "registeredStreet" ? this.#errors.get("taxpayerDomicile") : undefined) ??
         "")
       : "";
-    const foreign = this.foreignAddress?.which === which ? this.foreignAddress : undefined;
+    const foreign = this.foreignAddress?.field === key ? this.foreignAddress : undefined;
+    const street = key !== "name";
     return html`<wt-address-lookup
       class="field"
       data-test=${key}
-      name=${key}
+      name=${INPUT_NAME[key] ?? key}
       autocomplete=${FIELD_AUTOCOMPLETE[key]}
-      label=${t("venue.label.address_line1")}
-      hint=${t("venue.hint.address_line1")}
+      label=${t(street ? "venue.label.address_line1" : "venue.label.venue_name")}
+      hint=${t(street ? "venue.hint.address_line1" : "venue.hint.name")}
       .value=${this.values[key]}
       required
       ?invalid=${error !== ""}
       error=${error}
       ?hidden=${!shown}
-      .appliedAttribution=${shown ? this.addressCredits[which] : undefined}
+      .appliedAttribution=${street && shown ? this.addressCredits[which] : undefined}
       .provider=${shown && pack?.countryCode === "ES" ? this.addressProvider : undefined}
       country-code=${pack?.countryCode ?? ""}
-      .ignoredSearchWords=${pack?.addressSearchIgnoredWords}
+      .ignoredSearchWords=${street ? pack?.addressSearchIgnoredWords : undefined}
       @keydown=${(event: KeyboardEvent) =>
         submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=next]"))}
       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onField(key, event)}
@@ -1122,7 +1136,7 @@ export class SetupVenueScreen extends LitElement {
               country: countryName(foreign.country, currentLocale()),
             })
       }
-      @wt-address-chosen=${(event: CustomEvent<AddressChosenDetail>) => this.#onAddressChosen(which, event)}
+      @wt-address-chosen=${(event: CustomEvent<AddressChosenDetail>) => this.#onAddressChosen(which, key, event)}
     ></wt-address-lookup>`;
   }
 
@@ -1178,7 +1192,7 @@ export class SetupVenueScreen extends LitElement {
             </p>`
           : nothing
       }
-      ${this.#street("domicile", pack)}
+      ${this.#addressLookup("registeredStreet", pack)}
       ${
         this.sameAsVenue
           ? nothing
@@ -1264,7 +1278,7 @@ export class SetupVenueScreen extends LitElement {
       >
       ${this.#demo ? nothing : html`${this.#field(pack?.taxIdentifier?.label ?? t("venue.label.tax_id"), "taxId")}${this.#field(t("venue.label.legal_name"), "legalName")}${this.#registeredAddress(pack)}`}
       ${this.#demo ? nothing : html`<h2>${t("venue.section.venue")}</h2>`}
-      ${this.#field(t("venue.label.venue_name"), "name")}
+      ${this.#demo ? this.#field(t("venue.label.venue_name"), "name") : this.#addressLookup("name", pack)}
       <wt-combobox
         class="field"
         label=${t("venue.label.staff_language")}
@@ -1285,7 +1299,7 @@ export class SetupVenueScreen extends LitElement {
           >${t("venue.staff_language.help")}</wt-help-tooltip
         ></wt-combobox
       >
-      ${this.#street("address", pack)}
+      ${this.#addressLookup("addressLine1", pack)}
       ${this.#field(t("venue.label.address_line2"), "addressLine2")}
       <div class="pair">
         ${this.#field(t("venue.label.postal_code"), "postalCode")}

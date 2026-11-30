@@ -392,11 +392,12 @@ or when starting empty in a development rehearsal of **Start a new restaurant**.
 and sign in or create an account. Setup resumes at the venue form in the same tab. Waitron files
 the venue after you save it and the box restarts. Check **System → Cloud services** for the connection.
 
-If your test Cloud account has one Spanish business with no tax number or venues, type the street
-and number in **Address line 1** and choose a suggestion. If the business uses a separate
-registered address, turn off **Same as the venue's address** and type into its **Address line 1**
-as well. Check the filled fields before continuing. If suggestions are unavailable, enter the
-addresses by hand.
+If your test Cloud account has one Spanish business with no tax number or venues, type the name in
+**Venue name** or the street and number in **Address line 1**. Choose a suggestion, then check the
+address and fill in any missing fields. If the business uses a separate registered address, turn off
+**Same as the venue's address** and type into its **Address line 1** as well. Waitron may send what
+you type in these search fields to Google Maps for suggestions. You can also enter the addresses
+by hand.
 
 In Prepare, [choose Cloud for staff email](email.md#cloud-staff-email) to continue with the mail
 server blank. If you choose **Skip** before opening Cloud or import a configuration, fill in the

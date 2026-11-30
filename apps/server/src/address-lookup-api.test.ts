@@ -49,6 +49,15 @@ it("checks venue permission, the primary and the exact body before calling Cloud
   expect((await post(available)).status).toBe(409);
   primary = true;
   expect((await post({ ...available, query: "Do not send" })).status).toBe(400);
+  const placeSelection = await post({
+    kind: "validate",
+    workflowId: randomUUID(),
+    selectedPlaceId: "ChIJ_synthetic-1",
+  });
+  expect(placeSelection.status).toBe(400);
+  expect(await placeSelection.json()).toEqual({
+    error: { code: "cloud.request_invalid", params: {} },
+  });
   expect(addressLookup).not.toHaveBeenCalled();
   const response = await post(available);
   expect(response.status).toBe(200);
