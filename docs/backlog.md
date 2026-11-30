@@ -1180,6 +1180,10 @@ Android Chrome controls are UNVERIFIED / NOT RUN; historical constraint failure 
   already notify the old address) and break-glass changes; grouping a burst.
   [Detail](backlog/box.md#a-venue-preparing-to-go-live-sends-real-email-through-smtp-owner-2026-10-03--open)
 
+- **A1662. Qualify venue-name address suggestions in connected setup.** In the venue step, choose a
+  result from the venue name and check the editable address. Repeat the capped Test Cloud trial with
+  the place ID contract from [Cloud #1511](https://github.com/waitron-io/waitron-cloud/pull/1511).
+
 - **A1679. Qualify paid venue email with the matching Cloud release and finish the remaining alerts.**
   [Detail](backlog/box.md#paid-venue-email-qualification-and-delivery-follow-up-a1679)
 
