@@ -393,8 +393,6 @@ shown for a payment by the run above, read, not run, for the other two):
   receipt, `resolveInvoicePrinter`, `receipt-print.ts:173-183`, which answers only a switched-on
   printer). An A4 one gets the A4 original, as a saved A4 does; a receipt one gets receipt paper. With
   none switched on, receipt paper on its receipt printer, as today;
-- **a choice with no device recorded** (none is written once (b0) is in; older bills, before
-  go-live, may be reset) is used on whichever device issues it, as today;
 - **email** names no printer and does not change.
 
 **How the person paying chooses another printer** ("allow the user to choose another printer"):
@@ -415,7 +413,13 @@ on the other device's printer, so it shows what will happen.
 
 **A consequence to state, not a question:** a printer the waiter chose on the phone is not used
 when the counter takes the payment; the counter's Pay line names the counter's printer, and the
-counter can change it. That is the owner's rule as he worded it.
+counter can change it. That is the owner's rule as he worded it. A second one, which the watcher
+told the owner (2026-11-30 14:31): a "receipt paper" choice saved on the phone becomes an A4 invoice
+when a device whose default invoice printer is A4 takes the payment, for the same reason.
+
+**A choice with no device recorded** gets no rule of its own (watcher, 2026-11-30 14:31): (b0)
+writes the saving device on every new choice, and bills saved before it, all pre-go-live, may be
+reset.
 
 **(a1)** landed (#4759, `79c418ce52`) and does not change: it accepts any A4 printer the saving
 device's profile lists, which is still right for the device that saves.
@@ -461,6 +465,10 @@ filled it in, it prints where the phone chose.
   can tell "saved here" from "saved elsewhere" without `till-app.ts` passing anything.
 
 **Till.**
+- `state/bill-state.ts:64-67`: the till's copy of the receipt-paper rule (`needsReceiptPaper`)
+  matches the server's `needsPaper` once the paying device decides, with one test (watcher,
+  2026-11-30 14:31). If the call needs a change in `till-app.ts` and there is no room, it goes in a
+  helper file.
 - `state/pay-invoice-choice.ts:32-42`: a choice saved on another device is named by the paying
   device's invoice printer (or, with none, its receipt printer); a choice saved here, or not yet
   saved, as today. Its facts already carry the equipment (`till-app.ts:11279`), so no line there.
