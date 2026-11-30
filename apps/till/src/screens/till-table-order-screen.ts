@@ -1750,6 +1750,9 @@ export class TillTableOrderScreen extends LitElement {
   #quotedBill?: Pick<TableSetMenuBill, "total" | "savedTotal">;
   /** False while set menus or discounts could reprice the New order and the box's price is not in. */
   #risePriced = true;
+  /** Pay shows no amount while {@link #risePriced} is false on an open bill the box can price: the
+   * till's own figure could be wrong, and Pay is quiet while unsent dishes wait (`#payQuiet`). */
+  #payPending = false;
   #savedSetMenuBill?: { bill: PartyBill; lines: readonly TabLine[] };
   readonly #draftPreview = new TableDraftPreview(() => this.requestUpdate());
 
@@ -1786,6 +1789,7 @@ export class TillTableOrderScreen extends LitElement {
     const saved = this.#savedSetMenuBill;
     const quote = this.#draftPreview.quote;
     this.#risePriced = !priced || quote !== undefined;
+    this.#payPending = !this.#risePriced && this.api !== undefined && bill?.status === "open";
     this.#setMenuDisplay =
       saved !== undefined &&
       (saved.bill.setMenus !== undefined || (possible && quote !== undefined))
@@ -3230,7 +3234,8 @@ export class TillTableOrderScreen extends LitElement {
     const shown = this.#shownBill;
     return renderOrderFoot({
       menu: store !== null && !this.wide,
-      payAmount: pays ? this.#payAmount(store) : null,
+      payAmount: pays ? this.#payEstimate(store) : null,
+      payAmountPending: this.#payQuoteOut(store),
       payDisabled: this.busy,
       sendCount:
         store === null
@@ -3251,7 +3256,17 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
-  #payAmount(draft: WorkingOrderStore | null): string {
+  /** The bill has unsent dishes and the box has not priced them (`#payPending`). */
+  #payQuoteOut(draft: WorkingOrderStore | null): boolean {
+    return this.#payPending && this.#billDraftLines(draft).length > 0;
+  }
+
+  /** Pay's amount, or `null` while {@link #payQuoteOut}. */
+  #payAmount(draft: WorkingOrderStore | null): string | null {
+    return this.#payQuoteOut(draft) ? null : this.#payEstimate(draft);
+  }
+
+  #payEstimate(draft: WorkingOrderStore | null): string {
     return footPayAmount(
       this.#shownBill,
       this.#payStore!.total,
@@ -3264,20 +3279,24 @@ export class TillTableOrderScreen extends LitElement {
   #billAmount(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     if (this.canSettle || !this.#chargeable() || overpaidOf(this.#balanceShown()) !== null)
       return nothing;
+    const pay = this.#payAmount(draft);
     return html`<div class="total-row" data-order-summary>
       <span class="label">${t("bill_pay.quiet_amount")}</span>
-      <span class="amount" data-order-amount>${this.#money(this.#payAmount(draft))}</span>
+      <span class="amount" data-order-amount>${pay === null ? nothing : this.#money(pay)}</span>
     </div>`;
   }
 
   #stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const shownId = this.orderId ?? undefined;
+    const estimate = this.#payEstimate(draft);
+    if (this.party === null || !stillToPayShows(this.bills, shownId, estimate)) return nothing;
     const pay = this.#payAmount(draft);
-    if (this.party === null || !stillToPayShows(this.bills, shownId, pay)) return nothing;
-    const owed = tableStillToPay(this.bills, shownId, pay);
+    const owed = pay === null ? null : tableStillToPay(this.bills, shownId, pay);
     return html`<div class="total-row" data-order-summary data-party-outstanding-row>
       <span class="label">${t("table.still_to_pay")}</span>
-      <span class="amount" data-party-outstanding>${this.#money(owed)}</span>
+      <span class="amount" data-party-outstanding
+        >${owed === null ? nothing : this.#money(owed)}</span
+      >
     </div>`;
   }
 

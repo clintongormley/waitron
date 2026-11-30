@@ -65,6 +65,22 @@ it("draws the amount on Pay in its own span", async () => {
   expect(style.fontWeight).toBe("500");
 });
 
+it("keeps Pay and Send their widths while Pay's amount is out, the amount hidden from sight and from screen readers", async () => {
+  const { el } = await mountWidget<TillOrderFoot>("test-order-foot", FULL);
+  const pay = button(el, "pay")!;
+  const widths = () => [pay.offsetWidth, button(el, "send")!.offsetWidth];
+  const shown = widths();
+
+  el.payAmountPending = true;
+  await el.updateComplete;
+
+  expect(pay.querySelector(".foot-amount")).toBeNull();
+  const held = pay.querySelector<HTMLElement>(".foot-amount-held")!;
+  expect(held.checkVisibility({ visibilityProperty: true })).toBe(false);
+  expect(held.getAttribute("aria-hidden")).toBe("true");
+  expect(widths()).toEqual(shown);
+});
+
 it("leaves Menu out when the screen says the menu is beside the order", async () => {
   const { el } = await mountWidget<TillOrderFoot>("test-order-foot", { ...FULL, menu: false });
   expect(buttons(el).map((b) => b.dataset.foot)).toEqual(["pay", "send"]);

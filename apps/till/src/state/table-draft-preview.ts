@@ -105,7 +105,8 @@ export class TableDraftPreview {
         this.changed();
       }
     } catch {
-      // A refusal leaves the estimate usable for this revision.
+      // A refusal leaves no quote for this revision: the set-menu Bill view keeps the till's estimate,
+      // and Pay and the figures beside it show no amount.
     } finally {
       limit.done();
       this.#reading = undefined;

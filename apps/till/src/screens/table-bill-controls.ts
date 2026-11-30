@@ -9,10 +9,11 @@ import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
 import { billLabel, billNumberLabel, shownBills } from "../state/bill-state.js";
 import { dropdownBoxChevron, dropdownBoxStyles } from "../widgets/dropdown-box-styles.js";
 
-function owes(bill: PartyBill, amount = bill.outstanding): string {
+function owes(bill: PartyBill, amount: string | null = bill.outstanding): string | undefined {
   if (bill.deferred === true) return t("table.bill_deferred");
   if (bill.leftUnpaid && bill.status !== "settled") return t("departure.left_unpaid");
   if (bill.status === "settled") return t("table.bill_paid");
+  if (amount === null) return undefined;
   return bill.overpaid === undefined
     ? formatMoney(decimal(amount), currentLocale())
     : fill(t("table.bill_overpaid"), {
@@ -91,9 +92,10 @@ export interface BillSwitcherOptions {
   billId: string | undefined;
   /** Who is signed in: another bill holding their unsent dishes is marked. */
   personId: string;
-  /** What Pay shows for the bill on screen, its unsent dishes counted; other bills show what the
-   * box says they owe, as the till does not know their unsent dishes' prices. */
-  shownOwes?: string;
+  /** What Pay shows for the bill on screen, its unsent dishes counted, `null` while Pay shows no
+   * amount; other bills show what the box says they owe, as the till does not know their unsent
+   * dishes' prices. */
+  shownOwes?: string | null;
   /** + New bill is out, so it is drawn quiet and a tap on it does nothing. */
   newBillBusy: boolean;
   onSwitch(workingOrderId: string): void;
@@ -239,9 +241,10 @@ export function billActions(
   bill: PartyBill,
   items: readonly (TemplateResult | typeof nothing)[],
   place: () => void,
-  /** What Pay shows for this bill, its unsent dishes counted. */
-  payOwes?: string,
+  /** What Pay shows for this bill, its unsent dishes counted, `null` while Pay shows no amount. */
+  payOwes?: string | null,
 ): TemplateResult {
+  const owed = owes(bill, payOwes);
   return html`<wt-row-actions
     class="bill-menu table-action-sheet"
     data-table-menu
@@ -249,7 +252,7 @@ export function billActions(
     sheet-variant="menu"
     iconSize="lg"
     label=${t("table.bill_actions")}
-    sheet-heading=${`${billLabel(bill)} · ${owes(bill, payOwes)}`}
+    sheet-heading=${owed === undefined ? billLabel(bill) : `${billLabel(bill)} · ${owed}`}
     @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
       (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
       if (event.detail.open) place();

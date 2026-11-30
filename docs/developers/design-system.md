@@ -1359,7 +1359,10 @@ then the sentence a quiet Pay shows, then the foot
 **Menu** (outlined, an up chevron before the word; narrow only), **Pay** with the bill's amount
 (the amount tabular at medium weight, 8 px (`--wt-space-2`) after the word as the frames draw it;
 always outlined; absent where the bill is not paid on
-the sheet), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
+the sheet; while set menus or discounts could reprice the unsent dishes and the box has not
+priced them (as the menu's Order button leaves out its rise), Pay shows its word alone, keeping
+the amount's room, and the bill switcher, the ⋮ heading, To pay and Still to pay at this table
+show no amount), and **Send** with the count of dishes it sends, filling the rest, outlined, disabled
 and reading "Send" with nothing to send. As the frames draw it, the foot pads 10 12 22 and its
 buttons' text is `(--wt-font-size-md + --wt-font-size-lg) / 2` (16 px), Menu padded 14 each side; the
 three stay on one row (`--wt-foot-actions-wrap: nowrap`), and a font or translation too wide for it
@@ -1573,7 +1576,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
 
 - **The switcher** is a `wt-row-actions` drawn whenever the screen has a party. The outlined trigger
   has a 44 px minimum height, a bold bill name, a muted amount (on the bill on screen, Pay's amount,
-  its unsent dishes counted; on another bill, what the box says it owes) or payment status, and a smaller
+  its unsent dishes counted, and none while Pay shows none; on another bill, what the box says it owes) or payment status, and a smaller
   muted position before the down chevron. The position counts the visible bills in number order.
   A settled bill shows “Paid” with an `aria-hidden` ✓, or “Deferred payment” if it was deferred.
   An unnumbered bill reads “Bill”. With no bill on screen, the label reads “Bills”.
@@ -1607,7 +1610,7 @@ The bill picker and its actions sit together before the Eat here / Take away con
   and ends at the display’s right edge. The whole display dims while the sheet is open.
 - **Bill actions** open in the shared menu sheet from the ⋮ beside the switcher. The 44 px square
   button uses the large icon size. The grab handle and heading stay visible while the rows scroll.
-  The heading names the current bill and its balance (Pay's amount) or status. The rows are Print the bill, Full invoice,
+  The heading names the current bill and its balance (Pay's amount, left out while Pay shows none) or status. The rows are Print the bill, Full invoice,
   Move dishes, Merge bills, Move this bill, Name this bill, Comp the bill and Record unpaid
   departure, as the bill's state allows. Receipt copy appears near the top when offered. Nothing
   was served and Reopen bill appear at the end when offered. Print the bill and Receipt copy

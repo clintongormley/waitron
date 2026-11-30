@@ -18,7 +18,7 @@ On the table's order, at every width, a foot stays at the bottom of the order: *
 foot sits under the order column and has no Menu (`m`). Send sends exactly what **Send all** sends
 today: every new dish, held groups held. Its number counts the dishes it will send. Pay's amount is
 everything ordered on this bill, sent or not, less what is already paid; **Still to pay at this
-table** counts unsent dishes too. Pay with unsent dishes still says to send them first, as today.
+table** counts unsent dishes too. (As built, only the bill on screen's: the watcher's choice of 2026-11-30 04:10. Counting every bill's is queued as A1685 in lane N's queue.) Pay with unsent dishes still says to send them first, as today.
 The Served message, Undo and the other bottom messages sit above the foot and never cover it.
 
 ## The frames it builds to (`~/waitron-campaign-shared/mockups/2026-11-26-till-handheld-redesign/html/`)

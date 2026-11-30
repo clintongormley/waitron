@@ -4,6 +4,7 @@ import {
   emit as emitApp,
   flush,
   menu,
+  api as fixtureApi,
   mountApp,
   openTable,
   resetAllergyFixture,
@@ -927,6 +928,147 @@ it("starts Pay from the set-menu bill's figure on a bill with set menus sent and
   await vi.waitFor(() => expect(payAmount(screen)).toBe("€61.00"), { timeout: 2000 });
 });
 
+it("shows Pay without an amount from adding a set-menu dish until the box's price for it arrives", async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const getDraftPreview = vi.fn(async () => {
+    await held;
+    const [dish] = screen.draftStore!.lines;
+    return {
+      billId: "wo-4",
+      billRevision: 1,
+      draftId: screen.billEdit!.draftId,
+      draftRevision: screen.routingRevision,
+      exact: true,
+      total: "61.00",
+      discounts: [],
+      copies: [
+        { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
+      ],
+      menus: [
+        { key: "projected-menu", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" },
+      ],
+      lines: [
+        {
+          draftLineId: dish!.draftLineId,
+          portion: 0,
+          quantity: "1.000",
+          charge: "0.00",
+          setMenu: { key: "projected-menu", place: 1 },
+          extras: [],
+        },
+      ],
+    };
+  });
+  const { screen } = await tableWithSetMenus({
+    getDraftPreview,
+    getPartyBills: vi.fn(async () => [
+      partyBillOf("v1", "wo-4", 1, {
+        outstanding: "47.00",
+        setMenus: bill,
+        setMenuCopies: [daily, special],
+      }),
+    ]),
+    getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+  });
+  await vi.waitFor(() => expect(payAmount(screen)).toBe("€47.00"), { timeout: 2000 });
+
+  screen.draftStore!.addProduct(
+    setMenuProduct({ offer: daily.offers[1]!, setMenuId: daily.menuId, versionId: "lunch" }),
+    "1",
+    { setMenu: { id: daily.menuId } },
+  );
+  await screen.updateComplete;
+  // While the draft is being saved, before the box is asked.
+  expect(getDraftPreview).not.toHaveBeenCalled();
+  expect(payAmount(screen)).toBeUndefined();
+  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce(), { timeout: 2000 });
+  await screen.updateComplete;
+  expect(payAmount(screen)).toBeUndefined();
+
+  release();
+  await vi.waitFor(() => expect(payAmount(screen)).toBe("€61.00"), { timeout: 2000 });
+});
+
+it("shows Pay without an amount while a set-menu dish's save is refused, then the box's price once a save goes through", async () => {
+  const getDraftPreview = vi.fn(async () => {
+    const [dish, beer] = screen.draftStore!.lines;
+    return {
+      billId: "wo-4",
+      billRevision: 1,
+      draftId: screen.billEdit!.draftId,
+      draftRevision: screen.routingRevision,
+      exact: true,
+      total: beer === undefined ? "61.00" : "66.00",
+      discounts: [],
+      copies: [
+        { setMenuId: daily.menuId, versionId: "lunch", name: daily.name, terms: daily.terms },
+      ],
+      menus: [
+        { key: "projected-menu", setMenuId: daily.menuId, menuVersionId: "lunch", charge: "14.00" },
+      ],
+      lines: [
+        {
+          draftLineId: dish!.draftLineId,
+          portion: 0,
+          quantity: "1.000",
+          charge: "0.00",
+          setMenu: { key: "projected-menu", place: 1 },
+          extras: [],
+        },
+        ...(beer === undefined
+          ? []
+          : [
+              {
+                draftLineId: beer.draftLineId,
+                portion: 0,
+                quantity: "1.000",
+                charge: "5.00",
+                setMenu: null,
+                extras: [],
+              },
+            ]),
+      ],
+    };
+  });
+  const { el, screen } = await tableWithSetMenus({
+    getDraftPreview,
+    getPartyBills: vi.fn(async () => [
+      partyBillOf("v1", "wo-4", 1, {
+        outstanding: "47.00",
+        setMenus: bill,
+        setMenuCopies: [daily, special],
+      }),
+    ]),
+    getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+  });
+  await vi.waitFor(() => expect(payAmount(screen)).toBe("€47.00"), { timeout: 2000 });
+  const saveDraft = fixtureApi.saveDraft!;
+  saveDraft.mockRejectedValueOnce({ code: "tab.portions_too_many", status: 400 });
+  const saves = saveDraft.mock.calls.length;
+
+  screen.draftStore!.addProduct(
+    setMenuProduct({ offer: daily.offers[1]!, setMenuId: daily.menuId, versionId: "lunch" }),
+    "1",
+    { setMenu: { id: daily.menuId } },
+  );
+  await vi.waitFor(() => expect(saveDraft).toHaveBeenCalledTimes(saves + 1), { timeout: 2000 });
+  await expect(saveDraft.mock.results[saves]!.value).rejects.toEqual(
+    expect.objectContaining({ code: "tab.portions_too_many" }),
+  );
+  await flush(el);
+  expect(screen.draftStore!.lines).toHaveLength(1);
+  expect(getDraftPreview).not.toHaveBeenCalled();
+  expect(payAmount(screen)).toBeUndefined();
+
+  const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
+  screen.draftStore!.addProduct(beer, "1");
+  await vi.waitFor(() => expect(payAmount(screen)).toBe("€66.00"), { timeout: 2000 });
+  expect(saveDraft).toHaveBeenCalledTimes(saves + 2);
+});
+
 it("keeps the local total when a quote for the previous saved draft finishes and the new quote is refused", async () => {
   let finishFirst!: (quote: DraftPreview) => void;
   const first = new Promise<DraftPreview>((resolve) => {
@@ -1031,7 +1173,7 @@ it("pays a set-menu bill by items without its covered dishes", async () => {
   ]);
 });
 
-it("Pay's amount after a comped set menu equals the server's balance", async () => {
+it("the till's own figure after a comped set menu equals the server's balance", async () => {
   const twoDaily = { ...bill, setMenus: bill.setMenus.slice(0, 2) };
   const lines = [
     tabRow({
@@ -1069,12 +1211,17 @@ it("Pay's amount after a comped set menu equals the server's balance", async () 
   screen.draftStore!.addProduct(sirloin, "1", { setMenu: { id: daily.menuId } });
   await flush(el);
 
-  // The draft Sirloin takes Daily 2's open main at +5.00; the bill's balance is 19.00.
-  await vi.waitFor(() =>
-    expect(
-      screen.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent,
-    ).toContain("24.00"),
-  );
+  // The draft Sirloin takes Daily 2's open main at +5.00; the bill's balance is 19.00. This test
+  // gives the box no price to answer with, so Pay shows none and holds its room with the till's own
+  // figure, the one it shows where there is no box to ask.
+  await vi.waitFor(() => {
+    const held = screen.shadowRoot!.querySelector<HTMLElement>(
+      "[data-pay-sheet] .foot-amount-held",
+    )!;
+    expect(held.textContent).toContain("24.00");
+    expect(held.checkVisibility({ visibilityProperty: true })).toBe(false);
+  });
+  expect(screen.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")).toBeNull();
 });
 
 const soupBill = {

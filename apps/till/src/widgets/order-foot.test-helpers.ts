@@ -17,6 +17,7 @@ export class TestOrderFoot extends LitElement {
 
   @property({ type: Boolean }) menu = false;
   @property({ attribute: false }) payAmount: string | null = null;
+  @property({ type: Boolean }) payAmountPending = false;
   @property({ type: Boolean }) payDisabled = false;
   @property({ attribute: false }) sendCount: number | null = 0;
   @property({ type: Boolean }) sendDisabled = false;
@@ -30,6 +31,7 @@ export class TestOrderFoot extends LitElement {
     return renderOrderFoot({
       menu: this.menu,
       payAmount: this.payAmount,
+      payAmountPending: this.payAmountPending,
       payDisabled: this.payDisabled,
       sendCount: this.sendCount,
       sendDisabled: this.sendDisabled,

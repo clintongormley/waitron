@@ -6,8 +6,10 @@ import { currentLocale, t } from "../i18n/t.js";
 export interface OrderFoot {
   /** Draws Menu; the screen leaves it out while the menu is beside the order. */
   readonly menu: boolean;
-  /** The amount Pay shows, as a decimal string; `null` draws no Pay. */
+  /** The amount Pay shows unless `payAmountPending`, as a decimal string; `null` draws no Pay. */
   readonly payAmount: string | null;
+  /** Draws Pay's word without its amount, keeping the amount's room so Send does not move. */
+  readonly payAmountPending?: boolean;
   readonly payDisabled?: boolean;
   /** The dishes Send will send; with none it reads "Send", quiet and disabled; `null` draws no
    * Send. */
@@ -48,9 +50,14 @@ export const orderFootStyles = css`
     column-gap: var(--wt-space-2);
   }
 
-  .foot-bar .foot-amount {
+  .foot-bar .foot-amount,
+  .foot-bar .foot-amount-held {
     font-variant-numeric: tabular-nums;
     font-weight: var(--wt-font-weight-medium);
+  }
+
+  .foot-bar .foot-amount-held {
+    visibility: hidden;
   }
 `;
 
@@ -59,6 +66,7 @@ export const orderFootStyles = css`
 export function renderOrderFoot(foot: OrderFoot): TemplateResult {
   const busy = foot.busy === true;
   const payOff = foot.payDisabled === true;
+  const held = foot.payAmountPending === true;
   const sendOff = foot.sendDisabled === true || foot.sendCount === 0;
   const run =
     (action: () => void, off = false) =>
@@ -88,7 +96,9 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             @click=${run(() => foot.onPay?.(), payOff)}
             ><span class="pay-label"
               >${t("action.pay")}
-              <span class="foot-amount"
+              <span
+                class=${held ? "foot-amount-held" : "foot-amount"}
+                aria-hidden=${held ? "true" : nothing}
                 >${formatMoney(decimal(foot.payAmount), currentLocale())}</span
               ></span
             ></wt-button
