@@ -550,6 +550,48 @@ it("issues both documents at one reading of its clock, though later readings cro
   expect(read).toBe(1);
 });
 
+it("previews and saves a kept extra of a line refunded whole as a line of its own", async () => {
+  const extra = (lineNo: number, name: string, parentLineNo: number): RecordSaleLine => ({
+    lineNo,
+    name,
+    descriptions: { "es-ES": name },
+    quantity: "1",
+    unitPrice: "0.50",
+    vatRate: "10.00",
+    lineTotal: "0.50",
+    lineGross: "0.55",
+    parentLineNo,
+  });
+  const receipt = await sell({
+    total: "10.10",
+    lines: [...beerAndChips(), extra(3, "Lemon", 1), extra(4, "Ketchup", 2)],
+  });
+  const [beer] = await lineIdsOf(receipt);
+  await giveBack(receipt, "3.00", [beer!]);
+
+  const { standing } = await withTransaction(suite.db, (tx) =>
+    previewReissue(tx, backend, receipt),
+  );
+  const { invoiceSaleId } = await swap(receipt);
+
+  const saved = await suite.db
+    .select({ id: saleLines.id, lineNo: saleLines.lineNo, parentLineId: saleLines.parentLineId })
+    .from(saleLines)
+    .where(eq(saleLines.saleId, invoiceSaleId))
+    .orderBy(saleLines.lineNo);
+  const lineNoOf = new Map(saved.map((row) => [row.id, row.lineNo]));
+  const savedParents = saved.map((row) => [
+    row.lineNo,
+    row.parentLineId === null ? null : lineNoOf.get(row.parentLineId),
+  ]);
+  expect(standing.lines.map((line) => [line.lineNo, line.parentLineNo])).toEqual([
+    [2, null],
+    [3, null],
+    [4, 2],
+  ]);
+  expect(savedParents).toEqual(standing.lines.map((line) => [line.lineNo, line.parentLineNo]));
+});
+
 it("previews the standing it would credit and writes nothing", async () => {
   const receipt = await sell();
   const before = await written();

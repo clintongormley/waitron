@@ -47,7 +47,7 @@ export interface ReceiptStanding {
   /** The lines with what is left of each, at their own line numbers; on a receipt that takes no
    * advance off, they sum to `vatBreakdown` at each rate. A line refunds took to nothing drops; a
    * line filed at 0.00 stays, unless it is a divided set menu's row with none of its price left on
-   * its dishes. */
+   * its dishes. A line whose parent dropped stands on its own. */
   lines: RecordSaleLine[];
 }
 
@@ -102,10 +102,14 @@ export async function readReceiptStanding(
     return row.setMenuRole !== "set_menu" || row.setMenuPart === null || partLeft.get(row.id)! < 0;
   });
   const baseLeft = basesLeft(history, kept);
+  const keptIds = new Set(kept.map((line) => line.id));
 
   const lines = kept.map((line): RecordSaleLine => {
     const row = rowById.get(line.id)!;
-    const parent = row.parentLineId === null ? undefined : rowById.get(row.parentLineId);
+    const parent =
+      row.parentLineId !== null && keptIds.has(row.parentLineId)
+        ? rowById.get(row.parentLineId)
+        : undefined;
     const part = partLeft.get(row.id);
     return {
       lineNo: row.lineNo,
