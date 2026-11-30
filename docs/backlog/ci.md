@@ -177,6 +177,7 @@ The cause is unknown; PR #4523 makes the failure message name the scanner's stag
 state, each load of the decoder file the page recorded and each request the refusal command
 caught, with how its refusal ended. On the next sighting keep the job log and read that message
 before retrying.
+Since A1680, the shared refusal command waits for a round trip to the test frame after adding the route.
 
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
