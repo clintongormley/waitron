@@ -631,8 +631,8 @@ describe("editing split-off extras", () => {
     });
     await cancelFirst(venue);
     await withTransaction(db, async (tx) => {
-      expect((await slips(tx, venue.printers.grill)).at(-1)).toContain("HOLD CANCELLED");
-      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("HOLD CANCELLED");
+      expect((await slips(tx, venue.printers.grill)).at(-1)).toContain("HOLD LIFTED");
+      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("HOLD LIFTED");
       expect((await state(tx, id)).items).toEqual([]);
     });
   });
@@ -647,7 +647,7 @@ describe("editing split-off extras", () => {
         groups: [{ lines: [line(venue, "burger", "1", 1)], release: "hold" }],
       });
       await edit(tx, venue, 1, { portionLineNos: [], extras: [] });
-      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("HOLD CANCELLED");
+      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("HOLD LIFTED");
       expect((await state(tx, id)).items.map((item) => item.stationId)).toEqual([
         venue.stations.grill,
       ]);
@@ -723,7 +723,7 @@ describe("editing split-off extras", () => {
     await withTransaction(db, async (tx) => {
       const after = await slips(tx, venue.printers.fryer);
       expect(after).toHaveLength(before + 1);
-      expect(after.at(-1)).toContain("HOLD CANCELLED");
+      expect(after.at(-1)).toContain("HOLD LIFTED");
       expect(after.at(-1)).toContain("CHIPS");
       expect((await state(tx, id)).items).toEqual([]);
     });

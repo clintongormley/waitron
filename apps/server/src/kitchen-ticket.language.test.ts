@@ -46,7 +46,7 @@ describe("A964 frame menu", () => {
   it.each([
     ["VOID", "CANCELADO"],
     ["RECALLED", "RETIRADO"],
-    ["HOLD CANCELLED", "EN ESPERA CANCELADO"],
+    ["HOLD CANCELLED", "RETENCIÓN LEVANTADA"],
   ] as const)("translates Spanish %s corrections", (kind, heading) => {
     const lines = printedLines(
       formatCorrectionSlip(

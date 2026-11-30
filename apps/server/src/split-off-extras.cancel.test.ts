@@ -160,9 +160,9 @@ describe("cancelling and recalling split-off extras", () => {
         cancelLine(tx, venue.cfg, placed.tabId, 1).then(() => {}),
       );
       expect(output.grill).toHaveLength(1);
-      expect(output.grill[0]).toContain("HOLD CANCELLED");
+      expect(output.grill[0]).toContain("HOLD LIFTED");
       expect(output.fryer).toHaveLength(1);
-      expect(output.fryer[0]).toContain("HOLD CANCELLED");
+      expect(output.fryer[0]).toContain("HOLD LIFTED");
       expect(output.fryer[0]).toContain("CHIPS");
     });
   });

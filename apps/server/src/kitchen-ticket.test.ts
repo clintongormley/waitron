@@ -1394,7 +1394,7 @@ describe("advance HOLD tickets, FIRE slips and HOLD corrections", () => {
       ),
     );
     expect(lines).toEqual([
-      "*** HOLD CANCELLED ***",
+      "*** HOLD LIFTED ***",
       "Kitchen",
       "Table 4",
       "Order A-17",

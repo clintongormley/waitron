@@ -32,7 +32,7 @@ const ENGLISH_KITCHEN_WORDS = {
   void: "CANCELLED",
   recalled: "RECALLED",
   holdChanged: "HOLD CHANGED",
-  holdCancelled: "HOLD CANCELLED",
+  holdCancelled: "HOLD LIFTED",
   goesWith: "Goes with {stations}",
   takeAway: "TAKE AWAY",
 } as const;
@@ -73,7 +73,7 @@ export const KITCHEN_TICKET_WORDS = {
     void: "CANCELADO",
     recalled: "RETIRADO",
     holdChanged: "EN ESPERA CAMBIADO",
-    holdCancelled: "EN ESPERA CANCELADO",
+    holdCancelled: "RETENCIÓN LEVANTADA",
     goesWith: "Sale con {stations}",
     takeAway: "PARA LLEVAR",
   },

@@ -407,7 +407,7 @@ describe("release", () => {
       sentAt: at.toISOString(),
       sentNutrition: { allergens: null, dietaryDeclarations: [] },
     });
-    expect(decodeTicket((await jobs(barPrinter))[oldBarJobs]!.payload)).toContain("HOLD CANCELLED");
+    expect(decodeTicket((await jobs(barPrinter))[oldBarJobs]!.payload)).toContain("HOLD LIFTED");
     const paper = decodeTicket((await jobs(grillPrinter))[oldGrillJobs]!.payload);
     expect(paper).toContain("From Bar");
     expect(paper).not.toMatch(/^\s*(?:\*+\s*)?FIRE\b/m);
@@ -1255,7 +1255,7 @@ describe("release", () => {
             .slice(grillJobsBefore)
             .map((job) => decodeTicket(job.payload));
           expect(oldPaper).toHaveLength(2);
-          expect(oldPaper.every((paper) => paper.includes("HOLD CANCELLED"))).toBe(true);
+          expect(oldPaper.every((paper) => paper.includes("HOLD LIFTED"))).toBe(true);
           expect(newPaper).toHaveLength(2);
           expect(
             newPaper.every(
@@ -1590,7 +1590,7 @@ describe("moveDishesToStation", () => {
     // and Downstairs' ticket for the rerouted dish.
     const onAll = added[0]!.map((job) => decodeTicket(job.payload));
     expect(onAll).toHaveLength(3);
-    expect(onAll[0]).toContain("HOLD CANCELLED");
+    expect(onAll[0]).toContain("HOLD LIFTED");
     expect(onAll[0]).toContain("BURG");
     expect(onAll[0]).not.toContain("FIRE");
     expect(onAll[1]).toContain("FIRE");
@@ -1601,7 +1601,7 @@ describe("moveDishesToStation", () => {
     expect(onAll[2]).not.toContain("FIRE");
     expect(onAll[2]).not.toContain("TINTO");
     expect(added[1]).toHaveLength(1);
-    expect(decodeTicket(added[1]![0]!.payload)).toContain("HOLD CANCELLED");
+    expect(decodeTicket(added[1]![0]!.payload)).toContain("HOLD LIFTED");
     expect(decodeTicket(added[1]![0]!.payload)).not.toContain("FIRE");
     expect(added[2]).toHaveLength(1);
     expect(decodeTicket(added[2]![0]!.payload)).toContain("From Bar");
@@ -1876,7 +1876,7 @@ describe("moveDishesToStation", () => {
         mover(),
       ),
     );
-    expect(decodeTicket((await jobs(barPrinter))[barCount]!.payload)).toContain("HOLD CANCELLED");
+    expect(decodeTicket((await jobs(barPrinter))[barCount]!.payload)).toContain("HOLD LIFTED");
     const movedPaper = decodeTicket((await jobs(grillPrinter))[grillCount]!.payload);
     expect(movedPaper).toContain("HOLD");
     expect(movedPaper).toContain("From Bar");
@@ -3284,7 +3284,7 @@ describe("moveDishesToStation", () => {
 
         const kitchenPaper = await paperSince(kitchenPrinter, kitchenBefore);
         expect(kitchenPaper).toHaveLength(1);
-        expect(kitchenPaper[0]!.startsWith("*** HOLD CANCELLED ***")).toBe(true);
+        expect(kitchenPaper[0]!.startsWith("*** HOLD LIFTED ***")).toBe(true);
         expect(kitchenPaper[0]).toContain("PAELLA");
         expect(await paperSince(barPrinter, barBefore)).toEqual([]);
         expect(await reroutes(kitchen, held.tabId)).toEqual([

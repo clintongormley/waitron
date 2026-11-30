@@ -1248,7 +1248,7 @@ describe("Cancel item service command", () => {
     },
   );
 
-  it("a keep-charge cancel of printed held work prints HOLD CANCELLED only at a station recorded for the group, and every station's screen is told", async () => {
+  it("a keep-charge cancel of printed held work prints HOLD LIFTED only at a station recorded for the group, and every station's screen is told", async () => {
     const { barId, screenId, barPrinterId, cells } = await inTx(venue, async (tx) => {
       const barId = (await createStation(tx, { name: `Bar ${randomUUID()}` })).id;
       const screenId = (await createStation(tx, { name: `Screen ${randomUUID()}` })).id;

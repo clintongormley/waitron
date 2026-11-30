@@ -2499,8 +2499,8 @@ describe("A803 waiting copy: kitchen paper", () => {
     });
 
     it.each([
-      ["en", "HOLD CANCELLED"],
-      ["es", "EN ESPERA CANCELADO"],
+      ["en", "HOLD LIFTED"],
+      ["es", "RETENCIÓN LEVANTADA"],
     ] as const)(
       "counter paper: a %s HOLD cancellation prints for a waiting dish",
       async (language, heading) => {
@@ -2520,9 +2520,9 @@ describe("A803 waiting copy: kitchen paper", () => {
     );
 
     it.each([
-      ["en", true, true, "HOLD CANCELLED"],
-      ["es", true, false, "EN ESPERA CANCELADO"],
-      ["en", false, false, "HOLD CANCELLED"],
+      ["en", true, true, "HOLD LIFTED"],
+      ["es", true, false, "RETENCIÓN LEVANTADA"],
+      ["en", false, false, "HOLD LIFTED"],
     ] as const)(
       "counter paper: a %s station removal when the destination waits: %s, prints HOLD: %s",
       async (language, waits, printsHold, heading) => {

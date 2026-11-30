@@ -113,7 +113,7 @@ describe("paper for a move to another station", () => {
       if (!printerOff) {
         const lines = printedLines(result.jobs[0]!.payload);
         expect(lines[0]).toBe(
-          held ? "*** HOLD CANCELLED ***" : `*** ${kitchenTicketWords("en").movedTo} GRILL ***`,
+          held ? "*** HOLD LIFTED ***" : `*** ${kitchenTicketWords("en").movedTo} GRILL ***`,
         );
         if (held) expect(lines).toContain("GROUP 2");
         expect(lines).toContain("1 x Steak");

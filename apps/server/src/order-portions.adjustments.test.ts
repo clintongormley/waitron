@@ -2811,7 +2811,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     });
   }
 
-  it("A803 portions: a not-started cancel of 2 of a held row of three prints one HOLD CANCELLED of 2 and records two cancelled portion events", async () => {
+  it("A803 portions: a not-started cancel of 2 of a held row of three prints one HOLD LIFTED of 2 and records two cancelled portion events", async () => {
     await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: true }));
     try {
       const grouped = await heldPrinted(burgerRow("3"), false);

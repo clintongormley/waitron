@@ -193,7 +193,7 @@ it("keeps the public cancel preview and save for a sent extra", async () => {
 });
 
 describe("corrections through order actions on a station's printers", () => {
-  it("sends HOLD CHANGED and HOLD CANCELLED through the order edit routes", async () => {
+  it("sends HOLD CHANGED and HOLD LIFTED through the order edit routes", async () => {
     const printerId = await inTx(venue, async (tx) => {
       await setStationPrinting(tx, { printHeldWork: true });
       const printer = await createPrinter(tx, {

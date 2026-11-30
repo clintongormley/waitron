@@ -1317,7 +1317,7 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     ]);
     await voidDish(v, table4, "fish");
     const [, slip] = await jobsAt(v.kitchenPrinterId);
-    expect(slip!.lines[0]).toBe("*** HOLD CANCELLED ***");
+    expect(slip!.lines[0]).toBe("*** HOLD LIFTED ***");
     await setJob(slip!.id, exhausted);
     await inTx((tx) =>
       attachPrinterToStation(tx, { stationId: v.kitchenStationId, printerId: v.receiptPrinter }),
