@@ -2903,6 +2903,20 @@ describe("a device's current printers", () => {
     });
   }
 
+  it("GET and PUT /api/device/equipment name the asking device", async () => {
+    const venue = await setupVenue(suite.db);
+    const app = mountApp(venue.cfg);
+    const { deviceId, session } = await listedTill(venue, app);
+    const named = async (res: Response) => {
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { deviceId: string }).deviceId;
+    };
+    expect(await named(await send(app, "GET", "/api/device/equipment", { cookie: session }))).toBe(
+      deviceId,
+    );
+    expect(await named(await choose(app, session, "receipt", "default"))).toBe(deviceId);
+  });
+
   const chosenIds = async (res: Response) =>
     Object.fromEntries(
       ((await res.json()) as { roles: RoleShape[] }).roles.map((role) => [

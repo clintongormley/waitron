@@ -220,6 +220,8 @@ export interface RoleEquipment {
 }
 /** `PUT /api/device/equipment` success, and the equipment half of the GET's: always the five roles. */
 export interface DeviceEquipment {
+  /** The asking device. */
+  deviceId?: string;
   roles: RoleEquipment[];
   /** The device has a drawer it may open: its drawer printer is switched on, has a drawer, and
    * its profile allows opening it. */

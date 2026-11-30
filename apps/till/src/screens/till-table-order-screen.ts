@@ -1304,6 +1304,9 @@ export class TillTableOrderScreen extends LitElement {
   @property() departmentName = "";
   @property({ attribute: false })
   receiptEquipment?: import("../api/device-session-api.js").RoleEquipment["resolved"];
+  /** The device's equipment, which names its receipt printer when `receiptEquipment` is unset. */
+  @property({ attribute: false })
+  deviceEquipment: import("../api/device-session-api.js").DeviceEquipment | null = null;
   @property() zoneName = "";
   /** Owned by the app; a switcher pick bubbles up as `menu-selected`. */
   @property() selectedMenuId = "";
@@ -4362,7 +4365,11 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #servicePeriod() {
-    return servicePeriod(this.service, this.departmentName, this.zoneName, this.receiptEquipment);
+    const receipt =
+      this.receiptEquipment !== undefined
+        ? this.receiptEquipment
+        : this.deviceEquipment?.roles.find((role) => role.role === "receipt")?.resolved;
+    return servicePeriod(this.service, this.departmentName, this.zoneName, receipt);
   }
 
   #gridBody(draft: WorkingOrderStore): TemplateResult | typeof nothing {
@@ -5374,7 +5381,7 @@ export class TillTableOrderScreen extends LitElement {
   /** The till reads the dishes and the payments awaiting an answer of the bill on screen only. */
   #printBillOffered(bill: PartyBill): boolean {
     const onScreen = bill.workingOrderId === this.orderId;
-    return printBillOffered(bill, {
+    return printBillOffered(bill, this.deviceEquipment, {
       dishes: onScreen ? this.lines.length : undefined,
       paymentUnanswered:
         onScreen && (this.paymentConfirmation !== undefined || this.billPaymentHeld),

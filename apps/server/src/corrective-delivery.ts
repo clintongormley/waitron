@@ -36,12 +36,10 @@ import { optionalDocument, reportOptionalDocumentFailure } from "./optional-docu
 import {
   deviceMayPrintReceipts,
   enqueueOriginalReceipt,
-  printerLookup,
   resolveInvoicePrinter,
-  type DevicePrinter,
   resolveReceiptPrinter,
-  type PrinterLookup,
 } from "./receipt-print.js";
+import { receiptPrinterLookup } from "./staged-invoice-printer.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
@@ -466,16 +464,6 @@ export async function checkCorrectiveDelivery(
     if (way !== null && way.medium !== "email" && way.printerId === chosen.printerId) return;
   }
   refuseWay(chosen);
-}
-
-/** The receipt path's printer lookup, answering `printer` for the receipt printer. */
-function receiptPrinterLookup(tx: Transaction, cfg: DeviceRequestConfig, printer: DevicePrinter) {
-  const fallback = printerLookup(tx, cfg.origin);
-  return Object.assign(
-    async (role: Parameters<PrinterLookup>[0], includeSwitchedOff?: boolean) =>
-      role === "receipt" ? printer : fallback(role, includeSwitchedOff),
-    { whileSwitchedOff: false },
-  ) satisfies PrinterLookup;
 }
 
 /** How an attempt that sent nothing records the way it was meant to go. */

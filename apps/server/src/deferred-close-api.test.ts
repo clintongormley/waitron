@@ -13,6 +13,7 @@ import {
   withTransaction,
   type Transaction,
   withFoldedPersonChanges,
+  workingOrders,
 } from "@waitron/db";
 import { hashPin, hashSessionToken, tillSessions } from "@waitron/identity";
 import type { ProfileAction } from "@waitron/layouts";
@@ -167,6 +168,20 @@ async function serveParty(partyId: string): Promise<void> {
 }
 
 describe("POST /api/working-orders/:id/close-deferred, allowed", () => {
+  it("accepts a held printed choice with or without the device that saved it", async () => {
+    const allowed = await till();
+    const deviceId = t.venue.cfg.origin.deviceId;
+    for (const held of [{ medium: "receipt", deviceId }, { medium: "receipt" }]) {
+      const billId = await t.counterOrder("open");
+      await suite.db
+        .update(workingOrders)
+        .set({ invoiceDelivery: { medium: "receipt", deviceId } })
+        .where(eq(workingOrders.id, billId));
+      const body = { ...bodyOf(await t.requestFor(billId, "18.00", null)), delivery: held };
+      await expectClosed(allowed.cookie, billId, body);
+    }
+  });
+
   it("closes a seated bill and a Counter bill, answering the closure", async () => {
     const allowed = await till();
     const party = await seatedWith(t.venue, "House salad");

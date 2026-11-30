@@ -1,7 +1,7 @@
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { readBillTenderLines } from "./receipt-payments.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
-import { seedPerson, seriesWithNextNumber } from "@waitron/db/testing/seed.js";
+import { seedDevice, seedPerson, seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { abandonHeldOrder } from "./testing/order-writer-fixture.js";
 import { updateHeldOrder, setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
@@ -54,13 +54,16 @@ import { createPrinter, MAX_DELIVERY_ATTEMPTS, resendPrintJob } from "@waitron/p
 import {
   confirmReceiptHandover,
   enqueueOriginalReceipt,
+  printerLookup,
   readOriginalReceiptPrint,
 } from "./receipt-print.js";
+import { receiptPrinterLookup, usedReceiptLookup } from "./staged-invoice-printer.js";
 import { departments } from "@waitron/venue-service";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import {
   decimal,
+  deviceOrigin,
   workingOrderId as brandWorkingOrderId,
   nodeId as brandNodeId,
   saleId as brandSaleId,
@@ -2650,7 +2653,10 @@ describe("the invoice at full payment", () => {
     const [saved] = await inTx((tx) =>
       tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
     );
-    expect(saved!.invoiceDelivery).toEqual({ medium: "receipt" });
+    expect(saved!.invoiceDelivery).toEqual({
+      medium: "receipt",
+      deviceId: venue.cfg.origin.deviceId,
+    });
   });
 
   it.each(["active", "disabled", "missing"] as const)(
@@ -2691,6 +2697,7 @@ describe("the invoice at full payment", () => {
           medium: "a4",
           pagePrinterId,
           personId: OPERATOR,
+          deviceId: venue.cfg.origin.deviceId,
         });
       } else {
         await expect(
@@ -2993,9 +3000,195 @@ describe("the invoice at full payment", () => {
         medium: "a4",
         pagePrinterId: office,
         personId: OPERATOR,
+        deviceId: venue.cfg.origin.deviceId,
       });
     });
   });
+
+  /** A bill whose full invoice the till saved as `saved`, paid on another device whose own invoice
+   * printer is `payerInvoice`, and whose receipt printer is "payer". */
+  async function paidOnAnotherDevice(
+    saved: "a4" | "receipt",
+    payerInvoice: "office" | "bar" | null,
+  ) {
+    const billId = await tabWith("Beer");
+    const ids = {
+      office: randomUUID(),
+      backOffice: randomUUID(),
+      bar: "",
+      payer: "",
+    };
+    const payer = await inTx(async (tx) => {
+      await insertA4Printer(tx, { id: ids.office, name: "Office", host: ids.office });
+      await insertA4Printer(tx, {
+        id: ids.backOffice,
+        name: "Back office",
+        host: ids.backOffice,
+      });
+      await tillInvoicePrinter(tx, ids.backOffice);
+      for (const name of ["bar", "payer"] as const) {
+        const made = await createPrinter(tx, {
+          name,
+          transport: "cloud_poll",
+          pollId: `poll-${randomUUID()}`,
+        });
+        ids[name] = made.id;
+      }
+      const { deviceId } = await seedDevice(tx);
+      await tx
+        .update(devices)
+        .set({
+          receiptPrinterId: ids.payer,
+          invoicePrinterId: payerInvoice === null ? null : ids[payerInvoice],
+        })
+        .where(eq(devices.id, deviceId));
+      return { ...venue.cfg, origin: deviceOrigin(deviceId) };
+    });
+    expect(
+      await setOrderInvoiceChoice(
+        suite.db,
+        backend,
+        venue.cfg,
+        billId,
+        {
+          revision: 0,
+          invoiceType: "F1",
+          recipient: {
+            taxId: "B12345674",
+            legalName: "Cliente SL",
+            address: "2 Main Street, 28013 Madrid, Madrid",
+            countryCode: "ES",
+          },
+          delivery:
+            saved === "a4"
+              ? { medium: "a4", pagePrinterId: ids.backOffice }
+              : { medium: "receipt" },
+        },
+        { personId: OPERATOR, emailAvailable: false },
+      ),
+    ).toBe(1);
+    const paymentId = await insertPayment(billId, {
+      applied: 300,
+      deviceId: payer.origin.deviceId,
+    });
+    await inTx((tx) =>
+      completeBillPayment(
+        tx,
+        { ...fiscal(), admission: testTradingAdmission() },
+        payer,
+        paymentId,
+        new Date(),
+      ),
+    );
+    const [sale] = await inTx((tx) =>
+      tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
+    );
+    expect(sale!.deviceId).toBe(payer.origin.deviceId);
+    return { billId, ids, payer, sale: sale! };
+  }
+
+  const saleJobs = (saleId: string) =>
+    inTx((tx) =>
+      tx
+        .select({ printerId: printJobs.printerId })
+        .from(printJobs)
+        .where(eq(printJobs.saleId, saleId)),
+    );
+
+  /** The receipt printer of the till `venue.cfg` names. */
+  const tillReceiptPrinter = async () => {
+    const [till] = await inTx((tx) =>
+      tx
+        .select({ receiptPrinterId: devices.receiptPrinterId })
+        .from(devices)
+        .where(eq(devices.id, venue.cfg.origin.deviceId!)),
+    );
+    expect(till!.receiptPrinterId).not.toBeNull();
+    return till!.receiptPrinterId!;
+  };
+
+  it.each([
+    ["a4", "office", { a4: "office" }],
+    ["a4", "bar", { receipt: "bar" }],
+    ["a4", null, { receipt: "payer" }],
+    ["receipt", "office", { a4: "office" }],
+  ] as const)(
+    "prints a full invoice saved as %s on the till where the paying device prints invoices (its invoice printer, else its receipt printer: %s)",
+    async (saved, payerInvoice, expected) => {
+      const { billId, ids, payer, sale } = await paidOnAnotherDevice(saved, payerInvoice);
+      if ("receipt" in expected)
+        await printSaleReceipt({ db: suite.db, backend }, payer, billId, "original");
+      const a4 = await inTx((tx) =>
+        tx
+          .select({ printerId: invoiceDeliveries.printerId })
+          .from(invoiceDeliveries)
+          .where(and(eq(invoiceDeliveries.saleId, sale.id), eq(invoiceDeliveries.medium, "a4"))),
+      );
+      const printerId = "a4" in expected ? ids[expected.a4] : ids[expected.receipt];
+      expect(a4).toEqual("a4" in expected ? [{ printerId }] : []);
+      expect(await saleJobs(sale.id)).toEqual([{ printerId }]);
+    },
+  );
+
+  it.each(["original", "owed"] as const)(
+    "puts a full invoice saved elsewhere on the paying device's receipt printer when it has no invoice printer, whichever till asks for the %s",
+    async (mode) => {
+      const { billId, ids, sale } = await paidOnAnotherDevice("a4", null);
+      expect(await tillReceiptPrinter()).not.toBe(ids.payer);
+      await printSaleReceipt({ db: suite.db, backend }, venue.cfg, billId, mode);
+      expect(await saleJobs(sale.id)).toEqual([{ printerId: ids.payer }]);
+    },
+  );
+
+  it("prints the original of a full invoice saved elsewhere on the asking till's receipt printer when the paying device has no printer for it", async () => {
+    const { billId, payer, sale } = await paidOnAnotherDevice("a4", null);
+    await inTx((tx) =>
+      tx
+        .update(devices)
+        .set({ receiptPrinterId: null })
+        .where(eq(devices.id, payer.origin.deviceId)),
+    );
+    await printSaleReceipt({ db: suite.db, backend }, venue.cfg, billId, "original");
+    expect(await saleJobs(sale.id)).toEqual([{ printerId: await tillReceiptPrinter() }]);
+  });
+
+  it("answers the asking till's own slip printer through a receipt lookup that prints on the paying device", async () => {
+    const { ids, payer } = await paidOnAnotherDevice("a4", null);
+    await inTx(async (tx) => {
+      await tx
+        .update(devices)
+        .set({ paymentSlipPrinterId: ids.bar })
+        .where(eq(devices.id, payer.origin.deviceId));
+      const own = await printerLookup(tx, venue.cfg.origin)("payment_slip");
+      expect(own).toBeDefined();
+      expect(own!.id).not.toBe(ids.bar);
+      const paying = (await printerLookup(tx, payer.origin)("receipt"))!;
+      const used = { medium: "receipt", receiptDeviceId: payer.origin.deviceId } as const;
+      for (const lookup of [
+        usedReceiptLookup(tx, venue.cfg, used, printerLookup(tx, venue.cfg.origin)),
+        receiptPrinterLookup(tx, venue.cfg, paying),
+      ]) {
+        expect((await lookup("receipt"))?.id).toBe(ids.payer);
+        expect((await lookup("payment_slip"))?.id).toBe(own!.id);
+      }
+    });
+  });
+
+  it.each([
+    ["owed", "payer"],
+    ["original", "till"],
+  ] as const)(
+    "puts the %s of a full invoice saved elsewhere, whose paying device's receipt printer is switched off, on the %s's receipt printer",
+    async (mode, expected) => {
+      const { billId, ids, sale } = await paidOnAnotherDevice("a4", null);
+      await inTx((tx) =>
+        tx.update(printers).set({ active: false }).where(eq(printers.id, ids.payer)),
+      );
+      await printSaleReceipt({ db: suite.db, backend }, venue.cfg, billId, mode);
+      const printerId = expected === "payer" ? ids.payer : await tillReceiptPrinter();
+      expect(await saleJobs(sale.id)).toEqual([{ printerId }]);
+    },
+  );
 
   it("files a saved full-invoice choice through the full series when its bill is paid", async () => {
     const billId = await tabWith("Beer");

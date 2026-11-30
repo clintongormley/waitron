@@ -373,6 +373,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       // Not `withTransaction`: its closing change-log drain is a write, which a full disk refuses
       // even when this read changed nothing.
       const equipment = await deps.db.withWriteLock(async () => ({
+        deviceId: device.deviceId,
         ...(await readDeviceEquipment(deps.db, device.deviceId)),
         ...(await deviceDrawer(deps.db, device.deviceId)),
       }));
@@ -417,6 +418,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         if (open === undefined) throw new AppError("session.required", {});
         await selectDeviceEquipment(tx, { deviceId: device.deviceId, ...choice });
         return {
+          deviceId: device.deviceId,
           ...(await readDeviceEquipment(tx, device.deviceId)),
           ...(await deviceDrawer(tx, device.deviceId)),
         };

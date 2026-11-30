@@ -936,7 +936,14 @@ describe("Print the bill's receipt", () => {
     await inTx(venue, (tx) =>
       tx
         .update(workingOrders)
-        .set({ invoiceDelivery: { medium: "a4", pagePrinterId, personId: venue.operatorId } })
+        .set({
+          invoiceDelivery: {
+            medium: "a4",
+            pagePrinterId,
+            personId: venue.operatorId,
+            deviceId: venue.cfg.origin.deviceId,
+          },
+        })
         .where(eq(workingOrders.id, party.tabId)),
     );
     await serveAll(party);
@@ -964,6 +971,26 @@ describe("Print the bill's receipt", () => {
 
   it("refuses a full invoice staged for an A4 printer switched off since, issuing nothing", async () => {
     await refusedUndelivered((await stagedForA4(false)).party, "a4");
+  });
+
+  it("prints a full invoice saved on another device on the pressing device's own A4 invoice printer", async () => {
+    const { party } = await stagedForA4(false);
+    const { cfg } = await bareDevice();
+    const office = randomUUID();
+    await inTx(venue, async (tx) => {
+      await insertA4Printer(tx, { id: office, name: "Office", host: office });
+      await tx
+        .update(devices)
+        .set({ invoicePrinterId: office })
+        .where(eq(devices.id, cfg.origin.deviceId));
+    });
+
+    const { saleId } = await end(party, {}, cfg);
+
+    expect(await jobsOf(saleId)).toEqual([
+      { printerId: office, kind: "a4", copy: null, page: "invoice" },
+    ]);
+    expect(await deliveriesOf(saleId)).toEqual([{ medium: "a4" }]);
   });
 
   it("refuses a full invoice staged for email whose delivery cannot be queued, issuing nothing", async () => {

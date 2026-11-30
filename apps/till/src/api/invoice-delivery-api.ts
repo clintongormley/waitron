@@ -40,6 +40,8 @@ export type InvoiceDeliveryMedium = "email" | "a4" | "receipt";
 /** How one bill's full invoice can be delivered (`/api/invoice-delivery-options`,
  * `apps/server/src/till-working-order-routes.ts`). */
 export interface InvoiceDeliveryOptions {
+  /** The asking device, which tells a choice saved here from one saved on another device. */
+  deviceId?: string;
   /** The A4 printers the device may send the invoice to, in name order; `own: "invoice"` marks
    * the device's own invoice printer. */
   printers: InvoicePrinterChoice[];
@@ -58,10 +60,11 @@ export interface InvoicePrinterChoice {
   kind: "a4" | "receipt";
   own: "invoice" | "receipt" | null;
 }
-/** How a full invoice is delivered, staged with the invoice choice; a bill's read returns it too. */
+/** How a full invoice is delivered, staged with the invoice choice; a bill's read returns it too,
+ * a printed choice with the device that saved it, which only that device's payment prints on. */
 export type InvoiceDeliveryChoice =
-  | { medium: "receipt" }
-  | { medium: "a4"; pagePrinterId: string }
+  | { medium: "receipt"; deviceId?: string }
+  | { medium: "a4"; pagePrinterId: string; deviceId?: string }
   | { medium: "email"; recipient: string };
 /** One attempt to deliver a full invoice (`readInvoiceDeliveries`, `apps/server/src/invoice-delivery-status.ts`). */
 export interface InvoiceDeliveryAttempt {

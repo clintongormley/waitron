@@ -17,6 +17,7 @@ import {
   taxpayer,
   unpaidDepartures,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -1128,6 +1129,87 @@ describe("printOwedTickets", () => {
         .from(invoiceDeliveries)
         .where(eq(invoiceDeliveries.printJobId, job!.id)),
     ).toEqual([{ medium: "receipt", designation: "original", status: "queued", personId: null }]);
+  });
+
+  /** A till whose invoice printer is the receipt printer "Bar", and a paid bill, a full invoice
+   * unless `invoiceType` says otherwise, whose receipt-paper choice `savedOn` saved. */
+  async function fullInvoiceOnBar(
+    printer: boolean,
+    savedOn: "elsewhere" | "payer",
+    invoiceType: "F1" | "F2" = "F1",
+  ) {
+    const made = await till({ printer });
+    const { venue, deviceId, operatorId } = made;
+    await suite.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+    const bar = await withTransaction(suite.db, async (tx) => {
+      const { id } = await createPrinter(tx, {
+        name: "Bar",
+        transport: "network_tcp",
+        host: `bar-${randomUUID()}.test`,
+      });
+      await tx.update(devices).set({ invoicePrinterId: id }).where(eq(devices.id, deviceId));
+      return id;
+    });
+    const orderId = await tabWith(venue, "Croquettes");
+    await setOrderInvoiceChoice(venue.db, venue.backend, venue.cfg, orderId, {
+      revision: (await billRow(venue, orderId)).revision,
+      invoiceType,
+      recipient: invoiceType === "F1" ? ACME : null,
+      delivery: { medium: "receipt" },
+      operatorId,
+      expectedEdit: await withTransaction(suite.db, (tx) => readBillEditState(tx, orderId)),
+    });
+    const saver = savedOn === "payer" ? deviceId : (await seedDevice(suite.db)).deviceId;
+    await suite.db
+      .update(workingOrders)
+      .set({ invoiceDelivery: { medium: "receipt", deviceId: saver } })
+      .where(eq(workingOrders.id, orderId));
+    expect((await cashPayment(venue, venue.cookie, orderId, "10.00")).status).toBe(200);
+    const [sale] = await suite.db.select().from(sales).where(eq(sales.workingOrderId, orderId));
+    return { ...made, bar, sale: sale! };
+  }
+
+  it.each([
+    ["with", true],
+    ["without", false],
+  ] as const)(
+    "prints a full invoice saved on another device on the paying device's receipt invoice printer, %s a receipt printer",
+    async (_, printer) => {
+      const { cfg, bar, sale } = await fullInvoiceOnBar(printer, "elsewhere");
+      expect((await pass(cfg, after({ issuedAt: Date.parse(sale.issuedAt) }, 11))).queued).toEqual([
+        sale.id,
+      ]);
+      expect(await shape(sale.id)).toEqual([
+        { printerId: bar, receiptCopy: false, status: "queued" },
+      ]);
+    },
+  );
+
+  it("leaves a simplified invoice, and a full invoice it saved itself, on a device whose only printer is its receipt invoice printer, without asking for the write lock", async () => {
+    const { cfg, sale, ring } = await fullInvoiceOnBar(false, "payer");
+    const simplified = await ring();
+    const { db, state } = changedBeforeWrite(async () => {});
+    const at = after({ issuedAt: Math.max(Date.parse(sale.issuedAt), simplified.issuedAt) }, 11);
+    expect(await owedAt(cfg, at)).toEqual(expect.arrayContaining([sale.id, simplified.saleId]));
+    expect((await pass(cfg, at, { db })).queued).toEqual([]);
+    expect(state.ran).toBe(false);
+    expect(await shape(sale.id)).toEqual([]);
+  });
+
+  it("leaves a simplified invoice whose receipt-paper choice another device saved on a device whose only printer is its receipt invoice printer, without asking for the write lock", async () => {
+    const { cfg, sale } = await fullInvoiceOnBar(false, "elsewhere", "F2");
+    expect(sale.counterpartyTaxId).toBeNull();
+    const [order] = await suite.db
+      .select({ delivery: workingOrders.invoiceDelivery })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, sale.workingOrderId!));
+    expect(order!.delivery).toMatchObject({ medium: "receipt" });
+    const { db, state } = changedBeforeWrite(async () => {});
+    const at = after({ issuedAt: Date.parse(sale.issuedAt) }, 11);
+    expect(await owedAt(cfg, at)).toContain(sale.id);
+    expect((await pass(cfg, at, { db })).queued).toEqual([]);
+    expect(state.ran).toBe(false);
+    expect(await shape(sale.id)).toEqual([]);
   });
 
   it("prints the same bytes as the close request", async () => {

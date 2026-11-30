@@ -333,6 +333,11 @@ async function signIn(profileId: string): Promise<string> {
   return `${login.headers.get("set-cookie")!.split(";")[0]!}; ${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
 }
 
+/** The device a {@link signIn} cookie names. */
+function deviceOf(cookie: string): string {
+  return cookie.split(`${DEVICE_COOKIE}=`)[1]!.split(".")[0]!;
+}
+
 async function profile(): Promise<string> {
   const [row] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
@@ -1910,6 +1915,7 @@ describe("a Restaurant profile in its own zones", () => {
         ).toEqual({
           status: 200,
           body: {
+            deviceId: deviceOf(session),
             printers: [{ id, name: `Invoices ${profile}`, kind: "a4", own: "invoice" }],
             emailAvailable: false,
             emailNeedsReceiptContact: false,
@@ -1934,6 +1940,7 @@ describe("a Restaurant profile in its own zones", () => {
     ).toEqual({
       status: 200,
       body: {
+        deviceId: deviceOf(restaurant),
         printers: [],
         emailAvailable: false,
         emailNeedsReceiptContact: false,

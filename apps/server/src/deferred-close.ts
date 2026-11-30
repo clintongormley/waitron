@@ -438,7 +438,8 @@ function normalised(backend: FiscalBackend, request: CloseDeferredRequest): Clos
   };
 }
 
-/** Spelled as staging stores it: a printer id in lower case, an address trimmed. */
+/** Spelled as staging stores it: a printer id in lower case, an address trimmed; the device that
+ * saved it is left out, so a copy held before the save still matches. */
 function normalisedDelivery(delivery: BillInvoiceDelivery | null): BillInvoiceDelivery | null {
   if (delivery === null) return null;
   if (delivery.medium === "receipt") return { medium: "receipt" };
@@ -500,7 +501,9 @@ async function stagedChoice(
     invoiceType: order.invoiceType,
     recipient,
     language,
-    delivery: order.invoiceDelivery === null ? null : billInvoiceDelivery(order.invoiceDelivery),
+    delivery: normalisedDelivery(
+      order.invoiceDelivery === null ? null : billInvoiceDelivery(order.invoiceDelivery),
+    ),
   });
 }
 

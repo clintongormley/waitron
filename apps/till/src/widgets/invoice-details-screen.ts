@@ -19,6 +19,7 @@ import {
   type TillInvoiceDetailsFields,
 } from "./invoice-details-fields.js";
 import { trackDialog } from "./track-dialog.js";
+import { savedElsewhere } from "../state/invoice-printer-here.js";
 import { t } from "../i18n/t.js";
 import type {
   InvoiceDeliveryChoice,
@@ -141,6 +142,15 @@ export class TillInvoiceDetailsScreen extends LitElement {
     return this.#a4Printers().find((printer) => this.#row(printer) === medium);
   }
 
+  /** The staged delivery, unless it is a printer another device chose: this device's payment
+   * prints on its own invoice printer, so the screen starts where this device would print it. */
+  #saved(): InvoiceDeliveryChoice | undefined {
+    const saved = this.savedDelivery;
+    return saved !== undefined && savedElsewhere(saved, this.deliveryOptions?.deviceId)
+      ? undefined
+      : saved;
+  }
+
   #emailAvailable() {
     return this.deliveryOptions?.emailAvailable === true;
   }
@@ -148,14 +158,14 @@ export class TillInvoiceDetailsScreen extends LitElement {
   /** A saved delivery listed as itself: an email while email is not offered, or an A4 while the
    * options are unknown. */
   #savedUnoffered(): InvoiceDeliveryChoice | undefined {
-    const saved = this.savedDelivery;
+    const saved = this.#saved();
     if (saved?.medium === "email" && !this.#emailAvailable()) return saved;
     if (saved?.medium === "a4" && this.deliveryOptions === null) return saved;
     return undefined;
   }
 
   #savedMedium(): DeliveryMedium {
-    const saved = this.savedDelivery;
+    const saved = this.#saved();
     if (saved === undefined || saved.medium === "receipt") return "receipt";
     const listed = this.#a4Printers().find(
       (printer) => saved.medium === "a4" && printer.id === saved.pagePrinterId,
@@ -216,8 +226,9 @@ export class TillInvoiceDetailsScreen extends LitElement {
   }
 
   #openingSend(): InvoiceSend | undefined {
+    const elsewhere = this.savedDelivery !== undefined && this.#saved() === undefined;
     return this.#send(
-      !this.staged && this.savedDelivery === undefined
+      (!this.staged && this.savedDelivery === undefined) || elsewhere
         ? this.#startingMedium()
         : this.#openingMedium(),
     );

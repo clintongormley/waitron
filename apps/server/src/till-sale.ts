@@ -53,6 +53,7 @@ import { receiptLines } from "./receipt-adjustments.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { enqueueOriginalReceipt, enqueueReceiptReprint, printerLookup } from "./receipt-print.js";
+import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { owesOriginal } from "./owed-receipts.js";
 
 export type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
@@ -309,7 +310,12 @@ export async function queueOwedOriginal(
   const ticket = await readSettledTicket(backend, tx, cfg, workingOrderId);
   const made = await enqueueOriginalReceipt(tx, cfg, ticket, sale.id, {
     personId,
-    printers: printerLookup(tx, cfg.origin, { whileSwitchedOff: true }),
+    printers: await saleReceiptLookup(
+      tx,
+      cfg,
+      sale.id,
+      printerLookup(tx, cfg.origin, { whileSwitchedOff: true }),
+    ),
   });
   return typeof made === "object";
 }
@@ -345,7 +351,7 @@ export async function printSaleReceipt(
       await enqueueReceiptReprint(tx, cfg, ticket, existing.id, language, personId);
       return;
     }
-    const printers = printerLookup(tx, cfg.origin);
+    const printers = await saleReceiptLookup(tx, cfg, existing.id, printerLookup(tx, cfg.origin));
     const made = await enqueueOriginalReceipt(tx, cfg, ticket, existing.id, { personId, printers });
     // "not_queued" also covers a receipt that could not be built; only a missing printer is refused.
     if (made === "not_queued" && (await printers("receipt")) === undefined)

@@ -1042,7 +1042,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
     expect(await dishIds(p.bill2)).toEqual(dishes);
     expect(await invoiceOf(v, p.bill2)).toEqual({
       ...invoiceTo(ACME),
-      delivery: { medium: "receipt" },
+      delivery: { medium: "receipt", deviceId: v.cfg.origin.deviceId },
       language: "en-GB",
     });
   });
@@ -1117,7 +1117,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
     expect(await dishIds(p.bill2)).toEqual(dishes);
     expect(await invoiceOf(v, p.bill2)).toEqual({
       ...invoiceTo(ACME),
-      delivery: { medium: "receipt" },
+      delivery: { medium: "receipt", deviceId: v.cfg.origin.deviceId },
       language: "en-GB",
     });
   });

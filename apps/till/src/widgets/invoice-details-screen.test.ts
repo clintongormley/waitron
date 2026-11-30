@@ -288,6 +288,24 @@ describe("till-invoice-details-screen's printer list", () => {
     expect(printerField(gone).value).toBe("a4");
   });
 
+  it("opens a printer another device saved on its own starting choice, and one saved here on it", async () => {
+    const options = { ...listed, deviceId: "till" };
+    const elsewhere = await mount({
+      deliveryOptions: options,
+      staged: true,
+      savedDelivery: { medium: "a4", pagePrinterId: "pp-cellar", deviceId: "phone" },
+    });
+    expect(printerField(elsewhere).value).toBe("a4");
+    expect(closedText(elsewhere)).toBe("Office (A4)");
+    cleanupWidgets();
+    const here = await mount({
+      deliveryOptions: options,
+      staged: true,
+      savedDelivery: { medium: "a4", pagePrinterId: "pp-cellar", deviceId: "till" },
+    });
+    expect(printerField(here).value).toBe("pp-cellar");
+  });
+
   it.each([
     { own: "without", printers: listed.printers.filter((p) => p.own === null), start: "receipt" },
     { own: "with", printers: listed.printers, start: "a4" },

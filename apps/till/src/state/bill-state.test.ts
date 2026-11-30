@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { PartyBill } from "../api/floor-api.js";
 import { setLocale, t } from "../i18n/t.js";
+import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import {
   billLabel,
   billLabelInText,
@@ -252,7 +253,40 @@ describe("printBillOffered", () => {
     ],
     ["an unread open bill at 0.00", { total: "0" }, { ...seen, dishes: undefined }, false],
   ] as const)("%s: %#", (_, over, sight, expected) => {
-    expect(printBillOffered(bill(over), sight)).toBe(expected);
+    expect(printBillOffered(bill(over), null, sight)).toBe(expected);
+  });
+});
+
+describe("printBillOffered for a full invoice saved on another device", () => {
+  const office = equipmentItem("pp-office", "Office", { kind: "a4" });
+  const bar = equipmentItem("p-bar", "Bar", { kind: "receipt" });
+  const noReceipts = {
+    dishes: 1,
+    paymentUnanswered: false,
+    printsReceipts: false,
+    takesPayment: true,
+  };
+  const onThisTill = (invoice: typeof office | null) => ({
+    deviceId: "till",
+    roles: [roleOf("invoice", invoice, [office, bar])],
+  });
+
+  it.each([
+    ["saved as A4, printed on this till's receipt invoice printer", "a4", bar, false],
+    ["saved as A4, with no invoice printer here", "a4", null, false],
+    ["saved as receipt paper, printed on this till's A4 invoice printer", "receipt", office, true],
+  ] as const)("%s", (_name, medium, invoice, offered) => {
+    const invoiceDelivery =
+      medium === "a4"
+        ? ({ medium, pagePrinterId: "pp-up", deviceId: "phone" } as const)
+        : ({ medium, deviceId: "phone" } as const);
+    expect(
+      printBillOffered(
+        bill({ invoiceType: "F1", invoiceDelivery }),
+        onThisTill(invoice),
+        noReceipts,
+      ),
+    ).toBe(offered);
   });
 });
 
