@@ -339,7 +339,11 @@ async function sellAndGiveBackWhole(found: Awaited<ReturnType<typeof standing>>)
   expect(preview.gross).toBe(found.total);
   const after = await standing(saleId);
   expect(after.total).toBe("0.00");
-  expect(after.lines.every((line) => line.lineGross === "0.00")).toBe(true);
+  expect(after.lines.map((line) => line.lineNo)).toEqual(
+    found.lines
+      .filter((line) => line.lineGross === "0.00" && line.setMenuRole !== "set_menu")
+      .map((line) => line.lineNo),
+  );
 }
 
 it("reads an untouched divided set menu as the receipt's own lines, its 0.00 row kept", async () => {
