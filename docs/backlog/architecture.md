@@ -654,8 +654,8 @@ the day figures from recorded transactions. No removal was missed. `recovery_pac
   reports the box down within 35 seconds and starts its fallback reads. The earlier test froze the
   server process and left the socket silent.
   [Till connection plan, Task 4](https://github.com/clintongormley/waitron/blob/0a049fa0ff84a09bb0eb863af66338c63ebeb087/docs/superpowers/plans/2026-11-08-a1308-jr13-till-connection.md#task-4-measure-14-first-half--a-box-that-goes-silent)
-- Measure Find a bill, table warnings and the first write-lock turn of the staff data download
-  on a physical box. Also repeat the download measurement with cold storage.
+- Measure the staff data download's first write-lock turn on a physical box and with cold
+  storage.
   [Replay setup and targets](../superpowers/plans/2026-11-30-a1698-year-query-plans.md)
 
 
