@@ -1249,7 +1249,7 @@ describe("readability warnings in the editor", () => {
       q(el, "[data-test=brand-warning-light], [data-test=brand-fix-light], [data-test=fix-all]"),
     ).toBeNull();
     expect(getComputedStyle(picker).backgroundImage).toContain("repeating-linear-gradient");
-    expect(q(el, "[data-test=pick-dark]")).toBeNull();
+    expect(button(el, "pick-dark").disabled).toBe(false);
     expect(text(preview(el).shadowRoot!.querySelector(".held-note"))).toBe(
       "Showing #ededab until the colour code is complete",
     );

@@ -143,7 +143,7 @@ async function mountOutside(theme: ThemeChoices): Promise<Preview> {
   return el;
 }
 
-it("dims the samples while leaving the note and its controls readable", async () => {
+it("dims the held samples with the note outside them", async () => {
   const { el } = await mountWithLogo(null);
   el.heldNote = "Showing #ededab until the colour code is complete";
   await el.updateComplete;
@@ -152,9 +152,12 @@ it("dims the samples while leaving the note and its controls readable", async ()
   const panels = panel(el, "light").closest(".panels")!;
   expect(Number(getComputedStyle(panels).opacity)).toBeLessThan(1);
   expect(panels.contains(note)).toBe(false);
+  expect(panels.hasAttribute("inert")).toBe(true);
+  expect(panels.contains(el.shadowRoot!.querySelector("wt-segmented-control"))).toBe(false);
   el.heldNote = "";
   await el.updateComplete;
   expect(getComputedStyle(panels).opacity).toBe("1");
+  expect(panels.hasAttribute("inert")).toBe(false);
 });
 
 it("each panel paints its own version of the draft", async () => {

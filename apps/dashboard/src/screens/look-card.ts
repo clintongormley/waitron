@@ -1109,7 +1109,8 @@ export class LookCard extends LitElement {
                     this.#change((d) => typeCode(d, text, this.#expected), { code: true }),
                 },
               })}
-              ${invalidBrand ? nothing : this.#brandLines(draft, busy)} ${this.#keptNote(draft)}
+              ${invalidBrand ? this.#darkLine(draft, busy) : this.#brandLines(draft, busy)}
+              ${this.#keptNote(draft)}
               <wt-segmented-control
                 name="background"
                 label=${t("appearance.background")}

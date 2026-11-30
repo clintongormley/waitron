@@ -774,6 +774,18 @@ describe("step marks", () => {
     expect(labels[3]!.textContent).toBe("115%");
   });
 
+  test("prints the same fractional values as the native range", async () => {
+    const el = (await mount(
+      '<wt-slider label="Zoom" min="0.1" max="0.5" step="0.1" value="0.3" marks></wt-slider>',
+    )) as WtSlider;
+    el.markFormat = String;
+    await el.updateComplete;
+    expect(
+      [...el.shadowRoot!.querySelectorAll('[part="mark-label"]')].map((label) => label.textContent),
+    ).toEqual(["0.1", "0.2", "0.3", "0.4", "0.5"]);
+    expect(partOf(el, "value").textContent).toBe("0.3");
+  });
+
   test("counts whole steps only, from min", async () => {
     const el = (await mount(
       '<wt-slider label="Columns" min="2" max="9" step="3" value="5" marks></wt-slider>',

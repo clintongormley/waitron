@@ -277,7 +277,7 @@ export class WtSlider extends LitElement {
                           style="--mark-at: ${at}"
                           ?data-first=${at === 0}
                           ?data-last=${at === 1}
-                          >${markFormat(this.min + index * this.step)}</span
+                          >${markFormat(this.#onRange(this.min + index * this.step))}</span
                         >`,
                     )}
                   </div>`
