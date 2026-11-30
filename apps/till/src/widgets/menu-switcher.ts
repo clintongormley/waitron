@@ -12,7 +12,7 @@ import { t } from "../i18n/t.js";
 import { orderableMenus } from "../menu-filter.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { menuPeriod, type MenuPeriodRow } from "../state/menu-period.js";
-import { dropdownBoxStyles } from "./dropdown-box-styles.js";
+import { dropdownBoxChevron, dropdownBoxStyles } from "./dropdown-box-styles.js";
 
 registerIcons(DROPDOWN_ICONS);
 
@@ -101,12 +101,7 @@ export class TillMenuSwitcher extends LitElement {
         font-size: calc(var(--wt-font-size-lg) - var(--wt-field-line-width));
         font-weight: var(--wt-font-weight-bold);
       }
-      .menu-box-chevron {
-        flex: none;
-        width: calc(var(--wt-font-size-lg) + var(--wt-space-1) / 2);
-        height: calc(var(--wt-font-size-lg) + var(--wt-space-1) / 2);
-      }
-      .menu-box[data-open] .menu-box-chevron {
+      .menu-box[data-open] .dropdown-box-chevron {
         rotate: 180deg;
       }
       .when {
@@ -237,7 +232,7 @@ export class TillMenuSwitcher extends LitElement {
     >
       <span slot="trigger" class="menu-box-trigger">
         <span data-menu-box-name>${name}</span>
-        <wt-icon class="menu-box-chevron" name="chevron-down" aria-hidden="true"></wt-icon>
+        ${dropdownBoxChevron}
       </span>
       <div class="menu-panel">
         ${

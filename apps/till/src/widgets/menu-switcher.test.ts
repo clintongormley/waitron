@@ -104,9 +104,23 @@ describe("till-menu-switcher", () => {
     expect(dropdown(el).hasAttribute("opens-below")).toBe(true);
     expect(dropdown(el).hasAttribute("fit-trigger")).toBe(true);
     // Drawn without a screen around it, so the box itself makes sure its chevron's shape is known.
-    const chevron = el.shadowRoot!.querySelector<HTMLElement>(".menu-box-chevron")!;
-    expect(chevron.getAttribute("name")).toBe("chevron-down");
+    const chevron = el.shadowRoot!.querySelector<HTMLElement>(".dropdown-box-chevron")!;
+    expect(chevron.getAttribute("name")).toBe("dropdown-chevron");
     expect(chevron.shadowRoot!.querySelector("svg path")).not.toBeNull();
+  });
+
+  it("draws the frame's chevron: about 12 wide in a 20 square", async () => {
+    const { el } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
+      menus: barMenu,
+      selectedId: "cat-bar",
+      service: barService,
+    });
+    await dropdown(el).updateComplete;
+    const chevron = el.shadowRoot!.querySelector<HTMLElement>('[slot="trigger"] wt-icon')!;
+    const square = chevron.getBoundingClientRect();
+    expect([square.width, square.height]).toEqual([20, 20]);
+    const drawn = chevron.shadowRoot!.querySelector("path")!.getBBox();
+    expect((drawn.width * square.width) / 16).toBeCloseTo(11.8, 0);
   });
 
   it("reads Menu while menus are on and none is chosen yet", async () => {

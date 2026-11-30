@@ -7,7 +7,7 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
 import { billLabel, billNumberLabel, shownBills } from "../state/bill-state.js";
-import { dropdownBoxStyles } from "../widgets/dropdown-box-styles.js";
+import { dropdownBoxChevron, dropdownBoxStyles } from "../widgets/dropdown-box-styles.js";
 
 function owes(bill: PartyBill): string {
   if (bill.deferred === true) return t("table.bill_deferred");
@@ -154,7 +154,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
             ? nothing
             : html`<span class="bill-switcher-position">${position}</span>`
         }
-        <wt-icon name="chevron-down" size="lg" aria-hidden="true"></wt-icon>
+        ${dropdownBoxChevron}
       </span>
       ${
         words === undefined
