@@ -349,7 +349,7 @@ it("lets a variant choose its own Vegetarian diet while its parent is Vegan", as
   expect(chip(el, "diet-no_meat").disabled).toBe(true);
 });
 
-it("draws Allergens and Dietary as field labels, quieter than the group label above them", async () => {
+it("paints the Allergens and Dietary headings from the field-label tokens, not uppercase", async () => {
   const { el } = await mount();
   el.style.setProperty("--wt-color-text-muted", "rgb(7, 8, 9)");
   el.style.setProperty("--wt-font-size-sm", "13px");

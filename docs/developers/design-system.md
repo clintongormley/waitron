@@ -4451,8 +4451,7 @@ variant describes itself in no language.
   inherited value with an arrow. An ordinary row for the same value fixes it. Inherit shows
   **None** for an unset parent course and **Unavailable selection** for a course missing from the
   list. The variant's unit always follows the product and appears beside the price.
-- **Allergens and diet**, in the product editor's Details, shows allergen and diet chips directly, under
-  **Allergens** and **Dietary** headings in the Field label role, quieter than the group's own label. “Contains none
+- **Allergens and diet**, in the product editor's Details, shows allergen and diet chips directly. “Contains none
   of the 14” records a reviewed empty allergen set; leaving every allergen unticked without that
   choice remains unreviewed. Gluten and Nuts open indented kind chips. A variant's **Inherit**
   choice keeps its allergens inherited, with the parent's choices muted and read-only;
@@ -4627,7 +4626,8 @@ Two notes on the primitives this pattern uses, both in the table above:
   field left 72px after padding.
 
 Inside Allergens and diet, `dashboard-product-nutrition-picker` draws the choices directly, with no
-second summary. Native button chips expose their pressed state and support Enter and Space.
+second summary. Its **Allergens** and **Dietary** headings use the Field label role, quieter than the
+group's own label. Native button chips expose their pressed state and support Enter and Space.
 An attempted Save with Gluten or Nuts selected without a kind marks each missing kind group,
 opens the section and focuses the first group. Save waits until those local errors are fixed;
 a request refusal alone leaves retry available.
