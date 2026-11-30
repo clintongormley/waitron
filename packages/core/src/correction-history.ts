@@ -35,6 +35,7 @@ import {
 } from "./correction-target.js";
 import { deductionsTaken, type TakenCents } from "./deductions-taken.js";
 import type { RecordSaleLine } from "./record-sale.js";
+import { filedVersionOf } from "./restatement-figures.js";
 import { storedLineFacts } from "./sale-line-rows.js";
 import "./errors.js";
 
@@ -303,10 +304,7 @@ async function refuseMovedFigures(
           [decimalToCents(decimal(line.base)), decimalToCents(decimal(line.tax))].join(),
         ]),
       );
-    const own =
-      sale.restatedTotal === null || sale.restatedVatBreakdown === null
-        ? sale
-        : { total: sale.restatedTotal, vatBreakdown: sale.restatedVatBreakdown };
+    const own = filedVersionOf(sale);
     const storedSplit = splitOf(own.vatBreakdown);
     const filedSplit = splitOf(newest.vatBreakdown);
     if (

@@ -905,6 +905,19 @@ it("refuses when a restatement's filed figures are not its restated ones", async
   });
 });
 
+it("refuses when a restatement's filed total is its restated one but its split is not", async () => {
+  const { saleId, ids } = await sellSteak();
+  const restatement = await correct(saleId, "-1.05", [steakTaken(1, ids[0]!, "-0.87", "-1.05")], {
+    byRestatement: true,
+  });
+  backend.setFiledFigures(restatement.saleId, filed("11.05", ["21.00", "9.14", "1.91"]));
+
+  expect(await captureError(() => preview(saleId))).toMatchObject({
+    code: "sale.correction_not_admitted",
+    params: { reason: CHANGED },
+  });
+});
+
 it("reads each invoice line with what earlier corrections left of it, refusing as the preview does", async () => {
   const { saleId, ids } = await sell();
   await correct(saleId, "-1.05", [steakTaken(1, ids[1]!, "-0.87", "-1.05")]);

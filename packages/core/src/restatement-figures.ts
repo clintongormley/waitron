@@ -55,11 +55,21 @@ export async function figuresOfVersion(tx: Transaction, saleId: SaleId): Promise
     .from(sales)
     .where(eq(sales.id, saleId));
   if (row === undefined) throw new AppError("sale.not_found", { saleId });
-  return storedFigures(
-    row.restatedTotal === null || row.restatedVatBreakdown === null
-      ? { total: row.total, vatBreakdown: row.vatBreakdown }
-      : { total: row.restatedTotal, vatBreakdown: row.restatedVatBreakdown },
-  );
+  return storedFigures(filedVersionOf(row));
+}
+
+type StoredSplit = readonly { rate: string; base: string; tax: string }[];
+
+/** A stored version's filed total in whole cents and split: a restatement's restated ones, else its own. */
+export function filedVersionOf(row: {
+  total: number;
+  vatBreakdown: StoredSplit;
+  restatedTotal: number | null;
+  restatedVatBreakdown: StoredSplit | null;
+}): { total: number; vatBreakdown: StoredSplit } {
+  return row.restatedTotal === null || row.restatedVatBreakdown === null
+    ? { total: row.total, vatBreakdown: row.vatBreakdown }
+    : { total: row.restatedTotal, vatBreakdown: row.restatedVatBreakdown };
 }
 
 /** Figures from a stored total in whole cents and a stored VAT split. */
