@@ -18,6 +18,7 @@ import {
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, floorChipStyles } from "@waitron/ui";
 import { currentLocale, overLimitText, t } from "../i18n/t.js";
+import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
@@ -234,6 +235,8 @@ export class TillCounterScreen extends LitElement {
   #customItemAsk = 0;
   /** The PIN the open window was approved with: it goes to the store with the line it adds. */
   #customItemPin?: CustomItemApproval["override"];
+  /** Set while {@link askCustomItemApproval} waits: a right PIN goes to the store, not a window. */
+  #basketAsk?: { prompt: StringKey; answer: (approved: boolean) => void };
   /** The area's takeaway VAT rates, which the custom item window offers on a takeaway order. */
   @property({ attribute: false }) takeawayVatRates: readonly string[] = [];
   @state() private customItemOpen = false;
@@ -432,16 +435,28 @@ export class TillCounterScreen extends LitElement {
     else this.customItemOpen = true;
   }
 
+  /** Asks for the PIN of someone who holds `order.custom_item` for the basket's unsaved custom
+   * lines; true once a right PIN is the store's approval. Closed or cancelled, false. */
+  askCustomItemApproval(prompt: StringKey): Promise<boolean> {
+    this.#closeCustomItemPin();
+    return new Promise((answer) => {
+      this.#basketAsk = { prompt, answer };
+      void this.#askCustomItemPin();
+    });
+  }
+
   async #askCustomItemPin(): Promise<void> {
     const ask = ++this.#customItemAsk;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       const approvers = await this.api.listApprovers("order.custom_item", { signal: limit.signal });
-      if (ask !== this.#customItemAsk || !this.#takesCustomItems()) return;
+      if (ask !== this.#customItemAsk) return;
+      if (!this.#takesCustomItems()) return this.#closeCustomItemPin();
       this.customItemApproverError = null;
       this.customItemApprovers = approvers;
     } catch {
       if (ask !== this.#customItemAsk) return;
+      this.#closeCustomItemPin();
       this.dispatchEvent(
         new CustomEvent("custom-item-error", {
           detail: "custom_item.approvers_failed",
@@ -463,9 +478,16 @@ export class TillCounterScreen extends LitElement {
     try {
       await this.api.approveCustomItem(personId, pin, { signal: limit.signal });
       if (ask !== this.#customItemAsk) return;
+      const basketAsk = this.#basketAsk;
+      this.#basketAsk = undefined;
       this.#closeCustomItemPin();
-      this.#customItemPin = { personId, pin };
-      this.customItemOpen = true;
+      if (basketAsk === undefined) {
+        this.#customItemPin = { personId, pin };
+        this.customItemOpen = true;
+        return;
+      }
+      this.store.customItemApproval = { personId, pin };
+      basketAsk.answer(this.store.customItemApproval !== undefined);
     } catch (error) {
       if (ask === this.#customItemAsk)
         this.customItemApproverError = approverRefusal(error, personId);
@@ -475,6 +497,8 @@ export class TillCounterScreen extends LitElement {
   }
 
   #closeCustomItemPin(): void {
+    this.#basketAsk?.answer(false);
+    this.#basketAsk = undefined;
     this.#customItemAsk++;
     this.customItemApprovers = undefined;
     this.customItemApproverError = null;
@@ -485,7 +509,10 @@ export class TillCounterScreen extends LitElement {
     return html`<till-supervisor-override-dialog
       .authorizers=${this.customItemApprovers}
       .error=${this.customItemApproverError}
-      .sheet=${{ heading: t("override.title"), prompt: t("custom_item.approval_prompt") }}
+      .sheet=${{
+        heading: t("override.title"),
+        prompt: t(this.#basketAsk?.prompt ?? "custom_item.approval_prompt"),
+      }}
       @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) =>
         void this.#onCustomItemPin(event)}
       @override-cancel=${(event: Event) => {

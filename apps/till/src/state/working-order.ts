@@ -329,13 +329,15 @@ export class WorkingOrderStore {
     this.#dropSpentApproval();
   }
 
+  /** Whether a custom line has no id yet, so a send adds it as new. */
+  get holdsNewCustomLine(): boolean {
+    return this.#lines.some(
+      (line) => line.custom !== undefined && line.workingOrderLineId === undefined,
+    );
+  }
+
   #dropSpentApproval(): void {
-    if (
-      !this.#lines.some(
-        (line) => line.custom !== undefined && line.workingOrderLineId === undefined,
-      )
-    )
-      this.#customItemApproval = undefined;
+    if (!this.holdsNewCustomLine) this.#customItemApproval = undefined;
   }
 
   #refusesSelection(product: TillProduct, setMenuId?: string): boolean {

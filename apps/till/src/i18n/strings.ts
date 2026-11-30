@@ -2870,6 +2870,10 @@ export const en = {
   "custom_item.approval_prompt":
     "You cannot add items that are not on the menu. Someone who can add them must enter their PIN.",
   "custom_item.approvers_failed": "Could not read who can approve this. Try again.",
+  "custom_item.approval_at_pay":
+    "This order has an item that is not on the menu. Someone who can add such items must enter their PIN.",
+  "custom_item.approval_refused":
+    "The approval for the item that is not on the menu was refused. Someone who can add such items must enter their PIN.",
 } as const;
 
 export type StringKey = keyof typeof en;
@@ -5740,6 +5744,10 @@ export const es: Record<StringKey, string> = {
     "No puedes añadir artículos que no están en la carta. Alguien que pueda añadirlos debe introducir su PIN.",
   "custom_item.approvers_failed":
     "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
+  "custom_item.approval_at_pay":
+    "Este pedido tiene un artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
+  "custom_item.approval_refused":
+    "Se rechazó la aprobación del artículo que no está en la carta. Alguien que pueda añadir estos artículos debe introducir su PIN.",
 };
 
 // `en` is its own catalogue, so an explicit English request resolves directly rather than through

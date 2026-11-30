@@ -76,6 +76,7 @@ import {
   type EndedPeriod,
   type LateSendAsked,
 } from "./state/late-send.js";
+import { isCustomItemRefusal } from "./state/custom-item-refusal.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
 import {
@@ -6540,6 +6541,7 @@ export class TillApp extends LitElement {
       // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !retried &&
         ["station.no_replacement", "route.station_inactive"].includes(
@@ -6782,6 +6784,9 @@ export class TillApp extends LitElement {
                   : "open",
           };
         }
+        // A timeout's resend is matched on the basket it sent, so its lines keep no ids until then.
+        if (out.outcome !== "timeout" && this.#store.persisted)
+          await this.#readCustomLineIds(id, session);
       }
     } catch (error) {
       // The terminal may already have captured before the fiscal record was refused (`finalizeCapture`,
@@ -6806,6 +6811,7 @@ export class TillApp extends LitElement {
       // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !retried &&
         ["station.no_replacement", "route.station_inactive"].includes(
@@ -7052,7 +7058,33 @@ export class TillApp extends LitElement {
     const tender = event.target as HTMLElement & { store?: WorkingOrderStore };
     if (tender.store !== this.#store || this.stage !== "order") return;
     event.preventDefault();
-    void this.#askCounterDeadEnds("pay").then(resolve);
+    const asks =
+      this.#store.holdsNewCustomLine &&
+      this.#store.customItemApproval === undefined &&
+      !this.permissions.includes("order.custom_item");
+    void (asks ? this.#askCustomItemApproval("custom_item.approval_at_pay") : Promise.resolve(true))
+      .then((approved) => approved && this.#askCounterDeadEnds("pay"))
+      .then(resolve);
+  }
+
+  /** Asks through the Counter's PIN dialog; false when the Counter is not on screen. */
+  #askCustomItemApproval(prompt: StringKey): Promise<boolean> {
+    const counter = this.renderRoot.querySelector("till-counter-screen");
+    return counter?.askCustomItemApproval(prompt) ?? Promise.resolve(false);
+  }
+
+  /** A stored order's custom line with no id is read back, so no later send adds it again. */
+  async #readCustomLineIds(id: string, session: number): Promise<boolean> {
+    if (this.#hasLeftCounterOrder(id, session) || !this.#store.holdsNewCustomLine) return true;
+    return (await this.#reloadCounterOrder(id, session)) === "read";
+  }
+
+  /** The approval held for the refused send is dropped; a right PIN sends it again. */
+  async #customItemPinAgain(retry: () => Promise<void>): Promise<void> {
+    const session = this.#operatorSession;
+    this.#store.customItemApproval = undefined;
+    if (!(await this.#askCustomItemApproval("custom_item.approval_refused"))) return;
+    if (session === this.#operatorSession) await retry();
   }
 
   async #adoptCreatedCounterNote(
@@ -7763,7 +7795,7 @@ export class TillApp extends LitElement {
     this.#counterSends++;
     const session = this.#operatorSession;
     const id = this.#store.id;
-    const basketVisit = this.#store.loadGeneration;
+    let basketVisit = this.#store.loadGeneration;
     const api = this.api;
     const current = () =>
       session === this.#operatorSession &&
@@ -7839,6 +7871,8 @@ export class TillApp extends LitElement {
           this.#setSavedCounterFlow(parked?.serviceMode);
           if (!(await this.#adoptCreatedCounterNote(id, basketVisit, session, "park"))) return;
           this.#commitBasket(payload);
+          if (!(await this.#readCustomLineIds(id, session))) return;
+          basketVisit = this.#store.loadGeneration;
         }
         const choiceRevision = await this.#saveInvoiceChoice(id, null, api);
         if (choiceRevision !== undefined) {
@@ -7893,6 +7927,7 @@ export class TillApp extends LitElement {
       // Awaited before `finally` so `placing` stays set while the managers are read.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !refusalRetry &&
         ["station.no_replacement", "route.station_inactive"].includes(
@@ -8888,6 +8923,7 @@ export class TillApp extends LitElement {
       // Awaited before `finally` so `parking` stays set while the managers are read.
       else if (approval !== undefined)
         await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+      else if (isCustomItemRefusal(error)) void this.#customItemPinAgain(() => retry(lateSend));
       else if (
         !retried &&
         ["station.no_replacement", "route.station_inactive"].includes(
@@ -21730,6 +21766,7 @@ export class TillApp extends LitElement {
         // Pay tap meanwhile cannot open the late-send window under the PIN dialog.
         if (approval !== undefined)
           return await this.#askLateSendApproval(approval.lateSend, approval.pinError, retry);
+        if (isCustomItemRefusal(error)) return void this.#customItemPinAgain(() => retry(lateSend));
         this.errorKey = counterError(error, "sale.error");
       }
       const code = (error as { code?: string }).code ?? "";
