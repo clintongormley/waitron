@@ -1147,6 +1147,8 @@ export class TillBasket extends LitElement {
                     }
                   : (recordedLine.nutrition ?? null)
               }
+              .extraAllergens=${(pick: SelectedExtra) =>
+                this.modifierLine && this.#extraOwnNutrition(this.modifierLine, pick)?.addAllergens}
               .initialCourse=${this.#modifierCourse}
               .courseSnapshot=${this.modifierLine.course}
               .courseChoices=${this.courses.map((course) => ({ value: course.id, label: course.name }))}

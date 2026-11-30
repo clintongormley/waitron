@@ -12,11 +12,13 @@ import { dish as listedDish } from "../screens/till-table-order-screen.sent-pric
 import { TillBasket } from "./basket.js";
 import { TillCounterScreen } from "../screens/till-counter-screen.js";
 import { ham } from "../screens/till-table-order-screen.test-helpers.js";
+import { offeredExtra } from "../../test/dish-options.js";
 import {
   choiceSelected,
   cleanupWidgets,
   expectButtonsNamed,
   extraCount,
+  extraStepButton,
   mountWidget,
   pickerCancel,
   quantityButton,
@@ -1039,4 +1041,128 @@ describe("editing a row through the dish options panel", () => {
       `${t("action.remove")} Steak`,
     ]);
   });
+});
+
+describe("A1694 the opened row's Contains adds the picked extras' allergens", () => {
+  const breads = {
+    kind: "extras" as const,
+    id: "breads",
+    name: "Breads",
+    customerName: null,
+    kitchenName: null,
+    minPicks: 0,
+    maxPicks: null,
+    items: [
+      offeredExtra("bread", "Bread", "1.00", { maxQuantity: 3, addAllergens: { gluten: {} } }),
+      offeredExtra("butter", "Butter", "0.50", { maxQuantity: 3, addAllergens: { milk: {} } }),
+    ],
+  };
+  const bread = { listId: "breads", productId: "bread", name: "Bread", price: "1.00" };
+  /** The pills under the Contains heading, not the diet pills below them. */
+  const contains = (picker: TillModifierPicker) => {
+    const heading = [
+      ...picker.shadowRoot!.querySelectorAll("[data-line-nutrition] .choice-heading"),
+    ].find((each) => each.textContent!.trim() === "Contains");
+    return [...(heading?.nextElementSibling?.querySelectorAll(".allergen-chip") ?? [])].map(
+      (chip) => chip.textContent!.trim(),
+    );
+  };
+  async function openUnsent(allergens: TillProduct["allergens"]) {
+    const store = new WorkingOrderStore();
+    store.addProduct({ ...dish, allergens, offeredModifiers: [breads] }, "1", {
+      extras: [{ ...bread, quantity: 2 }],
+    });
+    const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+    el.openLineDetails(store.lines[0]!);
+    await el.updateComplete;
+    const picker = pickerOf(el)!;
+    await picker.updateComplete;
+    return { store, picker };
+  }
+
+  it("lists an unsent row's picked extras' allergens beside the dish's, following picks before Save", async () => {
+    setLocale("en");
+    const { store, picker } = await openUnsent({ fish: {} });
+    expect(contains(picker)).toEqual(["Fish", "Cereals containing gluten"]);
+    await userEvent.click(extraStepButton(picker, "pick-breads-butter"));
+    await picker.updateComplete;
+    expect(contains(picker)).toEqual(["Fish", "Cereals containing gluten", "Milk"]);
+    await userEvent.click(extraStepButton(picker, "pick-breads-bread", -1));
+    await userEvent.click(extraStepButton(picker, "pick-breads-bread", -1));
+    await picker.updateComplete;
+    expect(contains(picker)).toEqual(["Fish", "Milk"]);
+    expect(store.lines[0]!.extras).toEqual([{ ...bread, quantity: 2 }]);
+  });
+
+  it("keeps a dish whose allergens are not reviewed as not reviewed, whatever its extras carry", async () => {
+    setLocale("en");
+    const { picker } = await openUnsent(null);
+    const section = picker.shadowRoot!.querySelector("[data-line-nutrition]")!;
+    expect(section.textContent).toContain("Allergens not yet reviewed");
+    expect(section.textContent).not.toContain("Contains");
+    expect(section.textContent).not.toContain("Cereals containing gluten");
+  });
+
+  it.each([
+    {
+      menu: "changed",
+      offered: [{ ...breads, items: [{ ...breads.items[0]!, addAllergens: { sesame: {} } }] }],
+    },
+    { menu: "withdrawn", offered: [] },
+  ])(
+    "uses a sent row's recorded extra allergens when the menu's extra is $menu",
+    async ({ offered }) => {
+      setLocale("en");
+      const store = new WorkingOrderStore();
+      store.loadFrom(
+        "wo-9",
+        [
+          {
+            product: { ...dish, offeredModifiers: offered },
+            quantity: "1",
+            workingOrderLineId: "l-1",
+            extras: [{ ...bread, quantity: 1 }],
+          },
+        ],
+        undefined,
+        4,
+      );
+      const sentAt = "2026-11-12T08:00:00Z";
+      const { el } = await mountWidget<TillBasket>("till-basket", {
+        store,
+        lineDetails: true,
+        readOnly: true,
+        storedLines: {
+          orderId: "wo-9",
+          revision: 4,
+          lines: [
+            {
+              ...listedDish,
+              id: "l-1",
+              productId: dish.id,
+              quantity: "1.000",
+              unitPriceGross: "5.00",
+              sentAt,
+              nutrition: { allergens: { fish: {} }, dietaryDeclarations: [] },
+            },
+            {
+              ...listedDish,
+              id: "l-extra",
+              lineNo: 2,
+              productId: "bread",
+              parentLineNo: 1,
+              listId: "breads",
+              sentAt,
+              nutrition: { allergens: { eggs: {} }, dietaryDeclarations: [] },
+            },
+          ],
+        },
+      });
+      el.openLineDetails(store.lines[0]!);
+      await el.updateComplete;
+      const picker = pickerOf(el)!;
+      await picker.updateComplete;
+      expect(contains(picker)).toEqual(["Eggs", "Fish"]);
+    },
+  );
 });

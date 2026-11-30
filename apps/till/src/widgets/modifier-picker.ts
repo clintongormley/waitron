@@ -13,7 +13,7 @@ import type {
   LeaveReason,
   WtDialog,
 } from "@waitron/ui";
-import type { OptionSelection, OptionSnapshot } from "@waitron/shared";
+import type { OptionSelection, OptionSnapshot, ProductAllergens } from "@waitron/shared";
 import { compareDecimal, decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
@@ -25,6 +25,7 @@ import {
 } from "../state/order-line.js";
 import { optionSnapshotOf } from "../state/held-options.js";
 import { sameExtraSelections } from "../state/held-extras.js";
+import { allergensWithExtras } from "../state/party-allergy.js";
 import {
   lineProductName,
   productName,
@@ -242,6 +243,10 @@ export class TillModifierPicker extends LitElement {
   @property() minQuantityMessage = "";
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) nutrition: LineNutrition | null = null;
+  /** A picked extra's own allergens, which Contains adds to {@link nutrition}'s. */
+  @property({ attribute: false }) extraAllergens?: (
+    extra: SelectedExtra,
+  ) => ProductAllergens | null | undefined;
   @property({ type: Boolean }) recordedWhenSent = false;
   @property({ attribute: false }) stagedRemoval?: StagedRemoval;
   #removalStaged = false;
@@ -565,6 +570,22 @@ export class TillModifierPicker extends LitElement {
         )
       );
     });
+  }
+
+  #nutritionWithExtras(): LineNutrition | null {
+    const { nutrition, extraAllergens } = this;
+    if (nutrition?.allergens == null || extraAllergens === undefined) return nutrition;
+    const picked = [
+      ...this.#selectedExtras(),
+      ...this.#stalePicks().filter((extra) => this.#countOf(extra.listId, extra.productId) > 0),
+    ];
+    return {
+      ...nutrition,
+      allergens: allergensWithExtras(
+        nutrition.allergens,
+        picked.map((extra) => ({ allergens: extraAllergens(extra) ?? null })),
+      ),
+    };
   }
 
   #selectedExtras(): SelectedExtra[] {
@@ -894,7 +915,7 @@ export class TillModifierPicker extends LitElement {
               ${this.#renderRetainedExtras()}`,
       facts: adding
         ? undefined
-        : renderPanelNutrition(this.nutrition, this.recordedWhenSent, {
+        : renderPanelNutrition(this.#nutritionWithExtras(), this.recordedWhenSent, {
             recorded: this.readOnly,
           }),
       beforeAdd: this.#stepsPortions
