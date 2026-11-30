@@ -1,7 +1,8 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
+import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 
 export interface OrderFoot {
   /** Draws Menu; the screen leaves it out while the menu is beside the order. */
@@ -37,7 +38,8 @@ export const orderFootStyles = css`
     --wt-foot-actions-wrap: nowrap;
   }
 
-  .foot-bar .send {
+  .foot-bar .send,
+  [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {
     flex: 1 1 auto;
   }
 
@@ -59,6 +61,16 @@ export const orderFootStyles = css`
   .foot-bar .foot-amount-held {
     font-variant-numeric: tabular-nums;
     font-weight: var(--wt-font-weight-medium);
+  }
+
+  [data-counter-order-foot] .help-anchor {
+    align-self: center;
+  }
+
+  @media ${unsafeCSS(LANDSCAPE_PHONE)}, (width <= 440px) {
+    [data-counter-order-foot] wt-button {
+      --wt-action-padding: 0 var(--wt-space-2);
+    }
   }
 
   .foot-bar .foot-amount-held {

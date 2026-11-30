@@ -232,6 +232,10 @@ export class TillTenderPay extends LitElement {
         }
       }
 
+      .actions:has(+ [data-counter-order-foot]):not(:has(> *)) {
+        display: none;
+      }
+
       .actions {
         display: flex;
         flex-direction: column;
@@ -330,7 +334,6 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) counterFoot?: {
     amount: string | null;
     sendCount: number | null;
-    compact: boolean;
     busy: boolean;
     openMenu?: () => void;
   };
@@ -1209,10 +1212,12 @@ export class TillTenderPay extends LitElement {
   /** `withPlace`: a zone that sends to the kitchen without payment can still send it unpaid. */
   #renderIdlePay(disabled: boolean, withPlace: boolean) {
     if (this.counterFoot && this.store.lineCount === 0) return this.#renderCounterFoot();
+    const foot = this.counterFoot;
     const parkInFoot =
-      this.counterFoot?.compact &&
-      ((this.payOffered && this.counterFoot.amount !== null) ||
-        this.counterFoot.sendCount !== null);
+      foot !== undefined &&
+      ((this.payOffered && foot.amount !== null) ||
+        foot.sendCount !== null ||
+        foot.openMenu !== undefined);
     return html`
       ${this.#opensPaymentWindow() ? nothing : html`${this.#renderCardExtras()}`}
       ${this.#renderFormMessage()}

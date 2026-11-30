@@ -390,11 +390,18 @@ it("the same names under English stay inside their boxes too, no tile breaking a
 });
 
 it("opens Menu on a phone and returns to the same Counter order after adding a dish", async () => {
-  const el = (await mountCounter(390, 844, "2")) as TillCounterScreen;
+  const el = (await mountCounter(390, 844, "5")) as TillCounterScreen;
+  el.orderFlow = "ticket_then_pay";
+  await el.updateComplete;
   const root = el.shadowRoot!;
   const pay = root.querySelector("till-tender-pay")!;
   await pay.updateComplete;
   const menu = pay.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]');
+  const payLabel = inShadow(pay, ".pay-label");
+  expect(textRects(payLabel)[0]?.top).toBe(
+    textRects(payLabel.querySelector(".foot-amount")!)[0]?.top,
+  );
+  expect(textRects(inShadow(pay, '[data-foot="send"]'))).toHaveLength(1);
   expect(menu).not.toBeNull();
   await userEvent.click(menu!);
   const sheet = root.querySelector<HTMLElement>("[data-menu-sheet]")!;
@@ -402,13 +409,42 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   const browser = root.querySelector("till-menu-browser")!;
   await browser.updateComplete;
   await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
+  expect(sheet.querySelector("[data-menu-foot-new]")?.textContent).toContain("42.00");
   await userEvent.click(sheet.querySelector<HTMLElement>("[data-menu-foot]")!);
   expect(sheet).not.toBeVisible();
   expect(root.querySelector("till-basket")).toBeVisible();
   expect(el.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
     ["Café solo", "2"],
-    ["Croquetas", "2"],
+    ["Croquetas", "5"],
   ]);
+});
+
+it("draws the whole name of a counted Spanish dish in the phone Menu", async () => {
+  const screen = (await mountCounter(390, 844, "2")) as TillCounterScreen;
+  setLocale("es-ES");
+  const hamburger = product("burger", "Hamburguesa", "13.50");
+  screen.products = [coffee, hamburger, croquettesDish];
+  screen.menus = servedMenus(
+    [{ id: "drinks", name: "Drinks", isDefault: true, versionId: "drinks-v1" }],
+    screen.products.map((dish) => ({ id: dish.menuItemId!, menuId: "drinks", productId: dish.id })),
+  );
+  screen.store.addMerging(hamburger, "1");
+  await screen.updateComplete;
+  const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  await userEvent.click(inShadow(tender, '[data-foot="menu"]'));
+  const browser = screen.shadowRoot!.querySelector("till-menu-browser")!;
+  await browser.updateComplete;
+  await document.fonts.ready;
+  const name = [
+    ...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"] .name'),
+  ].find((tile) => tile.textContent?.trim() === "Hamburguesa")!;
+  expect(name).toBeVisible();
+  await expect
+    .poll(() =>
+      Math.max(name.scrollWidth - name.clientWidth, name.scrollHeight - name.clientHeight),
+    )
+    .toBeLessThanOrEqual(1);
 });
 
 it("enters a weighed dish in Menu and can remove it from the ticket", async () => {
@@ -437,7 +473,10 @@ it("enters a weighed dish in Menu and can remove it from the ticket", async () =
 
 it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till", async () => {
   const screen = (await mountCounter(844, 390, "2")) as TillCounterScreen;
+  setLocale("es-ES");
   screen.counterFloor = true;
+  screen.zoneName = "Downstairs bar";
+  screen.orderFlow = "ticket_then_pay";
   screen.service = { ...screen.service!, periodName: "Lunch" };
   const { host, el: shell } = await mountWidget<TillShell>("till-shell", {
     formFactor: "till",
@@ -449,7 +488,23 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   shell.append(screen);
   await screen.updateComplete;
   const basket = screen.shadowRoot!.querySelector("till-basket")!;
+  const top = basket.shadowRoot!.querySelector("wt-top-bar")!;
+  expect(top).toBeVisible();
+  expect(top.shadowRoot!.querySelector(".back wt-button")).toBeVisible();
+  expect(top.querySelector(".bill-actions")).toBeVisible();
+  const zone = screen.shadowRoot!.querySelector("[data-service-zone]")!;
+  expect(zone.textContent).toContain("Downstairs bar");
   const scroller = basket.parentElement!;
+  for (let index = 0; index < 5; index++) screen.store.addProduct(croquettesDish, "1");
+  await basket.updateComplete;
+  scroller.scrollTop = scroller.scrollHeight;
+  expect(scroller.scrollTop).toBeGreaterThan(0);
+  expect(top.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    scroller.getBoundingClientRect().top,
+  );
+  const heading = top.shadowRoot!.querySelector(".title")!.getBoundingClientRect();
+  expect(zone.getBoundingClientRect().right).toBeLessThanOrEqual(heading.right + 1);
+  scroller.scrollTop = 0;
   const row = inShadow(basket, '[data-draft-row="0"]');
   await userEvent.click(row);
   await document.fonts.ready;
@@ -458,7 +513,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
     .poll(() => {
       const area = scroller.getBoundingClientRect();
       return Math.max(
-        area.top - row.getBoundingClientRect().top,
+        top.getBoundingClientRect().bottom - row.getBoundingClientRect().top,
         options.getBoundingClientRect().bottom - area.bottom,
       );
     })
@@ -469,7 +524,18 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
       '[data-foot="pay"]',
     ).getBoundingClientRect().bottom,
   ).toBeLessThanOrEqual(390);
-  expect(inShadow(screen.shadowRoot!.querySelector("till-tender-pay"), ".hold")).toBeVisible();
+  const tender = screen.shadowRoot!.querySelector("till-tender-pay");
+  const foot = inShadow(tender, "[data-counter-order-foot]");
+  expect(foot.querySelector(".hold")).toBeVisible();
+  expect(textRects(foot.querySelector(".pay-label")!)[0]?.top).toBe(
+    textRects(foot.querySelector(".foot-amount")!)[0]?.top,
+  );
+  expect(screen.shadowRoot!.querySelector("till-last-added")).toBeNull();
+  const tile = inShadow(
+    screen.shadowRoot!.querySelector("till-menu-browser"),
+    '[data-kind="product"]',
+  );
+  expect(tile.getBoundingClientRect().bottom).toBeLessThanOrEqual(390);
 });
 
 it("keeps a short dish name in one line in the upright 800 px Counter ticket", async () => {
@@ -478,6 +544,10 @@ it("keeps a short dish name in one line in the upright 800 px Counter ticket", a
   const name = inShadow(basket, '[data-draft-row="1"] .product-name');
   expect(name.textContent?.trim()).toBe("Croquetas");
   expect(textRects(name)).toHaveLength(1);
+  await userEvent.click(inShadow(basket, '[data-draft-row="1"]'));
+  const options = basket.querySelector("[data-draft-open-options]")!;
+  const note = basket.querySelector("[data-draft-open-note]")!;
+  expect(options.getBoundingClientRect().top).toBe(note.getBoundingClientRect().top);
 });
 
 it("on a 1280 px till, keeps the basket beside the menu, with the total and the pay buttons whole", async () => {
@@ -486,6 +556,15 @@ it("on a 1280 px till, keeps the basket beside the menu, with the total and the 
   const basket = box(el, "till-basket");
   expect(basket.left).toBeGreaterThanOrEqual(browser.right);
   expect(basket.top).toBeLessThan(browser.bottom);
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  const foot = inShadow(tender, "[data-counter-order-foot]");
+  const pay = inShadow(tender, '[data-foot="pay"]');
+  expect(foot.querySelector(".hold")).toBeVisible();
+  expect(foot.getBoundingClientRect().right - pay.getBoundingClientRect().right).toBeLessThan(20);
+  const ticket = inShadow(el, ".basket-cell");
+  expect(
+    foot.getBoundingClientRect().top - ticket.getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(1);
   const shown = await placement(el);
   const outsideBasket = ["total", "pay button", "hold button"];
   expect(Object.fromEntries(outsideBasket.map((name) => [name, shown[name]]))).toEqual(

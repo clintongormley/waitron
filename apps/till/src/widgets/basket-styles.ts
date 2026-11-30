@@ -27,6 +27,21 @@ export const basketStyles = [
       min-height: var(--wt-tap-min);
     }
 
+    wt-top-bar {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+    }
+
+    .counter-sent-heading {
+      grid-column: 1 / -1;
+      margin: 0;
+      padding: var(--wt-space-2) var(--wt-space-3);
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+      font-weight: var(--wt-font-weight-bold);
+    }
+
     .line-tools:not([hidden]) {
       display: flex;
       flex-direction: column;

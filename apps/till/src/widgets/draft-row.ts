@@ -206,7 +206,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
             ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
               >${name}</span
             >${view.nutrition}<slot name=${`mark-${index}`}></slot>${lineMarks(line)}</span
-          >${rowMore(more)}${rowNote(line.note)}${view.sent ? html`<span class="row-more" data-counter-sent>${t("table.sent_title")}</span>` : nothing}</span
+          >${rowMore(more)}${rowNote(line.note)}</span
         >
         ${
           view.priceBefore === undefined

@@ -2,6 +2,7 @@ import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { type BillDiscountsView, discountFoot, discountsUnder } from "./bill-discount-row.js";
 import "./modifier-picker.js";
 import "./order-kitchen-note.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
 import { basketStyles } from "./basket-styles.js";
@@ -109,6 +110,7 @@ export class TillBasket extends LitElement {
   /** Each unsent line as one compact row (`draft-row.ts`); sent lines keep the full row. */
   @property({ type: Boolean }) compactRows = false;
   @property({ type: Boolean }) counterTicket = false;
+  @property({ attribute: false }) counterBack?: () => void;
   /** The compact rows held ready to drag. */
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
   @property({ attribute: false }) openedLine?: OrderLine;
@@ -574,7 +576,19 @@ export class TillBasket extends LitElement {
             this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
           )
         : nothing;
-    const beforeLines = billLabel ? noteMenu : kitchenNote;
+    const beforeLines = this.counterTicket
+      ? html`<wt-top-bar
+            .backLabel=${this.counterBack ? t("counter.floor_back") : null}
+            .backDisabled=${this.orderInFlight}
+            @wt-back=${this.counterBack}
+          >
+            <slot name="counter-title" slot="title"></slot>
+            <div slot="action">${noteMenu}</div>
+          </wt-top-bar>
+          <slot name="counter-status"></slot>`
+      : billLabel
+        ? noteMenu
+        : kitchenNote;
     const afterLines = billLabel ? kitchenNote : nothing;
     if (lines.length === 0) {
       return html`${beforeLines} ${this.#pausedNote()}
@@ -592,14 +606,26 @@ export class TillBasket extends LitElement {
     const adjustable = this.readOnly
       ? null
       : adjustableListing(this.store, listing, this.orderInFlight);
+    const rows = shown.map(([line, index]) => {
+      const listed = this.#listed(line, listing);
+      const sent = listed !== undefined && (listed.sentAt !== null || listed.firedAt !== null);
+      return {
+        line,
+        index,
+        listed,
+        sent,
+        counterSent: this.counterTicket && (sent || this.#sentLine(line) !== undefined),
+      };
+    });
+    const sentRows = rows.filter((row) => row.counterSent);
+    const ordered =
+      sentRows.length === 0 ? rows : [...sentRows, ...rows.filter((row) => !row.counterSent)];
     return html`
       ${beforeLines} ${this.#pausedNote()}
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
-        ${shown.map(([line, index]) => {
-          const listed = this.#listed(line, listing);
+        ${sentRows.length === 0 ? nothing : html`<h3 class="counter-sent-heading" data-counter-sent>${t("table.sent_title")}</h3>`}
+        ${ordered.map(({ line, index, listed, sent, counterSent }) => {
           const setMenuPrice = line.setMenuId === undefined ? undefined : this.placedPrice?.(line);
-          const sent = listed !== undefined && (listed.sentAt !== null || listed.firedAt !== null);
-          const counterSent = this.counterTicket && (sent || this.#sentLine(line) !== undefined);
           const ended = line.blocked === undefined ? line.endedPeriod : undefined;
           const compactSent = counterSent && this.readOnly;
           if ((this.compactRows && !sent && !counterSent) || compactSent) {
@@ -760,7 +786,6 @@ export class TillBasket extends LitElement {
                     ? this.#lineActions(line, index, listed, sent, adjustable)
                     : nothing
                 }
-                ${counterSent ? html`<span class="name" data-counter-sent>${t("table.sent_title")}</span>` : nothing}
                 ${this.#extrasRow(line, index)} ${this.#extrasEditor(line)}
                 ${(line.extras ?? []).map(
                   // No remove control: a pick goes only with its dish. Its own allergens and diet sit

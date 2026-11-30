@@ -658,10 +658,11 @@ Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como
 Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones del plato.
 
 En **Mostrador**, añadir el mismo plato con las mismas opciones aumenta la cantidad de su fila.
-Toca la fila para cambiar la cantidad o abrir **Opciones** o **Nota**. Elige **Cobrar** cuando el
-cliente vaya a pagar, o **Enviar** para empezar a preparar el pedido si el mostrador lo permite.
-Abre el pedido enviado desde **En espera** cuando el cliente venga a pagar. En una pantalla
-estrecha, **Carta** abre los platos y **Pedido** vuelve a la cuenta.
+Toca la fila para cambiar la cantidad o abrir **Opciones** o **Nota**. Para dar notas distintas a
+dos porciones, toca la flecha junto a la fila y abre cada porción por separado. Elige **Cobrar**
+cuando el cliente vaya a pagar, o **Enviar** para empezar a preparar el pedido si el mostrador
+lo permite. Abre el pedido enviado desde **En espera** cuando el cliente venga a pagar. En una
+pantalla estrecha, **Carta** abre los platos y **Pedido** vuelve a la cuenta.
 
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 

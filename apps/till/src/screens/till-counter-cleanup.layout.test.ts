@@ -280,7 +280,7 @@ it("A738 table last-added occupies flow space after the final product row at 390
 
 for (const width of [390, 1280])
   it.each(["light", "dark"] as const)(
-    `A738 Counter order has its theme surface and a heavier divider at ${width} in %s`,
+    `Counter order has its theme surface and a hairline above the foot at ${width} in %s`,
     async (theme) => {
       await page.viewport(width, 844);
       const store = new WorkingOrderStore();
@@ -297,13 +297,13 @@ for (const width of [390, 1280])
       expect(getComputedStyle(panel).backgroundColor).toBe(
         getComputedStyle(reference).backgroundColor,
       );
-      expect(
-        parseFloat(
-          width === 390
-            ? getComputedStyle(panel).borderBlockStartWidth
-            : getComputedStyle(panel).borderInlineStartWidth,
-        ),
-      ).toBeGreaterThan(1);
+      const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+      await tender.updateComplete;
+      const bar = tender.shadowRoot!.querySelector("wt-foot-button-bar")!;
+      await bar.updateComplete;
+      expect(getComputedStyle(bar.shadowRoot!.querySelector("footer")!).borderBlockStartWidth).toBe(
+        "1px",
+      );
     },
   );
 
@@ -382,10 +382,12 @@ it("A738 Counter keeps service and equipment status above the new basket", async
   expect(el.shadowRoot!.querySelector("[data-receipt-status]")?.textContent).toContain(
     "No receipt printer",
   );
-  const status = el.shadowRoot!.querySelector<HTMLElement>(".service-period");
+  const status = el.shadowRoot!.querySelector<HTMLElement>("[data-receipt-status]")!;
   const basket = el.shadowRoot!.querySelector("till-basket")!;
-  expect(status!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    basket.getBoundingClientRect().top,
+  await basket.updateComplete;
+  const empty = basket.shadowRoot!.querySelector(".empty")!;
+  expect(status.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    empty.getBoundingClientRect().top,
   );
   expect(el.shadowRoot!.querySelector("[data-service-zone]")?.textContent).toContain("Garden");
 });

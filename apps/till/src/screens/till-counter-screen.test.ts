@@ -511,9 +511,48 @@ describe("till-counter-screen", () => {
     expect(el.store.lines).toHaveLength(0);
   });
 
+  it.each([false, true])(
+    "unfolds and folds an editable Counter row (parked %s)",
+    async (parked) => {
+      const product = { ...coffee, menuItemId: "offer-coffee" };
+      const store = new WorkingOrderStore();
+      const savedIds = parked ? ["cup-one", "cup-two"] : undefined;
+      if (savedIds === undefined) store.addProduct(product, "2");
+      else
+        store.loadFrom("parked", [
+          { product, quantity: "2", workingOrderLineId: savedIds[0], portionLineIds: savedIds },
+        ]);
+      const { el } = await mount({ store });
+      const basket = el.shadowRoot!.querySelector("till-basket")!;
+      const split = basket.querySelector<HTMLElement>("[data-split-draft-line]");
+      expect(split).toBeVisible();
+      await userEvent.click(split!);
+      expect(
+        store.lines.map((line) => [line.quantity, line.workingOrderLineId, line.portionLineIds]),
+      ).toEqual([
+        ["1", savedIds?.[0], undefined],
+        ["1", savedIds?.[1], undefined],
+      ]);
+      expect(store.total).toBe("3.00");
+      await basket.updateComplete;
+      expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(2);
+      const fold = basket.querySelector<HTMLElement>("[data-fold-draft-family]");
+      expect(fold).toBeVisible();
+      await userEvent.click(fold!);
+      expect(
+        store.lines.map((line) => [line.quantity, line.workingOrderLineId, line.portionLineIds]),
+      ).toEqual([["2", savedIds?.[0], savedIds]]);
+      expect(store.total).toBe("3.00");
+    },
+  );
+
   it("marks a placed collect dish sent without offering dish edits or Send", async () => {
     const store = new WorkingOrderStore();
-    store.loadFrom("placed", [{ product: coffee, quantity: "1", workingOrderLineId: "coffee" }]);
+    const tea = { ...coffee, id: "tea", name: "Tea" };
+    store.loadFrom("placed", [
+      { product: coffee, quantity: "1", workingOrderLineId: "coffee" },
+      { product: tea, quantity: "1", workingOrderLineId: "tea" },
+    ]);
     const { el } = await mount({
       store,
       stage: "collect",
@@ -522,12 +561,18 @@ describe("till-counter-screen", () => {
       nutritionLines: {
         orderId: "placed",
         revision: 0,
-        lines: [tabLine({ id: "coffee", name: coffee.name })],
+        lines: [
+          tabLine({ id: "coffee", name: coffee.name }),
+          tabLine({ id: "tea", name: tea.name }),
+        ],
       },
     });
     const basket = el.shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
-    expect(basket.shadowRoot!.querySelector("[data-counter-sent]")?.textContent).toContain("Sent");
+    const sent = basket.shadowRoot!.querySelectorAll("[data-counter-sent]");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.textContent).toContain("Sent");
+    expect(basket.shadowRoot!.querySelectorAll("[data-draft-row]")).toHaveLength(2);
     expect(basket.shadowRoot!.querySelector("wt-stepper, .remove")).toBeNull();
     const pay = tender(el);
     await pay.updateComplete;

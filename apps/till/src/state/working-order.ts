@@ -822,12 +822,16 @@ export class WorkingOrderStore {
     if (line === undefined || !takesExtras(line.product)) return;
     const count = Number(line.quantity);
     if (!Number.isInteger(count) || count < 2) return;
+    const stored = line.portionLineIds;
+    if (line.workingOrderLineId !== undefined && stored?.length !== count) return;
     line.quantity = "1";
+    delete line.portionLineIds;
     line.noMerge = true;
     if (this.#lastAdded === line) this.#lastAdded = undefined;
-    const rest = Array.from({ length: count - 1 }, () => {
+    const rest = Array.from({ length: count - 1 }, (_, index) => {
       const copy = copyLine(line);
       delete copy.draftLineId;
+      if (stored !== undefined) copy.workingOrderLineId = stored[index + 1];
       return copy;
     });
     this.#lines.splice(index + 1, 0, ...rest);
@@ -846,6 +850,9 @@ export class WorkingOrderStore {
     const unitGross = lineGross({ ...line, quantity: "1" });
     for (const member of family) {
       if (!this.#lines.includes(member) || !takesExtras(member.product)) return undefined;
+      // A folded saved row means one unit per id. A changed count must stay on the id edited.
+      if (member.workingOrderLineId !== undefined && Number(member.quantity) !== 1)
+        return undefined;
       const candidate = { ...member };
       delete candidate.noMerge;
       if (
@@ -865,6 +872,8 @@ export class WorkingOrderStore {
     const quantity = sumDecimals(family.map((member) => decimal(member.quantity)));
     if (lineGross({ ...first, quantity }) !== sumDecimals(family.map(lineGross))) return;
     first.quantity = quantity;
+    if (first.workingOrderLineId !== undefined)
+      first.portionLineIds = family.map((member) => member.workingOrderLineId!);
     delete first.noMerge;
     for (const member of family) {
       this.#splitFamilies.delete(member);

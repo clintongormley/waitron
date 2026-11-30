@@ -251,8 +251,8 @@ for (const kind of ["counter", "table"] as const)
           };
           if (narrowCounter) await showCounterMenu(screen);
           const strip = screen.shadowRoot!.querySelector<LitElement>("till-last-added");
-          // A table side by side has no Last added: the order beside the menu shows the new line.
-          if (kind === "table" && width === 1280) expect(strip).toBeNull();
+          // The order beside the menu shows the new line.
+          if (width === 1280) expect(strip).toBeNull();
           else {
             await strip!.updateComplete;
             const bounds = strip!.getBoundingClientRect();
@@ -283,6 +283,9 @@ for (const kind of ["counter", "table"] as const)
             .shadowRoot!.querySelector<HTMLElement>(".body")!
             .scrollTo({ top: 0, behavior: "instant" });
           document.scrollingElement!.scrollTo({ top: 0, behavior: "instant" });
+          screen
+            .shadowRoot!.querySelector<HTMLElement>(".basket-cell")
+            ?.scrollTo({ top: 0, behavior: "instant" });
           // A narrow table's menu sheet draws no service lines; every other layout shows them.
           if (kind === "table" && width === 390) {
             expect(screen.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
@@ -291,7 +294,7 @@ for (const kind of ["counter", "table"] as const)
             await expect
               .poll(() => {
                 const status = screen
-                  .shadowRoot!.querySelector<HTMLElement>(".service-period")!
+                  .shadowRoot!.querySelector<HTMLElement>("[data-receipt-status]")!
                   .getBoundingClientRect();
                 return status.top >= 0 && status.bottom <= innerHeight;
               })
@@ -368,6 +371,10 @@ for (const kind of ["counter", "table"] as const)
                 ].at(-1)!
               : strip.shadowRoot!.querySelector<HTMLElement>("[data-last-added-detail]")!;
           await userEvent.click(lineDetail, { delay: 650 });
+          if (screen instanceof TillCounterScreen && strip === null) {
+            const basket = screen.shadowRoot!.querySelector("till-basket")!;
+            await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
+          }
           await expect.poll(() => within(screen, "till-modifier-picker")).not.toBeNull();
           const picker = within(
             screen,

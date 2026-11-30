@@ -14,7 +14,8 @@ watcher cleared it at 19:17.
   `OpenDraftRow` and `draftSlotStyles` in `screens/till-counter-screen.ts` and use the Counter's
   existing remove action for the bin at one. Share compact rows through `widgets/basket.ts`.
   Use `nutritionLines` for sent status and keep `storedLines` as the list used to edit. Share the
-  muted sent-row presentation with the table ticket. Serve and Fire stay at tables. Reuse
+  muted sent-row presentation with the table ticket. Serve and Fire stay at tables. The watcher's
+  20:39 reply keeps a working chevron for editable portions, preserving each saved portion's id. Reuse
   `addMerging` for Counter's new matching unit dishes, with saved sent rows, weighed dishes and
   set-menu items kept separate. Keep the existing app case that opens the sent unpaid ticket
   through Waiting. Paid orders keep their preview, Hand over, kitchen note and Move to station.
@@ -27,8 +28,10 @@ watcher cleared it at 19:17.
   A nonempty zero-total order or an already invoiced unpaid order keeps direct tender controls.
   Set-menu orders use the shared Pay panel in both cases, as required by #4275.
   Hold, Full invoice, receipt language, balance and recovery remain available where offered today.
-- [ ] **Place and verify.** Keep the menu and last-added strip on the wide till's left and dock the
-  foot under the ticket on the right. Keep dining choice above the rows. Keep the separate total
+- [ ] **Place and verify.** Keep the menu beside the ticket on a wide till. The watcher's 20:31
+  picture review moves the top bar and zone title into this slice, keeps Last added in the phone
+  Menu sheet only, and joins the ticket to the foot with Park beside the main actions. Keep dining
+  choice above the rows. Keep the separate total
   where Pay can't show it. At phone width reuse `tableMenuSheet` and show that returning to Order
   keeps its basket in `till-counter-screen.layout.test.ts`. Run changed cases, the Counter axe
   suite, `till-table-order-screen.open-row.test.ts`, `till-app-counter-payment-window.test.ts`,
@@ -39,6 +42,6 @@ watcher cleared it at 19:17.
 Estimate 275–425 added product lines and 135–205 test lines. Report adds and deletes and take
 1.5 times either estimate to the watcher. Keep the app, basket and tender within their current
 caps. Extract the Counter mount from `till-app.ts` if that cap requires it. The current Counter Pay
-panel landed in #4516. [12c's columns and Counter title](2026-11-30-till-redesign-order-12-wide-order.md)
+panel landed in #4516. [12c's shared columns](2026-11-30-till-redesign-order-12-wide-order.md)
 and 9c/9d's drag and selection have their own scope. Carry over the bar from A1707 if it lands first.
 [Handheld entry follows](2026-11-30-h-a1709-handheld-counter.md). Build after watcher clearance.

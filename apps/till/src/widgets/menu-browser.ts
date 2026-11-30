@@ -135,6 +135,14 @@ export class TillMenuBrowser extends LitElement {
         );
       }
 
+      :host([wrap-dish-names]) [data-kind="product"] .name {
+        --name-ellipsis-room: 0px;
+        display: flow-root;
+        overflow: visible;
+        overflow-wrap: anywhere;
+        text-overflow: clip;
+      }
+
       :host([pinned-head]) [data-menu-head] {
         position: sticky;
         top: 0;
@@ -236,6 +244,9 @@ export class TillMenuBrowser extends LitElement {
   @property({ type: Boolean }) handheld = false;
   /** A menu box is slotted, so the head is drawn, and weighing waits, before a menu is chosen. */
   @property({ type: Boolean }) hasMenuBox = false;
+  /** Room for a full dish name when its menu takes the phone screen. */
+  @property({ type: Boolean, attribute: "wrap-dish-names" }) wrapDishNames = false;
+
   /** Keeps the head in view while the tiles scroll under it. */
   @property({ type: Boolean, reflect: true, attribute: "pinned-head" }) pinnedHead = false;
   @property({ type: Boolean }) locked = false;
