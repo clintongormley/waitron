@@ -312,17 +312,14 @@ describe("spare following", () => {
           ),
         ),
       );
-      let observePass!: () => void;
-      const firstObservation = new Promise<void>((resolve) => {
-        observePass = resolve;
-      });
+      let observedPass = false;
       const events: string[] = [];
       const follow = vi.fn(async (args: FollowArgs) => {
         let exited: { exitCode: number | null; category: string } | null = null;
         return {
           exit: () => {
-            // The pass checks the exit after publishing the observation.
-            observePass();
+            // Remember the pass after its progress expires.
+            observedPass = true;
             return exited;
           },
           read: async () => {
@@ -342,7 +339,7 @@ describe("spare following", () => {
         openStore: () => store,
         follow,
       });
-      await firstObservation;
+      await vi.waitFor(() => expect(observedPass, "spare follower reported a pass").toBe(true));
       return { events, follow, out: join(dir, SPARE_FOLLOW_DIR, VENUE_FILE) };
     }
 
