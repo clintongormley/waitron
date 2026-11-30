@@ -159,6 +159,40 @@ describe("till-menu-switcher", () => {
     ).toBeTruthy();
   });
 
+  it("ticks the chosen menu with the frame's 18 check, 16 in, its name 50 in", async () => {
+    const { el } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
+      menus: twoMenus,
+      selectedId: "cat-lunch",
+      service: barService,
+    });
+    await open(el);
+    for (const row of rows(el)) {
+      const edge = row.getBoundingClientRect().left;
+      const tick = row.querySelector<HTMLElement>("[data-row-check]")!;
+      const square = tick.getBoundingClientRect();
+      expect(tick.getAttribute("name")).toBe("choice-check");
+      expect([square.width, square.height, square.left - edge]).toEqual([18, 18, 16]);
+      const name = row.querySelector("[data-menu-row-name]")!.getBoundingClientRect();
+      expect(name.left - edge).toBe(50);
+    }
+  });
+
+  it("sets Now and Next 6 apart at the frame's line height, a one-menu panel 131 tall", async () => {
+    const { el } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
+      menus: barMenu,
+      selectedId: "cat-bar",
+      service: barService,
+    });
+    await open(el);
+    const [now, next] = [...el.shadowRoot!.querySelectorAll("dd")].map((value) =>
+      value.getBoundingClientRect(),
+    );
+    // The frame's 15 px text at its 1.35 line height (20.25), and 6 between the rows.
+    expect(now!.height).toBeCloseTo(20.25, 1);
+    expect(next!.top - now!.top).toBeCloseTo(26.25, 0);
+    expect(popup(el).getBoundingClientRect().height).toBeCloseTo(131, 0);
+  });
+
   it("lists only menus on now, guests first, each with its For line, and ticks the chosen one", async () => {
     setLocale("en-GB");
     const { el } = await mountWidget<TillMenuSwitcher>("till-menu-switcher", {
