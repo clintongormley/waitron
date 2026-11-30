@@ -828,6 +828,15 @@ swap (rows copied, a held different row a conflict).
   each live list names `sale_reissues`.
 - [ ] **Steps 2–5:** run, implement, rerun, commit.
 
+As built (2026-11-30, PR 4b): Task 4.3b's bank-details lookup (`receipt-deferred-payment.ts`) and
+deferred-close's `reissued` state are not built, because `recordReissue` refuses an unpaid receipt
+(`unpaid`), so neither can be reached; both move to Task 9.1. `advance-taken-off.ts` gets no test:
+`recordReissue` refuses a receipt that is an advance or takes one off. The order detail's `reissue`
+block carries the two numbers and the customer, not totals or who. The tax-office screen and its CSV
+show `reissueOf`; the accountant workbook carries no link column. Find a bill gives the swap's full
+invoice the receipt's ways of paying. A handover return copies the `sale_reissues` row, and
+`handover-return.ts` is its second writer in `scripts/write-path-tables.json`.
+
 ## PR 4c (FISCAL, half a day; about +80 product lines, +450 test lines): corrections after the swap
 
 Task 4.5, after PR 4b.
@@ -1047,13 +1056,14 @@ beside it. (ii) Closed as a deferred payment (settled with a `deferred` tender,
 `deferred-close.ts:161-173`): the accountant's deferred sheet (`listDeferredPaymentInvoices`,
 `deferred-payment-export.ts:37`) keeps the receipt's row and gains a `reissuedAs` column beside
 `replacedBy` (`:27-28`) naming the full invoice, so the accountant chases the full invoice's number.
-In both, the full invoice's paper prints the receipt's bank details (`receipt-deferred-payment.ts`
-follows the link since Task 4.3) and what is owed. **Default if the adviser disagrees:** leave it
+In both, the full invoice's paper prints the receipt's bank details (Task 9.1 makes
+`receipt-deferred-payment.ts` follow the link; see Task 4.4b's as-built note) and what is owed. **Default if the adviser disagrees:** leave it
 refused.
 
 ### Task 9.1
 
-**Files:** `record-reissue.ts` (drop `unpaid`), `deferred-payment-export.ts`, the deferred-payments
+**Files:** `record-reissue.ts` (drop `unpaid`), `receipt-deferred-payment.ts` (bank details follow the
+link), `deferred-close.ts` (a `reissued` state, either side), `deferred-payment-export.ts`, the deferred-payments
 list and collection lookups (find with `rg -ln "deferred" apps/server/src/*.ts -g '!*.test.ts'`), the paper.
 Tests: an issued, unsettled €9.00 receipt made a full invoice, then paid €9.00 in cash, settles the
 receipt, and outstanding listed it with FF/15 beside it before; an R1 of −€3.00 on FF/15 first makes
