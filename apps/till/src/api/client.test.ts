@@ -6628,6 +6628,7 @@ describe("a custom item's approval", () => {
       undefined,
       null,
       "eat_in",
+      null,
       undefined,
       undefined,
       undefined,
@@ -6638,7 +6639,14 @@ describe("a custom item's approval", () => {
     [
       "pay",
       (api, customItemApproval) =>
-        api.pay({ dining: "eat_in", expectedEdit: null, id: "wo-1", lines, customItemApproval }),
+        api.pay({
+          dining: "eat_in",
+          expectedEdit: null,
+          id: "wo-1",
+          lines,
+          shownInvoice: null,
+          customItemApproval,
+        }),
     ],
     [
       "parkOrder",
