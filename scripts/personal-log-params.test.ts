@@ -145,6 +145,7 @@ const NOT_PERSONAL: ReadonlyMap<string, string> = new Map([
   ["set_menu.moves_with_set_menu.dishName", "the stored dish's product name"],
   ["special_day.date_taken.name", "the name of a special day"],
   ["role.name_taken.name", "the name of an access role"],
+  ["staff_role.areas_in_use.areaLabel", "the name of a department or prep station"],
   ["staff_role.name_taken.name", "the name of a staff role"],
   ["station.name_taken.name", "the name of a station"],
   ["station.thresholds_invalid.name", "the name of a station"],

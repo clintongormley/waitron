@@ -200,7 +200,7 @@ async function staffRoleScope(
     );
     const places = areas
       .filter(({ area }) => excluded.has(areaKey(area)))
-      .map(({ name, area }) => ({ name, kind: area.kind }));
+      .map(({ name, area }) => ({ areaLabel: name, kind: area.kind }));
     if (places.length > 0)
       throw new AppError("staff_role.areas_in_use", { role: role.name, places });
   }

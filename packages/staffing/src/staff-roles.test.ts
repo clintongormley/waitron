@@ -329,8 +329,8 @@ describe("staff roles", () => {
       params: {
         role: "Cook",
         places: [
-          { name: "Dining room", kind: "department" },
-          { name: "Dining room", kind: "station" },
+          { areaLabel: "Dining room", kind: "department" },
+          { areaLabel: "Dining room", kind: "station" },
         ],
       },
     });
@@ -341,7 +341,7 @@ describe("staff roles", () => {
     );
     await expect(narrow()).rejects.toMatchObject({
       code: "staff_role.areas_in_use",
-      params: { role: "Cook", places: [{ name: "Dining room", kind: "station" }] },
+      params: { role: "Cook", places: [{ areaLabel: "Dining room", kind: "station" }] },
     });
     await inTx((tx) =>
       saveSpecialDayStaffing(tx, specialDayId, [{ area: station, dateId, blocks: null }]),

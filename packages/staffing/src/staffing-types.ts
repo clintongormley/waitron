@@ -19,11 +19,6 @@ export interface StaffRole {
   hidden?: true;
 }
 
-export type StaffRoleAreasInUse = {
-  role: string;
-  places: { name: string; kind: AreaRef["kind"] }[];
-};
-
 export interface ListedStaffRole extends StaffRole {
   /** Every holder's display name, whatever their status, in name order. */
   holderNames: string[];

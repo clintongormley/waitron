@@ -168,7 +168,7 @@ it("saves Works in and shows a painted-place refusal beside that choice", async 
           code: "staff_role.areas_in_use",
           params: {
             role: "Cook",
-            places: [{ name: "Dining", kind: "station" }],
+            places: [{ areaLabel: "Dining", kind: "station" }],
           },
         };
       },
