@@ -20,6 +20,7 @@ import type { TillShell } from "../widgets/till-shell.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { PrintProblem, TabLine } from "../api/kitchen-api.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
+import { menuBox, menuBoxName, menuBoxTrigger } from "../widgets/menu-switcher.test-helpers.js";
 import {
   DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
   type SubmitDraftDetail,
@@ -169,21 +170,22 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(scrim.getBoundingClientRect().top).toBe(drill.getBoundingClientRect().top);
     expect(getComputedStyle(scrim).backgroundColor).toBe("rgb(7, 8, 9)");
 
-    const picker = browser(el)
-      .querySelector("till-menu-switcher")!
-      .shadowRoot!.querySelector("wt-combobox")!;
-    const field = getComputedStyle(picker.shadowRoot!.querySelector(".field")!);
+    const switcher = browser(el).querySelector("till-menu-switcher")!;
+    const picker = menuBox(switcher);
+    const field = getComputedStyle(menuBoxTrigger(switcher));
     expect([
       field.height,
       field.borderTopWidth,
       field.borderTopLeftRadius,
       field.backgroundColor,
     ]).toEqual([`${token("--wt-tap-min")}px`, "1px", "8px", "rgb(4, 5, 6)"]);
-    expect(picker.shadowRoot!.querySelector(".field-label")?.checkVisibility() ?? false).toBe(
-      false,
+    // The box shows the menu's name and nothing else: no label above it, no count.
+    expect(switcher.shadowRoot!.querySelector('[slot="trigger"]')!.textContent!.trim()).toBe(
+      browser(el).menu!.name,
     );
-    const value = getComputedStyle(picker.shadowRoot!.querySelector(".value")!);
-    expect([value.fontSize, value.fontWeight]).toEqual(["19px", "600"]);
+    const value = getComputedStyle(switcher.shadowRoot!.querySelector("[data-menu-box-name]")!);
+    // The frame's 17 against its 18 large size: one line width under the large size.
+    expect([value.fontSize, value.fontWeight]).toEqual(["18px", "600"]);
     const search = browser(el)
       .shadowRoot!.querySelector("wt-input")!
       .shadowRoot!.querySelector(".field")!;
@@ -196,6 +198,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       t.getBoundingClientRect(),
     );
     const pickerBox = picker.getBoundingClientRect();
+    expect(row.top - pickerBox.bottom).toBe(token("--wt-space-2") + token("--wt-space-1") / 2);
     expect([pickerBox.left, pickerBox.right, row.left, row.right]).toEqual([
       start,
       end,
@@ -786,20 +789,26 @@ describe("till-table-order-screen: the menu sheet's header", () => {
     const { el, host } = await phone({ service: open, zoneName: "Dining room" });
     for (const line of lines) expect(found(el, line), line).toBeNull();
 
-    el.service = { ...open, open: false };
+    el.service = { ...open, open: false, keepOpen: null };
     el.departmentName = "Restaurant";
     await el.updateComplete;
-    const closed = found(el, "[data-menu-sheet] [data-service-closed]")!;
-    expect(closed.textContent!.trim()).toBe("Restaurant is closed: no period is running");
+    // The box says the department is closed, so the sheet draws no line of its own for it.
+    expect(found(el, "[data-service-closed]")).toBeNull();
+    const switchers = sheet(el)!.querySelectorAll("till-menu-switcher");
+    expect(switchers).toHaveLength(1);
+    await switchers[0]!.updateComplete;
+    expect(menuBoxName(switchers[0]!)).toBe("No menu on");
+    expect(
+      switchers[0]!.shadowRoot!.querySelector("dd")!.textContent!.replace(/\s+/g, " ").trim(),
+    ).toBe("Closed no period on");
+    el.service = { ...open, zoneOpen: false };
+    await el.updateComplete;
+    const closed = found(el, "[data-menu-sheet] [data-zone-closed]")!;
+    expect(closed.textContent!.trim()).toBe("Dining room is closed.");
     host.style.setProperty("--wt-font-size-sm", "13px");
     host.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
     const style = getComputedStyle(closed);
     expect([style.fontSize, style.color]).toEqual(["13px", "rgb(1, 2, 3)"]);
-    el.service = { ...open, zoneOpen: false };
-    await el.updateComplete;
-    expect(found(el, "[data-menu-sheet] [data-zone-closed]")!.textContent!.trim()).toBe(
-      "Dining room is closed.",
-    );
 
     el.service = open;
     el.menus = [...el.menus, { ...el.menus[0]!, id: "menu-late", name: "Late", isDefault: false }];

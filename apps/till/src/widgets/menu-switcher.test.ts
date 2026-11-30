@@ -23,7 +23,13 @@ const twoMenus = [
 ];
 
 const barMenu = [
-  { id: "cat-bar", name: "Bar menu", isDefault: true, orderable: true, audience: "customer" as const },
+  {
+    id: "cat-bar",
+    name: "Bar menu",
+    isDefault: true,
+    orderable: true,
+    audience: "customer" as const,
+  },
 ];
 
 const barService: MenuState["service"] = {
@@ -159,9 +165,7 @@ describe("till-menu-switcher", () => {
     expect(getComputedStyle(ticked!).backgroundColor).not.toBe(
       getComputedStyle(other!).backgroundColor,
     );
-    expect(getComputedStyle(ticked!.querySelector("[data-row-check]")!).visibility).toBe(
-      "visible",
-    );
+    expect(getComputedStyle(ticked!.querySelector("[data-row-check]")!).visibility).toBe("visible");
     expect(getComputedStyle(other!.querySelector("[data-row-check]")!).visibility).toBe("hidden");
   });
 
@@ -277,9 +281,7 @@ describe("till-menu-switcher", () => {
     expect(text(el.shadowRoot!.querySelector("dl"))).toBe(
       "Ahora Bar hasta las 13:00 Después Lunch de 13:00 a 16:30",
     );
-    expect(el.shadowRoot!.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe(
-      "Carta",
-    );
+    expect(el.shadowRoot!.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe("Carta");
     expect(rows(el).map((row) => text(row.querySelector("[data-menu-audience]")))).toEqual([
       "Para clientes",
       "Para el personal",

@@ -6,6 +6,7 @@ import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/
 import { TillCounterScreen } from "./till-counter-screen.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TillProduct } from "../api/menu-api.js";
+import { menuBoxName } from "../widgets/menu-switcher.test-helpers.js";
 
 const coffee: TillProduct = {
   id: "coffee",
@@ -72,10 +73,18 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                   state === "closed" ? "[data-service-closed]" : "[data-service-period]",
                 );
                 expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
-                // A narrow table's menu sheet draws only a closed state, not the open period.
-                if (kind === "table" && width === 390 && state === "running") {
+                // A narrow table's menu sheet draws neither line; its menu box says it is closed.
+                if (kind === "table" && width === 390) {
                   expect(el.shadowRoot!.querySelector("[data-menu-sheet]")).not.toBeNull();
                   expect(line).toBeNull();
+                  const switchers = el.shadowRoot!.querySelectorAll("till-menu-switcher");
+                  expect(switchers).toHaveLength(1);
+                  await switchers[0]!.updateComplete;
+                  if (state === "closed")
+                    expect(menuBoxName(switchers[0]!)).toBe(t("menu.none_on"));
+                  const bounds = switchers[0]!.getBoundingClientRect();
+                  expect(bounds.left).toBeGreaterThanOrEqual(0);
+                  expect(bounds.right).toBeLessThanOrEqual(width);
                 } else {
                   const want =
                     state === "closed"

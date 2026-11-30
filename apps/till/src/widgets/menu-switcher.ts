@@ -50,6 +50,10 @@ export class TillMenuSwitcher extends LitElement {
         display: block;
         min-inline-size: 0;
       }
+      /* With the menu browser's own gap of --wt-space-2, the frame's 10 above search. */
+      :host([slot="menu-picker"]) {
+        margin-block-end: calc(var(--wt-space-1) / 2);
+      }
       .menu-box {
         display: block;
         --dropdown-box-padding-end: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
@@ -94,8 +98,7 @@ export class TillMenuSwitcher extends LitElement {
         row-gap: calc(var(--wt-space-1) * 1.5);
         align-items: baseline;
         margin: 0;
-        padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2) var(--wt-space-4)
-          var(--wt-space-3);
+        padding: calc(var(--wt-space-3) + var(--wt-space-1) / 2) var(--wt-space-4) var(--wt-space-3);
         font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
       }
       .when:focus-visible {
@@ -197,11 +200,7 @@ export class TillMenuSwitcher extends LitElement {
         ${
           period === null
             ? nothing
-            : html`<dl
-                id=${PERIOD_ID}
-                class="when"
-                tabindex=${menus.length === 0 ? "-1" : nothing}
-              >
+            : html`<dl id=${PERIOD_ID} class="when" tabindex=${menus.length === 0 ? "-1" : nothing}>
                 ${periodRow(period.now)} ${period.next === null ? nothing : periodRow(period.next)}
               </dl>`
         }
@@ -241,6 +240,21 @@ export class TillMenuSwitcher extends LitElement {
       </div>
     </wt-row-actions>`;
   }
+}
+
+/** The menu box, slotted into the menu browser's head when `slotted`, else drawn on its own. */
+export function menuSwitcher(
+  menus: readonly SwitcherMenu[],
+  selectedId: string,
+  service: MenuState["service"] | null,
+  slotted: boolean,
+): TemplateResult {
+  return html`<till-menu-switcher
+    slot=${slotted ? "menu-picker" : nothing}
+    .menus=${menus}
+    .selectedId=${selectedId}
+    .service=${service}
+  ></till-menu-switcher>`;
 }
 
 declare global {

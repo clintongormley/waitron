@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { DEFAULT_HOME_ORDER } from "@waitron/shared";
-import type { WtCombobox } from "@waitron/ui";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -9,6 +8,7 @@ import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
 import type { TillMenuBrowser } from "./menu-browser.js";
 import "./menu-browser.js";
 import "./menu-switcher.js";
+import { menuBox } from "./menu-switcher.test-helpers.js";
 import "./diet-filter.js";
 
 const locale = currentLocale();
@@ -74,11 +74,12 @@ async function mount(width: number, name: string, lang: string) {
   const filter = Object.assign(document.createElement("till-diet-filter"), { slot: "filters" });
   el.append(switcher, filter);
   await switcher.updateComplete;
-  const picker = switcher.shadowRoot!.querySelector<WtCombobox>("wt-combobox")!;
+  const picker = menuBox(switcher);
   await Promise.all([picker.updateComplete, filter.updateComplete]);
   await new Promise((resolve) => requestAnimationFrame(resolve));
   const search = el.shadowRoot!.querySelector<HTMLElement>('[data-region="search"]')!;
-  return { picker, search, filter };
+  const value = switcher.shadowRoot!.querySelector<HTMLElement>("[data-menu-box-name]")!;
+  return { picker, search, filter, value };
 }
 
 describe("the menu toolbar", () => {
@@ -86,8 +87,7 @@ describe("the menu toolbar", () => {
     ["Evening Special", "en-GB"],
     ["Especial de noche", "es-ES"],
   ])("shows the chosen menu %s in full at 320 px (%s)", async (name, lang) => {
-    const { picker } = await mount(320, name, lang);
-    const value = picker.shadowRoot!.querySelector<HTMLElement>(".value")!;
+    const { value } = await mount(320, name, lang);
     expect(value.textContent!.trim()).toBe(name);
     expect(value.clientWidth).toBeGreaterThan(0);
     expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);

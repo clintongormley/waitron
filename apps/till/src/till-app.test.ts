@@ -22,6 +22,7 @@ import { leaveCoordinatorFor } from "@waitron/ui";
 import { commands, page, userEvent } from "vitest/browser";
 import { type WtInput, type WtCombobox, applyTokens, currentContentLanguages } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { menuBoxName, menuBoxRows, openMenuBox } from "./widgets/menu-switcher.test-helpers.js";
 import indexHtml from "../index.html?raw";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatMoney, DEFAULT_HOME_ORDER, UNDECLARED_DIET } from "@waitron/shared";
@@ -16843,13 +16844,14 @@ describe("till-app", () => {
       );
 
     const switcher = (el: TillApp) =>
-      counter(el)!
-        .shadowRoot!.querySelector("till-menu-switcher")
-        ?.shadowRoot!.querySelector("wt-combobox");
+      counter(el)!.shadowRoot!.querySelector("till-menu-switcher") ?? undefined;
     const pickSecondMenu = async (el: TillApp) => {
-      const field = switcher(el)!;
-      await userEvent.click(field.shadowRoot!.querySelector("button")!);
-      await userEvent.click(field.shadowRoot!.querySelectorAll('[role="option"]')[1]!);
+      await openMenuBox(switcher(el)!);
+      await userEvent.click(menuBoxRows(switcher(el)!)[1]!);
+    };
+    const shownMenuIs = (el: TillApp, id: string, name: string) => {
+      expect(switcher(el)!.selectedId).toBe(id);
+      expect(menuBoxName(switcher(el)!)).toBe(name);
     };
 
     const gridNames = (el: TillApp) =>
@@ -16898,7 +16900,7 @@ describe("till-app", () => {
       await flush(el);
       await startCounterBasket(el);
       expect(gridNames(el)).toEqual(["Cerveza"]);
-      expect(switcher(el)!.value).toBe("cat-drinks");
+      shownMenuIs(el, "cat-drinks", "Bebidas");
       expect(counter(el)!.selectedMenuId).toBe("cat-drinks");
     });
 
@@ -16920,7 +16922,7 @@ describe("till-app", () => {
         await flush(el);
         await startCounterBasket(el);
         expect(gridNames(el)).toEqual(["Cerveza"]);
-        expect(switcher(el)!.value).toBe("cat-drinks");
+        shownMenuIs(el, "cat-drinks", "Bebidas");
         expect(counter(el)!.selectedMenuId).toBe("cat-drinks");
       },
     );
@@ -17134,8 +17136,12 @@ describe("till-app", () => {
       await toCounter(el);
 
       // Both menus offered, with Comida first and selected.
-      expect(switcher(el)!.options.map(({ label }) => label)).toEqual(["Comida", "Bebidas"]);
-      expect(switcher(el)!.value).toBe("cat-food");
+      expect(
+        menuBoxRows(switcher(el)!).map((row) =>
+          row.querySelector("[data-menu-row-name]")!.textContent!.trim(),
+        ),
+      ).toEqual(["Comida", "Bebidas"]);
+      shownMenuIs(el, "cat-food", "Comida");
       // The grid shows ONLY the default menu's product.
       expect(gridNames(el)).toEqual(["Bocadillo"]);
     });
@@ -17155,7 +17161,7 @@ describe("till-app", () => {
 
       // The grid now shows ONLY the second menu's product; the picker shows Bebidas.
       expect(gridNames(el)).toEqual(["Cerveza"]);
-      expect(switcher(el)!.value).toBe("cat-drinks");
+      shownMenuIs(el, "cat-drinks", "Bebidas");
       // The cart is untouched — a menu switch changes which tiles are visible, never the basket.
       expect(c.store.lineCount).toBe(1);
       expect(c.store.lines[0]!.product.id).toBe("bocadillo");
@@ -17191,7 +17197,7 @@ describe("till-app", () => {
       closeTicket(el);
       await flush(el);
       expect(selected(el)).toBe("cat-drinks");
-      expect(switcher(el)!.value).toBe("cat-drinks");
+      shownMenuIs(el, "cat-drinks", "Bebidas");
       expect(gridNames(el)).toEqual(["Cerveza"]);
       expect(pushHistory).not.toHaveBeenCalled();
       expect(location.pathname).toBe(path);
@@ -17215,12 +17221,15 @@ describe("till-app", () => {
       expect(selected(el)).toBe("cat-drinks");
     });
 
-    it("with a SINGLE menu the switcher renders nothing and the grid shows every product (unchanged)", async () => {
+    it("with a SINGLE menu the box still names it and the grid shows every product", async () => {
       // The default stubApi ships one menu (`defaultMenu`) with `coffee` on it.
       const { el } = await mountApp();
       await toCounter(el);
 
-      expect(switcher(el)).toBeUndefined();
+      expect(counter(el)!.shadowRoot!.querySelectorAll("till-menu-switcher")).toHaveLength(1);
+      await switcher(el)!.updateComplete;
+      expect(menuBoxName(switcher(el)!)).toBe(counter(el)!.menus[0]!.name);
+      expect(menuBoxRows(switcher(el)!)).toHaveLength(1);
       expect(gridNames(el)).toEqual(["Café"]);
     });
   });

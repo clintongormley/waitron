@@ -51,7 +51,7 @@ import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import "../widgets/order-kitchen-note.js";
 import type { SaveKitchenNoteDetail } from "../widgets/order-kitchen-note.js";
-import { serviceClosed, servicePeriod, servicePeriodStyles } from "../widgets/service-period.js";
+import { servicePeriod, servicePeriodStyles, zoneClosed } from "../widgets/service-period.js";
 import type { MenuState, TillApi } from "../api/client.js";
 import type { MealEndUnservedDish } from "../api/floor-api.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
@@ -141,7 +141,7 @@ import "../widgets/tender-pay.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import "../widgets/menu-switcher.js";
+import { menuSwitcher } from "../widgets/menu-switcher.js";
 import "../widgets/diet-filter.js";
 import "../widgets/modifier-picker.js";
 import type {
@@ -3103,15 +3103,7 @@ export class TillTableOrderScreen extends LitElement {
       .inOrder=${this.#inOrder(store.lines)}
       weighs
     >
-      ${
-        hasMenuPicker
-          ? html`<till-menu-switcher
-              slot="menu-picker"
-              .menus=${this.menus}
-              .selectedId=${menu?.id ?? ""}
-            ></till-menu-switcher>`
-          : nothing
-      }
+      ${this.menus.some((each) => each.orderable) ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
       ${
         menu === undefined
           ? nothing
@@ -3233,9 +3225,7 @@ export class TillTableOrderScreen extends LitElement {
         embedded: this.embedded,
         header: separate
           ? html`${onOrder ? nothing : menuSheetNotices(this.#notices())}
-              <div class="menu-sheet-service">
-                ${serviceClosed(this.service, this.departmentName, this.zoneName)}
-              </div>`
+              <div class="menu-sheet-service">${zoneClosed(this.service, this.zoneName)}</div>`
           : this.#servicePeriod(),
         body: this.#gridBody(draft),
         footer: separate ? html`${this.#lastAdded(draft)} ${this.#menuFoot(draft)}` : nothing,
@@ -4421,11 +4411,12 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #gridBody(draft: WorkingOrderStore): TemplateResult | typeof nothing {
-    if (this.service === null || this.service?.open === false) return nothing;
-    if (!this.menus.some((menu) => menu.orderable))
-      return html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>
-        ${this.setMenuCopies.length === 0 ? nothing : keyed(this.orderId, this.#menuBrowser(draft))}`;
-    return html`${keyed(this.orderId, this.#menuBrowser(draft))}`;
+    if (this.service === null) return nothing;
+    if (this.service.open && this.menus.some((menu) => menu.orderable))
+      return html`${keyed(this.orderId, this.#menuBrowser(draft))}`;
+    return html`${menuSwitcher(this.menus, "", this.service, false)}
+    ${this.service.open ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>` : nothing}
+    ${this.service.open && this.setMenuCopies.length > 0 ? keyed(this.orderId, this.#menuBrowser(draft)) : nothing}`;
   }
 
   #roundControl(draft: WorkingOrderStore): TemplateResult {

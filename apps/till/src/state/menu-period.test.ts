@@ -101,7 +101,7 @@ describe("menuPeriod in English", () => {
     setLocale("en-GB");
     const service = running("Dinner", "23:30", null);
     delete (service as { nextPeriod?: unknown }).nextPeriod;
-    expect(menuPeriod(service).next).toBeNull();
+    expect(menuPeriod(service)!.next).toBeNull();
   });
 
   it("still names the period when the zone closed during it", () => {

@@ -43,7 +43,7 @@ import "../widgets/basket.js";
 import "../widgets/last-added.js";
 import "../widgets/total.js";
 import "../widgets/tender-pay.js";
-import "../widgets/menu-switcher.js";
+import { menuSwitcher } from "../widgets/menu-switcher.js";
 import "../widgets/diet-filter.js";
 import { diningControl, diningShown } from "../widgets/dining-choice.js";
 import type { TillApi } from "../api/client.js";
@@ -301,6 +301,10 @@ export class TillCounterScreen extends LitElement {
     this.selectedFilters = filters;
   }
 
+  #menusOn(): boolean {
+    return this.service?.open === true && this.menus.some((menu) => menu.orderable);
+  }
+
   #menu(): TemplateResult | typeof nothing {
     const open = this.service?.open === true;
     const menu = !open
@@ -334,15 +338,7 @@ export class TillCounterScreen extends LitElement {
       .inOrder=${this.#inOrder(this.store.lines)}
       countWords="items"
     >
-      ${
-        hasMenuPicker
-          ? html`<till-menu-switcher
-              slot="menu-picker"
-              .menus=${this.menus}
-              .selectedId=${menu?.id ?? ""}
-            ></till-menu-switcher>`
-          : nothing
-      }
+      ${this.#menusOn() ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
       ${
         menu === undefined
           ? nothing
@@ -412,6 +408,7 @@ export class TillCounterScreen extends LitElement {
       <div class="sale-grid">
         <div class="menu-column">
           <div class="menu-cell">
+            ${this.service === null || this.#menusOn() ? nothing : menuSwitcher(this.menus, "", this.service, false)}
             ${this.service?.open === true && !this.menus.some((menu) => menu.orderable) ? html`<p role="status" data-last-orders-ended>${t("menu.last_orders_ended")}</p>` : nothing}
             ${this.#menu()}
           </div>

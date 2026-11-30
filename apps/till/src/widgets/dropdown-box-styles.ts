@@ -5,8 +5,7 @@ export const dropdownBoxStyles = css`
   .dropdown-box::part(trigger) {
     min-height: var(--wt-tap-min);
     width: 100%;
-    padding: var(--wt-space-1) var(--dropdown-box-padding-end) var(--wt-space-1)
-      var(--wt-space-3);
+    padding: var(--wt-space-1) var(--dropdown-box-padding-end) var(--wt-space-1) var(--wt-space-3);
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
