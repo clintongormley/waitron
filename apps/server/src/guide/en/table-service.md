@@ -239,7 +239,8 @@ nobody in your team made, check the account straight away.
 ## Correct the venue address {#venue-address}
 
 Open **Venue settings → Venue** and choose **Edit**. Correct the street address and, if needed,
-choose a postcode in the venue’s saved province. Then choose **Save**.
+enter a postcode in the venue’s saved province. Then choose **Save**. If you’re setting up a venue
+in a different province, enter its address and check **Province** during setup.
 
 ## Find a bill {#find-a-bill}
 

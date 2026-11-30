@@ -251,7 +251,9 @@ recibes uno por un cambio que nadie de tu personal ha hecho, revisa la cuenta en
 ## Corregir la dirección del local {#venue-address}
 
 Abre **Ajustes del local → Local** y pulsa **Editar**. Corrige la dirección y, si hace falta,
-introduce un código postal de la provincia guardada. Después, pulsa **Guardar**.
+introduce un código postal de la provincia guardada. Después, pulsa **Guardar**. Si estás
+configurando un local en otra provincia, introduce su dirección y revisa **Provincia** durante
+la configuración.
 
 ## Buscar cuenta {#find-a-bill}
 

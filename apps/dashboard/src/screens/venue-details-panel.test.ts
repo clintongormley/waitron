@@ -8,7 +8,7 @@ import {
   reattachAfterDetachedUpdate,
 } from "../widgets/test-helpers.js";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
-import { setLocale, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailsModel, VenueDetailWrite } from "../api/venue-api.js";
 import "./venue-details-panel.js";
@@ -900,29 +900,31 @@ it("puts a sales-lock refusal from the server beside its field in words that rea
   expect(actions(el).error).toBe("Correct the highlighted fields to continue.");
 });
 
-it.each([
-  ["en-GB", "Help: Province", "You can’t change the province here."],
-  ["es-ES", "Ayuda: Provincia", "Aquí no puedes cambiar la provincia."],
-])("explains the locked province only through Help in %s", async (locale, label, explanation) => {
-  setLocale(locale);
-  setHelpMode(false);
-  const el = await editing(rig().api);
-  expect(q(el, "[data-test=reason-province]")).toBeNull();
-  const row = q(el, "[data-test=locked-province]")!;
-  const help = row.previousElementSibling?.querySelector("wt-help-tooltip");
-  expect(help).toBeDefined();
-  expect(getComputedStyle(help!).display).toBe("none");
+it.each(["en-GB", "es-ES"])(
+  "explains the locked province only through Help in %s",
+  async (locale) => {
+    setLocale(locale);
+    setHelpMode(false);
+    const el = await editing(rig().api);
+    expect(q(el, "[data-test=reason-province]")).toBeNull();
+    const row = q(el, "[data-test=locked-province]")!;
+    const help = row.previousElementSibling?.querySelector("wt-help-tooltip");
+    expect(help).toBeInstanceOf(HTMLElement);
+    expect(getComputedStyle(help!).display).toBe("none");
 
-  setHelpMode(true);
-  await expect.poll(() => getComputedStyle(help!).display).not.toBe("none");
-  const trigger = help!.shadowRoot!.querySelector("button")!;
-  expect(trigger.getAttribute("aria-label")).toBe(label);
-  trigger.focus();
-  await userEvent.keyboard("{Enter}");
-  await expect.poll(() => trigger.getAttribute("aria-expanded")).toBe("true");
-  expect(help!.textContent?.trim()).toBe(explanation);
-  expect(save(el).disabled).toBe(true);
-});
+    setHelpMode(true);
+    await expect.poll(() => getComputedStyle(help!).display).not.toBe("none");
+    const trigger = help!.shadowRoot!.querySelector("button")!;
+    expect(trigger.getAttribute("aria-label")).toBe(
+      fill("help.badge_label", { part: t("venue_details.province") }),
+    );
+    trigger.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(help!.textContent?.trim()).toBe(t("venue_details.province_help"));
+    expect(save(el).disabled).toBe(true);
+  },
+);
 
 it("lets the browser fill the venue's postal address", async () => {
   const el = await editing(rig().api);
