@@ -1914,7 +1914,7 @@ export const en = {
   "dead_end.disabled": "{station} is disabled, and no station can replace it.",
   "dead_end.station_closed": "{station} (closed)",
   "move_station.make_at": "Make at",
-  "move_station.make_at_deleted": "Make at: deleted station",
+  "move_station.make_at_unlisted": "Make at: station not listed here",
   "move_station.move_to": "Move to",
   "move_station.rules": "Where the rules send it",
   "move_station.choose": "Choose a station",
@@ -2868,7 +2868,7 @@ export const en = {
   "custom_item.rate": "Takeaway VAT",
   "custom_item.order_sending": "The order is being sent. Add the item again once it has gone.",
   "custom_item.approval_prompt":
-    "You cannot add items that are not on the menu. Someone who can enters their PIN here.",
+    "You cannot add items that are not on the menu. Someone who can add them must enter their PIN.",
   "custom_item.approvers_failed": "Could not read who can approve this. Try again.",
 } as const;
 
@@ -4786,7 +4786,7 @@ export const es: Record<StringKey, string> = {
   "dead_end.disabled": "{station} está deshabilitada y ninguna estación puede sustituirla.",
   "dead_end.station_closed": "{station} (cerrada)",
   "move_station.make_at": "Preparar en",
-  "move_station.make_at_deleted": "Preparar en: estación eliminada",
+  "move_station.make_at_unlisted": "Preparar en: estación que no aparece aquí",
   "move_station.move_to": "Pasar a",
   "move_station.rules": "Donde lo envían las reglas",
   "move_station.choose": "Elige una estación",
@@ -5737,7 +5737,7 @@ export const es: Record<StringKey, string> = {
   "custom_item.order_sending":
     "Se está enviando el pedido. Vuelve a añadir el artículo cuando termine.",
   "custom_item.approval_prompt":
-    "No puedes añadir artículos que no están en la carta. Alguien que pueda introduce aquí su PIN.",
+    "No puedes añadir artículos que no están en la carta. Alguien que pueda añadirlos debe introducir su PIN.",
   "custom_item.approvers_failed":
     "No se pudo cargar la lista de personas que pueden aprobarlo. Inténtalo de nuevo.",
 };

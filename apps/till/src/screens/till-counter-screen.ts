@@ -459,8 +459,9 @@ export class TillCounterScreen extends LitElement {
     const ask = this.#customItemAsk;
     const { personId, pin } = event.detail;
     this.customItemApproverError = null;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      await this.api.approveCustomItem(personId, pin);
+      await this.api.approveCustomItem(personId, pin, { signal: limit.signal });
       if (ask !== this.#customItemAsk) return;
       this.#closeCustomItemPin();
       this.#customItemPin = { personId, pin };
@@ -468,6 +469,8 @@ export class TillCounterScreen extends LitElement {
     } catch (error) {
       if (ask === this.#customItemAsk)
         this.customItemApproverError = approverRefusal(error, personId);
+    } finally {
+      limit.done();
     }
   }
 

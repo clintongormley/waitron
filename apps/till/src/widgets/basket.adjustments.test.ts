@@ -280,7 +280,7 @@ describe("till-basket: a stored counter order", () => {
       makeAtStations: [station("bar", "Bar"), station("grill", "Grill")],
     });
     expect(within(el, 0, "data-make-at")!.textContent!.trim()).toBe(
-      t("move_station.make_at_deleted"),
+      t("move_station.make_at_unlisted"),
     );
     expect(within(el, 1, "data-make-at")!.textContent!.trim()).toBe(
       `${t("move_station.make_at")}…`,

@@ -455,8 +455,13 @@ export class TillApi extends FindBillApi {
   /** Checks the PIN of someone who holds `order.custom_item` → `POST /api/custom-item-approval`.
    * Rejects `pin.invalid`, `pin.throttled` (with `retryAfterSeconds`) or
    * `authorization.not_permitted`; a later send carrying it checks it again. */
-  async approveCustomItem(personId: string, pin: string): Promise<void> {
-    await this.#request<void>("/api/custom-item-approval", "POST", { personId, pin });
+  async approveCustomItem(personId: string, pin: string, options: ReadOptions = {}): Promise<void> {
+    await this.#request<void>(
+      "/api/custom-item-approval",
+      "POST",
+      { personId, pin },
+      options.signal,
+    );
   }
 
   /** Collect the remaining balance of a placed order and return its ticket. */
