@@ -6,7 +6,9 @@ import {
   standingOff,
   type AdjustmentReason,
   type AdjustmentVerdict,
+  type Approval,
   type CompAction,
+  type CompRequest,
   type DishPrice,
 } from "@waitron/adjustments";
 import type { Transaction } from "@waitron/db";
@@ -28,33 +30,54 @@ import { readHeldTakes, type AskedDiscount } from "./bill-discounts-standing.js"
 
 const ZERO = decimal("0");
 
+/** The changes `asked`, a whole-bill discount, makes to the bill's lines `rows`, as a request's
+ * writes. */
+export function askedChanges(asked: AskedDiscount, rows: readonly Row[]): Change[] {
+  return asked.lines.flatMap(({ lineId, reduction, rows: priced }) => {
+    const moved = rows.find((one) => one.id === lineId);
+    return moved === undefined ? [] : [{ row: moved, carved: false, rows: priced, reduction }];
+  });
+}
+
+/** What the comp window's limits are judged on, for a comp or discount `judgeComp` is asked about. */
+export interface CompAsk {
+  orderId: string;
+  /** Read as ended (D59). */
+  ended: readonly string[] | undefined;
+  action: CompAction;
+  /** Every line of the bill, as {@link readRows} reads it. */
+  rows: readonly Row[];
+  /** What this request writes, on the bill's own lines; a whole-bill discount's lines as the
+   * working-out moves them. */
+  writes: readonly Change[];
+  carve: Carve | null;
+  reduction: Decimal;
+  /** What the request's subject cost before it. */
+  before: Decimal;
+  actorPermissions: ReadonlySet<string>;
+  maxBillComp: Decimal | null;
+  note: string | null;
+  replaces: string | undefined;
+  /** A whole-bill discount as the held discounts' working-out gives it, `reduction` what it
+   * takes itself; null on a line. */
+  asked: AskedDiscount | null;
+}
+
 /** The comp window's verdict on a comp or discount: its reason's limits and the bill's. */
 export async function judgeComp(
   tx: Transaction,
   reason: AdjustmentReason,
-  ask: {
-    orderId: string;
-    /** Read as ended (D59). */
-    ended: readonly string[] | undefined;
-    action: CompAction;
-    /** Every line of the bill, as {@link readRows} reads it. */
-    rows: readonly Row[];
-    /** What this request writes, on the bill's own lines; a whole-bill discount's lines as the
-     * working-out moves them. */
-    writes: readonly Change[];
-    carve: Carve | null;
-    reduction: Decimal;
-    /** What the request's subject cost before it. */
-    before: Decimal;
-    actorPermissions: ReadonlySet<string>;
-    maxBillComp: Decimal | null;
-    note: string | null;
-    replaces: string | undefined;
-    /** A whole-bill discount as the held discounts' working-out gives it, `reduction` what it
-     * takes itself; null on a line. */
-    asked: AskedDiscount | null;
-  },
+  ask: CompAsk,
 ): Promise<AdjustmentVerdict> {
+  return evaluateComp(reason, await compRequestOf(tx, reason, ask));
+}
+
+/** `ask` as `evaluateComp` judges it under `reason`. */
+export async function compRequestOf(
+  tx: Transaction,
+  reason: AdjustmentReason,
+  ask: CompAsk,
+): Promise<CompRequest> {
   const { orderId, rows } = ask;
   const held = ask.asked ?? (await readHeldTakes(tx, orderId, reason.id, ask.replaces));
   const standingOnBill = addDecimal(
@@ -74,7 +97,7 @@ export async function judgeComp(
       return compareDecimal(off, ZERO) > 0 ? off : ZERO;
     }),
   ]);
-  return evaluateComp(reason, {
+  return {
     action: ask.action,
     reduction: ask.reduction,
     actorPermissions: ask.actorPermissions,
@@ -92,7 +115,24 @@ export async function judgeComp(
     ),
     billComped,
     billLimit: { maxAmount: ask.maxBillComp },
-  });
+  };
+}
+
+/** How far `req` goes past the limit `approval` names: the bill's, or its reason's amount; null
+ * when only a dish's floor is passed, which no one figure measures. */
+export function overLimit(
+  reason: AdjustmentReason,
+  req: CompRequest,
+  approval: Extract<Approval, { by: "limit" }>,
+): Decimal | null {
+  const past = (used: Decimal, limit: Decimal | null) => {
+    if (limit === null) return null;
+    const over = subtractDecimal(addDecimal(used, req.reduction), limit);
+    return compareDecimal(over, ZERO) > 0 ? over : null;
+  };
+  return approval.limit.kind === "bill"
+    ? past(req.billComped, req.billLimit.maxAmount)
+    : past(req.standingOnBill, reason.maxAmount);
 }
 
 /**

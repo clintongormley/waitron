@@ -41,6 +41,7 @@ import {
 import {
   addDecimal,
   AppError,
+  type ErrorParams,
   centsToDecimal,
   compareDecimal,
   decimal,
@@ -82,7 +83,7 @@ import { bumpRevision, refusePaymentInFlight } from "./working-order-edit-state.
 import { billTotalOf } from "./adjustment-bill-total.js";
 import { discountableRevision, giveBillDiscount } from "./bill-discounts-give.js";
 import { wholeBillTotals, workOutAsked, type AskedDiscount } from "./bill-discounts-standing.js";
-import { judgeComp } from "./adjustment-limits.js";
+import { askedChanges, judgeComp } from "./adjustment-limits.js";
 import {
   endReplacedOnSetMenu,
   setMenuDishes,
@@ -436,10 +437,7 @@ export async function planAdjustment(
     );
     nominal = sumDecimals(rows.map((row) => listValue(row, row.quantity)));
     asked = await workOutAsked(tx, ask);
-    changes = asked.lines.flatMap(({ lineId, reduction, rows: priced }) => {
-      const moved = rows.find((one) => one.id === lineId);
-      return moved === undefined ? [] : [{ row: moved, carved: false, rows: priced, reduction }];
-    });
+    changes = askedChanges(asked, rows);
     before = asked.standing;
     reduction = asked.takes;
   } else {
@@ -706,14 +704,16 @@ export async function previewAdjustment(
   };
 }
 
-/** The approver, verified by PIN, when the plan needs one (plan D6). */
-async function approvedBy(
+/** The approver, verified by PIN, when the plan needs one (plan D6); a refusal carries `named`. */
+export async function approvedBy(
   tx: Transaction,
   approval: Approval | null,
   approver: AdjustmentArgs["approver"],
+  named: Omit<ErrorParams["adjustment.approval_required"], "approval"> = {},
 ): Promise<string | null> {
   if (approval === null) return null;
-  const refused = () => new AppError("adjustment.approval_required", { approval: approval.by });
+  const refused = () =>
+    new AppError("adjustment.approval_required", { approval: approval.by, ...named });
   if (approver === undefined) throw refused();
   const { personId, pin, checked, attempts } = approver;
   const { authority } = await verifyThrottledCredential(tx, personId, pin, attempts, checked);

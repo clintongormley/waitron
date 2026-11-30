@@ -191,6 +191,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   @property({ attribute: false }) error: ApproverRefusal | null = null;
   @property({ attribute: false }) sheet?: { heading: string; prompt: string };
+  /** Why the approval is asked for, above the picker and the PIN pad. */
+  @property({ attribute: false }) reason?: string;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
 
   @state() private selected?: StaffMember;
@@ -336,6 +338,11 @@ export class TillSupervisorOverrideDialog extends LitElement {
       .heading=${this.#text("title")}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
+      ${
+        this.reason === undefined
+          ? nothing
+          : html`<p class="prompt" data-override-reason>${this.reason}</p>`
+      }
       ${this.selected ? this.#renderPin(this.selected) : this.#renderPicker()}
     </wt-dialog>`;
   }

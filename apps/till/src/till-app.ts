@@ -10979,6 +10979,25 @@ export class TillApp extends LitElement {
       }`;
   }
 
+  #renderDiscountApproval(): TemplateResult | typeof nothing {
+    const approval = this.#billDiscounts.approval;
+    if (approval === null) return nothing;
+    return html`<till-supervisor-override-dialog
+      data-discount-approval
+      .authorizers=${approval.authorizers}
+      .error=${approval.error}
+      .reason=${approval.prompt}
+      @override-confirm=${(event: CustomEvent<{ personId: string; pin: string }>) => {
+        event.stopPropagation();
+        void this.#billDiscounts.approve(event.detail);
+      }}
+      @override-cancel=${(event: Event) => {
+        event.stopPropagation();
+        this.#billDiscounts.cancelApproval();
+      }}
+    ></till-supervisor-override-dialog>`;
+  }
+
   #wholeBillComp(): boolean {
     const open = this.adjusting;
     return open?.surface === "table" && open.kind === "discount" && open.target.lineId === null;
@@ -24884,9 +24903,9 @@ export class TillApp extends LitElement {
         }
         ${this.#renderCancelItem()} ${this.#renderFinishTable()} ${this.#renderAdjusting()}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
-        ${this.#renderBillPaying()} ${this.#renderDeferredClosing()}
-        ${this.#renderPresentedPaying()} ${this.#renderDeparting()} ${this.#renderGiveBack()}
-        ${this.#renderCancelCrediting()}
+        ${this.#renderDiscountApproval()} ${this.#renderBillPaying()}
+        ${this.#renderDeferredClosing()} ${this.#renderPresentedPaying()} ${this.#renderDeparting()}
+        ${this.#renderGiveBack()} ${this.#renderCancelCrediting()}
         ${
           this.settlementDocument === null
             ? nothing

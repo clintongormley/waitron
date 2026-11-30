@@ -109,7 +109,7 @@ A waiter gives a discount or Free on the whole bill, a dish, an extra or a set m
 **Comp…**. The discount then sits on the bill under what it was given on ("10%  −2.20" under the
 burger, "Discount 10.00  −10.00" at the foot) and the total shows what the guest will pay. Until the
 bill is paid, printed or otherwise invoiced, the waiter can take any discount off with **Remove**,
-with no PIN. A percentage keeps covering what is inside its target: 10% on the burger covers onion
+with no PIN (2026-11-30, the watcher: unless removing it would take another held discount past its reason's limit or the bill's; then it asks for an approver's PIN, as the comp window does, and says which discount and by how much; staff who can approve are not asked; A1621 7a fix round 4). A percentage keeps covering what is inside its target: 10% on the burger covers onion
 rings added later; 10% on the bill covers dishes ordered later. An amount stays the amount it was:
 cancelling a dish never shrinks a whole-bill 10.00 off, so the guest's bill never goes up because a
 dish was cancelled. Moving dishes, paying for some items alone, splitting a table or merging bills
@@ -386,7 +386,7 @@ Recommendations, each with why. None changes what the owner decided, except wher
   summary (A1515-4 slice 1), so 7a (whole bill) waits for 6b only, and 7b for 6c.
 - **D22. Remove** is `DELETE /api/working-orders/:id/discounts/:discountId` with the bill's
   revision, built in 7a; it removes the discount's `given_together` group, needs `adjustment.apply`,
-  no PIN, never the simplified-invoice refusal (spec 6.5, 10), and is refused while a payment is in
+  no PIN (2026-11-30, the watcher: unless removing it would take another held discount past its reason's limit or the bill's; then it asks for an approver's PIN, as the comp window does, and says which discount and by how much; staff who can approve are not asked; A1621 7a fix round 4), never the simplified-invoice refusal (spec 6.5, 10), and is refused while a payment is in
   flight (`refusePaymentInFlight`, `working-order-edit-state.ts:233`). **Give a different discount**
   is one request: the comp window's apply takes `replacesDiscountId` and deletes that discount (every
   row sharing its `given_together`) in the same transaction as it writes the new one, so a refusal leaves the old one standing.

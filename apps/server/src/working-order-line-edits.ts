@@ -1,4 +1,5 @@
 import "./errors.js";
+import { refuseChangedDishRemovalsPastLimits } from "./bill-discounts-remove-limits.js";
 import {
   carryChangedDishDiscounts,
   moveHeldDiscounts,
@@ -761,7 +762,7 @@ export async function applyLineEdits(
     swaps,
   );
   const swapped = new Set(swaps.map(({ fromId }) => fromId));
-  await carryChangedDishDiscounts(tx, orderId, {
+  const kept = await carryChangedDishDiscounts(tx, orderId, {
     swaps: swaps.filter(({ fromId }) => holdsAny.has(fromId)),
     extrasBefore,
     goneLineIds: new Set(
@@ -791,6 +792,7 @@ export async function applyLineEdits(
       );
   }
   if (changed && (await regroupBills(tx, [orderId])).has(orderId)) chargesUnchanged = false;
+  await refuseChangedDishRemovalsPastLimits(tx, orderId, kept, operatorId);
   await assertLinesKeptExcess(tx, excessBefore);
   if (changed) await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before);
   if (changed) {

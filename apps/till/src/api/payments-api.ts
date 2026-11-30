@@ -512,9 +512,10 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
-  /** Takes a pending discount off the bill, with no PIN →
+  /** Takes a pending discount off the bill →
    * `DELETE /api/working-orders/:orderId/discounts/:discountId`. A resend keeps `submissionId`,
-   * so the box answers it as it answered the first. */
+   * so the box answers it as it answered the first. Refuses `adjustment.approval_required`, naming
+   * `discounts`, when it would take another discount past its limit and `approver` is absent. */
   removeDiscount(
     orderId: string,
     discountId: string,
@@ -522,6 +523,7 @@ export class PaymentsApi extends KitchenApi {
       expectedRevision: number;
       expectedEdit: BillEditExpected | null;
       submissionId: string;
+      approver?: { personId: string; pin: string };
     },
     options: ReadOptions = {},
   ): Promise<{ revision: number; party: BillParty }> {

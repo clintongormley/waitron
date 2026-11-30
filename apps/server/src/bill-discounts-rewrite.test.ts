@@ -20,7 +20,8 @@ import {
   writeProductModifiers,
 } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { ExtraSelection } from "@waitron/shared";
+import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
+import { decimal, type ExtraSelection } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
@@ -1689,4 +1690,79 @@ it("sends no held-discount read but the basket's own when a save changes extras 
   expect(none.filter((sql) => sql.startsWith(PRICES_READ))).toEqual([]);
   expect(discountReads(some).length).toBeGreaterThan(3);
   expect(some.filter((sql) => sql.startsWith(PRICES_READ)).length).toBeGreaterThan(0);
+});
+
+/** A Burger at 12.00 with 2.00 off it, and 50% off the whole bill under a reason allowing 6.00,
+ * which takes 5.00 of the 10.00 left. */
+async function twoOffBurgerAndHalfTheBill() {
+  const bill = await twoOffBurger();
+  const small = await inTx(venue, async (tx) => {
+    const [existing] = (await listAdjustmentReasons(tx)).filter(
+      ({ name }) => name === "Small complaint",
+    );
+    if (existing !== undefined) return existing.id;
+    return (
+      await createAdjustmentReason(tx, {
+        name: "Small complaint",
+        names: { en: "Small complaint" },
+        kind: "comp",
+        actions: ["discount_percent", "discount_amount"],
+        maxPercentBp: null,
+        maxAmount: decimal("6.00"),
+        noteRequired: false,
+      })
+    ).id;
+  });
+  const half = await inTx(venue, (tx) =>
+    holdDiscount(
+      tx,
+      { reasonId: { complaint: small }, staffId: venue.staffId },
+      { workingOrderId: bill.billId, percentBp: 5000, position: 2 },
+    ),
+  );
+  return { ...bill, half, small };
+}
+
+it("refuses staff's save adding a 2.00 side to a Burger whose 2.00 off it removes or lowers to 1.00, which would take the bill's 50% to 7.00 or 6.50, past its 6.00 limit, changing nothing, and takes their Keep", async () => {
+  const { billId, dishId, twoOff, half, small } = await twoOffBurgerAndHalfTheBill();
+  const heldBefore = await heldOn(billId);
+  const pastLimit = (takes: string, over: string) => ({
+    code: "adjustment.approval_required",
+    params: { approval: "limit", discounts: [{ discountId: half, reasonId: small, takes, over }] },
+  });
+
+  await expect(
+    saveAs(billId, dishId, burger.whole, {
+      extras: sides(),
+      changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+    }),
+  ).rejects.toMatchObject(pastLimit("7.00", "1.00"));
+  await expect(
+    saveAs(billId, dishId, burger.whole, {
+      extras: sides(),
+      changedDishDiscounts: [{ discountId: twoOff, choice: "edit", cents: 100 }],
+    }),
+  ).rejects.toMatchObject(pastLimit("6.50", "0.50"));
+  expect(await heldOn(billId)).toEqual(heldBefore);
+  expect(await removedEntries(billId)).toEqual([]);
+
+  await saveAs(billId, dishId, burger.whole, {
+    extras: sides(),
+    changedDishDiscounts: [{ discountId: twoOff, choice: "keep" }],
+  });
+
+  expect(await takesOn(billId)).toBe(800);
+});
+
+it("takes a manager's save removing a changed Burger's 2.00 off though the bill's 50% then takes 7.00, past its 6.00 limit", async () => {
+  const { billId, dishId, twoOff, half } = await twoOffBurgerAndHalfTheBill();
+
+  await saveAs(billId, dishId, burger.whole, {
+    extras: sides(),
+    changedDishDiscounts: [{ discountId: twoOff, choice: "remove" }],
+    operatorId: venue.managerId,
+  });
+
+  expect((await heldOn(billId)).map(({ id }) => id)).toEqual([half]);
+  expect(await takesOn(billId)).toBe(700);
 });

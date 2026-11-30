@@ -8,16 +8,20 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { holds, readPersonAuthority } from "@waitron/identity";
+import { holds, readPersonAuthority, type PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { approvedBy, type AdjustmentArgs } from "./adjustments-apply.js";
 import { invalid } from "./bill-allocation.js";
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
 import { heldDiscountBillRevision } from "./bill-discounts-give.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
+import { removalPastLimits } from "./bill-discounts-remove-limits.js";
+import { withoutRows } from "./bill-discounts-standing.js";
 import { parseBillEditExpected, requireOrderBillEditor } from "./bill-editing.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import type { Logger } from "./logger.js";
+import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import {
   bumpPartyRevision,
@@ -27,7 +31,12 @@ import {
 } from "./parties.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { requireRevision, requireTabParam } from "./till-request-fields.js";
+import {
+  overridePinAttempts,
+  parseDrawerOverride,
+  requireRevision,
+  requireTabParam,
+} from "./till-request-fields.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { captureOrderEdit, readOrderRevision } from "./working-order-context.js";
@@ -42,8 +51,16 @@ import "./errors.js";
  * placed (D23 point 2). Answers the bill's new revision and its party; a Remove sent again under
  * its submission id is answered as it was the first time. One naming a discount the bill no longer
  * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again.
+ * A Remove that would take another held discount past its limit needs an approver's PIN, as the
+ * comp window's discount would (`adjustment.approval_required`, naming those discounts).
  */
-export function mountBillDiscountsApi(app: Hono, deps: TillApiDeps, log: Logger, run: Run): void {
+export function mountBillDiscountsApi(
+  app: Hono,
+  deps: TillApiDeps,
+  log: Logger,
+  run: Run,
+  pinThrottle: PinThrottle,
+): void {
   app.delete("/api/working-orders/:id/discounts/:discountId", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
@@ -55,22 +72,42 @@ export function mountBillDiscountsApi(app: Hono, deps: TillApiDeps, log: Logger,
       const expectedEdit =
         body.expectedEdit == null ? null : parseBillEditExpected(body.expectedEdit);
       const submissionId = submissionIdOf(body);
-      const answer = await withTransaction(deps.db, async (tx) => {
-        await requireEconomicWrite(tx, deps.cfg, deps.admission);
-        await checkZones(tx, session, [{ orderId }]);
-        if (!holds(await readPersonAuthority(tx, personId), "adjustment.apply")) {
-          throw new AppError("authorization.not_permitted", { permission: "adjustment.apply" });
-        }
-        return runServiceCommand(
-          tx,
-          { kind: "bill", workingOrderId: orderId },
-          submissionId,
-          "discount.remove",
-          { orderId, discountId, expectedEdit, operatorId: personId },
-          () =>
-            removeHeld(tx, deps, { orderId, discountId, personId, expectedRevision, expectedEdit }),
-        );
-      });
+      const parsedApprover = parseDrawerOverride(
+        body.approver as { personId?: unknown; pin?: unknown } | undefined,
+      );
+      const attempts = overridePinAttempts(pinThrottle, session.deviceId);
+      const answer = await withPinCheckAhead(deps.db, parsedApprover, attempts, (checked) =>
+        withTransaction(deps.db, async (tx) => {
+          await requireEconomicWrite(tx, deps.cfg, deps.admission);
+          await checkZones(tx, session, [{ orderId }]);
+          if (!holds(await readPersonAuthority(tx, personId), "adjustment.apply")) {
+            throw new AppError("authorization.not_permitted", { permission: "adjustment.apply" });
+          }
+          const approver = withCheckUnder(parsedApprover, checked, attempts);
+          return runServiceCommand(
+            tx,
+            { kind: "bill", workingOrderId: orderId },
+            submissionId,
+            "discount.remove",
+            {
+              orderId,
+              discountId,
+              expectedEdit,
+              operatorId: personId,
+              approverId: approver?.personId,
+            },
+            () =>
+              removeHeld(tx, deps, {
+                orderId,
+                discountId,
+                personId,
+                expectedRevision,
+                expectedEdit,
+                approver,
+              }),
+          );
+        }),
+      );
       return c.json(answer);
     }),
   );
@@ -85,9 +122,10 @@ async function removeHeld(
     personId: string;
     expectedRevision: number;
     expectedEdit: BillEditExpected | null;
+    approver: AdjustmentArgs["approver"];
   },
 ) {
-  const { orderId, discountId, personId, expectedRevision, expectedEdit } = ask;
+  const { orderId, discountId, personId, expectedRevision, expectedEdit, approver } = ask;
   const revision = await heldDiscountBillRevision(tx, orderId);
   await refuseRefundInProgress(tx, [orderId]);
   await refusePendingPartPayment(tx, [orderId], "any");
@@ -106,12 +144,22 @@ async function removeHeld(
   }
   await requireOrderBillEditor(tx, orderId, { operatorId: personId, expectedEdit });
   const givenTogether = bill!.held.get(discountId)!.givenTogether;
-  await deletePendingDiscounts(
-    tx,
+  const gone = new Set(
     [...bill!.held.values()]
       .filter((row) => row.givenTogether === givenTogether)
       .map(({ id }) => id),
   );
+  const past = await removalPastLimits(tx, orderId, {
+    before: bill!,
+    after: withoutRows(bill!, gone),
+    changed: gone,
+    operatorId: personId,
+  });
+  const approved =
+    past === null
+      ? null
+      : await approvedBy(tx, past.approval, approver, { discounts: past.discounts });
+  await deletePendingDiscounts(tx, [...gone]);
   await tx
     .update(workingOrders)
     .set({ revision: sql`${workingOrders.revision} + 1` })
@@ -124,7 +172,7 @@ async function removeHeld(
     kind: "discount.removed",
     subjectId: orderId,
     personId,
-    data: { ...removed, left: null },
+    data: { ...removed, left: null, ...(approved === null ? {} : { approvedBy: approved }) },
   });
   const moved = await readOrderRevision(tx, orderId);
   if (deps.attendance !== undefined) {

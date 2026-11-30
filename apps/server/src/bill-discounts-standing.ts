@@ -54,14 +54,15 @@ function withoutReplaced(
     bill.input.discounts,
     bill.input.discounts.filter(({ id }) => gone.has(id)),
   );
-  if (gone.size === 0) return { bill, position };
+  return { bill: gone.size === 0 ? bill : withoutRows(bill, gone), position };
+}
+
+/** `bill` without the held rows `gone` names. */
+export function withoutRows(bill: HeldBill, gone: ReadonlySet<string>): HeldBill {
   return {
-    bill: {
-      ...bill,
-      held: new Map([...bill.held].filter(([id]) => !gone.has(id))),
-      input: { ...bill.input, discounts: bill.input.discounts.filter(({ id }) => !gone.has(id)) },
-    },
-    position,
+    ...bill,
+    held: new Map([...bill.held].filter(([id]) => !gone.has(id))),
+    input: { ...bill.input, discounts: bill.input.discounts.filter(({ id }) => !gone.has(id)) },
   };
 }
 
@@ -203,7 +204,6 @@ export async function workOutAsked(tx: Transaction, ask: AdjustmentAsk): Promise
   const { total: now, discounts } = await storedOrderFigures(tx, ask.orderId);
   const lines = decimalToCents(now) + (discounts?.worked.takes ?? 0);
   const { bill, position } = await heldStanding(tx, ask.orderId, ask.replacesDiscountId);
-  const standing = bill.input.discounts.length === 0 ? 0 : workOutHeldBill(bill).takes;
   const amount = ask.action === "discount_amount" ? decimalToCents(ask.amount!) : null;
   bill.input.discounts.push({
     id: ASKED,
@@ -214,9 +214,29 @@ export async function workOutAsked(tx: Transaction, ask: AdjustmentAsk): Promise
     origin: "given",
     position,
   });
-  bill.held.set(ASKED, { givenTogether: ASKED, action: ask.action, amount } as PendingDiscount);
+  bill.held.set(ASKED, {
+    givenTogether: ASKED,
+    action: ask.action,
+    amount,
+    reasonId: ask.reasonId,
+  } as PendingDiscount);
+  return heldAsAsked(bill, ASKED, lines, now);
+}
+
+/** {@link AskedDiscount} for `id`, a whole-bill discount `bill` holds, where it stands among the
+ * others: `lines` is what the bill's lines come to before any held discount, in cents, and `now`
+ * its shown total. */
+export function heldAsAsked(
+  bill: HeldBill,
+  id: string,
+  lines: number,
+  now: Decimal,
+): AskedDiscount {
+  const others = withoutRows(bill, new Set([id]));
+  const standing = others.input.discounts.length === 0 ? 0 : workOutHeldBill(others).takes;
   const worked = workOutHeldBill(bill);
-  const mine = worked.discounts.find(({ id }) => id === ASKED)!;
+  const mine = worked.discounts.find((discount) => discount.id === id)!;
+  const { reasonId } = bill.held.get(id)!;
   return {
     now,
     standing: centsToDecimal(lines - standing),
@@ -225,7 +245,7 @@ export async function workOutAsked(tx: Transaction, ask: AdjustmentAsk): Promise
     cutDown: mine.holds === "cut_down",
     all: worked.takes - mine.takes,
     reason: worked.discounts
-      .filter(({ id }) => id !== ASKED && bill.held.get(id)!.reasonId === ask.reasonId)
+      .filter((other) => other.id !== id && bill.held.get(other.id)!.reasonId === reasonId)
       .reduce((sum, { takes }) => sum + takes, 0),
     offLine: offLineOf(bill, worked),
     lines: linesMovedBy(bill, worked, mine),

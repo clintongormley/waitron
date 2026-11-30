@@ -18,8 +18,14 @@ declare module "@waitron/shared" {
     /** A discount larger than the line or bill it is taken off, or an edit of a changed dish's
      * amount off to more than that discount holds; amounts are decimal strings. */
     "adjustment.exceeds_amount": { requested: string; available: string };
-    /** The request needs a PIN from someone `approval` names, and none was given. */
-    "adjustment.approval_required": { approval: Approval["by"] };
+    /** The request needs a PIN from someone `approval` names, and none was given. On a Remove,
+     * `discounts` names each held whole-bill discount the removal would take past its reason's
+     * limit or the bill's, by its id and its reason's: what it would take then and by how much it
+     * would pass the limit (null when only a dish's floor is passed). Amounts are decimal strings. */
+    "adjustment.approval_required": {
+      approval: Approval["by"];
+      discounts?: { discountId: string; reasonId: string; takes: string; over: string | null }[];
+    };
     /** A give-away or a discount that would take nothing off: a give-away or a percentage discount
      * of a line, or of a whole bill, that is already free, or a discount that rounds to nothing at
      * the prices it can set. A cancel is never refused this way. */

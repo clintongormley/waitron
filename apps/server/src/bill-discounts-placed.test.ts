@@ -57,7 +57,7 @@ useVenueDb({
       staffId: venue.operatorId,
     };
     payAfterSendingZone = await inTx(venue, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: "Barra pago después" })];
+      const [zone] = [await seedZone(tx, { name: "Pay-after bar" })];
       return (
         await offerProducts(tx, {
           zone: { zoneId: zone!.id },
@@ -67,7 +67,7 @@ useVenueDb({
       ).zoneId;
     });
     prepayZone = await inTx(venue, async (tx) => {
-      const [zone] = [await seedZone(tx, { name: "Barra prepago" })];
+      const [zone] = [await seedZone(tx, { name: "Prepay bar" })];
       return (await offerProducts(tx, { zone: { zoneId: zone!.id }, orderStart: "counter" }))
         .zoneId;
     });
