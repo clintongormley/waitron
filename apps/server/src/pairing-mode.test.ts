@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { PAIRING_HOLD_MS, createPairingMode } from "./pairing-mode.js";
+import { JOIN_TTL_MS } from "./join-requests.js";
 import { LiveEvents } from "./live-api.js";
 
 function atClock() {
@@ -12,6 +13,44 @@ const ids = () => {
 };
 
 describe("createPairingMode", () => {
+  it("stamps the next device ask one millisecond after the last written at the same wall time", () => {
+    const clock = atClock();
+    const mode = createPairingMode({ now: clock.now });
+    const first = mode.nextDeviceAskAt();
+    expect(first).toBe("1970-01-01T00:00:01.000Z");
+    mode.rememberDeviceAskAt(first);
+    const second = mode.nextDeviceAskAt();
+    expect(second).toBe("1970-01-01T00:00:01.001Z");
+    mode.rememberDeviceAskAt(second);
+    // A distinct new device can still use wall time in this millisecond.
+    mode.rememberDeviceAskAt(first);
+    expect(mode.nextDeviceAskAt()).toBe("1970-01-01T00:00:01.002Z");
+  });
+
+  it("uses wall time after a backward clock step inside the lapse limit", () => {
+    const clock = atClock();
+    const mode = createPairingMode({ now: clock.now });
+    mode.rememberDeviceAskAt(mode.nextDeviceAskAt());
+    clock.advance(-500);
+    const afterStep = mode.nextDeviceAskAt();
+    expect(afterStep).toBe("1970-01-01T00:00:00.500Z");
+    mode.rememberDeviceAskAt(afterStep);
+    expect(mode.nextDeviceAskAt()).toBe("1970-01-01T00:00:00.501Z");
+  });
+
+  it("allows a stamp at the lapse limit and falls back to wall time before exceeding it", () => {
+    const clock = atClock();
+    const mode = createPairingMode({ now: clock.now });
+    mode.rememberDeviceAskAt(new Date(clock.now() + JOIN_TTL_MS - 1).toISOString());
+    const atLimit = mode.nextDeviceAskAt();
+    expect(Date.parse(atLimit) - clock.now()).toBe(JOIN_TTL_MS);
+    mode.rememberDeviceAskAt(atLimit);
+    const fallback = mode.nextDeviceAskAt();
+    expect(Date.parse(fallback)).toBe(clock.now());
+    mode.rememberDeviceAskAt(fallback);
+    expect(Date.parse(mode.nextDeviceAskAt())).toBe(clock.now() + 1);
+  });
+
   it("publishes opening, renewal, claims and release to the live bus", () => {
     const bus = new LiveEvents();
     const seen: string[] = [];

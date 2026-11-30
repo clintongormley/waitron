@@ -667,8 +667,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the dashboard. On hold until the device screens are reviewed (owner, 2026-11-24).
   [Detail](backlog/till.md#a1569-dish-information-and-sold-out-wording-on-the-till)
 
-- **Small till and floor wording fixes** (bundle of 1, size S). [Detail](backlog/till.md#bundle-small-till-and-floor-wording-fixes)
-
 - **The till's top bar: loose ends (A395, #1435; A425).** Its scrolling strip is kept by the watcher 2026-11-24, not asked. [Detail](backlog/till.md#the-tills-top-bar-is-one-row-at-every-width-a395-1435-left-open)
 
 
@@ -777,7 +775,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   presented bill at its full amount; a presented bill keeps its old label when it is invoiced.
   [Detail](backlog/till.md#task-17-991-a-bill-left-unpaid)
 
-- **Add a device: loose ends from A268** (bundle of 1, size S). [Detail](backlog/till.md#bundle-add-a-device-loose-ends-from-a268)
+- **Add a device: check the QR code and dialogs on a box** (W104, size S). [Detail](backlog/till.md#bundle-add-a-device-loose-ends-from-a268)
 
 - **Loose ends left by the table actions plan (Task 8, #869; C77/C86; C84).**
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)

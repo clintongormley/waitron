@@ -51,7 +51,7 @@ export function cookieDomainFor(
 }
 
 /**
- * The value is `${deviceId}.${token}`: the row id selects, the token validates. The
+ * The row id selects and the candidate token validates. The
  * `Domain` is resolved here, as {@link clearDeviceCookie} resolves it, so both compute the SAME
  * scope — an un-enrol that cleared a differently-scoped cookie would fail to delete it.
  */
@@ -87,14 +87,14 @@ export function readDeviceCookie(c: Context): string | null {
   return getCookie(c, DEVICE_COOKIE) ?? null;
 }
 
-/** A device cookie's `${id}.${token}` split apart, or `null` when it is not that shape or the id is
- * not a uuid. */
-export function parseDeviceCookie(raw: string | null): { id: string; token: string } | null {
+/** The candidate is the only proof for sign-in and status. A returning join can also read prior. */
+export function parseDeviceCookie(
+  raw: string | null,
+): { id: string; token: string; prior?: string } | null {
   if (raw === null) return null;
-  const dot = raw.indexOf(".");
-  if (dot <= 0 || dot === raw.length - 1) return null;
-  const id = raw.slice(0, dot);
-  return isUuid(id) ? { id, token: raw.slice(dot + 1) } : null;
+  const [id, token, prior, extra] = raw.split(".");
+  if (id === undefined || !isUuid(id) || !token || prior === "" || extra !== undefined) return null;
+  return { id, token, ...(prior === undefined ? {} : { prior }) };
 }
 
 /** The identity a `requireDevice` call resolves the cookie to. Its equipment is read through

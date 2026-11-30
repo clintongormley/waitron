@@ -14,6 +14,9 @@ import { steadyNow } from "@waitron/shared";
  */
 export const PAIRING_HOLD_MS = 3 * 60 * 1000;
 
+/** A join request lapses after this long, even if the pairing window stays open. */
+export const JOIN_TTL_MS = 15 * 60 * 1000;
+
 /** Which login matched a request's number, and the hold it lives as long as. `sessionKey` is
  * `hashSessionToken` of the session, so this long-lived map never keeps a live credential. */
 export interface PairingClaim {
@@ -31,6 +34,8 @@ export interface PairingMode {
   openUntil(): string | null;
   openSince(): string | null;
   opening(): number | null;
+  nextDeviceAskAt(): string;
+  rememberDeviceAskAt(createdAt: string): void;
   claim(requestId: string, claim: PairingClaim): void;
   claimOf(requestId: string): PairingClaim | undefined;
   orphanedClaims(): string[];
@@ -63,6 +68,8 @@ export function createPairingMode(
   const deniedAgents = new Map<string, { tokenHash: string }>();
   let openSinceMs: number | null = null;
   let openings = 0;
+  let lastDeviceAskAt = -Infinity;
+  let lastDeviceAskWall = -Infinity;
   let lapse: ReturnType<typeof setTimeout> | undefined;
 
   const arm = (): void => {
@@ -145,6 +152,22 @@ export function createPairingMode(
     opening() {
       prune();
       return holds.size === 0 ? null : openings;
+    },
+    nextDeviceAskAt() {
+      const wall = now();
+      // A stamp carried across a clock step can outlive the pairing window that issued it.
+      if (wall < lastDeviceAskWall) return iso(wall);
+      const last = lastDeviceAskAt;
+      return iso(last >= wall && last - wall < JOIN_TTL_MS ? last + 1 : wall);
+    },
+    rememberDeviceAskAt(createdAt) {
+      const wall = now();
+      const stamp = Date.parse(createdAt);
+      lastDeviceAskAt =
+        wall < lastDeviceAskWall || lastDeviceAskAt - stamp >= JOIN_TTL_MS
+          ? stamp
+          : Math.max(lastDeviceAskAt, stamp);
+      lastDeviceAskWall = wall;
     },
     claim(requestId, claim) {
       claims.set(requestId, claim);

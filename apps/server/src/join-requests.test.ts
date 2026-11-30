@@ -807,8 +807,8 @@ describe("a returning disabled device", () => {
   }
 
   /** As the knock route calls it: on the cookie as parsed. */
-  const proven = (cookie: string | null) =>
-    provenDisabledDevice(suite.db, parseDeviceCookie(cookie));
+  const proven = (cfg: TradingContext, cookie: string | null) =>
+    provenDisabledDevice(suite.db, cfg, parseDeviceCookie(cookie));
 
   async function storedHash(deviceId: string): Promise<string> {
     const [row] = await suite.db
@@ -828,7 +828,7 @@ describe("a returning disabled device", () => {
       const made = await createJoinRequest(tx, venue.cfg, {
         kind: "device",
         label: "Tablet",
-        returning: { deviceId, tokenHash },
+        returning: { deviceId, tokenHash, pendingTokenHash: null },
       });
       expect(made.joinId).toBe(deviceId);
       return acceptDeviceJoinRequest(tx, venue.cfg, made.joinId, input);
@@ -986,7 +986,7 @@ describe("a returning disabled device", () => {
         await createJoinRequest(tx, venue.cfg, {
           kind: "device",
           label: "Oven",
-          returning: { deviceId, tokenHash },
+          returning: { deviceId, tokenHash, pendingTokenHash: null },
         });
         await acceptDeviceJoinRequest(tx, venue.cfg, deviceId, {
           label: "Oven",
@@ -1015,7 +1015,11 @@ describe("a returning disabled device", () => {
         createJoinRequest(tx, venue.cfg, {
           kind: "device",
           label: "Tablet",
-          returning: { deviceId, tokenHash: "a hash the row no longer holds" },
+          returning: {
+            deviceId,
+            tokenHash: "a hash the row no longer holds",
+            pendingTokenHash: null,
+          },
         }),
       ),
     );
@@ -1035,7 +1039,7 @@ describe("a returning disabled device", () => {
         createJoinRequest(tx, venue.cfg, {
           kind: "device",
           label: "Tablet",
-          returning: { deviceId, tokenHash },
+          returning: { deviceId, tokenHash, pendingTokenHash: null },
         }),
       ),
     );
@@ -1070,7 +1074,7 @@ describe("a returning disabled device", () => {
       await createJoinRequest(tx, venue.cfg, {
         kind: "device",
         label: "Tablet",
-        returning: { deviceId, tokenHash },
+        returning: { deviceId, tokenHash, pendingTokenHash: null },
       });
       await acceptDeviceJoinRequest(tx, venue.cfg, deviceId, {
         label: "Bar till",
@@ -1132,7 +1136,7 @@ describe("a returning disabled device", () => {
       createJoinRequest(tx, venue.cfg, {
         kind: "device",
         label: "Tablet",
-        returning: { deviceId, tokenHash: await storedHash(deviceId) },
+        returning: { deviceId, tokenHash: await storedHash(deviceId), pendingTokenHash: null },
       }),
     );
     const returning = await withTransaction(suite.db, (tx) => returningDevicesOf(tx, [deviceId]));
@@ -1185,7 +1189,7 @@ describe("a returning disabled device", () => {
         createJoinRequest(tx, venue.cfg, {
           kind: "device",
           label,
-          returning: { deviceId, tokenHash: await storedHash(deviceId) },
+          returning: { deviceId, tokenHash: await storedHash(deviceId), pendingTokenHash: null },
         }),
       );
       return deviceId;
@@ -1218,7 +1222,7 @@ describe("a returning disabled device", () => {
       createJoinRequest(tx, venue.cfg, {
         kind: "device",
         label: "Tablet",
-        returning: { deviceId, tokenHash: await storedHash(deviceId) },
+        returning: { deviceId, tokenHash: await storedHash(deviceId), pendingTokenHash: null },
       }),
     );
     const live = await withTransaction(suite.db, (tx) => returningDevicesOf(tx, [deviceId]));
@@ -1235,24 +1239,28 @@ describe("a returning disabled device", () => {
     expect(retired.get(deviceId)?.profileRetired).toBe(true);
   });
 
-  it("stores the new request's token on the disabled row, so the browser holding it is still proven after a deny", async () => {
+  it("keeps the current proof until a verified status check and retains the new proof after a deny", async () => {
     const venue = await setupVenue(suite.db);
     const profileId = await seedProfile("till");
     const deviceId = await disabledDevice(venue, profileId);
-    const made = await withTransaction(suite.db, async (tx) => {
-      const made = await createJoinRequest(tx, venue.cfg, {
+    const tokenHash = await storedHash(deviceId);
+    const made = await withTransaction(suite.db, (tx) =>
+      createJoinRequest(tx, venue.cfg, {
         kind: "device",
         label: "Tablet",
-        returning: { deviceId, tokenHash: await storedHash(deviceId) },
-      });
-      await denyJoinRequest(tx, venue.cfg, made.joinId);
-      return made;
-    });
+        returning: { deviceId, tokenHash, pendingTokenHash: null },
+      }),
+    );
+    const window = openWindow(() => Date.parse(made.createdAt));
+    expect(await storedHash(deviceId)).toBe(tokenHash);
+    expect(await readJoinStatus(suite.db, venue.cfg, deviceId, "wrong-token", window)).toBe(
+      "not_approved",
+    );
+    expect(await storedHash(deviceId)).toBe(tokenHash);
+    expect(await readJoinStatus(suite.db, venue.cfg, deviceId, made.token, window)).toBe("pending");
     expect(deviceTokenMatches(made.token, await storedHash(deviceId))).toBe(true);
-    expect(await proven(`${deviceId}.${made.token}`)).toEqual({
-      deviceId,
-      tokenHash: await storedHash(deviceId),
-    });
+    await withTransaction(suite.db, (tx) => denyJoinRequest(tx, venue.cfg, deviceId));
+    expect(await proven(venue.cfg, `${deviceId}.${made.token}`)).toMatchObject({ deviceId });
   });
 
   it("enables the device with the request's token, whatever hash the row holds by then", async () => {
@@ -1263,7 +1271,7 @@ describe("a returning disabled device", () => {
       createJoinRequest(tx, venue.cfg, {
         kind: "device",
         label: "Tablet",
-        returning: { deviceId, tokenHash: await storedHash(deviceId) },
+        returning: { deviceId, tokenHash: await storedHash(deviceId), pendingTokenHash: null },
       }),
     );
     await suite.db.update(devices).set({ tokenHash: "x" }).where(eq(devices.id, deviceId));
@@ -1283,7 +1291,7 @@ describe("a returning disabled device", () => {
       createJoinRequest(tx, venue.cfg, {
         kind: "device",
         label: "Bar till",
-        returning: { deviceId, tokenHash },
+        returning: { deviceId, tokenHash, pendingTokenHash: null },
       }),
     );
     return deviceId;
@@ -1407,17 +1415,19 @@ describe("a returning disabled device", () => {
       return made;
     });
     const cookie = `${made.joinId}.${made.token}`;
-    expect(await proven(cookie)).toBeNull();
+    expect(await proven(venue.cfg, cookie)).toBeNull();
     await suite.db.update(devices).set({ active: false }).where(eq(devices.id, made.joinId));
-    expect(await proven(cookie)).toEqual({
+    expect(await proven(venue.cfg, cookie)).toEqual({
       deviceId: made.joinId,
       tokenHash: await storedHash(made.joinId),
+      pendingTokenHash: null,
+      token: made.token,
     });
-    expect(await proven(`${made.joinId}.wrong`)).toBeNull();
-    expect(await proven(`${randomUUID()}.${made.token}`)).toBeNull();
-    expect(await proven(null)).toBeNull();
-    expect(await proven("no-dot")).toBeNull();
-    expect(await proven(`not-a-uuid.${made.token}`)).toBeNull();
+    expect(await proven(venue.cfg, `${made.joinId}.wrong`)).toBeNull();
+    expect(await proven(venue.cfg, `${randomUUID()}.${made.token}`)).toBeNull();
+    expect(await proven(venue.cfg, null)).toBeNull();
+    expect(await proven(venue.cfg, "no-dot")).toBeNull();
+    expect(await proven(venue.cfg, `not-a-uuid.${made.token}`)).toBeNull();
   });
 
   it("does not prove a cookie for a disabled device whose row still holds the token's old scrypt hash", async () => {
@@ -1432,7 +1442,7 @@ describe("a returning disabled device", () => {
       .update(devices)
       .set({ active: false, tokenHash: hashSecret(made.token) })
       .where(eq(devices.id, made.joinId));
-    expect(await proven(`${made.joinId}.${made.token}`)).toBeNull();
+    expect(await proven(venue.cfg, `${made.joinId}.${made.token}`)).toBeNull();
   });
 
   async function deletedWithRealHash(venue: { cfg: TradingContext }, profileId: string) {
@@ -1461,7 +1471,7 @@ describe("a returning disabled device", () => {
         createJoinRequest(tx, venue.cfg, {
           kind: "device",
           label: "Tablet",
-          returning: { deviceId, tokenHash },
+          returning: { deviceId, tokenHash, pendingTokenHash: null },
         }),
       ),
     );

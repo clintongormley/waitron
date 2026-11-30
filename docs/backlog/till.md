@@ -43,12 +43,6 @@ screen is designed.
   any one leaves every test passing): the phone-width early return in `#release`, the return
   after re-adding a step in `#fit`, and the unobserve of a replaced language chooser.
 
-## Remaining till unit and tab edges, OPEN, unqueued (A379/A385 run-it review)
-
-Legacy unit maps cover English and Spanish only. The default Kitchen title remains
-English when the tab shell is shown in a synthetic Spanish probe; check whether any
-real kitchen session shows that bar before widening the standard-tab translation.
-
 ## A470 — the till's floor map follow-ups
 
 Left open by A429 slice 3.
@@ -323,15 +317,6 @@ What remains of A182 part 1 is the Counter's custom item,
 [A739](#a739-paying-hold--pay-and-one-payment-window); the screen designer was retired in
 [#1800](https://github.com/clintongormley/waitron/pull/1800) without redesigning them. A737 Part 2
 adds the separate durable post-invoice payment-refund path.
-
-## What W105b left open (#1248, a disabled device coming back as itself)
-
-Left OPEN by W105b (#1248, a disabled device coming back as itself): (2) If an ask's response is
-lost after the server saved it, the browser's next ask joins as a new device and the old row stays
-disabled. (4) An ask that replaces
-a waiting one always gets a later `createdAt`, but an ask made when no ask is waiting under its
-id, whatever ended the previous one (accepting it included, once the device is later disabled),
-is not forced later, and nothing in the code rules out the two sharing a millisecond.
 
 ## What W104 left open (#1225)
 
@@ -634,14 +619,6 @@ the owner's redesign.
   the header scrolls inside itself by design (kept by the watcher 2026-11-24, not asked).
   [Detail](till.md#screen-faults-seen-during-menus-task-9s-look-on-2026-09-27)
 
-## Bundle: Small till and floor wording fixes
-
-1 entry, size S.
-
-- **Remaining till unit and tab edges (A379/A385 run-it review).** The Kitchen
-  title stays English in a synthetic Spanish probe; legacy unit maps cover English and Spanish only.
-  [Detail](till.md#remaining-till-unit-and-tab-edges-open-unqueued-a379a385-run-it-review)
-
 ## Bundle: Guest-facing QR, online ordering, delivery, online booking
 
 4 entries, size L. Their text is unchanged from the index they came from (backlog review, 2026-11-06).
@@ -727,10 +704,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 1 entry, size S.
 
 - **Loose ends left by A268 (add a device, like adding a printer, owner 2026-10-04).**
-  - W105b (#1248, a disabled device coming back as itself): an ask whose response is lost comes
-    back as a new device, and two asks under one id are not forced to differ in time when no ask is
-    waiting.
-    [Detail](till.md#what-w105b-left-open-1248-a-disabled-device-coming-back-as-itself)
   - W104 (#1225), not acted on: the dialogs were never looked at on a box.
     [Detail](till.md#what-w104-left-open-1225)
 
@@ -847,15 +820,14 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   (`updateDevice` in `apps/dashboard/src/api/devices-api.ts`), always sends them, so that would add a
   path nothing uses.
 
-- **A copy of a deleted device's cookie can still ask to come back first, and so make the real
-  device's cookie stop working (watcher, 2026-11-18, lane B; kept by the watcher 2026-11-24, not asked;
-  confirmed the same day after review showed that on a box serving plain HTTP the cookie crosses
-  the network unencrypted).** Each ask to come back gives the asking browser a new cookie and makes the old one
-  worthless (`createJoinRequest` in `apps/server/src/join-requests.ts`), so the real tablet's next
-  ask joins as a new device, and a manager gives it its name and profile again. It stays because a
-  copy taken while the device was enabled already let its holder act as the device, and keeping the
-  old cookie valid as a second lasting proof would add a credential to guard. A page's scripts
-  cannot read the cookie (`httpOnly`, `setDeviceCookie` in `apps/server/src/device-session.ts`). It
+- **A returning device keeps its previous proof until its first verified status check or Pair
+  (A1687, cleared by the watcher on 2026-11-30).** If the reply to a returning ask is lost, the
+  browser can use its previous proof to ask again for the same device. The previous proof
+  stays current if the ask is denied or lapses before either event. Only the new proof can
+  check the status of the pending ask or authenticate after Pair. The box stores one current
+  device proof. This supersedes the watcher's 2026-11-18 decision to rotate on every ask.
+  A page's scripts cannot read the cookie (`httpOnly`, `setDeviceCookie` in
+  `apps/server/src/device-session.ts`). It
   is marked `Secure` only when the box serves the tills over HTTPS (`secureCookies` in
   `apps/server/src/boot.ts`); on a box serving plain HTTP it crosses the venue's network
   unencrypted, where anyone reading that traffic could copy it and act as the device while it is

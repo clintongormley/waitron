@@ -512,7 +512,7 @@ describe("a deleted device comes back as the same device", () => {
   /** A till added and then disabled through the real routes, with the window left open. */
   async function disabledTill() {
     const venue = await setupVenue(suite.db);
-    const mode = createPairingMode();
+    const mode = createPairingMode({ now: () => Date.now() });
     const app = mountBoth(venue.cfg, mode);
     const profileId = await seedProfile("till");
     const holdId = await openWindow(app, venue);
@@ -1167,6 +1167,30 @@ describe("a deleted device comes back as the same device", () => {
     expect(await deviceRow(deviceId)).toEqual(stored);
   });
 
+  it("reuses the device row when the browser loses a returning ask's reply", async () => {
+    const { venue, app, profileId, holdId, deviceId, jar } = await disabledTill();
+    const before = await deviceCount();
+    const lost = await knockWith(app, "Bar till", jar);
+    expect(lost.status).toBe(200);
+    expect(await pendingCount()).toBe(1);
+    await lost.json();
+
+    const retry = await joined(await knockWith(app, "Bar till", jar));
+    expect(retry.joinId).toBe(deviceId);
+    expect(await pendingCount()).toBe(1);
+    const lostStatus = await send(app, "GET", "/api/device/join/status", { cookie: retry.jar });
+    expect(await lostStatus.json()).toEqual({ status: "pending" });
+    expect((await pair(app, venue, holdId, retry, { name: "Bar till", profileId })).status).toBe(
+      200,
+    );
+    const status = await send(app, "GET", "/api/device/join/status", { cookie: retry.jar });
+    expect(await status.json()).toEqual({ status: "approved" });
+    const me = await send(app, "GET", "/api/device/me", { cookie: retry.jar });
+    expect(me.status).toBe(200);
+    expect(await me.json()).toMatchObject({ deviceId });
+    expect(await deviceCount()).toBe(before);
+  });
+
   it("deny leaves the device disabled with its settings, and the same browser can knock as itself again", async () => {
     const { venue, app, profileId, deviceId, jar } = await disabledTill();
     const before = await deviceCount();
@@ -1189,6 +1213,16 @@ describe("a deleted device comes back as the same device", () => {
 
     const again = await joined(await knockWith(app, "Bar till", back.jar));
     expect(again.joinId).toBe(deviceId);
+
+    const waiting = await send(app, "GET", "/api/device/join/status", { cookie: again.jar });
+    expect(await waiting.json()).toEqual({ status: "pending" });
+    const unpolled = await joined(await knockWith(app, "Bar till", again.jar));
+    const deniedAgain = await send(app, "POST", `/management-api/join-requests/${deviceId}/deny`, {
+      cookie: venue.managerCookie,
+      body: { createdAt: await shownAsk(app, venue, deviceId) },
+    });
+    expect(deniedAgain.status).toBe(204);
+    expect((await joined(await knockWith(app, "Bar till", unpolled.jar))).joinId).toBe(deviceId);
   });
 
   it("a second knock replaces the device's pending request and forgets the number check made on it", async () => {
@@ -1372,17 +1406,43 @@ describe("a deleted device comes back as the same device", () => {
       expect(await statusOf(app, second.jar)).toEqual({ status: "pending" });
     });
 
-    it("the new ask is listed under a createdAt after the replaced one's, even in the same millisecond", async () => {
-      const { venue, app, deviceId, jar } = await disabledTill();
-      // Frozen at the present, so the window the case opened is still open.
-      const frozen = Date.now();
-      vi.useFakeTimers({ toFake: ["Date"], now: frozen });
+    it("the manager's stale actions miss after three asks under the same id in one millisecond", async () => {
+      const { venue, app, deviceId, holdId, profileId, jar } = await disabledTill();
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() });
       try {
         const first = await joined(await knockWith(app, "Bar till", jar));
-        const shown = await shownAsk(app, venue, deviceId);
-        await joined(await knockWith(app, "Bar till", first.jar));
-        expect(shown).toBe(new Date(frozen).toISOString());
-        expect(await shownAsk(app, venue, deviceId)).toBe(new Date(frozen + 1).toISOString());
+        const firstAt = await shownAsk(app, venue, deviceId);
+        const second = await joined(await knockWith(app, "Bar till", first.jar));
+        const secondAt = await shownAsk(app, venue, deviceId);
+        const deny = (createdAt: string) =>
+          send(app, "POST", `/management-api/join-requests/${deviceId}/deny`, {
+            cookie: venue.managerCookie,
+            body: { createdAt },
+          });
+        expect((await deny(secondAt)).status).toBe(204);
+
+        const third = await joined(await knockWith(app, "Bar till", second.jar));
+        expect([first.joinId, second.joinId, third.joinId]).toEqual([deviceId, deviceId, deviceId]);
+        expect(secondAt > firstAt).toBe(true);
+        expect((await shownAsk(app, venue, deviceId)) > secondAt).toBe(true);
+
+        const staleCancel = await deny(firstAt);
+        expect(staleCancel.status).toBe(404);
+        expect((await errorOf(staleCancel)).code).toBe("join_request.not_found");
+        const staleCheck = await send(
+          app,
+          "POST",
+          `/management-api/device-join-requests/${deviceId}/check`,
+          {
+            cookie: venue.managerCookie,
+            body: { choice: first.verificationNumber, holdId, createdAt: firstAt },
+          },
+        );
+        expect(staleCheck.status).toBe(404);
+        expect((await errorOf(staleCheck)).code).toBe("join_request.not_found");
+        expect(
+          (await pair(app, venue, holdId, third, { name: "Bar till", profileId })).status,
+        ).toBe(200);
       } finally {
         vi.useRealTimers();
       }

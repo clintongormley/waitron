@@ -227,7 +227,7 @@ async function reEnable(venue: Venue, deviceId: string, profileId: string): Prom
     const made = await createJoinRequest(tx, venue.cfg, {
       kind: "device",
       label: "Caja",
-      returning: { deviceId, tokenHash: row!.tokenHash },
+      returning: { deviceId, tokenHash: row!.tokenHash, pendingTokenHash: null },
     });
     await acceptDeviceJoinRequest(tx, venue.cfg, made.joinId, { label: "Caja", profileId });
   });
