@@ -162,6 +162,7 @@ export const sales = table(
     ),
     // Triggers and readers split correctives on `= 0` and `= 1`; any other value would be neither.
     check("sales_replaces_original_flag_ck", sql`${t.replacesOriginal} in (0, 1)`),
+    check("sales_corrects_other_ck", sql`${t.correctsSaleId} <> ${t.id}`),
     foreignKey({
       columns: [t.creditsSaleId],
       foreignColumns: [t.id],

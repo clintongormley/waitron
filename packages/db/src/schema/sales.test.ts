@@ -946,6 +946,18 @@ describe("sales — a replacement corrective", () => {
     expect(storedIds()).toEqual([]);
   });
 
+  it("refuses a corrective naming itself, by differences or as a replacement", async () => {
+    const byDifferences = await captureError(() =>
+      insert({ id: FIRST, invoiceNumber: 2, total: -5, correctsSaleId: FIRST }),
+    );
+    expect(checkFailed(byDifferences, "sales_corrects_other_ck")).toBe(true);
+    const replacing = await captureError(() =>
+      insert({ id: SECOND, invoiceNumber: 3, correctsSaleId: SECOND, replacesOriginal: true }),
+    );
+    expect(checkFailed(replacing, "sales_corrects_other_ck")).toBe(true);
+    expect(storedIds()).toEqual([]);
+  });
+
   it("refuses a second replacement of one invoice, and accepts other correctives beside one", async () => {
     await insert({ invoiceNumber: 2, replacesOriginal: true, correctsSaleId: originalSaleId });
     // A by-differences corrective of the same invoice is not a replacement, so it is accepted.
