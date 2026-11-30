@@ -8,22 +8,24 @@ design. #4796 supplies keyless verification and #4424 supplies copy selection. T
 
 - [ ] **Capture.** In `archive-entries.ts` and `backup-sweep.ts`, reuse the packet helpers in
   `sealed-state.ts` and select the public key for the capture’s numbered backup key. Seal the required
-  recovery files and optional state in `sealed.wsp`. Keep `trading.env` and fiscal preparation evidence
-  in their current entries, pending the watcher’s decision on the draft’s `secrets/*` wording. They
-  supply box identity, environment and public evidence. Keep both outer frames and the bucket row.
+  recovery files (`secrets.env`, `tls/*` and optional `backup.env`) in `sealed.wsp`. Keep `trading.env`
+  and `secrets/module-evidence/*` at their current paths for identity, environment and fiscal
+  evidence. Keep both outer frames and the bucket row.
   Fail capture through the existing backup failure path if the named public key is missing. In
   `backup-sweep-file.test.ts`, open a real capture with its outer key and check the database, packet
   and absence of plain key files. Open the packet with the master key and check `secrets.env`.
 - [ ] **Check the data.** In `backup-verification-archive.ts`, `backup-verification.ts` and
   `backup-verification-compatibility.ts`, check the packet’s id using `packetMasterKeyId`. Cloud’s
   outer frame has no recipient id, so require a matching public key in the copy’s `master_keys`.
-  Report `sealed_key_mismatch` when none matches. Keep the existing identity, environment and module
-  checks. Let `admin-shutdown-backup.ts` and `backup-data-placement.ts` check and place the database
+  Report `sealed_key_mismatch` when none matches. The allowed-entry and presence checks in
+  `backup-verification-compatibility.ts` require `trading.env` and `sealed.wsp`. Keep 6b’s empty-file
+  refusal for `trading.env` and keep the existing identity, environment and module checks. Let `admin-shutdown-backup.ts` and `backup-data-placement.ts` check and place the database
   only. Compare the packet id to the local file header’s id. Cover a missing packet, a foreign key,
   an older recorded key and successful shutdown read-back in the installed verifier and shutdown tests.
 - [ ] **Open and stage.** Thread the supplied master key through `setup-operation-routes.ts`,
   `setup-recovery-preparation-api.ts`, `recovery-preparation.ts`, `recovery-backup-preview.ts` and
-  `restore-command.ts`. In `restore.ts` and `restore-request.ts`, open the packet while the request
+  `restore-command.ts`. In `restore.ts`, accept `sealed.wsp` in the archive entry check, including the
+  emergency database-only path. In `restore.ts` and `restore-request.ts`, open the packet while the request
   holds the key. Use the existing stream-entry staging pattern to store the opened entries at mode
   0600 alongside the derived authority and outer key. Bind them to the validated archive’s existing
   source id and recheck it on restart. Reuse secret placement and cleanup, including Cloud’s
@@ -36,7 +38,7 @@ design. #4796 supplies keyless verification and #4424 supplies copy selection. T
   `setup-app.ts` and `api/client.ts`, reusing it for the recovery review. Check field refusals and
   two languages in `cloud-restore-screen.test.ts` and the running screen. Update the backup-recovery
   guides and A1323. Update `cloud-backup-fixture.ts`, `cloud-recovery-client-fixture.ts` and the
-  installed verifier fixture. Tell Lane G about the verifier verdict and the master key needed for restore.
+  installed verifier fixture (`testing/backup-verification-fixture.ts`). Tell Lane G about the verifier verdict and the master key needed for restore.
 
 **Gate.** First see each new assertion fail. Expect about 400 added program lines and 500 added
 test lines, plus fixture changes. Run changed suites, restart and stream cases, scratch/staging,
