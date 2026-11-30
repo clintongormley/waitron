@@ -10,6 +10,7 @@ import {
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { choiceRowStyles } from "./choice-styles.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { MediaQueryController } from "../state/media-query-controller.js";
 import {
   quietPay,
   quietPayStyles,
@@ -330,6 +331,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private tipMode: TipMode = "none";
   @state() private tipAmount = "";
   readonly #feedback = new FormFeedback(this);
+  readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
   @state() private tipAttempted = false;
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
   get #shownRefusal(): PayRefusal | null {
@@ -1247,7 +1249,7 @@ export class TillBillPayDialog extends LitElement {
         : html`<wt-form-actions .error=${this.#bottomMessage(errors)}
               >${recoveryLink(this.#shownRefusal)}</wt-form-actions
             >
-            ${quietTenderActions(amount, this.busy, {
+            ${quietTenderActions(amount, this.busy, this.#landscape.matches, {
               card: !card
                 ? undefined
                 : {

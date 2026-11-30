@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { setHelpMode } from "@waitron/ui";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  loadPhoneFont,
+  mountWidget,
+  pageAt,
+  PHONE_FONT,
+  resetPage,
+} from "./test-helpers.js";
 import { es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -3981,5 +3989,83 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     expect(scope(el)).toBe(
       fill(t("bill_pay.scope_items"), { items: "Paella", amount: money("36.00") }),
     );
+  });
+});
+
+describe("till-bill-pay-dialog: Pay on a phone", () => {
+  const phonePay = () =>
+    mount({
+      quiet: true,
+      handheld: true,
+      way: "whole",
+      tableName: "Table 4",
+      cardReader: "stripe_terminal",
+      takesReaderCard: true,
+      takesCash: true,
+      takesManualCard: true,
+      invoiceChoiceOffered: true,
+      equipment: equipmentWith(SECOND_READER),
+    });
+  const box = (el: TillBillPayDialog, selector: string) =>
+    root(el).querySelector(selector)!.getBoundingClientRect();
+
+  it("on its side, puts Charge and Cash in one row and every way to pay in view", async () => {
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const upright = await phonePay();
+    expect(box(upright, "[data-quiet-pay-cash]").top).toBeGreaterThanOrEqual(
+      box(upright, "[data-quiet-pay-card]").bottom,
+    );
+    cleanupWidgets();
+
+    await pageAt(667, 390);
+    const el = await phonePay();
+    const [charge, cash, other] = [
+      "[data-quiet-pay-card]",
+      "[data-quiet-pay-cash]",
+      "[data-quiet-pay-manual]",
+    ].map((selector) => box(el, selector));
+    expect([cash!.top, cash!.left >= charge!.right]).toEqual([charge!.top, true]);
+    expect(other!.top < charge!.bottom || other!.left >= cash!.right).toBe(true);
+    const view = root(el)
+      .querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector('[part="body"]')!
+      .getBoundingClientRect();
+    const ways = [...root(el).querySelectorAll("[data-quiet-pay-way]")].map((way) =>
+      way.getBoundingClientRect(),
+    );
+    expect(ways).toHaveLength(4);
+    expect(ways.map((way) => way.top >= view.top && way.bottom <= view.bottom)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  it.each([
+    [390, 844],
+    [667, 390],
+  ])("keeps each way's name on one line in Spanish at %i by %i", async (width, height) => {
+    setLocale("es");
+    await pageAt(width, height);
+    onTestFinished(resetPage);
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    const el = await phonePay();
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await el.updateComplete;
+    const ways = [...root(el).querySelectorAll("[data-quiet-pay-way]")];
+    const part = (way: Element, name: string) =>
+      way.shadowRoot!.querySelector(`[part="${name}"]`)!.getBoundingClientRect();
+    const heights = ways.map((way) => part(way, "label").height);
+    expect(heights.every((height) => height === heights[0])).toBe(true);
+    const column = root(el).querySelector(".quiet-pay-controls")!.getBoundingClientRect();
+    expect(ways.map((way) => part(way, "button").right <= column.right)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 });
