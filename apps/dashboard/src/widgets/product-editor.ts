@@ -545,6 +545,7 @@ export class ProductEditor extends LitElement {
       this.#draftScope = scope;
       scope.commit(this.#baseline);
     }
+    this.#vatSchedule.setToday(this.takeawayVatToday);
     if ((changed.has("busy") && !this.busy) || changed.has("fieldErrors")) this.submitted = false;
     // A field error the SERVER reported is surfaced the same way a local one is: its section opens
     // and focus goes to it, so a rejected save never hides its reason behind a folded header.

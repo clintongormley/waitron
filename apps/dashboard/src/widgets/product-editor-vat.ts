@@ -157,6 +157,20 @@ export class TakeawayVatSchedule {
     this.#message = null;
   }
 
+  /** A change from `today` or earlier has started, so it leaves the list and its rate is today's,
+   * as in an answer. */
+  setToday(today: string | null): void {
+    const rates = this.#rates;
+    if (rates === null || today === null) return;
+    const started = rates.takeawayVatChanges.filter(({ from }) => from <= today).at(-1);
+    if (!started) return;
+    this.#take({
+      takeawayVatRate: started.rate,
+      takeawayVatRateWas: started.rate,
+      takeawayVatChanges: rates.takeawayVatChanges.filter(({ from }) => from > today),
+    });
+  }
+
   #take(rates: ProductTakeawayVatRates): void {
     this.#rates = ratesOf(rates);
     this.applied(this.#rates);

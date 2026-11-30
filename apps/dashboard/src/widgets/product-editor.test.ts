@@ -7762,6 +7762,41 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(submittedValue(touched).takeawayVatRateWas).toBe("10.00");
   });
 
+  it("drops a change once the editor's day reaches it, taking its rate into the untouched field", async () => {
+    const tomorrow = { from: "2027-01-01", rate: "21.00" };
+    const { el } = await mountScheduled(scheduled([tomorrow, later]));
+    expect(listed(el)).toEqual(["21% from 1 Jan 2027", "21% from 1 Jan 2999"]);
+    el.takeawayVatToday = "2027-01-01";
+    await settled(el);
+    expect(listed(el)).toEqual(["21% from 1 Jan 2999"]);
+    expect(removeButton(el)).not.toBeNull();
+    expect(combobox(el, "takeaway-tax")!.value).toBe("21.00");
+    expect(takeawaySummary(el)).toEqual([
+      { label: "VAT when taken away", value: "21% · 21% from 1 Jan 2999" },
+    ]);
+    expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+    await edit(el);
+    expect(submittedValue(el).takeawayVatRateWas).toBe("21.00");
+    cleanupWidgets();
+    const { el: last } = await mountScheduled(scheduled([tomorrow]));
+    last.takeawayVatToday = "2027-01-01";
+    await settled(last);
+    expect(listed(last)).toEqual([]);
+    expect(removeButton(last)).toBeNull();
+    expect(combobox(last, "takeaway-tax")!.value).toBe("21.00");
+  });
+
+  it("drops a change the editor's day reaches but leaves a field the person changed alone", async () => {
+    const { el } = await mountScheduled(scheduled([{ from: "2027-01-01", rate: "21.00" }]));
+    await chooseOption(combobox(el, "takeaway-tax")!, "4.00");
+    await el.updateComplete;
+    el.takeawayVatToday = "2027-01-01";
+    await settled(el);
+    expect(listed(el)).toEqual([]);
+    expect(combobox(el, "takeaway-tax")!.value).toBe("4.00");
+    expect(submittedValue(el).takeawayVatRateWas).toBe("10.00");
+  });
+
   it("keeps Enter and Escape in the Change from… dialog from reaching the product's form", async () => {
     const { el } = await mountScheduled();
     await edit(el);
