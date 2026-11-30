@@ -299,16 +299,20 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("keeps the whole swatch target clickable when the swatch below shows its name", async () => {
+it("keeps a pointed-at name readable above the swatches without covering a target", async () => {
   const { el } = await mount(null);
   const root = el.shadowRoot!;
   const above = root.querySelector<HTMLButtonElement>('[data-color="#b12525"]')!;
   const below = root.querySelector<HTMLButtonElement>('[data-color="#dd5f5f"]')!;
   await userEvent.hover(below);
-  await expect.element(page.elementLocator(below.querySelector(".icon-tooltip")!)).toBeVisible();
-  const { x, y, width, height } = above.getBoundingClientRect();
-  const hit = root.elementFromPoint(x + width / 2, y + height * 0.75);
-  expect(hit?.closest("button")?.getAttribute("data-color")).toBe("#b12525");
+  const name = page.elementLocator(below.querySelector(".icon-tooltip")!);
+  await expect.element(name).toBeVisible();
+  const labelBox = name.element().getBoundingClientRect();
+  expect(labelBox.bottom).toBeLessThanOrEqual(above.getBoundingClientRect().top);
+  await name.hover({ timeout: 1200 });
+  await expect.element(name, { timeout: 1200 }).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(name, { timeout: 1200 }).not.toBeVisible();
   await userEvent.click(above);
   expect(el.color).toBe("#b12525");
 });

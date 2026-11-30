@@ -539,8 +539,9 @@ card (`apps/dashboard/src/screens/look-card.ts`), the colour pickers in that car
 section (`apps/dashboard/src/widgets/theme-advanced.ts`), the colour chips in the Themes card's rows
 (`apps/dashboard/src/screens/themes-card.ts`), and the till's product tiles (`apps/till/src/widgets/menu-tiles.ts`). The dashboard palette uses `--wt-tap-min` for its swatch targets and Custom well. An inset
 chip shows the colour, with a text-colour border when selected. Each swatch uses a localized name
-for its accessible label and the name shown above it on keyboard focus or pointer hover. Press
-Escape to hide the name. A click through the label reaches the swatch beneath it. A painted till tile takes black or white for its labels, whichever `readableTextColor`
+for its accessible label. A line above the palette shows the name on keyboard focus or pointer
+hover. You can move the pointer onto the name. Press Escape to hide it. A painted till
+tile takes black or white for its labels, whichever `readableTextColor`
 (`packages/ui/src/category-color.ts`) picks for that colour, because the label still carries the
 meaning and the colour is never the only signal. `wt-lozenge` takes a colour the same way, filling
 its background and computing black or white text, though no screen passes it one. This is a

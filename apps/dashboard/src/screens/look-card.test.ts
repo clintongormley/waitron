@@ -1265,6 +1265,21 @@ describe("readability warnings in the editor", () => {
     expect(text(preview(el).shadowRoot!.querySelector(".held-note"))).toBe("");
   });
 
+  it("keeps the separate dark-screen colour available while the brand code is incomplete", async () => {
+    const darkOwn = theme("t-own", "Own", {
+      ...LUCIA,
+      brandFix: {},
+      handSet: { light: {}, dark: { primary: "#5fa77a" } },
+    });
+    const { el } = await mountEditing(inUse(darkOwn));
+    await typeInCode(el, "#12zz");
+    expect(preview(el).theme.dark["--wt-color-primary"]).toBe("#5fa77a");
+    await userEvent.click(button(el, "use-brand"));
+    await el.updateComplete;
+    expect(preview(el).theme.dark["--wt-color-primary"]).toBe("#1e5b3a");
+    expect(codeField(el).value).toBe("#12zz");
+  });
+
   it("the fix is a draft change, and Undo puts the lemon back", async () => {
     setLocale("en-GB");
     const { el, saveTheme } = await lemonEditing();

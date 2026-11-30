@@ -14,8 +14,9 @@ Allow 180–240 product lines and 100–150 test lines, plus guides. The backlog
 
 The watcher cleared three changes from the spec. The chosen palette ring uses text colour (§4c).
 Only the brand-code error suggests picking a swatch (§4d). `markFormat` formats the step labels,
-while `format` keeps the slider’s current value as a percentage (§4g). On 30 November at 01:34 CET
-the watcher kept f2’s label placement and asked that a click reach the swatch beneath the label.
+while `format` keeps the slider’s current value as a percentage (§4g). At 01:43 CET the watcher
+cleared a reserved line above the palette. This moves the name away from f2’s individual swatches
+so every target remains clickable and you can move the pointer onto the name to read it.
 
 - [ ] **Colour controls.** In `apps/dashboard/src/widgets/color-field.test.ts`, first measure all 24
   swatches, the Custom well and the Waitron’s choice. Check each swatch’s accessible name against the

@@ -50,10 +50,15 @@ export const colorFieldStyles = css`
     justify-items: start;
     gap: var(--wt-space-2);
   }
-  .swatches {
-    /* Each half holds four complete hues. They sit together as an 8 × 3 matrix when there is
+  .color-palette {
+    position: relative;
+    font-size: var(--wt-font-size-sm);
+    padding-block-start: calc(1lh + 3 * var(--wt-space-1));
+  }
+  /* Each half holds four complete hues. They sit together as an 8 × 3 matrix when there is
            room, then wrap as two 4 × 3 blocks without splitting any hue's three tones. */
-    display: flex;
+  .swatches {
+      display: flex;
     flex-wrap: wrap;
     row-gap: var(--wt-space-2);
   }
@@ -64,7 +69,6 @@ export const colorFieldStyles = css`
     grid-auto-columns: var(--wt-tap-min);
   }
   .swatch {
-    position: relative;
     width: var(--wt-tap-min);
     height: var(--wt-tap-min);
     padding: var(--wt-space-1);
@@ -82,14 +86,12 @@ export const colorFieldStyles = css`
   .swatch.none.on {
     border-color: var(--wt-color-text);
   }
-  .icon-tooltip {
+  .swatch > .icon-tooltip {
     position: absolute;
-    inset-block-end: 100%;
-    inset-inline-start: 50%;
-    translate: -50%;
+    inset-block-start: 0;
+    inset-inline-start: 0;
     z-index: 4;
     display: none;
-    pointer-events: none;
     padding: var(--wt-space-1) var(--wt-space-2);
     border-radius: var(--wt-radius-sm);
     background: var(--wt-color-text);
@@ -97,19 +99,13 @@ export const colorFieldStyles = css`
     font-size: var(--wt-font-size-sm);
     white-space: nowrap;
   }
-  .swatch-group > :nth-child(-n + 3) > .icon-tooltip {
-    inset-inline-start: 0;
-    translate: none;
-  }
-  .swatch-group > :nth-last-child(-n + 3) > .icon-tooltip {
-    inset-inline: auto 0;
-    translate: none;
-  }
   .swatch:focus-visible:not([data-tooltip-hidden]) > .icon-tooltip {
     display: block;
   }
   @media (hover: hover) {
-    .swatch:hover:not([data-tooltip-hidden]) > .icon-tooltip {
+    .color-palette:hover:not(:has(.swatch:focus-visible))
+      .swatch[data-name-hover]:not([data-tooltip-hidden])
+      > .icon-tooltip {
       display: block;
     }
   }
@@ -207,6 +203,24 @@ export const colorFieldStyles = css`
   }
 `;
 
+function clearHoverName(palette: Element): void {
+  palette.querySelector("[data-name-hover]")?.removeAttribute("data-name-hover");
+}
+
+function trackSwatchName(event: Event): void {
+  const swatch = event.currentTarget as HTMLButtonElement;
+  clearHoverName(swatch.closest(".color-palette")!);
+  swatch.setAttribute("data-name-hover", "");
+  trackIconTooltip(event);
+}
+
+function leaveSwatchName(event: Event): void {
+  const swatch = event.currentTarget as HTMLButtonElement;
+  // Escape can hide the name under the pointer while the pointer stays inside the palette.
+  if (swatch.hasAttribute("data-tooltip-hidden")) swatch.removeAttribute("data-name-hover");
+  trackIconTooltip(event);
+}
+
 export interface ColorFieldOptions {
   /** A hex colour, or null for none. */
   color: string | null;
@@ -257,8 +271,8 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
       aria-label=${label}
       data-color=${value}
       .disabled=${busy}
-      @pointerenter=${trackIconTooltip}
-      @pointerleave=${trackIconTooltip}
+      @pointerenter=${trackSwatchName}
+      @pointerleave=${leaveSwatchName}
       @focus=${trackIconTooltip}
       @blur=${trackIconTooltip}
       @click=${(event: Event) => {
@@ -319,14 +333,19 @@ export function colorField(options: ColorFieldOptions): TemplateResult {
         <span id=${labelId}>${noneChoice?.label ?? t("editor.color_none")}</span>
         ${describeChip ? html`<span id=${descriptionId} hidden>${chip}</span>` : nothing}
       </button>
-      <div class="swatches">
-        ${PALETTE_GROUPS.map(
-          (group, half) =>
-            html`<div class="swatch-group">
-              ${group.map((value, index) => swatch(value, swatchName(half * PALETTE_GROUP_SIZE + index)))}
-            </div>`,
-        )}
-        ${blackSwatch ? swatch(BLACK, t("editor.color_black")) : nothing}
+      <div
+        class="color-palette"
+        @pointerleave=${(event: Event) => clearHoverName(event.currentTarget as Element)}
+      >
+        <div class="swatches">
+          ${PALETTE_GROUPS.map(
+            (group, half) =>
+              html`<div class="swatch-group">
+                ${group.map((value, index) => swatch(value, swatchName(half * PALETTE_GROUP_SIZE + index)))}
+              </div>`,
+          )}
+          ${blackSwatch ? swatch(BLACK, t("editor.color_black")) : nothing}
+        </div>
       </div>
     </div>
     ${code ? html`<div class="custom-row">${custom}${codeInput(code, busy)}</div>` : custom}
