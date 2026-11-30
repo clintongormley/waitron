@@ -153,9 +153,10 @@ export class TillOrderKitchenNote extends LitElement {
     `,
   ];
   @property() tableLabel = "";
+  @property() billLabel = "";
   @property({ attribute: false }) panelInset = 0;
   @property({ attribute: false }) readPanelInset?: () => number;
-  @property({ attribute: false }) focusTableMenu?: () => void;
+  @property({ attribute: false }) focusMenu?: () => void;
   @property() scopeKey = "";
   @property() note: string | null = null;
   @property({ type: Number }) revision = 0;
@@ -206,7 +207,7 @@ export class TillOrderKitchenNote extends LitElement {
     if (this.#focusHeading) {
       this.#focusHeading = false;
       const heading = this.renderRoot.querySelector<HTMLElement>("[data-edit]");
-      if (this.#openedFromMenu || heading === null) this.focusTableMenu?.();
+      if (this.#openedFromMenu || heading === null) this.focusMenu?.();
       else heading.focus();
     }
   }
@@ -312,7 +313,7 @@ export class TillOrderKitchenNote extends LitElement {
 
   #heading() {
     if (this.hideHeading) return nothing;
-    if (this.tableLabel) {
+    if (this.tableLabel || this.billLabel) {
       if (this.note === null) return nothing;
       return html`<button
         class="table-note"
@@ -354,14 +355,17 @@ export class TillOrderKitchenNote extends LitElement {
   }
 
   #editor() {
-    const table = this.tableLabel !== "";
-    const title = t(table ? "kitchen_note.table_title" : "kitchen_note.title");
-    const allBills = this.scopeKey.startsWith("party:");
-    const guidance = table
+    const panelLabel = this.tableLabel || this.billLabel;
+    const fullScreen = panelLabel !== "";
+    const title = t(fullScreen ? "kitchen_note.table_title" : "kitchen_note.title");
+    const allBills = this.tableLabel !== "" && this.scopeKey.startsWith("party:");
+    const guidance = this.tableLabel
       ? [t("kitchen_note.table_hint"), allBills ? t("kitchen_note.table_allergies") : ""]
           .filter(Boolean)
           .join(" ")
-      : "";
+      : this.billLabel
+        ? t("kitchen_note.counter_hint")
+        : "";
     const saving = this.busy || this.pending !== null;
     const action = saveActionState(this.#scope);
     const invalid = this.attempted && this.#tooLong();
@@ -371,14 +375,14 @@ export class TillOrderKitchenNote extends LitElement {
       name="kitchenNote"
       autocomplete="off"
       .label=${title}
-      .hideLabel=${table}
+      .hideLabel=${fullScreen}
       .placeholder=${t("kitchen_note.placeholder")}
       .hint=${guidance}
-      .rows=${table ? 6 : 3}
+      .rows=${fullScreen ? 6 : 3}
       .value=${this.draft}
       .maxlength=${2000}
       .error=${fieldError}
-      .invalid=${table && fieldError !== ""}
+      .invalid=${fullScreen && fieldError !== ""}
       ?disabled=${saving}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
@@ -386,9 +390,9 @@ export class TillOrderKitchenNote extends LitElement {
       }}
     ></wt-textarea>`;
     const clear = html`<wt-button
-      slot=${table ? "" : "secondary"}
+      slot=${fullScreen ? "" : "secondary"}
       data-clear
-      variant=${table ? "secondary" : "danger"}
+      variant=${fullScreen ? "secondary" : "danger"}
       ?disabled=${saving || normalise(this.draft) === null}
       @click=${() => this.#change("")}
       >${t("kitchen_note.clear")}</wt-button
@@ -404,11 +408,11 @@ export class TillOrderKitchenNote extends LitElement {
       void this.renderRoot.querySelector<WtDialog>("wt-dialog")!.requestClose(reason);
     return html`<wt-dialog
       ${trackDialog()}
-      .fullScreen=${table}
+      .fullScreen=${fullScreen}
       .panelInset=${this.panelInset}
       style=${this.panelInset > 0 ? "--wt-dialog-scrim: transparent" : nothing}
       aria-label=${title}
-      .heading=${table ? "" : title}
+      .heading=${fullScreen ? "" : title}
       .open=${true}
       .beforeClose=${this.#beforeClose}
       @wt-close=${(event: Event) => {
@@ -417,7 +421,7 @@ export class TillOrderKitchenNote extends LitElement {
       }}
     >
       ${
-        table
+        fullScreen
           ? html`<wt-full-screen-panel .bodyLabel=${title}>
               <wt-top-bar
                 slot="header"
@@ -427,7 +431,7 @@ export class TillOrderKitchenNote extends LitElement {
                     ? t("kitchen_note.table_scope").replace("{table}", () => this.tableLabel)
                     : this.tableLabel
                 }
-                .backLabel=${this.tableLabel}
+                .backLabel=${panelLabel}
                 .backDisabled=${saving}
                 @wt-back=${() => close("navigation")}
               ></wt-top-bar>

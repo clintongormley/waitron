@@ -1,4 +1,5 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -7,21 +8,63 @@ import "./till-counter-screen.js";
 
 afterEach(cleanupWidgets);
 
-it("offers the whole-order kitchen note above an empty counter basket", async () => {
+it("offers the whole-order kitchen note in the bill menu of an empty Counter basket", async () => {
   const previous = currentLocale();
   setLocale("en");
+  await page.viewport(1024, 768);
   try {
-    const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
-      store: new WorkingOrderStore(),
-    });
+    const store = new WorkingOrderStore();
+    const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", { store });
     const grid = el;
     await grid.updateComplete;
     const basket = grid.shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
-    expect(basket.shadowRoot!.querySelector("till-order-kitchen-note")).not.toBeNull();
     expect(basket.shadowRoot!.textContent).toContain("Basket is empty");
+    const menu = basket.shadowRoot!.querySelector("wt-row-actions");
+    expect(menu?.label).toBe("Bill actions");
+    const trigger = menu!.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    expect(trigger.getBoundingClientRect()).toMatchObject({ width: 44, height: 44 });
+    expect(getComputedStyle(trigger).borderInlineStartWidth).toBe("1px");
+    await userEvent.click(menu!);
+    const sheet = menu!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    const pane = grid.shadowRoot!.querySelector(".basket-cell")!;
+    expect(sheet.querySelector("h2")?.textContent).toBe("Bill");
+    await vi.waitFor(() =>
+      expect(sheet.getBoundingClientRect().left).toBeCloseTo(pane.getBoundingClientRect().left, 0),
+    );
+    const note = basket.shadowRoot!.querySelector<HTMLButtonElement>(
+      '[data-action="kitchen-note"]',
+    )!;
+    const row = note.querySelector("wt-menu-row")!;
+    expect(row.label).toBe("Note for the kitchen");
+    expect(note.getBoundingClientRect().height).toBe(52);
+    const label = row.shadowRoot!.querySelector(".label")!;
+    expect(label.getBoundingClientRect().left - sheet.getBoundingClientRect().left).toBe(20);
+    store.sending = true;
+    await basket.updateComplete;
+    expect(note.disabled).toBe(true);
+    const disabledColor = getComputedStyle(note).backgroundColor;
+    await userEvent.hover(note);
+    expect(getComputedStyle(note).backgroundColor).toBe(disabledColor);
+    store.sending = false;
+    await basket.updateComplete;
+    await userEvent.click(note);
+    expect(menu!.shadowRoot!.querySelector("[popover]")?.matches(":popover-open")).toBe(false);
+    const editor = basket.shadowRoot!.querySelector("till-order-kitchen-note")!;
+    const dialog = editor.shadowRoot!.querySelector("wt-dialog");
+    expect(dialog?.fullScreen).toBe(true);
+    expect(dialog?.querySelector("wt-top-bar")?.heading).toBe("Note for the kitchen");
+    expect(dialog?.querySelector("wt-top-bar")?.subtitle).toBe("");
+    expect(editor.shadowRoot!.querySelector("[data-edit]")).toBeNull();
+    const panel = dialog!.shadowRoot!.querySelector("dialog")!;
+    expect(panel.getBoundingClientRect().left).toBeCloseTo(pane.getBoundingClientRect().left, 0);
+    await page.viewport(700, 844);
+    await vi.waitFor(() => expect(panel.getBoundingClientRect().left).toBe(0));
+    await page.viewport(390, 844);
+    await vi.waitFor(() => expect(panel.getBoundingClientRect().left).toBe(0));
   } finally {
     setLocale(previous);
+    await page.viewport(414, 896);
   }
 });
 
@@ -52,7 +95,10 @@ it("follows the basket scope and closes on same-id reload without changing a dis
   const heading = basket.shadowRoot!.querySelector("till-order-kitchen-note")!;
   await heading.updateComplete;
   expect(heading.scopeKey).toBe("order:order-a");
-  heading.shadowRoot!.querySelector<HTMLElement>("[data-edit]")!.click();
+  await userEvent.click(basket.shadowRoot!.querySelector("wt-row-actions")!);
+  await userEvent.click(
+    basket.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="kitchen-note"]')!,
+  );
   await heading.updateComplete;
   expect(heading.shadowRoot!.querySelector("wt-dialog")?.open).toBe(true);
   store.loadFrom("order-a", [...store.lines]);
@@ -60,4 +106,38 @@ it("follows the basket scope and closes on same-id reload without changing a dis
   await heading.updateComplete;
   expect(heading.shadowRoot!.querySelector("wt-dialog")).toBeNull();
   expect(store.lines[0]?.note).toBe("No ice");
+});
+
+it("reopens the saved kitchen note from below the Counter bill", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct(
+    {
+      id: "dish",
+      name: "Soup",
+      pricingUnit: "each",
+      unitPrice: "5.00",
+      category: null,
+      allergens: null,
+    },
+    "1",
+  );
+  const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", { store });
+  const basket = el.shadowRoot!.querySelector("till-basket")!;
+  await basket.updateComplete;
+  const editor = basket.shadowRoot!.querySelector("till-order-kitchen-note")!;
+  await editor.updateComplete;
+  expect(editor.shadowRoot!.querySelector("[data-edit]")).toBeNull();
+
+  store.kitchenNote = "Bring the dishes together";
+  await basket.updateComplete;
+  await editor.updateComplete;
+  const row = editor.shadowRoot!.querySelector<HTMLButtonElement>("[data-edit]");
+  expect(row?.textContent ?? "").toContain("Bring the dishes together");
+  expect(row!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    basket.shadowRoot!.querySelector(".order-lines")!.getBoundingClientRect().bottom,
+  );
+  await userEvent.click(row!);
+  const dialog = editor.shadowRoot!.querySelector("wt-dialog")!;
+  const field = dialog.querySelector("wt-textarea")!.shadowRoot!.querySelector("textarea")!;
+  expect(field.value).toBe("Bring the dishes together");
 });
