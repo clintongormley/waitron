@@ -65,7 +65,7 @@ export async function computeTopSellers(
   }>(sql`
     with lines as (
       select sl.id, sl.sale_id, sl.name, sl.variant_name, sl.quantity, sl.line_total,
-        sl.line_gross, sl.set_menu_role, sl.set_menu_part, sl.corrects_line_id, 1 as sign
+        sl.line_gross, sl.set_menu_role, sl.set_menu_part, sl.corrects_line_id, sl.line_no, 1 as sign
       from sale_lines sl
       join sales s on s.id = sl.sale_id
       where ${issuedSalesClause(window)}
@@ -73,7 +73,7 @@ export async function computeTopSellers(
         ${nodeClause}
       union all
       select sl.id, sl.sale_id, sl.name, sl.variant_name, sl.quantity, sl.line_total,
-        sl.line_gross, sl.set_menu_role, sl.set_menu_part, sl.corrects_line_id, -1
+        sl.line_gross, sl.set_menu_role, sl.set_menu_part, sl.corrects_line_id, sl.line_no, -1
       from sale_voids sv
       join sales s on s.id = sv.sale_id
       join sale_lines sl on sl.sale_id = s.id
@@ -124,7 +124,7 @@ export async function computeTopSellers(
         l.line_total - coalesce(m.net, 0) as line_total,
         il.quantity as line_quantity,
         coalesce(il.line_gross, il.line_total) as line_money,
-        case when il.line_gross is null then dl.line_total else coalesce(dl.line_gross, 0) end
+        case when il.line_gross is null then l.line_total else coalesce(l.line_gross, 0) end
           as own,
         case when il.id is not null then (
           -- Null when no correction of this line came earlier.
@@ -134,7 +134,7 @@ export async function computeTopSellers(
           join sale_lines cl on cl.sale_id = cs.id
           where cs.corrects_sale_id = il.sale_id and cl.corrects_line_id = il.id
             and (cs.issued_at, cs.invoice_number, cs.id, cl.line_no)
-              < (ds.issued_at, ds.invoice_number, ds.id, dl.line_no)
+              < (ds.issued_at, ds.invoice_number, ds.id, l.line_no)
             and not exists (
               select 1 from sale_voids cv where cv.sale_id = cs.id and cv.voided_at <= ds.issued_at
             )
@@ -142,7 +142,6 @@ export async function computeTopSellers(
       from lines l
       left join moved m on m.id = l.id and m.sign = l.sign
       left join sale_lines il on il.id = l.corrects_line_id
-      left join sale_lines dl on dl.id = l.id
       left join sales ds on ds.id = l.sale_id
     ),
     scoped as (
