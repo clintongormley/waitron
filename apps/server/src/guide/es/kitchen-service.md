@@ -167,11 +167,11 @@ o toda la comanda a la vez. Edítala en **Estaciones de preparación**, abre **P
 estación** y elige **Marcado en la pantalla**. Una tarjeta de una estación que avanza toda la
 comanda muestra **Toda la comanda** mientras un toque aún pueda avanzarla, y un toque en uno de sus platos avanza los platos de
 la tarjeta que están en la misma fase.
-Para fijar cuándo la estación marca un plato con **Demora**, **Con retraso** u **Olvidado**, edita la
-estación en **Estaciones de preparación** y abre **Pantalla de la estación**. Pon cada tiempo por
-encima del anterior. **Listo sin recoger** cuenta desde que el plato está listo. En una tableta o un
-móvil con la sala en pantalla ancha, la barra Listo se vuelve ámbar cuando un plato listo ha
-esperado ese tiempo. Consulta
+Para cambiar los tiempos, edita la estación en **Estaciones de preparación** y abre **Pantalla de
+la estación**. En la pantalla de la estación, **Demora** pone el borde superior en ámbar,
+**Con retraso** pone todo el borde en rojo y **Olvidado** hace que el borde rojo pulse. Pon cada
+tiempo por encima del anterior. **Listo sin recoger** cuenta desde que el plato está listo y pone
+la barra Listo en ámbar en la vista ancha de la sala. Consulta
 [Ver qué mesas tienen comida lista](table-service.md#ready-bar).
 
 Para configurar una estación nueva, abre **Estaciones de preparación** y elige **Añadir una
@@ -502,9 +502,9 @@ perfiles, y cada minuto.
 
 ## Eliminar una estación de preparación {#delete-prep-station}
 
-Elige **Eliminar** en el menú de la estación. La ventana muestra **Comprobando qué cambia…**
-mientras consulta las consecuencias. Revisa **Trabajo que finaliza** y **Configuración que se
-elimina** cuando aparezcan esas secciones, y decide si quieres eliminar la estación.
+Elige **Eliminar** en el menú de la estación. Antes de confirmar, revisa adónde irán los platos y
+qué ajustes se quitarán. Usa los enlaces de **Antes de poder eliminarla** para cambiar la ruta o el
+perfil del dispositivo. Termina los platos que sigan pendientes o en preparación y vuelve a intentarlo.
 
 ## Elige el idioma del papel de estación {#paper-language}
 
@@ -521,9 +521,9 @@ coincida con las cabeceras.
 
 ## Elige adónde van los platos sin ruta {#default-station}
 
-En **Estaciones de preparación**, abre **Rutas** y selecciona la estación de la primera fila, bajo
-**Todas las zonas**. Elige adónde van los platos sin ruta y pulsa **Guardar**. Si aparece una revisión,
-comprueba qué platos cambian de estación y pulsa **Confirmar**. Para eliminar la estación
+En **Estaciones de preparación**, abre **Rutas** y selecciona la primera celda de la tabla,
+**Todas las categorías, Todas las zonas**. Elige adónde van los platos sin ruta y pulsa **Guardar**.
+Si aparece una revisión, comprueba qué platos cambian de estación y pulsa **Confirmar**. Para eliminar la estación
 predeterminada, elige antes otra aquí.
 
 Los nombres en negrita muestran las estaciones elegidas en esa celda. Las celdas más claras siguen

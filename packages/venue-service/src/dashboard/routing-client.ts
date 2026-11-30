@@ -9,6 +9,7 @@ import type {
 import type { DashboardRequest, LiveData } from "@waitron/dashboard-kit";
 import type { ResolvedKitchenScreen } from "@waitron/module";
 import type { RouteTarget } from "../routing.js";
+import type { StationDeleteImpact } from "../station-delete-settings.js";
 import type {
   CellAddress,
   PeriodLine,
@@ -133,8 +134,8 @@ export class PrepStationsApi {
   updateStation(id: string, input: Partial<StationInput>): Promise<void> {
     return this.request(`/management-api/stations/${id}`, "PATCH", input);
   }
-  getStationDeleteImpact(id: string): Promise<DeleteImpact> {
-    return this.#read<DeleteImpact>(
+  getStationDeleteImpact(id: string): Promise<StationDeleteImpact> {
+    return this.#read<StationDeleteImpact>(
       `/management-api/stations/${encodeURIComponent(id)}/delete-impact`,
     );
   }

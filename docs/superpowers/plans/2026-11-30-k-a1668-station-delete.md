@@ -34,6 +34,9 @@ decision 6, frames 8–9 and §§4e, 4f, 6. The owner chose “Yes, all 12 dialo
   heading and button. Use “Before you can delete it”, four names per destination plus “and {n} more”,
   one settings sentence and a separate work sentence. Keep the wording for unfinished food.
   Name each blocking device and link to its profile’s Kitchen tab, even when two share a link.
+  For each destination, use the same wording as the Routes editor for a named row, a row in a
+  zone or the default. In the PR, quote the new sentence for a removed period line that sent
+  dishes elsewhere and the two sentences for No preparation and no station.
   Routes and the profile edit both use `venue.configure`. In `prep-stations-screen.ts` and
   `routing-grid.ts`, accept `/prep-stations/view/routing/cell/default` after load. Close Delete
   on accepted navigation and open the cell through its existing edit permission. If that permission

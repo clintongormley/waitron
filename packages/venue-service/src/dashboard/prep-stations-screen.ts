@@ -13,6 +13,8 @@ import {
   baseStyles,
   pageTitleStyles,
   leaveCoordinatorFor,
+  leftToBrowser,
+  navigationGuardFor,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -72,13 +74,13 @@ import {
   DEFAULT_READY_WARNING_AFTER_MINUTES,
   DEFAULT_STATION_THRESHOLDS,
   firstUnusedStationColour,
-  type DeleteImpact,
 } from "@waitron/shared";
-import { stationDeleteCopy, stationDeleteError } from "./station-delete-copy.js";
+import { DEFAULT_CELL_PATH, stationDeleteCopy, stationDeleteError } from "./station-delete-copy.js";
+import type { StationDeleteImpact } from "../station-delete-settings.js";
 
 type StationAction = {
   stationId: string;
-  impact: DeleteImpact | null;
+  impact: StationDeleteImpact | null;
   loading: boolean;
   readError: string;
   actionError: string;
@@ -182,7 +184,15 @@ export class PrepStationsScreen extends LitElement {
       const requested = this.#url.read("view");
       this.tab = PREP_TABS.find((tab) => tab === requested) ?? "stations";
       const id = requested === "stations" ? this.#url.read("station") : null;
-      this.#url.write({ dashboard: "prep-stations", view: this.tab, station: id }, true);
+      const cell =
+        requested === "routing" && this.#url.read("cell") === "default" ? "default" : null;
+      if (cell !== this.#addressDefault) {
+        this.#addressDefault = cell;
+        this.#linkedDefault = cell !== null;
+        if (cell === null) this.#closeCellEditor();
+        this.requestUpdate();
+      }
+      this.#url.write({ dashboard: "prep-stations", view: this.tab, station: id, cell }, true);
       if (id === this.#addressStation) return;
       this.#linkedStation = this.#addressStation = id;
       if (id !== null) {
@@ -194,11 +204,16 @@ export class PrepStationsScreen extends LitElement {
     {
       basePath: "",
       primary: "dashboard",
-      children: { "prep-stations": { view: "view", station: "station" }, "*": { view: "view" } },
+      children: {
+        "prep-stations": { view: "view", station: "station", cell: "cell" },
+        "*": { view: "view" },
+      },
     },
   );
   #linkedStation: string | null = null;
   #addressStation: string | null = null;
+  #addressDefault: "default" | null = null;
+  #linkedDefault = false;
   /** The opening a link made, whose closing takes the station back out of the address. */
   #linkedEdit?: object;
   #clearStationAddress() {
@@ -365,6 +380,17 @@ export class PrepStationsScreen extends LitElement {
       this.cellRefusal = null;
       this.#closeCellEditor();
     }
+  }
+  protected override updated() {
+    if (!this.view || this.tab !== "routing" || !this.#linkedDefault) return;
+    this.#linkedDefault = false;
+    const grid = this.renderRoot.querySelector("venue-routing-grid");
+    if (!grid?.openDefaultEditor()) this.#clearDefaultAddress();
+  }
+  #clearDefaultAddress() {
+    if (this.#addressDefault === null || this.#url.read("cell") !== "default") return;
+    this.#addressDefault = null;
+    void this.#url.write({ cell: null }, true);
   }
   override connectedCallback() {
     super.connectedCallback();
@@ -906,13 +932,18 @@ export class PrepStationsScreen extends LitElement {
     const action = this.stationAction;
     if (!action || action.busy || identity !== this.#stationActionIdentity) return;
     this.stationAction = { ...action, loading: true, readError: "" };
+    let initial = true;
     void this.#impactQueries
       .watch(
         "delete-impact",
         {
           key: `venue-service:station-delete-impact:${action.stationId}`,
           dependencies: QUERY_DEPENDENCIES["station-delete-impact"].map((type) => ({ type })),
-          read: () => this.api.getStationDeleteImpact(action.stationId),
+          read: () => {
+            const api = initial ? this.api : (this.api.background ?? this.api);
+            initial = false;
+            return api.getStationDeleteImpact(action.stationId);
+          },
         },
         (impact) => {
           if (!this.isConnected || identity !== this.#stationActionIdentity || !this.stationAction)
@@ -922,6 +953,31 @@ export class PrepStationsScreen extends LitElement {
         },
       )
       .catch(() => undefined);
+  }
+  async #followDeleteLink(event: MouseEvent) {
+    if (leftToBrowser(event)) return;
+    const url = new URL((event.currentTarget as HTMLAnchorElement).href);
+    const guard = navigationGuardFor(window);
+    const defaultCell = url.pathname === DEFAULT_CELL_PATH;
+    if (!guard && !defaultCell) return;
+    event.preventDefault();
+    const identity = this.#stationActionIdentity;
+    if (guard && (await guard.write(url)) !== "proceeded") return;
+    if (!this.isConnected || identity !== this.#stationActionIdentity) return;
+    this.#closeStationAction();
+    if (defaultCell) {
+      if (!guard)
+        this.#url.write({
+          dashboard: "prep-stations",
+          view: "routing",
+          station: null,
+          cell: "default",
+        });
+      this.#addressDefault = "default";
+      this.#linkedDefault = true;
+      this.tab = "routing";
+      this.requestUpdate();
+    }
   }
   async #deleteStation(id: string, identity: object | undefined) {
     const action = this.stationAction;
@@ -1158,7 +1214,11 @@ export class PrepStationsScreen extends LitElement {
         .submitting=${action.busy}
         .readError=${action.readError}
         .actionError=${action.actionError}
-        .copy=${stationDeleteCopy()}
+        .copy=${stationDeleteCopy(
+          action.impact?.target.name ?? this.#stationName(action.stationId),
+          action.impact,
+          (event) => void this.#followDeleteLink(event),
+        )}
         @wt-delete-confirm=${(event: CustomEvent<{ id: string }>) => {
           event.stopPropagation();
           void this.#deleteStation(event.detail.id, identity);
@@ -1198,7 +1258,12 @@ export class PrepStationsScreen extends LitElement {
                 (event.currentTarget as HTMLElementTagNameMap["wt-tabs"]).value = this.tab;
                 const proceed = () => {
                   this.tab = tab;
-                  this.#url.write({ dashboard: "prep-stations", view: tab, station: null });
+                  this.#url.write({
+                    dashboard: "prep-stations",
+                    view: tab,
+                    station: null,
+                    cell: null,
+                  });
                 };
                 if (this.pending) this.#leaveCell("navigation", proceed);
                 else proceed();
@@ -1248,6 +1313,7 @@ export class PrepStationsScreen extends LitElement {
                     void this.#chooseCell(event.detail)}
                   @routing-draft-lost=${(event: CustomEvent<{ address: CellAddress }>) =>
                     this.#dropDraft(event.detail.address)}
+                  @routing-default-close=${this.#clearDefaultAddress}
                 ></venue-routing-grid>
               </div>
             </wt-tabs>`

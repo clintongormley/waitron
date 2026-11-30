@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "@waitron/shared";
 import { baseStyles } from "../base-styles.js";
@@ -9,7 +9,9 @@ import "./wt-button.js";
 import "./wt-form-actions.js";
 import "./wt-spinner.js";
 
-type DeleteDialogWords = {
+type DeleteDialogLine = string | TemplateResult;
+
+type DeleteDialogWords<Line = string> = {
   heading: string;
   refusals: string;
   ends: string;
@@ -19,7 +21,7 @@ type DeleteDialogWords = {
   secondary?: string;
   blockedSecondary?: string;
   loading: string;
-  refusal: (item: DeleteImpactRefusal) => string;
+  refusal: (item: DeleteImpactRefusal) => Line;
   alternative?: (impact: DeleteImpact) =>
     | {
         warning: string;
@@ -39,8 +41,14 @@ export type DeleteDialogCopy = DeleteDialogWords & {
   item: (item: DeleteImpactItem) => string;
 };
 
-export type DeleteDialogSummaryCopy = DeleteDialogWords & {
-  summary: (impact: DeleteImpact) => { sentence: string; ends: string[] };
+export type DeleteDialogSummaryCopy = DeleteDialogWords<DeleteDialogLine> & {
+  beforeRefusals?: (impact: DeleteImpact) => DeleteDialogLine;
+  summary: (impact: DeleteImpact) => {
+    sentence: DeleteDialogLine;
+    paragraphs?: DeleteDialogLine[];
+    ends: string[];
+    irreversible?: string;
+  };
 };
 
 @customElement("wt-delete-dialog")
@@ -87,13 +95,6 @@ export class WtDeleteDialog extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .group[data-group="refusals"] h3 {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        letter-spacing: var(--wt-letter-spacing-caps);
-        text-transform: uppercase;
-      }
-
       ul {
         margin: 0;
         padding-inline-start: var(--wt-space-5);
@@ -119,7 +120,8 @@ export class WtDeleteDialog extends LitElement {
         margin: 0;
       }
 
-      .guidance a {
+      .guidance a,
+      .group a {
         color: var(--wt-color-primary-text);
       }
 
@@ -218,7 +220,7 @@ export class WtDeleteDialog extends LitElement {
     this.emit("wt-close", {});
   }
 
-  private group(name: string, heading: string, lines: string[]) {
+  private group(name: string, heading: string, lines: DeleteDialogLine[]) {
     if (lines.length === 0) return nothing;
     return html`<section class="group" data-group=${name}>
       <h3>${heading}</h3>
@@ -230,10 +232,12 @@ export class WtDeleteDialog extends LitElement {
 
   private impactDetails(copy: DeleteDialogCopy | DeleteDialogSummaryCopy, impact: DeleteImpact) {
     if ("summary" in copy) {
-      const { sentence, ends } = copy.summary(impact);
+      const { sentence, paragraphs = [], ends, irreversible } = copy.summary(impact);
       return html`
         ${sentence ? html`<p class="summary">${sentence}</p>` : nothing}
+        ${paragraphs.map((line) => html`<p class="summary">${line}</p>`)}
         ${this.group("ends", copy.ends, ends)}
+        ${irreversible ? html`<p class="irreversible" data-irreversible>${irreversible}</p>` : nothing}
       `;
     }
     return html`
@@ -261,6 +265,7 @@ export class WtDeleteDialog extends LitElement {
     const ready = this.ready;
     const secondary = closeOnly ? copy.blockedSecondary : copy.secondary;
     const compact = "summary" in copy;
+    const beforeRefusals = compact && impact?.refusals.length ? copy.beforeRefusals?.(impact) : "";
     const alternative = !closeOnly && impact ? copy.alternative?.(impact) : undefined;
     const message = closeOnly
       ? ""
@@ -296,6 +301,7 @@ export class WtDeleteDialog extends LitElement {
         ${
           impact && !closeOnly
             ? html`
+                ${beforeRefusals ? html`<p class="summary">${beforeRefusals}</p>` : nothing}
                 ${this.group(
                   "refusals",
                   copy.refusals,

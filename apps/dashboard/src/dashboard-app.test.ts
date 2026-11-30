@@ -5668,7 +5668,7 @@ describe("dashboard URL navigation", () => {
   });
 
   /** The dashboard at `path`, whose Prep stations screen loads one active station, Grill. */
-  async function mountWithGrill(path: string) {
+  async function mountWithGrill(path: string, canMakeDefault = false) {
     history.replaceState(null, "", path);
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
@@ -5696,7 +5696,7 @@ describe("dashboard URL navigation", () => {
               cells: [],
               defaultStationId: "grill",
               stations: [{ id: "grill", name: "Grill", active: true, colour: "red" }],
-              canMakeDefault: false,
+              canMakeDefault,
             } as never)
           : path === "/management-api/stations"
             ? ([
@@ -5731,6 +5731,27 @@ describe("dashboard URL navigation", () => {
       ?.shadowRoot!.querySelector<HTMLElement & { station?: { id: string } }>(
         "prep-station-editor",
       ) ?? null;
+
+  it.each([true, false])(
+    "opens the default route link after load when editing is allowed (%s)",
+    async (allowed) => {
+      const path = "/prep-stations/view/routing/cell/default";
+      const el = await mountWithGrill(path, allowed);
+      const grid = el
+        .shadowRoot!.querySelector("dashboard-prep-stations-screen")
+        ?.shadowRoot!.querySelector("venue-routing-grid");
+      const editor = () => grid?.shadowRoot?.querySelector("routing-cell-editor");
+      await expect
+        .poll(() => location.pathname)
+        .toBe(allowed ? path : "/prep-stations/view/routing");
+      expect(grid?.model?.defaultStationId).toBe("grill");
+      if (allowed)
+        await expect
+          .poll(() => editor()?.cell?.address)
+          .toEqual({ row: { kind: "all" }, zoneId: null });
+      else expect(editor()).toBeNull();
+    },
+  );
 
   it("an address naming a station opens that station's editor and keeps it in the address", async () => {
     const el = await mountWithGrill("/printers");

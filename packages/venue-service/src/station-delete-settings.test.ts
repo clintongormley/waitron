@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, and, isNotNull, sql } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
-import { createProduct } from "@waitron/menu";
+import { createCategory, createProduct } from "@waitron/menu";
 import {
   CORE_MIGRATIONS,
   menus,
@@ -38,6 +38,7 @@ import {
   closeStationForToday,
 } from "./station-times.js";
 import { stationServiceTimes } from "./station-service-times.js";
+import * as stationDelete from "./station-delete-settings.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -220,6 +221,92 @@ it("counts base and child routing rows once and clears only their union", async 
   });
 });
 
+it("previews the configured destinations after removing the station and its period lines", async () => {
+  await run(async (tx) => {
+    const f = await fixture(tx);
+    const { id: terrace, departmentId } = await seedZone(tx, { name: "Terrace" });
+    const { id: drinks } = await createCategory(tx, { name: "Drinks" });
+    const dish = async (name: string) =>
+      (
+        await createProduct(tx, {
+          name,
+          categoryId: drinks,
+          pricingUnit: "each",
+          unitPrice: "3.00",
+        })
+      ).id;
+    const coffee = await dish("Coffee");
+    const tea = await dish("Tea");
+    const { id: cocktails } = await createCategory(tx, { name: "Cocktails", parentId: drinks });
+    await createProduct(tx, {
+      name: "Mojito",
+      categoryId: cocktails,
+      pricingUnit: "each",
+      unitPrice: "3.00",
+    });
+    const [menu] = await tx.insert(menus).values({ name: "Menu" }).returning();
+    const [lunch] = await tx
+      .insert(menuPeriods)
+      .values({ departmentId, menuId: menu!.id, name: "Lunch" })
+      .returning();
+    const [offline] = await tx.insert(kitchenStations).values({ name: "Offline" }).returning();
+    const [base] = await tx
+      .insert(routingCells)
+      .values([
+        { categoryId: drinks, stationId: f.gone },
+        { productId: tea, zoneId: terrace, stationId: f.other },
+        { zoneId: terrace, noPreparation: true },
+        { zoneId: f.zone, stationId: offline!.id },
+        { categoryId: cocktails, stationId: f.other },
+      ])
+      .returning();
+    await tx
+      .insert(routingCellPeriods)
+      .values({ cellId: base!.id, periodId: lunch!.id, stationId: f.other });
+    await tx
+      .update(kitchenStations)
+      .set({ active: false })
+      .where(eq(kitchenStations.id, offline!.id));
+
+    const preview = await stationDelete.readStationDeleteRouting(tx, f.gone);
+    expect(preview).toHaveLength(4);
+    expect(
+      preview.map(({ names, zones, periods, destination, fromOtherStation }) => [
+        names,
+        zones,
+        periods,
+        destination?.kind,
+        fromOtherStation,
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        [["Coffee", "Tea"], ["Zone"], [], "station", false],
+        [["Coffee"], ["Terrace"], [], "no_preparation", false],
+        [["Coffee", "Tea"], ["Zone"], ["Lunch"], "station", true],
+        [["Coffee"], ["Terrace"], ["Lunch"], "no_preparation", true],
+      ]),
+    );
+    expect(
+      preview.find((route) => route.periods.length === 0 && route.zones[0] === "Zone"),
+    ).toMatchObject({
+      destination: { kind: "station", name: "Default" },
+      source: { kind: "disabled", name: "Offline" },
+    });
+
+    await module.clearStationDeleteSettings(tx, f.gone);
+    await tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, f.gone));
+    const routing = await routingAt(tx, at, { runningPeriod: async () => lunch!.id });
+    expect((await routing.makers(f.zone, [coffee, tea])).get(tea)).toMatchObject({
+      route: { kind: "station", stationId: f.home },
+    });
+    const terraceRoutes = await routing.makers(terrace, [coffee, tea]);
+    expect(terraceRoutes.get(coffee)).toMatchObject({ route: { kind: "no_preparation" } });
+    expect(terraceRoutes.get(tea)).toMatchObject({
+      route: { kind: "station", stationId: f.other },
+    });
+  });
+});
+
 it("clears owned daily dates and incoming destinations without reopening their owners", async () => {
   await run(async (tx) => {
     const f = await fixture(tx);
@@ -344,7 +431,9 @@ it("finds active displays bound by their profile and clears only that profile's 
     await device(tx, bounded, "Off", false);
     await device(tx, every, "Every");
     const impact = await module.readStationDeleteSettings(tx, f.gone);
-    expect(impact.boundScreens).toEqual([{ id: active, name: "Bound display" }]);
+    expect(impact.boundScreens).toEqual([
+      { id: active, name: "Bound display", profileId: bounded },
+    ]);
     expect(impact.removes).toEqual([
       { key: "station_profile_screens", count: 1, targets: [{ id: bounded, name: "Bound" }] },
     ]);
@@ -506,8 +595,8 @@ it.each(["pass", "pass_monitor"] as const)(
       await device(tx, bounded, "Off", false);
       await device(tx, till, "Till explicit");
       expect((await module.readStationDeleteSettings(tx, f.gone)).boundScreens).toEqual([
-        { id: first, name: "A explicit" },
-        { id: second, name: "B bound" },
+        { id: first, name: "A explicit", profileId: bounded },
+        { id: second, name: "B bound", profileId: bounded },
       ]);
     });
   },

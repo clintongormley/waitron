@@ -1,7 +1,9 @@
 import { expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { DeleteImpact } from "@waitron/shared";
+import type { StationDeleteImpact } from "../station-delete-settings.js";
 registerIcons({ kebab: "M8 2v12", grip: "M5 2v12M11 2v12" });
 import {
   stationView,
@@ -19,15 +21,25 @@ async function ready(dialog: HTMLElementTagNameMap["wt-delete-dialog"]) {
   await dialog.updateComplete;
 }
 
-it("permanent delete renders every canonical removal under Settings that are removed with no work-ended group", async () => {
+it("shows the new destination, removed settings, and unsent work before Delete", async () => {
   const counted = (key: string, count: number) => ({ key, count, targets: [] });
   const named = (key: string, name: string) => ({
     key,
     count: 1,
     targets: [{ id: "private-id", name }],
   });
-  const impact: DeleteImpact = {
+  const impact: StationDeleteImpact = {
     ...allowedImpact,
+    routes: [
+      {
+        names: ["Coffee", "Drinks", "Lunch", "Snacks", "Wine", "Desserts"],
+        zones: [],
+        periods: [],
+        destination: { kind: "station", name: "Kitchen" },
+        source: { kind: "default" },
+        fromOtherStation: false,
+      },
+    ],
     ends: [],
     removes: [
       counted("station_unsent_lines", 3),
@@ -47,21 +59,28 @@ it("permanent delete renders every canonical removal under Settings that are rem
   const dialog = await openDelete(screen);
   await ready(dialog);
   expect(dialog.impact).toEqual(impact);
-  expect(dialog.shadowRoot!.querySelector('[data-group="ends"]')).toBeNull();
-  const group = dialog.shadowRoot!.querySelector('[data-group="removes"]')!;
-  expect(group.querySelector("h3")!.textContent).toBe("Settings that are removed");
-  expect([...group.querySelectorAll("li")].map((line) => line.textContent?.trim())).toEqual([
-    "3 unsent order lines return to normal routing.",
-    "2 draft lines return to normal routing.",
-    "Remove this printer link: Thermal printer.",
-    "Remove Made here from this device: Counter till.",
-    "Remove 4 normal routing rules.",
-    "Remove 5 period routing rules.",
-    "Remove this station from this profile: Kitchen profile.",
-    "Remove 2 daily station settings.",
-    "This closed station uses normal routing: Terrace station.",
+  const root = dialog.shadowRoot!;
+  const lines = [...root.querySelectorAll(".summary, [data-irreversible]")].map((line) =>
+    line.textContent!.trim().replace(/\s+/g, " "),
+  );
+  expect(lines[0]).toBe(
+    "Coffee, Drinks, Lunch, Snacks and 2 more go to Kitchen instead, where dishes with no route go.",
+  );
+  expect(lines[1]).toContain("Thermal printer");
+  for (const setting of [
+    "Counter till",
+    "4 normal routing rules",
+    "5 period routing rules",
+    "Kitchen profile",
+    "2 daily station settings",
+    "Terrace station",
+  ])
+    expect(lines[1]).toContain(setting);
+  expect(lines.slice(2)).toEqual([
+    "3 unsent order lines return to normal routing. 2 draft lines return to normal routing.",
+    "This cannot be undone.",
   ]);
-  expect(dialog.shadowRoot!.textContent).not.toContain("private-id");
+  expect(root.textContent).not.toContain("private-id");
 });
 
 it.each([
@@ -69,7 +88,7 @@ it.each([
     "station.is_default",
     { stationId: "bar" },
     [{ id: "bar", name: "Bar" }],
-    "Choose another default station on Routes first.",
+    "Choose another station for All categories, Every zone on Routes (dishes with no route go there).",
   ],
   [
     "station.screen_in_use",
@@ -78,7 +97,7 @@ it.each([
       { id: "one", name: "Kitchen display" },
       { id: "two", name: "Terrace display" },
     ],
-    "Move these screens first: Kitchen display, Terrace display.",
+    "Move these screens to another station: Kitchen display and Terrace display.",
   ],
   [
     "station.work_in_progress",
@@ -98,13 +117,61 @@ it.each([
     });
     const dialog = await openDelete(screen);
     await ready(dialog);
-    expect(dialog.shadowRoot!.textContent).toContain(line);
+    expect(dialog.shadowRoot!.textContent?.replace(/\s+/g, " ")).toContain(line);
     expect(button(dialog).disabled).toBe(true);
     expect(dialog.shadowRoot!.querySelector("wt-combobox")).toBeNull();
     dialog.dispatchEvent(new CustomEvent("wt-delete-confirm", { detail: { id: "bar" } }));
     expect(api.deleteStation).not.toHaveBeenCalled();
   },
 );
+
+it("links blocked devices to their profile and opens the default Routes editor", async () => {
+  history.replaceState(null, "", "/prep-stations/view/stations");
+  const push = vi.spyOn(history, "pushState");
+  const impact: StationDeleteImpact = {
+    ...allowedImpact,
+    refusals: [
+      { code: "station.is_default", params: {}, targets: [] },
+      {
+        code: "station.screen_in_use",
+        params: { count: 2 },
+        targets: [
+          { id: "pass", name: "Pass", profileId: "shared" },
+          { id: "screen", name: "Station screen", profileId: "shared" },
+        ],
+      },
+    ],
+  };
+  try {
+    const { screen } = await mountDelete({
+      getStationDeleteImpact: vi.fn().mockResolvedValue(impact),
+    });
+    const dialog = await openDelete(screen);
+    await ready(dialog);
+    const [routes, ...devices] = dialog.shadowRoot!.querySelectorAll<HTMLAnchorElement>("li a");
+    expect(devices.map((link) => [link.textContent, link.pathname])).toEqual([
+      ["Pass", "/device-profiles/profile/shared/view/kitchen"],
+      ["Station screen", "/device-profiles/profile/shared/view/kitchen"],
+    ]);
+    expect(button(dialog).disabled).toBe(true);
+    expect(routes?.pathname).toBe("/prep-stations/view/routing/cell/default");
+    await userEvent.click(routes!);
+    await expect.poll(() => screen.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
+    await expect
+      .poll(
+        () =>
+          screen
+            .shadowRoot!.querySelector("venue-routing-grid")
+            ?.shadowRoot?.querySelector("routing-cell-editor")?.cell?.address,
+      )
+      .toEqual({ row: { kind: "all" }, zoneId: null });
+    expect(new URL(String(push.mock.calls.at(-1)?.[2]), location.origin).pathname).toBe(
+      routes!.pathname,
+    );
+  } finally {
+    push.mockRestore();
+  }
+});
 it("permanent delete cannot confirm a pending or failed read and retries it", async () => {
   const read = deferred<DeleteImpact>();
   const next = deferred<DeleteImpact>();

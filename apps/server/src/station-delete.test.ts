@@ -16,6 +16,7 @@ import {
   kitchenPrintJobs,
   ticketItemMoves,
   printers,
+  routingCells,
   workingOrders,
   workingOrderLines,
   ticketItems,
@@ -176,6 +177,9 @@ describe("permanent station deletion", () => {
     const { v, id } = await fixture();
     await inTx(v, (tx) => setDefaultStation(tx, id));
     const display = await binding(v, id);
+    const { deviceId: secondDisplay } = await inTx(v, (tx) =>
+      seedDevice(tx, { profileId: display.profileId, label: "Second display" }),
+    );
     const { order } = await food(v, id);
     const before = await snapshot(v);
     expect(await inTx(v, (tx) => readStationDeleteImpact(tx, id))).toEqual({
@@ -188,8 +192,11 @@ describe("permanent station deletion", () => {
         },
         {
           code: "station.screen_in_use",
-          params: { stationId: id, count: 1 },
-          targets: [{ id: display.id, name: "Bound display" }],
+          params: { stationId: id, count: 2 },
+          targets: [
+            { id: display.id, name: "Bound display", profileId: display.profileId },
+            { id: secondDisplay, name: "Second display", profileId: display.profileId },
+          ],
         },
         {
           code: "station.work_in_progress",
@@ -211,6 +218,19 @@ describe("permanent station deletion", () => {
       params: { stationId: id },
     });
     expect(await snapshot(v)).toEqual(before);
+  });
+  it("includes where dishes go only in the allowed delete preview", async () => {
+    const { v, id } = await fixture();
+    await inTx(v, async (tx) => {
+      const next = await createStation(tx, { name: "Kitchen" });
+      await setDefaultStation(tx, next.id);
+      await tx.insert(routingCells).values({ productId: v.productId("Flan"), stationId: id });
+    });
+    expect(await inTx(v, (tx) => readStationDeleteImpact(tx, id))).toMatchObject({
+      refusals: [],
+      routes: [{ destination: { kind: "station", name: "Kitchen" } }],
+    });
+    expect(await inTx(v, (tx) => deleteStation(tx, id))).not.toHaveProperty("routes");
   });
   it.each([
     ["queued", {}, true],

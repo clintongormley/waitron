@@ -24,7 +24,13 @@ describe.each(["light", "dark"])("permanent delete accessibility %s", (theme) =>
                   {
                     code: "station.screen_in_use",
                     params: { count: 1 },
-                    targets: [{ id: "screen", name: "Very long kitchen display name" }],
+                    targets: [
+                      {
+                        id: "screen",
+                        name: "Very long kitchen display name",
+                        profileId: "profile",
+                      },
+                    ],
                   },
                 ]
               : state === "work"

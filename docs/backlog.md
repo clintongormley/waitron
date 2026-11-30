@@ -555,8 +555,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 _Formerly the kitchen entries in the opening part of the old Track A (before A1), and kitchen entries elsewhere; part of A9._ Detail: [backlog/kitchen.md](backlog/kitchen.md).
 
-- **A1668. Delete a prep station.** [Detail](backlog/kitchen.md#delete-a-prep-station-a1668)
-
 - **Held paper followups** (1 entry, size M). [Detail](backlog/kitchen.md#bundle-held-paper-followups)
 
 - **Loose ends left by service Task 5 (#750): printer policy, dish units, group records,

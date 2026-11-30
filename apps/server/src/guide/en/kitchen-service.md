@@ -146,10 +146,11 @@ station sets whether its station screen moves preparation on one item at a time 
 ticket at once. Edit it in **Prep stations**, open **Station screen** and choose **Done on the
 screen**. A card from a whole-ticket station shows **Whole ticket** while a tap can still move it
 on, and a tap on one of its dishes moves the card's dishes at the same stage.
-To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
-**Prep stations** and open **Station screen**. Set each time higher than the one before it.
-**Ready warning** counts from when a dish is ready. On a wide handheld floor, the Ready bar turns
-amber once a ready dish has waited that long. See
+To change the timers, edit the station in **Prep stations** and open **Station screen**. On the
+station screen, **Late** turns the top edge amber, **Overdue** turns the border red, and
+**Forgotten** makes the red border pulse. Set each time higher than the one before it.
+**Ready warning** counts from when a dish is ready and turns the Ready bar amber on the wide
+handheld floor. See
 [See which tables have food ready](table-service.md#ready-bar).
 
 To set up a new station, open **Prep stations** and choose **Add a station**. Open **Tickets**,
@@ -457,9 +458,9 @@ checks again when stations, zones, devices or profiles change, and every minute.
 
 ## Delete a prep station {#delete-prep-station}
 
-Choose **Delete** from the station's row menu. The window shows **Checking what changes…**
-while it reads the impact. Review **Work that ends** and **Settings that are removed**
-when those sections appear, then decide whether to delete the station.
+Choose **Delete** from the station's row menu. Check where dishes will go next and which settings
+will be cleared before you confirm. Follow any links under **Before you can delete it** to change
+the route or device profile. Finish any dishes that are still waiting or being prepared, then try again.
 
 ## Choose the language on station paper {#paper-language}
 
@@ -475,7 +476,7 @@ instructions and selects their recorded English or Spanish wording to match its 
 
 ## Choose where unrouted dishes go {#default-station}
 
-In **Prep stations**, open **Routes** and select the station in the first row, under **Every zone**.
+In **Prep stations**, open **Routes** and select the top-left cell, **All categories, Every zone**.
 Choose where dishes with no route should go and select **Save**. If a review opens, check which
 dishes move and select **Confirm**. To delete the default station, choose another one here first.
 
