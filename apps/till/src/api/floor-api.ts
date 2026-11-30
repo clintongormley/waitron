@@ -185,7 +185,8 @@ export interface PartyBill {
   /** The printed bill this one was reopened from, by Reopen bill or by Pay for items on a printed bill; absent on any other bill. */
   reopenedFrom?: string;
   /** What the dishes saved unsent on an open bill add to its total, as the box quotes them; set only
-   * at a table with two or more unpaid bills, and absent when the box could not price them. */
+   * at a table with two or more unpaid bills, and absent when the box could not price them. A bill
+   * this device has just switched away from holds Pay's figure for it until the next bills read. */
   unsentAmount?: string;
 }
 
@@ -470,13 +471,9 @@ export class FloorApi extends InvoiceDeliveryApi {
     );
   }
 
-  /** Every bill of a party, merged parties' included → `GET /api/parties/:partyId/bills`.
-   * `shownBillId`, the bill on this device's screen, comes back without `unsentAmount`: the device
-   * counts that bill's unsent dishes from its own copy. */
-  getPartyBills(partyId: string, shownBillId?: string): Promise<PartyBill[]> {
-    const shown =
-      shownBillId === undefined ? "" : `?shownBillId=${encodeURIComponent(shownBillId)}`;
-    return this.#request<PartyBill[]>(`/api/parties/${partyId}/bills${shown}`, "GET");
+  /** Every bill of a party, merged parties' included → `GET /api/parties/:partyId/bills`. */
+  getPartyBills(partyId: string): Promise<PartyBill[]> {
+    return this.#request<PartyBill[]>(`/api/parties/${partyId}/bills`, "GET");
   }
   readPartyAllergy(partyId: string, options: ReadOptions = {}): Promise<PartyAllergyRead> {
     return this.#request(`/api/parties/${partyId}/allergy`, "GET", undefined, options.signal);

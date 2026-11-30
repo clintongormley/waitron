@@ -34,6 +34,8 @@ import {
 import type { BillUnsent, Tender } from "./api/payments-api.js";
 import type { BillEditExpected, BillEditState } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
+import { withLeftUnsent } from "./state/foot-amounts.js";
+import { refusedSplitSide, selectedBills } from "./state/split-selection.js";
 import type { CounterError } from "./state/counter-error.js";
 import {
   billWriteError,
@@ -831,24 +833,11 @@ const dishesKey = (view: PartyAllergyRead) => JSON.stringify(view.dishes);
  * when its read failed. Undefined when the operator session it was opened in has ended. */
 type OpenedDraft = { sync: DraftSync | undefined; read: boolean } | undefined;
 
-function selectedBills(selection: SplitSelection): string[] {
-  return [...selection.wholeBillIds, ...selection.loose.map((source) => source.billId)];
-}
-
 const PRESENTED_CARD_REFUSALS = {
   declined: "declined",
   network_unavailable: "card_network",
   timeout: "card_timeout",
 } as const;
-
-function refusedSplitSide(
-  refused: { code?: string; field?: string } | undefined,
-): "staying" | "leaving" | undefined {
-  if (refused?.code !== "management.request_invalid") return undefined;
-  if (refused.field === "guestCounts.staying") return "staying";
-  if (refused.field === "guestCounts.leaving") return "leaving";
-  return undefined;
-}
 
 function guestField(count: number | null): string {
   return count === null ? "" : String(count);
@@ -13811,7 +13800,7 @@ export class TillApp extends LitElement {
     const refusal = this.#splitRefusalReading;
     try {
       const bills = await this.#splitRefusalRead(
-        () => this.api.getPartyBills(party.id, this.activeTabId),
+        () => this.api.getPartyBills(party.id),
         undefined,
         splitRead,
       );
@@ -19901,7 +19890,7 @@ export class TillApp extends LitElement {
       if (!live()) return;
       if (sends > 1) {
         try {
-          const bills = await asked.api.getPartyBills(party.id, this.activeTabId);
+          const bills = await asked.api.getPartyBills(party.id);
           if (!live()) return;
           if (
             bills.some(
@@ -20716,16 +20705,21 @@ export class TillApp extends LitElement {
 
   /** Saves the draft of the bill on screen, then shows the bill chosen last, unless the waiter left
    * the table or the bill on screen changed while the save was out. True when it showed a bill, whose
-   * lines and balance the caller reads; leaving unsent dishes re-reads bills for Still to pay. */
+   * lines and balance the caller reads. The bill left keeps Pay's unsent figure in Still to pay; at
+   * a table of several bills, a figure the list lacked is read again, superseding older reads. */
   async #switchToBill(workingOrderId: string): Promise<boolean> {
     this.#switchTo = workingOrderId;
-    const unsent = this.#draftSync?.ownEditWaiting || !!this.#draftSync?.store.lines.length;
+    const left = this.activeTabId;
     if (!(await this.#flushBeforeSwitch())) return false;
     const chosen = this.#switchTo;
     this.#switchTo = undefined;
     if (chosen === undefined) return false;
+    const screen = this.renderRoot.querySelector("till-table-order-screen");
+    const bills = withLeftUnsent(this.partyBills, left, screen?.unsentAdds());
     this.#showBill(chosen);
-    if (unsent && this.partyBills.length > 1) void this.#rereadBillsOnTimer();
+    if (bills === this.partyBills) return true;
+    this.partyBills = bills;
+    if (bills.length > 1) void this.#rereadBillsOnTimer();
     return true;
   }
 

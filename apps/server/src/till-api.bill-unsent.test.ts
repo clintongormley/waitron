@@ -19,6 +19,7 @@ import {
 import { observedDraftCommandBody } from "./testing/draft-command-fixture.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { partyBillEditsForTest } from "./testing/table-action-fixture.js";
 
 let venue: BillVenue;
 let counterZone: string;
@@ -69,12 +70,13 @@ async function saveDraft(partyId: string, billId: string, names: string[]) {
 type ListedBill = {
   workingOrderId: string;
   status: string;
+  partyId: string;
   leftUnpaid?: boolean;
   unsentAmount?: string;
 };
 
-async function billList(partyId: string, query = "", app = venue.app) {
-  const answer = await request("GET", `/api/parties/${partyId}/bills${query}`, undefined, app);
+async function billList(partyId: string, app = venue.app) {
+  const answer = await request("GET", `/api/parties/${partyId}/bills`, undefined, app);
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   return answer.json as unknown as ListedBill[];
 }
@@ -124,24 +126,6 @@ it("does not count a bill left unpaid towards two unpaid bills", async () => {
   expect(unsentOf(bills, second!)).toBeUndefined();
 });
 
-it("leaves unpriced the bill the asking till has on screen", async () => {
-  const { partyId, first, second } = await table(true);
-  await saveDraft(partyId, first, ["Croquettes"]);
-  await saveDraft(partyId, second!, ["Small beer"]);
-  const bills = await billList(partyId, `?shownBillId=${second!}`);
-  expect(unsentOf(bills, second!)).toBeUndefined();
-  expect(unsentOf(bills, first)).toBe("10.00");
-});
-
-it("refuses a bill on screen that is not an id", async () => {
-  const { partyId } = await table(true);
-  const answer = await request("GET", `/api/parties/${partyId}/bills?shownBillId=nope`);
-  expect(answer).toEqual({
-    status: 400,
-    json: { code: "shared.invalid_id", params: { kind: "WorkingOrderId", value: "nope" } },
-  });
-});
-
 it("reports nothing at a table with one unpaid bill", async () => {
   const { partyId, first } = await table(false);
   await saveDraft(partyId, first, ["Small beer"]);
@@ -184,13 +168,34 @@ it("still answers when a bill's saved dish can no longer be sold, leaving that b
   const app: Hono = venue.appWith({ log: (...line) => void logged.push(line) });
   try {
     await inTx(venue, (tx) => updateProduct(tx, tarta[0]!.id, { available: false }));
-    const bills = await billList(partyId, "", app);
+    const bills = await billList(partyId, app);
     expect(unsentOf(bills, first)).toBeUndefined();
     expect(unsentOf(bills, second!)).toBe("3.00");
     expect(logged).toEqual([
-      ["warn", "bill_list.unsent_unpriced", { billId: first, errorCode: "product.unavailable" }],
+      ["warn", "bill.unsent_unpriced", { billId: first, errorCode: "product.unavailable" }],
     ]);
   } finally {
     await inTx(venue, (tx) => updateProduct(tx, tarta[0]!.id, { available: true }));
   }
+});
+
+it("reports a joined party's bill, which the join brings to this party with its saved draft", async () => {
+  const anna = await seatedWith(venue, "Octopus");
+  const lewis = await seatedWith(venue, "Small beer");
+  await saveDraft(lewis.partyId, lewis.tabId, ["Croquettes"]);
+  const joined = await request("POST", `/api/parties/${anna.partyId}/join`, {
+    tableId: lewis.tableId,
+    expectedEdits: await inTx(venue, (tx) =>
+      partyBillEditsForTest(tx, [anna.partyId, lewis.partyId]),
+    ),
+    expectedPartyRevision: await revisionOf(anna.partyId),
+    otherPartyId: lewis.partyId,
+    expectedOtherPartyRevision: await revisionOf(lewis.partyId),
+  });
+  expect(joined.status, JSON.stringify(joined.json)).toBe(200);
+  const bills = await billList(anna.partyId);
+  expect(bills.find(({ workingOrderId }) => workingOrderId === lewis.tabId)?.partyId).toBe(
+    anna.partyId,
+  );
+  expect(unsentOf(bills, lewis.tabId)).toBe("10.00");
 });

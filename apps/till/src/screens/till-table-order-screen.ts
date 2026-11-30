@@ -191,6 +191,7 @@ import {
   footPayAmount,
   stillToPayShows,
   tableStillToPay,
+  unsentAdds,
   unsentLines,
 } from "../state/foot-amounts.js";
 import { lineTotal, priceWasStyles } from "../widgets/price-was.js";
@@ -3263,6 +3264,16 @@ export class TillTableOrderScreen extends LitElement {
   /** Pay's amount, or `null` while {@link #payQuoteOut}. */
   #payAmount(draft: WorkingOrderStore | null): string | null {
     return this.#payQuoteOut(draft) ? null : this.#payEstimate(draft);
+  }
+
+  /** What the unsent dishes of the bill on screen add, as Pay counts them. */
+  unsentAdds(): string {
+    return unsentAdds(
+      this.#shownBill,
+      this.#payStore!.total,
+      this.#billDraftLines(this.#draftStore),
+      this.#quotedBill?.total,
+    );
   }
 
   #payEstimate(draft: WorkingOrderStore | null): string {

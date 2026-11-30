@@ -41,6 +41,7 @@ import {
   requireBillOfParty,
   requireOpenParty,
   runServiceCommand,
+  type PartyBill,
 } from "./parties.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
@@ -1001,7 +1002,7 @@ export async function readUnsentDrafts(
   partyIds: readonly string[],
   billsOf: ReadonlyMap<
     string,
-    readonly { workingOrderId: string; status: string; billNumber: number | null }[]
+    readonly Pick<PartyBill, "workingOrderId" | "status" | "billNumber">[]
   >,
 ): Promise<Map<string, UnsentDraft[]>> {
   const unsent = new Map<string, UnsentDraft[]>(partyIds.map((id) => [id, []]));

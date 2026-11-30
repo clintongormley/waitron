@@ -2192,7 +2192,7 @@ describe("a round that got no answer while the party moved on to its next tab", 
     expect(shownTab(el)).toBe("wo-7");
     expect(api.getTabLines).toHaveBeenLastCalledWith("wo-7");
     expect(shownParty(el)).toBe("party-a");
-    expect(api.getPartyBills).toHaveBeenLastCalledWith("party-a", "wo-7");
+    expect(api.getPartyBills).toHaveBeenLastCalledWith("party-a");
     expect(round.lineCount).toBe(0);
     expect(banner(el)!.textContent).toContain(unconfirmed);
   });
@@ -2229,7 +2229,7 @@ describe("a round that got no answer while the party moved on to its next tab", 
     expect(shownTab(el)).toBe("wo-next");
     expect(api.getTabLines).toHaveBeenLastCalledWith("wo-next");
     expect(shownParty(el)).toBe("party-a");
-    expect(api.getPartyBills).toHaveBeenLastCalledWith("party-a", "wo-7");
+    expect(api.getPartyBills).toHaveBeenLastCalledWith("party-a");
     expect(round.lineCount).toBe(0);
     expect(banner(el)!.textContent).toContain(unconfirmed);
     expect(tableScreen(el).shadowRoot!.querySelector("[data-bill-gone]")!.textContent!.trim()).toBe(

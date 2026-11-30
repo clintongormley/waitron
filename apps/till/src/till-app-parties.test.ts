@@ -232,7 +232,7 @@ describe("till-app: seating a party", () => {
     const order = tableOrder(el)!;
     expect(order.orderId).toBe("wo-new");
     expect(order.party).toEqual(seatedTable9.party);
-    expect(api.getPartyBills).toHaveBeenCalledWith("v-new", "wo-new");
+    expect(api.getPartyBills).toHaveBeenCalledWith("v-new");
   });
 
   it("leaves a closed-zone table free on Escape and seats it only after confirmation", async () => {
@@ -295,7 +295,7 @@ describe("till-app: seating a party", () => {
     await flush(el);
     const order = tableOrder(el)!;
     expect(order.orderId).toBe("wo-new");
-    expect(api.getPartyBills).toHaveBeenCalledWith("v-new", "wo-new");
+    expect(api.getPartyBills).toHaveBeenCalledWith("v-new");
 
     emit(order, "finish-table", {});
     await flush(el);
@@ -536,7 +536,7 @@ describe("till-app: the party's bills and Finish table", () => {
 
     const order = await openPartyTable(el);
 
-    expect(api.getPartyBills).toHaveBeenCalledWith("v1", "wo-4");
+    expect(api.getPartyBills).toHaveBeenCalledWith("v1");
     expect(order.party).toEqual(table4.party);
     expect(order.bills).toEqual([tabBill, checkBill]);
   });
@@ -1892,7 +1892,7 @@ describe("till-app: table actions on the party", () => {
     });
     expect(tableOrder(el)!.party).toEqual(combined.party);
     expect(tableOrder(el)!.orderId).toBe("wo-4");
-    expect(api.getPartyBills).toHaveBeenLastCalledWith("v7", "wo-4");
+    expect(api.getPartyBills).toHaveBeenLastCalledWith("v7");
     expect(banner(el)).toBeNull();
   });
 

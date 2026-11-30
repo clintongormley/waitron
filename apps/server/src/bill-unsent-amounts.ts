@@ -10,9 +10,9 @@ const unpaid = (bill: PartyBill) =>
   (bill.status === "open" || bill.status === "placed") && bill.leftUnpaid !== true;
 
 /**
- * `bills` with `unsentAmount` set on each of the party's own open bills, other than `shownBillId`,
- * that holds a saved draft with dishes, while two or more of the bills are unpaid. A bill whose
- * quote is refused is left without it, so one stale draft does not take the table's bill list down.
+ * `bills` with `unsentAmount` set on each open bill that holds a saved draft with dishes, while two
+ * or more of the bills are unpaid. A bill whose quote is refused is left without it, so one stale
+ * draft does not take the table's bill list down.
  */
 export async function withUnsentAmounts(
   tx: Transaction,
@@ -20,28 +20,23 @@ export async function withUnsentAmounts(
   log: Logger,
   partyId: string,
   bills: PartyBill[],
-  shownBillId?: string,
 ): Promise<PartyBill[]> {
   if (bills.filter(unpaid).length < 2) return bills;
-  const own = bills.filter(
-    (bill) =>
-      bill.status === "open" &&
-      bill.partyId.toLowerCase() === partyId.toLowerCase() &&
-      bill.workingOrderId.toLowerCase() !== shownBillId?.toLowerCase(),
-  );
-  const drafts = (await readUnsentDrafts(tx, [partyId], new Map([[partyId, own]]))).get(partyId)!;
+  const open = bills.filter((bill) => bill.status === "open");
+  const drafts = await readUnsentDrafts(tx, [partyId], new Map([[partyId, open]]));
+  const drafted = new Set([...drafts.values()].flat().map(({ billId }) => billId));
   const amounts = new Map<string, string>();
-  for (const { billId } of drafts) {
-    const bill = own.find(({ workingOrderId }) => workingOrderId === billId)!;
+  for (const bill of open) {
+    if (!drafted.has(bill.workingOrderId)) continue;
     try {
-      const quote = await readDraftPreview(tx, cfg, bill.partyId, billId);
+      const quote = await readDraftPreview(tx, cfg, partyId, bill.workingOrderId);
       amounts.set(
-        billId,
+        bill.workingOrderId,
         toScale(subtractDecimal(decimal(quote.total), decimal(bill.total)), MONEY_SCALE),
       );
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
-      log("warn", "bill_list.unsent_unpriced", { billId, errorCode: error.code });
+      log("warn", "bill.unsent_unpriced", { billId: bill.workingOrderId, errorCode: error.code });
     }
   }
   return bills.map((bill) => {

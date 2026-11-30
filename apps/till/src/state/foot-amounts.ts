@@ -49,6 +49,31 @@ function unsentAmount(
   return subtractDecimal(decimal(quotedTotal), decimal(savedBillTotal(shown, openTotal)));
 }
 
+/** {@link unsentAmount} at money scale. */
+export function unsentAdds(
+  shown: PartyBill | undefined,
+  openTotal: Decimal,
+  unsent: readonly OrderLine[],
+  quotedTotal: string | undefined,
+): string {
+  return toScale(unsentAmount(shown, openTotal, unsent, quotedTotal), MONEY_SCALE);
+}
+
+/** `bills` with the bill `left` carrying `adds` as its `unsentAmount` (none at zero), so Still to
+ * pay at this table counts what Pay counted on it until a bills read brings the box's figure; the
+ * same list when that changes nothing. */
+export function withLeftUnsent(
+  bills: PartyBill[],
+  left: string | undefined,
+  adds: string | undefined,
+): PartyBill[] {
+  const bill = bills.find(({ workingOrderId }) => workingOrderId === left);
+  if (bill === undefined || adds === undefined) return bills;
+  const unsentAmount = compareDecimal(decimal(adds), decimal("0")) === 0 ? undefined : adds;
+  if (bill.unsentAmount === unsentAmount) return bills;
+  return bills.map((each) => (each === bill ? { ...bill, unsentAmount } : each));
+}
+
 /** Pay's amount: everything ordered on the bill, sent or not, less what is already paid. */
 export function footPayAmount(
   shown: PartyBill | undefined,

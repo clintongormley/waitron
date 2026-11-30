@@ -3,7 +3,14 @@ import { decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { OrderLine } from "./working-order.js";
 import { openBillTotal } from "./bill-total.js";
-import { footPayAmount, stillToPayShows, tableStillToPay, unsentLines } from "./foot-amounts.js";
+import {
+  footPayAmount,
+  stillToPayShows,
+  tableStillToPay,
+  unsentAdds,
+  unsentLines,
+  withLeftUnsent,
+} from "./foot-amounts.js";
 
 function bill(over: Partial<PartyBill>): PartyBill {
   return {
@@ -245,6 +252,7 @@ describe("Still to pay at this table", () => {
     const left = bill({ ...second, leftUnpaid: true });
     expect(stillToPayShows([first, left], "wo-1", "10.00")).toBe(false);
   });
+
   it("counts what another bill's saved unsent dishes add", () => {
     const unsent = bill({ ...second, unsentAmount: "5.00" });
     expect(tableStillToPay([first, unsent], "wo-1", "10.00")).toBe("20.00");
@@ -258,5 +266,31 @@ describe("Still to pay at this table", () => {
     expect(stillToPayShows([first, { ...empty, unsentAmount: "5.00" }], "wo-1", "10.00")).toBe(
       true,
     );
+  });
+
+  it("keeps the bill left counting what Pay counted for its unsent dishes", () => {
+    const adds = unsentAdds(first, decimal("10.00"), [beer], undefined);
+    expect(adds).toBe("6.50");
+    const bills = withLeftUnsent([first, second], "wo-1", adds);
+    expect(bills).toEqual([{ ...first, unsentAmount: "6.50" }, second]);
+    expect(tableStillToPay(bills, "wo-2", "5.00")).toBe(
+      tableStillToPay([first, second], "wo-1", footPayAmount(first, decimal("10.00"), [beer])),
+    );
+  });
+
+  it("clears the bill left's figure once Pay counts nothing unsent on it", () => {
+    const bills = withLeftUnsent([{ ...first, unsentAmount: "5.00" }, second], "wo-1", "0.00");
+    expect(bills[0]!.unsentAmount).toBeUndefined();
+    expect(tableStillToPay(bills, "wo-2", "5.00")).toBe("15.00");
+  });
+
+  it("answers the same list when the bill left's figure is unchanged or unknown", () => {
+    const listed = [{ ...first, unsentAmount: "5.00" }, second];
+    expect(withLeftUnsent(listed, "wo-1", "5.00")).toBe(listed);
+    expect(withLeftUnsent(listed, "wo-1", undefined)).toBe(listed);
+    expect(withLeftUnsent(listed, "wo-9", "3.00")).toBe(listed);
+    expect(withLeftUnsent(listed, undefined, "3.00")).toBe(listed);
+    const none = [first, second];
+    expect(withLeftUnsent(none, "wo-1", "0.00")).toBe(none);
   });
 });
