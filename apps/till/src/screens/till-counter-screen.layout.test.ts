@@ -420,36 +420,48 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   ]);
 });
 
-it("draws the whole name of a counted Spanish dish in the phone Menu", async () => {
-  const screen = (await mountCounter(390, 844, "2")) as TillCounterScreen;
-  setLocale("es-ES");
-  const hamburger = product("burger", "Hamburguesa", "13.50");
-  screen.products = [coffee, hamburger, croquettesDish];
-  screen.menus = servedMenus(
-    [{ id: "drinks", name: "Drinks", isDefault: true, versionId: "drinks-v1" }],
-    screen.products.map((dish) => ({ id: dish.menuItemId!, menuId: "drinks", productId: dish.id })),
-  );
-  screen.store.addMerging(hamburger, "1");
-  await screen.updateComplete;
-  const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
-  await tender.updateComplete;
-  await userEvent.click(inShadow(tender, '[data-foot="menu"]'));
-  const browser = screen.shadowRoot!.querySelector("till-menu-browser")!;
-  await browser.updateComplete;
-  await document.fonts.ready;
-  const name = [
-    ...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"] .name'),
-  ].find((tile) => tile.textContent?.trim() === "Hamburguesa")!;
-  expect(name).toBeVisible();
-  const word = [...name.childNodes].find((node) => node.textContent?.trim() === "Hamburguesa")!;
-  expect(textRects(word)).toHaveLength(1);
-  expect(getComputedStyle(name).overflowWrap).toBe("normal");
-  await expect
-    .poll(() =>
-      Math.max(name.scrollWidth - name.clientWidth, name.scrollHeight - name.clientHeight),
-    )
-    .toBeLessThanOrEqual(1);
-});
+it.each([390, 800])(
+  "draws the whole name of a counted Spanish dish on a %i px Counter",
+  async (width) => {
+    const screen = (await mountCounter(
+      width,
+      width === 390 ? 844 : 1280,
+      "2",
+    )) as TillCounterScreen;
+    setLocale("es-ES");
+    const hamburger = product("burger", "Hamburguesa", "13.50");
+    screen.products = [coffee, hamburger, croquettesDish];
+    screen.menus = servedMenus(
+      [{ id: "drinks", name: "Drinks", isDefault: true, versionId: "drinks-v1" }],
+      screen.products.map((dish) => ({
+        id: dish.menuItemId!,
+        menuId: "drinks",
+        productId: dish.id,
+      })),
+    );
+    screen.store.addMerging(hamburger, "1");
+    await screen.updateComplete;
+    const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
+    await tender.updateComplete;
+    if (width === 390) await userEvent.click(inShadow(tender, '[data-foot="menu"]'));
+    const browser = screen.shadowRoot!.querySelector("till-menu-browser")!;
+    await browser.updateComplete;
+    await document.fonts.ready;
+    const name = [
+      ...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"] .name'),
+    ].find((tile) => tile.textContent?.trim() === "Hamburguesa")!;
+    expect(name).toBeVisible();
+    const word = [...name.childNodes].find((node) => node.textContent?.trim() === "Hamburguesa")!;
+    expect(textRects(word)).toHaveLength(1);
+    expect(getComputedStyle(name).textOverflow).toBe("clip");
+    expect(getComputedStyle(name).overflowWrap).toBe("normal");
+    await expect
+      .poll(() =>
+        Math.max(name.scrollWidth - name.clientWidth, name.scrollHeight - name.clientHeight),
+      )
+      .toBeLessThanOrEqual(1);
+  },
+);
 
 it("enters a weighed dish in Menu and can remove it from the ticket", async () => {
   const el = (await mountCounter(390, 844, "2")) as TillCounterScreen;

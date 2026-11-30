@@ -435,7 +435,7 @@ export class TillCounterScreen extends LitElement {
       .customItem=${this.#takesCustomItems()}
       @custom-item-open=${() => this.#onCustomItemTap()}
       mergeUnitDishes
-      ?wrap-dish-names=${this.#phone.matches}
+      wrap-dish-names
       @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
         this.weighing = event.detail.weighing;
       }}

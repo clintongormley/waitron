@@ -3,7 +3,15 @@ import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { orderableMenus, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import {
+  LitElement,
+  css,
+  html,
+  nothing,
+  unsafeCSS,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   ContentLanguageController,
@@ -44,6 +52,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { descriptionFor } from "./dish-format.js";
 import { helpBadge } from "./help-badge.js";
+import { PHONE_WIDTH } from "./chooser-styles.js";
 import { productName, soldByTheUnit } from "./product-name.js";
 import { hasSomethingToSell, pickProduct, setMenuProduct } from "./product-pick.js";
 import { setMenuLineOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
@@ -135,17 +144,19 @@ export class TillMenuBrowser extends LitElement {
         );
       }
 
-      :host([wrap-dish-names]) [data-kind="product"] .name {
-        --name-ellipsis-room: 0px;
-        display: flow-root;
-        overflow: visible;
-        overflow-wrap: normal;
-        text-overflow: clip;
-        font-size: var(--wt-font-size-md);
-      }
+      @media ${unsafeCSS(PHONE_WIDTH)}, (orientation: portrait) and (width <= 900px) {
+        :host([wrap-dish-names]) [data-kind="product"] .name {
+          --name-ellipsis-room: 0px;
+          display: flow-root;
+          overflow: visible;
+          overflow-wrap: normal;
+          text-overflow: clip;
+          font-size: var(--wt-font-size-md);
+        }
 
-      :host([wrap-dish-names]) [data-kind="product"][data-in-order] .name {
-        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-sm)) / 2);
+        :host([wrap-dish-names]) [data-kind="product"][data-in-order] .name {
+          font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-sm)) / 2);
+        }
       }
 
       :host([pinned-head]) [data-menu-head] {
@@ -249,9 +260,6 @@ export class TillMenuBrowser extends LitElement {
   @property({ type: Boolean }) handheld = false;
   /** A menu box is slotted, so the head is drawn, and weighing waits, before a menu is chosen. */
   @property({ type: Boolean }) hasMenuBox = false;
-  /** Room for a full dish name when its menu takes the phone screen. */
-  @property({ type: Boolean, attribute: "wrap-dish-names" }) wrapDishNames = false;
-
   /** Keeps the head in view while the tiles scroll under it. */
   @property({ type: Boolean, reflect: true, attribute: "pinned-head" }) pinnedHead = false;
   @property({ type: Boolean }) locked = false;
