@@ -54,7 +54,7 @@ async function mount(width: number, name: string, lang: string) {
     menu,
     products: [dish],
     store: new WorkingOrderStore(),
-    hasMenuPicker: true,
+    hasMenuBox: true,
   });
   host.style.width = `${width}px`;
   const switcher = Object.assign(document.createElement("till-menu-switcher"), {

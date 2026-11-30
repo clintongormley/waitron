@@ -3073,10 +3073,10 @@ export class TillTableOrderScreen extends LitElement {
     const menu = this.menuSelectionRequired
       ? this.menus.find((menu) => menu.id === this.selectedMenuId && menu.orderable)
       : shownMenu(this.menus, this.selectedMenuId);
-    const hasMenuPicker = this.menus.filter((each) => each.orderable).length > 1;
-    if (menu === undefined && this.setMenuCopies.length === 0 && !hasMenuPicker) return html``;
+    const hasMenuBox = this.menus.some((each) => each.orderable);
+    if (menu === undefined && this.setMenuCopies.length === 0 && !hasMenuBox) return html``;
     return html`<till-menu-browser
-      .hasMenuPicker=${hasMenuPicker}
+      .hasMenuBox=${hasMenuBox}
       .locked=${store.sending || store.editsLocked || !this.orderingAllowed}
       .menu=${menu}
       .setMenuBill=${this.#setMenus}
@@ -3105,7 +3105,7 @@ export class TillTableOrderScreen extends LitElement {
       .inOrder=${this.#inOrder(store.lines)}
       weighs
     >
-      ${this.menus.some((each) => each.orderable) ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
+      ${hasMenuBox ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
       ${
         menu === undefined
           ? nothing

@@ -149,6 +149,33 @@ it.each(["en", "es"] as const)(
   },
 );
 
+it("draws the box for one counter menu on that is not chosen yet, so staff can choose it", async () => {
+  const previous = currentLocale();
+  try {
+    setLocale("en-GB");
+    const { el } = await mount({
+      menuSelectionRequired: true,
+      selectedMenuId: "",
+      service: {
+        open: true,
+        zoneOpen: true,
+        periodName: "Lunch",
+        periodOccurrenceKey: "lunch",
+        keepOpen: null,
+        closedZoneName: null,
+      },
+    });
+    expect(menuBrowser(el)).not.toBeNull();
+    expect(menuBrowser(el).menu).toBeUndefined();
+    const switcher = menuBrowser(el).querySelector("till-menu-switcher")!;
+    await switcher.updateComplete;
+    expect(menuBoxName(switcher)).toBe("Menu");
+    expect(menuBoxTrigger(switcher).getBoundingClientRect().height).toBeGreaterThan(0);
+  } finally {
+    setLocale(previous);
+  }
+});
+
 it("keeps the first counter menu choice focused, on its own line above Search with Filter beside Search, on a handheld", async () => {
   await pageAt(390, 844);
   try {

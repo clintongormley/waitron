@@ -257,7 +257,8 @@ export class TillMenuBrowser extends LitElement {
   @property({ attribute: false }) firstRead?: FirstReadView;
   @property({ attribute: false }) retryFirstRead?: () => void;
   @property({ type: Boolean }) handheld = false;
-  @property({ type: Boolean }) hasMenuPicker = false;
+  /** A menu box is slotted, so the head is drawn, and weighing waits, before a menu is chosen. */
+  @property({ type: Boolean }) hasMenuBox = false;
   /** Keeps the head in view while the tiles scroll under it. */
   @property({ type: Boolean, reflect: true, attribute: "pinned-head" }) pinnedHead = false;
   @property({ type: Boolean }) locked = false;
@@ -289,7 +290,7 @@ export class TillMenuBrowser extends LitElement {
   @property({ type: Boolean }) weighs = false;
 
   #waitingForMenu(): boolean {
-    return this.hasMenuPicker && this.menu === undefined;
+    return this.hasMenuBox && this.menu === undefined;
   }
 
   /** The open section's path, as {@link sectionTrail} reads it. Empty is home. */
@@ -890,10 +891,10 @@ export class TillMenuBrowser extends LitElement {
     if (!showContent && stage !== undefined) {
       return firstMenuRead(stage, this.handheld, this.retryFirstRead);
     }
-    if (!showContent && !this.hasMenuPicker) return nothing;
+    if (!showContent && !this.hasMenuBox) return nothing;
     return html`
       ${
-        menu === undefined && !this.hasMenuPicker
+        menu === undefined && !this.hasMenuBox
           ? nothing
           : html`<div data-menu-head>
               <div class="menu-tools">

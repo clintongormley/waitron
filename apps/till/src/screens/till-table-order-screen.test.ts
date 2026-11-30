@@ -5829,6 +5829,22 @@ describe("closed department ordering", () => {
     }
   });
 
+  it("draws the box for one menu on that is not chosen yet, so staff can choose it", async () => {
+    const previous = currentLocale();
+    try {
+      setLocale("en-GB");
+      const { el } = await mount({ menuSelectionRequired: true, selectedMenuId: "" });
+      expect(grid(el)).not.toBeNull();
+      expect(grid(el).menu).toBeUndefined();
+      const switcher = grid(el).querySelector("till-menu-switcher")!;
+      await switcher.updateComplete;
+      expect(menuBoxName(switcher)).toBe("Menu");
+      expect(menuBoxTrigger(switcher).getBoundingClientRect().height).toBeGreaterThan(0);
+    } finally {
+      setLocale(previous);
+    }
+  });
+
   it("keeps saved and draft lines while removing the menu and all add tiles", async () => {
     const draft = new WorkingOrderStore();
     draft.addProduct(coffee, "2");

@@ -316,13 +316,13 @@ export class TillCounterScreen extends LitElement {
       this.stage === "order" && this.store.dining === "takeaway" && open
         ? this.setMenuCopies
         : NO_ORDERING_COPIES;
-    const hasMenuPicker = open && this.menus.filter((each) => each.orderable).length > 1;
-    if (menu === undefined && copies.length === 0 && !hasMenuPicker) return nothing;
+    const hasMenuBox = this.#menusOn();
+    if (menu === undefined && copies.length === 0 && !hasMenuBox) return nothing;
     const served = this.products.filter((product) =>
       this.menus.some((each) => each.id === product.menuId && each.orderable),
     );
     return html`<till-menu-browser
-      .hasMenuPicker=${hasMenuPicker}
+      .hasMenuBox=${hasMenuBox}
       .menu=${menu}
       .setMenuBill=${copies.length === 0 ? undefined : this.setMenuBill}
       .setMenuCopies=${copies}
@@ -338,7 +338,7 @@ export class TillCounterScreen extends LitElement {
       .inOrder=${this.#inOrder(this.store.lines)}
       countWords="items"
     >
-      ${this.#menusOn() ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
+      ${hasMenuBox ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
       ${
         menu === undefined
           ? nothing
