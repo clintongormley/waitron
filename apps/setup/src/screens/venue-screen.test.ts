@@ -2091,22 +2091,26 @@ describe("one receipt language", () => {
 
   afterEach(() => setLocale("en-GB"));
 
-  it("offers Madrid the four official languages as one choice, Spanish selected", async () => {
+  it("offers Madrid the official receipt languages as one choice, Spanish selected", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
     const events = collect(host);
     await fillValid(el);
     expect(options(el).map((input) => [input.type, input.dataset.test, input.disabled])).toEqual([
       ["radio", "locale-es-ES", false],
       ["radio", "locale-ca-ES", false],
+      ["radio", "locale-ca-ES-valencia", false],
       ["radio", "locale-gl-ES", false],
       ["radio", "locale-eu-ES", false],
     ]);
     expect(ticked(el)).toEqual(["es-ES"]);
-    await toggleLocale(el, "gl-ES", true);
-    expect(ticked(el)).toEqual(["gl-ES"]);
+    expect(q(el, "[data-test=locale-ca-ES-valencia]")!.closest("label")!.textContent).toContain(
+      "Valencian (Valencià)",
+    );
+    await toggleLocale(el, "ca-ES-valencia", true);
+    expect(ticked(el)).toEqual(["ca-ES-valencia"]);
     q(el, "[data-test=next]")!.click();
     const patch = (events[0]!.detail as { patch: DeepPartial<ProvisionBody> }).patch;
-    expect(patch.venue?.invoiceLocales).toEqual(["gl-ES"]);
+    expect(patch.venue?.invoiceLocales).toEqual(["ca-ES-valencia"]);
   });
 
   it("offers no English", async () => {

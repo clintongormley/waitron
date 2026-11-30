@@ -270,7 +270,7 @@ describe("starting content languages", () => {
 });
 
 describe("receipt-language rules", () => {
-  const SPAIN_OFFICIAL = ["es-ES", "ca-ES", "gl-ES", "eu-ES"];
+  const SPAIN_OFFICIAL = ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"];
 
   it("fixes a Barcelona venue's receipts to Catalan and carries the reason", () => {
     const rules = resolveInstalledReceiptLanguageRules({ country: "ES", area: "Barcelona" });
@@ -280,7 +280,7 @@ describe("receipt-language rules", () => {
     expect(Object.keys(rules.fixed!.reason).sort()).toEqual(["en", "es"]);
   });
 
-  it("offers a Madrid venue the four official languages, Spanish by default, nothing fixed", () => {
+  it("offers a Madrid venue the official receipt languages, Spanish by default, nothing fixed", () => {
     expect(resolveInstalledReceiptLanguageRules({ country: "es", area: "Madrid" })).toStrictEqual({
       choices: SPAIN_OFFICIAL,
       defaultLocale: "es-ES",
@@ -305,7 +305,7 @@ describe("receipt labels", () => {
     expect(receiptLabelsFor("en-GB").invoice).toBe("Invoice");
     expect(receiptLabelsFor("en-GB")).toBe(spain["en-GB"]);
     expect(receiptLabelsFor("es-ES")).toBe(spain["es-ES"]);
-    for (const locale of ["es", "en", "ca", "gl", "eu", "fr-FR", "en-US", "ca-ES-valencia"])
+    for (const locale of ["es", "en", "ca", "gl", "eu", "fr-FR", "en-US", "ca-ES-valencia-extra"])
       expect(receiptLabelsFor(locale), locale).toBe(spain["es-ES"]);
   });
 
@@ -317,6 +317,10 @@ describe("receipt labels", () => {
   it("finds a locale's labels in the pack that has them", () => {
     expect(receiptLabelsFor("ca-ES")).toBe(spain["ca-ES"]);
     expect(receiptLabelsFor("ca-ES").date).toBe("Data");
+    expect(receiptLabelsFor("ca-ES-valencia")).toBe(spain["ca-ES-valencia"]);
+    expect(receiptSampleItemsFor("ca-ES-valencia")).toEqual(
+      getCountryPack("ES")!.receiptSampleItems!["ca-ES-valencia"],
+    );
     expect(receiptLabelsFor("es-ES")).toBe(spain["es-ES"]);
     expect(receiptLabelsFor("es-ES").date).not.toBe("Data");
   });
@@ -423,9 +427,12 @@ it.each(["15", "27", "32", "36", ...GALICIA_DEMO_TEXT.provinceAliases])(
 );
 
 describe("recipient country names", () => {
-  it.each(["es-ES", "ca-ES", "gl-ES", "eu-ES"])("names ES in receipt language %s", (locale) => {
-    expect(receiptCountryNameFor("ES", locale)).toBe(getCountryPack("ES")!.countryNames![locale]);
-  });
+  it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "names ES in receipt language %s",
+    (locale) => {
+      expect(receiptCountryNameFor("ES", locale)).toBe(getCountryPack("ES")!.countryNames![locale]);
+    },
+  );
   it.each(["unknown", "es"])("keeps Spain receipts Spanish for %s", (locale) => {
     expect(receiptCountryNameFor("ES", locale)).toBe(getCountryPack("ES")!.countryNames!["es-ES"]);
   });
@@ -454,7 +461,7 @@ describe("recipient countries without installed packs", () => {
     expect(countryNameFor(code, "invalid_locale")).toBe(name);
     expect(countryNameFor(code, "unknown")).toBe(name);
   });
-  it.each(["es-ES", "ca-ES", "gl-ES", "eu-ES"])(
+  it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
     "names a French address in receipt language %s rather than a recipient pack default",
     (locale) => {
       const name = new Intl.DisplayNames([locale], { type: "region" }).of("FR");

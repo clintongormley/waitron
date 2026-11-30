@@ -389,6 +389,11 @@ production build.
 
 ## Owner decisions before the product slices
 
+The owner selected “Suggest Spanish (Recommended)” and “Catalan+Valencian first (Recommended)”
+on 30 November 2026 at 19:28 in the campaign decision picker
+(`20261130-1922-K-c125-rollout.md`, relayed verbatim in Lane K `questions.md` at 19:28).
+The watcher cleared the receipt plan at 21:23.
+
 1. **Initial receipt suggestion in Alicante/Alacant, Castellón/Castelló and Valencia/València.**
    Recommend keeping the Spanish suggestion and offering Valencian in the picker. A Valencian
    suggestion across 03, 12 and 46 is also possible. It would apply even in the municipalities

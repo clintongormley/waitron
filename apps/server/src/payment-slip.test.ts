@@ -23,6 +23,20 @@ const input = {
   printer: { paperWidth: "80mm", resolution: "180dpi" } as const,
 };
 describe("payment slip (pure renderer, no database)", () => {
+  it("prints the Valencian payment notice on a 58 mm slip", () => {
+    const text = printedLines(
+      formatPaymentSlip({
+        ...input,
+        invoiceLocale: "ca-ES-valencia",
+        printer: { paperWidth: "58mm", resolution: "180dpi" },
+      }),
+    )
+      .join(" ")
+      .replace(/ +/g, " ");
+    expect(text).toContain("JUSTIFICANT DE PAGAMENT");
+    expect(text).toContain("Este document no és una factura");
+  });
+
   it("shows no amount owed", () => {
     const labels = receiptLabelsFor("en-GB");
     const text = decodeTicket(formatPaymentSlip({ ...input, invoiceLocale: "en-GB" }));

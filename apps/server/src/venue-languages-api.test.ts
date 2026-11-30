@@ -190,7 +190,7 @@ it("requires venue.view to read and venue.configure to write", async () => {
   expect(await stored()).toEqual(before);
 });
 
-const spainChoices = ["es-ES", "ca-ES", "gl-ES", "eu-ES"];
+const spainChoices = ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"];
 const catalonia = getCountryPack("ES")!.administrativeAreas.find(({ code }) => code === "08")!;
 const writeReceipt = (value: unknown, expected = "es-ES") =>
   write({ receiptLanguage: { expected, value } });
@@ -206,7 +206,7 @@ it("answers the stored language and fixed requirement in Barcelona and saves onl
     copies: [],
   });
   const before = await stored();
-  const refused = await writeReceipt("gl-ES");
+  const refused = await writeReceipt("ca-ES-valencia");
   expect(refused.status).toBe(400);
   expect(await refused.json()).toEqual({
     error: {
@@ -248,6 +248,13 @@ it("uses the stored receipt language when there are no saved content languages",
     fixed: null,
     copies: [],
   });
+});
+
+it("saves Valencian in a venue that can set its receipt language", async () => {
+  const saved = await writeReceipt("ca-ES-valencia");
+  expect(saved.status).toBe(200);
+  expect((await saved.json()).receiptLanguage.language).toBe("ca-ES-valencia");
+  expect((await stored()).doc.invoiceLocales).toEqual(["ca-ES-valencia"]);
 });
 
 it("answers a stored language outside the pack choices as it is", async () => {

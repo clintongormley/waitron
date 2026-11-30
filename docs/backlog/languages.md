@@ -10,18 +10,9 @@ their full text.
   entry. Parked from
   2026-10-02 ("save the full translations for much later"). Asked for on C113's question
   ("Land, review words later, and add full translations for catalán, valenciano, and gallego";
-  "Receipt + whole app"; Basque: "Treat it like the others"). When it is picked up, the first step is a spec and plan, ending with the owner's choices:
-  - **Receipt:** every fixed word C113 added in Catalan, Galician and Basque checked against an
-    official or authoritative source (for example Termcat, the Acadèmia Valenciana de la Llengua,
-    the Real Academia Galega or Xunta terminology, Euskaltzaindia or Euskalterm), each with a
-    provenance row quoting the source; and Valencian as its own receipt language — which venues
-    may or must use it (provinces 03, 12 and 46), what the law requires there, with sources, and
-    which printed words differ from Catalan.
-  - **Whole app:** the dashboard, the till and setup offered in all four beside English and
-    Spanish — how strings are held today and every place that pins the list of interface
-    languages (language choosers, `Accept-Language` matching, tests); how translations are
-    produced and checked, and what shows when one is missing; Valencian as a variant of Catalan
-    (decided 2026-11-08); and an order of work that keeps `main` green.
+  "Receipt + whole app"; Basque: "Treat it like the others"). The
+  [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
+  sources and the remaining work for setup, dashboard and till.
 
 - **Kitchen notice display in stage 4:** extend the notice contract for regional labels when
   `apps/till/src/widgets/kitchen-allergy-block.ts` can display them. The 1 December 03:05 watcher
@@ -33,6 +24,20 @@ their full text.
   The review probe returned the raw `ca-ES-valencia` code in Galician and the compound
   `Català (Espanya, valencià)` in Catalan from `languageDisplayName`; A419 supplies the English and
   Spanish names.
+
+### Decisions and deliberate limits
+
+- On 30 November 2026 at 19:28, the owner chose “Suggest Spanish (Recommended)” for new venues in
+  03, 12 and 46. The Spain pack offers Valencian and suggests Spanish there. It keeps saved
+  Spanish choices and Catalonia’s fixed Catalan default.
+- In the same picker the owner chose “Catalan+Valencian first (Recommended)” for staff interfaces.
+  Both answers are recorded in `20261130-1922-K-c125-rollout.md` and were relayed to Lane K at 19:28.
+- A Valencian receipt uses the venue’s main content language for recorded dish names, regardless
+  of the language picked for the receipt’s headings. Valencian invoice emails use the shared
+  Catalan opening. The email’s privacy paragraph stays Spanish until the broader wording slice.
+- The [Basque duplicate mark question](../compliance/asesor-questions.md#q68-the-duplicate-mark-on-a-basque-invoice-added-2026-11-30)
+  remains with the tax adviser. The Valencian print samples and the Basque practice banner still
+  need a language reader.
 
 ## The translations need a native or official check
 

@@ -125,6 +125,8 @@ en el idioma de la pantalla. Cambiar el idioma de la pantalla conserva el idioma
 En **Ajustes del local**, abre **Idiomas** y pulsa **Editar** para elegir el **Idioma del tique**.
 Puedes revisar y guardar esa elección junto con los demás cambios de idioma. La tarjeta muestra
 los idiomas que el personal puede elegir en la caja para una venta o una copia.
+Añade el valenciano como idioma del contenido para ofrecerlo en la caja junto con tu idioma
+habitual del tique.
 
 El idioma del ticket elige sus encabezados. Los nombres de los platos, las unidades y las respuestas
 proceden del pedido guardado. Editar traducciones o cambiar el predeterminado no cambia los nombres

@@ -4,7 +4,7 @@ import type { ReceiptLabels } from "@waitron/country";
  * The fixed words of a printed receipt, per resource language. The words printed around the
  * receipt's QR are not here: the fiscal backend supplies them (`FiscalBackend.receiptQrText`).
  */
-export const SPAIN_RECEIPT_LABELS = {
+const SHARED_RECEIPT_LABELS = {
   "en-GB": {
     nif: "NIF",
     invoice: "Invoice",
@@ -384,7 +384,7 @@ export const SPAIN_RECEIPT_LABELS = {
     total: "GUZTIRA",
     cash: "Eskudirua",
     cashTendered: "Emandakoa",
-    change: "Itzulia",
+    change: "Atzerakoak",
     card: "Txartela",
     deferredPayment: "Ordainketa geroratua",
     paymentMethodHeading: "ORDAINKETA MODUA",
@@ -466,6 +466,25 @@ export const SPAIN_RECEIPT_LABELS = {
   },
 } as const satisfies Readonly<Record<string, ReceiptLabels>>;
 
+export const SPAIN_RECEIPT_LABELS = {
+  ...SHARED_RECEIPT_LABELS,
+  "ca-ES-valencia": {
+    ...SHARED_RECEIPT_LABELS["ca-ES"],
+    takeAway: "Per a emportar",
+    paymentNotice: "Este document no és una factura",
+    sampleItemName: "Café i torrada",
+  },
+} as const satisfies Readonly<Record<string, ReceiptLabels>>;
+
+const SHARED_CATALAN_SAMPLES = [
+  "Suc de raïm",
+  "Arròs de caça",
+  "Mató amb mel",
+  "Postres de músic",
+  "Aigües amb gas",
+  "Col·lecció de formatges",
+] as const;
+
 export const SPAIN_RECEIPT_SAMPLE_ITEMS = {
   "en-GB": [],
   "es-ES": [
@@ -475,16 +494,8 @@ export const SPAIN_RECEIPT_SAMPLE_ITEMS = {
     "Maíz tostado",
     "Güisqui con hielo",
   ],
-  "ca-ES": [
-    "Pa amb tomàquet",
-    "Pastís de préssec",
-    "Suc de raïm",
-    "Arròs de caça",
-    "Mató amb mel",
-    "Postres de músic",
-    "Aigües amb gas",
-    "Col·lecció de formatges",
-  ],
+  "ca-ES": ["Pa amb tomàquet", "Pastís de préssec", ...SHARED_CATALAN_SAMPLES],
+  "ca-ES-valencia": ["Pa amb tomaca", "Pastís de bresquilla", ...SHARED_CATALAN_SAMPLES],
   "gl-ES": [
     "Polbo á feira",
     "Queixo do país",

@@ -1,3 +1,4 @@
+import { resolveInstalledReceiptLanguageRules } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -168,10 +169,14 @@ describe("till-reprint-language-dialog", () => {
   });
 });
 
-it("shows the pack's short variant name when that tag is supplied", async () => {
-  const el = await mountDialog({
-    languages: ["ca-ES-valencia"],
-    defaultLanguage: "ca-ES-valencia",
-  });
-  expect(optionTexts(el)).toEqual(["Valencian"]);
+it("names Valencian in the Spain pack's choices and confirms the exact tag", async () => {
+  const { choices } = resolveInstalledReceiptLanguageRules({ country: "ES", area: "Valencia" });
+  const el = await mountDialog({ languages: [...choices] });
+  const seen = captured(el);
+  expect(optionTexts(el)).toContain("Valencian");
+  radios(el)
+    .find((radio) => radio.value === "ca-ES-valencia")!
+    .click();
+  button(el, "confirm").click();
+  expect(seen.chose).toEqual([{ language: "ca-ES-valencia" }]);
 });

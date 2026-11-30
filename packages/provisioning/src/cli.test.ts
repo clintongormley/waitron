@@ -493,6 +493,14 @@ describe("runCli venue", () => {
 
   const replacing = (from: string, to: string) =>
     VENUE_ARGS.map((arg) => (arg === from ? to : arg));
+  it("provisions a venue with the exact Valencian receipt language", async () => {
+    const h = harness({ env: VENUE_ENV, modules: verifactuModules });
+    expect(await runCli([...replacing("es-ES", "ca-ES-valencia"), "--yes"], h.deps)).toBe(0);
+    expect(h.applyVenue.mock.calls[0]?.[0]).toContainEqual(
+      expect.objectContaining({ kind: "create-venue", invoiceLocales: ["ca-ES-valencia"] }),
+    );
+  });
+
   it.each([
     ["two receipt languages", [...VENUE_ARGS, "--locale", "ca-ES"]],
     ["a receipt language the country pack does not offer", replacing("es-ES", "en-GB")],

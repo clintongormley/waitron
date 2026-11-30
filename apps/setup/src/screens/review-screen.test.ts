@@ -208,12 +208,20 @@ describe("setup-review-screen receipt language labels", () => {
     async (locale) => {
       setLocale(locale);
       const draft = fullDraft();
-      draft.venue!.invoiceLocales = ["es-ES", "ca-ES", "gl-ES", "eu-ES", "unknown-language"];
+      draft.venue!.invoiceLocales = [
+        "es-ES",
+        "ca-ES",
+        "ca-ES-valencia",
+        "gl-ES",
+        "eu-ES",
+        "unknown-language",
+      ];
       const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", { draft });
       expect(text(el, "[data-test=summary-invoiceLocales]")).toBe(
         [
           t("venue.locale.es_es"),
           t("venue.locale.ca_es"),
+          locale === "en-GB" ? "Valencian (Valencià)" : "Valenciano (Valencià)",
           t("venue.locale.gl_es"),
           t("venue.locale.eu_es"),
           "unknown-language",
@@ -222,6 +230,7 @@ describe("setup-review-screen receipt language labels", () => {
       expect(draft.venue!.invoiceLocales).toEqual([
         "es-ES",
         "ca-ES",
+        "ca-ES-valencia",
         "gl-ES",
         "eu-ES",
         "unknown-language",

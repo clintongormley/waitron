@@ -32,41 +32,41 @@ describe("department receipt languages", () => {
     expect(await read("gl-ES", ["es", "ca", "en"])).toEqual({
       receiptLanguage: "gl-ES",
       languages: ["gl-ES", "es-ES", "ca-ES"],
-      storageLanguages: ["gl-ES", "es-ES", "ca-ES", "eu-ES"],
+      storageLanguages: ["gl-ES", "es-ES", "ca-ES", "ca-ES-valencia", "eu-ES"],
     });
   });
   it("deduplicates the current language when it is enabled content", async () => {
     expect(await read("ca-ES", ["ca", "es", "gl", "eu"])).toEqual({
       receiptLanguage: "ca-ES",
       languages: ["ca-ES", "es-ES", "gl-ES", "eu-ES"],
-      storageLanguages: ["ca-ES", "es-ES", "gl-ES", "eu-ES"],
+      storageLanguages: ["ca-ES", "es-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
     });
   });
   it("does not treat Valencian content as Catalan receipt content", async () => {
     expect(await read("es-ES", ["es", "ca-ES-valencia", "en"])).toEqual({
       receiptLanguage: "es-ES",
-      languages: ["es-ES"],
-      storageLanguages: ["es-ES", "ca-ES", "gl-ES", "eu-ES"],
+      languages: ["es-ES", "ca-ES-valencia"],
+      storageLanguages: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
     });
   });
   it("retains a saved English receipt language without offering new English copies", async () => {
     expect(await read("en-GB", ["en", "ca"])).toEqual({
       receiptLanguage: "en-GB",
       languages: ["en-GB", "ca-ES"],
-      storageLanguages: ["en-GB", "es-ES", "ca-ES", "gl-ES", "eu-ES"],
+      storageLanguages: ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
     });
   });
   it("uses the receipt locale's content language when no content settings are saved", async () => {
     expect(await read("eu-ES")).toEqual({
       receiptLanguage: "eu-ES",
       languages: ["eu-ES"],
-      storageLanguages: ["eu-ES", "es-ES", "ca-ES", "gl-ES"],
+      storageLanguages: ["eu-ES", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"],
     });
   });
   it("keeps all labelled locales available for storage when only one is offered", async () => {
     const result = await read("es-ES", ["en"]);
     expect(result.languages).toEqual(["es-ES"]);
-    expect(result.storageLanguages).toEqual(["es-ES", "ca-ES", "gl-ES", "eu-ES"]);
+    expect(result.storageLanguages).toEqual(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]);
   });
 });
 
@@ -76,7 +76,7 @@ it.each([null, "XX"])(
     expect(await read("es-ES", ["es", "ca", "gl", "eu"], country)).toEqual({
       receiptLanguage: "es-ES",
       languages: ["es-ES"],
-      storageLanguages: ["es-ES", "ca-ES", "gl-ES", "eu-ES"],
+      storageLanguages: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
     });
   },
 );
