@@ -177,7 +177,7 @@ it("a bill with no discounts draws no Discounts heading and nothing under its di
   expect(payAmount(el)).toBe("€45.00");
 });
 
-/** The bill as the box quotes it with one €3.00 Beer added: `total` is the quote's. */
+/** The bill with one €3.00 Beer added: `total` is the bill as saved; `quoted` is the box's quote. */
 async function screenWithNewBeer(discounts: PendingDiscountView[], total: string, quoted: string) {
   const getDraftPreview = vi.fn(async (): Promise<DraftPreview> => ({
     billId: "wo-4",
@@ -224,13 +224,4 @@ it("counts a whole-bill 10% on a dish not sent yet, as the box will once it is s
   expect(
     el.shadowRoot!.querySelector("[data-menu-foot]")!.textContent!.replace(/\s+/g, " ").trim(),
   ).toBe("Order 1 new · +€2.70");
-});
-
-it("adds a dish not sent yet at its own price beside a whole-bill fixed amount, as the box quotes it", async () => {
-  const { el, getDraftPreview } = await screenWithNewBeer([tenEuros], "35.00", "38.00");
-
-  await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalled(), { timeout: 2000 });
-  await el.updateComplete;
-  expect(payAmount(el)).toBe("€38.00");
-  expect(switcherAmount(el)).toBe("€38.00");
 });

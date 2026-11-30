@@ -193,4 +193,4 @@ owner's OK; then land.
 5. **Build before or after 10b (#4631, waiting for the owner's pictures).** Default: start on main
    now, and rebase onto 10b if it lands first; whichever lands second removes the switch for good.
 
-2026-11-30, as built: Still to pay adds up each bill's own balance (the bill on screen at Pay's amount), the Menu/Order switch is gone (watcher, 2026-11-29 15:00), and the bill switcher and the ⋮ heading show Pay's figure (watcher, 2026-11-30 01:00).
+2026-11-30, as built: Still to pay adds up each bill's own balance (the bill on screen at Pay's amount), the Menu/Order switch is gone (watcher, 2026-11-29 15:00), and the bill switcher and the ⋮ heading show Pay's figure (watcher, 2026-11-30 01:00). On a bill holding a discount, Pay, the switcher, the ⋮ heading, Still to pay and the menu's Order amount take the box's quote of the bill with its unsent dishes (Codex review, 2026-11-30).
