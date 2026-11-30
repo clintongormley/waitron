@@ -1,5 +1,5 @@
 import type { Transaction } from "@waitron/db";
-import type { NodeId } from "@waitron/shared";
+import type { NodeId, StarterStaffLanguage } from "@waitron/shared";
 import type { InitialSetupContribution } from "./initial-setup.js";
 import type { ModuleOperationInput } from "./operation-input.js";
 import type { ModuleOperationPreparation } from "./operation-preparation.js";
@@ -20,7 +20,7 @@ export interface NodeSeed {
     tx: Transaction,
     node: ProvisionedNode,
     operation?: ModuleOperationInput,
-    options?: { readonly staffLanguage?: "en" | "es" },
+    options?: { readonly staffLanguage?: StarterStaffLanguage },
   ): Promise<string>;
   /** A filing seed may own series creation. Resolve its active references after setup and on
    * retries, without activating again; reject requested bases that differ from the allocation. */

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { matchLanguage } from "./language-match.js";
+import { matchLanguage, matchLocale } from "./language-match.js";
 
 it.each([
   [["ca"], ["es", "ca-ES-valencia"], "ca-ES-valencia"],
@@ -19,4 +19,84 @@ it.each([
   [["en"], [], undefined],
 ])("matches %j against %j as %s", (preferences, offered, expected) => {
   expect(matchLanguage(preferences, offered)).toBe(expected);
+});
+
+const locales = ["en-GB", "es-ES", "ca-ES-valencia", "ca-ES", "gl-ES", "eu-ES"] as const;
+
+const weightedCases: [readonly [string, number][], string][] = [
+  [
+    [
+      ["CA-valencia", 1],
+      ["ca", 1],
+    ],
+    "ca-ES-valencia",
+  ],
+  [
+    [
+      ["ca", 1],
+      ["ca-ES-valencia", 1],
+    ],
+    "ca-ES",
+  ],
+  [
+    [
+      ["ca", 0],
+      ["ca-valencia", 1],
+    ],
+    "ca-ES-valencia",
+  ],
+  [
+    [
+      ["en", 0],
+      ["en-US", 1],
+      ["es", 0.5],
+    ],
+    "es-ES",
+  ],
+  [
+    [
+      ["ca-ES-valencia", 0],
+      ["ca", 1],
+      ["*", 0.5],
+    ],
+    "ca-ES",
+  ],
+  [
+    [
+      ["en-!", 1],
+      ["gl", 0.5],
+    ],
+    "gl-ES",
+  ],
+  [
+    [
+      ["es", 0.5],
+      ["eu", 0.5],
+    ],
+    "es-ES",
+  ],
+  [
+    [
+      ["en-GB", 0],
+      ["*", 0.5],
+    ],
+    "es-ES",
+  ],
+  [
+    [
+      ["fr", 1],
+      ["es", 0],
+    ],
+    "en-GB",
+  ],
+];
+
+it.each(weightedCases)("matches weighted ranges %j as %s", (preferences, expected) => {
+  expect(
+    matchLocale(
+      preferences.map(([range, weight], index) => ({ range, weight, index })),
+      locales,
+      "en-GB",
+    ),
+  ).toBe(expected);
 });

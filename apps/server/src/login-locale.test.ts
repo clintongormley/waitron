@@ -18,4 +18,7 @@ describe("resolveLoginLocale", () => {
   it("takes a language's highest-weight entry when the browser lists it twice", () => {
     expect(resolveLoginLocale("en;q=0, en, es;q=0.5", "es-ES")).toBe("en-GB");
   });
+  it("keeps an exact exclusion when a browser accepts the broader language", () => {
+    expect(resolveLoginLocale("en-GB;q=0,en,es;q=0.5", "en-GB")).toBe("es-ES");
+  });
 });

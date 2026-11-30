@@ -203,6 +203,37 @@ it.each([
   );
 });
 
+it.each([
+  ["Barcelona", "ca", "Cafè", "Carta", "Cuina", "Àpat del personal"],
+  ["Valencia", "ca-ES-valencia", "Café", "Carta", "Cuina", "Menjar del personal"],
+  ["A Coruña", "gl", "Café", "Carta", "Cociña", "Comida do persoal"],
+  ["Madrid", "eu", "Kafea", "Menua", "Sukaldea", "Langileen otordua"],
+] as const)(
+  "writes starters in %s with working language %s",
+  async (province, staffLanguage, course, menu, station, reason) => {
+    const venue = { ...request(), province, staffLanguage };
+    await applyVenue(planVenue(venue, ALL_MODULES), { db: suite.db, modules: ALL_MODULES });
+    const [lastCourse] = await suite.db
+      .select({ name: kitchenCourses.name, customerNames: kitchenCourses.customerNames })
+      .from(kitchenCourses)
+      .orderBy(sql`${kitchenCourses.displayOrder} desc`)
+      .limit(1);
+    expect.soft(lastCourse).toEqual({
+      name: course,
+      customerNames: {
+        en: "Coffee",
+        es: STARTER_COURSE_NAMES.Coffee.es,
+        ...(staffLanguage === "eu" ? {} : { [staffLanguage]: course }),
+      },
+    });
+    expect.soft(suite.db.all(sql`select name from menus`)).toEqual([{ name: menu }]);
+    expect
+      .soft(suite.db.all(sql`select name from kitchen_stations where is_default = 1`))
+      .toEqual([{ name: station }]);
+    expect(suite.db.all(sql`select name from adjustment_reasons`)).toContainEqual({ name: reason });
+  },
+);
+
 it("keeps authored starters and profiles when a retry changes the working language", async () => {
   const initial = { ...request("B10000015"), staffLanguage: "en" as const };
   await applyVenue(planVenue(initial, ALL_MODULES), { db: suite.db, modules: ALL_MODULES });

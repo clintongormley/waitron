@@ -5,18 +5,18 @@ type StaffNames = StarterTranslations<Exclude<StarterStaffLanguage, "en">>;
 
 /** The starter kitchen station's name, keyed by the English name `venue-plan.ts` gives it. */
 export const STARTER_STATION_NAMES = {
-  Kitchen: { es: "Cocina" },
+  Kitchen: { es: "Cocina", ca: "Cuina", gl: "Cociña", eu: "Sukaldea" },
 } as const satisfies StaffNames;
 
 /** The starter device profiles' names, keyed by their English names in `@waitron/layouts`. */
 export const STARTER_PROFILE_NAMES = {
-  Counter: { es: "Mostrador" },
-  Kitchen: { es: "Cocina" },
-  Handheld: { es: "Móvil" },
+  Counter: { es: "Mostrador", ca: "Taulell", gl: "Mostrador", eu: "Mostradorea" },
+  Kitchen: { es: "Cocina", ca: "Cuina", gl: "Cociña", eu: "Sukaldea" },
+  Handheld: { es: "Móvil", ca: "Mòbil", gl: "Móbil", eu: "Mugikorra" },
 } as const satisfies StaffNames;
 
 export const STARTER_JOB_ROLE_NAMES = {
-  Team: { es: "Equipo" },
+  Team: { es: "Equipo", ca: "Equip", gl: "Equipo", eu: "Taldea" },
 } as const satisfies StaffNames;
 
 export const DEMO_JOB_ROLE_NAMES = {

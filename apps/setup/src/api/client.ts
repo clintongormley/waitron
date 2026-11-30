@@ -1,3 +1,4 @@
+import type { StarterStaffLanguage } from "@waitron/shared";
 import type { RecoveryOperationBinding } from "@waitron/module/src/setup-contract.js";
 import type {
   CloudAddressOperation,
@@ -71,7 +72,7 @@ export interface VenueDraft {
   name: string;
   fiscalTerritory: string;
   invoiceLocales: string[];
-  staffLanguage?: "en" | "es";
+  staffLanguage?: StarterStaffLanguage;
   addressLine1: string;
   addressLine2: string | null;
   postalCode: string;

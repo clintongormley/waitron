@@ -163,7 +163,7 @@ it("accepts the flat request", async () => {
   expect((await f.store.read())?.frozen.request).toEqual(request);
 });
 
-it.each(["en", "es"] as const)(
+it.each(["en", "es", "ca-ES-valencia"] as const)(
   "retains explicit %s working language across a setup restart",
   async (staffLanguage) => {
     const f = await fixture();

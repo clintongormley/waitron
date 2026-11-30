@@ -1,7 +1,7 @@
 import { lstat, realpath } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
-import { AppError, isUuid } from "@waitron/shared";
+import { AppError, isStarterStaffLanguage, isUuid } from "@waitron/shared";
 import type { DeploymentEnvironment } from "@waitron/db";
 import { VENUE_FIELDS, type VenueRequest } from "./venue-plan.js";
 import { readSetupFlowRecord, updateSetupFlowSection } from "./setup-flow-record.js";
@@ -235,11 +235,7 @@ function validateFrozen(value: unknown): asserts value is FirstSetupFrozen {
     !VERIFIER.test(String(request.admin.passwordHash))
   )
     invalid();
-  if (
-    request.staffLanguage !== undefined &&
-    request.staffLanguage !== "en" &&
-    request.staffLanguage !== "es"
-  )
+  if (request.staffLanguage !== undefined && !isStarterStaffLanguage(request.staffLanguage))
     invalid();
   const admin = { ...request.admin };
   delete admin.pinHash;

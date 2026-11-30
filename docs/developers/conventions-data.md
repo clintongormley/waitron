@@ -200,11 +200,12 @@ menu (`packages/menu/src/starter-content.ts`), A918.
 A language map, such as a reason's names, gets the venue's starting content languages (the area's
 default content language, the languages the area requires every venue to keep, then English) that
 the file carries, plus English. A field holding one name, such as a reason's plain name, the
-station's, a profile's, the first menu's or a unit's staff name, gets the explicit English or Spanish
-working language chosen at initial setup. Without that choice, and for a department added later,
-it uses the receipt language when the staff screens have it, `es-ES` or `en-GB`, otherwise the area's
-screen language, cut to `es` or `en`. So a file of one-name rows carries only the staff languages other
-than English (`es`). A starter unit's abbreviation is the same letters in every language, so it is
+station's, a profile's, the first menu's or a unit's staff name, gets the working language chosen at
+initial setup. Live and Prepare offer English, Spanish, Catalan, Valencian, Galician and Basque.
+Demo offers English and Spanish. Valencian uses the Catalan entry where the file has no override
+and keeps the Valencian key in language maps. Without a choice, and for a department added later,
+the name uses the receipt locale if it is `es-ES` or `en-GB`, then the area's or pack's default among those two,
+then English. A starter unit's abbreviation is the same letters in every language, so it is
 not in the file: its map holds the staff abbreviation under each language its name holds. The
 first menu's root section takes the menu's name and starts with no customer-facing names; the home
 layout's internal name, "Home", is shown nowhere and stays English in code.

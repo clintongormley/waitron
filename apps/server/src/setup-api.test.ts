@@ -1254,8 +1254,25 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     },
   );
 
-  it.each([null, "en-GB", "fr", ["en"]])(
-    "refuses invalid working language %j before provisioning",
+  it.each(["ca", "ca-ES-valencia", "gl", "eu"])(
+    "passes %s through live setup independently of receipts and the admin UI",
+    async (staffLanguage) => {
+      const app = new Hono();
+      const { deps, provisionRequests } = makeDeps({ devMode: true });
+      mountSetup(app, deps, noopLog);
+      const body = liveBody();
+      asRec(body.venue).staffLanguage = staffLanguage;
+      expect((await postProvision(app, body, { "Accept-Language": "en-GB" })).status).toBe(200);
+      expect(provisionRequests[0].venue).toMatchObject({
+        staffLanguage,
+        invoiceLocales: ["es-ES"],
+        admin: { locale: "en-GB" },
+      });
+    },
+  );
+
+  it.each([null, "en-GB", "fr", ["en"], "ca-ES-valencia"])(
+    "refuses unavailable Demo working language %j before provisioning",
     async (staffLanguage) => {
       const app = new Hono();
       const { deps, provisionRequests } = makeDeps();

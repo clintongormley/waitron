@@ -15,10 +15,11 @@ la misma manera.
 
 ## Elige tu idioma de trabajo {#working-language}
 
-Durante la configuración, elige **Idioma de trabajo** en **Tu tienda**. Elige **Inglés** o **Español**
-para los nombres del menú inicial, los órdenes de plato y los demás elementos iniciales. En la
-demostración, también se usa para los nombres del personal y las estaciones. El idioma de la
-pantalla, el del recibo y los idiomas para el cliente tienen sus propias opciones.
+Durante la configuración, elige **Idioma de trabajo** en **Tu tienda**. Define los nombres de tu
+primera carta, los órdenes de plato y los demás elementos iniciales. Al configurar tu local, puedes
+elegir inglés, español, catalán, valenciano, gallego o euskera. En la demostración, elige inglés o
+español para los nombres de ejemplo que ve el personal. Elige por separado el idioma de la pantalla,
+el de los recibos y los idiomas para el cliente.
 
 Puedes cambiar esos nombres después. Para cambiar un nombre de una configuración importada,
 edita ese elemento después de la configuración.

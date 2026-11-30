@@ -1,5 +1,5 @@
 import { requireCountryTimeZone } from "@waitron/country-packs";
-import { AppError, assertSupportedLocale } from "@waitron/shared";
+import { AppError, assertSupportedLocale, type StarterStaffLanguage } from "@waitron/shared";
 import { resolveInstalledStarterLanguages, starterName } from "@waitron/country-packs";
 import { DEFAULT_DEVICE_PROFILES, type CapabilityFlag, type FormFactor } from "@waitron/layouts";
 import type { WaitronModule } from "@waitron/module";
@@ -26,7 +26,7 @@ export interface VenueRequest {
   name: string;
   fiscalTerritory: string;
   invoiceLocales: string[];
-  staffLanguage?: "en" | "es";
+  staffLanguage?: StarterStaffLanguage;
   addressLine1: string;
   addressLine2: string | null;
   postalCode: string;
@@ -119,7 +119,7 @@ export type VenueAction =
     }
   /** Runs `modules[module].provisioning.seed` inside the venue transaction, after every core row.
    * `summary` is the seed's own one-line description, so the plan summary reads without the list. */
-  | { kind: "seed-module"; module: string; summary: string; staffLanguage?: "en" | "es" };
+  | { kind: "seed-module"; module: string; summary: string; staffLanguage?: StarterStaffLanguage };
 
 /** The default kitchen station's English name; `src/starter-content.ts` holds its others. */
 export const DEFAULT_STATION_NAME = "Kitchen";

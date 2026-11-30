@@ -1,9 +1,9 @@
+import type { LocalePreference } from "@waitron/shared";
+
 const MAX_ENTRIES = 32;
 
-export function parseAcceptLanguage(
-  header: string | undefined,
-): { range: string; weight: number; index: number }[] {
-  const kept = new Map<string, { range: string; weight: number; index: number }>();
+export function parseAcceptLanguage(header: string | undefined): LocalePreference[] {
+  const kept = new Map<string, LocalePreference>();
   for (const [index, entry] of (header ?? "").split(",", MAX_ENTRIES).entries()) {
     const match =
       /^([a-z]{1,8}(?:-[a-z0-9]{1,8})*|\*)\s*(?:;\s*q=(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?$/i.exec(

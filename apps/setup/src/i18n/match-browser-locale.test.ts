@@ -20,3 +20,7 @@ it("does not take a language whose code only begins with a supported one", () =>
   expect(matchBrowserLocale(["est", "eng"])).toBe("en-GB");
   expect(matchBrowserLocale(["est", "es"])).toBe("es-ES");
 });
+
+it("skips a malformed tag before a usable preference", () => {
+  expect(matchBrowserLocale(["en-!", "es-ES"])).toBe("es-ES");
+});
