@@ -21,6 +21,7 @@ import { type Run } from "./till-api-errors.js";
 import { type TillApiDeps } from "./till-api-deps.js";
 import { assertStillSignedIn, requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
+import { parseShownInvoice } from "./merge-invoice.js";
 import "./errors.js";
 
 /** The body, refused field by field as `management.request_invalid`, as an unpaid departure's is. */
@@ -30,6 +31,7 @@ function parseEndMeal(body: Record<string, unknown>): EndMealRequest {
     "expectedPartyRevision",
   );
   const submissionId = submissionIdOf(body);
+  const shownInvoice = parseShownInvoice(body.shownInvoice);
   if (body.printAnyway !== undefined && typeof body.printAnyway !== "boolean")
     throw new AppError("management.request_invalid", { field: "printAnyway" });
   return {
@@ -38,6 +40,7 @@ function parseEndMeal(body: Record<string, unknown>): EndMealRequest {
     expectedEdits: body.expectedEdits as BillEditExpected[],
     submissionId,
     printAnyway: body.printAnyway ?? false,
+    ...(shownInvoice === undefined ? {} : { shownInvoice }),
   };
 }
 

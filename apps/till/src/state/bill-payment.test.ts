@@ -221,7 +221,7 @@ describe("the submission id of a confirmation", () => {
     let unanswered: Submission | null = null;
     const sentIds: string[] = [];
     for (let payer = 0; payer < 3; payer += 1) {
-      const sent = submissionFor("wo-1", tenEuros, unanswered, mint);
+      const sent: Submission = submissionFor("wo-1", tenEuros, unanswered, mint);
       sentIds.push(sent.request.submissionId);
       unanswered = unansweredAfter(sent);
     }
@@ -447,6 +447,7 @@ describe("the submission id of a confirmation", () => {
     "draft.taken_over",
     "bill.unsent_dishes",
     "bill.allocation_changed",
+    "invoice.choice_changed",
   ])(
     "uses a fresh explicit payment after an initial %s refusal or a confirmed refusal of its unknown retry",
     (code) => {

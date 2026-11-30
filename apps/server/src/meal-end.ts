@@ -21,7 +21,12 @@ import { pinnedAt } from "./issue-moment.js";
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import type { Logger } from "./logger.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import { checkAndBumpParty, partyFamily, runServiceCommand } from "./parties.js";
+import {
+  checkAndBumpParty,
+  checkPartyRevision,
+  partyFamily,
+  runServiceCommand,
+} from "./parties.js";
 import { billOwes } from "./party-close.js";
 import { enqueueOriginalReceipt, printerLookup } from "./receipt-print.js";
 import { readIssuedSales } from "./sale-due.js";
@@ -32,6 +37,7 @@ import { markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { isReleased } from "./working-order-serving.js";
+import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import "./errors.js";
 
 export interface EndMealRequest {
@@ -40,6 +46,7 @@ export interface EndMealRequest {
   expectedEdits: BillEditExpected[];
   submissionId: string;
   printAnyway: boolean;
+  shownInvoice?: InvoiceIdentity | null;
 }
 
 export interface EndedMeal {
@@ -78,15 +85,23 @@ export async function endMeal(
     { kind: "party", partyId },
     req.submissionId,
     "party.end_meal",
-    { partyId, billId: req.billId, printAnyway: req.printAnyway, operatorId },
+    {
+      partyId,
+      billId: req.billId,
+      printAnyway: req.printAnyway,
+      operatorId,
+      shownInvoice: req.shownInvoice,
+    },
     async () => {
       await requireEconomicWrite(tx, cfg, deps.admission);
       const reading = deps.clock.now();
       await deps.backend.refuseUntilRecordable(tx, reading);
-      const revision = await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
+      await checkPartyRevision(tx, partyId, req.expectedPartyRevision, "open");
       const bill = await readFamilyBill(tx, partyId, req.billId);
       if (bill === undefined)
         throw new AppError("working_order.not_open", { workingOrderId: req.billId });
+      await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
+      const revision = await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
       await requireBillEditors(
         tx,
         [req.billId],

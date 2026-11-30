@@ -2,6 +2,7 @@ import "./errors.js";
 import { eq, inArray } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
+import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 
 /** A full-invoice customer as the till names one: legal name and address are not compared. */
 export interface InvoiceIdentity {
@@ -43,27 +44,37 @@ export interface MergeInvoices {
   keepFrom: boolean;
 }
 
-function invalid(): never {
-  throw new AppError("management.request_invalid", { field: "invoiceChoice" });
+function invalid(field = "invoiceChoice"): never {
+  throw new AppError("management.request_invalid", { field });
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function optionalText(value: unknown): string | null {
+function optionalText(value: unknown, field: string): string | null {
   if (value === undefined || value === null) return null;
-  if (typeof value !== "string") invalid();
+  if (typeof value !== "string") invalid(field);
   return value;
 }
 
-function requireIdentity(value: unknown): InvoiceIdentity {
-  if (!isObject(value) || typeof value.taxId !== "string") invalid();
+function requireIdentity(value: unknown, field = "invoiceChoice"): InvoiceIdentity {
+  if (!isObject(value) || typeof value.taxId !== "string") invalid(field);
   return {
     taxId: value.taxId,
-    identifierType: optionalText(value.identifierType),
-    identifierCountryCode: optionalText(value.identifierCountryCode),
+    identifierType: optionalText(value.identifierType, field),
+    identifierCountryCode: optionalText(value.identifierCountryCode, field),
   };
+}
+
+/**
+ * The invoice the till showed for the bill: `null` a receipt, else the full invoice's customer.
+ * Undefined when none was sent, which {@link refuseChangedInvoice} does not compare, so a client
+ * that sends no `shownInvoice` is not refused. A malformed one is `management.request_invalid`.
+ */
+export function parseShownInvoice(value: unknown): InvoiceIdentity | null | undefined {
+  if (value === undefined || value === null) return value;
+  return requireIdentity(value, "shownInvoice");
 }
 
 /** Refuses a malformed `value` as `management.request_invalid`; undefined when none was sent. */
@@ -93,6 +104,25 @@ function sameIdentity(a: InvoiceIdentity | null, b: InvoiceIdentity | null): boo
   );
 }
 
+/**
+ * Refuses `invoice.choice_changed` when the bill's invoice is no longer `shown`: another type, or
+ * a customer with another tax number, document kind or issuing country. A new legal name or address
+ * under the same tax number is the same customer.
+ */
+export async function refuseChangedInvoice(
+  tx: Transaction,
+  billId: string,
+  shown: InvoiceIdentity | null | undefined,
+): Promise<void> {
+  if (shown === undefined) return;
+  const [bill] = await tx
+    .select(INVOICE_COLUMNS)
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  if (bill !== undefined && !sameIdentity(identityOf(bill), shown))
+    throw new AppError("invoice.choice_changed", { workingOrderId: billId });
+}
+
 async function readMergeInvoices(
   tx: Transaction,
   intoBillId: string,
@@ -112,8 +142,8 @@ async function readMergeInvoices(
  * Refuses `bill.merge_invoice_choice_required` when merging `fromBillId` away, or moving every dish
  * off it, would change which customer is invoiced and `rawChoice` does not say which to keep, or
  * names either bill's customer other than as it stands now. A hand change of a bill's invoice moves
- * neither the party's revision nor the bill-edit state, so this comparison is the only check that
- * sees one.
+ * neither the party's revision nor the bill-edit state, so on a merge this comparison is the only
+ * check that sees one.
  */
 export async function checkMergeInvoice(
   tx: Transaction,
@@ -148,6 +178,7 @@ export async function carryMergeInvoice(
   intoBillId: string,
   { into, from, keepFrom }: MergeInvoices,
 ): Promise<void> {
+  if (keepFrom) await refusePendingItemsPayment(tx, [intoBillId]);
   const language = into.receiptLocale ?? from.receiptLocale;
   const set: Partial<typeof workingOrders.$inferInsert> = keepFrom
     ? {

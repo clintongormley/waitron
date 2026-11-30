@@ -17,7 +17,7 @@ import { authorize } from "@waitron/identity";
 import type { Override, PinAttempts } from "@waitron/identity";
 import { AppError, decimalToCents } from "@waitron/shared";
 import type { Decimal, DeviceId, SaleId } from "@waitron/shared";
-import { checkAndBumpParty, readBillsOfParties } from "./parties.js";
+import { checkAndBumpParty, checkPartyRevision, readBillsOfParties } from "./parties.js";
 import { billOwes, closeParty, handOverFinishedBills } from "./party-close.js";
 import { parseBillEditExpecteds, requireBillEditors } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -34,6 +34,7 @@ import { markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { ordersWithUnfiredDish } from "./working-order-serving.js";
+import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import "./errors.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { isStarted } from "./kitchen-ticket-state.js";
@@ -50,6 +51,7 @@ export interface UnpaidDepartureRequest {
   /** Trimmed, 1 to 500 characters. */
   reason: string;
   override?: Override;
+  shownInvoice?: InvoiceIdentity | null;
 }
 
 /** One bill left unpaid, as the departure answers it. */
@@ -84,11 +86,13 @@ export async function recordUnpaidDeparture(
   );
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
-  await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
+  await checkPartyRevision(tx, partyId, req.expectedPartyRevision, "open");
   const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === req.billId);
   if (bill === undefined || !billOwes(bill))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
+  await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
+  await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
   const expectedEdits = parseBillEditExpecteds(req.expectedEdits);
   await requireBillEditors(
     tx,

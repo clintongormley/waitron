@@ -27,6 +27,7 @@ it.each(["en-GB", "es-ES"])("decodes a 409 into the selected refusal in %s", asy
       undefined,
       null,
       "eat_in",
+      null,
     )
     .catch((error: unknown) => error);
   expect(error).toMatchObject({ code: "fiscal.fingerprint_mismatch", status: 409 });

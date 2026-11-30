@@ -29,6 +29,7 @@ import type { ReleaseReminder } from "./kitchen-api.js";
 import type { ServiceZoneSummary, DiningChoice } from "./menu-api.js";
 import type { BillEditExpected, KitchenNoteSnapshot } from "./order-types.js";
 import type {
+  ShownInvoice,
   TillSaleResult,
   UnpaidDepartureRequest,
   UnpaidDepartureResult,
@@ -43,6 +44,7 @@ export interface EndMealRequest {
   expectedEdits: BillEditExpected[];
   submissionId: string;
   printAnyway?: boolean;
+  shownInvoice: ShownInvoice;
 }
 /** A dish `meal_end.unserved_dishes` lists: `released` says the kitchen has it, so it can be
  * marked served. */

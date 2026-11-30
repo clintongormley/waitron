@@ -2043,6 +2043,8 @@ export const en = {
     "Card charged, but the sale is not recorded: the box is out of space. Do not charge again; tell a manager.",
   "sale.chain_handed_over_manual_card":
     "This box is no longer the main box, so it cannot record this payment. If you already charged a card on the terminal, refund it there. Wait for the till to move to the main box, then try again.",
+  "sale.invoice_changed_manual_card":
+    "This bill's invoice has changed, so this card payment was not recorded. Check its invoice, then record the payment again. Do not charge the card again.",
   "sale.clock_unusable":
     "Payment not recorded: the box's clock is wrong (it reads {date}). It can be checked in the dashboard, under Box status. If you already charged a card on the terminal, refund it there.",
   "sale.clock_unusable_check":
@@ -2477,6 +2479,7 @@ export const en = {
   "bill_pay.items_set_menu_adjusted":
     "Because of a comp or discount, {dishNames} can only be paid for with the set menu. Choose the set menu too, or leave {dishNames} on this bill.",
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
+  "bill_pay.items_own_receipt": "These items get a receipt of their own.",
   "bill_pay.card_declined": "The card was declined.",
   "bill_pay.card_unreachable":
     "The card reader could not reach the card network, so nothing was taken. Try again, or go back and take cash.",
@@ -2490,11 +2493,8 @@ export const en = {
   "bill_pay.late_received": "The earlier card of {amount} was charged.",
   "bill_pay.late_not_charged": "The earlier card of {amount} was not charged: it is still owed.",
   "bill_pay.read_failed": "The bill's payments could not be read again. Close and reopen this.",
-  "bill_pay.invoice_unread":
-    "The bill could not be read again after the invoice change, so no payment can start. Press Try again to read it.",
   "bill_pay.invoice_unanswered":
-    "The box did not answer, so Pay read the bill again. Check the invoice line before you take payment.",
-  "bill_pay.retry": "Try again",
+    "The box did not answer. Check the invoice line before you take payment.",
   "bill_pay.paid": "Paid",
   "bill_pay.paid_part": "{paid} of {quantity} paid",
   "bill_pay.payments": "Payments on this bill",
@@ -2715,8 +2715,6 @@ export const en = {
   "update.reload": "Reload",
   "sale.unconfirmed":
     "The box did not answer. Check whether the sale went through before trying again.",
-  "sale.invoice_unread":
-    "The bill's invoice choice is still being saved or read again, so nothing was taken or issued. Try again in a moment.",
   "disk_stop.heading": "Disk full",
   "disk_stop.description": "Waitron cannot operate.",
   "staff_notice.storage.disk_full": "Nothing can be saved: the box is out of space",
@@ -4841,6 +4839,8 @@ export const es: Record<StringKey, string> = {
     "Cobrado con tarjeta, pero la venta no se ha registrado: el servidor no tiene espacio. No vuelvas a cobrar; avisa al encargado.",
   "sale.chain_handed_over_manual_card":
     "Este servidor ya no es el servidor principal, así que no puede registrar este pago. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí. Espera a que la caja pase al servidor principal y vuelve a intentarlo.",
+  "sale.invoice_changed_manual_card":
+    "La factura de esta cuenta ha cambiado, así que este pago con tarjeta no se ha registrado. Revisa su factura y vuelve a registrar el pago. No vuelvas a cobrar la tarjeta.",
   "sale.clock_unusable":
     "Pago no registrado: la hora del servidor es incorrecta (marca {date}). Se puede comprobar en el panel, en Estado del servidor. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
   "sale.clock_unusable_check":
@@ -5274,6 +5274,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_set_menu_adjusted":
     "Por un descuento, hay que pagar {dishNames} junto con el menú. Elige también el menú o deja {dishNames} en esta cuenta.",
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
+  "bill_pay.items_own_receipt": "Estos artículos llevan un ticket propio.",
   "bill_pay.card_declined": "La tarjeta se ha rechazado.",
   "bill_pay.card_unreachable":
     "El lector no ha podido conectar con la red de pagos, así que no se ha cobrado nada. Vuelve a intentarlo, o vuelve atrás y cobra en efectivo.",
@@ -5288,11 +5289,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.late_not_charged": "La tarjeta anterior de {amount} no se ha cobrado: sigue por pagar.",
   "bill_pay.read_failed":
     "No se pudieron volver a cargar los pagos de la cuenta. Cierra y vuelve a abrir.",
-  "bill_pay.invoice_unread":
-    "No se pudo volver a cargar la cuenta tras el cambio de factura, así que no se puede cobrar. Pulsa Reintentar para cargarla.",
   "bill_pay.invoice_unanswered":
-    "El servidor no respondió, así que Cobrar ha vuelto a cargar la cuenta. Comprueba la línea de factura antes de cobrar.",
-  "bill_pay.retry": "Reintentar",
+    "El servidor no respondió. Comprueba la línea de factura antes de cobrar.",
   "bill_pay.paid": "Pagado",
   "bill_pay.paid_part": "{paid} de {quantity} pagados",
   "bill_pay.payments": "Pagos de esta cuenta",
@@ -5510,8 +5508,6 @@ export const es: Record<StringKey, string> = {
   "update.reload": "Recargar",
   "sale.unconfirmed":
     "El servidor no respondió. Comprueba si la venta se registró antes de reintentar.",
-  "sale.invoice_unread":
-    "La elección de factura de la cuenta aún se está guardando o volviendo a cargar, así que no se ha cobrado ni emitido nada. Vuelve a intentarlo en un momento.",
   "disk_stop.heading": "Disco lleno",
   "disk_stop.description": "Waitron no puede funcionar.",
   "staff_notice.storage.disk_full": "No se puede guardar nada: el servidor no tiene espacio",

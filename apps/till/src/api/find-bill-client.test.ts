@@ -121,6 +121,8 @@ describe("Find a bill client", () => {
       departedAt: null,
       orderStatus: "open",
       collectionStatus: null,
+      invoiceType: "F2",
+      recipient: null,
     };
     const choices = {
       timeZone: "Europe/Madrid",

@@ -36,6 +36,11 @@ type RawBill = {
   departed_at: string | null;
   order_status: BillRow["orderStatus"];
   collection_status: BillRow["collectionStatus"];
+  invoice_type: BillRow["invoiceType"];
+  recipient_tax_id: string | null;
+  recipient_legal_name: string | null;
+  recipient_identifier_type: string | null;
+  recipient_identifier_country_code: string | null;
 };
 
 function findBillsRelation(off: PendingOff, inZones?: OrderZoneCondition): SQL {
@@ -58,6 +63,8 @@ function findBillsRelation(off: PendingOff, inZones?: OrderZoneCondition): SQL {
       case when ud.id is not null then
         coalesce(p.table_names, ${recordedTableNamesSql(sql`wo.party_id`)}) end as departed_tables,
       wo.status as order_status,
+      wo.invoice_type, wo.recipient_tax_id, wo.recipient_legal_name, wo.recipient_identifier_type,
+      wo.recipient_identifier_country_code,
       ${zone} as zone_id,
       s.id as sale_id, case when s.id is null then null else sr.code || '/' || s.invoice_number end as invoice_number,
       ud.recorded_at as departed_at,
@@ -142,7 +149,22 @@ const sorts: Readonly<Record<string, SQL>> = {
 const selection = sql`r.id, r.opened_at, r.order_number, r.party_id, r.bill_name, r.zone_id, r.zone_name, r.item_count,
   cast(r.total_cents as text) as total_cents, cast(r.paid_cents as text) as paid_cents,
   cast(r.owing_cents as text) as owing_cents, r.state, r.invoice_number, r.departed_at,
-  r.order_status, r.collection_status, r.departed_tables`;
+  r.order_status, r.collection_status, r.departed_tables, r.invoice_type, r.recipient_tax_id,
+  r.recipient_legal_name, r.recipient_identifier_type, r.recipient_identifier_country_code`;
+
+function recipientOf(row: RawBill): BillRow["recipient"] {
+  if (row.invoice_type !== "F1" || row.recipient_tax_id === null) return null;
+  return {
+    taxId: row.recipient_tax_id,
+    legalName: row.recipient_legal_name ?? "",
+    ...(row.recipient_identifier_type === null
+      ? {}
+      : { identifierType: row.recipient_identifier_type }),
+    ...(row.recipient_identifier_country_code === null
+      ? {}
+      : { identifierCountryCode: row.recipient_identifier_country_code }),
+  };
+}
 
 async function projectBills(tx: Transaction, raw: RawBill[]): Promise<BillRow[]> {
   if (raw.length === 0) return [];
@@ -198,6 +220,8 @@ async function projectBills(tx: Transaction, raw: RawBill[]): Promise<BillRow[]>
       departedAt: row.departed_at,
       orderStatus: row.order_status,
       collectionStatus: row.collection_status,
+      invoiceType: row.invoice_type,
+      recipient: recipientOf(row),
     };
   });
 }

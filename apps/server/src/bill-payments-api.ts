@@ -64,6 +64,7 @@ import type { CustomItemConfirmation } from "./custom-item.js";
 import { gateZones } from "./zone-access.js";
 import { fullDiskShaped } from "./boot-failure.js";
 import { diskFullRefusal } from "./disk-full-state.js";
+import { parseShownInvoice } from "./merge-invoice.js";
 
 /**
  * Pay for items' failure as `storage.disk_full` when it is {@link fullDiskShaped} and `venueFull`
@@ -158,6 +159,8 @@ function parseRequest(body: Record<string, unknown>): BillPaymentRequest {
   }
   const guestCount = readGuestCountChoice(body.guestCount);
   if (guestCount !== undefined) request.guestCount = guestCount;
+  const shownInvoice = parseShownInvoice(body.shownInvoice);
+  if (shownInvoice !== undefined) request.shownInvoice = shownInvoice;
   if (body.printCardSlip !== undefined) {
     if (typeof body.printCardSlip !== "boolean") throw invalid("printCardSlip");
     request.printCardSlip = body.printCardSlip;
@@ -252,6 +255,8 @@ function parseItemsPayment(body: Record<string, unknown>): PayForItemsRequest {
     if (typeof body.partyId !== "string" || !isUuid(body.partyId)) throw invalid("partyId");
     request.partyId = body.partyId.toLowerCase();
   }
+  const shownInvoice = parseShownInvoice(body.shownInvoice);
+  if (shownInvoice !== undefined) request.shownInvoice = shownInvoice;
   const handKeyed = request.method === "card" && request.entry === undefined;
   Object.assign(request, readCardEntry(body, handKeyed, request.entry === "reader"));
   return request;

@@ -1573,6 +1573,7 @@ describe("till-app table ordering: refused and failed table actions", () => {
       undefined,
       { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
       "eat_in",
+      null,
     );
   });
 
@@ -3431,6 +3432,7 @@ describe("till-app table ordering: the guests the receipt prints", () => {
         guestCount: 5,
         submissionId: expect.any(String),
         expectedEdit: { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
+        shownInvoice: null,
       },
       { signal: expect.any(AbortSignal) },
     );
@@ -3471,6 +3473,7 @@ describe("till-app table ordering: the guests the receipt prints", () => {
         guestCount: null,
         submissionId: expect.any(String),
         expectedEdit: { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
+        shownInvoice: null,
       },
       { signal: expect.any(AbortSignal) },
     );
@@ -3503,6 +3506,7 @@ describe("till-app table ordering: the guests the receipt prints", () => {
         tip: "0.00",
         submissionId: expect.any(String),
         expectedEdit: { billId: "wo-7", editorVersion: 0, draftId: null, draftRevision: null },
+        shownInvoice: { taxId: "12345678Z" },
       },
       { signal: expect.any(AbortSignal) },
     );

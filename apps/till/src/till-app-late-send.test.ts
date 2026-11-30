@@ -1465,7 +1465,7 @@ const counterScreen = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
 const counterNames = (el: TillApp) =>
   counterScreen(el).store.lines.map((line) => line.product.name);
-const lateSendOf = (fn: ReturnType<typeof vi.fn>, call: number) => fn.mock.calls[call]![10];
+const lateSendOf = (fn: ReturnType<typeof vi.fn>, call: number) => fn.mock.calls[call]![11];
 
 /** An order held earlier with one Omelette of the Breakfast menu already stored on it. */
 const heldOmelette = {
@@ -1615,7 +1615,7 @@ describe("counter pay", () => {
       expect(windowOf(el)).toBeNull();
       const calls =
         method === "cash"
-          ? payment.mock.calls.map((call) => [call[2], call[12], call[10]])
+          ? payment.mock.calls.map((call) => [call[2], call[13], call[11]])
           : payment.mock.calls.map(([request]) => [
               request.id,
               request.closedZoneId,
@@ -1707,7 +1707,7 @@ describe("counter pay", () => {
     await choose(el, "data-late-agreed");
 
     expect(api.askSaleDeadEnds).toHaveBeenCalledOnce();
-    expect(api.recordSale!.mock.calls.map((args) => args[10])).toEqual([
+    expect(api.recordSale!.mock.calls.map((args) => args[11])).toEqual([
       BREAKFAST_CONFIRMED,
       BREAKFAST_CONFIRMED,
     ]);
@@ -1756,7 +1756,7 @@ describe("counter pay", () => {
     await choose(el, "data-late-agreed");
 
     expect(windowOf(el)).toBeNull();
-    expect(recordSale.mock.calls.map((call) => call[10])).toEqual([
+    expect(recordSale.mock.calls.map((call) => call[11])).toEqual([
       BREAKFAST_CONFIRMED,
       BREAKFAST_CONFIRMED,
     ]);
@@ -2209,7 +2209,7 @@ describe("counter pay with a manager's PIN", () => {
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     await authorize(el, "0123");
 
-    expect(recordSale.mock.calls.map((call) => call[10])).toEqual([
+    expect(recordSale.mock.calls.map((call) => call[11])).toEqual([
       BREAKFAST_CONFIRMED,
       MARTA_OVERRIDE("0123"),
     ]);
@@ -2241,7 +2241,7 @@ describe("counter pay with a manager's PIN", () => {
     expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     await authorize(el, "4567");
 
-    expect(recordSale.mock.calls.map((call) => call[10])).toEqual([
+    expect(recordSale.mock.calls.map((call) => call[11])).toEqual([
       BREAKFAST_CONFIRMED,
       MARTA_OVERRIDE("0123"),
       MARTA_OVERRIDE("4567"),

@@ -64,6 +64,7 @@ describe("TillApi: Pay for items", () => {
       tip: "0.00",
       externalRef: "OP-9",
       externalProvider: "other",
+      shownInvoice: null,
     };
     const answer: ItemPaymentResult = {
       billId: "wo-9",

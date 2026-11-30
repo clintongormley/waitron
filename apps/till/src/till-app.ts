@@ -341,7 +341,8 @@ import type {
 } from "./widgets/invoice-details-screen.js";
 import type { PayInvoice } from "./widgets/pay-invoice-line.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
-import * as payHold from "./state/pay-invoice-hold.js";
+import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
+import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
 import "./widgets/make-now.js";
@@ -411,6 +412,7 @@ import {
   type DialogRefusal,
   type RefundAsk,
   type RefundSubmission,
+  type Confirmation,
   type Submission,
 } from "./state/bill-payment.js";
 import { CounterOverpaidRead } from "./state/counter-overpaid.js";
@@ -590,6 +592,7 @@ import type {
   BillRefundResult,
   UnpaidDepartureRequest,
   PayOutcome,
+  ShownInvoice,
   TillSaleResult,
 } from "./api/payments-api.js";
 import type {
@@ -1072,9 +1075,10 @@ interface WholePayment {
   guestCount?: number | null;
   expectedEdit: BillEditExpected | null;
   closeZeroOnReader?: true;
+  shownInvoice: ShownInvoice;
 }
 
-interface PendingBillPayment extends Submission {
+interface PendingBillPayment extends Submission<Confirmation & { shownInvoice: ShownInvoice }> {
   pendingRefusal?: PayRefusal;
   shown: {
     asked: PayRequest;
@@ -2831,6 +2835,7 @@ export class TillApp extends LitElement {
     api: TillApi;
     session: number;
     expectedEdit: BillEditExpected | null | undefined;
+    shownInvoice: ShownInvoice;
   };
   readonly #unansweredWholePayments = new Map<string, WholePayment>();
   /** Bills where a card send ended with its outcome unknown: on the presented sheet, no answer or
@@ -3303,14 +3308,9 @@ export class TillApp extends LitElement {
   }
 
   /** What a new payment or issued document on `billId` outside Pay is refused with while a bill
-   * payment holds it (naming the button this device draws to reopen that payment) or while Pay
-   * holds its invoice choice; a press on a bill whose read failed starts the read again. */
+   * payment holds it, naming the button this device draws to reopen that payment. */
   #holdRefusal(billId: string): StringKey | null {
-    if (!this.#billPaymentHeld(billId)) {
-      const invoice = this.#payHold.held(billId);
-      if (invoice === "failed") void this.#payHold.reread(billId);
-      return invoice === undefined ? null : "sale.invoice_unread";
-    }
+    if (!this.#billPaymentHeld(billId)) return null;
     if (this.#paymentsOut.has(billId)) return "bill_pay.sending";
     return this.handheldMode
       ? "bill_pay.unconfirmed_elsewhere_handheld"
@@ -3489,11 +3489,6 @@ export class TillApp extends LitElement {
   #counterInvoiceOpener?: { tender: HTMLElement; session: number };
   /** The Pay window whose invoice choice opened the screen. */
   #payInvoiceFrom?: number;
-  readonly #payHold = new payHold.PayInvoiceHold({
-    current: () => this.billPaying,
-    show: (open) => (this.billPaying = open),
-    read: (billId) => this.#readPayInvoiceOrder(billId),
-  });
   /** Null after a failed or timed-out read. */
   @state() private invoiceRecipientOptions: InvoiceDeliveryOptions | null = null;
   @state() private invoiceRecipientSaved?: InvoiceDeliveryChoice;
@@ -6594,7 +6589,7 @@ export class TillApp extends LitElement {
     closedZoneId?: string,
   ): Promise<void> {
     // Single-flight (see `submitting`): set before the first await.
-    if (this.submitting || this.#refusePaidInPart() || this.#refuseHeldInvoice()) return;
+    if (this.submitting || this.#refusePaidInPart()) return;
     if (this.#store.lines.some((line) => line.blocked === "period_ended")) {
       this.errorKey = "menu.last_orders_ended";
       return;
@@ -6652,6 +6647,7 @@ export class TillApp extends LitElement {
         guestCount,
         this.#counterExpectedEdit(id),
         this.#store.dining,
+        this.#shownInvoiceOf(id),
         lateSend,
         edit,
         ...(closedZoneId === undefined ? [] : ([closedZoneId] as const)),
@@ -6714,7 +6710,12 @@ export class TillApp extends LitElement {
         return;
       } else if (isVersionRefusal(error)) refreshed = await this.#refreshBasket();
       else if (unknown) this.errorKey = "sale.unconfirmed";
-      else
+      else if (this.#dropChangedChoice(id, error)) {
+        this.errorKey = saleRefusalOf(error, { manualCard: tender.method === "card" }) ?? {
+          code: "invoice.choice_changed",
+        };
+        await this.#reloadCounterOrder(id, session);
+      } else
         this.errorKey =
           saleRefusalOf(error, { manualCard: tender.method === "card" }) ??
           (isPermanentSaleRefusal(error)
@@ -6805,7 +6806,7 @@ export class TillApp extends LitElement {
     lateSend?: LateSend,
     closedZoneId?: string,
   ): Promise<void> {
-    if (this.submitting || this.#refusePaidInPart() || this.#refuseHeldInvoice()) return;
+    if (this.submitting || this.#refusePaidInPart()) return;
     const placed = this.stage === "collect";
     const storedChoice = this.#counterStoredInvoice;
     const savedFullInvoice =
@@ -6857,6 +6858,7 @@ export class TillApp extends LitElement {
             {
               expectedEdit: this.#counterExpectedEdit(id),
               id,
+              shownInvoice: this.#shownInvoiceOf(id),
               lines: placed ? [] : basket,
               ...(placed || edit === undefined ? {} : { edit }),
               dining: this.#store.dining,
@@ -6974,7 +6976,10 @@ export class TillApp extends LitElement {
         return;
       } else if (isVersionRefusal(error)) refreshed = await this.#refreshBasket();
       else if (unknown) this.errorKey = "sale.unconfirmed";
-      else
+      else if (this.#dropChangedChoice(id, error)) {
+        this.errorKey = { code: "invoice.choice_changed" };
+        await this.#reloadCounterOrder(id, session);
+      } else
         this.errorKey =
           saleRefusalOf(error, { manualCard: false }) ??
           (isPermanentSaleRefusal(error)
@@ -7039,13 +7044,6 @@ export class TillApp extends LitElement {
    * bill payment instead of sending one. */
   #sayBillPayments(outstanding: string): void {
     this.errorKey = { billPayments: amountToPay(outstanding) };
-  }
-
-  /** The Counter's own payment buttons skip Pay, so they keep to its hold on the order. */
-  #refuseHeldInvoice(): boolean {
-    if (this.#payHold.held(this.#store.id) === undefined) return false;
-    this.errorKey = this.#holdRefusal(this.#store.id)!;
-    return true;
   }
 
   #refusePaidInPart(): boolean {
@@ -8076,7 +8074,7 @@ export class TillApp extends LitElement {
    * composition, never the local basket, so an edit made after placing does not reach the receipt.
    */
   async #onCollectOrder(event: Event): Promise<void> {
-    if (this.submitting || this.#refuseHeldInvoice()) return;
+    if (this.submitting) return;
     const form = event
       .composedPath()
       .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
@@ -8091,7 +8089,8 @@ export class TillApp extends LitElement {
     let collected = false;
     try {
       const language = this.#chosenReceiptLanguage(id);
-      const result = await this.api.collectOrder(id, tender, language, guestCount, null);
+      const shown = this.#shownInvoiceOf(id);
+      const result = await this.api.collectOrder(id, tender, language, guestCount, null, shown);
       this.#saleSendEnded(id);
       if (session !== this.#operatorSession) return;
       this.result = result;
@@ -8118,6 +8117,7 @@ export class TillApp extends LitElement {
         ? "sale.unconfirmed"
         : (saleRefusalOf(error, { manualCard: tender.method === "card" }) ??
           settlingErrorOf(error));
+      if (this.#dropChangedChoice(id, error)) await this.#reloadCounterOrder(id, session);
     } finally {
       this.submitting = false;
       this.sendingTender = null;
@@ -8166,6 +8166,7 @@ export class TillApp extends LitElement {
           api,
           session,
           expectedEdit: foundBillEdit(row),
+          shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
         };
         this.collectionBill = pending?.bill ?? {
           workingOrderId: row.workingOrderId,
@@ -8195,7 +8196,7 @@ export class TillApp extends LitElement {
           billId: row.workingOrderId,
           visit: session,
           printed: true,
-          found: { expectedEdit: foundBillEdit(row) },
+          found: { expectedEdit: foundBillEdit(row), invoice: row },
         });
         return;
       }
@@ -8662,6 +8663,7 @@ export class TillApp extends LitElement {
         expectedEdit: payment.expectedEdit,
         dining: payment.dining ?? this.#tableBillDining(billId),
         guestCount: payment.guestCount,
+        shownInvoice: payment.shownInvoice,
       });
     if (!payment.presented)
       return api.recordSale(
@@ -8675,6 +8677,7 @@ export class TillApp extends LitElement {
         payment.guestCount,
         payment.expectedEdit,
         payment.dining ?? this.#tableBillDining(billId),
+        payment.shownInvoice,
       );
     return api.collectOrder(
       billId,
@@ -8682,6 +8685,7 @@ export class TillApp extends LitElement {
       undefined,
       payment.guestCount,
       payment.expectedEdit,
+      payment.shownInvoice,
     );
   }
 
@@ -8726,12 +8730,17 @@ export class TillApp extends LitElement {
         return;
       if (payment === undefined) {
         let expectedEdit = observation?.expectedEdit;
+        let shownInvoice =
+          observation === undefined
+            ? this.#shownInvoiceOf(workingOrderId)
+            : observation.shownInvoice;
         if (observation === undefined) {
           expectedEdit = this.#draftSync?.expectedEditFor(workingOrderId);
           if (expectedEdit === undefined) {
             const bill = await api.getFindBill(workingOrderId);
             if (!current()) return;
             if (bill.workingOrderId !== workingOrderId) throw { code: "draft.out_of_date" };
+            shownInvoice = shownInvoiceOf(heldInvoiceOf(undefined, bill));
             expectedEdit =
               bill.partyId === null
                 ? null
@@ -8753,6 +8762,7 @@ export class TillApp extends LitElement {
           outstanding: this.collectionBill?.stillOwed ?? tender.amount,
           expectedEdit,
           bill: this.collectionBill?.workingOrderId === workingOrderId ? this.collectionBill : null,
+          shownInvoice,
         });
       }
       this.#unansweredWholePayments.set(key, payment);
@@ -8778,6 +8788,7 @@ export class TillApp extends LitElement {
       )
         this.#unansweredWholePayments.delete(key);
       if (!current()) return;
+      if (isInvoiceChanged(error)) void this.#rereadFoundInvoice(workingOrderId);
       this.findBillError = unknownAfterRefusalBeforeRoute(error, unanswered !== undefined)
         ? "sale.unconfirmed"
         : (saleRefusalOf(error, { manualCard: (payment?.tender ?? tender).method === "card" }) ??
@@ -11136,7 +11147,6 @@ export class TillApp extends LitElement {
     const send = this.#paymentsOut.get(open.billId);
     const stop = send?.dialogId === open.id ? send.readerStop : undefined;
     const reason = this.#payReaderReason();
-    const hold = payHold.payHoldShown(open);
     const choice = this.#payInvoiceChoice(open);
     return html`<till-bill-pay-dialog
         .quiet=${quiet}
@@ -11157,9 +11167,7 @@ export class TillApp extends LitElement {
         .paymentSlip=${this.#paymentSlip(open.taken?.slipBillId ?? open.billId, open.taken?.pending === undefined ? open.taken?.slipPaymentId : undefined)}
         .refunded=${open.refunded}
         .showsRefundAcknowledgment=${this.billRefundAcknowledgment !== null}
-        .busy=${hold.busy}
-        .invoiceReread=${hold.reread}
-        @bill-pay-invoice-reread=${() => void this.#payHold.reread(open.billId)}
+        .busy=${open.busy}
         .confirmationLocked=${this.#billPayLocked(open)}
         .tipsEnabled=${this.tipsEnabled}
         .deferredOffered=${this.#deferredOfferFor(open)}
@@ -11285,15 +11293,53 @@ export class TillApp extends LitElement {
   /** Offered where the bill's menu or the Counter's button offers Full invoice. */
   #payInvoiceChoice(open: BillPaying): { offered: boolean; invoice: PayInvoice | null } {
     return payInvoice.payInvoiceChoiceFor(open, {
+      ...this.#payInvoiceFacts(),
       fullInvoices: this.fullInvoices,
-      bills: this.partyBills,
       partyOpen: this.orderParty?.id !== undefined,
       counterOrderId: this.#store.id,
-      chosen: this.invoiceChoice,
-      stored: this.#counterStoredInvoice,
       equipment: this.deviceEquipment,
       limit: this.#simplifiedInvoiceLimit,
     });
+  }
+
+  #payInvoiceFacts() {
+    return {
+      bills: this.partyBills,
+      chosen: this.invoiceChoice,
+      stored: this.#counterStoredInvoice,
+    };
+  }
+
+  /** What a payment or print of bill `billId` names as the invoice this till holds for it. */
+  #shownInvoiceOf(billId: string): ShownInvoice {
+    const facts = this.#payInvoiceFacts();
+    const chosen = facts.chosen?.orderId === billId ? facts.chosen.invoice : undefined;
+    const bill = facts.bills.find((row) => row.workingOrderId === billId);
+    const stored = facts.stored?.orderId === billId ? facts.stored : undefined;
+    return shownInvoiceOf(heldInvoiceOf(chosen, bill ?? stored));
+  }
+
+  /** Drops this till's Counter choice for `billId` once the box says the bill holds another, so the
+   * order read next is what Pay draws and sends. */
+  #dropChangedChoice(billId: string, error: unknown): boolean {
+    if (!isInvoiceChanged(error)) return false;
+    this.#dropCounterChoice(billId);
+    return true;
+  }
+
+  #dropCounterChoice(billId: string): void {
+    if (this.invoiceChoice?.orderId === billId) this.invoiceChoice = undefined;
+  }
+
+  async #rereadFoundInvoice(billId: string): Promise<void> {
+    const observation = this.#collectionObservation;
+    const row = await this.api.getFindBill(billId).catch(() => undefined);
+    if (row?.workingOrderId !== billId || this.#collectionObservation !== observation) return;
+    if (observation?.billId === billId)
+      this.#collectionObservation = {
+        ...observation,
+        shownInvoice: shownInvoiceOf(heldInvoiceOf(undefined, row)),
+      };
   }
 
   #onPayChooseInvoice(open: BillPaying): void {
@@ -11304,30 +11350,30 @@ export class TillApp extends LitElement {
     else if (bill !== undefined) this.#chooseBillInvoice(bill.workingOrderId, bill.revision);
   }
 
-  /** Through the Pay window open on the bill or, with none, the table or Counter showing it;
-   * shown nowhere, the box's answer for the bill is all there is to show. */
-  async #readPayInvoiceOrder(billId: string): Promise<boolean> {
-    const open = this.billPaying?.billId === billId ? this.billPaying : null;
-    const table =
-      open === null
-        ? billId === this.activeTabId ||
-          this.partyBills.some((row) => row.workingOrderId === billId)
-        : undefined;
-    if (open?.surface === "counter" || (table === false && billId === this.#store.id))
-      return (
-        (await this.#reloadCounterOrder(billId, open?.visit ?? this.#operatorSession)) === "read"
-      );
-    if (table === false) {
-      const read = this.api.getFindBill(billId).catch(() => undefined);
-      return (await payHold.withinLimit(read, TABLE_REQUEST_LIMIT_MS))?.workingOrderId === billId;
+  /** After an invoice save that answered or may have reached the box, the bill is read again
+   * through Pay window `pay`, still open on it, busy until the read ends. */
+  async #readPayInvoiceAfterSave(pay: number | undefined, billId: string): Promise<void> {
+    const open = pay === undefined ? null : this.#billPayingNow(pay);
+    if (open?.billId !== billId) return;
+    this.billPaying = { ...open, busy: true };
+    try {
+      await this.#readPayInvoiceOrder(open);
+    } finally {
+      const now = this.#billPayingNow(open.id);
+      if (now !== null) this.billPaying = { ...now, busy: false };
+    }
+  }
+
+  async #readPayInvoiceOrder(open: BillPaying): Promise<void> {
+    if (open.surface === "counter") {
+      await this.#reloadCounterOrder(open.billId, open.visit);
+      return;
     }
     for (let tries = 0; tries < 2; tries++) {
       const read = this.#loadPartyBills(undefined, true, false, false, true);
-      const answer = await payHold.withinLimit(read, TABLE_REQUEST_LIMIT_MS);
-      if (answer?.bills == null) return false;
-      if (answer.read === this.#partyBillsRead) return true;
+      const answer = await withinLimit(read, TABLE_REQUEST_LIMIT_MS);
+      if (answer?.bills == null || answer.read === this.#partyBillsRead) return;
     }
-    return false;
   }
 
   #fromPay(): boolean {
@@ -11339,7 +11385,6 @@ export class TillApp extends LitElement {
     void payInvoice.focusPayInvoice(this, () => session === this.#operatorSession);
   }
 
-  /** Counter Pay saves at once: a bill payment carries no invoice choice. */
   async #saveCounterPayInvoice(detail: InvoiceRecipientDetail, form: TillInvoiceDetailsScreen) {
     const id = this.#store.id;
     const session = this.#operatorSession;
@@ -11350,7 +11395,6 @@ export class TillApp extends LitElement {
     this.invoiceChoice = { orderId: id, invoice: detail };
     this.invoiceRecipientSaving = true;
     const pay = this.billPaying?.id;
-    const turn = this.#payHold.start(pay);
     let reached = true;
     try {
       const revision = await this.#saveInvoiceChoice(id, this.#counterExpectedEdit(id));
@@ -11365,26 +11409,24 @@ export class TillApp extends LitElement {
       this.invoiceRecipientOrderId = undefined;
       this.#focusPay();
     } catch (error) {
-      reached = !payHold.definitelyRefused(error);
+      reached = !definitelyRefused(error);
       if (this.invoiceChoice?.invoice === detail) this.invoiceChoice = reached ? undefined : before;
       await this.#showInvoiceRefusal(error, id, () => !this.#hasLeftCounterOrder(id, session));
     } finally {
       if (this.#invoiceRecipientLifetime === lifetime) this.invoiceRecipientSaving = false;
-      void this.#payHold.end(turn, reached);
+      if (reached) void this.#readPayInvoiceAfterSave(pay, id);
     }
   }
 
   async #onPayReceiptInstead(open: BillPaying): Promise<void> {
-    if (payHold.payBlocked(open) || this.#payInvoiceChoice(open).invoice?.receiptAllowed !== true)
-      return;
+    if (open.busy || this.#payInvoiceChoice(open).invoice?.receiptAllowed !== true) return;
     const { billId, surface } = open;
     const bill = this.partyBills.find((row) => row.workingOrderId === billId);
     const edit =
       surface === "table" ? this.#billChoiceEdit(billId) : this.#counterExpectedEdit(billId);
     if (surface === "table" && edit === null) return;
     const session = this.#operatorSession;
-    this.billPaying = { ...open, refusal: null };
-    const turn = this.#payHold.start(open.id);
+    this.billPaying = { ...open, refusal: null, busy: true };
     let refusal: PayRefusal | null = null;
     let reached = true;
     try {
@@ -11400,15 +11442,16 @@ export class TillApp extends LitElement {
         reached = false;
       }
     } catch (error) {
-      reached = !payHold.definitelyRefused(error);
+      reached = !definitelyRefused(error);
+      if (reached && surface === "counter") this.#dropCounterChoice(billId);
       refusal = reached
         ? { code: "network", text: t("bill_pay.invoice_unanswered") }
         : refusalOf(error);
-    } finally {
-      await this.#payHold.end(turn, reached);
     }
+    if (reached) await this.#readPayInvoiceAfterSave(open.id, billId);
     const now = this.#billPayingNow(open.id);
-    if (now !== null && refusal !== null) this.billPaying = { ...now, refusal };
+    if (now !== null)
+      this.billPaying = { ...now, busy: false, ...(refusal === null ? {} : { refusal }) };
     this.#focusPay();
   }
 
@@ -11501,12 +11544,7 @@ export class TillApp extends LitElement {
   /** Pay's Close as deferred payment: Pay closes and the window asking before the close opens. */
   #onBillPayDeferred(): void {
     const open = this.billPaying;
-    if (
-      open === null ||
-      payHold.payBlocked(open) ||
-      this.#deferredOfferFor(open).state !== "offered"
-    )
-      return;
+    if (open === null || open.busy || this.#deferredOfferFor(open).state !== "offered") return;
     if (open.surface === "counter") {
       const { billId } = open;
       this.#closeBillPaying();
@@ -19790,6 +19828,7 @@ export class TillApp extends LitElement {
       expectedEdits: asked.expectedEdits,
       reason: open.reason,
       ...(override === undefined ? {} : { override }),
+      shownInvoice: this.#shownInvoiceOf(open.bill.workingOrderId),
     };
     const visit = this.#orderVisit;
     const sent = this.#sentNow();
@@ -20033,6 +20072,7 @@ export class TillApp extends LitElement {
       expectedEdits: asked.expectedEdits,
       submissionId,
       ...(printAnyway === true ? { printAnyway: true } : {}),
+      shownInvoice: this.#shownInvoiceOf(workingOrderId),
     };
     const live = () => this.api === asked.api && this.#operatorSession === asked.session;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -20836,7 +20876,6 @@ export class TillApp extends LitElement {
       (!writeStarted || this.#billChoiceMatches(bill.expectedEdit));
     this.invoiceRecipientSaving = true;
     const pay = this.#fromPay() ? this.billPaying!.id : undefined;
-    const turn = this.#payHold.start(pay);
     let reached = false;
     try {
       if (!this.#billChoiceCurrent(bill.expectedEdit)) throw { code: "draft.out_of_date" };
@@ -20860,7 +20899,8 @@ export class TillApp extends LitElement {
         this.#returnInvoiceFocus(bill);
       }
       if (pay !== undefined) {
-        await this.#payHold.end(turn, true);
+        reached = false;
+        await this.#readPayInvoiceAfterSave(pay, bill.orderId);
         if (close) this.#focusPay();
       } else if (this.orderParty?.id === bill.partyId) {
         const refreshed = await this.#loadPartyBills();
@@ -20874,11 +20914,11 @@ export class TillApp extends LitElement {
           this.errorKey = "table.reread_failed";
       }
     } catch (error) {
-      reached &&= !payHold.definitelyRefused(error);
+      reached &&= !definitelyRefused(error);
       await this.#showInvoiceRefusal(error, bill.orderId, current);
     } finally {
       if (this.#invoiceRecipientLifetime === lifetime) this.invoiceRecipientSaving = false;
-      void this.#payHold.end(turn, reached);
+      if (reached) void this.#readPayInvoiceAfterSave(pay, bill.orderId);
     }
   }
 
@@ -21207,6 +21247,7 @@ export class TillApp extends LitElement {
           guestCount,
           expectedEdit,
           ...(closeZeroOnReader ? { closeZeroOnReader: true as const } : {}),
+          shownInvoice: this.#shownInvoiceOf(id),
           invoiced: bill?.receiptAvailable === true,
           outstanding: bill?.outstanding ?? tender.amount,
           bill: null,
@@ -21245,7 +21286,7 @@ export class TillApp extends LitElement {
         id !== this.activeTabId
       )
         return false;
-      paidMeanwhile = isPaymentsReceived(error);
+      paidMeanwhile = isPaymentsReceived(error) || isInvoiceChanged(error);
       if (refused?.(error, unanswered !== undefined) !== true)
         this.errorKey = wholeTabErrorOf(
           error,
@@ -21256,8 +21297,8 @@ export class TillApp extends LitElement {
       this.submitting = false;
       this.sendingTender = null;
     }
-    // Another device took a payment on the bill first: read again, the bill offers to take the rest
-    // as a bill payment.
+    // Another device took a payment on the bill first, or changed its invoice: read again. The bill
+    // then offers to take the rest as a bill payment, or shows its invoice as the box holds it.
     if (paidMeanwhile && this.activeTabId === id) await this.#loadPartyBills();
     return paid;
   }
@@ -21434,6 +21475,7 @@ export class TillApp extends LitElement {
               id: billId,
               lines: [],
               dining: this.#tableBillDining(billId),
+              shownInvoice: this.#shownInvoiceOf(billId),
               ...(readerId === undefined ? {} : { readerId }),
               ...(guestCount === undefined ? {} : { guestCount }),
             },
@@ -21501,6 +21543,7 @@ export class TillApp extends LitElement {
                 : wholeTabErrorOf(error, { manualCard: false }),
           ),
         );
+      if (isInvoiceChanged(error)) await this.#loadPartyBills();
     } finally {
       this.submitting = false;
       this.sendingTender = null;
@@ -21831,7 +21874,7 @@ export class TillApp extends LitElement {
     const out = this.#paymentsOut.get(billId);
     if (!refunding && pending?.unconfirmed !== true && out === undefined && this.#paymentsPaused())
       return null;
-    const open: BillPaying = this.#payHold.opened({
+    const open: BillPaying = {
       id: ++this.#billPays,
       ...order,
       printed:
@@ -21855,9 +21898,8 @@ export class TillApp extends LitElement {
       refunded: null,
       busy: false,
       ...(out === undefined ? {} : { ...out.shown, busy: true, refusal: { code: "sending" } }),
-    });
+    };
     this.billPaying = open;
-    if (open.invoiceHold === "failed") void this.#payHold.reread(billId);
     if (open.surface === "table" && this.#draftSync === undefined && this.#splitPanel === undefined)
       this.#scheduleBillDraftRefresh();
     void this.#readForSheet(() => {
@@ -22225,7 +22267,7 @@ export class TillApp extends LitElement {
     const open = this.billPaying;
     if (
       open === null ||
-      payHold.payBlocked(open) ||
+      open.busy ||
       request.context === "" ||
       request.context !== this.#billPayQuoteContext(open) ||
       this.#refusedUnsent(open)
@@ -22237,7 +22279,7 @@ export class TillApp extends LitElement {
     this.#quoteRead = request;
     const current = (now: BillPaying | null): now is BillPaying =>
       now !== null &&
-      !payHold.payBlocked(now) &&
+      !now.busy &&
       this.api === api &&
       this.#operatorSession === session &&
       this.#orderVisit === visit &&
@@ -22268,7 +22310,7 @@ export class TillApp extends LitElement {
 
   async #onBillPayPreview(asked: PayRequest, quote?: TablePayQuote): Promise<void> {
     const open = this.billPaying;
-    if (open === null || payHold.payBlocked(open)) return;
+    if (open === null || open.busy) return;
     const pending = this.#unansweredPayments.get(open.billId);
     if (pending?.unconfirmed === true) {
       this.billPaying = {
@@ -22350,7 +22392,7 @@ export class TillApp extends LitElement {
 
   async #onBillPayConfirm(event: Event): Promise<void> {
     let open = this.billPaying!;
-    if (payHold.payBlocked(open)) return;
+    if (open.busy) return;
     const { readerId, quote, ...detail }: BillPayConfirmDetail =
       (event as CustomEvent<BillPayConfirmDetail | null>).detail ?? {};
     if (quote !== undefined) {
@@ -22382,7 +22424,9 @@ export class TillApp extends LitElement {
       asked.card?.entry === "reader" && this.#readerMakesSlip(readerId ?? asked.card.readerId);
     const key = open.billId;
     const previous = this.#unansweredPayments.get(key);
-    const keyed = submissionFor(open.billId, { ...confirmation, ...detail }, previous ?? null);
+    const shownInvoice = shownInvoiceOf(payInvoice.payHeldInvoice(open, this.#payInvoiceFacts()));
+    const body = { ...confirmation, ...detail, shownInvoice };
+    const keyed = submissionFor(open.billId, body, previous ?? null);
     const submission: PendingBillPayment =
       keyed === previous
         ? previous
@@ -22695,6 +22739,7 @@ export class TillApp extends LitElement {
   ): Promise<void> {
     const now = this.#billPayingNow(id);
     if (now === null) return;
+    this.#dropChangedChoice(now.billId, error);
     const retained = stage === "take" ? this.#unansweredPayments.get(now.billId) : undefined;
     const unconfirmed = retained?.unconfirmed === true;
     if (!unconfirmed && (await this.#checkDiscounts(now, error))) return;

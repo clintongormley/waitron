@@ -853,6 +853,55 @@ describe("a presented bill on a handheld", () => {
     expect(vi.mocked(api.pay).mock.calls[0]![0]).not.toHaveProperty("guestCount");
   });
 
+  it("a full invoice's presented bill paid on the reader names the invoice's customer", async () => {
+    const recipient = {
+      taxId: "P1234567",
+      identifierType: "passport" as const,
+      identifierCountryCode: "FR",
+      legalName: "Example Guest",
+      address: "1 Main Street, 28013 Madrid, Madrid",
+      countryCode: "ES",
+    };
+    const { el } = await openPresented({
+      getPartyBills: vi.fn().mockResolvedValue([{ ...placedBill, invoiceType: "F1", recipient }]),
+    });
+    await takeOnReader(el);
+    expect(vi.mocked(api.pay).mock.calls[0]![0].shownInvoice).toEqual({
+      taxId: "P1234567",
+      identifierType: "passport",
+      identifierCountryCode: "FR",
+    });
+  });
+
+  it("a reader refused for a changed invoice reads the bill again before the next payment", async () => {
+    const receipt = { ...placedBill, invoiceType: "F2" };
+    const fullInvoice = {
+      ...placedBill,
+      invoiceType: "F1",
+      recipient: { taxId: "B12345674", legalName: "Example Trading SL" },
+    };
+    const getPartyBills = vi.fn().mockResolvedValue([fullInvoice]);
+    let answerRead: (bills: unknown[]) => void = () => {};
+    const pay = vi.fn().mockImplementation(async (request) => {
+      if (request.shownInvoice !== null) {
+        getPartyBills.mockImplementation(() => new Promise((resolve) => (answerRead = resolve)));
+        throw { code: "invoice.choice_changed" };
+      }
+      return { outcome: "captured", ticket: ticket() };
+    });
+    const { el } = await openPresented({ getPartyBills, pay });
+    await payFromSheet(el, { method: "card", readerId: "r2" });
+    expect(pay.mock.calls[0]![0].shownInvoice).toEqual({ taxId: "B12345674" });
+    expect(await sheetMessage(el)).toBe(codeMessage("invoice.choice_changed"));
+    expect(presented(el)!.busy).toBe(true);
+    answerRead([receipt]);
+    await flush(el);
+    expect(presented(el)!.busy).toBe(false);
+    await payFromSheet(el, { method: "card", readerId: "r2", guestCount: 2 });
+    expect(pay.mock.calls[1]![0].shownInvoice).toBeNull();
+    expect(presented(el)).toBeNull();
+  });
+
   it("another card machine with no operation number sends none", async () => {
     const { el } = await openPresented();
     await payFromSheet(el, { method: "manual" });
@@ -863,6 +912,7 @@ describe("a presented bill on a handheld", () => {
       undefined,
       undefined,
       editOfBill,
+      null,
     ]);
   });
 
@@ -884,6 +934,7 @@ describe("a presented bill on a handheld", () => {
       id: "wo-4",
       lines: [],
       guestCount: 4,
+      shownInvoice: null,
     });
     expect(presented(el)).toBeNull();
     expect(documentChoice(el)).not.toBeNull();
@@ -901,6 +952,7 @@ describe("a presented bill on a handheld", () => {
       lines: [],
       readerId: "r2",
       guestCount: 4,
+      shownInvoice: null,
     });
     expect(vi.mocked(api.takeBillPayment)).not.toHaveBeenCalled();
     expect(vi.mocked(api.collectOrder)).not.toHaveBeenCalled();
@@ -919,6 +971,7 @@ describe("a presented bill on a handheld", () => {
       undefined,
       3,
       editOfBill,
+      null,
     ]);
     expect(vi.mocked(api.pay)).not.toHaveBeenCalled();
     expect(presented(el)).toBeNull();
@@ -976,6 +1029,7 @@ describe("a presented bill on a handheld", () => {
       undefined,
       null,
       editOfBill,
+      null,
     ]);
     expect(vi.mocked(api.pay)).not.toHaveBeenCalled();
   });
@@ -1630,6 +1684,7 @@ describe("an unanswered presented payment on a handheld", () => {
         undefined,
         4,
         expect.objectContaining({ billId: "wo-4" }),
+        null,
       ]);
       expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
       expect(vi.mocked(api.pay)).not.toHaveBeenCalled();

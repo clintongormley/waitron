@@ -309,6 +309,7 @@ describe("itemsRequestOf", () => {
   };
 
   it("the items request carries only what the route reads", () => {
+    const shown = { taxId: "B12345674" };
     const confirmation: Confirmation = {
       ...itemsConfirmation(itemsAsked),
       guestCount: 4,
@@ -316,8 +317,11 @@ describe("itemsRequestOf", () => {
       ownReceipt: true,
     };
 
-    expect(itemsRequestOf({ ...confirmation, submissionId: "sub-1", items })).toEqual({
+    expect(
+      itemsRequestOf({ ...confirmation, submissionId: "sub-1", items, shownInvoice: shown }),
+    ).toEqual({
       submissionId: "sub-1",
+      shownInvoice: shown,
       picks: [{ lineId: "line-2", quantity: "1" }],
       expectedEdits: [edit],
       expectedPartyRevision: 3,
@@ -342,9 +346,11 @@ describe("itemsRequestOf", () => {
         ...itemsConfirmation(cash),
         submissionId: "sub-1",
         items: { picks: items.picks, expectedEdits: [edit] },
+        shownInvoice: null,
       }),
     ).toEqual({
       submissionId: "sub-1",
+      shownInvoice: null,
       picks: [{ lineId: "line-2", quantity: "1" }],
       expectedEdits: [edit],
       method: "cash",
@@ -361,8 +367,16 @@ describe("itemsRequestOf", () => {
       card: { entry: "reader", readerId: "rdr-1", simulationOutcome: "declined" },
     };
 
-    expect(itemsRequestOf({ ...itemsConfirmation(reader), submissionId: "sub-1", items })).toEqual({
+    expect(
+      itemsRequestOf({
+        ...itemsConfirmation(reader),
+        submissionId: "sub-1",
+        items,
+        shownInvoice: null,
+      }),
+    ).toEqual({
       submissionId: "sub-1",
+      shownInvoice: null,
       picks: [{ lineId: "line-2", quantity: "1" }],
       expectedEdits: [edit],
       expectedPartyRevision: 3,
@@ -415,13 +429,13 @@ describe("previewPayment and takePayment", () => {
         api as unknown as TillApi,
         "wo-4",
         whole.choice,
-        { ...confirmation, submissionId: "s" },
+        { ...confirmation, submissionId: "s", shownInvoice: null },
         { signal },
       ),
     ).resolves.toEqual(paid);
     expect(api.takeBillPayment).toHaveBeenCalledWith(
       "wo-4",
-      { ...confirmation, submissionId: "s" },
+      { ...confirmation, submissionId: "s", shownInvoice: null },
       { signal },
     );
     expect(api.previewItemPayment).not.toHaveBeenCalled();
@@ -447,9 +461,10 @@ describe("previewPayment and takePayment", () => {
       { signal: expect.any(AbortSignal) },
     );
     const confirmation = withItems(itemsConfirmation(itemsAsked), itemsAsked, edit, revisions);
-    const request = { ...confirmation, submissionId: "s" } as Confirmation & {
+    const request = { ...confirmation, submissionId: "s", shownInvoice: null } as Confirmation & {
       submissionId: string;
       items: ItemsPart;
+      shownInvoice: null;
     };
     await expect(
       takePayment(api as unknown as TillApi, "wo-4", itemsAsked.choice, request, { signal }),
@@ -488,7 +503,7 @@ describe("previewPayment and takePayment", () => {
 
   it("takePayment refuses an items choice with no items part", async () => {
     const api = apiStub();
-    const request = { ...itemsConfirmation(itemsAsked), submissionId: "s" };
+    const request = { ...itemsConfirmation(itemsAsked), submissionId: "s", shownInvoice: null };
 
     await expect(
       takePayment(api as unknown as TillApi, "wo-4", itemsAsked.choice, request, { signal }),
@@ -504,7 +519,8 @@ describe("previewPayment and takePayment", () => {
     const request = {
       ...withItems(itemsConfirmation(itemsAsked), itemsAsked, edit, revisions),
       submissionId: "s",
-    } as Confirmation & { submissionId: string; items: ItemsPart };
+      shownInvoice: null,
+    } as Confirmation & { submissionId: string; items: ItemsPart; shownInvoice: null };
 
     await expect(
       takePayment(api as unknown as TillApi, "wo-4", itemsAsked.choice, request, { signal }),

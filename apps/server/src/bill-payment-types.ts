@@ -9,6 +9,7 @@ import type { TillSaleResult } from "./till-sale.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
 import type { HeldOrderMenuLine, UpdateHeldOrderRequest } from "./working-order-edit-state.js";
+import type { InvoiceIdentity } from "./merge-invoice.js";
 
 export type BillPaymentDeps = TillSaleDeps & {
   attendance?: AttendanceRecorder;
@@ -69,6 +70,8 @@ export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   /** The payer wants their own receipt for this amount: a part payment that leaves something owed
    * then issues its own advance ticket ({@link issueAdvanceIfOwed}). */
   ownReceipt?: boolean;
+  /** The invoice the till showed for the bill ({@link parseShownInvoice}). */
+  shownInvoice?: InvoiceIdentity | null;
 }
 
 export interface BillPaymentResult {

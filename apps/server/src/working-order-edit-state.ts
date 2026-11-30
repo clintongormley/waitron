@@ -287,6 +287,25 @@ export async function refusePendingPartPayment(
     throw new AppError("order.payment_in_flight", { workingOrderId: pending.workingOrderId });
   }
 }
+/** Refuse `order.payment_in_flight` while a card payment is pending on a bill Pay for items made
+ * from one of these bills: its capture can issue that bill too, under the invoice it holds then. */
+export async function refusePendingItemsPayment(
+  tx: Transaction,
+  sourceIds: readonly string[],
+): Promise<void> {
+  const [pending] = await tx
+    .select({ workingOrderId: billPayments.workingOrderId })
+    .from(billPayments)
+    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
+    .where(
+      and(inArray(workingOrders.itemsPaidFrom, [...sourceIds]), eq(billPayments.state, "pending")),
+    )
+    .orderBy(billPayments.workingOrderId)
+    .limit(1);
+  if (pending !== undefined) {
+    throw new AppError("order.payment_in_flight", { workingOrderId: pending.workingOrderId });
+  }
+}
 /**
  * Count one more write on each OPEN order named; a settled or placed order's revision stays. It
  * refuses first (`refusePaymentInFlight`), so a write that ends here is refused on an order being

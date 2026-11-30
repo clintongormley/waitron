@@ -1,6 +1,7 @@
 import type { RecipientIdentifierType } from "@waitron/country";
 import type { OptionSnapshot, ReceiptPresentation, ReceiptElement, Dining } from "@waitron/shared";
 import type { StaffMember } from "./device-session-api.js";
+import type { InvoiceIdentity } from "./floor-api.js";
 import type { InvoiceEvidence } from "./invoice-evidence.js";
 import type {
   ItemPaymentAsk,
@@ -282,8 +283,12 @@ export interface BillPaymentAsk {
  * key. A card is `manual` (charged on a terminal the till does not drive, with its optional operation
  * number) or `reader`.
  */
+/** The invoice the till showed for the bill: null a receipt, else the full invoice's customer. The
+ * box refuses `invoice.choice_changed` when the bill's own differs. */
+export type ShownInvoice = InvoiceIdentity | null;
 export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   submissionId: string;
+  shownInvoice: ShownInvoice;
   applied: string;
   tip: string;
   entry?: "manual" | "reader";
@@ -421,6 +426,7 @@ export interface UnpaidDepartureRequest {
   expectedPartyRevision: number;
   reason: string;
   override?: { personId: string; pin: string };
+  shownInvoice: ShownInvoice;
 }
 /** Each bill the departure left unpaid, with the invoice it owes on. */
 export interface UnpaidDepartureResult {

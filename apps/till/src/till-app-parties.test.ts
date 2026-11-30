@@ -592,6 +592,7 @@ describe("till-app: the party's bills and Finish table", () => {
       undefined,
       { billId: "wo-check", editorVersion: 0, draftId: null, draftRevision: null },
       "eat_in",
+      null,
     );
   });
 
@@ -5212,6 +5213,7 @@ describe("till-app: paying a bill by its state", () => {
       undefined,
       undefined,
       { billId: "wo-check", editorVersion: 0, draftId: null, draftRevision: null },
+      null,
     );
     expect(api.recordSale).not.toHaveBeenCalled();
     emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
@@ -5254,6 +5256,7 @@ describe("till-app: paying a bill by its state", () => {
         undefined,
         undefined,
         { billId: "wo-check", editorVersion: 0, draftId: null, draftRevision: null },
+        null,
       ],
       [
         "wo-check",
@@ -5261,6 +5264,7 @@ describe("till-app: paying a bill by its state", () => {
         undefined,
         undefined,
         { billId: "wo-check", editorVersion: 0, draftId: null, draftRevision: null },
+        null,
       ],
     ]);
     expect(api.recordSale).not.toHaveBeenCalled();
@@ -5377,6 +5381,7 @@ describe("till-app: paying a bill by its state", () => {
       undefined,
       { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
       "eat_in",
+      null,
     );
     expect(banner(el)!.textContent).toContain(t("bill.pay_with_bill_payments"));
   });
@@ -10903,7 +10908,13 @@ describe("till-app: recording an unpaid departure", () => {
     expect(api.recordUnpaidDeparture).toHaveBeenCalledOnce();
     expect(vi.mocked(api.recordUnpaidDeparture).mock.calls[0]!.slice(0, 2)).toEqual([
       "v1",
-      { billId: "wo-4", expectedPartyRevision: 3, expectedEdits: closingEdits, reason: "Ran off" },
+      {
+        billId: "wo-4",
+        expectedPartyRevision: 3,
+        expectedEdits: closingEdits,
+        reason: "Ran off",
+        shownInvoice: null,
+      },
     ]);
     expect(dialog(el)).toBeNull();
     expect(tableOrder(el)).toBeNull();
@@ -10934,6 +10945,7 @@ describe("till-app: recording an unpaid departure", () => {
         expectedEdits: closingEdits,
         reason: "Ran off",
         override: { personId: "sup-1", pin: "4321" },
+        shownInvoice: null,
       },
     ]);
     expect(approval(el)).toBeNull();
@@ -11067,6 +11079,7 @@ describe("till-app: recording an unpaid departure", () => {
       expectedPartyRevision: 3,
       expectedEdits: closingEdits,
       reason: "Ran off after the dessert was cancelled",
+      shownInvoice: null,
     });
     expect(tableOrder(el)).toBeNull();
   });
@@ -11117,7 +11130,13 @@ describe("till-app: recording an unpaid departure", () => {
     await confirmDeparture(el);
     expect(recordUnpaidDeparture).toHaveBeenLastCalledWith(
       "v1",
-      { billId: "wo-4", expectedPartyRevision: 5, expectedEdits: closingEdits, reason: "Ran off" },
+      {
+        billId: "wo-4",
+        expectedPartyRevision: 5,
+        expectedEdits: closingEdits,
+        reason: "Ran off",
+        shownInvoice: null,
+      },
       expect.anything(),
     );
   });
@@ -11357,7 +11376,13 @@ describe("till-app: recording an unpaid departure", () => {
     await confirmDeparture(el);
     expect(recordUnpaidDeparture.mock.calls[1]!.slice(0, 2)).toEqual([
       "v1",
-      { billId: "wo-4", expectedPartyRevision: 3, expectedEdits: closingEdits, reason: "Ran off" },
+      {
+        billId: "wo-4",
+        expectedPartyRevision: 3,
+        expectedEdits: closingEdits,
+        reason: "Ran off",
+        shownInvoice: null,
+      },
     ]);
     expect(question.open).toBe(false);
     expect(dialog(el)).toBeNull();
@@ -12385,6 +12410,7 @@ describe("till-app: closing editing observations", () => {
         billId: "wo-4",
         expectedEdits: edits,
         reason: "Guests left",
+        shownInvoice: null,
       },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
@@ -12482,6 +12508,7 @@ describe("till-app: closing editing observations", () => {
         billId: "wo-4",
         expectedEdits: edits,
         reason: "Guests left",
+        shownInvoice: null,
       },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );

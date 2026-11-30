@@ -209,6 +209,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       tendered: "50",
       applied: "30.00",
       tip: "0.00",
+      shownInvoice: null,
     });
     expect(api.takeBillPayment).not.toHaveBeenCalled();
 
@@ -1547,6 +1548,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           tendered: "50",
           applied: "30.00",
           tip: "0.00",
+          shownInvoice: null,
         },
         expect.anything(),
       );

@@ -365,6 +365,7 @@ describe("the Counter's choice", () => {
         undefined,
         null,
         "eat_in",
+        { taxId: "12345678Z" },
         undefined,
         undefined,
       ],
@@ -558,6 +559,7 @@ describe("what the API client sends", () => {
       undefined,
       null,
       "eat_in",
+      null,
     );
     expect(sent(fetchStub)).toEqual([
       {
@@ -570,6 +572,7 @@ describe("what the API client sends", () => {
           tendered: "30.00",
           expectedEdit: null,
           dining: "eat_in",
+          shownInvoice: null,
           submissionId: "00000000-0000-4000-8000-000000000001",
           basket: {
             lines: [{ makeAt: null, menuItemId: "offer-meal", quantity: "1" }],
