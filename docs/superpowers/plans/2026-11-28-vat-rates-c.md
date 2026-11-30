@@ -551,8 +551,9 @@ D10's), Save and Cancel; modelled on `attendance-export-dialog.ts`, with `draftS
 `takeaway-vat-change-dialog.test.ts`, `.unsaved.test.ts`, `.a11y.test.ts` (both themes, its states).
 
 - [ ] **Failing tests:** Save is quiet until both fields are set; a day before `earliest` shows an inline
-  error under From and Save stays disabled; Save emits one `save` with `{ rate, from }`; a refusal with a
-  field goes under that field; `product.takeaway_vat_change_gone` and `clock.unconfirmed` show **their
+  error under From and Save stays disabled; Save emits one `save` with `{ rate, from }` (renamed
+  `takeaway-vat-save`, and its close `takeaway-vat-close`, in C2's review, 2026-11-30); a refusal
+  with a field goes under that field; `product.takeaway_vat_change_gone` and `clock.unconfirmed` show **their
   own words** (`codes.ts`) as the one bottom message, never a generic sentence; closing with a draft
   asks to keep or discard (the unsaved test); axe passes empty, filled, refused and busy.
 - [ ] Run, fail; implement; run the three, `native-form-fields`, `no-hardcoded-chrome-views` and the

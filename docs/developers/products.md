@@ -221,6 +221,26 @@ it read, or leaves unchanged a product whose rows hold one rate or a variant wit
 refused. A new product's first rate is written with no start day, so creating a product is not
 refused while the time waits.
 
+**A product's takeaway rate on a later day is scheduled and removed through two routes of their
+own, outside the editor's save** (plan
+[2026-11-28-vat-rates-c.md](../superpowers/plans/2026-11-28-vat-rates-c.md), PR C2).
+`PUT /management-api/products/takeaway-vat` takes `{ productIds, rate, from, seen? }` and puts
+each product at `rate` from `from` (`scheduleTakeawayVatRates`,
+`packages/menu/src/takeaway-vat-rates.ts`), all of them or none; a `from` before the venue's day,
+or a variant with no rate of its own, is refused `product.invalid`. Naming one product it answers 200 with that product's
+`takeawayVatRate`, `takeawayVatRateWas` and `takeawayVatChanges` (`readTakeawayVatRatesOf`,
+`packages/menu/src/product-editor.ts`); naming several it answers 204. `seen` is accepted only with
+one product id (otherwise `management.request_invalid`): it is the rate the editor listed on
+`from`, or null for none, and when the product's own row on that day holds anything else the write
+is refused `product.takeaway_vat_change_gone` (`changed`).
+`DELETE /management-api/products/:id/takeaway-vat-changes/:from?rate=` deletes the product's own
+row on `from` at `rate` and answers the same three fields; it is refused
+`product.takeaway_vat_change_gone` as `started` when `from` is not after the venue's day, and as
+`changed` when the product holds no row of its own on that day at that rate. Both routes work the
+day out through `takeawayVatDay`, so both are refused `clock.unconfirmed` while the start waits for
+its time. The editor's read carries `takeawayVatChanges`: the product's own rows after the venue's
+day, which the editor lists under the takeaway field.
+
 **Taken away, a set menu's price is divided between its dishes when their rates differ** (owner,
 2026-11-24; plan [2026-11-24-vat-rates-b.md](../superpowers/plans/2026-11-24-vat-rates-b.md)).
 `issueMoment` (`apps/server/src/issue-moment.ts`) runs `shareSetMenus`
@@ -878,7 +898,9 @@ The editor allows any number of variants, one included (`apps/dashboard/src/widg
   in its editor response and heads "Edit variant of: Coffee"; reloading reads that name again.
 - The price card holds the price field, then **Variants** and **Extras and options**, all always open; the one
   eat-in rate (`editor.dine_in_vat`) and, where the venue charges takeaway VAT, the takeaway VAT
-  field are in Details' VAT group. While at least one variant is Active the price's label reads
+  field are in Details' VAT group, with the product's scheduled changes under that field ("21% from
+  1 Jan 2027"), each with **Remove**, and **Change from…**, which opens a window for a rate and a
+  first day and saves it at once. While at least one variant is Active the price's label reads
   "Base price per" and the unit (`editor.base_price_unit`), or "Base price" alone
   (`editor.base_price`) for a product with no unit, and a variant with no price of its own shows the
   base price as its hint, in its window and in its table row. Without variants, Variants shows only

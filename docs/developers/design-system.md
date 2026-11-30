@@ -4423,9 +4423,11 @@ long form in a dialog as cards" below):
    and the Available switch.
 2. **Details**, a `wt-disclosure card` and the only part that folds. It holds five groups, each a
    `fieldset` under a `.group-label` `legend`: Prep station (prep station name and Course), On the
-   menu (customer-facing names and descriptions), Allergens and diet, VAT (the "Eaten here" line and
-   VAT when taken away; absent when the venue has neither) and Ordering (Standalone ordering by;
-   absent on a variant's page). The groups are `--wt-space-6` plus `--wt-space-2` apart.
+   menu (customer-facing names and descriptions), Allergens and diet, VAT (the "Eaten here" line,
+   VAT when taken away and, under it on a saved product or variant with a rate of its own, the
+   scheduled changes, each with **Remove**, then **Change from…**; absent when the venue has
+   neither) and Ordering (Standalone ordering by; absent on a variant's page). The groups are
+   `--wt-space-6` plus `--wt-space-2` apart.
 3. The price, with no group label above it because the field names itself, then Variants and
    **Extras and options**, each under a `.group-label`, all always open. A variant's page holds only the price
    here.
@@ -4447,7 +4449,8 @@ its upper-case code: "Customer-facing name: EN: Beef tenderloin · ES: Solomillo
 Description: EN: … · ES: …". Allergens and diet always has a row: the allergens with their kinds,
 separated by commas, "None" once someone has said the dish contains none of them, or "Not yet
 reviewed" marked `warning`; then the chosen diet labels followed by the labels they imply. VAT's row
-names VAT when taken away while the product has a rate the form offers, and Ordering's names
+names VAT when taken away while the product has a rate the form offers, followed by its next
+scheduled change, if any ("VAT when taken away: 10% · 21% from 1 Jan 2027"), and Ordering's names
 Standalone ordering by unless it is Anyone. On a variant's page, inherited allergens, diet labels
 and takeaway VAT stay visible in muted ink. Course and description appear on the closed line when
 set on the variant.
