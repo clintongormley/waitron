@@ -191,7 +191,7 @@ describe("the media module descriptor", () => {
       expect(saved.revision).toBe(image.revision + 1);
     });
 
-    it("uses an enabled photo name for suggestions after changing the default language", async () => {
+    it("prefers the default photo name for suggestions and falls back to an enabled name", async () => {
       await seedVenueSettings(suite.db);
       await withTransaction(suite.db, async (tx) => {
         await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "fr"] });
@@ -205,20 +205,33 @@ describe("the media module descriptor", () => {
           originalFilename: "cake.png",
           names: { en: "Cake" },
         });
-        await writeContentLanguages(tx, { defaultLanguage: "de", languages: ["de", "fr"] });
+        await writeContentLanguages(tx, { defaultLanguage: "de", languages: ["fr", "de", "es"] });
+        const { image: soup } = await uploadImage(tx, {
+          image: await samplePreparedImage({ width: 10 }),
+          names: { de: "Suppe", fr: "Potage" },
+        });
 
         const items = await collectSuggestionItems(tx, context, new Set());
         const photos = items
           .filter(({ kind }) => kind === "image")
           .map(({ ref, staffName, existing, missing }) => ({ ref, staffName, existing, missing }));
-        expect(photos).toEqual([
-          {
-            ref: `image:${image.id}`,
-            staffName: "Pain",
-            existing: { fr: "Pain" },
-            missing: ["de"],
-          },
-        ]);
+        expect(photos).toHaveLength(2);
+        expect(photos).toEqual(
+          expect.arrayContaining([
+            {
+              ref: `image:${image.id}`,
+              staffName: "Pain",
+              existing: { fr: "Pain" },
+              missing: ["de", "es"],
+            },
+            {
+              ref: `image:${soup.id}`,
+              staffName: "Suppe",
+              existing: { de: "Suppe", fr: "Potage" },
+              missing: ["es"],
+            },
+          ]),
+        );
       });
     });
   });
