@@ -411,6 +411,7 @@ export class TillCounterScreen extends LitElement {
       .rates=${this.takeawayVatRates}
       .refusal=${this.customItemRefusal}
       @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event)}
+      @custom-item-edit=${() => (this.customItemRefusal = "")}
       @custom-item-cancel=${() => {
         this.customItemOpen = false;
         this.customItemRefusal = "";

@@ -9,7 +9,7 @@ import type { ZoneOffers } from "./api/menu-api.js";
 import type { Station } from "./api/kitchen-api.js";
 import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { currentLocale, overLimitText, setLocale, t } from "./i18n/t.js";
 import {
   emit,
   flush,
@@ -247,6 +247,39 @@ describe("when the Counter may not take the custom item", () => {
     expect(counter().store.lines).toHaveLength(1);
   });
 
+  it("over the simplified-invoice limit says so in the window only, and clears it on the next change", async () => {
+    const { el, counter } = await counterApp({
+      api: {
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          takeawayVat: true,
+          takeawayVatRates: RATES,
+          simplifiedInvoiceLimit: "10.00",
+        }),
+      },
+    });
+    const dialog = await openWindow(el, counter());
+    await fillIn(el, dialog, { name: "Birthday cake", price: "12.50" });
+    const actions = () => dialog.shadowRoot!.querySelector("wt-form-actions")!;
+
+    expect(counter().store.lines).toEqual([]);
+    expect(windowOf(counter())).toBe(dialog);
+    expect(actions().error).toBe(overLimitText("10.00"));
+    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+
+    const name = dialog
+      .shadowRoot!.querySelector('wt-input[name="name"]')!
+      .shadowRoot!.querySelector("input")!;
+    name.value = "Birthday cake!";
+    name.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await flush(el);
+    expect(actions().error).toBe("");
+
+    await pressAdd(el, dialog);
+    expect(actions().error).toBe(overLimitText("10.00"));
+    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+  });
+
   it("closes the window when the Counter moves on to collecting", async () => {
     const { el, counter } = await counterApp();
     await openWindow(el, counter());
@@ -477,7 +510,7 @@ describe("reopening a parked order holding a custom item", () => {
     expect(line.custom).toBe(true);
     expect(line.notOffered).toBeUndefined();
     expect(line.product.name).toBe("Birthday cake");
-    expect(el.shadowRoot!.querySelector("[data-error-banner], .error-banner")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
     const basket = counter().shadowRoot!.querySelector("till-basket")!;
     await basket.updateComplete;
     const rows = basket.shadowRoot!.querySelectorAll(".line");

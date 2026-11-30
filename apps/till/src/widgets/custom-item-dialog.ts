@@ -106,7 +106,7 @@ export class TillCustomItemDialog extends LitElement {
   @property({ attribute: false }) stations: readonly Pick<Station, "id" | "name">[] = [];
   /** The area's takeaway VAT rates as decimal strings (`"21.00"`), from the start read. */
   @property({ attribute: false }) rates: readonly string[] = [];
-  /** Why the parent refused the last Add, shown above the buttons. */
+  /** Why the parent refused the last Add, shown above the buttons until a field changes. */
   @property() refusal = "";
 
   @state() private draft: Draft = { ...EMPTY };
@@ -178,6 +178,10 @@ export class TillCustomItemDialog extends LitElement {
     if (!this.isConnected || !this.active) return;
     this.draft = { ...this.draft, ...patch };
     this.#scope?.changed();
+    if (this.refusal === "") return;
+    // Told, the parent clears its own copy, so the same refusal shows again on the next Add.
+    this.refusal = "";
+    this.dispatchEvent(new CustomEvent("custom-item-edit"));
   }
 
   #onNameKey(event: KeyboardEvent): void {

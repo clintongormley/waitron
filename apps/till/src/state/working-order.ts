@@ -127,7 +127,8 @@ export interface OrderLine {
 export type WorkingOrderEvent = "changed" | "product-selected" | "refused";
 
 export type BasketRefusal =
-  | { code: "sale.total_exceeds_simplified_limit"; limit: string }
+  /** `customItem` when the custom item window, which says why itself, asked for the line. */
+  | { code: "sale.total_exceeds_simplified_limit"; limit: string; customItem?: true }
   | { code: "menu_period.not_running" }
   /** A raise of a line holding a not-offered pick that can be sent again, which the server would
    * price afresh and refuse with the same code. */
@@ -338,7 +339,7 @@ export class WorkingOrderStore {
 
   /** Whether replacing `before`'s gross with `after`'s would take the total past the limit, said
    * with a `"refused"` event when it would. */
-  #passesLimit(before: Decimal, after: Decimal): boolean {
+  #passesLimit(before: Decimal, after: Decimal, customItem = false): boolean {
     if (
       this.#limit === null ||
       this.#fullInvoiceOrderId === this.#id ||
@@ -350,6 +351,7 @@ export class WorkingOrderStore {
     const refusal: BasketRefusal = {
       code: "sale.total_exceeds_simplified_limit",
       limit: this.#limit,
+      ...(customItem ? { customItem: true as const } : {}),
     };
     this.emit("refused", refusal);
     return true;
@@ -628,7 +630,7 @@ export class WorkingOrderStore {
     };
     const line: OrderLine = { product, quantity: "1", custom: { ...custom } };
     if (makeAt !== null) line.makeAt = makeAt;
-    if (this.#passesLimit(ZERO, lineGross(line))) return false;
+    if (this.#passesLimit(ZERO, lineGross(line), true)) return false;
     this.#lines.push(line);
     this.#lastAdded = line;
     this.#lastAddition++;

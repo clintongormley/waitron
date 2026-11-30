@@ -284,6 +284,19 @@ describe("till-custom-item-dialog errors", () => {
   });
 });
 
+describe("till-custom-item-dialog refusal", () => {
+  it("shows the parent's refusal until a field changes, then tells the parent once", async () => {
+    const { el } = await mountDialog({ refusal: "Too much" });
+    let edits = 0;
+    el.addEventListener("custom-item-edit", () => edits++);
+    expect(bottom(el)).toBe("Too much");
+    await pressPad(el, "5");
+    expect(bottom(el)).toBe("");
+    await typeName(el, "Birthday cake");
+    expect(edits).toBe(1);
+  });
+});
+
 describe("till-custom-item-dialog keyboard", () => {
   it("opens with the name focused, and digits typed there go into the name", async () => {
     const { el } = await mountDialog();

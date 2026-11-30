@@ -2231,4 +2231,17 @@ describe("WorkingOrderStore.addCustomItem", () => {
     expect(store.lines).toEqual([]);
     expect(refused).toMatchObject([{ code: "sale.total_exceeds_simplified_limit" }]);
   });
+  it("marks its limit refusal as the window's, and a raise of the line as nobody's", () => {
+    const store = new WorkingOrderStore();
+    store.simplifiedInvoiceLimit = "20.00";
+    const refused: unknown[] = [];
+    store.on("refused", (payload) => refused.push(payload));
+    store.addCustomItem(cake, null);
+    store.addCustomItem(cake, null);
+    store.setLineQuantity(0, "2");
+    expect(refused).toEqual([
+      { code: "sale.total_exceeds_simplified_limit", limit: "20.00", customItem: true },
+      { code: "sale.total_exceeds_simplified_limit", limit: "20.00" },
+    ]);
+  });
 });

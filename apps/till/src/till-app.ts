@@ -2018,8 +2018,9 @@ export class TillApp extends LitElement {
     this.#store.on("refused", (payload) => {
       const refusal = payload as BasketRefusal;
       if (
-        refusal.code === "menu_period.not_running" &&
-        !this.#deviceZoneAllows(this.counterServiceZoneId)
+        (refusal.code === "sale.total_exceeds_simplified_limit" && refusal.customItem) ||
+        (refusal.code === "menu_period.not_running" &&
+          !this.#deviceZoneAllows(this.counterServiceZoneId))
       )
         return;
       this.errorKey =
