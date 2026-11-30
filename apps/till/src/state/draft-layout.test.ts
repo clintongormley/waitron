@@ -125,7 +125,6 @@ describe("New order layout (A773)", () => {
       line("A drink", { kind: "new", slot: 1 }),
     ];
     const layout = draftLayout({ ...context(lines), courses: [...courses].reverse() });
-    expect(layout[0]!.courseNames).toEqual(["Mains", "Desserts"]);
     expect(
       layout[0]!.sections.map((section) => ({
         course: section.course?.id ?? null,
@@ -146,12 +145,10 @@ describe("New order layout (A773)", () => {
       line("A", { kind: "fire" }, "old", { course: retired }),
     ];
     expect(draftLayout(context(data))[0]).toMatchObject({
-      courseNames: ["Retired course"],
       sections: [{ course: retired, heading: false, indexes: [1, 0] }],
     });
     const mismatch = line("No course", { kind: "fire" }, "missing", { course: retired });
     expect(draftLayout(context([mismatch]))[0]).toMatchObject({
-      courseNames: [],
       sections: [{ course: null, heading: false, indexes: [0] }],
     });
   });
@@ -222,7 +219,9 @@ describe("New order layout (A773)", () => {
     expect(draftLayout({ ...context(data), locale: "sv" })[0]!.sections[0]!.indexes).toEqual([
       1, 0,
     ]);
-    expect(draftLayout(context(data))[0]!.courseNames).toEqual(["Mains"]);
+    expect(draftLayout(context(data))[0]!.sections.map((section) => section.course?.id)).toEqual([
+      "main",
+    ]);
   });
 });
 

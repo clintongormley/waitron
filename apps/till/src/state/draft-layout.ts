@@ -19,7 +19,6 @@ export interface LayoutGroup {
   groupId: string | null;
   displayNumber: number | null;
   invalidTarget: boolean;
-  courseNames: string[];
   sections: { course: TillCourse | null; heading: boolean; indexes: number[] }[];
 }
 interface LayoutInput {
@@ -139,9 +138,6 @@ export function draftLayout({
             ? (target?.displayNumber ?? null)
             : null,
       invalidTarget: targetId !== undefined && target?.state !== "held",
-      courseNames: sections.flatMap((section) =>
-        section.course === null ? [] : [section.course.name],
-      ),
       sections,
     };
   });

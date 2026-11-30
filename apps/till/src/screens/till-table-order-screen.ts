@@ -4595,9 +4595,10 @@ export class TillTableOrderScreen extends LitElement {
         aria-label=${draftSelectLabel(line, guest)}
         @contextmenu=${preventTouchContextMenu}
         aria-checked=${selected}
-        ?disabled=${store.editsLocked || store.sending}
+        ?disabled=${store.editsLocked || store.sending || this.groupCommandBusy}
         @click=${() => {
-          if (!store.editsLocked && !store.sending) this.#toggleSelected(line);
+          if (!store.editsLocked && !store.sending && !this.groupCommandBusy)
+            this.#toggleSelected(line);
         }}
       >
         ${draftSelectBox(selected)}

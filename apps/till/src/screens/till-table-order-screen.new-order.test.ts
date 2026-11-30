@@ -65,7 +65,7 @@ beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
 
 describe("New order: stored placement and selection", () => {
-  it.each(["locked", "sending"])(
+  it.each(["locked", "sending", "command"])(
     "ignores a retained row tick while %s, then allows a fresh selection",
     async (state) => {
       const { el } = await mount();
@@ -76,10 +76,12 @@ describe("New order: stored placement and selection", () => {
       const retained = rowTicks(el, "fire")[0]!;
       let release: (() => void) | undefined;
       if (state === "locked") release = draft.lockEdits();
-      else draft.sending = true;
+      else if (state === "sending") draft.sending = true;
+      else el.groupCommandBusy = true;
       retained.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
       if (state === "locked") release!();
-      else draft.sending = false;
+      else if (state === "sending") draft.sending = false;
+      else el.groupCommandBusy = false;
       await el.updateComplete;
       expect(ticked(el, "fire")).toEqual(["false"]);
       await tickGroup(el, "fire");
