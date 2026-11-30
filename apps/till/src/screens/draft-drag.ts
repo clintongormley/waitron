@@ -116,8 +116,6 @@ export class DraftDrag {
     const store = this.#screen.store();
     if (store === null) return;
     const path = event.composedPath();
-    if (path.some((node) => node instanceof HTMLElement && node.localName === "wt-row-actions"))
-      return;
     const control = path.find(
       (node): node is HTMLElement =>
         node instanceof HTMLElement &&

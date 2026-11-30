@@ -18,6 +18,9 @@ const LIFT_STYLES = css`
     box-shadow: var(--wt-shadow-2);
     rotate: -1.5deg;
   }
+  .draft-row-grip {
+    color: var(--wt-color-text-muted);
+  }
 `;
 
 /**
@@ -46,6 +49,10 @@ export class DraftLift {
       node.removeAttribute("data-draft-row");
       node.removeAttribute("data-line-detail");
     }
+    // Nothing is assigned to the copy's slots, so the grip slot shows this fallback instead.
+    const grip = document.createElement("wt-icon");
+    grip.setAttribute("name", "column-grip");
+    copy.querySelector(".draft-row-grip")!.append(grip);
     lines.append(copy);
     root.append(lines);
     const inset = Number.parseFloat(getComputedStyle(row).getPropertyValue("--wt-space-1")) * 2.5;

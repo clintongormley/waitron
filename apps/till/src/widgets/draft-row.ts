@@ -18,6 +18,7 @@ import { optionAnswers } from "./option-snapshot.js";
 import { lineProductName, soldByTheUnit } from "./product-name.js";
 import {
   OPEN_INSET,
+  OPEN_LEAD,
   OPEN_MARGIN,
   openRowBox,
   rowMore,
@@ -356,6 +357,35 @@ export const draftRowStyles = css`
   :host .draft-row > .draft-row-after {
     grid-column: 1 / -1;
   }
+  /* The order panel beside the menu, where the grip and the tick box would leave a one-word name
+     no line of its own; a held row still drags there. The grip comes back when 9d removes the tick
+     box. The basket's own breakpoint for that panel (basket-styles.ts). */
+  @container (width < 360px) {
+    :host .order-lines > .entry.draft-row {
+      grid-template-columns: ${LEAD_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
+    }
+    :host .order-lines > .entry.draft-row[data-open] {
+      grid-template-columns: ${OPEN_LEAD} minmax(0, 1fr) auto;
+    }
+    :host .draft-row > .draft-row-grip {
+      display: none;
+    }
+    :host .draft-row > .draft-row-lead {
+      grid-column: 1;
+    }
+    :host .draft-row > .draft-row-open {
+      grid-column: 2;
+    }
+    :host .draft-row > .draft-row-end {
+      grid-column: 3;
+    }
+    /* The selection box reaches out over the box's margin, so it keeps a full tap's width; its
+       square, drawn in the screen's tree, is nudged clear of the box's border. */
+    :host .draft-row[data-open] > .draft-row-lead {
+      margin-inline-start: calc(-1 * ${OPEN_MARGIN});
+      --draft-select-nudge: var(--wt-space-1);
+    }
+  }
 `;
 
 /** The drag grip the screen puts in `grip-<n>`: a press target only, hidden from screen readers. */
@@ -435,6 +465,7 @@ export const draftRowSlotStyles = css`
     border: 2px solid var(--wt-color-text-muted);
     border-radius: calc(var(--wt-radius-sm) * 1.5);
     background: transparent;
+    translate: var(--draft-select-nudge, 0) 0;
   }
   .draft-select-box[data-ticked] {
     border-color: var(--wt-color-primary);

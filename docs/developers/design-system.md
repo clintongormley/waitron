@@ -7130,7 +7130,9 @@ alone (`printMovedSlips`, `apps/server/src/kitchen-ticket-moves.ts`).
 On a table's order, a dish not yet sent is one compact row (`apps/till/src/widgets/draft-row.ts`,
 drawn by `till-basket` with `compactRows`, which only the table order screen sets): a grip at the
 left (`column-grip` in `--wt-color-text-muted`, in a column `--wt-space-6` + `--wt-space-1` wide,
-hidden from assistive technology and not focusable; none while the order is locked), then a selection box
+hidden from assistive technology and not focusable; none while the order is locked, and not drawn
+while the basket is under 360px wide, as in the order panel beside the menu, where a held row still
+drags, until 9d removes the selection box), then a selection box
 in a `--wt-tap-min` square (drawn 24 square, radius 6, a 2px `--wt-color-text-muted`
 border; ticked, the brand colour with a white `check`), then one button holding the quantity (`lg`,
 bold), the name (`lg`, medium), a muted `sm` second line of extras, each option's answer without its
@@ -7162,7 +7164,7 @@ where Remove would refuse, − is disabled at 1 instead), then
 note field focused. A press on the grip that moves `SLOP_PX` drags the row at once, and a press held
 on the row and then moved drags it too; a hold released without moving opens the details and closes
 any opened row. While a row is dragged (`apps/till/src/screens/draft-drag.ts`), a copy of it follows
-the finger, its centre at the finger (`apps/till/src/screens/draft-lift.ts`: 2px
+the finger, its centre at the finger, with the grip drawn in it (`apps/till/src/screens/draft-lift.ts`: 2px
 `--wt-color-primary` outline, `--wt-radius-md`, `--wt-shadow-2`, turned −1.5°, `--wt-space-1` × 2.5
 in from each side); the row it left is a slot, a 2px dashed `--wt-color-border` edge with
 `--wt-radius-md` and its content hidden; the course it would join sets its heading's `dropping`; the

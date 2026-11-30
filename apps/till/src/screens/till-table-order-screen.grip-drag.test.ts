@@ -16,11 +16,12 @@ beforeEach(async () => {
   await page.viewport(1280, 1800);
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanupWidgets();
   setLocale("en");
 });
 
-async function open() {
+async function open(width = "1280px") {
   const draft = new DraftStore();
   draft.loadFrom("draft", [
     { product: beer, quantity: "2", place: { kind: "fire" } },
@@ -37,7 +38,7 @@ async function open() {
     },
   ]);
   const { el } = await mount({ draftStore: draft, currentOrders: current(), groups, now });
-  el.style.width = "1280px";
+  el.style.width = width;
   await resized(el);
   await baskets(el);
   return { el, draft };
@@ -105,6 +106,9 @@ it("a grip carries its row over another course, lighting that heading, and drops
   expect(getComputedStyle(slot).borderTopStyle).toBe("dashed");
   const lift = q(el, "[data-draft-lift]");
   expect(lift.getAttribute("aria-hidden")).toBe("true");
+  expect(lift.shadowRoot!.querySelector('wt-icon[name="column-grip"]')?.checkVisibility()).toBe(
+    true,
+  );
   const centre = point(lift);
   expect(centre.x).toBeCloseTo(at.x, 0);
   expect(centre.y).toBeCloseTo(at.y, 0);
@@ -212,4 +216,24 @@ it("at phone size, a row held near the foot scrolls the list", async () => {
   await take(el, 0, at);
   await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(top));
   pointer(window, "pointercancel", at);
+});
+
+it("in the narrow order panel beside the menu, no grip is drawn and a held row still drags", async () => {
+  await page.viewport(800, 1280);
+  const { el, draft } = await open("");
+  await showView(el, "order", { ifShown: true });
+  const basket = el.shadowRoot!.querySelector<TillBasket>("till-basket")!;
+  expect(basket.getBoundingClientRect().width).toBeLessThan(360);
+  expect(grip(el, 0).checkVisibility()).toBe(false);
+  q(el, '[data-draft-select="0"]').scrollIntoView({ block: "center" });
+  const start = point(q(el, '[data-draft-select="0"]'));
+  const at = point(heading(el, "new:1"));
+  expect(at.y).toBeLessThan(innerHeight);
+  vi.useFakeTimers();
+  pointer(q(el, '[data-draft-select="0"]'), "pointerdown", start);
+  await vi.advanceTimersByTimeAsync(500);
+  pointer(window, "pointermove", at);
+  pointer(window, "pointerup", at);
+  vi.useRealTimers();
+  expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
 });
