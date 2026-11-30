@@ -116,6 +116,12 @@ export const sharePaidStyles = [
       display: grid;
     }
 
+    .share-paid-notices:has(> *) {
+      display: grid;
+      gap: var(--wt-space-2);
+      margin-block-end: var(--wt-space-3);
+    }
+
     .share-paid-notices > * {
       margin-inline: var(--wt-space-3);
     }

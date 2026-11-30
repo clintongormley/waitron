@@ -234,6 +234,42 @@ describe("sharePaidScreen", () => {
     expect([notice.marginLeft, notice.marginRight]).toEqual(["12px", "12px"]);
   });
 
+  it("spaces the notices apart and leaves the list's inset below the last one", async () => {
+    const shadow = styled({
+      notices: html`<div data-first>Charged less</div>
+        <div data-second>Refund still to make</div>`,
+    });
+    await shadow.querySelector<TillPaidScreen>("till-paid-screen")!.updateComplete;
+    const space = (token: string) => {
+      const probe = document.createElement("div");
+      probe.style.paddingTop = `var(${token})`;
+      shadow.append(probe);
+      const value = parseFloat(getComputedStyle(probe).paddingTop);
+      probe.remove();
+      return value;
+    };
+    const first = shadow.querySelector("[data-first]")!.getBoundingClientRect();
+    const second = shadow.querySelector("[data-second]")!.getBoundingClientRect();
+    const list = shadow.querySelector("wt-share-list")!.getBoundingClientRect();
+
+    expect([second.top - first.bottom, list.top - second.bottom]).toEqual([
+      space("--wt-space-2"),
+      space("--wt-space-3"),
+    ]);
+  });
+
+  it("takes no room for notices when there are none", async () => {
+    const shadow = styled();
+    await shadow.querySelector<TillPaidScreen>("till-paid-screen")!.updateComplete;
+    const notices = shadow.querySelector(".share-paid-notices")!;
+    const list = shadow.querySelector("wt-share-list")!.getBoundingClientRect();
+
+    expect([notices.getBoundingClientRect().height, list.top]).toEqual([
+      0,
+      notices.getBoundingClientRect().top,
+    ]);
+  });
+
   it("draws Change the number of guests in the link colour", async () => {
     const shadow = styled();
     const change = shadow.querySelector<WtButton>("[data-paid-change-count]")!;
