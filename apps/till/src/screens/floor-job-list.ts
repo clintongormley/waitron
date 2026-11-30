@@ -229,7 +229,7 @@ export function floorJobList(
             </ul>`
     }
     ${jobs.other.length || actions.transfers.length ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
-    ${transferJobs(actions.transfers, actions.zoneId)}
+    ${transferJobs(actions.transfers, now, actions.zoneId)}
     ${
       jobs.other.length === 0
         ? nothing
@@ -280,14 +280,18 @@ export function floorJobList(
   </div>`;
 }
 
-export function transferJobs(rows: readonly DepartmentTransfer[], zoneId?: string) {
+export function transferJobs(rows: readonly DepartmentTransfer[], now: number, zoneId?: string) {
   if (rows.length === 0) return nothing;
   return html`<ul class="transfer-jobs" aria-label=${t("department_transfer.incoming")}>
     ${repeat(
       rows,
       ({ id }) => id,
-      ({ id, summary }) =>
-        html`<li class="floor-job" data-transfer-job=${id}>
+      ({ id, summary, createdAt }) => {
+        const since = Date.parse(createdAt);
+        const time = Number.isFinite(since)
+          ? fill(t("floor.job_minutes"), { m: String(collectedMinutes(since, now)) })
+          : undefined;
+        return html`<li class="floor-job" data-transfer-job=${id}>
           <button
             class="floor-job-open"
             type="button"
@@ -301,15 +305,14 @@ export function transferJobs(rows: readonly DepartmentTransfer[], zoneId?: strin
               );
             }}
           >
-            <span>
-              <span class="floor-job-title"
-                >${summary === undefined ? t("department_transfer.incoming_notice") : fill(t("department_transfer.accept_from"), { department: summary.sourceDepartmentName })}</span
-              >
-              ${summary === undefined ? nothing : html`<span class="floor-job-detail"><strong>${orderLabel({ label: summary.tabLabel, tableLabel: summary.tableLabel }) ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })}</strong></span>`}
-            </span>
+            <span class="floor-job-title"
+              >${summary === undefined ? t("department_transfer.incoming_notice") : fill(t("department_transfer.accept_from"), { department: summary.sourceDepartmentName })}${time === undefined ? nothing : html` <span class="floor-job-time">· ${time}</span>`}</span
+            >
             <wt-icon aria-hidden="true" name="chevron-right" size="lg"></wt-icon>
+            ${summary === undefined ? nothing : html`<span class="floor-job-detail"><strong>${orderLabel({ label: summary.tabLabel, tableLabel: summary.tableLabel }) ?? fill(t("department_transfer.tab"), { number: String(summary.orderNumber) })}</strong></span>`}
           </button>
-        </li>`,
+        </li>`;
+      },
     )}
   </ul>`;
 }
@@ -440,7 +443,7 @@ export const floorJobListStyles = css`
   .floor-job[data-job="bill"] {
     --job-color: var(--wt-color-table-bill);
   }
-  .floor-job:is([data-job="not-sent"], [data-job="delivery"]) {
+  .floor-job:is([data-job="not-sent"], [data-job="delivery"], [data-transfer-job]) {
     --job-color: var(--wt-color-table-seated);
   }
   .floor-job[data-job="table-warning"] > wt-button {
@@ -463,11 +466,11 @@ export const floorJobListStyles = css`
     outline-offset: -1px;
   }
   [data-transfer-job] > button {
-    display: flex;
+    display: grid;
     grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-2);
+    column-gap: var(--wt-space-2);
   }
   .floor-job-title {
     display: block;

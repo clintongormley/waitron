@@ -130,8 +130,12 @@ it.each([
         },
       ],
     });
-    const job = page.getByRole("button", { name: `Accept transfer · from Deli ${bill}` });
+    const job = page.getByRole("button", { name: /Accept transfer · from Deli/ });
     await expect.element(job, { timeout: 2000 }).toBeVisible();
+    const title = job.element().querySelector(".floor-job-title")!.getBoundingClientRect();
+    const chevron = job.element().querySelector("wt-icon")!.getBoundingClientRect();
+    expect.soft(chevron.top + chevron.height / 2).toBeCloseTo(title.top + title.height / 2, 0);
+    expect.soft(job.element().querySelector(".floor-job-time")?.textContent).toMatch(/· \d+ min/);
     expect(job.element().querySelector("strong")?.textContent).toBe(bill);
     expect(waitingList(el).compareDocumentPosition(job.element())).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,

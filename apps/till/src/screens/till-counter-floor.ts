@@ -109,7 +109,7 @@ export class TillCounterFloor extends LitElement {
           : html`<h2>${t("counter.floor_ready")}</h2>
               ${this.#rows(ready, true)}`
       }
-      ${transferJobs(this.incomingTransfers, this.zoneId)}
+      ${transferJobs(this.incomingTransfers, this.#clock.now, this.zoneId)}
       <div class="new-order">
         <wt-button
           variant="primary"

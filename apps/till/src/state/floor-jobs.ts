@@ -1,4 +1,5 @@
 import { compareStationNames, type ReadyAtStation } from "@waitron/shared";
+import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { TableState } from "../api/floor-api.js";
 import {
   floorJob,
@@ -35,6 +36,19 @@ function timeOf(station: ReadyAtStation): number {
 
 export function collectedMinutes(since: number, now: number): number {
   return Math.max(0, Math.floor((now - since) / 60_000));
+}
+
+export function nextTransferJobMinute(
+  transfers: readonly DepartmentTransfer[],
+  now: number,
+  next: number,
+): number {
+  for (const { createdAt } of transfers) {
+    const since = Date.parse(createdAt);
+    if (Number.isFinite(since))
+      next = Math.min(next, since + (collectedMinutes(since, now) + 1) * 60_000);
+  }
+  return next;
 }
 
 export function floorJobs(tables: readonly TableState[], now: number) {

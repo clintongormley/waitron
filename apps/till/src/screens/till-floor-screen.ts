@@ -162,7 +162,7 @@ import {
   transferJobs,
 } from "./floor-job-list.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
-import { floorJobs } from "../state/floor-jobs.js";
+import { floorJobs, nextTransferJobMinute } from "../state/floor-jobs.js";
 import {
   FloorJobActions,
   type FloorOrderOpen,
@@ -1113,7 +1113,7 @@ export class TillFloorScreen extends LitElement {
   #watchReminders(): void {
     clearTimeout(this.#reminderTimer);
     if (this.now !== undefined || !this.isConnected) return;
-    let next = this.#jobChange;
+    let next = nextTransferJobMinute(this.incomingTransfers, this.#drawnAt, this.#jobChange);
     const zone = this.#zone;
     const mapIds = zone?.view === "map" ? new Set(zone.onMap.map((table) => table.id)) : undefined;
     const cueZones = this.useFloorFooter ? new Set(zone?.tabs.map(({ key }) => key)) : undefined;
@@ -2492,7 +2492,7 @@ export class TillFloorScreen extends LitElement {
                   : undefined,
               )
         }
-        ${jobs === null && !showMap ? transferJobs(this.incomingTransfers, transferZoneId) : nothing}
+        ${jobs === null && !showMap ? transferJobs(this.incomingTransfers, this.#drawnAt, transferZoneId) : nothing}
         ${
           firstRead !== undefined
             ? firstFloorRead(
@@ -2551,7 +2551,7 @@ export class TillFloorScreen extends LitElement {
   ): TemplateResult {
     return html`
       <div class="map">
-        ${transferJobs(this.incomingTransfers, activeKey)}
+        ${transferJobs(this.incomingTransfers, this.#drawnAt, activeKey)}
         <wt-floor-map
           data-floor-map
           .tables=${onMap}

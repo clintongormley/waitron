@@ -66,6 +66,15 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   const map = root.querySelector("[data-floor-map]")!;
   const row = job.element().closest("li")!;
+  const title = row.querySelector(".floor-job-title")!;
+  const minutes = row.querySelector(".floor-job-time")!;
+  expect.soft(title.textContent).toMatch(/Incoming tab transfer · 2 min/);
+  expect
+    .soft(getComputedStyle(row).borderInlineStartColor)
+    .toBe(minutes && getComputedStyle(minutes).color);
+  expect
+    .soft(getComputedStyle(row).getPropertyValue("--job-color"))
+    .toBe(getComputedStyle(row).getPropertyValue("--wt-color-table-seated"));
   expect(map.getBoundingClientRect().top - row.getBoundingClientRect().bottom).toBeCloseTo(12);
   expect(getComputedStyle(row).borderRadius).toBe(getComputedStyle(map).borderRadius);
   el.allZones = true;
@@ -78,6 +87,26 @@ it("shows the incoming transfer on the phone Map and once after collection in Al
   expect(root.querySelector('[data-job="ready"]')!.compareDocumentPosition(job.element())).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
+});
+
+it("ticks a transfer's wait even when there are no table jobs", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(now - 1_000);
+  try {
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tablesAnswered: true,
+      useFloorFooter: true,
+      incomingTransfers: [pendingTransfer],
+    });
+    const title = () => el.shadowRoot!.querySelector(".transfer-jobs .floor-job-title")!.textContent;
+    expect(title()).toContain("1 min");
+    await vi.advanceTimersByTimeAsync(1_000);
+    await el.updateComplete;
+    expect(title()).toContain("2 min");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it.each([true, false])(
