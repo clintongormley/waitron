@@ -1,7 +1,7 @@
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
 import { eq, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { billPayments, withTransaction } from "@waitron/db";
+import { billPayments, withTransaction, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { codeOf } from "@waitron/server-kit";
@@ -39,11 +39,12 @@ const PAYMENT_CHECK = jobOrigin("payment_check");
 export const CHARGED = new Set(["captured"]);
 
 /** What {@link settleFromProviderRow} did; `left` names the provider row's state, or `pending` for a
- * payment no longer pending or live in this process. */
+ * payment no longer pending or live in this process; `copied` marks one with no provider row on a
+ * bill from a copy. */
 export type SettledFromRow =
   | { settled: "received"; invoice: TillSaleResult | null }
   | { settled: "failed" }
-  | { settled: "left"; providerState: string };
+  | { settled: "left"; providerState: string; copied?: true };
 
 /**
  * Settle one pending card bill payment nothing in this process drives, from its provider's row
@@ -70,11 +71,16 @@ export async function settleFromProviderRow(
   };
   const provided = await findPaymentByBillPayment(tx, billPaymentId);
   if (provided === undefined) {
-    // The server's reader providers commit their row before any network call (`collect` in
-    // `packages/payments-stripe/src/provider.ts` and `packages/payments-sumup/src/provider.ts`
-    // runs `insertAttempting` first) and the simulator charges nothing real, so no row means no
-    // reader was asked to charge. The on-device provider writes its row after the money moves, and
-    // nothing under `apps/` builds it (design §5.4).
+    // On one box no row means no reader was asked: the server's reader providers commit theirs
+    // before any network call (`insertAttempting` in `collect`). On a bill from a copy (an
+    // emergency switch or a restore) the reader's row may not have reached it, so a manager decides.
+    const [order] = await tx
+      .select({ beforeRestore: workingOrders.beforeRestore })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, payment.workingOrderId));
+    if (order?.beforeRestore === true) {
+      return { settled: "left", providerState: "pending", copied: true };
+    }
     return failed();
   }
   if (provided.state === "refunded") {

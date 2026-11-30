@@ -519,11 +519,12 @@ export function mountPaymentsResolutionRoutes(
           case "failed":
             return c.json({ outcome: "not_charged" });
           case "left":
-            throw new AppError("bill.payment_outcome_unconfirmed", {
-              paymentId: id,
-              reason: "ambiguous",
-              providerStatus: settled.providerState,
-            });
+            throw new AppError(
+              "bill.payment_outcome_unconfirmed",
+              settled.copied === true
+                ? { paymentId: id, reason: "copied" }
+                : { paymentId: id, reason: "ambiguous", providerStatus: settled.providerState },
+            );
         }
       };
 

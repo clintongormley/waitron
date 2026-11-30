@@ -3764,6 +3764,8 @@ export const en = {
     "Waitron could not reach the card provider. The bill stays locked; reconnect the provider and try again.",
   "payments.bill.payment_ambiguous":
     "The provider's answer does not settle this payment. Check its transaction or ask provider support before recording an outcome.",
+  "payments.bill.payment_copied":
+    "This payment was started before the box's copy was taken, and the card reader's record of it did not reach this box. Check the payment in the card provider's own dashboard, then record the outcome it shows.",
   "payments.bill.refund_pending":
     "The provider has not finished this refund. The bill stays locked; check again after it completes.",
   "payments.bill.refund_not_found":
@@ -9000,6 +9002,8 @@ export const es: Record<StringKey, string> = {
     "Waitron no pudo contactar con el proveedor de tarjetas. La cuenta sigue bloqueada; vuelve a conectar el proveedor e inténtalo de nuevo.",
   "payments.bill.payment_ambiguous":
     "La respuesta del proveedor no resuelve este pago. Revisa la operación o consulta con el soporte del proveedor antes de registrar un resultado.",
+  "payments.bill.payment_copied":
+    "Este pago se inició antes de que se tomara la copia del servidor, y el registro del lector de tarjetas no llegó a este servidor. Comprueba el pago en el panel del proveedor de pagos y registra el resultado que muestre.",
   "payments.bill.refund_pending":
     "El proveedor aún no ha completado esta devolución. La cuenta sigue bloqueada; vuelve a consultarla cuando termine.",
   "payments.bill.refund_not_found":
