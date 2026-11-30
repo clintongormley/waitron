@@ -1386,11 +1386,13 @@ a closed zone (`[data-zone-closed]`) shows there, muted at `--wt-font-size-sm`, 
 ordering and the sheet shows it nowhere else. A closed department shows as the menu box's "No menu
 on" and its panel's Now "Closed". The menu box (`till-menu-switcher`) is a `wt-row-actions` with
 `opens-below` and `fit-trigger`, styled as the bill box (`apps/till/src/widgets/dropdown-box-styles.ts`):
-44 px, outlined, on the surface, the menu's name bold and a `chevron-down`, at every width, drawn
+44 px, outlined, on the surface, the menu's name bold and `dropdownBoxChevron` (`wt-icon`'s
+`dropdown-chevron`, 12 wide in a 20 square, which the bill box ends in too), at every width, drawn
 for one menu too and reading "No menu on" when none can be ordered from. Open, it takes a
 `--wt-color-primary` ring and its chevron turns up; its panel hangs `--wt-space-2` under it at its
 width, with Now and Next (a `<dl>`) above the menus on now as `menuitemradio` rows, each with "For
-guests" or "For staff" when there are two or more. Scrolling what holds the box closes the panel.
+guests" or "For staff" when there are two or more; the chosen row's tick is `choice-check` at
+`lg`. Scrolling what holds the box closes the panel.
 On a phone, while the panel is open, `[data-menu-cover]` (`apps/till/src/widgets/menu-cover.ts`), a
 sibling of the sheet rather than its child so the rising sheet's translate cannot move it, dims the
 sheet under `--wt-color-scrim` from 6 px under the box to its foot; a tap on it only closes the
