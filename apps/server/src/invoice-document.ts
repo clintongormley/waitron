@@ -31,9 +31,9 @@ import { withPrintedParts } from "./printed-set-menu-parts.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { readReceiptGuests } from "./receipt-guests.js";
 import { resolvePrintedLogo } from "./receipt-venue-logo.js";
-import { readReceiptPayments } from "./receipt-payments.js";
+import { readSalePayments } from "./sale-payments.js";
 import { readDeferredPayment } from "./receipt-deferred-payment.js";
-import { readTenderBlock, receiptQr } from "./till-sale.js";
+import { receiptQr } from "./till-sale.js";
 import { VENUE_SERVICE } from "./modules.js";
 
 /** The A4 document of a sale delivered as a full invoice; refuses any other sale. */
@@ -191,13 +191,7 @@ async function readDocument(
       total: centsToDecimal(sale.total),
       vatBreakdown: sale.vatBreakdown,
       ...lines,
-      tender: await readTenderBlock(tx, brandSaleId(saleId), sale.workingOrderId),
-      ...(await readReceiptPayments(
-        tx,
-        brandSaleId(saleId),
-        sale.workingOrderId,
-        issued.settlementId !== null,
-      )),
+      ...(await readSalePayments(tx, sale, issued.settlementId !== null)),
       ...receiptQr(backend, filed?.verificationUrl),
     },
   };
