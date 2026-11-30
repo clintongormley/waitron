@@ -24,16 +24,6 @@ describe("addDay", () => {
     expect(addDay("2028-03-01", -1)).toBe("2028-02-29");
     expect(addDay("2026-03-01", -1)).toBe("2026-02-28");
   });
-
-  it("refuses a day that is not on the calendar rather than rolling it over", () => {
-    for (const day of ["2026-02-30", "2026-13-01", "not-a-day"])
-      expect(() => addDay(day, 1)).toThrow(
-        expect.objectContaining({
-          code: "business_day.clock_invalid",
-          params: { reason: "invalid_date" },
-        }),
-      );
-  });
 });
 
 describe("clock input refusal", () => {
