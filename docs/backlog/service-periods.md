@@ -149,8 +149,9 @@ the season painter continues saving through the season-week route._
   and kept with "This season no longer exists." if touched, and Save waits until it is binned.
 
 - **"Standard week" in English and "semana estándar" in Spanish wherever Opening hours names a
-  season's week (A723 plan, Decision 8; plan default).** `day.standard` ("Horario habitual de
-  {season}") names hours, not a week, and stays.
+  season's week (A723 plan, Decision 8; plan default).** The date pop-up kept "Horario habitual de
+  {season}" as the hours label at A723. In A1625 4b, the watcher asked for "Horario estándar de
+  {season}" to match the edit action (30 November 2026, 05:35). The line still names hours.
 
 - **A special day's dates are written as runs (A762 plan, Decision 4; plan default).** "24 Dec",
   "12–15 Feb", "30 Jan – 2 Feb", in date order, joined by ", ", with years only when the dates span

@@ -496,8 +496,7 @@ it("shows a zone summary after the differing zone and wraps the times", async ()
     },
     { name: "Terrace", text: "09:00–23:00" },
     { name: "Prep stations", text: "", strong: true, station: true },
-    { name: "Grill", text: "", station: true },
-    { name: "Restaurant", text: "Lunch 13:00–16:00 · Dinner 20:00–23:00" },
+    { name: "Grill", text: "13:00–16:00 · 20:00–23:00" },
   ];
   await box.updateComplete;
   box.show(anchor);
@@ -612,6 +611,7 @@ it("keeps a filled phone pop-up between its date and the bottom of a crowded vie
     });
     observer.observe(popup());
   });
+  toolbar.append(anchor);
   toolbar.style.height = "400px";
   await expect.poll(() => popup().getBoundingClientRect().top).toBeGreaterThanOrEqual(400);
 });
