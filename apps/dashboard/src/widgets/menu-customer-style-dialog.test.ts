@@ -245,6 +245,47 @@ it("previews the printed sheets while editing a style in the selected language",
   expect(first() === savedFirst).toBe(true);
 });
 
+it("keeps the paper preview loading until its frame document arrives", async () => {
+  await page.viewport(1280, 800);
+  const { el } = await mount({
+    print: { ...DEFAULT_CUSTOMER_MENU_PRINT, paper: "a5", orientation: "landscape" },
+    getCustomerPreview: async () => {
+      const { menu } = published();
+      return { state: "published", menu: { ...menu, members: Array(2).fill(menu.members[0]) } };
+    },
+  });
+  await openEditor();
+  const setAttribute = Element.prototype.setAttribute;
+  const source = gate<string>();
+  const hold = vi.spyOn(HTMLIFrameElement.prototype, "setAttribute").mockImplementation(function (
+    this: HTMLIFrameElement,
+    name,
+    value,
+  ) {
+    if (name === "srcdoc") source.resolve(value);
+    else setAttribute.call(this, name, value);
+  });
+  try {
+    await page.getByRole("radio", { name: "Paper", exact: true }).click();
+    const srcdoc = await source.promise;
+    const preview = el.shadowRoot!.querySelector("dashboard-menu-online-preview")!;
+    const frame = preview.shadowRoot!.querySelector("iframe")!;
+    const blank = frame.contentDocument!;
+    expect(blank.URL).toBe("about:blank");
+    await blank.fonts.ready;
+    await preview.updateComplete;
+    expect(preview.shadowRoot!.querySelector('[role="status"]')?.textContent).toBe(
+      "Preparing pages…",
+    );
+    expect(blank.querySelector(".sheet")).toBeNull();
+
+    setAttribute.call(frame, "srcdoc", srcdoc);
+    await expect.element(page.getByText("Page 1 of 2", { exact: true })).toBeInTheDocument();
+  } finally {
+    hold.mockRestore();
+  }
+});
+
 it("keeps sheet one current when the entire paper stack fits", async () => {
   await page.viewport(390, 1000);
   const { el } = await mount({
