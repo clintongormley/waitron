@@ -36,8 +36,8 @@ export function placeMenuCover(cover: HTMLElement, box: Element, area: Element):
 /**
  * Dims the phone's menu sheet under the menu box while its panel is open. The screen draws
  * `[data-menu-cover]` beside `[data-menu-sheet]`; this shows it, and places it and the panel again
- * after each of the screen's updates and on a window resize, as anything that moves the box changes
- * one of the screen's own properties.
+ * after each of the screen's updates, on a window resize, and when a transition in the screen ends,
+ * as the sheet's rise moves the box with no update.
  */
 export class MenuCover implements ReactiveController {
   readonly #host: ReactiveElement;
@@ -50,11 +50,13 @@ export class MenuCover implements ReactiveController {
 
   hostConnected(): void {
     this.#host.addEventListener("menu-switcher-toggle", this.#toggle);
+    this.#host.renderRoot.addEventListener("transitionend", this.#place);
     window.addEventListener("resize", this.#place);
   }
 
   hostDisconnected(): void {
     this.#host.removeEventListener("menu-switcher-toggle", this.#toggle);
+    this.#host.renderRoot.removeEventListener("transitionend", this.#place);
     window.removeEventListener("resize", this.#place);
     this.#switcher = null;
   }

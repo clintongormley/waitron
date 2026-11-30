@@ -64,7 +64,7 @@ afterEach(async () => {
 });
 
 /** The screen where the till puts an opened table: the real shell's drill box, with a notice. */
-async function inShell(offered = products, height = 844) {
+async function inShell(offered = products, height = 844, { settled = true } = {}) {
   const { el: shell, host } = await mountWidget<TillShell>("till-shell", {
     formFactor: "phone-portrait",
     operatorName: "Ana",
@@ -87,7 +87,7 @@ async function inShell(offered = products, height = 844) {
   await shell.updateComplete;
   await resized(el);
   await shell.updateComplete;
-  if (sheet(el) !== null) await risen(el);
+  if (settled && sheet(el) !== null) await risen(el);
   const drill = shell.shadowRoot!.querySelector<HTMLElement>(".drill")!;
   return { shell, el, drill, notice, host };
 }
@@ -1365,6 +1365,36 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(menuBoxIsOpen(switcherOf(el))).toBe(true);
     expect(panelOf(el).getBoundingClientRect().top - panelBefore.top).toBeCloseTo(moved, 1);
     expect(cover(el)!.getBoundingClientRect().top - coverBefore.top).toBeCloseTo(moved, 1);
+    expectCoverUnderBox(el);
+  });
+
+  it("moves the cover and the panel with the box when the sheet finishes rising after the panel opened", async () => {
+    const { el } = await inShell(products, 844, { settled: false });
+    const rises = sheet(el)!.getAnimations();
+    expect(rises).toHaveLength(1);
+    rises[0]!.pause();
+    rises[0]!.currentTime = 0;
+    await openMenuBox(switcherOf(el));
+    await el.updateComplete;
+    const gaps = () => {
+      const box = menuBox(switcherOf(el)).getBoundingClientRect();
+      return [
+        cover(el)!.getBoundingClientRect().top - box.bottom,
+        panelOf(el).getBoundingClientRect().top - box.bottom,
+      ];
+    };
+    const expected = [token(el, "--wt-space-1") * 1.5, token(el, "--wt-space-2")];
+    const before = menuBox(switcherOf(el)).getBoundingClientRect().top;
+    expect(gaps()[0]).toBeCloseTo(expected[0]!, 1);
+    expect(gaps()[1]).toBeCloseTo(expected[1]!, 1);
+    rises[0]!.finish();
+    await rises[0]!.finished;
+    expect(before - menuBox(switcherOf(el)).getBoundingClientRect().top).toBeGreaterThan(0);
+    await vi.waitFor(() => {
+      expect(gaps()[0]).toBeCloseTo(expected[0]!, 1);
+      expect(gaps()[1]).toBeCloseTo(expected[1]!, 1);
+    });
+    expect(menuBoxIsOpen(switcherOf(el))).toBe(true);
     expectCoverUnderBox(el);
   });
 
