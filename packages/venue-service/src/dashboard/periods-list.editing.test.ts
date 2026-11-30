@@ -12,7 +12,8 @@ import type { PeriodRow, PeriodsList } from "./periods-list.js";
 import "./periods-list.js";
 
 const hosts: HTMLElement[] = [];
-beforeEach(() => {
+beforeEach(async () => {
+  await page.viewport(1280, 900);
   setLocale("en");
   history.replaceState({}, "", "/periods");
 });
@@ -20,25 +21,6 @@ afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();
   setLocale("en");
 });
-
-/** Each row menu lies inside the table's scroll box and the screen, and is what a tap at its centre hits. */
-function expectActionsOnScreen(table: Element, rows: number) {
-  const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-  expect(scroll.scrollWidth, "the table overflows its box").toBeGreaterThan(scroll.clientWidth);
-  expect(scroll.scrollLeft).toBe(0);
-  const box = scroll.getBoundingClientRect();
-  const bins = [...table.shadowRoot!.querySelectorAll<HTMLElement>("wt-row-actions")];
-  expect(bins).toHaveLength(rows);
-  for (const [index, bin] of bins.entries()) {
-    const at = bin.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-    expect(at.width, `row ${index}`).toBeGreaterThan(0);
-    expect(at.right, `row ${index}`).toBeLessThanOrEqual(box.right);
-    expect(at.left, `row ${index}`).toBeGreaterThanOrEqual(box.left);
-    expect(at.right, `row ${index} against the screen`).toBeLessThanOrEqual(window.innerWidth);
-    const hit = table.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
-    expect(hit !== null && bin.contains(hit), `row ${index} is covered`).toBe(true);
-  }
-}
 
 type Period = OpeningHoursModel["departments"][number]["periods"][number];
 const lunch = (): Period => ({
@@ -179,45 +161,63 @@ const checkedColour = (dialog: PeriodDialog) => {
 const isHoursRead = (path: string, method: string) =>
   method === "GET" && path.endsWith("/opening-hours");
 
-it("creates the changed draft, returns to the list and shows its refreshed data", async () => {
-  const writes: unknown[] = [];
-  let reads = 0;
-  const data = model();
-  const el = await mount((async (path, method, body) => {
-    if (method === "GET") {
-      if (isHoursRead(path, method)) reads++;
-      return structuredClone(data);
+it.each([true, false])(
+  "saves the new period and closes Add with a season available: %s",
+  async (hasSeason) => {
+    const writes: unknown[] = [];
+    let reads = 0;
+    const data = model();
+    if (!hasSeason) {
+      data.seasons = [];
+      data.currentSeasonId = null;
     }
-    writes.push({ path, method, body });
-    data.departments[0]!.periods = [
-      ...data.departments[0]!.periods,
-      { ...lunch(), id: "p2", name: "Dinner", colour: "blue", staffMenuIds: [] },
-    ];
-    return { id: "p2" };
-  }) as DashboardRequest);
-  const dialog = await edit(el);
-  await change(dialog, "name", " Dinner ");
-  await change(dialog, "menuId", "lunch");
-  submit(dialog);
-  await expect.poll(() => writes.length).toBe(1);
-  await expect.poll(() => dialogOf(el)).toBeNull();
-  await expect.poll(() => reads).toBe(2);
-  expect(writes).toEqual([
-    {
-      path: "/management-api/venue-service/departments/restaurant/menu-periods",
-      method: "POST",
-      body: {
-        name: "Dinner",
-        colour: "blue",
-        menuId: "lunch",
-        staffMenuIds: [],
+    const el = await mount((async (path, method, body) => {
+      if (method === "GET") {
+        if (isHoursRead(path, method)) reads++;
+        return structuredClone(data);
+      }
+      writes.push({ path, method, body });
+      data.departments[0]!.periods = [
+        ...data.departments[0]!.periods,
+        { ...lunch(), id: "p2", name: "Dinner", colour: "blue", staffMenuIds: [] },
+      ];
+      return { id: "p2" };
+    }) as DashboardRequest);
+    const dialog = await edit(el);
+    await change(dialog, "name", " Dinner ");
+    await change(dialog, "menuId", "lunch");
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => replace.mockRestore());
+    submit(dialog);
+    await expect
+      .poll(() => location.pathname)
+      .toBe(
+        hasSeason
+          ? "/opening-hours/view/season/season/winter/department/restaurant/paint/p2"
+          : "/periods",
+      );
+    expect(location.search).toBe(hasSeason ? "?back=/periods" : "");
+    expect(replace).toHaveBeenCalledTimes(1);
+    await expect.poll(() => writes.length).toBe(1);
+    await expect.poll(() => dialogOf(el)).toBeNull();
+    await expect.poll(() => reads).toBe(2);
+    expect(writes).toEqual([
+      {
+        path: "/management-api/venue-service/departments/restaurant/menu-periods",
+        method: "POST",
+        body: {
+          name: "Dinner",
+          colour: "blue",
+          menuId: "lunch",
+          staffMenuIds: [],
+        },
       },
-    },
-  ]);
-  await expect.poll(() => periodRow(el, "p2")?.name).toBe("Dinner");
-});
+    ]);
+    await expect.poll(() => periodRow(el, "p2")?.name).toBe("Dinner");
+  },
+);
 
-it("returns to the list after adding a period whose changed station choices are still loading", async () => {
+it("opens the saved period’s week while its changed station choices are still loading", async () => {
   const writes: unknown[] = [];
   const app = document.body.appendChild(new LeaveApp());
   hosts.push(app);
@@ -251,7 +251,9 @@ it("returns to the list after adding a period whose changed station choices are 
   await change(dialog, "lastOrders.bar", "60");
   await change(dialog, "menuId", "desserts");
   submit(dialog);
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect
+    .poll(() => location.pathname)
+    .toBe("/opening-hours/view/season/season/winter/department/restaurant/paint/p2");
   await expect.poll(() => dialogOf(el)).toBeNull();
   expect(writes).toHaveLength(1);
   expect(writes[0]).not.toHaveProperty("lastOrders");
@@ -515,21 +517,20 @@ it("on a phone a row tap opens its page and its row menu stays on screen", async
     await page.viewport(390, 844);
     expect(window.innerWidth).toBe(390);
     const el = await mount();
-    const grid = table(el)!;
-    const bin = grid.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-      'tr[data-row-key="period:p1"] wt-row-actions',
-    )!;
-    await bin.updateComplete;
-    expectActionsOnScreen(grid, 1);
-    const at = bin.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    const row = el.shadowRoot!.querySelector(".phone-period")!;
+    const menu = row.querySelector("wt-row-actions")!;
+    await menu.updateComplete;
+    const button = menu.shadowRoot!.querySelector("button")!;
+    const at = button.getBoundingClientRect();
     expect(at.width).toBeGreaterThan(0);
     expect(at.left).toBeGreaterThanOrEqual(0);
     expect(at.right).toBeLessThanOrEqual(window.innerWidth);
-    const index = grid.columns.findIndex((c) => c.key === "customerMenu");
-    const menuCell = grid.shadowRoot!.querySelectorAll<HTMLElement>(
-      'tr[data-row-key="period:p1"] td',
-    )[index]!;
-    await userEvent.click(menuCell, { force: true });
+    expect(el.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)).toBe(menu);
+    await userEvent.click(button);
+    expect(dialogOf(el)).toBeNull();
+    expect(menu.shadowRoot!.querySelector("button")!.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(row.querySelector("[part=phone-menus]")!);
     await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
   } finally {
     await page.viewport(initial.width, initial.height);
@@ -690,7 +691,7 @@ it("sends a colour-only edit through the real period client and closes before a 
   await expect.poll(() => reads).toBe(2);
 });
 
-it("+ Add period on a venue with two departments asks for the department and creates the period in the one chosen", async () => {
+it("Add period on a venue with two departments asks for the department and creates the period in the one chosen", async () => {
   const writes: unknown[] = [];
   const el = await mount((async (path, method, body) => {
     if (method === "GET") return twoDepartments();
@@ -737,7 +738,7 @@ it("+ Add period on a venue with two departments asks for the department and cre
   await expect.poll(() => dialogOf(el)).toBeNull();
 });
 
-it("+ Add period: a chosen department a live update deactivates is no longer sent, and a department.not_found refusal shows under Department", async () => {
+it("Add period: a chosen department a live update deactivates is no longer sent, and a department.not_found refusal shows under Department", async () => {
   const data = twoDepartments();
   const writes: unknown[] = [];
   const el = await mount((async (path, method) => {
@@ -771,7 +772,7 @@ it("+ Add period: a chosen department a live update deactivates is no longer sen
   expect(dialogOf(el)).toBe(dialog);
 });
 
-it("+ Add period is disabled until the periods have been read, and after a failed first read", async () => {
+it("Add period is disabled until the periods have been read, and after a failed first read", async () => {
   let fail!: (error: unknown) => void;
   let reads = 0;
   const el = document.createElement("periods-list") as PeriodsList;
@@ -802,7 +803,7 @@ it("+ Add period is disabled until the periods have been read, and after a faile
   expect((await edit(el)).departments?.map(({ id }) => id)).toEqual(["restaurant"]);
 });
 
-it("Opening a period shows Painted in as links from the list's own read, with no extra request", async () => {
+it("Opening a period shows Open in as links from the list's own read, with no extra request", async () => {
   const paintedReads: string[] = [];
   const el = document.createElement("periods-list") as PeriodsList;
   el.api = new OpeningHoursApi((async (path: string, method: string) => {
@@ -1117,7 +1118,10 @@ it("wraps a long single-word period heading within a phone's page", async () => 
     const data = model();
     data.departments[0]!.periods[0]!.name = "EveningServiceWithWelcomeDrinksAndThreeCourseDinner";
     const el = await mount((async () => data) as DashboardRequest);
-    await edit(el, "p1");
+    await userEvent.click(
+      el.shadowRoot!.querySelector<HTMLAnchorElement>('a[href="/periods/period/p1"]')!,
+    );
+    await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
     const heading = el.shadowRoot!.querySelector("h1")!;
     expect(heading.scrollWidth).toBeLessThanOrEqual(heading.clientWidth);
     expect(heading.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);

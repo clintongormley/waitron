@@ -118,7 +118,7 @@ export class PeriodDialog extends LitElement {
         justify-content: space-between;
         gap: var(--wt-space-2) var(--wt-space-3);
       }
-      .last-orders h3 {
+      .last-orders h2 {
         margin: 0;
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-normal);
@@ -135,8 +135,17 @@ export class PeriodDialog extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-2);
       }
+      .painted [data-test="not-painted"] {
+        color: var(--wt-color-text-muted);
+      }
       .chip {
-        padding: var(--wt-space-1) var(--wt-space-3);
+        display: inline-flex;
+        align-items: center;
+        min-block-size: calc(var(--wt-space-5) + var(--wt-space-1));
+        box-sizing: border-box;
+        max-inline-size: 100%;
+        overflow-wrap: anywhere;
+        padding-inline: var(--wt-space-3);
         border: 1px solid var(--wt-color-palette-purple);
         border-radius: var(--wt-radius-full);
         color: var(--wt-color-text);
@@ -500,6 +509,11 @@ export class PeriodDialog extends LitElement {
         ? html`<a
             class="chip"
             data-painted-in
+            aria-label=${
+              special
+                ? format("period.open_on_day", { period: this.period!.name, day: text })
+                : format("period.open_in_season", { period: this.period!.name, season: text })
+            }
             href=${`${href}?back=${periodsPath}`}
             data-tint=${tint || nothing}
             ?data-special-day=${special}
@@ -573,7 +587,7 @@ export class PeriodDialog extends LitElement {
     }));
     return html`<section class="last-orders" aria-labelledby="last-orders-heading">
       <div class="last-orders-heading">
-        <h3 id="last-orders-heading">${t("period.last_orders")}</h3>
+        <h2 id="last-orders-heading">${t("period.last_orders")}</h2>
         <a href="/prep-stations/view/routing">${t("nav.prep_stations")}</a>
       </div>
       ${repeat(this.lastOrderChoices, targetKey, (choice) => {

@@ -3,6 +3,23 @@ import { encodePathSegment, navigationGuardFor } from "@waitron/ui";
 /** The Calendar's address; every address below starts with it. */
 export const openingHoursPath = "/opening-hours";
 
+export const openingHoursPathFields = {
+  view: "view",
+  season: "season",
+  department: "department",
+  station: "station",
+  show: "show",
+  zone: "zone",
+  paint: "paint",
+  "special-day": "special-day",
+  date: "date",
+  to: "to",
+  dates: "dates",
+  year: "year",
+  month: "month",
+  week: "week",
+} as const;
+
 /** Written with the URL controller's own encoder, so the screen reads back what was written. */
 const pairsPath = (pairs: readonly (readonly [string, string])[]) =>
   [openingHoursPath, ...pairs.flat().map(encodePathSegment)].join("/");
@@ -16,6 +33,7 @@ export function seasonPainterPath(address: {
   departmentId?: string;
   zoneId?: string;
   month?: string | null;
+  paint?: string;
 }): string {
   return path([
     ["view", "season"],
@@ -23,6 +41,7 @@ export function seasonPainterPath(address: {
     ["department", address.departmentId],
     ["zone", address.zoneId],
     ["month", address.month],
+    ["paint", address.paint],
   ]);
 }
 

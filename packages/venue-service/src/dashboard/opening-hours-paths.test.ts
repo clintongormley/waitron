@@ -63,3 +63,9 @@ it("opens the exact period, including ids with reserved path characters", () => 
   expect(path).toBe("/periods/period/late%2Flunch");
   expect(readBack(path)).toEqual(["period", "late/lunch"]);
 });
+
+it("round-trips the period picked in the season painter", () => {
+  expect(seasonPainterPath({ seasonId: "spring", departmentId: "bar", paint: "late/lunch" })).toBe(
+    "/opening-hours/view/season/season/spring/department/bar/paint/late%2Flunch",
+  );
+});

@@ -166,6 +166,16 @@ async function choose(app: PainterApp, decision: "keep" | "discard") {
 }
 
 describe("the season painter's address", () => {
+  it("passes the requested period to the painter through address correction", async () => {
+    const el = await mount("/opening-hours/view/season/season/spring/paint/p2?back=/periods");
+    const painter = await shownPainter(el);
+    expect(painter.initialPeriodId).toBe("p2");
+    expect(location.pathname).toBe(
+      "/opening-hours/view/season/season/spring/department/d1/paint/p2",
+    );
+    expect(new URL(location.href).searchParams.get("back")).toBe("/periods");
+  });
+
   it("replaces Staffing steps and switches, then closes in Opening hours at the Staffing month", async () => {
     let host: CalendarViewHost | undefined;
     const march = "/opening-hours/view/month/month/2026-03";

@@ -14,28 +14,6 @@ afterEach(() => {
   setLocale("en");
 });
 
-/** Each row menu lies inside the table's scroll box and the screen, and is what a tap at its centre hits. */
-function expectActionsOnScreen(table: Element, rows: number) {
-  const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-  expect(scroll.scrollWidth, "the table overflows its box").toBeGreaterThan(scroll.clientWidth);
-  expect(scroll.scrollLeft).toBe(0);
-  const box = scroll.getBoundingClientRect();
-  const bins = [...table.shadowRoot!.querySelectorAll<HTMLElement>("wt-row-actions")];
-  expect(bins).toHaveLength(rows);
-  for (const [index, bin] of bins.entries()) {
-    bin.scrollIntoView({ block: "nearest", inline: "nearest" });
-    expect(scroll.scrollLeft, `row ${index}`).toBe(0);
-    expect(window.scrollX, `row ${index} page scroll`).toBe(0);
-    const at = bin.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-    expect(at.width, `row ${index}`).toBeGreaterThan(0);
-    expect(at.right, `row ${index}`).toBeLessThanOrEqual(box.right);
-    expect(at.left, `row ${index}`).toBeGreaterThanOrEqual(box.left);
-    expect(at.right, `row ${index} against the screen`).toBeLessThanOrEqual(window.innerWidth);
-    const hit = table.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
-    expect(hit !== null && bin.contains(hit), `row ${index} is covered`).toBe(true);
-  }
-}
-
 type Period = OpeningHoursModel["departments"][number]["periods"][number];
 const period = (id: string, name: string, colour: Period["colour"], menuId: string): Period => ({
   id,
@@ -230,6 +208,19 @@ describe.each(["light", "dark"] as const)("Periods (%s)", (theme) => {
   });
 });
 
+describe.each(["light", "dark"] as const)("Periods phone cards (%s)", (theme) => {
+  test("keeps the cards accessible when hours need setting", async () => {
+    await page.viewport(390, 900);
+    try {
+      const screen = await mount("not-painted", theme);
+      expect(screen.shadowRoot!.querySelector(".phone-list")?.checkVisibility()).toBe(true);
+      await expectNoA11yViolations(host);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+});
+
 describe.each(["en", "es"] as const)("Periods row menus in the window (%s)", (locale) => {
   test.each([1280, 390])("stay on screen at %s px", async (width) => {
     setLocale(locale);
@@ -239,14 +230,20 @@ describe.each(["en", "es"] as const)("Periods row menus in the window (%s)", (lo
       const screen = await mount("list", "light", true);
       const table = screen.shadowRoot!.querySelector("wt-data-table")!;
       await table.updateComplete;
-      const bins = [...table.shadowRoot!.querySelectorAll("wt-row-actions")];
+      const root = width === 390 ? screen.shadowRoot! : table.shadowRoot!;
+      const bins = [...root.querySelectorAll("wt-row-actions")];
       expect(bins).toHaveLength(4);
-      if (width === 390) expectActionsOnScreen(table, 4);
+      if (width === 390) expect(screen.scrollWidth).toBeLessThanOrEqual(screen.clientWidth + 1);
       for (const bin of bins) {
+        bin.scrollIntoView({ block: "nearest", inline: "nearest" });
         const at = bin.shadowRoot!.querySelector("button")!.getBoundingClientRect();
         expect(at.width).toBeGreaterThan(0);
         expect(at.right).toBeLessThanOrEqual(window.innerWidth);
         expect(at.left).toBeGreaterThanOrEqual(0);
+        if (width === 390) {
+          const hit = root.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+          expect(hit, bin.getAttribute("label") ?? "row menu").toBe(bin);
+        }
       }
     } finally {
       await page.viewport(1280, 900);
@@ -254,4 +251,7 @@ describe.each(["en", "es"] as const)("Periods row menus in the window (%s)", (lo
   });
 });
 
-beforeEach(() => history.replaceState({}, "", "/periods"));
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+  history.replaceState({}, "", "/periods");
+});

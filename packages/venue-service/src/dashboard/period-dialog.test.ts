@@ -698,7 +698,7 @@ function paintedChips(el: PeriodDialog) {
   );
 }
 
-it("Painted in shows season chips in the order given with their tints, then special days; as links when paintedInLinks, plain otherwise", async () => {
+it("Open in shows season chips in the order given with their tints, then special days; as links when paintedInLinks, plain otherwise", async () => {
   const paintedIn = {
     seasons: [
       { id: "winter", name: "Winter" },
@@ -713,7 +713,7 @@ it("Painted in shows season chips in the order given with their tints, then spec
     el.paintedInLinks = true;
   });
   expect(
-    el.shadowRoot!.querySelector("[data-test=painted-in]")!.textContent!.includes("Painted in"),
+    el.shadowRoot!.querySelector("[data-test=painted-in]")!.textContent!.includes("Open in"),
   ).toBe(true);
   expect(paintedChips(el)).toEqual([
     {
@@ -740,6 +740,9 @@ it("Painted in shows season chips in the order given with their tints, then spec
   ]);
   for (const chip of el.shadowRoot!.querySelectorAll("[data-test=painted-in] a.chip"))
     expect(getComputedStyle(chip).textDecorationLine).toBe("none");
+  const winter = el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=painted-in] a.chip")!;
+  expect(winter.getAttribute("aria-label")).toBe("Lunch in Winter");
+  expect(winter.getBoundingClientRect().height).toBeGreaterThanOrEqual(28);
   el.paintedInLinks = false;
   await el.updateComplete;
   expect(paintedChips(el).map(({ tag, href }) => ({ tag, href }))).toEqual([
@@ -772,7 +775,7 @@ it("a season chip whose season is not in seasons stays a season chip, untinted",
   ]);
 });
 
-it("Painted in draws plain chips when links are asked for but no department is given", async () => {
+it("Open in draws plain chips when links are asked for but no department is given", async () => {
   const el = await mountEdit((el) => {
     el.paintedIn = {
       seasons: [{ id: "winter", name: "Winter" }],
@@ -787,14 +790,14 @@ it("Painted in draws plain chips when links are asked for but no department is g
   ]);
 });
 
-it("a period painted nowhere says Not painted anywhere", async () => {
+it("a period painted nowhere says Nowhere yet", async () => {
   const el = await mountEdit((el) => {
     el.paintedIn = { seasons: [], specialDays: [] };
     el.seasons = seasons;
     el.departmentId = "restaurant";
   });
   const note = () => el.shadowRoot!.querySelector("[data-test=not-painted]");
-  expect(note()?.textContent?.trim()).toBe("Not painted anywhere");
+  expect(note()?.textContent?.trim()).toBe("Nowhere yet");
   expect(paintedChips(el)).toEqual([]);
   setLocale("es");
   el.requestUpdate();
@@ -802,7 +805,7 @@ it("a period painted nowhere says Not painted anywhere", async () => {
   expect(note()?.textContent?.trim()).toBe(VENUE_SERVICE_STRINGS.es["period.not_painted"]);
 });
 
-it("no Painted in section while paintedIn is not given, nor when adding", async () => {
+it("no Open in section while paintedIn is not given, nor when adding", async () => {
   const edit = await mount(true);
   expect(edit.shadowRoot!.querySelector("[data-test=painted-in]")).toBeNull();
   expect(edit.shadowRoot!.querySelector("[data-test=not-painted]")).toBeNull();
@@ -1078,7 +1081,7 @@ async function mountPlanned(floorPlanSetId: string | null = null, departmentId =
     el.floorPlans = floorPlans;
   });
 }
-it("draws Floor plan after Staff-only menus and before Painted in, not required, for a department with tables", async () => {
+it("draws Floor plan after Staff-only menus and before Open in, not required, for a department with tables", async () => {
   const el = await mountEdit((dialog) => {
     dialog.period = { ...structuredClone(period), floorPlanSetId: null };
     dialog.departmentId = "restaurant";
@@ -1257,6 +1260,7 @@ function submittedInput(el: PeriodDialog) {
 
 it("shows saved choices, saves a changed offset and keeps Save quiet until the draft changes", async () => {
   const el = await mount(true, lastOrderDraft);
+  expect(el.shadowRoot!.querySelector("h2#last-orders-heading")?.textContent).toBe("Last orders");
   expect(field(el, "lastOrders.bar").value).toBe("60");
   expect(field(el, "lastOrders.noPreparation").value).toBe("0");
   expect(save(el).disabled).toBe(true);

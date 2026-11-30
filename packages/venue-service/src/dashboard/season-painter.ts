@@ -155,6 +155,14 @@ export class SeasonPainter extends LitElement {
       :host {
         display: contents;
       }
+      .period-saved {
+        margin: 0;
+        padding: var(--wt-space-2) var(--wt-space-3);
+        border-radius: var(--wt-radius-md);
+        background: var(--wt-color-field-fill);
+        color: var(--wt-color-primary-text);
+        font-weight: var(--wt-font-weight-bold);
+      }
       paint-grid {
         container-type: size;
         --paint-grid-fill: ${paintGridFill(1)};
@@ -174,6 +182,9 @@ export class SeasonPainter extends LitElement {
   @property() seasonId = "";
   @property() departmentId = "";
   @property() zoneId = "";
+  @property() initialPeriodId = "";
+  private savedPeriodId?: string;
+  private revealSavedBrush = false;
   /** For a person who may only look: no paint row, no Save, and a grid that cannot change. */
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) otherView?: PainterAlternate;
@@ -217,6 +228,11 @@ export class SeasonPainter extends LitElement {
   }
 
   protected override willUpdate(changes: PropertyValues<this>) {
+    if (changes.has("initialPeriodId") && this.initialPeriodId) {
+      this.chosen = this.initialPeriodId;
+      this.savedPeriodId = this.initialPeriodId;
+      this.revealSavedBrush = true;
+    }
     if (!this.model) return;
     const previous = (changes.get("model") as Model | undefined) ?? this.model;
     if (!this.model.seasons.some(({ id }) => id === this.seasonId)) {
@@ -281,6 +297,23 @@ export class SeasonPainter extends LitElement {
     const { departments, zones } = this.edited();
     return departments.length + zones.length > 0;
   }
+  protected override updated() {
+    if (!this.revealSavedBrush || !this.renderRoot.querySelector(".period-saved")) return;
+    this.revealSavedBrush = false;
+    const brush = this.renderRoot.querySelector<HTMLElement>(
+      '.pot button[aria-pressed="true"]',
+    )?.parentElement;
+    const strip = brush?.parentElement;
+    if (!brush || !strip) return;
+    requestAnimationFrame(() => {
+      if (strip.scrollWidth <= strip.clientWidth) return;
+      const bounds = strip.getBoundingClientRect();
+      const { left, right } = brush.getBoundingClientRect();
+      if (left < bounds.left || right > bounds.right)
+        strip.scrollLeft += (left + right - bounds.left - bounds.right) / 2;
+    });
+  }
+
   private commitBaseline(baseline: Draft) {
     this.baseline = baseline;
     this.scope?.commit(copyDraft(baseline));
@@ -454,6 +487,7 @@ export class SeasonPainter extends LitElement {
   }
   private paint(key: string, event: CustomEvent<PaintChange>) {
     event.stopPropagation();
+    this.savedPeriodId = undefined;
     const week = copyWeek(this.draft.get(key) ?? new Map());
     week.set(event.detail.key, event.detail.day);
     this.notice = "";
@@ -693,6 +727,10 @@ export class SeasonPainter extends LitElement {
     const zone = this.zone(department);
     const key = zone ? zoneKey(zone.id) : departmentKey(department.id);
     const chosen = this.effectiveChosen(department, zone !== undefined);
+    const saved =
+      chosen === this.savedPeriodId
+        ? department.periods.find(({ id }) => id === chosen)
+        : undefined;
     const underlay = zone
       ? (this.draft.get(departmentKey(department.id)) ?? NOTHING_BY_KEY)
       : NOTHING_BY_KEY;
@@ -724,6 +762,13 @@ export class SeasonPainter extends LitElement {
         </p>
         ${this.picker(department)}
         ${this.readOnly ? nothing : this.paintRow(department, chosen, zone)}
+        ${
+          !this.readOnly && saved
+            ? html`<p slot="row" class="period-saved" data-test="period-saved">
+                ${format("period.saved_in_week", { name: saved.name })}
+              </p>`
+            : nothing
+        }
         <paint-grid
           .target=${`${this.seasonId}/${key}`}
           .columns=${this.columns()}

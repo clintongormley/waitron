@@ -1,39 +1,49 @@
 import { t as tableText } from "@waitron/dashboard-kit";
 import type { CalendarColour } from "@waitron/shared";
-import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   rowActionTail,
   baseStyles,
   leftToBrowser,
+  navigationGuardFor,
   pageTitleStyles,
   UrlStateController,
   type DataTableColumn,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { PaintedIn } from "../period-delete.js";
-import { format } from "./hours-view.js";
-import { periodsPath, seasonPainterPath, specialDayPainterPath } from "./opening-hours-paths.js";
+import { format, formatLocale } from "./hours-view.js";
+import {
+  hoursPath,
+  periodPath,
+  periodsPath,
+  seasonPainterPath,
+  specialDayPainterPath,
+} from "./opening-hours-paths.js";
 import type { OpeningHoursApi, PeriodDeleteImpact } from "./opening-hours-client.js";
 import type { PeriodDeleteDialog } from "./period-delete-dialog.js";
 import { PeriodEditing } from "./period-editing.js";
-import { PERIOD_COLOUR_TOKENS } from "./period-colour-styles.js";
-import { SEASON_TINT_TOKENS, seasonTints } from "./season-tint.js";
+import { guideHref } from "./help-guide.js";
+import { periodHours, periodHoursDays, type PeriodHours } from "./period-hours-summary.js";
+import { periodsListStyles } from "./periods-list.styles.js";
+import { seasonWeek } from "./season-choice.js";
+import { seasonTints } from "./season-tint.js";
 import { refusalOf } from "./refusal.js";
 import { t } from "./strings.js";
 import "./period-delete-dialog.js";
 
 type Department = OpeningHoursModel["departments"][number];
 type Period = Department["periods"][number];
-export type PeriodRow =
-  | ({ kind: "department" } & Department)
-  | ({ kind: "period"; departmentId: string; departmentName: string } & Period);
+type ListedPeriod = Period & { kind: "period"; departmentId: string; hours: PeriodHours[] };
+export type PeriodRow = ({ kind: "department" } & Department) | ListedPeriod;
 
 type Deletion = {
   period: Period;
@@ -45,101 +55,10 @@ type Deletion = {
   busy: boolean;
 };
 
-const swatchColours = unsafeCSS(
-  Object.entries(PERIOD_COLOUR_TOKENS)
-    .map(([colour, { fill }]) => `wt-data-table::part(colour-${colour}) { background: ${fill}; }`)
-    .join("\n"),
-);
-const chipTints = unsafeCSS(
-  Object.entries(SEASON_TINT_TOKENS)
-    .map(
-      ([colour, { tint, onTint, line }]) =>
-        `wt-data-table::part(tint-${colour}) { background: ${tint}; color: ${onTint}; border-color: ${line}; }`,
-    )
-    .join("\n"),
-);
-
-/** Every active department's periods, grouped under it. Cell markup lives in the table's shadow
- *  root, so each colour and season tint is its own part. */
 @customElement("periods-list")
 export class PeriodsList extends LitElement {
-  static override styles = [
-    baseStyles,
-    pageTitleStyles,
-    css`
-      :host {
-        display: block;
-        min-width: 0;
-      }
-      .toolbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-        margin-block-end: var(--wt-space-4);
-      }
-      h1 {
-        margin: 0;
-        overflow-wrap: anywhere;
-      }
-      .toolbar > div {
-        min-width: 0;
-        max-width: 100%;
-      }
-      nav {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        color: var(--wt-color-primary-text);
-      }
-      wt-data-table::part(swatch) {
-        display: inline-block;
-        flex-shrink: 0;
-        inline-size: var(--wt-space-4);
-        block-size: var(--wt-space-4);
-        margin-inline-end: var(--wt-space-2);
-        border-radius: var(--wt-radius-sm);
-        border: 1px solid transparent;
-        vertical-align: middle;
-      }
-      ${swatchColours}
-      wt-data-table::part(not-painted) {
-        color: var(--wt-color-warning);
-      }
-      wt-data-table::part(department-cell) {
-        background: var(--wt-color-bg);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      wt-data-table::part(no-periods) {
-        margin-inline-start: var(--wt-space-3);
-        color: var(--wt-color-text-muted);
-        font-weight: var(--wt-font-weight-normal);
-      }
-      wt-data-table::part(chips) {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-1);
-        max-inline-size: calc(1.25 * var(--wt-cell-name-max-width));
-      }
-      wt-data-table::part(chip) {
-        padding: 0 var(--wt-space-2);
-        border: 1px solid var(--wt-color-palette-purple);
-        border-radius: var(--wt-radius-full);
-        color: var(--wt-color-text);
-        text-decoration: none;
-        white-space: nowrap;
-      }
-      wt-data-table::part(chip):focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-      ${chipTints}
-      .parent {
-        color: var(--wt-color-primary-text);
-      }
-    `,
-  ];
+  static override styles = [baseStyles, pageTitleStyles, periodsListStyles];
+
   @property({ attribute: false }) api!: OpeningHoursApi;
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) draftParent?: object;
@@ -154,6 +73,7 @@ export class PeriodsList extends LitElement {
     chooseDepartment: true,
     page: true,
     onClose: () => this.navigate(null, true),
+    onCreated: (periodId, departmentId) => this.openSavedPeriod(periodId, departmentId),
     paintedIn: (periodId) => this.painted?.get(periodId),
     paintedInLinks: true,
     readOnly: () => this.readOnly,
@@ -177,6 +97,20 @@ export class PeriodsList extends LitElement {
         replace,
       ),
     ).then(() => this.restoreAddress());
+  }
+  private periodHoursHref(seasonId: string, departmentId: string, periodId: string) {
+    return `${seasonPainterPath({ seasonId, departmentId, paint: periodId })}?back=${periodsPath}`;
+  }
+  private openSavedPeriod(periodId: string, departmentId: string) {
+    const season = this.currentSeason();
+    if (!season) {
+      this.navigate(null, true);
+      return;
+    }
+    const href = this.periodHoursHref(season.id, departmentId, periodId);
+    const guard = navigationGuardFor(window);
+    if (guard) void guard.write(href, true);
+    else history.replaceState(history.state, "", href);
   }
   private restoreAddress() {
     if (this.url.read("dashboard") !== "periods") return;
@@ -263,11 +197,57 @@ export class PeriodsList extends LitElement {
   private menuName(id: string) {
     return this.lookup().menuNames.get(id) ?? id;
   }
-  private paintedInCell(row: PeriodRow & { kind: "period" }) {
+  private currentSeason() {
+    const model = this.model;
+    return model?.seasons.find(({ id }) => id === model.currentSeasonId) ?? model?.seasons[0];
+  }
+  private hoursSpans(spans: readonly string[], prefix = "") {
+    return spans.map(
+      (span, index) =>
+        html`${index === 0 ? nothing : " "}<span part="hours-span"
+            >${index === 0 ? prefix : ""}${span}${index < spans.length - 1 ? "," : ""}</span
+          >`,
+    );
+  }
+  private hoursCell(row: ListedPeriod, phone = false) {
+    if (row.hours.length > 3) return html`<span part="muted">${t("period.hours_vary")}</span>`;
+    if (row.hours.length)
+      return phone
+        ? row.hours.map(
+            (run, index) =>
+              html`${index === 0 ? nothing : " "}${this.hoursSpans(
+                run.spans,
+                `${index === 0 ? "" : "· "}${periodHoursDays(run)} `,
+              )}`,
+          )
+        : row.hours.map(
+            (run) =>
+              html`<span part="hours-line"
+                ><span part="hours-label muted">${periodHoursDays(run)}</span>
+                <span>${this.hoursSpans(run.spans)}</span></span
+              >`,
+          );
+    const painted = this.painted?.get(row.id);
+    if (!painted) return nothing;
+    if (painted.seasons.length || painted.specialDays.length) return "—";
+    const season = this.currentSeason();
+    return html`<span part="muted">${t("period.no_hours")}</span>${
+        !this.readOnly && season
+          ? html` <a
+              part="set-hours"
+              href=${this.periodHoursHref(season.id, row.departmentId, row.id)}
+              >${t("period.set_hours")}</a
+            >`
+          : nothing
+      }`;
+  }
+  private paintedInCell(row: ListedPeriod, phone = false) {
     const painted = this.painted?.get(row.id);
     if (!painted) return nothing;
     if (!painted.seasons.length && !painted.specialDays.length)
-      return html`<span part="not-painted">${t("period.not_painted")}</span>`;
+      return phone
+        ? nothing
+        : html`<span part="not-painted muted">${t("period.not_painted")}</span>`;
     const { tints } = this.lookup();
     return html`<span part="chips"
       >${painted.seasons.map(
@@ -275,6 +255,7 @@ export class PeriodsList extends LitElement {
           html`<a
             part=${`chip tint-${tints.get(season.id) ?? "grey"}`}
             data-painted-in
+            aria-label=${format("period.open_in_season", { period: row.name, season: season.name })}
             href=${`${seasonPainterPath({ seasonId: season.id, departmentId: row.departmentId })}?back=${periodsPath}`}
             >${season.name}</a
           >`,
@@ -283,6 +264,7 @@ export class PeriodsList extends LitElement {
           html`<a
             part="chip special-day"
             data-painted-in
+            aria-label=${format("period.open_on_day", { period: row.name, day: day.name })}
             href=${`${specialDayPainterPath({ specialDayId: day.id })}?back=${periodsPath}`}
             >${day.name}</a
           >`,
@@ -309,7 +291,10 @@ export class PeriodsList extends LitElement {
   private floorPlanCell(row: PeriodRow) {
     if (row.kind !== "period") return nothing;
     const sets = this.plannedDepartments()?.get(row.departmentId)?.sets ?? [];
-    if (row.floorPlanSetId === null) return sets.length === 0 ? "—" : nothing;
+    if (row.floorPlanSetId === null) {
+      const inherited = sets.find(({ isDefault }) => isDefault);
+      return inherited ? html`<span part="muted">${inherited.name}</span>` : "—";
+    }
     return sets.find(({ id }) => id === row.floorPlanSetId)?.name ?? "—";
   }
   private actions(row: PeriodRow) {
@@ -338,19 +323,83 @@ export class PeriodsList extends LitElement {
     if (period) this.navigate(period.id);
   }
 
+  private swatch(row: ListedPeriod) {
+    return html`<span part=${`swatch colour-${row.colour}`} data-colour=${row.colour}></span>`;
+  }
+  private staffMenus(row: ListedPeriod): string {
+    return row.staffMenuIds.map((id) => this.menuName(id)).join(", ");
+  }
+  private phoneEdit(event: MouseEvent, row: ListedPeriod) {
+    if (leftToBrowser(event) || event.defaultPrevented) return;
+    const control = event
+      .composedPath()
+      .find((node) => node instanceof Element && node.matches("a, wt-row-actions"));
+    if (control instanceof Element && !control.hasAttribute("data-own-click")) return;
+    event.preventDefault();
+    this.edit(row);
+  }
+  private phoneList(groups: { department: Department; periods: ListedPeriod[] }[]) {
+    return html`<div class="phone-list">
+      ${groups.map(
+        ({ department, periods }) =>
+          html`<section>
+            <h2>${department.name}</h2>
+            ${
+              periods.length
+                ? html`<ul role="list">
+                    ${periods.map(
+                      (row) =>
+                        html`<li
+                          class="phone-period"
+                          @click=${this.readOnly ? nothing : (event: MouseEvent) => this.phoneEdit(event, row)}
+                        >
+                          <div class="phone-title">
+                            ${this.swatch(row)}
+                            ${
+                              this.readOnly
+                                ? html`<span part="name">${row.name}</span>`
+                                : html`<a part="name" data-own-click href=${periodPath(row.id)}
+                                    >${row.name}</a
+                                  >`
+                            }
+                          </div>
+                          ${this.readOnly ? nothing : this.actions(row)}
+                          <div part="phone-hours">${this.hoursCell(row, true)}</div>
+                          <div part="phone-menus">
+                            ${[this.menuName(row.menuId), this.staffMenus(row)].filter(Boolean).join(", ")}
+                          </div>
+                          ${this.paintedInCell(row, true)}
+                        </li>`,
+                    )}
+                  </ul>`
+                : html`<p part="phone-empty">${t("period.no_periods")}</p>`
+            }
+          </section>`,
+      )}
+    </div>`;
+  }
+
   override render() {
     const model = this.model;
-    const rows: PeriodRow[] = (model?.departments ?? [])
+    const season = this.currentSeason();
+    const groups = (model?.departments ?? [])
       .filter((department) => department.active)
-      .flatMap((department) => [
-        { ...department, kind: "department" as const },
-        ...department.periods.map((period) => ({
-          ...period,
-          kind: "period" as const,
-          departmentId: department.id,
-          departmentName: department.name,
-        })),
-      ]);
+      .map((department) => {
+        const week = seasonWeek(department.seasonWeeks, season?.id ?? "");
+        return {
+          department,
+          periods: department.periods.map((period): ListedPeriod => ({
+            ...period,
+            kind: "period",
+            departmentId: department.id,
+            hours: periodHours(week, period.id),
+          })),
+        };
+      });
+    const rows: PeriodRow[] = groups.flatMap(({ department, periods }) => [
+      { ...department, kind: "department" as const },
+      ...periods,
+    ]);
     const columns: DataTableColumn<PeriodRow>[] = [
       {
         key: "period",
@@ -360,9 +409,19 @@ export class PeriodsList extends LitElement {
             return row.periods.length
               ? row.name
               : html`${row.name}<span part="no-periods">${t("period.no_periods")}</span>`;
-          return html`<span part=${`swatch colour-${row.colour}`} data-colour=${row.colour}></span
-            ><span part="name">${row.name}</span>`;
+          return html`${this.swatch(row)}<span part="name">${row.name}</span>`;
         },
+      },
+      {
+        key: "hours",
+        choosable: "shown",
+        label: season
+          ? format(
+              season.id === model?.currentSeasonId ? "period.hours_in_now" : "period.hours_in",
+              { season: season.name },
+            )
+          : t("period.hours"),
+        cell: (row) => (row.kind === "period" ? this.hoursCell(row) : nothing),
       },
       {
         key: "customerMenu",
@@ -374,12 +433,7 @@ export class PeriodsList extends LitElement {
         key: "staffMenus",
         choosable: "shown",
         label: t("opening.staff_menus"),
-        cell: (row) =>
-          row.kind !== "period"
-            ? nothing
-            : row.staffMenuIds.length
-              ? row.staffMenuIds.map((id) => this.menuName(id)).join(", ")
-              : "—",
+        cell: (row) => (row.kind === "period" ? this.staffMenus(row) || "—" : nothing),
       },
       ...(this.plannedDepartments()?.size
         ? [
@@ -426,9 +480,22 @@ export class PeriodsList extends LitElement {
                 </nav>`
               : nothing
           }
-          <h1>
-            ${this.address ? (this.address === "new" ? t("period.add") : model?.departments.flatMap((d) => d.periods).find((p) => p.id === this.address)?.name) : t("period.title")}
-          </h1>
+          <div class="title">
+            <h1>
+              ${this.address ? (this.address === "new" ? t("period.add") : model?.departments.flatMap((d) => d.periods).find((p) => p.id === this.address)?.name) : t("period.title")}
+            </h1>
+            ${
+              this.address
+                ? nothing
+                : html`<wt-help-tooltip
+                    mode="help-mode"
+                    aria-label=${t("period.help")}
+                    guide-href=${guideHref("periods")}
+                    guide-label=${t("period.guide")}
+                    >${t("period.explain")}</wt-help-tooltip
+                  >`
+            }
+          </div>
         </div>
         ${
           this.readOnly || this.address
@@ -445,36 +512,44 @@ export class PeriodsList extends LitElement {
       ${this.paintedInError ? html`<p role="alert" data-test="painted-in-error">${this.paintedInError}</p>` : nothing}
       ${this.periods.floorPlansFailed ? html`<p role="alert" data-test="floor-plans-error">${t("period.floor_plans_load_error")}</p>` : nothing}
       <div ?hidden=${this.address !== null}>
+        <p class="intro">
+          ${t("period.intro")} ${t("period.calendar_before")}<a href=${hoursPath()}
+            >${t("period.calendar_link")}</a
+          >${t("period.calendar_after")}
+        </p>
         ${
           !model
             ? nothing
             : rows.length === 0
               ? html`<p data-test="no-departments">${t("menu.no_departments")}</p>`
               : html`<wt-data-table
-                  wrap-to-fit
-                  aria-label=${t("period.title")}
-                  viewKey="waitron.periods.table"
-                  customiseColumnsLabel=${tableText("table.customise_columns")}
-                  customiseLabel=${tableText("table.customise")}
-                  restoreColumnsLabel=${tableText("table.restore_columns")}
-                  doneLabel=${tableText("table.done")}
-                  moveColumnLabel=${tableText("table.move_column")}
-                  showColumnLabel=${tableText("table.show_column")}
-                  hideColumnLabel=${tableText("table.hide_column")}
-                  alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-                  lastShownColumnLabel=${tableText("table.column_last_shown")}
-                  columnPositionLabel=${tableText("table.column_position")}
-                  .columns=${columns}
-                  .rows=${rows}
-                  .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
-                  .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
-                  hide-tree-spacer
-                  .rowCollapsible=${() => false}
-                  .rowCellParts=${(row: PeriodRow) => (row.kind === "department" ? "department-cell" : "")}
-                  .rowClick=${this.readOnly ? undefined : (row: PeriodRow) => this.edit(row)}
-                  .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
-                  .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
-                ></wt-data-table>`
+                    wrap-to-fit
+                    lang=${formatLocale()}
+                    aria-label=${t("period.title")}
+                    viewKey="waitron.periods.table"
+                    customiseColumnsLabel=${tableText("table.customise_columns")}
+                    customiseLabel=${tableText("table.customise")}
+                    restoreColumnsLabel=${tableText("table.restore_columns")}
+                    doneLabel=${tableText("table.done")}
+                    moveColumnLabel=${tableText("table.move_column")}
+                    showColumnLabel=${tableText("table.show_column")}
+                    hideColumnLabel=${tableText("table.hide_column")}
+                    alwaysShownColumnLabel=${tableText("table.column_always_shown")}
+                    lastShownColumnLabel=${tableText("table.column_last_shown")}
+                    columnPositionLabel=${tableText("table.column_position")}
+                    .columns=${columns}
+                    .rows=${rows}
+                    .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
+                    .rowParent=${(row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
+                    hide-tree-spacer
+                    .rowCollapsible=${() => false}
+                    .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
+                    .rowCellParts=${(row: PeriodRow) => (row.kind === "department" ? "department-cell" : "")}
+                    .rowClick=${this.readOnly ? undefined : (row: PeriodRow) => this.edit(row)}
+                    .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
+                    .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
+                  ></wt-data-table
+                  >${this.phoneList(groups)}`
         }
       </div>
       ${model && !this.readOnly ? this.periods.render() : nothing}

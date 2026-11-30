@@ -29,13 +29,16 @@ afterEach(() => {
   setLocale("en");
 });
 
-async function mount(options: Partial<Pick<SeasonPainter, "zoneId" | "seasonId" | "model">> = {}) {
+async function mount(
+  options: Partial<Pick<SeasonPainter, "zoneId" | "seasonId" | "model" | "initialPeriodId">> = {},
+) {
   const writes: Write[] = [];
   painter = document.createElement("season-painter");
   painter.api = painterApi(writes, () => ({ id: "p-new" }));
   painter.model = options.model ?? painterModel();
   painter.seasonId = options.seasonId ?? "winter";
   painter.departmentId = "d1";
+  painter.initialPeriodId = options.initialPeriodId ?? "";
   if (options.zoneId) painter.zoneId = options.zoneId;
   painter.open = true;
   applyTokens(painter);
@@ -76,6 +79,44 @@ it("keeps the painting instructions in help mode without a Periods link", async 
   await help!.updateComplete;
   expect(help!.guideHref).toBe("/help/es/opening-hours#select-days");
 });
+it("reveals a late-arriving brush on a phone and clears its saved notice on the first paint", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  await page.viewport(390, 900);
+  try {
+    const { painter } = await mount({ initialPeriodId: "brunch" });
+    expect(grid(painter).chosen).toBe("p1");
+    expect(chip(painter, "period-saved")).toBeNull();
+
+    const model = painterModel();
+    const first = model.departments[0]!.periods[0]!;
+    model.departments[0]!.periods = [
+      ...model.departments[0]!.periods,
+      { ...first, id: "early", name: "Early breakfast" },
+      { ...first, id: "late", name: "Late breakfast" },
+      { ...first, id: "brunch", name: "Brunch" },
+    ];
+    painter.model = model;
+    await settle(painter);
+    expect(grid(painter).chosen).toBe("brunch");
+    expect(chip(painter, "period-saved")?.textContent?.trim()).toBe(
+      "Brunch is saved. Drag across the week to give it hours, then Save. Other seasons keep their own weeks: use ‹ › to set them too.",
+    );
+    const brush = chip(painter, "paint-brunch")!;
+    const strip = brush.closest(".pots")!;
+    await expect
+      .poll(() => brush.getBoundingClientRect().right)
+      .toBeLessThanOrEqual(strip.getBoundingClientRect().right + 1);
+    expect(brush.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      strip.getBoundingClientRect().left - 1,
+    );
+    await drag(painter, "1", 3 * 60, 4 * 60);
+    expect(grid(painter).days.get("1")).toContainEqual(slot("brunch", "09:00", "10:00"));
+    expect(chip(painter, "period-saved")).toBeNull();
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
 it("titles the season's week and steps through the seasons with ‹ and ›", async () => {
   const { painter } = await mount();
   const navigations: unknown[] = [];
@@ -150,10 +191,12 @@ it("a viewer sees the line saying which weeks it edits too", async () => {
   painter.seasonId = "winter";
   painter.departmentId = "d1";
   painter.readOnly = true;
+  painter.initialPeriodId = "p2";
   painter.open = true;
   applyTokens(painter);
   document.body.append(painter);
   await settle(painter);
+  expect(chip(painter, "period-saved")).toBeNull();
   expect(frame(painter).heading).toBe("Winter: standard week");
   expect(chip(painter, "covers")!.textContent!.trim()).toBe(
     "Every week from 1 Dec to 28 Feb opens these hours, except on special days.",
