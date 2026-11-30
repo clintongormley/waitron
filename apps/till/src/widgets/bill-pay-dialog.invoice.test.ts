@@ -102,8 +102,8 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
   });
 });
 
-describe("Pay while the box's invoice choice is read again", () => {
-  it("keeps Other card machine off while reading or after a failed read, and offers Try again once it failed", async () => {
+describe("Pay while the box's invoice choice is read again, which the till shows as busy", () => {
+  it("keeps Other card machine off and hides the invoice choice", async () => {
     const el = await mount({
       tableName: "Table 4",
       invoiceChoiceOffered: true,
@@ -111,43 +111,15 @@ describe("Pay while the box's invoice choice is read again", () => {
     });
     const manual = () =>
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-quiet-pay-manual]")!;
-    const again = () => el.shadowRoot!.querySelector<HTMLElement>("[data-pay-invoice-reread]");
-    const message = () =>
-      el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
     expect(manual().disabled).toBe(false);
 
-    el.invoiceReread = "reading";
+    el.busy = true;
     await el.updateComplete;
     expect(manual().disabled).toBe(true);
     expect(choice(el)!.hidden).toBe(true);
-    expect(again()).toBeNull();
-    expect(message()).toBe("");
-
-    el.invoiceReread = "failed";
-    await el.updateComplete;
-    expect(manual().disabled).toBe(true);
-    expect(message()).toBe(t("bill_pay.invoice_unread"));
-    const asked = vi.fn();
-    el.addEventListener("bill-pay-invoice-reread", asked);
-    again()!.click();
-    expect(asked).toHaveBeenCalledOnce();
   });
 
-  for (const locale of ["en", "es"] as const)
-    it(`tells staff to press the Try again button drawn under a failed read (${locale})`, async () => {
-      setLocale(locale);
-      const el = await mount({ tableName: "Table 4", invoiceChoiceOffered: true });
-      el.invoiceReread = "failed";
-      await el.updateComplete;
-      const again = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-invoice-reread]")!;
-      const message = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-        "wt-form-actions",
-      )!.error;
-      expect(message).toBe(t("bill_pay.invoice_unread"));
-      expect(message).toContain(again.textContent!.trim());
-    });
-
-  it("keeps the confirm step's Take payment off while the choice is read again and after that read fails", async () => {
+  it("keeps the confirm step's Take payment off", async () => {
     const el = await mount({ quiet: false, tableName: "Table 4", invoiceChoiceOffered: true });
     const asked: unknown[] = [];
     el.addEventListener("bill-pay-preview", (event) => asked.push((event as CustomEvent).detail));
@@ -168,14 +140,12 @@ describe("Pay while the box's invoice choice is read again", () => {
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-pay-confirm]")!;
     expect(take().textContent!.trim()).toBe(t("bill_pay.take"));
     expect(take().disabled).toBe(false);
-    for (const reread of ["reading", "failed"] as const) {
-      el.invoiceReread = reread;
-      await el.updateComplete;
-      expect(take().disabled).toBe(true);
-    }
+    el.busy = true;
+    await el.updateComplete;
+    expect(take().disabled).toBe(true);
   });
 
-  it("keeps Close as deferred payment off while the choice is read again and after that read fails", async () => {
+  it("keeps Close as deferred payment off", async () => {
     const el = await mount({
       tableName: "Table 4",
       invoiceChoiceOffered: true,
@@ -184,10 +154,8 @@ describe("Pay while the box's invoice choice is read again", () => {
     const deferredClose = () =>
       el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-pay-deferred]")!;
     expect(deferredClose().disabled).toBe(false);
-    for (const reread of ["reading", "failed"] as const) {
-      el.invoiceReread = reread;
-      await el.updateComplete;
-      expect(deferredClose().disabled).toBe(true);
-    }
+    el.busy = true;
+    await el.updateComplete;
+    expect(deferredClose().disabled).toBe(true);
   });
 });

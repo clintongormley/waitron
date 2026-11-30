@@ -38,9 +38,6 @@ export interface BillPaying extends PayingOrder {
   /** The printed bill this window paid from was credited and reopened as the bill it is now on. */
   credited?: BillNotice;
   busy: boolean;
-  /** An invoice write from this window is running, or what the box holds is being read again
-   * after it, or that read failed: no payment starts until the box's choice is shown. */
-  invoiceHold?: "writing" | "reading" | "failed";
 }
 
 export interface TablePayQuoteRequest {
