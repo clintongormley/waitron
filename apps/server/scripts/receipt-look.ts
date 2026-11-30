@@ -693,3 +693,54 @@ await ticketPng(
   formatReceipt({ ...deferred(MOCKUP, null), printer: PRINTERS["58mm-203"]! }),
   "a1566-deferred-no-account-58mm-203.png",
 );
+
+// A receipt made a full invoice on a later day: the full invoice and the credit cancelling it.
+const reissuedIn = (locale: string): ReceiptDocumentInput => {
+  const input = fixture(locale);
+  input.result = {
+    ...input.result,
+    invoiceNumber: "FF/12",
+    issuedAt: "2026-08-20T09:15:00.000Z",
+    saleDay: "2026-08-17",
+    replaces: { invoiceNumber: "FS/123", issuedAt: "2026-08-17T20:00:00.000Z" },
+    qr: aeatQr("B12345678", "FF/12", "20-08-2026", "19.69"),
+  };
+  return input;
+};
+const creditIn = (locale: string): ReceiptDocumentInput => ({
+  ...MOCKUP,
+  invoiceLocale: locale,
+  logo: LOGO,
+  result: {
+    ...MOCKUP.result,
+    invoiceType: "F2",
+    invoiceNumber: "FS/124",
+    issuedAt: "2026-08-20T09:15:00.000Z",
+    credits: { invoiceNumber: "FS/123", issuedAt: "2026-08-17T20:00:00.000Z" },
+    total: "-407.00",
+    vatBreakdown: [{ rate: "10.00", base: "-370.00", tax: "-37.00" }],
+    lines: MOCKUP.result.lines.map((sold) => ({
+      ...sold,
+      quantity: `-${sold.quantity}`,
+      gross: `-${sold.gross}`,
+      ...(sold.unitPriceGross === undefined ? {} : { unitPriceGross: sold.unitPriceGross }),
+    })),
+    tender: { method: "unpaid" },
+    qr: aeatQr("B00000000", "FS/124", "20-08-2026", "-407.00"),
+  },
+});
+for (const locale of ["es-ES", "en-GB"]) {
+  const reissued = reissuedIn(locale);
+  const pages = await renderInvoiceRaster(reissued, 300);
+  for (const [index, page] of pages.entries())
+    await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
+      .png()
+      .toFile(join(out, `reissued-${locale}-a4-page${index + 1}.png`));
+  for (const [paper, printer] of Object.entries(PRINTERS)) {
+    await ticketPng(formatReceipt({ ...reissued, printer }), `reissued-${locale}-${paper}.png`);
+    await ticketPng(
+      formatReceipt({ ...creditIn(locale), printer }),
+      `credit-${locale}-${paper}.png`,
+    );
+  }
+}

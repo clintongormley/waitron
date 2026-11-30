@@ -189,6 +189,9 @@ export type ReceiptFacts = ReceiptFigures & {
     duplicate: boolean;
   };
   corrects?: DatedInvoice & { inFull: boolean };
+  /** The receipt a full invoice made of it replaces, or that a credit cancels. */
+  replaces?: DatedInvoice;
+  credits?: DatedInvoice;
   /** Only on a full invoice. */
   customer?: {
     legalName: string;
@@ -539,7 +542,12 @@ export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
   const issuer = result.issuer ?? input.issuer;
   const tradingName = receiptHeader?.tradingName?.trim();
   const { headerSubtitle, phone, email, footerMessage } = receipt;
-  const { corrects, recipient } = result;
+  const { corrects, replaces, credits, recipient } = result;
+  const dated = (invoice: DatedInvoice): DatedInvoice => ({
+    invoiceNumber: invoice.invoiceNumber,
+    issuedAt: invoice.issuedAt,
+    ...offset(invoice),
+  });
   return {
     ...figures,
     labels: receiptLabelsFor(locale),
@@ -578,13 +586,10 @@ export function receiptFacts(input: ReceiptDocumentInput): ReceiptFacts {
     ...(corrects === undefined
       ? {}
       : {
-          corrects: {
-            invoiceNumber: corrects.invoiceNumber,
-            issuedAt: corrects.issuedAt,
-            ...offset(corrects),
-            inFull: corrects.inFull === true,
-          },
+          corrects: { ...dated(corrects), inFull: corrects.inFull === true },
         }),
+    ...(replaces === undefined ? {} : { replaces: dated(replaces) }),
+    ...(credits === undefined ? {} : { credits: dated(credits) }),
     ...(figures.simplified || recipient === undefined
       ? {}
       : {

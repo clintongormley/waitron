@@ -1,9 +1,17 @@
-import { invoiceSeries, nodes, sales, withTransaction, type Transaction } from "@waitron/db";
+import {
+  invoiceSeries,
+  nodes,
+  saleReissues,
+  sales,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiledReceipt, FiscalBackend } from "@waitron/fiscal";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId } from "@waitron/shared";
+import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { printsAsFullInvoice, readInvoiceTyping } from "./invoice-typing.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
@@ -261,5 +269,111 @@ it("types a corrective of a full invoice that does not replace it as R1", async 
       },
     });
     expect(printsAsFullInvoice(typing.invoiceType)).toBe(true);
+  });
+});
+
+const recipientOfCustomer = {
+  taxId: "AB123456",
+  legalName: "Saved Customer",
+  countryCode: "FR",
+  identifierType: "passport",
+  identifierCountryCode: "GB",
+  address: "2 Main Street",
+};
+
+/** The ticket T/4 made a full invoice on a later day: credit T/5 and full invoice F/6. */
+async function insertReissue(tx: Transaction, ticket: typeof sales.$inferSelect) {
+  const [full] = await tx
+    .select({ id: invoiceSeries.id })
+    .from(invoiceSeries)
+    .where(eq(invoiceSeries.code, "F"));
+  const later = { issuedAt: "2026-10-20T10:00:00.000Z", issuedOffsetMinutes: 120 };
+  const [credit, invoice] = await tx
+    .insert(sales)
+    .values([
+      {
+        ...ticket,
+        ...later,
+        id: undefined,
+        invoiceNumber: 5,
+        supplyDay: "2026-10-17",
+        total: -1000,
+        creditsSaleId: ticket.id,
+      },
+      {
+        ...ticket,
+        ...later,
+        ...customer,
+        id: undefined,
+        seriesId: full!.id,
+        invoiceNumber: 6,
+        supplyDay: "2026-10-17",
+      },
+    ])
+    .returning();
+  await tx
+    .insert(saleReissues)
+    .values({ originalSaleId: ticket.id, creditSaleId: credit!.id, invoiceSaleId: invoice!.id });
+  return { credit: credit!, invoice: invoice! };
+}
+
+it("names the receipt on the full invoice and on the credit a reissue made of it", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { ticket } = await insertSales(tx);
+    const { credit, invoice } = await insertReissue(tx, ticket);
+    const receipt = {
+      invoiceNumber: "T/4",
+      issuedAt: "2026-10-16T23:30:00.000Z",
+      issuedOffsetMinutes: 120,
+    };
+    expect(await readInvoiceTyping(tx, invoice)).toEqual({
+      invoiceType: "F1",
+      replaces: receipt,
+      saleDay: "2026-10-17",
+      recipient: recipientOfCustomer,
+    });
+    expect(await readInvoiceTyping(tx, credit)).toEqual({
+      invoiceType: "F2",
+      credits: receipt,
+      saleDay: "2026-10-17",
+    });
+  });
+});
+
+it("names the receipt's replacement, the document standing in its place", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { ticket, refund } = await insertSales(tx);
+    const [replacement] = await tx
+      .insert(sales)
+      .values({
+        ...refund,
+        id: undefined,
+        invoiceNumber: 3,
+        issuedAt: "2026-10-19T08:00:00.000Z",
+        issuedOffsetMinutes: 120,
+        total: 1000,
+        replacesOriginal: true,
+      })
+      .returning();
+    const { credit, invoice } = await insertReissue(tx, ticket);
+    const standing = {
+      invoiceNumber: "R/3",
+      issuedAt: replacement!.issuedAt,
+      issuedOffsetMinutes: 120,
+    };
+    expect((await readInvoiceTyping(tx, invoice)).replaces).toEqual(standing);
+    expect((await readInvoiceTyping(tx, credit)).credits).toEqual(standing);
+  });
+});
+
+it("names no receipt on an ordinary full invoice or ticket", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { invoice, ticket } = await insertSales(tx);
+    const typings = [await readInvoiceTyping(tx, invoice), await readInvoiceTyping(tx, ticket)];
+    expect(typings.map((typing) => typing.invoiceType)).toEqual(["F1", "F2"]);
+    for (const typing of typings) {
+      expect(typing).not.toHaveProperty("replaces");
+      expect(typing).not.toHaveProperty("credits");
+    }
   });
 });

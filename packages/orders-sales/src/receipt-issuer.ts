@@ -28,6 +28,8 @@ export async function readReceiptIssuer(
           taxpayerDomicile: sales.taxpayerDomicile,
           issuedOffsetMinutes: sales.issuedOffsetMinutes,
           issuedAt: sales.issuedAt,
+          id: sales.id,
+          creditsSaleId: sales.creditsSaleId,
           correctsSaleId: sales.correctsSaleId,
           replacesOriginal: sales.replacesOriginal,
           supplyDay: sales.supplyDay,

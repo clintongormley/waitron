@@ -1854,6 +1854,99 @@ describe("the corrective invoice (R5)", () => {
     },
   );
 
+  // A receipt FS/123 made a full invoice on a later day: the full invoice FF/12 and the credit FS/124.
+  const RECEIPT = { invoiceNumber: "FS/123", issuedAt: "2026-08-17T20:00:00.000Z" };
+  const REISSUED: ReceiptDocumentInput["result"] = {
+    ...FULL,
+    invoiceNumber: "FF/12",
+    issuedAt: "2026-08-20T09:15:00.000Z",
+    saleDay: "2026-08-17",
+    replaces: { ...RECEIPT, issuedOffsetMinutes: 120 },
+  };
+  const CREDIT: ReceiptDocumentInput["result"] = {
+    ...CORRECTIVE,
+    corrects: undefined,
+    invoiceType: "F2",
+    invoiceNumber: "FS/124",
+    credits: { ...RECEIPT, issuedOffsetMinutes: 60 },
+  };
+
+  it.each([
+    ["58mm", "es-ES"],
+    ["80mm", "es-ES"],
+    ["58mm", "en-GB"],
+    ["80mm", "en-GB"],
+  ] as const)(
+    "prints a full invoice made of a receipt as replacing it, with the day of sale, on %s in %s",
+    (paperWidth, locale) => {
+      const label = receiptLabelsFor(locale);
+      const lines = printed(REISSUED, paperWidth, locale);
+      const date = paperWidth === "58mm" ? receiptDateTimeNumeric : receiptDateTime;
+      const day = paperWidth === "58mm" ? receiptDayNumeric : receiptDay;
+      expect(joined(lines), lines.join("\n")).toContain(
+        [
+          `${label.invoiceHeading} FF/12`,
+          `${label.date} ${receiptDateTime(REISSUED.issuedAt, locale, 120)}`,
+          `${label.saleDate} ${day("2026-08-17", locale)}`,
+          label.replacesSimplifiedInvoice,
+          `FS/123 ${date(RECEIPT.issuedAt, locale, 120)}`,
+        ].join(" "),
+      );
+      for (const absent of [label.correctiveInvoice, label.rectificationAmount]) {
+        expect(lines.join("\n")).not.toContain(absent);
+      }
+    },
+  );
+
+  it.each([
+    ["58mm", "es-ES"],
+    ["80mm", "es-ES"],
+    ["58mm", "en-GB"],
+    ["80mm", "en-GB"],
+  ] as const)(
+    "prints a credit as a receipt with negative amounts naming the receipt it credits, on %s in %s",
+    (paperWidth, locale) => {
+      const label = receiptLabelsFor(locale);
+      const lines = printed(CREDIT, paperWidth, locale);
+      const date = paperWidth === "58mm" ? receiptDateTimeNumeric : receiptDateTime;
+      expect(joined(lines), lines.join("\n")).toContain(
+        [
+          `FS/124 ${date(CREDIT.issuedAt, locale, 60)}`,
+          label.creditsSimplifiedInvoice,
+          `FS/123 ${date(RECEIPT.issuedAt, locale, 60)}`,
+        ].join(" "),
+      );
+      const dish = CREDIT.lines[0]!.descriptions[locale]!;
+      expect(lines).toContain(`-1 ${dish} ${formatAmount("-6.00", locale)}`);
+      for (const absent of [label.correctiveInvoice, label.rectificationAmount]) {
+        expect(lines.join("\n")).not.toContain(absent);
+      }
+    },
+  );
+
+  it.each(["es-ES", "en-GB"])(
+    "names the replaced and the credited receipt on the A4 page in %s",
+    (locale) => {
+      const label = receiptLabelsFor(locale);
+      const page = (result: ReceiptDocumentInput["result"]) =>
+        layoutA4Invoice({
+          result,
+          issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+          receipt: {},
+          invoiceLocale: locale,
+        })[0]!.elements.flatMap((element) => (element.kind === "text" ? [element.text] : []));
+      const reissued = page(REISSUED);
+      expect(reissued).toContain(
+        `${label.replacesSimplifiedInvoice} FS/123 · ${receiptDateTime(RECEIPT.issuedAt, locale, 120)}`,
+      );
+      expect(reissued).toContain(label.saleDate);
+      expect(reissued).toContain(receiptDay("2026-08-17", locale));
+      expect(page(CREDIT)).toContain(
+        `${label.creditsSimplifiedInvoice} FS/123 · ${receiptDateTime(RECEIPT.issuedAt, locale, 60)}`,
+      );
+    },
+  );
+
   it("marks a reprint as a copy", () => {
     const input = {
       result: CORRECTIVE,

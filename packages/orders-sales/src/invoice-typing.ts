@@ -1,11 +1,13 @@
 import { eq } from "drizzle-orm";
-import { invoiceSeries, sales, type Transaction } from "@waitron/db";
-import { formatInvoiceNumber } from "@waitron/core";
-import { localCalendarDate } from "@waitron/shared";
+import { invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
+import { formatInvoiceNumber, replacementOrSelf } from "@waitron/core";
+import { localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
 import { storedRecipientIdentifier, type InvoiceRecipient } from "./invoice-selection.js";
 
 export type TypedSale = Pick<
   typeof sales.$inferSelect,
+  | "id"
+  | "creditsSaleId"
   | "correctsSaleId"
   | "replacesOriginal"
   | "supplyDay"
@@ -19,15 +21,20 @@ export type TypedSale = Pick<
   | "counterpartyAddress"
 >;
 
+export interface NamedInvoice {
+  invoiceNumber: string;
+  issuedAt: string;
+  issuedOffsetMinutes?: number;
+}
+
 export interface InvoiceTyping {
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
   /** On a corrective invoice (R1, R4, R5), the invoice it corrects; `inFull` when it replaces it whole. */
-  corrects?: {
-    invoiceNumber: string;
-    issuedAt: string;
-    issuedOffsetMinutes?: number;
-    inFull?: true;
-  };
+  corrects?: NamedInvoice & { inFull?: true };
+  /** On a full invoice a receipt was made (`sale_reissues`), and on the credit cancelling that
+   * receipt: the receipt's replacement when it has one, else the receipt. */
+  replaces?: NamedInvoice;
+  credits?: NamedInvoice;
   /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day: an F1/F2 issued on a later day, or a replacement. */
   saleDay?: string;
   recipient?: InvoiceRecipient;
@@ -67,6 +74,47 @@ function saleDayOf(sale: TypedSale): Pick<InvoiceTyping, "saleDay"> {
     : {};
 }
 
+async function namedInvoice(tx: Transaction, saleId: string): Promise<NamedInvoice> {
+  const [named] = await tx
+    .select({
+      code: invoiceSeries.code,
+      invoiceNumber: sales.invoiceNumber,
+      issuedAt: sales.issuedAt,
+      issuedOffsetMinutes: sales.issuedOffsetMinutes,
+    })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(eq(sales.id, saleId));
+  return {
+    invoiceNumber: formatInvoiceNumber(named!.code, named!.invoiceNumber),
+    issuedAt: new Date(named!.issuedAt).toISOString(),
+    issuedOffsetMinutes: named!.issuedOffsetMinutes,
+  };
+}
+
+async function standingReceipt(tx: Transaction, receiptId: string): Promise<NamedInvoice> {
+  return namedInvoice(tx, await replacementOrSelf(tx, brandSaleId(receiptId)));
+}
+
+/** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing. */
+async function reissueLinks(
+  tx: Transaction,
+  sale: TypedSale,
+  full: boolean,
+): Promise<Pick<InvoiceTyping, "replaces" | "credits">> {
+  if (sale.creditsSaleId !== null) {
+    return { credits: await standingReceipt(tx, sale.creditsSaleId) };
+  }
+  if (!full) return {};
+  const [reissue] = await tx
+    .select({ originalSaleId: saleReissues.originalSaleId })
+    .from(saleReissues)
+    .where(eq(saleReissues.invoiceSaleId, sale.id));
+  return reissue === undefined
+    ? {}
+    : { replaces: await standingReceipt(tx, reissue.originalSaleId) };
+}
+
 /**
  * An ordinary sale is F1 when it names a customer and F2 otherwise. A corrective naming a customer
  * corrects a full invoice: R4 when it replaces it, R1 otherwise; one naming nobody is R5. Each
@@ -78,26 +126,15 @@ export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promi
   if (sale.correctsSaleId === null) {
     return {
       invoiceType: full ? "F1" : "F2",
+      ...(await reissueLinks(tx, sale, full)),
       ...saleDayOf(sale),
       ...recipient,
     };
   }
-  const [corrected] = await tx
-    .select({
-      code: invoiceSeries.code,
-      invoiceNumber: sales.invoiceNumber,
-      issuedAt: sales.issuedAt,
-      issuedOffsetMinutes: sales.issuedOffsetMinutes,
-    })
-    .from(sales)
-    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .where(eq(sales.id, sale.correctsSaleId));
   return {
     invoiceType: full ? (sale.replacesOriginal ? "R4" : "R1") : "R5",
     corrects: {
-      invoiceNumber: formatInvoiceNumber(corrected!.code, corrected!.invoiceNumber),
-      issuedAt: new Date(corrected!.issuedAt).toISOString(),
-      issuedOffsetMinutes: corrected!.issuedOffsetMinutes,
+      ...(await namedInvoice(tx, sale.correctsSaleId)),
       ...(sale.replacesOriginal ? { inFull: true as const } : {}),
     },
     ...saleDayOf(sale),
