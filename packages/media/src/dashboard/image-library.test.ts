@@ -2,7 +2,7 @@ import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-
 import { invalidateMediaImages } from "@waitron/ui/src/live-media-image.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyTokens, setContentLanguages } from "@waitron/ui";
+import { applyTokens, NavigationGuard, setContentLanguages } from "@waitron/ui";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import {
   codeMessage,
@@ -250,6 +250,27 @@ it("refreshes image ordering passively after content-language settings change", 
   ).toBe("Draft");
 });
 
+it("clears a failed background read when a later update refreshes the library", async () => {
+  const liveData = new LiveData();
+  const background = api();
+  await mount(Object.assign(api(), { background, liveData }));
+  const alert = () => el.shadowRoot!.querySelector("[role=alert]");
+  background.listImages.mockRejectedValueOnce(new Error("offline"));
+  liveData.invalidate([{ type: "media_images" }]);
+  await vi.waitFor(() =>
+    expect(alert()?.textContent).toContain("The image library could not be loaded."),
+  );
+  expect(el.shadowRoot!.querySelector("[data-image=one]")).not.toBeNull();
+
+  const recovered = { ...image, id: "two", names: { en: "Toast", es: "Toast" } };
+  background.listImages.mockResolvedValue({ images: [recovered], total: 1 });
+  liveData.invalidate([{ type: "media_images" }]);
+  await vi.waitFor(() => {
+    expect(el.shadowRoot!.querySelector("[data-image=two] h2")?.textContent).toBe("Toast");
+    expect(alert()).toBeNull();
+  });
+});
+
 // `countUsages` (packages/media/src/images.ts) counts a live or queued version's photos, and an
 // include folder's, from these.
 it.each(["menu_releases", "menu_version_images", "section_members"])(
@@ -397,6 +418,33 @@ it("asks the server nothing when the sort already shown is chosen again", async 
   expect(client.listImages).toHaveBeenCalledTimes(before);
   expect(sort.value).toBe("date-asc");
 });
+
+it.each([
+  ["search", 'No photos match "octopus $&".', "Clear search"],
+  ["unused", "No photos are unused.", "Clear filter"],
+  ["low_resolution", "No photos have low resolution.", "Clear filter"],
+] as const)(
+  "explains an empty %s result and clears the restriction",
+  async (filter, message, action) => {
+    const client = await mount();
+    client.listImages.mockResolvedValueOnce({ images: [], total: 0, unusedTotal: 0 });
+    const root = el.shadowRoot!;
+    if (filter === "search") field("image-search", "octopus $&");
+    else await chooseOption(root.querySelector("wt-combobox[name=image-show]")!, filter);
+    await expect.poll(() => root.querySelector(".empty-results p")?.textContent).toBe(message);
+    const clear = root.querySelector<HTMLElement>("[data-test=clear-image-filters]")!;
+    expect(clear.textContent?.trim()).toBe(action);
+    clear.click();
+    await expect.poll(() => root.querySelector("[data-image=one]")).not.toBeNull();
+    expect(client.listImages).toHaveBeenLastCalledWith({
+      search: "",
+      language: "en-GB",
+      sort: "relevance",
+      offset: 0,
+      limit: 24,
+    });
+  },
+);
 
 it("sends search and sort to the server", async () => {
   const client = await mount();
@@ -697,6 +745,10 @@ it("deletes unused images only after confirmation", async () => {
   );
   expect(status?.getAttribute("role")).toBe("status");
   expect(statusWhenRefreshed).toBe("Photo deleted");
+  const notice = status!.querySelector("wt-notice")!;
+  notice.reducedMotion = true;
+  notice.duration = 1;
+  await vi.waitFor(() => expect(status!.textContent?.trim()).toBe(""));
 });
 
 it("retains deletion confirmation after a failure and allows it to be dismissed", async () => {
@@ -1747,6 +1799,140 @@ it("lists every place the image is used under a heading, each linked to the plac
   expect(el.shadowRoot!.getElementById(list.getAttribute("aria-labelledby")!)!.textContent).toBe(
     "Where it is used",
   );
+});
+
+it("keeps the library's search, sort, filter and page when following an image use", async () => {
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", "/images");
+  const guard = new NavigationGuard(window, {
+    isDirty: () => false,
+    request: async (proceed) => {
+      await proceed();
+      return "proceeded";
+    },
+  });
+  const replace = vi.spyOn(history, "replaceState");
+  onTestFinished(() => {
+    replace.mockRestore();
+    guard.dispose();
+    history.replaceState(state, "", address);
+  });
+
+  const client = api();
+  client.listImages.mockResolvedValue({ images: [image], total: 25 });
+  client.getImage.mockResolvedValue({ image, uses: everyKindOfUse.slice(0, 1) });
+  await mount(client);
+  await chooseOption(
+    el.shadowRoot!.querySelector("wt-combobox[name=image-show]")!,
+    "low_resolution",
+  );
+  await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=image-sort]")!, "date-asc");
+  field("image-search", "bread & toast");
+  await vi.waitFor(() =>
+    expect(client.listImages).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: "bread & toast" }),
+    ),
+  );
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>("nav wt-button")].at(-1)!.click();
+  await vi.waitFor(() =>
+    expect(client.listImages).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 24 })),
+  );
+  thumbnail().click();
+  const modal = await openedViewer();
+  await expect.poll(usesShown).toEqual([["Toast", "/products/product/toast"]]);
+  expect(location.search).toBe("");
+  const link = modal.querySelector<HTMLAnchorElement>(".uses a")!;
+  const nativeClick = new MouseEvent("click", {
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+    metaKey: true,
+  });
+  let handled = true;
+  el.addEventListener(
+    "click",
+    (event) => {
+      handled = event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  link.dispatchEvent(nativeClick);
+  expect(handled).toBe(false);
+  expect(location.pathname).toBe("/images");
+  expect(replace).not.toHaveBeenCalled();
+  link.addEventListener("click", (event) => event.preventDefault(), { capture: true, once: true });
+  link.click();
+  expect(location.pathname).toBe("/images");
+  expect(replace).not.toHaveBeenCalled();
+  await userEvent.click(link);
+  expect(location.pathname).toBe("/products/product/toast");
+  const savedView =
+    "/images?image-search=bread+%26+toast&image-show=low_resolution&image-sort=date-asc&image-page=2";
+  expect(replace).toHaveBeenCalledExactlyOnceWith(
+    expect.anything(),
+    "",
+    new URL(savedView, address).href,
+  );
+
+  el.remove();
+  history.back();
+  await expect
+    .poll(() => new URL(guard.href).pathname + new URL(guard.href).search)
+    .toBe(savedView);
+  client.listImages.mockClear();
+  await mount(client);
+  expect(client.listImages).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      search: "bread & toast",
+      sort: "date",
+      direction: "asc",
+      show: "low_resolution",
+      offset: 24,
+    }),
+  );
+});
+
+it.each([
+  [501, "1.5", ""],
+  [500, "1", "x".repeat(500)],
+  [1, "1e20", "x"],
+])(
+  "restores a saved view with %i search characters and page %s",
+  async (length, pageNumber, search) => {
+    const address = location.href;
+    const state: unknown = history.state;
+    const query = new URLSearchParams({
+      "image-search": "x".repeat(length),
+      "image-show": "unknown",
+      "image-sort": "constructor",
+      "image-page": pageNumber,
+    });
+    history.replaceState(null, "", `/images?${query}`);
+    onTestFinished(() => history.replaceState(state, "", address));
+    const client = await mount();
+    expect(client.listImages).toHaveBeenCalledExactlyOnceWith({
+      language: "en-GB",
+      search,
+      sort: "relevance",
+      offset: 0,
+      limit: 24,
+    });
+  },
+);
+
+it("opens framing directly from the photo's tile menu", async () => {
+  await mount();
+  const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    "[data-image=one] wt-row-actions",
+  )!;
+  await menu.updateComplete;
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  await userEvent.click(menu.querySelector("[data-test=frame-one]")!);
+  const framing = el.shadowRoot!.querySelector("media-photo-framing-dialog");
+  expect(framing?.framing).toEqual({ x: 5000, y: 5000, zoom: 100 });
+  expect(framing?.source).toBe(`/media/${image.sourceFilename}`);
 });
 
 it("says plainly when the image is not used anywhere", async () => {
