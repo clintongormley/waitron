@@ -375,7 +375,9 @@ export class MenuOnlinePreview extends LitElement {
     const doc = this.renderRoot.querySelector("iframe")?.contentDocument;
     const request = ++this.#printRequest;
     if (
-      doc?.readyState !== "complete" ||
+      // The initial about:blank document can already be complete.
+      doc?.URL !== "about:srcdoc" ||
+      doc.readyState !== "complete" ||
       this.answer?.state !== "published" ||
       !this.showingPaper ||
       !this.print
