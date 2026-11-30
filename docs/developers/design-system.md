@@ -970,10 +970,11 @@ Email it are a `wt-segmented-control` with `variant="dark"`, shown only when ema
 Its Printer dropdown lists the A4 printers under "A4 printers", the device's own invoice printer
 first with "This till's invoice printer" (or "This phone's…") as its second line, then the others
 in the server's name order; then, under "Receipt printers", the device's own invoice printer when
-it is a receipt printer, its own receipt printer with "This till's receipt printer" (or "This
-phone's…") as its second line, and the others by name, or a plain "Receipt printer" row when none
-of its own is listed; each A4 row reads closed as "{name} (A4)" and each receipt row as "{name}
-(receipt)", and the dropdown keeps that order (`preserve-order`).
+it is a receipt printer, with the same second line, its own receipt printer with "This till's
+receipt printer" (or "This phone's…") as its second line, the others by name, and last a plain
+"Receipt printer" row when no receipt printer of its own is listed; each A4 row reads closed as
+"{name} (A4)" and each receipt row as "{name} (receipt)", and the dropdown keeps that order
+(`preserve-order`).
 
 Set `rising` to make the panel a sheet risen from the bottom of the screen: rounded top corners
 edged with a border-coloured line, a border-coloured handle above the header, so both show in
@@ -1651,8 +1652,9 @@ The bill picker and its actions sit together before the Eat here / Take away con
   pointing to Record unpaid departure, brought into view at 1024×768 and at 390×844; when what stops
   it is a bill paid over its total, it says so with that bill's name and excess, with Go to Bill N,
   or no button when that bill is on screen, and no unpaid-departure line); Print the
-  bill's answer, either a `role="status"` "Bill issued" line or the not-served list
-  (`role="alert"`, with Mark served where it applies, Cancel and Print anyway, brought into view
+  bill's answer, either a `role="status"` "Bill issued" line, followed, when the full invoice went
+  to another receipt printer, by its own `role="status"` line "{chosen} was not available, so the
+  invoice went to {printer}.", or the not-served list (`role="alert"`, with Mark served where it applies, Cancel and Print anyway, brought into view
   the same way); `screens/bill-money-notice.ts`'s `role="status"` notices: "Being paid on Bill 3"
   while the bill's chosen items wait for their card on a bill of their own, and, for a bill paid over
   its total, "Paid €5.00 more than this bill comes to" with Refund €5.00 and, where the venue takes
