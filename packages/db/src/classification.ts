@@ -280,6 +280,7 @@ const HOSTED_CLASSIFICATION: readonly ClassifiedTable[] = [
   ),
 
   // menu
+  classify("media_fonts", "state", "customer menu font bytes keyed by content hash"),
   classify("customer_menu_styles", "state", MENU_STATE),
   classify("units", "state", MENU_STATE),
   classify("menu_items", "state", MENU_STATE),
@@ -331,7 +332,6 @@ const HOSTED_CLASSIFICATION: readonly ClassifiedTable[] = [
   // media
   classify("media_images", "state", "shared image metadata; copied to standbys"),
   classify("media_blobs", "state", "shared image bytes keyed by content hash"),
-  classify("media_fonts", "state", "customer menu font bytes keyed by content hash"),
 
   // identity: every table means the same on every node of the venue. A sign-in's cookie token is
   // stored only as its hash, so neither that session's row id nor its stored hash, read from a copy

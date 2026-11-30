@@ -2,6 +2,7 @@ import type { ChangeSource } from "@waitron/shared";
 
 /** The tables this module's code owns. They live in core's set, which classifies them. */
 export const MENU_TABLES = [
+  "media_fonts",
   "customer_menu_styles",
   "units",
   "menu_items",

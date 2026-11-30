@@ -432,10 +432,11 @@ Choose **Paper** in the style window to check how it looks with your current Pri
 
 Under **Logo**, choose **Add a logo** to show a library image in place of the menu name.
 Use **Dish names** and **Lines** to try capitals or lines between dishes.
-Choose a built-in face, or use **Upload a heading font** or **Upload a text font** to choose a
+Choose a built-in font, or use **Upload a heading font** or **Upload a text font** to choose a
 WOFF2 file up to 256 KiB for each.
 Check that its licence allows online use, PDF embedding and configuration export.
-Try it on **Phone**, **Computer** and **Paper**. Choose a built-in face again to remove the upload.
+Try it on **Phone**, **Computer** and **Paper**. To remove the uploaded font from the style, choose a
+built-in font.
 Before choosing **Save style**, check which other menus share the style. If you picked a
 different style, save the tab to apply your choice. Choose **Save as new style…** to name a
 separate style and apply it to this menu straight away. You can change styles without publishing

@@ -365,6 +365,36 @@ it("shares uploaded bytes across styles until the last reference is removed", as
   expect((await f.readFont(hash)).status).toBe(404);
 });
 
+it("keeps a shared font when deleting a style and drops it with the last style", async () => {
+  const f = await fixture();
+  const { hash, name, bytes } = customerMenuTestFont();
+  const font = { name, base64: bytes.toString("base64") };
+  const resource = "customer-style";
+  const remove = (id: string) =>
+    f.send("PATCH", { action: "delete", styleId: id }, undefined, resource);
+  const saved = await f.send(
+    "PUT",
+    { styleId, appearance: { headingFontFile: font } },
+    undefined,
+    resource,
+  );
+  expect(saved.status).toBe(200);
+  const copy = await f.send(
+    "POST",
+    { styleId, name: "Garden", appearance: {} },
+    undefined,
+    resource,
+  );
+  expect(copy.status).toBe(201);
+  const { id } = await copy.json();
+
+  expect((await remove(styleId)).status).toBe(200);
+  expect((await f.readFont(hash)).status).toBe(200);
+  expect((await f.send("PUT", { ...settings, styleId: null })).status).toBe(200);
+  expect((await remove(id)).status).toBe(200);
+  expect((await f.readFont(hash)).status).toBe(404);
+});
+
 it("refuses an invalid uploaded font at its picker", async () => {
   const f = await fixture();
   const refused = await f.send(

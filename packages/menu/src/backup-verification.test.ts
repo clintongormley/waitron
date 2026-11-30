@@ -11,6 +11,7 @@ import {
   menuReleases,
   menuVersionImages,
   menuVersions,
+  mediaFonts,
   CORE_CLASSIFICATION,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -167,6 +168,18 @@ describe("menu backup evidence", () => {
   });
   it.each(["menu_versions", "menu_version_images"])("refuses missing %s history", async (table) => {
     await corrupt(restored, `delete from "${table}"`);
+    expect((await run()).status).toBe("invalid");
+  });
+  it("refuses a restored copy with changed customer menu font bytes", async () => {
+    const bytes = Uint8Array.of(1, 2, 3);
+    const font = {
+      hash: createHash("sha256").update(bytes).digest("hex"),
+      name: "Menu.woff2",
+      bytes,
+    };
+    for (const { db } of [original, restored]) await db.insert(mediaFonts).values(font);
+    expect(await run()).toEqual(passed);
+    await restored.db.update(mediaFonts).set({ bytes: Uint8Array.of(1, 2, 4) });
     expect((await run()).status).toBe("invalid");
   });
   it("compares current configuration too", async () => {
