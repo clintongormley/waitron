@@ -537,6 +537,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "This invoice cannot be corrected.",
     es: "Esta factura no se puede rectificar.",
   },
+  "sale.reissue_not_admitted": {
+    en: "This receipt cannot be made a full invoice.",
+    es: "Este ticket no se puede convertir en factura completa.",
+  },
+  "fiscal.credit_not_admitted": {
+    en: "This receipt cannot be made a full invoice.",
+    es: "Este ticket no se puede convertir en factura completa.",
+  },
   "sale.correction_exceeds_total": {
     en: "That is more than is left of this receipt after the money already refunded.",
     es: "Es más de lo que queda de este ticket después del dinero ya devuelto.",
@@ -1158,6 +1166,77 @@ const CORRECTION_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
   filed_figures_changed: FIGURES_UNCHECKED,
 };
 
+const AS_IT_IS = {
+  en: "Give the customer the receipt as it is.",
+  es: "Entrega al cliente el ticket tal como está.",
+};
+const NOT_YET = {
+  en: "Receipts like this cannot be made a full invoice yet.",
+  es: "Los tickets así aún no se pueden convertir en factura completa.",
+};
+
+/** Why the fiscal regime would not credit a receipt, by its `reason`; both
+ * `fiscal.credit_not_admitted` and `sale.reissue_not_admitted` carry these. */
+const CREDIT_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
+  unsupported: {
+    en: `Receipts cannot be made full invoices at this venue. ${AS_IT_IS.en}`,
+    es: `En este local los tickets no se pueden convertir en factura completa. ${AS_IT_IS.es}`,
+  },
+  missing: {
+    en: `This receipt has no filing record, so it cannot become a full invoice. ${AS_IT_IS.en}`,
+    es: `Este ticket no tiene registro presentado, así que no se puede convertir en factura completa. ${AS_IT_IS.es}`,
+  },
+  voided: {
+    en: "This receipt was cancelled, so there is nothing to invoice.",
+    es: "Este ticket se anuló, así que no hay nada que facturar.",
+  },
+  not_simplified: {
+    en: "This is not a receipt, so it cannot become a full invoice.",
+    es: "Esto no es un ticket, así que no se puede convertir en factura completa.",
+  },
+  filing_versions_unusable: {
+    en: `This receipt's filed figures cannot be checked, so it cannot become a full invoice. ${AS_IT_IS.en}`,
+    es: `No se pueden comprobar las cifras presentadas de este ticket, así que no se puede convertir en factura completa. ${AS_IT_IS.es}`,
+  },
+};
+
+/** Why `sale.reissue_not_admitted` refused, by its `reason` (packages/core/src/record-reissue.ts). */
+const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
+  ...CREDIT_NOT_ADMITTED,
+  already_reissued: {
+    en: "This receipt is already a full invoice. Find the full invoice in Find a bill to print or send it again.",
+    es: "Este ticket ya es una factura completa. Búscala en Buscar cuenta para imprimirla o enviarla de nuevo.",
+  },
+  is_credit: {
+    en: "This is the credit made when its receipt became a full invoice, so it cannot become one itself.",
+    es: "Es el abono hecho al convertir su ticket en factura completa, así que no puede convertirse en una.",
+  },
+  nothing_left: {
+    en: "Everything on this receipt has been refunded, so there is nothing to invoice.",
+    es: "Todo lo de este ticket se ha devuelto, así que no hay nada que facturar.",
+  },
+  correction_open: {
+    en: "A refund on this receipt is under way. Finish it in Refund, then try again.",
+    es: "Hay una devolución en curso en este ticket. Termínala en Devolución y después inténtalo de nuevo.",
+  },
+  refund_pending: {
+    en: "A card refund on this receipt is still waiting for the card company. Try again once it has finished.",
+    es: "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta. Inténtalo de nuevo cuando termine.",
+  },
+  advance: {
+    en: `This receipt is for a payment on account. ${NOT_YET.en}`,
+    es: `Este ticket es de un pago a cuenta. ${NOT_YET.es}`,
+  },
+  takes_off_advance: {
+    en: `This receipt takes off a payment on account. ${NOT_YET.en}`,
+    es: `Este ticket descuenta un pago a cuenta. ${NOT_YET.es}`,
+  },
+  unpaid: {
+    en: `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en}`,
+    es: `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es}`,
+  },
+};
+
 /** Why `tab.free_item_with_dish` refused, by its `reason`. */
 const FREE_ITEM_WITH_DISH: Record<string, { en: string; es: string }> = {
   free_item: {
@@ -1327,6 +1406,18 @@ export function codeMessage(
     Object.hasOwn(CORRECTION_NOT_ADMITTED, params.reason)
   )
     return pickLocale(CORRECTION_NOT_ADMITTED[params.reason]!, locale);
+  const byReason =
+    code === "sale.reissue_not_admitted"
+      ? REISSUE_NOT_ADMITTED
+      : code === "fiscal.credit_not_admitted"
+        ? CREDIT_NOT_ADMITTED
+        : undefined;
+  if (
+    byReason !== undefined &&
+    typeof params?.reason === "string" &&
+    Object.hasOwn(byReason, params.reason)
+  )
+    return pickLocale(byReason[params.reason]!, locale);
   if (
     code === "tab.free_item_with_dish" &&
     typeof params?.reason === "string" &&
@@ -1586,6 +1677,8 @@ export const CODE_TABLES: Readonly<Record<string, unknown>> = {
   CASH_TAKES,
   DEFERRED_INELIGIBLE,
   CORRECTION_NOT_ADMITTED,
+  CREDIT_NOT_ADMITTED,
+  REISSUE_NOT_ADMITTED,
   FREE_ITEM_WITH_DISH,
   FREE_ITEM_AT_FINISH,
   TAKEN_OFF_NOTHING_LEFT,

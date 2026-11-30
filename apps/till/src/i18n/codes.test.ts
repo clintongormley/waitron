@@ -1865,3 +1865,127 @@ it("asks whether to keep, edit or remove an amount off a dish whose price a save
     "Ha cambiado el precio de un plato con un importe descontado. Elige si mantienes, cambias o quitas el descuento y vuelve a guardar",
   );
 });
+
+const REGIME_REFUSALS = [
+  [
+    "unsupported",
+    "Receipts cannot be made full invoices at this venue. Give the customer the receipt as it is.",
+    "En este local los tickets no se pueden convertir en factura completa. Entrega al cliente el ticket tal como está.",
+  ],
+  [
+    "missing",
+    "This receipt has no filing record, so it cannot become a full invoice. Give the customer the receipt as it is.",
+    "Este ticket no tiene registro presentado, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
+  ],
+  [
+    "voided",
+    "This receipt was cancelled, so there is nothing to invoice.",
+    "Este ticket se anuló, así que no hay nada que facturar.",
+  ],
+  [
+    "not_simplified",
+    "This is not a receipt, so it cannot become a full invoice.",
+    "Esto no es un ticket, así que no se puede convertir en factura completa.",
+  ],
+  [
+    "filing_versions_unusable",
+    "This receipt's filed figures cannot be checked, so it cannot become a full invoice. Give the customer the receipt as it is.",
+    "No se pueden comprobar las cifras presentadas de este ticket, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
+  ],
+] as const;
+
+const NOT_YET = {
+  en: "Receipts like this cannot be made a full invoice yet.",
+  es: "Los tickets así aún no se pueden convertir en factura completa.",
+};
+
+it.each([
+  ...REGIME_REFUSALS,
+  [
+    "already_reissued",
+    "This receipt is already a full invoice. Find the full invoice in Find a bill to print or send it again.",
+    "Este ticket ya es una factura completa. Búscala en Buscar cuenta para imprimirla o enviarla de nuevo.",
+  ],
+  [
+    "is_credit",
+    "This is the credit made when its receipt became a full invoice, so it cannot become one itself.",
+    "Es el abono hecho al convertir su ticket en factura completa, así que no puede convertirse en una.",
+  ],
+  [
+    "nothing_left",
+    "Everything on this receipt has been refunded, so there is nothing to invoice.",
+    "Todo lo de este ticket se ha devuelto, así que no hay nada que facturar.",
+  ],
+  [
+    "correction_open",
+    "A refund on this receipt is under way. Finish it in Refund, then try again.",
+    "Hay una devolución en curso en este ticket. Termínala en Devolución y después inténtalo de nuevo.",
+  ],
+  [
+    "refund_pending",
+    "A card refund on this receipt is still waiting for the card company. Try again once it has finished.",
+    "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta. Inténtalo de nuevo cuando termine.",
+  ],
+  [
+    "advance",
+    `This receipt is for a payment on account. ${NOT_YET.en}`,
+    `Este ticket es de un pago a cuenta. ${NOT_YET.es}`,
+  ],
+  [
+    "takes_off_advance",
+    `This receipt takes off a payment on account. ${NOT_YET.en}`,
+    `Este ticket descuenta un pago a cuenta. ${NOT_YET.es}`,
+  ],
+  [
+    "unpaid",
+    `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en}`,
+    `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es}`,
+  ],
+] as const)("words sale.reissue_not_admitted for %s in English and Spanish", (reason, en, es) => {
+  const params = { saleId: "s1", reason };
+  expect(codeMessage("sale.reissue_not_admitted", "en", params)).toBe(en);
+  expect(codeMessage("sale.reissue_not_admitted", "es", params)).toBe(es);
+});
+
+it.each(REGIME_REFUSALS)(
+  "words fiscal.credit_not_admitted for %s as the full invoice refusal does",
+  (reason, en, es) => {
+    const params = { saleId: "s1", reason };
+    expect(codeMessage("fiscal.credit_not_admitted", "en", params)).toBe(en);
+    expect(codeMessage("fiscal.credit_not_admitted", "es", params)).toBe(es);
+  },
+);
+
+it.each(["sale.reissue_not_admitted", "fiscal.credit_not_admitted"])(
+  "words %s with an unknown or missing reason without the generic message",
+  (code) => {
+    for (const params of [undefined, { reason: "constructor" }, { reason: "already_reissued_x" }]) {
+      expect(codeMessage(code, "en", params)).toBe("This receipt cannot be made a full invoice.");
+      expect(codeMessage(code, "es", params)).toBe(
+        "Este ticket no se puede convertir en factura completa.",
+      );
+    }
+  },
+);
+
+it("does not send staff to somebody else from a full invoice refusal", () => {
+  const reasons = [
+    ...REGIME_REFUSALS.map(([reason]) => reason),
+    "already_reissued",
+    "is_credit",
+    "nothing_left",
+    "correction_open",
+    "refund_pending",
+    "advance",
+    "takes_off_advance",
+    "unpaid",
+  ];
+  for (const reason of reasons) {
+    expect(codeMessage("sale.reissue_not_admitted", "en", { reason })).not.toMatch(
+      /manager|support|contact/i,
+    );
+    expect(codeMessage("sale.reissue_not_admitted", "es", { reason })).not.toMatch(
+      /responsable|soporte|contacte/i,
+    );
+  }
+});
