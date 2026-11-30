@@ -36,6 +36,7 @@ describe("Spain's country-free invoice address", () => {
       es: "España",
       "es-ES": "España",
       "ca-ES": "Espanya",
+      "ca-ES-valencia": "Espanya",
       "gl-ES": "España",
       "eu-ES": "Espainia",
     });
