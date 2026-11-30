@@ -42,8 +42,8 @@ export function hitAtPoint(x: number, y: number): Element | null {
   return hit;
 }
 
-/** The cover is shown, runs from 6 under the menu box to `foot` across `area`'s width, and paints
- * `--wt-color-scrim`. */
+/** The cover is shown, runs from 6 under the menu box to `foot` across `area`'s width, paints
+ * `--wt-color-veil` and blurs what is behind it by `--wt-blur-veil`. */
 export function expectCoverUnderBox(screen: Screen, area: Element, foot: number): void {
   const cover = menuCoverOf(screen)!;
   const gap = parseFloat(getComputedStyle(cover).getPropertyValue("--wt-space-1")) * 1.5;
@@ -56,10 +56,14 @@ export function expectCoverUnderBox(screen: Screen, area: Element, foot: number)
   expect(dim.bottom).toBeCloseTo(foot, 1);
   const probe = document.createElement("span");
   rootOf(screen).append(probe);
-  probe.style.color = "var(--wt-color-scrim)";
-  const scrim = getComputedStyle(probe).color;
+  probe.style.color = "var(--wt-color-veil)";
+  probe.style.backdropFilter = "blur(var(--wt-blur-veil))";
+  const veil = getComputedStyle(probe).color;
+  const blur = getComputedStyle(probe).backdropFilter;
   probe.remove();
-  expect(getComputedStyle(cover).backgroundColor).toBe(scrim);
+  expect(blur).not.toBe("none");
+  expect(getComputedStyle(cover).backgroundColor).toBe(veil);
+  expect(getComputedStyle(cover).backdropFilter).toBe(blur);
 }
 
 /** `screen` in the real shell, as the till lays a table (`drill`) or the Counter (the shell's main

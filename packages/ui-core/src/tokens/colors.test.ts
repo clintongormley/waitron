@@ -77,6 +77,8 @@ test("defines the core colour contract", () => {
     "--wt-color-border",
     "--wt-color-focus",
     "--wt-color-scrim",
+    "--wt-color-veil",
+    "--wt-color-veil-solid",
   ]) {
     expect(token(el, name), `${name} should be defined`).not.toBe("");
   }

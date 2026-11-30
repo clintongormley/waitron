@@ -9,7 +9,15 @@ export const menuCoverStyles = css`
     position: absolute;
     z-index: 3;
     margin-block-start: calc(var(--wt-space-1) * 1.5);
-    background: var(--wt-color-scrim);
+    background: var(--wt-color-veil);
+    backdrop-filter: blur(var(--wt-blur-veil));
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .menu-cover {
+      background: var(--wt-color-veil-solid);
+      backdrop-filter: none;
+    }
   }
 
   .menu-clear {
@@ -97,7 +105,7 @@ function placeLayer(
 }
 
 /**
- * Dims the menu under the menu box while its panel is open: the phone's sheet, or the till's menu
+ * Veils the menu under the menu box while its panel is open: the phone's sheet, or the till's menu
  * column. The screen draws `[data-menu-cover]` beside the `[data-menu-area]` holding the box, and
  * may draw `menuClearLayer`; this shows them while the panel is open, and places the cover, the
  * clear layer over the screen and the panel again after each of the screen's updates, on a window

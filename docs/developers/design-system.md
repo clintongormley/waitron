@@ -249,8 +249,14 @@ over the picture and carry no words.
 
 Colours are semantic, not literal. There is no `--wt-color-blue`. The one named set is the
 calendar palette below, because there the colour's name is what the operator picks. `--wt-color-scrim` was added
-after the rest of the palette to back `wt-dialog`'s `::backdrop` — if you need a similar
-overlay/veil colour elsewhere, reuse it rather than inventing a new one.
+after the rest of the palette to back `wt-dialog`'s `::backdrop`. Two overlays, chosen by what is
+open: the dark scrim, `--wt-color-scrim`, goes behind a dialog or sheet that must be answered;
+the light veil goes over what a transient choice, such as the till's menu box, leaves behind. The
+veil is `--wt-color-veil` (the theme's page colour, `--wt-color-bg`, at 70%, so it is never white
+in dark) with `backdrop-filter: blur(var(--wt-blur-veil))` (4 px); under
+`prefers-reduced-transparency: reduce` it is `--wt-color-veil-solid` (the page colour at 85%) and
+no blur. All three are in `structure.css`, derived from the page colour, so a venue theme's page
+colour carries into them. Reuse one of the two rather than inventing a third.
 
 `--wt-color-surface-sunken` is the fill of a sold-out till tile: `#d6d9e0`, the value of
 `--wt-color-border`, in the light theme, and `#101216`, the value of `--wt-color-bg`, in the dark,
@@ -1572,14 +1578,15 @@ guests" or "For staff" when there are two or more; the chosen row's tick is `cho
 menus, opening first scrolls the nearest box that can scroll so the box nears its top. Scrolling
 anything that holds the box closes the panel.
 On a phone, while the panel is open, `[data-menu-cover]` (`apps/till/src/widgets/menu-cover.ts`), a
-sibling of the sheet rather than its child so the rising sheet's translate cannot move it, dims the
-sheet under `--wt-color-scrim` from 6 px under the box to its foot; a tap on it only closes the
+sibling of the sheet rather than its child so the rising sheet's translate cannot move it, veils the
+sheet (the light veil above, not the scrim) from 6 px under the box to its foot; the box and its panel
+stay unveiled, and a tap on the cover only closes the
 panel. A wheel turned over the cover closes the panel and scrolls the nearest scrolling box
 between the menu box and the menu area, or the Counter's menu cell (`[data-menu-scroll]`), which
-scrolls the menu around it. Beside the order on a table, and on the Counter, the same cover dims only the menu column
+scrolls the menu around it. Beside the order on a table, and on the Counter, the same cover veils only the menu column
 (`[data-menu-area]`, which the phone's sheet also carries), from 6 px under the box down to the foot
 of what the window shows of the box the menu scrolls in (`data-menu-cover-to-foot`), whatever the
-column's own height. Beside the order on a table, and on the Counter, two undimmed
+column's own height. Beside the order on a table, and on the Counter, two clear
 layers sit under the cover, `[data-menu-clear]` over the
 screen and `[data-menu-clear-outside]` fixed over the window, so the first tap on Pay or on the shell's header or notices only closes the panel; a toast fixed
 over the page still takes its own tap. Guards: `widgets/menu-switcher.test.ts`,
