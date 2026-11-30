@@ -1604,23 +1604,29 @@ describe("sending", () => {
     expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
   });
 
-  it("on a receipt made a full invoice, says its card correction prints from Find a bill as the corrective invoice the box filed", async () => {
-    const api = fakeGiveBackApi();
-    answering(api, { parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }] });
-    api.giveBack.mockImplementation(async (_saleId: string, body: GiveBackWrite) => {
-      const outcome = completedFor(body);
-      return {
-        ...outcome,
-        parts: outcome.parts.map((part) => ({ ...part, corrective: sentCorrective(null) })),
-      };
-    });
-    const el = await press(api, "card-1");
-    await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 is refunded to card ···4242."));
+  it.each([
+    ["card", "card-1", "€5.00 is refunded to card ···4242."],
+    ["cash", "cash", "€5.00 refunded in cash. Give it to the customer."],
+  ])(
+    "on a receipt made a full invoice, says its %s correction prints from Find a bill as the corrective invoice the box filed",
+    async (_case, wayId, done) => {
+      const api = fakeGiveBackApi();
+      answering(api, { parts: [{ kind: "correction", amount: "5.00", way: wayId, lineIds: [] }] });
+      api.giveBack.mockImplementation(async (_saleId: string, body: GiveBackWrite) => {
+        const outcome = completedFor(body);
+        return {
+          ...outcome,
+          parts: outcome.parts.map((part) => ({ ...part, corrective: sentCorrective(null) })),
+        };
+      });
+      const el = await press(api, wayId);
+      await vi.waitFor(() => expect(outcomeText(el)).toContain(done));
 
-    expect(el.fullInvoice).toBe(false);
-    expect(outcomeText(el)).toContain(t("give_back.print_later_invoice"));
-    expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
-  });
+      expect(el.fullInvoice).toBe(false);
+      expect(outcomeText(el)).toContain(t("give_back.print_later_invoice"));
+      expect(outcomeText(el)).not.toContain(t("give_back.print_later"));
+    },
+  );
 
   it.each([
     ["it is being sent", sentCorrective({ medium: "email" }), false],
