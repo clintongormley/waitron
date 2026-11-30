@@ -163,7 +163,7 @@ export class TillPaidScreen extends LitElement {
                     ? nothing
                     : html`<div class="extra" data-paid-extra>${this.extraLine}</div>`
                 }
-                <div>${this.receiptLine}</div>
+                ${this.receiptLine === "" ? nothing : html`<div>${this.receiptLine}</div>`}
               </div>
             </wt-amount-block>
           </slot>

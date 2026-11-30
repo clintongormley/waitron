@@ -111,15 +111,25 @@ describe("sharePaidScreen", () => {
     ["a switched-on receipt printer", printers(true), "Own receipt sent to Bar"],
     ["no receipt printer", printers(null), t("paid.own_receipt_no_printer")],
     ["its receipt printer switched off", printers(false), t("paid.own_receipt_no_printer")],
-    ["no equipment read", null, t("paid.own_receipt_no_printer")],
   ])("says where an own receipt went on a device with %s", (_, equipment, line) => {
     expect(shown({ ownReceipt: true }, { equipment }).receiptLine).toBe(line);
   });
 
-  it("says an own receipt waits for a card still at the reader", () => {
-    expect(shown({ ownReceipt: true, taken: { pending: "24.44" } }).receiptLine).toBe(
-      "Own receipt prints when the card goes through",
+  it("says an own receipt waits for a card still at the reader, unless no receipt printer is on", () => {
+    const pending = { ownReceipt: true, taken: { pending: "24.44" } };
+    expect(shown(pending).receiptLine).toBe("Own receipt prints when the card goes through");
+    expect(shown(pending, { equipment: printers(false) }).receiptLine).toBe(
+      t("paid.own_receipt_no_printer"),
     );
+  });
+
+  it("says nothing of an own receipt while the device's equipment has not been read", async () => {
+    const screen = shown({ ownReceipt: true }, { equipment: null });
+    await screen.updateComplete;
+
+    expect(screen.receiptLine).toBe("");
+    const status = screen.shadowRoot!.querySelector('[role="status"]')!;
+    expect(status.querySelectorAll('[slot="breakdown"] > *')).toHaveLength(0);
   });
 
   it("puts a share with no receipt of its own on the bill's receipt, or its full invoice", () => {

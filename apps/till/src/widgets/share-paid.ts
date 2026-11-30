@@ -46,15 +46,17 @@ export interface SharePaid {
 }
 
 /** Only what the till knows: the server issues an own receipt once the card is received, and
- * queues it on the device's receipt printer only if that printer is switched on. */
+ * queues it on the device's receipt printer only if that printer is switched on. Before the
+ * device's equipment is read the till cannot tell, so it says nothing. */
 function receiptLine(share: PaidShare, paid: SharePaid): string {
   if (share.ownReceipt !== true)
     return t(paid.fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
-  if (share.state === "card") return t("paid.own_receipt_after_card");
+  if (paid.equipment === null) return "";
   const printer = payPrinterOf(paid.equipment);
-  return printer.kind === "ready"
-    ? fill(t("paid.own_receipt_sent"), { printer: printer.name })
-    : t("paid.own_receipt_no_printer");
+  if (printer.kind !== "ready") return t("paid.own_receipt_no_printer");
+  return share.state === "card"
+    ? t("paid.own_receipt_after_card")
+    : fill(t("paid.own_receipt_sent"), { printer: printer.name });
 }
 
 /** The Paid screen after one guest of Split equally has paid, while guests are left to pay. */
