@@ -75,6 +75,7 @@ import {
   WAITING_TENDER,
   VIEW,
   completedFor,
+  refundBackButton,
   previewFor,
   refundAnswer,
 } from "./widgets/give-back-dialog.test-helpers.js";
@@ -28413,6 +28414,8 @@ describe("A737 post-invoice refund integration", () => {
       await field.updateComplete;
       await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), "5");
       await window.updateComplete;
+      await userEvent.click(page.elementLocator(inWindow(el, "[data-next]")!));
+      await window.updateComplete;
       await vi.waitFor(() =>
         expect(inWindow<HTMLElementTagNameMap["wt-button"]>(el, "[data-submit]")?.variant).toBe(
           "primary",
@@ -28422,6 +28425,27 @@ describe("A737 post-invoice refund integration", () => {
       await flush(el);
       return window;
     }
+
+    it.each([
+      ["[data-close]", true],
+      ["[data-find-bill]", false],
+    ] as const)("closes a completed Refund through %s", async (action, receipt) => {
+      const { el, view } = await open(giving());
+      const window = await pressGoodwill(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+
+      const closed = new Promise<void>((resolve) =>
+        window.addEventListener("give-back-close", () => resolve(), { once: true }),
+      );
+      expect(inWindow(el, action)).not.toBeNull();
+      await userEvent.click(page.elementLocator(inWindow(el, action)!));
+      await closed;
+      await flush(el);
+
+      expect(giveBack(el)).toBeNull();
+      expect(ticket(el) !== null).toBe(receipt);
+      expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBe(view);
+    });
 
     const inStep = <T extends Element = HTMLElement>(el: TillApp, selector: string) =>
       inWindow(el, "till-give-back-under-way")?.shadowRoot!.querySelector<T>(selector) ?? null;
@@ -28551,6 +28575,7 @@ describe("A737 post-invoice refund integration", () => {
         );
         await fill();
         expect(stop(el)).toBeNull();
+        await userEvent.click(page.elementLocator(refundBackButton(giveBack(el)!)));
         emit(inWindow(el, "wt-combobox[name=reason]")!, "wt-change", { value: "other" });
         await covering(el);
       });

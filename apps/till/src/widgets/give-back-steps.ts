@@ -1,6 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import "@waitron/ui/src/components/wt-amount-block.js";
+import "@waitron/ui/src/components/wt-icon.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, giveBackReasonMessage } from "../i18n/codes.js";
 import { officePrinterHoldText } from "../i18n/staff-notices.js";
@@ -191,6 +193,9 @@ export function terminalStep(
     </wt-form-actions>`;
 }
 
+export const refundCardDigits = (last4: string | null | undefined): string =>
+  last4 ? `··${last4}` : "";
+
 const cardBack = (amount: string, card: string) =>
   card === ""
     ? t("give_back.done_card_any").replace("{amount}", () => amount)
@@ -264,14 +269,30 @@ function correctiveLines(
 export const sentCorrectiveLines = (corrective: SentCorrective): string[] =>
   correctiveLines([corrective], "give_back.print_later_invoice");
 
+const completedTotal = (outcome: GiveBackOutcome) =>
+  sumOf(outcome.parts.filter((part) => part.state === "completed").map((part) => part.amount));
+
+const fullyRefunded = (outcome: GiveBackOutcome) =>
+  outcome.refusal === null &&
+  outcome.rest === null &&
+  outcome.underWay === null &&
+  positive(completedTotal(outcome)) &&
+  outcome.parts.every((part) => part.state === "completed");
+
+export function resultHeading(outcome: GiveBackOutcome): StringKey {
+  if (fullyRefunded(outcome)) return "give_back.refunded";
+  if (waitsForCard(outcome) || outcome.parts.some((part) => part.state === "pending"))
+    return "give_back.result_waiting";
+  return positive(completedTotal(outcome)) ? "give_back.result_partial" : "give_back.result_failed";
+}
+
 /** What went back, what waits, and why anything did not, from the write's answer. A receipt's own
  * cash correction (an R5) prints its own receipt. Any other, including a receipt's correction filed
  * against the full invoice it was made into, says where to print it (D14), unless the box is
  * sending or has sent its corrective invoice. */
 function outcomeLines(
-  outcome: GiveBackOutcome,
+  { outcome, notice, way: wayId }: Extract<Step, { kind: "done" }>,
   way: GiveBackWay | undefined,
-  notice: string | null,
   underWay: boolean,
   fullInvoice: boolean,
 ) {
@@ -281,18 +302,21 @@ function outcomeLines(
         .filter((part) => part.state === state && kinds.includes(part.kind))
         .map((part) => part.amount),
     );
-  const back = amounts("completed", ["refund", "extra", "correction"]);
+  const back = completedTotal(outcome);
+  const complete = fullyRefunded(outcome);
   // An open correction's money is not with the card company: only refunds wait for it.
   const pending = amounts("pending", ["refund", "extra"]);
-  const card = way?.last4 ? `···${way.last4}` : "";
+  const card = refundCardDigits(way?.last4);
   const lines: string[] = [];
   if (positive(back))
     lines.push(
-      way?.way === "cash"
+      wayId === "cash"
         ? t("give_back.done_cash").replace("{amount}", () => money(back))
         : way?.manual
           ? t("give_back.done_terminal").replace("{amount}", () => money(back))
-          : cardBack(money(back), card),
+          : complete && card
+            ? fill(t("give_back.refunded_card"), { amount: money(back), card })
+            : cardBack(money(back), card),
     );
   const corrected = outcome.parts.filter(
     (part) => part.kind === "correction" && part.state === "completed",
@@ -302,11 +326,16 @@ function outcomeLines(
   const filedInvoice = fullInvoice || corrected.some((part) => part.corrective !== undefined);
   if (corrected.length > 0)
     lines.push(
+      ...corrected.flatMap(({ corrective }) =>
+        corrective === undefined
+          ? []
+          : [fill(t("give_back.corrective_number"), { number: corrective.invoiceNumber })],
+      ),
       ...correctiveLines(
         corrected.map((part) => part.corrective),
         filedInvoice
           ? "give_back.print_later_invoice"
-          : way?.way === "cash"
+          : wayId === "cash"
             ? null
             : "give_back.print_later",
       ),
@@ -330,13 +359,30 @@ function outcomeLines(
     );
   }
   if (notice !== null) lines.push(notice);
-  return html`<div class="body-step" data-outcome role="status">
+  const [lead, ...details] = lines;
+  return html`<div
+    class="body-step"
+    data-outcome
+    ?data-completed=${complete}
+    role="status"
+    tabindex="-1"
+  >
     ${
       outcome.underWay === null || underWay
         ? nothing
         : html`<p class="heading" data-under-way>${t("give_back.under_way")}</p>`
     }
-    ${lines.map((line) => html`<p>${line}</p>`)}
+    ${
+      complete
+        ? html`<div class="refund-tick" data-refunded-tick aria-hidden="true">
+              <wt-icon name="check"></wt-icon>
+            </div>
+            <wt-amount-block>${lead}</wt-amount-block>`
+        : lead === undefined
+          ? nothing
+          : html`<p>${lead}</p>`
+    }
+    ${details.map((line) => html`<p>${line}</p>`)}
   </div>`;
 }
 
@@ -388,15 +434,25 @@ export function doneStep(
   step: Extract<Step, { kind: "done" }>,
   way: GiveBackWay | undefined,
   sending: boolean,
-  on: { close: () => void; checkAgain: () => void },
+  on: { close: () => void; findBill: () => void; checkAgain: () => void },
   underWay?: TemplateResult,
   fullInvoice = false,
 ) {
-  if (underWay !== undefined)
-    return html`${outcomeLines(step.outcome, way, step.notice, true, fullInvoice)}${underWay}`;
+  const body = outcomeLines(step, way, underWay !== undefined, fullInvoice);
+  if (underWay !== undefined) return { body: html`${body}${underWay}` };
+  if (fullyRefunded(step.outcome))
+    return {
+      body,
+      footer: html`<wt-button variant="primary" data-close @click=${on.close}
+          >${t("give_back.back_receipt")}</wt-button
+        ><wt-button variant="secondary" data-find-bill @click=${on.findBill}>
+          ${t("find_bill.title")}
+        </wt-button>`,
+    };
   const waits = waitsForCard(step.outcome);
-  return html`${outcomeLines(step.outcome, way, step.notice, false, fullInvoice)}
-    <wt-form-actions
+  return {
+    body,
+    footer: html` <wt-form-actions
       >${recoveryLinkOf(step.outcome.refusal)}<wt-button
         slot="cancel"
         variant=${waits ? "secondary" : "primary"}
@@ -415,7 +471,8 @@ export function doneStep(
             >`
           : nothing
       }</wt-form-actions
-    >`;
+    >`,
+  };
 }
 
 const balanceReason = (reason: TenderRefundView["refusalReason"]) =>
@@ -462,7 +519,7 @@ export function askedAgainText(refund: RefundAskedAgain): string {
   if (refund.state === "failed")
     return [t("tender_refund.failed"), ...balanceReason(refund.refusalReason)].join(" ");
   const back = money(sumOf([refund.appliedAmount, refund.tipAmount]));
-  return cardBack(back, refund.last4 === null ? "" : `···${refund.last4}`);
+  return cardBack(back, refundCardDigits(refund.last4));
 }
 
 /** Check again on the choices: reads the receipt and, while a card refund on it waits and the window

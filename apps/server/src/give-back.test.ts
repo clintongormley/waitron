@@ -1098,6 +1098,23 @@ function replace(saleId: SaleId): Promise<SaleId> {
 describe("readGiveBack: a receipt replaced after AEAT refused it", () => {
   it("opened on the receipt the payments are on, lists the replacement's lines, which Correct invoice corrects", async () => {
     const b = await tab(["Paella", "Cheesecake"]);
+    await inTx(venue, async (tx) => {
+      await tx
+        .update(workingOrderLines)
+        .set({
+          optionSnapshots: [
+            {
+              listName: { en: "Toppings" },
+              listCustomerName: null,
+              listKitchenName: null,
+              labelName: { en: "No onion" },
+              labelCustomerName: null,
+              labelKitchenName: null,
+            },
+          ],
+        })
+        .where(eq(workingOrderLines.id, b.line("Paella")));
+    });
     const saleId = await pay(b, [{ cash: "25.00" }]);
     await cancel(b, "Paella", "1", true);
     const replacement = await replace(saleId);
@@ -1110,6 +1127,7 @@ describe("readGiveBack: a receipt replaced after AEAT refused it", () => {
       replacementLines.map((line) => line.id).sort(),
     );
     expect(lineOf(view, "Paella")).toMatchObject({
+      optionLabels: ["No onion"],
       left: "18.50",
       available: true,
       cancelled: { quantity: "1.000", owed: "18.50", back: "0.00" },

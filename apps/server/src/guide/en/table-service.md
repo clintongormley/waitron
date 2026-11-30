@@ -467,23 +467,24 @@ till at a different counter.
 On a past receipt, choose **Refund**. **What is the refund for?** offers three choices.
 
 - **Dishes**. Tick each dish you want to refund under **Which dishes?**. Where **−** and **+**
-  appear, use them to choose how many portions to return. **Amount to refund** starts at the value of the
+  appear, use them to choose how many portions to return. **Refund** starts at the value of the
   dishes you picked. You can lower it. If you want to refund more than those dishes are worth,
   choose **An amount**. The next time you open Refund, check which portions are still listed.
-- **An amount**. Enter the **Amount to refund** you choose, up to the balance shown.
+- **An amount**. Enter the amount in **Refund**, up to the balance shown.
 - **The tip**. Refund some or all of the money the guest paid on top of the bill.
 
+Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
+
+Under **How it goes back**, choose a method. Each shows how much you can refund that way.
 With **Dishes** or **An amount**, when the chosen payment also holds extra paid on top, turn on
 **Refund the extra paid on top too** to refund it as well.
 
-Choose a **Reason**. A reason that needs a note, such as **Other**, asks you to type one.
-
-Under **How to refund**, choose cash or a card. Each shows how much you can refund.
 Choose **Refund** with the amount. If **Supervisor approval required** appears, hand the phone
 to a supervisor or manager. They choose their name under **Who approves**, enter their PIN and
-choose **Authorize**.
+choose **Authorise**.
 
-If you refund in cash, hand the money to the customer when the drawer opens.
+If you refund in cash, hand the money to the customer when the drawer opens. After a successful refund,
+choose **Back to the receipt** or **Find a bill**.
 
 For a card keyed on a separate card terminal, the window asks you to refund it on that terminal
 first. Do so, tick **I have refunded … on the separate card terminal**, then choose **Record the

@@ -1,3 +1,4 @@
+import { openRefundMethod } from "./widgets/give-back-dialog.test-helpers.js";
 import type { FinishTableResolution } from "./api/finish-table-types.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -2017,7 +2018,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     }
     async function opened(el: TillApp) {
       await expect
-        .poll(() => giving(el)?.shadowRoot!.querySelector("[data-purpose]") ?? null)
+        .poll(() => giving(el)?.shadowRoot!.querySelector("wt-price-input[name=amount]") ?? null)
         .not.toBeNull();
       await giving(el)!.updateComplete;
       return giving(el)!;
@@ -2046,6 +2047,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         );
         await giving(el)!.updateComplete;
       }
+      await openRefundMethod(giving(el)!);
       await expect
         .poll(() => inForm<HTMLElementTagNameMap["wt-button"]>(el, "[data-submit]")?.variant)
         .toBe("primary");
@@ -2314,7 +2316,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           .click();
         await giving(el)!.updateComplete;
         emit(inForm(el, "wt-combobox[name=reason]")!, "wt-change", { value: "r-cancel" });
-        await giving(el)!.updateComplete;
+        await openRefundMethod(giving(el)!);
         await userEvent.click(page.elementLocator(inForm(el, "[data-submit]")!));
         await flush(el, 8);
         await expect.poll(() => prompt(el)).not.toBeNull();

@@ -76,8 +76,22 @@ export function refundLimit(
   view: GiveBackView,
   way: GiveBackWay | undefined,
   draft: Draft,
+  details: boolean,
 ): { amount: string; forDishes: boolean } {
-  if (purpose === "extra") return { amount: way?.extraLeft ?? "0.00", forDishes: false };
+  if (purpose === "extra") {
+    const amount = details
+      ? view.ways
+          .filter(usable)
+          .reduce(
+            (largest, payment) =>
+              compareDecimal(decimal(payment.extraLeft), decimal(largest)) > 0
+                ? payment.extraLeft
+                : largest,
+            "0.00",
+          )
+      : (way?.extraLeft ?? "0.00");
+    return { amount, forDishes: false };
+  }
   const left = sumDecimals(view.ways.map((way) => decimal(way.moneyLeft)));
   if (purpose === "dishes" && Object.keys(draft.portionCounts).length > 0) {
     const picked = pickedTotal(view.lines, draft);

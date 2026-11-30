@@ -17,6 +17,7 @@ import {
   readApprovers,
   recoveryLinkOf,
   recoveryText,
+  refundCardDigits,
   sentCorrectiveLines,
   signInEnded,
   terminalStep,
@@ -507,7 +508,7 @@ export class TillGiveBackUnderWay extends LitElement {
       row.last4
         ? t("give_back.uw_card")
             .replace("{amount}", () => amount)
-            .replace("{card}", () => `···${row.last4}`)
+            .replace("{card}", () => refundCardDigits(row.last4))
         : t("give_back.uw_card_any").replace("{amount}", () => amount),
       t(row.manual ? "give_back.uw_terminal_hint" : "give_back.uw_card_hint"),
       () => void this.#card(row),

@@ -373,7 +373,7 @@ import type { ReaderStopControl } from "./widgets/card-waiting.js";
 import "./widgets/bill-refund-dialog.js";
 import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
 import "./widgets/give-back-dialog.js";
-import type { GiveBackFill } from "./widgets/give-back-dialog.js";
+import type { GiveBackCloseDetail, GiveBackFill } from "./widgets/give-back-dialog.js";
 import { GiveBackSession } from "./state/give-back.js";
 import type { RefundableTender, TenderRefundAcknowledgment } from "./api/tender-refund-types.js";
 import {
@@ -8316,6 +8316,7 @@ export class TillApp extends LitElement {
       .api=${this.api}
       .saleId=${open.saleId}
       .invoiceNumber=${this.result?.invoiceNumber ?? ""}
+      .orderLabel=${this.result?.orderLabel ?? ""}
       .fullInvoice=${this.result?.invoiceType === "F1" || this.result?.invoiceType === "R4"}
       .namesLocale=${this.result?.namesLocale ?? this.result?.locale ?? ""}
       .session=${open.session}
@@ -8323,11 +8324,12 @@ export class TillApp extends LitElement {
       .refunds=${open.refunds}
       .fill=${open.fill}
       .capabilities=${this.capabilities}
-      @give-back-close=${(event: Event) => {
+      @give-back-close=${(event: CustomEvent<GiveBackCloseDetail>) => {
         event.stopPropagation();
         if (this.givingBack !== open) return;
         this.givingBack = null;
         void this.#readRefundableTenders(true);
+        if (event.detail?.destination === "find-bill") this.#backToFindBill();
       }}
       @give-back-held=${(event: CustomEvent<{ held: boolean }>) => {
         event.stopPropagation();

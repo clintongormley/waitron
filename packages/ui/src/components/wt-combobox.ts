@@ -367,6 +367,18 @@ export class WtCombobox extends LitElement {
         --wt-field-box-fill: var(--wt-color-surface);
         --wt-field-box-line-invalid: var(--wt-field-line-width-active);
       }
+
+      .field-label.above {
+        position: static;
+        inline-size: fit-content;
+        max-inline-size: 100%;
+        margin-block-end: var(--wt-space-1);
+      }
+
+      .field[data-label-above],
+      .field[data-label-above] > .field-control {
+        min-block-size: var(--wt-dropdown-row-height);
+      }
       /* The control and the label measure from the outer edge, so a thicker border moves neither. */
       .field[data-boxed] > .field-control {
         width: calc(100% + 2 * var(--wt-field-box-line));
@@ -443,6 +455,7 @@ export class WtCombobox extends LitElement {
   @property() hint = "";
   /** Puts `label` first in the trigger's name without drawing it, and makes the field compact. */
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
+  @property({ type: Boolean, attribute: "label-above" }) labelAbove = false;
   /** "boxed" draws a bordered box on the surface instead of the filled field (design-system.md →
    * Forms). */
   @property({ reflect: true }) variant: WtComboboxVariant = "filled";
@@ -1098,14 +1111,28 @@ export class WtCombobox extends LitElement {
     return texts;
   }
 
-  private renderField({
-    id: triggerId,
-    invalid,
-    describedBy,
-    selectedText,
-    shownText,
-    muted,
-  }: TriggerParts) {
+  private renderLabel(triggerId: string, above: boolean) {
+    return html`<label
+      class=${above ? "field-label above" : "field-label"}
+      id=${this.labelId}
+      for=${triggerId}
+      @pointerdown=${this.onLabelPointerdown}
+      @mousedown=${this.onLabelMousedown}
+      @click=${this.onLabelClick}
+      ><span class="field-label-text">${this.label}</span>${
+        this.required
+          ? html`<span class="required" part="required-mark" data-required aria-hidden="true"
+              >*</span
+            >`
+          : nothing
+      }</label
+    >`;
+  }
+
+  private renderField(
+    { id: triggerId, invalid, describedBy, selectedText, shownText, muted }: TriggerParts,
+    above: boolean,
+  ) {
     const showLabel = this.label !== "" && !this.hideLabel;
     const triggerName = this.hideLabel && this.label ? this.label : !this.label && this.ariaLabel;
     return html`
@@ -1119,35 +1146,14 @@ export class WtCombobox extends LitElement {
         })}
         ?data-invalid=${invalid}
         ?data-disabled=${this.disabled}
-        ?data-compact=${!showLabel}
+        ?data-compact=${!showLabel || above}
+        ?data-label-above=${above}
         ?data-open=${this.expanded}
         ?data-boxed=${this.variant === "boxed"}
         ?data-highlight=${this.variant === "boxed" && this.highlight}
         ?data-search=${this.hasSearchBox}
       >
-        ${
-          showLabel
-            ? html`<label
-                class="field-label"
-                id=${this.labelId}
-                for=${triggerId}
-                @pointerdown=${this.onLabelPointerdown}
-                @mousedown=${this.onLabelMousedown}
-                @click=${this.onLabelClick}
-                ><span class="field-label-text">${this.label}</span>${
-                  this.required
-                    ? html`<span
-                        class="required"
-                        part="required-mark"
-                        data-required
-                        aria-hidden="true"
-                        >*</span
-                      >`
-                    : nothing
-                }</label
-              >`
-            : nothing
-        }
+        ${showLabel && !above ? this.renderLabel(triggerId, false) : nothing}
         <button
           type="button"
           id=${triggerId}
@@ -1251,9 +1257,12 @@ export class WtCombobox extends LitElement {
       shownText: selectedText || this.placeholder || this.hint,
       muted: Boolean(chosen?.muted) || this.isInheritedOption(chosen),
     };
+    const above =
+      Boolean(this.label) && !this.hideLabel && this.variant === "boxed" && this.labelAbove;
     return html`
+      ${above ? this.renderLabel(trigger.id, true) : nothing}
       <div class="row">
-        ${this.renderField(trigger)}
+        ${this.renderField(trigger, above)}
         <slot name="help"></slot>
       </div>
       <div

@@ -2,6 +2,7 @@ import { html, nothing } from "lit";
 import { centsToDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import type { WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
+import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type {
@@ -14,6 +15,7 @@ import type {
   GiveBackWay,
 } from "../api/give-back-types.js";
 import { startOf, usable } from "./give-back-draft.js";
+import { refundCardDigits } from "./give-back-steps.js";
 import { lineName } from "../screens/till-ticket-view.js";
 import { quantityText, unservedDishText } from "./dish-format.js";
 
@@ -106,6 +108,11 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
               options.onTick(line, !partial && event.detail.checked);
             }}
           >
+            ${
+              line.optionLabels?.length
+                ? html`<p slot="details" class="muted">${line.optionLabels.join(" · ")}</p>`
+                : nothing
+            }
             ${extrasOf(line)}
             ${
               !checked || count === undefined || amounts === undefined || amounts.length < 2
@@ -150,38 +157,43 @@ export function wayLines(
   },
 ) {
   return html`<fieldset data-how>
-    <legend>${t("give_back.how")}</legend>
+    <legend>${t("give_back.back_to")}</legend>
     ${ways.map((way) => {
       const upTo = formatMoney(
         options.purpose === "extra" ? way.extraLeft : way.moneyLeft,
         currentLocale(),
       );
-      const words =
+      const label =
         way.way === "cash"
-          ? t("give_back.way_cash").replace("{amount}", () => upTo)
-          : t("give_back.way_card")
-              .replace("{card}", () => (way.last4 === null ? "" : `···${way.last4}`))
-              .replace("{amount}", () => upTo)
-              .replace(/\s+/g, " ");
-      return html`<label class="option"
-          ><input
-            type="radio"
-            name="way"
-            .value=${way.way}
-            .checked=${way.way === options.chosen}
-            .disabled=${!usable(way)}
-            @change=${(event: Event) => {
-              event.stopPropagation();
-              options.onChoose(way);
-            }}
-          /><span>${words}</span></label
-        >${
-          usable(way)
-            ? nothing
-            : html`<p class="reason" data-way-reason=${way.way}>
-                ${way.reason === null ? t("give_back.way_not_here") : options.reasonText(way.reason)}
-              </p>`
-        }`;
+          ? t("give_back.method_cash")
+          : way.manual
+            ? t("give_back.method_terminal")
+            : [t("give_back.method_card"), refundCardDigits(way.last4)].filter(Boolean).join(" ");
+      const reason = usable(way)
+        ? ""
+        : way.reason === null
+          ? t("give_back.way_not_here")
+          : options.reasonText(way.reason);
+      return html`<wt-choice-tile
+          data-way=${way.way}
+          .label=${label}
+          .hint=${fill(t("give_back.method_limit"), { amount: upTo })}
+          .selected=${way.way === options.chosen}
+          ?disabled=${!usable(way)}
+          @click=${() => {
+            if (usable(way)) options.onChoose(way);
+          }}
+          ><span slot="detail"
+            >${t(
+              way.way === "cash"
+                ? "give_back.way_cash"
+                : way.manual
+                  ? "give_back.way_terminal"
+                  : "give_back.way_reader",
+            )}</span
+          ></wt-choice-tile
+        >
+        ${reason === "" ? nothing : html`<p class="reason" data-way-reason=${way.way}>${reason}</p>`}`;
     })}
   </fieldset>`;
 }
@@ -194,30 +206,30 @@ export function choiceRow(
   onChoose: () => void,
   reasonText: (reason: GiveBackWaitReason) => string,
 ) {
-  const heading = t(`give_back.${purpose}`);
-  if (available)
-    return html`<wt-choice-row data-choice=${purpose} heading=${heading} @click=${onChoose}
-      >${hint}</wt-choice-row
-    >`;
-  return html`<div class="unavailable" data-choice=${purpose} aria-disabled="true">
-    <span class="title">${heading}</span>
-    <span class="hint">${hint}</span>
-    ${
-      reason === null
-        ? nothing
-        : html`<span data-choice-reason=${purpose}>${reasonText(reason)}</span>`
-    }
-  </div>`;
+  return html`<wt-choice-tile
+    data-choice=${purpose}
+    check-position="none"
+    .label=${t(`give_back.${purpose}`)}
+    ?disabled=${!available}
+    @click=${() => {
+      if (available) onChoose();
+    }}
+    ><p slot="detail">${hint}</p>
+    ${reason === null ? nothing : html`<p slot="detail" data-choice-reason=${purpose}>${reasonText(reason)}</p>`}
+  </wt-choice-tile>`;
 }
 
 /** A step replaces the control that was pressed, so the new step's first control takes focus;
  * a press whose answer was lost, its Send again. */
 export async function focusFirstControl(root: ShadowRoot): Promise<void> {
   await root.querySelector<WtDialog>("wt-dialog")?.updateComplete;
-  (
-    root.querySelector<HTMLElement>("[data-send-again]:not([disabled])") ??
+  const control =
+    root.querySelector<HTMLElement>("[data-send-again]:not([disabled]), [data-outcome]") ??
     root.querySelector<HTMLElement>(
-      ".body :is(wt-choice-row, wt-dish-pick-row, wt-switch, wt-price-input, wt-button):not([disabled])",
-    )
-  )?.focus();
+      ".body :is(wt-choice-tile, wt-dish-pick-row, wt-switch, wt-price-input, wt-button):not([disabled]), [data-next]:not([disabled])",
+    );
+  if (control?.localName === "wt-choice-tile") {
+    await (control as HTMLElementTagNameMap["wt-choice-tile"]).updateComplete;
+    control.shadowRoot?.querySelector("button")?.focus();
+  } else control?.focus();
 }

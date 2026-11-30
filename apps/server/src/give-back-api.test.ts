@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { floorZones, invoiceCorrections, refunds, sales, withTransaction } from "@waitron/db";
+import {
+  floorZones,
+  invoiceCorrections,
+  refunds,
+  sales,
+  workingOrderLines,
+  withTransaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
@@ -111,6 +118,41 @@ describe("GET /api/transactions/:saleId/give-back and its preview", () => {
       },
     });
     expect(await rowCount()).toBe(before);
+  });
+
+  it("shows each sold dish's saved staff option labels on its own refund row", async () => {
+    const billId = await seated("Salad bowl", "Salad bowl");
+    await inTx(venue(), async (tx) => {
+      for (const [lineNo, label] of [
+        [1, "No onion"],
+        [2, "Extra onion"],
+      ] as const) {
+        await tx
+          .update(workingOrderLines)
+          .set({
+            optionSnapshots: [
+              {
+                listName: { en: "Toppings" },
+                listCustomerName: null,
+                listKitchenName: null,
+                labelName: { en: label },
+                labelCustomerName: { en: "Guest wording" },
+                labelKitchenName: "Kitchen wording",
+              },
+            ],
+          })
+          .where(
+            and(eq(workingOrderLines.workingOrderId, billId), eq(workingOrderLines.lineNo, lineNo)),
+          );
+      }
+    });
+    await payRest(billId, "40.00");
+    const view = await read(await restId(billId));
+    expect(view.status, JSON.stringify(view.json)).toBe(200);
+    expect((view.json as unknown as GiveBackView).lines).toMatchObject([
+      { optionLabels: ["No onion"] },
+      { optionLabels: ["Extra onion"] },
+    ]);
   });
 
   it("offers goodwill on a receipt AEAT refused, and answers a wait with 409 and its code, as the read shows it", async () => {

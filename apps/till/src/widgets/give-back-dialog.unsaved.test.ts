@@ -10,6 +10,8 @@ import {
   UNDER_WAY,
   VIEW,
   fakeGiveBackApi,
+  openRefundMethod,
+  refundBackButton,
   previewFor,
 } from "./give-back-dialog.test-helpers.js";
 import type { CorrectiveChoice } from "../api/give-back-types.js";
@@ -196,12 +198,12 @@ it("a dish ticked and unticked again, with nothing typed, closes without asking"
   expect((await question(app)).open).toBe(false);
 });
 
-it("the choice's Cancel closes at once", async () => {
+it("the choice's Back closes at once", async () => {
   const { app, form } = await mount();
   const closed = new Promise<void>((resolve) =>
     form.addEventListener("give-back-close", () => resolve(), { once: true }),
   );
-  form.shadowRoot!.querySelector<HTMLElement>("[data-close]")!.click();
+  refundBackButton(form).click();
   await closed;
   expect(app.closes).toBe(1);
 });
@@ -214,17 +216,17 @@ it("Back with a ticked dish asks first, keeps it on Keep and goes back on Discar
     .shadowRoot!.querySelector("input")!
     .click();
   await form.updateComplete;
-  form.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+  refundBackButton(form).click();
   const q = await question(app);
   expect(q.open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await expect.poll(() => q.open).toBe(false);
   expect(amount(form).value).toBe("8.00");
-  form.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+  refundBackButton(form).click();
   expect((await question(app)).open).toBe(true);
   q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await expect
-    .poll(() => form.shadowRoot!.querySelector("wt-choice-row[data-choice=dishes]"))
+    .poll(() => form.shadowRoot!.querySelector("wt-choice-tile[data-choice=dishes]"))
     .not.toBeNull();
   expect(app.closes).toBe(0);
   expect(unload()).toBe(false);
@@ -241,7 +243,7 @@ it("Done after the money went back closes without asking", async () => {
       composed: true,
     }),
   );
-  await form.updateComplete;
+  await openRefundMethod(form);
   await vi.waitFor(() =>
     expect(
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
@@ -271,7 +273,9 @@ it("closing the under-way view closes the window at once and ends nothing", asyn
 it("a window filled in after a cancel closes without asking, and asks once a dish is unticked", async () => {
   GiveBackLeaveApp.fill = { cancellationIds: ["cancel-1"], reasonId: "complaint" };
   const { app, form } = await mount();
-  await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[data-purpose]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(form.shadowRoot!.querySelector("wt-price-input[name=amount]")).not.toBeNull(),
+  );
   expect(unload()).toBe(false);
   form
     .shadowRoot!.querySelector('wt-dish-pick-row[data-line="paella"]')!
@@ -288,6 +292,7 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
   const choice = (form: TillGiveBackDialog) =>
     form.shadowRoot!.querySelector("till-corrective-choice")!;
   async function chooseWay(form: TillGiveBackDialog, value: string) {
+    await openRefundMethod(form);
     await vi.waitFor(() =>
       expect(choice(form)?.shadowRoot?.querySelector("[data-corrective-change]")).toBeTruthy(),
     );
@@ -332,6 +337,7 @@ describe("the corrective invoice's way, in a window filled in after a cancel", (
   });
 
   async function sheetWithAddress(form: TillGiveBackDialog) {
+    await openRefundMethod(form);
     await vi.waitFor(() =>
       expect(choice(form)?.shadowRoot?.querySelector("[data-corrective-change]")).toBeTruthy(),
     );
@@ -441,7 +447,7 @@ it("Escape and Cancel cannot close the window while Give back is sending, and th
       composed: true,
     }),
   );
-  await form.updateComplete;
+  await openRefundMethod(form);
   await vi.waitFor(() =>
     expect(
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
@@ -553,6 +559,7 @@ it("a give-back discarded while its preview is asked again gives nothing back", 
       ),
   );
   await type(form, "5");
+  await openRefundMethod(form);
   form.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
   await vi.waitFor(() => expect(app.api.previewGiveBack).toHaveBeenCalledTimes(2));
   await userEvent.keyboard("{Escape}");

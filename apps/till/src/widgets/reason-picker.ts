@@ -25,6 +25,8 @@ export interface ReasonPicker {
   under?: unknown;
   /** Offers every reason, Comp ones included, rather than only the Void ones. */
   every?: boolean;
+  /** A labelled dropdown on the full-screen refund details. */
+  boxed?: boolean;
 }
 
 export function reasonPicker(picker: ReasonPicker) {
@@ -34,7 +36,9 @@ export function reasonPicker(picker: ReasonPicker) {
       ?preserve-order=${true /* Preserve configured reason position. */}
       name="reason"
       required
-      .label=${t("adjust.reason")}
+      .variant=${picker.boxed ? "boxed" : "filled"}
+      ?label-above=${picker.boxed ?? false}
+      .label=${t(picker.boxed ? "give_back.why" : "adjust.reason")}
       .placeholder=${t("adjust.reason_required")}
       searchPlaceholder=${t("form.combobox_search")}
       noResultsLabel=${t("form.combobox_no_results")}

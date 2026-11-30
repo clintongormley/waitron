@@ -193,7 +193,7 @@ describe("what is back and what is left", () => {
       t("give_back.uw_cash").replace("{amount}", "€6.05"),
     );
     expect(text(root(el).querySelector("[data-choice=card]"))).toBe(
-      t("give_back.uw_card").replace("{amount}", "€6.05").replace("{card}", "···0042"),
+      t("give_back.uw_card").replace("{amount}", "€6.05").replace("{card}", "··0042"),
     );
     expect(hint(el, "card")).toBe(t("give_back.uw_card_hint"));
     expect(api.giveInvoiceCorrectionCash).not.toHaveBeenCalled();
@@ -1697,7 +1697,7 @@ describe("Check again while a card refund waits for the card company", () => {
       const el = await checkUnread(api, [settled()]);
       expect(pendingLine(el)).toBe("");
       expect(unread(el)).toBe(
-        `${t("give_back.done_card").replace("{amount}", "€6.05").replace("{card}", "···0042")} ${t("tender_refund.read_failed")}`,
+        `${t("give_back.done_card").replace("{amount}", "€6.05").replace("{card}", "··0042")} ${t("tender_refund.read_failed")}`,
       );
       expect(bottom(el)).toBe("");
       press(el, "check");
@@ -2012,7 +2012,7 @@ describe("what still works when a read fails", () => {
       ),
     );
     expect(text(root(el).querySelector("[data-choice=card]"))).toBe(
-      t("give_back.uw_card").replace("{amount}", "€3.05").replace("{card}", "···0042"),
+      t("give_back.uw_card").replace("{amount}", "€3.05").replace("{card}", "··0042"),
     );
     expect(bottom(el)).toBe("");
   });
@@ -2202,7 +2202,7 @@ it("words its steps in Spanish from the Spanish strings", async () => {
   expect(text(root(fresh.el).querySelector("[data-choice=card]"))).toBe(
     es["give_back.uw_card"]
       .replace("{amount}", formatMoney("6.05", currentLocale()))
-      .replace("{card}", "···0042")
+      .replace("{card}", "··0042")
       .replace(/\s+/g, " "),
   );
 });

@@ -8,6 +8,7 @@ import {
   VIEW,
   completedFor,
   fakeGiveBackApi,
+  openRefundMethod,
   previewFor,
   refundsOn,
 } from "./give-back-dialog.test-helpers.js";
@@ -115,7 +116,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
   it("has no violations with the money and reason marked missing", async () => {
     const { el, host } = await mount();
     await choose(el, "goodwill");
-    el.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-next]")!.click();
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });
@@ -152,6 +153,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
       .shadowRoot!.querySelector("wt-price-input[name=amount]")!
       .shadowRoot!.querySelector("input")!;
     await userEvent.fill(page.elementLocator(field), "10");
+    await openRefundMethod(el);
     await vi.waitFor(() =>
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
@@ -170,7 +172,6 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     });
     const { el, host } = await mount(api);
     await choose(el, "goodwill");
-    el.shadowRoot!.querySelector<HTMLInputElement>('input[name=way][value="card-1"]')!.click();
     el.shadowRoot!.querySelector("wt-combobox[name=reason]")!.dispatchEvent(
       new CustomEvent("wt-change", {
         detail: { value: "complaint" },
@@ -182,6 +183,8 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
       .shadowRoot!.querySelector("wt-price-input[name=amount]")!
       .shadowRoot!.querySelector("input")!;
     await userEvent.fill(page.elementLocator(field), "5");
+    await openRefundMethod(el);
+    el.shadowRoot!.querySelector<HTMLElement>('[data-way="card-1"]')!.click();
     await vi.waitFor(() =>
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.variant,
@@ -232,6 +235,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
       .shadowRoot!.querySelector("wt-price-input[name=amount]")!
       .shadowRoot!.querySelector("input")!;
     await userEvent.fill(page.elementLocator(field), "5");
+    await openRefundMethod(el);
     await vi.waitFor(() =>
       expect(
         el

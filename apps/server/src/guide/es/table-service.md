@@ -492,23 +492,25 @@ las zonas, aunque hayas usado una caja en otro mostrador.
 En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tres opciones.
 
 - **Platos**. Marca cada plato que quieras devolver en **¿Qué platos?**. Cuando veas **−** y **+**,
-  úsalos para elegir cuántas porciones devolver. **Dinero a devolver** se rellena
+  úsalos para elegir cuántas porciones devolver. **A devolver** se rellena
   con el valor de lo que has marcado. Puedes reducirlo. Si quieres devolver más de lo que valen
   esos platos, elige **Un importe**. Al volver a abrir la devolución, comprueba qué porciones quedan.
-- **Un importe**. Escribe el **Dinero a devolver** que elijas, hasta el saldo que aparece.
+- **Un importe**. Escribe en **A devolver** el importe que elijas, hasta el saldo que aparece.
 - **La propina**. Devuelve una parte o todo lo que el cliente pagó de más sobre la cuenta.
 
+Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
+**Siguiente**.
+
+En **Cómo se devuelve**, elige cómo devolver el dinero. Cada opción muestra su importe máximo.
 Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa
 **Devolver también lo pagado de más** para devolverlo a la vez.
 
-Elige un **Motivo**. Un motivo que necesita una nota, como **Otro motivo**, te pide que la escribas.
-
-En **Cómo se devuelve**, elige efectivo o una tarjeta. Cada opción muestra cuánto puedes devolver.
 Elige **Devolver** con el importe. Si aparece **Hace falta la aprobación de un responsable**,
 pásale el teléfono a un responsable o encargado. Esa persona elige su nombre en **Quién
 aprueba**, introduce su PIN y pulsa **Autorizar**.
 
-Si haces la devolución en efectivo, entrega el dinero al cliente cuando se abra el cajón.
+Si haces la devolución en efectivo, entrega el dinero al cliente cuando se abra el cajón. Cuando se complete la
+devolución, elige **Volver al ticket** o **Buscar cuenta**.
 
 En una tarjeta tecleada en un datáfono aparte, la ventana te pide que la devuelvas antes en ese
 datáfono. Hazlo, marca **He devuelto … en el datáfono aparte** y elige **Registrar la

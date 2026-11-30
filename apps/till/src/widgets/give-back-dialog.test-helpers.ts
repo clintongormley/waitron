@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import type { TillGiveBackDialog } from "./give-back-dialog.js";
 import type { TillApi } from "../api/client.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
@@ -269,4 +270,14 @@ export function underWayStubs(correction: InvoiceCorrectionView = UNDER_WAY) {
     refundTransaction: vi.fn<TillApi["refundTransaction"]>(),
     retryTenderRefund: vi.fn<TillApi["retryTenderRefund"]>(async (id) => refundAnswer({ id })),
   };
+}
+
+/** Follow Next when the test has finished editing the refund details. */
+export async function openRefundMethod(dialog: TillGiveBackDialog): Promise<void> {
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-next]")?.click();
+  await dialog.updateComplete;
+}
+
+export function refundBackButton(dialog: TillGiveBackDialog): HTMLElementTagNameMap["wt-button"] {
+  return dialog.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!;
 }

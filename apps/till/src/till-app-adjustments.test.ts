@@ -1,3 +1,4 @@
+import { openRefundMethod, refundBackButton } from "./widgets/give-back-dialog.test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -3511,7 +3512,7 @@ describe("till-app: service cancellation consent", () => {
     /** The window once it has opened on A dish, filled in. */
     async function filledForm(el: TillApp) {
       await expect
-        .poll(() => giving(el)?.shadowRoot!.querySelector("[data-purpose]") ?? null)
+        .poll(() => giving(el)?.shadowRoot!.querySelector("wt-price-input[name=amount]") ?? null)
         .not.toBeNull();
       await giving(el)!.updateComplete;
       return giving(el)!;
@@ -3522,6 +3523,7 @@ describe("till-app: service cancellation consent", () => {
     /** Presses Give back once the preview makes Refund ready. */
     async function giveBackNow(el: TillApp) {
       const form = giving(el)!;
+      await openRefundMethod(form);
       await expect
         .poll(() => inForm<HTMLElementTagNameMap["wt-button"]>(el, "[data-submit]")?.variant)
         .toBe("primary");
@@ -3933,14 +3935,23 @@ describe("till-app: service cancellation consent", () => {
         await chooseRefund(el);
         await filledForm(el);
         const here = allowed === cash.tenderId ? "cash" : allowed;
+        const dish = inForm(el, 'wt-dish-pick-row[data-line="wine-line"]')!;
+        dish.shadowRoot!.querySelector("input")!.click();
+        emit(inForm(el, '[name="note"]')!, "wt-change", { value: "Wrong dish" });
+        await giving(el)!.updateComplete;
+        await openRefundMethod(giving(el)!);
         expect(
-          [...giving(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>("input[name=way]")]
+          [
+            ...giving(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+              "[data-way]",
+            ),
+          ]
             .filter((input) => !input.disabled)
-            .map((input) => input.value),
+            .map((input) => input.dataset.way),
         ).toEqual([here]);
-        expect(inForm<HTMLInputElement>(el, `input[name=way][value="${here}"]`)!.checked).toBe(
-          true,
-        );
+        expect(
+          inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, `[data-way="${here}"]`)!.selected,
+        ).toBe(true);
         expect(api.refundTransaction).not.toHaveBeenCalled();
         expect(vi.mocked(api.giveBack)).not.toHaveBeenCalled();
         expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
@@ -4132,7 +4143,9 @@ describe("till-app: service cancellation consent", () => {
       await openTable4(el);
       await cancelAndRefundOne(el);
       expect(vi.mocked(api.readGiveBack)).toHaveBeenCalledWith("own-sale", {});
-      expect(inForm(el, "[data-purpose]")!.textContent!.trim()).toBe(t("give_back.dishes"));
+      expect(inForm<HTMLElementTagNameMap["wt-top-bar"]>(el, "wt-top-bar")!.heading).toBe(
+        t("give_back.dishes"),
+      );
       expect(
         inForm<HTMLElementTagNameMap["wt-dish-pick-row"]>(
           el,
@@ -4145,7 +4158,10 @@ describe("till-app: service cancellation consent", () => {
       expect(
         inForm<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=reason]")!.value,
       ).toBe("r-unserved");
-      expect(inForm<HTMLInputElement>(el, 'input[name=way][value="cash"]')!.checked).toBe(true);
+      await openRefundMethod(giving(el)!);
+      expect(
+        inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="cash"]')!.selected,
+      ).toBe(true);
       await giveBackNow(el);
       await expect.poll(() => gaveBack()).toHaveLength(1);
       expect(gaveBack()[0]).toMatchObject({
@@ -4246,6 +4262,7 @@ describe("till-app: service cancellation consent", () => {
       expect(
         inForm<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input[name=amount]")!.value,
       ).toBe("30.00");
+      await openRefundMethod(giving(el)!);
       emit(inForm(el, "wt-switch[name=extra]")!, "wt-change", { checked: true });
       await giving(el)!.updateComplete;
       await giveBackNow(el);
@@ -4429,10 +4446,13 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(methods);
       await openTable4(el);
       await cancelAndRefundOne(el);
-      expect(inForm<HTMLInputElement>(el, 'input[name=way][value="cash"]')!.checked).toBe(true);
-      const card = inForm<HTMLInputElement>(el, 'input[name=way][value="manual-card"]')!;
+      await openRefundMethod(giving(el)!);
+      expect(
+        inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="cash"]')!.selected,
+      ).toBe(true);
+      const card = inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="manual-card"]')!;
       expect(card.disabled).toBe(true);
-      expect(card.checked).toBe(false);
+      expect(card.selected).toBe(false);
       expect(inForm(el, '[data-way-reason="manual-card"]')!.textContent!.trim()).toBe(
         t("give_back.way_not_here"),
       );
@@ -4457,10 +4477,13 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(methods);
       await openTable4(el);
       await cancelAndRefundOne(el);
-      expect(inForm<HTMLInputElement>(el, 'input[name=way][value="cash"]')!.disabled).toBe(false);
-      expect(inForm<HTMLInputElement>(el, 'input[name=way][value="manual-card"]')!.disabled).toBe(
-        false,
-      );
+      await openRefundMethod(giving(el)!);
+      expect(
+        inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="cash"]')!.disabled,
+      ).toBe(false);
+      expect(
+        inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="manual-card"]')!.disabled,
+      ).toBe(false);
       expect(inForm(el, "[data-way-reason]")).toBeNull();
     });
 
@@ -4477,10 +4500,13 @@ describe("till-app: service cancellation consent", () => {
       const { el } = await mountApp(methods);
       await openTable4(el);
       await cancelAndRefundOne(el);
+      await openRefundMethod(giving(el)!);
       expect(
-        [...giving(el)!.shadowRoot!.querySelectorAll<HTMLInputElement>("input[name=way]")].map(
-          (input) => [input.value, input.disabled],
-        ),
+        [
+          ...giving(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+            "[data-way]",
+          ),
+        ].map((input) => [input.dataset.way, input.disabled]),
       ).toEqual([
         ["cash", false],
         ["manual-card", false],
@@ -4565,7 +4591,7 @@ describe("till-app: service cancellation consent", () => {
       );
       await flush(el);
       await expect.poll(() => inForm(el, "[data-what-for]")).not.toBeNull();
-      expect(inForm(el, "[data-purpose]")).toBeNull();
+      expect(inForm(el, "wt-price-input[name=amount]")).toBeNull();
       inForm(el, "[data-choice=dishes]")!.click();
       await giving(el)!.updateComplete;
       expect(
@@ -4694,6 +4720,7 @@ describe("till-app: service cancellation consent", () => {
         const { el } = await mountApp(methods);
         await openTable4(el);
         await cancelWithPin(el);
+        await openRefundMethod(giving(el)!);
         emit(inForm(el, "wt-switch[name=extra]")!, "wt-change", { checked: true });
         await giving(el)!.updateComplete;
         await giveBackNow(el);
@@ -4848,6 +4875,10 @@ describe("till-app: service cancellation consent", () => {
       await openTable4(el);
       await chooseRefund(el);
       await submitGiveBack(el);
+      await expect
+        .poll(() => inForm<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error)
+        .toContain(codeMessage("tender.refund_exceeds_payment"));
+      await userEvent.click(page.elementLocator(refundBackButton(giving(el)!)));
       await expect
         .poll(
           () =>
