@@ -240,22 +240,10 @@ describe("the counter's save, refused because it changes the price of a dish hol
       "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Keep it to carry on, or go back.",
     ],
     [
-      "another discount's reason",
-      "es",
-      { discounts: [{ discountId: "d-half", reasonId: "r-small", takes: "7.00", over: "1.00" }] },
-      "Si lo quitas o lo cambias, los descuentos «Small treat» suman 7,00\u00a0€, 1,00\u00a0€ más de su límite. Mantenlo para seguir o vuelve atrás.",
-    ],
-    [
       "the bill",
       "en",
       { billLimit: "6.00" },
       "Removing or changing it takes the bill's discounts past their €6.00 limit. Keep it to carry on, or go back.",
-    ],
-    [
-      "the bill",
-      "es",
-      { billLimit: "6.00" },
-      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de 6,00\u00a0€. Mantenlo para seguir o vuelve atrás.",
     ],
   ] as const)(
     "keeps asking, saying why, when the box refuses Remove as taking %s past its limit, and saves Keep (%s)",

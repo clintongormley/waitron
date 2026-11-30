@@ -205,12 +205,6 @@ describe("the question about an amount off a dish whose price changed", () => {
       "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Keep it to carry on, or go back.",
     ],
     [
-      "es",
-      "a reason's limit",
-      pastReason("1.00"),
-      "Si lo quitas o lo cambias, los descuentos «Small treat» suman 7,00\u00a0€, 1,00\u00a0€ más de su límite. Mantenlo para seguir o vuelve atrás.",
-    ],
-    [
       "en",
       "a reason's limit by no stated amount",
       pastReason(null),
@@ -223,22 +217,10 @@ describe("the question about an amount off a dish whose price changed", () => {
       "Removing or changing it takes the bill's discounts past their €6.00 limit. Keep it to carry on, or go back.",
     ],
     [
-      "es",
-      "the bill's limit",
-      { billLimit: "6.00" },
-      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de 6,00\u00a0€. Mantenlo para seguir o vuelve atrás.",
-    ],
-    [
       "en",
       "a limit it does not name",
       {},
       "Removing or changing it takes the bill's discounts past their limit. Keep it to carry on, or go back.",
-    ],
-    [
-      "es",
-      "a limit it does not name",
-      {},
-      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite. Mantenlo para seguir o vuelve atrás.",
     ],
   ] as const)(
     "asks again, keeping the answers, when the box says they take discounts past %s (%s)",

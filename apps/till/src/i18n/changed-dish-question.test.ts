@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PendingDiscountView } from "@waitron/shared";
 import { ChangedDishQuestion, type ChangedDish } from "../state/changed-dish-question.js";
 import { setLocale } from "./t.js";
 
@@ -51,5 +52,59 @@ describe("the question about an amount off a dish whose price changed, in Spanis
       "Burger tenía un descuento de 2,00 €. Ahora es Burger (Large): ¿mantienes el descuento de 2,00 €, lo cambias o lo quitas?",
       "Ha cambiado el precio de Soup. Tiene un descuento de 3,00 €: ¿lo mantienes, lo cambias o lo quitas?",
     ]);
+  });
+
+  const smallTreat: PendingDiscountView = {
+    id: "d-half",
+    target: { kind: "bill" },
+    action: "discount_percent",
+    percentBp: 5000,
+    amount: null,
+    takes: "7.00",
+    holds: "yes",
+    origin: "given",
+    reasonName: "Small treat",
+  };
+  it.each([
+    [
+      "a reason's limit",
+      { discounts: [{ discountId: "d-half", reasonId: "r-small", takes: "7.00", over: "1.00" }] },
+      "Si lo quitas o lo cambias, los descuentos «Small treat» suman 7,00\u00a0€, 1,00\u00a0€ más de su límite. Mantenlo para seguir o vuelve atrás.",
+    ],
+    [
+      "the bill's limit",
+      { billLimit: "6.00" },
+      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite de 6,00\u00a0€. Mantenlo para seguir o vuelve atrás.",
+    ],
+    [
+      "a limit it does not name",
+      {},
+      "Si lo quitas o lo cambias, los descuentos de la cuenta pasan de su límite. Mantenlo para seguir o vuelve atrás.",
+    ],
+  ] as const)("says in Spanish that the answer takes discounts past %s", (_, past, words) => {
+    setLocale("es");
+    const host = Object.assign(new EventTarget(), {
+      addController: vi.fn(),
+      removeController: vi.fn(),
+      requestUpdate: vi.fn(),
+      updateComplete: Promise.resolve(true),
+    });
+    const question = new ChangedDishQuestion(host);
+    const request = {
+      request: "save" as const,
+      resend: vi.fn(() => question.take()),
+      current: () => true,
+      held: () => [smallTreat],
+    };
+    const fire = (type: string, detail?: unknown) =>
+      host.dispatchEvent(new CustomEvent(type, { detail }));
+    question.ask(refusal(burger), request);
+    fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+    fire("changed-dish-confirm");
+
+    expect(
+      question.ask({ code: "adjustment.approval_required", approval: "limit", ...past }, request),
+    ).toBe(true);
+    expect(question.view!.refusal).toBe(words);
   });
 });
