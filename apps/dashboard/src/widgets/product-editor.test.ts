@@ -7292,8 +7292,8 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     code: "product.takeaway_vat_change_gone",
     params: { productId: "coffee", from: "2999-01-01", reason: "changed" },
   };
-  const goneWords =
-    "Someone else changed the takeaway VAT for that day meanwhile. The product's rates are shown again.";
+  const goneRefusal = "Someone else changed the takeaway VAT for that day meanwhile.";
+  const goneWords = `${goneRefusal} The product's rates are shown again.`;
   const answer = (changes: { from: string; rate: string }[]) => ({
     takeawayVatRate: "10.00",
     takeawayVatRateWas: "10.00",
@@ -7516,6 +7516,53 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
     expect(listed(el)).toEqual(["10% from 1 Jan 2999"]);
     expect(api.scheduleTakeawayVatRate).toHaveBeenCalledOnce();
+  });
+
+  it("shows a gone refusal under the list with the dialog closed while the rates are read again, holding Remove and Change from… until the read answers", async () => {
+    let release!: () => void;
+    const api = fakeApi({
+      scheduleTakeawayVatRate: vi.fn().mockRejectedValue(gone),
+      getProductEditor: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve(scheduled([{ from: "2999-01-01", rate: "10.00" }]));
+          }),
+      ),
+    });
+    const { el } = await mountScheduled(scheduled([later]), api);
+    const { dialog } = await scheduleIn(el, "4.00", "2999-01-01");
+    expect(api.getProductEditor).toHaveBeenCalledExactlyOnceWith("coffee");
+    expect(dialog.open).toBe(false);
+    expect(dialog.shadowRoot!.querySelector("wt-dialog")!.open).toBe(false);
+    expect(listMessage(el)).toBe(goneRefusal);
+    expect(removeButton(el)!.hasAttribute("disabled")).toBe(true);
+    expect(changeFrom(el)!.hasAttribute("disabled")).toBe(true);
+    release();
+    await settled(el);
+    expect(listMessage(el)).toBe(goneWords);
+    expect(listed(el)).toEqual(["10% from 1 Jan 2999"]);
+    expect(removeButton(el)!.hasAttribute("disabled")).toBe(false);
+    expect(changeFrom(el)!.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("shows a gone refusal from Remove under the list while the rates are read again", async () => {
+    let fail!: () => void;
+    const api = fakeApi({
+      removeTakeawayVatChange: vi.fn().mockRejectedValue(gone),
+      getProductEditor: vi.fn(
+        () => new Promise((_, reject) => (fail = () => reject(new TypeError("Failed to fetch")))),
+      ),
+    });
+    const { el } = await mountScheduled(scheduled(), api);
+    removeButton(el)!.click();
+    await settled(el);
+    expect(listMessage(el)).toBe(goneRefusal);
+    expect(removeButton(el)!.hasAttribute("disabled")).toBe(true);
+    expect(changeFrom(el)!.hasAttribute("disabled")).toBe(true);
+    fail();
+    await settled(el);
+    expect(listMessage(el)).toBe(`${goneRefusal} ${t("editor.takeaway_vat_changes_stale")}`);
+    expect(removeButton(el)!.hasAttribute("disabled")).toBe(false);
   });
 
   it("says the rates shown may be out of date when reading them again after a gone refusal fails", async () => {

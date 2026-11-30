@@ -167,6 +167,7 @@ export class TakeawayVatSchedule {
     const refused = () => codeMessage(codeOf(error), currentLocale(), paramsOf(error));
     this.#message = refused;
     if (codeOf(error) !== "product.takeaway_vat_change_gone") return;
+    this.host.requestUpdate();
     let after: StringKey;
     try {
       const read = await this.host.api!.getProductEditor(this.#productId!);
