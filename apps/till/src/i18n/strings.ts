@@ -2046,7 +2046,7 @@ export const en = {
   "sale.chain_handed_over_manual_card":
     "This box is no longer the main box, so it cannot record this payment. If you already charged a card on the terminal, refund it there. Wait for the till to move to the main box, then try again.",
   "sale.invoice_changed_manual_card":
-    "This bill's invoice changed on another device, so this card payment was not recorded. Check its invoice, then record the payment again. Do not charge the card again.",
+    "This bill's invoice has changed, so this card payment was not recorded. Check its invoice, then record the payment again. Do not charge the card again.",
   "sale.clock_unusable":
     "Payment not recorded: the box's clock is wrong (it reads {date}). It can be checked in the dashboard, under Box status. If you already charged a card on the terminal, refund it there.",
   "sale.clock_unusable_check":
@@ -4842,7 +4842,7 @@ export const es: Record<StringKey, string> = {
   "sale.chain_handed_over_manual_card":
     "Este servidor ya no es el servidor principal, así que no puede registrar este pago. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí. Espera a que la caja pase al servidor principal y vuelve a intentarlo.",
   "sale.invoice_changed_manual_card":
-    "La factura de esta cuenta ha cambiado en otro dispositivo, así que este pago con tarjeta no se ha registrado. Revisa su factura y vuelve a registrar el pago. No vuelvas a cobrar la tarjeta.",
+    "La factura de esta cuenta ha cambiado, así que este pago con tarjeta no se ha registrado. Revisa su factura y vuelve a registrar el pago. No vuelvas a cobrar la tarjeta.",
   "sale.clock_unusable":
     "Pago no registrado: la hora del servidor es incorrecta (marca {date}). Se puede comprobar en el panel, en Estado del servidor. Si ya has cobrado con tarjeta en el datáfono, devuelve el importe ahí.",
   "sale.clock_unusable_check":
