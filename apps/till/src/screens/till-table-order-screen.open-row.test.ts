@@ -291,6 +291,7 @@ it("a weighed dish and a set-menu dish get Options and Note but no stepper", asy
   for (const index of [0, 1]) {
     await tapRow(el, index);
     expect(controls(el, index)).not.toBeNull();
+    expect(controls(el, index)!.querySelector("[data-draft-open-remove]")).toBeNull();
     expect(stepper(el, index)).toBeNull();
     expect(options(el, index)).not.toBeNull();
     expect(note(el, index)).not.toBeNull();

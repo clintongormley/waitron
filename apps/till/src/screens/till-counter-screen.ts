@@ -692,7 +692,7 @@ export class TillCounterScreen extends LitElement {
     const paymentWindow = this.stage === "order" || this.paymentWindow;
     const paymentTotal = total ?? this.store.total;
     const payAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
-    const hasPayWindow = opensCounterPay(paymentWindow, paymentTotal);
+    const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const sentIds = new Set(
       listing?.lines
@@ -764,6 +764,7 @@ export class TillCounterScreen extends LitElement {
             ${this.store.lines.map((line, index) =>
               this.#openRow.controls(this.store, line, index, {
                 allowed: true,
+                withoutStepper: true,
                 run: () => this.store.removeLine(this.store.lines.indexOf(line)),
               }),
             )}

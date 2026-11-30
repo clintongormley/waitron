@@ -62,3 +62,27 @@ it("says nothing when the Counter has no set-menu answer", async () => {
   });
   expect(el.shadowRoot!.querySelector("[data-not-cheapest]")).toBeNull();
 });
+
+it.each([
+  ["order", "0.00"],
+  ["collect", "4.00"],
+] as const)(
+  "keeps a set-menu order in the Pay panel at %s with total %s",
+  async (stage, unitPrice) => {
+    const store = new WorkingOrderStore();
+    const product = { id: "dish", name: "Dish", unitPrice, category: null, allergens: null };
+    store.loadFrom("set-menu", [
+      { product, quantity: "1", setMenuId: "daily", workingOrderLineId: "dish" },
+    ]);
+    const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
+      store,
+      stage,
+      paymentWindow: false,
+      orderFlow: "ticket_then_pay",
+    });
+    const pay = el.shadowRoot!.querySelector("till-tender-pay")!;
+    await pay.updateComplete;
+    expect(pay.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
+    expect(pay.shadowRoot!.querySelector(".pay, .pay-card")).toBeNull();
+  },
+);

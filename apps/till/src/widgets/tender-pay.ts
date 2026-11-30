@@ -150,8 +150,12 @@ type CardDraft = {
 
 type View = "idle" | "paying" | "weighing" | "holding" | "card" | "collecting" | "card_outcome";
 
-export function opensCounterPay(paymentWindow: boolean, total: string): boolean {
-  return paymentWindow && compareDecimal(decimal(total), decimal("0")) > 0;
+export function opensCounterPay(
+  hasSetMenus: boolean,
+  paymentWindow: boolean,
+  total: Decimal,
+): boolean {
+  return hasSetMenus || (paymentWindow && compareDecimal(total, decimal("0")) > 0);
 }
 
 /**
@@ -1082,7 +1086,7 @@ export class TillTenderPay extends LitElement {
 
   #opensPaymentWindow(): boolean {
     if (this.counterFoot) return this.counterFoot.amount !== null;
-    return this.hasSetMenus || opensCounterPay(this.paymentWindow, this.store.total);
+    return opensCounterPay(this.hasSetMenus, this.paymentWindow, this.store.total);
   }
 
   #openPaymentWindow(): void {

@@ -113,7 +113,7 @@ export class OpenDraftRow implements ReactiveController {
     store: WorkingOrderStore,
     line: OrderLine,
     index: number,
-    remove?: { allowed: boolean; run: () => void },
+    remove?: { allowed: boolean; withoutStepper?: boolean; run: () => void },
   ): TemplateResult | typeof nothing {
     if (this.line(store) !== line) return nothing;
     const name = lineProductName(line.product);
@@ -168,7 +168,7 @@ export class OpenDraftRow implements ReactiveController {
                   (event.currentTarget as WtStepper).value = Number(line.quantity);
                 }}
               ></wt-stepper>`
-            : remove?.allowed
+            : remove?.allowed && remove.withoutStepper
               ? html`<wt-button
                   variant="secondary"
                   icon="menu-delete"
