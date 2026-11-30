@@ -1,46 +1,51 @@
 # A1668 slice 3 — Delete a prep station
 
-Before deleting a station, see where its dishes go and which settings will be cleared. If
-deletion is blocked, see why and open the setting that needs changing. Follow
-[the design](../specs/2026-11-29-prep-stations-design.md), decision 6, frames 8–9 and §§4e, 4f, 6.
-The owner chose “Yes, all 12 dialogs (Recommended)” in the 29 November approval record, item 5.
+Before deleting a station, see where its dishes go and which settings will be cleared. If deletion
+is blocked, see why and open the setting that needs changing. Follow [the design](../specs/2026-11-29-prep-stations-design.md),
+decision 6, frames 8–9 and §§4e, 4f, 6. The owner chose “Yes, all 12 dialogs (Recommended)” in the
+29 November approval record, item 5. The watcher clears this plan after Claude’s read. The 30 November
+06:05 note stacks it on #4722 at `2ec3c0837fadb591c38ccfdcab247c2ee5f51f47` until #4722 lands.
 
-Sign this plan and get Claude’s read and watcher clearance before writing code. Build on #4722 at
-`2ec3c0837fadb591c38ccfdcab247c2ee5f51f47` per the watcher’s 30 November 06:05 note. Replay this
-slice onto current main once #4722 lands, then run `pnpm install --frozen-lockfile`.
+- [ ] **Find the new routes.** In `packages/venue-service/src/station-delete-settings.ts`, pass
+  the write’s removal set to a sibling of `previewRoutingChange` in `routing-store.ts`. Use one
+  before/after comparison across all products and zones. The projected rules drop the station
+  from the active set and drop its base cells, their period children and any period lines pointing
+  to it. Drop empty period entries. Compare configured routes and periods, with no daily closure
+  applied. Group by real destination, zone and period where they differ. Distinguish No preparation from
+  no station. Use a category name when
+  its active products share the move, otherwise use staff product names. Group variants and
+  extras with their parent dish only when they share its outcome. Describe a removed period line
+  that routed somewhere else as a separate change. In `station-delete-settings.test.ts`, start
+  red on overlapping category, product and zone rules, a surviving override and a period child
+  that pointed elsewhere. Compare the preview with configured routing after deletion.
+- [ ] **Return it through the existing read.** Assemble a station-specific `StationDeleteImpact` in
+  `apps/server/src/station-delete.ts` and type the active client in venue-service’s
+  `dashboard/routing-client.ts`. Compute routes only for allowed GET previews with routing rows
+  to remove. Keep the write’s in-transaction recheck, response and cleanup. Give each blocked
+  device target its assigned profile ID. In `station-delete.test.ts`, check the new fields with
+  two devices sharing a profile. Run the existing API and kitchen integration cases. Add the
+  preview’s actual read sources to venue-service’s `dashboard/live-queries.ts` and check them in
+  `live-queries.test.ts`. Test one refresh through the passive client.
+- [ ] **Draw frames 8–9.** In `packages/ui/src/components/wt-delete-dialog.ts`, use the normal
+  heading style, allow string or Lit template refusal lines and add optional summary copy for
+  a sentence before refusals, further paragraphs and the irreversible line. Test that order and
+  the heading in `wt-delete-dialog.test.ts`. Existing summary callers can keep their copy.
+  In venue-service’s `dashboard/station-delete-copy.ts` and `strings.ts`, name the station in the
+  heading and button. Use “Before you can delete it”, four names per destination plus “and {n} more”,
+  one settings sentence and a separate work sentence. Keep the wording for unfinished food.
+  Name each blocking device and link to its profile’s Kitchen tab, even when two share a link.
+  Routes and the profile edit both use `venue.configure`. In `prep-stations-screen.ts` and
+  `routing-grid.ts`, accept `/prep-stations/view/routing/cell/default` after load. Close Delete
+  on accepted navigation and open the cell through its existing edit permission. If that permission
+  has gone, show Routes and let its normal guard answer. Keep the dashboard leave guard. Start red in the station copy, dialog and screen tests for truncation,
+  links, editor opening and disabled Delete. Run both dialogs’ accessibility tests.
+- [ ] **Show the screens.** Update both `kitchen-service.md` guides and remove A1668 from the backlog
+  and kitchen detail. Check guides and links. Compare frames 8–9 at 1440 and 390 px in both themes
+  and languages. Capture each shared-dialog variant in both themes. Use a refusal for station,
+  department, zone, unit, device and card reader. Use the dialog’s actual state for printer,
+  printer agent, theme, course, extras, options, reason, photo and staff role. Store captures in
+  lane receipts. Finish with two Claude contract reviews and current-head CI. Get Lane P’s read
+  and the owner’s built-screen decision before landing.
 
-- [ ] **Work out where dishes go.** In `packages/venue-service/src/station-delete-settings.ts`,
-  pass the write’s removal set to a sibling of `previewRoutingChange` in `routing-store.ts`.
-  Reuse `compareRoutingChange` on a snapshot with the station, its base cells and all their period
-  children removed, plus period lines that point to the station under surviving cells. Group actual
-  moves by destination. Use category names when all affected products there share that outcome
-  across the named scope, otherwise use staff product names. Name the zone or period for split
-  outcomes and distinguish No preparation from no station. In `apps/server/src/station-delete.test.ts`,
-  start red on category, product and zone overlaps, a surviving override and a removed period
-  child that pointed elsewhere. Compare the preview with routing after deletion.
-- [ ] **Return the preview through the existing read.** Assemble a station-specific
-  `StationDeleteImpact` in `apps/server/src/station-delete.ts` using
-  `packages/shared/src/delete-impact.ts`. Add the route groups and the profile IDs for the existing
-  blocked-screen targets. Type the GET in venue-service’s `dashboard/routing-client.ts` and
-  Dashboard’s `api/kitchen-api.ts`. Trace the preview’s reads into both `live-queries.ts` lists.
-  Check refresh after a name or routing change in `routing-client.test.ts`. Run the existing
-  server delete and integration suites for permission, refusal rechecks, cleanup and history.
-- [ ] **Show the result.** In `packages/ui/src/components/wt-delete-dialog.ts`, use the normal
-  group heading style and let summary copy supply linked refusals and the summary paragraphs.
-  In venue-service’s `dashboard/station-delete-copy.ts` and `strings.ts`, show the station name
-  in the heading and button, four names per destination plus “and {n} more”, a settings sentence,
-  separate work that ends and the irreversible line. Use “Before you can delete it” and give
-  guidance for pending food. Link screen names to their assigned profile’s Kitchen tab. In
-  `prep-stations-screen.ts` and `routing-grid.ts`, open the top-left editor from the refusal link
-  after Routes loads, through its existing edit permission. Start red in the station copy, dialog
-  and screen tests for wording, truncation, link destinations, opening the editor and disabled
-  Delete. Check computed heading styles in `wt-delete-dialog.test.ts` and run both dialogs’ axe tests.
-- [ ] **Show the screens.** Update both `kitchen-service.md` guides at `{#delete-prep-station}` and
-  remove A1668 from the backlog and kitchen detail. Run guide links and content checks. Compare
-  both station states with frames 8–9 at 1440 and 390 px, in light and dark and both languages.
-  Picture every current shared dialog in both themes, including variants behind shared callers.
-  Keep pictures in lane receipts. Use finish-branch with two contract reviews and current-head CI.
-  Get Lane P’s read and the owner’s built-screen decision before landing.
-
-Estimate 250–350 production lines and 150–220 test lines, plus guides. Use the existing schema,
-routing precedence and delete transaction.
+Estimate 300–440 production lines and 170–250 test lines, plus guides. Reuse the existing schema
+and routing precedence.
