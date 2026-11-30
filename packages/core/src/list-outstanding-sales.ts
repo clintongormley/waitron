@@ -25,7 +25,8 @@ export interface OutstandingSale {
 
 /**
  * The outstanding sales: ordinary sales (`corrects_sale_id` null) that are neither settled nor
- * voided.
+ * voided, nor a receipt's credit or its full invoice: neither moved money, and the receipt's own
+ * row carries what is owed.
  */
 export async function listOutstandingSales(tx: Transaction): Promise<OutstandingSale[]> {
   // The money expressions are whole cents cast to text for `rawCentsToDecimal` (see its doc

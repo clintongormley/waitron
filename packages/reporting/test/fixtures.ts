@@ -288,7 +288,7 @@ export async function seedReissue(
     issuedAt: string;
     /** The receipt's day, when earlier than `issuedAt`'s. */
     supplyDay?: string;
-    /** Files the credit with no day of its own, the way D10 says it must not be. */
+    /** Files the credit dated on its own issue day instead of the receipt's. */
     creditUndated?: true;
     total: string;
     lines: ReissueLine[];

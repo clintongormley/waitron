@@ -250,8 +250,9 @@ export function issuedSalesClause(window: WindowClause): SQL {
 
 /**
  * A condition on `sale_voids sv` joined to `sales s`. The void reverses a sale from another trading
- * window. A receipt's credit and full invoice need no clause here: only an order's own sale is
- * voided, and they have no order.
+ * window. A receipt's credit and full invoice get no clause here: `recordVoid`'s one caller
+ * (`apps/server/src/working-order-counter.ts`) voids an order's own sale, and they have no order.
+ * `recordVoid` itself does not refuse them; nothing guards it.
  */
 export function reversedSalesClause(window: WindowClause): SQL {
   return sql`${window(sql`sv.voided_at`)}
