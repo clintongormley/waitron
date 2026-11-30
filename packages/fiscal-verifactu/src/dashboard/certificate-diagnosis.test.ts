@@ -199,7 +199,7 @@ it("the actual contribution exposes diagnosis on the reader card without invokin
   expect(panel.permissionContinuation).toBe(auth.hook);
   expect(request).toHaveBeenCalledTimes(1);
 });
-it("does not reopen Diagnose after sign-in when the returning box does not file", async () => {
+it("discards a Diagnose return after sign-in when the box does not file", async () => {
   const host = document.createElement("div");
   document.body.append(host);
   hosts.push(host);
@@ -214,6 +214,14 @@ it("does not reopen Diagnose after sign-in when the returning box does not file"
   const card = host.querySelector("dashboard-aeat-certificate-card")!;
   await vi.waitFor(() =>
     expect(card.shadowRoot?.querySelector("[data-state=loaded]")).not.toBeNull(),
+  );
+  expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-diagnosis")).toBeNull();
+
+  request.mockResolvedValueOnce(savedCard);
+  card.remove();
+  host.append(card);
+  await vi.waitFor(() =>
+    expect(card.shadowRoot?.querySelector("[data-test=certificate-diagnose]")).not.toBeNull(),
   );
   expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-diagnosis")).toBeNull();
 });

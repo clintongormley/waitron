@@ -214,6 +214,7 @@ export class AeatCertificateCard extends LitElement {
       const card = await this.client.read();
       if (generation !== this.#generation) return;
       this.card = card;
+      if (!card.filing) this.diagnosing = false;
       this.loadError = "";
     } catch (error) {
       if (generation === this.#generation) this.loadError = codeMessage(codeOf(error));
@@ -221,7 +222,7 @@ export class AeatCertificateCard extends LitElement {
   }
 
   #action(card: CertificateCardView): TemplateResult | typeof nothing {
-    if (this.readOnly || !card.filing) return nothing;
+    if (this.readOnly) return nothing;
     const stage =
       card.installed === null ? undefined : cardStatus(card.installed, card.timeZone)?.stage;
     const urgent = stage === "urgent" || stage === "expired" || stage === "not-accepted";
@@ -319,20 +320,25 @@ export class AeatCertificateCard extends LitElement {
   override render(): TemplateResult {
     const card = this.card;
     const state = this.loadError !== "" ? "failed" : card === undefined ? "loading" : "loaded";
+    const filing = state === "loaded" && card?.filing;
     return html`<section aria-labelledby="aeat-certificate-title" data-state=${state}>
       <header>
         <div class="heading">
           <h2 id="aeat-certificate-title">${t("aeat_certificate.title")}</h2>
-          <wt-help-tooltip
-            mode="help-mode"
-            aria-label=${t("aeat_certificate.help_label")}
-            guide-href=${guideHref("aeat-certificate")}
-            guide-label=${t("aeat_certificate.help_label")}
-            >${t("aeat_certificate.help")}</wt-help-tooltip
-          >
+          ${
+            filing
+              ? html`<wt-help-tooltip
+                  mode="help-mode"
+                  aria-label=${t("aeat_certificate.help_label")}
+                  guide-href=${guideHref("aeat-certificate")}
+                  guide-label=${t("aeat_certificate.help_guide")}
+                  >${t("aeat_certificate.help")}</wt-help-tooltip
+                >`
+              : nothing
+          }
         </div>
         ${
-          state === "loaded" && card?.filing
+          filing
             ? html`<div class="actions">
                 ${this.#action(card)}<wt-button
                   data-test="certificate-diagnose"

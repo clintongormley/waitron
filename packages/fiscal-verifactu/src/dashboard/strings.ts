@@ -67,7 +67,8 @@ const en = {
   "aeat_certificate.diagnosis.unknown": "The check did not establish an observation.",
 
   "aeat_certificate.title": "AEAT certificate",
-  "aeat_certificate.help_label": "AEAT certificate guide",
+  "aeat_certificate.help_label": "Help: AEAT certificate",
+  "aeat_certificate.help_guide": "AEAT certificate guide",
   "aeat_certificate.help":
     "Use Diagnose connection to check the certificate file or ask AEAT a read-only question.",
   "aeat_certificate.issued_to": "Issued to",
@@ -471,7 +472,8 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.unknown": "La comprobación no ha establecido ninguna observación.",
 
   "aeat_certificate.title": "Certificado de la AEAT",
-  "aeat_certificate.help_label": "Guía del certificado de la AEAT",
+  "aeat_certificate.help_label": "Ayuda: Certificado de la AEAT",
+  "aeat_certificate.help_guide": "Guía del certificado de la AEAT",
   "aeat_certificate.help":
     "Usa Diagnosticar conexión para comprobar el archivo del certificado o enviar una consulta de solo lectura a la AEAT.",
   "aeat_certificate.issued_to": "Emitido a",

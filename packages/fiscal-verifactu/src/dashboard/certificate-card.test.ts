@@ -92,6 +92,9 @@ describe("dashboard-aeat-certificate-card", () => {
       passive: true,
     });
     expect(text(card, "h2")).toBe("AEAT certificate");
+    const help = card.shadowRoot!.querySelector("wt-help-tooltip")!;
+    expect(help.ariaLabel).toBe("Help: AEAT certificate");
+    expect(help.guideHref).toBe("/help/en/aeat-certificate#diagnosis");
     expect(rows(card)).toEqual({
       "Issued to": "BAR LUCÍA S.L.",
       "Tax ID": "B12345678 · matches the business",
@@ -294,6 +297,7 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(card.shadowRoot!.querySelector("dl")).toBeNull();
     expect(button(card)).toBeNull();
     expect(card.shadowRoot!.querySelector("[data-test=certificate-diagnose]")).toBeNull();
+    expect(card.shadowRoot!.querySelector("wt-help-tooltip")).toBeNull();
   });
 
   it('shows "Installed: not recorded" with Replace certificate when the vault has one but no row', async () => {

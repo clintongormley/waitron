@@ -1334,7 +1334,7 @@ como pago aplazado** en el perfil del dispositivo, en **Perfiles de dispositivo*
 
 El ticket y la factura piden al cliente que pague por transferencia bancaria, con el número de
 factura como referencia, e imprimen tu cuenta bancaria. Sin cuenta bancaria en **Ajustes del local →
-Negocio** ([cómo indicarla](table-service.md#full-invoice)), dicen solo **Pago aplazado**.
+Negocio** ([cómo indicarla](table-service.md#business-details)), dicen solo **Pago aplazado**.
 
 En **Ventas y recaudación** del panel, selecciona las jornadas que quieras y elige **Descargar
 para tu gestor (XLSX)**. La hoja de pagos aplazados recoge las cuentas cerradas en esas jornadas.
