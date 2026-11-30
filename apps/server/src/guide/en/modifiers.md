@@ -103,7 +103,7 @@ change to remove the extra.
 To change a dish already sent at a table, tap it among the sent dishes at the top of the
 order, press **More** (⋮) at the end of its row, choose **Dish details**, change it and press
 **Change dish**. Only that dish is saved, and the station gets the change. A row of identical dishes
-changes together. To take one or more sent dishes off the bill, use **Void…**, which opens
+changes together. To take one or more sent dishes off the bill, use **Cancel…**, which opens
 **Cancel item**. Once the station has started a dish, or any of it has been served, it can no longer be changed.
 The dish keeps the price it was sold at.
 

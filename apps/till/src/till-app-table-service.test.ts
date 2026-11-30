@@ -3154,7 +3154,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     ],
     [
       "en-GB",
-      "Burger has already been served and can no longer be changed. Use Void… to take it off the bill.",
+      "Burger has already been served and can no longer be changed. Use Cancel… to take it off the bill.",
     ],
   ])(
     "in %s, says a served dish cannot be changed and how to take it off, and reloads the line's actions",

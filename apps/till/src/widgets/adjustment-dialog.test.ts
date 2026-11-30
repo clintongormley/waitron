@@ -175,6 +175,23 @@ describe("till-adjustment-dialog: the reasons it offers", () => {
     const el = await mount({ kind: "discount", target: wholeBill, reasons: [mistake] });
     expect(text(root(el))).toContain(t("adjust.no_reasons"));
   });
+
+  it("says Needs approval for a reason whose bill limit is 0, and the limit otherwise", async () => {
+    const always = reason("Always", { maxAmount: "0.00" });
+    const capped = reason("Capped", { maxAmount: "30.00" });
+    const el = await mount({ reasons: [always, capped] });
+    expect(reasonNames(el)).toEqual([
+      "Always · Free · Needs approval",
+      `Capped · Free · Bill limit: ${money("30.00")}`,
+    ]);
+
+    setLocale("es");
+    const spanish = await mount({ reasons: [always, capped] });
+    expect(reasonNames(spanish)).toEqual([
+      "Always · Gratis · Necesita aprobación",
+      `Capped · Gratis · Límite por cuenta: ${money("30.00")}`,
+    ]);
+  });
 });
 
 describe("till-adjustment-dialog: the form", () => {
@@ -673,7 +690,7 @@ describe("till-adjustment-dialog: before confirming", () => {
       },
     );
     expect(text(root(el).querySelector("[data-needs-approval]")!)).toBe(
-      `The bill's comp limit is ${money("50.00")}. Ask the approver to enter their PIN.`,
+      `The bill's discount limit is ${money("50.00")}. Ask the approver to enter their PIN.`,
     );
     expect(confirmButton(el).textContent!.trim()).toBe("Ask for approval");
   });

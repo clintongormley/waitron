@@ -730,10 +730,10 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       await vi.waitFor(() => expect(billOnly.controller.approval).not.toBeNull());
 
       expect(both.controller.approval!.prompt).toBe(
-        "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit. The bill's comp limit is €40.00. Ask the approver to enter their PIN.",
+        "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit. The bill's discount limit is €40.00. Ask the approver to enter their PIN.",
       );
       expect(billOnly.controller.approval!.prompt).toBe(
-        "The bill's comp limit is €40.00. Ask the approver to enter their PIN.",
+        "The bill's discount limit is €40.00. Ask the approver to enter their PIN.",
       );
     });
 

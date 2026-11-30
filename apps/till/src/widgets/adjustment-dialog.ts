@@ -703,7 +703,9 @@ export class TillAdjustmentDialog extends LitElement {
     const cap =
       reason.maxAmount === null
         ? ""
-        : " · " + t("comp.bill_cap").replace("{value}", this.#money(reason.maxAmount));
+        : Number(reason.maxAmount) === 0
+          ? " · " + t("comp.needs_approval")
+          : " · " + t("comp.bill_cap").replace("{value}", this.#money(reason.maxAmount));
     return `${reason.name} · ${kinds.join(", ")}${cap}`;
   }
 

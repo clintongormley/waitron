@@ -304,7 +304,7 @@ it.each(["open", "placed", "settled"] as const)(
     await openMore(el);
     const cancel = q(el, "[data-sent-line-void]");
     expect(cancel).not.toBeNull();
-    expect(cancel.textContent).toBe("Void…");
+    expect(cancel.textContent).toBe("Cancel…");
     await userEvent.click(cancel);
     await el.updateComplete;
     expect(cancellations.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([

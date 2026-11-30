@@ -536,7 +536,7 @@ describe("Table and bill actions", () => {
         "Merge bills",
         "Move this bill",
         "Name this bill",
-        "Comp the bill",
+        "Discount the bill",
         "Record unpaid departure",
       ],
     });

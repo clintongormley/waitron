@@ -545,7 +545,7 @@ describe("till-app: giving away a dish", () => {
     const review = inDialog(el, "[data-adjust-continue]");
     await expect
       .element(review.shadowRoot!.querySelector("button")!)
-      .toHaveAccessibleName("Review comp");
+      .toHaveAccessibleName("Review discount");
     await press(el, review);
 
     const discount = {
@@ -560,7 +560,7 @@ describe("till-app: giving away a dish", () => {
     expect(api.previewAdjustment).toHaveBeenCalledWith("wo-4", discount);
     expect(api.applyAdjustment).not.toHaveBeenCalled();
     const confirm = inDialog(el, "[data-adjust-confirm]").shadowRoot!.querySelector("button")!;
-    await expect.element(confirm).toHaveAccessibleName("Comp €3.00");
+    await expect.element(confirm).toHaveAccessibleName("Discount €3.00");
     const previewBack = panelBackButton(dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!);
     await expect.element(previewBack).toHaveAccessibleName("Back");
     await userEvent.click(previewBack);

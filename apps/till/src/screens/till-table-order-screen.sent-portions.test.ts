@@ -504,7 +504,7 @@ it("A803 portion grouping: a part-served row's window voids and comps its served
   const el = await openPartServed();
   const cancels = capture(el, "cancel-item");
   await openMore(el);
-  expect(text(q(el, "[data-sent-line-void-served]"))).toBe("Void served…");
+  expect(text(q(el, "[data-sent-line-void-served]"))).toBe("Cancel served…");
   await userEvent.click(q(el, "[data-sent-line-void-served]"));
   expect(cancels).toEqual([{ lineId: "s-1" }]);
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
@@ -513,7 +513,7 @@ it("A803 portion grouping: a part-served row's window voids and comps its served
   const again = await openPartServed();
   const comps = capture(again, "adjust");
   await openMore(again);
-  expect(text(q(again, "[data-sent-line-comp-served]"))).toBe("Comp served…");
+  expect(text(q(again, "[data-sent-line-comp-served]"))).toBe("Discount served…");
   await userEvent.click(q(again, "[data-sent-line-comp-served]"));
   expect(comps).toEqual([
     {
