@@ -29,8 +29,8 @@ function printerName(equipment: DeviceEquipment | null, id: string): string | nu
 }
 
 /** The name of receipt printer `id` when this device may print receipts and the printer is its own
- * invoice or receipt printer while switched on, or is listed in its invoice role's choices; null
- * otherwise. */
+ * invoice or receipt printer while switched on, or is listed in its invoice role's choices, which
+ * hold only switched-on printers; null otherwise. */
 function invoiceReceiptPrinterName(
   equipment: DeviceEquipment | null,
   id: string,
@@ -42,7 +42,7 @@ function invoiceReceiptPrinterName(
     if (role.resolved?.id === id) return role.resolved.available ? role.resolved.name : null;
     if (role.role !== "invoice") continue;
     const listed = role.choices.find((each) => each.id === id && each.kind === "receipt");
-    if (listed?.available) return listed.name;
+    if (listed !== undefined) return listed.name;
   }
   return null;
 }
@@ -50,7 +50,8 @@ function invoiceReceiptPrinterName(
 /** Receipt paper is named after the receipt printer this device chose while the box still prints
  * its invoices there, else its own receipt printer; with none, or on a device that may not print
  * receipts, no delivery is shown, since "Printed on A4" would be wrong for it. A choice another
- * device saved is named after this device's own invoice printer, else its receipt printer. */
+ * device saved is named after this device's own invoice printer (only an A4 one on a device that may
+ * not print receipts), else its receipt printer. */
 function deliveryOf(
   delivery: InvoiceDeliveryChoice | undefined,
   equipment: DeviceEquipment | null,
